@@ -400,25 +400,25 @@ fn vec2_array_fields_map_to_vec2_and_accept_numeric_pairs() {
     assert_eq!(<[f32; 2] as DescriptorField>::descriptor_default(), [0.0, 0.0]);
 
     let encoded = [960.0_f32, 540.0].encode_field();
-    let decoded = <[f32; 2]>::decode_field("UiCanvas", "ReferenceResolution", &encoded).unwrap();
+    let decoded = <[f32; 2]>::decode_field("UICanvas", "ReferenceResolution", &encoded).unwrap();
     assert_eq!(decoded, [960.0, 540.0]);
 
     let from_ints = acacia_binary::Value::Array(vec![
         acacia_binary::Value::Integer(1920),
         acacia_binary::Value::Float(1080.5),
     ]);
-    let decoded_ints = <[f32; 2]>::decode_field("UiCanvas", "ReferenceResolution", &from_ints).unwrap();
+    let decoded_ints = <[f32; 2]>::decode_field("UICanvas", "ReferenceResolution", &from_ints).unwrap();
     assert_eq!(decoded_ints, [1920.0, 1080.5]);
 
     assert!(
         <[f32; 2]>::decode_field(
-            "UiCanvas",
+            "UICanvas",
             "ReferenceResolution",
             &acacia_binary::Value::Array(vec![acacia_binary::Value::Float(1.0)]),
         )
         .is_err()
     );
-    assert!(<[f32; 2]>::decode_field("UiCanvas", "ReferenceResolution", &acacia_binary::Value::Float(1.0)).is_err());
+    assert!(<[f32; 2]>::decode_field("UICanvas", "ReferenceResolution", &acacia_binary::Value::Float(1.0)).is_err());
 }
 
 #[test]

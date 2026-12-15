@@ -47,67 +47,67 @@ pub mod value;
 
 pub use abi::{
     AbiConstraint, AbiDecodeError, AbiEnum, AbiFieldDesc, AbiId, AbiMask, AbiRecord, AbiType, AbiUnion, AbiVariantDesc,
-    UI_ABI_SCHEMA_VERSION, UiBool, UiBool8, UiExtent, UiReserved32, UiUnitScalar,
+    UI_ABI_SCHEMA_VERSION, UIBool, UIBool8, UIExtent, UIReserved32, UIUnitScalar,
 };
 pub use action::{
-    UI_EVENT_NAMES, UI_EVENT_TABLE, UiActionBatch, UiActionCommand, UiActionCursorOverrun, UiActionDrag, UiActionEvent,
-    UiActionMount, UiActionPayload, UiActionPayloadData, UiActionPayloadKind, UiActionPinch, UiActionPopup,
-    UiActionReadError, UiActionReadErrorData, UiActionReadErrorKind, UiActionScroll, UiActionWheel, UiDispatchPhase,
-    UiEventId, UiEventKey, UiEventNameRow, UiEventPhase, UiEventRow, UiEventSet,
+    UI_EVENT_NAMES, UI_EVENT_TABLE, UIActionBatch, UIActionCommand, UIActionCursorOverrun, UIActionDrag, UIActionEvent,
+    UIActionMount, UIActionPayload, UIActionPayloadData, UIActionPayloadKind, UIActionPinch, UIActionPopup,
+    UIActionReadError, UIActionReadErrorData, UIActionReadErrorKind, UIActionScroll, UIActionWheel, UIDispatchPhase,
+    UIEventId, UIEventKey, UIEventNameRow, UIEventPhase, UIEventRow, UIEventSet,
 };
-pub use arena::{UiSliceRef, UiStringRef};
+pub use arena::{UISliceRef, UIStringRef};
 pub use authoring::{
-    UiAuthoringDigest, UiAuthoringEntry, UiAuthoringEntryId, UiAuthoringEntryKind, UiAuthoringFragment,
-    UiAuthoringManifest, UiAuthoringMergeError, UiAuthoringObligation, UiAuthoringPackage, merge_authoring_fragments,
+    UIAuthoringDigest, UIAuthoringEntry, UIAuthoringEntryId, UIAuthoringEntryKind, UIAuthoringFragment,
+    UIAuthoringManifest, UIAuthoringMergeError, UIAuthoringObligation, UIAuthoringPackage, merge_authoring_fragments,
 };
 pub use binding::{
-    UiBindingReadback, UiBindingUpdate, UiCollectionChange, UiCollectionChangeData, UiCollectionChangeKind,
-    UiCollectionFieldValue, UiCollectionInsert, UiCollectionMove, UiCollectionRecord, UiCollectionUpdate,
-    UiCustomStateEntry,
+    UIBindingReadback, UIBindingUpdate, UICollectionChange, UICollectionChangeData, UICollectionChangeKind,
+    UICollectionFieldValue, UICollectionInsert, UICollectionMove, UICollectionRecord, UICollectionUpdate,
+    UICustomStateEntry,
 };
 pub use command::{
-    UiCommandBinding, UiCommandBindingUpdates, UiCommandBindingValue, UiCommandCanvas, UiCommandCollection,
-    UiCommandCollectionChanges, UiCommandCollectionFocus, UiCommandCollectionRecords, UiCommandDrawList,
-    UiCommandError, UiCommandFindAll, UiCommandFindElement, UiCommandFindItem, UiCommandHitTest, UiCommandListener,
-    UiCommandListenerId, UiCommandPopupAnchor, UiCommandResult, UiCommandResultValue, UiCommandResultValueData,
-    UiCommandResultValueKind, UiCommandStateName, UiCommandTarget, UiCommandTargetClass, UiCommandTargetProperty,
-    UiCommandTargetScroll, UiCommandTargetState, UiCommandTargetStateFlag, UiCommandTargetText, UiCommandTargetValue,
-    UiCommandTreeKey, UiCommandTreeKeyFlag, UiCommandWindow, UiCommandWindowDirection, UiDirectResult, UiDrawKind,
-    UiDrawRecord, UiPresentationCommand, UiPresentationCommandData, UiPresentationCommandKind, UiPresentationCommands,
+    UICommandBinding, UICommandBindingUpdates, UICommandBindingValue, UICommandCanvas, UICommandCollection,
+    UICommandCollectionChanges, UICommandCollectionFocus, UICommandCollectionRecords, UICommandDrawList,
+    UICommandError, UICommandFindAll, UICommandFindElement, UICommandFindItem, UICommandHitTest, UICommandListener,
+    UICommandListenerId, UICommandPopupAnchor, UICommandResult, UICommandResultValue, UICommandResultValueData,
+    UICommandResultValueKind, UICommandStateName, UICommandTarget, UICommandTargetClass, UICommandTargetProperty,
+    UICommandTargetScroll, UICommandTargetState, UICommandTargetStateFlag, UICommandTargetText, UICommandTargetValue,
+    UICommandTreeKey, UICommandTreeKeyFlag, UICommandWindow, UICommandWindowDirection, UIDirectResult, UIDrawKind,
+    UIDrawRecord, UIPresentationCommand, UIPresentationCommandData, UIPresentationCommandKind, UIPresentationCommands,
 };
-pub use geometry::{UiElementRect, UiHitTestResult};
+pub use geometry::{UIElementRect, UIHitTestResult};
 pub use ids::{
-    UiActionCursor, UiActionId, UiBindingId, UiCollectionFieldId, UiCollectionId, UiCommandId, UiDocumentInstanceId,
-    UiElementId, UiKeywordId, UiListenerId, UiPointerId, UiPropertyId, UiStateId,
+    UIActionCursor, UIActionId, UIBindingId, UICollectionFieldId, UICollectionId, UICommandId, UIDocumentInstanceId,
+    UIElementId, UIKeywordId, UIListenerId, UIPointerId, UIPropertyId, UIStateId,
 };
 pub use input::{
-    UiActionModifiers, UiCursorIcon, UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerType, UiWheelDeltaMode,
+    UIActionModifiers, UICursorIcon, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerType, UIWheelDeltaMode,
 };
 #[cfg(feature = "ecs")]
-pub use listener::{UiDispatchOutcome, UiListenerCall, UiListenerHost, UiListenerHosts};
-pub use listener::{UiListenerHostKind, UiListenerOptions};
+pub use listener::{UIDispatchOutcome, UIListenerCall, UIListenerHost, UIListenerHosts};
+pub use listener::{UIListenerHostKind, UIListenerOptions};
 pub use message::{
     UI_ABI_MAX_ACTION_COUNT, UI_ABI_MAX_ARENA_BYTES, UI_ABI_MAX_COMMAND_COUNT, UI_ABI_MAX_LIST_COUNT,
-    UI_ABI_MAX_MESSAGE_BYTES, UI_ABI_MESSAGE_ALIGN, UiAbiMessageHeader, UiMessage, UiMessageRootKind, UiMessageWriter,
+    UI_ABI_MAX_MESSAGE_BYTES, UI_ABI_MESSAGE_ALIGN, UIAbiMessageHeader, UIMessage, UIMessageRootKind, UIMessageWriter,
 };
 pub use navigation::{
-    SELECTION_MODE_ATTRIBUTE, UiFocusDirection, UiPopupAlignment, UiPopupPlacement, UiPopupReason, UiPopupSide,
-    UiScrollAlignment, UiSelectionMode,
+    SELECTION_MODE_ATTRIBUTE, UIFocusDirection, UIPopupAlignment, UIPopupPlacement, UIPopupReason, UIPopupSide,
+    UIScrollAlignment, UISelectionMode,
 };
 pub use option::{
-    UiOptionActionReadError, UiOptionCollectionKey, UiOptionCommandError, UiOptionElementId, UiOptionElementRect,
-    UiOptionI64, UiOptionLengthPercentage, UiOptionValue,
+    UIOptionActionReadError, UIOptionCollectionKey, UIOptionCommandError, UIOptionElementId, UIOptionElementRect,
+    UIOptionI64, UIOptionLengthPercentage, UIOptionValue,
 };
-pub use property::{STATE_PROPERTIES, UiPropertyAccess, UiStateProperty};
-pub use snapshot::{UiElementSnapshot, UiPresentationSnapshot};
+pub use property::{STATE_PROPERTIES, UIPropertyAccess, UIStateProperty};
+pub use snapshot::{UIElementSnapshot, UIPresentationSnapshot};
 pub use style::{
-    UiAngle, UiBackgroundRepeatStyle, UiBlendMode, UiClipCircle, UiClipEllipse, UiClipInset, UiClipPath,
-    UiClipPathData, UiClipPathKind, UiClipPolygon, UiCornerRadii, UiDropShadow, UiDuration, UiEase, UiEdgeSizes,
-    UiFillRule, UiFilterItem, UiFilterItemData, UiFilterItemKind, UiFilterList, UiGradient, UiGradientConic,
-    UiGradientGeometry, UiGradientGeometryData, UiGradientKind, UiGradientRadial, UiGradientStop, UiImageSampler,
-    UiLengthPercentage, UiLengthPercentageUnit, UiObjectFit, UiPosition2, UiPropertyValue, UiPropertyValueData,
-    UiPropertyValueKind, UiRadialGradientShape, UiRange, UiShadow, UiTrack, UiTrackKind, UiTrackRepeat,
-    UiTrackRepeatData, UiTrackRepeatKind, UiTransformList, UiTransformMatrix3d, UiTransformOp, UiTransformOpData,
-    UiTransformOpKind, UiTransformRotation3d, UiTransformScale, UiTransformScale3d,
+    UIAngle, UIBackgroundRepeatStyle, UIBlendMode, UIClipCircle, UIClipEllipse, UIClipInset, UIClipPath,
+    UIClipPathData, UIClipPathKind, UIClipPolygon, UICornerRadii, UIDropShadow, UIDuration, UIEase, UIEdgeSizes,
+    UIFillRule, UIFilterItem, UIFilterItemData, UIFilterItemKind, UIFilterList, UIGradient, UIGradientConic,
+    UIGradientGeometry, UIGradientGeometryData, UIGradientKind, UIGradientRadial, UIGradientStop, UIImageSampler,
+    UILengthPercentage, UILengthPercentageUnit, UIObjectFit, UIPosition2, UIPropertyValue, UIPropertyValueData,
+    UIPropertyValueKind, UIRadialGradientShape, UIRange, UIShadow, UITrack, UITrackKind, UITrackRepeat,
+    UITrackRepeatData, UITrackRepeatKind, UITransformList, UITransformMatrix3d, UITransformOp, UITransformOpData,
+    UITransformOpKind, UITransformRotation3d, UITransformScale, UITransformScale3d,
 };
-pub use value::{UiCollectionKey, UiCollectionKeyKind, UiValue, UiValueData, UiValueKind};
+pub use value::{UICollectionKey, UICollectionKeyKind, UIValue, UIValueData, UIValueKind};

@@ -30,7 +30,7 @@ use style_facts::ui_document_style_fact_rows;
 use style_rows::{ui_document_style_property_rows, ui_document_style_sources};
 
 #[derive(Debug)]
-pub struct UiDocumentRows {
+pub struct UIDocumentRows {
     pub selected_asset_id: String,
     pub selected_asset_name: String,
     pub selected_asset_path: String,
@@ -41,8 +41,8 @@ pub struct UiDocumentRows {
 }
 
 #[derive(Debug)]
-pub(super) struct UiDocumentStyleSource {
-    kind: crate::ui_document::UiStyleSourceKind,
+pub(super) struct UIDocumentStyleSource {
+    kind: crate::ui_document::UIStyleSourceKind,
     key: String,
     css: String,
 }
@@ -52,7 +52,7 @@ pub fn ui_document_inspector_rows(
     requested_asset_id: &str,
     requested_element_id: &str,
     collapsed: bool,
-) -> Option<UiDocumentRows> {
+) -> Option<UIDocumentRows> {
     let asset = ui_document_target_asset(snapshot)?;
     let mut rows = vec![ui_document_header_row(asset, collapsed)];
     let mut selected_element_id = String::new();
@@ -120,7 +120,7 @@ pub fn ui_document_inspector_rows(
         rows.extend(ui_document_stylesheet_rows(snapshot, asset));
     }
 
-    Some(UiDocumentRows {
+    Some(UIDocumentRows {
         selected_asset_id: asset.id.clone(),
         selected_asset_name: asset.name.clone(),
         selected_asset_path: asset.path.clone(),

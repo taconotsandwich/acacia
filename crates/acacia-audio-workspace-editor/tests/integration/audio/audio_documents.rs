@@ -266,7 +266,7 @@ impl Documents {
     pub(super) fn canvas(&self, id: &str) -> Option<acacia_core::Entity> {
         self.app
             .world
-            .resource::<UiDocumentStore>()
+            .resource::<UIDocumentStore>()
             .iter()
             .find(|(canvas, document)| **canvas != self.root && document.element_handle(id).is_some())
             .map(|(canvas, _)| *canvas)
@@ -281,7 +281,7 @@ impl Documents {
         let Some(canvas) = self.canvas(id) else {
             return String::new();
         };
-        let store = self.app.world.resource::<UiDocumentStore>();
+        let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(canvas).unwrap();
         acacia_ui_mount::presentation_text(document, document.element_handle(id).unwrap()).unwrap_or_default()
     }
@@ -340,10 +340,10 @@ impl Documents {
         self.settle(&what, |editor| editor.has(id));
         let canvas = self.canvas(id).unwrap();
         let source = {
-            let store = self.app.world.resource::<UiDocumentStore>();
+            let store = self.app.world.resource::<UIDocumentStore>();
             let document = store.get(canvas).unwrap();
             let element = document.element_handle(id).unwrap();
-            acacia_ui_mount::UiActionSource::new(document, document.resolve(element).unwrap())
+            acacia_ui_mount::UIActionSource::new(document, document.resolve(element).unwrap())
         };
         type_field(&mut self.app, canvas, &source, value);
     }
@@ -351,13 +351,13 @@ impl Documents {
     /// The middle of the element `id`, which must have a size to press.
     pub(super) fn center(&self, id: &str) -> [f32; 2] {
         let canvas = self.canvas(id).unwrap();
-        let store = self.app.world.resource::<UiDocumentStore>();
+        let store = self.app.world.resource::<UIDocumentStore>();
         let element = store.get(canvas).unwrap().element_handle(id).unwrap();
         self.center_of(canvas, element, id)
     }
 
-    fn center_of(&self, canvas: acacia_core::Entity, element: acacia_ui_api::UiElementId, what: &str) -> [f32; 2] {
-        let store = self.app.world.resource::<UiDocumentStore>();
+    fn center_of(&self, canvas: acacia_core::Entity, element: acacia_ui_api::UIElementId, what: &str) -> [f32; 2] {
+        let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(canvas).unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(&self.app.world, document, element).unwrap();
         assert!(
@@ -374,7 +374,7 @@ impl Documents {
         self.settle(&what, |editor| editor.has(id));
         let canvas = self.canvas(id).unwrap();
         let element = {
-            let store = self.app.world.resource::<UiDocumentStore>();
+            let store = self.app.world.resource::<UIDocumentStore>();
             store.get(canvas).unwrap().element_handle(id).unwrap()
         };
         self.press(canvas, element, id);
@@ -382,17 +382,17 @@ impl Documents {
 
     /// Scroll the element into view, clear of the scrollbars along the edges
     /// of the page it is on, and let the layout settle.
-    fn reveal(&mut self, canvas: acacia_core::Entity, element: acacia_ui_api::UiElementId) {
+    fn reveal(&mut self, canvas: acacia_core::Entity, element: acacia_ui_api::UIElementId) {
         {
-            let store = self.app.world.resource_mut::<UiDocumentStore>();
+            let store = self.app.world.resource_mut::<UIDocumentStore>();
             let document = store.get_mut(canvas).unwrap();
             acacia_ui_mount::try_presentation_scroll_into_view(
                 document,
                 None,
                 canvas,
                 element,
-                acacia_ui_api::UiScrollAlignment::Center,
-                acacia_ui_api::UiScrollAlignment::Nearest,
+                acacia_ui_api::UIScrollAlignment::Center,
+                acacia_ui_api::UIScrollAlignment::Nearest,
             )
             .unwrap();
         }
@@ -404,14 +404,14 @@ impl Documents {
     pub(super) fn revealed_center(&mut self, id: &str) -> [f32; 2] {
         let canvas = self.canvas(id).unwrap();
         let element = {
-            let store = self.app.world.resource::<UiDocumentStore>();
+            let store = self.app.world.resource::<UIDocumentStore>();
             store.get(canvas).unwrap().element_handle(id).unwrap()
         };
         self.reveal(canvas, element);
         self.center_of(canvas, element, id)
     }
 
-    fn press(&mut self, canvas: acacia_core::Entity, element: acacia_ui_api::UiElementId, what: &str) {
+    fn press(&mut self, canvas: acacia_core::Entity, element: acacia_ui_api::UIElementId, what: &str) {
         self.reveal(canvas, element);
         let center = self.center_of(canvas, element, what);
         pointer_frame(&mut self.app, center, true);
@@ -450,12 +450,12 @@ impl Documents {
         let Some(canvas) = self.canvas(PANEL_PICKER) else {
             return Vec::new();
         };
-        let store = self.app.world.resource::<UiDocumentStore>();
+        let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(canvas).unwrap();
         let picker = document.element_handle(PANEL_PICKER).unwrap();
         (0..)
             .map_while(|key| {
-                let key = acacia_ui_mount::UiSelectionKey::Integer(key);
+                let key = acacia_ui_mount::UISelectionKey::Integer(key);
                 document.collection_item_handle(picker, &key, PANEL_OPTION)
             })
             .map(|option| acacia_ui_mount::presentation_text(document, option).unwrap_or_default())
@@ -465,7 +465,7 @@ impl Documents {
     /// Where in its list the document's panel picker marks the current panel.
     pub(super) fn marked_panel(&self) -> Option<usize> {
         let canvas = self.canvas(PANEL_PICKER)?;
-        let store = self.app.world.resource::<UiDocumentStore>();
+        let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(canvas).unwrap();
         let picker = document.element_handle(PANEL_PICKER)?;
         let marked = acacia_ui_mount::presentation_selected_index(document, picker).unwrap()?;
@@ -487,10 +487,10 @@ impl Documents {
         self.click(PANEL_PICKER);
         let canvas = self.canvas(PANEL_PICKER).unwrap();
         let option = {
-            let store = self.app.world.resource::<UiDocumentStore>();
+            let store = self.app.world.resource::<UIDocumentStore>();
             let document = store.get(canvas).unwrap();
             let picker = document.element_handle(PANEL_PICKER).unwrap();
-            let key = acacia_ui_mount::UiSelectionKey::Integer(at.unwrap() as i64);
+            let key = acacia_ui_mount::UISelectionKey::Integer(at.unwrap() as i64);
             document.collection_item_handle(picker, &key, PANEL_OPTION).unwrap()
         };
         self.press(canvas, option, title);

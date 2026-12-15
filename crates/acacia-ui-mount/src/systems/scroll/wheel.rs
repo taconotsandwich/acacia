@@ -44,7 +44,7 @@ use std::collections::BTreeMap;
 use acacia_core::Entity;
 use acacia_window::WindowWheelPhase;
 
-use crate::mounted::{MountedUiInstance, UiDocumentStore};
+use crate::mounted::{MountedUIInstance, UIDocumentStore};
 
 use super::{AXES, ScrollArea, area, behavior, scroll_to};
 
@@ -267,16 +267,16 @@ struct Report {
 /// reached at `now`, and report the pixels each moved by. A motion ends once
 /// it has run its course, once its box can go no further, or once something
 /// else has moved its box.
-pub fn tick(state: &mut MountedUiInstance, now: f64) -> Vec<(u32, [f32; 2])> {
+pub fn tick(state: &mut MountedUIInstance, now: f64) -> Vec<(u32, [f32; 2])> {
     tick_matching(state, now, false)
 }
 
 /// Step active CSS `scroll-behavior: smooth` animations during `ui_motion_frame_system`.
-pub(crate) fn tick_smooth(state: &mut MountedUiInstance, now: f64) -> Vec<(u32, [f32; 2])> {
+pub(crate) fn tick_smooth(state: &mut MountedUIInstance, now: f64) -> Vec<(u32, [f32; 2])> {
     tick_matching(state, now, true)
 }
 
-fn tick_matching(state: &mut MountedUiInstance, now: f64, only_smooth: bool) -> Vec<(u32, [f32; 2])> {
+fn tick_matching(state: &mut MountedUIInstance, now: f64, only_smooth: bool) -> Vec<(u32, [f32; 2])> {
     let mut moved = Vec::new();
     let running: Vec<(u32, Motion)> = state
         .wheel_boxes
@@ -300,14 +300,14 @@ fn tick_matching(state: &mut MountedUiInstance, now: f64, only_smooth: bool) -> 
 }
 
 /// Mark `node` as needing scroll-snap settlement once any active drag/pan ends.
-pub(crate) fn mark_needs_snap(state: &mut MountedUiInstance, node: u32) {
+pub(crate) fn mark_needs_snap(state: &mut MountedUIInstance, node: u32) {
     if super::snap::snap_axes(state.view().style(node)).is_some() {
         state.wheel_boxes.entry(node).or_default().needs_snap = true;
     }
 }
 
 /// Start a CSS `scroll-behavior: smooth` animation on `node` from `from` to `wanted`.
-pub(crate) fn start_smooth(state: &mut MountedUiInstance, node: u32, from: [f32; 2], wanted: [f32; 2]) {
+pub(crate) fn start_smooth(state: &mut MountedUIInstance, node: u32, from: [f32; 2], wanted: [f32; 2]) {
     let curves = AXES.map(|axis| {
         let distance = wanted[axis] - from[axis];
         (distance.abs() > 0.01).then_some(AxisMotion::smooth(distance))
@@ -322,7 +322,7 @@ pub(crate) fn start_smooth(state: &mut MountedUiInstance, node: u32, from: [f32;
 }
 
 /// Snap any box whose drag/pan/trackpad gesture has ended and is no longer held.
-pub(crate) fn snap_idle(state: &mut MountedUiInstance) -> Vec<(u32, [f32; 2])> {
+pub(crate) fn snap_idle(state: &mut MountedUIInstance) -> Vec<(u32, [f32; 2])> {
     let grabbed = state.scrollbar_grab.map(|grab| grab.node);
     let pending: Vec<u32> = state
         .wheel_boxes
@@ -361,7 +361,7 @@ pub(crate) fn snap_idle(state: &mut MountedUiInstance) -> Vec<(u32, [f32; 2])> {
 /// Put `node` where `motion` has reached at `now`, and say whether the motion
 /// goes on.
 fn advance(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     node: u32,
     motion: &mut Motion,
     now: f64,
@@ -390,7 +390,7 @@ fn advance(
 }
 
 /// Whether a box on `state` is still gliding or flung at `now`.
-pub fn moving(state: &MountedUiInstance, now: f64) -> bool {
+pub fn moving(state: &MountedUIInstance, now: f64) -> bool {
     state
         .wheel_boxes
         .values()
@@ -399,7 +399,7 @@ pub fn moving(state: &MountedUiInstance, now: f64) -> bool {
 
 /// Stop every box holding `from` where its glide or fling has got to, the way
 /// a press stops Slint's Flickable.
-pub fn stop(state: &mut MountedUiInstance, from: u32) {
+pub fn stop(state: &mut MountedUIInstance, from: u32) {
     for node in boxes(state, from) {
         if let Some(held) = state.wheel_boxes.get_mut(&node) {
             held.motion = None;
@@ -419,7 +419,7 @@ pub fn stop(state: &mut MountedUiInstance, from: u32) {
 /// turning it across; a bar reads `turn` as it came. `now` is the frame's time
 /// in seconds.
 pub fn turn(
-    store: &mut UiDocumentStore,
+    store: &mut UIDocumentStore,
     reach: &[Reach],
     bar: Option<usize>,
     turn: WheelTurn,
@@ -497,7 +497,7 @@ pub fn turn(
 }
 
 /// The boxes that scroll from `from` outwards, `from` itself included.
-fn boxes(state: &MountedUiInstance, from: u32) -> Vec<u32> {
+fn boxes(state: &MountedUIInstance, from: u32) -> Vec<u32> {
     let view = state.view();
     let mut path = Vec::new();
     let mut current = Some(from);
@@ -513,7 +513,7 @@ fn boxes(state: &MountedUiInstance, from: u32) -> Vec<u32> {
 
 /// Whether `node` keeps `report` from the boxes inside it, as Slint's
 /// Flickable filters a wheel event on its way down.
-fn intercepts(state: &mut MountedUiInstance, node: u32, report: Report) -> bool {
+fn intercepts(state: &mut MountedUIInstance, node: u32, report: Report) -> bool {
     let Some(area) = area(state.scroll_view(), node) else {
         return false;
     };
@@ -537,7 +537,7 @@ fn intercepts(state: &mut MountedUiInstance, node: u32, report: Report) -> bool 
 /// Offer `report` to `node`, and say whether it took it. A box that takes the
 /// report a gesture `opens` with holds that gesture.
 fn take(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     node: u32,
     report: Report,
     opens: bool,
@@ -562,7 +562,7 @@ fn take(
 /// What Slint's Flickable does with one wheel event, with the hold refreshed
 /// only by a movement.
 fn offer(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     node: u32,
     area: &ScrollArea,
     held: &mut WheelBox,
@@ -676,7 +676,7 @@ fn offer(
 /// Fling the box from `from` at the speed the gesture last moved, if it was
 /// still moving when the fingers lifted, snapping the projected landing spot
 /// when `scroll-snap-type` is active.
-fn fling(state: &MountedUiInstance, node: u32, area: &ScrollArea, held: &mut WheelBox, from: [f32; 2], now: f64) {
+fn fling(state: &MountedUIInstance, node: u32, area: &ScrollArea, held: &mut WheelBox, from: [f32; 2], now: f64) {
     let Some(&(last, _)) = held.recent.last() else {
         return;
     };
@@ -720,7 +720,7 @@ fn allowed(area: &ScrollArea, delta: [f32; 2]) -> bool {
 }
 
 /// Move `node` along `axis` by what a wheel over its bar reported, at once.
-fn jump(state: &mut MountedUiInstance, node: u32, axis: usize, travel: f32, moved: &mut Vec<(u32, [f32; 2])>) {
+fn jump(state: &mut MountedUIInstance, node: u32, axis: usize, travel: f32, moved: &mut Vec<(u32, [f32; 2])>) {
     let Some(area) = area(state.scroll_view(), node) else {
         return;
     };
@@ -740,7 +740,7 @@ fn jump(state: &mut MountedUiInstance, node: u32, axis: usize, travel: f32, move
     put(state, node, snapped, moved);
 }
 
-fn put(state: &mut MountedUiInstance, node: u32, wanted: [f32; 2], moved: &mut Vec<(u32, [f32; 2])>) {
+fn put(state: &mut MountedUIInstance, node: u32, wanted: [f32; 2], moved: &mut Vec<(u32, [f32; 2])>) {
     if let Some(took) = scroll_to(state, node, wanted) {
         moved.push((node, took));
     }

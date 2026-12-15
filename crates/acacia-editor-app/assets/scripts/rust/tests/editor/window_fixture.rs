@@ -8,7 +8,7 @@ use acacia_editor_host::managed_editor::{
     presentation::EditorDeclarationSnapshot,
 };
 use acacia_editor_ui::{authoring::EditorAuthoring, dock::EditorDock};
-use acacia_ui_api::UiElementId;
+use acacia_ui_api::UIElementId;
 
 #[derive(Clone, Copy)]
 pub(super) enum Backend {
@@ -43,16 +43,16 @@ impl WindowEditor {
     }
 
     /// Read the window's document back.
-    pub fn read<R>(&self, read: impl FnOnce(&acacia_ui_mount::MountedUiInstance) -> R) -> R {
-        let store = self.app.world.resource::<UiDocumentStore>();
+    pub fn read<R>(&self, read: impl FnOnce(&acacia_ui_mount::MountedUIInstance) -> R) -> R {
+        let store = self.app.world.resource::<UIDocumentStore>();
         read(store.get(self.canvas).unwrap())
     }
 
-    pub fn element(&self, id: &str) -> UiElementId {
+    pub fn element(&self, id: &str) -> UIElementId {
         self.read(|document| document.element_handle(id).unwrap())
     }
 
-    pub fn rect(&self, id: &str) -> acacia_ui_api::UiElementRect {
+    pub fn rect(&self, id: &str) -> acacia_ui_api::UIElementRect {
         let element = self.element(id);
         self.read(|document| acacia_ui_mount::presentation_element_rect(&self.app.world, document, element))
             .unwrap()
@@ -148,7 +148,7 @@ pub(super) fn open_plugin_window(backend: Backend, plugin: &WindowPlugin<'_>, la
     assert_eq!(view.error, None);
     let canvas = app
         .world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .iter()
         .find(|(canvas, document)| **canvas != entity && document.element_handle(landmark).is_some())
         .map(|(canvas, _)| *canvas)

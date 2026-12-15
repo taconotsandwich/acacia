@@ -1,7 +1,7 @@
-use super::{SCHEMA, UiSnapshotError, address, invalid, model::*};
-use crate::{MountedUiInstance, UiFocusModality, UiPopupAnchor};
+use super::{SCHEMA, UISnapshotError, address, invalid, model::*};
+use crate::{MountedUIInstance, UIFocusModality, UIPopupAnchor};
 
-pub fn capture(state: &MountedUiInstance) -> Result<Snapshot, UiSnapshotError> {
+pub fn capture(state: &MountedUIInstance) -> Result<Snapshot, UISnapshotError> {
     let mut collections = Vec::new();
     let mut projections = Vec::new();
     for (index, view) in state.collection_views.iter().enumerate() {
@@ -62,8 +62,8 @@ pub fn capture(state: &MountedUiInstance) -> Result<Snapshot, UiSnapshotError> {
             Ok(Popup {
                 node: address::require(state, popup.node)?,
                 anchor: match popup.anchor {
-                    UiPopupAnchor::Element(node) => Anchor::Element(address::require(state, node)?),
-                    UiPopupAnchor::Point(point) => Anchor::Point(point),
+                    UIPopupAnchor::Element(node) => Anchor::Element(address::require(state, node)?),
+                    UIPopupAnchor::Point(point) => Anchor::Point(point),
                 },
                 side: popup.placement.side as u32,
                 alignment: popup.placement.alignment as u32,
@@ -75,7 +75,7 @@ pub fn capture(state: &MountedUiInstance) -> Result<Snapshot, UiSnapshotError> {
                 owner: popup.owner.map(|node| address::require(state, node)).transpose()?,
             })
         })
-        .collect::<Result<Vec<_>, UiSnapshotError>>()?;
+        .collect::<Result<Vec<_>, UISnapshotError>>()?;
     let fields = state
         .text_fields
         .iter()
@@ -91,7 +91,7 @@ pub fn capture(state: &MountedUiInstance) -> Result<Snapshot, UiSnapshotError> {
                     .map(|composition| (composition.preedit.clone(), composition.selection)),
             })
         })
-        .collect::<Result<_, UiSnapshotError>>()?;
+        .collect::<Result<_, UISnapshotError>>()?;
     let focus_scopes = state
         .focus_scopes
         .iter()
@@ -101,12 +101,12 @@ pub fn capture(state: &MountedUiInstance) -> Result<Snapshot, UiSnapshotError> {
                 frame.restore.map(|node| address::require(state, node)).transpose()?,
             ))
         })
-        .collect::<Result<_, UiSnapshotError>>()?;
+        .collect::<Result<_, UISnapshotError>>()?;
     let opacity = state
         .compositor_opacity
         .iter()
         .map(|(node, value)| Ok((address::require(state, *node)?, *value)))
-        .collect::<Result<_, UiSnapshotError>>()?;
+        .collect::<Result<_, UISnapshotError>>()?;
     Ok(Snapshot {
         schema: SCHEMA,
         document: state.document.bytes().to_vec(),
@@ -134,9 +134,9 @@ pub fn capture(state: &MountedUiInstance) -> Result<Snapshot, UiSnapshotError> {
             .transpose()?,
         focus_visible: state.focus_visible,
         focus_modality: match state.focus_modality {
-            UiFocusModality::Pointer => FocusModality::Pointer,
-            UiFocusModality::Keyboard => FocusModality::Keyboard,
-            UiFocusModality::Programmatic => FocusModality::Programmatic,
+            UIFocusModality::Pointer => FocusModality::Pointer,
+            UIFocusModality::Keyboard => FocusModality::Keyboard,
+            UIFocusModality::Programmatic => FocusModality::Programmatic,
         },
     })
 }

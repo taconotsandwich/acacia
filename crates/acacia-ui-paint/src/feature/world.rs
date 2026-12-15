@@ -8,15 +8,15 @@ use super::*;
 
 /// Prepared world-space UI layer passes and draw entries for one view.
 #[derive(Clone)]
-pub struct PreparedWorldUi {
-    pub plans: Arc<Vec<UiLayerPlan>>,
-    pub entries: Vec<UiCanvasDrawEntry>,
+pub struct PreparedWorldUI {
+    pub plans: Arc<Vec<UILayerPlan>>,
+    pub entries: Vec<UICanvasDrawEntry>,
 }
 
-impl PreparedWorldUi {
+impl PreparedWorldUI {
     /// Declare reads of every prepared root layer surface on `builder` and
     /// return the graph handles needed to composite them during execution.
-    pub fn declare_reads(&self, builder: &mut acacia_render::builder::PassBuilder<'_>) -> UiLayerHandles {
+    pub fn declare_reads(&self, builder: &mut acacia_render::builder::PassBuilder<'_>) -> UILayerHandles {
         let mut handles = HashMap::new();
         for entry in &self.entries {
             let canvas = entry.id();
@@ -25,11 +25,11 @@ impl PreparedWorldUi {
                 "world",
                 self.plans
                     .iter()
-                    .filter(|plan| plan.parent == UiLayerId::ROOT && plan.canvas == canvas),
+                    .filter(|plan| plan.parent == UILayerId::ROOT && plan.canvas == canvas),
             );
             handles.extend(entry_handles.into_iter());
         }
-        UiLayerHandles::from_map(handles)
+        UILayerHandles::from_map(handles)
     }
 }
 
@@ -40,13 +40,13 @@ pub fn prepare_world_ui_passes(
     world: &World,
     target: &str,
     format: acacia_rhi::TextureFormat,
-) -> Option<PreparedWorldUi> {
+) -> Option<PreparedWorldUI> {
     let plans = Arc::new(ui_frame_layer_plans(world));
     let culling_mask = world
         .get_resource::<CurrentRenderCamera>()
         .map_or(u32::MAX, |camera| camera.culling_mask);
     let entries = world
-        .get_resource::<UiWorldSpaceDrawList>()
+        .get_resource::<UIWorldSpaceDrawList>()
         .map(|list| {
             list.entries
                 .iter()
@@ -63,7 +63,7 @@ pub fn prepare_world_ui_passes(
     if entries.is_empty() {
         return None;
     }
-    let draw_list = world.get_resource::<UiDrawList>()?;
+    let draw_list = world.get_resource::<UIDrawList>()?;
     for entry in &entries {
         let canvas = entry.id();
         let entry_plans = Arc::new(
@@ -75,7 +75,7 @@ pub fn prepare_world_ui_passes(
         );
         add_ui_layer_passes("world", target, format, graph, &entry_plans, &draw_list.layers, entry);
     }
-    Some(PreparedWorldUi { plans, entries })
+    Some(PreparedWorldUI { plans, entries })
 }
 
 /// Record one world-space UI canvas or `TextRenderer` entry onto an active
@@ -85,23 +85,23 @@ pub fn draw_world_ui_entry(
     pass: &mut acacia_gpu::api::RenderPass<'_>,
     world: &World,
     res: &acacia_render::context::RenderResources<'_>,
-    plans: &[UiLayerPlan],
-    entry: &UiCanvasDrawEntry,
-    layer_handles: &UiLayerHandles,
+    plans: &[UILayerPlan],
+    entry: &UICanvasDrawEntry,
+    layer_handles: &UILayerHandles,
     format: acacia_rhi::TextureFormat,
     viewport: CameraViewportPixels,
     depth_attachment: bool,
 ) {
-    let Some(pipelines) = world.get_resource::<UiPipelines>() else {
+    let Some(pipelines) = world.get_resource::<UIPipelines>() else {
         return;
     };
     let Some(pipeline_res) = pipelines.for_format(format) else {
         return;
     };
-    let Some(draw_list) = world.get_resource::<UiDrawList>() else {
+    let Some(draw_list) = world.get_resource::<UIDrawList>() else {
         return;
     };
-    let Some(gpu_buffers) = world.get_resource::<UiGpuBuffers>() else {
+    let Some(gpu_buffers) = world.get_resource::<UIGpuBuffers>() else {
         return;
     };
     if !entry_targets_render_window(entry, current_render_window(world)) {
@@ -140,13 +140,13 @@ pub fn draw_world_ui_entry(
     let depth_test = entry.depth_test && depth_attachment;
     for step in ui_canvas_steps(&draw_list.layers, plans, start..end, entry.id()) {
         match step {
-            UiLayerStep::Composite(layer) => {
+            UILayerStep::Composite(layer) => {
                 pass.set_scissor_rect(viewport.x, viewport.y, viewport.width, viewport.height);
                 composite_ui_layer(
                     pass,
                     res,
                     layer,
-                    UiLayerCompositeInput {
+                    UILayerCompositeInput {
                         pipeline_res,
                         gpu_buffers: &gpu_buffers,
                         clips: &draw_list.clips,
@@ -160,10 +160,10 @@ pub fn draw_world_ui_entry(
                     },
                 );
             }
-            UiLayerStep::Batches(range) => render_ui_batches(
+            UILayerStep::Batches(range) => render_ui_batches(
                 pass,
                 &draw_list.batches[range],
-                UiBatchRenderInput {
+                UIBatchRenderInput {
                     clips: &draw_list.clips,
                     pipeline_res,
                     gpu_buffers: &gpu_buffers,
@@ -190,12 +190,12 @@ pub fn draw_world_ui_entry(
 
 /// World UI and text share a layer after scene geometry. A pure 2D target
 /// carries no scene depth; a 3D target may test against its depth attachment.
-pub struct UiWorldSpaceFeature {
+pub struct UIWorldSpaceFeature {
     target: &'static str,
     depth_attachment: bool,
 }
 
-impl UiWorldSpaceFeature {
+impl UIWorldSpaceFeature {
     pub fn new(target: &'static str, depth_attachment: bool) -> Self {
         Self {
             target,
@@ -204,13 +204,13 @@ impl UiWorldSpaceFeature {
     }
 }
 
-impl Default for UiWorldSpaceFeature {
+impl Default for UIWorldSpaceFeature {
     fn default() -> Self {
         Self::new("ldr", true)
     }
 }
 
-impl RenderFeature for UiWorldSpaceFeature {
+impl RenderFeature for UIWorldSpaceFeature {
     fn id(&self) -> &'static str {
         "acacia::ui_world_space"
     }
@@ -256,7 +256,7 @@ impl RenderFeature for UiWorldSpaceFeature {
                     "world",
                     plans
                         .iter()
-                        .filter(|plan| plan.parent == UiLayerId::ROOT && plan.canvas == canvas),
+                        .filter(|plan| plan.parent == UILayerId::ROOT && plan.canvas == canvas),
                 );
                 b.read(target);
                 if depth_attachment {

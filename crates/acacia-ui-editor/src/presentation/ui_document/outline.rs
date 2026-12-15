@@ -23,7 +23,7 @@ pub fn ui_document_target_asset(snapshot: &EditorPanelSnapshot) -> Option<&Asset
                 .find(|node| node.id == snapshot.inspector_target_id)?;
             let document_id = node
                 .components
-                .get("UiCanvas")
+                .get("UICanvas")
                 .and_then(acacia_binary::Value::as_table)
                 .and_then(|table| table.get("Document"))
                 .and_then(acacia_binary::Value::as_str)
@@ -41,11 +41,11 @@ pub fn ui_document_target_asset(snapshot: &EditorPanelSnapshot) -> Option<&Asset
 /// identity can be selected: every edit names the element by that id, so an
 /// element without one is shown in the outline but cannot be the target.
 pub(super) fn selected_ui_element<'a>(
-    outline: &'a [crate::ui_document::UiDocumentOutlineRow],
+    outline: &'a [crate::ui_document::UIDocumentOutlineRow],
     asset_id: &str,
     requested_asset_id: &str,
     requested_element_id: &str,
-) -> Option<&'a crate::ui_document::UiDocumentOutlineRow> {
+) -> Option<&'a crate::ui_document::UIDocumentOutlineRow> {
     let mut identified = outline.iter().filter(|row| !row.id.is_empty());
     if requested_asset_id == asset_id
         && let Some(row) = identified.clone().find(|row| row.id == requested_element_id)
@@ -67,7 +67,7 @@ pub(super) fn ui_document_header_row(asset: &AssetEntry, collapsed: bool) -> Ins
 
 pub(super) fn ui_document_element_row(
     asset: &AssetEntry,
-    outline: &crate::ui_document::UiDocumentOutlineRow,
+    outline: &crate::ui_document::UIDocumentOutlineRow,
     selected_element_id: &str,
 ) -> InspectorRow {
     let mut row = blank_inspector_row("ui-element");
@@ -87,7 +87,7 @@ pub(super) fn ui_document_element_row(
 
 pub(super) fn ui_document_element_detail_rows(
     asset: &AssetEntry,
-    selected: &crate::ui_document::UiDocumentOutlineRow,
+    selected: &crate::ui_document::UIDocumentOutlineRow,
 ) -> Vec<InspectorRow> {
     vec![
         ui_document_detail_row(asset, selected, "Tag", "tag", selected.tag.as_str(), false),
@@ -106,7 +106,7 @@ pub(super) fn ui_document_element_detail_rows(
 
 pub(super) fn ui_document_detail_row(
     asset: &AssetEntry,
-    selected: &crate::ui_document::UiDocumentOutlineRow,
+    selected: &crate::ui_document::UIDocumentOutlineRow,
     name: &str,
     field: &str,
     value: &str,

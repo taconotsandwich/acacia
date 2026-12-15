@@ -1,6 +1,6 @@
 use super::*;
 use acacia_ui_api as api;
-use acacia_ui_script::{UiPresentationForwarder, UiPresentationProxy};
+use acacia_ui_script::{UIPresentationForwarder, UIPresentationProxy};
 
 #[test]
 fn an_ordinary_session_frame_presents_before_the_fixture_lays_out() {
@@ -14,7 +14,7 @@ fn an_ordinary_session_frame_presents_before_the_fixture_lays_out() {
     let canvas = app.world.spawn();
     app.world.add_component(
         canvas,
-        UiCanvas {
+        UICanvas {
             document,
             mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
             scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
@@ -33,36 +33,36 @@ fn an_ordinary_session_frame_presents_before_the_fixture_lays_out() {
             clock: None,
         },
     );
-    app.world.resource_mut::<UiPresentationForwarder>().present(canvas);
+    app.world.resource_mut::<UIPresentationForwarder>().present(canvas);
     run_until_idle(&mut app);
     let status = app
         .world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(canvas)
         .unwrap()
         .element_handle("note")
         .unwrap();
     handle
         .with_services(move |_| {
-            let mut writer = api::UiMessageWriter::new(api::UiMessageRootKind::PresentationCommands);
+            let mut writer = api::UIMessageWriter::new(api::UIMessageRootKind::PresentationCommands);
             let text = writer.push_str("ordinary session delivery").unwrap();
             let commands = writer
-                .push_list(&[api::UiPresentationCommand::new(
-                    api::UiPresentationCommandData::WriteControlProperty(api::UiCommandTargetValue {
-                        command: api::UiCommandId::new(1),
+                .push_list(&[api::UIPresentationCommand::new(
+                    api::UIPresentationCommandData::WriteControlProperty(api::UICommandTargetValue {
+                        command: api::UICommandId::new(1),
                         element: status,
-                        property: api::UiPropertyId::TEXT,
-                        value: api::UiPropertyValue::new(api::UiPropertyValueData::String(text)),
+                        property: api::UIPropertyId::TEXT,
+                        value: api::UIPropertyValue::new(api::UIPropertyValueData::String(text)),
                     }),
                 )])
                 .unwrap();
             let batch = writer
-                .finish(&api::UiPresentationCommands {
+                .finish(&api::UIPresentationCommands {
                     producing_frame: 0,
                     commands,
                 })
                 .unwrap();
-            UiPresentationProxy::bound().unwrap().execute(&batch).unwrap();
+            UIPresentationProxy::bound().unwrap().execute(&batch).unwrap();
         })
         .unwrap();
     // Run one session tick, then park until the test ends. The barrier runs
@@ -71,7 +71,7 @@ fn an_ordinary_session_frame_presents_before_the_fixture_lays_out() {
     handle.with_services(|_| ()).unwrap();
     host_frame(&mut app);
     assert_eq!(
-        acacia_ui_mount::presentation_text(app.world.resource::<UiDocumentStore>().get(canvas).unwrap(), status,)
+        acacia_ui_mount::presentation_text(app.world.resource::<UIDocumentStore>().get(canvas).unwrap(), status,)
             .as_deref(),
         Ok("ordinary session delivery")
     );

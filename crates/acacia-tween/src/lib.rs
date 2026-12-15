@@ -134,8 +134,8 @@ impl TweenPlugin {
         acacia_events::EngineEventQueue::ensure_mut(world)
             .reserve_records(capacity.saturating_mul(2).saturating_add(pending_budget));
         #[cfg(feature = "ui")]
-        if world.get_resource::<acacia_ui_api::motion::UiMotionPort>().is_none() {
-            world.insert_resource(acacia_ui_api::motion::UiMotionPort::new(
+        if world.get_resource::<acacia_ui_api::motion::UIMotionPort>().is_none() {
+            world.insert_resource(acacia_ui_api::motion::UIMotionPort::new(
                 &runtime::ui_tracks::UI_MOTION_HOST,
             ));
         }

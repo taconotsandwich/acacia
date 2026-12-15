@@ -4,7 +4,7 @@
 //! that it came to rest, when nothing moves or holds it any more.
 
 use super::*;
-use acacia_ui_mount::UiActionQueueExt;
+use acacia_ui_mount::UIActionQueueExt;
 use acacia_ui_mount::test_support::systems::scroll_rest::tall;
 use acacia_window::{WindowInputFrames, WindowWheel, WindowWheelPhase, WindowWheelUnit};
 
@@ -79,7 +79,7 @@ fn rests(world: &World) -> Vec<u32> {
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()
         .iter()
-        .filter(|record| record.event.what() == (UiEventId::Scroll, UiEventPhase::End))
+        .filter(|record| record.event.what() == (UIEventId::Scroll, UIEventPhase::End))
         .map(|record| record.node)
         .collect()
 }

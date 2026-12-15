@@ -16,13 +16,13 @@ use acacia_render::material::{
 use acacia_rhi::{ShaderStages, TextureFormat};
 use acacia_shader::{Shader, ShaderLibrary, ShaderLoader, ShaderVariantCache};
 use acacia_shader_aot::{ProjectShaderSource, build_player_shader_library};
-use acacia_ui::UiPlugin;
-use acacia_ui_api::UiElementId;
-use acacia_ui_mount::UiDocumentStore;
-use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas};
-use acacia_ui_paint::UiGpuBuffers;
-use acacia_ui_paint::feature::UiOverlayFeature;
-use acacia_ui_script::UiPresentationCommands;
+use acacia_ui::UIPlugin;
+use acacia_ui_api::UIElementId;
+use acacia_ui_mount::UIDocumentStore;
+use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
+use acacia_ui_paint::UIGpuBuffers;
+use acacia_ui_paint::feature::UIOverlayFeature;
+use acacia_ui_script::UIPresentationCommands;
 use acacia_value::Value;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
@@ -49,12 +49,12 @@ var tex: texture_2d<f32>;
 var tex_sampler: sampler;
 
 @vertex
-fn vs_main(@builtin(vertex_index) vertex_index: u32) -> AcaciaUiVertexOutput {
+fn vs_main(@builtin(vertex_index) vertex_index: u32) -> AcaciaUIVertexOutput {
     return acacia_ui_vertex(vertex_index);
 }
 
 @fragment
-fn fs_main(input: AcaciaUiVertexOutput) -> @location(0) vec4<f32> {
+fn fs_main(input: AcaciaUIVertexOutput) -> @location(0) vec4<f32> {
     var base = mix(params.tint, vec4<f32>(0.0, 1.0, 0.0, 1.0), clamp(params.mix_amount, 0.0, 1.0));
     if (params.use_tex > 0.5) {
         base = textureSampleLevel(tex, tex_sampler, input.uv, 0.0);
@@ -151,7 +151,7 @@ fn compile_fixture(gpu: &GpuDevice) -> MaterialFixture {
         }],
         passes: vec![MaterialPass {
             name: "ui".to_string(),
-            phase: MaterialPassPhase::Ui,
+            phase: MaterialPassPhase::UI,
             vertex_entry: "vs_main".to_string(),
             fragment_entry: Some("fs_main".to_string()),
             cull: MaterialCullMode::None,
@@ -306,13 +306,13 @@ fn setup_app_with_motion(
     gpu: &GpuDevice,
     fixture: &MaterialFixture,
     html: &str,
-    motion_host: Option<&'static dyn acacia_ui_api::motion::UiMotionHost>,
+    motion_host: Option<&'static dyn acacia_ui_api::motion::UIMotionHost>,
 ) -> (App, acacia_core::Entity) {
     let mut app = App::new();
-    app.add_plugin(UiPlugin);
+    app.add_plugin(UIPlugin);
     if let Some(host) = motion_host {
         app.world
-            .insert_resource(acacia_ui_api::motion::UiMotionPort::new(host));
+            .insert_resource(acacia_ui_api::motion::UIMotionPort::new(host));
     }
     app.world.insert_resource(gpu.clone());
     app.world
@@ -328,7 +328,7 @@ fn setup_app_with_motion(
         ..Default::default()
     });
     app.world.insert_resource(acacia_app::Time::new());
-    app.world.insert_resource(UiGpuBuffers::new());
+    app.world.insert_resource(UIGpuBuffers::new());
     populate_assets(app.world.resource_mut::<AssetServer>(), fixture);
 
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
@@ -337,11 +337,11 @@ fn setup_app_with_motion(
     let doc_handle = app
         .world
         .resource::<AssetServer>()
-        .load_from_bytes::<acacia_ui_core::CompiledUiDocument>(doc_id, &compiled.to_bytes());
+        .load_from_bytes::<acacia_ui_core::CompiledUIDocument>(doc_id, &compiled.to_bytes());
     let canvas = app.world.spawn();
     app.world.add_component(
         canvas,
-        UiCanvas {
+        UICanvas {
             document: doc_handle,
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
@@ -369,16 +369,16 @@ fn render_overlay(gpu: &GpuDevice, world: &World) -> Vec<u8> {
     render_prepared(
         gpu,
         world,
-        &UiOverlayFeature,
+        &UIOverlayFeature,
         TextureFormat::Rgba8Unorm,
         CanvasMode::Overlay,
         [SIZE; 2],
     )
 }
 
-fn element_id(world: &World, canvas: acacia_core::Entity, id: &str) -> UiElementId {
+fn element_id(world: &World, canvas: acacia_core::Entity, id: &str) -> UIElementId {
     world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(canvas)
         .unwrap()
         .element_handle(id)
@@ -411,7 +411,7 @@ fn material_instance_renders_writes_properties_applies_opacity_and_clips() {
 
     // 2. Switching to `.green` switches shader output to green.
     app.world
-        .resource_mut::<UiPresentationCommands>()
+        .resource_mut::<UIPresentationCommands>()
         .set_class(fx, "green", true);
     app.update();
     acacia_ui_paint::ui_gpu_upload_system(&mut app.world);
@@ -421,7 +421,7 @@ fn material_instance_renders_writes_properties_applies_opacity_and_clips() {
 
     // 3. Removing `.green` restores red default, and adding `.half` applies opacity=0.5 once.
     {
-        let cmds = app.world.resource_mut::<UiPresentationCommands>();
+        let cmds = app.world.resource_mut::<UIPresentationCommands>();
         cmds.set_class(fx, "green", false);
         cmds.set_class(fx, "half", true);
     }
@@ -434,21 +434,21 @@ fn material_instance_renders_writes_properties_applies_opacity_and_clips() {
 #[test]
 fn material_coverage_masks_shader_and_css_animation_interpolates_property() {
     use acacia_ui_api::motion::{
-        UiAnimTarget, UiCssPropertyWrite, UiKeyframeTrackInput, UiMotionHost, UiPropertyPort, UiPropertyWriteLayer,
-        UiTransitionCandidate,
+        UIAnimTarget, UICssPropertyWrite, UIKeyframeTrackInput, UIMotionHost, UIPropertyPort, UIPropertyWriteLayer,
+        UITransitionCandidate,
     };
     use std::sync::Mutex;
 
-    struct RecordingHost(&'static Mutex<Vec<UiKeyframeTrackInput>>);
-    static RECORDED: Mutex<Vec<UiKeyframeTrackInput>> = Mutex::new(Vec::new());
+    struct RecordingHost(&'static Mutex<Vec<UIKeyframeTrackInput>>);
+    static RECORDED: Mutex<Vec<UIKeyframeTrackInput>> = Mutex::new(Vec::new());
     static HOST: RecordingHost = RecordingHost(&RECORDED);
 
-    impl UiMotionHost for RecordingHost {
+    impl UIMotionHost for RecordingHost {
         fn collect_canvas_transition_elements(
             &self,
             _world: &World,
             _canvas: acacia_core::Entity,
-            out: &mut Vec<UiElementId>,
+            out: &mut Vec<UIElementId>,
         ) {
             out.clear();
         }
@@ -457,9 +457,9 @@ fn material_coverage_masks_shader_and_css_animation_interpolates_property() {
             _world: &mut World,
             _canvas: acacia_core::Entity,
             _clock: acacia_core::ClockId,
-            _element: UiElementId,
+            _element: UIElementId,
             _reduced_motion: bool,
-            _candidates: &[UiTransitionCandidate],
+            _candidates: &[UITransitionCandidate],
         ) {
         }
         fn reconcile_element_animations(
@@ -467,9 +467,9 @@ fn material_coverage_masks_shader_and_css_animation_interpolates_property() {
             _world: &mut World,
             _canvas: acacia_core::Entity,
             _clock: acacia_core::ClockId,
-            _element: UiElementId,
+            _element: UIElementId,
             _reduced_motion: bool,
-            inputs: &[UiKeyframeTrackInput],
+            inputs: &[UIKeyframeTrackInput],
         ) {
             if !inputs.is_empty() {
                 self.0.lock().unwrap().extend(inputs.iter().cloned());
@@ -480,12 +480,12 @@ fn material_coverage_masks_shader_and_css_animation_interpolates_property() {
             _world: &mut World,
             _canvas: acacia_core::Entity,
             _clock: acacia_core::ClockId,
-            _elements: &[UiElementId],
+            _elements: &[UIElementId],
         ) {
         }
         fn sync_canvas_clock(&self, _world: &mut World, _canvas: acacia_core::Entity, _clock: acacia_core::ClockId) {}
         fn clear_canvas(&self, _world: &mut World, _canvas: acacia_core::Entity) {}
-        fn prune_element(&self, _world: &mut World, _canvas: acacia_core::Entity, _element: UiElementId) {}
+        fn prune_element(&self, _world: &mut World, _canvas: acacia_core::Entity, _element: UIElementId) {}
         fn has_moving_tracks(&self, _world: &World, _canvas: acacia_core::Entity) -> bool {
             false
         }
@@ -524,20 +524,20 @@ fn material_coverage_masks_shader_and_css_animation_interpolates_property() {
         assert_eq!(anim.tracks.len(), 1);
         anim.tracks[0].clone()
     };
-    assert_eq!(track.target, UiAnimTarget::MaterialProperty("mix_amount".into()));
+    assert_eq!(track.target, UIAnimTarget::MaterialProperty("mix_amount".into()));
 
-    // Sample at t = 0.5 and apply via UiPropertyPort: `material-mix_amount` = 0.5 mixes
+    // Sample at t = 0.5 and apply via UIPropertyPort: `material-mix_amount` = 0.5 mixes
     // red & green -> [188, 188, 0, 255] (sRGB) inside coverage.
     let sampled = track.curve.sample(0.5);
     assert_eq!(sampled, Value::Float(0.5));
-    let backend = app.world.resource::<UiPropertyPort>().backend();
+    let backend = app.world.resource::<UIPropertyPort>().backend();
     backend.apply_track_writes(
         &mut app.world,
         canvas,
-        &[UiCssPropertyWrite {
+        &[UICssPropertyWrite {
             element: cov,
             target: track.target.clone(),
-            layer: UiPropertyWriteLayer::CssAnimation,
+            layer: UIPropertyWriteLayer::CssAnimation,
             value: Some(sampled),
             moving: true,
             damage: true,
@@ -573,7 +573,7 @@ fn material_texture_property_samples_default_and_script_override() {
     assert_pixel(&blue_pixels, [32, 32], [0, 0, 255, 255], 1);
 
     app.world
-        .resource_mut::<UiPresentationCommands>()
+        .resource_mut::<UIPresentationCommands>()
         .set_class(fx, "green", true);
     app.update();
     acacia_ui_paint::ui_gpu_upload_system(&mut app.world);

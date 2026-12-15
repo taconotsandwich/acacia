@@ -53,7 +53,7 @@ fn the_measure_key_records_the_elision() {
         "<div id=\"a\">aaaaaaaaaaaaaaaaaaaa</div><div id=\"b\">aaaaaaaaaaaaaaaaaaaa</div>"
     );
     let (world, entity) = input_canvas(html, 640, 320);
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
 
     let mut keys = Vec::new();
@@ -88,7 +88,7 @@ fn an_inline_span_is_cut_with_the_box_it_flows_in() {
         "<div id=\"t\">aa<span id=\"s\">bbbbbbbbbbbbbbbb</span></div>"
     );
     let (world, entity) = input_canvas(html, 640, 320);
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
 
     let span = node_index(&world, entity, "#s");
@@ -130,7 +130,7 @@ fn text_overflow_ellipsis_does_not_elide_when_overflow_is_visible() {
     let (world, entity) = input_canvas(html, 640, 320);
     let target = node_index(&world, entity, "#t");
     let e = node_index(&world, entity, "#e");
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
     let text = state.dom().nodes[target as usize].children[0];
     let shape = state.shaped_text.get(&text).unwrap();

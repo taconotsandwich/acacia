@@ -3,23 +3,23 @@ use acacia_core::{AssetId, Entity};
 use acacia_input::InputPlugin;
 use acacia_inspection::InspectionRegistry;
 use acacia_loader::Handle;
-use acacia_ui_core::CompiledUiDocument;
-use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas, UiDocumentStore};
+use acacia_ui_core::CompiledUIDocument;
+use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UIDocumentStore};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowId, WindowInputFrames, WindowState, Windows};
 use uuid::Uuid;
 
 use super::*;
-use crate::plugin::UiPlugin;
+use crate::plugin::UIPlugin;
 
-fn loaded_document(markup: &str) -> Handle<CompiledUiDocument> {
-    let handle = Handle::<CompiledUiDocument>::new(AssetId::new());
+fn loaded_document(markup: &str) -> Handle<CompiledUIDocument> {
+    let handle = Handle::<CompiledUIDocument>::new(AssetId::new());
     assert!(handle.set_loading());
     assert!(handle.set_loaded(acacia_ui_mount::test_support::document(markup)));
     handle
 }
 
-fn overlay_canvas(document: Handle<CompiledUiDocument>, sort_order: i16, target_window: WindowId) -> UiCanvas {
-    UiCanvas {
+fn overlay_canvas(document: Handle<CompiledUIDocument>, sort_order: i16, target_window: WindowId) -> UICanvas {
+    UICanvas {
         document,
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
@@ -60,7 +60,7 @@ fn inspection_test_app() -> App {
     app.add_resource(primary);
     app.add_resource(windows);
     app.add_plugin(InputPlugin);
-    app.add_plugin(UiPlugin);
+    app.add_plugin(UIPlugin);
     app
 }
 
@@ -71,7 +71,7 @@ fn spawn_canvas_with_id(app: &mut App, markup: &str, sort_order: i16, window: Wi
     app.world
         .add_component(entity, overlay_canvas(handle, sort_order, window));
     app.run_frame(FrameExecution::UpdateOnly);
-    if let Some(instance) = app.world.resource_mut::<UiDocumentStore>().get_mut(entity) {
+    if let Some(instance) = app.world.resource_mut::<UIDocumentStore>().get_mut(entity) {
         instance.document_key = Some(key.to_string());
     }
     (entity, uuid)
@@ -80,7 +80,7 @@ fn spawn_canvas_with_id(app: &mut App, markup: &str, sort_order: i16, window: Wi
 #[test]
 fn ui_plugin_registers_the_ui_domain() {
     let mut app = App::new();
-    app.add_plugin(UiPlugin);
+    app.add_plugin(UIPlugin);
     let registry = InspectionRegistry::from_world(&app.world);
     assert!(registry.domains().contains(&UI_INSPECTION_DOMAIN));
 }
@@ -162,8 +162,8 @@ fn capture_snapshots_canvases_hierarchy_geometry_flags_and_styles() {
     let hud_canvas = decode_ui_canvas(&records[0].payload).unwrap();
     assert_eq!(hud_canvas.canvas_entity, canvas1_uuid);
     assert_eq!(hud_canvas.sort_order, 1);
-    assert_eq!(hud_canvas.render_mode, UiCanvasRenderMode::ScreenSpaceOverlay);
-    assert_eq!(hud_canvas.scale_mode, UiCanvasScaleMode::ConstantPixelSize);
+    assert_eq!(hud_canvas.render_mode, UICanvasRenderMode::ScreenSpaceOverlay);
+    assert_eq!(hud_canvas.scale_mode, UICanvasScaleMode::ConstantPixelSize);
     assert_eq!(hud_canvas.target_window, PRIMARY_WINDOW_ID.0);
     assert_eq!(hud_canvas.document_path.as_deref(), Some("assets/ui/hud.html"));
     assert_eq!(hud_canvas.reference_resolution, [800.0, 600.0]);
@@ -228,11 +228,11 @@ fn capture_snapshots_canvases_hierarchy_geometry_flags_and_styles() {
         .unwrap();
     assert!(off_btn.disabled);
 
-    let filtered_query = encode_ui_query(&UiInspectionQuery {
+    let filtered_query = encode_ui_query(&UIInspectionQuery {
         canvas_entity: Some(canvas1_uuid),
         selected_node: None,
         selected_element_id: Some("play-action".to_string()),
-        style_mode: UiStyleInspectionMode::SummaryOnly,
+        style_mode: UIStyleInspectionMode::SummaryOnly,
         style_property_filter: Some("padding".to_string()),
         include_hidden: false,
     })

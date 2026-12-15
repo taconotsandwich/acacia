@@ -53,7 +53,7 @@ fn node_create_submenu_creates_the_declared_node_and_preserves_undo() {
     menus::open(&mut app, entity, "menu-assets");
     let create = menus::point(&app, entity, "menu-assets", Some("submenu:menu-asset-create"));
     click_at(&mut app, create);
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     assert!(
         document.view().is_open_popup(
@@ -143,7 +143,7 @@ fn extension_commands_stay_enabled_and_removed_commands_cannot_reach_coreclr() {
     // The item opens a Test menu on the bar, titled with the last segment of
     // its path and no reason appended; the bar shows no other declared menu.
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let width = |name: &str| {
             let title = document.element_handle(name).unwrap();

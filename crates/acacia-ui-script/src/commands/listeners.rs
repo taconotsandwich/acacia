@@ -1,28 +1,28 @@
 use acacia_ui_api::{
-    UiCommandId, UiCommandListener, UiCommandListenerId, UiElementId, UiEventId, UiEventPhase, UiListenerHostKind,
-    UiListenerId, UiListenerOptions, UiPresentationCommandData,
+    UICommandId, UICommandListener, UICommandListenerId, UIElementId, UIEventId, UIEventPhase, UIListenerHostKind,
+    UIListenerId, UIListenerOptions, UIPresentationCommandData,
 };
 
-use super::UiPresentationCommands;
+use super::UIPresentationCommands;
 
-impl UiPresentationCommands {
+impl UIPresentationCommands {
     /// Register a callable owned by a language host. The engine mints and
-    /// returns its generational `UiListenerId` in the command result.
+    /// returns its generational `UIListenerId` in the command result.
     pub fn add_event_listener(
         &mut self,
-        element: UiElementId,
-        event_id: UiEventId,
-        phase: UiEventPhase,
-        options: UiListenerOptions,
-        host: UiListenerHostKind,
-    ) -> UiCommandId {
+        element: UIElementId,
+        event_id: UIEventId,
+        phase: UIEventPhase,
+        options: UIListenerOptions,
+        host: UIListenerHostKind,
+    ) -> UICommandId {
         let command = self.claim();
         self.push(
             command,
-            UiPresentationCommandData::AddEventListener(UiCommandListener {
+            UIPresentationCommandData::AddEventListener(UICommandListener {
                 command,
                 element,
-                listener: UiListenerId::default(),
+                listener: UIListenerId::default(),
                 event: event_id,
                 phase,
                 host,
@@ -34,14 +34,14 @@ impl UiPresentationCommands {
     /// Remove a registration by its host-owned identity.
     pub fn remove_event_listener(
         &mut self,
-        element: UiElementId,
-        host: UiListenerHostKind,
-        listener: UiListenerId,
-    ) -> UiCommandId {
+        element: UIElementId,
+        host: UIListenerHostKind,
+        listener: UIListenerId,
+    ) -> UICommandId {
         let command = self.claim();
         self.push(
             command,
-            UiPresentationCommandData::RemoveEventListener(UiCommandListenerId {
+            UIPresentationCommandData::RemoveEventListener(UICommandListenerId {
                 command,
                 element,
                 listener,

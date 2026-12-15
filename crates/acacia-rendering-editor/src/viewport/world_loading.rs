@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use acacia_asset::ImportTarget;
 use acacia_ecs::WorldTransform3D;
-use acacia_editor::play::PlayUiCanvasSnapshot;
+use acacia_editor::play::PlayUICanvasSnapshot;
 use acacia_node::{
     NodeComponentRegistry, NodeData, NodeFile, load_node_file_into_world_with_sources,
 };
@@ -197,7 +197,7 @@ impl ViewportRenderer {
 
     pub fn apply_runtime_ui_snapshots(
         &mut self,
-        snapshots: &[PlayUiCanvasSnapshot],
+        snapshots: &[PlayUICanvasSnapshot],
     ) -> Result<(), ViewportError> {
         let mut errors = Vec::new();
         for extension in &mut self.extensions {
@@ -207,7 +207,7 @@ impl ViewportRenderer {
                 &mut self.skipped_runtime_nodes,
                 snapshots,
             ) {
-                errors.push(RuntimeSnapshotError::UiRestore(Box::new(error)));
+                errors.push(RuntimeSnapshotError::UIRestore(Box::new(error)));
             }
         }
         reported(errors)
@@ -226,7 +226,7 @@ impl ViewportRenderer {
     pub fn apply_runtime_snapshot(
         &mut self,
         live: &[NodeData],
-        ui_snapshots: &[PlayUiCanvasSnapshot],
+        ui_snapshots: &[PlayUICanvasSnapshot],
     ) -> Result<(), ViewportError> {
         let mut errors = Vec::new();
         let mut changed = false;

@@ -34,6 +34,6 @@ fn lang_states_the_content_language_and_children_inherit_it_until_one_restates_i
     assert_eq!(unknown.language, None, "lang=\"\" marks the language unknown");
 
     let damage = damage_between(&inherited, &restated);
-    assert!(damage.contains(UiDamage::LAYOUT | UiDamage::PAINT), "{damage:?}");
-    assert_eq!(damage_between(&inherited, &inherited.clone()), UiDamage::NONE);
+    assert!(damage.contains(UIDamage::LAYOUT | UIDamage::PAINT), "{damage:?}");
+    assert_eq!(damage_between(&inherited, &inherited.clone()), UIDamage::NONE);
 }

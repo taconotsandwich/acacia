@@ -104,13 +104,13 @@ fn item(
     collection: &str,
     key: &str,
     local: &str,
-) -> acacia_ui_api::UiElementId {
-    let store = app.world.resource::<UiDocumentStore>();
+) -> acacia_ui_api::UIElementId {
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document
         .collection_item_handle(
             document.element_handle(collection).unwrap(),
-            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
+            &acacia_ui_mount::UISelectionKey::Text(key.into()),
             local,
         )
         .unwrap()
@@ -120,7 +120,7 @@ fn item(
 /// as `[x, y, width, height]`.
 fn slider_thumb(app: &App, entity: acacia_core::Entity, key: &str) -> [f32; 4] {
     let slider = item(app, entity, "graph-items", key, "graph-property-slider");
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let node = document.resolve(slider).unwrap();
     let thumb = acacia_ui_mount::systems::controls::slider_thumb_rect(document, node).unwrap();
@@ -132,17 +132,17 @@ fn slider_thumb_center(app: &App, entity: acacia_core::Entity, key: &str) -> [f3
     [x + width / 2.0, y + height / 2.0]
 }
 
-fn rect(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UiElementId) -> [f32; 4] {
-    let store = app.world.resource::<UiDocumentStore>();
+fn rect(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UIElementId) -> [f32; 4] {
+    let store = app.world.resource::<UIDocumentStore>();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), element).unwrap();
     [rect.x, rect.y, rect.width.get(), rect.height.get()]
 }
 
 /// Presses an empty spot of the canvas, which takes focus as Slint's canvas
 /// scope does, and returns the canvas.
-fn focus_canvas(app: &mut App, entity: acacia_core::Entity) -> acacia_ui_api::UiElementId {
+fn focus_canvas(app: &mut App, entity: acacia_core::Entity) -> acacia_ui_api::UIElementId {
     let (canvas, point) = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let canvas = document.element_handle("graph-canvas").unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, canvas).unwrap();
@@ -173,7 +173,7 @@ fn graph_projects_authored_controls_paths_and_minimap_without_editing_source() {
     );
     let minimap = item(&app, entity, "graph-minimap-nodes", SOURCE, "graph-minimap-node");
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         assert_eq!(
             acacia_ui_mount::presentation_text(document, property).as_deref(),
@@ -207,7 +207,7 @@ fn graph_projects_authored_controls_paths_and_minimap_without_editing_source() {
         .unwrap();
     run_until_idle(&mut app);
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let node = acacia_ui_mount::presentation_element_rect(&app.world, document, source_node).unwrap();
         assert!((node.width.get() - 108.0).abs() < 2.0, "{node:?}");
@@ -221,7 +221,7 @@ fn graph_projects_authored_controls_paths_and_minimap_without_editing_source() {
 fn graph_controls_rebind_after_document_reload() {
     let (_temp, mut app, thread, entity, source) = project_fixture();
     let before = std::fs::read(&source).unwrap();
-    let handle = app.world.get_component::<UiCanvas>(entity).unwrap().document.clone();
+    let handle = app.world.get_component::<UICanvas>(entity).unwrap().document.clone();
     assert!(handle.reload_with(edited_document()));
     app.world
         .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });
@@ -234,7 +234,7 @@ fn graph_controls_rebind_after_document_reload() {
         &format!("property:{SOURCE}:factor"),
         "graph-property-value",
     );
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     assert_eq!(
         acacia_ui_mount::presentation_text(document, property).as_deref(),

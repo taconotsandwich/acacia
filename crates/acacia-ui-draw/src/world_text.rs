@@ -1,14 +1,14 @@
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
 use acacia_loader::AssetServer;
-use acacia_ui_paint::{UiCanvasDrawEntry, UiTextInstance, UiWorldSpaceDrawList};
+use acacia_ui_paint::{UICanvasDrawEntry, UITextInstance, UIWorldSpaceDrawList};
 use acacia_ui_text::{Font, FontSystem, GlyphAtlas, PreparedText, ShapedText, TextShaper};
 
 use super::builder::DrawListBuilder;
 use acacia_ui_mount::text_renderer::TextRenderer;
 
 pub(super) struct PreparedWorldText {
-    entry: UiCanvasDrawEntry,
+    entry: UICanvasDrawEntry,
     shaped: ShapedText,
     scale: f32,
     color: [f32; 4],
@@ -53,7 +53,7 @@ pub(super) fn prepare_world_text(world: &World) -> Vec<PreparedWorldText> {
         );
         shaped.sdf = true;
         let layout_size = [shaped.width.max(1.0), shaped.height.max(1.0)];
-        let entry = UiCanvasDrawEntry {
+        let entry = UICanvasDrawEntry {
             entity,
             target_window: acacia_window::PRIMARY_WINDOW_ID,
             sort_layer: renderer.sort_layer,
@@ -94,7 +94,7 @@ pub(super) fn prepare_world_text(world: &World) -> Vec<PreparedWorldText> {
 pub(super) fn append_world_text(
     prepared: Vec<PreparedWorldText>,
     builder: &mut DrawListBuilder,
-    list: &mut UiWorldSpaceDrawList,
+    list: &mut UIWorldSpaceDrawList,
     next_view: &mut u32,
 ) {
     for text in prepared {
@@ -109,7 +109,7 @@ pub(super) fn append_world_text(
                     continue;
                 }
                 builder.push_line_text_with_sdf(
-                    UiTextInstance {
+                    UITextInstance {
                         position: [glyph.x + glyph.raster_offset[0], glyph.y + glyph.raster_offset[1]],
                         size: [glyph.width, glyph.height],
                         uv_min: glyph.uv_min,

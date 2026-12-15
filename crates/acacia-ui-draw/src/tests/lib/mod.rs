@@ -65,17 +65,17 @@ use acacia_ecs::World;
 
 use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode};
 
-use acacia_ui_mount::canvas_state::UiFontAssets;
+use acacia_ui_mount::canvas_state::UIFontAssets;
 
-use acacia_ui_mount::mounted::UiDocumentStore;
+use acacia_ui_mount::mounted::UIDocumentStore;
 
 use acacia_loader::AssetServer;
 
 use acacia_ui_layout::DirtyFlags;
 
 use {
-    acacia_ui_paint::BatchKind, acacia_ui_paint::ClipId, acacia_ui_paint::UiDrawList,
-    acacia_ui_paint::UiOverlayDrawList, acacia_ui_paint::UiScreenCameraDrawList, acacia_ui_paint::UiWorldSpaceDrawList,
+    acacia_ui_paint::BatchKind, acacia_ui_paint::ClipId, acacia_ui_paint::UIDrawList,
+    acacia_ui_paint::UIOverlayDrawList, acacia_ui_paint::UIScreenCameraDrawList, acacia_ui_paint::UIWorldSpaceDrawList,
 };
 
 use {acacia_ui_style::MediaEnvironment, acacia_ui_style::TextAlign};

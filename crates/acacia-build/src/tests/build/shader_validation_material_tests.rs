@@ -485,20 +485,20 @@ enabled = ["acacia-rendering", "acacia-ui"]
     let source = format!(
         r#"#import "{}"
 
-struct UiMaterialParams {{
+struct UIMaterialParams {{
     tint: vec4<f32>,
 }};
 
 @group(1) @binding(0)
-var<uniform> material: UiMaterialParams;
+var<uniform> material: UIMaterialParams;
 
 @vertex
-fn vs_ui(@builtin(vertex_index) vertex_index: u32) -> AcaciaUiVertexOutput {{
+fn vs_ui(@builtin(vertex_index) vertex_index: u32) -> AcaciaUIVertexOutput {{
     return acacia_ui_vertex(vertex_index);
 }}
 
 @fragment
-fn fs_ui(input: AcaciaUiVertexOutput) -> @location(0) vec4<f32> {{
+fn fs_ui(input: AcaciaUIVertexOutput) -> @location(0) vec4<f32> {{
     return acacia_ui_masked_output(input, material.tint);
 }}
 "#,
@@ -554,6 +554,6 @@ tint = {{ color = {{ r = 0.2, g = 0.8, b = 0.4, a = 1.0 }} }}
     );
     let value = acacia_binary::binary_value::decode(&payload).unwrap();
     let material: acacia_render::material::MaterialShader = acacia_binary::from_value(value).unwrap();
-    assert_eq!(material.passes[0].phase, acacia_render::material::MaterialPassPhase::Ui);
+    assert_eq!(material.passes[0].phase, acacia_render::material::MaterialPassPhase::UI);
     assert!(!material.passes[0].depth_write);
 }

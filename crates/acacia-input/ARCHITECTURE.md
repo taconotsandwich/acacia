@@ -30,7 +30,7 @@ Package: `acacia-input`. Zone: runtime.
 | `context`, `accessibility`, `users`, `intent_log`, `snapshot` | `ContextStack`; accessibility modes; per-user state; the `IntentLog`; `FrameInput` capture and inject |
 | `rebind`, `fixed`, `controls` | Interactive rebinding and overrides; fixed-step frame history; the handle types `#[controls]` emits |
 | `injection` | `InputQueue`, the handle to a queued provider that play sessions and tests fill from `PendingInput`; injected-control validators |
-| `gesture`, `multi_tap`, `ui_port_sync`, `ui_actions`, `text_edit_keys` | Tap, pan and pinch recognition, which a cancelled contact ends without a tap; click counts within the platform's double-click limits; the `UiInputPort` bridge (wheel units, cancelled presses, the context-menu key); the default "UI" map; keys a text claim keeps |
+| `gesture`, `multi_tap`, `ui_port_sync`, `ui_actions`, `text_edit_keys` | Tap, pan and pinch recognition, which a cancelled contact ends without a tap; click counts within the platform's double-click limits; the `UIInputPort` bridge (wheel units, cancelled presses, the context-menu key); the default "UI" map; keys a text claim keeps |
 | `provider_gilrs`, `provider_conformance` | `GilrsProvider`; descriptor checks any provider can run |
 
 ## Key types
@@ -64,7 +64,7 @@ providers out of `PendingInputProviders`, then `poll_tick`:
    its device, folds devices into `raw_state` and samples user bindings.
 5. Completes each user's frame: interactions, phases, the intent log.
 
-Then it syncs the `UiInputPort` (or runs gameplay gestures without UI),
+Then it syncs the `UIInputPort` (or runs gameplay gestures without UI),
 publishes engine events, resolves window cursors into `CursorState`, and
 sends action, scheme, unpaired-use and rebind events.
 
@@ -96,7 +96,7 @@ sends action, scheme, unpaired-use and rebind events.
 
 - `acacia-input-core` for the shared vocabulary; `acacia-app`,
   `acacia-ecs`, `acacia-events` for plugins, resources and engine
-  events; `acacia-ui-api` for `UiInputPort` and the input sets;
+  events; `acacia-ui-api` for `UIInputPort` and the input sets;
   `acacia-binary` for settings values; `acacia-input-macros` and `toml`
   under `action-maps`; `gilrs` under `gilrs`.
 - Must not depend on `acacia-window`, `acacia-ui`, `acacia-input-ffi` or

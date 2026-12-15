@@ -75,9 +75,9 @@ public abstract partial class AcaciaRendererAsset {
             AcaciaRenderFeatureIdValues.Tonemap => true,
             AcaciaRenderFeatureIdValues.Sprites => true,
             AcaciaRenderFeatureIdValues.WorldSprites => true,
-            AcaciaRenderFeatureIdValues.UiOverlay => true,
-            AcaciaRenderFeatureIdValues.UiScreenCamera => true,
-            AcaciaRenderFeatureIdValues.UiWorldSpace => true,
+            AcaciaRenderFeatureIdValues.UIOverlay => true,
+            AcaciaRenderFeatureIdValues.UIScreenCamera => true,
+            AcaciaRenderFeatureIdValues.UIWorldSpace => true,
             AcaciaRenderFeatureIdValues.Composite => true,
             AcaciaRenderFeatureIdValues.GpuCull => true,
             AcaciaRenderFeatureIdValues.IndirectDraw => true,
@@ -110,9 +110,9 @@ public abstract partial class AcaciaRendererAsset {
             AcaciaRenderFeatureIdValues.Tonemap => true,
             AcaciaRenderFeatureIdValues.Sprites => true,
             AcaciaRenderFeatureIdValues.WorldSprites => true,
-            AcaciaRenderFeatureIdValues.UiOverlay => true,
-            AcaciaRenderFeatureIdValues.UiScreenCamera => true,
-            AcaciaRenderFeatureIdValues.UiWorldSpace => true,
+            AcaciaRenderFeatureIdValues.UIOverlay => true,
+            AcaciaRenderFeatureIdValues.UIScreenCamera => true,
+            AcaciaRenderFeatureIdValues.UIWorldSpace => true,
             AcaciaRenderFeatureIdValues.Composite => true,
             AcaciaRenderFeatureIdValues.IndirectDraw => true,
             _ => false,
@@ -120,9 +120,9 @@ public abstract partial class AcaciaRendererAsset {
 
     private IReadOnlyList<PipelineSlot> GetRequiredSlots(AcaciaRenderFeatureId featureId)
     {
-        if (IsRenderer2D && featureId.Value == AcaciaRenderFeatureIdValues.UiWorldSpace)
+        if (IsRenderer2D && featureId.Value == AcaciaRenderFeatureIdValues.UIWorldSpace)
             return new[] { new PipelineSlot(PipelineSlotKind.Color, "ldr") };
-        if (IsRenderer2D && featureId.Value == AcaciaRenderFeatureIdValues.UiOverlay)
+        if (IsRenderer2D && featureId.Value == AcaciaRenderFeatureIdValues.UIOverlay)
         {
             return new[]
             {
@@ -217,16 +217,16 @@ public abstract partial class AcaciaRendererAsset {
             {
                 new PipelineSlot(PipelineSlotKind.Color, "ldr"),
             },
-            AcaciaRenderFeatureIdValues.UiOverlay => new[]
+            AcaciaRenderFeatureIdValues.UIOverlay => new[]
             {
                 new PipelineSlot(PipelineSlotKind.Color, "ldr"),
             },
-            AcaciaRenderFeatureIdValues.UiScreenCamera => new[]
+            AcaciaRenderFeatureIdValues.UIScreenCamera => new[]
             {
                 new PipelineSlot(PipelineSlotKind.Color, "ldr"),
                 new PipelineSlot(PipelineSlotKind.Depth, "depth"),
             },
-            AcaciaRenderFeatureIdValues.UiWorldSpace => new[]
+            AcaciaRenderFeatureIdValues.UIWorldSpace => new[]
             {
                 new PipelineSlot(PipelineSlotKind.Color, "ldr"),
                 new PipelineSlot(PipelineSlotKind.Depth, "depth"),
@@ -241,7 +241,7 @@ public abstract partial class AcaciaRendererAsset {
 
     private IReadOnlyList<PipelineSlot> GetProducedSlots(AcaciaRenderFeatureId featureId)
     {
-        if (IsRenderer2D && featureId.Value == AcaciaRenderFeatureIdValues.UiOverlay)
+        if (IsRenderer2D && featureId.Value == AcaciaRenderFeatureIdValues.UIOverlay)
         {
             return new[]
             {
@@ -347,15 +347,15 @@ public abstract partial class AcaciaRendererAsset {
             {
                 new PipelineSlot(PipelineSlotKind.Color, "anti_aliased_ldr"),
             },
-            AcaciaRenderFeatureIdValues.UiOverlay => new[]
+            AcaciaRenderFeatureIdValues.UIOverlay => new[]
             {
                 new PipelineSlot(PipelineSlotKind.Color, "ldr"),
             },
-            AcaciaRenderFeatureIdValues.UiScreenCamera => new[]
+            AcaciaRenderFeatureIdValues.UIScreenCamera => new[]
             {
                 new PipelineSlot(PipelineSlotKind.Color, "ldr"),
             },
-            AcaciaRenderFeatureIdValues.UiWorldSpace => new[]
+            AcaciaRenderFeatureIdValues.UIWorldSpace => new[]
             {
                 new PipelineSlot(PipelineSlotKind.Color, "ldr"),
             },

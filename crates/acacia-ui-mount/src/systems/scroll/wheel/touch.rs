@@ -10,11 +10,11 @@
 
 use super::super::area;
 use super::fling;
-use crate::mounted::MountedUiInstance;
+use crate::mounted::MountedUIInstance;
 
 /// Remember that a touch pan moved each box in `moved` by the pixels beside
 /// it at `now`, and stop whatever the box was doing before.
-pub fn follow(state: &mut MountedUiInstance, moved: &[(u32, [f32; 2])], now: f64) {
+pub fn follow(state: &mut MountedUIInstance, moved: &[(u32, [f32; 2])], now: f64) {
     for &(node, took) in moved {
         let needs_snap = super::super::snap::snap_axes(state.view().style(node)).is_some();
         let held = state.wheel_boxes.entry(node).or_default();
@@ -31,7 +31,7 @@ pub fn follow(state: &mut MountedUiInstance, moved: &[(u32, [f32; 2])], now: f64
 /// Let go of every box a touch pan held: fling it on when the finger
 /// `lifted` within [`FLING_WINDOW`](super::FLING_WINDOW) of the pan last
 /// moving it, and leave it where it is otherwise.
-pub fn release(state: &mut MountedUiInstance, lifted: bool, now: f64) {
+pub fn release(state: &mut MountedUIInstance, lifted: bool, now: f64) {
     let panned: Vec<u32> = state
         .wheel_boxes
         .iter()

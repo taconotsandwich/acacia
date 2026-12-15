@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use acacia_editor_rs::{
     EditorContext, EditorContextError, EditorGui, EditorGuiError, EditorWindow, Value, WindowHandle,
-    ui::{UiEventId, UiEventPhase},
+    ui::{UIEventId, UIEventPhase},
 };
 
 /// Failure invoking an editor route from an inspector model.
@@ -83,7 +83,7 @@ pub(crate) fn on_click<T: EditorWindow>(
     act: impl Fn(&mut T) -> Result<(), Box<dyn std::error::Error + Send + Sync>> + 'static,
 ) -> Result<(), EditorGuiError> {
     gui.on_action(&element, move |window, _, action| {
-        if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
+        if action.event.what() == (UIEventId::Click, UIEventPhase::End) {
             act(window)?;
         }
         Ok(())

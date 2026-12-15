@@ -603,7 +603,7 @@
     <Compile Include="TimelineValidatorTests.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
-    <Compile Include="TweenUiTargetTests.cs" />
+    <Compile Include="TweenUITargetTests.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING;'))))">
     <Compile Include="EcsPlayExitTests.cs" />
@@ -646,15 +646,15 @@
     <Compile Include="AssetCatalogTypeIdentityTests.cs" />
     <Compile Include="TextRendererApiTests.cs" />
     <Compile Include="TypeHierarchyTests.cs" />
-    <Compile Include="UiActionBatchDecoderTests.cs" />
-    <Compile Include="UiCanvasImageTests.cs" />
-    <Compile Include="UiCanvasMountTests.cs" />
-    <Compile Include="UiPresentationApiValidationTests.cs" />
-    <Compile Include="UiScreenStackTests.cs" />
-    <Compile Include="UiCanonicalMessageTests.cs" />
-    <Compile Include="UiEventIdTests.cs" />
-    <Compile Include="UiPropertyReadTests.cs" />
-    <Compile Include="UiPropertyValueTests.cs" />
+    <Compile Include="UIActionBatchDecoderTests.cs" />
+    <Compile Include="UICanvasImageTests.cs" />
+    <Compile Include="UICanvasMountTests.cs" />
+    <Compile Include="UIPresentationApiValidationTests.cs" />
+    <Compile Include="UIScreenStackTests.cs" />
+    <Compile Include="UICanonicalMessageTests.cs" />
+    <Compile Include="UIEventIdTests.cs" />
+    <Compile Include="UIPropertyReadTests.cs" />
+    <Compile Include="UIPropertyValueTests.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO;'))))">
     <Compile Include="VideoApiTests.cs" />

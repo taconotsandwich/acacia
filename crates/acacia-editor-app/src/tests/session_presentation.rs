@@ -5,11 +5,11 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui_api as api;
-use acacia_ui_script::{UiPresentationProxy, apply_presentation_messages};
+use acacia_ui_script::{UIPresentationProxy, apply_presentation_messages};
 use {
     acacia_events::EngineEventQueue,
-    acacia_ui_api::{UiElementId, UiEventId, UiEventPhase},
-    acacia_ui_mount::{UiActionQueueExt, UiDocumentStore},
+    acacia_ui_api::{UIElementId, UIEventId, UIEventPhase},
+    acacia_ui_mount::{UIActionQueueExt, UIDocumentStore},
 };
 
 use crate::presentation::forward_presentation;
@@ -103,52 +103,52 @@ const PANEL: &str = concat!(
 /// to the session `handle` reaches.
 fn shell(handle: &SessionHandle) -> (World, Entity) {
     let mut world = World::new();
-    world.insert_resource(UiDocumentStore::new());
+    world.insert_resource(UIDocumentStore::new());
     world.insert_resource(EngineEventQueue::new());
     let canvas = world.spawn();
-    world.resource_mut::<UiDocumentStore>().insert(
+    world.resource_mut::<UIDocumentStore>().insert(
         canvas,
-        acacia_ui_mount::MountedUiInstance::new(
+        acacia_ui_mount::MountedUIInstance::new(
             Arc::new(acacia_editor_test_support::ui_documents::document(PANEL)),
             None,
         ),
     );
-    let mut forwarder = acacia_ui_script::UiPresentationForwarder::default();
+    let mut forwarder = acacia_ui_script::UIPresentationForwarder::default();
     forwarder.present(canvas);
     world.insert_resource(forwarder);
     world.insert_resource(handle.clone());
     (world, canvas)
 }
 
-fn element(world: &World, canvas: Entity, authored_id: &str) -> UiElementId {
+fn element(world: &World, canvas: Entity, authored_id: &str) -> UIElementId {
     world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(canvas)
         .and_then(|mounted| mounted.element_handle(authored_id))
         .expect("the panel authors the id")
 }
 
-fn text(world: &World, canvas: Entity, element: UiElementId) -> String {
-    let store = world.resource::<UiDocumentStore>();
+fn text(world: &World, canvas: Entity, element: UIElementId) -> String {
+    let store = world.resource::<UIDocumentStore>();
     acacia_ui_mount::presentation_text(store.get(canvas).expect("the canvas mounts"), element)
         .expect("the element has a text run")
 }
 
 /// One command batch setting `element`'s text, as managed code writes one.
-fn set_text(element: UiElementId, text: &str) -> Vec<u8> {
-    let mut writer = api::UiMessageWriter::new(api::UiMessageRootKind::PresentationCommands);
+fn set_text(element: UIElementId, text: &str) -> Vec<u8> {
+    let mut writer = api::UIMessageWriter::new(api::UIMessageRootKind::PresentationCommands);
     let text = writer.push_str(text).unwrap();
-    let command = api::UiPresentationCommand::new(api::UiPresentationCommandData::WriteControlProperty(
-        api::UiCommandTargetValue {
-            command: api::UiCommandId::new(1),
+    let command = api::UIPresentationCommand::new(api::UIPresentationCommandData::WriteControlProperty(
+        api::UICommandTargetValue {
+            command: api::UICommandId::new(1),
             element,
-            property: api::UiPropertyId::TEXT,
-            value: api::UiPropertyValue::new(api::UiPropertyValueData::String(text)),
+            property: api::UIPropertyId::TEXT,
+            value: api::UIPropertyValue::new(api::UIPropertyValueData::String(text)),
         },
     ));
     let commands = writer.push_list(&[command]).unwrap();
     writer
-        .finish(&api::UiPresentationCommands {
+        .finish(&api::UIPresentationCommands {
             producing_frame: 0,
             commands,
         })
@@ -156,38 +156,38 @@ fn set_text(element: UiElementId, text: &str) -> Vec<u8> {
 }
 
 /// Have editor code on the session thread write `text` to `element`.
-fn write(handle: &SessionHandle, element: UiElementId, text: &'static str) {
+fn write(handle: &SessionHandle, element: UIElementId, text: &'static str) {
     let written = handle.with_services(move |_| {
-        UiPresentationProxy::bound().map(|proxy| proxy.execute(&set_text(element, text)).is_ok())
+        UIPresentationProxy::bound().map(|proxy| proxy.execute(&set_text(element, text)).is_ok())
     });
     assert_eq!(written, Some(Some(true)), "the session records the write");
 }
 
 /// Report a click on `element`, as the shell's input does.
-fn click(world: &mut World, canvas: Entity, element: UiElementId) {
-    let pointer = acacia_ui_api::UiPointerFacts {
-        pointer: acacia_ui_api::UiPointerId::new(1),
-        pointer_type: acacia_ui_api::UiPointerType::Mouse,
-        button: acacia_ui_api::UiPointerButton::Primary,
-        buttons: acacia_ui_api::UiPointerButtons::EMPTY,
+fn click(world: &mut World, canvas: Entity, element: UIElementId) {
+    let pointer = acacia_ui_api::UIPointerFacts {
+        pointer: acacia_ui_api::UIPointerId::new(1),
+        pointer_type: acacia_ui_api::UIPointerType::Mouse,
+        button: acacia_ui_api::UIPointerButton::Primary,
+        buttons: acacia_ui_api::UIPointerButtons::EMPTY,
         window_x: 1.0,
         window_y: 2.0,
         delta_x: 0.0,
         delta_y: 0.0,
-        pressure: acacia_ui_api::UiUnitScalar::ZERO,
+        pressure: acacia_ui_api::UIUnitScalar::ZERO,
         click_count: 1,
     };
     assert!(world.resource_mut::<EngineEventQueue>().push_ui_action(
         canvas,
-        acacia_ui_mount::UiActionSource {
+        acacia_ui_mount::UIActionSource {
             node: 0,
             element,
             ..Default::default()
         },
         1,
-        UiEventId::Click.at(UiEventPhase::End),
-        acacia_ui_api::UiActionModifiers::EMPTY,
-        acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Pointer(pointer)),
+        UIEventId::Click.at(UIEventPhase::End),
+        acacia_ui_api::UIActionModifiers::EMPTY,
+        acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Pointer(pointer)),
     ));
 }
 
@@ -218,7 +218,7 @@ fn what_editor_code_writes_on_the_session_thread_reaches_the_shell_world_with_th
     let woken = wakes.count();
 
     let written = handle.with_services(move |_| {
-        let proxy = UiPresentationProxy::bound()?;
+        let proxy = UIPresentationProxy::bound()?;
         let written = proxy.execute(&set_text(note, "written by the session"));
         Some((proxy.presents(canvas), written.is_ok()))
     });
@@ -296,9 +296,9 @@ fn an_action_raised_on_a_presented_canvas_reads_on_the_session_thread_in_the_sam
     // then `Update` forwards it before editor code reads.
     click(&mut shell, canvas, go);
     forward_presentation(&mut shell);
-    let start = acacia_ui_api::UiActionCursor::new(0);
+    let start = acacia_ui_api::UIActionCursor::new(0);
     let read = handle
-        .with_services(move |_| UiPresentationProxy::bound()?.read_actions(start, Some(canvas)).ok())
+        .with_services(move |_| UIPresentationProxy::bound()?.read_actions(start, Some(canvas)).ok())
         .flatten()
         .expect("the session thread reads the canvas's actions");
 
@@ -307,13 +307,13 @@ fn an_action_raised_on_a_presented_canvas_reads_on_the_session_thread_in_the_sam
         .read_ui_actions(start, Some(canvas))
         .unwrap();
     assert_eq!(read, owner, "it reads what the shell's world answers");
-    let message = acacia_ui_api::UiMessage::parse(&read).unwrap();
-    let batch = message.root::<acacia_ui_api::UiActionBatch>().unwrap();
+    let message = acacia_ui_api::UIMessage::parse(&read).unwrap();
+    let batch = message.root::<acacia_ui_api::UIActionBatch>().unwrap();
     let clicks = message
         .list(batch.events)
         .unwrap()
         .into_iter()
-        .filter(|event| event.what() == (UiEventId::Click, UiEventPhase::End) && event.source == go)
+        .filter(|event| event.what() == (UIEventId::Click, UIEventPhase::End) && event.source == go)
         .count();
     assert_eq!(clicks, 1);
     thread.stop().unwrap();
@@ -330,7 +330,7 @@ fn input_no_handler_reads_reaches_a_busy_session_without_holding_up_the_frame() 
     forward_presentation(&mut shell);
     let go = element(&shell, canvas, "go");
     shell
-        .resource_mut::<acacia_ui_script::UiPresentationForwarder>()
+        .resource_mut::<acacia_ui_script::UIPresentationForwarder>()
         .withdraw(canvas);
 
     // A long submitted command, such as an import, holds the session thread.
@@ -361,7 +361,7 @@ fn input_no_handler_reads_reaches_a_busy_session_without_holding_up_the_frame() 
     watchdog.join().unwrap();
     assert!(!waited, "the frame waited for the busy session");
 
-    let presents = handle.with_services(move |_| UiPresentationProxy::bound().map(|proxy| proxy.presents(canvas)));
+    let presents = handle.with_services(move |_| UIPresentationProxy::bound().map(|proxy| proxy.presents(canvas)));
     assert_eq!(
         presents,
         Some(Some(false)),

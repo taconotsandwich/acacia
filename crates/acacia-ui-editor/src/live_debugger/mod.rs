@@ -6,4 +6,4 @@ pub mod model;
 pub mod window;
 
 #[cfg(feature = "shell")]
-pub use window::UiLiveDebuggerWindow;
+pub use window::UILiveDebuggerWindow;

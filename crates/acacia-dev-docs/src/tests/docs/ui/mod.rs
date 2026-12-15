@@ -1,7 +1,7 @@
 use std::collections::{BTreeSet, HashMap};
 
 use acacia_api_desc::DescriptorKey;
-use acacia_ui_api::UiAuthoringFragment;
+use acacia_ui_api::UIAuthoringFragment;
 use acacia_ui_compiler::assemble_authoring_manifest;
 use acacia_ui_style::property::registry::{longhands, shorthand_css_names};
 
@@ -11,13 +11,13 @@ use crate::docs::{SITE_ROOT, pages};
 // These read their names from the manifest and the registry, or make up a package
 // of their own: renaming something in the engine must never fail a docs test.
 
-fn engine_manifest() -> UiAuthoringManifest {
+fn engine_manifest() -> UIAuthoringManifest {
     acacia_ui_authoring::ui_authoring_manifest().unwrap()
 }
 
 /// The manifest with a package no engine crate knows about.
-fn with_gizmo_package() -> UiAuthoringManifest {
-    let package = UiAuthoringFragment::new(DescriptorKey::new("gizmo-package").unwrap(), 1)
+fn with_gizmo_package() -> UIAuthoringManifest {
+    let package = UIAuthoringFragment::new(DescriptorKey::new("gizmo-package").unwrap(), 1)
         .with_runtime_extension(DescriptorKey::new("gizmo-package.ui").unwrap())
         .package_entry(Kind::Element, "gizmo", "gizmo_ui")
         .unwrap()
@@ -138,7 +138,7 @@ fn only_a_tag_that_mounts_lists_bindings() {
         elements.partition(|entry| entry.content.docs.contains("# Bindings"));
     assert!(!with.is_empty() && !without.is_empty());
     for entry in with {
-        assert_eq!(authored_element_role(&entry.name), UiAuthoredElementRole::Mounted);
+        assert_eq!(authored_element_role(&entry.name), UIAuthoredElementRole::Mounted);
     }
 }
 
@@ -169,7 +169,7 @@ fn a_binding_says_what_selection_it_needs() {
         assert!(docs.contains("**Binding:**"));
         assert_eq!(
             docs.contains(SELECTION_MODE_ATTRIBUTE),
-            binding_selection_mode(target) != UiSelectionMode::None,
+            binding_selection_mode(target) != UISelectionMode::None,
             "{attribute}"
         );
     }
@@ -212,8 +212,8 @@ fn a_shorthand_and_its_longhands_link_both_ways() {
 
 #[test]
 fn damage_reads_as_words() {
-    assert_eq!(damage_text(UiDamage::NONE), "nothing");
-    assert_eq!(damage_text(UiDamage::LAYOUT | UiDamage::PAINT), "layout, paint");
+    assert_eq!(damage_text(UIDamage::NONE), "nothing");
+    assert_eq!(damage_text(UIDamage::LAYOUT | UIDamage::PAINT), "layout, paint");
 }
 
 #[test]

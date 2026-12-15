@@ -70,7 +70,7 @@ public readonly record struct ViewportCameraState(
 
 public sealed record ViewportOptions(
     bool ShowGrid = true,
-    bool ShowUiBounds = true,
+    bool ShowUIBounds = true,
     bool ShowCameraFrames = true,
     bool ShowIcons = true,
     bool ShowColliders = false,

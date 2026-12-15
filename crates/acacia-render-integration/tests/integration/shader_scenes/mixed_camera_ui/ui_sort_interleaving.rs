@@ -16,9 +16,9 @@ use acacia_shader::ShaderVariantCache;
 use acacia_shader_aot::build_shader_library;
 use acacia_shader_test_support::{SIZE, loaded, shader_backend, texture};
 use acacia_tilemap::{TileCell2D, TileData2D, TileDef2D, Tilemap2D, TilemapPlugin2D, Tileset2D};
-use acacia_ui::UiPlugin;
+use acacia_ui::UIPlugin;
 use acacia_ui_mount::TextRenderer;
-use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas};
+use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 use glam::Vec2;
 
@@ -140,7 +140,7 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
 
     add_render2d_plugins(&mut app);
     app.add_plugin(TilemapPlugin2D);
-    app.add_plugin(UiPlugin);
+    app.add_plugin(UIPlugin);
 
     let bg = sort_layers.lookup_or_warn("Background");
     let mid = sort_layers.lookup_or_warn("Gameplay");
@@ -166,7 +166,7 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
     // 4. Yellow sprite at ("Gameplay", 10): 16x16 centered.
     spawn_sorted_sprite(&mut app, &gpu, [255, 255, 0, 255], 16.0, mid, 10);
 
-    // 3. World-space UiCanvas at ("Gameplay", 0): 32x32 green centered between blue & yellow sprites.
+    // 3. World-space UICanvas at ("Gameplay", 0): 32x32 green centered between blue & yellow sprites.
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
     let doc = acacia_ui_compiler::compile_ui_document(
         "world-sort.html",
@@ -180,13 +180,13 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
     let doc_handle = app
         .world
         .resource::<AssetServer>()
-        .load_from_bytes::<acacia_ui_core::CompiledUiDocument>(AssetId::new(), &doc.to_bytes());
+        .load_from_bytes::<acacia_ui_core::CompiledUIDocument>(AssetId::new(), &doc.to_bytes());
     let ui_placement = app.world.spawn();
     app.world.add_component(ui_placement, WorldTransform2D::default());
     let ui_entity = app.world.spawn();
     app.world.add_component(
         ui_entity,
-        UiCanvas {
+        UICanvas {
             document: doc_handle,
             mode: RenderMode::WorldSpace,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
@@ -263,7 +263,7 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
         pixels
     };
 
-    // Frame 1: Red Tilemap < Blue Sprite < Green UiCanvas < Yellow Sprite < White TextRenderer.
+    // Frame 1: Red Tilemap < Blue Sprite < Green UICanvas < Yellow Sprite < White TextRenderer.
     let frame1 = render_and_read(&mut app);
     assert!(
         close(pixel(&frame1, 4, 4), [255, 0, 0, 255]),
@@ -285,9 +285,9 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
     assert!(has_yellow_center, "yellow sprite should show in center");
     assert!(has_white_glyph, "white TextRenderer should draw over yellow sprite");
 
-    // Frame 2: Move UiCanvas to ("Overlay", 5), above both Yellow Sprite and TextRenderer.
+    // Frame 2: Move UICanvas to ("Overlay", 5), above both Yellow Sprite and TextRenderer.
     {
-        let canvas = app.world.get_component_mut::<UiCanvas>(ui_entity).unwrap();
+        let canvas = app.world.get_component_mut::<UICanvas>(ui_entity).unwrap();
         canvas.sort_layer = fg;
         canvas.sort_order = 5;
     }
@@ -295,18 +295,18 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
     assert!(close(pixel(&frame2, 12, 12), [0, 0, 255, 255]));
     assert!(
         close(pixel(&frame2, 32, 32), [0, 255, 0, 255]),
-        "promoted green UiCanvas must occlude yellow sprite & text: {:?}",
+        "promoted green UICanvas must occlude yellow sprite & text: {:?}",
         pixel(&frame2, 32, 32)
     );
     let all_green_in_center = (24..40).all(|y| (24..40).all(|x| close(pixel(&frame2, x, y), [0, 255, 0, 255])));
     assert!(
         all_green_in_center,
-        "promoted green UiCanvas must cover center completely"
+        "promoted green UICanvas must cover center completely"
     );
 
-    // Frame 3: Return UiCanvas to ("Gameplay", 0) and push TextRenderer behind yellow sprite ("Gameplay", 5).
+    // Frame 3: Return UICanvas to ("Gameplay", 0) and push TextRenderer behind yellow sprite ("Gameplay", 5).
     {
-        let canvas = app.world.get_component_mut::<UiCanvas>(ui_entity).unwrap();
+        let canvas = app.world.get_component_mut::<UICanvas>(ui_entity).unwrap();
         canvas.sort_layer = mid;
         canvas.sort_order = 0;
         let text = app.world.get_component_mut::<TextRenderer>(text_entity).unwrap();

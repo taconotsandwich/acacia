@@ -1,15 +1,15 @@
-use acacia_ui_api::{UiCollectionFieldId, UiCollectionId};
+use acacia_ui_api::{UICollectionFieldId, UICollectionId};
 use acacia_ui_core::compiled::CompiledNodeId;
 use serde::{Deserialize, Serialize};
 
-use crate::{MountedSelection, UiBindingValue, UiCollectionRecord, UiSelectionKey};
+use crate::{MountedSelection, UIBindingValue, UICollectionRecord, UISelectionKey};
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Address {
     Authored(CompiledNodeId),
     Item {
         view: CompiledNodeId,
-        key: UiSelectionKey,
+        key: UISelectionKey,
         node: CompiledNodeId,
     },
 }
@@ -19,8 +19,8 @@ pub struct Snapshot {
     pub schema: u32,
     pub document: Vec<u8>,
     pub document_key: Option<String>,
-    pub bindings: Vec<Option<UiBindingValue>>,
-    pub collections: Vec<(UiCollectionId, Vec<UiCollectionRecord>)>,
+    pub bindings: Vec<Option<UIBindingValue>>,
+    pub collections: Vec<(UICollectionId, Vec<UICollectionRecord>)>,
     pub projections: Vec<Projection>,
     pub nodes: Vec<Node>,
     pub popups: Vec<Popup>,
@@ -37,10 +37,10 @@ pub struct Snapshot {
 #[derive(Serialize, Deserialize)]
 pub struct Projection {
     pub view: CompiledNodeId,
-    pub expanded: Vec<UiSelectionKey>,
-    pub selection_anchor: Option<UiSelectionKey>,
-    pub sort: Option<(UiCollectionFieldId, bool)>,
-    pub heights: Vec<(UiSelectionKey, f32)>,
+    pub expanded: Vec<UISelectionKey>,
+    pub selection_anchor: Option<UISelectionKey>,
+    pub sort: Option<(UICollectionFieldId, bool)>,
+    pub heights: Vec<(UISelectionKey, f32)>,
     pub viewport: [f32; 2],
     pub gap: f32,
     pub origin: f32,
@@ -55,7 +55,7 @@ pub struct Node {
     pub custom_states: Vec<String>,
     pub visible: bool,
     pub selection: MountedSelection,
-    pub active: Option<UiSelectionKey>,
+    pub active: Option<UISelectionKey>,
     pub prefix: String,
     pub typed_at: f64,
     pub pseudo_state: u8,

@@ -101,7 +101,7 @@ struct Sinks {
 }
 
 fn sinks(world: &World) -> Sinks {
-    let ui = world.get_resource::<acacia_ui_paint::UiDrawList>();
+    let ui = world.get_resource::<acacia_ui_paint::UIDrawList>();
     let audio = world.get_resource::<acacia_audio::AudioState>();
     let physics_2d = world.get_resource::<acacia_physics2d::PhysicsWorld2D>();
     let physics_3d = world.get_resource::<acacia_physics3d::PhysicsWorld3D>();

@@ -2,11 +2,11 @@ use super::*;
 use acacia_editor_host::notifications::{AUTO_DISMISS, EditorNotification, NotificationKind};
 
 /// The words of the toast keyed `key`.
-fn message(document: &acacia_ui_mount::MountedUiInstance, key: &str) -> String {
+fn message(document: &acacia_ui_mount::MountedUIInstance, key: &str) -> String {
     let label = document
         .collection_item_handle(
             document.element_handle("notifications").unwrap(),
-            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
+            &acacia_ui_mount::UISelectionKey::Text(key.into()),
             "notification-message",
         )
         .unwrap();
@@ -16,7 +16,7 @@ fn message(document: &acacia_ui_mount::MountedUiInstance, key: &str) -> String {
 /// Each toast's words, whether it is an error, and its chip's width less
 /// its words' width, oldest first.
 pub(super) fn toasts(app: &App, entity: acacia_core::Entity) -> Vec<(String, bool, f32)> {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let view = document.element_handle("notifications").unwrap();
     let width = |handle| {
@@ -25,7 +25,7 @@ pub(super) fn toasts(app: &App, entity: acacia_core::Entity) -> Vec<(String, boo
             .width
             .get()
     };
-    acacia_ui_mount::presentation_collection(document, acacia_ui_api::UiCollectionId::from_name("notifications"))
+    acacia_ui_mount::presentation_collection(document, acacia_ui_api::UICollectionId::from_name("notifications"))
         .unwrap()
         .iter()
         .map(|row| {
@@ -114,11 +114,11 @@ fn notifications_mount_once_and_dismiss_by_their_stable_key() {
         ]);
     run_until_idle(&mut app);
     let point = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let view = document.element_handle("notifications").unwrap();
         let toast = document
-            .collection_item_handle(view, &acacia_ui_mount::UiSelectionKey::Text("0".into()), "notification")
+            .collection_item_handle(view, &acacia_ui_mount::UISelectionKey::Text("0".into()), "notification")
             .unwrap();
         assert_eq!(message(document, "0"), "World saved");
         let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, toast).unwrap();
@@ -126,24 +126,24 @@ fn notifications_mount_once_and_dismiss_by_their_stable_key() {
     };
     click_at(&mut app, point);
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let view = document.element_handle("notifications").unwrap();
         assert!(
             document
-                .collection_item_handle(view, &acacia_ui_mount::UiSelectionKey::Text("0".into()), "notification")
+                .collection_item_handle(view, &acacia_ui_mount::UISelectionKey::Text("0".into()), "notification")
                 .is_none()
         );
         assert_eq!(message(document, "1"), "Export failed");
     }
     wait(&mut app, AUTO_DISMISS.as_secs_f32());
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         assert!(
             acacia_ui_mount::presentation_collection(
                 document,
-                acacia_ui_api::UiCollectionId::from_name("notifications")
+                acacia_ui_api::UICollectionId::from_name("notifications")
             )
             .unwrap()
             .is_empty()
@@ -166,13 +166,13 @@ fn a_toast_countdown_bar_runs_for_the_auto_dismiss_time() {
         });
     run_until_idle(&mut app);
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let view = document.element_handle("notifications").unwrap();
         let bar = document
             .collection_item_handle(
                 view,
-                &acacia_ui_mount::UiSelectionKey::Text("0".into()),
+                &acacia_ui_mount::UISelectionKey::Text("0".into()),
                 "notification-bar",
             )
             .unwrap();
@@ -250,11 +250,11 @@ fn rejected_edits_show_a_toast_without_resizing_the_workspace() {
         [before.x, before.y, before.width.get(), before.height.get()],
     );
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let notifications = acacia_ui_mount::presentation_collection(
             document,
-            acacia_ui_api::UiCollectionId::from_name("notifications"),
+            acacia_ui_api::UICollectionId::from_name("notifications"),
         )
         .unwrap();
         assert_eq!(notifications.len(), 1);
@@ -285,7 +285,7 @@ fn rejected_edits_show_a_toast_without_resizing_the_workspace() {
     thread.handle().command(|session| session.clear_selection()).unwrap();
     run_until_idle(&mut app);
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         assert_eq!(
             acacia_ui_mount::presentation_text(document, document.element_handle("status-selection").unwrap()).unwrap(),
@@ -316,12 +316,12 @@ fn the_hovered_toast_washes_after_a_newer_one_pushes_it_up() {
         run_until_idle(app);
     };
     let chip = |app: &App, key: &str| {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let handle = document
             .collection_item_handle(
                 document.element_handle("notifications").unwrap(),
-                &acacia_ui_mount::UiSelectionKey::Text(key.into()),
+                &acacia_ui_mount::UISelectionKey::Text(key.into()),
                 "notification",
             )
             .unwrap();

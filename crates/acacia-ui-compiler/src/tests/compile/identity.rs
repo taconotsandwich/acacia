@@ -1,9 +1,9 @@
 //! Identities and text slots, once expansion has copied them.
 
-use acacia_ui_core::compiled::{CompiledNodeId, CompiledUiDocument};
+use acacia_ui_core::compiled::{CompiledNodeId, CompiledUIDocument};
 
 use super::{body_children, compile, document, kinds};
-use crate::diagnostic::UiCompileErrorKind;
+use crate::diagnostic::UICompileErrorKind;
 
 /// A component whose body names one element and reads one parameter.
 const ROW: &str = "<acacia-component name=\"x-row\">\
@@ -17,7 +17,7 @@ const CAPTION: &str = "<acacia-component name=\"x-caption\">\
      </acacia-component>";
 
 /// The text one element's writable slot holds.
-fn slot_text(compiled: &CompiledUiDocument, element: CompiledNodeId) -> Option<&str> {
+fn slot_text(compiled: &CompiledUIDocument, element: CompiledNodeId) -> Option<&str> {
     let slot = compiled.text_slot(element)?;
     compiled.text(slot.text?)
 }
@@ -25,7 +25,7 @@ fn slot_text(compiled: &CompiledUiDocument, element: CompiledNodeId) -> Option<&
 /// Every identity in `compiled`, as its scope names it: the component and use
 /// site of each instance it was expanded through, outermost first, and the
 /// name the author wrote. Nothing here is a position in the node table.
-fn identities(compiled: &CompiledUiDocument) -> Vec<(Vec<(&str, u32)>, &str)> {
+fn identities(compiled: &CompiledUIDocument) -> Vec<(Vec<(&str, u32)>, &str)> {
     compiled
         .local_ids()
         .iter()
@@ -78,7 +78,7 @@ fn one_authored_element_owns_an_identity_across_the_whole_source() {
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::DuplicateLocalId {
+        [UICompileErrorKind::DuplicateLocalId {
             value: "caption".to_owned()
         }],
         "a definition and the document that uses it are one source file"
@@ -95,7 +95,7 @@ fn an_identity_a_body_declares_twice_is_reported_once() {
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::DuplicateLocalId {
+        [UICompileErrorKind::DuplicateLocalId {
             value: "tag".to_owned()
         }],
         "a body read twice is one authored mistake"
@@ -115,7 +115,7 @@ fn projected_content_cannot_reclaim_an_identity_the_component_declared() {
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::DuplicateLocalId {
+        [UICompileErrorKind::DuplicateLocalId {
             value: "tag".to_owned()
         }]
     );
@@ -169,7 +169,7 @@ fn a_binding_cannot_replace_the_mixed_content_a_use_site_projected() {
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::TextSlotRequired {
+        [UICompileErrorKind::TextSlotRequired {
             attribute: "acacia-bind-text".to_owned(),
             tag: "label".to_owned()
         }]

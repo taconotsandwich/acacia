@@ -12,14 +12,14 @@
 use std::path::{Path, PathBuf};
 
 use acacia_ui_api::{
-    UiActionModifiers, UiActionPayloadData, UiCommandError, UiEventId, UiEventKey, UiEventPhase, UiPropertyId, UiValue,
+    UIActionModifiers, UIActionPayloadData, UICommandError, UIEventId, UIEventKey, UIEventPhase, UIPropertyId, UIValue,
 };
 use acacia_ui_layout::DirtyFlags;
 use acacia_window::{WindowFileDialogId, WindowId};
 
 use super::{ControlKind, control_kind};
-use crate::action_events::{UiActionSink, UiActionSource};
-use crate::mounted::{MountedDom, MountedUiInstance};
+use crate::action_events::{UIActionSink, UIActionSource};
+use crate::mounted::{MountedDom, MountedUIInstance};
 
 /// What HTML puts before the first file's name in a file input's value.
 pub const FAKEPATH: &str = "C:\\fakepath\\";
@@ -133,7 +133,7 @@ pub fn accepted_extensions(view: MountedDom<'_>, input: u32) -> Vec<String> {
 
 /// Hold `paths` as the files the user chose for `input`, the first alone
 /// when it takes one file, reporting whether what it holds changed.
-pub fn choose(state: &mut MountedUiInstance, input: u32, mut paths: Vec<PathBuf>) -> bool {
+pub fn choose(state: &mut MountedUIInstance, input: u32, mut paths: Vec<PathBuf>) -> bool {
     if !is_file(state.view(), input) {
         return false;
     }
@@ -147,9 +147,9 @@ pub fn choose(state: &mut MountedUiInstance, input: u32, mut paths: Vec<PathBuf>
 
 /// Write `text` as `input`'s value from a script. Only the empty string
 /// may be written, and it empties the input; HTML throws on anything else.
-pub fn set_value(state: &mut MountedUiInstance, input: u32, text: &str) -> Result<bool, UiCommandError> {
+pub fn set_value(state: &mut MountedUIInstance, input: u32, text: &str) -> Result<bool, UICommandError> {
     if !text.is_empty() {
-        return Err(UiCommandError::WrongValueKind);
+        return Err(UICommandError::WrongValueKind);
     }
     Ok(choose(state, input, Vec::new()))
 }
@@ -157,7 +157,7 @@ pub fn set_value(state: &mut MountedUiInstance, input: u32, text: &str) -> Resul
 /// Ask for the window's file dialog for `input`, as activating it does. A
 /// canvas asks for one at a time, so this is refused while one is asked
 /// for or open.
-pub fn request_dialog(state: &mut MountedUiInstance, input: u32) -> bool {
+pub fn request_dialog(state: &mut MountedUIInstance, input: u32) -> bool {
     if !is_file(state.view(), input) || state.file_dialog.is_some() {
         return false;
     }
@@ -167,24 +167,24 @@ pub fn request_dialog(state: &mut MountedUiInstance, input: u32) -> bool {
 
 /// The file input on this canvas a file dialog was asked for, and where
 /// that request is.
-pub fn dialog(state: &MountedUiInstance) -> Option<(u32, FileDialog)> {
+pub fn dialog(state: &MountedUIInstance) -> Option<(u32, FileDialog)> {
     state.file_dialog
 }
 
 /// Record where this canvas's file dialog request is, or that it is done.
-pub fn set_dialog(state: &mut MountedUiInstance, dialog: Option<(u32, FileDialog)>) {
+pub fn set_dialog(state: &mut MountedUIInstance, dialog: Option<(u32, FileDialog)>) {
     state.file_dialog = dialog;
 }
 
 /// Publish `key` at `input` with its value as the payload: `input` and
 /// `change` once the user chose files.
 pub fn push_value_event(
-    stream: Option<&mut UiActionSink<'_>>,
-    state: &MountedUiInstance,
+    stream: Option<&mut UIActionSink<'_>>,
+    state: &MountedUIInstance,
     canvas: acacia_core::Entity,
     input: u32,
-    key: UiEventKey,
-    modifiers: UiActionModifiers,
+    key: UIEventKey,
+    modifiers: UIActionModifiers,
 ) {
     let Some(stream) = stream else {
         return;
@@ -196,11 +196,11 @@ pub fn push_value_event(
         state,
         Some(stream),
         canvas,
-        UiActionSource::new(state, input),
+        UIActionSource::new(state, input),
         state.target_window,
         key,
         modifiers,
-        UiActionPayloadData::Value(UiValue::text(text)),
+        UIActionPayloadData::Value(UIValue::text(text)),
     );
 }
 
@@ -208,23 +208,23 @@ pub fn push_value_event(
 /// dismissed its file dialog or chose the files it holds. Unlike a dialog's
 /// `cancel`, it bubbles (HTML §4.10.5.1.18).
 pub fn push_cancel(
-    stream: Option<&mut UiActionSink<'_>>,
-    state: &MountedUiInstance,
+    stream: Option<&mut UIActionSink<'_>>,
+    state: &MountedUIInstance,
     canvas: acacia_core::Entity,
     input: u32,
 ) {
-    let key = UiEventKey {
-        id: UiEventId::Input,
-        phase: UiEventPhase::Cancel,
-        subject: UiPropertyId::VALUE.value(),
+    let key = UIEventKey {
+        id: UIEventId::Input,
+        phase: UIEventPhase::Cancel,
+        subject: UIPropertyId::VALUE.value(),
     };
-    push_value_event(stream, state, canvas, input, key, UiActionModifiers::EMPTY);
+    push_value_event(stream, state, canvas, input, key, UIActionModifiers::EMPTY);
 }
 
 /// Show `input` holding nothing, when it is a file input: a node that comes
 /// to be one holds no files yet. A node that is no longer one lets its files
 /// and face go.
-pub(crate) fn initialize_one(state: &mut MountedUiInstance, input: u32) {
+pub(crate) fn initialize_one(state: &mut MountedUIInstance, input: u32) {
     if is_file(state.view(), input) {
         show(state, input, FileSelection::default());
     } else if state.file_selection(input).is_some() {
@@ -236,7 +236,7 @@ pub(crate) fn initialize_one(state: &mut MountedUiInstance, input: u32) {
 }
 
 /// Show `input`'s face again after `name` changed what it is or shows.
-pub(crate) fn attribute_changed(state: &mut MountedUiInstance, input: u32, name: &str) {
+pub(crate) fn attribute_changed(state: &mut MountedUIInstance, input: u32, name: &str) {
     match name {
         "type" => initialize_one(state, input),
         // `multiple` decides the button's label, which is its style's content.
@@ -252,7 +252,7 @@ pub(crate) fn attribute_changed(state: &mut MountedUiInstance, input: u32, name:
 }
 
 /// Hold `selection` as `input`'s and show its face.
-fn show(state: &mut MountedUiInstance, input: u32, selection: FileSelection) {
+fn show(state: &mut MountedUIInstance, input: u32, selection: FileSelection) {
     state.set_file_selection(input, Some(selection));
     let face = label(state.view(), input);
     if let Some(mut live) = state.live_node_mut(input) {

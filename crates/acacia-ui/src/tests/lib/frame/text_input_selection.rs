@@ -53,7 +53,7 @@ fn control_rects(
     world: &World,
     entity: acacia_core::Entity,
     node: u32,
-) -> Vec<acacia_ui_paint::UiRectInstance> {
+) -> Vec<acacia_ui_paint::UIRectInstance> {
     canvas(world, entity)
         .geometry_cache
         .get(node)
@@ -330,7 +330,7 @@ fn a_selection_the_keyboard_moves_is_published_once_it_settles() {
     tap_keys(&mut world, &["ShiftLeft"], &["ArrowLeft"]);
     assert_eq!(canvas(&world, entity).selection().range(), 5..6);
     assert_eq!(
-        change_count(&world, cursor, UiPropertyId::TEXT_SELECTION),
+        change_count(&world, cursor, UIPropertyId::TEXT_SELECTION),
         1,
         "one shifted step moves the selection once"
     );
@@ -339,7 +339,7 @@ fn a_selection_the_keyboard_moves_is_published_once_it_settles() {
     tap_keys(&mut world, &[], &["ArrowRight"]);
     assert!(canvas(&world, entity).selection().is_empty());
     assert_eq!(
-        change_count(&world, cursor, UiPropertyId::TEXT_SELECTION),
+        change_count(&world, cursor, UIPropertyId::TEXT_SELECTION),
         1,
         "collapsing a selection moves it"
     );
@@ -347,7 +347,7 @@ fn a_selection_the_keyboard_moves_is_published_once_it_settles() {
     let cursor = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
     tap_keys(&mut world, &[], &["End"]);
     assert_eq!(
-        change_count(&world, cursor, UiPropertyId::TEXT_SELECTION),
+        change_count(&world, cursor, UIPropertyId::TEXT_SELECTION),
         0,
         "a caret already at the end moves nowhere"
     );
@@ -364,14 +364,14 @@ fn typing_over_a_selection_publishes_the_text_alone() {
         canvas(&world, entity).direct_text_content(input).as_deref(),
         Some("abcdez")
     );
-    assert_eq!(action_count(&world, cursor, (UiEventId::Input, UiEventPhase::End)), 1);
+    assert_eq!(action_count(&world, cursor, (UIEventId::Input, UIEventPhase::End)), 1);
     assert_eq!(
-        change_count(&world, cursor, UiPropertyId::TEXT),
+        change_count(&world, cursor, UIPropertyId::TEXT),
         0,
         "typing is an edit, committed only on Enter or blur"
     );
     assert_eq!(
-        change_count(&world, cursor, UiPropertyId::TEXT_SELECTION),
+        change_count(&world, cursor, UIPropertyId::TEXT_SELECTION),
         0,
         "the caret an edit moves is reported by the text input"
     );

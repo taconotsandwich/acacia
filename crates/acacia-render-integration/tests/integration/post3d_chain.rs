@@ -17,8 +17,8 @@ use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::{FRAME_TARGET_GRAPH_OUTPUT, FeatureConfig, PipelineConfig, RenderPipeline, RenderTargetSettings};
 use acacia_ui_paint::{
-    BatchKind, ClipId, UiBatch, UiCanvasDrawEntry, UiDrawList, UiOverlayDrawList, UiOverlayTargetFeature,
-    UiRectInstance, UiScreenCameraDrawList, UiWorldSpaceDrawList,
+    BatchKind, ClipId, UIBatch, UICanvasDrawEntry, UIDrawList, UIOverlayDrawList, UIOverlayTargetFeature,
+    UIRectInstance, UIScreenCameraDrawList, UIWorldSpaceDrawList,
 };
 use acacia_window::WindowId;
 
@@ -62,7 +62,7 @@ fn baseline_3d_world() -> World {
     let mut pipeline = RenderPipeline::new();
     pipeline.add_feature(Box::new(SceneGeometryStub));
     pipeline.add_feature(Box::new(TonemapFeature::new()));
-    pipeline.add_feature(Box::new(UiOverlayTargetFeature::new("ldr")));
+    pipeline.add_feature(Box::new(UIOverlayTargetFeature::new("ldr")));
     pipeline.add_feature(Box::new(CompositeFeature));
     world.insert_resource(pipeline);
 
@@ -76,14 +76,14 @@ fn baseline_3d_world() -> World {
 fn seed_ui_draw_lists(world: &mut World) {
     // UI features emit a pass for each painted canvas. Supply actual batches
     // so this graph fixture exercises all three UI paths before anti-aliasing.
-    let mut draw_list = UiDrawList::new();
+    let mut draw_list = UIDrawList::new();
     let [world_entry, camera_entry, overlay_entry] = std::array::from_fn(|index| {
         let view_index = u32::try_from(index).expect("three canvas indices fit u32");
         let entity = world.spawn();
         draw_list
             .rect_instances
-            .push(UiRectInstance::solid([8.0; 2], [16.0; 2], [1.0, 0.5, 0.25, 1.0]));
-        draw_list.batches.push(UiBatch {
+            .push(UIRectInstance::solid([8.0; 2], [16.0; 2], [1.0, 0.5, 0.25, 1.0]));
+        draw_list.batches.push(UIBatch {
             kind: BatchKind::Rect,
             instance_start: view_index,
             instance_count: 1,
@@ -93,7 +93,7 @@ fn seed_ui_draw_lists(world: &mut World) {
             transform: None,
             view_slot: 0,
         });
-        UiCanvasDrawEntry {
+        UICanvasDrawEntry {
             entity,
             target_window: WindowId::PRIMARY,
             sort_layer: 1,
@@ -113,13 +113,13 @@ fn seed_ui_draw_lists(world: &mut World) {
         }
     });
     world.insert_resource(draw_list);
-    world.insert_resource(UiWorldSpaceDrawList {
+    world.insert_resource(UIWorldSpaceDrawList {
         entries: vec![world_entry],
     });
-    world.insert_resource(UiScreenCameraDrawList {
+    world.insert_resource(UIScreenCameraDrawList {
         entries: vec![camera_entry],
     });
-    world.insert_resource(UiOverlayDrawList {
+    world.insert_resource(UIOverlayDrawList {
         entries: vec![overlay_entry],
     });
 }

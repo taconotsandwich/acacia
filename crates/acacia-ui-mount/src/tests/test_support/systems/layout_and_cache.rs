@@ -14,7 +14,7 @@ pub fn world_with_text_in_container(width: f32, text: &str) -> (World, acacia_co
     let text_idx = dom.add_text(0, text);
     let children: Vec<Vec<u32>> = dom.nodes.iter().map(|node| node.children.clone()).collect();
 
-    let mut state = MountedUiInstance::new(
+    let mut state = MountedUIInstance::new(
         std::sync::Arc::new(crate::test_support::from_dom(dom, Vec::new())),
         None,
     );
@@ -55,10 +55,10 @@ pub fn world_with_text_in_container(width: f32, text: &str) -> (World, acacia_co
     let mut world = World::new();
     world.insert_resource(FontSystem::new());
     world.insert_resource(GlyphAtlas::new());
-    world.insert_resource(UiDocumentStore::new());
+    world.insert_resource(UIDocumentStore::new());
     let entity = world.spawn();
     world
-        .get_resource_mut::<UiDocumentStore>()
+        .get_resource_mut::<UIDocumentStore>()
         .unwrap()
         .insert(entity, state);
     (world, entity)
@@ -68,14 +68,14 @@ pub fn text_child_idx() -> u32 {
     1
 }
 
-pub fn scaled_overlay_state(reference_resolution: [f32; 2]) -> MountedUiInstance {
+pub fn scaled_overlay_state(reference_resolution: [f32; 2]) -> MountedUIInstance {
     let document = crate::test_support::document(
         r#"<style>#root { width: 100%; height: 100%; }</style><div id="root"></div>"#,
     );
     build_canvas_state_from_doc(
         &document,
         None,
-        UiCanvasBuildConfig {
+        UICanvasBuildConfig {
             mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ScaleWithScreenSize,
             target_window: PRIMARY_WINDOW_ID,

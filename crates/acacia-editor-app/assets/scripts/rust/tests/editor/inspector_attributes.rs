@@ -88,8 +88,8 @@ fn a_fields_tooltip_shows_on_its_label() {
     thread.stop().unwrap();
 }
 
-fn rect(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UiElementId) -> [f32; 4] {
-    let store = app.world.resource::<UiDocumentStore>();
+fn rect(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UIElementId) -> [f32; 4] {
+    let store = app.world.resource::<UIDocumentStore>();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), element).unwrap();
     [rect.x, rect.y, rect.width.get(), rect.height.get()]
 }
@@ -123,7 +123,7 @@ fn a_ranged_fields_slider_sets_its_value() {
     let hp = row(&mut app, &thread, entity, "hp");
     let knob = {
         let element = fields::element(&app, entity, &hp, "field-range");
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let node = document.resolve(element).unwrap();
         acacia_ui_mount::systems::controls::slider_thumb_rect(document, node).unwrap()
@@ -161,7 +161,7 @@ fn a_ranged_fields_knob_sits_at_the_number_its_text_rounds() {
     let track = [slider[0] + 6.0, slider[2] - 12.0];
     let knob = {
         let element = fields::element(&app, entity, &speed, "field-range");
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let node = document.resolve(element).unwrap();
         acacia_ui_mount::systems::controls::slider_thumb_rect(document, node).unwrap()
@@ -209,7 +209,7 @@ fn a_ranged_arrays_elements_slide_their_values() {
     let part = |app: &App, id| fields::element(app, entity, &element, id);
     let range = part(&app, "field-range");
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let shown = acacia_ui_mount::presentation_visible(store.get(entity).unwrap(), range).unwrap();
         assert!(shown, "the element row shows a slider");
     }

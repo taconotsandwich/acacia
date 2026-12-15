@@ -4,7 +4,7 @@ use acacia_editor_host::{
     editor_services::EditorServices, game_view_metrics::game_view_surface_metrics, play_presentation::RebuildDecision,
     render_coordinator::tick::EditorSurfaceMetrics, session_thread::SessionHandle,
 };
-use acacia_ui_api::UiActionId;
+use acacia_ui_api::UIActionId;
 
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct EditorWorkflow {
@@ -15,7 +15,7 @@ impl Resource for EditorWorkflow {}
 impl EditorWorkflow {
     pub fn dispatch(
         &self,
-        action: UiActionId,
+        action: UIActionId,
         session: &SessionHandle,
         metrics: EditorSurfaceMetrics,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
@@ -33,7 +33,7 @@ impl EditorWorkflow {
             "show-texel-density",
         ]
         .into_iter()
-        .find(|name| UiActionId::from_name(&format!("--{name}")) == action)?;
+        .find(|name| UIActionId::from_name(&format!("--{name}")) == action)?;
         let source = if name.starts_with("bake-") || name == "create-lighting-profile" {
             "lighting"
         } else if name == "build-scripts" {

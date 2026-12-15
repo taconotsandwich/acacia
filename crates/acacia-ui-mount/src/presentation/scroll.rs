@@ -12,24 +12,24 @@
 //! layout has placed. Only a handle that names no element here is refused.
 
 use acacia_core::Entity;
-use acacia_ui_api::{UiActionModifiers, UiCommandError, UiElementId, UiScrollAlignment};
+use acacia_ui_api::{UIActionModifiers, UICommandError, UIElementId, UIScrollAlignment};
 
 use super::element_of;
-use crate::MountedUiInstance;
-use crate::action_events::UiActionSink;
+use crate::MountedUIInstance;
+use crate::action_events::UIActionSink;
 use crate::systems::push_scroll;
 
 /// Set a container's offset, clamped to its scrollable extent, without changing focus.
 pub fn try_presentation_set_scroll_offset(
-    state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    element: UiElementId,
+    element: UIElementId,
     offset: [f32; 2],
-) -> Result<bool, UiCommandError> {
+) -> Result<bool, UICommandError> {
     let node = element_of(state, element)?;
     if !offset.iter().all(|value| value.is_finite()) {
-        return Err(UiCommandError::WrongValueKind);
+        return Err(UICommandError::WrongValueKind);
     }
     let intent = crate::systems::scroll::snap::SnapIntent::ReSnap;
     let Some(advance) = crate::systems::scroll::navigate_scroll(state, node, offset, intent) else {
@@ -37,7 +37,7 @@ pub fn try_presentation_set_scroll_offset(
     };
     if let crate::systems::scroll::ScrollAdvance::Moved(delta) = advance {
         let window = state.target_window;
-        push_scroll(stream, canvas, state, node, window, UiActionModifiers::EMPTY, delta);
+        push_scroll(stream, canvas, state, node, window, UIActionModifiers::EMPTY, delta);
     }
     Ok(true)
 }
@@ -47,13 +47,13 @@ pub fn try_presentation_set_scroll_offset(
 ///
 /// Returns whether anything moved.
 pub fn try_presentation_scroll_into_view(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    element: UiElementId,
-    block: UiScrollAlignment,
-    inline: UiScrollAlignment,
-) -> Result<bool, UiCommandError> {
+    element: UIElementId,
+    block: UIScrollAlignment,
+    inline: UIScrollAlignment,
+) -> Result<bool, UICommandError> {
     let node = element_of(state, element)?;
     let window = state.target_window;
     let (moved, any_changed) = crate::systems::scroll::into_view(state, node, block, inline);
@@ -64,7 +64,7 @@ pub fn try_presentation_scroll_into_view(
             state,
             node,
             window,
-            UiActionModifiers::EMPTY,
+            UIActionModifiers::EMPTY,
             delta,
         );
     }

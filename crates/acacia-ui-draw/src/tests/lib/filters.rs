@@ -6,15 +6,15 @@
 // the surface grows by what the blur reads, and how a filter and a mask on one
 // box are ordered.
 
-// `UiEffect` is already in scope: every systems test is included into one
+// `UIEffect` is already in scope: every systems test is included into one
 // module, so what one of them imports the rest of them read.
-use acacia_ui_paint::UiColorMatrix;
+use acacia_ui_paint::UIColorMatrix;
 
 #[test]
 fn an_unfiltered_box_is_not_isolated() {
     let doc = FILTERED_DOC.replace("filter: blur(4px) saturate(150%);", "");
     let (world, _) = layered_canvas(&doc, &[]);
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
 
     assert!(
         draw_list.layers.is_empty(),
@@ -27,7 +27,7 @@ fn an_unfiltered_box_is_not_isolated() {
 #[test]
 fn a_filtered_subtree_becomes_a_layer_that_names_its_operations() {
     let (world, entity) = layered_canvas(FILTERED_DOC, &[]);
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
 
     assert_eq!(draw_list.layers.len(), 2, "the root and the filtered box");
     let layer = draw_list
@@ -48,8 +48,8 @@ fn a_filtered_subtree_becomes_a_layer_that_names_its_operations() {
     assert_eq!(
         only_chain(&draw_list),
         vec![
-            UiEffect::Blur(4.0),
-            UiEffect::ColorMatrix(UiColorMatrix::saturate(1.5))
+            UIEffect::Blur(4.0),
+            UIEffect::ColorMatrix(UIColorMatrix::saturate(1.5))
         ]
     );
 }
@@ -60,7 +60,7 @@ fn a_filtered_subtree_becomes_a_layer_that_names_its_operations() {
 #[test]
 fn a_blurred_subtree_asks_for_more_room_than_it_covers() {
     let (world, _) = layered_canvas(FILTERED_DOC, &[]);
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
     let layer = draw_list
         .layers
         .resolve_order()
@@ -87,7 +87,7 @@ fn a_subtree_that_is_only_recoloured_asks_for_no_more_room() {
         "filter: grayscale(1) brightness(120%);",
     );
     let (world, _) = layered_canvas(&doc, &[]);
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
     let layer = draw_list
         .layers
         .resolve_order()
@@ -99,8 +99,8 @@ fn a_subtree_that_is_only_recoloured_asks_for_no_more_room() {
     assert_eq!(
         only_chain(&draw_list),
         vec![
-            UiEffect::ColorMatrix(UiColorMatrix::grayscale(1.0)),
-            UiEffect::ColorMatrix(UiColorMatrix::brightness(1.2))
+            UIEffect::ColorMatrix(UIColorMatrix::grayscale(1.0)),
+            UIEffect::ColorMatrix(UIColorMatrix::brightness(1.2))
         ]
     );
 }
@@ -126,14 +126,14 @@ pub(crate) fn a_drop_shadow_lands_beyond_the_subtree_in_its_own_or_the_text_colo
 #[test]
 fn a_filtered_box_the_compositor_is_also_carrying_is_isolated_once() {
     let (world, _) = layered_canvas(FILTERED_DOC, &[("#outer", 0.5)]);
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
 
     assert_eq!(draw_list.layers.len(), 2, "the root and the filtered box");
     assert_eq!(
         only_chain(&draw_list),
         vec![
-            UiEffect::Blur(4.0),
-            UiEffect::ColorMatrix(UiColorMatrix::saturate(1.5))
+            UIEffect::Blur(4.0),
+            UIEffect::ColorMatrix(UIColorMatrix::saturate(1.5))
         ]
     );
 }
@@ -145,21 +145,21 @@ fn an_authored_backdrop_is_a_clipped_empty_step_before_its_own_content() {
         "backdrop-filter: blur(4px) brightness(50%); border-radius: 8px;",
     );
     let (world, entity) = layered_canvas(&doc, &[]);
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     let (layer, chain) = list.layers.chains().next().expect("backdrop layer");
     assert_eq!(
         chain,
         [
-            UiEffect::Backdrop,
-            UiEffect::Blur(4.0),
-            UiEffect::ColorMatrix(UiColorMatrix::brightness(0.5)),
+            UIEffect::Backdrop,
+            UIEffect::Blur(4.0),
+            UIEffect::ColorMatrix(UIColorMatrix::brightness(0.5)),
         ],
         "an opaque box adds no fade after its filters"
     );
     assert!(list.layers.batches(layer).is_empty());
     assert_eq!(
         list.layers.canvas(layer),
-        Some(acacia_ui_paint::UiDrawEntryId {
+        Some(acacia_ui_paint::UIDrawEntryId {
             entity,
             view_index: 0,
         })
@@ -178,7 +178,7 @@ fn a_backdrop_does_not_require_its_box_to_emit_geometry() {
         div { width: 80px; height: 60px; backdrop-filter: contrast(0); }
         </style></head><body><div></div></body></html>"#;
     let (world, _) = layered_canvas(doc, &[]);
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     assert!(list.batches.is_empty());
     let (layer, _) = list.layers.chains().next().unwrap();
     assert_layer_rect(list.layers.content(layer), [0.0, 0.0, 80.0, 60.0]);
@@ -192,7 +192,7 @@ fn a_fully_transparent_box_does_not_paint_a_backdrop() {
     );
     let (world, _) = layered_canvas(&doc, &[]);
     assert!(world
-        .resource::<UiDrawList>()
+        .resource::<UIDrawList>()
         .layers
         .chains()
         .next()
@@ -208,14 +208,14 @@ fn a_translucent_box_fades_its_backdrop_last() {
         "backdrop-filter: blur(4px); opacity: 0.5;",
     );
     let (world, _) = layered_canvas(&doc, &[]);
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     let (_, chain) = list.layers.chains().next().expect("backdrop layer");
     assert_eq!(
         chain,
         [
-            UiEffect::Backdrop,
-            UiEffect::Blur(4.0),
-            UiEffect::ColorMatrix(UiColorMatrix::opacity(0.5)),
+            UIEffect::Backdrop,
+            UIEffect::Blur(4.0),
+            UIEffect::ColorMatrix(UIColorMatrix::opacity(0.5)),
         ]
     );
 }

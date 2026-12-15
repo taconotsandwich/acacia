@@ -4,38 +4,38 @@
 use acacia_editor::session::EditorSession;
 use acacia_inspection::{InspectionRequest, InspectionUnavailable, PlaySessionId};
 use acacia_ui_mount::inspection::{
-    UI_INSPECTION_DOMAIN, UiCanvasInspection, UiElementInspection, UiElementStyleDetail, UiInspectionQuery,
-    UiStyleInspectionMode, decode_ui_canvas, encode_ui_query,
+    UI_INSPECTION_DOMAIN, UICanvasInspection, UIElementInspection, UIElementStyleDetail, UIInspectionQuery,
+    UIStyleInspectionMode, decode_ui_canvas, encode_ui_query,
 };
 use uuid::Uuid;
 
 /// Decoded live UI snapshot received over [`EditorSession::inspect_play`].
 #[derive(Clone, Debug, PartialEq)]
-pub struct UiPlayInspectionSnapshot {
+pub struct UIPlayInspectionSnapshot {
     pub session: PlaySessionId,
     pub frame: u64,
-    pub canvases: Vec<UiCanvasInspection>,
+    pub canvases: Vec<UICanvasInspection>,
 }
 
 /// Editor capability trait exposing Play-mode UI inspection via `InspectionTransport`.
-pub trait UiInspecting {
+pub trait UIInspecting {
     /// Active Play session identifier eligible for live UI inspection, if any.
     fn ui_inspection_session(&self) -> Option<PlaySessionId>;
 
     /// Inspect mounted UI canvases in the active Play session over `InspectionTransport`.
-    fn inspect_ui_play(&mut self, query: &UiInspectionQuery)
-    -> Result<UiPlayInspectionSnapshot, InspectionUnavailable>;
+    fn inspect_ui_play(&mut self, query: &UIInspectionQuery)
+    -> Result<UIPlayInspectionSnapshot, InspectionUnavailable>;
 }
 
-impl UiInspecting for EditorSession {
+impl UIInspecting for EditorSession {
     fn ui_inspection_session(&self) -> Option<PlaySessionId> {
         self.active_inspection_session()
     }
 
     fn inspect_ui_play(
         &mut self,
-        query: &UiInspectionQuery,
-    ) -> Result<UiPlayInspectionSnapshot, InspectionUnavailable> {
+        query: &UIInspectionQuery,
+    ) -> Result<UIPlayInspectionSnapshot, InspectionUnavailable> {
         let Some(session) = self.active_inspection_session() else {
             return Err(InspectionUnavailable::NoSession);
         };
@@ -57,7 +57,7 @@ impl UiInspecting for EditorSession {
                 domain: UI_INSPECTION_DOMAIN.to_owned(),
                 detail: error.to_string(),
             })?;
-        Ok(UiPlayInspectionSnapshot {
+        Ok(UIPlayInspectionSnapshot {
             session: snapshot.session,
             frame: snapshot.frame,
             canvases,
@@ -67,21 +67,21 @@ impl UiInspecting for EditorSession {
 
 /// Stateful client session driving live UI debugger queries and selection across frames.
 #[derive(Clone, Debug, Default)]
-pub struct UiInspectionSession {
+pub struct UIInspectionSession {
     active_session: Option<PlaySessionId>,
-    query: UiInspectionQuery,
-    latest: Option<UiPlayInspectionSnapshot>,
+    query: UIInspectionQuery,
+    latest: Option<UIPlayInspectionSnapshot>,
     unavailable: Option<InspectionUnavailable>,
 }
 
-impl UiInspectionSession {
-    /// Creates a new idle [`UiInspectionSession`].
+impl UIInspectionSession {
+    /// Creates a new idle [`UIInspectionSession`].
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Current query parameters used on refresh.
-    pub fn query(&self) -> &UiInspectionQuery {
+    pub fn query(&self) -> &UIInspectionQuery {
         &self.query
     }
 
@@ -101,7 +101,7 @@ impl UiInspectionSession {
     }
 
     /// Updates how computed styles are retrieved per element.
-    pub fn set_style_mode(&mut self, mode: UiStyleInspectionMode) {
+    pub fn set_style_mode(&mut self, mode: UIStyleInspectionMode) {
         self.query.style_mode = mode;
     }
 
@@ -128,8 +128,8 @@ impl UiInspectionSession {
     /// Refreshes the cached live UI snapshot from `editor` over `InspectionTransport`.
     pub fn refresh(
         &mut self,
-        editor: &mut impl UiInspecting,
-    ) -> Result<&UiPlayInspectionSnapshot, &InspectionUnavailable> {
+        editor: &mut impl UIInspecting,
+    ) -> Result<&UIPlayInspectionSnapshot, &InspectionUnavailable> {
         let Some(current) = editor.ui_inspection_session() else {
             self.clear();
             self.unavailable = Some(InspectionUnavailable::NoSession);
@@ -186,7 +186,7 @@ impl UiInspectionSession {
     }
 
     /// Returns the latest snapshot captured by [`Self::refresh`].
-    pub fn latest(&self) -> Option<&UiPlayInspectionSnapshot> {
+    pub fn latest(&self) -> Option<&UIPlayInspectionSnapshot> {
         self.latest.as_ref()
     }
 
@@ -196,7 +196,7 @@ impl UiInspectionSession {
     }
 
     /// Returns the selected canvas (or the first mounted canvas when none is chosen).
-    pub fn active_canvas(&self) -> Option<&UiCanvasInspection> {
+    pub fn active_canvas(&self) -> Option<&UICanvasInspection> {
         let snapshot = self.latest.as_ref()?;
         if let Some(selected) = self.query.canvas_entity {
             snapshot.canvases.iter().find(|canvas| canvas.canvas_entity == selected)
@@ -206,7 +206,7 @@ impl UiInspectionSession {
     }
 
     /// Returns the selected element within [`Self::active_canvas`].
-    pub fn selected_element(&self) -> Option<&UiElementInspection> {
+    pub fn selected_element(&self) -> Option<&UIElementInspection> {
         let canvas = self.active_canvas()?;
         if let Some(node) = self.query.selected_node {
             return canvas.elements.iter().find(|el| el.node_index == node);
@@ -219,7 +219,7 @@ impl UiInspectionSession {
     }
 
     /// Returns full computed style details when available on the active canvas.
-    pub fn selected_styles(&self) -> Option<&UiElementStyleDetail> {
+    pub fn selected_styles(&self) -> Option<&UIElementStyleDetail> {
         self.active_canvas()?.selected_computed_styles.as_ref()
     }
 }

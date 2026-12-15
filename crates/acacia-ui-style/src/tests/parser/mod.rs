@@ -1,7 +1,7 @@
 use super::*;
 use crate::custom::CustomProperties;
 use crate::units;
-use acacia_ui_api::{UiBackgroundRepeatStyle, UiFillRule, UiRadialGradientShape};
+use acacia_ui_api::{UIBackgroundRepeatStyle, UIFillRule, UIRadialGradientShape};
 
 /// Parse one `name: value` inline declaration list, returning `Err` if dropped.
 fn parse_decl_list(name: &str, value: &str) -> Result<Vec<Declaration>, Vec<CssDiagnostic>> {

@@ -1,15 +1,15 @@
 use super::*;
 pub(super) fn source_steps(
-    layers: &crate::UiLayerTree,
-    plans: &[UiLayerPlan],
-    plan: &UiLayerPlan,
-    entry: &UiCanvasDrawEntry,
+    layers: &crate::UILayerTree,
+    plans: &[UILayerPlan],
+    plan: &UILayerPlan,
+    entry: &UICanvasDrawEntry,
     behind: bool,
-) -> Vec<UiLayerStep> {
+) -> Vec<UILayerStep> {
     if !behind {
         return ui_layer_steps(layers, plans, plan.layer);
     }
-    let steps = if plan.parent == UiLayerId::ROOT {
+    let steps = if plan.parent == UILayerId::ROOT {
         ui_canvas_steps(
             layers,
             plans,
@@ -21,18 +21,18 @@ pub(super) fn source_steps(
     };
     steps
         .into_iter()
-        .take_while(|step| *step != UiLayerStep::Composite(plan.layer))
+        .take_while(|step| *step != UILayerStep::Composite(plan.layer))
         .collect()
 }
 
 pub(super) fn capture_root(
     pass: &mut acacia_gpu::api::RenderPass<'_>,
     res: &acacia_render::context::RenderResources<'_>,
-    pipeline: &UiPipelineRes,
-    buffers: &UiGpuBuffers,
+    pipeline: &UIPipelineRes,
+    buffers: &UIGpuBuffers,
     target_id: acacia_render::VirtualResourceId,
-    entry: &UiCanvasDrawEntry,
-    plan: &UiLayerPlan,
+    entry: &UICanvasDrawEntry,
+    plan: &UILayerPlan,
 ) {
     let Some(source) = super::layer::graph_texture_view(res, target_id) else {
         return;
@@ -41,7 +41,7 @@ pub(super) fn capture_root(
         return;
     };
     let base = super::render::entry_base_view_matrix(entry, Some(target_size));
-    let mut uniform = UiCompositeUniform::new(
+    let mut uniform = UICompositeUniform::new(
         base,
         [
             plan.bounds[0],
@@ -51,7 +51,7 @@ pub(super) fn capture_root(
         ],
         plan.surface,
         plan.surface,
-        &crate::UiLayerComposite::default(),
+        &crate::UILayerComposite::default(),
     );
     uniform.uv = [0.0, 0.0, 1.0, 1.0];
     let slot = plan.uniform_base + plan.uniform_count() - 1;

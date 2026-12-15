@@ -3,10 +3,10 @@
 
 use crate::native::{HostRequest, PresentationOperation};
 use crate::ui::{
-    UiActionBatch, UiActionCursor, UiActionCursorOverrun, UiActionEvent, UiActionModifiers, UiActionPayload,
-    UiActionPayloadData, UiActionReadError, UiActionReadErrorData, UiElementId, UiEventId, UiEventPhase,
-    UiMessageRootKind, UiMessageWriter, UiOptionActionReadError, UiPointerButton, UiPointerButtons, UiPointerFacts,
-    UiPointerId, UiPointerType, UiSliceRef, UiUnitScalar, presentation,
+    UIActionBatch, UIActionCursor, UIActionCursorOverrun, UIActionEvent, UIActionModifiers, UIActionPayload,
+    UIActionPayloadData, UIActionReadError, UIActionReadErrorData, UIElementId, UIEventId, UIEventPhase,
+    UIMessageRootKind, UIMessageWriter, UIOptionActionReadError, UIPointerButton, UIPointerButtons, UIPointerFacts,
+    UIPointerId, UIPointerType, UISliceRef, UIUnitScalar, presentation,
 };
 use crate::{
     ComponentEditor, EditorGui, EditorPluginSession, EditorWindow, InspectorGui, SettingsPage, Value, component_editor,
@@ -20,7 +20,7 @@ thread_local! {
     static HEARD: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
 }
 
-fn hear(action: presentation::UiActionEvent<'_>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+fn hear(action: presentation::UIActionEvent<'_>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let id = action.authored_id()?.to_string();
     let refused = id == "refused";
     HEARD.with(|heard| heard.borrow_mut().push(id));
@@ -88,16 +88,16 @@ impl Stream {
 
     pub(super) fn read(&self, cursor: u64) -> Vec<u8> {
         if cursor > self.next {
-            return self.refused(cursor, UiActionReadErrorData::InvalidCursor);
+            return self.refused(cursor, UIActionReadErrorData::InvalidCursor);
         }
         if cursor < self.oldest {
-            let overrun = UiActionCursorOverrun {
-                oldest_available: UiActionCursor::new(self.oldest),
+            let overrun = UIActionCursorOverrun {
+                oldest_available: UIActionCursor::new(self.oldest),
                 oldest_frame: 1,
             };
-            return self.refused(cursor, UiActionReadErrorData::CursorOverrun(overrun));
+            return self.refused(cursor, UIActionReadErrorData::CursorOverrun(overrun));
         }
-        let mut writer = UiMessageWriter::new(UiMessageRootKind::ActionBatch);
+        let mut writer = UIMessageWriter::new(UIMessageRootKind::ActionBatch);
         let events: Vec<_> = self
             .actions
             .iter()
@@ -107,23 +107,23 @@ impl Stream {
         finish_batch(writer, cursor, self.next, &events)
     }
 
-    fn refused(&self, cursor: u64, error: UiActionReadErrorData) -> Vec<u8> {
-        UiMessageWriter::new(UiMessageRootKind::ActionBatch)
-            .finish(&UiActionBatch {
-                first_cursor: UiActionCursor::new(cursor),
-                next_cursor: UiActionCursor::new(self.next),
-                error: UiOptionActionReadError::some(UiActionReadError::new(error)),
-                events: UiSliceRef::EMPTY,
+    fn refused(&self, cursor: u64, error: UIActionReadErrorData) -> Vec<u8> {
+        UIMessageWriter::new(UIMessageRootKind::ActionBatch)
+            .finish(&UIActionBatch {
+                first_cursor: UIActionCursor::new(cursor),
+                next_cursor: UIActionCursor::new(self.next),
+                error: UIOptionActionReadError::some(UIActionReadError::new(error)),
+                events: UISliceRef::EMPTY,
             })
             .unwrap()
     }
 }
 
 pub(super) fn command_batch(cursor: u64, next: u64, actions: &[(u64, &str)]) -> Vec<u8> {
-    let mut writer = UiMessageWriter::new(UiMessageRootKind::ActionBatch);
-    let payload = UiActionPayload::new(UiActionPayloadData::Command(crate::ui::UiActionCommand {
-        action: crate::ui::UiActionId::new(1),
-        argument: crate::ui::UiOptionValue::none(),
+    let mut writer = UIMessageWriter::new(UIMessageRootKind::ActionBatch);
+    let payload = UIActionPayload::new(UIActionPayloadData::Command(crate::ui::UIActionCommand {
+        action: crate::ui::UIActionId::new(1),
+        argument: crate::ui::UIOptionValue::none(),
     }));
     let events: Vec<_> = actions
         .iter()
@@ -133,7 +133,7 @@ pub(super) fn command_batch(cursor: u64, next: u64, actions: &[(u64, &str)]) -> 
                 &mut writer,
                 *sequence,
                 id,
-                UiEventId::Command.at(UiEventPhase::End),
+                UIEventId::Command.at(UIEventPhase::End),
                 payload,
             )
         })
@@ -141,54 +141,54 @@ pub(super) fn command_batch(cursor: u64, next: u64, actions: &[(u64, &str)]) -> 
     finish_batch(writer, cursor, next, &events)
 }
 
-fn finish_batch(mut writer: UiMessageWriter, cursor: u64, next: u64, events: &[UiActionEvent]) -> Vec<u8> {
+fn finish_batch(mut writer: UIMessageWriter, cursor: u64, next: u64, events: &[UIActionEvent]) -> Vec<u8> {
     let events = writer.push_list(events).unwrap();
     writer
-        .finish(&UiActionBatch {
-            first_cursor: UiActionCursor::new(cursor),
-            next_cursor: UiActionCursor::new(next),
-            error: UiOptionActionReadError::none(),
+        .finish(&UIActionBatch {
+            first_cursor: UIActionCursor::new(cursor),
+            next_cursor: UIActionCursor::new(next),
+            error: UIOptionActionReadError::none(),
             events,
         })
         .unwrap()
 }
 
-pub(super) fn click(writer: &mut UiMessageWriter, sequence: u64, id: &str) -> UiActionEvent {
-    let facts = UiPointerFacts {
-        pointer: UiPointerId::new(1),
-        pointer_type: UiPointerType::Mouse,
-        button: UiPointerButton::Primary,
-        buttons: UiPointerButtons::PRIMARY,
+pub(super) fn click(writer: &mut UIMessageWriter, sequence: u64, id: &str) -> UIActionEvent {
+    let facts = UIPointerFacts {
+        pointer: UIPointerId::new(1),
+        pointer_type: UIPointerType::Mouse,
+        button: UIPointerButton::Primary,
+        buttons: UIPointerButtons::PRIMARY,
         window_x: 0.0,
         window_y: 0.0,
         delta_x: 0.0,
         delta_y: 0.0,
-        pressure: UiUnitScalar::ONE,
+        pressure: UIUnitScalar::ONE,
         click_count: 1,
     };
     action_event(
         writer,
         sequence,
         id,
-        UiEventId::Click.at(UiEventPhase::End),
-        UiActionPayload::new(UiActionPayloadData::Pointer(facts)),
+        UIEventId::Click.at(UIEventPhase::End),
+        UIActionPayload::new(UIActionPayloadData::Pointer(facts)),
     )
 }
 
 fn action_event(
-    writer: &mut UiMessageWriter,
+    writer: &mut UIMessageWriter,
     sequence: u64,
     id: &str,
-    event: crate::ui::UiEventKey,
-    payload: UiActionPayload,
-) -> UiActionEvent {
-    let mut event = UiActionEvent::new(
+    event: crate::ui::UIEventKey,
+    payload: UIActionPayload,
+) -> UIActionEvent {
+    let mut event = UIActionEvent::new(
         1,
         sequence,
         1,
-        UiElementId::new(1, 1),
+        UIElementId::new(1, 1),
         event,
-        UiActionModifiers::EMPTY,
+        UIActionModifiers::EMPTY,
         payload,
     )
     .unwrap();
@@ -345,9 +345,9 @@ impl EditorWindow for DirectReadWindow {
     fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         gui.on_action("direct", |_, gui, _| {
             let ui = gui.presentation()?.unwrap();
-            let raw = ui.read_actions(UiActionCursor::new(0))?;
-            let parsed = crate::ui::UiMessage::parse(&raw).unwrap();
-            let batch = parsed.root::<UiActionBatch>().unwrap();
+            let raw = ui.read_actions(UIActionCursor::new(0))?;
+            let parsed = crate::ui::UIMessage::parse(&raw).unwrap();
+            let batch = parsed.root::<UIActionBatch>().unwrap();
             assert_eq!(batch.next_cursor.value(), 1);
             HEARD.with(|h| h.borrow_mut().push("direct-ok".into()));
             Ok(())
@@ -363,7 +363,7 @@ impl ComponentEditor for DirectReadInspector {
     fn create_inspector_gui(&self, gui: &InspectorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         gui.on_action("direct", |_, gui, _| {
             let ui = gui.presentation()?.unwrap();
-            let raw = ui.read_actions(UiActionCursor::new(0))?;
+            let raw = ui.read_actions(UIActionCursor::new(0))?;
             assert!(!raw.is_empty());
             HEARD.with(|h| h.borrow_mut().push("inspector-ok".into()));
             Ok(())

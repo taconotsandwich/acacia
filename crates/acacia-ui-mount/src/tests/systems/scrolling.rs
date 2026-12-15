@@ -12,7 +12,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
     let target = node_index(&world, entity, "#target");
 
     let rect = {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).expect("canvas");
         state.live_node_mut(outer).unwrap().state_mut().scroll_offset = [3.0, 5.0];
         state.live_node_mut(inner).unwrap().state_mut().scroll_offset = [7.0, 11.0];
@@ -30,7 +30,7 @@ fn relayout_refreshes_the_scroll_extent() {
     );
     assert_eq!(viewport_scroll_area(&world, entity).limit(), [0.0, 30.0]);
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         let target = state.element_handle("target").unwrap();
         crate::presentation::set_presentation_class(state, target, "tall", true).unwrap();
@@ -52,7 +52,7 @@ html, body { margin:0; padding:0; width:100%; height:100%; }
     let (mut world, entity) = input_canvas(document, 200, 200);
     assert_eq!(viewport_scroll_area(&world, entity).limit(), [0.0, 0.0]);
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         let clip = state.element_handle("clip").unwrap();
         crate::presentation::set_presentation_class(state, clip, "open", true).unwrap();
@@ -72,7 +72,7 @@ body { margin: 0; }
 #tall { width: 100px; height: 420px; }
 </style></head><body><div id="tall"></div></body></html>"#;
     let (world, entity) = input_canvas(document, 200, 100);
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).expect("canvas");
     let root = state.root();
     assert_eq!(state.dom().node(root).tag, "html");
@@ -89,7 +89,7 @@ body { margin: 0; overflow: hidden; }
 #tall { width: 100px; height: 420px; }
 </style></head><body><div id="tall"></div></body></html>"#;
     let (world, entity) = input_canvas(propagated_hidden, 200, 100);
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).expect("canvas");
     let root = state.root();
     let body = node_index(&world, entity, "body");
@@ -110,7 +110,7 @@ body { margin: 0; height: 80px; overflow: auto; }
 #tall { width: 100px; height: 280px; }
 </style></head><body><div id="tall"></div></body></html>"#;
     let (world, entity) = input_canvas(html_blocks_propagation, 200, 100);
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).expect("canvas");
     let root = state.root();
     let body = node_index(&world, entity, "body");
@@ -159,7 +159,7 @@ html, body { margin: 0; padding: 0; }
 
 #[test]
 fn overflow_anchor_none_disables_anchoring_and_anchor_adjustment_emits_scroll_event() {
-    use crate::action_events::UiActionQueueExt;
+    use crate::action_events::UIActionQueueExt;
 
     let auto_doc = r#"<html><head><style>
 html, body { margin: 0; padding: 0; }
@@ -173,7 +173,7 @@ html, body { margin: 0; padding: 0; }
     let (mut world, entity) = input_canvas(auto_doc, 200, 200);
     let viewport = node_index(&world, entity, "#viewport");
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         let el = state.element_handle("viewport").unwrap();
         crate::presentation::try_presentation_set_scroll_offset(
@@ -188,15 +188,15 @@ html, body { margin: 0; padding: 0; }
     world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
     restyle_class(&mut world, entity, "grower", "tall", true);
     assert_eq!(offset_of(&world, entity, "#viewport"), [0.0, 70.0]);
-    let scroll_updates: Vec<(u32, UiEventPhase)> = world
+    let scroll_updates: Vec<(u32, UIEventPhase)> = world
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()
         .iter()
-        .filter(|record| record.event.event == UiEventId::Scroll)
+        .filter(|record| record.event.event == UIEventId::Scroll)
         .map(|record| (record.node, record.event.phase))
         .collect();
     assert!(
-        scroll_updates.contains(&(viewport, UiEventPhase::Update)),
+        scroll_updates.contains(&(viewport, UIEventPhase::Update)),
         "scroll anchoring adjustment must emit Scroll(Update), got {scroll_updates:?}"
     );
 
@@ -211,7 +211,7 @@ html, body { margin: 0; padding: 0; }
 </body></html>"#;
     let (mut world, entity) = input_canvas(none_container_doc, 200, 200);
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         let el = state.element_handle("viewport").unwrap();
         crate::presentation::try_presentation_set_scroll_offset(
@@ -237,7 +237,7 @@ html, body { margin: 0; padding: 0; }
 </body></html>"#;
     let (mut world, entity) = input_canvas(none_child_doc, 200, 200);
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         let el = state.element_handle("viewport").unwrap();
         crate::presentation::try_presentation_set_scroll_offset(
@@ -255,7 +255,7 @@ html, body { margin: 0; padding: 0; }
 
 #[test]
 fn smooth_programmatic_scroll_animates_across_motion_frames_and_settles() {
-    use crate::action_events::UiActionQueueExt;
+    use crate::action_events::UIActionQueueExt;
 
     let (mut world, entity) = scroll_canvas(
         "scroll-behavior: smooth;",
@@ -274,8 +274,8 @@ fn smooth_programmatic_scroll_animates_across_motion_frames_and_settles() {
     {
         let resources = world.resources();
         let mut queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
-        let mut stream = queue.as_deref_mut().map(crate::action_events::UiActionSink::new);
-        let mut store = resources.borrow_mut::<UiDocumentStore>().unwrap();
+        let mut stream = queue.as_deref_mut().map(crate::action_events::UIActionSink::new);
+        let mut store = resources.borrow_mut::<UIDocumentStore>().unwrap();
         let state = store.get_mut(entity).unwrap();
         let el = state.element_handle("viewport").unwrap();
         let started = crate::presentation::try_presentation_set_scroll_offset(
@@ -314,14 +314,14 @@ fn smooth_programmatic_scroll_animates_across_motion_frames_and_settles() {
     ui_frame_context_system(&mut world);
     ui_motion_frame_system(&mut world);
     assert_eq!(offset_of(&world, entity, "#viewport"), [0.0, 100.0]);
-    let phases: Vec<UiEventPhase> = world
+    let phases: Vec<UIEventPhase> = world
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()
         .iter()
-        .filter(|r| r.node == viewport && r.event.event == UiEventId::Scroll)
+        .filter(|r| r.node == viewport && r.event.event == UIEventId::Scroll)
         .map(|r| r.event.phase)
         .collect();
-    assert_eq!(phases, vec![UiEventPhase::Update, UiEventPhase::End]);
+    assert_eq!(phases, vec![UIEventPhase::Update, UIEventPhase::End]);
 }
 
 #[test]
@@ -339,7 +339,7 @@ html, body { margin: 0; padding: 0; }
     let (mut world, entity) = input_canvas(mandatory_doc, 200, 200);
     let set_y = |world: &mut World, y: f32| -> f32 {
         {
-            let store = world.resource_mut::<UiDocumentStore>();
+            let store = world.resource_mut::<UIDocumentStore>();
             let state = store.get_mut(entity).unwrap();
             let el = state.element_handle("viewport").unwrap();
             let _ = crate::presentation::try_presentation_set_scroll_offset(
@@ -370,7 +370,7 @@ html, body { margin: 0; padding: 0; }
     let (mut world, entity) = input_canvas(proximity_doc, 200, 200);
     let set_y = |world: &mut World, y: f32| -> f32 {
         {
-            let store = world.resource_mut::<UiDocumentStore>();
+            let store = world.resource_mut::<UIDocumentStore>();
             let state = store.get_mut(entity).unwrap();
             let el = state.element_handle("viewport").unwrap();
             let _ = crate::presentation::try_presentation_set_scroll_offset(
@@ -408,7 +408,7 @@ html, body { margin: 0; padding: 0; }
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let set_y = |world: &mut World, y: f32| -> f32 {
         {
-            let store = world.resource_mut::<UiDocumentStore>();
+            let store = world.resource_mut::<UIDocumentStore>();
             let state = store.get_mut(entity).unwrap();
             let el = state.element_handle("viewport").unwrap();
             let _ = crate::presentation::try_presentation_set_scroll_offset(
@@ -443,7 +443,7 @@ html, body { margin: 0; padding: 0; }
 </div></body></html>"#;
     let (mut world, entity) = input_canvas(iv_doc, 200, 200);
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         let target = state.element_handle("target").unwrap();
         let _ = crate::presentation::try_presentation_scroll_into_view(
@@ -451,8 +451,8 @@ html, body { margin: 0; padding: 0; }
             None,
             entity,
             target,
-            acacia_ui_api::UiScrollAlignment::Start,
-            acacia_ui_api::UiScrollAlignment::Nearest,
+            acacia_ui_api::UIScrollAlignment::Start,
+            acacia_ui_api::UIScrollAlignment::Nearest,
         );
     }
     // #target y=120, scroll-margin-top=10 -> snap_area.y=110; scroll-padding-top=20 -> offset 90.
@@ -522,7 +522,7 @@ html, body { margin: 0; padding: 0; }
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let viewport = node_index(&world, entity, "#viewport");
     let step = |world: &mut World, op: acacia_ui_controls::StepOp| {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         let _ = crate::systems::scroll::step(state, viewport, op);
     };

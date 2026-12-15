@@ -3,7 +3,7 @@ use acacia_editor::presentation::hierarchy::HierarchyRow;
 use std::collections::HashSet;
 
 pub fn selected_ui_structure_row(
-    outline: &[crate::ui_document::UiDocumentOutlineRow],
+    outline: &[crate::ui_document::UIDocumentOutlineRow],
     requested_asset_id: &str,
     asset_id: &str,
     requested_element_id: &str,
@@ -14,7 +14,7 @@ pub fn selected_ui_structure_row(
 }
 
 pub fn flatten_ui_structure(
-    outline: &[crate::ui_document::UiDocumentOutlineRow],
+    outline: &[crate::ui_document::UIDocumentOutlineRow],
     selected_element_id: &str,
     collapsed: &HashSet<String>,
     filter: &str,
@@ -58,7 +58,7 @@ pub fn flatten_ui_structure(
     rows
 }
 
-fn ui_document_outline_matches(row: &crate::ui_document::UiDocumentOutlineRow, filter: &str) -> bool {
+fn ui_document_outline_matches(row: &crate::ui_document::UIDocumentOutlineRow, filter: &str) -> bool {
     row.label.to_lowercase().contains(filter)
         || row.text.to_lowercase().contains(filter)
         || row.tag.to_lowercase().contains(filter)
@@ -66,7 +66,7 @@ fn ui_document_outline_matches(row: &crate::ui_document::UiDocumentOutlineRow, f
 }
 
 fn ui_structure_row(
-    outline: &crate::ui_document::UiDocumentOutlineRow,
+    outline: &crate::ui_document::UIDocumentOutlineRow,
     selected_element_id: &str,
     depth: i32,
     expanded: bool,

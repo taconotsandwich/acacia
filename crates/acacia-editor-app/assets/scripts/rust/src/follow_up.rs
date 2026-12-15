@@ -1,4 +1,4 @@
-use acacia_ui_script::UiPresentationCommands;
+use acacia_ui_script::UIPresentationCommands;
 
 /// The frame the shell asks for right after the one it runs, and why.
 ///
@@ -13,7 +13,7 @@ pub struct FollowUp {
 
 impl FollowUp {
     /// Ask for the next frame at once, for `why`.
-    pub fn request(&mut self, commands: &mut UiPresentationCommands, why: &'static str) {
+    pub fn request(&mut self, commands: &mut UIPresentationCommands, why: &'static str) {
         commands.request_frame_after(std::time::Duration::ZERO);
         if !self.reasons.contains(&why) {
             self.reasons.push(why);

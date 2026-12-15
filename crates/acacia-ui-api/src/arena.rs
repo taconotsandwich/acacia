@@ -9,7 +9,7 @@ crate::abi_record! {
     /// UTF-8 text stored in the owning message arena.
     ///
     /// The empty string is canonically zero offset and zero length.
-    pub struct UiStringRef {
+    pub struct UIStringRef {
         /// Byte offset from the start of the owning message.
         pub offset: u32,
         /// Length in bytes.
@@ -18,14 +18,14 @@ crate::abi_record! {
     validate(this) {
         if this.byte_len == 0 && this.offset != 0 {
             return Err(AbiDecodeError::OutOfRange {
-                record: "UiStringRef",
+                record: "UIStringRef",
                 field: "offset",
             });
         }
     }
 }
 
-impl UiStringRef {
+impl UIStringRef {
     /// The canonical empty string.
     pub const EMPTY: Self = Self { offset: 0, byte_len: 0 };
 
@@ -41,13 +41,13 @@ impl UiStringRef {
 /// reference itself carries only an offset and a count. An empty list is
 /// canonically zero offset and zero count.
 #[repr(C)]
-pub struct UiSliceRef<T: AbiType> {
+pub struct UISliceRef<T: AbiType> {
     offset: u32,
     count: u32,
     element: PhantomData<fn() -> T>,
 }
 
-impl<T: AbiType> UiSliceRef<T> {
+impl<T: AbiType> UISliceRef<T> {
     /// The canonical empty list.
     pub const EMPTY: Self = Self {
         offset: 0,
@@ -84,33 +84,33 @@ impl<T: AbiType> UiSliceRef<T> {
         self.count
             .checked_mul(T::ABI_SIZE)
             .ok_or(AbiDecodeError::LimitExceeded {
-                what: "UiSliceRef.count",
+                what: "UISliceRef.count",
                 count: u64::from(self.count),
                 limit: u32::MAX / T::ABI_SIZE.max(1),
             })
     }
 }
 
-impl<T: AbiType> Clone for UiSliceRef<T> {
+impl<T: AbiType> Clone for UISliceRef<T> {
     fn clone(&self) -> Self {
         *self
     }
 }
 
-impl<T: AbiType> Copy for UiSliceRef<T> {}
+impl<T: AbiType> Copy for UISliceRef<T> {}
 
-impl<T: AbiType> PartialEq for UiSliceRef<T> {
+impl<T: AbiType> PartialEq for UISliceRef<T> {
     fn eq(&self, other: &Self) -> bool {
         self.offset == other.offset && self.count == other.count
     }
 }
 
-impl<T: AbiType> Eq for UiSliceRef<T> {}
+impl<T: AbiType> Eq for UISliceRef<T> {}
 
-impl<T: AbiType> core::fmt::Debug for UiSliceRef<T> {
+impl<T: AbiType> core::fmt::Debug for UISliceRef<T> {
     fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         formatter
-            .debug_struct("UiSliceRef")
+            .debug_struct("UISliceRef")
             .field("offset", &self.offset)
             .field("count", &self.count)
             .field("element", &T::ABI_NAME)
@@ -118,8 +118,8 @@ impl<T: AbiType> core::fmt::Debug for UiSliceRef<T> {
     }
 }
 
-impl<T: AbiType> AbiType for UiSliceRef<T> {
-    const ABI_NAME: &'static str = "UiSliceRef";
+impl<T: AbiType> AbiType for UISliceRef<T> {
+    const ABI_NAME: &'static str = "UISliceRef";
     const ABI_SIZE: u32 = 8;
     const ABI_ALIGN: u32 = 4;
     const ABI_ELEMENT: Option<&'static str> = Some(T::ABI_NAME);
@@ -135,7 +135,7 @@ impl<T: AbiType> AbiType for UiSliceRef<T> {
         let count = u32::abi_read(&input[4..8])?;
         if count == 0 && offset != 0 {
             return Err(AbiDecodeError::OutOfRange {
-                record: "UiSliceRef",
+                record: "UISliceRef",
                 field: "offset",
             });
         }
@@ -145,7 +145,7 @@ impl<T: AbiType> AbiType for UiSliceRef<T> {
     }
 }
 
-impl<T: AbiType> AbiRecord for UiSliceRef<T> {
+impl<T: AbiType> AbiRecord for UISliceRef<T> {
     const ABI_FIELDS: &'static [AbiFieldDesc] = &[
         AbiFieldDesc {
             name: "offset",
@@ -169,12 +169,12 @@ impl<T: AbiType> AbiRecord for UiSliceRef<T> {
 }
 
 const _: () = {
-    assert!(core::mem::size_of::<UiSliceRef<UiStringRef>>() == 8);
-    assert!(core::mem::align_of::<UiSliceRef<UiStringRef>>() == 4);
+    assert!(core::mem::size_of::<UISliceRef<UIStringRef>>() == 8);
+    assert!(core::mem::align_of::<UISliceRef<UIStringRef>>() == 4);
 };
 
 /// Decode UTF-8 text from `arena` for a wire string reference.
-pub(crate) fn resolve_str(arena: &[u8], reference: UiStringRef) -> Option<&str> {
+pub(crate) fn resolve_str(arena: &[u8], reference: UIStringRef) -> Option<&str> {
     if reference.is_empty() {
         return (reference.offset == 0).then_some("");
     }
@@ -184,7 +184,7 @@ pub(crate) fn resolve_str(arena: &[u8], reference: UiStringRef) -> Option<&str> 
 }
 
 /// Decode `reference.count()` ABI elements from `arena`.
-pub(crate) fn resolve_slice<T: AbiType>(arena: &[u8], reference: UiSliceRef<T>) -> Option<Vec<T>> {
+pub(crate) fn resolve_slice<T: AbiType>(arena: &[u8], reference: UISliceRef<T>) -> Option<Vec<T>> {
     if reference.is_empty() {
         return (reference.offset() == 0).then(Vec::new);
     }

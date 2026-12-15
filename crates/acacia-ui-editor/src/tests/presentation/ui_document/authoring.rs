@@ -139,7 +139,7 @@ fn the_elements_this_build_declares_are_reported_from_the_manifest() {
     let manifest = crate::ui_document::authoring_manifest().expect("this build imports UI");
     let declared = crate::ui_document::ui_package_element_controls(
         &manifest,
-        &crate::ui_document::UiElementTemplateRegistry::with_builtins(),
+        &crate::ui_document::UIElementTemplateRegistry::with_builtins(),
     );
     let templated = declared.iter().filter(|element| element.templated).count();
 

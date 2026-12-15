@@ -2,7 +2,7 @@
 
 use super::{body_children, compile, document, kinds, tags, texts};
 use crate::compile::component::ParamType;
-use crate::diagnostic::UiCompileErrorKind;
+use crate::diagnostic::UICompileErrorKind;
 
 const BADGE: &str = "<acacia-component name=\"x-badge\">\
      <acacia-param name=\"label\"></acacia-param>\
@@ -112,7 +112,7 @@ fn a_parameter_without_a_default_must_be_passed() {
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::MissingComponentArgument {
+        [UICompileErrorKind::MissingComponentArgument {
             component: "x-badge".to_owned(),
             name: "label".to_owned(),
         }]
@@ -130,7 +130,7 @@ fn a_typed_parameter_rejects_a_value_it_does_not_accept() {
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::InvalidComponentArgument {
+        [UICompileErrorKind::InvalidComponentArgument {
             name: "level".to_owned(),
             expected: "number",
             value: "high".to_owned(),
@@ -148,7 +148,7 @@ fn a_declared_default_is_checked_against_its_own_type() {
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::InvalidComponentArgument {
+        [UICompileErrorKind::InvalidComponentArgument {
             name: "on".to_owned(),
             expected: "bool",
             value: "maybe".to_owned(),
@@ -166,7 +166,7 @@ fn a_parameter_type_that_does_not_exist_lists_the_ones_that_do() {
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::UnknownComponentParamType {
+        [UICompileErrorKind::UnknownComponentParamType {
             name: "level".to_owned(),
             value: "colour".to_owned(),
             available: ParamType::NAMES,
@@ -181,7 +181,7 @@ fn an_argument_the_component_does_not_declare_is_rejected() {
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::UnknownComponentArgument {
+        [UICompileErrorKind::UnknownComponentArgument {
             component: "x-badge".to_owned(),
             name: "colour".to_owned(),
         }]
@@ -197,7 +197,7 @@ fn a_component_that_reaches_itself_is_rejected() {
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::RecursiveComponent {
+        [UICompileErrorKind::RecursiveComponent {
             name: "x-loop".to_owned()
         }]
     );
@@ -211,7 +211,7 @@ fn two_components_that_reach_each_other_are_rejected() {
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::RecursiveComponent {
+        [UICompileErrorKind::RecursiveComponent {
             name: "x-one".to_owned()
         }]
     );
@@ -223,7 +223,7 @@ fn a_use_of_a_component_no_one_declared_is_rejected() {
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::UnknownElement {
+        [UICompileErrorKind::UnknownElement {
             tag: "x-badge".to_owned()
         }]
     );
@@ -236,7 +236,7 @@ fn one_name_declares_one_component() {
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::DuplicateComponent {
+        [UICompileErrorKind::DuplicateComponent {
             name: "x-badge".to_owned()
         }]
     );
@@ -252,7 +252,7 @@ fn a_definition_without_a_name_is_rejected() {
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::MissingComponentName {
+        [UICompileErrorKind::MissingComponentName {
             tag: "acacia-component".to_owned(),
             attribute: "name".to_owned(),
         }]
@@ -270,7 +270,7 @@ fn legacy_component_tags_and_invalid_component_names_are_rejected() {
     ] {
         let errors = compile(&document("", legacy)).expect_err("legacy tag is rejected");
         assert!(
-            matches!(kinds(&errors)[0], UiCompileErrorKind::UnknownElement { .. }),
+            matches!(kinds(&errors)[0], UICompileErrorKind::UnknownElement { .. }),
             "expected UnknownElement for {legacy}, got {:?}",
             kinds(&errors)
         );
@@ -282,7 +282,7 @@ fn legacy_component_tags_and_invalid_component_names_are_rejected() {
             compile(&document(&markup, "<div></div>")).expect_err("component name violates custom-element rules");
         assert_eq!(
             kinds(&errors),
-            [UiCompileErrorKind::InvalidComponentName {
+            [UICompileErrorKind::InvalidComponentName {
                 attribute: "name".to_owned(),
                 value: bad_name.to_owned(),
             }]
@@ -295,7 +295,7 @@ fn a_parameter_written_outside_a_component_is_rejected() {
     let errors = compile(&document("", "<acacia-param name=\"stray\"></acacia-param>"))
         .expect_err("the parameter has no component");
 
-    assert_eq!(kinds(&errors), [UiCompileErrorKind::ParamOutsideComponent]);
+    assert_eq!(kinds(&errors), [UICompileErrorKind::ParamOutsideComponent]);
 }
 
 #[test]
@@ -306,7 +306,7 @@ fn a_parameter_left_unclosed_is_rejected_rather_than_swallowing_the_body() {
          </acacia-component>";
     let errors = compile(&document(definition, "<div></div>")).expect_err("the parameter holds the body");
 
-    assert_eq!(kinds(&errors), [UiCompileErrorKind::ParamHoldsContent]);
+    assert_eq!(kinds(&errors), [UICompileErrorKind::ParamHoldsContent]);
 }
 
 #[test]
@@ -319,7 +319,7 @@ fn a_reference_to_no_declared_parameter_is_rejected() {
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::UnknownComponentParam {
+        [UICompileErrorKind::UnknownComponentParam {
             name: "labell".to_owned()
         }]
     );
@@ -335,7 +335,7 @@ fn a_parameter_name_a_reference_could_not_end_is_rejected() {
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::InvalidComponentParamName {
+        [UICompileErrorKind::InvalidComponentParamName {
             value: "text-tone".to_owned()
         }]
     );
@@ -352,7 +352,7 @@ fn a_reference_ends_where_its_name_does() {
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::UnknownComponentParam {
+        [UICompileErrorKind::UnknownComponentParam {
             name: "tone_or_not".to_owned()
         }],
         "'-' ends a reference and '_' does not"
@@ -439,7 +439,7 @@ fn a_use_site_still_rejects_an_argument_the_component_never_declared() {
     assert!(
         kinds(&errors).iter().any(|kind| matches!(
             kind,
-            UiCompileErrorKind::UnknownComponentArgument { name, .. } if name == "caption"
+            UICompileErrorKind::UnknownComponentArgument { name, .. } if name == "caption"
         )),
         "only the identity is exempt, not every unknown attribute: {:?}",
         kinds(&errors)

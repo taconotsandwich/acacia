@@ -1,18 +1,18 @@
 use super::*;
 
-fn frame(down: Option<UiPointerButton>, up: Option<UiPointerButton>) -> UiInputPointerFrame {
-    UiInputPointerFrame {
+fn frame(down: Option<UIPointerButton>, up: Option<UIPointerButton>) -> UIInputPointerFrame {
+    UIInputPointerFrame {
         down,
         up,
-        ..UiInputPointerFrame::none_reported()
+        ..UIInputPointerFrame::none_reported()
     }
 }
 
 #[test]
 fn a_secondary_press_or_a_macos_control_click_asks_for_a_context_menu() {
-    use UiPointerButton::{Auxiliary, Primary, Secondary};
-    let none = UiActionModifiers::EMPTY;
-    let control = UiActionModifiers::CONTROL;
+    use UIPointerButton::{Auxiliary, Primary, Secondary};
+    let none = UIActionModifiers::EMPTY;
+    let control = UIActionModifiers::CONTROL;
     for macos in [false, true] {
         // The secondary press asks on every platform, held keys or not.
         for modifiers in [none, control] {
@@ -32,6 +32,6 @@ fn a_secondary_press_or_a_macos_control_click_asks_for_a_context_menu() {
     // elsewhere Control with a click adds to a selection.
     assert_eq!(menu_button(&frame(Some(Primary), None), control, true), Some(Primary));
     assert_eq!(menu_button(&frame(Some(Primary), None), control, false), None);
-    let control_shift = control.with(UiActionModifiers::SHIFT);
+    let control_shift = control.with(UIActionModifiers::SHIFT);
     assert_eq!(menu_button(&frame(Some(Primary), None), control_shift, true), None);
 }

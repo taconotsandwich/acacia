@@ -4,8 +4,8 @@ use acacia_gpu::{MAX_TEXTURE_EXCHANGE_SLOTS, TextureExchangeDescriptor, texture_
 use acacia_loader::Handle;
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_rhi::{BufferDataLayout, Extent3d, Origin3d, TextureAspect, TextureFormat, TextureUsages};
-use acacia_ui_mount::{UiCanvas, UiDocumentStore};
-use acacia_ui_paint::{UiDynamicFramePumps, UiDynamicImageSources, UiDynamicSourceFormat};
+use acacia_ui_mount::{UICanvas, UIDocumentStore};
+use acacia_ui_paint::{UIDynamicFramePumps, UIDynamicImageSources, UIDynamicSourceFormat};
 use acacia_window::PRIMARY_WINDOW_ID;
 
 use super::super::pump;
@@ -39,7 +39,7 @@ fn replace_preview(generation: u64) {
     let canvas = world.spawn();
     world.add_component(
         canvas,
-        UiCanvas {
+        UICanvas {
             document,
             mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
             scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
@@ -63,9 +63,9 @@ fn replace_preview(generation: u64) {
         .unwrap();
     let world = &mut renderer.app_mut().world;
     let source = {
-        let document = world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap();
+        let document = world.resource_mut::<UIDocumentStore>().get_mut(canvas).unwrap();
         let element = document.element_handle("game").unwrap();
-        let source = acacia_ui_paint::UiDynamicSourceId::new(PRIMARY_WINDOW_ID, element);
+        let source = acacia_ui_paint::UIDynamicSourceId::new(PRIMARY_WINDOW_ID, element);
         document
             .resolve_live_node_mut(element)
             .unwrap()
@@ -73,9 +73,9 @@ fn replace_preview(generation: u64) {
         source
     };
     world
-        .resource_mut::<UiDynamicImageSources>()
-        .register(source, UiDynamicSourceFormat::Texture);
-    world.resource_mut::<UiDynamicFramePumps>().register(pump);
+        .resource_mut::<UIDynamicImageSources>()
+        .register(source, UIDynamicSourceFormat::Texture);
+    world.resource_mut::<UIDynamicFramePumps>().register(pump);
     world.insert_resource(SurfaceFrames::default());
     world
         .resource_mut::<SurfaceFrames>()

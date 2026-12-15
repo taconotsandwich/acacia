@@ -1,15 +1,15 @@
-use super::{UiDocumentStore, input_canvas};
-use crate::UiCollectionRecord;
-use crate::action_events::UiActionQueueExt;
-use acacia_ui_api::{UiEventId, UiEventPhase, UiPropertyId};
+use super::{UIDocumentStore, input_canvas};
+use crate::UICollectionRecord;
+use crate::action_events::UIActionQueueExt;
+use acacia_ui_api::{UIEventId, UIEventPhase, UIPropertyId};
 
 #[test]
 fn removing_a_focused_record_publishes_its_replacement_once() {
     let (mut world, canvas) = input_canvas(&markup("false"), 300, 300);
-    fill(world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap(), 3);
+    fill(world.resource_mut::<UIDocumentStore>().get_mut(canvas).unwrap(), 3);
     layout(&mut world);
     focus_key(
-        world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap(),
+        world.resource_mut::<UIDocumentStore>().get_mut(canvas).unwrap(),
         canvas,
         1,
         "",
@@ -17,9 +17,9 @@ fn removing_a_focused_record_publishes_its_replacement_once() {
     crate::systems::selection_actions::flush_world(&world);
     let cursor = world.resource::<acacia_events::EngineEventQueue>().next_cursor();
     crate::apply_presentation_collection_diff(
-        world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap(),
+        world.resource_mut::<UIDocumentStore>().get_mut(canvas).unwrap(),
         collection(),
-        &[crate::UiCollectionChange::Remove { key: key(1) }],
+        &[crate::UICollectionChange::Remove { key: key(1) }],
     )
     .unwrap();
     layout(&mut world);
@@ -33,7 +33,7 @@ fn removing_a_focused_record_publishes_its_replacement_once() {
             record.event.sequence >= cursor
                 && matches!(
                     record.event.what(),
-                    (UiEventId::Focus, UiEventPhase::Start) | (UiEventId::Focus, UiEventPhase::End)
+                    (UIEventId::Focus, UIEventPhase::Start) | (UIEventId::Focus, UIEventPhase::End)
                 )
         })
         .map(|(record, _)| (record.event.what(), record.event.collection_key.get()))
@@ -42,12 +42,12 @@ fn removing_a_focused_record_publishes_its_replacement_once() {
         changes,
         vec![
             (
-                (UiEventId::Focus, UiEventPhase::End),
-                Some(acacia_ui_api::UiCollectionKey::integer(1))
+                (UIEventId::Focus, UIEventPhase::End),
+                Some(acacia_ui_api::UICollectionKey::integer(1))
             ),
             (
-                (UiEventId::Focus, UiEventPhase::Start),
-                Some(acacia_ui_api::UiCollectionKey::integer(2))
+                (UIEventId::Focus, UIEventPhase::Start),
+                Some(acacia_ui_api::UICollectionKey::integer(2))
             ),
         ]
     );
@@ -56,10 +56,10 @@ fn removing_a_focused_record_publishes_its_replacement_once() {
 #[test]
 fn keyed_selection_prunes_atomically_and_never_selects_a_recycled_position() {
     let (mut world, canvas) = input_canvas(&markup("false"), 300, 300);
-    fill(world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap(), 1000);
+    fill(world.resource_mut::<UIDocumentStore>().get_mut(canvas).unwrap(), 1000);
     layout(&mut world);
     {
-        let state = world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap();
+        let state = world.resource_mut::<UIDocumentStore>().get_mut(canvas).unwrap();
         let list = state.element_handle("list").unwrap();
         crate::set_presentation_selected_index(state, list, Some(2)).unwrap();
         assert_eq!(crate::presentation_selected_key(state, list), Ok(Some(key(2))));
@@ -70,7 +70,7 @@ fn keyed_selection_prunes_atomically_and_never_selects_a_recycled_position() {
     crate::systems::selection_actions::flush_world(&world);
     let start = world.resource::<acacia_events::EngineEventQueue>().next_cursor();
     {
-        let state = world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap();
+        let state = world.resource_mut::<UIDocumentStore>().get_mut(canvas).unwrap();
         assert!(
             state
                 .collections
@@ -84,8 +84,8 @@ fn keyed_selection_prunes_atomically_and_never_selects_a_recycled_position() {
             state,
             collection(),
             &[
-                crate::UiCollectionChange::Remove { key: key(1) },
-                crate::UiCollectionChange::Remove { key: key(2) },
+                crate::UICollectionChange::Remove { key: key(1) },
+                crate::UICollectionChange::Remove { key: key(2) },
             ],
         )
         .unwrap();
@@ -99,7 +99,7 @@ fn keyed_selection_prunes_atomically_and_never_selects_a_recycled_position() {
             record.event.sequence >= start
                 && matches!(
                     record.event.changed(),
-                    Some(UiPropertyId::SELECTED_INDEX | UiPropertyId::SELECTED_KEYS)
+                    Some(UIPropertyId::SELECTED_INDEX | UIPropertyId::SELECTED_KEYS)
                 )
         })
         .collect();
@@ -108,12 +108,12 @@ fn keyed_selection_prunes_atomically_and_never_selects_a_recycled_position() {
     // one change published.
     assert_eq!(
         events[0].0.event.subject,
-        acacia_ui_api::UiPropertyId::SELECTED_KEYS.value()
+        acacia_ui_api::UIPropertyId::SELECTED_KEYS.value()
     );
-    let acacia_ui_api::UiActionPayloadData::Value(value) = events[0].0.event.payload.data().unwrap() else {
+    let acacia_ui_api::UIActionPayloadData::Value(value) = events[0].0.event.payload.data().unwrap() else {
         panic!("selection event");
     };
-    let Ok(acacia_ui_api::UiValueData::CollectionKeys(keys)) = value.data() else {
+    let Ok(acacia_ui_api::UIValueData::CollectionKeys(keys)) = value.data() else {
         panic!("selection keys");
     };
     assert!(keys.is_empty());
@@ -124,25 +124,25 @@ fn keyed_tree_collapse_restores_focus_and_anchor_to_the_visible_parent() {
     let markup = markup("false").replace("list-view", "tree-view");
     let (mut world, canvas) = input_canvas(&markup, 300, 300);
     {
-        let state = world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap();
-        let records = std::iter::once(UiCollectionRecord::new(key(0), vec![]))
-            .chain((1..100).map(|index| UiCollectionRecord::new(key(index), vec![]).with_parent(key(0))))
+        let state = world.resource_mut::<UIDocumentStore>().get_mut(canvas).unwrap();
+        let records = std::iter::once(UICollectionRecord::new(key(0), vec![]))
+            .chain((1..100).map(|index| UICollectionRecord::new(key(index), vec![]).with_parent(key(0))))
             .collect();
         crate::replace_presentation_collection(state, collection(), records).unwrap();
     }
     layout(&mut world);
     {
-        let state = world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap();
+        let state = world.resource_mut::<UIDocumentStore>().get_mut(canvas).unwrap();
         focus_key(state, canvas, 50, "");
         crate::set_presentation_selected_key(state, state.element_handle("list").unwrap(), Some(key(50))).unwrap();
     }
     layout(&mut world);
     {
-        let state = world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap();
+        let state = world.resource_mut::<UIDocumentStore>().get_mut(canvas).unwrap();
         crate::set_presentation_tree_expanded(state, state.element_handle("list").unwrap(), &key(0), false).unwrap();
     }
     layout(&mut world);
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
     let list = state.element_handle("list").unwrap();
     assert_eq!(focused_key(state), Some(key(0)));
@@ -162,25 +162,25 @@ fn keyed_tree_collapse_restores_focus_and_anchor_to_the_visible_parent() {
 #[test]
 fn keyed_removal_moves_focus_and_anchor_to_the_next_surviving_record() {
     let (mut world, canvas) = input_canvas(&markup("false"), 300, 300);
-    fill(world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap(), 1000);
+    fill(world.resource_mut::<UIDocumentStore>().get_mut(canvas).unwrap(), 1000);
     layout(&mut world);
     {
-        let state = world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap();
+        let state = world.resource_mut::<UIDocumentStore>().get_mut(canvas).unwrap();
         focus_key(state, canvas, 100, "");
     }
     layout(&mut world);
     {
-        let state = world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap();
+        let state = world.resource_mut::<UIDocumentStore>().get_mut(canvas).unwrap();
         scroll(state, 2007.0);
         crate::apply_presentation_collection_diff(
             state,
             collection(),
-            &[crate::UiCollectionChange::Remove { key: key(100) }],
+            &[crate::UICollectionChange::Remove { key: key(100) }],
         )
         .unwrap();
     }
     layout(&mut world);
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
     assert_eq!(focused_key(state), Some(key(101)));
     let row = state

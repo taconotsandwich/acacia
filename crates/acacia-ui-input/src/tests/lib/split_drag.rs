@@ -54,19 +54,19 @@ html, body { width: 100%; height: 100%; margin: 0; padding: 0; }
     report_pointer(&mut world, PRIMARY_WINDOW_ID, [x, 40.0], &["LeftButton"]);
     report_pointer(&mut world, PRIMARY_WINDOW_ID, [x + 10.0, 40.0], &["LeftButton"]);
     assert!(
-        addressed(&world, (UiEventId::Input, UiEventPhase::End)).is_empty(),
+        addressed(&world, (UIEventId::Input, UIEventPhase::End)).is_empty(),
         "a non-split container must not emit Input from a gap drag"
     );
     report_pointer(&mut world, PRIMARY_WINDOW_ID, [x + 10.0, 40.0], &[]);
     assert!(
-        addressed_change(&world, UiPropertyId::VALUE).is_empty(),
+        addressed_change(&world, UIPropertyId::VALUE).is_empty(),
         "a non-split container must not emit Change on release"
     );
 
     let (mut world, entity) = navigation_world(PAGE);
     let set_enabled = |world: &mut World, enabled: bool| {
         let handle = canvas(world, entity).element_handle("split").unwrap();
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         assert_eq!(
             acacia_ui_mount::set_presentation_enabled(state, handle, enabled),
@@ -79,7 +79,7 @@ html, body { width: 100%; height: 100%; margin: 0; padding: 0; }
     set_enabled(&mut world, true);
     report_pointer(&mut world, PRIMARY_WINDOW_ID, [x + 10.0, 40.0], &["LeftButton"]);
     assert!(
-        addressed(&world, (UiEventId::Input, UiEventPhase::End)).is_empty(),
+        addressed(&world, (UIEventId::Input, UIEventPhase::End)).is_empty(),
         "re-enabling a split mid-hold must not revive a press that happened while disabled"
     );
     report_pointer(&mut world, PRIMARY_WINDOW_ID, [x + 10.0, 40.0], &[]);

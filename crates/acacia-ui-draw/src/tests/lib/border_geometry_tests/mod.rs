@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use super::*;
 use acacia_core::Color;
-use acacia_ui_paint::{UiBorderStyle, UiRectBorder};
+use acacia_ui_paint::{UIBorderStyle, UIRectBorder};
 use acacia_ui_style::{BorderStyle, Corners, Sides};
 
 fn opaque(r: f32, g: f32, b: f32) -> Color {
@@ -55,14 +55,14 @@ fn per_side_widths_and_colors_emit_one_ring_with_rect_border_descriptor() {
     assert_eq!(ring.border_widths, [1.0, 2.0, 3.0, 4.0]);
     assert_eq!(
         borders.get(&0),
-        Some(&UiRectBorder::per_side(
+        Some(&UIRectBorder::per_side(
             [
                 [1.0, 0.0, 0.0, 1.0],
                 [0.0, 1.0, 0.0, 1.0],
                 [0.0, 0.0, 1.0, 1.0],
                 [1.0, 1.0, 0.0, 1.0],
             ],
-            [UiBorderStyle::Solid; 4],
+            [UIBorderStyle::Solid; 4],
         ))
     );
 }
@@ -228,10 +228,10 @@ fn border_style_none_and_hidden_zero_painted_border_and_border_image_suppresses_
     assert_eq!(
         borders[&0].styles,
         [
-            UiBorderStyle::None,
-            UiBorderStyle::Dotted,
-            UiBorderStyle::Dashed,
-            UiBorderStyle::Double,
+            UIBorderStyle::None,
+            UIBorderStyle::Dotted,
+            UIBorderStyle::Dashed,
+            UIBorderStyle::Double,
         ]
     );
 

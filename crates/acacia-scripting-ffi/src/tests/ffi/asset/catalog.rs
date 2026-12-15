@@ -198,11 +198,11 @@ fn resolve_ui_catalog_keys_without_loading_payloads() {
     use acacia_loader::binary_catalog::BinaryCatalog;
     use acacia_loader::catalog::{CatalogEntry, GroupDescriptor, GroupId};
 
-    struct TestUiPackage;
+    struct TestUIPackage;
 
     let stylesheet_type = "acacia.uicore.cascadingstylesheets";
     let document_type = "acacia.uicore.compileduidocument";
-    acacia_scripting_core::requested_assets::register::<TestUiPackage>(&[
+    acacia_scripting_core::requested_assets::register::<TestUIPackage>(&[
         "acacia.uicore.cascadingstylesheets",
         "acacia.uicore.compileduidocument",
     ]);

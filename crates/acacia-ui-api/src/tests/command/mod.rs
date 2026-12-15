@@ -1,18 +1,18 @@
 //! Presentation command and result rules.
 
-use crate::abi::{AbiDecodeError, AbiType, AbiUnion, UiBool};
-use crate::arena::UiStringRef;
+use crate::abi::{AbiDecodeError, AbiType, AbiUnion, UIBool};
+use crate::arena::UIStringRef;
 use crate::command::{
-    UiCommandError, UiCommandResult, UiCommandResultValue, UiCommandResultValueData, UiCommandResultValueKind,
-    UiCommandTarget, UiCommandTargetClass, UiCommandTargetValue, UiCommandWindowDirection, UiPresentationCommand,
-    UiPresentationCommandData, UiPresentationCommandKind,
+    UICommandError, UICommandResult, UICommandResultValue, UICommandResultValueData, UICommandResultValueKind,
+    UICommandTarget, UICommandTargetClass, UICommandTargetValue, UICommandWindowDirection, UIPresentationCommand,
+    UIPresentationCommandData, UIPresentationCommandKind,
 };
-use crate::geometry::UiHitTestResult;
-use crate::ids::{UiCommandId, UiElementId, UiPropertyId};
-use crate::navigation::UiFocusDirection;
-use crate::option::{UiOptionCommandError, UiOptionElementId};
-use crate::style::{UiPropertyValue, UiPropertyValueData};
-use crate::value::UiValue;
+use crate::geometry::UIHitTestResult;
+use crate::ids::{UICommandId, UIElementId, UIPropertyId};
+use crate::navigation::UIFocusDirection;
+use crate::option::{UIOptionCommandError, UIOptionElementId};
+use crate::style::{UIPropertyValue, UIPropertyValueData};
+use crate::value::UIValue;
 
 fn encoded<T: AbiType>(value: &T) -> Vec<u8> {
     let mut bytes = vec![0u8; T::ABI_SIZE as usize];
@@ -22,15 +22,15 @@ fn encoded<T: AbiType>(value: &T) -> Vec<u8> {
 
 #[test]
 fn the_command_union_covers_the_method_manifest_without_read_actions() {
-    let names: Vec<&str> = <UiPresentationCommand as AbiUnion>::ABI_VARIANTS
+    let names: Vec<&str> = <UIPresentationCommand as AbiUnion>::ABI_VARIANTS
         .iter()
         .map(|variant| variant.name)
         .collect();
-    assert_eq!(names.len(), UiPresentationCommandKind::ALL.len());
+    assert_eq!(names.len(), UIPresentationCommandKind::ALL.len());
     assert!(!names.contains(&"ReadActions"));
-    for (kind, variant) in UiPresentationCommandKind::ALL
+    for (kind, variant) in UIPresentationCommandKind::ALL
         .iter()
-        .zip(<UiPresentationCommand as AbiUnion>::ABI_VARIANTS.iter())
+        .zip(<UIPresentationCommand as AbiUnion>::ABI_VARIANTS.iter())
     {
         assert_eq!(variant.discriminant, *kind as u32);
         assert!(variant.payload.is_some(), "{} has no payload", variant.name);
@@ -39,67 +39,67 @@ fn the_command_union_covers_the_method_manifest_without_read_actions() {
 
 #[test]
 fn a_command_exposes_its_identity_without_decoding_its_arguments() {
-    let command = UiPresentationCommand::new(UiPresentationCommandData::TrySetClass(UiCommandTargetClass {
-        command: UiCommandId::new(41),
-        element: UiElementId::new(2, 1),
-        class: UiStringRef {
+    let command = UIPresentationCommand::new(UIPresentationCommandData::TrySetClass(UICommandTargetClass {
+        command: UICommandId::new(41),
+        element: UIElementId::new(2, 1),
+        class: UIStringRef {
             offset: 64,
             byte_len: 3,
         },
-        enabled: UiBool::TRUE,
+        enabled: UIBool::TRUE,
     }));
-    assert_eq!(command.command(), Ok(UiCommandId::new(41)));
-    assert_eq!(command.kind(), UiPresentationCommandKind::TrySetClass);
-    assert_eq!(UiPresentationCommand::abi_read(&encoded(&command)), Ok(command));
+    assert_eq!(command.command(), Ok(UICommandId::new(41)));
+    assert_eq!(command.kind(), UIPresentationCommandKind::TrySetClass);
+    assert_eq!(UIPresentationCommand::abi_read(&encoded(&command)), Ok(command));
 }
 
 #[test]
 fn the_widest_command_fits_the_payload_block() {
-    let command = UiPresentationCommand::new(UiPresentationCommandData::WriteControlProperty(UiCommandTargetValue {
-        command: UiCommandId::new(1),
-        element: UiElementId::new(9, 2),
-        property: UiPropertyId::VALUE,
-        value: UiPropertyValue::new(UiPropertyValueData::Integer(-3)),
+    let command = UIPresentationCommand::new(UIPresentationCommandData::WriteControlProperty(UICommandTargetValue {
+        command: UICommandId::new(1),
+        element: UIElementId::new(9, 2),
+        property: UIPropertyId::VALUE,
+        value: UIPropertyValue::new(UIPropertyValueData::Integer(-3)),
     }));
     assert_eq!(
         command.active_payload_len(),
-        <UiCommandTargetValue as AbiType>::ABI_SIZE as usize
+        <UICommandTargetValue as AbiType>::ABI_SIZE as usize
     );
     assert_eq!(
-        <UiPresentationCommand as AbiUnion>::ABI_PAYLOAD_SIZE,
-        <UiCommandTargetValue as AbiType>::ABI_SIZE
+        <UIPresentationCommand as AbiUnion>::ABI_PAYLOAD_SIZE,
+        <UICommandTargetValue as AbiType>::ABI_SIZE
     );
-    assert_eq!(UiPresentationCommand::abi_read(&encoded(&command)), Ok(command));
+    assert_eq!(UIPresentationCommand::abi_read(&encoded(&command)), Ok(command));
 }
 
 #[test]
 fn commands_sharing_an_argument_shape_share_one_payload_record() {
-    let target = UiCommandTarget {
-        command: UiCommandId::new(3),
-        element: UiElementId::new(1, 1),
+    let target = UICommandTarget {
+        command: UICommandId::new(3),
+        element: UIElementId::new(1, 1),
     };
     for data in [
-        UiPresentationCommandData::TryFocus(target),
-        UiPresentationCommandData::TryClosePopup(target),
+        UIPresentationCommandData::TryFocus(target),
+        UIPresentationCommandData::TryClosePopup(target),
     ] {
-        let command = UiPresentationCommand::new(data);
-        assert_eq!(command.command(), Ok(UiCommandId::new(3)));
+        let command = UIPresentationCommand::new(data);
+        assert_eq!(command.command(), Ok(UICommandId::new(3)));
         assert_eq!(command.data(), Ok(data));
     }
 }
 
 #[test]
 fn a_command_argument_rejects_an_unknown_enum_value() {
-    let command = UiPresentationCommand::new(UiPresentationCommandData::MoveFocus(UiCommandWindowDirection {
-        command: UiCommandId::new(2),
+    let command = UIPresentationCommand::new(UIPresentationCommandData::MoveFocus(UICommandWindowDirection {
+        command: UICommandId::new(2),
         window: 1,
-        direction: UiFocusDirection::Next,
+        direction: UIFocusDirection::Next,
     }));
     let mut bytes = encoded(&command);
-    let direction = <UiPresentationCommand as AbiUnion>::ABI_PAYLOAD_OFFSET as usize + 16;
+    let direction = <UIPresentationCommand as AbiUnion>::ABI_PAYLOAD_OFFSET as usize + 16;
     bytes[direction] = 200;
     assert!(matches!(
-        UiPresentationCommand::abi_read(&bytes),
+        UIPresentationCommand::abi_read(&bytes),
         Err(AbiDecodeError::UnknownDiscriminant { .. })
     ));
 }
@@ -107,59 +107,59 @@ fn a_command_argument_rejects_an_unknown_enum_value() {
 #[test]
 fn every_result_variant_round_trips() {
     let results = [
-        UiCommandResultValueData::None,
-        UiCommandResultValueData::Value(UiValue::integer(2)),
-        UiCommandResultValueData::Element(UiElementId::new(4, 1)),
-        UiCommandResultValueData::Boolean(UiBool::TRUE),
-        UiCommandResultValueData::State(crate::ids::UiStateId::new(7)),
-        UiCommandResultValueData::DocumentInstance(crate::ids::UiDocumentInstanceId::new(8)),
-        UiCommandResultValueData::Binding(crate::binding::UiBindingReadback {
-            binding: crate::ids::UiBindingId::new(6),
-            value: UiValue::boolean(true),
+        UICommandResultValueData::None,
+        UICommandResultValueData::Value(UIValue::integer(2)),
+        UICommandResultValueData::Element(UIElementId::new(4, 1)),
+        UICommandResultValueData::Boolean(UIBool::TRUE),
+        UICommandResultValueData::State(crate::ids::UIStateId::new(7)),
+        UICommandResultValueData::DocumentInstance(crate::ids::UIDocumentInstanceId::new(8)),
+        UICommandResultValueData::Binding(crate::binding::UIBindingReadback {
+            binding: crate::ids::UIBindingId::new(6),
+            value: UIValue::boolean(true),
         }),
-        UiCommandResultValueData::HitTest(UiHitTestResult {
+        UICommandResultValueData::HitTest(UIHitTestResult {
             window: 1,
-            element: UiOptionElementId::none(),
+            element: UIOptionElementId::none(),
             window_x: 1.0,
             window_y: 2.0,
             local_x: 0.0,
             local_y: 0.0,
         }),
-        UiCommandResultValueData::Property(UiPropertyValue::new(UiPropertyValueData::Number(0.5))),
-        UiCommandResultValueData::Elements(crate::arena::UiSliceRef::new(16, 2)),
-        UiCommandResultValueData::Listener(crate::ids::UiListenerId::new(11)),
+        UICommandResultValueData::Property(UIPropertyValue::new(UIPropertyValueData::Number(0.5))),
+        UICommandResultValueData::Elements(crate::arena::UISliceRef::new(16, 2)),
+        UICommandResultValueData::Listener(crate::ids::UIListenerId::new(11)),
     ];
-    assert_eq!(results.len(), UiCommandResultValueKind::ALL.len());
+    assert_eq!(results.len(), UICommandResultValueKind::ALL.len());
     for data in results {
-        let value = UiCommandResultValue::new(data);
+        let value = UICommandResultValue::new(data);
         assert_eq!(value.data(), Ok(data));
-        assert_eq!(UiCommandResultValue::abi_read(&encoded(&value)), Ok(value));
+        assert_eq!(UICommandResultValue::abi_read(&encoded(&value)), Ok(value));
     }
 }
 
 #[test]
 fn a_refused_command_carries_no_value() {
-    let refused = UiCommandResult::refused(UiCommandId::new(8), UiCommandError::StaleGeneration);
-    assert_eq!(refused.error.get(), Some(UiCommandError::StaleGeneration));
-    assert_eq!(refused.value.kind(), UiCommandResultValueKind::None);
-    assert!(UiCommandResult::abi_read(&encoded(&refused)).is_ok());
+    let refused = UICommandResult::refused(UICommandId::new(8), UICommandError::StaleGeneration);
+    assert_eq!(refused.error.get(), Some(UICommandError::StaleGeneration));
+    assert_eq!(refused.value.kind(), UICommandResultValueKind::None);
+    assert!(UICommandResult::abi_read(&encoded(&refused)).is_ok());
 
-    let contradictory = UiCommandResult {
-        value: UiCommandResultValue::new(UiCommandResultValueData::Boolean(UiBool::TRUE)),
+    let contradictory = UICommandResult {
+        value: UICommandResultValue::new(UICommandResultValueData::Boolean(UIBool::TRUE)),
         ..refused
     };
     assert!(matches!(
-        UiCommandResult::abi_read(&encoded(&contradictory)),
+        UICommandResult::abi_read(&encoded(&contradictory)),
         Err(AbiDecodeError::OutOfRange { field: "value", .. })
     ));
 }
 
 #[test]
 fn a_served_command_carries_no_error() {
-    let served = UiCommandResult::served(
-        UiCommandId::new(9),
-        UiCommandResultValue::new(UiCommandResultValueData::Element(UiElementId::new(2, 3))),
+    let served = UICommandResult::served(
+        UICommandId::new(9),
+        UICommandResultValue::new(UICommandResultValueData::Element(UIElementId::new(2, 3))),
     );
-    assert_eq!(served.error, UiOptionCommandError::none());
-    assert_eq!(UiCommandResult::abi_read(&encoded(&served)), Ok(served));
+    assert_eq!(served.error, UIOptionCommandError::none());
+    assert_eq!(UICommandResult::abi_read(&encoded(&served)), Ok(served));
 }

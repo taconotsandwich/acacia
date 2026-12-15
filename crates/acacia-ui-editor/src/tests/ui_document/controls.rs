@@ -1,13 +1,13 @@
 //! The controls an inspector offers, and the edits they apply.
 
-use acacia_ui_api::{UiAuthoringEntryKind, UiPropertyId};
-use acacia_ui_compiler::{UiAuthoredElementRole, UiDocumentDescription, authored_element_role};
+use acacia_ui_api::{UIAuthoringEntryKind, UIPropertyId};
+use acacia_ui_compiler::{UIAuthoredElementRole, UIDocumentDescription, authored_element_role};
 
 use super::{
-    UiAuthoringControl, UiControlSubject, ui_element_controls, ui_element_slots, ui_package_element_controls,
+    UIAuthoringControl, UIControlSubject, ui_element_controls, ui_element_slots, ui_package_element_controls,
     ui_style_property_control,
 };
-use crate::ui_document::{UiElementTemplateRegistry, authoring_manifest, describe, edit_ui_element_field};
+use crate::ui_document::{UIElementTemplateRegistry, authoring_manifest, describe, edit_ui_element_field};
 
 /// A component taking one optional and one required parameter, holding content
 /// in a default slot and a named one, used twice: once filling both places and
@@ -45,12 +45,12 @@ const SURFACES: &str = r#"<html>
 
 /// The description of `markup`, which the editor build always has a manifest
 /// to produce.
-fn described(markup: &str) -> UiDocumentDescription {
+fn described(markup: &str) -> UIDocumentDescription {
     describe(None, markup).expect("this editor build authors UI documents")
 }
 
 /// The source node of the element `identity` names.
-fn element(description: &UiDocumentDescription, identity: &str) -> u32 {
+fn element(description: &UIDocumentDescription, identity: &str) -> u32 {
     description
         .element_by_identity(identity)
         .unwrap_or_else(|| panic!("the document names {identity}"))
@@ -58,15 +58,15 @@ fn element(description: &UiDocumentDescription, identity: &str) -> u32 {
 }
 
 /// The source nodes of every component instance, in document order.
-fn use_sites(description: &UiDocumentDescription) -> Vec<u32> {
+fn use_sites(description: &UIDocumentDescription) -> Vec<u32> {
     description.source().elements_by_tag("x-row").collect()
 }
 
 /// The control driving `target` on `element`.
-fn binding(description: &UiDocumentDescription, element: u32, target: UiPropertyId) -> Option<UiAuthoringControl> {
+fn binding(description: &UIDocumentDescription, element: u32, target: UIPropertyId) -> Option<UIAuthoringControl> {
     ui_element_controls(description, element)
         .into_iter()
-        .find(|control| control.subject == UiControlSubject::Binding(target))
+        .find(|control| control.subject == UIControlSubject::Binding(target))
         .map(|control| control.control)
 }
 
@@ -80,13 +80,13 @@ fn a_use_site_offers_one_control_for_every_parameter_the_component_declares() {
     let controls = ui_element_controls(&description, filled);
     let params = controls
         .iter()
-        .filter(|control| control.subject == UiControlSubject::Parameter)
+        .filter(|control| control.subject == UIControlSubject::Parameter)
         .collect::<Vec<_>>();
 
     assert_eq!(params.len(), 2, "the component declares two parameters");
     assert_eq!(params[0].label, "Caption");
     assert_eq!(params[0].field, "attr:caption");
-    assert_eq!(params[0].control, UiAuthoringControl::Text);
+    assert_eq!(params[0].control, UIAuthoringControl::Text);
     assert_eq!(
         params[0].value, "",
         "the use site passes no caption, so the control shows nothing"
@@ -94,7 +94,7 @@ fn a_use_site_offers_one_control_for_every_parameter_the_component_declares() {
     assert_eq!(params[0].default.as_deref(), Some("none"));
     assert!(!params[0].required, "a parameter with a default is optional");
     assert_eq!(params[1].field, "attr:count");
-    assert!(matches!(params[1].control, UiAuthoringControl::Number { .. }));
+    assert!(matches!(params[1].control, UIAuthoringControl::Number { .. }));
     assert_eq!(params[1].value, "3");
     assert!(params[1].required, "a parameter with no default is required");
 }
@@ -108,25 +108,25 @@ fn an_element_offers_exactly_the_bindings_the_engine_lets_it_carry() {
     let title = element(&description, "title");
 
     assert!(matches!(
-        binding(&description, volume, UiPropertyId::VALUE),
-        Some(UiAuthoringControl::Number { .. })
+        binding(&description, volume, UIPropertyId::VALUE),
+        Some(UIAuthoringControl::Number { .. })
     ));
     assert_eq!(
-        binding(&description, mute, UiPropertyId::CHECKED),
-        Some(UiAuthoringControl::Boolean)
+        binding(&description, mute, UIPropertyId::CHECKED),
+        Some(UIAuthoringControl::Boolean)
     );
     assert_eq!(
-        binding(&description, avatar, UiPropertyId::IMAGE),
-        Some(UiAuthoringControl::Asset)
+        binding(&description, avatar, UIPropertyId::IMAGE),
+        Some(UIAuthoringControl::Asset)
     );
     assert_eq!(
-        binding(&description, title, UiPropertyId::VALUE),
+        binding(&description, title, UIPropertyId::VALUE),
         None,
         "a label has no value to drive, so no control offers one"
     );
     assert_eq!(
-        binding(&description, title, UiPropertyId::TEXT),
-        Some(UiAuthoringControl::Text)
+        binding(&description, title, UIPropertyId::TEXT),
+        Some(UIAuthoringControl::Text)
     );
 }
 
@@ -144,25 +144,25 @@ fn a_selection_offers_the_keyed_bindings_the_authored_mode_declares() {
     let plain = element(&description, "plain");
 
     assert_eq!(
-        binding(&description, one, UiPropertyId::SELECTED_INDEX),
-        Some(UiAuthoringControl::Integer)
+        binding(&description, one, UIPropertyId::SELECTED_INDEX),
+        Some(UIAuthoringControl::Integer)
     );
     assert_eq!(
-        binding(&description, one, UiPropertyId::SELECTED_KEY),
-        Some(UiAuthoringControl::CollectionKey)
+        binding(&description, one, UIPropertyId::SELECTED_KEY),
+        Some(UIAuthoringControl::CollectionKey)
     );
     assert_eq!(
-        binding(&description, one, UiPropertyId::SELECTED_KEYS),
+        binding(&description, one, UIPropertyId::SELECTED_KEYS),
         None,
         "one selection is not several"
     );
     assert_eq!(
-        binding(&description, many, UiPropertyId::SELECTED_KEYS),
-        Some(UiAuthoringControl::CollectionKeys)
+        binding(&description, many, UIPropertyId::SELECTED_KEYS),
+        Some(UIAuthoringControl::CollectionKeys)
     );
-    assert_eq!(binding(&description, many, UiPropertyId::SELECTED_INDEX), None);
+    assert_eq!(binding(&description, many, UIPropertyId::SELECTED_INDEX), None);
     assert_eq!(
-        binding(&description, plain, UiPropertyId::SELECTED_KEY),
+        binding(&description, plain, UIPropertyId::SELECTED_KEY),
         None,
         "an element declaring no selection holds none"
     );
@@ -175,7 +175,7 @@ fn a_binding_control_carries_the_name_the_author_wrote() {
 
     let control = ui_element_controls(&description, title)
         .into_iter()
-        .find(|control| control.subject == UiControlSubject::Binding(UiPropertyId::TEXT))
+        .find(|control| control.subject == UIControlSubject::Binding(UIPropertyId::TEXT))
         .expect("a label offers a text binding");
 
     assert_eq!(control.field, "attr:acacia-bind-text");
@@ -220,22 +220,22 @@ fn an_element_that_uses_no_component_offers_no_parameters_and_no_slots() {
     assert!(
         !ui_element_controls(&description, title)
             .iter()
-            .any(|control| control.subject == UiControlSubject::Parameter)
+            .any(|control| control.subject == UIControlSubject::Parameter)
     );
 }
 
 #[test]
 fn only_the_elements_the_manifest_declares_and_a_body_holds_are_offered() {
     let manifest = authoring_manifest().expect("this editor build authors UI documents");
-    let controls = ui_package_element_controls(&manifest, &UiElementTemplateRegistry::with_builtins());
+    let controls = ui_package_element_controls(&manifest, &UIElementTemplateRegistry::with_builtins());
 
     let offered = controls.iter().map(|control| control.tag.as_str()).collect::<Vec<_>>();
     let mountable = manifest
         .entries()
         .iter()
-        .filter(|entry| entry.kind() == UiAuthoringEntryKind::Element)
+        .filter(|entry| entry.kind() == UIAuthoringEntryKind::Element)
         .map(|entry| entry.name())
-        .filter(|name| authored_element_role(name) == UiAuthoredElementRole::Mounted)
+        .filter(|name| authored_element_role(name) == UIAuthoredElementRole::Mounted)
         .collect::<Vec<_>>();
 
     assert_eq!(
@@ -269,16 +269,16 @@ fn only_the_elements_the_manifest_declares_and_a_body_holds_are_offered() {
 
 #[test]
 fn a_style_property_is_edited_with_the_control_its_registry_row_names() {
-    assert_eq!(ui_style_property_control("width"), Some(UiAuthoringControl::Length));
-    assert_eq!(ui_style_property_control("color"), Some(UiAuthoringControl::Color));
-    assert_eq!(ui_style_property_control("font-family"), Some(UiAuthoringControl::Text));
+    assert_eq!(ui_style_property_control("width"), Some(UIAuthoringControl::Length));
+    assert_eq!(ui_style_property_control("color"), Some(UIAuthoringControl::Color));
+    assert_eq!(ui_style_property_control("font-family"), Some(UIAuthoringControl::Text));
     assert_eq!(
         ui_style_property_control("opacity"),
-        Some(UiAuthoringControl::Number { min: 0.0, max: 1.0 })
+        Some(UIAuthoringControl::Number { min: 0.0, max: 1.0 })
     );
     assert_eq!(
         ui_style_property_control("display"),
-        Some(UiAuthoringControl::Keyword(vec![
+        Some(UIAuthoringControl::Keyword(vec![
             "block".to_owned(),
             "flex".to_owned(),
             "grid".to_owned(),
@@ -315,7 +315,7 @@ fn applying_a_control_edits_the_source_and_the_document_recompiles() {
     let volume = element(&description, "volume");
     let control = ui_element_controls(&description, volume)
         .into_iter()
-        .find(|control| control.subject == UiControlSubject::Binding(UiPropertyId::VALUE))
+        .find(|control| control.subject == UIControlSubject::Binding(UIPropertyId::VALUE))
         .expect("a slider offers a value binding");
 
     let edited = edit_ui_element_field(None, SURFACES, "volume", &control.field, "level")
@@ -324,7 +324,7 @@ fn applying_a_control_edits_the_source_and_the_document_recompiles() {
 
     assert!(after.compiles(), "the edit leaves an importable document");
     assert_eq!(
-        binding(&after, element(&after, "volume"), UiPropertyId::VALUE),
+        binding(&after, element(&after, "volume"), UIPropertyId::VALUE),
         Some(control.control),
         "the control the element offers does not change with its value"
     );
@@ -333,7 +333,7 @@ fn applying_a_control_edits_the_source_and_the_document_recompiles() {
             .bindings()
             .iter()
             .filter(|binding| {
-                binding.target == acacia_ui_compiler::UiBindingTargetDescription::Property(UiPropertyId::VALUE)
+                binding.target == acacia_ui_compiler::UIBindingTargetDescription::Property(UIPropertyId::VALUE)
             })
             .map(|binding| binding.name.as_str())
             .collect::<Vec<_>>(),

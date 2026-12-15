@@ -1,16 +1,16 @@
 use acacia_core::{Entity, Rect};
 use acacia_ui_api::{
-    UiActionModifiers, UiActionPayloadData, UiActionPopup, UiCommandError, UiEventId, UiEventPhase, UiFocusDirection,
-    UiPopupReason,
+    UIActionModifiers, UIActionPayloadData, UIActionPopup, UICommandError, UIEventId, UIEventPhase, UIFocusDirection,
+    UIPopupReason,
 };
 use acacia_ui_layout::{DirtyFlags, LayoutTree};
 use acacia_ui_style::{Display, GeneratedContent, ListStyleType, PseudoElement, Visibility};
 
-use crate::UiBindingValue;
-use crate::action_events::UiActionSink;
+use crate::UIBindingValue;
+use crate::action_events::UIActionSink;
 use crate::geometry_cache::NodeGeometry;
-use crate::mounted::{MountedDom, MountedSelection, MountedUiInstance, UiSelectionKey};
-use crate::systems::{UiActionSource, push_ui_event};
+use crate::mounted::{MountedDom, MountedSelection, MountedUIInstance, UISelectionKey};
+use crate::systems::{UIActionSource, push_ui_event};
 
 use super::{fill_rect, paint_color};
 
@@ -55,8 +55,8 @@ fn selected(view: MountedDom<'_>, owner: u32) -> Option<u32> {
         .and_then(|index| members.get(index).copied())
 }
 
-fn key(view: MountedDom<'_>, tab: u32) -> UiSelectionKey {
-    UiSelectionKey::Text(view.value(tab, "value").unwrap_or_default().to_owned())
+fn key(view: MountedDom<'_>, tab: u32) -> UISelectionKey {
+    UISelectionKey::Text(view.value(tab, "value").unwrap_or_default().to_owned())
 }
 
 pub fn normalize(view: MountedDom<'_>, owner: u32, selection: MountedSelection) -> Option<MountedSelection> {
@@ -85,13 +85,13 @@ pub(crate) fn validate_selection(
     view: MountedDom<'_>,
     owner: u32,
     selection: &MountedSelection,
-) -> Result<(), UiCommandError> {
+) -> Result<(), UICommandError> {
     normalize(view, owner, selection.clone())
         .map(|_| ())
-        .ok_or(UiCommandError::WrongValueKind)
+        .ok_or(UICommandError::WrongValueKind)
 }
 
-pub fn initialize(state: &mut MountedUiInstance) {
+pub fn initialize(state: &mut MountedUIInstance) {
     let mut open_groups: Vec<String> = Vec::new();
     let mut cursor = 0u32;
     while let Some(owner) = state.next_live_index(cursor) {
@@ -171,7 +171,7 @@ pub fn expanded(view: MountedDom<'_>, owner: u32) -> bool {
     view.value(owner, "open").is_some_and(|value| value != "false")
 }
 
-pub fn set_expanded(state: &mut MountedUiInstance, owner: u32, value: bool) -> bool {
+pub fn set_expanded(state: &mut MountedUIInstance, owner: u32, value: bool) -> bool {
     state
         .live_node_mut(owner)
         .is_some_and(|mut live| live.set_value("open", if value { "true" } else { "false" }))
@@ -207,7 +207,7 @@ pub fn shown(view: MountedDom<'_>, node: u32) -> bool {
     true
 }
 
-pub(crate) fn selection_changed(state: &mut MountedUiInstance, owner: u32) {
+pub(crate) fn selection_changed(state: &mut MountedUIInstance, owner: u32) {
     if state.view().node(owner).tag != "acacia-tabs" {
         return;
     }
@@ -218,7 +218,7 @@ pub(crate) fn selection_changed(state: &mut MountedUiInstance, owner: u32) {
     restore_hidden_focus(state, owner, fallback);
 }
 
-pub(crate) fn value_changed(state: &mut MountedUiInstance, owner: u32, name: &str, was_details_open: bool) {
+pub(crate) fn value_changed(state: &mut MountedUIInstance, owner: u32, name: &str, was_details_open: bool) {
     match (state.view().node(owner).tag.as_str(), name) {
         ("details", "open") => {
             let now_open = expanded(state.view(), owner);
@@ -254,7 +254,7 @@ pub(crate) fn value_changed(state: &mut MountedUiInstance, owner: u32, name: &st
         ("acacia-tabs", "value") => {
             let selection = MountedSelection {
                 index: None,
-                keys: vec![UiSelectionKey::Text(
+                keys: vec![UISelectionKey::Text(
                     state.value_at(owner, "value").unwrap_or_default().to_owned(),
                 )],
             };
@@ -266,13 +266,13 @@ pub(crate) fn value_changed(state: &mut MountedUiInstance, owner: u32, name: &st
     }
 }
 
-/// Publish every queued `<details>` `toggle` event (`UiEventId::Popup` `Start`
+/// Publish every queued `<details>` `toggle` event (`UIEventId::Popup` `Start`
 /// when opened, `End` when closed) in the order the state transitions happened.
 pub fn flush_toggle_events(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    modifiers: UiActionModifiers,
+    modifiers: UIActionModifiers,
 ) {
     if state.pending_details_toggles.is_empty() {
         return;
@@ -284,11 +284,11 @@ pub fn flush_toggle_events(
             continue;
         }
         let phase = if now_open {
-            UiEventPhase::Start
+            UIEventPhase::Start
         } else {
-            UiEventPhase::End
+            UIEventPhase::End
         };
-        let source = UiActionSource::new(state, details);
+        let source = UIActionSource::new(state, details);
         let popup = source.element;
         push_ui_event(
             state,
@@ -296,17 +296,17 @@ pub fn flush_toggle_events(
             canvas,
             source,
             window,
-            UiEventId::Popup.at(phase),
+            UIEventId::Popup.at(phase),
             modifiers,
-            UiActionPayloadData::Popup(UiActionPopup {
+            UIActionPayloadData::Popup(UIActionPopup {
                 popup,
-                reason: UiPopupReason::Programmatic,
+                reason: UIPopupReason::Programmatic,
             }),
         );
     }
 }
 
-fn restore_hidden_focus(state: &mut MountedUiInstance, owner: u32, fallback: Option<u32>) {
+fn restore_hidden_focus(state: &mut MountedUIInstance, owner: u32, fallback: Option<u32>) {
     let Some(focused) = state.focused_node else {
         return;
     };
@@ -317,7 +317,7 @@ fn restore_hidden_focus(state: &mut MountedUiInstance, owner: u32, fallback: Opt
     crate::systems::focus::seat_focus(state, fallback, state.focus_modality);
 }
 
-pub fn invoke(state: &mut MountedUiInstance, control: u32) -> Option<(u32, UiBindingValue)> {
+pub fn invoke(state: &mut MountedUIInstance, control: u32) -> Option<(u32, UIBindingValue)> {
     if super::split::is_split(state.view(), control) {
         let expanded = !super::split::expanded(state.view(), control);
         if let Some(mut live) = state.live_node_mut(control) {
@@ -325,7 +325,7 @@ pub fn invoke(state: &mut MountedUiInstance, control: u32) -> Option<(u32, UiBin
         }
         return Some((
             control,
-            UiBindingValue::number(f64::from(super::control_value(state.view(), control))),
+            UIBindingValue::number(f64::from(super::control_value(state.view(), control))),
         ));
     }
     if state.view().node(control).tag == "acacia-tab" {
@@ -339,15 +339,15 @@ pub fn invoke(state: &mut MountedUiInstance, control: u32) -> Option<(u32, UiBin
         }) {
             return None;
         }
-        let UiSelectionKey::Text(text) = value else {
+        let UISelectionKey::Text(text) = value else {
             return None;
         };
-        return Some((owner, UiBindingValue::text(text)));
+        return Some((owner, UIBindingValue::text(text)));
     }
     let owner = details_owner(state.view(), control)?;
     let value = !expanded(state.view(), owner);
     set_expanded(state, owner, value);
-    Some((owner, UiBindingValue::boolean(value)))
+    Some((owner, UIBindingValue::boolean(value)))
 }
 
 pub(crate) fn tab_stop(view: MountedDom<'_>, node: u32) -> bool {
@@ -367,12 +367,12 @@ pub(crate) fn tab_stop(view: MountedDom<'_>, node: u32) -> bool {
         == Some(node)
 }
 
-pub fn tab_step(view: MountedDom<'_>, tab: u32, direction: UiFocusDirection) -> Option<u32> {
+pub fn tab_step(view: MountedDom<'_>, tab: u32, direction: UIFocusDirection) -> Option<u32> {
     let owner = tabs_owner(view, tab)?;
     let vertical = view.value(owner, "aria-orientation") == Some("vertical");
     let delta = match (vertical, direction) {
-        (false, UiFocusDirection::Right) | (true, UiFocusDirection::Down) => 1,
-        (false, UiFocusDirection::Left) | (true, UiFocusDirection::Up) => -1,
+        (false, UIFocusDirection::Right) | (true, UIFocusDirection::Down) => 1,
+        (false, UIFocusDirection::Left) | (true, UIFocusDirection::Up) => -1,
         _ => return None,
     };
     let members = tabs(view, owner)

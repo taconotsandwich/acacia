@@ -7,8 +7,8 @@ use acacia_app::{App, Time};
 use acacia_core::{AssetId, ClockId, Entity};
 use acacia_loader::Handle;
 use acacia_tween::TweenPlugin;
-use acacia_ui::UiPlugin;
-use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas, UiDocumentStore};
+use acacia_ui::UIPlugin;
+use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UIDocumentStore};
 use acacia_ui_style::{BackgroundPositionAxis as Axis, LengthPercentage as Length};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
@@ -27,14 +27,14 @@ impl ImageMotionHarness {
             scale_factor: 1.0,
             ..Default::default()
         });
-        app.add_plugin(UiPlugin);
+        app.add_plugin(UIPlugin);
         app.add_plugin(TweenPlugin::default());
 
         let doc = acacia_ui_mount::test_support::compile(html);
         let state = acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_shared(
             Arc::new(doc),
             None,
-            acacia_ui_mount::systems::canvas_sync::UiCanvasBuildConfig {
+            acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig {
                 mode: RenderMode::ScreenSpaceOverlay,
                 scale_mode: CanvasScaleMode::ConstantPixelSize,
                 target_window: PRIMARY_WINDOW_ID,
@@ -55,7 +55,7 @@ impl ImageMotionHarness {
         let canvas = app.world.spawn();
         app.world.add_component(
             canvas,
-            UiCanvas {
+            UICanvas {
                 document: Handle::new(AssetId::new()),
                 mode: RenderMode::ScreenSpaceOverlay,
                 scale_mode: CanvasScaleMode::ConstantPixelSize,
@@ -74,13 +74,13 @@ impl ImageMotionHarness {
                 clock: None,
             },
         );
-        app.world.resource_mut::<UiDocumentStore>().insert(canvas, state);
+        app.world.resource_mut::<UIDocumentStore>().insert(canvas, state);
         app.update();
         Self { app, canvas }
     }
 
     fn node(&self, selector: &str) -> u32 {
-        let store = self.app.world.resource::<UiDocumentStore>();
+        let store = self.app.world.resource::<UIDocumentStore>();
         let state = store.get(self.canvas).unwrap();
         state.dom().query_selector(selector).unwrap()
     }
@@ -89,7 +89,7 @@ impl ImageMotionHarness {
         let node = self.node(selector);
         self.app
             .world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(self.canvas)
             .unwrap()
             .live_node_mut(node)
@@ -107,14 +107,14 @@ impl ImageMotionHarness {
 
     fn object_position(&self, selector: &str) -> (Axis, Axis) {
         let node = self.node(selector);
-        let store = self.app.world.resource::<UiDocumentStore>();
+        let store = self.app.world.resource::<UIDocumentStore>();
         let pos = store.get(self.canvas).unwrap().style(node).object_position;
         (pos.x, pos.y)
     }
 
     fn background_position(&self, selector: &str) -> (Axis, Axis) {
         let node = self.node(selector);
-        let store = self.app.world.resource::<UiDocumentStore>();
+        let store = self.app.world.resource::<UIDocumentStore>();
         let pos = store.get(self.canvas).unwrap().style(node).background_position[0];
         (pos.x, pos.y)
     }

@@ -1,6 +1,6 @@
 use super::{compile, document, kinds};
-use crate::diagnostic::UiCompileErrorKind;
-use acacia_ui_core::compiled::CompiledUiDocument;
+use crate::diagnostic::UICompileErrorKind;
+use acacia_ui_core::compiled::CompiledUIDocument;
 
 const ROW: &str = concat!(
     r#"<template name="row"><tr acacia-item-key="$key" style="height: 20px">"#,
@@ -29,7 +29,7 @@ fn table_columns_compile_into_validated_header_and_cell_descriptors() {
         compiled.node(table.columns[0].header).unwrap().parent,
         Some(table.header)
     );
-    assert_eq!(CompiledUiDocument::from_bytes(&compiled.to_bytes()).unwrap(), compiled);
+    assert_eq!(CompiledUIDocument::from_bytes(&compiled.to_bytes()).unwrap(), compiled);
 }
 
 #[test]
@@ -50,7 +50,7 @@ fn table_columns_match_positionally_without_name_attributes() {
     assert_eq!(columns.len(), 2);
     assert!(columns[0].sortable);
     assert!(!columns[1].sortable);
-    assert_eq!(CompiledUiDocument::from_bytes(&compiled.to_bytes()).unwrap(), compiled);
+    assert_eq!(CompiledUIDocument::from_bytes(&compiled.to_bytes()).unwrap(), compiled);
 }
 
 #[test]
@@ -138,7 +138,7 @@ fn a_named_column_takes_an_unnamed_cell_unless_another_cell_carries_its_name() {
     .expect_err("the title cell stands under the state column");
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::InvalidTable {
+        [UICompileErrorKind::InvalidTable {
             reason: "table cells must follow authored column order".to_owned()
         }]
     );
@@ -151,7 +151,7 @@ fn a_column_reading_a_field_its_row_template_never_reads_is_refused() {
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::InvalidTable {
+        [UICompileErrorKind::InvalidTable {
             reason: "column field is not read by its row template".to_owned()
         }],
         "the template reading some other field does not make this one readable"

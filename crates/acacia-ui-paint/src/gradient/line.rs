@@ -15,7 +15,7 @@
 
 use std::f32::consts::SQRT_2;
 
-use acacia_ui_api::UiRadialGradientShape;
+use acacia_ui_api::UIRadialGradientShape;
 
 use super::GradientGeometry;
 
@@ -64,11 +64,11 @@ impl GradientGeometry {
                     origin[1].max(height - origin[1]).max(0.0),
                 ];
                 let extent = match shape {
-                    UiRadialGradientShape::Circle => {
+                    UIRadialGradientShape::Circle => {
                         let radius = farthest[0].hypot(farthest[1]);
                         [radius, radius]
                     }
-                    UiRadialGradientShape::Ellipse => [farthest[0] * SQRT_2, farthest[1] * SQRT_2],
+                    UIRadialGradientShape::Ellipse => [farthest[0] * SQRT_2, farthest[1] * SQRT_2],
                 };
                 GradientLine { origin, extent }
             }

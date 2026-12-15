@@ -12,7 +12,7 @@ impl Viewport {
         &mut self,
         frames: &WindowInputFrames,
         windows: Option<&Windows>,
-        snapshot: &UiPresentationSnapshot,
+        snapshot: &UIPresentationSnapshot,
         session: &SessionHandle,
         claimed: &crate::key_claims::KeyClaims,
     ) {
@@ -232,7 +232,7 @@ fn forward_text(session: &mut acacia_editor::session::EditorSession, event: Wind
     };
 }
 
-pub(super) fn is_live(snapshot: &UiPresentationSnapshot, element: UiElementId) -> bool {
+pub(super) fn is_live(snapshot: &UIPresentationSnapshot, element: UIElementId) -> bool {
     snapshot.element(element).is_some_and(|element| {
         element.visible.get()
             && element.enabled.get()

@@ -13,10 +13,10 @@
 //! restating them as fields would put a second grammar of at-rules in the
 //! editor, which is the one thing this panel does not do.
 
-use crate::ui_document::{UiDocumentOutlineRow, UiStyleConditionKind, UiStyleFacts};
+use crate::ui_document::{UIDocumentOutlineRow, UIStyleConditionKind, UIStyleFacts};
 use acacia_editor::state::AssetEntry;
 
-use super::UiDocumentStyleSource;
+use super::UIDocumentStyleSource;
 use acacia_editor::presentation::inspector::InspectorRow;
 use acacia_editor::presentation::inspector::blank_inspector_row;
 
@@ -24,12 +24,12 @@ use acacia_editor::presentation::inspector::blank_inspector_row;
 /// nothing beyond plain rules.
 pub(super) fn ui_document_style_fact_rows(
     asset: &AssetEntry,
-    selected: &UiDocumentOutlineRow,
-    sources: &[UiDocumentStyleSource],
+    selected: &UIDocumentOutlineRow,
+    sources: &[UIDocumentStyleSource],
 ) -> Vec<InspectorRow> {
     let source_refs = sources
         .iter()
-        .map(|source| crate::ui_document::UiStylesheetSource {
+        .map(|source| crate::ui_document::UIStylesheetSource {
             kind: source.kind,
             key: source.key.as_str(),
             css: source.css.as_str(),
@@ -46,8 +46,8 @@ pub(super) fn ui_document_style_fact_rows(
             asset,
             selected,
             match condition.kind {
-                UiStyleConditionKind::Surface => "Surface",
-                UiStyleConditionKind::Container => "Container",
+                UIStyleConditionKind::Surface => "Surface",
+                UIStyleConditionKind::Container => "Container",
             },
             &format!(
                 "{} ({} {})",
@@ -82,7 +82,7 @@ pub(super) fn ui_document_style_fact_rows(
 
 /// The section header, summarising what the sources declare so the count is
 /// readable while the section is collapsed.
-fn ui_style_fact_section_row(facts: &UiStyleFacts) -> InspectorRow {
+fn ui_style_fact_section_row(facts: &UIStyleFacts) -> InspectorRow {
     let mut row = blank_inspector_row("ui-authoring-section");
     row.group = String::from("UI Style");
     row.name = String::from("Style Rules");
@@ -95,7 +95,7 @@ fn ui_style_fact_section_row(facts: &UiStyleFacts) -> InspectorRow {
     row
 }
 
-fn ui_style_fact_row(asset: &AssetEntry, selected: &UiDocumentOutlineRow, name: &str, value: &str) -> InspectorRow {
+fn ui_style_fact_row(asset: &AssetEntry, selected: &UIDocumentOutlineRow, name: &str, value: &str) -> InspectorRow {
     let mut row = blank_inspector_row("none");
     row.group = String::from("Style Rules");
     row.name = String::from(name);

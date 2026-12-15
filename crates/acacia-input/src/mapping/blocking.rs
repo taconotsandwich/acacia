@@ -12,7 +12,7 @@ pub(crate) struct MapResolution {
 }
 
 #[derive(Debug, Clone, Default)]
-pub(crate) struct UiKeyboardArbitration {
+pub(crate) struct UIKeyboardArbitration {
     pub ui_map_active: bool,
     pub blocks_all_keyboard: bool,
     pub blocked_controls: HashSet<String>,
@@ -80,12 +80,12 @@ pub(crate) fn ui_keyboard_arbitration(
     contexts: &ContextStack,
     active_scheme: Option<&str>,
     window: u64,
-) -> UiKeyboardArbitration {
+) -> UIKeyboardArbitration {
     let resolved = context_maps(maps, contexts, active_scheme);
     let ui_entry = resolved.iter().find(|entry| entry.name == "UI");
     let non_rebindable_text_edit = contexts.any_text_input_claimed();
     if let Some(entry) = ui_entry {
-        return UiKeyboardArbitration {
+        return UIKeyboardArbitration {
             ui_map_active: true,
             blocks_all_keyboard: entry.blocks_keyboard,
             blocked_controls: entry.blocked_controls.clone(),
@@ -103,11 +103,11 @@ pub(crate) fn ui_keyboard_arbitration(
         if matches!(
             context.system_role,
             Some(
-                SystemContextRole::UiPointer { .. }
-                    | SystemContextRole::UiFocus { .. }
-                    | SystemContextRole::UiTextInput { .. }
-                    | SystemContextRole::UiModal { .. }
-                    | SystemContextRole::UiScreen { .. }
+                SystemContextRole::UIPointer { .. }
+                    | SystemContextRole::UIFocus { .. }
+                    | SystemContextRole::UITextInput { .. }
+                    | SystemContextRole::UIModal { .. }
+                    | SystemContextRole::UIScreen { .. }
                     | SystemContextRole::ScriptCursor { .. }
             )
         ) {
@@ -128,7 +128,7 @@ pub(crate) fn ui_keyboard_arbitration(
         }
     }
     let _ = window;
-    UiKeyboardArbitration {
+    UIKeyboardArbitration {
         ui_map_active: false,
         blocks_all_keyboard,
         blocked_controls,

@@ -568,8 +568,8 @@ mod binding {
     #[test]
     fn remounting_curve_editor_to_a_new_document_rebinds_element_pool() {
         use crate::ui::{
-            UiCommandResult, UiCommandResultValue, UiCommandResultValueData, UiDirectResult, UiElementId,
-            UiMessageRootKind, UiMessageWriter,
+            UICommandResult, UICommandResultValue, UICommandResultValueData, UIDirectResult, UIElementId,
+            UIMessageRootKind, UIMessageWriter,
         };
         use std::rc::Rc;
 
@@ -599,31 +599,31 @@ mod binding {
                 operation: PresentationOperation::Execute { message },
                 ..
             } => {
-                let parsed = crate::ui::UiMessage::parse(&message).unwrap();
+                let parsed = crate::ui::UIMessage::parse(&message).unwrap();
                 let commands = parsed.presentation_commands().unwrap();
                 let id = commands[0].command().unwrap();
                 let res = match commands[0].data().unwrap() {
-                    crate::ui::UiPresentationCommandData::TryGetDocumentInstance(_) => UiCommandResult::served(
+                    crate::ui::UIPresentationCommandData::TryGetDocumentInstance(_) => UICommandResult::served(
                         id,
-                        UiCommandResultValue::new(UiCommandResultValueData::DocumentInstance(
-                            crate::ui::UiDocumentInstanceId::new(doc_ref.get()),
+                        UICommandResultValue::new(UICommandResultValueData::DocumentInstance(
+                            crate::ui::UIDocumentInstanceId::new(doc_ref.get()),
                         )),
                     ),
-                    crate::ui::UiPresentationCommandData::TryFindElement(_) => {
+                    crate::ui::UIPresentationCommandData::TryFindElement(_) => {
                         finds_ref.set(finds_ref.get() + 1);
-                        UiCommandResult::served(
+                        UICommandResult::served(
                             id,
-                            UiCommandResultValue::new(UiCommandResultValueData::Element(UiElementId::new(
+                            UICommandResultValue::new(UICommandResultValueData::Element(UIElementId::new(
                                 finds_ref.get() as u64,
                                 1,
                             ))),
                         )
                     }
-                    _ => UiCommandResult::served(id, UiCommandResultValue::none()),
+                    _ => UICommandResult::served(id, UICommandResultValue::none()),
                 };
-                let mut writer = UiMessageWriter::new(UiMessageRootKind::DirectResult);
+                let mut writer = UIMessageWriter::new(UIMessageRootKind::DirectResult);
                 let results = writer.push_list(&[res]).unwrap();
-                Ok(json!(writer.finish(&UiDirectResult { results }).unwrap()))
+                Ok(json!(writer.finish(&UIDirectResult { results }).unwrap()))
             }
             _ => Err("unexpected host call".into()),
         });

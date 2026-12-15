@@ -1,5 +1,5 @@
 use super::*;
-use acacia_ui_mount::UiActionQueueExt;
+use acacia_ui_mount::UIActionQueueExt;
 use {
     acacia_ui_draw::test_support::retained_collections::MARKUP,
     acacia_ui_draw::test_support::retained_collections::collection,
@@ -41,7 +41,7 @@ fn retired_copy_reactivation_restores_style_and_input_after_an_empty_frame() {
     assert_eq!(canvas(&world, entity).resolve(fresh), Ok(node));
     assert_eq!(
         canvas(&world, entity).resolve(retired),
-        Err(acacia_ui_mount::UiHandleRefusal::Stale)
+        Err(acacia_ui_mount::UIHandleRefusal::Stale)
     );
     settle(&mut world);
     let work = take();
@@ -71,7 +71,7 @@ fn retired_copy_reactivation_restores_style_and_input_after_an_empty_frame() {
             .resource::<acacia_events::EngineEventQueue>()
             .current_frame_ui_actions()
             .iter()
-            .any(|record| record.node == node && record.event.what() == (UiEventId::Command, UiEventPhase::End))
+            .any(|record| record.node == node && record.event.what() == (UIEventId::Command, UIEventPhase::End))
     );
     assert_eq!(canvas(&world, entity).identify(node), fresh);
 }

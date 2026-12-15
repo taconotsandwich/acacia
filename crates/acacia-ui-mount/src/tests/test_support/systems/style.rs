@@ -1,4 +1,4 @@
-pub fn empty_doc(css_hrefs: Vec<String>) -> crate::CompiledUiDocument {
+pub fn empty_doc(css_hrefs: Vec<String>) -> crate::CompiledUIDocument {
     let links = css_hrefs
         .into_iter()
         .map(|href| format!(r#"<link rel="stylesheet" href="{href}">"#))
@@ -6,11 +6,11 @@ pub fn empty_doc(css_hrefs: Vec<String>) -> crate::CompiledUiDocument {
     crate::test_support::document(&format!("<html><head>{links}</head><body></body></html>"))
 }
 
-pub fn build_test_state(doc: &crate::CompiledUiDocument, key: Option<&str>) -> MountedUiInstance {
+pub fn build_test_state(doc: &crate::CompiledUIDocument, key: Option<&str>) -> MountedUIInstance {
     build_canvas_state_from_doc(
         doc,
         key,
-        UiCanvasBuildConfig {
+        UICanvasBuildConfig {
             mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,

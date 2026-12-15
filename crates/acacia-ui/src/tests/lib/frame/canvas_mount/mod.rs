@@ -7,9 +7,9 @@
 use super::*;
 use acacia_core::AssetId;
 use acacia_loader::Handle;
-use acacia_ui_api::UiElementId;
-use acacia_ui_core::CompiledUiDocument;
-use acacia_ui_mount::canvas::{RenderMode, UiCanvas, UiCanvasMount};
+use acacia_ui_api::UIElementId;
+use acacia_ui_core::CompiledUIDocument;
+use acacia_ui_mount::canvas::{RenderMode, UICanvas, UICanvasMount};
 
 /// A host with one bordered, padded panel sized as a fraction of the window
 /// and holding a menu it can open as a popup, a box drawn over part of the
@@ -39,15 +39,15 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 /// is drawn on.
 const OTHER_WINDOW: acacia_window::WindowId = acacia_window::WindowId(7);
 
-fn loaded(markup: &str) -> Handle<CompiledUiDocument> {
-    let handle = Handle::<CompiledUiDocument>::new(AssetId::new());
+fn loaded(markup: &str) -> Handle<CompiledUIDocument> {
+    let handle = Handle::<CompiledUIDocument>::new(AssetId::new());
     assert!(handle.set_loading());
     assert!(handle.set_loaded(acacia_ui_mount::test_support::document(markup)));
     handle
 }
 
-fn overlay(document: Handle<CompiledUiDocument>, window: acacia_window::WindowId) -> UiCanvas {
-    UiCanvas {
+fn overlay(document: Handle<CompiledUIDocument>, window: acacia_window::WindowId) -> UICanvas {
+    UICanvas {
         document,
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
@@ -86,16 +86,16 @@ fn host_world() -> (World, acacia_core::Entity) {
 /// mounted and laid out.
 fn host_world_of(markup: &str) -> (World, acacia_core::Entity) {
     let mut world = World::new();
-    world.register_component::<UiCanvas>("UiCanvas");
-    world.register_component::<UiCanvasMount>("UiCanvasMount");
+    world.register_component::<UICanvas>("UICanvas");
+    world.register_component::<UICanvasMount>("UICanvasMount");
     world.insert_resource(acacia_window::Windows::from_primary(window(800, 600)));
     world.insert_resource(window(800, 600));
-    world.insert_resource(UiFrameContext::default());
-    world.insert_resource(UiDocumentStore::new());
-    world.insert_resource(UiDrawList::new());
-    world.insert_resource(UiOverlayDrawList::new());
-    world.insert_resource(UiScreenCameraDrawList::new());
-    world.insert_resource(UiWorldSpaceDrawList::new());
+    world.insert_resource(UIFrameContext::default());
+    world.insert_resource(UIDocumentStore::new());
+    world.insert_resource(UIDrawList::new());
+    world.insert_resource(UIOverlayDrawList::new());
+    world.insert_resource(UIScreenCameraDrawList::new());
+    world.insert_resource(UIWorldSpaceDrawList::new());
     let host = world.spawn();
     world.add_component(host, overlay(loaded(markup), PRIMARY_WINDOW_ID));
     frame(&mut world);
@@ -112,9 +112,9 @@ fn frame(world: &mut World) {
     ui_paint_system(world);
 }
 
-fn element(world: &World, canvas: acacia_core::Entity, id: &str) -> UiElementId {
+fn element(world: &World, canvas: acacia_core::Entity, id: &str) -> UIElementId {
     world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(canvas)
         .and_then(|state| state.element_handle(id))
         .expect("the element is in the document")
@@ -122,16 +122,16 @@ fn element(world: &World, canvas: acacia_core::Entity, id: &str) -> UiElementId 
 
 /// Mount a canvas of [`CHILD_DOC`] at `element` of `host`, and run the frame
 /// that places it.
-fn mount_child(world: &mut World, host: acacia_core::Entity, element: UiElementId) -> acacia_core::Entity {
+fn mount_child(world: &mut World, host: acacia_core::Entity, element: UIElementId) -> acacia_core::Entity {
     let child = world.spawn();
     world.add_component(child, overlay(loaded(CHILD_DOC), OTHER_WINDOW));
-    world.add_component(child, UiCanvasMount { host, element });
+    world.add_component(child, UICanvasMount { host, element });
     frame(world);
     child
 }
 
 fn rect_of(world: &World, canvas: acacia_core::Entity, selector: &str) -> Option<[f32; 4]> {
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas)?;
     let node = state.dom().query_selector(selector)?;
     let layout = state.layout_rect(node)?;
@@ -139,7 +139,7 @@ fn rect_of(world: &World, canvas: acacia_core::Entity, selector: &str) -> Option
 }
 
 fn window_rect_of(world: &World, canvas: acacia_core::Entity, selector: &str) -> Option<[f32; 4]> {
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas)?;
     let node = state.dom().query_selector(selector)?;
     node_window_rect(world, state, node)
@@ -147,7 +147,7 @@ fn window_rect_of(world: &World, canvas: acacia_core::Entity, selector: &str) ->
 
 fn layout_size(world: &World, canvas: acacia_core::Entity) -> Option<[f32; 2]> {
     world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(canvas)
         .and_then(|state| state.last_layout_size)
 }
@@ -172,7 +172,7 @@ fn a_mounted_canvas_is_laid_out_in_the_content_box_of_its_element() {
         Some([92.0, 72.0, 376.0, 276.0]),
         "the mounted canvas sits on the window where the content box is"
     );
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     assert_eq!(
         store.get(child).map(|state| state.target_window),
         Some(PRIMARY_WINDOW_ID),
@@ -211,7 +211,7 @@ fn a_mounted_canvas_moves_with_its_element_when_the_host_scrolls() {
     assert_eq!(window_rect_of(&world, child, "#fill"), Some([600.0, 80.0, 100.0, 60.0]));
 
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(host).expect("host mounted");
         let scroller = state.dom().query_selector("#scroller").expect("scroller");
         acacia_ui_mount::systems::scroll::scroll_to(state, scroller, [0.0, 30.0]);
@@ -234,7 +234,7 @@ fn a_canvas_mounted_at_an_element_that_is_not_shown_is_laid_out_in_nothing() {
     assert_eq!(layout_size(&world, child), None);
     assert_eq!(window_rect_of(&world, child, "#fill"), None);
 
-    let stale = mount_child(&mut world, host, UiElementId::NONE);
+    let stale = mount_child(&mut world, host, UIElementId::NONE);
     assert_eq!(layout_size(&world, stale), None);
 }
 
@@ -244,7 +244,7 @@ fn a_mounted_canvas_draws_no_entry_of_its_own() {
     let panel = element(&world, host, "panel");
     let child = mount_child(&mut world, host, panel);
     let entries: Vec<_> = world
-        .resource::<UiOverlayDrawList>()
+        .resource::<UIOverlayDrawList>()
         .entries
         .iter()
         .map(|entry| entry.entity)
@@ -254,7 +254,7 @@ fn a_mounted_canvas_draws_no_entry_of_its_own() {
         vec![host],
         "a mounted canvas is drawn by its host, never over the whole window"
     );
-    assert!(world.resource::<UiDocumentStore>().contains(child));
+    assert!(world.resource::<UIDocumentStore>().contains(child));
 }
 
 mod focus;

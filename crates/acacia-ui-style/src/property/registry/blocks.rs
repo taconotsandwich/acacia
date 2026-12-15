@@ -8,7 +8,7 @@
 
 /// One reserved range of property identifiers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct UiPropertyBlock {
+pub struct UIPropertyBlock {
     /// Lowest identifier of the range.
     pub first: u32,
     /// Highest identifier of the range.
@@ -17,7 +17,7 @@ pub struct UiPropertyBlock {
     pub concern: &'static str,
 }
 
-impl UiPropertyBlock {
+impl UIPropertyBlock {
     /// Whether `id` lies in this range.
     pub const fn holds(&self, id: u32) -> bool {
         self.first <= id && id <= self.last
@@ -29,15 +29,15 @@ impl UiPropertyBlock {
     }
 }
 
-const fn block(first: u32, last: u32, concern: &'static str) -> UiPropertyBlock {
-    UiPropertyBlock { first, last, concern }
+const fn block(first: u32, last: u32, concern: &'static str) -> UIPropertyBlock {
+    UIPropertyBlock { first, last, concern }
 }
 
 /// Every reserved range, in identifier order.
 ///
 /// Longhands sit below 1000, one block per group module under `table/`.
 /// Element state sits in 1000 to 1099, declared in `acacia_ui_api`.
-pub const UI_PROPERTY_BLOCKS: &[UiPropertyBlock] = &[
+pub const UI_PROPERTY_BLOCKS: &[UIPropertyBlock] = &[
     block(1, 19, "box and stacking"),
     block(20, 39, "flex"),
     block(40, 59, "grid"),

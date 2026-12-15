@@ -1,5 +1,5 @@
-use super::{UiDocumentStore, input_canvas, ui_layout_system, ui_style_resolution_system};
-use crate::semantics::UiSemanticRole;
+use super::{UIDocumentStore, input_canvas, ui_layout_system, ui_style_resolution_system};
+use crate::semantics::UISemanticRole;
 #[test]
 pub(in crate::systems) fn table_virtual_rows_use_the_header_origin_and_shared_column_widths() {
     crate::test_support::systems::table::table_virtual_rows_use_the_header_origin_and_shared_column_widths();
@@ -9,19 +9,19 @@ pub(in crate::systems) fn table_virtual_rows_use_the_header_origin_and_shared_co
 fn table_fractional_columns_resize_with_the_viewport() {
     let (mut world, entity) = input_canvas(MARKUP, 500, 300);
     fill(
-        world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap(),
+        world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap(),
         vec![record(1, "Label")],
     );
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
     {
-        let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
+        let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
         let table = state.resolve(state.element_handle("table").unwrap()).unwrap();
         assert!(state.live_node_mut(table).unwrap().write_class("wide", true));
     }
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
     let table = state.element_handle("table").unwrap();
     let cell = state.collection_item_handle(table, &key(1), "status").unwrap();
@@ -53,7 +53,7 @@ fn static_html_table_lays_out_sections_colspan_and_rowspan_by_table_layout() {
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
 
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
     let rect = |id: &str| {
         let handle = state.element_handle(id).unwrap();
@@ -111,7 +111,7 @@ fn changing_table_cell_spans_replans_layout() {
     assert_eq!(rect(&world, last).x, rect(&world, tall).x);
 
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         assert!(state.live_node_mut(wide).unwrap().set_value("colspan", "1"));
         assert!(state.live_node_mut(tall).unwrap().set_value("rowspan", "2"));
@@ -145,7 +145,7 @@ fn static_html_table_places_captions_and_rows_only_a_rowspan_covers() {
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
 
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
     let rect = |id: &str| {
         let handle = state.element_handle(id).unwrap();
@@ -185,7 +185,7 @@ fn a_static_table_tells_assistive_technology_its_caption_grid_and_each_cells_spa
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
 
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
     let semantics = state.derive_semantics();
     let info = |id: &str| semantics.get(state.element_handle(id).unwrap()).unwrap().table.unwrap();
@@ -223,7 +223,7 @@ fn a_static_tables_headers_take_their_role_from_the_data_cells_beside_them() {
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
 
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
     let semantics = state.derive_semantics();
     let role = |id: &str| semantics.get(state.element_handle(id).unwrap()).unwrap().role;
@@ -231,20 +231,20 @@ fn a_static_tables_headers_take_their_role_from_the_data_cells_beside_them() {
     for header in ["corner", "top", "top-right"] {
         assert_eq!(
             role(header),
-            UiSemanticRole::ColumnHeader,
+            UISemanticRole::ColumnHeader,
             "{header}: its row holds no data"
         );
     }
     for header in ["side", "side-2"] {
         assert_eq!(
             role(header),
-            UiSemanticRole::RowHeader,
+            UISemanticRole::RowHeader,
             "{header}: its column holds no data"
         );
     }
     assert_eq!(
         role("inner"),
-        UiSemanticRole::Cell,
+        UISemanticRole::Cell,
         "data shares its row and its column"
     );
 }
@@ -266,25 +266,25 @@ fn a_header_scope_names_its_role_and_an_unknown_one_leaves_the_header_rule() {
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
 
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
     let semantics = state.derive_semantics();
     let role = |id: &str| semantics.get(state.element_handle(id).unwrap()).unwrap().role;
 
-    assert_eq!(role("auto"), UiSemanticRole::Cell, "data shares its row and its column");
+    assert_eq!(role("auto"), UISemanticRole::Cell, "data shares its row and its column");
     assert_eq!(
         role("unknown"),
-        UiSemanticRole::Cell,
+        UISemanticRole::Cell,
         "an unknown scope is the automatic state"
     );
-    assert_eq!(role("col"), UiSemanticRole::ColumnHeader);
-    assert_eq!(role("colgroup"), UiSemanticRole::ColumnHeader);
+    assert_eq!(role("col"), UISemanticRole::ColumnHeader);
+    assert_eq!(role("colgroup"), UISemanticRole::ColumnHeader);
     assert_eq!(
         role("row"),
-        UiSemanticRole::RowHeader,
+        UISemanticRole::RowHeader,
         "scope keywords ignore ASCII case"
     );
-    assert_eq!(role("row-scoped"), UiSemanticRole::RowHeader);
+    assert_eq!(role("row-scoped"), UISemanticRole::RowHeader);
 }
 
 /// Cells with no table around them are wrapped in an anonymous table and
@@ -302,7 +302,7 @@ fn css21_17_2_1_cells_outside_a_table_lay_out_in_an_anonymous_table() {
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
     let rect = |world: &acacia_ecs::World, id: &str| {
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let state = store.get(entity).unwrap();
         let handle = state.element_handle(id).unwrap();
         state.layout_rect(state.resolve(handle).unwrap()).unwrap()
@@ -313,7 +313,7 @@ fn css21_17_2_1_cells_outside_a_table_lay_out_in_an_anonymous_table() {
     assert_eq!((b.x, b.y), (5.0, 15.0), "a block after the table stacks below it");
 
     {
-        let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
+        let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
         let b = state.resolve(state.element_handle("b").unwrap()).unwrap();
         assert!(state.live_node_mut(b).unwrap().write_class("cell", true));
     }
@@ -338,7 +338,7 @@ fn collection_table_header_resolves_column_sorts_descendant_and_draws_indicator(
         r#"<span id="hdr-text">Label</span></th></tr></thead></table></body></html>"#,
     );
     let (mut world, entity) = input_canvas(html, 300, 200);
-    let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
+    let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
     let table_node = state.resolve(state.element_handle("table").unwrap()).unwrap();
     let table_taffy = state.view().live_node(table_node).unwrap().state().taffy_node.unwrap();
     assert_eq!(state.layout_tree.table_box(table_taffy), None);
@@ -391,7 +391,7 @@ fn collection_backed_table_leaves_table_styled_nodes_without_table_boxes() {
         r#"</table></body></html>"#,
     );
     let (world, entity) = input_canvas(html, 300, 200);
-    let docs = world.resource::<UiDocumentStore>();
+    let docs = world.resource::<UIDocumentStore>();
     let state = docs.get(entity).unwrap();
     let table_node = state.resolve(state.element_handle("table").unwrap()).unwrap();
     let table_taffy = state.view().live_node(table_node).unwrap().state().taffy_node.unwrap();

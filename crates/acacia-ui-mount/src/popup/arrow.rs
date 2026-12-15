@@ -7,17 +7,17 @@
 //! placed popup's origin, the move is one answer the coordinate pass reads, so
 //! drawing and hit-testing agree about it.
 
-use acacia_ui_api::UiPopupSide;
+use acacia_ui_api::UIPopupSide;
 use acacia_ui_style::LengthPercentage;
 
-use crate::mounted::{MountedDom, MountedUiInstance};
+use crate::mounted::{MountedDom, MountedUIInstance};
 
 use super::PlacedPopup;
 
 /// The attribute that marks the element a popup points at its anchor with.
 const ARROW: &str = "acacia-popover-arrow";
 
-impl MountedUiInstance {
+impl MountedUIInstance {
     /// The arrow inside `popup`, and how far it moves from where its parent
     /// laid it out for the popup to point from `placed`. `None` for a popup
     /// with no arrow.
@@ -34,7 +34,7 @@ impl MountedUiInstance {
         let past_top_or_bottom = own.y + own.height <= 0.0 || own.y >= room.height;
         let past_left_or_right = own.x + own.width <= 0.0 || own.x >= room.width;
         let along_x = past_top_or_bottom
-            || (!past_left_or_right && matches!(placed.side, UiPopupSide::Top | UiPopupSide::Bottom));
+            || (!past_left_or_right && matches!(placed.side, UIPopupSide::Top | UIPopupSide::Bottom));
         let (axis, start, extent, limit) = if along_x {
             (0, own.x, own.width, room.width)
         } else {

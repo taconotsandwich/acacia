@@ -5,23 +5,23 @@ use std::collections::HashMap;
 use std::fmt;
 use std::time::{Duration, Instant};
 
-use acacia_editor_rs::ui::UiDocumentInstanceId;
-use acacia_editor_rs::{EditorGui, UiPresentationError};
+use acacia_editor_rs::ui::UIDocumentInstanceId;
+use acacia_editor_rs::{EditorGui, UIPresentationError};
 
 /// Failure when writing live view bindings to an editor window's presentation.
 #[derive(Debug)]
 pub enum PresentError {
-    UiPresentation(UiPresentationError),
+    UIPresentation(UIPresentationError),
     SetBinding {
         binding: &'static str,
-        source: UiPresentationError,
+        source: UIPresentationError,
     },
 }
 
 impl fmt::Display for PresentError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::UiPresentation(source) => write!(f, "{source}"),
+            Self::UIPresentation(source) => write!(f, "{source}"),
             Self::SetBinding { source, .. } => write!(f, "{source}"),
         }
     }
@@ -30,7 +30,7 @@ impl fmt::Display for PresentError {
 impl std::error::Error for PresentError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::UiPresentation(source) => Some(source),
+            Self::UIPresentation(source) => Some(source),
             Self::SetBinding { source, .. } => Some(source),
         }
     }
@@ -79,7 +79,7 @@ impl Refresh {
 /// What a document was last told, by binding name.
 #[derive(Default)]
 pub struct Shown {
-    document: Option<UiDocumentInstanceId>,
+    document: Option<UIDocumentInstanceId>,
     values: HashMap<&'static str, String>,
     writes: u64,
 }
@@ -105,11 +105,11 @@ impl Shown {
     ) -> Result<(), PresentError> {
         let Some(ui) = gui
             .presentation()
-            .map_err(|error| PresentError::UiPresentation(error.into()))?
+            .map_err(|error| PresentError::UIPresentation(error.into()))?
         else {
             return Ok(());
         };
-        let Some(document) = ui.document_instance().map_err(PresentError::UiPresentation)? else {
+        let Some(document) = ui.document_instance().map_err(PresentError::UIPresentation)? else {
             return Ok(());
         };
         if self.document != Some(document) {

@@ -187,7 +187,7 @@ fn typed_runtime_factories_restore_generic_windows_and_generate_update_capabilit
 
 thread_local! {
     static KEPT: RefCell<Option<EditorGui<Retained>>> = const { RefCell::new(None) };
-    static PRESENTATION: RefCell<Option<crate::UiPresentation>> = const { RefCell::new(None) };
+    static PRESENTATION: RefCell<Option<crate::UIPresentation>> = const { RefCell::new(None) };
 }
 #[derive(Default)]
 pub(super) struct Retained;
@@ -210,7 +210,7 @@ fn stale_presentation() {
     PRESENTATION.with(|held| {
         assert!(matches!(
             held.borrow().as_ref().unwrap().is_mounted(),
-            Err(crate::UiPresentationError::Remounted)
+            Err(crate::UIPresentationError::Remounted)
         ))
     });
 }
@@ -231,7 +231,7 @@ pub(super) fn retired_gui() -> (EditorPluginSession, EditorGui<Retained>) {
 fn old_canvas_presentations_and_retired_gui_handles_cannot_write() {
     use crate::native::{HostRequest, PresentationOperation};
     use crate::ui::{
-        UiActionBatch, UiActionCursor, UiMessageRootKind, UiMessageWriter, UiOptionActionReadError, UiSliceRef,
+        UIActionBatch, UIActionCursor, UIMessageRootKind, UIMessageWriter, UIOptionActionReadError, UISliceRef,
     };
     let calls = Rc::new(Cell::new(0));
     let count = calls.clone();
@@ -242,12 +242,12 @@ fn old_canvas_presentations_and_retired_gui_handles_cannot_write() {
             ..
         } => {
             count.set(count.get() + 1);
-            let bytes = UiMessageWriter::new(UiMessageRootKind::ActionBatch)
-                .finish(&UiActionBatch {
-                    first_cursor: UiActionCursor::new(0),
-                    next_cursor: UiActionCursor::new(0),
-                    error: UiOptionActionReadError::none(),
-                    events: UiSliceRef::EMPTY,
+            let bytes = UIMessageWriter::new(UIMessageRootKind::ActionBatch)
+                .finish(&UIActionBatch {
+                    first_cursor: UIActionCursor::new(0),
+                    next_cursor: UIActionCursor::new(0),
+                    error: UIOptionActionReadError::none(),
+                    events: UISliceRef::EMPTY,
                 })
                 .unwrap();
             Ok(json!(bytes))
@@ -282,7 +282,7 @@ impl EditorWindow for Presence {
         Ok(())
     }
 }
-fn presence() -> Result<Option<crate::UiPresentation>, crate::EditorGuiError> {
+fn presence() -> Result<Option<crate::UIPresentation>, crate::EditorGuiError> {
     PRESENCE_GUI.with(|kept| kept.borrow().as_ref().unwrap().presentation())
 }
 #[acacia_script_rs::editor::menu_item("Tests/Presence Unmounted")]
@@ -302,7 +302,7 @@ fn presence_retired() {
 fn presentation_is_absent_before_the_canvas_mounts_present_after_and_an_error_once_retired() {
     use crate::native::{HostRequest, PresentationOperation};
     use crate::ui::{
-        UiActionBatch, UiActionCursor, UiMessageRootKind, UiMessageWriter, UiOptionActionReadError, UiSliceRef,
+        UIActionBatch, UIActionCursor, UIMessageRootKind, UIMessageWriter, UIOptionActionReadError, UISliceRef,
     };
     let session = EditorPluginSession::with_transport(|request| match request {
         HostRequest::ClaimToken => Ok(json!(20)),
@@ -310,12 +310,12 @@ fn presentation_is_absent_before_the_canvas_mounts_present_after_and_an_error_on
             operation: PresentationOperation::ReadActions { .. },
             ..
         } => {
-            let bytes = UiMessageWriter::new(UiMessageRootKind::ActionBatch)
-                .finish(&UiActionBatch {
-                    first_cursor: UiActionCursor::new(0),
-                    next_cursor: UiActionCursor::new(0),
-                    error: UiOptionActionReadError::none(),
-                    events: UiSliceRef::EMPTY,
+            let bytes = UIMessageWriter::new(UIMessageRootKind::ActionBatch)
+                .finish(&UIActionBatch {
+                    first_cursor: UIActionCursor::new(0),
+                    next_cursor: UIActionCursor::new(0),
+                    error: UIOptionActionReadError::none(),
+                    events: UISliceRef::EMPTY,
                 })
                 .unwrap();
             Ok(json!(bytes))

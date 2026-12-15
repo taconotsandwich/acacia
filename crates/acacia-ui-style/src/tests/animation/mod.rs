@@ -9,7 +9,7 @@ use crate::transform::{Scale, TransformList, TransformOp, Translate};
 use acacia_core::Color;
 
 /// The identifier of one canonical longhand, by CSS name.
-fn longhand(css_name: &str) -> UiPropertyId {
+fn longhand(css_name: &str) -> UIPropertyId {
     longhand_id(css_name).expect("test names a canonical longhand")
 }
 
@@ -228,14 +228,14 @@ fn a_sampled_value_costs_what_its_row_declares() {
     );
     let row = registry::descriptor(longhand("width")).expect("width has a row");
     assert_eq!(width.damage, row.damage());
-    assert!(width.damage.contains(UiDamage::LAYOUT));
+    assert!(width.damage.contains(UIDamage::LAYOUT));
 
     let color = sample(
         &mut style,
         &segment("color", color_val(black()), color_val(white())),
         0.5,
     );
-    assert_eq!(color.damage, UiDamage::PAINT);
+    assert_eq!(color.damage, UIDamage::PAINT);
 }
 
 /// A compositor-promoted property is free while it moves: the compositor
@@ -246,14 +246,14 @@ fn a_promoted_property_costs_nothing_until_it_stops() {
     let fade = segment("opacity", Value::Float(1.0), Value::Float(0.0));
 
     let moving = sample(&mut style, &fade, 0.25);
-    assert_eq!(moving.damage, UiDamage::NONE);
+    assert_eq!(moving.damage, UIDamage::NONE);
     assert_eq!(moving.composited, Composited::Multiply(0.75));
     assert!(moving.running);
     assert_eq!(style.opacity, 0.75);
 
     let stopped = sample(&mut style, &fade, 1.0);
     assert_eq!(stopped.composited, Composited::Done);
-    assert!(stopped.damage.contains(UiDamage::PAINT));
+    assert!(stopped.damage.contains(UIDamage::PAINT));
     assert!(!stopped.running);
     assert_eq!(style.opacity, 0.0);
 }
@@ -264,7 +264,7 @@ fn a_promoted_property_costs_nothing_until_it_stops() {
 fn a_segment_on_a_property_with_no_descriptor_stops_at_once() {
     let mut style = ComputedStyle::default();
     let unknown = Segment {
-        target: UiPropertyId::new(60_000).into(),
+        target: UIPropertyId::new(60_000).into(),
         start: Value::Float(0.0),
         end: Value::Float(1.0),
         duration_secs: 1.0,
@@ -274,7 +274,7 @@ fn a_segment_on_a_property_with_no_descriptor_stops_at_once() {
     let sample = sample(&mut style, &unknown, 0.0);
 
     assert!(!sample.running);
-    assert_eq!(sample.damage, UiDamage::NONE);
+    assert_eq!(sample.damage, UIDamage::NONE);
     assert_eq!(sample.composited, Composited::No);
 }
 
@@ -288,7 +288,7 @@ fn percentage_lengths_and_box_geometry_interpolate_cleanly() {
     );
     let res = sample(&mut style, &width_pct, 0.25);
     assert_eq!(style.width, LengthPercentageAuto::Percent(30.0));
-    assert!(res.damage.contains(UiDamage::LAYOUT));
+    assert!(res.damage.contains(UIDamage::LAYOUT));
 
     // Zero pixel baseline interpolates smoothly toward percentage targets.
     let margin_seg = segment(
@@ -591,7 +591,7 @@ fn filters_shadows_positions_and_clip_path_interpolate() {
 fn clip_path_polygon_interpolates_matching_points() {
     let mut style = ComputedStyle::default();
     let poly_a = ClipPath::Polygon {
-        rule: acacia_ui_api::UiFillRule::EvenOdd,
+        rule: acacia_ui_api::UIFillRule::EvenOdd,
         points: vec![
             [LengthPercentage::Px(0.0), LengthPercentage::Px(0.0)],
             [LengthPercentage::Percent(100.0), LengthPercentage::Px(0.0)],
@@ -601,7 +601,7 @@ fn clip_path_polygon_interpolates_matching_points() {
     .to_animatable()
     .unwrap();
     let poly_b = ClipPath::Polygon {
-        rule: acacia_ui_api::UiFillRule::EvenOdd,
+        rule: acacia_ui_api::UIFillRule::EvenOdd,
         points: vec![
             [LengthPercentage::Px(20.0), LengthPercentage::Px(40.0)],
             [LengthPercentage::Percent(60.0), LengthPercentage::Px(20.0)],
@@ -614,7 +614,7 @@ fn clip_path_polygon_interpolates_matching_points() {
     assert_eq!(
         style.clip_path,
         ClipPath::Polygon {
-            rule: acacia_ui_api::UiFillRule::EvenOdd,
+            rule: acacia_ui_api::UIFillRule::EvenOdd,
             points: vec![
                 [LengthPercentage::Px(10.0), LengthPercentage::Px(20.0)],
                 [LengthPercentage::Percent(80.0), LengthPercentage::Px(10.0)],

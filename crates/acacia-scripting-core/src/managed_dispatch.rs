@@ -70,7 +70,7 @@ impl Drop for ReverseDispatchGate {
 
 #[derive(Clone, Debug)]
 pub enum DispatchControlBatch {
-    DispatchUiEvent {
+    DispatchUIEvent {
         payload: Vec<u8>,
     },
     Method {

@@ -1,7 +1,7 @@
 //! Queries whether an authored `!important` rule currently governs a target
 //! property on an element so CSS `@keyframes` yields to `Author !important`.
 
-use acacia_ui_api::UiPropertyId;
+use acacia_ui_api::UIPropertyId;
 
 use crate::cascade::StyleContext;
 use crate::parser::Stylesheet;
@@ -10,7 +10,7 @@ use crate::specified::{Declaration, DeclarationTarget};
 
 fn declaration_targets_property(
     declaration: &Declaration,
-    property: Option<UiPropertyId>,
+    property: Option<UIPropertyId>,
     material_property: Option<&str>,
 ) -> bool {
     if !declaration.important {
@@ -30,7 +30,7 @@ pub fn has_important_author_declaration(
     node_index: u32,
     stylesheets: &[Stylesheet],
     scope: StyleContext<'_>,
-    property: Option<UiPropertyId>,
+    property: Option<UIPropertyId>,
     material_property: Option<&str>,
 ) -> bool {
     if dom

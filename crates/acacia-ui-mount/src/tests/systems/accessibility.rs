@@ -80,16 +80,16 @@ fn recycled_collection_rows_issue_fresh_opaque_ids_and_retire_old_ones() {
         "<acacia-list-view id=\"list\" acacia-items=\"items\" acacia-item-template=\"row\"></acacia-list-view>",
         "</body></html>",
     );
-    let collection = acacia_ui_api::UiCollectionId::from_name("items");
-    let label = acacia_ui_api::UiCollectionFieldId::from_name("label");
-    let key = |id: i64| crate::mounted::UiSelectionKey::Integer(id);
+    let collection = acacia_ui_api::UICollectionId::from_name("items");
+    let label = acacia_ui_api::UICollectionFieldId::from_name("label");
+    let key = |id: i64| crate::mounted::UISelectionKey::Integer(id);
     let make = |id: i64, text: &str| {
-        crate::mounted::UiCollectionRecord::new(key(id), vec![(label, crate::UiBindingValue::text(text.to_owned()))])
+        crate::mounted::UICollectionRecord::new(key(id), vec![(label, crate::UIBindingValue::text(text.to_owned()))])
     };
 
     let (mut world, entity) = accessible_canvas(markup, 300, 200, 1.0);
     crate::replace_presentation_collection(
-        world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap(),
+        world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap(),
         collection,
         vec![make(1, "Alpha"), make(2, "Beta")],
     )
@@ -103,7 +103,7 @@ fn recycled_collection_rows_issue_fresh_opaque_ids_and_retire_old_ones() {
     assert_eq!(stated(&update, old_beta_platform).name.as_deref(), Some("Beta"));
     assert_eq!(
         crate::systems::accessibility::resolve_accessibility_node(
-            &world.resource::<UiDocumentStore>(),
+            &world.resource::<UIDocumentStore>(),
             old_beta_platform,
         ),
         Some((entity, old_beta))
@@ -111,7 +111,7 @@ fn recycled_collection_rows_issue_fresh_opaque_ids_and_retire_old_ones() {
 
     // Park Beta's copy, then reuse that pooled slot for Gamma.
     crate::replace_presentation_collection(
-        world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap(),
+        world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap(),
         collection,
         vec![make(1, "Alpha")],
     )
@@ -119,7 +119,7 @@ fn recycled_collection_rows_issue_fresh_opaque_ids_and_retire_old_ones() {
     publish(&mut world).expect("shrinking removes Beta");
     assert_eq!(
         crate::systems::accessibility::resolve_accessibility_node(
-            &world.resource::<UiDocumentStore>(),
+            &world.resource::<UIDocumentStore>(),
             old_beta_platform,
         ),
         None,
@@ -127,7 +127,7 @@ fn recycled_collection_rows_issue_fresh_opaque_ids_and_retire_old_ones() {
     );
 
     crate::replace_presentation_collection(
-        world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap(),
+        world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap(),
         collection,
         vec![make(1, "Alpha"), make(3, "Gamma")],
     )
@@ -143,14 +143,14 @@ fn recycled_collection_rows_issue_fresh_opaque_ids_and_retire_old_ones() {
     assert_eq!(stated(&recycled_update, gamma_platform).name.as_deref(), Some("Gamma"));
     assert_eq!(
         crate::systems::accessibility::resolve_accessibility_node(
-            &world.resource::<UiDocumentStore>(),
+            &world.resource::<UIDocumentStore>(),
             gamma_platform,
         ),
         Some((entity, gamma))
     );
     assert_eq!(
         crate::systems::accessibility::resolve_accessibility_node(
-            &world.resource::<UiDocumentStore>(),
+            &world.resource::<UIDocumentStore>(),
             old_beta_platform,
         ),
         None
@@ -242,7 +242,7 @@ fn text_input_and_textarea_publish_text_runs_character_positions_and_selection()
     // Updating text updates the published TextRun and character layout.
     let single_handle = canvas(&world, entity).element_handle("single").unwrap();
     crate::set_presentation_text(
-        world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap(),
+        world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap(),
         single_handle,
         "hi!",
     )
@@ -260,7 +260,7 @@ fn text_input_and_textarea_publish_text_runs_character_positions_and_selection()
 
     // Moving the selection updates only the field's text selection.
     crate::set_presentation_text_selection(
-        world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap(),
+        world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap(),
         single_handle,
         1,
         3,
@@ -314,7 +314,7 @@ fn text_input_and_textarea_publish_text_runs_character_positions_and_selection()
 
     let multi_handle = canvas(&world, entity).element_handle("multi").unwrap();
     crate::set_presentation_text_selection(
-        world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap(),
+        world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap(),
         multi_handle,
         1,
         4,
@@ -348,7 +348,7 @@ fn text_input_and_textarea_publish_text_runs_character_positions_and_selection()
 
 #[test]
 fn html_aam_dialog_role_and_modality_follow_popup_state() {
-    use crate::popup::{UiPopupAnchor, UiPopupBehavior};
+    use crate::popup::{UIPopupAnchor, UIPopupBehavior};
 
     let (mut world, entity) = accessible_canvas(
         r#"<button id="background">Behind</button><dialog id="dialog" open><button id="inside">OK</button></dialog>"#,
@@ -356,36 +356,36 @@ fn html_aam_dialog_role_and_modality_follow_popup_state() {
     );
     let node = node_index(&world, entity, "#dialog");
     let open = |world: &mut World, behavior| {
-        world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap().open_popup(
+        world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap().open_popup(
             node,
-            UiPopupAnchor::Point([0.0, 0.0]),
-            acacia_ui_api::UiPopupPlacement {
-                side: acacia_ui_api::UiPopupSide::Bottom,
-                alignment: acacia_ui_api::UiPopupAlignment::Start,
-                offset: acacia_ui_api::UiLengthPercentage::ZERO,
+            UIPopupAnchor::Point([0.0, 0.0]),
+            acacia_ui_api::UIPopupPlacement {
+                side: acacia_ui_api::UIPopupSide::Bottom,
+                alignment: acacia_ui_api::UIPopupAlignment::Start,
+                offset: acacia_ui_api::UILengthPercentage::ZERO,
             },
             behavior,
         );
     };
-    open(&mut world, UiPopupBehavior::menu());
+    open(&mut world, UIPopupBehavior::menu());
     let initial = publish(&mut world).unwrap();
     let dialog_id = platform_id(&world, entity, "dialog");
     let dialog = stated(&initial, dialog_id);
     assert_eq!(dialog.role, WindowAccessibilityRole::Dialog);
     assert!(!dialog.modal);
 
-    open(&mut world, UiPopupBehavior::modal());
+    open(&mut world, UIPopupBehavior::modal());
     let modal = publish(&mut world).unwrap();
     assert!(stated(&modal, dialog_id).modal);
 
-    open(&mut world, UiPopupBehavior::menu());
+    open(&mut world, UIPopupBehavior::menu());
     let menu = publish(&mut world).unwrap();
     assert!(!stated(&menu, dialog_id).modal);
 }
 
 #[test]
 fn a_modal_popup_leaves_its_background_out_of_the_tree() {
-    use crate::popup::{UiPopupAnchor, UiPopupBehavior};
+    use crate::popup::{UIPopupAnchor, UIPopupBehavior};
 
     let (mut world, entity) = accessible_canvas(
         r#"<button id="background">Behind</button><dialog id="dialog" open><button id="inside">OK</button></dialog>"#,
@@ -393,36 +393,36 @@ fn a_modal_popup_leaves_its_background_out_of_the_tree() {
     );
     let node = node_index(&world, entity, "#dialog");
     let open = |world: &mut World, behavior| {
-        world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap().open_popup(
+        world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap().open_popup(
             node,
-            UiPopupAnchor::Point([0.0, 0.0]),
-            acacia_ui_api::UiPopupPlacement {
-                side: acacia_ui_api::UiPopupSide::Bottom,
-                alignment: acacia_ui_api::UiPopupAlignment::Start,
-                offset: acacia_ui_api::UiLengthPercentage::ZERO,
+            UIPopupAnchor::Point([0.0, 0.0]),
+            acacia_ui_api::UIPopupPlacement {
+                side: acacia_ui_api::UIPopupSide::Bottom,
+                alignment: acacia_ui_api::UIPopupAlignment::Start,
+                offset: acacia_ui_api::UILengthPercentage::ZERO,
             },
             behavior,
         );
     };
-    open(&mut world, UiPopupBehavior::menu());
+    open(&mut world, UIPopupBehavior::menu());
     publish(&mut world).unwrap();
     let dialog_id = platform_id(&world, entity, "dialog");
     let background_id = platform_id(&world, entity, "background");
     let inside_id = platform_id(&world, entity, "inside");
 
-    open(&mut world, UiPopupBehavior::modal());
+    open(&mut world, UIPopupBehavior::modal());
     let modal = publish(&mut world).unwrap();
     assert_eq!(stated(&modal, dialog_id).children, [inside_id]);
     assert!(modal.removed.contains(&background_id));
 
-    world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap().close_popup(node);
+    world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap().close_popup(node);
     let closed = publish(&mut world).unwrap();
     assert_eq!(stated(&closed, background_id).role, WindowAccessibilityRole::Button);
 }
 
 #[test]
 fn a_modal_popup_under_an_inert_ancestor_is_inert_too() {
-    use crate::popup::{UiPopupAnchor, UiPopupBehavior};
+    use crate::popup::{UIPopupAnchor, UIPopupBehavior};
 
     let (mut world, entity) = accessible_canvas(
         r#"<button id="background">Behind</button>
@@ -432,15 +432,15 @@ fn a_modal_popup_under_an_inert_ancestor_is_inert_too() {
         1.0,
     );
     let dialog = node_index(&world, entity, "#dialog");
-    world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap().open_popup(
+    world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap().open_popup(
         dialog,
-        UiPopupAnchor::Point([0.0, 0.0]),
-        acacia_ui_api::UiPopupPlacement {
-            side: acacia_ui_api::UiPopupSide::Bottom,
-            alignment: acacia_ui_api::UiPopupAlignment::Start,
-            offset: acacia_ui_api::UiLengthPercentage::ZERO,
+        UIPopupAnchor::Point([0.0, 0.0]),
+        acacia_ui_api::UIPopupPlacement {
+            side: acacia_ui_api::UIPopupSide::Bottom,
+            alignment: acacia_ui_api::UIPopupAlignment::Start,
+            offset: acacia_ui_api::UILengthPercentage::ZERO,
         },
-        UiPopupBehavior::modal(),
+        UIPopupBehavior::modal(),
     );
     publish(&mut world);
     assert!(
@@ -450,7 +450,7 @@ fn a_modal_popup_under_an_inert_ancestor_is_inert_too() {
 
     let shelf = node_index(&world, entity, "#shelf");
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(entity)
         .unwrap()
         .live_node_mut(shelf)

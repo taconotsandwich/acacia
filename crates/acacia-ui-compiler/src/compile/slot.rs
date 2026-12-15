@@ -10,8 +10,8 @@ use acacia_ui_core::compiled::CompiledNodeId;
 
 use crate::compile::component::{ComponentDefinition, NAME_ATTRIBUTE, SLOT_ATTRIBUTE, slot_identity, slot_named};
 use crate::compile::{DocumentBuilder, Expansion};
-use crate::diagnostic::UiCompileErrorKind;
-use crate::source::{UiSourceDocument, UiSourceElement, UiSourceRange};
+use crate::diagnostic::UICompileErrorKind;
+use crate::source::{UISourceDocument, UISourceElement, UISourceRange};
 
 /// The content one use site supplies for one slot.
 #[derive(Clone, Debug)]
@@ -27,10 +27,10 @@ impl DocumentBuilder<'_> {
     /// when it supplies content the component declares nowhere to hold.
     pub(crate) fn collect_fills(
         &mut self,
-        source: &UiSourceDocument,
+        source: &UISourceDocument,
         index: u32,
         definition: &ComponentDefinition,
-        range: UiSourceRange,
+        range: UISourceRange,
     ) -> Option<Vec<SlotFill>> {
         let Some(node) = source.node(index) else {
             return Some(Vec::new());
@@ -74,13 +74,13 @@ impl DocumentBuilder<'_> {
         definition: &ComponentDefinition,
         slot: Option<String>,
         content: Vec<u32>,
-        range: UiSourceRange,
+        range: UISourceRange,
         fills: &mut Vec<SlotFill>,
     ) -> bool {
         if !definition.holds_slot(&slot) {
             self.error(
                 range,
-                UiCompileErrorKind::UnknownSlot {
+                UICompileErrorKind::UnknownSlot {
                     component: definition.name.clone(),
                     name: slot,
                 },
@@ -88,7 +88,7 @@ impl DocumentBuilder<'_> {
             return false;
         }
         if fills.iter().any(|fill| fill.slot == slot) {
-            self.error(range, UiCompileErrorKind::DuplicateFill { name: slot });
+            self.error(range, UICompileErrorKind::DuplicateFill { name: slot });
             return false;
         }
         fills.push(SlotFill { slot, content });
@@ -99,9 +99,9 @@ impl DocumentBuilder<'_> {
     /// whatever that compiles to to `out`.
     pub(crate) fn expand_slot(
         &mut self,
-        source: &UiSourceDocument,
+        source: &UISourceDocument,
         index: u32,
-        element: &UiSourceElement,
+        element: &UISourceElement,
         parent: Option<CompiledNodeId>,
         out: &mut Vec<CompiledNodeId>,
     ) {
@@ -133,7 +133,7 @@ impl DocumentBuilder<'_> {
     /// Compile what a slot holds when its use site filled nothing.
     fn compile_fallback(
         &mut self,
-        source: &UiSourceDocument,
+        source: &UISourceDocument,
         index: u32,
         parent: Option<CompiledNodeId>,
         out: &mut Vec<CompiledNodeId>,
@@ -150,7 +150,7 @@ impl DocumentBuilder<'_> {
     /// The slot one direct child carrying `slot="..."` supplies, reporting a
     /// name that is no identity: a fill is read once per use site, so this is
     /// its only check.
-    fn filled_slot(&mut self, element: &UiSourceElement, range: UiSourceRange) -> Option<Option<String>> {
+    fn filled_slot(&mut self, element: &UISourceElement, range: UISourceRange) -> Option<Option<String>> {
         let named = slot_identity(element, SLOT_ATTRIBUTE, range, &mut self.pending);
         self.drain_pending();
         named

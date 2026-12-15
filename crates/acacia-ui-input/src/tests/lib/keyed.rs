@@ -1,4 +1,4 @@
-use super::{UiDocumentStore, input_canvas};
+use super::{UIDocumentStore, input_canvas};
 use {
     acacia_ui_mount::test_support::systems::keyed::fill, acacia_ui_mount::test_support::systems::keyed::focus_key,
     acacia_ui_mount::test_support::systems::keyed::focused_key, acacia_ui_mount::test_support::systems::keyed::key,
@@ -13,10 +13,10 @@ pub(crate) fn keyed_focus_restores_the_local_control_after_recycling_and_respect
 #[test]
 fn keyed_navigation_reaches_unmounted_rows_and_home_end_select_logical_keys() {
     let (mut world, canvas) = input_canvas(&markup("false"), 300, 300);
-    fill(world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap(), 1000);
+    fill(world.resource_mut::<UIDocumentStore>().get_mut(canvas).unwrap(), 1000);
     layout(&mut world);
     focus_key(
-        world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap(),
+        world.resource_mut::<UIDocumentStore>().get_mut(canvas).unwrap(),
         canvas,
         5,
         "",
@@ -33,7 +33,7 @@ fn keyed_navigation_reaches_unmounted_rows_and_home_end_select_logical_keys() {
     ] {
         super::tap_key(&mut world, &[], input);
         layout(&mut world);
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
         assert_eq!(focused_key(state), Some(key(expected)), "{input}");
         let list = state.element_handle("list").unwrap();

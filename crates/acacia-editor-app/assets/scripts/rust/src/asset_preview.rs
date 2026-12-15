@@ -7,9 +7,9 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UiActionPayloadData, UiDocumentInstanceId, UiEventId, UiEventPhase, UiPointerButton};
+use acacia_ui_api::{UIActionPayloadData, UIDocumentInstanceId, UIEventId, UIEventPhase, UIPointerButton};
 use acacia_ui_controls::preview::{Context, Event, Preview};
-use acacia_ui_script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
+use acacia_ui_script::{UIActionEvent, UIPresentationCommands, UIPresentationSnapshot};
 
 use crate::{elements::Elements, presentation};
 
@@ -24,7 +24,7 @@ pub struct AssetPreview {
 }
 
 impl AssetPreview {
-    pub fn observe(&mut self, snapshot: &UiPresentationSnapshot, elements: &Elements) -> bool {
+    pub fn observe(&mut self, snapshot: &UIPresentationSnapshot, elements: &Elements) -> bool {
         let bounds = elements
             .get("asset-preview-input")
             .and_then(|element| snapshot.element(element))
@@ -81,17 +81,17 @@ impl AssetPreview {
 
     pub fn handle(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
         if event.authored_id() == "asset-preview-input" {
-            if event.what() == (UiEventId::Hover, UiEventPhase::Start) {
+            if event.what() == (UIEventId::Hover, UIEventPhase::Start) {
                 self.hovered = Some(event.window());
-            } else if event.what() == (UiEventId::Hover, UiEventPhase::End) {
+            } else if event.what() == (UIEventId::Hover, UIEventPhase::End) {
                 self.hovered = None;
             }
         }
-        let transition = if event.what() == (UiEventId::Command, UiEventPhase::End) {
+        let transition = if event.what() == (UIEventId::Command, UIEventPhase::End) {
             match event.authored_id() {
                 "preview-zoom-in" => Event::Zoom(1.12),
                 "preview-zoom-out" => Event::Zoom(1.0 / 1.12),
@@ -101,21 +101,21 @@ impl AssetPreview {
         } else if event.authored_id() == "asset-preview-input" {
             match (event.what(), event.payload()) {
                 (
-                    (UiEventId::Press, UiEventPhase::Cancel)
-                    | (UiEventId::Focus, UiEventPhase::End)
-                    | (UiEventId::Mount, UiEventPhase::End),
+                    (UIEventId::Press, UIEventPhase::Cancel)
+                    | (UIEventId::Focus, UIEventPhase::End)
+                    | (UIEventId::Mount, UIEventPhase::End),
                     _,
                 ) => Event::Cancel,
-                (kind, Some(UiActionPayloadData::Pointer(pointer))) => {
+                (kind, Some(UIActionPayloadData::Pointer(pointer))) => {
                     let point = [pointer.window_x - self.bounds[0], pointer.window_y - self.bounds[1]];
                     match kind {
-                        (UiEventId::Press, UiEventPhase::Start) if pointer.button == UiPointerButton::Primary => {
+                        (UIEventId::Press, UIEventPhase::Start) if pointer.button == UIPointerButton::Primary => {
                             Event::Press(point)
                         }
-                        (UiEventId::Press, UiEventPhase::End) if pointer.button == UiPointerButton::Primary => {
+                        (UIEventId::Press, UIEventPhase::End) if pointer.button == UIPointerButton::Primary => {
                             Event::Release(point)
                         }
-                        (UiEventId::Hover, UiEventPhase::Update) => Event::Move(point),
+                        (UIEventId::Hover, UIEventPhase::Update) => Event::Move(point),
                         _ => return None,
                     }
                 }
@@ -175,8 +175,8 @@ impl AssetPreview {
 
     pub fn publish(
         &mut self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
         skeleton: bool,
     ) {

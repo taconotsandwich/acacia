@@ -112,12 +112,19 @@ fn align_to(offset: usize, align: usize) -> usize {
 }
 
 pub fn to_snake_case(s: &str) -> String {
-    let mut result = String::new();
-    for (i, ch) in s.chars().enumerate() {
-        if ch.is_uppercase() && i > 0 {
+    let mut result = String::with_capacity(s.len());
+    let mut chars = s.chars().peekable();
+    let mut prev: Option<char> = None;
+    while let Some(ch) = chars.next() {
+        let next = chars.peek().copied();
+        if ch.is_uppercase()
+            && let Some(prev_ch) = prev
+            && (!prev_ch.is_uppercase() || next.is_some_and(char::is_lowercase))
+        {
             result.push('_');
         }
         result.extend(ch.to_lowercase());
+        prev = Some(ch);
     }
     result
 }
@@ -137,3 +144,7 @@ pub(crate) fn pascal_case_on(name: &str, separators: &[char]) -> String {
 pub fn to_screaming_snake_case(s: &str) -> String {
     to_snake_case(s).to_uppercase()
 }
+
+#[cfg(test)]
+#[path = "tests/type_size/mod.rs"]
+mod tests;

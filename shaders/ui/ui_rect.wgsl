@@ -11,7 +11,7 @@
 
 #import "ui_common.wgsl"
 
-struct UiRectInstance {
+struct UIRectInstance {
     position: vec2<f32>,
     size: vec2<f32>,
     color: vec4<f32>,
@@ -28,7 +28,7 @@ const BORDER_DOUBLE: u32 = 3u;
 const BORDER_NONE: u32 = 4u;
 
 @group(0) @binding(0) var<uniform> view: mat4x4<f32>;
-@group(0) @binding(1) var<storage, read> instances: array<UiRectInstance>;
+@group(0) @binding(1) var<storage, read> instances: array<UIRectInstance>;
 
 struct VertexOutput {
     @builtin(position) clip_position: vec4<f32>,
@@ -53,7 +53,7 @@ fn vs_main(@builtin(vertex_index) idx: u32) -> VertexOutput {
     return out;
 }
 
-fn side_linear_color(inst: UiRectInstance, side: u32) -> vec4<f32> {
+fn side_linear_color(inst: UIRectInstance, side: u32) -> vec4<f32> {
     let c = inst.border_colors[side];
     return vec4<f32>(srgb_to_linear(c.rgb), c.a);
 }

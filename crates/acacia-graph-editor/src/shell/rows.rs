@@ -4,11 +4,11 @@ use acacia_editor::{
     presentation::inspector::{ArrayActions, asset_reference_label},
     state::AssetEntry,
 };
-use acacia_ui_script::UiCollectionRow;
+use acacia_ui_script::UICollectionRow;
 
 pub(super) struct Item {
     pub key: String,
-    pub row: UiCollectionRow,
+    pub row: UICollectionRow,
     pub rect: Rect,
     pub selected: bool,
     pub output: bool,
@@ -102,11 +102,11 @@ fn row(
     property: Option<&GraphPropertyProjection>,
     tooltip: &str,
     assets: &[AssetEntry],
-) -> UiCollectionRow {
+) -> UICollectionRow {
     let control = property.map_or("", |property| property.control_kind);
     let count = property.map_or(0, |property| property.component_count);
     let list = control == "list";
-    let row = UiCollectionRow::new(key)
+    let row = UICollectionRow::new(key)
         .text("title", title)
         .text("kind", kind)
         .text("tooltip", tooltip)

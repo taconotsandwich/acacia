@@ -1,21 +1,21 @@
 //! A gradient in the one form paint stores and the GPU evaluates directly.
 //!
-//! `acacia-ui-api`'s `UiGradient` is the description of a gradient and stays
+//! `acacia-ui-api`'s `UIGradient` is the description of a gradient and stays
 //! the only one: it is what an author writes and what crosses the ABI. It is
-//! also arena-backed (`UiSliceRef<UiGradientStop>`) and states its positions in
+//! also arena-backed (`UISliceRef<UIGradientStop>`) and states its positions in
 //! units -- `em`, `rem`, `vw` -- that only a font size and a viewport can
 //! resolve, so paint can neither hold one nor read one. What lives here is that
 //! record's *normalized* form: the same gradient with its positions already
 //! resolved to fractions, ordered and ready for upload into the GPU stop buffer.
 //!
 //! The vocabulary that needs no resolution is reused rather than restated. An
-//! angle is a [`UiAngle`] and a radial shape is a [`UiRadialGradientShape`],
+//! angle is a [`UIAngle`] and a radial shape is a [`UIRadialGradientShape`],
 //! spelled exactly as the ABI spells them; only the values that had to be
 //! resolved against something paint cannot see arrive here already resolved.
 
 use std::f32::consts::{PI, TAU};
 
-use acacia_ui_api::{UiAngle, UiRadialGradientShape};
+use acacia_ui_api::{UIAngle, UIRadialGradientShape};
 
 use crate::color::srgb_to_linear;
 
@@ -71,15 +71,15 @@ pub struct NormalizedStop {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum GradientGeometry {
     /// A line across the box at `angle`, measured as CSS measures it.
-    Linear { angle: UiAngle },
+    Linear { angle: UIAngle },
     /// A line from `center` outwards, as a fraction of the box on each axis.
     Radial {
-        shape: UiRadialGradientShape,
+        shape: UIRadialGradientShape,
         center: [f32; 2],
     },
     /// A line once around `center`, as a fraction of the box on each axis,
     /// starting `from` up and running clockwise as CSS measures angles.
-    Conic { from: UiAngle, center: [f32; 2] },
+    Conic { from: UIAngle, center: [f32; 2] },
 }
 
 impl GradientGeometry {
@@ -107,12 +107,12 @@ pub struct NormalizedGradient {
 
 /// An analytic gradient evaluated across `size` as a layer mask.
 #[derive(Clone, Debug, PartialEq)]
-pub struct UiGradientMask {
+pub struct UIGradientMask {
     pub gradient: NormalizedGradient,
     pub size: [f32; 2],
 }
 
-impl UiGradientMask {
+impl UIGradientMask {
     pub fn new(gradient: NormalizedGradient, size: [f32; 2]) -> Option<Self> {
         if size[0].is_finite() && size[1].is_finite() && size[0] > 0.0 && size[1] > 0.0 {
             Some(Self { gradient, size })

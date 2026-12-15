@@ -6,7 +6,7 @@ use crate::test_support::popup_authored::*;
     #[test]
     fn closed_authored_popups_do_not_participate_in_layout_or_paint() {
         let (world, canvas) = page();
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
         for selector in ["#hint-a", "#hint-b", "#menu", "#dialog"] {
             let node = node_index(&world, canvas, selector);
@@ -23,14 +23,14 @@ use crate::test_support::popup_authored::*;
         let (mut world, canvas) = page();
         let dialog = node_index(&world, canvas, "#dialog");
         {
-            let store = world.resource_mut::<UiDocumentStore>();
+            let store = world.resource_mut::<UIDocumentStore>();
             let state = store.get_mut(canvas).unwrap();
             let mut node = state.live_node_mut(dialog).unwrap();
             node.set_visible(false);
             node.set_value("open", "true");
         }
         settle(&mut world);
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
         assert!(state.popups.is_open(dialog));
         assert!(!state.is_visible_at(dialog));
@@ -184,7 +184,7 @@ crate::test_support::popup_authored::authored_dialog_submission_closes_and_resto
         tab_key(&mut world);
         assert_eq!(
             world
-                .resource::<UiDocumentStore>()
+                .resource::<UIDocumentStore>()
                 .get(canvas)
                 .unwrap()
                 .focused_node,
@@ -196,7 +196,7 @@ crate::test_support::popup_authored::authored_dialog_submission_closes_and_resto
         tab_key(&mut world);
         assert_eq!(
             world
-                .resource::<UiDocumentStore>()
+                .resource::<UIDocumentStore>()
                 .get(canvas)
                 .unwrap()
                 .focused_node,
@@ -205,10 +205,10 @@ crate::test_support::popup_authored::authored_dialog_submission_closes_and_resto
         tap_key(&mut world, &[], "Space");
         settle(&mut world);
         assert!(!up(&world, canvas, dialog));
-        assert!(addressed(&world, (UiEventId::Submit, UiEventPhase::Cancel)).contains(&(canvas, dialog)));
+        assert!(addressed(&world, (UIEventId::Submit, UIEventPhase::Cancel)).contains(&(canvas, dialog)));
         assert_eq!(
             world
-                .resource::<UiDocumentStore>()
+                .resource::<UIDocumentStore>()
                 .get(canvas)
                 .unwrap()
                 .focused_node,
@@ -223,31 +223,31 @@ crate::test_support::popup_authored::authored_dialog_submission_closes_and_resto
         let dialog = node_index(&world, canvas, "#dialog");
         let accept = node_index(&world, canvas, "#accept");
         {
-            let store = world.resource_mut::<UiDocumentStore>();
+            let store = world.resource_mut::<UIDocumentStore>();
             let state = store.get_mut(canvas).unwrap();
             state.open_popup(
                 dialog,
-                acacia_ui_mount::UiPopupAnchor::Point([60.0, 20.0]),
+                acacia_ui_mount::UIPopupAnchor::Point([60.0, 20.0]),
                 BELOW,
-                UiPopupBehavior::modal(),
+                UIPopupBehavior::modal(),
             );
             state.open_popup(
                 menu,
-                acacia_ui_mount::UiPopupAnchor::Element(accept),
+                acacia_ui_mount::UIPopupAnchor::Element(accept),
                 BELOW,
-                UiPopupBehavior::menu(),
+                UIPopupBehavior::menu(),
             );
         }
         settle(&mut world);
         world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(canvas)
             .unwrap()
             .live_node_mut(dialog)
             .unwrap()
             .set_value("open", "false");
         settle(&mut world);
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
         for node in [menu, dialog] {
             assert!(!state.popups.is_open(node));
@@ -281,7 +281,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         wait(&mut world, 0.0, [20.0, 10.0]);
         let t0 = world.resource::<acacia_app::Time>().total_secs();
         {
-            let store = world.resource::<UiDocumentStore>();
+            let store = world.resource::<UIDocumentStore>();
             let wait_start = crate::popup::tooltip_wait(store.get(canvas).unwrap(), t0 + 0.05).unwrap();
             assert!((wait_start - 0.075).abs() < 1e-6);
         }
@@ -293,7 +293,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         let t_leave = world.resource::<acacia_app::Time>().total_secs();
         assert!(up(&world, canvas, hint_a));
         {
-            let store = world.resource::<UiDocumentStore>();
+            let store = world.resource::<UIDocumentStore>();
             let state = store.get(canvas).unwrap();
             let rem = crate::popup::tooltip_wait(state, t_leave + 0.125).unwrap();
             assert!((rem - 0.125).abs() < 1e-6);
@@ -350,12 +350,12 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 
         // Open non-modal dialog; right-clicking #t1 opens #m1 without closing dialog.
         {
-            let store = world.resource_mut::<UiDocumentStore>();
+            let store = world.resource_mut::<UIDocumentStore>();
             store.get_mut(canvas).unwrap().open_popup(
                 non_modal,
-                acacia_ui_mount::UiPopupAnchor::Point([10.0, 40.0]),
+                acacia_ui_mount::UIPopupAnchor::Point([10.0, 40.0]),
                 BELOW,
-                UiPopupBehavior {
+                UIPopupBehavior {
                     modal: false,
                     dismiss_on_click_away: false,
                     dismiss_on_escape: false,
@@ -372,7 +372,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         // Re-raising #m1 does not emit Replaced for #m1.
         report_pointer(&mut world, PRIMARY_WINDOW_ID, [10.0, 10.0], &["RightButton"]);
         report_pointer(&mut world, PRIMARY_WINDOW_ID, [10.0, 10.0], &[]);
-        assert!(!closed(&world).contains(&(m1, acacia_ui_api::UiPopupReason::Replaced)));
+        assert!(!closed(&world).contains(&(m1, acacia_ui_api::UIPopupReason::Replaced)));
         settle(&mut world);
         assert!(up(&world, canvas, m1));
 
@@ -380,7 +380,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         report_pointer(&mut world, PRIMARY_WINDOW_ID, [140.0, 10.0], &[]);
         report_pointer(&mut world, PRIMARY_WINDOW_ID, [140.0, 10.0], &["RightButton"]);
         report_pointer(&mut world, PRIMARY_WINDOW_ID, [140.0, 10.0], &[]);
-        assert!(closed(&world).contains(&(m1, acacia_ui_api::UiPopupReason::Replaced)));
+        assert!(closed(&world).contains(&(m1, acacia_ui_api::UIPopupReason::Replaced)));
         settle(&mut world);
         assert!(up(&world, canvas, m2));
         assert!(!up(&world, canvas, m1));
@@ -390,7 +390,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         let activate = |world: &mut World, selector: &str| {
             let node = node_index(world, canvas, selector);
             {
-                let store = world.resource_mut::<UiDocumentStore>();
+                let store = world.resource_mut::<UIDocumentStore>();
                 let state = store.get_mut(canvas).unwrap();
                 state.focused_node = Some(node);
             }
@@ -422,7 +422,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     /// the command, before the target opens; a custom one fires only its own.
     #[test]
     fn a_built_in_command_fires_command_at_its_target_before_it_runs() {
-        const COMMAND: (UiEventId, UiEventPhase) = (UiEventId::Command, UiEventPhase::End);
+        const COMMAND: (UIEventId, UIEventPhase) = (UIEventId::Command, UIEventPhase::End);
         let html = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 [popover] { width: 50px; height: 20px; margin: 0; padding: 0; }
@@ -438,7 +438,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         let commands = |world: &mut World, selector: &str| {
             let node = node_index(world, canvas, selector);
             {
-                let store = world.resource_mut::<UiDocumentStore>();
+                let store = world.resource_mut::<UIDocumentStore>();
                 store.get_mut(canvas).unwrap().focused_node = Some(node);
             }
             hold_keys(world, &["Enter"]);
@@ -449,7 +449,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
                     .iter()
                     .filter(|record| record.event.what() == COMMAND)
                     .map(|record| match record.event.payload.data() {
-                        Ok(UiActionPayloadData::Command(command)) => (record.node, command.action),
+                        Ok(UIActionPayloadData::Command(command)) => (record.node, command.action),
                         other => panic!("command carries its command, got {other:?}"),
                     })
                     .collect()
@@ -461,17 +461,17 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         };
 
         let (fired, kinds) = commands(&mut world, "#show-pop");
-        assert_eq!(fired, [(pop, acacia_ui_api::UiActionId::from_name("show-popover"))]);
+        assert_eq!(fired, [(pop, acacia_ui_api::UIActionId::from_name("show-popover"))]);
         let command = kinds.iter().position(|kind| *kind == COMMAND).unwrap();
         let opened = kinds
             .iter()
-            .position(|kind| *kind == (UiEventId::Popup, UiEventPhase::Start))
+            .position(|kind| *kind == (UIEventId::Popup, UIEventPhase::Start))
             .unwrap();
         assert!(command < opened, "{kinds:?}");
         assert!(up(&world, canvas, pop));
 
         let (fired, _) = commands(&mut world, "#custom");
-        assert_eq!(fired, [(pop, acacia_ui_api::UiActionId::from_name("--refresh"))]);
+        assert_eq!(fired, [(pop, acacia_ui_api::UIActionId::from_name("--refresh"))]);
         let (fired, _) = commands(&mut world, "#unknown");
         assert!(fired.is_empty(), "an unknown command fires nothing: {fired:?}");
     }
@@ -495,7 +495,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         let fire = |world: &mut World, selector: &str| {
             let node = node_index(world, canvas, selector);
             {
-                let store = world.resource_mut::<UiDocumentStore>();
+                let store = world.resource_mut::<UIDocumentStore>();
                 store.get_mut(canvas).unwrap().focused_node = Some(node);
             }
             hold_keys(world, &["Enter"]);
@@ -504,9 +504,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
                 let actions = queue.current_frame_ui_actions();
                 actions
                     .iter()
-                    .filter(|record| record.event.what() == (UiEventId::Command, UiEventPhase::End))
+                    .filter(|record| record.event.what() == (UIEventId::Command, UIEventPhase::End))
                     .map(|record| match record.event.payload.data() {
-                        Ok(UiActionPayloadData::Command(command)) => (record.node, command.action),
+                        Ok(UIActionPayloadData::Command(command)) => (record.node, command.action),
                         other => panic!("command carries its command, got {other:?}"),
                     })
                     .collect()
@@ -516,8 +516,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
             fired
         };
 
-        let custom = acacia_ui_api::UiActionId::from_name("--toggle-popover");
-        let built_in = acacia_ui_api::UiActionId::from_name("toggle-popover");
+        let custom = acacia_ui_api::UIActionId::from_name("--toggle-popover");
+        let built_in = acacia_ui_api::UIActionId::from_name("toggle-popover");
         assert_ne!(custom, built_in);
         assert_eq!(fire(&mut world, "#custom"), [(pop, custom)]);
         assert!(!up(&world, canvas, pop), "a custom command runs no built-in");
@@ -548,7 +548,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
         settle(&mut world);
         assert!(up(&world, canvas, any_dlg));
         let rect = world
-            .resource::<UiDocumentStore>()
+            .resource::<UIDocumentStore>()
             .get(canvas)
             .unwrap()
             .layout_rect(any_dlg)
@@ -564,28 +564,28 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
         // Pressing on the backdrop outside the dialog box targets the dialog and dismisses `closedby="any"`.
         report_pointer(&mut world, PRIMARY_WINDOW_ID, [10.0, 10.0], &["LeftButton"]);
         assert_eq!(
-            addressed(&world, (UiEventId::Press, UiEventPhase::Start)),
+            addressed(&world, (UIEventId::Press, UIEventPhase::Start)),
             vec![(canvas, any_dlg)],
             "backdrop press targets the modal dialog"
         );
-        assert_eq!(closed(&world), vec![(any_dlg, acacia_ui_api::UiPopupReason::ClickAway)]);
+        assert_eq!(closed(&world), vec![(any_dlg, acacia_ui_api::UIPopupReason::ClickAway)]);
         settle(&mut world);
         assert!(!up(&world, canvas, any_dlg));
         report_pointer(&mut world, PRIMARY_WINDOW_ID, [10.0, 10.0], &[]);
         assert!(
-            addressed(&world, (UiEventId::Click, UiEventPhase::End)).is_empty(),
+            addressed(&world, (UIEventId::Click, UIEventPhase::End)).is_empty(),
             "releasing after backdrop dismiss does not click #opener underneath"
         );
 
         // Default modal dialog (`closerequest`): backdrop click targets `<dialog>` without dismissing it.
         let req_id = world
-            .resource::<UiDocumentStore>()
+            .resource::<UIDocumentStore>()
             .get(canvas)
             .unwrap()
             .element_handle("req-dlg")
             .unwrap();
         {
-            let store = world.resource_mut::<UiDocumentStore>();
+            let store = world.resource_mut::<UIDocumentStore>();
             let state = store.get_mut(canvas).unwrap();
             acacia_ui_mount::try_presentation_open_modal(state, None, canvas, req_id, None).unwrap();
         }
@@ -594,7 +594,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
         report_pointer(&mut world, PRIMARY_WINDOW_ID, [10.0, 10.0], &[]);
         assert!(up(&world, canvas, req_dlg));
         assert_eq!(
-            addressed(&world, (UiEventId::Click, UiEventPhase::End)),
+            addressed(&world, (UIEventId::Click, UIEventPhase::End)),
             vec![(canvas, req_dlg)]
         );
         let _ = opener;

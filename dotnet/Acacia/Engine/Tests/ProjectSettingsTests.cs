@@ -543,7 +543,7 @@ public partial class ProjectSettingsTests
             "type = \"AcaciaCompositeFeature\"\norder = 1");
         LoadDataAsset(
             overlayId.ToString(),
-            "type = \"AcaciaUiOverlayFeature\"\norder = 2");
+            "type = \"AcaciaUIOverlayFeature\"\norder = 2");
         var s = new AcaciaRendererAsset2D
         {
             feature_assets = new[] { spritesId.ToString(), compositeId.ToString(), overlayId.ToString() },

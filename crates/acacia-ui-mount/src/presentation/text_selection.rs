@@ -9,27 +9,27 @@
 //! selection is.
 
 use acacia_core::Entity;
-use acacia_ui_api::{UiActionModifiers, UiCommandError, UiElementId};
+use acacia_ui_api::{UIActionModifiers, UICommandError, UIElementId};
 use acacia_ui_text::{TextAffinity, TextFieldOp, TextFieldState, TextSelection};
 
 use super::element_of;
-use crate::action_events::UiActionSink;
+use crate::action_events::UIActionSink;
 use crate::systems::controls::field_edit;
 use crate::systems::controls::is_text_input;
 use crate::systems::push_text_input;
-use crate::{MountedUiInstance, UiActionSource};
+use crate::{MountedUIInstance, UIActionSource};
 
 /// The anchor and the focus of a text field's selection.
 ///
 /// A field nothing has edited holds a caret at the start. Only a field holds a
 /// selection, so any other element is refused as the wrong kind.
 pub fn presentation_text_selection(
-    state: &MountedUiInstance,
-    element: UiElementId,
-) -> Result<(usize, usize), UiCommandError> {
+    state: &MountedUIInstance,
+    element: UIElementId,
+) -> Result<(usize, usize), UICommandError> {
     let node = element_of(state, element)?;
     if !is_text_input(state.view(), node) {
-        return Err(UiCommandError::WrongValueKind);
+        return Err(UICommandError::WrongValueKind);
     }
     let value = state.direct_text_content(node).unwrap_or_default();
     // A value written since the selection was made can be shorter than it.
@@ -49,20 +49,20 @@ pub fn presentation_text_selection(
 /// focus. A field an input method is composing into belongs to the
 /// composition, so nothing moves until it ends.
 pub fn set_presentation_text_selection(
-    state: &mut MountedUiInstance,
-    element: UiElementId,
+    state: &mut MountedUIInstance,
+    element: UIElementId,
     anchor: usize,
     focus: usize,
-) -> Result<bool, UiCommandError> {
+) -> Result<bool, UICommandError> {
     let node = element_of(state, element)?;
     if !is_text_input(state.view(), node) {
-        return Err(UiCommandError::PropertyNotWritable);
+        return Err(UICommandError::PropertyNotWritable);
     }
     let value = state.direct_text_content(node).unwrap_or_default();
     if !value.is_char_boundary(anchor) || !value.is_char_boundary(focus) {
-        return Err(UiCommandError::WrongValueKind);
+        return Err(UICommandError::WrongValueKind);
     }
-    let selection = |state: &MountedUiInstance| {
+    let selection = |state: &MountedUIInstance| {
         state
             .text_field(node)
             .map_or_else(TextSelection::default, TextFieldState::selection)
@@ -89,15 +89,15 @@ pub fn set_presentation_text_selection(
 /// change is published as the text change typing publishes. A field an input
 /// method is composing into is left to the composition.
 pub fn try_presentation_replace_selection(
-    state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    element: UiElementId,
+    element: UIElementId,
     text: &str,
-) -> Result<bool, UiCommandError> {
+) -> Result<bool, UICommandError> {
     let node = element_of(state, element)?;
     if !is_text_input(state.view(), node) {
-        return Err(UiCommandError::PropertyNotWritable);
+        return Err(UICommandError::PropertyNotWritable);
     }
     if state.text_field(node).is_some_and(TextFieldState::is_composing) {
         return Ok(false);
@@ -110,9 +110,9 @@ pub fn try_presentation_replace_selection(
             state,
             stream,
             canvas,
-            UiActionSource::new(state, node),
+            UIActionSource::new(state, node),
             state.target_window,
-            UiActionModifiers::EMPTY,
+            UIActionModifiers::EMPTY,
             &value,
         );
     }

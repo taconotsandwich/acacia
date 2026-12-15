@@ -121,7 +121,7 @@ fn ui_scene() -> String {
     format!(
         r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000ad"
-name = "UiOverlayTest"
+name = "UIOverlayTest"
 format_version = {node_format}
 
 [[node]]
@@ -130,7 +130,7 @@ name = "HUD Canvas"
 order = 0
 dimension = "general"
 
-[node.components.UiCanvas]
+[node.components.UICanvas]
 Document = "11111111-1111-4111-8111-111111111111"
 RenderMode = "ScreenSpaceOverlay"
 ScaleMode = "ConstantPixelSize"
@@ -156,7 +156,7 @@ fn camera_ui_scene() -> String {
     format!(
         r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000af"
-name = "CameraUiTest"
+name = "CameraUITest"
 format_version = {node_format}
 
 [[node]]
@@ -184,7 +184,7 @@ name = "HUD Camera Canvas"
 order = 1
 dimension = "general"
 
-[node.components.UiCanvas]
+[node.components.UICanvas]
 Document = "11111111-1111-4111-8111-111111111111"
 RenderMode = "ScreenSpaceCamera"
 ScaleMode = "ScaleWithScreenSize"
@@ -211,7 +211,7 @@ fn world_ui_scene() -> String {
     format!(
         r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000ae"
-name = "WorldUiTest"
+name = "WorldUITest"
 format_version = {node_format}
 
 [[node]]
@@ -231,7 +231,7 @@ name = "HUD World Canvas"
 order = 1
 dimension = "general"
 
-[node.components.UiCanvas]
+[node.components.UICanvas]
 Document = "11111111-1111-4111-8111-111111111111"
 RenderMode = "WorldSpace"
 ScaleMode = "ConstantPixelSize"

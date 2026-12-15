@@ -136,8 +136,8 @@ fn create_button(
     gui.on_action(id, move |window, gui, action| {
         if action.event.what()
             != (
-                acacia_editor_rs::ui::UiEventId::Click,
-                acacia_editor_rs::ui::UiEventPhase::End,
+                acacia_editor_rs::ui::UIEventId::Click,
+                acacia_editor_rs::ui::UIEventPhase::End,
             )
         {
             return Ok(());

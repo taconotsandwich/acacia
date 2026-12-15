@@ -20,13 +20,13 @@ pub(crate) use motion::BarMotions;
 pub use motion::step;
 
 use acacia_ui_layout::{DirtyFlags, scrollbar_bar_thickness};
-use acacia_ui_paint::{UiPathVertex, UiRectInstance};
+use acacia_ui_paint::{UIPathVertex, UIRectInstance};
 use acacia_ui_style::{
     ComputedStyle, Corners, Display, LengthPercentage, LengthPercentageAuto, Overflow, PseudoElement, PseudoState,
     ScrollbarColors, ScrollbarWidth, Visibility,
 };
 
-use crate::mounted::MountedUiInstance;
+use crate::mounted::MountedUIInstance;
 use crate::systems::coordinates::{ChildSpace, absolute_node_coordinates, node_coordinates};
 
 use super::{AXES, ScrollArea, ScrollView, area};
@@ -519,7 +519,7 @@ fn part_states_for(hover: Option<BarHover>) -> [(PseudoElement, PseudoState); 4]
 
 /// Draw the bar of the box `hovered.0` as `hovered.1` says and every other bar
 /// at rest, syncing part interaction states and dirtying styles/paint as needed.
-pub fn hover(state: &mut MountedUiInstance, hovered: Option<(u32, BarHover)>) {
+pub fn hover(state: &mut MountedUIInstance, hovered: Option<(u32, BarHover)>) {
     if state.scrollbar_hover == hovered {
         return;
     }
@@ -618,8 +618,8 @@ fn walk(view: ScrollView<'_>, idx: u32, space: ChildSpace, point: [f32; 2], foun
 
 /// One thing a bar paints: a rectangle, or one vertex of a button's shape.
 pub enum BarPaint {
-    Rect(UiRectInstance),
-    Path(UiPathVertex),
+    Rect(UIRectInstance),
+    Path(UIPathVertex),
 }
 
 /// Hand everything `node`'s bars paint to `push`: each bar's strip, track,
@@ -681,8 +681,8 @@ pub(super) fn push_rect(push: &mut impl FnMut(BarPaint), rect: [f32; 4], color: 
     let radii = radii.map(|r| r.clamp(0.0, cap));
     let (position, size) = ([rect[0], rect[1]], [rect[2], rect[3]]);
     push(BarPaint::Rect(if radii.iter().any(|&r| r > 0.0) {
-        UiRectInstance::fill(position, size, color, radii)
+        UIRectInstance::fill(position, size, color, radii)
     } else {
-        UiRectInstance::solid(position, size, color)
+        UIRectInstance::solid(position, size, color)
     }));
 }

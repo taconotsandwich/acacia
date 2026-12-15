@@ -107,10 +107,10 @@ pub enum ContentGroupBuildError {
         "UI document '{path}' is incompatible with this runtime: {source}. \
          Rebuild acacia-import-worker with this engine checkout and import the project again."
     )]
-    IncompatibleUiDocument {
+    IncompatibleUIDocument {
         path: String,
         #[source]
-        source: acacia_ui_core::CompiledUiDocumentError,
+        source: acacia_ui_core::CompiledUIDocumentError,
     },
 
     #[cfg(feature = "acacia-ui")]
@@ -118,11 +118,11 @@ pub enum ContentGroupBuildError {
     InvalidGraphViewDocument {
         path: String,
         #[source]
-        source: acacia_ui_core::CompiledUiDocumentError,
+        source: acacia_ui_core::CompiledUIDocumentError,
     },
 
     #[error("{kind} '{path}' needs the acacia-ui engine package, which this build does not compile")]
-    UiPackageNotCompiled { kind: &'static str, path: String },
+    UIPackageNotCompiled { kind: &'static str, path: String },
 
     #[error("Graph view '{path}' has no recorded import output for target '{target}'")]
     GraphViewMissingOutput { path: String, target: String },

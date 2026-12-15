@@ -1,8 +1,8 @@
-use crate::{MountedUiInstance, UiActionSink};
+use crate::{MountedUIInstance, UIActionSink};
 use acacia_core::Entity;
-use acacia_ui_api::{UiActionModifiers, UiEventId, UiEventPhase};
+use acacia_ui_api::{UIActionModifiers, UIEventId, UIEventPhase};
 
-pub fn flush(state: &mut MountedUiInstance, stream: &mut UiActionSink<'_>, canvas: Entity) {
+pub fn flush(state: &mut MountedUIInstance, stream: &mut UIActionSink<'_>, canvas: Entity) {
     let Some(pending) = state.pending_focus.take() else {
         return;
     };
@@ -21,11 +21,11 @@ pub fn flush(state: &mut MountedUiInstance, stream: &mut UiActionSink<'_>, canva
             record.canvas == canvas
                 && matches!(
                     record.event.what(),
-                    (UiEventId::Focus, UiEventPhase::Start) | (UiEventId::Focus, UiEventPhase::End)
+                    (UIEventId::Focus, UIEventPhase::Start) | (UIEventId::Focus, UIEventPhase::End)
                 )
         })
         .is_some_and(|record| {
-            record.event.what() == (UiEventId::Focus, UiEventPhase::Start) && Some(record.event.source) == next
+            record.event.what() == (UIEventId::Focus, UIEventPhase::Start) && Some(record.event.source) == next
         })
     {
         return;
@@ -35,14 +35,14 @@ pub fn flush(state: &mut MountedUiInstance, stream: &mut UiActionSink<'_>, canva
         Some(stream),
         canvas,
         state.target_window,
-        UiActionModifiers::EMPTY,
+        UIActionModifiers::EMPTY,
     );
     super::focus::push_focus_change(
         state,
         Some(stream),
         canvas,
         state.target_window,
-        UiActionModifiers::EMPTY,
+        UIActionModifiers::EMPTY,
         pending.previous,
         pending.next,
     );

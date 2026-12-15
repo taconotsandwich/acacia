@@ -2,8 +2,8 @@ use crate::session::{AnimationEditing, AnimationKeys};
 use acacia_editor::session::{EditorCommandResult, EditorSession};
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPointerButton};
-use acacia_ui_script::{UiActionEvent, UiPresentationSnapshot};
+use acacia_ui_api::{UIActionPayloadData, UIElementId, UIEventId, UIEventPhase, UIPointerButton};
+use acacia_ui_script::{UIActionEvent, UIPresentationSnapshot};
 use acacia_window::WindowInputFrames;
 
 use acacia_editor_ui::{
@@ -31,13 +31,13 @@ const GUTTER: f32 = 240.0;
 
 #[derive(Clone)]
 struct Capture {
-    source: UiElementId,
+    source: UIElementId,
     window: u64,
 }
 
 #[derive(Clone, Default)]
 pub struct Animation {
-    document: Option<(acacia_ui_api::UiDocumentInstanceId, u32)>,
+    document: Option<(acacia_ui_api::UIDocumentInstanceId, u32)>,
     bounds: [f32; 4],
     context: String,
     capture: Option<Capture>,
@@ -69,7 +69,7 @@ impl Animation {
 
     pub fn observe(
         &mut self,
-        snapshot: &UiPresentationSnapshot,
+        snapshot: &UIPresentationSnapshot,
         frames: &WindowInputFrames,
         elements: &Elements,
         visible: bool,
@@ -104,7 +104,7 @@ impl Animation {
     pub fn thumbnails(
         &self,
         canvas: acacia_core::Entity,
-        snapshot: &UiPresentationSnapshot,
+        snapshot: &UIPresentationSnapshot,
         editor: &EditorPanelSnapshot,
         elements: &Elements,
     ) -> Vec<ThumbnailTarget> {
@@ -138,9 +138,9 @@ impl Animation {
     /// The reference field a press in this panel asks to open, and its anchor.
     pub fn reference_field(
         &self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         session: &SessionHandle,
-    ) -> Option<(ReferenceField, UiElementId)> {
+    ) -> Option<(ReferenceField, UIElementId)> {
         let field = clip::reference_field(event, session)
             .or_else(|| retarget::reference_field(event, session))
             .or_else(|| motion_database::reference_field(event, session));
@@ -156,7 +156,7 @@ impl Animation {
     /// else that happens there is the preview's own.
     pub fn preview_pointer(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         bounds: [f32; 4],
         session: &SessionHandle,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
@@ -173,11 +173,11 @@ impl Animation {
 
     pub fn handle(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         if event.authored_id() == "animation-new" {
-            if event.what() == (UiEventId::Command, UiEventPhase::End) {
+            if event.what() == (UIEventId::Command, UIEventPhase::End) {
                 self.new_open = !self.new_open;
             }
             return Some(Ok(()));
@@ -207,7 +207,7 @@ impl Animation {
         }
         if matches!(
             event.what(),
-            (UiEventId::Press, UiEventPhase::Cancel) | (UiEventId::Mount, UiEventPhase::End)
+            (UIEventId::Press, UIEventPhase::Cancel) | (UIEventId::Mount, UIEventPhase::End)
         ) {
             self.capture = None;
             return Some(Ok(()));
@@ -220,7 +220,7 @@ impl Animation {
         if let Some(result) = self.editing.handle(event, session) {
             return Some(result);
         }
-        if event.what() == (UiEventId::Command, UiEventPhase::End) {
+        if event.what() == (UIEventId::Command, UIEventPhase::End) {
             let command: Option<fn(&mut EditorSession) -> EditorCommandResult> = match event.authored_id() {
                 "animation-key-add" => Some(<EditorSession as AnimationKeys>::add_animation_key_at_playhead),
                 "animation-key-remove" => Some(<EditorSession as AnimationKeys>::remove_animation_key),
@@ -238,16 +238,16 @@ impl Animation {
                 return Some(result);
             }
         }
-        if event.authored_id() == "animation-key" && event.what() == (UiEventId::Command, UiEventPhase::End) {
+        if event.authored_id() == "animation-key" && event.what() == (UIEventId::Command, UIEventPhase::End) {
             let index = event.item_text_key()?.parse().ok()?;
             session.with_session(move |session| session.select_animation_key(index))?;
             return Some(Ok(()));
         }
-        let UiActionPayloadData::Pointer(pointer) = event.payload()? else {
+        let UIActionPayloadData::Pointer(pointer) = event.payload()? else {
             return None;
         };
-        if event.what() == (UiEventId::Press, UiEventPhase::Start)
-            && pointer.button == UiPointerButton::Primary
+        if event.what() == (UIEventId::Press, UIEventPhase::Start)
+            && pointer.button == UIPointerButton::Primary
             && matches!(event.authored_id(), "animation-scrub" | "animation-lane-scrub")
         {
             self.capture = Some(Capture {
@@ -262,11 +262,11 @@ impl Animation {
             return None;
         }
         match event.what() {
-            (UiEventId::Hover, UiEventPhase::Update) => {
+            (UIEventId::Hover, UIEventPhase::Update) => {
                 self.scrub(session, &snapshot, pointer.window_x);
                 Some(Ok(()))
             }
-            (UiEventId::Press, UiEventPhase::End) if pointer.button == UiPointerButton::Primary => {
+            (UIEventId::Press, UIEventPhase::End) if pointer.button == UIPointerButton::Primary => {
                 self.capture = None;
                 Some(Ok(()))
             }
@@ -305,7 +305,7 @@ impl ShellPanel for Animation {
 
     fn observe(
         &mut self,
-        snapshot: &UiPresentationSnapshot,
+        snapshot: &UIPresentationSnapshot,
         frames: &WindowInputFrames,
         elements: &Elements,
         visible: bool,
@@ -320,13 +320,13 @@ impl ShellPanel for Animation {
         Ok(Animation::cancel(self, session))
     }
 
-    fn reference_field(&self, event: &UiActionEvent, session: &SessionHandle) -> Option<(ReferenceField, UiElementId)> {
+    fn reference_field(&self, event: &UIActionEvent, session: &SessionHandle) -> Option<(ReferenceField, UIElementId)> {
         Animation::reference_field(self, event, session)
     }
 
     fn handle_preview(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         bounds: [f32; 4],
         session: &SessionHandle,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
@@ -335,7 +335,7 @@ impl ShellPanel for Animation {
 
     fn handle(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         Animation::handle(self, event, session)
@@ -347,12 +347,12 @@ impl ShellPanel for Animation {
 
     fn publish(
         &mut self,
-        commands: &mut acacia_ui_script::UiPresentationCommands,
-        document: acacia_ui_api::UiDocumentInstanceId,
+        commands: &mut acacia_ui_script::UIPresentationCommands,
+        document: acacia_ui_api::UIDocumentInstanceId,
         generation: u32,
         snapshot: &EditorPanelSnapshot,
         elements: &Elements,
-        collections: &mut acacia_ui_script::UiCollectionRows,
+        collections: &mut acacia_ui_script::UICollectionRows,
     ) {
         Animation::publish(self, commands, document, generation, snapshot, elements, collections);
     }
@@ -360,7 +360,7 @@ impl ShellPanel for Animation {
     fn thumbnails(
         &self,
         canvas: acacia_core::Entity,
-        snapshot: &UiPresentationSnapshot,
+        snapshot: &UIPresentationSnapshot,
         session: &SessionHandle,
         elements: &Elements,
     ) -> Vec<ThumbnailTarget> {
@@ -462,9 +462,9 @@ impl DraftFieldTracker {
 
     pub(super) fn handle_create_name(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
-        if event.what() == (UiEventId::Input, UiEventPhase::End) {
+        if event.what() == (UIEventId::Input, UIEventPhase::End) {
             self.name = event.text()?.to_owned();
         }
         Some(Ok(()))
@@ -472,11 +472,11 @@ impl DraftFieldTracker {
 
     pub(super) fn handle_field_event(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         field_key: &str,
         seed_on_focus: bool,
     ) -> Option<DraftFieldAction> {
-        if event.what() == (UiEventId::Focus, UiEventPhase::Start) {
+        if event.what() == (UIEventId::Focus, UIEventPhase::Start) {
             if seed_on_focus && let Some(value) = event.text() {
                 self.drafts
                     .entry(field_key.to_owned())
@@ -484,7 +484,7 @@ impl DraftFieldTracker {
             }
             return Some(DraftFieldAction::Pending);
         }
-        if event.what() == (UiEventId::Input, UiEventPhase::End) {
+        if event.what() == (UIEventId::Input, UIEventPhase::End) {
             if let Some(value) = event.text() {
                 if seed_on_focus {
                     let draft = self
@@ -504,19 +504,19 @@ impl DraftFieldTracker {
         }
         if matches!(
             event.what(),
-            (UiEventId::Submit, UiEventPhase::Cancel) | (UiEventId::Mount, UiEventPhase::End)
+            (UIEventId::Submit, UIEventPhase::Cancel) | (UIEventId::Mount, UIEventPhase::End)
         ) {
             self.drafts.remove(field_key);
             return Some(DraftFieldAction::Pending);
         }
         if matches!(
             event.what(),
-            (UiEventId::Submit, UiEventPhase::End) | (UiEventId::Focus, UiEventPhase::End)
+            (UIEventId::Submit, UIEventPhase::End) | (UIEventId::Focus, UIEventPhase::End)
         ) {
             let (value, expected) = self.drafts.remove(field_key)?;
             return Some(DraftFieldAction::Commit { value, expected });
         }
-        if event.what() == (UiEventId::Command, UiEventPhase::End) {
+        if event.what() == (UIEventId::Command, UIEventPhase::End) {
             return Some(DraftFieldAction::Commit {
                 value: String::new(),
                 expected: self.stamp.clone(),

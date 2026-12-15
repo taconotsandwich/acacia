@@ -3,8 +3,8 @@ use acacia_editor::{
     presentation::animation::animation_keys,
     state::{AnimationPanelView, AnimationPreviewView, EditorPanelSnapshot},
 };
-use acacia_ui_api::UiDocumentInstanceId;
-use acacia_ui_script::{UiCollectionRow, UiCollectionRows, UiPresentationCommands};
+use acacia_ui_api::UIDocumentInstanceId;
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UIPresentationCommands};
 
 use crate::montage_authoring::MontageEditorSnapshot;
 use crate::motion_database_authoring::MotionDatabaseEditorSnapshot;
@@ -17,12 +17,12 @@ use acacia_editor_ui::{
 impl Animation {
     pub fn publish(
         &mut self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         generation: u32,
         snapshot: &EditorPanelSnapshot,
         _elements: &Elements,
-        collections: &mut UiCollectionRows,
+        collections: &mut UICollectionRows,
     ) {
         if self.document != Some((document, generation)) {
             self.editing = Default::default();
@@ -183,7 +183,7 @@ impl Animation {
                 .iter()
                 .enumerate()
                 .map(|(index, lane)| {
-                    UiCollectionRow::new(&lane.id)
+                    UICollectionRow::new(&lane.id)
                         .text("group", &lane.group)
                         .text("name", &lane.name)
                         .text("summary", &lane.summary)
@@ -204,7 +204,7 @@ impl Animation {
                         .as_ref()
                         .is_some_and(|selected| selected.index == key.index);
                     Some(
-                        UiCollectionRow::new(id)
+                        UICollectionRow::new(id)
                             .text("value", &key.value)
                             .text("label", &key.label)
                             .text("class", if selected { "selected" } else { "" })

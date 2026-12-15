@@ -1,7 +1,7 @@
 mod split_views {
     use super::*;
     use acacia_core::Rect;
-    use acacia_ui_mount::{set_presentation_binding, set_presentation_number, UiBindingValue};
+    use acacia_ui_mount::{set_presentation_binding, set_presentation_number, UIBindingValue};
     const PAGE: &str = r#"<html><head><style>
 html,body { width:100%; height:100%; margin:0; padding:0; }
 acacia-split-view {width:200px;height:80px;}
@@ -39,7 +39,7 @@ button {width:40px;height:20px;}
         assert_eq!(size(&world, entity, "#first").width, 97.0);
         assert_eq!(size(&world, entity, "#second").x, 103.0);
         let state = world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(entity)
             .unwrap();
         let handle = state.element_handle("split").unwrap();
@@ -130,20 +130,20 @@ button {width:40px;height:20px;}
         assert_eq!(ratio(&world, entity), remembered);
         click(&mut world, entity, "#child");
         let state = world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(entity)
             .unwrap();
         set_presentation_binding(
             state,
-            acacia_ui_api::UiBindingId::from_name("expanded"),
-            UiBindingValue::boolean(false),
+            acacia_ui_api::UIBindingId::from_name("expanded"),
+            UIBindingValue::boolean(false),
         )
         .unwrap();
         assert_eq!(state.focused_node, Some(owner));
         set_presentation_binding(
             state,
-            acacia_ui_api::UiBindingId::from_name("ratio"),
-            UiBindingValue::number(0.5),
+            acacia_ui_api::UIBindingId::from_name("ratio"),
+            UIBindingValue::number(0.5),
         )
         .unwrap();
         settle_documents(&mut world);
@@ -172,14 +172,14 @@ button {width:40px;height:20px;}
         let owner = node_index(&world, entity, "#split");
         let tree = semantics(&mut world, entity);
         let node = tree.iter().find(|node| node.node == owner).unwrap();
-        assert_eq!(node.role, acacia_ui_mount::UiSemanticRole::Splitter);
+        assert_eq!(node.role, acacia_ui_mount::UISemanticRole::Splitter);
         assert_eq!(
             node.state.orientation,
             Some(acacia_window::WindowAccessibilityOrientation::Vertical)
         );
         assert!(node.actions.set_value && node.actions.invoke);
         assert!(
-            matches!(node.value, acacia_ui_mount::UiSemanticValue::Number { min, max, .. } if (min - 20.0 / 94.0).abs() < 0.0001 && (max - 74.0 / 94.0).abs() < 0.0001)
+            matches!(node.value, acacia_ui_mount::UISemanticValue::Number { min, max, .. } if (min - 20.0 / 94.0).abs() < 0.0001 && (max - 74.0 / 94.0).abs() < 0.0001)
         );
     }
 
@@ -206,7 +206,7 @@ button {width:40px;height:20px;}
         let (mut world, entity) = navigation_world(&markup);
         assert!((size(&world, entity, "#first").width - 97.0).abs() < 0.01);
         let state = world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(entity)
             .unwrap();
         let handle = state.element_handle("split").unwrap();
@@ -214,13 +214,13 @@ button {width:40px;height:20px;}
         settle_documents(&mut world);
         assert!((size(&world, entity, "#first").width - 70.0).abs() < 0.01);
         let state = world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(entity)
             .unwrap();
         set_presentation_binding(
             state,
-            acacia_ui_api::UiBindingId::from_name("ratio"),
-            UiBindingValue::number(f64::MAX),
+            acacia_ui_api::UIBindingId::from_name("ratio"),
+            UIBindingValue::number(f64::MAX),
         )
         .unwrap();
         settle_documents(&mut world);
@@ -232,22 +232,22 @@ button {width:40px;height:20px;}
         let markup = r#"<html><head><template name="row"><acacia-split-view id="split" acacia-item-key="$key" acacia-bind-value="$item.ratio" acacia-bind-open="$item.expanded"><div></div><div></div></acacia-split-view></template></head><body><div id="list" acacia-items="rows" acacia-item-template="row"></div></body></html>"#;
         let (mut world, entity) = navigation_world(markup);
         let state = world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(entity)
             .unwrap();
-        let collection = acacia_ui_api::UiCollectionId::from_name("rows");
-        let key = acacia_ui_mount::UiSelectionKey::Integer(1);
+        let collection = acacia_ui_api::UICollectionId::from_name("rows");
+        let key = acacia_ui_mount::UISelectionKey::Integer(1);
         let record = |expanded| {
-            acacia_ui_mount::UiCollectionRecord::new(
+            acacia_ui_mount::UICollectionRecord::new(
                 key.clone(),
                 vec![
                     (
-                        acacia_ui_api::UiCollectionFieldId::from_name("ratio"),
-                        UiBindingValue::number(0.75),
+                        acacia_ui_api::UICollectionFieldId::from_name("ratio"),
+                        UIBindingValue::number(0.75),
                     ),
                     (
-                        acacia_ui_api::UiCollectionFieldId::from_name("expanded"),
-                        UiBindingValue::boolean(expanded),
+                        acacia_ui_api::UICollectionFieldId::from_name("expanded"),
+                        UIBindingValue::boolean(expanded),
                     ),
                 ],
             )

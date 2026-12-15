@@ -4,7 +4,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use acacia_ui_api::{STATE_PROPERTIES, UiPropertyAccess};
+use acacia_ui_api::{STATE_PROPERTIES, UIPropertyAccess};
 use acacia_ui_style::longhands;
 
 use super::{CSHARP_PROPERTY_IDS_PATH, emit_csharp_property_surfaces, is_event_control_subject, pascal_case};
@@ -92,7 +92,7 @@ fn check_surface(path: &Path, emitted: &str) {
 fn registry() -> Vec<(u32, String)> {
     let style = longhands()
         .iter()
-        .filter(|row| row.access().allows(UiPropertyAccess::ANIMATE) || row.name() == "-acacia-material")
+        .filter(|row| row.access().allows(UIPropertyAccess::ANIMATE) || row.name() == "-acacia-material")
         .map(|row| (row.id().value(), pascal_case(row.name())));
     let state = STATE_PROPERTIES
         .iter()
@@ -148,14 +148,14 @@ fn the_committed_enum_agrees_with_the_registry_identifiers() {
 fn typed_accessors_follow_what_each_row_allows() {
     let accessors = emitted(CSHARP_PROPERTY_ACCESSORS_PATH);
     let has = |member: &str| accessors.contains(member);
-    assert!(has("bool TryGetChecked(UiElementId element, out bool value)"));
-    assert!(has("bool TrySetChecked(UiElementId element, bool value)"));
+    assert!(has("bool TryGetChecked(UIElementId element, out bool value)"));
+    assert!(has("bool TrySetChecked(UIElementId element, bool value)"));
     // A value is a number on a range control and text on a text field.
-    assert!(has("bool TryGetValue(UiElementId element, out double value)"));
-    assert!(has("bool TryGetValue(UiElementId element, out string value)"));
+    assert!(has("bool TryGetValue(UIElementId element, out double value)"));
+    assert!(has("bool TryGetValue(UIElementId element, out string value)"));
     // A selection may hold nothing.
-    assert!(has("bool TryGetSelectedIndex(UiElementId element, out long? value)"));
-    assert!(has("bool TrySetSelectedIndex(UiElementId element, long? value)"));
+    assert!(has("bool TryGetSelectedIndex(UIElementId element, out long? value)"));
+    assert!(has("bool TrySetSelectedIndex(UIElementId element, long? value)"));
     assert!(has("TryClearControl(element, ControlSelectedIndex)"));
     // An empty list is how several keys hold nothing.
     assert!(!has("TryClearControl(element, ControlSelectedKeys)"));

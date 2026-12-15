@@ -29,7 +29,7 @@ Package: `acacia-ui`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `tree` | `LayoutTree`, `UiNodeData`, `LayoutError`; `compute_with_measure`, rounding in root space, containing blocks and hoisted out-of-flow children |
+| `tree` | `LayoutTree`, `UINodeData`, `LayoutError`; `compute_with_measure`, rounding in root space, containing blocks and hoisted out-of-flow children |
 | `src/tree/inline.rs` | `InlineLayoutDelegate`, `InlineContext`, `InlineWidth`, `InlineOutput`, `AtomicLayout`; `compute_with_inline` and inline context layout |
 | `src/tree/taffy_view.rs` | `LayoutTreeView`, the `taffy` trait implementations over the tree: dispatch to inline, block, flex, grid and table layout, caching, `calc()` and top-layer deferral |
 | `src/tree/table.rs`, `src/tree/table/` | table layout: `grid` (captions, columns, row groups in display order, rows, cell slots), `sizing` (cell width bounds, automatic and fixed column widths), row heights, collapsed borders and placement |
@@ -37,7 +37,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `convert` | `computed_to_taffy`, `computed_to_taffy_for_element`, `computed_to_taffy_with_scrollbar`, `scrollbar_bar_thickness`, `establishes_fixed_containing_block` |
 | `calc_style` | `LayoutStyle`: a `taffy::Style` with the mixed `calc()` lengths it defers (`NodeCalc`) |
 | `order` | `VisualOrder` and `orders_children` |
-| `dirty` | `DirtyFlags` and its mapping from `UiDamage` |
+| `dirty` | `DirtyFlags` and its mapping from `UIDamage` |
 
 ## Key types
 
@@ -47,7 +47,7 @@ Package: `acacia-ui`. Zone: runtime.
 - `LayoutStyle`: what `computed_to_taffy` returns. It derefs to
   `taffy::Style` and carries `CalcId` handles for `calc()` lengths that
   mix lengths and percentages, plus the style they were built against.
-- `UiNodeData`: the per-node context the measure closure sees: the DOM
+- `UINodeData`: the per-node context the measure closure sees: the DOM
   index, `DirtyFlags`, and the explicit, measured and resolved first
   baselines with revision counters for size and baseline.
 - `TableBox`: the part a node plays in a table (`set_table_box`); a
@@ -117,8 +117,8 @@ Package: `acacia-ui`. Zone: runtime.
    borders, a definite or `min-height`-set height and formatting context
    roots (`overflow` other than `visible` or `clip`, floats, positioned,
    flow-root, inline-level and table boxes) keep a child's margins in.
-10. `DirtyFlags` has no compositing flag: `UiDamage::LAYOUT` and
-    `UiDamage::PAINT` map to `LAYOUT_DIRTY` and `PAINT_DIRTY`.
+10. `DirtyFlags` has no compositing flag: `UIDamage::LAYOUT` and
+    `UIDamage::PAINT` map to `LAYOUT_DIRTY` and `PAINT_DIRTY`.
 11. An atomic inline box is laid out in full even while its context is
     only measured, as taffy does for a flex item's baseline: the line
     aligns to its last line box. An inline context in a block formatting
@@ -126,7 +126,7 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-ui-style` (computed styles, `CalcId`, `UiDamage`),
+- `acacia-ui-style` (computed styles, `CalcId`, `UIDamage`),
   `acacia-core` (`Rect`); external `taffy`, `bitflags`, `thiserror`;
   `criterion` and `acacia-benchmark-support` for the benchmark.
 - Dependents: `acacia-ui-mount` (a `LayoutTree` per mounted document),

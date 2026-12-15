@@ -3,10 +3,10 @@
 //! language, both kept current as attributes and text change.
 
 use acacia_ecs::World;
-use acacia_ui_api::{UiCollectionFieldId, UiCollectionId};
+use acacia_ui_api::{UICollectionFieldId, UICollectionId};
 use acacia_ui_style::{Direction, MediaEnvironment};
 
-use crate::mounted::{MountedUiInstance, UiCollectionRecord, UiDocumentStore, UiSelectionKey};
+use crate::mounted::{MountedUIInstance, UICollectionRecord, UIDocumentStore, UISelectionKey};
 use crate::systems::layout::ui_layout_system;
 use crate::systems::popup::ui_popup_state_system;
 use crate::systems::style::{resolve_styles_for_canvas, ui_style_resolution_system};
@@ -14,14 +14,14 @@ use crate::systems::text::ui_text_shaping_system;
 use crate::systems::ui_frame_context_system;
 use crate::test_support::systems::{canvas, input_canvas, node_index, resolved};
 use crate::test_support::{Work, take};
-use crate::{UiBindingValue, replace_presentation_collection};
+use crate::{UIBindingValue, replace_presentation_collection};
 
-fn node(state: &MountedUiInstance, selector: &str) -> u32 {
+fn node(state: &MountedUIInstance, selector: &str) -> u32 {
     state.dom().query_selector(selector).unwrap()
 }
 
 /// Resolve what changed and hand back the nodes that were restyled.
-fn restyle(state: &mut MountedUiInstance) -> Vec<u32> {
+fn restyle(state: &mut MountedUIInstance) -> Vec<u32> {
     take();
     resolve_styles_for_canvas(state, MediaEnvironment::default(), 0.0);
     take()
@@ -33,11 +33,11 @@ fn restyle(state: &mut MountedUiInstance) -> Vec<u32> {
         .collect()
 }
 
-fn opacity(state: &MountedUiInstance, selector: &str) -> f32 {
+fn opacity(state: &MountedUIInstance, selector: &str) -> f32 {
     state.style(node(state, selector)).opacity
 }
 
-fn direction(state: &MountedUiInstance, selector: &str) -> Direction {
+fn direction(state: &MountedUIInstance, selector: &str) -> Direction {
     state.style(node(state, selector)).direction
 }
 
@@ -272,18 +272,18 @@ fn projected_records_give_a_dir_auto_list_its_direction() {
         "<div id=\"list\" dir=\"auto\" acacia-items=\"items\" acacia-item-template=\"row\"></div>",
         "</body></html>",
     );
-    let label = UiCollectionFieldId::from_name("label");
+    let label = UICollectionFieldId::from_name("label");
     let record = |id: i64, text: &str| {
-        UiCollectionRecord::new(
-            UiSelectionKey::Integer(id),
-            vec![(label, UiBindingValue::text(text.to_owned()))],
+        UICollectionRecord::new(
+            UISelectionKey::Integer(id),
+            vec![(label, UIBindingValue::text(text.to_owned()))],
         )
     };
     let (mut world, entity) = input_canvas(markup, 400, 200);
     let list = node_index(&world, entity, "#list");
-    let project = |world: &mut World, records: Vec<UiCollectionRecord>| {
-        let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
-        replace_presentation_collection(state, UiCollectionId::from_name("items"), records).unwrap();
+    let project = |world: &mut World, records: Vec<UICollectionRecord>| {
+        let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
+        replace_presentation_collection(state, UICollectionId::from_name("items"), records).unwrap();
         ui_frame_context_system(world);
         ui_popup_state_system(world);
         ui_style_resolution_system(world);

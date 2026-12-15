@@ -5,14 +5,14 @@
 //! [`RenderFeatureConstructorRegistry`] with a constructor for every catalog
 //! feature whose `required_package` is `acacia-ui`. It is hosted here (rather than
 //! in `acacia-ui`) because this crate owns the concrete overlay feature types;
-//! `acacia-ui` calls it from its shared UI plugin build so both `UiPlugin`
+//! `acacia-ui` calls it from its shared UI plugin build so both `UIPlugin`
 //! variants register the same set.
 
 use acacia_render::FRAME_TARGET_GRAPH_OUTPUT;
 use acacia_render::config::{RenderFeatureConstructorRegistry, RendererContext};
 
 use crate::{
-    UiOverlayFeature, UiOverlayTargetFeature, UiScreenCameraFeature, UiScreenCameraTargetFeature, UiWorldSpaceFeature,
+    UIOverlayFeature, UIOverlayTargetFeature, UIScreenCameraFeature, UIScreenCameraTargetFeature, UIWorldSpaceFeature,
 };
 
 /// Register every `acacia-ui` catalog feature's constructor into `registry`.
@@ -22,15 +22,15 @@ use crate::{
 /// world UI test against the scene depth only a 3D renderer has.
 pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstructorRegistry) {
     registry.register("acacia::ui_overlay", |_settings, context| match context {
-        RendererContext::Renderer3D => Ok(Box::new(UiOverlayFeature)),
-        RendererContext::Renderer2D => Ok(Box::new(UiOverlayTargetFeature::new(FRAME_TARGET_GRAPH_OUTPUT))),
+        RendererContext::Renderer3D => Ok(Box::new(UIOverlayFeature)),
+        RendererContext::Renderer2D => Ok(Box::new(UIOverlayTargetFeature::new(FRAME_TARGET_GRAPH_OUTPUT))),
     });
     registry.register("acacia::ui_screen_camera", |_settings, context| match context {
-        RendererContext::Renderer3D => Ok(Box::new(UiScreenCameraFeature)),
-        RendererContext::Renderer2D => Ok(Box::new(UiScreenCameraTargetFeature::new("ldr", false))),
+        RendererContext::Renderer3D => Ok(Box::new(UIScreenCameraFeature)),
+        RendererContext::Renderer2D => Ok(Box::new(UIScreenCameraTargetFeature::new("ldr", false))),
     });
     registry.register("acacia::ui_world_space", |_settings, context| {
-        Ok(Box::new(UiWorldSpaceFeature::new(
+        Ok(Box::new(UIWorldSpaceFeature::new(
             "ldr",
             context == RendererContext::Renderer3D,
         )))

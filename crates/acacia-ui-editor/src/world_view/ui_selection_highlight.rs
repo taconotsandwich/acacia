@@ -7,11 +7,11 @@ use acacia_editor_host::world_view::extensions::{
 use acacia_editor_theme::viewport::{UI_SELECTION_OUTLINE_WIDTH_PX, rgba_f32};
 
 #[derive(Default)]
-pub(super) struct UiSelectionHighlight {
+pub(super) struct UISelectionHighlight {
     id: Option<String>,
 }
 
-impl WorldViewExtension for UiSelectionHighlight {
+impl WorldViewExtension for UISelectionHighlight {
     fn has_2d_surface(&self, world: &World) -> bool {
         acacia_editor_host::viewport_contract::world_space_canvases(world, acacia_ecs::IncludeInactive)
             .iter()
@@ -24,7 +24,7 @@ impl WorldViewExtension for UiSelectionHighlight {
 
     fn initialize(&self, app: &mut acacia_app::App) {
         app.world
-            .insert_resource(acacia_ui_paint::UiScreenCameraAuthoringPreview::default());
+            .insert_resource(acacia_ui_paint::UIScreenCameraAuthoringPreview::default());
     }
     fn element_at(&self, context: &WorldViewContext<'_>, normalized: [f32; 2]) -> Option<String> {
         super::ui_hit_test::ui_document_element_at_normalized(context, normalized)
@@ -61,7 +61,7 @@ impl WorldViewExtension for UiSelectionHighlight {
         world: &mut World,
         entity_to_node: &std::collections::HashMap<acacia_core::Entity, String>,
         skipped: &mut std::collections::HashSet<uuid::Uuid>,
-        snapshots: &[acacia_editor::play::PlayUiCanvasSnapshot],
+        snapshots: &[acacia_editor::play::PlayUICanvasSnapshot],
     ) -> Result<(), acacia_editor_host::world_view::WorldViewError> {
         super::world_loading::apply_runtime_ui_snapshots(world, entity_to_node, skipped, snapshots)
     }
@@ -70,7 +70,7 @@ impl WorldViewExtension for UiSelectionHighlight {
 const UI_SELECTION: WorldViewExtensionProvider = WorldViewExtensionProvider {
     package: "acacia-ui",
     order: 10,
-    create: || Box::<UiSelectionHighlight>::default(),
+    create: || Box::<UISelectionHighlight>::default(),
 };
 
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {

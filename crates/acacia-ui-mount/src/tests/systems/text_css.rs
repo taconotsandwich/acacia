@@ -20,7 +20,7 @@ fn box_text_decoration_and_underline_offset_propagate_to_mounted_text_nodes() {
         ("b", node_index(&world, entity, "#b")),
     ];
     let ib = node_index(&world, entity, "#c");
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
 
     for (id, span) in spans {
@@ -58,7 +58,7 @@ fn inline_block_container_honors_text_indent_and_justify_and_rtl_start() {
     let (world, entity) = input_canvas(html, 400, 200);
     let j = node_index(&world, entity, "#j");
     let r = node_index(&world, entity, "#r");
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
 
     let j_rect = state.layout_rect(j).unwrap();
@@ -127,11 +127,11 @@ fn font_face_rule_loads_font_from_asset_server_and_resolves_alias() {
     let handle = server.load_from_bytes::<acacia_ui_text::Font>(face_id, &bytes);
     assert_eq!(handle.state(), acacia_core::AssetState::Loaded);
 
-    let mut font_assets = UiFontAssets::new();
+    let mut font_assets = UIFontAssets::new();
     font_assets.catalog_scanned = true;
     let mut world = World::new();
     world.insert_resource(server);
-    world.insert_resource(UiDocumentStore::new());
+    world.insert_resource(UIDocumentStore::new());
     world.insert_resource(font_assets);
     world.insert_resource(acacia_ui_text::FontSystem::new());
     world.insert_resource(acacia_ui_text::GlyphAtlas::new());
@@ -139,7 +139,7 @@ fn font_face_rule_loads_font_from_asset_server_and_resolves_alias() {
     let mut state = build_test_state(&empty_doc(Vec::new()), None);
     state.stylesheets[0] = sheet;
     let entity = world.spawn();
-    world.resource_mut::<UiDocumentStore>().insert(entity, state);
+    world.resource_mut::<UIDocumentStore>().insert(entity, state);
 
     crate::systems::text::ui_font_asset_sync_system(&mut world);
     let fs = world.resource::<acacia_ui_text::FontSystem>();

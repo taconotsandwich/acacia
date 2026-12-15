@@ -1,5 +1,5 @@
 use acacia_app::{App, MinimalPlugins};
-use acacia_ui_api::audio_cue::UiAudioCuePlayer;
+use acacia_ui_api::audio_cue::UIAudioCuePlayer;
 
 use super::*;
 
@@ -14,5 +14,5 @@ fn omitting_audio_package_from_runtime_config_leaves_ui_cue_port_unwired() {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
     add_platform_tail_plugins(&mut app, &config);
-    assert!(!app.world.resource::<UiAudioCuePlayer>().has_port());
+    assert!(!app.world.resource::<UIAudioCuePlayer>().has_port());
 }

@@ -26,7 +26,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     FrameDescriptor, LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayProgress,
-    PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget,
+    PlayRunMode, PlayStepResult, PlayUICanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget,
     RenderedFrame, ScriptReloadResult,
 };
 
@@ -98,7 +98,7 @@ pub enum Request {
     },
     Exit,
     Snapshot,
-    UiCanvasSnapshots,
+    UICanvasSnapshots,
     SnapshotSince {
         query: PlayWorldQuery,
     },
@@ -185,7 +185,7 @@ pub enum Response {
     /// Answer to `enter` and `step`.
     Step(Result<PlayStepResult, PlayError>),
     Snapshot(Result<NodeFile, PlayError>),
-    UiCanvasSnapshots(Result<Vec<PlayUiCanvasSnapshot>, PlayError>),
+    UICanvasSnapshots(Result<Vec<PlayUICanvasSnapshot>, PlayError>),
     WorldDiff(Result<PlayWorldDiff, PlayError>),
     NodeIds(Result<Vec<uuid::Uuid>, PlayError>),
     CameraStatus(Option<String>),

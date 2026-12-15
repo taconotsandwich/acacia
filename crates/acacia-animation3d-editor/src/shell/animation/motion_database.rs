@@ -4,8 +4,8 @@ use crate::{
 };
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::UiDocumentInstanceId;
-use acacia_ui_script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
+use acacia_ui_api::UIDocumentInstanceId;
+use acacia_ui_script::{UIActionEvent, UICollectionRow, UICollectionRows, UIPresentationCommands};
 
 use acacia_editor_ui::presentation::{flag, text};
 
@@ -36,10 +36,10 @@ impl MotionDatabasePanel {
 
     pub(super) fn publish(
         &mut self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
-        collections: &mut UiCollectionRows,
+        collections: &mut UICollectionRows,
     ) {
         let view = snapshot.extensions.get::<MotionDatabaseEditorSnapshot>();
         self.fields.set_stamp(view.map(stamp).unwrap_or_default());
@@ -101,15 +101,15 @@ impl MotionDatabasePanel {
 
     fn publish_rows(
         &self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
         view: &MotionDatabaseEditorSnapshot,
-        collections: &mut UiCollectionRows,
+        collections: &mut UICollectionRows,
     ) {
         let row = |index: usize, subject| {
             let problem = issue(view, subject);
-            UiCollectionRow::new(index.to_string())
+            UICollectionRow::new(index.to_string())
                 .flag("has-issue", !problem.is_empty())
                 .text("issue", problem)
         };
@@ -136,7 +136,7 @@ impl MotionDatabasePanel {
                 .enumerate()
                 .map(|(index, time)| {
                     let key = index.to_string();
-                    UiCollectionRow::new(key.clone()).text(
+                    UICollectionRow::new(key.clone()).text(
                         "time",
                         self.fields
                             .shown(&format!("motion-database-trajectory-time#{key}"), time.to_string()),
@@ -169,11 +169,11 @@ impl MotionDatabasePanel {
 
     fn publish_preview(
         &self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
         view: &MotionDatabaseEditorSnapshot,
-        collections: &mut UiCollectionRows,
+        collections: &mut UICollectionRows,
     ) {
         let preview = view.preview.as_ref();
         let time = self.fields.shown(
@@ -223,7 +223,7 @@ impl MotionDatabasePanel {
                     .enumerate()
                     .map(|(index, candidate)| {
                         let clip = asset_path_label(snapshot, candidate.clip_id);
-                        UiCollectionRow::new(index.to_string()).text("label", candidate_label(candidate, &clip))
+                        UICollectionRow::new(index.to_string()).text("label", candidate_label(candidate, &clip))
                     })
                     .collect()
             }),
@@ -232,7 +232,7 @@ impl MotionDatabasePanel {
 
     pub(super) fn handle(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         let id = event.authored_id();

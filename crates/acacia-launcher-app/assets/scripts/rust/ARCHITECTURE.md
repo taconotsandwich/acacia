@@ -28,8 +28,8 @@ Package: none. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| crate root (`src/lib.rs`) | `LauncherShell`, the `#[script]` that reads `UiActionEvent`, `UiPresentationSnapshot`, the window and its `TextInputClaims`, and writes `UiPresentationCommands`, `UiInputPort`, `WindowCommands` and `WindowMenus` |
-| `app_menu` | Builds the native application, Edit, and Window menus, Edit enabled while the UI claims the window's text input, and maps Edit commands to `UiInputPort` text edits |
+| crate root (`src/lib.rs`) | `LauncherShell`, the `#[script]` that reads `UIActionEvent`, `UIPresentationSnapshot`, the window and its `TextInputClaims`, and writes `UIPresentationCommands`, `UIInputPort`, `WindowCommands` and `WindowMenus` |
+| `app_menu` | Builds the native application, Edit, and Window menus, Edit enabled while the UI claims the window's text input, and maps Edit commands to `UIInputPort` text edits |
 | `state` | `LauncherState`, `Tab`, `FolderTarget`, `DeleteRequest`, and the state changes the commands make |
 | `commands` | `COMMANDS` and `dispatch`: each authored action and field edit applied to the state |
 | `keys` | `Keys`: project creation on the platform accelerator, delete or accelerator-Backspace on the selection, Escape in the filter, the list arrows and Enter, and focus that selects the row it lands on |
@@ -54,7 +54,7 @@ Package: none. Zone: tooling.
 
 ## Flow
 
-The UI raises a `UiActionEvent`. `LauncherShell` first calls
+The UI raises a `UIActionEvent`. `LauncherShell` first calls
 `LauncherState::poll`, which turns the controller's `EditorNews` into
 status text and project notices, and bumps the revision when a start
 moves on, ends or exits, and each second of one under way. A window that

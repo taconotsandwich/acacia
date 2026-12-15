@@ -8,8 +8,8 @@ use acacia_render::{CameraClearMode, CameraViewport, FrameTarget};
 use acacia_render2d::Camera2D;
 use acacia_render3d::Camera3D;
 use acacia_ui_paint::{
-    BatchKind, ClipId, UiBatch, UiCanvasDrawEntry, UiDrawList, UiGpuBuffers, UiOverlayDrawList, UiRectInstance,
-    UiScreenCameraDrawList, UiWorldSpaceDrawList,
+    BatchKind, ClipId, UIBatch, UICanvasDrawEntry, UIDrawList, UIGpuBuffers, UIOverlayDrawList, UIRectInstance,
+    UIScreenCameraDrawList, UIWorldSpaceDrawList,
 };
 
 use super::mixed_camera_jobs::{
@@ -34,7 +34,7 @@ fn ui_app(gpu: &GpuDevice, camera2d_jobs: bool) -> (App, FrameTarget, Entity) {
     look_at_z0_from_z111(&mut app, camera3d);
     acacia_ui_paint::insert_ui_features(&mut app.world, "ldr");
     app.add_resource(acacia_ui_text::GlyphAtlas::new());
-    app.add_resource(UiGpuBuffers::new());
+    app.add_resource(UIGpuBuffers::new());
     if app
         .world
         .get_resource::<acacia_render::RenderOutputPreparers>()
@@ -68,10 +68,10 @@ enum Canvas {
 /// green rect at `position` of `size` in its layout. A world canvas is one
 /// world unit to a layout pixel.
 fn show(app: &mut App, canvas: Canvas, layout_size: [f32; 2], position: [f32; 2], size: [f32; 2]) {
-    let mut list = UiDrawList::new();
+    let mut list = UIDrawList::new();
     list.rect_instances
-        .push(UiRectInstance::solid(position, size, [0.0, 1.0, 0.0, 1.0]));
-    list.batches.push(UiBatch {
+        .push(UIRectInstance::solid(position, size, [0.0, 1.0, 0.0, 1.0]));
+    list.batches.push(UIBatch {
         kind: BatchKind::Rect,
         instance_start: 0,
         instance_count: 1,
@@ -81,7 +81,7 @@ fn show(app: &mut App, canvas: Canvas, layout_size: [f32; 2], position: [f32; 2]
         transform: None,
         view_slot: 0,
     });
-    let mut entry = UiCanvasDrawEntry {
+    let mut entry = UICanvasDrawEntry {
         entity: acacia_core::Entity::new(500, 1),
         target_window: acacia_window::PRIMARY_WINDOW_ID,
         sort_layer: 1,
@@ -114,9 +114,9 @@ fn show(app: &mut App, canvas: Canvas, layout_size: [f32; 2], position: [f32; 2]
         }
     }
     app.world.insert_resource(list);
-    app.world.insert_resource(UiOverlayDrawList { entries: overlay });
-    app.world.insert_resource(UiWorldSpaceDrawList { entries: world });
-    app.world.insert_resource(UiScreenCameraDrawList { entries: camera });
+    app.world.insert_resource(UIOverlayDrawList { entries: overlay });
+    app.world.insert_resource(UIWorldSpaceDrawList { entries: world });
+    app.world.insert_resource(UIScreenCameraDrawList { entries: camera });
 }
 
 #[test]
@@ -233,7 +233,7 @@ fn a_world_canvas_draws_only_for_the_cameras_that_see_its_layer() {
     app.world.register_component::<RenderLayers>("RenderLayers");
     let canvas = app.world.spawn();
     app.world.add_component(canvas, RenderLayers(1 << 3));
-    app.world.resource_mut::<UiWorldSpaceDrawList>().entries[0].entity = canvas;
+    app.world.resource_mut::<UIWorldSpaceDrawList>().entries[0].entity = canvas;
 
     check(&mut app, "a Camera3D seeing every layer", Pixel::Greenish);
     app.world.get_component_mut::<Camera3D>(camera3d).unwrap().culling_mask = RenderLayers::DEFAULT.0;
@@ -273,7 +273,7 @@ fn a_world_canvas_draws_in_the_viewport_of_a_camera2d() {
     app.world.register_component::<RenderLayers>("RenderLayers");
     let canvas = app.world.spawn();
     app.world.add_component(canvas, RenderLayers(1 << 3));
-    app.world.resource_mut::<UiWorldSpaceDrawList>().entries[0].entity = canvas;
+    app.world.resource_mut::<UIWorldSpaceDrawList>().entries[0].entity = canvas;
     app.world.get_component_mut::<Camera3D>(camera3d).unwrap().culling_mask = RenderLayers::DEFAULT.0;
     let camera2d = app.world.spawn();
     app.world.add_component(
@@ -420,7 +420,7 @@ fn a_world_canvas_stays_in_a_camera2ds_viewport_when_that_camera_renders_first()
     app.world.register_component::<RenderLayers>("RenderLayers");
     let canvas = app.world.spawn();
     app.world.add_component(canvas, RenderLayers(1 << 3));
-    app.world.resource_mut::<UiWorldSpaceDrawList>().entries[0].entity = canvas;
+    app.world.resource_mut::<UIWorldSpaceDrawList>().entries[0].entity = canvas;
     {
         let camera = app.world.get_component_mut::<Camera3D>(camera3d).unwrap();
         camera.culling_mask = RenderLayers::DEFAULT.0;

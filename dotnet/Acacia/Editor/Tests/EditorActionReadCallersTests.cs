@@ -7,10 +7,10 @@ namespace Acacia.Editor.Tests;
 
 /// <summary>
 /// A batch that carries an error has no events and a next cursor at the live end, so a
-/// reader that takes that cursor without looking at <see cref="UiActionBatch.Error"/>
+/// reader that takes that cursor without looking at <see cref="UIActionBatch.Error"/>
 /// skips every action the stream still held. <see cref="EditorActionReads.Unread"/> is
 /// the one read in the editor that looks, so every method of the editor assembly that
-/// names <see cref="UiPresentation.ReadActions"/> must hand it to that read instead of
+/// names <see cref="UIPresentation.ReadActions"/> must hand it to that read instead of
 /// calling it. This walks the IL of every method the assembly compiles, its lambdas and
 /// iterators included, since a source check would miss a read reached through an alias.
 /// </summary>
@@ -35,12 +35,12 @@ public sealed class EditorActionReadCallersTests
             string name = $"{method.DeclaringType?.FullName}.{method.Name}";
             if (reads.Any(read => read.Code != OpCodes.Ldftn && read.Code != OpCodes.Ldvirtftn))
             {
-                offenders.Add($"{name} calls UiPresentation.ReadActions itself.");
+                offenders.Add($"{name} calls UIPresentation.ReadActions itself.");
                 continue;
             }
             if (!references.Any(reference => IsUnread(reference.Target)))
             {
-                offenders.Add($"{name} takes UiPresentation.ReadActions as a delegate but never hands it to EditorActionReads.Unread.");
+                offenders.Add($"{name} takes UIPresentation.ReadActions as a delegate but never hands it to EditorActionReads.Unread.");
                 continue;
             }
             handedOver++;
@@ -56,7 +56,7 @@ public sealed class EditorActionReadCallersTests
     }
 
     private static bool IsReadActions(MethodBase? method) =>
-        method?.DeclaringType == typeof(UiPresentation) && method.Name == nameof(UiPresentation.ReadActions);
+        method?.DeclaringType == typeof(UIPresentation) && method.Name == nameof(UIPresentation.ReadActions);
 
     private static bool IsUnread(MethodBase? method) =>
         method?.DeclaringType == typeof(EditorActionReads) && method.Name == nameof(EditorActionReads.Unread);

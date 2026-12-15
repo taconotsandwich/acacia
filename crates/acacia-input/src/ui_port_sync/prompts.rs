@@ -1,14 +1,14 @@
 use acacia_input_core::InputProvider;
-use acacia_ui_api::input_port::{UiInputDeviceKind, UiInputPromptInfo};
+use acacia_ui_api::input_port::{UIInputDeviceKind, UIInputPromptInfo};
 use std::collections::BTreeSet;
 
 use crate::mapping::Binding;
 use crate::{ActionId, DeviceId, InputCompositePart, InputResource};
 
-pub(super) fn detect_active_device_kind(input: &InputResource, active_scheme: Option<&str>) -> UiInputDeviceKind {
+pub(super) fn detect_active_device_kind(input: &InputResource, active_scheme: Option<&str>) -> UIInputDeviceKind {
     if let Some(scheme) = active_scheme {
         let kind = device_kind_for_scheme(input, scheme);
-        if kind != UiInputDeviceKind::Other {
+        if kind != UIInputDeviceKind::Other {
             return kind;
         }
     }
@@ -23,12 +23,12 @@ pub(super) fn detect_active_device_kind(input: &InputResource, active_scheme: Op
             return kind;
         }
     }
-    UiInputDeviceKind::KeyboardMouse
+    UIInputDeviceKind::KeyboardMouse
 }
 
 pub(super) fn collect_prompt_snapshot(
     input: &InputResource,
-) -> (Option<String>, UiInputDeviceKind, Vec<UiInputPromptInfo>) {
+) -> (Option<String>, UIInputDeviceKind, Vec<UIInputPromptInfo>) {
     let active_scheme = input.primary().active_scheme.clone();
     let active_device_kind = detect_active_device_kind(input, active_scheme.as_deref());
 
@@ -89,8 +89,8 @@ fn resolve_prompt_entry(
     bindings: &[Binding],
     active_scheme: Option<&str>,
     requested_scheme: Option<&str>,
-    active_device_kind: UiInputDeviceKind,
-) -> Option<UiInputPromptInfo> {
+    active_device_kind: UIInputDeviceKind,
+) -> Option<UIInputPromptInfo> {
     let target_scheme = requested_scheme.or(active_scheme);
     let selected_scheme = pick_binding_scheme(bindings, target_scheme)?;
 
@@ -120,7 +120,7 @@ fn resolve_prompt_entry(
         _ => (String::new(), None),
     };
 
-    Some(UiInputPromptInfo {
+    Some(UIInputPromptInfo {
         action: full_action.to_owned(),
         scheme: requested_scheme.map(str::to_owned),
         active_scheme: active_scheme.map(str::to_owned),
@@ -155,7 +155,7 @@ fn slot_matches_target(
     input: &InputResource,
     control_path: &str,
     target_scheme: Option<&str>,
-    active_device_kind: UiInputDeviceKind,
+    active_device_kind: UIInputDeviceKind,
 ) -> bool {
     let Some((layout, _)) = control_path.split_once('/') else {
         return false;
@@ -177,7 +177,7 @@ fn resolve_slot_control(
     action_id: ActionId,
     binding_scheme: &str,
     target_scheme: Option<&str>,
-    active_device_kind: UiInputDeviceKind,
+    active_device_kind: UIInputDeviceKind,
 ) -> (Option<String>, Option<DeviceId>) {
     let user = input.users.primary();
     let mut first: Option<(Option<String>, Option<DeviceId>)> = None;
@@ -224,7 +224,7 @@ fn find_device_for_layout(input: &InputResource, layout: &str) -> Option<DeviceI
         .map(|info| info.id)
 }
 
-fn device_kind_for_device(input: &InputResource, dev: DeviceId) -> Option<UiInputDeviceKind> {
+fn device_kind_for_device(input: &InputResource, dev: DeviceId) -> Option<UIInputDeviceKind> {
     if let Some(info) = input.providers.devices().iter().find(|d| d.id == dev)
         && let Some(kind) = device_kind_for_layout(input, &info.layout)
     {
@@ -240,19 +240,19 @@ fn device_kind_for_device(input: &InputResource, dev: DeviceId) -> Option<UiInpu
     None
 }
 
-fn device_kind_for_layout(input: &InputResource, layout: &str) -> Option<UiInputDeviceKind> {
+fn device_kind_for_layout(input: &InputResource, layout: &str) -> Option<UIInputDeviceKind> {
     if input.layouts().is(layout, "Gamepad") {
-        Some(UiInputDeviceKind::Gamepad)
+        Some(UIInputDeviceKind::Gamepad)
     } else if input.layouts().is(layout, "Touch") {
-        Some(UiInputDeviceKind::Touch)
+        Some(UIInputDeviceKind::Touch)
     } else if input.layouts().is(layout, "Keyboard") || input.layouts().is(layout, "Mouse") {
-        Some(UiInputDeviceKind::KeyboardMouse)
+        Some(UIInputDeviceKind::KeyboardMouse)
     } else {
         None
     }
 }
 
-fn device_kind_for_scheme(input: &InputResource, scheme_name: &str) -> UiInputDeviceKind {
+fn device_kind_for_scheme(input: &InputResource, scheme_name: &str) -> UIInputDeviceKind {
     if let Some(scheme) = input.action_maps.schemes.iter().find(|s| s.name == scheme_name) {
         for req in &scheme.requires {
             if let Some(kind) = device_kind_for_layout(input, req) {
@@ -262,13 +262,13 @@ fn device_kind_for_scheme(input: &InputResource, scheme_name: &str) -> UiInputDe
     }
     let lower = scheme_name.to_ascii_lowercase();
     if lower.contains("gamepad") || lower.contains("controller") {
-        UiInputDeviceKind::Gamepad
+        UIInputDeviceKind::Gamepad
     } else if lower.contains("touch") {
-        UiInputDeviceKind::Touch
+        UIInputDeviceKind::Touch
     } else if lower.contains("keyboard") || lower.contains("mouse") {
-        UiInputDeviceKind::KeyboardMouse
+        UIInputDeviceKind::KeyboardMouse
     } else {
-        UiInputDeviceKind::Other
+        UIInputDeviceKind::Other
     }
 }
 

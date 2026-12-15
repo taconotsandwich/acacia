@@ -11,9 +11,9 @@
 //! `CssProperty::id` match. Every group expands here, so the rows read the
 //! names this file imports and a group file imports nothing of its own.
 
-use acacia_ui_api::{UiBlendMode, UiFillRule, UiImageSampler, UiObjectFit};
+use acacia_ui_api::{UIBlendMode, UIFillRule, UIImageSampler, UIObjectFit};
 
-use super::{UiGrammar, UiPropertyDescriptor, control};
+use super::{UIGrammar, UIPropertyDescriptor, control};
 use crate::computed::ComputedStyle;
 use crate::parser::advanced::*;
 use crate::parser::animation::*;

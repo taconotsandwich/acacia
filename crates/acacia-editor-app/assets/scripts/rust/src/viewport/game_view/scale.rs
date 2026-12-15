@@ -4,10 +4,10 @@ use acacia_editor::{
 };
 use acacia_editor_host::{game_view_metrics::ViewportSurfaceMetrics, session_thread::SessionHandle};
 use acacia_ui_api::{
-    UiActionPayloadData, UiBindingId, UiDocumentInstanceId, UiEventId, UiEventPhase, UiPointerButton, UiPropertyId,
-    UiValue, UiValueData,
+    UIActionPayloadData, UIBindingId, UIDocumentInstanceId, UIEventId, UIEventPhase, UIPointerButton, UIPropertyId,
+    UIValue, UIValueData,
 };
-use acacia_ui_script::{UiActionEvent, UiPresentationCommands};
+use acacia_ui_script::{UIActionEvent, UIPresentationCommands};
 
 use crate::presentation::text;
 
@@ -42,13 +42,13 @@ fn fit(snapshot: &EditorPanelSnapshot, stage: [f32; 3]) -> f32 {
 impl ScaleControl {
     pub fn handle(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         stage: Option<[f32; 3]>,
         session: &SessionHandle,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
         use crate::actions::ShellActionError;
         match (event.authored_id(), event.what(), event.payload()) {
-            ("game-scale-fit", (UiEventId::Command, UiEventPhase::End), _) => {
+            ("game-scale-fit", (UIEventId::Command, UIEventPhase::End), _) => {
                 return Some(
                     session
                         .with_session(|session| {
@@ -59,10 +59,10 @@ impl ScaleControl {
                         .unwrap_or_else(|| Err(ShellActionError::refused("Editor session has stopped"))),
                 );
             }
-            ("game-scale", (UiEventId::Input, UiEventPhase::End), Some(UiActionPayloadData::Value(value)))
-                if event.subject() == UiPropertyId::VALUE.value() =>
+            ("game-scale", (UIEventId::Input, UIEventPhase::End), Some(UIActionPayloadData::Value(value)))
+                if event.subject() == UIPropertyId::VALUE.value() =>
             {
-                let Ok(UiValueData::Number(value)) = value.data() else {
+                let Ok(UIValueData::Number(value)) = value.data() else {
                     return None;
                 };
                 let fraction = value as f32;
@@ -82,30 +82,30 @@ impl ScaleControl {
             }
             (
                 "game-input",
-                (UiEventId::Press, UiEventPhase::Cancel)
-                | (UiEventId::Focus, UiEventPhase::End)
-                | (UiEventId::Mount, UiEventPhase::End),
+                (UIEventId::Press, UIEventPhase::Cancel)
+                | (UIEventId::Focus, UIEventPhase::End)
+                | (UIEventId::Mount, UIEventPhase::End),
                 _,
             ) => {
                 self.drag = None;
                 return None;
             }
-            ("game-input", kind, Some(UiActionPayloadData::Pointer(pointer))) => {
+            ("game-input", kind, Some(UIActionPayloadData::Pointer(pointer))) => {
                 let stage = stage?;
                 let point = [pointer.window_x, pointer.window_y];
-                if kind == (UiEventId::Press, UiEventPhase::Start) && pointer.button == UiPointerButton::Auxiliary {
+                if kind == (UIEventId::Press, UIEventPhase::Start) && pointer.button == UIPointerButton::Auxiliary {
                     let snapshot = session.read().snapshot;
                     let frame = geometry(&snapshot.presentation.game_view, snapshot.player_window_size, stage);
                     if frame.size[0] <= stage[0] * stage[2] && frame.size[1] <= stage[1] * stage[2] {
                         return None;
                     }
                     self.drag = Some(point);
-                } else if kind == (UiEventId::Press, UiEventPhase::End)
+                } else if kind == (UIEventId::Press, UIEventPhase::End)
                     && self.drag.is_some()
-                    && pointer.button == UiPointerButton::Auxiliary
+                    && pointer.button == UIPointerButton::Auxiliary
                 {
                     self.drag = None;
-                } else if kind == (UiEventId::Hover, UiEventPhase::Update) {
+                } else if kind == (UIEventId::Hover, UIEventPhase::Update) {
                     let previous = self.drag?;
                     self.drag = Some(point);
                     return Some(pan(
@@ -125,8 +125,8 @@ impl ScaleControl {
 
     pub fn publish(
         &self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
         stage: Option<[f32; 3]>,
     ) {
@@ -144,8 +144,8 @@ impl ScaleControl {
         };
         commands.set_binding(
             document,
-            UiBindingId::from_name("game-scale"),
-            UiValue::number(f64::from(fraction)),
+            UIBindingId::from_name("game-scale"),
+            UIValue::number(f64::from(fraction)),
         );
         text(
             commands,

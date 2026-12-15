@@ -58,9 +58,9 @@ public static class ProjectAudioBuses
     public static AudioBus VoiceBus => AudioMixer.GetBus(Voice);
 
     /// <summary>Generated ID for the UI audio bus.</summary>
-    public static AudioBusId Ui => new(4u);
+    public static AudioBusId UI => new(4u);
     /// <summary>Typed handle for the UI audio bus.</summary>
-    public static AudioBus UiBus => AudioMixer.GetBus(Ui);
+    public static AudioBus UIBus => AudioMixer.GetBus(UI);
 
 }
 
@@ -126,7 +126,7 @@ name = "Ambience"
         Assert.Contains("public static AudioBusId Music => new(1u);", source);
         Assert.Contains("public static AudioBusId Sfx => new(2u);", source);
         Assert.Contains("public static AudioBusId Voice => new(3u);", source);
-        Assert.Contains("public static AudioBusId Ui => new(4u);", source);
+        Assert.Contains("public static AudioBusId UI => new(4u);", source);
     }
 
     /// An empty list is a mixer with no buses of its own, which still has a root.
@@ -194,7 +194,7 @@ id = 1
 
     [Theory]
     [InlineData("2d ambience", "Bus2dAmbience")]
-    [InlineData("UI", "Ui")]
+    [InlineData("UI", "UI")]
     [InlineData("SFX", "Sfx")]
     [InlineData("in-game_dialogue", "InGameDialogue")]
     public void AudioBusesGenerator_PascalCasesBusNames(string busName, string expectedProperty)

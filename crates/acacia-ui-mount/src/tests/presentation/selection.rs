@@ -24,7 +24,7 @@ fn a_single_selection_holds_one_spelling_at_a_time() {
         Ok(false)
     );
 
-    let key = UiSelectionKey::Text("second".to_owned());
+    let key = UISelectionKey::Text("second".to_owned());
     assert_eq!(
         set_presentation_selected_key(&mut state, menu, Some(key.clone())),
         Ok(true)
@@ -55,7 +55,7 @@ fn a_negative_position_is_refused_rather_than_stored() {
     );
     assert_eq!(
         set_presentation_selected_index(&mut state, menu, Some(-1)),
-        Err(UiCommandError::WrongValueKind)
+        Err(UICommandError::WrongValueKind)
     );
     assert_eq!(
         presentation_selected_index(&state, menu),
@@ -70,7 +70,7 @@ fn a_negative_position_is_refused_rather_than_stored() {
 fn a_multiple_selection_holds_the_keys_it_was_given() {
     let mut state = controls_state();
     let tags = handle(&state, "tags");
-    let keys = [UiSelectionKey::Integer(4), UiSelectionKey::Integer(9)];
+    let keys = [UISelectionKey::Integer(4), UISelectionKey::Integer(9)];
 
     assert_eq!(presentation_selected_keys(&state, tags), Ok(Vec::new()));
     assert_eq!(
@@ -83,10 +83,10 @@ fn a_multiple_selection_holds_the_keys_it_was_given() {
         Ok(false)
     );
 
-    let repeated = [UiSelectionKey::Integer(4), UiSelectionKey::Integer(4)];
+    let repeated = [UISelectionKey::Integer(4), UISelectionKey::Integer(4)];
     assert_eq!(
         set_presentation_selected_keys(&mut state, tags, &repeated),
-        Err(UiCommandError::WrongValueKind)
+        Err(UICommandError::WrongValueKind)
     );
     assert_eq!(
         presentation_selected_keys(&state, tags),
@@ -103,29 +103,29 @@ fn the_declared_mode_decides_which_selection_facets_exist() {
     let menu = handle(&state, "menu");
     let tags = handle(&state, "tags");
     let plain = handle(&state, "plain");
-    let keys = [UiSelectionKey::Integer(1)];
+    let keys = [UISelectionKey::Integer(1)];
 
     assert_eq!(
         presentation_selected_keys(&state, menu),
-        Err(UiCommandError::WrongValueKind),
+        Err(UICommandError::WrongValueKind),
         "an element that selects one record has no set of keys"
     );
     assert_eq!(
         set_presentation_selected_keys(&mut state, menu, &keys),
-        Err(UiCommandError::PropertyNotWritable)
+        Err(UICommandError::PropertyNotWritable)
     );
     assert_eq!(
         presentation_selected_index(&state, tags),
-        Err(UiCommandError::WrongValueKind),
+        Err(UICommandError::WrongValueKind),
         "an element that selects several records has no single position"
     );
     assert_eq!(
         set_presentation_selected_index(&mut state, tags, Some(0)),
-        Err(UiCommandError::PropertyNotWritable)
+        Err(UICommandError::PropertyNotWritable)
     );
     assert_eq!(
         presentation_selected_key(&state, tags),
-        Err(UiCommandError::WrongValueKind)
+        Err(UICommandError::WrongValueKind)
     );
 
     for refusal in [
@@ -133,19 +133,19 @@ fn the_declared_mode_decides_which_selection_facets_exist() {
         presentation_selected_key(&state, plain).err(),
         presentation_selected_keys(&state, plain).err(),
     ] {
-        assert_eq!(refusal, Some(UiCommandError::WrongValueKind));
+        assert_eq!(refusal, Some(UICommandError::WrongValueKind));
     }
     assert_eq!(
         set_presentation_selected_index(&mut state, plain, Some(0)),
-        Err(UiCommandError::PropertyNotWritable)
+        Err(UICommandError::PropertyNotWritable)
     );
     assert_eq!(
         set_presentation_selected_key(&mut state, plain, None),
-        Err(UiCommandError::PropertyNotWritable)
+        Err(UICommandError::PropertyNotWritable)
     );
     assert_eq!(
         set_presentation_selected_keys(&mut state, plain, &keys),
-        Err(UiCommandError::PropertyNotWritable)
+        Err(UICommandError::PropertyNotWritable)
     );
 }
 
@@ -161,6 +161,6 @@ fn single_select_selection_accepts_valid_positions_and_rejects_past_end() {
     assert_eq!(presentation_selected_index(&state, pick), Ok(Some(1)));
     assert_eq!(
         set_presentation_selected_index(&mut state, pick, Some(2)),
-        Err(UiCommandError::WrongValueKind)
+        Err(UICommandError::WrongValueKind)
     );
 }

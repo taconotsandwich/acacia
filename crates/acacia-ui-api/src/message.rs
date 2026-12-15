@@ -9,13 +9,13 @@ mod commands;
 mod view;
 mod writer;
 
-pub use view::UiMessage;
-pub use writer::UiMessageWriter;
+pub use view::UIMessage;
+pub use writer::UIMessageWriter;
 
-use crate::abi::{AbiDecodeError, AbiType, UI_ABI_SCHEMA_VERSION, UiReserved32};
-use crate::action::UiActionBatch;
-use crate::command::{UiDirectResult, UiPresentationCommands};
-use crate::snapshot::UiPresentationSnapshot;
+use crate::abi::{AbiDecodeError, AbiType, UI_ABI_SCHEMA_VERSION, UIReserved32};
+use crate::action::UIActionBatch;
+use crate::command::{UIDirectResult, UIPresentationCommands};
+use crate::snapshot::UIPresentationSnapshot;
 
 /// Largest whole message, in bytes.
 pub const UI_ABI_MAX_MESSAGE_BYTES: u32 = 64 * 1024 * 1024;
@@ -37,7 +37,7 @@ pub const UI_ABI_MESSAGE_ALIGN: u32 = 8;
 
 crate::abi_enum! {
     /// Which root record a message carries.
-    pub enum UiMessageRootKind {
+    pub enum UIMessageRootKind {
         /// A queued batch of presentation commands.
         PresentationCommands = 0,
         /// One frame's published presentation state.
@@ -49,25 +49,25 @@ crate::abi_enum! {
     }
 }
 
-impl UiMessageRootKind {
+impl UIMessageRootKind {
     /// Declared size of the root record this kind names.
     pub const fn root_byte_len(self) -> u32 {
         match self {
-            Self::PresentationCommands => <UiPresentationCommands as AbiType>::ABI_SIZE,
-            Self::PresentationSnapshot => <UiPresentationSnapshot as AbiType>::ABI_SIZE,
-            Self::ActionBatch => <UiActionBatch as AbiType>::ABI_SIZE,
-            Self::DirectResult => <UiDirectResult as AbiType>::ABI_SIZE,
+            Self::PresentationCommands => <UIPresentationCommands as AbiType>::ABI_SIZE,
+            Self::PresentationSnapshot => <UIPresentationSnapshot as AbiType>::ABI_SIZE,
+            Self::ActionBatch => <UIActionBatch as AbiType>::ABI_SIZE,
+            Self::DirectResult => <UIDirectResult as AbiType>::ABI_SIZE,
         }
     }
 }
 
 crate::abi_record! {
     /// The fixed header every wire message starts with.
-    pub struct UiAbiMessageHeader {
+    pub struct UIAbiMessageHeader {
         /// Schema the message was produced against.
         pub schema_version: u32,
         /// Which root record the message carries.
-        pub root_kind: UiMessageRootKind,
+        pub root_kind: UIMessageRootKind,
         /// Total message length, including this header.
         pub total_byte_len: u32,
         /// Offset of the root record from byte zero of the message.
@@ -79,17 +79,17 @@ crate::abi_record! {
         /// Length of the arena.
         pub arena_byte_len: u32,
         /// Reserved; always zero.
-        pub reserved: UiReserved32,
+        pub reserved: UIReserved32,
     }
 }
 
-impl UiAbiMessageHeader {
+impl UIAbiMessageHeader {
     /// Byte length of the header itself.
     pub const BYTE_LEN: u32 = <Self as AbiType>::ABI_SIZE;
 
     /// A header describing a message whose root and arena sit back to back
     /// immediately after the header.
-    pub fn new(root_kind: UiMessageRootKind, arena_byte_len: u32) -> Self {
+    pub fn new(root_kind: UIMessageRootKind, arena_byte_len: u32) -> Self {
         let root_offset = Self::BYTE_LEN;
         let root_byte_len = root_kind.root_byte_len();
         let arena_offset = if arena_byte_len == 0 {
@@ -105,7 +105,7 @@ impl UiAbiMessageHeader {
             root_byte_len,
             arena_offset,
             arena_byte_len,
-            reserved: UiReserved32::ZERO,
+            reserved: UIReserved32::ZERO,
         }
     }
 
@@ -172,8 +172,8 @@ impl UiAbiMessageHeader {
 }
 
 /// Check one range against the header, returning its exclusive end.
-fn check_range(what: &'static str, offset: u32, len: u32, header: &UiAbiMessageHeader) -> Result<u32, AbiDecodeError> {
-    if offset < UiAbiMessageHeader::BYTE_LEN {
+fn check_range(what: &'static str, offset: u32, len: u32, header: &UIAbiMessageHeader) -> Result<u32, AbiDecodeError> {
+    if offset < UIAbiMessageHeader::BYTE_LEN {
         return Err(AbiDecodeError::ArenaOutOfBounds { what, offset, len });
     }
     if !offset.is_multiple_of(UI_ABI_MESSAGE_ALIGN) {

@@ -229,7 +229,7 @@ fn platform_plugins_install_video_ui_runtime() {
 
     // Compile-time guard that the shipped runtime enables acacia-video's UI
     // surface. The crate's own tests cover extension registration.
-    let _ui_surface = (acacia_video::VideoUiExtension, acacia_video::ui::video_ui_bind_pump);
+    let _ui_surface = (acacia_video::VideoUIExtension, acacia_video::ui::video_ui_bind_pump);
 }
 
 #[cfg(all(

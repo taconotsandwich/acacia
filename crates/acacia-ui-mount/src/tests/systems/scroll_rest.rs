@@ -4,7 +4,7 @@
 //! that it came to rest, when nothing moves or holds it any more.
 
 use super::*;
-use crate::action_events::UiActionQueueExt;
+use crate::action_events::UIActionQueueExt;
 
 #[test]
 fn a_programmatic_scroll_nothing_holds_rests_on_the_frame_it_moved() {
@@ -13,9 +13,9 @@ fn a_programmatic_scroll_nothing_holds_rests_on_the_frame_it_moved() {
     {
         let resources = world.resources();
         let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
-        let mut stream = stream_queue.as_deref_mut().map(crate::action_events::UiActionSink::new);
+        let mut stream = stream_queue.as_deref_mut().map(crate::action_events::UIActionSink::new);
         let mut store = resources
-            .borrow_mut::<UiDocumentStore>()
+            .borrow_mut::<UIDocumentStore>()
             .expect("the store is a resource");
         let state = store.get_mut(entity).expect("the canvas is mounted");
         let element = state.element_handle("viewport").expect("the page authors the viewport");
@@ -30,16 +30,16 @@ fn a_programmatic_scroll_nothing_holds_rests_on_the_frame_it_moved() {
     }
     ui_motion_frame_system(&mut world);
 
-    let scrolls: Vec<(u32, UiEventPhase)> = world
+    let scrolls: Vec<(u32, UIEventPhase)> = world
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()
         .iter()
-        .filter(|record| record.event.event == UiEventId::Scroll)
+        .filter(|record| record.event.event == UIEventId::Scroll)
         .map(|record| (record.node, record.event.phase))
         .collect();
     assert_eq!(
         scrolls,
-        [(viewport, UiEventPhase::Update), (viewport, UiEventPhase::End)]
+        [(viewport, UIEventPhase::Update), (viewport, UIEventPhase::End)]
     );
 }
 

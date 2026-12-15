@@ -3,8 +3,8 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UiEventId, UiEventPhase, UiPropertyId};
-use acacia_ui_script::{UiActionEvent, UiPresentationCommands};
+use acacia_ui_api::{UIEventId, UIEventPhase, UIPropertyId};
+use acacia_ui_script::{UIActionEvent, UIPresentationCommands};
 
 use crate::{actions, elements::Elements};
 
@@ -18,7 +18,7 @@ pub struct Rename {
 impl Rename {
     pub fn handle(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
         if !matches!(event.authored_id(), "hierarchy-rename-input" | "structure-rename-input") {
@@ -30,13 +30,13 @@ impl Rename {
             return Some(Ok(()));
         }
         match event.what() {
-            (UiEventId::Input, UiEventPhase::End) if event.subject() == UiPropertyId::TEXT.value() => {
+            (UIEventId::Input, UIEventPhase::End) if event.subject() == UIPropertyId::TEXT.value() => {
                 self.draft = Some(event.text()?.to_owned());
             }
-            (UiEventId::Submit, UiEventPhase::End) | (UiEventId::Focus, UiEventPhase::End) => {
+            (UIEventId::Submit, UIEventPhase::End) | (UIEventId::Focus, UIEventPhase::End) => {
                 // Enter takes the field down as Escape does, so it lets go of
                 // the keyboard too; a blur has already moved focus on.
-                if event.what() == (UiEventId::Submit, UiEventPhase::End) {
+                if event.what() == (UIEventId::Submit, UIEventPhase::End) {
                     self.clear_focus = Some(event.window());
                 }
                 let text = self.draft.take().unwrap_or_else(|| edit.text.clone());
@@ -49,7 +49,7 @@ impl Rename {
             }
             // Escape keeps the old name and lets go of the keyboard, as
             // Slint's FlatField does once the field closes.
-            (UiEventId::Submit, UiEventPhase::Cancel) => {
+            (UIEventId::Submit, UIEventPhase::Cancel) => {
                 self.draft = None;
                 self.clear_focus = Some(event.window());
                 session.with_session(move |session| session.cancel_rename(edit.kind, &edit.target))?;
@@ -61,7 +61,7 @@ impl Rename {
 
     pub fn publish(
         &mut self,
-        commands: &mut UiPresentationCommands,
+        commands: &mut UIPresentationCommands,
         snapshot: &EditorPanelSnapshot,
         elements: &Elements,
     ) {

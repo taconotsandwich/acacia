@@ -5,14 +5,14 @@ use acacia_ecs::{Resource, World};
 use acacia_input::InputPlugin;
 use acacia_loader::Handle;
 use acacia_ui_api::{
-    UiActionBatch, UiActionCommand, UiActionCursor, UiActionId, UiActionPayloadData, UiEventId, UiEventPhase,
-    UiMessage, UiOptionValue,
+    UIActionBatch, UIActionCommand, UIActionCursor, UIActionId, UIActionPayloadData, UIEventId, UIEventPhase,
+    UIMessage, UIOptionValue,
 };
-use acacia_ui_mount::UiActionQueueExt;
+use acacia_ui_mount::UIActionQueueExt;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
-use acacia_ui_core::CompiledUiDocument;
-use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas, UiCanvasMount};
+use acacia_ui_core::CompiledUIDocument;
+use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UICanvasMount};
 
 mod audio_cues;
 mod commands;
@@ -21,16 +21,16 @@ mod render_only;
 #[test]
 fn plugin_installs_the_image_seam_paint_owns() {
     let mut app = App::new();
-    app.add_plugin(UiPlugin);
+    app.add_plugin(UIPlugin);
 
     // Paint resolves catalog images and holds the dynamic sources; acacia-ui
     // only makes sure the seam exists before anything registers into it.
-    assert!(app.world.get_resource::<UiImageResolvers>().is_some());
-    assert!(app.world.get_resource::<UiDynamicImageSources>().is_some());
-    assert!(app.world.get_resource::<UiElementImages>().is_some());
+    assert!(app.world.get_resource::<UIImageResolvers>().is_some());
+    assert!(app.world.get_resource::<UIDynamicImageSources>().is_some());
+    assert!(app.world.get_resource::<UIElementImages>().is_some());
     let pumps = app
         .world
-        .get_resource::<UiDynamicFramePumps>()
+        .get_resource::<UIDynamicFramePumps>()
         .expect("the plugin installs the frame-pump registry");
     assert_eq!(
         pumps.len(),
@@ -43,9 +43,9 @@ fn plugin_installs_the_image_seam_paint_owns() {
 fn plugin_with_overlay_target_targets_the_named_slot() {
     let mut app = App::new();
     app.add_resource(acacia_render::RenderPipeline::new());
-    app.add_plugin(UiPlugin::with_overlay_target("custom_overlay"));
+    app.add_plugin(UIPlugin::with_overlay_target("custom_overlay"));
 
-    assert!(app.world.get_resource::<UiFrameContext>().is_some());
+    assert!(app.world.get_resource::<UIFrameContext>().is_some());
     let pipeline = app.world.resource::<acacia_render::RenderPipeline>();
     let overlay = pipeline
         .feature_info()
@@ -66,7 +66,7 @@ fn plugin_with_overlay_target_targets_the_named_slot() {
 /// one entry per frame.
 #[derive(Default)]
 struct UpdateActionProbe {
-    frames: Vec<Vec<(UiEventId, UiEventPhase)>>,
+    frames: Vec<Vec<(UIEventId, UIEventPhase)>>,
 }
 
 impl Resource for UpdateActionProbe {}
@@ -76,15 +76,15 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #hit { width: 40px; height: 20px; }
 </style></head><body><div id="hit" command="--play"></div></body></html>"#;
 
-fn loaded_ui_document(markup: &str) -> Handle<CompiledUiDocument> {
-    let handle = Handle::<CompiledUiDocument>::new(AssetId::new());
+fn loaded_ui_document(markup: &str) -> Handle<CompiledUIDocument> {
+    let handle = Handle::<CompiledUIDocument>::new(AssetId::new());
     assert!(handle.set_loading());
     assert!(handle.set_loaded(acacia_ui_mount::test_support::document(markup)));
     handle
 }
 
-fn overlay_canvas(document: Handle<CompiledUiDocument>) -> UiCanvas {
-    UiCanvas {
+fn overlay_canvas(document: Handle<CompiledUIDocument>) -> UICanvas {
+    UICanvas {
         document,
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
@@ -121,9 +121,9 @@ fn action_probe_app_with_order(input_first: bool) -> (App, Entity) {
     app.add_resource(UpdateActionProbe::default());
     if input_first {
         app.add_plugin(InputPlugin);
-        app.add_plugin(UiPlugin);
+        app.add_plugin(UIPlugin);
     } else {
-        app.add_plugin(UiPlugin);
+        app.add_plugin(UIPlugin);
         app.add_plugin(InputPlugin);
     }
     app.add_exclusive_system(Phase::Update, |world: &mut World| {
@@ -152,7 +152,7 @@ fn assert_action_probe_sequence(app: &mut App, canvas: Entity) {
     // Frame 1 mounts and lays the canvas out; no pointer has moved yet.
     app.run_frame(FrameExecution::UpdateOnly);
     assert!(
-        app.world.resource::<UiDocumentStore>().get(canvas).is_some(),
+        app.world.resource::<UIDocumentStore>().get(canvas).is_some(),
         "the canvas should mount on its first frame"
     );
 
@@ -174,11 +174,11 @@ fn assert_action_probe_sequence(app: &mut App, canvas: Entity) {
     assert_eq!(
         probe.frames[1],
         vec![
-            (UiEventId::Hover, UiEventPhase::Start),
-            (UiEventId::Hover, UiEventPhase::Start),
-            (UiEventId::Hover, UiEventPhase::Start),
-            (UiEventId::Hover, UiEventPhase::Update),
-            (UiEventId::Press, UiEventPhase::Start)
+            (UIEventId::Hover, UIEventPhase::Start),
+            (UIEventId::Hover, UIEventPhase::Start),
+            (UIEventId::Hover, UIEventPhase::Start),
+            (UIEventId::Hover, UIEventPhase::Update),
+            (UIEventId::Press, UIEventPhase::Start)
         ],
         "the press frame must publish enter on html, body and the element, \
          the motion that caused it, and down before gameplay Update"
@@ -186,9 +186,9 @@ fn assert_action_probe_sequence(app: &mut App, canvas: Entity) {
     assert_eq!(
         probe.frames[2],
         vec![
-            (UiEventId::Press, UiEventPhase::End),
-            (UiEventId::Click, UiEventPhase::End),
-            (UiEventId::Command, UiEventPhase::End)
+            (UIEventId::Press, UIEventPhase::End),
+            (UIEventId::Click, UIEventPhase::End),
+            (UIEventId::Command, UIEventPhase::End)
         ],
         "the release frame must publish up, click, and the authored command \
          before gameplay Update, without carrying the previous frame's actions"
@@ -205,7 +205,7 @@ fn input_publishes_actions_before_gameplay_update() {
 fn ui_plugin_before_input_plugin_coordinates_input_and_actions_identically() {
     let (mut app, canvas) = action_probe_app_with_order(false);
     assert_action_probe_sequence(&mut app, canvas);
-    let port = app.world.resource::<acacia_ui_api::input_port::UiInputPort>();
+    let port = app.world.resource::<acacia_ui_api::input_port::UIInputPort>();
     assert!(port.ui_installed);
     assert!(port.backend_installed);
 }
@@ -221,7 +221,7 @@ fn actions_stay_readable_for_the_rest_of_the_producing_frame() {
 
     let hit = app
         .world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(canvas)
         .expect("canvas should stay mounted")
         .dom()
@@ -231,19 +231,19 @@ fn actions_stay_readable_for_the_rest_of_the_producing_frame() {
     let actions = stream.ui_actions();
     let click = actions
         .iter()
-        .find(|record| record.event.what() == (UiEventId::Click, UiEventPhase::End))
+        .find(|record| record.event.what() == (UIEventId::Click, UIEventPhase::End))
         .expect("the click must still be readable after the frame's Update");
     assert_eq!(click.canvas, canvas);
     assert_eq!(click.node, hit);
     let command = actions
         .iter()
-        .find(|record| record.event.what() == (UiEventId::Command, UiEventPhase::End))
+        .find(|record| record.event.what() == (UIEventId::Command, UIEventPhase::End))
         .expect("the authored command must publish its own command");
     assert_eq!(
         command.event.payload.data().expect("command payload decodes"),
-        UiActionPayloadData::Command(UiActionCommand {
-            action: UiActionId::from_name("--play"),
-            argument: UiOptionValue::none(),
+        UIActionPayloadData::Command(UIActionCommand {
+            action: UIActionId::from_name("--play"),
+            argument: UIOptionValue::none(),
         }),
         "the command names the authored action, not a DOM position"
     );
@@ -256,7 +256,7 @@ fn a_frame_leaves_every_canvas_semantics_current() {
     let (mut app, canvas) = action_probe_app();
     app.run_frame(FrameExecution::UpdateOnly);
 
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let state = store.get(canvas).expect("the canvas mounted");
     assert!(
         !state.semantics().is_empty(),
@@ -283,7 +283,7 @@ fn mount_published_after_update_is_readable_from_the_next_frame() {
         .resource::<acacia_events::EngineEventQueue>()
         .ui_actions()
         .iter()
-        .filter(|record| record.event.what() == (UiEventId::Mount, UiEventPhase::Start))
+        .filter(|record| record.event.what() == (UIEventId::Mount, UIEventPhase::Start))
         .count();
     assert_eq!(mounted, 1, "the canvas mounts once");
 
@@ -298,16 +298,16 @@ fn mount_published_after_update_is_readable_from_the_next_frame() {
         "a new frame is open by the second Update"
     );
     let bytes = stream
-        .read_ui_actions(UiActionCursor::new(0), Some(canvas))
+        .read_ui_actions(UIActionCursor::new(0), Some(canvas))
         .expect("a cursor inside the retained window reads");
-    let message = UiMessage::parse(&bytes).expect("the batch is a well-formed message");
-    let batch = message.root::<UiActionBatch>().expect("the root is an action batch");
+    let message = UIMessage::parse(&bytes).expect("the batch is a well-formed message");
+    let batch = message.root::<UIActionBatch>().expect("the root is an action batch");
     assert!(!batch.error.is_present(), "an in-window read reports no error");
     let events = message.list(batch.events).expect("the batch names its events");
     assert!(
         events
             .iter()
-            .any(|event| event.what() == (UiEventId::Mount, UiEventPhase::Start)),
+            .any(|event| event.what() == (UIEventId::Mount, UIEventPhase::Start)),
         "the previous frame's mount must still be readable, got {:?}",
         events.iter().map(|event| event.what()).collect::<Vec<_>>()
     );
@@ -320,31 +320,31 @@ fn mount_published_after_update_is_readable_from_the_next_frame() {
 #[test]
 fn removing_a_canvas_removes_the_mount_that_placed_it() {
     let mut app = App::new();
-    app.add_plugin(UiPlugin);
+    app.add_plugin(UIPlugin);
     let [host, child] = [(); 2].map(|()| {
         let canvas = app.world.spawn();
         app.world
             .add_component(canvas, overlay_canvas(loaded_ui_document(ACTION_DOC)));
         canvas
     });
-    let mount = UiCanvasMount {
+    let mount = UICanvasMount {
         host,
-        element: acacia_ui_api::UiElementId::new(1, 1),
+        element: acacia_ui_api::UIElementId::new(1, 1),
     };
     app.world.add_component(child, mount);
 
-    assert!(app.world.remove_component::<UiCanvas>(child));
+    assert!(app.world.remove_component::<UICanvas>(child));
     assert!(
-        app.world.get_component::<UiCanvasMount>(child).is_none(),
+        app.world.get_component::<UICanvasMount>(child).is_none(),
         "a mount places a canvas, so it goes with it"
     );
 
     app.world
         .add_component(child, overlay_canvas(loaded_ui_document(ACTION_DOC)));
     app.world.add_component(child, mount);
-    assert!(app.world.remove_component::<UiCanvasMount>(child));
+    assert!(app.world.remove_component::<UICanvasMount>(child));
     assert!(
-        app.world.get_component::<UiCanvas>(child).is_some(),
+        app.world.get_component::<UICanvas>(child).is_some(),
         "a canvas that is no longer mounted is drawn on its own window"
     );
 }

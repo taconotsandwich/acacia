@@ -21,7 +21,7 @@ use acacia_node::{NodeData, NodeFile};
 
 use crate::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayCursor, PlayError, PlayInput, PlayInputState, PlayModeBackend,
-    PlayProgress, PlayRunMode, PlayStepResult, PlayTextInput, PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff,
+    PlayProgress, PlayRunMode, PlayStepResult, PlayTextInput, PlayUICanvasSnapshot, PlayViewport, PlayWorldDiff,
     PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult, SharedFrameSlots,
 };
 
@@ -154,7 +154,7 @@ impl<B: PlayModeBackend> PlayModeBackend for Recording<B> {
         result
     }
 
-    fn ui_canvas_snapshots(&self) -> Result<Vec<PlayUiCanvasSnapshot>, PlayError> {
+    fn ui_canvas_snapshots(&self) -> Result<Vec<PlayUICanvasSnapshot>, PlayError> {
         let result = self.backend.ui_canvas_snapshots();
         self.note("ui_canvas_snapshots()".to_owned(), payload(&result));
         result

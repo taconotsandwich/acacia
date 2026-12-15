@@ -7,10 +7,10 @@
 //! the value, which a range control then holds as its default. A number that
 //! is not finite is refused, as HTML throws on one.
 
-use acacia_ui_api::{UiCommandError, UiElementId};
+use acacia_ui_api::{UICommandError, UIElementId};
 
 use super::element_of;
-use crate::mounted::{MountedDom, MountedUiInstance};
+use crate::mounted::{MountedDom, MountedUIInstance};
 use crate::systems::controls::date_time::DateKind;
 use crate::systems::controls::{
     ControlKind, control_kind, control_range, control_value, field_edit, field_variant, picker, set_control_value,
@@ -40,7 +40,7 @@ fn value_as_number_at(view: MountedDom<'_>, node: u32) -> Option<f64> {
 /// Write `number` as the value of the control at `node`, or empty it with
 /// `None`, reporting whether it changed. The caller has refused a number
 /// that is not finite.
-pub(crate) fn set_value_as_number_at(state: &mut MountedUiInstance, node: u32, number: Option<f64>) -> bool {
+pub(crate) fn set_value_as_number_at(state: &mut MountedUIInstance, node: u32, number: Option<f64>) -> bool {
     let view = state.view();
     if let Some(kind) = DateKind::of(view, node) {
         let text = number.and_then(|number| kind.format(number)).unwrap_or_default();
@@ -68,12 +68,12 @@ pub(crate) fn set_value_as_number_at(state: &mut MountedUiInstance, node: u32, n
 /// The value of the input `element` names as a number, or `None` while it
 /// holds none.
 pub fn presentation_value_as_number(
-    state: &MountedUiInstance,
-    element: UiElementId,
-) -> Result<Option<f64>, UiCommandError> {
+    state: &MountedUIInstance,
+    element: UIElementId,
+) -> Result<Option<f64>, UICommandError> {
     let node = element_of(state, element)?;
     if !offers_value_as_number(state.view(), node) {
-        return Err(UiCommandError::WrongValueKind);
+        return Err(UICommandError::WrongValueKind);
     }
     Ok(value_as_number_at(state.view(), node))
 }
@@ -81,16 +81,16 @@ pub fn presentation_value_as_number(
 /// Write `number` as the value of the input `element` names, or empty it
 /// with `None`, reporting whether it changed.
 pub fn set_presentation_value_as_number(
-    state: &mut MountedUiInstance,
-    element: UiElementId,
+    state: &mut MountedUIInstance,
+    element: UIElementId,
     number: Option<f64>,
-) -> Result<bool, UiCommandError> {
+) -> Result<bool, UICommandError> {
     let node = element_of(state, element)?;
     if !offers_value_as_number(state.view(), node) {
-        return Err(UiCommandError::PropertyNotWritable);
+        return Err(UICommandError::PropertyNotWritable);
     }
     if number.is_some_and(|number| !number.is_finite()) {
-        return Err(UiCommandError::WrongValueKind);
+        return Err(UICommandError::WrongValueKind);
     }
     Ok(set_value_as_number_at(state, node, number))
 }

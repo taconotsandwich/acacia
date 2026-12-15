@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use acacia_editor_play::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayCursor, PlayError, PlayInput, PlayInputDiff, PlayInputQuery,
-    PlayInputState, PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayTextInput, PlayUiCanvasSnapshot,
+    PlayInputState, PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult, PlayTextInput, PlayUICanvasSnapshot,
     PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult, SharedFrameSlots,
 };
 use acacia_inspection::{
@@ -157,7 +157,7 @@ impl<B: PlayModeBackend> PlayModeBackend for InspectingBackend<B> {
         self.inner.snapshot()
     }
 
-    fn ui_canvas_snapshots(&self) -> Result<Vec<PlayUiCanvasSnapshot>, PlayError> {
+    fn ui_canvas_snapshots(&self) -> Result<Vec<PlayUICanvasSnapshot>, PlayError> {
         self.inner.ui_canvas_snapshots()
     }
 

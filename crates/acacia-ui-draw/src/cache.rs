@@ -1,7 +1,7 @@
 use super::*;
 use acacia_ui_mount::systems::geometry::clip_path::transform_clip_shape;
 
-use acacia_ui_api::UiBlendMode;
+use acacia_ui_api::UIBlendMode;
 
 use acacia_ui_mount::systems::controls::field_scroll;
 use acacia_ui_mount::systems::coordinates::{NodeCoordinates, field_clip_rect, field_text_rect};
@@ -34,7 +34,7 @@ pub(super) fn mask_placement(
     coordinates: NodeCoordinates,
     cb_width: f32,
     base: Option<acacia_ui_style::Transform>,
-) -> Option<UiMaskPlacement> {
+) -> Option<UIMaskPlacement> {
     match &style.mask_image {
         BackgroundImage::None => return None,
         BackgroundImage::Url(key) if key.is_empty() => return None,
@@ -54,7 +54,7 @@ pub(super) fn mask_placement(
         None => coordinates.transform,
     };
     let inverse = total.flattened().inverse()?;
-    Some(UiMaskPlacement {
+    Some(UIMaskPlacement {
         local_origin,
         local_clip,
         canvas_to_local: inverse.matrix(),
@@ -62,7 +62,7 @@ pub(super) fn mask_placement(
     })
 }
 
-pub(super) fn mask_gradient_tile_size(placement: &UiMaskPlacement) -> [f32; 2] {
+pub(super) fn mask_gradient_tile_size(placement: &UIMaskPlacement) -> [f32; 2] {
     let origin_size = [placement.local_origin[2], placement.local_origin[3]];
     placement.layout.tile_size(origin_size, origin_size)
 }
@@ -75,18 +75,18 @@ pub(super) fn mask_gradient_tile_size(placement: &UiMaskPlacement) -> [f32; 2] {
 /// alpha of both. The key names the image exactly as a background image's
 /// does, so one image used as both is resolved and uploaded once. A gradient
 /// is rasterized at the concrete `mask-size` resolved against `mask-origin`.
-fn mask_effect(style: &ComputedStyle, gradient_size: [f32; 2]) -> Option<UiEffect> {
+fn mask_effect(style: &ComputedStyle, gradient_size: [f32; 2]) -> Option<UIEffect> {
     let source = match &style.mask_image {
         BackgroundImage::None => return None,
         BackgroundImage::Url(key) if key.is_empty() => return None,
-        BackgroundImage::Url(key) => UiMaskSource::Image(UiImageSource::Asset(key.clone())),
+        BackgroundImage::Url(key) => UIMaskSource::Image(UIImageSource::Asset(key.clone())),
         BackgroundImage::Gradient(gradient) => super::background::gradient_mask(gradient, gradient_size)?,
     };
     let mode = match style.mask_mode {
-        MaskMode::Luminance => UiMaskMode::Luminance,
-        MaskMode::Alpha | MaskMode::MatchSource => UiMaskMode::Alpha,
+        MaskMode::Luminance => UIMaskMode::Luminance,
+        MaskMode::Alpha | MaskMode::MatchSource => UIMaskMode::Alpha,
     };
-    Some(UiEffect::Mask { source, mode })
+    Some(UIEffect::Mask { source, mode })
 }
 
 /// What the subtree of a box carrying `style` is put through as a whole, and
@@ -104,19 +104,19 @@ pub(super) fn material_effect(
     style: &ComputedStyle,
     element_rect: [f32; 4],
     opacity: f32,
-) -> Option<UiEffect> {
+) -> Option<UIEffect> {
     let material = match view.material_source(idx) {
         acacia_ui_style::MaterialSource::None => return None,
         acacia_ui_style::MaterialSource::Url(key) if key.is_empty() => return None,
-        acacia_ui_style::MaterialSource::Url(key) => acacia_ui_paint::UiMaterialRef::Key(key),
-        acacia_ui_style::MaterialSource::Asset(id) => acacia_ui_paint::UiMaterialRef::Asset(id),
+        acacia_ui_style::MaterialSource::Url(key) => acacia_ui_paint::UIMaterialRef::Key(key),
+        acacia_ui_style::MaterialSource::Asset(id) => acacia_ui_paint::UIMaterialRef::Asset(id),
     };
     let properties = style
         .material_properties
         .iter()
         .map(|(name, value)| (name.clone(), value.clone()))
         .collect();
-    Some(UiEffect::Shader(acacia_ui_paint::UiShaderEffect {
+    Some(UIEffect::Shader(acacia_ui_paint::UIShaderEffect {
         material,
         element_rect,
         opacity,
@@ -127,9 +127,9 @@ pub(super) fn material_effect(
 pub(super) fn subtree_effects(
     style: &ComputedStyle,
     border_box: [f32; 2],
-    material: Option<UiEffect>,
-) -> (f32, Vec<UiEffect>) {
-    let mut chain: Vec<UiEffect> = material.into_iter().collect();
+    material: Option<UIEffect>,
+) -> (f32, Vec<UIEffect>) {
+    let mut chain: Vec<UIEffect> = material.into_iter().collect();
     chain.extend(style.filter.ops().iter().map(|op| paint_filter_op(op, style.color)));
     chain.extend(mask_effect(style, border_box));
     chain.extend(blend_effect(style.mix_blend_mode));
@@ -138,8 +138,8 @@ pub(super) fn subtree_effects(
 
 /// How the subtree is laid onto its backdrop, when that is anything but the
 /// plain OVER every box gets unasked: a normal blend isolates nothing.
-fn blend_effect(mode: UiBlendMode) -> Option<UiEffect> {
-    (mode != UiBlendMode::Normal).then_some(UiEffect::Blend(mode))
+fn blend_effect(mode: UIBlendMode) -> Option<UIEffect> {
+    (mode != UIBlendMode::Normal).then_some(UIEffect::Blend(mode))
 }
 
 /// The same operation in paint's own vocabulary, with `current` the colour the
@@ -148,18 +148,18 @@ fn blend_effect(mode: UiBlendMode) -> Option<UiEffect> {
 /// A drop shadow's blur is a radius as a box shadow's is, so it is half the
 /// deviation paint blurs by, and its colour crosses into linear here like
 /// every other colour paint is handed.
-pub(super) fn paint_filter_op(op: &FilterOp, current: Color) -> UiEffect {
+pub(super) fn paint_filter_op(op: &FilterOp, current: Color) -> UIEffect {
     match *op {
-        FilterOp::Blur(radius) => UiEffect::Blur(radius),
-        FilterOp::Brightness(amount) => UiEffect::ColorMatrix(UiColorMatrix::brightness(amount)),
-        FilterOp::Contrast(amount) => UiEffect::ColorMatrix(UiColorMatrix::contrast(amount)),
-        FilterOp::Grayscale(amount) => UiEffect::ColorMatrix(UiColorMatrix::grayscale(amount)),
-        FilterOp::Opacity(amount) => UiEffect::ColorMatrix(UiColorMatrix::opacity(amount)),
-        FilterOp::Saturate(amount) => UiEffect::ColorMatrix(UiColorMatrix::saturate(amount)),
-        FilterOp::Sepia(amount) => UiEffect::ColorMatrix(UiColorMatrix::sepia(amount)),
-        FilterOp::Invert(amount) => UiEffect::ColorMatrix(UiColorMatrix::invert(amount)),
-        FilterOp::HueRotate(angle) => UiEffect::ColorMatrix(UiColorMatrix::hue_rotate(angle.radians())),
-        FilterOp::DropShadow(shadow) => UiEffect::DropShadow {
+        FilterOp::Blur(radius) => UIEffect::Blur(radius),
+        FilterOp::Brightness(amount) => UIEffect::ColorMatrix(UIColorMatrix::brightness(amount)),
+        FilterOp::Contrast(amount) => UIEffect::ColorMatrix(UIColorMatrix::contrast(amount)),
+        FilterOp::Grayscale(amount) => UIEffect::ColorMatrix(UIColorMatrix::grayscale(amount)),
+        FilterOp::Opacity(amount) => UIEffect::ColorMatrix(UIColorMatrix::opacity(amount)),
+        FilterOp::Saturate(amount) => UIEffect::ColorMatrix(UIColorMatrix::saturate(amount)),
+        FilterOp::Sepia(amount) => UIEffect::ColorMatrix(UIColorMatrix::sepia(amount)),
+        FilterOp::Invert(amount) => UIEffect::ColorMatrix(UIColorMatrix::invert(amount)),
+        FilterOp::HueRotate(angle) => UIEffect::ColorMatrix(UIColorMatrix::hue_rotate(angle.radians())),
+        FilterOp::DropShadow(shadow) => UIEffect::DropShadow {
             offset: [shadow.offset_x, shadow.offset_y],
             deviation: shadow.deviation(),
             color: super::linear_rgba(shadow.color.resolve(current), 1.0),
@@ -202,7 +202,7 @@ pub(super) fn paint_backdrop_in_rect(
     }
     // The backdrop is the chain's source, and the box's own opacity is the
     // last thing done to what the filters made of it.
-    let mut chain = vec![UiEffect::Backdrop];
+    let mut chain = vec![UIEffect::Backdrop];
     chain.extend(
         style
             .backdrop_filter
@@ -211,7 +211,7 @@ pub(super) fn paint_backdrop_in_rect(
             .map(|op| paint_filter_op(op, style.color)),
     );
     if opacity < 1.0 {
-        chain.push(UiEffect::ColorMatrix(UiColorMatrix::opacity(opacity)));
+        chain.push(UIEffect::ColorMatrix(UIColorMatrix::opacity(opacity)));
     }
     builder.push_layer(style.backdrop_filter.reach(), chain);
     builder.grow_layers(transform.map_rect(border));

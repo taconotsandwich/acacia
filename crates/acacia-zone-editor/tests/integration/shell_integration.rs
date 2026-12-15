@@ -163,20 +163,20 @@ fn debugger_refresh_and_profile_paint_update_elements_and_propagate_errors() {
 
     use acacia_editor_rs::native::{HostRequest, PresentationOperation};
     use acacia_editor_rs::ui::{
-        UiActionBatch, UiActionCursor, UiActionEvent, UiCommandResult, UiCommandResultValue, UiCommandResultValueData,
-        UiDirectResult, UiDocumentInstanceId, UiElementId, UiMessage, UiMessageRootKind, UiMessageWriter,
-        UiOptionActionReadError, UiPresentationCommandData, UiPropertyId, UiPropertyValueData,
+        UIActionBatch, UIActionCursor, UIActionEvent, UICommandResult, UICommandResultValue, UICommandResultValueData,
+        UIDirectResult, UIDocumentInstanceId, UIElementId, UIMessage, UIMessageRootKind, UIMessageWriter,
+        UIOptionActionReadError, UIPresentationCommandData, UIPropertyId, UIPropertyValueData,
     };
     use acacia_editor_rs::{LinkedEditorSession, LinkedEditors, json};
 
     fn empty_actions(cursor: u64) -> Vec<u8> {
-        let mut writer = UiMessageWriter::new(UiMessageRootKind::ActionBatch);
-        let events = writer.push_list::<UiActionEvent>(&[]).unwrap();
+        let mut writer = UIMessageWriter::new(UIMessageRootKind::ActionBatch);
+        let events = writer.push_list::<UIActionEvent>(&[]).unwrap();
         writer
-            .finish(&UiActionBatch {
-                first_cursor: UiActionCursor::new(cursor),
-                next_cursor: UiActionCursor::new(cursor),
-                error: UiOptionActionReadError::none(),
+            .finish(&UIActionBatch {
+                first_cursor: UIActionCursor::new(cursor),
+                next_cursor: UIActionCursor::new(cursor),
+                error: UIOptionActionReadError::none(),
                 events,
             })
             .unwrap()
@@ -188,14 +188,14 @@ fn debugger_refresh_and_profile_paint_update_elements_and_propagate_errors() {
         texts: &mut BTreeMap<String, String>,
         refused: &Option<String>,
     ) -> Result<Vec<u8>, String> {
-        let parsed = UiMessage::parse(message).unwrap();
+        let parsed = UIMessage::parse(message).unwrap();
         let commands = parsed.presentation_commands().unwrap();
         let id = commands[0].command().unwrap();
         let value = match commands[0].data().unwrap() {
-            UiPresentationCommandData::TryGetDocumentInstance(_) => {
-                UiCommandResultValue::new(UiCommandResultValueData::DocumentInstance(UiDocumentInstanceId::new(1)))
+            UIPresentationCommandData::TryGetDocumentInstance(_) => {
+                UICommandResultValue::new(UICommandResultValueData::DocumentInstance(UIDocumentInstanceId::new(1)))
             }
-            UiPresentationCommandData::TryFindElement(find) => {
+            UIPresentationCommandData::TryFindElement(find) => {
                 let authored = parsed.string(find.authored_id).unwrap().to_owned();
                 let index = match elements.iter().position(|known| *known == authored) {
                     Some(index) => index,
@@ -205,10 +205,10 @@ fn debugger_refresh_and_profile_paint_update_elements_and_propagate_errors() {
                     }
                 };
                 let slot = u64::try_from(index).unwrap() + 1;
-                UiCommandResultValue::new(UiCommandResultValueData::Element(UiElementId::new(slot, 1)))
+                UICommandResultValue::new(UICommandResultValueData::Element(UIElementId::new(slot, 1)))
             }
-            UiPresentationCommandData::WriteControlProperty(set) if set.property == UiPropertyId::TEXT => {
-                if let Ok(UiPropertyValueData::String(text)) = set.value.data() {
+            UIPresentationCommandData::WriteControlProperty(set) if set.property == UIPropertyId::TEXT => {
+                if let Ok(UIPropertyValueData::String(text)) = set.value.data() {
                     let index = usize::try_from(set.element.slot).unwrap() - 1;
                     if refused.as_ref() == Some(&elements[index]) {
                         return Err(format!("Refused '{}'", elements[index]));
@@ -216,13 +216,13 @@ fn debugger_refresh_and_profile_paint_update_elements_and_propagate_errors() {
                     let text = parsed.string(text).unwrap().to_owned();
                     texts.insert(elements[index].clone(), text);
                 }
-                UiCommandResultValue::none()
+                UICommandResultValue::none()
             }
-            _ => UiCommandResultValue::none(),
+            _ => UICommandResultValue::none(),
         };
-        let mut writer = UiMessageWriter::new(UiMessageRootKind::DirectResult);
-        let results = writer.push_list(&[UiCommandResult::served(id, value)]).unwrap();
-        Ok(writer.finish(&UiDirectResult { results }).unwrap())
+        let mut writer = UIMessageWriter::new(UIMessageRootKind::DirectResult);
+        let results = writer.push_list(&[UICommandResult::served(id, value)]).unwrap();
+        Ok(writer.finish(&UIDirectResult { results }).unwrap())
     }
 
     let project = tempfile::tempdir().unwrap();

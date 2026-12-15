@@ -5,7 +5,7 @@
 
 fn rect_colors(world: &World) -> Vec<[f32; 4]> {
     world
-        .resource::<UiDrawList>()
+        .resource::<UIDrawList>()
         .rect_instances
         .iter()
         .map(|rect| rect.color)

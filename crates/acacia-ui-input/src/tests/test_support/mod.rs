@@ -1,26 +1,26 @@
 use crate::*;
-pub(crate) use acacia_ui_mount::UiActionQueueExt;
+pub(crate) use acacia_ui_mount::UIActionQueueExt;
 use acacia_ui_mount::systems::*;
 
-use acacia_ui_mount::popup::UiPopupAnchor;
+use acacia_ui_mount::popup::UIPopupAnchor;
 
-use acacia_ui_mount::semantics::{UiSemanticRole, UiSemanticValue};
+use acacia_ui_mount::semantics::{UISemanticRole, UISemanticValue};
 use acacia_ui_mount::test_support::systems::*;
 use {acacia_window::WindowCommand, acacia_window::WindowCommands};
 
-use acacia_ui_mount::popup::UiPopupBehavior;
+use acacia_ui_mount::popup::UIPopupBehavior;
 
 use acacia_ecs::World;
 
-use acacia_ui_api::{UiActionPayloadData, UiEventId, UiEventPhase, UiPropertyId};
+use acacia_ui_api::{UIActionPayloadData, UIEventId, UIEventPhase, UIPropertyId};
 
-use acacia_ui_mount::mounted::UiDocumentStore;
+use acacia_ui_mount::mounted::UIDocumentStore;
 
 use acacia_ui_layout::DirtyFlags;
 
 use {
-    acacia_ui_paint::UiDrawList, acacia_ui_paint::UiOverlayDrawList, acacia_ui_paint::UiScreenCameraDrawList,
-    acacia_ui_paint::UiWorldSpaceDrawList,
+    acacia_ui_paint::UIDrawList, acacia_ui_paint::UIOverlayDrawList, acacia_ui_paint::UIScreenCameraDrawList,
+    acacia_ui_paint::UIWorldSpaceDrawList,
 };
 
 use acacia_ui_text::{FontSystem, GlyphAtlas};
@@ -60,7 +60,7 @@ pub mod popup_authored;
 pub mod panels;
 
 /// Runs the full bare-world UI input cycle across `acacia-window`,
-/// `acacia-input`'s `UiInputPort`, and `acacia-ui-input`.
+/// `acacia-input`'s `UIInputPort`, and `acacia-ui-input`.
 pub fn step_ui_input(world: &mut World) {
     acacia_window::sync_window_input_feed(world);
     acacia_input::sync_world_ui_input_port(world);

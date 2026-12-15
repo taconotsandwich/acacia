@@ -16,7 +16,7 @@ fn texture(width: u32, alpha: &[u8]) -> Texture {
 
 #[test]
 fn a_mask_reads_back_each_texels_alpha() {
-    let mask = UiCoverageMask::of(&texture(2, &[0, 255, 128, 51])).expect("an RGBA8 image");
+    let mask = UICoverageMask::of(&texture(2, &[0, 255, 128, 51])).expect("an RGBA8 image");
 
     assert_eq!(mask.natural_size(), [2.0, 2.0]);
     assert_eq!(mask.factor(), 1);
@@ -34,7 +34,7 @@ fn a_mask_reads_back_each_texels_alpha() {
 fn a_large_image_is_cut_down_without_losing_a_solid_texel() {
     let mut alpha = vec![0; 1030 * 2];
     alpha[1030 + 1001] = 255;
-    let mask = UiCoverageMask::of(&texture(1030, &alpha)).expect("an RGBA8 image");
+    let mask = UICoverageMask::of(&texture(1030, &alpha)).expect("an RGBA8 image");
 
     assert_eq!(mask.factor(), 3, "1030 texels fit 512 cells three to a cell");
     assert_eq!(mask.alpha.len(), 344, "344 cells by one");
@@ -52,17 +52,17 @@ fn a_large_image_is_cut_down_without_losing_a_solid_texel() {
 fn texels_the_cpu_cannot_read_have_no_mask() {
     let mut compressed = texture(4, &[255; 16]);
     compressed.format = ImageFormat::Bc7;
-    assert_eq!(UiCoverageMask::of(&compressed), None);
+    assert_eq!(UICoverageMask::of(&compressed), None);
 
     let mut short = texture(2, &[255; 4]);
     short.data.truncate(12);
-    assert_eq!(UiCoverageMask::of(&short), None, "data shorter than its extent");
+    assert_eq!(UICoverageMask::of(&short), None, "data shorter than its extent");
 }
 
 #[test]
 fn only_a_wanted_image_is_masked_and_one_nobody_wants_is_dropped() {
     let image = texture(1, &[255]);
-    let mut coverage = UiImageCoverage::default();
+    let mut coverage = UIImageCoverage::default();
 
     coverage.record("unwanted.png", &image);
     assert!(coverage.masks().get("unwanted.png").is_none(), "nothing asked for it");

@@ -161,7 +161,7 @@ pub(crate) enum NonSpriteDrawKind {
         item_index: usize,
     },
     #[cfg(feature = "ui-integration")]
-    WorldUi(usize),
+    WorldUI(usize),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

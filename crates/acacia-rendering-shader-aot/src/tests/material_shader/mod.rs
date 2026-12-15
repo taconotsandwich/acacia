@@ -241,7 +241,7 @@ fn ui_material_shader_compiles_with_ui_abi_and_group1_resources() {
     let source = format!(
         r#"#import "{}"
 
-struct UiMaterialParams {{
+struct UIMaterialParams {{
     tint: vec4<f32>,
     mix_amount: f32,
     _pad0: f32,
@@ -250,19 +250,19 @@ struct UiMaterialParams {{
 }};
 
 @group(1) @binding(0)
-var<uniform> material: UiMaterialParams;
+var<uniform> material: UIMaterialParams;
 @group(1) @binding(1)
 var pattern_texture: texture_2d<f32>;
 @group(1) @binding(2)
 var pattern_sampler: sampler;
 
 @vertex
-fn vs_ui(@builtin(vertex_index) vertex_index: u32) -> AcaciaUiVertexOutput {{
+fn vs_ui(@builtin(vertex_index) vertex_index: u32) -> AcaciaUIVertexOutput {{
     return acacia_ui_vertex(vertex_index);
 }}
 
 @fragment
-fn fs_ui(input: AcaciaUiVertexOutput) -> @location(0) vec4<f32> {{
+fn fs_ui(input: AcaciaUIVertexOutput) -> @location(0) vec4<f32> {{
     let texel = textureSample(pattern_texture, pattern_sampler, input.uv);
     let color = mix(material.tint, texel * material.tint, material.mix_amount);
     return acacia_ui_masked_output(input, color);
@@ -303,7 +303,7 @@ fn fs_ui(input: AcaciaUiVertexOutput) -> @location(0) vec4<f32> {{
     let compiled = compile(&descriptor, source.clone()).unwrap();
     assert_eq!(compiled.uniform_size, 32);
     assert_eq!(compiled.uniform_visibility, acacia_rhi::ShaderStages::FRAGMENT);
-    assert_eq!(compiled.passes[0].phase, MaterialPassPhase::Ui);
+    assert_eq!(compiled.passes[0].phase, MaterialPassPhase::UI);
     assert!(!compiled.passes[0].depth_write);
     assert_eq!(compiled.properties[2].texture.unwrap().binding, 1);
     assert_eq!(compiled.properties[2].texture.unwrap().sampler_binding, 2);
@@ -312,7 +312,7 @@ fn fs_ui(input: AcaciaUiVertexOutput) -> @location(0) vec4<f32> {{
     depth_write.passes[0].depth_write = Some(true);
     let error = compile(&depth_write, source.clone()).unwrap_err();
     assert!(
-        matches!(&error, MaterialShaderCompileError::UiPassDepthWriteUnsupported { .. }),
+        matches!(&error, MaterialShaderCompileError::UIPassDepthWriteUnsupported { .. }),
         "{error:?}"
     );
 
@@ -328,7 +328,7 @@ fn fs_ui(input: AcaciaUiVertexOutput) -> @location(0) vec4<f32> {{
     );
     let error = compile(&mixed, source.clone()).unwrap_err();
     assert!(
-        matches!(&error, MaterialShaderCompileError::MixedUiAnd3DPasses),
+        matches!(&error, MaterialShaderCompileError::MixedUIAnd3DPasses),
         "{error:?}"
     );
 

@@ -2,7 +2,7 @@ use super::*;
 use acacia_editor_ui::platform::{EditorPlatform, PlatformRequest};
 
 pub(super) fn is_open(app: &App, entity: acacia_core::Entity, popup: &str) -> bool {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document
         .view()
@@ -36,7 +36,7 @@ pub(super) fn quit_requested(app: &App) -> bool {
 
 pub(super) fn focused(app: &App, entity: acacia_core::Entity) -> Option<u32> {
     app.world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(entity)
         .unwrap()
         .focused_node
@@ -100,8 +100,8 @@ fn highlighted(app: &App, entity: acacia_core::Entity, group: &str) -> Option<St
     super::activity::rows(app, entity, group)
         .into_iter()
         .find(|row| {
-            row.field(acacia_ui_api::UiCollectionFieldId::from_name("class"))
-                .and_then(acacia_ui_mount::UiBindingValue::as_text)
+            row.field(acacia_ui_api::UICollectionFieldId::from_name("class"))
+                .and_then(acacia_ui_mount::UIBindingValue::as_text)
                 == Some("current")
         })
         .map(|row| format!("{:?}", row.key))
@@ -232,7 +232,7 @@ fn closing_a_menu_gives_focus_back_and_its_items_keep_working() {
     activity::show(&mut app, "log");
     let input = activity::source(&app, entity, "console-command");
     app.world
-        .resource_mut::<acacia_ui_script::UiPresentationCommands>()
+        .resource_mut::<acacia_ui_script::UIPresentationCommands>()
         .focus(input.element);
     run_until_idle(&mut app);
     assert_eq!(focused(&app, entity), Some(input.node));

@@ -17,6 +17,6 @@ fn a_held_shortcut_asks_for_its_command_once_per_repeat() {
         AWAY_FROM_EVERYTHING,
         &[presses("ControlLeft", 1), presses("KeyS", 3)],
     );
-    let save_command = (canvas, save, acacia_ui_api::UiActionId::from_name("--save"));
+    let save_command = (canvas, save, acacia_ui_api::UIActionId::from_name("--save"));
     assert_eq!(commands(&world), vec![save_command; 3]);
 }

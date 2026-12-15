@@ -10,7 +10,7 @@
 //! rather than one per reader.
 
 use acacia_curve::Ease;
-use acacia_ui_api::UiPropertyId;
+use acacia_ui_api::UIPropertyId;
 use serde::{Deserialize, Serialize};
 
 use crate::computed::ComputedStyle;
@@ -25,14 +25,14 @@ pub enum TransitionTarget {
     All,
     /// The longhands one authored name covers: itself when it names a longhand,
     /// every longhand it writes when it names a shorthand.
-    Longhands(Vec<UiPropertyId>),
+    Longhands(Vec<UIPropertyId>),
     /// A custom material property (`material-<name>`).
     MaterialProperty(String),
 }
 
 impl TransitionTarget {
     /// Whether this entry moves the longhand `id`.
-    pub fn matches(&self, id: UiPropertyId) -> bool {
+    pub fn matches(&self, id: UIPropertyId) -> bool {
         match self {
             Self::All => true,
             Self::Longhands(ids) => ids.contains(&id),
@@ -117,7 +117,7 @@ pub fn declares_movement(style: &ComputedStyle) -> bool {
 
 /// The transition that governs `property`, which is the last entry naming it:
 /// an element that lists a property twice is animated the way it said last.
-pub fn transition_for(style: &ComputedStyle, property: UiPropertyId) -> Option<Transition<'_>> {
+pub fn transition_for(style: &ComputedStyle, property: UIPropertyId) -> Option<Transition<'_>> {
     transitions(style)
         .filter(|transition| transition.target.matches(property))
         .last()

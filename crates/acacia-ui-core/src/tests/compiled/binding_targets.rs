@@ -1,7 +1,7 @@
 use super::*;
 use crate::compiled::{CompiledItemBinding, CompiledItemSource, CompiledItemTemplate};
 
-fn disclosure() -> CompiledUiDocumentParts {
+fn disclosure() -> CompiledUIDocumentParts {
     let (mut parts, named) = document_parts(&["details"]);
     let CompiledNodeKind::Element(element) = &mut parts.nodes[1].kind else {
         unreachable!()
@@ -11,7 +11,7 @@ fn disclosure() -> CompiledUiDocumentParts {
     parts.binding_slots[0].kind = CompiledBindingKind::Boolean;
     parts.bindings = vec![CompiledBinding {
         element: LABEL,
-        target: CompiledBindingTarget::Property(UiPropertyId::EXPANDED),
+        target: CompiledBindingTarget::Property(UIPropertyId::EXPANDED),
         slot: 0,
         inverted: false,
     }];
@@ -21,19 +21,19 @@ fn disclosure() -> CompiledUiDocumentParts {
 #[test]
 fn expansion_binding_requires_a_disclosure_and_boolean_slot() {
     let parts = disclosure();
-    let document = CompiledUiDocument::new(parts.clone()).unwrap();
-    CompiledUiDocument::from_bytes(&document.to_bytes()).unwrap();
+    let document = CompiledUIDocument::new(parts.clone()).unwrap();
+    CompiledUIDocument::from_bytes(&document.to_bytes()).unwrap();
     let mut wrong_kind = parts.clone();
     wrong_kind.binding_slots[0].kind = CompiledBindingKind::Number;
     assert!(matches!(
         error(wrong_kind),
-        CompiledUiDocumentError::InvalidBindingTarget { .. }
+        CompiledUIDocumentError::InvalidBindingTarget { .. }
     ));
     let mut wrong_element = parts;
     wrong_element.bindings[0].element = BODY;
     assert!(matches!(
         error(wrong_element),
-        CompiledUiDocumentError::InvalidBindingTarget { .. }
+        CompiledUIDocumentError::InvalidBindingTarget { .. }
     ));
 }
 
@@ -53,13 +53,13 @@ fn projected_expansion_rejects_a_key_as_a_boolean_source() {
     parts.item_bindings.push(CompiledItemBinding {
         template: 0,
         element: LABEL,
-        target: CompiledBindingTarget::Property(UiPropertyId::EXPANDED),
+        target: CompiledBindingTarget::Property(UIPropertyId::EXPANDED),
         source: CompiledItemSource::Key,
         inverted: false,
     });
     assert!(matches!(
         error(parts),
-        CompiledUiDocumentError::InvalidBindingTarget { .. }
+        CompiledUIDocumentError::InvalidBindingTarget { .. }
     ));
 }
 
@@ -71,30 +71,30 @@ fn a_surface_offers_what_its_tag_and_input_type_hold() {
     let surface = |tag, input_type| CompiledBindingSurface {
         tag,
         input_type,
-        selection_mode: acacia_ui_api::UiSelectionMode::None,
+        selection_mode: acacia_ui_api::UISelectionMode::None,
     };
-    assert_eq!(surface("path", None).kind_of(UiPropertyId::PATH_DATA), Some(Text));
-    assert_eq!(surface("svg", None).kind_of(UiPropertyId::PATH_DATA), None);
-    assert_eq!(surface("div", None).kind_of(UiPropertyId::PATH_DATA), None);
-    assert_eq!(surface("input", None).kind_of(UiPropertyId::VALUE), Some(Text));
-    assert_eq!(surface("input", Some("text")).kind_of(UiPropertyId::VALUE), Some(Text));
+    assert_eq!(surface("path", None).kind_of(UIPropertyId::PATH_DATA), Some(Text));
+    assert_eq!(surface("svg", None).kind_of(UIPropertyId::PATH_DATA), None);
+    assert_eq!(surface("div", None).kind_of(UIPropertyId::PATH_DATA), None);
+    assert_eq!(surface("input", None).kind_of(UIPropertyId::VALUE), Some(Text));
+    assert_eq!(surface("input", Some("text")).kind_of(UIPropertyId::VALUE), Some(Text));
     assert_eq!(
-        surface("input", Some("Range")).kind_of(UiPropertyId::VALUE),
+        surface("input", Some("Range")).kind_of(UIPropertyId::VALUE),
         Some(Number)
     );
-    assert_eq!(surface("input", Some("Checkbox")).kind_of(UiPropertyId::VALUE), None);
-    assert_eq!(surface("textarea", None).kind_of(UiPropertyId::VALUE), Some(Text));
-    assert_eq!(surface("input", Some("date")).kind_of(UiPropertyId::VALUE), Some(Text));
+    assert_eq!(surface("input", Some("Checkbox")).kind_of(UIPropertyId::VALUE), None);
+    assert_eq!(surface("textarea", None).kind_of(UIPropertyId::VALUE), Some(Text));
+    assert_eq!(surface("input", Some("date")).kind_of(UIPropertyId::VALUE), Some(Text));
     for input_type in ["number", "Range", "date", "month", "week", "time", "datetime-local"] {
         assert_eq!(
-            surface("input", Some(input_type)).kind_of(UiPropertyId::VALUE_AS_NUMBER),
+            surface("input", Some(input_type)).kind_of(UIPropertyId::VALUE_AS_NUMBER),
             Some(Number),
             "{input_type}"
         );
     }
     for (tag, input_type) in [("input", None), ("input", Some("color")), ("progress", None)] {
         assert_eq!(
-            surface(tag, input_type).kind_of(UiPropertyId::VALUE_AS_NUMBER),
+            surface(tag, input_type).kind_of(UIPropertyId::VALUE_AS_NUMBER),
             None,
             "{tag} {input_type:?}"
         );
@@ -106,16 +106,16 @@ fn a_binding_attribute_names_the_property_it_binds_and_nothing_else_does() {
     use crate::compiled::{binding_attribute, bound_property};
 
     for property in [
-        UiPropertyId::TEXT,
-        UiPropertyId::CHECKED,
-        UiPropertyId::EXPANDED,
-        UiPropertyId::VALUE_AS_NUMBER,
+        UIPropertyId::TEXT,
+        UIPropertyId::CHECKED,
+        UIPropertyId::EXPANDED,
+        UIPropertyId::VALUE_AS_NUMBER,
     ] {
         let attribute = binding_attribute(property).expect("the property is bindable");
         assert_eq!(bound_property(attribute), Some(property), "{attribute}");
     }
     assert_eq!(
-        binding_attribute(UiPropertyId::VALUE_AS_NUMBER),
+        binding_attribute(UIPropertyId::VALUE_AS_NUMBER),
         Some("acacia-bind-value-as-number")
     );
     assert_eq!(bound_property("data-score"), None);
@@ -137,8 +137,8 @@ fn custom_property_binding_validates_declaration_index_kind_and_uniqueness() {
         inverted: false,
     }];
 
-    let document = CompiledUiDocument::new(parts.clone()).unwrap();
-    let decoded = CompiledUiDocument::from_bytes(&document.to_bytes()).unwrap();
+    let document = CompiledUIDocument::new(parts.clone()).unwrap();
+    let decoded = CompiledUIDocument::from_bytes(&document.to_bytes()).unwrap();
     assert_eq!(decoded, document);
 
     // Out-of-bounds declaration index is refused.
@@ -146,7 +146,7 @@ fn custom_property_binding_validates_declaration_index_kind_and_uniqueness() {
     oob.bindings[0].target = CompiledBindingTarget::CustomProperty { declaration: 9 };
     assert!(matches!(
         error(oob),
-        CompiledUiDocumentError::InvalidBindingTarget { .. }
+        CompiledUIDocumentError::InvalidBindingTarget { .. }
     ));
 
     // Ordinary CSS longhand declaration is refused.
@@ -154,7 +154,7 @@ fn custom_property_binding_validates_declaration_index_kind_and_uniqueness() {
     non_custom.bindings[0].target = CompiledBindingTarget::CustomProperty { declaration: 0 };
     assert!(matches!(
         error(non_custom),
-        CompiledUiDocumentError::InvalidBindingTarget { .. }
+        CompiledUIDocumentError::InvalidBindingTarget { .. }
     ));
 
     // Non-Number slot kind is refused.
@@ -162,7 +162,7 @@ fn custom_property_binding_validates_declaration_index_kind_and_uniqueness() {
     wrong_kind.binding_slots[0].kind = CompiledBindingKind::Text;
     assert!(matches!(
         error(wrong_kind),
-        CompiledUiDocumentError::InvalidBindingTarget { .. }
+        CompiledUIDocumentError::InvalidBindingTarget { .. }
     ));
 
     // Inverted custom property binding is refused.
@@ -170,7 +170,7 @@ fn custom_property_binding_validates_declaration_index_kind_and_uniqueness() {
     inverted.bindings[0].inverted = true;
     assert!(matches!(
         error(inverted),
-        CompiledUiDocumentError::InvalidBindingTarget { .. }
+        CompiledUIDocumentError::InvalidBindingTarget { .. }
     ));
 
     // Duplicate custom property declarations in inline_style are refused.
@@ -181,7 +181,7 @@ fn custom_property_binding_validates_declaration_index_kind_and_uniqueness() {
     dup_decl.bindings[0].target = CompiledBindingTarget::CustomProperty { declaration: 0 };
     assert!(matches!(
         error(dup_decl),
-        CompiledUiDocumentError::InvalidBindingTarget { .. }
+        CompiledUIDocumentError::InvalidBindingTarget { .. }
     ));
 
     // Duplicate bindings targeting the same declaration are refused.
@@ -189,7 +189,7 @@ fn custom_property_binding_validates_declaration_index_kind_and_uniqueness() {
     dup_binding.bindings.push(dup_binding.bindings[0]);
     assert!(matches!(
         error(dup_binding),
-        CompiledUiDocumentError::InvalidBindingTarget { .. }
+        CompiledUIDocumentError::InvalidBindingTarget { .. }
     ));
 }
 
@@ -212,31 +212,31 @@ fn read_only_and_input_mode_require_text_input_surfaces() {
     let surface = |tag, input_type| CompiledBindingSurface {
         tag,
         input_type,
-        selection_mode: acacia_ui_api::UiSelectionMode::None,
+        selection_mode: acacia_ui_api::UISelectionMode::None,
     };
     assert_eq!(
-        surface("textarea", None).kind_of(UiPropertyId::READ_ONLY),
+        surface("textarea", None).kind_of(UIPropertyId::READ_ONLY),
         Some(Boolean)
     );
-    assert_eq!(surface("textarea", None).kind_of(UiPropertyId::INPUT_MODE), Some(Text));
-    assert_eq!(surface("input", None).kind_of(UiPropertyId::READ_ONLY), Some(Boolean));
+    assert_eq!(surface("textarea", None).kind_of(UIPropertyId::INPUT_MODE), Some(Text));
+    assert_eq!(surface("input", None).kind_of(UIPropertyId::READ_ONLY), Some(Boolean));
     assert_eq!(
-        surface("input", Some("email")).kind_of(UiPropertyId::INPUT_MODE),
+        surface("input", Some("email")).kind_of(UIPropertyId::INPUT_MODE),
         Some(Text)
     );
     assert_eq!(
-        surface("input", Some("checkbox")).kind_of(UiPropertyId::READ_ONLY),
+        surface("input", Some("checkbox")).kind_of(UIPropertyId::READ_ONLY),
         None
     );
-    assert_eq!(surface("input", Some("Range")).kind_of(UiPropertyId::INPUT_MODE), None);
-    assert_eq!(surface("div", None).kind_of(UiPropertyId::READ_ONLY), None);
-    assert_eq!(surface("div", None).kind_of(UiPropertyId::INPUT_MODE), None);
+    assert_eq!(surface("input", Some("Range")).kind_of(UIPropertyId::INPUT_MODE), None);
+    assert_eq!(surface("div", None).kind_of(UIPropertyId::READ_ONLY), None);
+    assert_eq!(surface("div", None).kind_of(UIPropertyId::INPUT_MODE), None);
 }
 
 #[test]
 fn projected_custom_properties_reject_only_duplicate_declarations_on_an_element() {
     use crate::compiled::CompiledCollectionField;
-    use acacia_ui_api::UiCollectionFieldId;
+    use acacia_ui_api::UICollectionFieldId;
 
     let (mut parts, named) = document_parts(&["rows", "value"]);
     let CompiledNodeKind::Element(root) = &mut parts.nodes[0].kind else {
@@ -252,7 +252,7 @@ fn projected_custom_properties_reject_only_duplicate_declarations_on_an_element(
         name: named[0],
         root: LABEL,
     });
-    let field_id = UiCollectionFieldId::from_name("value");
+    let field_id = UICollectionFieldId::from_name("value");
     parts.collection_fields.push(CompiledCollectionField {
         id: field_id,
         name: named[1],
@@ -275,13 +275,13 @@ fn projected_custom_properties_reject_only_duplicate_declarations_on_an_element(
         },
     ];
 
-    CompiledUiDocument::new(parts.clone()).expect("distinct custom properties in one item element are valid");
+    CompiledUIDocument::new(parts.clone()).expect("distinct custom properties in one item element are valid");
 
     let mut duplicate = parts;
     duplicate.item_bindings.push(duplicate.item_bindings[0]);
     assert!(matches!(
         error(duplicate),
-        CompiledUiDocumentError::InvalidBindingTarget { .. }
+        CompiledUIDocumentError::InvalidBindingTarget { .. }
     ));
 }
 
@@ -291,17 +291,17 @@ fn non_text_property_binding_does_not_require_a_text_slot_while_text_does() {
     enabled_on_body.binding_slots[0].kind = CompiledBindingKind::Boolean;
     enabled_on_body.bindings = vec![CompiledBinding {
         element: BODY,
-        target: CompiledBindingTarget::Property(UiPropertyId::ENABLED),
+        target: CompiledBindingTarget::Property(UIPropertyId::ENABLED),
         slot: 0,
         inverted: false,
     }];
-    CompiledUiDocument::new(enabled_on_body)
+    CompiledUIDocument::new(enabled_on_body)
         .expect("a non-text property binding does not require a text slot on its element");
 
     let mut text_on_body = bound_parts();
     text_on_body.bindings[0].element = BODY;
     assert!(matches!(
         error(text_on_body),
-        CompiledUiDocumentError::InvalidBindingTarget { .. }
+        CompiledUIDocumentError::InvalidBindingTarget { .. }
     ));
 }

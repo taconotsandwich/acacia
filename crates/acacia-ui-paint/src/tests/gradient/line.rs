@@ -2,11 +2,11 @@ use super::*;
 /// The geometry of a linear gradient at `degrees`, measured as CSS measures it.
 fn at_angle(degrees: f32) -> GradientGeometry {
     GradientGeometry::Linear {
-        angle: UiAngle::radians(degrees.to_radians()),
+        angle: UIAngle::radians(degrees.to_radians()),
     }
 }
 
-fn radial_at(shape: UiRadialGradientShape, center: [f32; 2]) -> GradientGeometry {
+fn radial_at(shape: UIRadialGradientShape, center: [f32; 2]) -> GradientGeometry {
     GradientGeometry::Radial { shape, center }
 }
 
@@ -58,11 +58,11 @@ fn a_diagonal_line_reaches_the_corner_it_points_at() {
 /// until it meets it, which is the same `sqrt(2)` in every box.
 #[test]
 fn a_radial_gradient_ends_at_the_farthest_corner() {
-    let circle = radial_at(UiRadialGradientShape::Circle, [0.5, 0.5]).line([80.0, 60.0]);
+    let circle = radial_at(UIRadialGradientShape::Circle, [0.5, 0.5]).line([80.0, 60.0]);
     assert_close(circle.origin, [40.0, 30.0], "centred");
     assert_close(circle.extent, [50.0, 50.0], "one radius to the corner");
 
-    let ellipse = radial_at(UiRadialGradientShape::Ellipse, [0.5, 0.5]).line([80.0, 60.0]);
+    let ellipse = radial_at(UIRadialGradientShape::Ellipse, [0.5, 0.5]).line([80.0, 60.0]);
     assert_close(ellipse.origin, [40.0, 30.0], "centred");
     assert_close(
         ellipse.extent,
@@ -70,7 +70,7 @@ fn a_radial_gradient_ends_at_the_farthest_corner() {
         "the farthest sides, scaled out to the corner",
     );
 
-    let offset = radial_at(UiRadialGradientShape::Circle, [0.0, 0.0]).line([80.0, 60.0]);
+    let offset = radial_at(UIRadialGradientShape::Circle, [0.0, 0.0]).line([80.0, 60.0]);
     assert_close(offset.origin, [0.0, 0.0], "at the top-left corner");
     assert_close(
         offset.extent,
@@ -85,7 +85,7 @@ fn a_radial_gradient_ends_at_the_farthest_corner() {
 /// position.
 #[test]
 fn a_radial_line_is_as_long_as_its_horizontal_radius() {
-    let geometry = radial_at(UiRadialGradientShape::Ellipse, [0.5, 0.5]);
+    let geometry = radial_at(UIRadialGradientShape::Ellipse, [0.5, 0.5]);
     let length = geometry.line_length([80.0, 60.0]);
     assert!(
         (length - 40.0 * std::f32::consts::SQRT_2).abs() < 1e-3,
@@ -98,7 +98,7 @@ fn a_radial_line_is_as_long_as_its_horizontal_radius() {
 #[test]
 fn a_conic_line_starts_at_its_angle_around_its_centre() {
     let geometry = |degrees: f32| GradientGeometry::Conic {
-        from: UiAngle::radians(degrees.to_radians()),
+        from: UIAngle::radians(degrees.to_radians()),
         center: [0.25, 0.75],
     };
     let up = geometry(0.0).line([80.0, 60.0]);
@@ -121,8 +121,8 @@ fn a_conic_line_starts_at_its_angle_around_its_centre() {
 fn a_box_with_no_room_has_a_line_of_no_length() {
     for geometry in [
         at_angle(45.0),
-        radial_at(UiRadialGradientShape::Circle, [0.5, 0.5]),
-        radial_at(UiRadialGradientShape::Ellipse, [0.5, 0.5]),
+        radial_at(UIRadialGradientShape::Circle, [0.5, 0.5]),
+        radial_at(UIRadialGradientShape::Ellipse, [0.5, 0.5]),
     ] {
         for size in [[0.0, 0.0], [-10.0, -10.0]] {
             let line = geometry.line(size);

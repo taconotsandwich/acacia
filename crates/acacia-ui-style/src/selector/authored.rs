@@ -12,7 +12,7 @@
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
-use acacia_ui_api::UiStateId;
+use acacia_ui_api::UIStateId;
 use cssparser::{Parser, ToCss};
 use selectors::parser::{self, NonTSPseudoClass};
 
@@ -62,7 +62,7 @@ pub enum PseudoClass {
     /// `:state(name)`, carrying the identifier the name was interned under
     /// rather than the name itself, so matching compares two numbers and the
     /// state a runtime surface set is the state the selector asks about.
-    State(#[serde(with = "super::state_name")] UiStateId),
+    State(#[serde(with = "super::state_name")] UIStateId),
     /// `:dir()`, holding the identifier written, ASCII lowercased: an element
     /// whose directionality (HTML "the directionality") is the one named.
     /// Selectors 4 §7.1 keeps an identifier other than `ltr` or `rtl` valid,

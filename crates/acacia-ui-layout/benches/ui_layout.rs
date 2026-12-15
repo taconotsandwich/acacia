@@ -11,7 +11,7 @@ use std::hint::black_box;
 
 use acacia_benchmark_support::criterion_parameterized_cases;
 use acacia_ui_layout::{
-    InlineContext, InlineLayoutDelegate, InlineOutput, LayoutTree, TableSpans, UiNodeData, computed_to_taffy, table_box,
+    InlineContext, InlineLayoutDelegate, InlineOutput, LayoutTree, TableSpans, UINodeData, computed_to_taffy, table_box,
 };
 use acacia_ui_style::{
     BorderCollapse, BorderStyle, ComputedStyle, Display, LengthPercentage, LengthPercentageAuto, Sides, TableLayout,
@@ -150,7 +150,7 @@ impl InlineLayoutDelegate for Paragraphs {
         known: Size<Option<f32>>,
         available: Size<AvailableSpace>,
         _: NodeId,
-        data: Option<&mut UiNodeData>,
+        data: Option<&mut UINodeData>,
         _: &taffy::Style,
     ) -> Size<f32> {
         measure_text(data.map_or(0, |data| data.dom_index), known, available)

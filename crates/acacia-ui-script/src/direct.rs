@@ -1,26 +1,26 @@
 use super::{
     apply::apply_commands,
-    arena::{UiMessageArena, arena_slice},
+    arena::{UIMessageArena, arena_slice},
 };
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_events::EngineEventQueue;
 use acacia_ui_api::{
-    AbiDecodeError, AbiType, UiCommandResult, UiCommandResultValue, UiCommandResultValueData, UiDirectResult,
-    UiElementId, UiListenerHostKind, UiListenerId, UiMessage, UiMessageRootKind, UiMessageWriter, UiPropertyValue,
-    UiPropertyValueData, UiRange, UiSliceRef,
+    AbiDecodeError, AbiType, UICommandResult, UICommandResultValue, UICommandResultValueData, UIDirectResult,
+    UIElementId, UIListenerHostKind, UIListenerId, UIMessage, UIMessageRootKind, UIMessageWriter, UIPropertyValue,
+    UIPropertyValueData, UIRange, UISliceRef,
 };
 use acacia_ui_mount::{
-    UiDocumentStore,
-    action_events::{UiActionSink, rewrite_key, rewrite_keys, rewrite_str, rewrite_value},
+    UIDocumentStore,
+    action_events::{UIActionSink, rewrite_key, rewrite_keys, rewrite_str, rewrite_value},
     presentation::element_owner,
     systems::mount::routing_order,
 };
 
 /// Whether `element` is a live element mounted on `canvas`.
-pub fn canvas_owns_element(world: &World, canvas: Entity, element: UiElementId) -> bool {
+pub fn canvas_owns_element(world: &World, canvas: Entity, element: UIElementId) -> bool {
     world
-        .get_resource::<UiDocumentStore>()
+        .get_resource::<UIDocumentStore>()
         .is_some_and(|store| store.contains(canvas) && element_owner(&store, element) == Ok(canvas))
 }
 
@@ -28,12 +28,12 @@ pub fn canvas_owns_element(world: &World, canvas: Entity, element: UiElementId) 
 pub fn canvas_owns_listener(
     world: &World,
     canvas: Entity,
-    element: UiElementId,
-    host: UiListenerHostKind,
-    listener: UiListenerId,
+    element: UIElementId,
+    host: UIListenerHostKind,
+    listener: UIListenerId,
 ) -> bool {
     world
-        .get_resource::<UiDocumentStore>()
+        .get_resource::<UIDocumentStore>()
         .is_some_and(|store| store.owns_listener(canvas, element, host, listener))
 }
 
@@ -75,16 +75,16 @@ pub fn apply_presentation_messages(world: &World, messages: &[Vec<u8>]) {
 
 /// Apply one batch to `world`, answering one result per command and the arena
 /// those results name.
-fn execute(world: &World, input: &[u8]) -> Result<(Vec<UiCommandResult>, UiMessageArena), AbiDecodeError> {
-    let message = UiMessage::parse(input)?;
+fn execute(world: &World, input: &[u8]) -> Result<(Vec<UICommandResult>, UIMessageArena), AbiDecodeError> {
+    let message = UIMessage::parse(input)?;
     let commands = message.presentation_commands()?;
-    let mut arena = UiMessageArena::new();
+    let mut arena = UIMessageArena::new();
     let order = routing_order(world);
     let resources = world.resources();
-    let mut store = resources.borrow_mut::<UiDocumentStore>();
-    let mut empty = UiDocumentStore::default();
+    let mut store = resources.borrow_mut::<UIDocumentStore>();
+    let mut empty = UIDocumentStore::default();
     let mut queue = resources.borrow_mut::<EngineEventQueue>();
-    let mut actions = queue.as_deref_mut().map(UiActionSink::new);
+    let mut actions = queue.as_deref_mut().map(UIActionSink::new);
     let results = apply_commands(
         world,
         store.as_deref_mut().unwrap_or(&mut empty),
@@ -99,46 +99,46 @@ fn execute(world: &World, input: &[u8]) -> Result<(Vec<UiCommandResult>, UiMessa
 
 /// The `DirectResult` message answering `results`, owning every byte they name.
 pub(super) fn direct_result(
-    mut results: Vec<UiCommandResult>,
-    arena: &UiMessageArena,
+    mut results: Vec<UICommandResult>,
+    arena: &UIMessageArena,
 ) -> Result<Vec<u8>, AbiDecodeError> {
-    let mut writer = UiMessageWriter::new(UiMessageRootKind::DirectResult);
+    let mut writer = UIMessageWriter::new(UIMessageRootKind::DirectResult);
     for result in &mut results {
         let value = match result.value.data()? {
-            UiCommandResultValueData::Value(value) => {
-                UiCommandResultValueData::Value(rewrite_value(value, arena.bytes(), &mut writer)?)
+            UICommandResultValueData::Value(value) => {
+                UICommandResultValueData::Value(rewrite_value(value, arena.bytes(), &mut writer)?)
             }
-            UiCommandResultValueData::Binding(mut binding) => {
+            UICommandResultValueData::Binding(mut binding) => {
                 binding.value = rewrite_value(binding.value, arena.bytes(), &mut writer)?;
-                UiCommandResultValueData::Binding(binding)
+                UICommandResultValueData::Binding(binding)
             }
-            UiCommandResultValueData::Property(value) => {
-                UiCommandResultValueData::Property(rewrite_property(value, arena.bytes(), &mut writer)?)
+            UICommandResultValueData::Property(value) => {
+                UICommandResultValueData::Property(rewrite_property(value, arena.bytes(), &mut writer)?)
             }
-            UiCommandResultValueData::Elements(list) => {
-                UiCommandResultValueData::Elements(rewrite_list(list, arena.bytes(), &mut writer)?)
+            UICommandResultValueData::Elements(list) => {
+                UICommandResultValueData::Elements(rewrite_list(list, arena.bytes(), &mut writer)?)
             }
             value => value,
         };
-        result.value = UiCommandResultValue::new(value);
+        result.value = UICommandResultValue::new(value);
     }
     let results = writer.push_list(&results)?;
-    writer.finish(&UiDirectResult { results })
+    writer.finish(&UIDirectResult { results })
 }
 
 /// `value` with everything it names moved out of `arena` and into the message
 /// `writer` is building, so the answer owns what it points at.
 fn rewrite_property(
-    value: UiPropertyValue,
+    value: UIPropertyValue,
     arena: &[u8],
-    writer: &mut UiMessageWriter,
-) -> Result<UiPropertyValue, AbiDecodeError> {
-    use UiPropertyValueData as P;
+    writer: &mut UIMessageWriter,
+) -> Result<UIPropertyValue, AbiDecodeError> {
+    use UIPropertyValueData as P;
     let data = match value.data()? {
         P::String(text) => P::String(rewrite_str(text, arena, writer)?),
         P::CollectionKey(key) => P::CollectionKey(rewrite_key(key, arena, writer)?),
         P::CollectionKeyList(keys) => P::CollectionKeyList(rewrite_keys(keys, arena, writer)?),
-        P::Range(range) => P::Range(UiRange {
+        P::Range(range) => P::Range(UIRange {
             class: rewrite_str(range.class, arena, writer)?,
             ..range
         }),
@@ -151,20 +151,20 @@ fn rewrite_property(
         }
         _ => return Ok(value),
     };
-    Ok(UiPropertyValue::new(data))
+    Ok(UIPropertyValue::new(data))
 }
 
 /// A list of records that name nothing themselves, moved as it stands.
 fn rewrite_list<T: AbiType>(
-    list: UiSliceRef<T>,
+    list: UISliceRef<T>,
     arena: &[u8],
-    writer: &mut UiMessageWriter,
-) -> Result<UiSliceRef<T>, AbiDecodeError> {
+    writer: &mut UIMessageWriter,
+) -> Result<UISliceRef<T>, AbiDecodeError> {
     writer.push_list(&records(list, arena)?)
 }
 
 /// The records `list` names in `arena`.
-fn records<T: AbiType>(list: UiSliceRef<T>, arena: &[u8]) -> Result<Vec<T>, AbiDecodeError> {
+fn records<T: AbiType>(list: UISliceRef<T>, arena: &[u8]) -> Result<Vec<T>, AbiDecodeError> {
     arena_slice(arena, list).ok_or(AbiDecodeError::ArenaOutOfBounds {
         what: "property value list",
         offset: list.offset(),

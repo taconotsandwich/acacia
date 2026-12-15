@@ -34,7 +34,7 @@ use acacia_editor_host::{
     project_init::empty_editor,
     session_thread::{SessionHandle, SessionThread},
 };
-use acacia_ui_mount::{UiCanvas, UiDocumentStore};
+use acacia_ui_mount::{UICanvas, UIDocumentStore};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState, Windows};
 
 #[path = "../../../../src/tests/editor_driver.rs"]
@@ -75,7 +75,7 @@ fn window_focus(app: &mut App, focused: bool) {
         });
 }
 
-fn position_source(app: &App, thread: &SessionThread, entity: acacia_core::Entity) -> acacia_ui_mount::UiActionSource {
+fn position_source(app: &App, thread: &SessionThread, entity: acacia_core::Entity) -> acacia_ui_mount::UIActionSource {
     let snapshot = thread.handle().read();
     let structure =
         acacia_editor::presentation::asset_structure::AssetStructurePanel::from_snapshot(&snapshot.snapshot);
@@ -85,55 +85,55 @@ fn position_source(app: &App, thread: &SessionThread, entity: acacia_core::Entit
         .iter()
         .find(|row| row.field_key == "position")
         .unwrap_or_else(|| panic!("position field missing: {:?}", panel.rows));
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let view = document.element_handle("inspector-fields").unwrap();
     let field = document
         .collection_item_handle(
             view,
-            &acacia_ui_mount::UiSelectionKey::Text(row.key.clone()),
+            &acacia_ui_mount::UISelectionKey::Text(row.key.clone()),
             "field-channel-0",
         )
         .unwrap();
-    acacia_ui_mount::UiActionSource::new(document, document.resolve(field).unwrap())
+    acacia_ui_mount::UIActionSource::new(document, document.resolve(field).unwrap())
 }
 
-fn type_field(app: &mut App, entity: acacia_core::Entity, source: &acacia_ui_mount::UiActionSource, value: &str) {
-    let store = app.world.resource_mut::<UiDocumentStore>();
+fn type_field(app: &mut App, entity: acacia_core::Entity, source: &acacia_ui_mount::UIActionSource, value: &str) {
+    let store = app.world.resource_mut::<UIDocumentStore>();
     acacia_ui_mount::set_presentation_text(store.get_mut(entity).unwrap(), source.element, value).unwrap();
     let queue = app.world.resource_mut::<acacia_events::EngineEventQueue>();
     queue.begin_frame();
-    let mut stream = acacia_ui_mount::UiActionSink::new(queue);
+    let mut stream = acacia_ui_mount::UIActionSink::new(queue);
     let value = stream.push_text(value).unwrap();
     assert!(stream.push(
         entity,
         source.clone(),
         0,
-        acacia_ui_api::UiEventKey::input(acacia_ui_api::UiPropertyId::TEXT),
-        acacia_ui_api::UiActionModifiers::EMPTY,
-        acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Value(acacia_ui_api::UiValue::text(
+        acacia_ui_api::UIEventKey::input(acacia_ui_api::UIPropertyId::TEXT),
+        acacia_ui_api::UIActionModifiers::EMPTY,
+        acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Value(acacia_ui_api::UIValue::text(
             value
         )))
     ));
     run_until_idle(app);
 }
 
-fn submit_field(app: &mut App, entity: acacia_core::Entity, source: acacia_ui_mount::UiActionSource) {
+fn submit_field(app: &mut App, entity: acacia_core::Entity, source: acacia_ui_mount::UIActionSource) {
     finish_field(
         app,
         entity,
         source,
-        acacia_ui_api::UiEventId::Submit.at(acacia_ui_api::UiEventPhase::End),
+        acacia_ui_api::UIEventId::Submit.at(acacia_ui_api::UIEventPhase::End),
     );
 }
 
 fn finish_field(
     app: &mut App,
     entity: acacia_core::Entity,
-    source: acacia_ui_mount::UiActionSource,
-    key: acacia_ui_api::UiEventKey,
+    source: acacia_ui_mount::UIActionSource,
+    key: acacia_ui_api::UIEventKey,
 ) {
-    use acacia_ui_mount::UiActionQueueExt;
+    use acacia_ui_mount::UIActionQueueExt;
     let stream = app.world.resource_mut::<acacia_events::EngineEventQueue>();
     stream.begin_frame();
     assert!(stream.push_ui_action(
@@ -141,11 +141,11 @@ fn finish_field(
         source,
         0,
         key,
-        acacia_ui_api::UiActionModifiers::EMPTY,
-        acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Command(
-            acacia_ui_api::UiActionCommand {
-                action: acacia_ui_api::UiActionId::from_name("submit"),
-                argument: acacia_ui_api::UiOptionValue::none()
+        acacia_ui_api::UIActionModifiers::EMPTY,
+        acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Command(
+            acacia_ui_api::UIActionCommand {
+                action: acacia_ui_api::UIActionId::from_name("submit"),
+                argument: acacia_ui_api::UIOptionValue::none()
             }
         ))
     ));

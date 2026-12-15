@@ -4,24 +4,24 @@
 // of which slots -- is pinned next to the planner.
 
 use super::*;
-use acacia_ui_api::UiBlendMode;
+use acacia_ui_api::UIBlendMode;
 
 /// Every walk over the tree counts on a layer's id sitting above its parent's,
 /// because that is what makes counting down an order in which a child is
 /// always reached before whatever composites it.
 #[test]
 fn a_layer_is_numbered_above_the_one_that_composites_it() {
-    let mut tree = UiLayerTree::new();
-    let outer = tree.open(UiLayerId::ROOT, 0, 0.0);
+    let mut tree = UILayerTree::new();
+    let outer = tree.open(UILayerId::ROOT, 0, 0.0);
     let inner = tree.open(outer, 1, 0.0);
-    let sibling = tree.open(UiLayerId::ROOT, 4, 0.0);
+    let sibling = tree.open(UILayerId::ROOT, 4, 0.0);
 
     assert!(outer < inner, "a child is numbered after its parent");
     assert_eq!(tree.parent(inner), Some(outer));
-    assert_eq!(tree.parent(outer), Some(UiLayerId::ROOT));
-    assert_eq!(tree.parent(UiLayerId::ROOT), None, "the root has no parent");
+    assert_eq!(tree.parent(outer), Some(UILayerId::ROOT));
+    assert_eq!(tree.parent(UILayerId::ROOT), None, "the root has no parent");
     assert_eq!(tree.depth(inner), 2);
-    assert_eq!(tree.depth(UiLayerId::ROOT), 0);
+    assert_eq!(tree.depth(UILayerId::ROOT), 0);
 
     assert_eq!(
         tree.resolve_order().collect::<Vec<_>>(),
@@ -29,16 +29,16 @@ fn a_layer_is_numbered_above_the_one_that_composites_it() {
         "every layer is resolved before the one that composites it, and the \
          root -- which has no surface -- is not resolved at all"
     );
-    assert_eq!(tree.children(UiLayerId::ROOT).collect::<Vec<_>>(), vec![outer, sibling]);
+    assert_eq!(tree.children(UILayerId::ROOT).collect::<Vec<_>>(), vec![outer, sibling]);
 }
 
 #[test]
 fn a_frame_that_isolated_nothing_holds_the_root_alone() {
-    let mut tree = UiLayerTree::new();
+    let mut tree = UILayerTree::new();
     assert!(tree.is_empty());
     assert_eq!(tree.len(), 1);
 
-    tree.open(UiLayerId::ROOT, 0, 0.0);
+    tree.open(UILayerId::ROOT, 0, 0.0);
     assert!(!tree.is_empty());
 
     tree.clear();
@@ -50,8 +50,8 @@ fn a_frame_that_isolated_nothing_holds_the_root_alone() {
 /// grows it with every box, and the union of them is the extent.
 #[test]
 fn bounds_hold_every_box_the_subtree_drew() {
-    let mut tree = UiLayerTree::new();
-    let layer = tree.open(UiLayerId::ROOT, 0, 0.0);
+    let mut tree = UILayerTree::new();
+    let layer = tree.open(UILayerId::ROOT, 0, 0.0);
 
     assert_eq!(
         tree.content(layer),
@@ -76,9 +76,9 @@ fn bounds_hold_every_box_the_subtree_drew() {
 /// sized from that. Nothing about an effect sizes a surface itself.
 #[test]
 fn a_surface_covers_what_the_effect_composing_it_reaches_for() {
-    let mut tree = UiLayerTree::new();
-    let plain = tree.open(UiLayerId::ROOT, 0, 0.0);
-    let blurred = tree.open(UiLayerId::ROOT, 0, 4.5);
+    let mut tree = UILayerTree::new();
+    let plain = tree.open(UILayerId::ROOT, 0, 0.0);
+    let blurred = tree.open(UILayerId::ROOT, 0, 4.5);
     tree.grow(plain, [10.0, 10.0, 30.0, 20.0]);
     tree.grow(blurred, [10.0, 10.0, 30.0, 20.0]);
 
@@ -98,26 +98,26 @@ fn a_surface_covers_what_the_effect_composing_it_reaches_for() {
 /// everything.
 #[test]
 fn a_canvas_composites_a_layer_where_its_batches_sat() {
-    let mut tree = UiLayerTree::new();
-    let layer = tree.open(UiLayerId::ROOT, 2, 0.0);
+    let mut tree = UILayerTree::new();
+    let layer = tree.open(UILayerId::ROOT, 2, 0.0);
     tree.close(layer, 5);
 
     assert_eq!(tree.batches(layer), 2..5);
     assert_eq!(
         tree.canvas_steps(0..7),
         vec![
-            UiLayerStep::Batches(0..2),
-            UiLayerStep::Composite(layer),
-            UiLayerStep::Batches(5..7),
+            UILayerStep::Batches(0..2),
+            UILayerStep::Composite(layer),
+            UILayerStep::Batches(5..7),
         ]
     );
     assert_eq!(
         tree.canvas_steps(7..9),
-        vec![UiLayerStep::Batches(7..9)],
+        vec![UILayerStep::Batches(7..9)],
         "another canvas draws its own batches and composites nothing of this one"
     );
     assert_eq!(
-        tree.steps(UiLayerId::ROOT),
+        tree.steps(UILayerId::ROOT),
         Vec::new(),
         "the root holds no span of its own -- a canvas names what it draws"
     );
@@ -125,8 +125,8 @@ fn a_canvas_composites_a_layer_where_its_batches_sat() {
 
 #[test]
 fn a_nested_layer_splits_the_batches_of_the_one_that_composites_it() {
-    let mut tree = UiLayerTree::new();
-    let outer = tree.open(UiLayerId::ROOT, 1, 0.0);
+    let mut tree = UILayerTree::new();
+    let outer = tree.open(UILayerId::ROOT, 1, 0.0);
     let inner = tree.open(outer, 3, 0.0);
     tree.close(inner, 5);
     tree.close(outer, 8);
@@ -134,17 +134,17 @@ fn a_nested_layer_splits_the_batches_of_the_one_that_composites_it() {
     assert_eq!(
         tree.steps(outer),
         vec![
-            UiLayerStep::Batches(1..3),
-            UiLayerStep::Composite(inner),
-            UiLayerStep::Batches(5..8),
+            UILayerStep::Batches(1..3),
+            UILayerStep::Composite(inner),
+            UILayerStep::Batches(5..8),
         ]
     );
     assert_eq!(
         tree.canvas_steps(0..9),
         vec![
-            UiLayerStep::Batches(0..1),
-            UiLayerStep::Composite(outer),
-            UiLayerStep::Batches(8..9),
+            UILayerStep::Batches(0..1),
+            UILayerStep::Composite(outer),
+            UILayerStep::Batches(8..9),
         ],
         "the canvas composites the outer layer whole; what is nested inside it \
          is the outer layer's business"
@@ -153,22 +153,22 @@ fn a_nested_layer_splits_the_batches_of_the_one_that_composites_it() {
 
 #[test]
 fn a_layer_that_drew_no_batches_is_composited_by_nobody() {
-    let mut tree = UiLayerTree::new();
-    let empty = tree.open(UiLayerId::ROOT, 3, 0.0);
+    let mut tree = UILayerTree::new();
+    let empty = tree.open(UILayerId::ROOT, 3, 0.0);
     tree.close(empty, 3);
 
     assert_eq!(tree.batches(empty), 3..3);
     assert_eq!(
         tree.canvas_steps(0..6),
-        vec![UiLayerStep::Batches(0..6)],
+        vec![UILayerStep::Batches(0..6)],
         "an empty span would otherwise split the canvas's own batches in two \
          around nothing"
     );
 }
 
-fn cutout(mode: UiMaskMode) -> UiEffect {
-    UiEffect::Mask {
-        source: crate::layer::UiMaskSource::Image(crate::instance::UiImageSource::Asset("cutout".to_string())),
+fn cutout(mode: UIMaskMode) -> UIEffect {
+    UIEffect::Mask {
+        source: crate::layer::UIMaskSource::Image(crate::instance::UIImageSource::Asset("cutout".to_string())),
         mode,
     }
 }
@@ -178,13 +178,13 @@ fn cutout(mode: UiMaskMode) -> UiEffect {
 /// batches inside it carry.
 #[test]
 fn a_layer_says_what_composites_it() {
-    let mut tree = UiLayerTree::new();
-    let masked = tree.open(UiLayerId::ROOT, 0, 0.0);
-    let chain = vec![cutout(UiMaskMode::Luminance)];
+    let mut tree = UILayerTree::new();
+    let masked = tree.open(UILayerId::ROOT, 0, 0.0);
+    let chain = vec![cutout(UIMaskMode::Luminance)];
     tree.set_chain(masked, chain.clone());
 
     assert_eq!(tree.chain(masked), chain);
-    assert_eq!(tree.chain(UiLayerId::ROOT), []);
+    assert_eq!(tree.chain(UILayerId::ROOT), []);
 }
 
 /// Nothing composites the root, and a layer opened for a reason that needs no
@@ -192,12 +192,12 @@ fn a_layer_says_what_composites_it() {
 /// everything that walks the chains walks only the layers that have one.
 #[test]
 fn only_the_layers_something_composites_are_listed() {
-    let mut tree = UiLayerTree::new();
-    let plain = tree.open(UiLayerId::ROOT, 0, 0.0);
-    let masked = tree.open(UiLayerId::ROOT, 2, 0.0);
-    tree.set_chain(masked, vec![cutout(UiMaskMode::Alpha)]);
+    let mut tree = UILayerTree::new();
+    let plain = tree.open(UILayerId::ROOT, 0, 0.0);
+    let masked = tree.open(UILayerId::ROOT, 2, 0.0);
+    tree.set_chain(masked, vec![cutout(UIMaskMode::Alpha)]);
 
-    let listed: Vec<UiLayerId> = tree.chains().map(|(layer, _)| layer).collect();
+    let listed: Vec<UILayerId> = tree.chains().map(|(layer, _)| layer).collect();
     assert_eq!(listed, vec![masked]);
     assert_eq!(tree.chain(plain), []);
 }
@@ -208,27 +208,27 @@ fn only_the_layers_something_composites_are_listed() {
 #[test]
 fn a_masks_image_is_named_the_way_every_image_is() {
     assert_eq!(
-        cutout(UiMaskMode::Alpha).image_source().and_then(|s| s.asset_key()),
+        cutout(UIMaskMode::Alpha).image_source().and_then(|s| s.asset_key()),
         Some("cutout")
     );
-    assert_eq!(UiEffect::Backdrop.image_source(), None);
+    assert_eq!(UIEffect::Backdrop.image_source(), None);
 }
 
 /// A chain carries its steps in order, and a filter step samples no image:
 /// what it reads is the layer's own surface, which the tree already names.
 #[test]
 fn a_chain_carries_its_steps_in_order_and_filters_ask_for_no_image() {
-    let mut tree = UiLayerTree::new();
-    let filtered = tree.open(UiLayerId::ROOT, 0, 12.0);
+    let mut tree = UILayerTree::new();
+    let filtered = tree.open(UILayerId::ROOT, 0, 12.0);
     let chain = vec![
-        UiEffect::Blur(4.0),
-        UiEffect::ColorMatrix(UiColorMatrix::saturate(1.5)),
-        cutout(UiMaskMode::Alpha),
+        UIEffect::Blur(4.0),
+        UIEffect::ColorMatrix(UIColorMatrix::saturate(1.5)),
+        cutout(UIMaskMode::Alpha),
     ];
     tree.set_chain(filtered, chain.clone());
 
     assert_eq!(tree.chain(filtered), chain);
-    let sources: Vec<_> = tree.chain(filtered).iter().filter_map(UiEffect::image_source).collect();
+    let sources: Vec<_> = tree.chain(filtered).iter().filter_map(UIEffect::image_source).collect();
     assert_eq!(
         sources.len(),
         1,
@@ -246,8 +246,8 @@ fn a_chain_carries_its_steps_in_order_and_filters_ask_for_no_image() {
 /// surface from the boxes alone would cut the halo the inner one spread.
 #[test]
 fn a_closed_layer_hands_its_parent_what_it_spread() {
-    let mut tree = UiLayerTree::new();
-    let outer = tree.open(UiLayerId::ROOT, 0, 0.0);
+    let mut tree = UILayerTree::new();
+    let outer = tree.open(UILayerId::ROOT, 0, 0.0);
     let inner = tree.open(outer, 0, 12.0);
     tree.grow(inner, [40.0, 20.0, 100.0, 60.0]);
     tree.close(inner, 2);
@@ -265,28 +265,28 @@ fn a_closed_layer_hands_its_parent_what_it_spread() {
 /// will take is held for it before anything carries it.
 #[test]
 fn effect_ids_are_fixed() {
-    assert_eq!(UiEffectId::BLUR.value(), 0);
-    assert_eq!(UiEffectId::COLOR_MATRIX.value(), 1);
-    assert_eq!(UiEffectId::MASK.value(), 2);
-    assert_eq!(UiEffectId::BACKDROP.value(), 3);
-    assert_eq!(UiEffectId::SHADER.value(), 4);
-    assert_eq!(UiEffectId::DROP_SHADOW.value(), 5);
-    assert_eq!(UiEffectId::BLEND.value(), 6);
+    assert_eq!(UIEffectId::BLUR.value(), 0);
+    assert_eq!(UIEffectId::COLOR_MATRIX.value(), 1);
+    assert_eq!(UIEffectId::MASK.value(), 2);
+    assert_eq!(UIEffectId::BACKDROP.value(), 3);
+    assert_eq!(UIEffectId::SHADER.value(), 4);
+    assert_eq!(UIEffectId::DROP_SHADOW.value(), 5);
+    assert_eq!(UIEffectId::BLEND.value(), 6);
 
-    assert_eq!(UiEffect::Blur(1.0).id(), UiEffectId::BLUR);
+    assert_eq!(UIEffect::Blur(1.0).id(), UIEffectId::BLUR);
     assert_eq!(
-        UiEffect::ColorMatrix(UiColorMatrix::IDENTITY).id(),
-        UiEffectId::COLOR_MATRIX
+        UIEffect::ColorMatrix(UIColorMatrix::IDENTITY).id(),
+        UIEffectId::COLOR_MATRIX
     );
-    assert_eq!(cutout(UiMaskMode::Alpha).id(), UiEffectId::MASK);
-    assert_eq!(UiEffect::Backdrop.id(), UiEffectId::BACKDROP);
-    let shadow = UiEffect::DropShadow {
+    assert_eq!(cutout(UIMaskMode::Alpha).id(), UIEffectId::MASK);
+    assert_eq!(UIEffect::Backdrop.id(), UIEffectId::BACKDROP);
+    let shadow = UIEffect::DropShadow {
         offset: [1.0, 1.0],
         deviation: 1.0,
         color: [0.0, 0.0, 0.0, 1.0],
     };
-    assert_eq!(shadow.id(), UiEffectId::DROP_SHADOW);
-    assert_eq!(UiEffect::Blend(UiBlendMode::Multiply).id(), UiEffectId::BLEND);
+    assert_eq!(shadow.id(), UIEffectId::DROP_SHADOW);
+    assert_eq!(UIEffect::Blend(UIBlendMode::Multiply).id(), UIEffectId::BLEND);
 }
 
 #[test]

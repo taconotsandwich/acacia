@@ -45,7 +45,7 @@ fn viewport_import_catalog_loads_refreshes_and_removes_sprites_and_ui_without_a_
     publish::<acacia_render2d::Sprite>(project.path(), sprite_id, &sprite_bytes(atlas_id, 1.0));
     let original =
         acacia_editor_test_support::ui_documents::compiled_bytes("<html><body><div>first</div></body></html>");
-    publish::<acacia_ui_core::CompiledUiDocument>(project.path(), document_id, &original);
+    publish::<acacia_ui_core::CompiledUIDocument>(project.path(), document_id, &original);
 
     let mut sprite = node_2d(Uuid::new_v4(), [0.0; 2]);
     sprite.components.insert(
@@ -58,7 +58,7 @@ fn viewport_import_catalog_loads_refreshes_and_removes_sprites_and_ui_without_a_
     let mut canvas = node_2d(Uuid::new_v4(), [0.0; 2]);
     let canvas_id = canvas.id;
     canvas.components.insert(
-        "UiCanvas".into(),
+        "UICanvas".into(),
         toml::from_str(&format!(
             r#"
 Document = "{document_id}"
@@ -96,7 +96,7 @@ FaceCamera = false
     let document = renderer
         .app
         .world
-        .get_component::<acacia_ui_mount::UiCanvas>(entity)
+        .get_component::<acacia_ui_mount::UICanvas>(entity)
         .unwrap()
         .document
         .clone();
@@ -106,7 +106,7 @@ FaceCamera = false
         renderer
             .app
             .world
-            .resource::<acacia_ui_mount::UiDocumentStore>()
+            .resource::<acacia_ui_mount::UIDocumentStore>()
             .get(entity)
             .is_some()
     );
@@ -114,14 +114,14 @@ FaceCamera = false
         renderer
             .app
             .world
-            .resource::<acacia_ui_mount::UiDocumentAssets>()
+            .resource::<acacia_ui_mount::UIDocumentAssets>()
             .get(document_id)
             .is_none()
     );
 
     let revised =
         acacia_editor_test_support::ui_documents::compiled_bytes("<html><body><div>second</div></body></html>");
-    publish::<acacia_ui_core::CompiledUiDocument>(project.path(), document_id, &revised);
+    publish::<acacia_ui_core::CompiledUIDocument>(project.path(), document_id, &revised);
     publish::<acacia_render2d::Sprite>(project.path(), sprite_id, &sprite_bytes(atlas_id, 2.0));
     renderer
         .refresh_imported_assets(&[sprite_id, document_id], &[])
@@ -163,12 +163,12 @@ FaceCamera = false
         renderer
             .app
             .world
-            .resource::<acacia_ui_mount::UiDocumentStore>()
+            .resource::<acacia_ui_mount::UIDocumentStore>()
             .get(entity)
             .is_none()
     );
 
-    publish::<acacia_ui_core::CompiledUiDocument>(project.path(), document_id, &original);
+    publish::<acacia_ui_core::CompiledUIDocument>(project.path(), document_id, &original);
     publish::<acacia_render2d::Sprite>(project.path(), sprite_id, &sprite_bytes(atlas_id, 1.0));
     renderer
         .refresh_imported_assets(&[sprite_id, document_id], &[])

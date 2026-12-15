@@ -22,7 +22,7 @@ fn cache_bytes_changed_skips_identical_payloads() {
 /// fields without overwriting one another.
 #[test]
 fn planar_color_bytes_match_the_shader_uniform_layout() {
-    let uniform = super::planar::color_uniform(crate::UiDynamicPlanarFrame {
+    let uniform = super::planar::color_uniform(crate::UIDynamicPlanarFrame {
         y: &[],
         u: &[],
         v: &[],
@@ -106,7 +106,7 @@ fn a_view_slot_a_pass_wrote_is_uploaded_again() {
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return;
     };
-    let mut buffers = UiGpuBuffers::new();
+    let mut buffers = UIGpuBuffers::new();
     let frame = buffers.frames.current_mut();
     frame.view_stride = 256;
     frame.view_capacity = 2;
@@ -118,7 +118,7 @@ fn a_view_slot_a_pass_wrote_is_uploaded_again() {
         ))
         .unwrap(),
     );
-    let cached = |buffers: &UiGpuBuffers| {
+    let cached = |buffers: &UIGpuBuffers| {
         let cache = buffers.frame().upload_cache.lock().unwrap();
         cache.view_matrices.get(&1).copied()
     };
@@ -140,17 +140,17 @@ fn a_view_slot_a_pass_wrote_is_uploaded_again() {
 /// decodes as an image does, at the size it declares, gets near the device.
 #[test]
 fn a_texture_frame_is_admitted_only_as_srgb_color_at_its_declared_size() {
-    use crate::{UiDynamicFrame, UiDynamicFramePayload, UiDynamicImageSources};
-    use crate::{UiDynamicSourceFormat, UiDynamicSourceRefusal, UiDynamicTextureFrame};
+    use crate::{UIDynamicFrame, UIDynamicFramePayload, UIDynamicImageSources};
+    use crate::{UIDynamicSourceFormat, UIDynamicTextureFrame, UiDynamicSourceRefusal};
 
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return;
     };
-    let texture = UiDynamicSourceId::new(acacia_window::WindowId(1), acacia_ui_api::UiElementId::new(0, 1));
-    let packed = UiDynamicSourceId::new(acacia_window::WindowId(1), acacia_ui_api::UiElementId::new(1, 1));
-    let mut sources = UiDynamicImageSources::new();
-    sources.register(texture, UiDynamicSourceFormat::Texture);
-    sources.register(packed, UiDynamicSourceFormat::Rgba8);
+    let texture = UIDynamicSourceId::new(acacia_window::WindowId(1), acacia_ui_api::UIElementId::new(0, 1));
+    let packed = UIDynamicSourceId::new(acacia_window::WindowId(1), acacia_ui_api::UIElementId::new(1, 1));
+    let mut sources = UIDynamicImageSources::new();
+    sources.register(texture, UIDynamicSourceFormat::Texture);
+    sources.register(packed, UIDynamicSourceFormat::Rgba8);
     let admit = |source, format, declared: [u32; 2]| {
         let (mut producer, consumer) = acacia_gpu::texture_exchange(
             &gpu,
@@ -166,11 +166,11 @@ fn a_texture_frame_is_admitted_only_as_srgb_color_at_its_declared_size() {
         let frame = consumer.latest().expect("the published frame");
         sources.admit(
             source,
-            &UiDynamicFrame {
+            &UIDynamicFrame {
                 width: declared[0],
                 height: declared[1],
                 revision: frame.generation,
-                payload: UiDynamicFramePayload::Texture(UiDynamicTextureFrame {
+                payload: UIDynamicFramePayload::Texture(UIDynamicTextureFrame {
                     frame: &frame,
                     consumer: &consumer,
                 }),
@@ -184,7 +184,7 @@ fn a_texture_frame_is_admitted_only_as_srgb_color_at_its_declared_size() {
     ] {
         assert_eq!(
             admit(texture, format, [4, 2]).ok(),
-            Some(UiDynamicSourceFormat::Texture),
+            Some(UIDynamicSourceFormat::Texture),
             "{format:?}"
         );
     }
@@ -216,8 +216,8 @@ fn a_texture_frame_is_admitted_only_as_srgb_color_at_its_declared_size() {
 #[test]
 fn nv12_admission_accepts_two_plane_frames_and_texture_refuses_them() {
     use crate::{
-        UiDynamicFrame, UiDynamicFramePayload, UiDynamicImageSources, UiDynamicNv12Frame, UiDynamicSourceFormat,
-        UiDynamicSourceRefusal, UiDynamicTextureFrame,
+        UIDynamicFrame, UIDynamicFramePayload, UIDynamicImageSources, UIDynamicNv12Frame, UIDynamicSourceFormat,
+        UIDynamicTextureFrame, UiDynamicSourceRefusal,
     };
 
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
@@ -230,11 +230,11 @@ fn nv12_admission_accepts_two_plane_frames_and_texture_refuses_them() {
         return;
     }
 
-    let nv12_source = UiDynamicSourceId::new(acacia_window::WindowId(1), acacia_ui_api::UiElementId::new(2, 1));
-    let texture_source = UiDynamicSourceId::new(acacia_window::WindowId(1), acacia_ui_api::UiElementId::new(3, 1));
-    let mut sources = UiDynamicImageSources::new();
-    sources.register(nv12_source, UiDynamicSourceFormat::Nv12);
-    sources.register(texture_source, UiDynamicSourceFormat::Texture);
+    let nv12_source = UIDynamicSourceId::new(acacia_window::WindowId(1), acacia_ui_api::UIElementId::new(2, 1));
+    let texture_source = UIDynamicSourceId::new(acacia_window::WindowId(1), acacia_ui_api::UIElementId::new(3, 1));
+    let mut sources = UIDynamicImageSources::new();
+    sources.register(nv12_source, UIDynamicSourceFormat::Nv12);
+    sources.register(texture_source, UIDynamicSourceFormat::Texture);
 
     let (mut nv12_producer, nv12_consumer) = acacia_gpu::texture_exchange(
         &gpu,
@@ -252,11 +252,11 @@ fn nv12_admission_accepts_two_plane_frames_and_texture_refuses_them() {
     assert!(matches!(
         sources.admit(
             texture_source,
-            &UiDynamicFrame {
+            &UIDynamicFrame {
                 width: 4,
                 height: 2,
                 revision: 1,
-                payload: UiDynamicFramePayload::Texture(UiDynamicTextureFrame {
+                payload: UIDynamicFramePayload::Texture(UIDynamicTextureFrame {
                     frame: &nv12_frame,
                     consumer: &nv12_consumer,
                 }),
@@ -268,7 +268,7 @@ fn nv12_admission_accepts_two_plane_frames_and_texture_refuses_them() {
     ));
 
     let payload = |sample_transform| {
-        UiDynamicFramePayload::Nv12(UiDynamicNv12Frame {
+        UIDynamicFramePayload::Nv12(UIDynamicNv12Frame {
             frame: &nv12_frame,
             consumer: &nv12_consumer,
             yuv_conversion_matrix: [1.0; 16],
@@ -281,7 +281,7 @@ fn nv12_admission_accepts_two_plane_frames_and_texture_refuses_them() {
         sources
             .admit(
                 nv12_source,
-                &UiDynamicFrame {
+                &UIDynamicFrame {
                     width: 4,
                     height: 2,
                     revision: 1,
@@ -289,12 +289,12 @@ fn nv12_admission_accepts_two_plane_frames_and_texture_refuses_them() {
                 },
             )
             .ok(),
-        Some(UiDynamicSourceFormat::Nv12)
+        Some(UIDynamicSourceFormat::Nv12)
     );
     assert!(matches!(
         sources.admit(
             nv12_source,
-            &UiDynamicFrame {
+            &UIDynamicFrame {
                 width: 8,
                 height: 2,
                 revision: 1,
@@ -309,7 +309,7 @@ fn nv12_admission_accepts_two_plane_frames_and_texture_refuses_them() {
     assert!(matches!(
         sources.admit(
             nv12_source,
-            &UiDynamicFrame {
+            &UIDynamicFrame {
                 width: 4,
                 height: 2,
                 revision: 1,
@@ -334,11 +334,11 @@ fn nv12_admission_accepts_two_plane_frames_and_texture_refuses_them() {
     assert!(matches!(
         sources.admit(
             nv12_source,
-            &UiDynamicFrame {
+            &UIDynamicFrame {
                 width: 4,
                 height: 2,
                 revision: 2,
-                payload: UiDynamicFramePayload::Nv12(UiDynamicNv12Frame {
+                payload: UIDynamicFramePayload::Nv12(UIDynamicNv12Frame {
                     frame: &rgba_frame,
                     consumer: &rgba_consumer,
                     yuv_conversion_matrix: [1.0; 16],

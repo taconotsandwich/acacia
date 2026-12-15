@@ -4,7 +4,7 @@ use std::fmt;
 use std::num::ParseFloatError;
 
 use acacia_audio::SnapshotData;
-use acacia_editor_rs::ui::presentation::UiActionEvent;
+use acacia_editor_rs::ui::presentation::UIActionEvent;
 
 use acacia_audio_session_editor::document::{
     AudioPanel, Diagnostic, PanelError, PanelHost, action_text, bus_reference_diagnostics, parse_valid,
@@ -117,7 +117,7 @@ impl AudioPanel for SnapshotPanel {
         host.set_text(BUS_VOLUMES, &format_bus_volumes(&snapshot.bus_volumes))
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UIActionEvent<'_>) -> Result<(), PanelError> {
         let Some(text) = action_text(&action)? else {
             return Ok(());
         };

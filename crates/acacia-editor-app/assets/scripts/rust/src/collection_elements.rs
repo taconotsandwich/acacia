@@ -1,33 +1,33 @@
-use acacia_ui_api::{UiCommandId, UiCommandResultValueData, UiElementId};
-use acacia_ui_script::{UiPresentationCommands, UiPresentationSnapshot};
+use acacia_ui_api::{UICommandId, UICommandResultValueData, UIElementId};
+use acacia_ui_script::{UIPresentationCommands, UIPresentationSnapshot};
 use std::collections::BTreeMap;
 
 #[derive(Clone, Default)]
 pub struct CollectionElements {
-    pending: Vec<(String, UiCommandId)>,
-    resolved: BTreeMap<String, UiElementId>,
+    pending: Vec<(String, UICommandId)>,
+    resolved: BTreeMap<String, UIElementId>,
     /// Elements a fresh look-up no longer answers with, released once the
     /// collection next writes the frame's commands.
-    replaced: Vec<UiElementId>,
+    replaced: Vec<UIElementId>,
 }
 
 impl CollectionElements {
-    pub fn get(&self, slot: &str) -> Option<UiElementId> {
+    pub fn get(&self, slot: &str) -> Option<UIElementId> {
         self.resolved.get(slot).copied()
     }
 
-    pub fn iter(&self) -> impl Iterator<Item = (&str, UiElementId)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&str, UIElementId)> {
         self.resolved.iter().map(|(slot, element)| (slot.as_str(), *element))
     }
 
-    pub fn poll(&mut self, snapshot: &UiPresentationSnapshot) -> Vec<UiElementId> {
+    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<UIElementId> {
         let mut found = Vec::new();
         self.pending.retain(|(key, command)| {
             let Some(result) = snapshot.result(*command) else {
                 return true;
             };
             let element = match result.value.data() {
-                Ok(UiCommandResultValueData::Element(element)) => Some(element),
+                Ok(UICommandResultValueData::Element(element)) => Some(element),
                 _ => None,
             };
             let held = match element {
@@ -45,7 +45,7 @@ impl CollectionElements {
         found
     }
 
-    pub fn clear(&mut self, commands: &mut UiPresentationCommands) {
+    pub fn clear(&mut self, commands: &mut UIPresentationCommands) {
         self.release_replaced(commands);
         for element in self.resolved.values() {
             commands.release_access(*element);
@@ -60,8 +60,8 @@ impl CollectionElements {
     /// the snapshot until then.
     pub fn request(
         &mut self,
-        commands: &mut UiPresentationCommands,
-        view: UiElementId,
+        commands: &mut UIPresentationCommands,
+        view: UIElementId,
         slot: String,
         key: &str,
         local_id: &str,
@@ -80,7 +80,7 @@ impl CollectionElements {
     }
 
     /// Keep the elements `keep` answers true for, releasing the rest.
-    pub fn retain(&mut self, commands: &mut UiPresentationCommands, mut keep: impl FnMut(&str, UiElementId) -> bool) {
+    pub fn retain(&mut self, commands: &mut UIPresentationCommands, mut keep: impl FnMut(&str, UIElementId) -> bool) {
         self.release_replaced(commands);
         self.resolved.retain(|key, element| {
             if keep(key, *element) {
@@ -92,7 +92,7 @@ impl CollectionElements {
         });
     }
 
-    fn release_replaced(&mut self, commands: &mut UiPresentationCommands) {
+    fn release_replaced(&mut self, commands: &mut UIPresentationCommands) {
         for element in self.replaced.drain(..) {
             commands.release_access(element);
         }
@@ -105,10 +105,10 @@ mod tests {
 
     #[test]
     fn retain_releases_dropped_elements_and_keeps_matching_ones() {
-        let mut commands = UiPresentationCommands::new();
+        let mut commands = UIPresentationCommands::new();
         let mut elements = CollectionElements::default();
-        let kept = UiElementId::new(7, 1);
-        let dropped = UiElementId::new(9, 2);
+        let kept = UIElementId::new(7, 1);
+        let dropped = UIElementId::new(9, 2);
         commands.declare_access(kept);
         commands.declare_access(dropped);
         elements.resolved.insert("keep".into(), kept);
@@ -124,10 +124,10 @@ mod tests {
 
     #[test]
     fn clear_releases_every_resolved_and_replaced_element() {
-        let mut commands = UiPresentationCommands::new();
+        let mut commands = UIPresentationCommands::new();
         let mut elements = CollectionElements::default();
-        let held = UiElementId::new(3, 1);
-        let replaced = UiElementId::new(5, 1);
+        let held = UIElementId::new(3, 1);
+        let replaced = UIElementId::new(5, 1);
         commands.declare_access(held);
         commands.declare_access(replaced);
         elements.resolved.insert("row".into(), held);

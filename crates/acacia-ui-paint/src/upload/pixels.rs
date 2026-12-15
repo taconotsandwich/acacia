@@ -3,9 +3,9 @@
 use acacia_ecs::World;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowId, WindowState, Windows};
 
-use crate::UiPixelGrid;
-use crate::batch::{UiCanvasDrawEntry, UiDrawList, UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList};
-use crate::layer::{UiLayerPlan, UiLayerStep, ui_canvas_steps, ui_layer_plan, ui_layer_steps};
+use crate::UIPixelGrid;
+use crate::batch::{UICanvasDrawEntry, UIDrawList, UIOverlayDrawList, UIScreenCameraDrawList, UIWorldSpaceDrawList};
+use crate::layer::{UILayerPlan, UILayerStep, ui_canvas_steps, ui_layer_plan, ui_layer_steps};
 
 /// The grid each batch of the frame is drawn onto, by batch index.
 ///
@@ -19,14 +19,14 @@ use crate::layer::{UiLayerPlan, UiLayerStep, ui_canvas_steps, ui_layer_plan, ui_
 /// retain canvas units here; text then uses its projected grid when eligible.
 pub(super) fn batch_pixel_grids_into(
     world: &World,
-    draw_list: &UiDrawList,
-    plans: &[UiLayerPlan],
-    grids: &mut Vec<UiPixelGrid>,
+    draw_list: &UIDrawList,
+    plans: &[UILayerPlan],
+    grids: &mut Vec<UIPixelGrid>,
 ) {
     grids.clear();
-    grids.resize(draw_list.batches.len(), UiPixelGrid::CANVAS);
-    let overlay = world.get_resource::<UiOverlayDrawList>();
-    let screen_camera = world.get_resource::<UiScreenCameraDrawList>();
+    grids.resize(draw_list.batches.len(), UIPixelGrid::CANVAS);
+    let overlay = world.get_resource::<UIOverlayDrawList>();
+    let screen_camera = world.get_resource::<UIScreenCameraDrawList>();
     let entries = overlay
         .iter()
         .flat_map(|list| &list.entries)
@@ -42,16 +42,16 @@ pub(super) fn batch_pixel_grids_into(
     }
 }
 
-pub(super) fn place_text_grids(world: &World, grids: &mut [UiPixelGrid]) {
+pub(super) fn place_text_grids(world: &World, grids: &mut [UIPixelGrid]) {
     // Baselines belong to the final target's rows, including when a layer
     // must rasterize at reduced density to fit the attachment limit.
-    let mut put = |entry: &UiCanvasDrawEntry, grid: UiPixelGrid| {
+    let mut put = |entry: &UICanvasDrawEntry, grid: UIPixelGrid| {
         let start = entry.batch_start.min(grids.len());
         let end = start.saturating_add(entry.batch_count).min(grids.len());
         grids[start..end].fill(grid);
     };
-    let overlay = world.get_resource::<UiOverlayDrawList>();
-    let camera = world.get_resource::<UiScreenCameraDrawList>();
+    let overlay = world.get_resource::<UIOverlayDrawList>();
+    let camera = world.get_resource::<UIScreenCameraDrawList>();
     for entry in overlay
         .iter()
         .flat_map(|list| &list.entries)
@@ -61,7 +61,7 @@ pub(super) fn place_text_grids(world: &World, grids: &mut [UiPixelGrid]) {
             put(entry, grid);
         }
     }
-    if let Some(list) = world.get_resource::<UiWorldSpaceDrawList>() {
+    if let Some(list) = world.get_resource::<UIWorldSpaceDrawList>() {
         for entry in &list.entries {
             let Some(grid) = crate::renderer::world_ui_pixel_grid(world, entry) else {
                 continue;
@@ -72,19 +72,19 @@ pub(super) fn place_text_grids(world: &World, grids: &mut [UiPixelGrid]) {
 }
 
 fn place(
-    grids: &mut [UiPixelGrid],
-    draw_list: &UiDrawList,
-    plans: &[UiLayerPlan],
-    steps: Vec<UiLayerStep>,
-    grid: UiPixelGrid,
+    grids: &mut [UIPixelGrid],
+    draw_list: &UIDrawList,
+    plans: &[UILayerPlan],
+    steps: Vec<UILayerStep>,
+    grid: UIPixelGrid,
 ) {
     for step in steps {
         match step {
-            UiLayerStep::Batches(range) => {
+            UILayerStep::Batches(range) => {
                 let end = range.end.min(grids.len());
                 grids[range.start.min(end)..end].fill(grid);
             }
-            UiLayerStep::Composite(layer) => {
+            UILayerStep::Composite(layer) => {
                 let Some((_, plan)) = ui_layer_plan(plans, layer) else {
                     continue;
                 };
@@ -100,7 +100,7 @@ fn place(
 
 /// The grid a screen canvas's own batches are drawn onto: its layout size
 /// stretched across its rectangle, or across its whole window without one.
-pub(super) fn canvas_grid(world: &World, entry: &UiCanvasDrawEntry) -> Option<UiPixelGrid> {
+pub(super) fn canvas_grid(world: &World, entry: &UICanvasDrawEntry) -> Option<UIPixelGrid> {
     let (offset, pixels) = match entry.screen_rect {
         Some([x, y, width, height]) => (
             [x as f32, y as f32],
@@ -109,7 +109,7 @@ pub(super) fn canvas_grid(world: &World, entry: &UiCanvasDrawEntry) -> Option<Ui
         None => ([0.0; 2], window_pixels(world, entry.target_window)?),
     };
     let [width, height] = entry.layout_size.map(|extent| extent.max(1.0));
-    Some(UiPixelGrid {
+    Some(UIPixelGrid {
         scale: [pixels[0] / width, pixels[1] / height],
         offset,
     })

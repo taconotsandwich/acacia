@@ -170,7 +170,7 @@ fn a_polygon_needs_three_points_and_may_choose_its_rule() {
     assert_eq!(
         clip_path("polygon(0% 0%, 100% 0%, 50% 100%)"),
         Some(ClipPath::Polygon {
-            rule: UiFillRule::NonZero,
+            rule: UIFillRule::NonZero,
             points: vec![
                 [clip_pct(0.0), clip_pct(0.0)],
                 [clip_pct(100.0), clip_pct(0.0)],
@@ -184,7 +184,7 @@ fn a_polygon_needs_three_points_and_may_choose_its_rule() {
     else {
         panic!("a fill rule may lead the points");
     };
-    assert_eq!(rule, UiFillRule::EvenOdd);
+    assert_eq!(rule, UIFillRule::EvenOdd);
     assert_eq!(points.len(), 3);
 
     assert_eq!(clip_path("polygon(0px 0px, 10px 10px)"), None);

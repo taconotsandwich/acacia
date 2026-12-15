@@ -35,7 +35,7 @@ pub enum PrepareAssetsError {
     },
     Compile {
         uri: String,
-        source: acacia_ui_compiler::UiCompileErrors,
+        source: acacia_ui_compiler::UICompileErrors,
     },
 }
 

@@ -10,10 +10,10 @@ Package: `acacia-ui`. Zone: runtime.
 ## Responsibilities
 
 - Owns the three things a script declares access to:
-  `UiPresentationCommands` (a resource it writes), `UiPresentationSnapshot`
-  (a resource it reads) and `UiActionEvent` (an ECS event), and the three
+  `UIPresentationCommands` (a resource it writes), `UIPresentationSnapshot`
+  (a resource it reads) and `UIActionEvent` (an ECS event), and the three
   systems that move them through the frame.
-- Routes each canonical `UiPresentationCommand` of `acacia-ui-api` to the
+- Routes each canonical `UIPresentationCommand` of `acacia-ui-api` to the
   mounted instance that owns its target and calls the presentation
   functions of `acacia-ui-mount`; it decides no facet's meaning itself.
 - Runs canonical command batches directly
@@ -25,50 +25,50 @@ Package: `acacia-ui`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `commands` | `UiPresentationCommands`: typed builders over the canonical records, declared element access, a frame request |
-| `apply`, `query`, `collection`, `collection_focus`, `text_selection`, `tree`, `draw`, `property` | One frame's commands applied in order, each answered with a `UiCommandResult`; `property` serves control-property reads, writes and clears by state-property row; an input that picks its value (a color or date-like input) reads and takes it as a string, a file input reads its value as HTML does, takes only the empty string and lists its `files` as path keys, and `value-as-number` reads as no value and clears to empty where HTML reads and writes NaN |
-| `value`, `arena` | Wire values to mounted values and back; `UiMessageArena`, `arena_str`, `arena_slice` |
-| `project`, `snapshot` | Projecting declared elements via `LiveNode` into `UiDocumentSnapshot`s; `UiPresentationSnapshot`; `UiScriptCommandResults` between passes |
-| `action` | `UiActionEvent` with its own arena; `UiScriptActionCursor` |
-| `event` | `UiEvent` wraps the decoded delivery and updates its dispatch outcome |
+| `commands` | `UIPresentationCommands`: typed builders over the canonical records, declared element access, a frame request |
+| `apply`, `query`, `collection`, `collection_focus`, `text_selection`, `tree`, `draw`, `property` | One frame's commands applied in order, each answered with a `UICommandResult`; `property` serves control-property reads, writes and clears by state-property row; an input that picks its value (a color or date-like input) reads and takes it as a string, a file input reads its value as HTML does, takes only the empty string and lists its `files` as path keys, and `value-as-number` reads as no value and clears to empty where HTML reads and writes NaN |
+| `value`, `arena` | Wire values to mounted values and back; `UIMessageArena`, `arena_str`, `arena_slice` |
+| `project`, `snapshot` | Projecting declared elements via `LiveNode` into `UIDocumentSnapshot`s; `UIPresentationSnapshot`; `UIScriptCommandResults` between passes |
+| `action` | `UIActionEvent` with its own arena; `UIScriptActionCursor` |
+| `event` | `UIEvent` wraps the decoded delivery and updates its dispatch outcome |
 | `systems` | `ui_script_action_publish_system`, `ui_script_command_system`, `ui_script_snapshot_system` |
 | `direct` | `execute_presentation_message`, `apply_presentation_messages`, `canvas_owns_element`, `canvas_owns_listener` |
-| `proxy` | `UiPresentationProxy`, `UiPresentationProxyBinding`, `UiProxyError`; `src/proxy/forward.rs` holds `UiPresentationForwarder` and `UiPresentationForward` |
-| `rows` | `UiCollectionRows`, `UiCollectionRow`: publish keyed rows only when they changed |
+| `proxy` | `UIPresentationProxy`, `UIPresentationProxyBinding`, `UIProxyError`; `src/proxy/forward.rs` holds `UIPresentationForwarder` and `UIPresentationForward` |
+| `rows` | `UICollectionRows`, `UICollectionRow`: publish keyed rows only when they changed |
 
 ## Key types
 
-- `UiPresentationCommands`: the queue. Each builder returns the
-  `UiCommandId` the next snapshot answers; text keys and values are
+- `UIPresentationCommands`: the queue. Each builder returns the
+  `UICommandId` the next snapshot answers; text keys and values are
   interned in its arena. `declare_access` chooses which elements the
   snapshot carries, kept in slot order.
-- `UiPresentationSnapshot`: one frame's documents (identity, mount
+- `UIPresentationSnapshot`: one frame's documents (identity, mount
   generation, focus, declared element records) and the results of the
   commands it retired, read through accessors over its arena.
-- `UiActionEvent`: the canonical `acacia-ui-api` action record wrapped as
+- `UIActionEvent`: the canonical `acacia-ui-api` action record wrapped as
   an `Event`, with the producing canvas and a copy of every byte its
   payload names. Scripts can read the dispatch phase, the property
   edited by input and change actions, and whether the action is
-  cancelable. Authored event attributes deliver passive records. A synchronous `UiEvent` controls the default during dispatch.
-- `UiPresentationProxy`: thread-confined; answers what it can without the
+  cancelable. Authored event attributes deliver passive records. A synchronous `UIEvent` controls the default during dispatch.
+- `UIPresentationProxy`: thread-confined; answers what it can without the
   world and records writes for the owning thread.
 
 ## Flow
 
 1. `EarlyUpdate`: `ui_script_action_publish_system` copies the actions
-   past `UiScriptActionCursor` out of the engine event queue and swaps
-   the `UiActionEvent` queue, so scripts see this frame's actions.
+   past `UIScriptActionCursor` out of the engine event queue and swaps
+   the `UIActionEvent` queue, so scripts see this frame's actions.
 2. Scripts write commands during `Update`.
 3. `LateUpdate`, before style: `ui_script_command_system` forwards a
    frame request to `FrameDemand`, takes the queue, applies every command
    except geometry reads (a `RECT` get, a window hit test), which wait,
-   and holds the results in `UiScriptCommandResults`.
+   and holds the results in `UIScriptCommandResults`.
 4. `LateUpdate`, after layout, semantics and cursor:
    `ui_script_snapshot_system` answers the held reads in their written
    positions, projects the declared elements and publishes the snapshot,
    then asks for another frame when it or the action stream holds news.
-5. Across threads: the owning world keeps a `UiPresentationForwarder`
-   and sends a `UiPresentationForward` each frame, which the proxy takes
+5. Across threads: the owning world keeps a `UIPresentationForwarder`
+   and sends a `UIPresentationForward` each frame, which the proxy takes
    with `receive`. The proxy's thread hands back the batches it recorded
    (`take_recorded`), and the owner applies them with
    `apply_presentation_messages` before its next layout.
@@ -84,19 +84,19 @@ Package: `acacia-ui`. Zone: runtime.
 3. Publishing replaces the whole snapshot, so a reader never sees half
    of two frames. A frame that retired no command and changed no mount
    keeps its documents instead of projecting them again.
-4. A `UiActionEvent` owns copies of its bytes, because the stream's
+4. A `UIActionEvent` owns copies of its bytes, because the stream's
    retention is bounded. The cursor reports an overrun and restarts at
    the oldest retained action rather than dropping actions silently.
 5. The proxy refuses a whole batch that reads live presentation
-   (`UiProxyError::NeedsWorld`) instead of guessing; a write the owner
+   (`UIProxyError::NeedsWorld`) instead of guessing; a write the owner
    later refuses is logged where it is decided.
 6. A window command meets the window's canvases in the order
    `acacia-ui-mount`'s `routing_order` gives, topmost first and a mounted
    canvas just ahead of its host: focus clears and moves, and a hit test
    lands, on the canvas a click there would reach.
 7. Listener registration requires a world and is refused by the proxy.
-   `AddEventListener` mints its generational `UiListenerId` in
-   `acacia-ui-mount` and returns it in `UiCommandResultValueData::Listener`.
+   `AddEventListener` mints its generational `UIListenerId` in
+   `acacia-ui-mount` and returns it in `UICommandResultValueData::Listener`.
    The Rust callback table and invocation live in `acacia-script-rs`; this
    crate owns no callables.
 8. The crate forbids `unsafe` code.
@@ -140,4 +140,4 @@ Package: `acacia-ui`. Zone: runtime.
 - The three systems, which `acacia-ui`'s plugin schedules in
   `UI_EARLY_INPUT_SET`, `UI_PRE_STYLE_SET` and `UI_POST_CURSOR_SET`.
 - `execute_presentation_message`, `apply_presentation_messages` and
-  `UiPresentationProxy::bind`.
+  `UIPresentationProxy::bind`.

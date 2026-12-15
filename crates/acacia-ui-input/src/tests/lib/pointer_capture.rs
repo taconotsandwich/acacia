@@ -5,7 +5,7 @@
 /// and the element it is bound to there, in pointer order.
 fn held_on(world: &World, window: acacia_window::WindowId) -> Vec<(acacia_core::Entity, u32)> {
     world
-        .resource::<crate::UiPointerCapture>()
+        .resource::<crate::UIPointerCapture>()
         .bound_on(window)
         .map(|(_, canvas, node)| (canvas, node))
         .collect()
@@ -44,7 +44,7 @@ fn an_element_a_pointer_pressed_hears_it_move_away() {
     report_pointer(&mut world, PRIMARY_WINDOW_ID, PAST_FIELD, &["LeftButton"]);
 
     assert_eq!(
-        addressed(&world, (UiEventId::Hover, UiEventPhase::Update)),
+        addressed(&world, (UIEventId::Hover, UIEventPhase::Update)),
         vec![(canvas_entity, field)],
         "the field holding the pointer should hear it move, even off itself"
     );
@@ -60,12 +60,12 @@ fn a_pointer_lets_go_of_what_it_held_when_it_lifts() {
     report_pointer(&mut world, PRIMARY_WINDOW_ID, PAST_FIELD, &[]);
 
     assert_eq!(
-        addressed(&world, (UiEventId::Press, UiEventPhase::End)),
+        addressed(&world, (UIEventId::Press, UIEventPhase::End)),
         vec![(canvas_entity, field)],
         "the release belongs to the field that was holding the pointer"
     );
     assert_eq!(
-        addressed(&world, (UiEventId::Click, UiEventPhase::End)),
+        addressed(&world, (UIEventId::Click, UIEventPhase::End)),
         Vec::new(),
         "a release away from the field it pressed is not a click"
     );
@@ -233,7 +233,7 @@ fn unmounting_a_canvas_takes_the_pointers_it_held_with_it() {
     report_pointer(&mut world, PRIMARY_WINDOW_ID, ON_FIELD, &["LeftButton"]);
     assert_eq!(held_on(&world, PRIMARY_WINDOW_ID).len(), 1);
 
-    world.resource_mut::<UiDocumentStore>().remove(on_top);
+    world.resource_mut::<UIDocumentStore>().remove(on_top);
     report_pointer(&mut world, PRIMARY_WINDOW_ID, ON_FIELD, &["LeftButton"]);
 
     assert!(
@@ -264,7 +264,7 @@ fn the_element_holding_a_pointer_hears_the_travel_its_release_arrives_with() {
     report_pointer(&mut world, PRIMARY_WINDOW_ID, PAST_FIELD, &[]);
 
     assert_eq!(
-        addressed(&world, (UiEventId::Hover, UiEventPhase::Update)),
+        addressed(&world, (UIEventId::Hover, UIEventPhase::Update)),
         vec![(canvas_entity, field)],
         "the travel belongs to the field still holding the pointer"
     );
@@ -276,11 +276,11 @@ fn the_element_holding_a_pointer_hears_the_travel_its_release_arrives_with() {
             .position(|record| record.event.what() == kind)
             .unwrap_or_else(|| panic!("{kind:?} should be published"))
     };
-    let travel = pointer_facts(&actions[index_of((UiEventId::Hover, UiEventPhase::Update))]);
+    let travel = pointer_facts(&actions[index_of((UIEventId::Hover, UIEventPhase::Update))]);
     assert!(
         travel
             .buttons
-            .contains(acacia_ui_api::UiPointerButtons::PRIMARY),
+            .contains(acacia_ui_api::UIPointerButtons::PRIMARY),
         "the travel is made holding the button"
     );
     assert_eq!(
@@ -288,7 +288,7 @@ fn the_element_holding_a_pointer_hears_the_travel_its_release_arrives_with() {
         [0.0, PAST_FIELD[1] - ON_FIELD[1]]
     );
     assert!(
-        index_of((UiEventId::Hover, UiEventPhase::Update)) < index_of((UiEventId::Press, UiEventPhase::End)),
+        index_of((UIEventId::Hover, UIEventPhase::Update)) < index_of((UIEventId::Press, UIEventPhase::End)),
         "the field hears the travel before it hears the release"
     );
 }

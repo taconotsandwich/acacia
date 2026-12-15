@@ -28,7 +28,7 @@ fn a_press_on_the_bar_of_a_menu_that_scrolls_leaves_it_open() {
         canvas,
         "#menu",
         "#field",
-        UiPopupBehavior::menu(),
+        UIPopupBehavior::menu(),
     );
 
     // The menu opens at 0,80, and its bar runs down x 48..60.

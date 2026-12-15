@@ -99,9 +99,9 @@ fn shown(backend: &RuntimePlayBackend, elements: &[&str]) -> Vec<String> {
     let [snapshot] = snapshots.as_slice() else {
         return Vec::new();
     };
-    let mut mirrored = acacia_ui_mount::MountedUiInstance::new(
+    let mut mirrored = acacia_ui_mount::MountedUIInstance::new(
         Arc::new(
-            acacia_ui_core::CompiledUiDocument::from_bytes(&compiled_ui_document("<html><body></body></html>"))
+            acacia_ui_core::CompiledUIDocument::from_bytes(&compiled_ui_document("<html><body></body></html>"))
                 .unwrap(),
         ),
         None,
@@ -158,13 +158,13 @@ fn a_running_canvas_shows_its_document_once_it_is_imported_again() {
 
 fn ui_canvas_world(document: AssetId) -> NodeFile {
     let mut app = RuntimePlayBackend::build_app();
-    app.add_plugin(acacia_ui::UiPlugin);
+    app.add_plugin(acacia_ui::UIPlugin);
     let entity = create_node(&mut app.world, acacia_node::NodeDimension::General);
     app.world.assign_id(entity);
     app.world.add_component(
         entity,
-        acacia_ui_mount::UiCanvas {
-            document: acacia_loader::Handle::<acacia_ui_core::CompiledUiDocument>::new(document),
+        acacia_ui_mount::UICanvas {
+            document: acacia_loader::Handle::<acacia_ui_core::CompiledUIDocument>::new(document),
             mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
             scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
             target_window: acacia_window::PRIMARY_WINDOW_ID,
@@ -182,7 +182,7 @@ fn ui_canvas_world(document: AssetId) -> NodeFile {
             clock: None,
         },
     );
-    save_world_node(&app.world, Uuid::new_v4(), "UiWorld", &[entity]).expect("world should serialize")
+    save_world_node(&app.world, Uuid::new_v4(), "UIWorld", &[entity]).expect("world should serialize")
 }
 
 #[test]
@@ -203,7 +203,7 @@ fn enter_hydrates_ui_documents_for_live_play_snapshots() {
         let world = backend.play_session().unwrap().world();
         let server = world.resource::<acacia_loader::AssetServer>();
         let imported = server
-            .load_key::<acacia_ui_core::CompiledUiDocument>("project://assets/ui/hud.html")
+            .load_key::<acacia_ui_core::CompiledUIDocument>("project://assets/ui/hud.html")
             .expect("Play scripts can resolve imported assets by canonical key");
         assert_eq!(imported.id(), asset_id);
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
@@ -219,9 +219,9 @@ fn enter_hydrates_ui_documents_for_live_play_snapshots() {
 
     let snapshots = backend.ui_canvas_snapshots().unwrap();
     assert_eq!(snapshots.len(), 1);
-    let mut mirrored = acacia_ui_mount::MountedUiInstance::new(
+    let mut mirrored = acacia_ui_mount::MountedUIInstance::new(
         std::sync::Arc::new(
-            acacia_ui_core::CompiledUiDocument::from_bytes(&compiled_ui_document("<html><body></body></html>"))
+            acacia_ui_core::CompiledUIDocument::from_bytes(&compiled_ui_document("<html><body></body></html>"))
                 .unwrap(),
         ),
         None,

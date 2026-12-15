@@ -24,7 +24,7 @@ pub fn fitted_canvas(css: &str, text: &str, width: u32) -> (World, acacia_core::
 }
 
 pub fn text_shape(world: &World, entity: acacia_core::Entity) -> ShapedText {
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
     let element = node_index(world, entity, "#t");
     let text_node = state.dom().node(element).children[0];

@@ -13,7 +13,7 @@ fn a_nested_clip_is_a_child_of_the_one_it_sits_in() {
         r#"</div></div></div>"#,
     );
     let (world, _) = clipped_canvas(doc);
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
     assert_eq!(
         draw_list.batches.len(),
         3,
@@ -59,7 +59,7 @@ fn returning_to_a_clip_names_the_node_it_already_stated() {
         "</style>",
         "<div id=\"outer\"><div id=\"a\"><div id=\"a_child\"></div></div><div id=\"b\"></div></div>"
     ));
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
 
     assert_eq!(
         draw_list.batches.len(),
@@ -89,7 +89,7 @@ fn an_unclipped_document_leaves_every_batch_at_the_root() {
         " background-color: #ff0000; }</style>",
         "<div id=\"plain\"></div>"
     ));
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
 
     assert!(!draw_list.batches.is_empty(), "the box should paint");
     assert!(
@@ -109,7 +109,7 @@ fn the_pointer_stops_where_the_scissor_does() {
     let (world, entity) = clipped_canvas(NESTED);
     let inner = node_index(&world, entity, "#inner");
     let scissor = {
-        let draw_list = world.resource::<UiDrawList>();
+        let draw_list = world.resource::<UIDrawList>();
         draw_list
             .scissor(&draw_list.batches[1])
             .expect("the inner box is clipped")
@@ -151,7 +151,7 @@ fn deep_rectangular_nesting_stays_on_the_scissor_path() {
         "</style>",
         "<div id=\"a\"><div id=\"b\"><div id=\"c\"><div id=\"leaf\"></div></div></div></div>"
     ));
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
 
     assert_eq!(draw_list.clips.len(), 4, "a root and the three boxes");
     let batch = draw_list

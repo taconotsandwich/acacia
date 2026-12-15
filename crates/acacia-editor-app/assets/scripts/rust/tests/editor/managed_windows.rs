@@ -195,7 +195,7 @@ fn window_document_in_the_same_frame(backend: Backend) {
     assert_eq!(view.document.as_deref(), Some(PALETTE_DOCUMENT));
 
     let (canvas, status, center) = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let shell = store.get(entity).unwrap();
         let area =
             acacia_ui_mount::presentation_element_rect(&app.world, shell, shell.element_handle("dock-area").unwrap())
@@ -238,7 +238,7 @@ fn window_document_in_the_same_frame(backend: Backend) {
         .unwrap();
     assert_eq!(focused_repaints, 1, "the dock pointer focus ran OnFocus once");
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(canvas).unwrap();
         assert_eq!(
             acacia_ui_mount::presentation_text(document, status).as_deref(),
@@ -266,7 +266,7 @@ fn window_document_in_the_same_frame(backend: Backend) {
     run_until_idle(&mut app);
     open_palette(&mut app, &thread);
     assert_eq!(
-        acacia_ui_mount::presentation_text(app.world.resource::<UiDocumentStore>().get(canvas).unwrap(), status)
+        acacia_ui_mount::presentation_text(app.world.resource::<UIDocumentStore>().get(canvas).unwrap(), status)
             .as_deref(),
         Ok("applied"),
         "hiding a tab keeps its retained document"
@@ -288,7 +288,7 @@ fn window_document_in_the_same_frame(backend: Backend) {
         .unwrap();
     app.world.resource_mut::<EditorAuthoring>().declarations = declarations;
     run_until_idle(&mut app);
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let (reloaded_canvas, reloaded) = store
         .iter()
         .find(|(_, document)| document.element_handle("palette-status").is_some())
@@ -320,7 +320,7 @@ fn window_document_in_the_same_frame(backend: Backend) {
         pointer_frame(&mut app, apply_center, false);
         assert_eq!(
             acacia_ui_mount::presentation_text(
-                app.world.resource::<UiDocumentStore>().get(reloaded_canvas).unwrap(),
+                app.world.resource::<UIDocumentStore>().get(reloaded_canvas).unwrap(),
                 reloaded_status
             )
             .as_deref(),
@@ -422,7 +422,7 @@ fn window_opens_the_asset_it_declares(backend: Backend) {
     assert_eq!(opened.repaints, 1);
     show_palette(&mut app, &thread);
     let status = |app: &App| {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let (_, document) = store
             .iter()
             .find(|(_, document)| document.element_handle("swatch-status").is_some())

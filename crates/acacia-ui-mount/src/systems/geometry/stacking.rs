@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 
-use acacia_ui_api::UiBlendMode;
+use acacia_ui_api::UIBlendMode;
 use acacia_ui_layout::LayoutTree;
 use acacia_ui_paint::ClipShape;
 use acacia_ui_style::{
@@ -187,7 +187,7 @@ pub fn is_backdrop_root(style: &ComputedStyle, opacity: f32, has_material: bool)
         || !style.filter.is_none()
         || !style.backdrop_filter.is_none()
         || !matches!(style.mask_image, BackgroundImage::None)
-        || style.mix_blend_mode != UiBlendMode::Normal
+        || style.mix_blend_mode != UIBlendMode::Normal
         || style.isolation == Isolation::Isolate
         || has_non_identity_transform(style)
         || style.perspective != Perspective::None
@@ -272,7 +272,7 @@ pub fn subtree_reads_backdrop(tree: MountedDom<'_>, root: u32, compositor_opacit
         if style.display == Display::None {
             continue;
         }
-        if !style.backdrop_filter.is_none() || style.mix_blend_mode != UiBlendMode::Normal {
+        if !style.backdrop_filter.is_none() || style.mix_blend_mode != UIBlendMode::Normal {
             return true;
         }
         let opacity = effective_opacity(style, compositor_opacity, child);

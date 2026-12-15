@@ -5,7 +5,7 @@
 // -----------------------------------------------------------------------
 
 /// A document whose elements each read a different edge, or none.
-pub fn inset_document() -> crate::CompiledUiDocument {
+pub fn inset_document() -> crate::CompiledUIDocument {
     crate::test_support::document(
         r#"
             <html>
@@ -55,9 +55,9 @@ pub fn notched_window(width: u32, height: u32, scale_factor: f64, top: f32) -> W
 
 /// A canvas built from `doc` and drawn on `window`.
 pub fn canvas_on_window(
-    doc: &crate::CompiledUiDocument,
+    doc: &crate::CompiledUIDocument,
     window: acacia_window::WindowId,
-) -> MountedUiInstance {
+) -> MountedUIInstance {
     let mut state = build_test_state(doc, None);
     state.target_window = window;
     state

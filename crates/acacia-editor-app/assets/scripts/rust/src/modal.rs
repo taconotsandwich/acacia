@@ -1,12 +1,12 @@
 use super::*;
-use acacia_ui_api::{UiEventId, UiEventPhase};
+use acacia_ui_api::{UIEventId, UIEventPhase};
 
 impl EditorShell {
     /// Queued actions can predate the modal's first rendered frame. Gate them
     /// before any panel handler, including actions from another editor window.
     pub(super) fn modal_event(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         cx: &mut ScriptCtx,
         session: &SessionHandle,
         metrics: Option<acacia_editor_host::render_coordinator::tick::EditorSurfaceMetrics>,
@@ -18,20 +18,20 @@ impl EditorShell {
             if platform.new_project.open {
                 self.projects.handle(event, &mut platform);
                 let action = match (event.what(), event.payload()) {
-                    ((UiEventId::Command, UiEventPhase::End), Some(UiActionPayloadData::Command(command))) => {
+                    ((UIEventId::Command, UIEventPhase::End), Some(UIActionPayloadData::Command(command))) => {
                         Some(command.action)
                     }
                     // Slint's name field creates on Enter (`new_project_dialog.slint`
                     // 70-73).
-                    ((UiEventId::Submit, UiEventPhase::End), _) if event.authored_id() == "new-project-name" => {
-                        Some(acacia_ui_api::UiActionId::from_name("--new-project-confirm"))
+                    ((UIEventId::Submit, UIEventPhase::End), _) if event.authored_id() == "new-project-name" => {
+                        Some(acacia_ui_api::UIActionId::from_name("--new-project-confirm"))
                     }
                     _ => None,
                 };
                 if let Some(action) = action.filter(|action| {
                     ["--new-project-cancel", "--new-project-confirm", "--new-project-browse"]
                         .iter()
-                        .any(|name| acacia_ui_api::UiActionId::from_name(name) == *action)
+                        .any(|name| acacia_ui_api::UIActionId::from_name(name) == *action)
                 }) {
                     projects::Projects::command(action, event.window(), &mut platform, session);
                 }
@@ -39,7 +39,7 @@ impl EditorShell {
             }
         }
         let palette = {
-            let mut commands = cx.resource_mut::<UiPresentationCommands>();
+            let mut commands = cx.resource_mut::<UIPresentationCommands>();
             self.palette
                 .handle_event(event, &self.elements, commands.as_deref_mut())
         };
@@ -57,14 +57,14 @@ impl EditorShell {
         }
         if self.inspector.take_picker_build(event, session) {
             return self.command(
-                acacia_ui_api::UiActionId::from_name("--build-scripts"),
+                acacia_ui_api::UIActionId::from_name("--build-scripts"),
                 cx,
                 session,
                 metrics,
             );
         }
         self.inspector.picker_open().then(|| {
-            cx.resource_mut::<UiPresentationCommands>()
+            cx.resource_mut::<UIPresentationCommands>()
                 .and_then(|mut commands| self.inspector.handle(event, session, &self.elements, &mut commands))
                 .unwrap_or(Ok(()))
         })

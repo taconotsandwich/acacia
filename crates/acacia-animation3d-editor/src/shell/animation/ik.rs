@@ -9,8 +9,8 @@ use acacia_editor::{
 use acacia_editor_host::session_thread::SessionHandle;
 #[cfg(feature = "graph")]
 use acacia_graph_editor::snapshot::GraphSnapshot;
-use acacia_ui_api::{UiDocumentInstanceId, UiEventId, UiEventPhase};
-use acacia_ui_script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
+use acacia_ui_api::{UIDocumentInstanceId, UIEventId, UIEventPhase};
+use acacia_ui_script::{UIActionEvent, UICollectionRow, UICollectionRows, UIPresentationCommands};
 use acacia_window::WindowInputFrames;
 
 use acacia_editor_ui::presentation::{flag, text};
@@ -48,10 +48,10 @@ fn stamp(view: &IkPanelView) -> String {
 }
 
 pub(super) fn publish(
-    commands: &mut UiPresentationCommands,
-    document: UiDocumentInstanceId,
+    commands: &mut UIPresentationCommands,
+    document: UIDocumentInstanceId,
     snapshot: &EditorPanelSnapshot,
-    collections: &mut UiCollectionRows,
+    collections: &mut UICollectionRows,
 ) {
     let view = snapshot.extensions.get::<IkPanelView>();
     flag(commands, document, "ik-can-open", can_open(snapshot));
@@ -76,13 +76,13 @@ pub(super) fn publish(
         view.issues
             .iter()
             .enumerate()
-            .map(|(index, issue)| UiCollectionRow::new(index.to_string()).text("message", issue.message.clone()))
+            .map(|(index, issue)| UICollectionRow::new(index.to_string()).text("message", issue.message.clone()))
             .collect()
     });
     collections.publish(commands, document, "ik-issues", issues);
 }
 
-fn item(view: &IkPanelView, row: &IkRow) -> UiCollectionRow {
+fn item(view: &IkPanelView, row: &IkRow) -> UICollectionRow {
     let value = match row.kind {
         IkRowKind::Bone => bone_label(view, &row.value),
         IkRowKind::Variable { .. } => variable_label(view, &row.value),
@@ -96,7 +96,7 @@ fn item(view: &IkPanelView, row: &IkRow) -> UiCollectionRow {
         IkRowKind::Bone | IkRowKind::Variable { .. } | IkRowKind::Choice(_)
     );
     let is_text = matches!(row.kind, IkRowKind::Number | IkRowKind::Integer | IkRowKind::Vector);
-    UiCollectionRow::new(row.path.clone())
+    UICollectionRow::new(row.path.clone())
         .text("label", row.label.clone())
         .text("value", value)
         .text("class", if row.depth > 0 && !heading { "ik-nested" } else { "" })
@@ -138,14 +138,14 @@ impl IkPanel {
 
     pub(super) fn handle(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         let id = event.authored_id();
         if !id.starts_with("ik-") {
             return None;
         }
-        let command = event.what() == (UiEventId::Command, UiEventPhase::End);
+        let command = event.what() == (UIEventId::Command, UIEventPhase::End);
         match id {
             "ik-edit" if command => return run(session, |session| Ok(session.open_ik_editor())),
             "ik-close" if command => {
@@ -190,23 +190,23 @@ impl IkPanel {
     /// under it, or it is what the row already holds.
     fn text_field(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         session: &SessionHandle,
         view: &IkPanelView,
         path: String,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         let current = stamp(view);
         match event.what() {
-            (UiEventId::Focus, UiEventPhase::Start) | (UiEventId::Input, UiEventPhase::End) => {
+            (UIEventId::Focus, UIEventPhase::Start) | (UIEventId::Input, UIEventPhase::End) => {
                 let typed = event.text().unwrap_or_default().to_owned();
                 self.drafts.insert(path, (current, typed));
                 Some(Ok(()))
             }
-            (UiEventId::Submit, UiEventPhase::Cancel) | (UiEventId::Mount, UiEventPhase::End) => {
+            (UIEventId::Submit, UIEventPhase::Cancel) | (UIEventId::Mount, UIEventPhase::End) => {
                 self.drafts.remove(&path);
                 Some(Ok(()))
             }
-            (UiEventId::Submit, UiEventPhase::End) | (UiEventId::Focus, UiEventPhase::End) => {
+            (UIEventId::Submit, UIEventPhase::End) | (UIEventId::Focus, UIEventPhase::End) => {
                 let Some((typed_against, value)) = self.drafts.remove(&path) else {
                     return Some(Ok(()));
                 };

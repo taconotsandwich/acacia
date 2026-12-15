@@ -25,7 +25,7 @@ impl InlineLayoutDelegate for Words {
         known: taffy::Size<Option<f32>>,
         _: taffy::Size<taffy::AvailableSpace>,
         _: taffy::NodeId,
-        _: Option<&mut UiNodeData>,
+        _: Option<&mut UINodeData>,
         _: &taffy::Style,
     ) -> taffy::Size<f32> {
         taffy::Size {

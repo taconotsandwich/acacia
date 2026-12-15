@@ -7,18 +7,18 @@ use acacia_editor_ui::{
     elements::Elements,
     presentation::{flag, number, text},
 };
-use acacia_ui_api::UiDocumentInstanceId;
-use acacia_ui_script::{UiCollectionRow, UiCollectionRows, UiPresentationCommands};
+use acacia_ui_api::UIDocumentInstanceId;
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UIPresentationCommands};
 
 impl Timeline {
     pub fn publish(
         &mut self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         generation: u32,
         snapshot: &EditorPanelSnapshot,
         _elements: &Elements,
-        collections: &mut UiCollectionRows,
+        collections: &mut UICollectionRows,
     ) {
         for (element, active) in self.access.drain(..) {
             if active {
@@ -140,7 +140,7 @@ impl Timeline {
                 .iter()
                 .enumerate()
                 .map(|(index, track)| {
-                    UiCollectionRow::new(&track.id)
+                    UICollectionRow::new(&track.id)
                         .flag("selected", track.id == selection.track)
                         .text("name", if track.name.is_empty() { &track.id } else { &track.name })
                         .text("type", &track.type_name)
@@ -163,7 +163,7 @@ impl Timeline {
                 .iter()
                 .map(|tick| {
                     let key = tick.to_string();
-                    UiCollectionRow::new(key)
+                    UICollectionRow::new(key)
                         .text("label", format!("{tick}s"))
                         .number("left", f64::from(GUTTER + tick * scale))
                 })
@@ -187,7 +187,7 @@ impl Timeline {
                     let key = clip_key(&clip.track_id, &clip.id);
                     let label = clip.payload.first().map_or(&clip.id, |row| &row.value);
                     Some(
-                        UiCollectionRow::new(key)
+                        UICollectionRow::new(key)
                             .text("label", label)
                             .text(
                                 "class",
@@ -233,7 +233,7 @@ impl Timeline {
                     let row = index.to_string();
                     // Along the clip's lower edge: a key at either end
                     // of the clip leaves the upper part of its trim grip.
-                    UiCollectionRow::new(row)
+                    UICollectionRow::new(row)
                         .text("class", if selection.key == Some(index) { "selected" } else { "" })
                         .number(
                             "left",
@@ -258,7 +258,7 @@ impl Timeline {
                         }) if *id == marker.id => *time,
                         _ => marker.time,
                     };
-                    UiCollectionRow::new(&marker.id)
+                    UICollectionRow::new(&marker.id)
                         .text("class", if selection.marker == marker.id { "selected" } else { "" })
                         .number("left", f64::from(GUTTER + at as f32 * scale - MARK_HALF))
                 })

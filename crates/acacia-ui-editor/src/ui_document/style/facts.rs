@@ -15,11 +15,11 @@
 
 use acacia_ui_style::{PseudoElement, Stylesheet, any_rule_targets, custom_state_name, parse_stylesheet};
 
-use super::UiStylesheetSource;
+use super::UIStylesheetSource;
 
 /// Where a condition asks its question.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum UiStyleConditionKind {
+pub enum UIStyleConditionKind {
     /// A `@media` condition, asked once of the surface the document is shown
     /// on.
     Surface,
@@ -30,9 +30,9 @@ pub enum UiStyleConditionKind {
 
 /// One condition a document's rules are written under.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UiStyleCondition {
+pub struct UIStyleCondition {
     /// Where it asks its question.
-    pub kind: UiStyleConditionKind,
+    pub kind: UIStyleConditionKind,
     /// The condition as the engine writes it back, which is what an author
     /// reads and what the same parser accepts again.
     pub text: String,
@@ -44,7 +44,7 @@ pub struct UiStyleCondition {
 
 /// One `@keyframes` rule a document declares.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UiStyleAnimation {
+pub struct UIStyleAnimation {
     /// The name an `animation-name` matches against.
     pub name: String,
     /// How many blocks the rule holds.
@@ -55,19 +55,19 @@ pub struct UiStyleAnimation {
 
 /// What a document's style sources declare beyond plain rules.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct UiStyleFacts {
+pub struct UIStyleFacts {
     /// Every condition rules are written under, first appearance first.
-    pub conditions: Vec<UiStyleCondition>,
+    pub conditions: Vec<UIStyleCondition>,
     /// Every custom state the rules ask about, named once and sorted, so an
     /// author sees the states this document has without reading its CSS.
     pub states: Vec<String>,
     /// The pseudo-elements some rule styles, in the engine's own order.
     pub pseudo_elements: Vec<&'static str>,
     /// Every `@keyframes` rule, in the order the sources declare them.
-    pub animations: Vec<UiStyleAnimation>,
+    pub animations: Vec<UIStyleAnimation>,
 }
 
-impl UiStyleFacts {
+impl UIStyleFacts {
     /// Whether the sources declare nothing beyond plain rules.
     pub fn is_empty(&self) -> bool {
         self.conditions.is_empty()
@@ -82,7 +82,7 @@ impl UiStyleFacts {
 /// A source the parser refuses whole is skipped rather than guessed at: the
 /// style rows already carry the author-facing diagnostics for it, and a
 /// half-read sheet would report facts the runtime does not have.
-pub fn ui_style_facts(sources: &[UiStylesheetSource<'_>]) -> UiStyleFacts {
+pub fn ui_style_facts(sources: &[UIStylesheetSource<'_>]) -> UIStyleFacts {
     let parsed = sources
         .iter()
         .filter_map(|source| {
@@ -92,7 +92,7 @@ pub fn ui_style_facts(sources: &[UiStylesheetSource<'_>]) -> UiStyleFacts {
         })
         .collect::<Vec<_>>();
 
-    let mut facts = UiStyleFacts::default();
+    let mut facts = UIStyleFacts::default();
     let mut states = Vec::new();
     for (key, sheet) in &parsed {
         collect_conditions(key, sheet, &mut facts.conditions);
@@ -106,7 +106,7 @@ pub fn ui_style_facts(sources: &[UiStylesheetSource<'_>]) -> UiStyleFacts {
             }
         }
         for keyframes in &sheet.keyframes {
-            facts.animations.push(UiStyleAnimation {
+            facts.animations.push(UIStyleAnimation {
                 name: keyframes.name.clone(),
                 blocks: keyframes.blocks.len(),
                 source_key: key.clone(),
@@ -128,14 +128,14 @@ pub fn ui_style_facts(sources: &[UiStylesheetSource<'_>]) -> UiStyleFacts {
 
 /// Append every condition `sheet`'s rules stand under, counting the rules that
 /// stand under each.
-fn collect_conditions(key: &str, sheet: &Stylesheet, conditions: &mut Vec<UiStyleCondition>) {
+fn collect_conditions(key: &str, sheet: &Stylesheet, conditions: &mut Vec<UIStyleCondition>) {
     for rule in &sheet.rules {
         let mut written = Vec::new();
         if let Some(condition) = &rule.condition {
-            written.push((UiStyleConditionKind::Surface, condition.to_string()));
+            written.push((UIStyleConditionKind::Surface, condition.to_string()));
         }
         for container in &rule.containers {
-            written.push((UiStyleConditionKind::Container, container.to_string()));
+            written.push((UIStyleConditionKind::Container, container.to_string()));
         }
         for (kind, text) in written {
             match conditions
@@ -143,7 +143,7 @@ fn collect_conditions(key: &str, sheet: &Stylesheet, conditions: &mut Vec<UiStyl
                 .find(|seen| seen.kind == kind && seen.text == text && seen.source_key == key)
             {
                 Some(seen) => seen.rules += 1,
-                None => conditions.push(UiStyleCondition {
+                None => conditions.push(UIStyleCondition {
                     kind,
                     text,
                     source_key: key.to_string(),

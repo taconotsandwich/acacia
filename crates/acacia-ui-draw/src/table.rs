@@ -9,7 +9,7 @@ use acacia_core::Rect;
 use acacia_ui_layout::{CollapsedBorders, CollapsedSegment, LayoutTree, TableCellSlot, TableGeometry, TableRole};
 use acacia_ui_mount::mounted::MountedDom;
 use acacia_ui_mount::systems::geometry::boxes::effective_border_widths;
-use acacia_ui_paint::{UiBorderStyle, UiRectBorder, UiRectInstance};
+use acacia_ui_paint::{UIBorderStyle, UIRectBorder, UIRectInstance};
 use acacia_ui_style::{BorderCollapse, ComputedStyle, Display, EmptyCells, LengthPercentage, Sides};
 
 use super::srgb_rgba;
@@ -21,7 +21,7 @@ pub(super) struct TablePaint {
     pub(super) layout: Rect,
     /// Collapsed border segments painted over the part's background, each
     /// with the styles of a segment that is not solid.
-    pub(super) segments: Vec<(UiRectInstance, Option<UiRectBorder>)>,
+    pub(super) segments: Vec<(UIRectInstance, Option<UIRectBorder>)>,
 }
 
 fn without_borders(style: &ComputedStyle) -> ComputedStyle {
@@ -143,7 +143,7 @@ fn cell_segments(
     slot: &TableCellSlot,
     origin: [f32; 2],
     opacity: f32,
-) -> Vec<(UiRectInstance, Option<UiRectBorder>)> {
+) -> Vec<(UIRectInstance, Option<UIRectBorder>)> {
     let line_x = |column: usize| {
         origin[0]
             + match geometry.columns.get(column) {
@@ -177,28 +177,28 @@ fn cell_segments(
         let color = [colors.top, colors.right, colors.bottom, colors.left][side];
         let styles = &owner.border_style;
         let style = super::border::paint_border_style([styles.top, styles.right, styles.bottom, styles.left][side]);
-        if color.a <= 0.0 || style == UiBorderStyle::None {
+        if color.a <= 0.0 || style == UIBorderStyle::None {
             return;
         }
         let color = srgb_rgba(color, opacity);
-        if style == UiBorderStyle::Solid {
-            segments.push((UiRectInstance::fill([x, y], [width, height], color, [0.0; 4]), None));
+        if style == UIBorderStyle::Solid {
+            segments.push((UIRectInstance::fill([x, y], [width, height], color, [0.0; 4]), None));
             return;
         }
         let (widths, styles) = if across {
             (
                 [height, 0.0, 0.0, 0.0],
-                [style, UiBorderStyle::None, UiBorderStyle::None, UiBorderStyle::None],
+                [style, UIBorderStyle::None, UIBorderStyle::None, UIBorderStyle::None],
             )
         } else {
             (
                 [0.0, 0.0, 0.0, width],
-                [UiBorderStyle::None, UiBorderStyle::None, UiBorderStyle::None, style],
+                [UIBorderStyle::None, UIBorderStyle::None, UIBorderStyle::None, style],
             )
         };
         segments.push((
-            UiRectInstance::border_ring([x, y], [width, height], color, [0.0; 4], widths),
-            Some(UiRectBorder::with_styles(color, styles)),
+            UIRectInstance::border_ring([x, y], [width, height], color, [0.0; 4], widths),
+            Some(UIRectBorder::with_styles(color, styles)),
         ));
     };
     let horizontal = |line: usize, paint: &mut dyn FnMut(f32, f32, f32, f32, CollapsedSegment, bool)| {

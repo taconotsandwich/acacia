@@ -12,16 +12,16 @@ use acacia_ui_style::LengthPercentageAuto;
 use uuid::Uuid;
 use {
     acacia_ui_api::{
-        UiActionModifiers, UiActionPayload, UiActionPayloadData, UiActionScroll, UiEventId, UiEventPhase,
-        UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType, UiUnitScalar,
+        UIActionModifiers, UIActionPayload, UIActionPayloadData, UIActionScroll, UIEventId, UIEventPhase,
+        UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIUnitScalar,
     },
     acacia_ui_mount::{
-        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiActionQueueExt, UiCanvas, UiDocumentStore,
+        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UIActionQueueExt, UICanvas, UIDocumentStore,
         systems::canvas_sync::ui_canvas_sync_system,
     },
 };
 
-use crate::{GraphViewUi, GraphViewUiBundle, graph_view_ui_system, project_graph_view, register_graph_view_descriptor};
+use crate::{GraphViewUI, GraphViewUIBundle, graph_view_ui_system, project_graph_view, register_graph_view_descriptor};
 
 const NODE_A: u128 = 2;
 const NODE_B: u128 = 3;
@@ -61,7 +61,7 @@ fn projection_carries_asset_text_as_content_and_keeps_stable_ids() {
 
     let projection = project_graph_view(&asset, &state);
     let mut mounted =
-        acacia_ui_mount::MountedUiInstance::new(std::sync::Arc::new(crate::projection::document().clone()), None);
+        acacia_ui_mount::MountedUIInstance::new(std::sync::Arc::new(crate::projection::document().clone()), None);
     assert!(projection.apply(&mut mounted).unwrap());
     let identities = projection.identities(&mounted);
     assert_eq!(identities.len(), 8);
@@ -78,11 +78,11 @@ fn projection_carries_asset_text_as_content_and_keeps_stable_ids() {
     let mut style_world = graph_ui_world();
     let style_entity = style_world.spawn();
     style_world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .insert(style_entity, mounted);
     acacia_ui_mount::systems::ui_style_resolution_system(&mut style_world);
     let mut mounted = style_world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .remove(style_entity)
         .unwrap();
     assert_eq!(mounted.style(index).inset.left, LengthPercentageAuto::Px(42.0));
@@ -122,14 +122,14 @@ fn bundle_mounts_visible_dom_and_click_changes_only_transient_selection() {
     let asset = fixture_asset();
     let asset_handle = loaded_asset_handle(asset);
     let mut world = graph_ui_world();
-    let bundle = GraphViewUiBundle::new(asset_handle, overlay_canvas());
+    let bundle = GraphViewUIBundle::new(asset_handle, overlay_canvas());
     let entity = bundle.spawn(&mut world);
 
     graph_view_ui_system(&mut world);
     ui_canvas_sync_system(&mut world);
     graph_view_ui_system(&mut world);
     let (node_dom_index, source) = {
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let state = store.get(entity).expect("generated document is mounted");
         let view = state.element_handle("elements").unwrap();
         let id = GraphViewElementId::Node(GraphViewNodeId::from_uuid(Uuid::from_u128(NODE_A)));
@@ -141,27 +141,27 @@ fn bundle_mounts_visible_dom_and_click_changes_only_transient_selection() {
     let stream = world.resource_mut::<acacia_events::EngineEventQueue>();
     assert!(stream.push_ui_action(
         entity,
-        acacia_ui_mount::UiActionSource {
+        acacia_ui_mount::UIActionSource {
             node: node_dom_index,
             element: source,
             ..Default::default()
         },
         0,
-        UiEventId::Click.at(UiEventPhase::End),
-        UiActionModifiers::EMPTY,
-        UiActionPayload::new(UiActionPayloadData::Pointer(pointer_facts())),
+        UIEventId::Click.at(UIEventPhase::End),
+        UIActionModifiers::EMPTY,
+        UIActionPayload::new(UIActionPayloadData::Pointer(pointer_facts())),
     ));
     assert!(stream.push_ui_action(
         entity,
-        acacia_ui_mount::UiActionSource {
+        acacia_ui_mount::UIActionSource {
             node: node_dom_index,
             element: source,
             ..Default::default()
         },
         0,
-        UiEventId::Scroll.at(UiEventPhase::Update),
-        UiActionModifiers::EMPTY,
-        UiActionPayload::new(UiActionPayloadData::Scroll(UiActionScroll {
+        UIEventId::Scroll.at(UIEventPhase::Update),
+        UIActionModifiers::EMPTY,
+        UIActionPayload::new(UIActionPayloadData::Scroll(UIActionScroll {
             delta_x: 7.0,
             delta_y: -120.0,
         })),
@@ -186,16 +186,16 @@ fn bundle_mounts_visible_dom_and_click_changes_only_transient_selection() {
 fn stale_input_cannot_select_a_recycled_graph_record() {
     let mut world = graph_ui_world();
     let asset = loaded_asset_handle(fixture_asset());
-    let entity = GraphViewUiBundle::new(asset.clone(), overlay_canvas()).spawn(&mut world);
+    let entity = GraphViewUIBundle::new(asset.clone(), overlay_canvas()).spawn(&mut world);
     graph_view_ui_system(&mut world);
     ui_canvas_sync_system(&mut world);
     graph_view_ui_system(&mut world);
     let (node, old_handle) = {
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let state = store.get(entity).unwrap();
         let view = state.element_handle("variables").unwrap();
         let records =
-            acacia_ui_mount::presentation_collection(state, acacia_ui_api::UiCollectionId::from_name("variables"))
+            acacia_ui_mount::presentation_collection(state, acacia_ui_api::UICollectionId::from_name("variables"))
                 .unwrap();
         let handle = state.collection_item_handle(view, &records[0].key, "item").unwrap();
         (state.resolve(handle).unwrap(), handle)
@@ -203,7 +203,7 @@ fn stale_input_cannot_select_a_recycled_graph_record() {
     assert!(asset.reload_with(fixture_asset_for_variable(10)));
     graph_view_ui_system(&mut world);
     {
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let state = store.get(entity).unwrap();
         assert!(state.resolve(old_handle).is_err());
         let view = state.element_handle("variables").unwrap();
@@ -220,15 +220,15 @@ fn stale_input_cannot_select_a_recycled_graph_record() {
     }
     assert!(world.resource_mut::<acacia_events::EngineEventQueue>().push_ui_action(
         entity,
-        acacia_ui_mount::UiActionSource {
+        acacia_ui_mount::UIActionSource {
             node,
             element: old_handle,
             ..Default::default()
         },
         0,
-        UiEventId::Click.at(UiEventPhase::End),
-        UiActionModifiers::EMPTY,
-        UiActionPayload::new(UiActionPayloadData::Pointer(pointer_facts()))
+        UIEventId::Click.at(UIEventPhase::End),
+        UIActionModifiers::EMPTY,
+        UIActionPayload::new(UIActionPayloadData::Pointer(pointer_facts()))
     ));
     graph_view_ui_system(&mut world);
     assert_eq!(
@@ -246,12 +246,12 @@ fn stale_input_cannot_select_a_recycled_graph_record() {
 fn authored_scene_descriptor_restores_asset_and_surface_without_view_state() {
     let mut world = World::new();
     world.register_component::<GraphViewer>("GraphViewer");
-    world.register_component::<GraphViewUi>("GraphViewUi");
+    world.register_component::<GraphViewUI>("GraphViewUI");
     let mut registry = NodeComponentRegistry::new();
     register_graph_view_descriptor(&mut registry);
     let descriptor = registry.get_by_name("GraphViewer").unwrap();
     assert_eq!(descriptor.type_id, ComponentTypeId::of::<GraphViewer>());
-    assert_eq!(descriptor.requires, vec!["UiCanvas"]);
+    assert_eq!(descriptor.requires, vec!["UICanvas"]);
 
     let entity = world.spawn();
     let asset_id = AssetId::new();
@@ -265,7 +265,7 @@ fn authored_scene_descriptor_restores_asset_and_surface_without_view_state() {
         world.get_component::<GraphViewer>(entity).unwrap().asset().id(),
         asset_id
     );
-    assert!(!world.get_component::<GraphViewUi>(entity).unwrap().interactive());
+    assert!(!world.get_component::<GraphViewUI>(entity).unwrap().interactive());
     let serialized = (descriptor.serialize_fn.as_ref().unwrap())(&world, entity)
         .unwrap()
         .unwrap();
@@ -276,9 +276,9 @@ fn authored_scene_descriptor_restores_asset_and_surface_without_view_state() {
 fn graph_ui_world() -> World {
     let mut world = World::new();
     world.register_component::<GraphViewer>("GraphViewer");
-    world.register_component::<GraphViewUi>("GraphViewUi");
-    world.register_component::<UiCanvas>("UiCanvas");
-    world.insert_resource(UiDocumentStore::new());
+    world.register_component::<GraphViewUI>("GraphViewUI");
+    world.register_component::<UICanvas>("UICanvas");
+    world.insert_resource(UIDocumentStore::new());
     world.insert_resource(acacia_events::EngineEventQueue::new());
     world
 }
@@ -290,8 +290,8 @@ fn loaded_asset_handle(asset: acacia_graph_view::GraphView) -> Handle<acacia_gra
     handle
 }
 
-fn overlay_canvas() -> UiCanvas {
-    UiCanvas {
+fn overlay_canvas() -> UICanvas {
+    UICanvas {
         document: Handle::new(AssetId::NIL),
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
@@ -441,17 +441,17 @@ fn fixture_asset_for_variable(variable_id: u128) -> acacia_graph_view::GraphView
 
 /// A left-button click at the canvas origin, the only pointer facts these
 /// projection tests need.
-fn pointer_facts() -> UiPointerFacts {
-    UiPointerFacts {
-        pointer: UiPointerId::new(1),
-        pointer_type: UiPointerType::Mouse,
-        button: UiPointerButton::Primary,
-        buttons: UiPointerButtons::EMPTY,
+fn pointer_facts() -> UIPointerFacts {
+    UIPointerFacts {
+        pointer: UIPointerId::new(1),
+        pointer_type: UIPointerType::Mouse,
+        button: UIPointerButton::Primary,
+        buttons: UIPointerButtons::EMPTY,
         window_x: 1.0,
         window_y: 1.0,
         delta_x: 0.0,
         delta_y: 0.0,
-        pressure: UiUnitScalar::ZERO,
+        pressure: UIUnitScalar::ZERO,
         click_count: 1,
     }
 }
@@ -461,14 +461,14 @@ fn graph_view_stylesheet_uses_borderless_subpanel_nodes_without_legacy_grays() {
     let asset = fixture_asset();
     let asset_handle = loaded_asset_handle(asset);
     let mut world = graph_ui_world();
-    let bundle = GraphViewUiBundle::new(asset_handle, overlay_canvas());
+    let bundle = GraphViewUIBundle::new(asset_handle, overlay_canvas());
     let entity = bundle.spawn(&mut world);
 
     graph_view_ui_system(&mut world);
     ui_canvas_sync_system(&mut world);
     graph_view_ui_system(&mut world);
     acacia_ui_mount::systems::ui_style_resolution_system(&mut world);
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).expect("generated document is mounted");
     let view = state.element_handle("elements").unwrap();
     let id = GraphViewElementId::Node(GraphViewNodeId::from_uuid(Uuid::from_u128(NODE_A)));

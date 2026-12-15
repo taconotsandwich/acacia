@@ -2,42 +2,42 @@
 //! as.
 
 use acacia_api_desc::DescriptorKey;
-use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringFragment, UiAuthoringManifest, UiBindingId, UiPropertyId};
-use acacia_ui_core::UiAuthoredElementRole;
+use acacia_ui_api::{UIAuthoringEntryKind, UIAuthoringFragment, UIAuthoringManifest, UIBindingId, UIPropertyId};
+use acacia_ui_core::UIAuthoredElementRole;
 use acacia_ui_core::compiled::CompiledBindingKind;
 
 use super::{
-    UiAttributeRole, UiBindingTargetDescription, UiDocumentDescription, UiElementDescription, describe_ui_document,
+    UIAttributeRole, UIBindingTargetDescription, UIDocumentDescription, UIElementDescription, describe_ui_document,
 };
-use crate::diagnostic::UiCompileErrorKind;
+use crate::diagnostic::UICompileErrorKind;
 use crate::manifest::assemble_authoring_manifest;
-use crate::source::UiSourceRange;
+use crate::source::UISourceRange;
 
 /// A package that owns one element, standing in for any engine package a
 /// project selects.
 const PACKAGE_OWNER: &str = "acacia-test-package";
 
-fn manifest() -> UiAuthoringManifest {
+fn manifest() -> UIAuthoringManifest {
     assemble_authoring_manifest(&[]).expect("the engine's own fragments merge")
 }
 
-fn manifest_with_package() -> UiAuthoringManifest {
+fn manifest_with_package() -> UIAuthoringManifest {
     let owner = DescriptorKey::new(PACKAGE_OWNER).expect("the package key is valid");
     let extension = DescriptorKey::new("acacia-test-package.ui").expect("the extension key is valid");
-    let fragment = UiAuthoringFragment::new(owner, u32::MAX)
+    let fragment = UIAuthoringFragment::new(owner, u32::MAX)
         .with_runtime_extension(extension)
-        .package_entry(UiAuthoringEntryKind::Element, "gizmo", "test_package_ui")
+        .package_entry(UIAuthoringEntryKind::Element, "gizmo", "test_package_ui")
         .expect("gizmo is a descriptor name");
     assemble_authoring_manifest(&[fragment]).expect("one package merges with the engine")
 }
 
-fn describe(markup: &str) -> UiDocumentDescription {
+fn describe(markup: &str) -> UIDocumentDescription {
     describe_ui_document("ui/test.html", markup, &manifest())
 }
 
 /// The described element with tag `tag`, which the caller expects to be the
 /// only one.
-fn element<'a>(description: &'a UiDocumentDescription, tag: &str) -> &'a UiElementDescription {
+fn element<'a>(description: &'a UIDocumentDescription, tag: &str) -> &'a UIElementDescription {
     description
         .elements()
         .iter()
@@ -46,7 +46,7 @@ fn element<'a>(description: &'a UiDocumentDescription, tag: &str) -> &'a UiEleme
 }
 
 /// The role of every described element, by tag.
-fn roles(description: &UiDocumentDescription) -> Vec<(&str, UiAuthoredElementRole)> {
+fn roles(description: &UIDocumentDescription) -> Vec<(&str, UIAuthoredElementRole)> {
     description
         .elements()
         .iter()
@@ -68,7 +68,7 @@ fn an_element_is_described_as_the_manifest_declares_it() {
     assert_eq!(
         div.declared,
         manifest
-            .entry(UiAuthoringEntryKind::Element, "div")
+            .entry(UIAuthoringEntryKind::Element, "div")
             .map(|entry| entry.id()),
         "an element is named by the identity the manifest filed it under"
     );
@@ -107,7 +107,7 @@ fn a_tag_no_package_declares_is_described_and_rejected() {
     };
     assert_eq!(
         error.kind,
-        UiCompileErrorKind::UnknownElement {
+        UICompileErrorKind::UnknownElement {
             tag: "gizmo".to_owned()
         }
     );
@@ -135,16 +135,16 @@ fn the_document_frame_and_the_definitions_are_told_from_what_mounts() {
     assert_eq!(
         roles(&description),
         [
-            ("html", UiAuthoredElementRole::Document),
-            ("head", UiAuthoredElementRole::Document),
-            ("style", UiAuthoredElementRole::Document),
-            ("body", UiAuthoredElementRole::Document),
-            ("acacia-component", UiAuthoredElementRole::Definition),
-            ("acacia-param", UiAuthoredElementRole::Definition),
-            ("div", UiAuthoredElementRole::Mounted),
-            ("slot", UiAuthoredElementRole::Definition),
-            ("x-card", UiAuthoredElementRole::Definition),
-            ("span", UiAuthoredElementRole::Mounted),
+            ("html", UIAuthoredElementRole::Document),
+            ("head", UIAuthoredElementRole::Document),
+            ("style", UIAuthoredElementRole::Document),
+            ("body", UIAuthoredElementRole::Document),
+            ("acacia-component", UIAuthoredElementRole::Definition),
+            ("acacia-param", UIAuthoredElementRole::Definition),
+            ("div", UIAuthoredElementRole::Mounted),
+            ("slot", UIAuthoredElementRole::Definition),
+            ("x-card", UIAuthoredElementRole::Definition),
+            ("span", UIAuthoredElementRole::Mounted),
         ],
         "the frame carries the file, a definition is expanded away, the rest mounts"
     );
@@ -179,9 +179,9 @@ fn an_attribute_is_described_as_identity_binding_or_authored() {
             .map(|attribute| (attribute.name.as_str(), attribute.role))
             .collect::<Vec<_>>(),
         [
-            ("acacia-id", UiAttributeRole::Identity),
-            ("class", UiAttributeRole::Authored),
-            ("acacia-bind-text", UiAttributeRole::Binding(UiPropertyId::TEXT)),
+            ("acacia-id", UIAttributeRole::Identity),
+            ("class", UIAttributeRole::Authored),
+            ("acacia-bind-text", UIAttributeRole::Binding(UIPropertyId::TEXT)),
         ]
     );
     assert!(
@@ -201,7 +201,7 @@ fn an_attribute_no_package_declares_is_described_as_undeclared() {
     let attribute = element(&description, "div")
         .attribute("aria-bogus")
         .expect("an attribute is described whether or not it is declared");
-    assert_eq!(attribute.role, UiAttributeRole::Authored);
+    assert_eq!(attribute.role, UIAttributeRole::Authored);
     assert_eq!(
         attribute.declared, None,
         "an author is told the engine reads nothing from it"
@@ -227,7 +227,7 @@ fn a_component_describes_its_parameters_and_the_places_it_holds_content() {
         panic!("the document declares one component");
     };
     assert_eq!(card.name, "x-card");
-    assert_eq!(card.range, UiSourceRange::new(3, 10));
+    assert_eq!(card.range, UISourceRange::new(3, 10));
     assert_eq!(
         card.params
             .iter()
@@ -241,13 +241,13 @@ fn a_component_describes_its_parameters_and_the_places_it_holds_content() {
         [("tone", "string", Some("calm"), false), ("count", "number", None, true),],
         "a parameter with no default is one every use site has to supply"
     );
-    assert_eq!(card.params[0].range, UiSourceRange::line(4));
+    assert_eq!(card.params[0].range, UISourceRange::line(4));
     assert_eq!(
         card.slots
             .iter()
             .map(|slot| (slot.name.as_deref(), slot.range))
             .collect::<Vec<_>>(),
-        [(Some("head"), UiSourceRange::line(7)), (None, UiSourceRange::line(8)),],
+        [(Some("head"), UISourceRange::line(7)), (None, UISourceRange::line(8)),],
         "the default slot is a place like any other, named by nothing"
     );
 }
@@ -277,19 +277,19 @@ fn a_binding_describes_the_facet_it_drives_and_the_identity_it_derives() {
             (
                 "score",
                 "acacia-bind-text",
-                UiBindingTargetDescription::Property(UiPropertyId::TEXT),
+                UIBindingTargetDescription::Property(UIPropertyId::TEXT),
                 Some(CompiledBindingKind::Text)
             ),
             (
                 "score",
                 "acacia-bind-value",
-                UiBindingTargetDescription::Property(UiPropertyId::VALUE),
+                UIBindingTargetDescription::Property(UIPropertyId::VALUE),
                 Some(CompiledBindingKind::Text)
             ),
             (
                 "ready",
                 "acacia-bind-disabled",
-                UiBindingTargetDescription::Property(UiPropertyId::ENABLED),
+                UIBindingTargetDescription::Property(UIPropertyId::ENABLED),
                 Some(CompiledBindingKind::Boolean)
             ),
         ],
@@ -297,7 +297,7 @@ fn a_binding_describes_the_facet_it_drives_and_the_identity_it_derives() {
     );
     assert_eq!(
         description.bindings()[0].id,
-        UiBindingId::from_name("score"),
+        UIBindingId::from_name("score"),
         "the identity is the one a writer addresses the slot by"
     );
     assert_eq!(
@@ -316,7 +316,7 @@ fn a_binding_an_element_offers_nothing_to_drive_is_described_and_rejected() {
     };
     assert_eq!(
         binding.target,
-        UiBindingTargetDescription::Property(UiPropertyId::CHECKED)
+        UIBindingTargetDescription::Property(UIPropertyId::CHECKED)
     );
     assert_eq!(
         binding.kind, None,
@@ -328,7 +328,7 @@ fn a_binding_an_element_offers_nothing_to_drive_is_described_and_rejected() {
             .iter()
             .map(|error| error.kind.clone())
             .collect::<Vec<_>>(),
-        [UiCompileErrorKind::UnbindableTarget {
+        [UICompileErrorKind::UnbindableTarget {
             attribute: "acacia-bind-checked".to_owned(),
             tag: "div".to_owned(),
         }]
@@ -350,7 +350,7 @@ fn a_diagnostic_covers_the_element_it_is_about() {
     };
     assert_eq!(
         error.range,
-        UiSourceRange::new(3, 5),
+        UISourceRange::new(3, 5),
         "a reader is pointed at the whole of what was rejected"
     );
     assert_eq!(error.line(), 3);
@@ -360,7 +360,7 @@ fn a_diagnostic_covers_the_element_it_is_about() {
     );
     assert_eq!(
         element(&description, "span").range,
-        UiSourceRange::line(4),
+        UISourceRange::line(4),
         "the span it holds covers its own line alone"
     );
 }
@@ -412,7 +412,7 @@ fn a_document_that_does_not_compile_is_described_all_the_same() {
     assert_eq!(
         roles(&description)
             .iter()
-            .filter(|(_, role)| *role == UiAuthoredElementRole::Mounted)
+            .filter(|(_, role)| *role == UIAuthoredElementRole::Mounted)
             .map(|(tag, _)| *tag)
             .collect::<Vec<_>>(),
         ["div", "gizmo"]
@@ -429,7 +429,7 @@ fn an_element_answers_what_a_binding_can_drive_on_it() {
     ));
 
     let bindable = |tag: &str| element(&description, tag).bindable().into_iter().collect::<Vec<_>>();
-    let carries = |tag: &str, target: UiPropertyId| {
+    let carries = |tag: &str, target: UIPropertyId| {
         bindable(tag)
             .into_iter()
             .find(|(offered, _)| *offered == target)
@@ -437,32 +437,32 @@ fn an_element_answers_what_a_binding_can_drive_on_it() {
     };
 
     assert_eq!(
-        carries("input", UiPropertyId::VALUE),
+        carries("input", UIPropertyId::VALUE),
         Some(CompiledBindingKind::Number),
         "a range input's value is the number it holds"
     );
     assert_eq!(
-        carries("label", UiPropertyId::VALUE),
+        carries("label", UIPropertyId::VALUE),
         None,
         "a label has no value, so nothing offers to drive one"
     );
     assert_eq!(
-        carries("acacia-list-view", UiPropertyId::SELECTED_KEYS),
+        carries("acacia-list-view", UIPropertyId::SELECTED_KEYS),
         Some(CompiledBindingKind::CollectionKeys),
         "the authored selection mode decides which keyed binding is offered"
     );
-    assert_eq!(carries("acacia-list-view", UiPropertyId::SELECTED_KEY), None);
+    assert_eq!(carries("acacia-list-view", UIPropertyId::SELECTED_KEY), None);
     assert_eq!(
         bindable("label")
             .into_iter()
             .map(|(target, _)| target)
             .collect::<Vec<_>>(),
         [
-            UiPropertyId::TEXT,
-            UiPropertyId::ENABLED,
-            UiPropertyId::VISIBLE,
-            UiPropertyId::CLASS,
-            UiPropertyId::KEY_CLAIMS,
+            UIPropertyId::TEXT,
+            UIPropertyId::ENABLED,
+            UIPropertyId::VISIBLE,
+            UIPropertyId::CLASS,
+            UIPropertyId::KEY_CLAIMS,
         ],
         "what an element offers is answered in property id order"
     );
@@ -480,7 +480,7 @@ fn field_variants_offer_the_same_value_kinds_the_compiler_records() {
         assert!(
             element(&description, tag)
                 .bindable()
-                .contains(&(UiPropertyId::VALUE, expected))
+                .contains(&(UIPropertyId::VALUE, expected))
         );
     }
 }
@@ -496,7 +496,7 @@ fn style_binding_describes_role_and_custom_property_targets() {
     let attr = div
         .attribute("acacia-bind-style")
         .expect("style binding attribute is described");
-    assert_eq!(attr.role, UiAttributeRole::StyleBinding);
+    assert_eq!(attr.role, UIAttributeRole::StyleBinding);
     assert!(attr.declared.is_some());
     assert_eq!(
         description
@@ -513,13 +513,13 @@ fn style_binding_describes_role_and_custom_property_targets() {
             (
                 "depth",
                 "acacia-bind-style",
-                UiBindingTargetDescription::CustomProperty("--depth".to_owned()),
+                UIBindingTargetDescription::CustomProperty("--depth".to_owned()),
                 Some(CompiledBindingKind::Number),
             ),
             (
                 "weight",
                 "acacia-bind-style",
-                UiBindingTargetDescription::CustomProperty("--weight".to_owned()),
+                UIBindingTargetDescription::CustomProperty("--weight".to_owned()),
                 Some(CompiledBindingKind::Number),
             ),
         ]
@@ -530,7 +530,7 @@ fn style_binding_describes_role_and_custom_property_targets() {
     assert_eq!(broken.bindings().len(), 1);
     assert_eq!(
         broken.bindings()[0].target,
-        UiBindingTargetDescription::CustomProperty("--depth".to_owned())
+        UIBindingTargetDescription::CustomProperty("--depth".to_owned())
     );
     assert_eq!(broken.bindings()[0].kind, None);
 }

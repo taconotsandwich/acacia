@@ -7,8 +7,8 @@ use std::sync::Arc;
 use crate::session::{SpriteFrames, SpritePreviewing};
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UiElementId, UiEventId, UiEventPhase};
-use acacia_ui_script::{UiActionEvent, UiPresentationSnapshot};
+use acacia_ui_api::{UIElementId, UIEventId, UIEventPhase};
+use acacia_ui_script::{UIActionEvent, UIPresentationSnapshot};
 
 use acacia_editor_ui::{
     elements::Elements,
@@ -128,8 +128,8 @@ impl ReferenceTarget for FrameSprite {
 }
 
 /// The picker a press on the frame's sprite button asks to open, and its anchor.
-pub(super) fn reference_field(event: &UiActionEvent, session: &SessionHandle) -> Option<(ReferenceField, UiElementId)> {
-    if event.authored_id() != "animation-frame-sprite" || event.what() != (UiEventId::Command, UiEventPhase::End) {
+pub(super) fn reference_field(event: &UIActionEvent, session: &SessionHandle) -> Option<(ReferenceField, UIElementId)> {
+    if event.authored_id() != "animation-frame-sprite" || event.what() != (UIEventId::Command, UIEventPhase::End) {
         return None;
     }
     let snapshot = session.read().snapshot;
@@ -151,7 +151,7 @@ pub(super) fn reference_field(event: &UiActionEvent, session: &SessionHandle) ->
 /// The image of the frame the preview is on.
 pub(super) fn thumbnails(
     canvas: acacia_core::Entity,
-    snapshot: &UiPresentationSnapshot,
+    snapshot: &UIPresentationSnapshot,
     editor: &EditorPanelSnapshot,
     elements: &Elements,
 ) -> Vec<ThumbnailTarget> {

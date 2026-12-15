@@ -4,21 +4,21 @@ use std::collections::HashMap;
 
 use acacia_ecs::World;
 use acacia_ui_api::input_port::{
-    UiCursorRequest, UiGestureContactInput, UiGestureEnv, UiGestureEvent, UiInputClipboardIntent, UiInputHistoryStep,
-    UiInputKeyStep, UiInputPointerFrame, UiInputPointerStep, UiInputPort, UiInputStepOp, UiInputTextEditKeys,
-    UiInputTextEvent, UiInputWheelPhase, UiInputWindowFrame, UiPanned, UiWindowReport,
+    UICursorRequest, UIGestureContactInput, UIGestureEnv, UIGestureEvent, UIInputClipboardIntent, UIInputHistoryStep,
+    UIInputKeyStep, UIInputPointerFrame, UIInputPointerStep, UIInputPort, UIInputStepOp, UIInputTextEditKeys,
+    UIInputTextEvent, UIInputWheelPhase, UIInputWindowFrame, UIPanned, UIWindowReport,
 };
 use acacia_ui_api::{
-    UiActionModifiers, UiActionPayloadData, UiEventId, UiEventKey, UiEventPhase, UiFocusDirection, UiPointerId,
-    UiPointerType, UiPropertyId,
+    UIActionModifiers, UIActionPayloadData, UIEventId, UIEventKey, UIEventPhase, UIFocusDirection, UIPointerId,
+    UIPointerType, UIPropertyId,
 };
 use acacia_ui_layout::DirtyFlags;
-use acacia_ui_paint::UiScreenCameraAuthoringPreview;
+use acacia_ui_paint::UIScreenCameraAuthoringPreview;
 use acacia_ui_style::{PseudoState, UserSelect};
 use acacia_window::WindowId;
 
-use acacia_ui_mount::action_events::UiActionSink;
-use acacia_ui_mount::mounted::{MountedDom, MountedUiInstance, UiDocumentStore};
+use acacia_ui_mount::action_events::UIActionSink;
+use acacia_ui_mount::mounted::{MountedDom, MountedUIInstance, UIDocumentStore};
 
 use acacia_ui_controls::StepOp;
 use acacia_ui_text::{HistoryStep, TextEditKeys, TextFieldOp, TextFieldState};
@@ -26,13 +26,13 @@ use acacia_ui_text::{HistoryStep, TextEditKeys, TextFieldOp, TextFieldState};
 use acacia_ui_mount::systems::controls::{
     self, ControlKind, control_kind, field_edit, is_within_disabled_control, nearest_interactive_control,
 };
-use acacia_ui_mount::systems::focus::{self, UiFocusModality, focus_target, push_focus_change, seat_focus};
+use acacia_ui_mount::systems::focus::{self, UIFocusModality, focus_target, push_focus_change, seat_focus};
 use acacia_ui_mount::systems::hit_test::{hit_test_canvas_at, window_position_from_canvas};
 use acacia_ui_mount::systems::scroll;
 use acacia_ui_mount::{
-    action_events::UiActionSource,
+    action_events::UIActionSource,
     systems::{
-        UiFrameContext, layout::screen_camera_viewport_for_state, push_text_changed, push_text_input, push_ui_event,
+        UIFrameContext, layout::screen_camera_viewport_for_state, push_text_changed, push_text_input, push_ui_event,
         ui_frame_context,
     },
 };
@@ -66,11 +66,11 @@ mod text_edit;
 mod tree;
 mod window;
 
-pub use capture::UiPointerCapture;
+pub use capture::UIPointerCapture;
 use clipboard::apply_clipboard_frame;
 pub use default_action::ui_event_dispatch_system;
 use hit_test::{node_accepts_input, release_click_target, release_lands};
-pub use osk::UiOnScreenKeyboard;
+pub use osk::UIOnScreenKeyboard;
 pub use platform::ui_accessibility_action_system;
 pub use system::{publish_ui_context_claims, ui_input_system};
 
@@ -78,25 +78,25 @@ pub(crate) fn canvas_key(entity: acacia_core::Entity) -> u64 {
     (u64::from(entity.generation()) << 32) | u64::from(entity.index())
 }
 
-pub(crate) fn step_op_from_port(op: UiInputStepOp) -> StepOp {
+pub(crate) fn step_op_from_port(op: UIInputStepOp) -> StepOp {
     match op {
-        UiInputStepOp::Increment => StepOp::Increment,
-        UiInputStepOp::Decrement => StepOp::Decrement,
-        UiInputStepOp::PageIncrement => StepOp::PageIncrement,
-        UiInputStepOp::PageDecrement => StepOp::PageDecrement,
-        UiInputStepOp::Home => StepOp::Home,
-        UiInputStepOp::End => StepOp::End,
+        UIInputStepOp::Increment => StepOp::Increment,
+        UIInputStepOp::Decrement => StepOp::Decrement,
+        UIInputStepOp::PageIncrement => StepOp::PageIncrement,
+        UIInputStepOp::PageDecrement => StepOp::PageDecrement,
+        UIInputStepOp::Home => StepOp::Home,
+        UIInputStepOp::End => StepOp::End,
     }
 }
 
-pub(crate) fn history_from_port(step: UiInputHistoryStep) -> HistoryStep {
+pub(crate) fn history_from_port(step: UIInputHistoryStep) -> HistoryStep {
     match step {
-        UiInputHistoryStep::Back => HistoryStep::Back,
-        UiInputHistoryStep::Forward => HistoryStep::Forward,
+        UIInputHistoryStep::Back => HistoryStep::Back,
+        UIInputHistoryStep::Forward => HistoryStep::Forward,
     }
 }
 
-pub(crate) fn text_edit_keys_from_port(keys: UiInputTextEditKeys) -> TextEditKeys {
+pub(crate) fn text_edit_keys_from_port(keys: UIInputTextEditKeys) -> TextEditKeys {
     TextEditKeys {
         backspace: keys.backspace,
         delete: keys.delete,

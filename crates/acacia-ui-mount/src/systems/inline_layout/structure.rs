@@ -1,10 +1,10 @@
 use std::collections::{HashMap, HashSet};
 
-use crate::mounted::MountedUiInstance;
+use crate::mounted::MountedUIInstance;
 
 use super::{context_box, discover_subtree};
 
-impl MountedUiInstance {
+impl MountedUIInstance {
     /// Drop all inline-formatting contexts, splits, caches, and fragments owned
     /// by nodes matching `holds`, removing their anonymous layout nodes.
     pub(crate) fn drop_inline_nodes(&mut self, holds: impl Fn(u32) -> bool) {
@@ -416,7 +416,7 @@ fn retire_split_contexts(
 }
 
 fn insert_context_run_children(
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     root: u32,
     lists: &mut HashMap<taffy::NodeId, Vec<taffy::NodeId>>,
 ) {
@@ -427,7 +427,7 @@ fn insert_context_run_children(
     }
 }
 
-fn context_box_children_for_run(state: &MountedUiInstance, root: u32, run_index: usize) -> Vec<taffy::NodeId> {
+fn context_box_children_for_run(state: &MountedUIInstance, root: u32, run_index: usize) -> Vec<taffy::NodeId> {
     let split = state.inline_layout.splits.get(&root);
     let mut boxes: Vec<_> = state
         .inline_layout
@@ -447,7 +447,7 @@ fn context_box_children_for_run(state: &MountedUiInstance, root: u32, run_index:
 }
 
 pub(crate) fn append_flat_taffy_children(
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     ordered_children: &[u32],
     out: &mut Vec<taffy::NodeId>,
 ) {
@@ -478,7 +478,7 @@ pub(crate) fn append_flat_taffy_children(
     }
 }
 
-fn source_position(state: &MountedUiInstance, root: u32, target: u32) -> Vec<usize> {
+fn source_position(state: &MountedUIInstance, root: u32, target: u32) -> Vec<usize> {
     let view = state.view();
     let mut node = target;
     let mut position = Vec::new();

@@ -119,7 +119,7 @@ pub(super) unsafe extern "C" fn mock_dispatch(packet_ptr: *mut u8, packet_len: u
 fn capture_control_payloads(view: &PacketView<'_>, controls: &[DispatchControlRecord]) {
     for control in controls {
         match control.control {
-            ScriptDispatchControl::DispatchUiEvent => {
+            ScriptDispatchControl::DispatchUIEvent => {
                 let offset = control.entries_offset;
                 let entry = view.byte_range(offset, 8, "UI dispatch entry").unwrap();
                 let length = u32::from_le_bytes(entry[..4].try_into().unwrap());

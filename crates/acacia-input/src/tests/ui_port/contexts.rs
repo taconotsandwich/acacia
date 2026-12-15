@@ -1,15 +1,15 @@
 #[test]
 fn cursor_ownership_arbitrates_script_ui_auto_ui_explicit_and_modal() {
     use acacia_input_core::cursor::{CursorIcon, CursorRequest, CursorState};
-    use acacia_ui_api::input::UiCursorIcon;
-    use acacia_ui_api::input_port::{UiCursorRequest, UiWindowReport};
+    use acacia_ui_api::input::UICursorIcon;
+    use acacia_ui_api::input_port::{UICursorRequest, UIWindowReport};
 
     let mut input = crate::plugin::InputResource::new();
     let mut cursor = CursorState::new();
 
     // 1. Script requests Crosshair, UI hovers cursor:auto (owns_pointer = false) -> Script wins.
     input.set_script_cursor_request(0, Some(CursorRequest::Icon(CursorIcon::Crosshair)));
-    input.apply_ui_reports(&[UiWindowReport {
+    input.apply_ui_reports(&[UIWindowReport {
         window: 0,
         focused: false,
         modal_active: false,
@@ -24,7 +24,7 @@ fn cursor_ownership_arbitrates_script_ui_auto_ui_explicit_and_modal() {
     assert_eq!(cursor.take_window_appearances(), vec![(0, CursorIcon::Crosshair, None)]);
 
     // 2. UI hovers explicit cursor:pointer (owns_pointer = true) -> UI overrides Script.
-    input.apply_ui_reports(&[UiWindowReport {
+    input.apply_ui_reports(&[UIWindowReport {
         window: 0,
         focused: false,
         modal_active: false,
@@ -32,14 +32,14 @@ fn cursor_ownership_arbitrates_script_ui_auto_ui_explicit_and_modal() {
         claims_all_keys: false,
         claimed_keys: Vec::new(),
         owns_pointer: true,
-        cursor_request: Some(UiCursorRequest::Icon(UiCursorIcon::Pointer)),
+        cursor_request: Some(UICursorRequest::Icon(UICursorIcon::Pointer)),
         ..Default::default()
     }]);
     input.resolve_window_cursors(&mut cursor, false);
     assert_eq!(cursor.take_window_appearances(), vec![(0, CursorIcon::Pointer, None)]);
 
     // 3. Modal active with owns_pointer = false (backdrop) -> Modal owns pointer with None -> Default (beats Script!).
-    input.apply_ui_reports(&[UiWindowReport {
+    input.apply_ui_reports(&[UIWindowReport {
         window: 0,
         focused: true,
         modal_active: true,
@@ -54,7 +54,7 @@ fn cursor_ownership_arbitrates_script_ui_auto_ui_explicit_and_modal() {
     assert_eq!(cursor.take_window_appearances(), vec![(0, CursorIcon::Default, None)]);
 
     // 4. Modal closes, still over cursor:auto UI -> Script Crosshair returns.
-    input.apply_ui_reports(&[UiWindowReport {
+    input.apply_ui_reports(&[UIWindowReport {
         window: 0,
         focused: false,
         modal_active: false,
@@ -75,7 +75,7 @@ fn ui_screen_claims_sync_context_stack_and_prompts_resolve_across_providers() {
     use acacia_core::AssetId;
     use acacia_input_core::control_path::DeviceId;
     use acacia_input_core::provider::{DeviceInfo, InputProvider, MockProvider};
-    use acacia_ui_api::input_port::{UiInputDeviceKind, UiInputPort, UiScreenContextClaim, UiWindowReport};
+    use acacia_ui_api::input_port::{UIInputDeviceKind, UIInputPort, UIScreenContextClaim, UIWindowReport};
 
     struct PadPromptProvider {
         inner: MockProvider,
@@ -178,7 +178,7 @@ path = "Keyboard/Enter"
     let user = input.primary_user();
     input.set_scheme(user, "Xbox").unwrap();
 
-    let mut port = UiInputPort::default();
+    let mut port = UIInputPort::default();
     input.poll_tick(0.016).unwrap();
     input.sync_ui_port(None, &mut port);
 
@@ -186,19 +186,19 @@ path = "Keyboard/Enter"
     let active_submit = port
         .resolve_prompt("menu/Confirm", None)
         .expect("active Confirm prompt");
-    assert_eq!(active_submit.device_kind, UiInputDeviceKind::Gamepad);
+    assert_eq!(active_submit.device_kind, UIInputDeviceKind::Gamepad);
     assert_eq!(active_submit.control_path.as_deref(), Some("Gamepad/South"));
     assert!(active_submit.display_name == "A" || active_submit.display_name == "Cross");
 
     // Screen flow claim sync onto ContextStack: pushing modal screen blocks gameplay, popping restores it.
-    let screen_claim = UiScreenContextClaim {
+    let screen_claim = UIScreenContextClaim {
         screen_id: 7,
         priority: 10,
         name: "pause-screen".to_owned(),
         map: "menu".to_owned(),
         modal: true,
     };
-    input.apply_ui_reports(&[UiWindowReport {
+    input.apply_ui_reports(&[UIWindowReport {
         window: 0,
         modal_active: true,
         screens: vec![screen_claim],
@@ -215,21 +215,21 @@ path = "Keyboard/Enter"
     assert_eq!(menu_ctx.descriptor.blocking, crate::InputBlocking::BoundControls);
     assert_eq!(
         menu_ctx.system_role,
-        Some(crate::context::SystemContextRole::UiScreen {
+        Some(crate::context::SystemContextRole::UIScreen {
             window: 0,
             screen_id: 7
         })
     );
     assert!(
         input.primary().context_stack.iter().any(|entry| {
-            entry.system_role == Some(crate::context::SystemContextRole::UiModal { window: 0 })
+            entry.system_role == Some(crate::context::SystemContextRole::UIModal { window: 0 })
                 && entry.descriptor.blocking == crate::InputBlocking::All
         }),
         "modal screen also keeps UI modal blocker active below it"
     );
 
     // Clear screen claims -> screen context pops off ContextStack cleanly.
-    input.apply_ui_reports(&[UiWindowReport {
+    input.apply_ui_reports(&[UIWindowReport {
         window: 0,
         modal_active: false,
         screens: Vec::new(),

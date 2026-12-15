@@ -19,7 +19,7 @@ use acacia_ui_style::{BorderStyle, LengthPercentage, PseudoElement, Sides, WideC
 use super::parts::ControlPartBox;
 use super::picker::{self, PickerSection};
 use super::{ControlKind, control_kind};
-use crate::mounted::{MountedDom, MountedUiInstance};
+use crate::mounted::{MountedDom, MountedUIInstance};
 
 /// The attribute a color input holds its value in.
 pub const VALUE: &str = "value";
@@ -171,7 +171,7 @@ pub(crate) fn sanitize_write(view: MountedDom<'_>, input: u32, name: &str, value
 
 /// Serialize `input`'s value again after `name` changed what it serializes
 /// to, or took away the value it held.
-pub(crate) fn mode_changed(state: &mut MountedUiInstance, input: u32, name: &str) {
+pub(crate) fn mode_changed(state: &mut MountedUIInstance, input: u32, name: &str) {
     if matches!(name, VALUE | ALPHA | COLORSPACE) && is_color(state.view(), input) {
         initialize_one(state, input);
     }
@@ -179,7 +179,7 @@ pub(crate) fn mode_changed(state: &mut MountedUiInstance, input: u32, name: &str
 
 /// Bring `input`'s value, when it is a color input, to what its attributes
 /// serialize it to.
-pub(crate) fn initialize_one(state: &mut MountedUiInstance, input: u32) {
+pub(crate) fn initialize_one(state: &mut MountedUIInstance, input: u32) {
     let view = state.view();
     if !is_color(view, input) {
         return;
@@ -268,7 +268,7 @@ const READOUT: usize = 7;
 
 /// Make the color section under `root`, appending its nodes to `nodes` in
 /// the order the constants above name them.
-pub(crate) fn build_section(state: &mut MountedUiInstance, root: u32, nodes: &mut Vec<u32>) {
+pub(crate) fn build_section(state: &mut MountedUIInstance, root: u32, nodes: &mut Vec<u32>) {
     let area = state.push_picker_node(Some(root), "area");
     let area_thumb = state.push_picker_node(Some(area), "area-thumb");
     let hue = state.push_picker_node(Some(root), "hue");
@@ -280,7 +280,7 @@ pub(crate) fn build_section(state: &mut MountedUiInstance, root: u32, nodes: &mu
 }
 
 /// Read `input`'s colour into the picker as it opens for it.
-pub(crate) fn picker_opened(state: &mut MountedUiInstance, input: u32) {
+pub(crate) fn picker_opened(state: &mut MountedUIInstance, input: u32) {
     let view = state.view();
     let mode = ColorWellMode::of(view, input);
     let color = well_color(view.value(input, VALUE).unwrap_or_default(), mode);
@@ -298,7 +298,7 @@ pub(crate) fn picker_opened(state: &mut MountedUiInstance, input: u32) {
 }
 
 /// Show the session the picker is editing for `input`.
-fn sync(state: &mut MountedUiInstance, input: u32) {
+fn sync(state: &mut MountedUIInstance, input: u32) {
     let Some(picker) = state.input_picker.as_ref() else {
         return;
     };
@@ -331,7 +331,7 @@ fn sync(state: &mut MountedUiInstance, input: u32) {
 }
 
 /// The part of the color picker `node` is in that a pointer can drag.
-pub fn grab_at(state: &MountedUiInstance, node: u32) -> Option<ColorGrab> {
+pub fn grab_at(state: &MountedUIInstance, node: u32) -> Option<ColorGrab> {
     let view = state.view();
     let mut current = Some(node);
     while let Some((at, part)) = current.and_then(|node| picker::part_at(view, node)) {
@@ -346,7 +346,7 @@ pub fn grab_at(state: &MountedUiInstance, node: u32) -> Option<ColorGrab> {
 }
 
 /// Start dragging `grab` with a pointer pressed at `position`.
-pub fn press(state: &mut MountedUiInstance, grab: ColorGrab, position: [f32; 2]) -> bool {
+pub fn press(state: &mut MountedUIInstance, grab: ColorGrab, position: [f32; 2]) -> bool {
     if let Some(picker) = state.input_picker.as_mut() {
         picker.color.grab = Some(grab);
     }
@@ -354,14 +354,14 @@ pub fn press(state: &mut MountedUiInstance, grab: ColorGrab, position: [f32; 2])
 }
 
 /// Stop dragging.
-pub fn release(state: &mut MountedUiInstance) {
+pub fn release(state: &mut MountedUIInstance) {
     if let Some(picker) = state.input_picker.as_mut() {
         picker.color.grab = None;
     }
 }
 
 /// Whether a pointer is dragging in the color picker.
-pub fn dragging(state: &MountedUiInstance) -> bool {
+pub fn dragging(state: &MountedUIInstance) -> bool {
     state
         .input_picker
         .as_ref()
@@ -370,7 +370,7 @@ pub fn dragging(state: &MountedUiInstance) -> bool {
 
 /// Move what the held pointer drags to `position`, in canvas space,
 /// reporting whether the input's value changed.
-pub fn drag(state: &mut MountedUiInstance, position: [f32; 2]) -> bool {
+pub fn drag(state: &mut MountedUIInstance, position: [f32; 2]) -> bool {
     let Some(input) = picker::open_owner(state) else {
         return false;
     };
@@ -411,7 +411,7 @@ pub fn drag(state: &mut MountedUiInstance, position: [f32; 2]) -> bool {
 }
 
 /// Step the colour by `nudge`, reporting whether the input's value changed.
-pub fn nudge(state: &mut MountedUiInstance, nudge: ColorNudge) -> bool {
+pub fn nudge(state: &mut MountedUIInstance, nudge: ColorNudge) -> bool {
     let Some(input) = picker::open_owner(state) else {
         return false;
     };
@@ -428,7 +428,7 @@ pub fn nudge(state: &mut MountedUiInstance, nudge: ColorNudge) -> bool {
 
 /// Make `session` what the picker edits and write the colour it stands for
 /// as `input`'s value, reporting whether the value changed.
-fn edit(state: &mut MountedUiInstance, input: u32, session: ColorSession) -> bool {
+fn edit(state: &mut MountedUIInstance, input: u32, session: ColorSession) -> bool {
     if let Some(picker) = state.input_picker.as_mut() {
         picker.color = session;
     }

@@ -1,4 +1,4 @@
-use crate::project::UiAuthoringError;
+use crate::project::UIAuthoringError;
 use acacia_editor::project::AssetFilesystemOperation;
 use acacia_editor::project::asset_document::sources::{AssetSourceDescription, AssetSourceRewrite};
 use acacia_editor::state::EditorState;
@@ -13,9 +13,9 @@ pub fn edit_ui_document_stylesheet_field_journaled(
     href: &str,
     field: &str,
     value: &str,
-) -> Result<AssetFilesystemOperation, UiAuthoringError> {
-    let (operation, ()) = crate::project::open_source(state, asset_id, UiAuthoringError::NotEditableUiDocument)?
-        .rewrite_sources::<_, UiAuthoringError>(
+) -> Result<AssetFilesystemOperation, UIAuthoringError> {
+    let (operation, ()) = crate::project::open_source(state, asset_id, UIAuthoringError::NotEditableUIDocument)?
+        .rewrite_sources::<_, UIAuthoringError>(
         service,
         state,
         "ui",
@@ -27,7 +27,7 @@ pub fn edit_ui_document_stylesheet_field_journaled(
             require_document(source_file, asset_id)?;
             let file = resolve_ui_stylesheet_source_file(project_dir, source_file, asset_id, href)?;
             let before_bytes = std::fs::read(&file)?;
-            let css = std::str::from_utf8(&before_bytes).map_err(|_| UiAuthoringError::InvalidUiStylesheetHref {
+            let css = std::str::from_utf8(&before_bytes).map_err(|_| UIAuthoringError::InvalidUIStylesheetHref {
                 asset: asset_id.into(),
                 href: href.into(),
             })?;
@@ -52,7 +52,7 @@ pub fn set_ui_document_style_property_journaled(
     element_id: &str,
     property: &str,
     value: &str,
-) -> Result<AssetFilesystemOperation, UiAuthoringError> {
+) -> Result<AssetFilesystemOperation, UIAuthoringError> {
     let label = format!("Set UI style {asset_id}.{element_id}.{}", property.trim());
     let report = format!("Set UI style {element_id}.{}.", property.trim());
     set_ui_document_style_properties_inner(
@@ -74,7 +74,7 @@ pub fn set_ui_document_style_properties_journaled(
     element_id: &str,
     properties: &[(&str, &str)],
     action_label: &str,
-) -> Result<AssetFilesystemOperation, UiAuthoringError> {
+) -> Result<AssetFilesystemOperation, UIAuthoringError> {
     let label = format!("{action_label} ({asset_id}.{element_id})");
     let report = format!("{action_label} on UI element {element_id}.");
     set_ui_document_style_properties_inner(service, state, asset_id, element_id, properties, &label, &report, true)
@@ -90,12 +90,12 @@ fn set_ui_document_style_properties_inner(
     action_label: &str,
     action_report: &str,
     allow_inline_fallback: bool,
-) -> Result<AssetFilesystemOperation, UiAuthoringError> {
+) -> Result<AssetFilesystemOperation, UIAuthoringError> {
     if properties.is_empty() {
-        return Err(crate::ui_document::UiDocumentError::EmptyStylesheetDeclarationValue.into());
+        return Err(crate::ui_document::UIDocumentError::EmptyStylesheetDeclarationValue.into());
     }
-    let (operation, _) = crate::project::open_source(state, asset_id, UiAuthoringError::NotEditableUiDocument)?
-        .rewrite_sources::<_, UiAuthoringError>(
+    let (operation, _) = crate::project::open_source(state, asset_id, UIAuthoringError::NotEditableUIDocument)?
+        .rewrite_sources::<_, UIAuthoringError>(
         service,
         state,
         "ui",
@@ -138,11 +138,11 @@ fn apply_style_property_batch(
     element_id: &str,
     properties: &[(&str, &str)],
     allow_inline_fallback: bool,
-) -> Result<(Vec<AssetSourceRewrite>, String), UiAuthoringError> {
+) -> Result<(Vec<AssetSourceRewrite>, String), UIAuthoringError> {
     require_document(source_file, asset_id)?;
     let before_markup_bytes = std::fs::read(source_file)?;
     let mut markup = String::from_utf8(before_markup_bytes.clone())
-        .map_err(|_| UiAuthoringError::NotEditableUiDocument(asset_id.to_string()))?;
+        .map_err(|_| UIAuthoringError::NotEditableUIDocument(asset_id.to_string()))?;
     let initial_source = crate::ui_document::ui_source(&markup);
     let mut linked = load_linked_stylesheet_buffers(project_dir, source_file, asset_id, &initial_source)?;
     let mut edited_source_label = "style".to_string();
@@ -158,16 +158,16 @@ fn apply_style_property_batch(
         let embedded_refs = embedded
             .iter()
             .zip(&embedded_keys)
-            .map(|(block, key)| crate::ui_document::UiStylesheetSource {
-                kind: crate::ui_document::UiStyleSourceKind::EmbeddedStyle,
+            .map(|(block, key)| crate::ui_document::UIStylesheetSource {
+                kind: crate::ui_document::UIStyleSourceKind::EmbeddedStyle,
                 key: key.as_str(),
                 css: block.css.as_str(),
             })
             .collect();
         let linked_refs = linked
             .iter()
-            .map(|buffer| crate::ui_document::UiStylesheetSource {
-                kind: crate::ui_document::UiStyleSourceKind::LinkedStylesheet,
+            .map(|buffer| crate::ui_document::UIStylesheetSource {
+                kind: crate::ui_document::UIStyleSourceKind::LinkedStylesheet,
                 key: buffer.href.as_str(),
                 css: buffer.css.as_str(),
             })
@@ -177,7 +177,7 @@ fn apply_style_property_batch(
         let resolved = crate::ui_document::resolve_element_style_properties(&source, element_id, &source_refs)?;
         if let Some(active) = resolved.iter().find(|entry| entry.property == property) {
             match active.source_kind {
-                crate::ui_document::UiStyleSourceKind::Inline => {
+                crate::ui_document::UIStyleSourceKind::Inline => {
                     markup = crate::ui_document::set_inline_style_property(
                         Some(source_file),
                         &markup,
@@ -187,12 +187,12 @@ fn apply_style_property_batch(
                     )?;
                     edited_source_label = "inline style".to_string();
                 }
-                crate::ui_document::UiStyleSourceKind::EmbeddedStyle => {
+                crate::ui_document::UIStyleSourceKind::EmbeddedStyle => {
                     let block_idx = embedded_keys
                         .iter()
                         .position(|key| key == &active.source_key)
                         .ok_or_else(|| {
-                            crate::ui_document::UiDocumentError::UnsupportedStylesheetField(active.source_key.clone())
+                            crate::ui_document::UIDocumentError::UnsupportedStylesheetField(active.source_key.clone())
                         })?;
                     let block = &embedded[block_idx];
                     let field = stylesheet_declaration_field(active)?;
@@ -200,12 +200,12 @@ fn apply_style_property_batch(
                     markup = replace_range_in_markup(&markup, block.content_range.clone(), &after_css);
                     edited_source_label = active.source_key.clone();
                 }
-                crate::ui_document::UiStyleSourceKind::LinkedStylesheet => {
+                crate::ui_document::UIStyleSourceKind::LinkedStylesheet => {
                     let buffer = linked
                         .iter_mut()
                         .find(|buffer| buffer.href == active.source_key)
                         .ok_or_else(|| {
-                            crate::ui_document::UiDocumentError::UnsupportedStylesheetField(active.source_key.clone())
+                            crate::ui_document::UIDocumentError::UnsupportedStylesheetField(active.source_key.clone())
                         })?;
                     let field = stylesheet_declaration_field(active)?;
                     buffer.css = crate::ui_document::edit_stylesheet_field(&buffer.css, &field, value)?;
@@ -217,7 +217,7 @@ fn apply_style_property_batch(
 
         let selector = match crate::ui_document::css_selector_for_element(&source, element_id) {
             Ok(selector) => selector,
-            Err(crate::ui_document::UiDocumentError::MissingCssTargetId { .. }) if allow_inline_fallback => {
+            Err(crate::ui_document::UIDocumentError::MissingCssTargetId { .. }) if allow_inline_fallback => {
                 markup = crate::ui_document::set_inline_style_property(
                     Some(source_file),
                     &markup,
@@ -271,16 +271,16 @@ fn load_linked_stylesheet_buffers(
     project_dir: &Path,
     ui_document_file: &Path,
     asset_id: &str,
-    source: &acacia_ui_compiler::UiSourceDocument,
-) -> Result<Vec<LinkedStylesheetBuffer>, UiAuthoringError> {
+    source: &acacia_ui_compiler::UISourceDocument,
+) -> Result<Vec<LinkedStylesheetBuffer>, UIAuthoringError> {
     let mut buffers = Vec::new();
     for href in source.stylesheet_links() {
         let stylesheet_file = resolve_ui_stylesheet_source_file(project_dir, ui_document_file, asset_id, href)?;
-        let before_bytes = std::fs::read(&stylesheet_file).map_err(|_| UiAuthoringError::InvalidUiStylesheetHref {
+        let before_bytes = std::fs::read(&stylesheet_file).map_err(|_| UIAuthoringError::InvalidUIStylesheetHref {
             asset: asset_id.to_string(),
             href: href.to_string(),
         })?;
-        let css = String::from_utf8(before_bytes.clone()).map_err(|_| UiAuthoringError::InvalidUiStylesheetHref {
+        let css = String::from_utf8(before_bytes.clone()).map_err(|_| UIAuthoringError::InvalidUIStylesheetHref {
             asset: asset_id.to_string(),
             href: href.to_string(),
         })?;
@@ -302,9 +302,9 @@ fn replace_range_in_markup(markup: &str, range: Range<usize>, css: &str) -> Stri
     next
 }
 
-fn require_document(file: &Path, asset_id: &str) -> Result<(), UiAuthoringError> {
+fn require_document(file: &Path, asset_id: &str) -> Result<(), UIAuthoringError> {
     if file.extension().and_then(|extension| extension.to_str()) != Some("html") {
-        return Err(UiAuthoringError::NotEditableUiDocument(asset_id.into()));
+        return Err(UIAuthoringError::NotEditableUIDocument(asset_id.into()));
     }
     Ok(())
 }
@@ -314,16 +314,16 @@ fn resolve_ui_stylesheet_source_file(
     ui_document_file: &Path,
     asset_id: &str,
     href: &str,
-) -> Result<PathBuf, UiAuthoringError> {
+) -> Result<PathBuf, UIAuthoringError> {
     use crate::authoring_source::{LinkedStylesheetError, resolve_linked_stylesheet_file};
     resolve_linked_stylesheet_file(project_dir, ui_document_file, href).map_err(|error| match error {
         LinkedStylesheetError::InvalidHref | LinkedStylesheetError::OutsideProject => {
-            UiAuthoringError::InvalidUiStylesheetHref {
+            UIAuthoringError::InvalidUIStylesheetHref {
                 asset: asset_id.into(),
                 href: href.trim().into(),
             }
         }
-        LinkedStylesheetError::Missing { href } => UiAuthoringError::UiStylesheetNotFound {
+        LinkedStylesheetError::Missing { href } => UIAuthoringError::UIStylesheetNotFound {
             asset: asset_id.into(),
             href,
         },
@@ -334,13 +334,13 @@ fn resolve_ui_stylesheet_source_file(
 }
 
 fn stylesheet_declaration_field(
-    property: &crate::ui_document::UiResolvedStyleProperty,
-) -> Result<String, UiAuthoringError> {
+    property: &crate::ui_document::UIResolvedStyleProperty,
+) -> Result<String, UIAuthoringError> {
     let rule = property
         .rule_index
-        .ok_or_else(|| crate::ui_document::UiDocumentError::UnsupportedStylesheetField(property.property.clone()))?;
+        .ok_or_else(|| crate::ui_document::UIDocumentError::UnsupportedStylesheetField(property.property.clone()))?;
     let declaration = property
         .declaration_index
-        .ok_or_else(|| crate::ui_document::UiDocumentError::UnsupportedStylesheetField(property.property.clone()))?;
+        .ok_or_else(|| crate::ui_document::UIDocumentError::UnsupportedStylesheetField(property.property.clone()))?;
     Ok(format!("decl:{rule}:{declaration}"))
 }

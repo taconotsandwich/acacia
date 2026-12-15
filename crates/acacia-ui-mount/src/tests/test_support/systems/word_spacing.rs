@@ -14,7 +14,7 @@ pub fn shape_worded(word_spacing: &str, text: &str, width: u32) -> ShapedText {
         width, word_spacing, text
     );
     let (world, entity) = input_canvas(&html, 640, 320);
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
     let element = node_index(&world, entity, "#t");
     let text_node = state.dom().node(element).children[0];

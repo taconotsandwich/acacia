@@ -7,10 +7,10 @@ use acacia_editor_host::{
     viewport_contract::{AuthoringOverlay, PublishedSurface},
 };
 use acacia_editor_ui::surfaces::{EditorSurfaces, SurfaceKind, SurfaceTarget};
-use acacia_ui_mount::{UiCanvas, UiDocumentStore};
+use acacia_ui_mount::{UICanvas, UIDocumentStore};
 use acacia_ui_paint::{
-    UiDynamicFrame, UiDynamicFramePayload, UiDynamicFramePumps, UiDynamicFrameSink, UiDynamicImageSources,
-    UiDynamicSourceFormat, UiDynamicSourceId,
+    UIDynamicFrame, UIDynamicFramePayload, UIDynamicFramePumps, UIDynamicFrameSink, UIDynamicImageSources,
+    UIDynamicSourceFormat, UIDynamicSourceId,
 };
 use acacia_window::Windows;
 
@@ -70,7 +70,7 @@ struct SurfaceFrames {
     /// The surfaces shown as the frames a renderer publishes, which the UI
     /// samples where it draws them.
     textures: Vec<TextureFrame>,
-    active: Vec<(SurfaceKind, UiDynamicSourceId)>,
+    active: Vec<(SurfaceKind, UIDynamicSourceId)>,
 }
 impl Resource for SurfaceFrames {}
 
@@ -79,7 +79,7 @@ pub fn install(app: &mut App, sources: SurfaceSources) {
         sources,
         ..SurfaceFrames::default()
     });
-    app.world.resource_mut::<UiDynamicFramePumps>().register(pump);
+    app.world.resource_mut::<UIDynamicFramePumps>().register(pump);
     app.add_exclusive_system(Phase::EarlyUpdate, receive);
     // Hand the session thread what the canvases presented to it raised this
     // frame: after input published it, before editor code there reads it.
@@ -157,13 +157,13 @@ fn tick(world: &mut World) {
     let bindings: Vec<_> = targets
         .into_iter()
         .filter_map(|target| {
-            let canvas = world.get_component::<UiCanvas>(target.canvas)?;
+            let canvas = world.get_component::<UICanvas>(target.canvas)?;
             let window = canvas.target_window;
             let scale = world
                 .get_resource::<Windows>()
                 .and_then(|windows| windows.get(window).map(|window| window.scale_factor))
                 .unwrap_or(1.0);
-            Some((target, UiDynamicSourceId::new(window, target.element), scale))
+            Some((target, UIDynamicSourceId::new(window, target.element), scale))
         })
         .collect();
     world.resource_mut::<EditorSurfaces>().targets = bindings.iter().map(|(target, _, _)| *target).collect();
@@ -186,9 +186,9 @@ fn tick(world: &mut World) {
     }
     let shown = world.resource::<SurfaceFrames>().shown();
     let kinds: Vec<_> = shown.iter().map(|(kind, _)| *kind).collect();
-    let active = attach(world.resource_mut::<UiDocumentStore>(), &bindings, &kinds);
+    let active = attach(world.resource_mut::<UIDocumentStore>(), &bindings, &kinds);
     let old = std::mem::replace(&mut world.resource_mut::<SurfaceFrames>().active, active.clone());
-    let sources = world.resource_mut::<UiDynamicImageSources>();
+    let sources = world.resource_mut::<UIDynamicImageSources>();
     for (_, id) in old {
         if !active.iter().any(|(_, live)| *live == id) {
             sources.unregister(id);
@@ -202,10 +202,10 @@ fn tick(world: &mut World) {
 }
 
 fn attach(
-    store: &mut UiDocumentStore,
-    bindings: &[(SurfaceTarget, UiDynamicSourceId, f64)],
+    store: &mut UIDocumentStore,
+    bindings: &[(SurfaceTarget, UIDynamicSourceId, f64)],
     images: &[SurfaceKind],
-) -> Vec<(SurfaceKind, UiDynamicSourceId)> {
+) -> Vec<(SurfaceKind, UIDynamicSourceId)> {
     let mut active = Vec::new();
     for (target, id, _) in bindings {
         let Some(document) = store.get_mut(target.canvas) else {
@@ -255,15 +255,15 @@ impl SurfaceFrames {
     }
 
     /// The surfaces there is something to show on, and what each shows.
-    fn shown(&self) -> Vec<(SurfaceKind, UiDynamicSourceFormat)> {
+    fn shown(&self) -> Vec<(SurfaceKind, UIDynamicSourceFormat)> {
         let images = self
             .images
             .iter()
-            .map(|image| (image.kind, UiDynamicSourceFormat::Rgba8));
+            .map(|image| (image.kind, UIDynamicSourceFormat::Rgba8));
         let textures = self
             .textures
             .iter()
-            .map(|texture| (texture.kind, UiDynamicSourceFormat::Texture));
+            .map(|texture| (texture.kind, UIDynamicSourceFormat::Texture));
         images.chain(textures).collect()
     }
 
@@ -329,7 +329,7 @@ fn straight_alpha(mut pixels: Vec<u8>) -> Vec<u8> {
     pixels
 }
 
-fn pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
+fn pump(world: &World, sink: &mut UIDynamicFrameSink<'_>) {
     let Some(mut frames) = world.resources().borrow_mut::<SurfaceFrames>() else {
         return;
     };
@@ -351,11 +351,11 @@ fn pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
         submit(
             sink,
             *source,
-            UiDynamicFrame {
+            UIDynamicFrame {
                 width: image.width,
                 height: image.height,
                 revision: image.revision,
-                payload: UiDynamicFramePayload::Rgba8(&image.pixels),
+                payload: UIDynamicFramePayload::Rgba8(&image.pixels),
             },
         );
     }
@@ -365,8 +365,8 @@ fn pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
 /// binds it again only when it is a newer one.
 #[cfg(feature = "editor-package-acacia-rendering")]
 fn offer_latest(
-    sink: &mut UiDynamicFrameSink<'_>,
-    source: UiDynamicSourceId,
+    sink: &mut UIDynamicFrameSink<'_>,
+    source: UIDynamicSourceId,
     texture: &mut TextureFrame,
     revision: &mut u64,
 ) {
@@ -386,11 +386,11 @@ fn offer_latest(
     submit(
         sink,
         source,
-        UiDynamicFrame {
+        UIDynamicFrame {
             width: frame.width,
             height: frame.height,
             revision,
-            payload: UiDynamicFramePayload::Texture(acacia_ui_paint::UiDynamicTextureFrame {
+            payload: UIDynamicFramePayload::Texture(acacia_ui_paint::UIDynamicTextureFrame {
                 frame: &frame,
                 consumer: &texture.frames,
             }),
@@ -399,11 +399,11 @@ fn offer_latest(
 }
 
 #[cfg(not(feature = "editor-package-acacia-rendering"))]
-fn offer_latest(_: &mut UiDynamicFrameSink<'_>, _: UiDynamicSourceId, texture: &mut TextureFrame, _: &mut u64) {
+fn offer_latest(_: &mut UIDynamicFrameSink<'_>, _: UIDynamicSourceId, texture: &mut TextureFrame, _: &mut u64) {
     match texture.frames {}
 }
 
-fn submit(sink: &mut UiDynamicFrameSink<'_>, source: UiDynamicSourceId, frame: UiDynamicFrame<'_>) {
+fn submit(sink: &mut UIDynamicFrameSink<'_>, source: UIDynamicSourceId, frame: UIDynamicFrame<'_>) {
     if let Err(error) = sink.submit(source, frame) {
         tracing::error!(%error, "editor surface upload failed");
     }

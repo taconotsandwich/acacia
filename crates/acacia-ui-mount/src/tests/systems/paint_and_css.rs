@@ -3,7 +3,7 @@
 #[test]
 fn css_load_system_drops_unresolvable_pending_key() {
     let mut world = World::new();
-    world.insert_resource(UiDocumentStore::new());
+    world.insert_resource(UIDocumentStore::new());
     world.insert_resource(AssetServer::new());
 
     let entity = world.spawn();
@@ -13,13 +13,13 @@ fn css_load_system_drops_unresolvable_pending_key() {
     state.pending_css_keys.reserve(4);
     let capacity = state.pending_css_keys.capacity();
     world
-        .get_resource_mut::<UiDocumentStore>()
+        .get_resource_mut::<UIDocumentStore>()
         .unwrap()
         .insert(entity, state);
 
     ui_css_load_system(&mut world);
 
-    let store = world.get_resource::<UiDocumentStore>().unwrap();
+    let store = world.get_resource::<UIDocumentStore>().unwrap();
     let state = store.get(entity).unwrap();
     assert!(
         state.pending_css_keys.is_empty(),
@@ -41,7 +41,7 @@ fn css_restyle_system_appends_loaded_sheet_and_marks_dirty() {
     assert_eq!(handle.state(), acacia_core::AssetState::Loaded);
 
     let mut world = World::new();
-    world.insert_resource(UiDocumentStore::new());
+    world.insert_resource(UIDocumentStore::new());
 
     let entity = world.spawn();
     let doc = empty_doc(Vec::new());
@@ -53,13 +53,13 @@ fn css_restyle_system_appends_loaded_sheet_and_marks_dirty() {
     let inline_count = state.stylesheets.len();
     state.css_handles.push(handle);
     world
-        .get_resource_mut::<UiDocumentStore>()
+        .get_resource_mut::<UIDocumentStore>()
         .unwrap()
         .insert(entity, state);
 
     ui_css_restyle_system(&mut world);
 
-    let store = world.get_resource::<UiDocumentStore>().unwrap();
+    let store = world.get_resource::<UIDocumentStore>().unwrap();
     let state = store.get(entity).unwrap();
     assert_eq!(
         state.stylesheets.len(),
@@ -93,17 +93,17 @@ fn css_restyle_system_replaces_mounted_sheet_after_asset_reload() {
 
     let mut world = World::new();
     world.register_event::<acacia_loader::AssetEvent>();
-    world.insert_resource(UiDocumentStore::new());
+    world.insert_resource(UIDocumentStore::new());
     let entity = world.spawn();
     let mut state = build_test_state(&empty_doc(Vec::new()), None);
     state.css_handles.push(handle);
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .insert(entity, state);
 
     ui_css_restyle_system(&mut world);
     let mounted_order = *world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(entity)
         .unwrap()
         .css_asset_orders
@@ -118,7 +118,7 @@ fn css_restyle_system_replaces_mounted_sheet_after_asset_reload() {
 
     ui_css_restyle_system(&mut world);
 
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
     let inline = state.inline_stylesheets().count();
     assert_eq!(state.stylesheets.len(), inline + 1);
@@ -150,16 +150,16 @@ fn css_restyle_system_unmounts_sheet_when_retained_asset_goes_missing() {
     let mut state = build_test_state(&empty_doc(Vec::new()), None);
     state.css_handles.push(handle);
     let mut world = World::new();
-    world.insert_resource(UiDocumentStore::new());
+    world.insert_resource(UIDocumentStore::new());
     let entity = world.spawn();
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .insert(entity, state);
 
     ui_css_restyle_system(&mut world);
     assert_eq!(
         world
-            .resource::<UiDocumentStore>()
+            .resource::<UIDocumentStore>()
             .get(entity)
             .unwrap()
             .stylesheets
@@ -167,7 +167,7 @@ fn css_restyle_system_unmounts_sheet_when_retained_asset_goes_missing() {
         2
     );
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(entity)
         .unwrap()
         .for_each_live_node_mut(|mut node| {
@@ -177,7 +177,7 @@ fn css_restyle_system_unmounts_sheet_when_retained_asset_goes_missing() {
     assert!(removal_handle.set_missing());
     ui_css_restyle_system(&mut world);
 
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
     assert_eq!(state.stylesheets.len(), state.inline_stylesheets().count());
     assert!(state.external_stylesheets.iter().all(Option::is_none));
@@ -230,10 +230,10 @@ fn linked_canvas(
     let mut world = World::new();
     world.register_event::<acacia_loader::AssetEvent>();
     world.insert_resource(server);
-    world.insert_resource(UiDocumentStore::new());
+    world.insert_resource(UIDocumentStore::new());
     let entity = world.spawn();
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .insert(entity, state);
     ui_css_restyle_system(&mut world);
     (world, entity, handle)
@@ -248,7 +248,7 @@ fn box_size(
     acacia_ui_style::LengthPercentageAuto,
 ) {
     let state = world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(entity)
         .unwrap();
     resolve_styles_for_canvas(state, MediaEnvironment::default(), 0.0);
@@ -270,7 +270,7 @@ fn a_linked_sheet_cascades_at_its_link_among_the_inline_styles() {
         (Px(20.0), Px(30.0)),
         "the linked sheet outranks the style above its link and yields to the one below it"
     );
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let keyframes: Vec<usize> = store
         .get(entity)
         .unwrap()
@@ -304,7 +304,7 @@ fn a_reloaded_linked_sheet_keeps_its_place_in_the_cascade() {
         (Px(25.0), Px(30.0)),
         "the reloaded sheet still sits between the two style blocks"
     );
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
     assert_eq!(state.stylesheets.len(), 3);
     assert_eq!(state.stylesheets[1], replacement);
@@ -329,7 +329,7 @@ fn a_sheet_linked_twice_cascades_at_both_links() {
         (Px(20.0), Px(10.0)),
         "the second link puts the sheet after the style block again"
     );
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     assert_eq!(store.get(entity).unwrap().stylesheet_link_slots, [Some(0), Some(0)]);
 }
 
@@ -337,7 +337,7 @@ fn a_sheet_linked_twice_cascades_at_both_links() {
 fn a_restored_snapshot_keeps_each_linked_sheet_at_its_link() {
     let (mut world, entity, _) = linked_canvas(LINK_BETWEEN_STYLES, b".box { width: 20px; }");
     let state = world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(entity)
         .unwrap();
     let placed = state.stylesheets.clone();

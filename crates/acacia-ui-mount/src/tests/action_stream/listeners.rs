@@ -2,22 +2,22 @@ use std::sync::{Arc, Mutex};
 
 use acacia_ecs::World;
 use acacia_ui_api::{
-    UiBool, UiCommandId, UiCommandListener, UiDispatchOutcome, UiDispatchPhase, UiListenerCall, UiListenerHost,
-    UiListenerHostKind, UiListenerHosts, UiListenerId, UiListenerOptions,
+    UIBool, UICommandId, UICommandListener, UIDispatchOutcome, UIDispatchPhase, UIListenerCall, UIListenerHost,
+    UIListenerHostKind, UIListenerHosts, UIListenerId, UIListenerOptions,
 };
 
 use super::*;
 
-type Calls = Arc<Mutex<Vec<(UiListenerId, UiDispatchPhase, bool)>>>;
+type Calls = Arc<Mutex<Vec<(UIListenerId, UIDispatchPhase, bool)>>>;
 
 struct Host {
     calls: Calls,
-    stop: Option<UiListenerId>,
-    immediate_stop: Option<UiListenerId>,
+    stop: Option<UIListenerId>,
+    immediate_stop: Option<UIListenerId>,
 }
 
-impl UiListenerHost for Host {
-    fn dispatch(&self, _world: &mut World, calls: &[UiListenerCall<'_>], outcome: &mut UiDispatchOutcome) {
+impl UIListenerHost for Host {
+    fn dispatch(&self, _world: &mut World, calls: &[UIListenerCall<'_>], outcome: &mut UIDispatchOutcome) {
         for call in calls {
             let id = call.listener;
             self.calls
@@ -38,14 +38,14 @@ impl UiListenerHost for Host {
         }
     }
 
-    fn remove(&self, _world: &mut World, _listener: UiListenerId) {}
+    fn remove(&self, _world: &mut World, _listener: UIListenerId) {}
 }
 
 fn world(
     options: &[(usize, bool, bool, bool)],
     stop_index: Option<usize>,
     immediate_stop_index: Option<usize>,
-) -> (World, u32, Vec<UiListenerId>, Calls) {
+) -> (World, u32, Vec<UIListenerId>, Calls) {
     let mut world = World::new();
     let canvas = canvas_entity();
     let state = mounted(concat!(
@@ -60,24 +60,24 @@ fn world(
             .position(|node| node.id.as_deref() == Some(id))
             .unwrap() as u32
     });
-    let mut store = crate::UiDocumentStore::new();
+    let mut store = crate::UIDocumentStore::new();
     store.insert(canvas, state);
     let mut ids = Vec::with_capacity(options.len());
     {
         let state = store.get_mut(canvas).unwrap();
         for (index, &(node, capture, passive, once)) in options.iter().enumerate() {
             let minted = state
-                .add_event_listener(UiCommandListener {
-                    command: UiCommandId::new(index as u64 + 1),
+                .add_event_listener(UICommandListener {
+                    command: UICommandId::new(index as u64 + 1),
                     element: state.identify(nodes[node]),
-                    listener: UiListenerId::default(),
-                    event: UiEventId::Click,
-                    phase: UiEventPhase::End,
-                    host: UiListenerHostKind::Rust,
-                    options: UiListenerOptions {
-                        capture: UiBool::new(capture),
-                        passive: UiBool::new(passive),
-                        once: UiBool::new(once),
+                    listener: UIListenerId::default(),
+                    event: UIEventId::Click,
+                    phase: UIEventPhase::End,
+                    host: UIListenerHostKind::Rust,
+                    options: UIListenerOptions {
+                        capture: UIBool::new(capture),
+                        passive: UIBool::new(passive),
+                        once: UIBool::new(once),
                     },
                 })
                 .unwrap();
@@ -87,9 +87,9 @@ fn world(
     world.insert_resource(store);
     world.insert_resource(EngineEventQueue::new());
     let calls = Calls::default();
-    let mut hosts = UiListenerHosts::default();
+    let mut hosts = UIListenerHosts::default();
     hosts.set(
-        UiListenerHostKind::Rust,
+        UIListenerHostKind::Rust,
         Host {
             calls: Arc::clone(&calls),
             stop: stop_index.map(|index| ids[index]),
@@ -100,18 +100,18 @@ fn world(
     (world, nodes[2], ids, calls)
 }
 
-fn dispatch(world: &mut World, node: u32) -> UiDispatchOutcome {
-    let store = world.resource::<crate::UiDocumentStore>();
+fn dispatch(world: &mut World, node: u32) -> UIDispatchOutcome {
+    let store = world.resource::<crate::UIDocumentStore>();
     let mut queue = world.resources().borrow_mut::<EngineEventQueue>().unwrap();
-    let mut sink = crate::UiActionSink::new(&mut queue);
+    let mut sink = crate::UIActionSink::new(&mut queue);
     assert!(sink.push_node(
         store.get(canvas_entity()).unwrap(),
         canvas_entity(),
         node,
         0,
-        UiEventId::Click.at(UiEventPhase::End),
-        UiActionModifiers::EMPTY,
-        UiActionPayload::new(UiActionPayloadData::Pointer(facts(0.0, 0.0))),
+        UIEventId::Click.at(UIEventPhase::End),
+        UIActionModifiers::EMPTY,
+        UIActionPayload::new(UIActionPayloadData::Pointer(facts(0.0, 0.0))),
     ));
     drop(queue);
     drop(store);
@@ -120,7 +120,7 @@ fn dispatch(world: &mut World, node: u32) -> UiDispatchOutcome {
 
 #[test]
 fn code_and_record_listeners_share_the_path_and_once_is_consumed() {
-    use UiDispatchPhase::{Bubble, Capture, Target};
+    use UIDispatchPhase::{Bubble, Capture, Target};
     let (mut world, node, ids, calls) = world(
         &[
             (0, true, true, true),
@@ -164,32 +164,32 @@ fn code_and_record_listeners_share_the_path_and_once_is_consumed() {
 
     // Firing the once listener released its handle-table slot: a new listener reuses
     // that slot at the next generation and removing the consumed id returns false.
-    let store = world.resource_mut::<crate::UiDocumentStore>();
+    let store = world.resource_mut::<crate::UIDocumentStore>();
     let outer = store.get(canvas_entity()).unwrap().element_handle("outer").unwrap();
     assert!(
         !store
-            .remove_event_listener(acacia_ui_api::UiCommandListenerId {
-                command: UiCommandId::new(99),
+            .remove_event_listener(acacia_ui_api::UICommandListenerId {
+                command: UICommandId::new(99),
                 element: outer,
                 listener: ids[0],
-                host: UiListenerHostKind::Rust,
+                host: UIListenerHostKind::Rust,
             })
             .unwrap()
     );
     let reused = store
         .get_mut(canvas_entity())
         .unwrap()
-        .add_event_listener(UiCommandListener {
-            command: UiCommandId::new(100),
+        .add_event_listener(UICommandListener {
+            command: UICommandId::new(100),
             element: outer,
-            listener: UiListenerId::default(),
-            event: UiEventId::Click,
-            phase: UiEventPhase::End,
-            host: UiListenerHostKind::Rust,
-            options: UiListenerOptions {
-                capture: UiBool::FALSE,
-                passive: UiBool::TRUE,
-                once: UiBool::FALSE,
+            listener: UIListenerId::default(),
+            event: UIEventId::Click,
+            phase: UIEventPhase::End,
+            host: UIListenerHostKind::Rust,
+            options: UIListenerOptions {
+                capture: UIBool::FALSE,
+                passive: UIBool::TRUE,
+                once: UIBool::FALSE,
             },
         })
         .unwrap();
@@ -221,7 +221,7 @@ fn a_stop_finishes_the_node_and_an_immediate_stop_skips_its_later_listeners() {
 
 #[test]
 fn generational_listener_ids_retire_on_remove_and_reuse_slots_at_next_generation() {
-    let mut store = crate::UiDocumentStore::new();
+    let mut store = crate::UIDocumentStore::new();
     let canvas = canvas_entity();
     store.insert(
         canvas,
@@ -234,63 +234,63 @@ fn generational_listener_ids_retire_on_remove_and_reuse_slots_at_next_generation
     let first = store
         .get_mut(canvas)
         .unwrap()
-        .add_event_listener(UiCommandListener {
-            command: UiCommandId::new(1),
+        .add_event_listener(UICommandListener {
+            command: UICommandId::new(1),
             element: a,
-            listener: UiListenerId::default(),
-            event: UiEventId::Click,
-            phase: UiEventPhase::End,
-            host: UiListenerHostKind::Rust,
-            options: UiListenerOptions {
-                capture: UiBool::FALSE,
-                passive: UiBool::FALSE,
-                once: UiBool::FALSE,
+            listener: UIListenerId::default(),
+            event: UIEventId::Click,
+            phase: UIEventPhase::End,
+            host: UIListenerHostKind::Rust,
+            options: UIListenerOptions {
+                capture: UIBool::FALSE,
+                passive: UIBool::FALSE,
+                once: UIBool::FALSE,
             },
         })
         .unwrap();
     assert_ne!(first.value(), 0);
-    assert!(store.owns_listener(canvas, a, UiListenerHostKind::Rust, first));
-    assert!(!store.owns_listener(canvas, b, UiListenerHostKind::Rust, first));
-    assert!(!store.owns_listener(canvas, a, UiListenerHostKind::Managed, first));
+    assert!(store.owns_listener(canvas, a, UIListenerHostKind::Rust, first));
+    assert!(!store.owns_listener(canvas, b, UIListenerHostKind::Rust, first));
+    assert!(!store.owns_listener(canvas, a, UIListenerHostKind::Managed, first));
     // Wrong element and wrong host cannot remove the listener.
     assert!(
         !store
-            .remove_event_listener(acacia_ui_api::UiCommandListenerId {
-                command: UiCommandId::new(2),
+            .remove_event_listener(acacia_ui_api::UICommandListenerId {
+                command: UICommandId::new(2),
                 element: b,
                 listener: first,
-                host: UiListenerHostKind::Rust,
+                host: UIListenerHostKind::Rust,
             })
             .unwrap()
     );
     assert!(
         !store
-            .remove_event_listener(acacia_ui_api::UiCommandListenerId {
-                command: UiCommandId::new(3),
+            .remove_event_listener(acacia_ui_api::UICommandListenerId {
+                command: UICommandId::new(3),
                 element: a,
                 listener: first,
-                host: UiListenerHostKind::Managed,
+                host: UIListenerHostKind::Managed,
             })
             .unwrap()
     );
     // Exact match removes once; a second remove is rejected as stale.
     assert!(
         store
-            .remove_event_listener(acacia_ui_api::UiCommandListenerId {
-                command: UiCommandId::new(4),
+            .remove_event_listener(acacia_ui_api::UICommandListenerId {
+                command: UICommandId::new(4),
                 element: a,
                 listener: first,
-                host: UiListenerHostKind::Rust,
+                host: UIListenerHostKind::Rust,
             })
             .unwrap()
     );
     assert!(
         !store
-            .remove_event_listener(acacia_ui_api::UiCommandListenerId {
-                command: UiCommandId::new(5),
+            .remove_event_listener(acacia_ui_api::UICommandListenerId {
+                command: UICommandId::new(5),
                 element: a,
                 listener: first,
-                host: UiListenerHostKind::Rust,
+                host: UIListenerHostKind::Rust,
             })
             .unwrap()
     );
@@ -298,17 +298,17 @@ fn generational_listener_ids_retire_on_remove_and_reuse_slots_at_next_generation
     let second = store
         .get_mut(canvas)
         .unwrap()
-        .add_event_listener(UiCommandListener {
-            command: UiCommandId::new(6),
+        .add_event_listener(UICommandListener {
+            command: UICommandId::new(6),
             element: a,
-            listener: UiListenerId::default(),
-            event: UiEventId::Click,
-            phase: UiEventPhase::End,
-            host: UiListenerHostKind::Managed,
-            options: UiListenerOptions {
-                capture: UiBool::FALSE,
-                passive: UiBool::FALSE,
-                once: UiBool::FALSE,
+            listener: UIListenerId::default(),
+            event: UIEventId::Click,
+            phase: UIEventPhase::End,
+            host: UIListenerHostKind::Managed,
+            options: UIListenerOptions {
+                capture: UIBool::FALSE,
+                passive: UIBool::FALSE,
+                once: UIBool::FALSE,
             },
         })
         .unwrap();
@@ -319,18 +319,18 @@ fn generational_listener_ids_retire_on_remove_and_reuse_slots_at_next_generation
 
 #[test]
 fn canvas_unmount_and_document_replacement_release_listener_slots_and_notify_hosts() {
-    struct RecordingHost(Arc<Mutex<Vec<UiListenerId>>>);
+    struct RecordingHost(Arc<Mutex<Vec<UIListenerId>>>);
 
-    impl UiListenerHost for RecordingHost {
-        fn dispatch(&self, _world: &mut World, _calls: &[UiListenerCall<'_>], _outcome: &mut UiDispatchOutcome) {}
+    impl UIListenerHost for RecordingHost {
+        fn dispatch(&self, _world: &mut World, _calls: &[UIListenerCall<'_>], _outcome: &mut UIDispatchOutcome) {}
 
-        fn remove(&self, _world: &mut World, listener: UiListenerId) {
+        fn remove(&self, _world: &mut World, listener: UIListenerId) {
             self.0.lock().unwrap().push(listener);
         }
     }
 
     let mut world = World::new();
-    let mut store = crate::UiDocumentStore::new();
+    let mut store = crate::UIDocumentStore::new();
     let canvas_a = world.spawn();
     let canvas_b = world.spawn();
     store.insert(canvas_a, mounted(r#"<html><body><div id="a"></div></body></html>"#));
@@ -341,17 +341,17 @@ fn canvas_unmount_and_document_replacement_release_listener_slots_and_notify_hos
     let id_a = store
         .get_mut(canvas_a)
         .unwrap()
-        .add_event_listener(UiCommandListener {
-            command: UiCommandId::new(1),
+        .add_event_listener(UICommandListener {
+            command: UICommandId::new(1),
             element: a,
-            listener: UiListenerId::default(),
-            event: UiEventId::Click,
-            phase: UiEventPhase::End,
-            host: UiListenerHostKind::Rust,
-            options: UiListenerOptions {
-                capture: UiBool::FALSE,
-                passive: UiBool::FALSE,
-                once: UiBool::FALSE,
+            listener: UIListenerId::default(),
+            event: UIEventId::Click,
+            phase: UIEventPhase::End,
+            host: UIListenerHostKind::Rust,
+            options: UIListenerOptions {
+                capture: UIBool::FALSE,
+                passive: UIBool::FALSE,
+                once: UIBool::FALSE,
             },
         })
         .unwrap();
@@ -360,41 +360,41 @@ fn canvas_unmount_and_document_replacement_release_listener_slots_and_notify_hos
     let reloaded_doc = crate::test_support::document(r#"<html><body><div id="a2"></div></body></html>"#);
     let retired =
         crate::systems::canvas_sync::replace_canvas_state_document(store.get_mut(canvas_a).unwrap(), &reloaded_doc);
-    assert_eq!(retired, vec![(UiListenerHostKind::Rust, id_a)]);
-    assert!(!store.owns_listener(canvas_a, a, UiListenerHostKind::Rust, id_a));
+    assert_eq!(retired, vec![(UIListenerHostKind::Rust, id_a)]);
+    assert!(!store.owns_listener(canvas_a, a, UIListenerHostKind::Rust, id_a));
 
     // Registering on canvas_b reuses the retired slot at the next generation.
     let id_b = store
         .get_mut(canvas_b)
         .unwrap()
-        .add_event_listener(UiCommandListener {
-            command: UiCommandId::new(2),
+        .add_event_listener(UICommandListener {
+            command: UICommandId::new(2),
             element: b,
-            listener: UiListenerId::default(),
-            event: UiEventId::Click,
-            phase: UiEventPhase::End,
-            host: UiListenerHostKind::Rust,
-            options: UiListenerOptions {
-                capture: UiBool::FALSE,
-                passive: UiBool::FALSE,
-                once: UiBool::FALSE,
+            listener: UIListenerId::default(),
+            event: UIEventId::Click,
+            phase: UIEventPhase::End,
+            host: UIListenerHostKind::Rust,
+            options: UIListenerOptions {
+                capture: UIBool::FALSE,
+                passive: UIBool::FALSE,
+                once: UIBool::FALSE,
             },
         })
         .unwrap();
     assert_eq!(id_b.value() as u32, id_a.value() as u32);
     assert_eq!((id_b.value() >> 32) as u32, ((id_a.value() >> 32) as u32) + 1);
 
-    // Unmounting via ui_canvas_sync_system retires slots and notifies UiListenerHosts.
+    // Unmounting via ui_canvas_sync_system retires slots and notifies UIListenerHosts.
     let removed = Arc::new(Mutex::new(Vec::new()));
-    let mut hosts = UiListenerHosts::default();
-    hosts.set(UiListenerHostKind::Rust, RecordingHost(Arc::clone(&removed)));
+    let mut hosts = UIListenerHosts::default();
+    hosts.set(UIListenerHostKind::Rust, RecordingHost(Arc::clone(&removed)));
     world.insert_resource(hosts);
     world.insert_resource(store);
     crate::systems::canvas_sync::ui_canvas_sync_system(&mut world);
 
     assert_eq!(*removed.lock().unwrap(), vec![id_b]);
-    let store = world.resource_mut::<crate::UiDocumentStore>();
-    assert!(!store.owns_listener(canvas_b, b, UiListenerHostKind::Rust, id_b));
+    let store = world.resource_mut::<crate::UIDocumentStore>();
+    assert!(!store.owns_listener(canvas_b, b, UIListenerHostKind::Rust, id_b));
 
     // Re-mounting a fresh canvas reuses the unmounted slot at generation + 1.
     let canvas_c = acacia_core::Entity::new(99, 1);
@@ -403,17 +403,17 @@ fn canvas_unmount_and_document_replacement_release_listener_slots_and_notify_hos
     let id_c = store
         .get_mut(canvas_c)
         .unwrap()
-        .add_event_listener(UiCommandListener {
-            command: UiCommandId::new(3),
+        .add_event_listener(UICommandListener {
+            command: UICommandId::new(3),
             element: c,
-            listener: UiListenerId::default(),
-            event: UiEventId::Click,
-            phase: UiEventPhase::End,
-            host: UiListenerHostKind::Managed,
-            options: UiListenerOptions {
-                capture: UiBool::FALSE,
-                passive: UiBool::FALSE,
-                once: UiBool::FALSE,
+            listener: UIListenerId::default(),
+            event: UIEventId::Click,
+            phase: UIEventPhase::End,
+            host: UIListenerHostKind::Managed,
+            options: UIListenerOptions {
+                capture: UIBool::FALSE,
+                passive: UIBool::FALSE,
+                once: UIBool::FALSE,
             },
         })
         .unwrap();
@@ -423,12 +423,12 @@ fn canvas_unmount_and_document_replacement_release_listener_slots_and_notify_hos
 
 #[test]
 fn replacing_a_document_directly_notifies_listener_hosts() {
-    struct RecordingHost(Arc<Mutex<Vec<UiListenerId>>>);
+    struct RecordingHost(Arc<Mutex<Vec<UIListenerId>>>);
 
-    impl UiListenerHost for RecordingHost {
-        fn dispatch(&self, _world: &mut World, _calls: &[UiListenerCall<'_>], _outcome: &mut UiDispatchOutcome) {}
+    impl UIListenerHost for RecordingHost {
+        fn dispatch(&self, _world: &mut World, _calls: &[UIListenerCall<'_>], _outcome: &mut UIDispatchOutcome) {}
 
-        fn remove(&self, _world: &mut World, listener: UiListenerId) {
+        fn remove(&self, _world: &mut World, listener: UIListenerId) {
             self.0.lock().unwrap().push(listener);
         }
     }
@@ -436,12 +436,12 @@ fn replacing_a_document_directly_notifies_listener_hosts() {
     let mut world = World::new();
     let rust_removed = Arc::new(Mutex::new(Vec::new()));
     let managed_removed = Arc::new(Mutex::new(Vec::new()));
-    let mut hosts = UiListenerHosts::default();
-    hosts.set(UiListenerHostKind::Rust, RecordingHost(Arc::clone(&rust_removed)));
-    hosts.set(UiListenerHostKind::Managed, RecordingHost(Arc::clone(&managed_removed)));
+    let mut hosts = UIListenerHosts::default();
+    hosts.set(UIListenerHostKind::Rust, RecordingHost(Arc::clone(&rust_removed)));
+    hosts.set(UIListenerHostKind::Managed, RecordingHost(Arc::clone(&managed_removed)));
     world.insert_resource(hosts);
 
-    let mut store = crate::UiDocumentStore::new();
+    let mut store = crate::UIDocumentStore::new();
     let canvas = world.spawn();
     store.insert(canvas, mounted(r#"<html><body><div id="target"></div></body></html>"#));
     let initial_doc = store.get(canvas).unwrap().document.as_ref().clone();
@@ -449,34 +449,34 @@ fn replacing_a_document_directly_notifies_listener_hosts() {
     let rust_id = store
         .get_mut(canvas)
         .unwrap()
-        .add_event_listener(UiCommandListener {
-            command: UiCommandId::new(1),
+        .add_event_listener(UICommandListener {
+            command: UICommandId::new(1),
             element: target,
-            listener: UiListenerId::default(),
-            event: UiEventId::Click,
-            phase: UiEventPhase::End,
-            host: UiListenerHostKind::Rust,
-            options: UiListenerOptions {
-                capture: UiBool::FALSE,
-                passive: UiBool::FALSE,
-                once: UiBool::FALSE,
+            listener: UIListenerId::default(),
+            event: UIEventId::Click,
+            phase: UIEventPhase::End,
+            host: UIListenerHostKind::Rust,
+            options: UIListenerOptions {
+                capture: UIBool::FALSE,
+                passive: UIBool::FALSE,
+                once: UIBool::FALSE,
             },
         })
         .unwrap();
     let managed_id = store
         .get_mut(canvas)
         .unwrap()
-        .add_event_listener(UiCommandListener {
-            command: UiCommandId::new(2),
+        .add_event_listener(UICommandListener {
+            command: UICommandId::new(2),
             element: target,
-            listener: UiListenerId::default(),
-            event: UiEventId::Click,
-            phase: UiEventPhase::End,
-            host: UiListenerHostKind::Managed,
-            options: UiListenerOptions {
-                capture: UiBool::FALSE,
-                passive: UiBool::FALSE,
-                once: UiBool::FALSE,
+            listener: UIListenerId::default(),
+            event: UIEventId::Click,
+            phase: UIEventPhase::End,
+            host: UIListenerHostKind::Managed,
+            options: UIListenerOptions {
+                capture: UIBool::FALSE,
+                passive: UIBool::FALSE,
+                once: UIBool::FALSE,
             },
         })
         .unwrap();
@@ -484,7 +484,7 @@ fn replacing_a_document_directly_notifies_listener_hosts() {
 
     // Replacing with an identical document keeps listeners intact and notifies no host.
     let retired = crate::systems::replace_canvas_state_document(
-        world.resource_mut::<crate::UiDocumentStore>().get_mut(canvas).unwrap(),
+        world.resource_mut::<crate::UIDocumentStore>().get_mut(canvas).unwrap(),
         &initial_doc,
     );
     crate::systems::notify_retired_listeners(&mut world, &retired);
@@ -495,14 +495,14 @@ fn replacing_a_document_directly_notifies_listener_hosts() {
     // Replacing with a changed document retires slots and notifies each host.
     let changed_doc = crate::test_support::document(r#"<html><body><div id="replaced"></div></body></html>"#);
     let retired = crate::systems::replace_canvas_state_document(
-        world.resource_mut::<crate::UiDocumentStore>().get_mut(canvas).unwrap(),
+        world.resource_mut::<crate::UIDocumentStore>().get_mut(canvas).unwrap(),
         &changed_doc,
     );
     crate::systems::notify_retired_listeners(&mut world, &retired);
 
     assert_eq!(*rust_removed.lock().unwrap(), vec![rust_id]);
     assert_eq!(*managed_removed.lock().unwrap(), vec![managed_id]);
-    let store = world.resource::<crate::UiDocumentStore>();
-    assert!(!store.owns_listener(canvas, target, UiListenerHostKind::Rust, rust_id));
-    assert!(!store.owns_listener(canvas, target, UiListenerHostKind::Managed, managed_id));
+    let store = world.resource::<crate::UIDocumentStore>();
+    assert!(!store.owns_listener(canvas, target, UIListenerHostKind::Rust, rust_id));
+    assert!(!store.owns_listener(canvas, target, UIListenerHostKind::Managed, managed_id));
 }

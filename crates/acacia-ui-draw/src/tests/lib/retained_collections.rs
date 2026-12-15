@@ -1,8 +1,8 @@
 use super::*;
 use crate::test_support::retained_collections::*;
-use acacia_ui_api::UiCollectionId;
+use acacia_ui_api::UICollectionId;
 use acacia_ui_mount::test_support::{Work, take};
-use {acacia_ui_mount::UiCollectionChange, acacia_ui_mount::UiCollectionRecord};
+use {acacia_ui_mount::UICollectionChange, acacia_ui_mount::UICollectionRecord};
 
 #[path = "retained_collections/cache.rs"]
 mod cache;
@@ -41,7 +41,7 @@ fn retained_collections_settle_structural_damage_once_after_ordered_writes() {
         replace_oldest(&mut world, entity, oldest, 600);
         let state = canvas(&world, entity);
         assert!(state.resolve(kept).is_ok());
-        assert_eq!(state.resolve(retired), Err(acacia_ui_mount::UiHandleRefusal::Stale));
+        assert_eq!(state.resolve(retired), Err(acacia_ui_mount::UIHandleRefusal::Stale));
         assert!(state.resolve(item(&state, oldest + 600)).is_ok());
     }
     let immediate = take();

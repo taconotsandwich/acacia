@@ -29,6 +29,6 @@ pub(super) const MARKUP: &str = r#"<html>
 pub(super) const RICH: &str = "<!doctype html>\n<!-- hand authored hud -->\n<html>\n  <head>\n    <style>\n      #panel { width: 240px; }\n      /* keep me verbatim */\n    </style>\n  </head>\n  <body>\n    <div acacia-id=\"panel\" id=\"panel\" class=\"root\">\n      <label acacia-id=\"title\">Title</label>\n      <button acacia-id=\"start\" class=\"primary\">Start</button>\n    </div>\n  </body>\n</html>\n";
 
 /// The authoring outline of `markup`, the way the inspector reads it.
-pub(super) fn outline(markup: &str) -> Vec<crate::ui_document::UiDocumentOutlineRow> {
+pub(super) fn outline(markup: &str) -> Vec<crate::ui_document::UIDocumentOutlineRow> {
     crate::ui_document::outline_rows(&crate::ui_document::ui_source(markup))
 }

@@ -8,7 +8,7 @@ use acacia_ui_mount::text_renderer::TextRenderer;
 /// One world label as painted: the glyph quads its entry draws, each with the
 /// baseline it states, and the size the label was laid out at.
 struct PaintedLabel {
-    glyphs: Vec<(acacia_ui_paint::UiTextInstance, f32)>,
+    glyphs: Vec<(acacia_ui_paint::UITextInstance, f32)>,
     layout_size: [f32; 2],
 }
 
@@ -27,13 +27,13 @@ fn painted_label(text: &str) -> PaintedLabel {
     );
     ui_paint_system(&mut world);
 
-    let entries = world.resource::<UiWorldSpaceDrawList>();
+    let entries = world.resource::<UIWorldSpaceDrawList>();
     let entry = entries
         .entries
         .iter()
         .find(|entry| entry.world_placement == Some(label))
         .expect("the label draws an entry of its own");
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     let glyphs = list.batches[entry.batch_start..entry.batch_start + entry.batch_count]
         .iter()
         .filter(|batch| batch.kind == BatchKind::Text)

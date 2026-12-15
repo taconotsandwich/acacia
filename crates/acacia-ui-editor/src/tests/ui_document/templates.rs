@@ -1,6 +1,6 @@
 use super::{MARKUP, RICH, outline};
 use crate::ui_document::{
-    UiElementTemplateDescriptor, UiElementTemplateRegistry, check, embedded_style_blocks, insert_ui_element_template,
+    UIElementTemplateDescriptor, UIElementTemplateRegistry, check, embedded_style_blocks, insert_ui_element_template,
     insert_ui_element_template_with_registry,
 };
 use acacia_ui_style::{BoxSizing, CssProperty, LengthPercentageAuto, parse_stylesheet};
@@ -136,10 +136,10 @@ fn refuses_a_template_no_package_declares() {
         "unexpected diagnostic: {error}"
     );
 
-    let mut registry = UiElementTemplateRegistry::with_builtins();
+    let mut registry = UIElementTemplateRegistry::with_builtins();
     registry
         .register(
-            UiElementTemplateDescriptor::new("shader-preview", "shader-widget")
+            UIElementTemplateDescriptor::new("shader-preview", "shader-widget")
                 .unwrap()
                 .with_class("shader-preview"),
         )
@@ -155,10 +155,10 @@ fn refuses_a_template_no_package_declares() {
 
 #[test]
 fn package_descriptor_registry_supplies_defaults_without_new_dom_types() {
-    let mut registry = UiElementTemplateRegistry::with_builtins();
+    let mut registry = UIElementTemplateRegistry::with_builtins();
     registry
         .register(
-            UiElementTemplateDescriptor::new("shader-preview", "section")
+            UIElementTemplateDescriptor::new("shader-preview", "section")
                 .unwrap()
                 .with_class("shader-preview")
                 .with_text("Preview")
@@ -182,9 +182,9 @@ fn rejects_invalid_generic_tag_names_and_descriptor_conflicts() {
         .to_string();
     assert!(error.contains("name 'bad tag' is invalid"));
 
-    let mut registry = UiElementTemplateRegistry::with_builtins();
+    let mut registry = UIElementTemplateRegistry::with_builtins();
     let error = registry
-        .register(UiElementTemplateDescriptor::new("button", "button").unwrap())
+        .register(UIElementTemplateDescriptor::new("button", "button").unwrap())
         .unwrap_err()
         .to_string();
     assert!(error.contains("already registered"));
@@ -198,7 +198,7 @@ fn chrome_that_declares_padding_or_a_border_measures_the_border_box() {
     // authored size is the size the chrome occupies; the check is derived from
     // the parsed declarations rather than a list, so a new template with padding
     // cannot quietly skip it.
-    for template in UiElementTemplateRegistry::with_builtins().descriptors() {
+    for template in UIElementTemplateRegistry::with_builtins().descriptors() {
         let sheet = parse_stylesheet(template.css()).expect("builtin chrome CSS parses");
         for rule in &sheet.rules {
             let spaced = rule.declarations.iter().any(|declaration| {
@@ -248,7 +248,7 @@ fn the_sized_chrome_keeps_the_extent_its_rule_states() {
         ("video", CssProperty::Width(px(320.0))),
         ("video", CssProperty::Height(px(180.0))),
     ] {
-        let registry = UiElementTemplateRegistry::with_builtins();
+        let registry = UIElementTemplateRegistry::with_builtins();
         let css = registry.get(key).expect("builtin chrome template").css();
         let sheet = parse_stylesheet(css).expect("builtin chrome CSS parses");
         assert!(

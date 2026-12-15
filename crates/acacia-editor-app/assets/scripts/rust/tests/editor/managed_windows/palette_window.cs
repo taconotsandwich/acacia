@@ -14,7 +14,7 @@ public sealed class PaletteWindow : EditorWindow
     {
         gui!.Load(path.Replace(".acaciadata", ".html"));
         gui.RequestRepaint();
-        UiPresentation presentation;
+        UIPresentation presentation;
         try { presentation = gui.Presentation; }
         catch (InvalidOperationException) { return; }
         if (presentation.TryFindElement("swatch-status", out var status))
@@ -27,12 +27,12 @@ public sealed class PaletteWindow : EditorWindow
         gui.Load("assets/editor/Palette.html");
         gui.OnAction("palette-apply", action =>
         {
-            if (action.Is(UiEventId.Click) && gui.Presentation.TryFindElement("palette-status", out var status))
+            if (action.Is(UIEventId.Click) && gui.Presentation.TryFindElement("palette-status", out var status))
                 gui.Presentation.TrySetText(status, "applied");
         });
         gui.OnAction("palette-new", action =>
         {
-            if (action.Is(UiEventId.Click))
+            if (action.Is(UIEventId.Click))
                 EditorWindows.OpenNew<PaletteWindow>();
         });
     }

@@ -1,5 +1,5 @@
 //! Transition and animation events: listener walk (`heard`) and
-//! `UiPropertyBackend::publish_motion_events` delivery/suppression checks.
+//! `UIPropertyBackend::publish_motion_events` delivery/suppression checks.
 
 use super::*;
 
@@ -17,7 +17,7 @@ fn an_element_no_one_listens_to_publishes_no_movement_events() {
             &mut world,
             entity,
             boxed,
-            acacia_ui_api::UiEventKey::transition(opacity_id, UiEventPhase::Start),
+            acacia_ui_api::UIEventKey::transition(opacity_id, UIEventPhase::Start),
         ),
         []
     );

@@ -25,7 +25,7 @@ fn selected_field(doc: &str, focused: bool, anchor: usize, focus: usize) -> (Wor
     let (mut world, entity) = input_canvas(doc, 300, 100);
     let input = node_index(&world, entity, "#f");
     {
-        let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
+        let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
         let field = state.element_handle("f").unwrap();
         if focused {
             assert!(acacia_ui_mount::try_presentation_focus(state, None, entity, field).unwrap());

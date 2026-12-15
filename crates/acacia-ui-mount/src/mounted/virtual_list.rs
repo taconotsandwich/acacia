@@ -1,11 +1,11 @@
 use super::project::ProjectionGeometry;
-use super::{UiCollectionRecord, UiSelectionKey};
+use super::{UICollectionRecord, UISelectionKey};
 use acacia_ui_core::compiled::collection::CompiledListLayout;
 
 /// Extents belong to record keys; mounted copies are only the visible window.
 #[derive(Clone, Debug, Default)]
 pub struct VirtualRows {
-    pub heights: Vec<(UiSelectionKey, f32)>,
+    pub heights: Vec<(UISelectionKey, f32)>,
     pub offsets: Vec<f32>,
     pub indices: Vec<usize>,
     pub(crate) spacer: Option<taffy::NodeId>,
@@ -30,7 +30,7 @@ impl VirtualRows {
             .min(self.heights.len().saturating_sub(1))
     }
 
-    fn anchor(&self, offset: f32) -> Option<(UiSelectionKey, f32)> {
+    fn anchor(&self, offset: f32) -> Option<(UISelectionKey, f32)> {
         if offset <= self.origin {
             return None;
         }
@@ -38,7 +38,7 @@ impl VirtualRows {
         Some((self.heights.get(index)?.0.clone(), offset - self.offsets[index]))
     }
 
-    fn restore(&self, anchor: Option<(UiSelectionKey, f32)>, offset: f32) -> f32 {
+    fn restore(&self, anchor: Option<(UISelectionKey, f32)>, offset: f32) -> f32 {
         anchor
             .and_then(|(key, within)| {
                 self.heights
@@ -63,8 +63,8 @@ impl VirtualRows {
     /// within the rows and the list's block-end inset after them.
     pub fn sync(
         &mut self,
-        records: &[UiCollectionRecord],
-        source: &[UiCollectionRecord],
+        records: &[UICollectionRecord],
+        source: &[UICollectionRecord],
         layout: CompiledListLayout,
         offset: f32,
         geometry: ProjectionGeometry,

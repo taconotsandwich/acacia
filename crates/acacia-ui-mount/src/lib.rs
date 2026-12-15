@@ -24,16 +24,16 @@ pub use text_renderer::TextRenderer;
 
 pub use acacia_ui_api::UI_ABI_MAX_MESSAGE_BYTES;
 pub use acacia_ui_api::{
-    AbiType, UiActionBatch, UiActionCommand, UiActionCursor, UiActionCursorOverrun, UiActionEvent, UiActionId,
-    UiActionModifiers, UiActionMount, UiActionPayload, UiActionPayloadData, UiActionReadError, UiActionReadErrorData,
-    UiActionScroll, UiBindingId, UiCollectionFieldId, UiCollectionId, UiCommandError, UiDrawKind, UiElementId,
-    UiElementRect, UiEventId, UiEventKey, UiEventPhase, UiFillRule, UiFocusDirection, UiHitTestResult, UiMessage,
-    UiOptionElementId, UiOptionValue, UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType,
-    UiPropertyId, UiPropertyValue, UiPropertyValueData, UiPropertyValueKind, UiScrollAlignment, UiSelectionMode,
-    UiStateId, UiUnitScalar, UiValue, UiValueData,
+    AbiType, UIActionBatch, UIActionCommand, UIActionCursor, UIActionCursorOverrun, UIActionEvent, UIActionId,
+    UIActionModifiers, UIActionMount, UIActionPayload, UIActionPayloadData, UIActionReadError, UIActionReadErrorData,
+    UIActionScroll, UIBindingId, UICollectionFieldId, UICollectionId, UICommandError, UIDrawKind, UIElementId,
+    UIElementRect, UIEventId, UIEventKey, UIEventPhase, UIFillRule, UIFocusDirection, UIHitTestResult, UIMessage,
+    UIOptionElementId, UIOptionValue, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType,
+    UIPropertyId, UIPropertyValue, UIPropertyValueData, UIPropertyValueKind, UIScrollAlignment, UISelectionMode,
+    UIStateId, UIUnitScalar, UIValue, UIValueData,
 };
 pub use acacia_ui_core::{
-    CascadingStyleSheets, CompiledBindingKind, CompiledBindingTarget, CompiledUiDocument, CompiledUiDocumentLoader,
+    CascadingStyleSheets, CompiledBindingKind, CompiledBindingTarget, CompiledUIDocument, CompiledUIDocumentLoader,
     CssLoader, DomNode, DomNodeKind, DomTree, PseudoState,
 };
 use acacia_ui_core::{css_loader, dom};
@@ -42,33 +42,33 @@ pub use acacia_ui_style::{
     custom_state_name, intern_custom_state,
 };
 pub use action_events::{
-    UI_ACTION_FRAME_ARENA_BYTES, UI_RETAINED_ACTION_FRAMES, UiActionQueueExt, UiActionRecord, UiActionSink,
-    UiActionSource, UiActionWindow,
+    UI_ACTION_FRAME_ARENA_BYTES, UI_RETAINED_ACTION_FRAMES, UIActionQueueExt, UIActionRecord, UIActionSink,
+    UIActionSource, UIActionWindow,
 };
 pub use audio_cue::ui_audio_cue_system;
 pub use canvas::{
-    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas, UiCanvasMount, UiCanvasMountRefusal,
+    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UICanvasMount, UICanvasMountRefusal,
     register_canvas_components, set_canvas_mount,
 };
-pub use canvas_state::{UiDebugHighlight, UiDocumentAssets};
+pub use canvas_state::{UIDebugHighlight, UIDocumentAssets};
 pub use element_image::{
-    UiElementImage, UiElementImageRefusal, UiElementImages, set_element_image, ui_element_image_pump,
+    UIElementImage, UIElementImageRefusal, UIElementImages, set_element_image, ui_element_image_pump,
     ui_element_image_system,
 };
 pub use extension::{
-    UiExtensionAttachments, UiExtensionElement, UiExtensionElements, UiExtensionFrame, UiExtensionRefusal,
-    UiMountedExtension, UiMountedExtensions, ui_extension_system,
+    UIExtensionAttachments, UIExtensionElement, UIExtensionElements, UIExtensionFrame, UIExtensionRefusal,
+    UIMountedExtension, UIMountedExtensions, ui_extension_system,
 };
 pub use mounted::{
-    MountedDom, MountedNode, MountedSelection, MountedUiInstance, UiCollectionChange, UiCollectionRecord,
-    UiDocumentStore, UiHandleRefusal, UiSelectionKey,
+    MountedDom, MountedNode, MountedSelection, MountedUIInstance, UICollectionChange, UICollectionRecord,
+    UIDocumentStore, UIHandleRefusal, UISelectionKey,
 };
-pub use packages::{UiPackageDescriptor, UiPackageRefusal, UiPackageRegistry};
+pub use packages::{UIPackageDescriptor, UIPackageRefusal, UIPackageRegistry};
 pub use popup::{
-    OpenPopup, PlacedPopup, TooltipHover, UiPopupAnchor, UiPopupBehavior, UiPopupLayer, UiPopupTag, place_popup,
+    OpenPopup, PlacedPopup, TooltipHover, UIPopupAnchor, UIPopupBehavior, UIPopupLayer, UIPopupTag, place_popup,
 };
 pub use presentation::{
-    DRAW_ELEMENT, UiBindingValue, UiBindingWrite, UiDrawItem, action_id_for_node, apply_presentation_bindings,
+    DRAW_ELEMENT, UIBindingValue, UIBindingWrite, UIDrawItem, action_id_for_node, apply_presentation_bindings,
     apply_presentation_collection_diff, clear_presentation_focus, move_presentation_focus, presentation_binding,
     presentation_checked, presentation_collection, presentation_draw_list, presentation_element_rect,
     presentation_enabled, presentation_focus_within, presentation_hit_test_window, presentation_number,
@@ -84,10 +84,10 @@ pub use presentation::{
     try_presentation_scroll_into_view,
 };
 pub use semantics::{
-    UiSemanticActions, UiSemanticNode, UiSemanticRole, UiSemanticState, UiSemanticTree, UiSemanticValue,
+    UISemanticActions, UISemanticNode, UISemanticRole, UISemanticState, UISemanticTree, UISemanticValue,
 };
 pub use systems::{
-    UiFocusModality, UiFocusScopeFrame, UiFocusScopeKind, UiMediaPreferences, canvas_position_from_window,
+    UIFocusModality, UIFocusScopeFrame, UIFocusScopeKind, UIMediaPreferences, canvas_position_from_window,
     hit_test_canvas_at, hit_test_canvas_from_window,
 };
 #[cfg(any(test, feature = "test-support"))]

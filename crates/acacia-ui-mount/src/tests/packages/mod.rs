@@ -1,11 +1,11 @@
 use acacia_api_desc::DescriptorKey;
-use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringFragment};
-use acacia_ui_core::CompiledUiDocument;
+use acacia_ui_api::{UIAuthoringEntryKind, UIAuthoringFragment};
+use acacia_ui_core::CompiledUIDocument;
 
-use crate::packages::{UiPackageDescriptor, UiPackageRefusal, UiPackageRegistry};
+use crate::packages::{UIPackageDescriptor, UIPackageRefusal, UIPackageRegistry};
 
-fn fragment(owner: &str, schema_version: u32, extension: Option<&str>) -> UiAuthoringFragment {
-    let mut fragment = UiAuthoringFragment::new(
+fn fragment(owner: &str, schema_version: u32, extension: Option<&str>) -> UIAuthoringFragment {
+    let mut fragment = UIAuthoringFragment::new(
         DescriptorKey::new(owner).expect("owner is a descriptor key"),
         schema_version,
     );
@@ -14,17 +14,17 @@ fn fragment(owner: &str, schema_version: u32, extension: Option<&str>) -> UiAuth
             fragment.with_runtime_extension(DescriptorKey::new(extension).expect("extension is a descriptor key"));
     }
     fragment
-        .package_entry(UiAuthoringEntryKind::Element, "video", "video_ui")
+        .package_entry(UIAuthoringEntryKind::Element, "video", "video_ui")
         .expect("video is a descriptor name")
 }
 
-fn required(owner: &str, schema_version: u32, extension: Option<&str>) -> CompiledUiDocument {
+fn required(owner: &str, schema_version: u32, extension: Option<&str>) -> CompiledUIDocument {
     required_by_compiled_document(&fragment(owner, schema_version, extension))
 }
 
 #[test]
 fn a_descriptor_is_the_fragment_a_package_publishes() {
-    let descriptor = UiPackageDescriptor::from_fragment(&fragment("acacia-video", 1, Some("acacia-video.ui")));
+    let descriptor = UIPackageDescriptor::from_fragment(&fragment("acacia-video", 1, Some("acacia-video.ui")));
     assert_eq!(descriptor.owner, "acacia-video");
     assert_eq!(descriptor.schema_version, 1);
     assert_eq!(descriptor.runtime_extension.as_deref(), Some("acacia-video.ui"));
@@ -32,9 +32,9 @@ fn a_descriptor_is_the_fragment_a_package_publishes() {
 
 #[test]
 fn registering_the_same_owner_twice_replaces_its_descriptor() {
-    let mut registry = UiPackageRegistry::new();
-    registry.register(UiPackageDescriptor::from_fragment(&fragment("acacia-video", 1, None)));
-    registry.register(UiPackageDescriptor::from_fragment(&fragment(
+    let mut registry = UIPackageRegistry::new();
+    registry.register(UIPackageDescriptor::from_fragment(&fragment("acacia-video", 1, None)));
+    registry.register(UIPackageDescriptor::from_fragment(&fragment(
         "acacia-video",
         2,
         Some("acacia-video.ui"),
@@ -47,8 +47,8 @@ fn registering_the_same_owner_twice_replaces_its_descriptor() {
 
 #[test]
 fn a_runtime_with_the_package_accepts_the_document() {
-    let mut registry = UiPackageRegistry::new();
-    registry.register(UiPackageDescriptor::from_fragment(&fragment(
+    let mut registry = UIPackageRegistry::new();
+    registry.register(UIPackageDescriptor::from_fragment(&fragment(
         "acacia-video",
         1,
         Some("acacia-video.ui"),
@@ -62,13 +62,13 @@ fn a_runtime_with_the_package_accepts_the_document() {
 
 #[test]
 fn a_runtime_without_the_package_refuses_the_document() {
-    let registry = UiPackageRegistry::new();
+    let registry = UIPackageRegistry::new();
     let refusal = registry
         .refusal(&required("acacia-video", 1, Some("acacia-video.ui")))
         .expect("an unregistered package is refused");
     assert_eq!(
         refusal,
-        UiPackageRefusal::MissingPackage {
+        UIPackageRefusal::MissingPackage {
             owner: "acacia-video".to_owned(),
         }
     );
@@ -77,8 +77,8 @@ fn a_runtime_without_the_package_refuses_the_document() {
 
 #[test]
 fn a_different_schema_version_is_refused() {
-    let mut registry = UiPackageRegistry::new();
-    registry.register(UiPackageDescriptor::from_fragment(&fragment(
+    let mut registry = UIPackageRegistry::new();
+    registry.register(UIPackageDescriptor::from_fragment(&fragment(
         "acacia-video",
         2,
         Some("acacia-video.ui"),
@@ -88,7 +88,7 @@ fn a_different_schema_version_is_refused() {
         .expect("a document from another schema version is refused");
     assert_eq!(
         refusal,
-        UiPackageRefusal::SchemaVersion {
+        UIPackageRefusal::SchemaVersion {
             owner: "acacia-video".to_owned(),
             document: 1,
             runtime: 2,
@@ -100,14 +100,14 @@ fn a_different_schema_version_is_refused() {
 
 #[test]
 fn a_package_without_the_documents_extension_is_refused() {
-    let mut registry = UiPackageRegistry::new();
-    registry.register(UiPackageDescriptor::from_fragment(&fragment("acacia-video", 1, None)));
+    let mut registry = UIPackageRegistry::new();
+    registry.register(UIPackageDescriptor::from_fragment(&fragment("acacia-video", 1, None)));
     let refusal = registry
         .refusal(&required("acacia-video", 1, Some("acacia-video.ui")))
         .expect("a package that provides no extension is refused");
     assert_eq!(
         refusal,
-        UiPackageRefusal::MissingExtension {
+        UIPackageRefusal::MissingExtension {
             owner: "acacia-video".to_owned(),
             extension: "acacia-video.ui".to_owned(),
         }
@@ -118,7 +118,7 @@ fn a_package_without_the_documents_extension_is_refused() {
 /// the manifest its build assembled, projected into the document a canvas
 /// mounts. What it needs is what the compiler wrote into it, not a list a test
 /// made up.
-fn required_by_compiled_document(manifest_fragment: &UiAuthoringFragment) -> CompiledUiDocument {
+fn required_by_compiled_document(manifest_fragment: &UIAuthoringFragment) -> CompiledUIDocument {
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(std::slice::from_ref(manifest_fragment))
         .expect("one package merges with the engine");
     acacia_ui_compiler::compile_ui_document(
@@ -141,8 +141,8 @@ fn the_requirement_a_document_carries_is_the_descriptor_its_package_publishes() 
         Some("acacia-video.ui")
     );
 
-    let mut registry = UiPackageRegistry::new();
-    registry.register(UiPackageDescriptor::from_fragment(&published));
+    let mut registry = UIPackageRegistry::new();
+    registry.register(UIPackageDescriptor::from_fragment(&published));
     assert_eq!(
         registry.refusal(&required),
         None,
@@ -152,23 +152,23 @@ fn the_requirement_a_document_carries_is_the_descriptor_its_package_publishes() 
     // The same package one authoring version on is a different surface. A
     // compiled document is build output: it is rebuilt against the runtime's
     // packages rather than mounted against the ones it was not compiled for.
-    let mut moved_on = UiPackageRegistry::new();
-    moved_on.register(UiPackageDescriptor::from_fragment(&fragment(
+    let mut moved_on = UIPackageRegistry::new();
+    moved_on.register(UIPackageDescriptor::from_fragment(&fragment(
         "acacia-video",
         2,
         Some("acacia-video.ui"),
     )));
     assert_eq!(
         moved_on.refusal(&required),
-        Some(UiPackageRefusal::SchemaVersion {
+        Some(UIPackageRefusal::SchemaVersion {
             owner: "acacia-video".to_owned(),
             document: 1,
             runtime: 2,
         })
     );
     assert_eq!(
-        UiPackageRegistry::new().refusal(&required),
-        Some(UiPackageRefusal::MissingPackage {
+        UIPackageRegistry::new().refusal(&required),
+        Some(UIPackageRefusal::MissingPackage {
             owner: "acacia-video".to_owned(),
         })
     );

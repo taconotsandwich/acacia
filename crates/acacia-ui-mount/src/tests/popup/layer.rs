@@ -15,20 +15,20 @@ const MARKUP: &str = r#"<html><body>
 /// One mount of `MARKUP`. Nothing here is laid out: the list is bookkeeping,
 /// and where its entries land is [`place_popup`]'s question rather than this
 /// module's.
-fn mount() -> MountedUiInstance {
-    MountedUiInstance::new(Arc::new(crate::test_support::document(MARKUP)), None)
+fn mount() -> MountedUIInstance {
+    MountedUIInstance::new(Arc::new(crate::test_support::document(MARKUP)), None)
 }
 
 /// The node an authored id names.
-fn node(state: &MountedUiInstance, authored_id: &str) -> u32 {
+fn node(state: &MountedUIInstance, authored_id: &str) -> u32 {
     state
         .find_authored_node(authored_id)
         .expect("test document authors this id")
 }
 
 /// Below the anchor, against its start edge.
-fn below() -> UiPopupPlacement {
-    placement(UiPopupSide::Bottom, UiPopupAlignment::Start)
+fn below() -> UIPopupPlacement {
+    placement(UIPopupSide::Bottom, UIPopupAlignment::Start)
 }
 
 #[test]
@@ -40,14 +40,14 @@ fn opening_a_popup_records_it_and_says_that_it_did() {
     });
 
     assert!(
-        state.open_popup(menu, UiPopupAnchor::Element(bar), below(), plain()),
+        state.open_popup(menu, UIPopupAnchor::Element(bar), below(), plain()),
         "a node that was not open opens"
     );
     assert!(state.view().is_open_popup(menu));
     assert_eq!(state.popups.len(), 1);
     assert_eq!(
         state.popups.entry(menu).map(OpenPopup::side),
-        Some(UiPopupSide::Bottom),
+        Some(UIPopupSide::Bottom),
         "the side it opened on is the one it asked for until a pass says otherwise"
     );
     assert_eq!(
@@ -77,25 +77,25 @@ fn opening_an_open_popup_again_restates_it_without_reordering_the_layer() {
         node(&state, "bar"),
     );
 
-    state.open_popup(menu, UiPopupAnchor::Element(bar), below(), plain());
-    state.open_popup(other, UiPopupAnchor::Element(bar), below(), plain());
+    state.open_popup(menu, UIPopupAnchor::Element(bar), below(), plain());
+    state.open_popup(other, UIPopupAnchor::Element(bar), below(), plain());
 
     assert!(
-        !state.open_popup(menu, UiPopupAnchor::Element(bar), below(), plain()),
+        !state.open_popup(menu, UIPopupAnchor::Element(bar), below(), plain()),
         "a popup asked for exactly what it already has has not opened again"
     );
     assert!(
         state.open_popup(
             menu,
-            UiPopupAnchor::Point([10.0, 10.0]),
-            placement(UiPopupSide::Left, UiPopupAlignment::End),
+            UIPopupAnchor::Point([10.0, 10.0]),
+            placement(UIPopupSide::Left, UIPopupAlignment::End),
             plain(),
         ),
         "and one asked for somewhere else has changed"
     );
     assert_eq!(
         state.popups.entry(menu).map(|popup| popup.anchor),
-        Some(UiPopupAnchor::Point([10.0, 10.0])),
+        Some(UIPopupAnchor::Point([10.0, 10.0])),
         "to what it was asked for"
     );
     assert_eq!(
@@ -119,10 +119,10 @@ fn the_layer_holds_popups_in_the_order_they_opened() {
         node(&state, "bar"),
     );
 
-    state.open_popup(other, UiPopupAnchor::Element(bar), below(), plain());
-    state.open_popup(menu, UiPopupAnchor::Element(bar), below(), plain());
+    state.open_popup(other, UIPopupAnchor::Element(bar), below(), plain());
+    state.open_popup(menu, UIPopupAnchor::Element(bar), below(), plain());
     state.close_popup(other);
-    state.open_popup(other, UiPopupAnchor::Element(bar), below(), plain());
+    state.open_popup(other, UIPopupAnchor::Element(bar), below(), plain());
 
     assert_eq!(
         state
@@ -139,7 +139,7 @@ fn the_layer_holds_popups_in_the_order_they_opened() {
 fn closing_says_whether_one_was_open() {
     let mut state = mount();
     let (menu, bar) = (node(&state, "menu"), node(&state, "bar"));
-    state.open_popup(menu, UiPopupAnchor::Element(bar), below(), plain());
+    state.open_popup(menu, UIPopupAnchor::Element(bar), below(), plain());
 
     assert!(state.close_popup(menu), "one was open");
     assert!(!state.view().is_open_popup(menu));
@@ -158,8 +158,8 @@ fn closing_every_popup_empties_the_layer() {
 
     assert!(!state.close_all_popups(), "nothing to close");
 
-    state.open_popup(menu, UiPopupAnchor::Element(bar), below(), plain());
-    state.open_popup(other, UiPopupAnchor::Element(bar), below(), plain());
+    state.open_popup(menu, UIPopupAnchor::Element(bar), below(), plain());
+    state.open_popup(other, UIPopupAnchor::Element(bar), below(), plain());
 
     assert!(state.close_all_popups());
     assert!(state.popups.is_empty());
@@ -170,7 +170,7 @@ fn a_node_the_document_does_not_have_is_not_a_popup() {
     let mut state = mount();
     let missing = state.node_count() as u32;
 
-    assert!(!state.open_popup(missing, UiPopupAnchor::Point([0.0, 0.0]), below(), plain()));
+    assert!(!state.open_popup(missing, UIPopupAnchor::Point([0.0, 0.0]), below(), plain()));
     assert!(state.popups.is_empty());
 }
 
@@ -188,7 +188,7 @@ fn an_open_popup_is_neither_copied_nor_reparented() {
         .children
         .clone();
 
-    state.open_popup(menu, UiPopupAnchor::Element(bar), below(), plain());
+    state.open_popup(menu, UIPopupAnchor::Element(bar), below(), plain());
 
     assert_eq!(
         state.node_count(),
@@ -231,10 +231,10 @@ fn place_open_popups_computes_origins_from_mounted_boxes() {
     #menu { width: 60px; height: 30px; }
     </style></head><body><div id="bar"><div id="menu" popover="auto"></div></div></body></html>"#;
     let (mut world, canvas) = crate::test_support::systems::navigation_world(html);
-    let mut state = world.resource_mut::<crate::UiDocumentStore>().remove(canvas).unwrap();
+    let mut state = world.resource_mut::<crate::UIDocumentStore>().remove(canvas).unwrap();
     let menu = state.find_authored_node("menu").unwrap();
     let bar = state.find_authored_node("bar").unwrap();
-    state.open_popup(menu, UiPopupAnchor::Element(bar), below(), plain());
+    state.open_popup(menu, UIPopupAnchor::Element(bar), below(), plain());
     assert_eq!(state.popups.entry(menu).and_then(OpenPopup::origin), None);
     state.place_open_popups();
     assert!(state.popups.entry(menu).and_then(OpenPopup::origin).is_some());

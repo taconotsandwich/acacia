@@ -3,7 +3,7 @@
 //! Every fact about a property is written down once: a canonical CSS longhand
 //! in `acacia-ui-style`, and element state in `acacia-ui-api`. This module
 //! projects the reachable event-subject identifiers into
-//! `dotnet/Acacia/Engine/UI/UiPropertyId.g.cs` — CSS transition subjects and
+//! `dotnet/Acacia/Engine/UI/UIPropertyId.g.cs` — CSS transition subjects and
 //! control-change subjects — while `emit_ui_property_accessors` projects the
 //! typed control accessors from `STATE_PROPERTIES`.
 //!
@@ -14,13 +14,13 @@
 
 use std::fmt::Write as _;
 
-use acacia_ui_api::{STATE_PROPERTIES, UiPropertyAccess, UiPropertyId};
+use acacia_ui_api::{STATE_PROPERTIES, UIPropertyAccess, UIPropertyId};
 use acacia_ui_style::longhands;
 
 use crate::emit_ui_property_accessors::emit_csharp_property_accessors;
 
 /// Path of the generated property enum, relative to the managed source root.
-pub const CSHARP_PROPERTY_IDS_PATH: &str = "Engine/UI/UiPropertyId.g.cs";
+pub const CSHARP_PROPERTY_IDS_PATH: &str = "Engine/UI/UIPropertyId.g.cs";
 
 /// The C# name of the surface named `css_name`.
 ///
@@ -31,14 +31,14 @@ pub(crate) fn pascal_case(css_name: &str) -> String {
 }
 
 /// Whether `id` is a control-change subject published on UI actions.
-pub(crate) fn is_event_control_subject(id: UiPropertyId) -> bool {
+pub(crate) fn is_event_control_subject(id: UIPropertyId) -> bool {
     matches!(
         id,
-        UiPropertyId::TEXT
-            | UiPropertyId::VALUE
-            | UiPropertyId::SELECTED_INDEX
-            | UiPropertyId::SELECTED_KEYS
-            | UiPropertyId::TEXT_SELECTION
+        UIPropertyId::TEXT
+            | UIPropertyId::VALUE
+            | UIPropertyId::SELECTED_INDEX
+            | UIPropertyId::SELECTED_KEYS
+            | UIPropertyId::TEXT_SELECTION
     )
 }
 
@@ -49,7 +49,7 @@ pub(crate) fn is_event_control_subject(id: UiPropertyId) -> bool {
 pub(crate) fn property_members() -> Vec<(u32, String)> {
     let style = longhands()
         .iter()
-        .filter(|row| row.access().allows(UiPropertyAccess::ANIMATE) || row.name() == "-acacia-material")
+        .filter(|row| row.access().allows(UIPropertyAccess::ANIMATE) || row.name() == "-acacia-material")
         .map(|row| (row.id().value(), pascal_case(row.name())));
     let state = STATE_PROPERTIES
         .iter()
@@ -71,7 +71,7 @@ pub fn emit_csharp_property_ids() -> (String, String) {
     out.push_str("/// reported by transition events, or a control-change subject from 1000 up.\n");
     out.push_str("/// The numbers are the engine's own property ids and never change.\n");
     out.push_str("/// </summary>\n");
-    out.push_str("public enum UiPropertyId : uint\n{\n");
+    out.push_str("public enum UIPropertyId : uint\n{\n");
     let mut range = None;
     for (id, name) in property_members() {
         // Element state is one block; longhands are ranges of ten.

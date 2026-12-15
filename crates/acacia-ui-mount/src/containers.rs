@@ -11,7 +11,7 @@
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{ContainerBox, MediaEnvironment, QueryContainers, container_flip_readers};
 
-use crate::mounted::{MountedDom, MountedUiInstance};
+use crate::mounted::{MountedDom, MountedUIInstance};
 
 /// The query containers of a mounted canvas, as its last layout measured them.
 ///
@@ -79,7 +79,7 @@ impl QueryContainers for Containers<'_> {
 /// The box is the space a child is sized against — the content box — because
 /// that is what a query written under it is asking about: a padded box that
 /// fits a 400px child is not a 400px container.
-fn measure(state: &MountedUiInstance) -> Vec<Option<ContainerBox>> {
+fn measure(state: &MountedUIInstance) -> Vec<Option<ContainerBox>> {
     let mut boxes = vec![None; state.node_count()];
     for live in state.live_nodes() {
         let kind = live.style().container_type;
@@ -104,7 +104,7 @@ fn measure(state: &MountedUiInstance) -> Vec<Option<ContainerBox>> {
 /// measurements of the earlier passes of this frame, which is how a document
 /// that oscillates between two layouts is told apart from one still settling.
 pub fn settle(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     media: MediaEnvironment,
     _time_secs: f64,
     history: &mut Vec<Vec<Option<ContainerBox>>>,
@@ -113,7 +113,7 @@ pub fn settle(
 }
 
 pub(crate) fn settle_with_motion(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     media: MediaEnvironment,
     history: &mut Vec<Vec<Option<ContainerBox>>>,
     motion: Option<&mut crate::systems::style::CanvasMotionBatch>,

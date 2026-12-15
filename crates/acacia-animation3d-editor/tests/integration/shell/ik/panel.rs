@@ -16,8 +16,8 @@ use acacia_graph::{
 #[cfg(feature = "graph")]
 use acacia_graph_editor::session::GraphEditing;
 use acacia_graph_editor::session::schemas::{GraphConnectionProposal, GraphSchemaHookError, GraphSchemaHooks};
-use acacia_ui_api::UiElementId;
-use acacia_ui_script::UiPresentationCommands;
+use acacia_ui_api::UIElementId;
+use acacia_ui_script::UIPresentationCommands;
 
 const SKELETON: &str = "acacia.animation3d.skeleton";
 const GRAPH: &str = "assets/graphs/ik.acaciadata";
@@ -188,49 +188,49 @@ impl Panel {
         GraphSourceDocument::parse(&bytes).unwrap().graph().clone()
     }
 
-    pub fn element(&self, id: &str) -> UiElementId {
-        let store = self.app.world.resource::<UiDocumentStore>();
+    pub fn element(&self, id: &str) -> UIElementId {
+        let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         document.element_handle(id).unwrap_or_else(|| panic!("no element {id}"))
     }
 
-    pub fn item(&self, view: &str, key: &str, local: &str) -> Option<UiElementId> {
-        let store = self.app.world.resource::<UiDocumentStore>();
+    pub fn item(&self, view: &str, key: &str, local: &str) -> Option<UIElementId> {
+        let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         document.collection_item_handle(
             document.element_handle(view).unwrap(),
-            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
+            &acacia_ui_mount::UISelectionKey::Text(key.into()),
             local,
         )
     }
 
-    pub fn row(&self, path: &str, local: &str) -> UiElementId {
+    pub fn row(&self, path: &str, local: &str) -> UIElementId {
         self.item("ik-rows", path, local)
             .unwrap_or_else(|| panic!("no {local} in row {path}"))
     }
 
-    pub fn rect(&self, element: UiElementId) -> [f32; 4] {
-        let store = self.app.world.resource::<UiDocumentStore>();
+    pub fn rect(&self, element: UIElementId) -> [f32; 4] {
+        let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(&self.app.world, document, element);
         let rect = rect.unwrap();
         [rect.x, rect.y, rect.width.get(), rect.height.get()]
     }
 
-    pub fn center(&self, element: UiElementId) -> [f32; 2] {
+    pub fn center(&self, element: UIElementId) -> [f32; 2] {
         let [x, y, width, height] = self.rect(element);
         [x + width / 2.0, y + height / 2.0]
     }
 
-    pub fn shown(&self, element: UiElementId) -> bool {
-        let store = self.app.world.resource::<UiDocumentStore>();
+    pub fn shown(&self, element: UIElementId) -> bool {
+        let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         acacia_ui_mount::presentation_element_rect(&self.app.world, document, element)
             .is_ok_and(|rect| rect.width.get() > 0.0 && rect.height.get() > 0.0)
     }
 
-    pub fn text_of(&self, element: UiElementId) -> String {
-        let store = self.app.world.resource::<UiDocumentStore>();
+    pub fn text_of(&self, element: UIElementId) -> String {
+        let store = self.app.world.resource::<UIDocumentStore>();
         acacia_ui_mount::presentation_text(store.get(self.entity).unwrap(), element).unwrap()
     }
 
@@ -250,7 +250,7 @@ impl Panel {
         let panel = self.element("ik-panel");
         self.app
             .world
-            .resource_mut::<UiPresentationCommands>()
+            .resource_mut::<UIPresentationCommands>()
             .set_scroll_offset(panel, [0.0, offset]);
         for _ in 0..8 {
             self.app.update();
@@ -258,7 +258,7 @@ impl Panel {
     }
 
     /// Scroll the panel until the control shows, and say where it is.
-    fn reveal(&mut self, element: UiElementId) -> [f32; 2] {
+    fn reveal(&mut self, element: UIElementId) -> [f32; 2] {
         self.scroll_panel(0.0);
         let panel = self.element("ik-panel");
         let offset = self.rect(element)[1] - self.rect(panel)[1];
@@ -266,7 +266,7 @@ impl Panel {
         self.center(element)
     }
 
-    fn press_element(&mut self, element: UiElementId) {
+    fn press_element(&mut self, element: UIElementId) {
         let point = self.reveal(element);
         click_at(&mut self.app, point);
         pointer_frame(&mut self.app, [0.0, 0.0], false);
@@ -281,7 +281,7 @@ impl Panel {
         self.press_element(self.row(path, local));
     }
 
-    pub fn option(&self, value: &str) -> Option<UiElementId> {
+    pub fn option(&self, value: &str) -> Option<UIElementId> {
         self.item("field-options", &format!("value\n{value}"), "field-option")
     }
 
@@ -304,9 +304,9 @@ impl Panel {
         let element = self.row(path, "ik-text");
         self.reveal(element);
         let source = {
-            let store = self.app.world.resource::<UiDocumentStore>();
+            let store = self.app.world.resource::<UIDocumentStore>();
             let document = store.get(self.entity).unwrap();
-            acacia_ui_mount::UiActionSource::new(document, document.resolve(element).unwrap())
+            acacia_ui_mount::UIActionSource::new(document, document.resolve(element).unwrap())
         };
         type_field(&mut self.app, self.entity, &source, value);
         submit_field(&mut self.app, self.entity, source);

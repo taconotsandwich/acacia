@@ -26,11 +26,11 @@ fn a_number_write_refuses_what_is_not_a_number() {
 
     assert_eq!(
         set_presentation_number(&mut state, volume, f64::NAN),
-        Err(UiCommandError::WrongValueKind)
+        Err(UICommandError::WrongValueKind)
     );
     assert_eq!(
         set_presentation_number(&mut state, volume, f64::INFINITY),
-        Err(UiCommandError::WrongValueKind)
+        Err(UICommandError::WrongValueKind)
     );
     assert_eq!(presentation_number(&state, volume), Ok(4.0));
 }
@@ -47,23 +47,23 @@ fn a_facet_an_element_does_not_offer_is_refused_in_both_directions() {
 
     assert_eq!(
         presentation_number(&state, plain),
-        Err(UiCommandError::WrongValueKind)
+        Err(UICommandError::WrongValueKind)
     );
     assert_eq!(
         set_presentation_number(&mut state, plain, 1.0),
-        Err(UiCommandError::PropertyNotWritable)
+        Err(UICommandError::PropertyNotWritable)
     );
     assert_eq!(
         presentation_checked(&state, volume),
-        Err(UiCommandError::WrongValueKind)
+        Err(UICommandError::WrongValueKind)
     );
     assert_eq!(
         set_presentation_checked(&mut state, volume, true),
-        Err(UiCommandError::PropertyNotWritable)
+        Err(UICommandError::PropertyNotWritable)
     );
     assert_eq!(
         presentation_number(&state, switch),
-        Err(UiCommandError::WrongValueKind)
+        Err(UICommandError::WrongValueKind)
     );
 }
 

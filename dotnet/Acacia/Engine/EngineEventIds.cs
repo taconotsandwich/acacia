@@ -9,7 +9,7 @@ internal static class EngineEventBlock
     internal const ushort Physics2D = 0x0200;
     internal const ushort Physics3D = 0x0300;
     internal const ushort Tween = 0x0400;
-    internal const ushort Ui = 0x0500;
+    internal const ushort UI = 0x0500;
     internal const ushort Animation = 0x0600;
     internal const ushort Audio = 0x0700;
     internal const ushort Particles = 0x0800;
@@ -18,7 +18,7 @@ internal static class EngineEventBlock
     internal const uint AllMask = 0xFFFF_FFFFu;
     internal const uint InputMask = 1u << 1;
     internal const uint TweenMask = 1u << 4;
-    internal const uint UiMask = 1u << 5;
+    internal const uint UIMask = 1u << 5;
     internal const uint NetMask = 1u << 9;
 }
 
@@ -65,25 +65,25 @@ internal static class EngineEventId
     internal const ushort TweenObserver = 0x0405;
 
     // UI (0x0500..=0x05FF)
-    internal const ushort UiMount = 0x0500;
-    internal const ushort UiHover = 0x0501;
-    internal const ushort UiPress = 0x0502;
-    internal const ushort UiClick = 0x0503;
-    internal const ushort UiScroll = 0x0504;
-    internal const ushort UiPan = 0x0505;
-    internal const ushort UiPinch = 0x0506;
-    internal const ushort UiFocus = 0x0507;
-    internal const ushort UiChange = 0x0508;
-    internal const ushort UiCommand = 0x0509;
-    internal const ushort UiSubmit = 0x050A;
-    internal const ushort UiDrag = 0x050B;
-    internal const ushort UiDragOver = 0x050C;
-    internal const ushort UiPopup = 0x050D;
-    internal const ushort UiKey = 0x050E;
-    internal const ushort UiTransition = 0x050F;
-    internal const ushort UiAnimation = 0x0510;
-    internal const ushort UiLayout = 0x0511;
-    internal const ushort UiLoad = 0x0512;
+    internal const ushort UIMount = 0x0500;
+    internal const ushort UIHover = 0x0501;
+    internal const ushort UIPress = 0x0502;
+    internal const ushort UIClick = 0x0503;
+    internal const ushort UIScroll = 0x0504;
+    internal const ushort UIPan = 0x0505;
+    internal const ushort UIPinch = 0x0506;
+    internal const ushort UIFocus = 0x0507;
+    internal const ushort UIChange = 0x0508;
+    internal const ushort UICommand = 0x0509;
+    internal const ushort UISubmit = 0x050A;
+    internal const ushort UIDrag = 0x050B;
+    internal const ushort UIDragOver = 0x050C;
+    internal const ushort UIPopup = 0x050D;
+    internal const ushort UIKey = 0x050E;
+    internal const ushort UITransition = 0x050F;
+    internal const ushort UIAnimation = 0x0510;
+    internal const ushort UILayout = 0x0511;
+    internal const ushort UILoad = 0x0512;
 
     // Animation & Timeline (0x0600..=0x06FF)
     internal const ushort AnimationTag = 0x0600;

@@ -1,6 +1,6 @@
 //! Who a handle names.
 //!
-//! `UiElementId` is opaque: a slot plus the mount generation of the occupant
+//! `UIElementId` is opaque: a slot plus the mount generation of the occupant
 //! that slot refers to. One mount's nodes occupy one contiguous slot range, so
 //! a node's slot is its index in that range and no per-node table exists. The
 //! range belongs to the canvas: a remount of the same canvas keeps it and moves
@@ -12,13 +12,13 @@ use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use acacia_ui_api::{UiDocumentInstanceId, UiElementId};
+use acacia_ui_api::{UIDocumentInstanceId, UIElementId};
 
-use super::MountedUiInstance;
+use super::MountedUIInstance;
 
 /// Why a handle names nothing on the instance it was given to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum UiHandleRefusal {
+pub enum UIHandleRefusal {
     /// The slot belongs to this canvas but to an earlier mount of it. The
     /// document was remounted and the element the handle named is gone.
     Stale,
@@ -61,7 +61,7 @@ pub(crate) struct SlotSegment {
     capacity: u64,
 }
 
-impl MountedUiInstance {
+impl MountedUIInstance {
     /// The document's mount generation. Recycled items carry later generations.
     pub fn generation(&self) -> u32 {
         self.generation
@@ -74,12 +74,12 @@ impl MountedUiInstance {
     /// document hold different ranges and report different instances, and a
     /// remount of one canvas keeps its range and stays the same instance while
     /// its generation moves on.
-    pub fn document_instance(&self) -> UiDocumentInstanceId {
-        UiDocumentInstanceId::new(self.slot_base)
+    pub fn document_instance(&self) -> UIDocumentInstanceId {
+        UIDocumentInstanceId::new(self.slot_base)
     }
 
     /// Identity of one mounted node.
-    pub fn identify(&self, node: u32) -> UiElementId {
+    pub fn identify(&self, node: u32) -> UIElementId {
         let owner_or_node = self
             .nodes
             .get(node as usize)
@@ -99,11 +99,11 @@ impl MountedUiInstance {
                 .1
                 .generation
         } else {
-            return UiElementId::NONE;
+            return UIElementId::NONE;
         };
         match self.slot_of(node) {
-            Some(slot) => UiElementId::new(slot, generation),
-            None => UiElementId::NONE,
+            Some(slot) => UIElementId::new(slot, generation),
+            None => UIElementId::NONE,
         }
     }
 
@@ -120,19 +120,19 @@ impl MountedUiInstance {
     }
 
     /// The node `id` names here, or why it names none.
-    pub fn resolve(&self, id: UiElementId) -> Result<u32, UiHandleRefusal> {
-        let node = self.node_of(id).ok_or(UiHandleRefusal::ForeignInstance)?;
+    pub fn resolve(&self, id: UIElementId) -> Result<u32, UIHandleRefusal> {
+        let node = self.node_of(id).ok_or(UIHandleRefusal::ForeignInstance)?;
         if self.identify(node) != id {
-            return Err(UiHandleRefusal::Stale);
+            return Err(UIHandleRefusal::Stale);
         }
         if node as usize >= self.nodes.len() {
-            return Err(UiHandleRefusal::Stale);
+            return Err(UIHandleRefusal::Stale);
         }
         Ok(node)
     }
 
     /// The node index `id`'s slot falls on, whichever range holds it.
-    fn node_of(&self, id: UiElementId) -> Option<u32> {
+    fn node_of(&self, id: UIElementId) -> Option<u32> {
         if let Some(offset) = id.slot.checked_sub(self.slot_base)
             && offset < self.slot_capacity
         {
@@ -200,17 +200,17 @@ impl MountedUiInstance {
 
     /// Identity of the element the document addresses as `authored_id`, by its
     /// `acacia-id` or its `id`.
-    pub fn element_handle(&self, authored_id: &str) -> Option<UiElementId> {
+    pub fn element_handle(&self, authored_id: &str) -> Option<UIElementId> {
         self.find_authored_node(authored_id).map(|node| self.identify(node))
     }
 
     /// Address a template-local element within one keyed record of a view.
     pub fn collection_item_handle(
         &self,
-        view: UiElementId,
-        key: &super::UiSelectionKey,
+        view: UIElementId,
+        key: &super::UISelectionKey,
         authored_id: &str,
-    ) -> Option<UiElementId> {
+    ) -> Option<UIElementId> {
         let element = self.resolve(view).ok()?;
         let element = crate::systems::controls::select::popup(self.view(), element).unwrap_or(element);
         let index = self.collection_views.iter().position(|view| view.element == element)?;
@@ -237,7 +237,7 @@ impl MountedUiInstance {
     ///
     /// The first node naming an id wins, by its `acacia-id` or its `id`,
     /// exactly as a lookup finds it.
-    pub fn authored_handles(&self) -> HashMap<String, UiElementId> {
+    pub fn authored_handles(&self) -> HashMap<String, UIElementId> {
         let mut handles = HashMap::new();
         for (index, node) in self.dom.nodes[..self.authored_children.len()].iter().enumerate() {
             for name in [&node.local_id, &node.id].into_iter().flatten() {
@@ -267,7 +267,7 @@ impl MountedUiInstance {
     /// A document that outgrew the range it is replacing keeps its own fresh
     /// one: an old handle then names no live slot at all, which is refused just
     /// as firmly.
-    pub(crate) fn adopt_identity_of(&mut self, previous: &MountedUiInstance) {
+    pub(crate) fn adopt_identity_of(&mut self, previous: &MountedUIInstance) {
         if self.slot_capacity > previous.slot_capacity {
             return;
         }

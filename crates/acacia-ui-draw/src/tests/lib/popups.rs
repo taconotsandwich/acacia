@@ -8,7 +8,7 @@
 // document that holds it, so a subtree taken away takes its popups with it.
 // -----------------------------------------------------------------------
 
-use acacia_ui_mount::popup::UiPopupAnchor;
+use acacia_ui_mount::popup::UIPopupAnchor;
 
 /// The size of each box in [`POPUP_DOC`] that paints, which is how a test
 /// names one in the draw list: no two of them are the same size.
@@ -19,7 +19,7 @@ const COVER: [f32; 2] = [200.0, 150.0];
 /// Where the one rect of `size` was drawn, and how far into the draw list it
 /// is. Order is what a later box being over an earlier one means.
 fn drawn(world: &World, size: [f32; 2]) -> (usize, [f32; 2]) {
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     let mut found = None;
     for (index, rect) in list.rect_instances.iter().enumerate() {
         if rect.size == size {
@@ -33,7 +33,7 @@ fn drawn(world: &World, size: [f32; 2]) -> (usize, [f32; 2]) {
 /// Whether any box of `size` was drawn at all.
 fn was_drawn(world: &World, size: [f32; 2]) -> bool {
     world
-        .resource::<UiDrawList>()
+        .resource::<UIDrawList>()
         .rect_instances
         .iter()
         .any(|rect| rect.size == size)
@@ -41,7 +41,7 @@ fn was_drawn(world: &World, size: [f32; 2]) -> bool {
 
 /// The scissor the batch holding rect `index` carries.
 fn scissor_around(world: &World, index: usize) -> Option<[u32; 4]> {
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     let batch = list
         .batches
         .iter()
@@ -67,7 +67,7 @@ fn a_popup_leaves_its_authored_ancestors_transform_when_it_enters_the_layer() {
     );
     let (mut world, entity) = input_canvas(&markup, 200, 200);
     let anchor = node_index(&world, entity, "#anchor");
-    let menu = open_menu(&mut world, entity, UiPopupAnchor::Element(anchor));
+    let menu = open_menu(&mut world, entity, UIPopupAnchor::Element(anchor));
     let state = canvas(&world, entity);
     let rect = acacia_ui_mount::systems::coordinates::absolute_layout_rect(
         state.view(),
@@ -98,7 +98,7 @@ fn an_open_popup_is_drawn_over_the_boxes_it_was_written_among() {
     assert_eq!(closed_at, [0.0, 0.0], "in the flow it was written in");
 
     let anchor = node_index(&world, entity, "#anchor");
-    open_menu(&mut world, entity, UiPopupAnchor::Element(anchor));
+    open_menu(&mut world, entity, UIPopupAnchor::Element(anchor));
 
     let (open_menu_index, open_at) = drawn(&world, MENU);
     let (open_cover, _) = drawn(&world, COVER);
@@ -133,7 +133,7 @@ fn an_open_popup_is_hit_before_the_boxes_it_covers() {
     );
 
     let anchor = node_index(&world, entity, "#anchor");
-    let menu = open_menu(&mut world, entity, UiPopupAnchor::Element(anchor));
+    let menu = open_menu(&mut world, entity, UIPopupAnchor::Element(anchor));
 
     assert_eq!(
         hit_test_canvas_at(&canvas(&world, entity), [100.0, 120.0]),
@@ -161,7 +161,7 @@ fn an_open_popup_takes_no_space_where_it_was_written() {
     );
 
     let anchor = node_index(&world, entity, "#anchor");
-    open_menu(&mut world, entity, UiPopupAnchor::Element(anchor));
+    open_menu(&mut world, entity, UIPopupAnchor::Element(anchor));
 
     assert_eq!(
         node_layout(&world, entity, after).y,
@@ -185,7 +185,7 @@ fn an_open_popup_takes_no_space_where_it_was_written() {
 #[test]
 fn a_popup_anchored_to_a_point_opens_at_it() {
     let (mut world, entity) = popup_canvas();
-    open_menu(&mut world, entity, UiPopupAnchor::Point([10.0, 40.0]));
+    open_menu(&mut world, entity, UIPopupAnchor::Point([10.0, 40.0]));
 
     assert_eq!(
         drawn(&world, MENU).1,
@@ -199,11 +199,11 @@ fn a_popup_anchored_to_a_point_opens_at_it() {
 fn a_popup_inside_a_subtree_the_document_took_away_is_not_shown() {
     let (mut world, entity) = popup_canvas();
     let anchor = node_index(&world, entity, "#anchor");
-    let menu = open_menu(&mut world, entity, UiPopupAnchor::Element(anchor));
+    let menu = open_menu(&mut world, entity, UIPopupAnchor::Element(anchor));
     let column = node_index(&world, entity, "#column");
 
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(entity)
         .expect("the canvas is mounted")
         .live_node_mut(column)
@@ -242,7 +242,7 @@ fn modal_dialog_draws_backdrop_behind_dialog_and_above_document() {
     let dlg_id = canvas(&world, entity).element_handle("dlg").unwrap();
     let hidden_id = canvas(&world, entity).element_handle("hidden-bd").unwrap();
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         acacia_ui_mount::try_presentation_open_modal(state, None, entity, dlg_id, None).unwrap();
     }
@@ -254,12 +254,12 @@ fn modal_dialog_draws_backdrop_behind_dialog_and_above_document() {
     assert!(page_idx < backdrop_idx && backdrop_idx < dialog_idx);
     assert_eq!(backdrop_pos, [0.0, 0.0]);
     assert_eq!(dialog_pos, [70.0, 35.0], "unanchored modal dialog centers in 200x100");
-    let backdrop_rect = world.resource::<UiDrawList>().rect_instances[backdrop_idx];
+    let backdrop_rect = world.resource::<UIDrawList>().rect_instances[backdrop_idx];
     assert!((backdrop_rect.color[0] - 1.0).abs() < 1e-3 && (backdrop_rect.color[3] - 0.5).abs() < 1e-3);
 
     // Non-modal dialog draws no backdrop.
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         let dlg = state.resolve(dlg_id).unwrap();
         state.close_popup(dlg);
@@ -270,7 +270,7 @@ fn modal_dialog_draws_backdrop_behind_dialog_and_above_document() {
 
     // `::backdrop { display: none; }` suppresses drawing.
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         let dlg = state.resolve(dlg_id).unwrap();
         state.close_popup(dlg);

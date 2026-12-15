@@ -51,7 +51,7 @@ pub fn platform_id(
     entity: acacia_core::Entity,
     authored_id: &str,
 ) -> WindowAccessibilityNodeId {
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let handle = store
         .get(entity)
         .and_then(|state| state.element_handle(authored_id))
@@ -61,8 +61,8 @@ pub fn platform_id(
 }
 
 /// The platform's name for any published element handle.
-pub fn platform_id_for(world: &World, handle: acacia_ui_api::UiElementId) -> WindowAccessibilityNodeId {
-    let store = world.resource::<UiDocumentStore>();
+pub fn platform_id_for(world: &World, handle: acacia_ui_api::UIElementId) -> WindowAccessibilityNodeId {
+    let store = world.resource::<UIDocumentStore>();
     crate::systems::accessibility::accessibility_node_id(&store, handle)
         .unwrap_or_else(|| panic!("the platform was never told about {handle:?}"))
 }

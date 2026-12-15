@@ -7,7 +7,7 @@ pub fn layered_canvas(html: &str, promoted: &[(&str, f32)]) -> (World, acacia_co
         .map(|(selector, value)| (node_index(&world, entity, selector), *value))
         .collect();
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).expect("a mounted canvas");
         for (node, value) in carried {
             state.compositor_opacity.insert(node, value);

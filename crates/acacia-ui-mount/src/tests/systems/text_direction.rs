@@ -71,7 +71,7 @@ fn an_inline_run_keys_on_the_direction_its_paragraph_was_shaped_in() {
         );
         let (world, entity) = input_canvas(&html, 640, 320);
         let element = node_index(&world, entity, "#t");
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let state = store
             .get(entity)
             .expect("the canvas should hold a document");

@@ -122,9 +122,9 @@ internal static class AcaciaRenderFeatureIdValues
     internal const string Tonemap = "acacia::tonemap";
     internal const string Sprites = "acacia::sprites";
     internal const string WorldSprites = "acacia::world_sprites";
-    internal const string UiOverlay = "acacia::ui_overlay";
-    internal const string UiScreenCamera = "acacia::ui_screen_camera";
-    internal const string UiWorldSpace = "acacia::ui_world_space";
+    internal const string UIOverlay = "acacia::ui_overlay";
+    internal const string UIScreenCamera = "acacia::ui_screen_camera";
+    internal const string UIWorldSpace = "acacia::ui_world_space";
     internal const string Composite = "acacia::composite";
     internal const string GpuCull = "acacia::gpu_cull";
     internal const string IndirectDraw = "acacia::indirect_draw";
@@ -158,9 +158,9 @@ public static class AcaciaRenderFeatureIds
     public static AcaciaRenderFeatureId Tonemap { get; } = new(AcaciaRenderFeatureIdValues.Tonemap);
     public static AcaciaRenderFeatureId Sprites { get; } = new(AcaciaRenderFeatureIdValues.Sprites);
     public static AcaciaRenderFeatureId WorldSprites { get; } = new(AcaciaRenderFeatureIdValues.WorldSprites);
-    public static AcaciaRenderFeatureId UiOverlay { get; } = new(AcaciaRenderFeatureIdValues.UiOverlay);
-    public static AcaciaRenderFeatureId UiScreenCamera { get; } = new(AcaciaRenderFeatureIdValues.UiScreenCamera);
-    public static AcaciaRenderFeatureId UiWorldSpace { get; } = new(AcaciaRenderFeatureIdValues.UiWorldSpace);
+    public static AcaciaRenderFeatureId UIOverlay { get; } = new(AcaciaRenderFeatureIdValues.UIOverlay);
+    public static AcaciaRenderFeatureId UIScreenCamera { get; } = new(AcaciaRenderFeatureIdValues.UIScreenCamera);
+    public static AcaciaRenderFeatureId UIWorldSpace { get; } = new(AcaciaRenderFeatureIdValues.UIWorldSpace);
     public static AcaciaRenderFeatureId Composite { get; } = new(AcaciaRenderFeatureIdValues.Composite);
     internal static AcaciaRenderFeatureId GpuCull { get; } = new(AcaciaRenderFeatureIdValues.GpuCull);
     public static AcaciaRenderFeatureId IndirectDraw { get; } = new(AcaciaRenderFeatureIdValues.IndirectDraw);

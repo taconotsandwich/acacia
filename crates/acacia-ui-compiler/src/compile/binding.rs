@@ -1,6 +1,6 @@
 //! Compiling binding attributes into the named slots a consumer writes.
 
-use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UiBindingId, UiPropertyId, UiSelectionMode};
+use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UIBindingId, UIPropertyId, UISelectionMode};
 use acacia_ui_core::authoring::BIND_STYLE_ATTRIBUTE;
 use acacia_ui_core::compiled::{
     CompiledBinding, CompiledBindingKind, CompiledBindingSlot, CompiledBindingSurface, CompiledBindingTarget,
@@ -9,8 +9,8 @@ use acacia_ui_core::compiled::{
 };
 
 use crate::compile::{DocumentBuilder, is_authoring_identity};
-use crate::diagnostic::UiCompileErrorKind;
-use crate::source::{UiSourceElement, UiSourceRange};
+use crate::diagnostic::UICompileErrorKind;
+use crate::source::{UISourceElement, UISourceRange};
 
 impl DocumentBuilder<'_> {
     /// Record every binding attribute the element declares.
@@ -22,10 +22,10 @@ impl DocumentBuilder<'_> {
     /// rejected here rather than mounting and dropping the write.
     pub(crate) fn record_bindings(
         &mut self,
-        element: &UiSourceElement,
+        element: &UISourceElement,
         id: CompiledNodeId,
         has_text_slot: bool,
-        range: UiSourceRange,
+        range: UISourceRange,
     ) {
         let declared_mode = element
             .attributes
@@ -41,9 +41,9 @@ impl DocumentBuilder<'_> {
         let surface = CompiledBindingSurface {
             input_type: input_type.as_deref(),
             tag: &element.tag,
-            selection_mode: UiSelectionMode::for_element(&element.tag, declared_mode.as_deref(), multiple.as_deref()),
+            selection_mode: UISelectionMode::for_element(&element.tag, declared_mode.as_deref(), multiple.as_deref()),
         };
-        let mut declared: Vec<UiPropertyId> = Vec::new();
+        let mut declared: Vec<UIPropertyId> = Vec::new();
         for (name, value) in &element.attributes {
             let Some(target) = bound_property(name) else {
                 continue;
@@ -51,7 +51,7 @@ impl DocumentBuilder<'_> {
             if declared.contains(&target) {
                 self.error(
                     range,
-                    UiCompileErrorKind::DuplicateBinding {
+                    UICompileErrorKind::DuplicateBinding {
                         attribute: name.clone(),
                     },
                 );
@@ -66,7 +66,7 @@ impl DocumentBuilder<'_> {
             if slot_name.is_empty() {
                 self.error(
                     range,
-                    UiCompileErrorKind::EmptyBindingName {
+                    UICompileErrorKind::EmptyBindingName {
                         attribute: name.clone(),
                     },
                 );
@@ -76,17 +76,17 @@ impl DocumentBuilder<'_> {
             {
                 self.error(
                     range,
-                    UiCompileErrorKind::InvalidBindingName {
+                    UICompileErrorKind::InvalidBindingName {
                         attribute: name.clone(),
                         value,
                     },
                 );
                 continue;
             }
-            if target == UiPropertyId::TEXT && !has_text_slot {
+            if target == UIPropertyId::TEXT && !has_text_slot {
                 self.error(
                     range,
-                    UiCompileErrorKind::TextSlotRequired {
+                    UICompileErrorKind::TextSlotRequired {
                         attribute: name.clone(),
                         tag: element.tag.clone(),
                     },
@@ -100,7 +100,7 @@ impl DocumentBuilder<'_> {
             if bang && kind != CompiledBindingKind::Boolean {
                 self.error(
                     range,
-                    UiCompileErrorKind::InvalidBindingName {
+                    UICompileErrorKind::InvalidBindingName {
                         attribute: name.clone(),
                         value,
                     },
@@ -120,7 +120,7 @@ impl DocumentBuilder<'_> {
     }
 
     /// Record every `acacia-bind-style` custom property binding on `element`.
-    fn record_style_bindings(&mut self, element: &UiSourceElement, id: CompiledNodeId, range: UiSourceRange) {
+    fn record_style_bindings(&mut self, element: &UISourceElement, id: CompiledNodeId, range: UISourceRange) {
         let mut seen_attribute = false;
         let mut declared_properties: Vec<String> = Vec::new();
         for (name, raw_value) in &element.attributes {
@@ -130,7 +130,7 @@ impl DocumentBuilder<'_> {
             if seen_attribute {
                 self.error(
                     range,
-                    UiCompileErrorKind::DuplicateBinding {
+                    UICompileErrorKind::DuplicateBinding {
                         attribute: name.clone(),
                     },
                 );
@@ -142,7 +142,7 @@ impl DocumentBuilder<'_> {
             if trimmed.is_empty() {
                 self.error(
                     range,
-                    UiCompileErrorKind::InvalidStyleBinding {
+                    UICompileErrorKind::InvalidStyleBinding {
                         value,
                         reason: "expected one or more '--property: source' entries".to_owned(),
                     },
@@ -154,7 +154,7 @@ impl DocumentBuilder<'_> {
             if body.trim().is_empty() {
                 self.error(
                     range,
-                    UiCompileErrorKind::InvalidStyleBinding {
+                    UICompileErrorKind::InvalidStyleBinding {
                         value,
                         reason: "expected one or more '--property: source' entries".to_owned(),
                     },
@@ -166,7 +166,7 @@ impl DocumentBuilder<'_> {
                 if entry.is_empty() {
                     self.error(
                         range,
-                        UiCompileErrorKind::InvalidStyleBinding {
+                        UICompileErrorKind::InvalidStyleBinding {
                             value: value.clone(),
                             reason: "empty style binding entry".to_owned(),
                         },
@@ -183,12 +183,12 @@ impl DocumentBuilder<'_> {
         id: CompiledNodeId,
         entry: &str,
         declared_properties: &mut Vec<String>,
-        range: UiSourceRange,
+        range: UISourceRange,
     ) {
         let Some((raw_prop, raw_source)) = entry.split_once(':') else {
             self.error(
                 range,
-                UiCompileErrorKind::InvalidStyleBinding {
+                UICompileErrorKind::InvalidStyleBinding {
                     value: entry.to_owned(),
                     reason: "expected '--property: source'".to_owned(),
                 },
@@ -200,7 +200,7 @@ impl DocumentBuilder<'_> {
         if !prop.starts_with("--") {
             self.error(
                 range,
-                UiCompileErrorKind::InvalidStyleBinding {
+                UICompileErrorKind::InvalidStyleBinding {
                     value: entry.to_owned(),
                     reason: format!("'{prop}' is not a CSS custom property; target must start with '--'"),
                 },
@@ -210,7 +210,7 @@ impl DocumentBuilder<'_> {
         if !is_custom_property_name(prop) {
             self.error(
                 range,
-                UiCompileErrorKind::InvalidStyleBinding {
+                UICompileErrorKind::InvalidStyleBinding {
                     value: entry.to_owned(),
                     reason: format!("'{prop}' is not a valid custom property name"),
                 },
@@ -220,7 +220,7 @@ impl DocumentBuilder<'_> {
         if declared_properties.iter().any(|existing| existing == prop) {
             self.error(
                 range,
-                UiCompileErrorKind::InvalidStyleBinding {
+                UICompileErrorKind::InvalidStyleBinding {
                     value: entry.to_owned(),
                     reason: format!("duplicate binding for '{prop}' on the same element"),
                 },
@@ -243,7 +243,7 @@ impl DocumentBuilder<'_> {
             [] => {
                 self.error(
                     range,
-                    UiCompileErrorKind::InvalidStyleBinding {
+                    UICompileErrorKind::InvalidStyleBinding {
                         value: entry.to_owned(),
                         reason: format!("'{prop}' is not declared in this element's style attribute"),
                     },
@@ -253,7 +253,7 @@ impl DocumentBuilder<'_> {
             _ => {
                 self.error(
                     range,
-                    UiCompileErrorKind::InvalidStyleBinding {
+                    UICompileErrorKind::InvalidStyleBinding {
                         value: entry.to_owned(),
                         reason: format!("'{prop}' is declared more than once in this element's style attribute"),
                     },
@@ -265,7 +265,7 @@ impl DocumentBuilder<'_> {
         if source.is_empty() {
             self.error(
                 range,
-                UiCompileErrorKind::InvalidStyleBinding {
+                UICompileErrorKind::InvalidStyleBinding {
                     value: entry.to_owned(),
                     reason: "missing binding source".to_owned(),
                 },
@@ -275,7 +275,7 @@ impl DocumentBuilder<'_> {
         if source.starts_with('!') {
             self.error(
                 range,
-                UiCompileErrorKind::InvalidStyleBinding {
+                UICompileErrorKind::InvalidStyleBinding {
                     value: entry.to_owned(),
                     reason: "style bindings cannot be inverted".to_owned(),
                 },
@@ -289,7 +289,7 @@ impl DocumentBuilder<'_> {
                 if source == KEY_REFERENCE || source == INDEX_REFERENCE {
                     self.error(
                         range,
-                        UiCompileErrorKind::InvalidStyleBinding {
+                        UICompileErrorKind::InvalidStyleBinding {
                             value: entry.to_owned(),
                             reason: format!("'{source}' is not valid here; expected '$item.<field>'"),
                         },
@@ -302,7 +302,7 @@ impl DocumentBuilder<'_> {
                 else {
                     self.error(
                         range,
-                        UiCompileErrorKind::InvalidStyleBinding {
+                        UICompileErrorKind::InvalidStyleBinding {
                             value: entry.to_owned(),
                             reason: "inside an item template, source must be '$item.<field>'".to_owned(),
                         },
@@ -312,7 +312,7 @@ impl DocumentBuilder<'_> {
                 if !is_authoring_identity(field) {
                     self.error(
                         range,
-                        UiCompileErrorKind::InvalidStyleBinding {
+                        UICompileErrorKind::InvalidStyleBinding {
                             value: entry.to_owned(),
                             reason: format!("'{source}' is not a valid '$item.<field>' reference"),
                         },
@@ -334,7 +334,7 @@ impl DocumentBuilder<'_> {
                 if source.starts_with('$') {
                     self.error(
                         range,
-                        UiCompileErrorKind::InvalidStyleBinding {
+                        UICompileErrorKind::InvalidStyleBinding {
                             value: entry.to_owned(),
                             reason: format!("'{source}' is only valid inside an item template"),
                         },
@@ -344,7 +344,7 @@ impl DocumentBuilder<'_> {
                 if !is_style_binding_slot_name(source) {
                     self.error(
                         range,
-                        UiCompileErrorKind::InvalidStyleBinding {
+                        UICompileErrorKind::InvalidStyleBinding {
                             value: entry.to_owned(),
                             reason: format!("'{source}' is not a valid binding slot name"),
                         },
@@ -378,12 +378,12 @@ impl DocumentBuilder<'_> {
         value: &str,
         kind: CompiledBindingKind,
         inverted: bool,
-        range: UiSourceRange,
+        range: UISourceRange,
     ) {
         if value.starts_with('$') {
             self.error(
                 range,
-                UiCompileErrorKind::ItemReferenceOutsideTemplate {
+                UICompileErrorKind::ItemReferenceOutsideTemplate {
                     attribute: attribute.to_owned(),
                     value: value.to_owned(),
                 },
@@ -417,7 +417,7 @@ impl DocumentBuilder<'_> {
         value: &str,
         kind: CompiledBindingKind,
         inverted: bool,
-        range: UiSourceRange,
+        range: UISourceRange,
     ) {
         let Some(source) = self.item_source(attribute, value, kind, range) else {
             return;
@@ -425,7 +425,7 @@ impl DocumentBuilder<'_> {
         if !source.supplies(kind) {
             self.error(
                 range,
-                UiCompileErrorKind::UnreadableItemSource {
+                UICompileErrorKind::UnreadableItemSource {
                     attribute: attribute.to_owned(),
                     value: value.to_owned(),
                     carries: kind.name(),
@@ -448,7 +448,7 @@ impl DocumentBuilder<'_> {
         attribute: &str,
         value: &str,
         kind: CompiledBindingKind,
-        range: UiSourceRange,
+        range: UISourceRange,
     ) -> Option<CompiledItemSource> {
         if value == KEY_REFERENCE {
             return Some(CompiledItemSource::Key);
@@ -461,7 +461,7 @@ impl DocumentBuilder<'_> {
             if field.is_empty() {
                 self.error(
                     range,
-                    UiCompileErrorKind::EmptyItemField {
+                    UICompileErrorKind::EmptyItemField {
                         attribute: attribute.to_owned(),
                     },
                 );
@@ -470,7 +470,7 @@ impl DocumentBuilder<'_> {
             if !is_authoring_identity(field) {
                 self.error(
                     range,
-                    UiCompileErrorKind::InvalidItemField {
+                    UICompileErrorKind::InvalidItemField {
                         attribute: attribute.to_owned(),
                         value: field.to_owned(),
                     },
@@ -480,12 +480,12 @@ impl DocumentBuilder<'_> {
             return self.item_field(field, kind, range).map(CompiledItemSource::Field);
         }
         let kind = if value.starts_with('$') {
-            UiCompileErrorKind::UnknownItemReference {
+            UICompileErrorKind::UnknownItemReference {
                 attribute: attribute.to_owned(),
                 value: value.to_owned(),
             }
         } else {
-            UiCompileErrorKind::BindingNameInsideTemplate {
+            UICompileErrorKind::BindingNameInsideTemplate {
                 attribute: attribute.to_owned(),
                 value: value.to_owned(),
             }
@@ -500,8 +500,8 @@ impl DocumentBuilder<'_> {
     /// one write, so a second element has to agree with the first about what
     /// the name carries. Two names that derive one identity would merge into
     /// a slot neither author wrote, so the document is rejected instead.
-    fn binding_slot(&mut self, name: &str, kind: CompiledBindingKind, range: UiSourceRange) -> Option<u32> {
-        let id = UiBindingId::from_name(name);
+    fn binding_slot(&mut self, name: &str, kind: CompiledBindingKind, range: UISourceRange) -> Option<u32> {
+        let id = UIBindingId::from_name(name);
         let interned = self.strings.intern(name);
         let known = self
             .binding_slots
@@ -520,7 +520,7 @@ impl DocumentBuilder<'_> {
             let other = self.strings.get(slot.name).unwrap_or_default().to_owned();
             self.error(
                 range,
-                UiCompileErrorKind::BindingNameCollision {
+                UICompileErrorKind::BindingNameCollision {
                     name: name.to_owned(),
                     other,
                 },
@@ -530,7 +530,7 @@ impl DocumentBuilder<'_> {
         if slot.kind != kind {
             self.error(
                 range,
-                UiCompileErrorKind::ConflictingBindingKind {
+                UICompileErrorKind::ConflictingBindingKind {
                     name: name.to_owned(),
                     carries: slot.kind.name(),
                     bound: kind.name(),
@@ -559,13 +559,13 @@ pub(crate) fn is_style_binding_slot_name(source: &str) -> bool {
 }
 
 /// Why `attribute` binds nothing on this element.
-fn unbindable(target: UiPropertyId, attribute: &str, tag: &str) -> UiCompileErrorKind {
+fn unbindable(target: UIPropertyId, attribute: &str, tag: &str) -> UICompileErrorKind {
     match binding_selection_mode(target).authored() {
-        Some(mode) => UiCompileErrorKind::SelectionModeRequired {
+        Some(mode) => UICompileErrorKind::SelectionModeRequired {
             attribute: attribute.to_owned(),
             mode,
         },
-        None => UiCompileErrorKind::UnbindableTarget {
+        None => UICompileErrorKind::UnbindableTarget {
             attribute: attribute.to_owned(),
             tag: tag.to_owned(),
         },

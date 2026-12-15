@@ -1,20 +1,20 @@
-use acacia_ui_api::{UiCommandError, UiCommandTreeKey, UiCommandTreeKeyFlag};
-use acacia_ui_mount::MountedUiInstance;
+use acacia_ui_api::{UICommandError, UICommandTreeKey, UICommandTreeKeyFlag};
+use acacia_ui_mount::MountedUIInstance;
 
 pub(super) fn expanded(
-    state: &MountedUiInstance,
-    args: UiCommandTreeKey,
+    state: &MountedUIInstance,
+    args: UICommandTreeKey,
     arena: &[u8],
-) -> Result<bool, UiCommandError> {
+) -> Result<bool, UICommandError> {
     let key = super::value::selection_key(args.key, arena)?;
     acacia_ui_mount::presentation_tree_expanded(state, args.element, &key)
 }
 
 pub(super) fn set_expanded(
-    state: &mut MountedUiInstance,
-    args: UiCommandTreeKeyFlag,
+    state: &mut MountedUIInstance,
+    args: UICommandTreeKeyFlag,
     arena: &[u8],
-) -> Result<bool, UiCommandError> {
+) -> Result<bool, UICommandError> {
     let key = super::value::selection_key(args.key, arena)?;
     acacia_ui_mount::set_presentation_tree_expanded(state, args.element, &key, args.expanded.get())
 }

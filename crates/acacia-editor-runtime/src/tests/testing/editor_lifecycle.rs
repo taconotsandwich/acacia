@@ -92,8 +92,8 @@ impl ScriptTest for AuthoringGameplayInput {
 
 #[acacia_test]
 #[derive(Default)]
-struct AuthoringGameplayUi;
-impl ScriptTest for AuthoringGameplayUi {
+struct AuthoringGameplayUI;
+impl ScriptTest for AuthoringGameplayUI {
     fn resume(&mut self, _: &mut ScriptCtx<'_>, test: &mut TestContext) -> Result<TestStep, TestFailure> {
         test.ui_element("fixture", "submit").click();
         Ok(TestStep::Complete)
@@ -104,7 +104,7 @@ impl ScriptTest for AuthoringGameplayUi {
 fn generic_gameplay_commands_cannot_succeed_against_the_authoring_scheduler() {
     use acacia_editor_play::PlayModeBackend;
     let root = project();
-    for name in ["AuthoringGameplayInput", "AuthoringGameplayUi"] {
+    for name in ["AuthoringGameplayInput", "AuthoringGameplayUI"] {
         let descriptor = acacia_test::native::discover()
             .unwrap()
             .into_iter()

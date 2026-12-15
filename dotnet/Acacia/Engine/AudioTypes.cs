@@ -15,7 +15,7 @@ public readonly record struct AudioBusId(uint Value)
     /// <summary>Default voice/dialogue bus.</summary>
     public static AudioBusId Voice => new(3);
     /// <summary>Default user-interface bus.</summary>
-    public static AudioBusId Ui => new(4);
+    public static AudioBusId UI => new(4);
 }
 
 /// <summary>Runtime identifier for a playing audio voice.</summary>

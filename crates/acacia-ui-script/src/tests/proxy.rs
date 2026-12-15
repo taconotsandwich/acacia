@@ -1,15 +1,15 @@
 #[test]
 fn a_binding_restores_whatever_was_bound_before() {
-    assert!(UiPresentationProxy::bound().is_none());
-    let write = set_text(UiElementId::NONE, "recorded");
+    assert!(UIPresentationProxy::bound().is_none());
+    let write = set_text(UIElementId::NONE, "recorded");
     let execute_bound = || {
-        UiPresentationProxy::bound()
+        UIPresentationProxy::bound()
             .expect("a proxy is bound")
             .execute(&write)
             .unwrap();
     };
-    let outer = UiPresentationProxy::default();
-    let inner = UiPresentationProxy::default();
+    let outer = UIPresentationProxy::default();
+    let inner = UIPresentationProxy::default();
     let outer_binding = outer.bind();
     {
         let _inner_binding = inner.bind();
@@ -19,13 +19,13 @@ fn a_binding_restores_whatever_was_bound_before() {
     assert_eq!(inner.take_recorded().len(), 1);
     assert_eq!(outer.take_recorded().len(), 1);
     drop(outer_binding);
-    assert!(UiPresentationProxy::bound().is_none());
+    assert!(UIPresentationProxy::bound().is_none());
 }
 
 /// The values a `DirectResult` message answers, or the error of each refusal.
-fn answers(bytes: &[u8]) -> Vec<Result<UiCommandResultValueData, UiCommandError>> {
-    let message = UiMessage::parse(bytes).expect("the answer is a message");
-    let root: UiDirectResult = message.root().expect("a direct result");
+fn answers(bytes: &[u8]) -> Vec<Result<UICommandResultValueData, UICommandError>> {
+    let message = UIMessage::parse(bytes).expect("the answer is a message");
+    let root: UIDirectResult = message.root().expect("a direct result");
     message
         .list(root.results)
         .expect("the results decode")
@@ -38,10 +38,10 @@ fn answers(bytes: &[u8]) -> Vec<Result<UiCommandResultValueData, UiCommandError>
 }
 
 /// A proxy holding what the owning thread forwards for `canvas`.
-fn presenting(world: &World, canvas: Entity) -> (UiPresentationForwarder, UiPresentationProxy) {
-    let mut forwarder = UiPresentationForwarder::default();
+fn presenting(world: &World, canvas: Entity) -> (UIPresentationForwarder, UIPresentationProxy) {
+    let mut forwarder = UIPresentationForwarder::default();
     forwarder.present(canvas);
-    let proxy = UiPresentationProxy::default();
+    let proxy = UIPresentationProxy::default();
     proxy.receive(forwarder.forward(world).expect("the first delivery"));
     (forwarder, proxy)
 }
@@ -62,16 +62,16 @@ fn a_proxy_answers_lookups_from_the_facts_forwarded_to_it() {
     let mounted = instance(&world, canvas);
     let lookup = batch(|writer| {
         vec![
-            UiPresentationCommandData::TryGetDocumentInstance(UiCommandCanvas {
-                command: UiCommandId::new(1),
+            UIPresentationCommandData::TryGetDocumentInstance(UICommandCanvas {
+                command: UICommandId::new(1),
                 canvas: canvas_bits(canvas),
             }),
-            UiPresentationCommandData::TryGetDocumentInstance(UiCommandCanvas {
-                command: UiCommandId::new(2),
+            UIPresentationCommandData::TryGetDocumentInstance(UICommandCanvas {
+                command: UICommandId::new(2),
                 canvas: canvas_bits(other),
             }),
-            UiPresentationCommandData::TryFindElement(UiCommandFindElement {
-                command: UiCommandId::new(3),
+            UIPresentationCommandData::TryFindElement(UICommandFindElement {
+                command: UICommandId::new(3),
                 document_instance: mounted,
                 authored_id: writer.push_str("caption").unwrap(),
             }),
@@ -80,9 +80,9 @@ fn a_proxy_answers_lookups_from_the_facts_forwarded_to_it() {
     assert_eq!(
         answers(&proxy.execute(&lookup).unwrap()),
         vec![
-            Ok(UiCommandResultValueData::DocumentInstance(mounted)),
-            Err(UiCommandError::UnknownElement),
-            Ok(UiCommandResultValueData::Element(element(&world, canvas, "caption"))),
+            Ok(UICommandResultValueData::DocumentInstance(mounted)),
+            Err(UICommandError::UnknownElement),
+            Ok(UICommandResultValueData::Element(element(&world, canvas, "caption"))),
         ]
     );
     assert!(proxy.take_recorded().is_empty(), "lookups record nothing");
@@ -91,21 +91,21 @@ fn a_proxy_answers_lookups_from_the_facts_forwarded_to_it() {
 #[test]
 fn proxy_listener_registration_requires_the_world() {
     use acacia_ui_api::{
-        UiCommandListener, UiEventId, UiEventPhase, UiListenerHostKind, UiListenerId, UiListenerOptions,
-        UiPresentationCommandKind,
+        UICommandListener, UIEventId, UIEventPhase, UIListenerHostKind, UIListenerId, UIListenerOptions,
+        UIPresentationCommandKind,
     };
 
     let (world, canvas) = world(CONTROLS);
     let (_, proxy) = presenting(&world, canvas);
     let add = batch(|_| {
-        vec![UiPresentationCommandData::AddEventListener(UiCommandListener {
-            command: UiCommandId::new(1),
+        vec![UIPresentationCommandData::AddEventListener(UICommandListener {
+            command: UICommandId::new(1),
             element: element(&world, canvas, "go"),
-            listener: UiListenerId::default(),
-            event: UiEventId::Click,
-            phase: UiEventPhase::End,
-            host: UiListenerHostKind::Managed,
-            options: UiListenerOptions {
+            listener: UIListenerId::default(),
+            event: UIEventId::Click,
+            phase: UIEventPhase::End,
+            host: UIListenerHostKind::Managed,
+            options: UIListenerOptions {
                 capture: false.into(),
                 passive: false.into(),
                 once: false.into(),
@@ -114,7 +114,7 @@ fn proxy_listener_registration_requires_the_world() {
     });
     assert_eq!(
         proxy.execute(&add),
-        Err(crate::UiProxyError::NeedsWorld(UiPresentationCommandKind::AddEventListener))
+        Err(crate::UIProxyError::NeedsWorld(UIPresentationCommandKind::AddEventListener))
     );
     assert!(proxy.take_recorded().is_empty());
 }
@@ -133,15 +133,15 @@ fn forwarded_actions_read_on_a_proxy_as_they_read_on_the_owning_world() {
     assert_eq!(forward.actions().len(), 1, "only presented canvases forward");
     proxy.receive(forward);
 
-    let start = UiActionCursor::new(0);
+    let start = UIActionCursor::new(0);
     let owner = world
         .resource::<EngineEventQueue>()
         .read_ui_actions(start, Some(canvas))
         .expect("the owner answers");
     let read = proxy.read_actions(start, Some(canvas)).expect("the proxy answers");
     assert_eq!(read, owner, "the proxy answers the bytes the owner answers");
-    let message = UiMessage::parse(&read).expect("the answer is a message");
-    let batch: UiActionBatch = message.root().expect("an action batch");
+    let message = UIMessage::parse(&read).expect("the answer is a message");
+    let batch: UIActionBatch = message.root().expect("an action batch");
     assert_eq!(message.list(batch.events).expect("the events decode").len(), 1);
 }
 
@@ -197,7 +197,7 @@ fn proxy_decode_error_preserves_abi_source() {
     let (world, canvas) = world(CONTROLS);
     let (_, proxy) = presenting(&world, canvas);
     let error = proxy.execute(&[0_u8; 2]).unwrap_err();
-    assert!(matches!(error, crate::UiProxyError::Decode(_)));
+    assert!(matches!(error, crate::UIProxyError::Decode(_)));
     let source = std::error::Error::source(&error).expect("decode error preserves AbiDecodeError source");
     assert!(source.is::<acacia_ui_api::AbiDecodeError>());
 }

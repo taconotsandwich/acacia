@@ -8,8 +8,8 @@ use acacia_render::ScreenSize;
 
 mod world;
 
-fn entry(target_window: acacia_window::WindowId) -> UiCanvasDrawEntry {
-    UiCanvasDrawEntry {
+fn entry(target_window: acacia_window::WindowId) -> UICanvasDrawEntry {
+    UICanvasDrawEntry {
         entity: acacia_core::Entity::new(0, 1),
         target_window,
         sort_layer: 1,
@@ -123,8 +123,8 @@ fn scaled_scissor_rects_map_canvas_space_to_offset_target_rect() {
 }
 
 /// A distinguishable entry on `target_window`: `id` names it.
-fn entry_named(id: u32, target_window: acacia_window::WindowId) -> UiCanvasDrawEntry {
-    UiCanvasDrawEntry {
+fn entry_named(id: u32, target_window: acacia_window::WindowId) -> UICanvasDrawEntry {
+    UICanvasDrawEntry {
         entity: acacia_core::Entity::new(id, 1),
         ..entry(target_window)
     }
@@ -140,7 +140,7 @@ fn the_pass_draws_for_the_window_it_says_it_is_drawing() {
 #[test]
 fn a_camera_canvas_on_another_window_is_not_drawn_by_this_one() {
     let camera = acacia_core::Entity::new(9, 1);
-    let elsewhere = UiCanvasDrawEntry {
+    let elsewhere = UICanvasDrawEntry {
         target_camera: Some(camera),
         ..entry_named(1, acacia_window::WindowId(7))
     };
@@ -163,7 +163,7 @@ fn a_camera_canvas_on_another_window_is_not_drawn_by_this_one() {
 
     // The editor's authoring preview accepts any entry the main camera draws;
     // it still only draws the ones on the window it is drawing.
-    let previewed = UiCanvasDrawEntry {
+    let previewed = UICanvasDrawEntry {
         screen_rect: Some([0, 0, 320, 180]),
         ..elsewhere.clone()
     };
@@ -197,14 +197,14 @@ fn drawing_one_window_keeps_the_order_the_entries_were_given_in() {
 fn a_window_graph_builds_passes_only_for_its_own_canvases() {
     let second = acacia_window::WindowId(1);
     let mut world = World::new();
-    world.insert_resource(UiOverlayDrawList {
+    world.insert_resource(UIOverlayDrawList {
         entries: vec![
             entry_named(1, PRIMARY_WINDOW_ID),
             entry_named(2, second),
             entry_named(3, second),
         ],
     });
-    world.insert_resource(UiDrawList::new());
+    world.insert_resource(UIDrawList::new());
     let overlay_passes = |world: &World| {
         let mut graph = RenderGraph::new(64, 64);
         graph.add_pass("tonemap", |builder| {
@@ -227,12 +227,12 @@ fn a_window_graph_builds_passes_only_for_its_own_canvases() {
 fn a_window_graph_builds_screen_camera_passes_only_for_its_own_canvases() {
     let second = acacia_window::WindowId(1);
     let mut world = World::new();
-    let mut list = UiDrawList::new();
-    let layer = list.layers.open(UiLayerId::ROOT, 0, 0.5);
+    let mut list = UIDrawList::new();
+    let layer = list.layers.open(UILayerId::ROOT, 0, 0.5);
     list.layers.grow(layer, [0.0, 0.0, 16.0, 16.0]);
     list.layers.close(layer, 0);
     world.insert_resource(list);
-    world.insert_resource(UiScreenCameraDrawList {
+    world.insert_resource(UIScreenCameraDrawList {
         entries: vec![
             entry_named(1, PRIMARY_WINDOW_ID),
             entry_named(2, second),
@@ -244,7 +244,7 @@ fn a_window_graph_builds_screen_camera_passes_only_for_its_own_canvases() {
         graph.add_pass("scene", |builder| {
             builder.write_color("ldr", acacia_rhi::TextureFormat::Rgba8UnormSrgb);
         });
-        UiScreenCameraTargetFeature::new("ldr", false).build(&mut graph, world);
+        UIScreenCameraTargetFeature::new("ldr", false).build(&mut graph, world);
         let names = acacia_render::debug::pass_names(&graph);
         let main_passes = names.iter().filter(|&&name| name == "ui_screen_camera").count();
         let layer_passes = names.iter().filter(|&&name| name.starts_with("ui_layer_")).count();
@@ -301,43 +301,43 @@ fn world_text_raster_density_tracks_dpi_and_camera_extent_without_changing_world
     assert_eq!(entry.world_size, [2.0; 2]);
 }
 
-fn plain_batch() -> UiBatch {
-    UiBatch {
+fn plain_batch() -> UIBatch {
+    UIBatch {
         kind: BatchKind::Rect,
         instance_start: 0,
         instance_count: 1,
         clip: crate::ClipId::ROOT,
         image_source: None,
-        image_sampler: acacia_ui_api::UiImageSampler::default(),
+        image_sampler: acacia_ui_api::UIImageSampler::default(),
         transform: None,
         view_slot: 0,
     }
 }
 
-fn two_canvas_layered_draw_list() -> (UiDrawList, UiCanvasDrawEntry, UiCanvasDrawEntry, [UiLayerId; 3]) {
+fn two_canvas_layered_draw_list() -> (UIDrawList, UICanvasDrawEntry, UICanvasDrawEntry, [UILayerId; 3]) {
     two_canvas_layered_draw_list_for(acacia_core::Entity::new(1, 1), acacia_core::Entity::new(2, 1))
 }
 
 fn two_canvas_layered_draw_list_for(
     entity_a: acacia_core::Entity,
     entity_b: acacia_core::Entity,
-) -> (UiDrawList, UiCanvasDrawEntry, UiCanvasDrawEntry, [UiLayerId; 3]) {
-    let mut entry_a = UiCanvasDrawEntry {
+) -> (UIDrawList, UICanvasDrawEntry, UICanvasDrawEntry, [UILayerId; 3]) {
+    let mut entry_a = UICanvasDrawEntry {
         entity: entity_a,
         ..entry(PRIMARY_WINDOW_ID)
     };
     entry_a.batch_start = 0;
     entry_a.batch_count = 3;
-    let mut entry_b = UiCanvasDrawEntry {
+    let mut entry_b = UICanvasDrawEntry {
         entity: entity_b,
         ..entry(PRIMARY_WINDOW_ID)
     };
     entry_b.batch_start = 3;
     entry_b.batch_count = 2;
 
-    let mut list = UiDrawList::new();
+    let mut list = UIDrawList::new();
     list.batches = vec![plain_batch(); 5];
-    let outer_a = list.layers.open(UiLayerId::ROOT, 0, 0.0);
+    let outer_a = list.layers.open(UILayerId::ROOT, 0, 0.0);
     list.layers.set_canvas(outer_a, entry_a.id());
     let inner_a = list.layers.open(outer_a, 1, 0.0);
     list.layers.grow(inner_a, [2.0, 2.0, 12.0, 12.0]);
@@ -345,7 +345,7 @@ fn two_canvas_layered_draw_list_for(
     list.layers.grow(outer_a, [0.0, 0.0, 24.0, 24.0]);
     list.layers.close(outer_a, 3);
 
-    let root_b = list.layers.open(UiLayerId::ROOT, 3, 0.0);
+    let root_b = list.layers.open(UILayerId::ROOT, 3, 0.0);
     list.layers.set_canvas(root_b, entry_b.id());
     list.layers.grow(root_b, [0.0, 0.0, 16.0, 16.0]);
     list.layers.close(root_b, 5);
@@ -358,7 +358,7 @@ fn overlay_pass_reads_only_its_own_canvass_root_layers() {
     let (list, entry_a, entry_b, _) = two_canvas_layered_draw_list();
     let mut world = World::new();
     world.insert_resource(list);
-    world.insert_resource(UiOverlayDrawList {
+    world.insert_resource(UIOverlayDrawList {
         entries: vec![entry_a, entry_b],
     });
 
@@ -366,7 +366,7 @@ fn overlay_pass_reads_only_its_own_canvass_root_layers() {
     graph.add_pass("tonemap", |b| {
         b.write_color("ldr", acacia_rhi::TextureFormat::Rgba8UnormSrgb);
     });
-    UiOverlayFeature.build(&mut graph, &world);
+    UIOverlayFeature.build(&mut graph, &world);
 
     assert_eq!(
         acacia_render::debug::pass_names(&graph),
@@ -401,7 +401,7 @@ fn screen_camera_pass_reads_only_its_own_canvass_root_layers() {
     let (list, entry_a, entry_b, _) = two_canvas_layered_draw_list();
     let mut world = World::new();
     world.insert_resource(list);
-    world.insert_resource(UiScreenCameraDrawList {
+    world.insert_resource(UIScreenCameraDrawList {
         entries: vec![entry_a, entry_b],
     });
 
@@ -409,7 +409,7 @@ fn screen_camera_pass_reads_only_its_own_canvass_root_layers() {
     graph.add_pass("scene", |b| {
         b.write_color("ldr", acacia_rhi::TextureFormat::Rgba8UnormSrgb);
     });
-    UiScreenCameraTargetFeature::new("ldr", false).build(&mut graph, &world);
+    UIScreenCameraTargetFeature::new("ldr", false).build(&mut graph, &world);
 
     assert_eq!(
         acacia_render::debug::pass_names(&graph),

@@ -1,23 +1,23 @@
 use super::*;
-use acacia_ui_api::{UiBackgroundRepeatStyle, UiObjectFit};
+use acacia_ui_api::{UIBackgroundRepeatStyle, UIObjectFit};
 
 use crate::instance::{
-    UiBackgroundImageLayout, UiBackgroundPositionAxis, UiBackgroundSize, UiImageGpuInstance, UiImageLength,
-    UiObjectImageLayout,
+    UIBackgroundImageLayout, UIBackgroundPositionAxis, UIBackgroundSize, UIImageGpuInstance, UIImageLength,
+    UIObjectImageLayout,
 };
 
-const CENTRE: [UiBackgroundPositionAxis; 2] = [
-    UiBackgroundPositionAxis::Offset(UiImageLength::Percent(50.0)),
-    UiBackgroundPositionAxis::Offset(UiImageLength::Percent(50.0)),
+const CENTRE: [UIBackgroundPositionAxis; 2] = [
+    UIBackgroundPositionAxis::Offset(UIImageLength::Percent(50.0)),
+    UIBackgroundPositionAxis::Offset(UIImageLength::Percent(50.0)),
 ];
 
-fn object(fit: UiObjectFit) -> UiObjectImageLayout {
-    UiObjectImageLayout { fit, position: CENTRE }
+fn object(fit: UIObjectFit) -> UIObjectImageLayout {
+    UIObjectImageLayout { fit, position: CENTRE }
 }
 
-fn quad_of(area: [f32; 2], placement: UiImagePlacement) -> UiImageDrawInstance {
-    UiImageDrawInstance {
-        instance: UiTextInstance {
+fn quad_of(area: [f32; 2], placement: UIImagePlacement) -> UIImageDrawInstance {
+    UIImageDrawInstance {
+        instance: UITextInstance {
             position: [10.0, 20.0],
             size: area,
             uv_min: [0.0, 0.0],
@@ -29,39 +29,39 @@ fn quad_of(area: [f32; 2], placement: UiImagePlacement) -> UiImageDrawInstance {
 }
 
 /// Resolve one quad of `area` against a source whose own pixels are `natural`.
-fn resolve(placement: UiImagePlacement, area: [f32; 2], natural: [f32; 2]) -> UiImageGpuInstance {
+fn resolve(placement: UIImagePlacement, area: [f32; 2], natural: [f32; 2]) -> UIImageGpuInstance {
     resolve_through(placement, area, natural, None)
 }
 
 /// [`resolve`], with the quad's batch drawn through `transform`.
 fn resolve_through(
-    placement: UiImagePlacement,
+    placement: UIImagePlacement,
     area: [f32; 2],
     natural: [f32; 2],
     transform: Option<[f32; 16]>,
-) -> UiImageGpuInstance {
-    resolve_onto(placement, area, natural, transform, UiPixelGrid::CANVAS)
+) -> UIImageGpuInstance {
+    resolve_onto(placement, area, natural, transform, UIPixelGrid::CANVAS)
 }
 
 /// [`resolve_through`], with the batch drawn into an attachment on `grid`.
 fn resolve_onto(
-    placement: UiImagePlacement,
+    placement: UIImagePlacement,
     area: [f32; 2],
     natural: [f32; 2],
     transform: Option<[f32; 16]>,
-    grid: UiPixelGrid,
-) -> UiImageGpuInstance {
-    let mut draw_list = UiDrawList::new();
+    grid: UIPixelGrid,
+) -> UIImageGpuInstance {
+    let mut draw_list = UIDrawList::new();
     draw_list.image_instances = vec![quad_of(area, placement)];
-    draw_list.batches = vec![UiBatch {
+    draw_list.batches = vec![UIBatch {
         transform,
         view_slot: u32::from(transform.is_some()),
         ..image_batch("image", 0, 1)
     }];
     let mut resolved = HashMap::new();
     resolved.insert(
-        UiImageSource::Asset("image".to_string()),
-        ResolvedUiImage {
+        UIImageSource::Asset("image".to_string()),
+        ResolvedUIImage {
             uv_min: [0.0, 0.0],
             uv_max: [1.0, 1.0],
             size_px: natural,
@@ -72,10 +72,10 @@ fn resolve_onto(
     output[0]
 }
 
-fn fitted(fit: UiObjectFit, area: [f32; 2], natural: [f32; 2]) -> UiImageGpuInstance {
+fn fitted(fit: UIObjectFit, area: [f32; 2], natural: [f32; 2]) -> UIImageGpuInstance {
     let layout = object(fit);
-    let placement = UiImagePlacement::Object(layout);
-    let mut logical = UiImageGpuInstance::direct(quad_of(area, placement).instance);
+    let placement = UIImagePlacement::Object(layout);
+    let mut logical = UIImageGpuInstance::direct(quad_of(area, placement).instance);
     super::super::fit::resolve_object_image_layout(&mut logical, layout, natural);
     assert_eq!(layout.position_offset(natural, area), logical.tile_origin);
     resolve(placement, area, natural)
@@ -83,14 +83,14 @@ fn fitted(fit: UiObjectFit, area: [f32; 2], natural: [f32; 2]) -> UiImageGpuInst
 
 #[test]
 fn fill_stretches_to_the_quad_and_ignores_the_sources_proportions() {
-    let instance = fitted(UiObjectFit::Fill, [100.0, 50.0], [200.0, 200.0]);
+    let instance = fitted(UIObjectFit::Fill, [100.0, 50.0], [200.0, 200.0]);
     assert_eq!(instance.tile_size, [100.0, 50.0]);
     assert_eq!(instance.tile_origin, [0.0, 0.0]);
 }
 
 #[test]
 fn contain_letterboxes_so_the_whole_image_shows() {
-    let instance = fitted(UiObjectFit::Contain, [100.0, 100.0], [200.0, 100.0]);
+    let instance = fitted(UIObjectFit::Contain, [100.0, 100.0], [200.0, 100.0]);
     assert_eq!(instance.tile_size, [100.0, 50.0]);
     // Centred: the box leaves 50px over, half of it above.
     assert_eq!(instance.tile_origin, [0.0, 25.0]);
@@ -98,7 +98,7 @@ fn contain_letterboxes_so_the_whole_image_shows() {
 
 #[test]
 fn cover_fills_the_quad_and_lets_the_overflow_clip() {
-    let instance = fitted(UiObjectFit::Cover, [100.0, 100.0], [200.0, 100.0]);
+    let instance = fitted(UIObjectFit::Cover, [100.0, 100.0], [200.0, 100.0]);
     assert_eq!(instance.tile_size, [200.0, 100.0]);
     // A tile wider than its quad starts outside it; the quad clips the rest.
     assert_eq!(instance.tile_origin, [-50.0, 0.0]);
@@ -106,16 +106,16 @@ fn cover_fills_the_quad_and_lets_the_overflow_clip() {
 
 #[test]
 fn none_keeps_the_sources_own_pixel_size() {
-    let instance = fitted(UiObjectFit::None, [100.0, 100.0], [40.0, 20.0]);
+    let instance = fitted(UIObjectFit::None, [100.0, 100.0], [40.0, 20.0]);
     assert_eq!(instance.tile_size, [40.0, 20.0]);
     assert_eq!(instance.tile_origin, [30.0, 40.0]);
 }
 
 #[test]
 fn scale_down_shrinks_a_large_source_and_leaves_a_small_one_alone() {
-    let large = fitted(UiObjectFit::ScaleDown, [100.0, 100.0], [200.0, 100.0]);
+    let large = fitted(UIObjectFit::ScaleDown, [100.0, 100.0], [200.0, 100.0]);
     assert_eq!(large.tile_size, [100.0, 50.0]);
-    let small = fitted(UiObjectFit::ScaleDown, [100.0, 100.0], [40.0, 20.0]);
+    let small = fitted(UIObjectFit::ScaleDown, [100.0, 100.0], [40.0, 20.0]);
     assert_eq!(small.tile_size, [40.0, 20.0]);
 }
 
@@ -125,11 +125,11 @@ fn scale_down_shrinks_a_large_source_and_leaves_a_small_one_alone() {
 #[test]
 fn a_source_with_no_pixels_yet_fits_to_the_quad() {
     for fit in [
-        UiObjectFit::Fill,
-        UiObjectFit::Contain,
-        UiObjectFit::Cover,
-        UiObjectFit::None,
-        UiObjectFit::ScaleDown,
+        UIObjectFit::Fill,
+        UIObjectFit::Contain,
+        UIObjectFit::Cover,
+        UIObjectFit::None,
+        UIObjectFit::ScaleDown,
     ] {
         let instance = fitted(fit, [100.0, 60.0], [0.0, 0.0]);
         assert_eq!(instance.tile_size, [100.0, 60.0], "{fit:?}");
@@ -142,11 +142,11 @@ fn a_source_with_no_pixels_yet_fits_to_the_quad() {
 /// the far one whatever the box's size.
 #[test]
 fn object_position_places_the_fitted_box_in_the_leftover_space() {
-    let placement = UiImagePlacement::Object(UiObjectImageLayout {
-        fit: UiObjectFit::Contain,
+    let placement = UIImagePlacement::Object(UIObjectImageLayout {
+        fit: UIObjectFit::Contain,
         position: [
-            UiBackgroundPositionAxis::Offset(UiImageLength::Percent(0.0)),
-            UiBackgroundPositionAxis::Offset(UiImageLength::Percent(100.0)),
+            UIBackgroundPositionAxis::Offset(UIImageLength::Percent(0.0)),
+            UIBackgroundPositionAxis::Offset(UIImageLength::Percent(100.0)),
         ],
     });
     let instance = resolve(placement, [100.0, 100.0], [200.0, 100.0]);
@@ -157,11 +157,11 @@ fn object_position_places_the_fitted_box_in_the_leftover_space() {
 /// An edge offset is measured from the edge it names, against the whole quad.
 #[test]
 fn object_position_measures_an_edge_offset_from_that_edge() {
-    let placement = UiImagePlacement::Object(UiObjectImageLayout {
-        fit: UiObjectFit::None,
+    let placement = UIImagePlacement::Object(UIObjectImageLayout {
+        fit: UIObjectFit::None,
         position: [
-            UiBackgroundPositionAxis::Start(UiImageLength::Px(8.0)),
-            UiBackgroundPositionAxis::End(UiImageLength::Px(4.0)),
+            UIBackgroundPositionAxis::Start(UIImageLength::Px(8.0)),
+            UIBackgroundPositionAxis::End(UIImageLength::Px(4.0)),
         ],
     });
     let instance = resolve(placement, [100.0, 100.0], [40.0, 20.0]);
@@ -172,7 +172,7 @@ fn object_position_measures_an_edge_offset_from_that_edge() {
 /// is spaced, so what the fit leaves uncovered stays uncovered.
 #[test]
 fn replaced_content_never_repeats_or_spaces() {
-    let instance = fitted(UiObjectFit::Contain, [100.0, 100.0], [200.0, 100.0]);
+    let instance = fitted(UIObjectFit::Contain, [100.0, 100.0], [200.0, 100.0]);
     assert_eq!(instance.repeat_mode, [0, 0]);
     assert_eq!(instance.tile_spacing, [0.0, 0.0]);
 }
@@ -184,13 +184,13 @@ fn replaced_content_never_repeats_or_spaces() {
 fn covering_means_the_same_thing_for_a_background_and_a_replaced_image() {
     let area = [120.0, 90.0];
     let natural = [200.0, 100.0];
-    let background = UiImagePlacement::Background(UiBackgroundImageLayout {
-        size: UiBackgroundSize::Cover,
+    let background = UIImagePlacement::Background(UIBackgroundImageLayout {
+        size: UIBackgroundSize::Cover,
         position: CENTRE,
-        repeat: [UiBackgroundRepeatStyle::NoRepeat, UiBackgroundRepeatStyle::NoRepeat],
+        repeat: [UIBackgroundRepeatStyle::NoRepeat, UIBackgroundRepeatStyle::NoRepeat],
     });
     let as_background = resolve(background, area, natural);
-    let as_object = fitted(UiObjectFit::Cover, area, natural);
+    let as_object = fitted(UIObjectFit::Cover, area, natural);
     assert_eq!(as_background.tile_size, as_object.tile_size);
     assert_eq!(as_background.tile_origin, as_object.tile_origin);
 }
@@ -200,29 +200,29 @@ fn covering_means_the_same_thing_for_a_background_and_a_replaced_image() {
 /// catalog image rather than being stretched for want of one.
 #[test]
 fn an_attached_surface_is_fitted_like_any_other_image() {
-    let source = UiImageSource::Dynamic(crate::UiDynamicSourceId::new(
+    let source = UIImageSource::Dynamic(crate::UIDynamicSourceId::new(
         acacia_window::WindowId(1),
-        acacia_ui_api::UiElementId::new(4, 1),
+        acacia_ui_api::UIElementId::new(4, 1),
     ));
-    let mut draw_list = UiDrawList::new();
+    let mut draw_list = UIDrawList::new();
     draw_list.image_instances = vec![quad_of(
         [100.0, 100.0],
-        UiImagePlacement::Object(object(UiObjectFit::Contain)),
+        UIImagePlacement::Object(object(UIObjectFit::Contain)),
     )];
-    draw_list.batches = vec![UiBatch {
+    draw_list.batches = vec![UIBatch {
         kind: BatchKind::Image,
         instance_start: 0,
         instance_count: 1,
         clip: ClipId::ROOT,
         image_source: Some(source.clone()),
-        image_sampler: UiImageSampler::default(),
+        image_sampler: UIImageSampler::default(),
         transform: None,
         view_slot: 0,
     }];
     let mut resolved = HashMap::new();
     resolved.insert(
         source,
-        ResolvedUiImage {
+        ResolvedUIImage {
             uv_min: [0.0, 0.0],
             uv_max: [1.0, 1.0],
             size_px: [320.0, 180.0],
@@ -244,10 +244,10 @@ fn an_attached_surface_is_fitted_like_any_other_image() {
 #[test]
 fn a_centred_image_lands_on_whole_pixels() {
     assert_eq!(
-        object(UiObjectFit::Contain).position_offset([100.0, 100.0], [101.0, 100.0]),
+        object(UIObjectFit::Contain).position_offset([100.0, 100.0], [101.0, 100.0]),
         [0.5, 0.0]
     );
-    let instance = fitted(UiObjectFit::Contain, [101.0, 100.0], [100.0, 100.0]);
+    let instance = fitted(UIObjectFit::Contain, [101.0, 100.0], [100.0, 100.0]);
     assert_eq!(instance.tile_origin, [1.0, 0.0]);
     assert_eq!(instance.tile_size, [100.0, 100.0]);
 }
@@ -257,7 +257,7 @@ fn a_centred_image_lands_on_whole_pixels() {
 #[test]
 fn a_scaled_image_lands_on_whole_pixels_where_it_is_drawn() {
     let instance = resolve_through(
-        UiImagePlacement::Object(object(UiObjectFit::Contain)),
+        UIImagePlacement::Object(object(UIObjectFit::Contain)),
         [101.0, 100.0],
         [100.0, 100.0],
         Some(affine([2.0, 0.0, 0.0, 2.0, 0.25, 0.0])),
@@ -273,12 +273,12 @@ fn a_scaled_image_lands_on_whole_pixels_where_it_is_drawn() {
 /// again. On the window's own grid it starts 17 pixels in and is 40 wide.
 #[test]
 fn a_centred_image_lands_on_whole_pixels_of_a_window_at_a_fractional_scale() {
-    let grid = UiPixelGrid {
+    let grid = UIPixelGrid {
         scale: [1.25; 2],
         offset: [0.0; 2],
     };
     let instance = resolve_onto(
-        UiImagePlacement::Object(object(UiObjectFit::Contain)),
+        UIImagePlacement::Object(object(UIObjectFit::Contain)),
         [39.0, 32.0],
         [32.0, 32.0],
         None,
@@ -298,7 +298,7 @@ fn a_centred_image_lands_on_whole_pixels_of_a_window_at_a_fractional_scale() {
 #[test]
 fn a_turned_image_stays_where_the_fit_put_it() {
     let instance = resolve_through(
-        UiImagePlacement::Object(object(UiObjectFit::Contain)),
+        UIImagePlacement::Object(object(UIObjectFit::Contain)),
         [101.0, 100.0],
         [100.0, 100.0],
         Some(affine([0.0, 1.0, -1.0, 0.0, 0.0, 0.0])),
@@ -312,7 +312,7 @@ fn a_turned_image_stays_where_the_fit_put_it() {
 #[test]
 fn a_tilted_image_stays_where_the_fit_put_it() {
     let instance = resolve_through(
-        UiImagePlacement::Object(object(UiObjectFit::Contain)),
+        UIImagePlacement::Object(object(UIObjectFit::Contain)),
         [101.0, 100.0],
         [100.0, 100.0],
         Some(tilted()),
@@ -325,7 +325,7 @@ fn a_tilted_image_stays_where_the_fit_put_it() {
 /// every piece goes, so no placement may move it.
 #[test]
 fn authored_geometry_is_left_exactly_as_it_was_painted() {
-    let instance = resolve(UiImagePlacement::Authored, [100.0, 60.0], [40.0, 20.0]);
+    let instance = resolve(UIImagePlacement::Authored, [100.0, 60.0], [40.0, 20.0]);
     assert_eq!(instance.tile_origin, [0.0, 0.0]);
     assert_eq!(instance.tile_size, [100.0, 60.0]);
     assert_eq!(instance.repeat_mode, [0, 0]);
@@ -333,18 +333,18 @@ fn authored_geometry_is_left_exactly_as_it_was_painted() {
 
 /// [`resolve`] for a planar source whose owner drew its last frame through
 /// `transform`, over the authored quad a video hands paint.
-fn resolve_planar(area: [f32; 2], transform: [f32; 6]) -> UiImageGpuInstance {
-    let source = UiImageSource::Dynamic(crate::UiDynamicSourceId::new(
+fn resolve_planar(area: [f32; 2], transform: [f32; 6]) -> UIImageGpuInstance {
+    let source = UIImageSource::Dynamic(crate::UIDynamicSourceId::new(
         acacia_window::WindowId(1),
-        acacia_ui_api::UiElementId::new(4, 1),
+        acacia_ui_api::UIElementId::new(4, 1),
     ));
-    let mut draw_list = UiDrawList::new();
-    draw_list.image_instances = vec![quad_of(area, UiImagePlacement::Authored)];
-    draw_list.batches = vec![UiBatch {
+    let mut draw_list = UIDrawList::new();
+    draw_list.image_instances = vec![quad_of(area, UIImagePlacement::Authored)];
+    draw_list.batches = vec![UIBatch {
         image_source: Some(source.clone()),
         ..image_batch("frame", 0, 1)
     }];
-    let frame = ResolvedUiImage {
+    let frame = ResolvedUIImage {
         uv_min: [0.0, 0.0],
         uv_max: [1.0, 1.0],
         size_px: [40.0, 40.0],
@@ -358,12 +358,12 @@ fn resolve_planar(area: [f32; 2], transform: [f32; 6]) -> UiImageGpuInstance {
 
 /// The plane coordinates the near and far corners of `instance`'s box are
 /// sampled at.
-fn plane_corners(instance: UiImageGpuInstance, transform: [f32; 6]) -> [[f32; 2]; 2] {
+fn plane_corners(instance: UIImageGpuInstance, transform: [f32; 6]) -> [[f32; 2]; 2] {
     let [m0, m1, m2, m3, m4, m5] = transform;
     [instance.uv_min, instance.uv_max].map(|[x, y]| [m0 * x + m2 * y + m4, m1 * x + m3 * y + m5])
 }
 
-fn assert_corners(instance: UiImageGpuInstance, transform: [f32; 6], expected: [[f32; 2]; 2]) {
+fn assert_corners(instance: UIImageGpuInstance, transform: [f32; 6], expected: [[f32; 2]; 2]) {
     let corners = plane_corners(instance, transform);
     let close = corners
         .iter()
@@ -382,7 +382,7 @@ fn assert_corners(instance: UiImageGpuInstance, transform: [f32; 6], expected: [
 #[test]
 fn a_planar_picture_lands_on_whole_pixels() {
     let area = [101.0, 100.0];
-    let transform = object(UiObjectFit::Contain).sample_transform([100.0, 100.0], area);
+    let transform = object(UIObjectFit::Contain).sample_transform([100.0, 100.0], area);
     let instance = resolve_planar(area, transform);
     assert_eq!(instance.tile_origin, [1.0, 0.0]);
     assert_eq!(instance.tile_size, [100.0, 100.0]);
@@ -393,7 +393,7 @@ fn a_planar_picture_lands_on_whole_pixels() {
 /// the picture's all the same, on whole pixels.
 #[test]
 fn a_quarter_turned_planar_picture_lands_on_whole_pixels() {
-    let fitted = object(UiObjectFit::Contain).sample_transform([100.0, 100.0], [101.0, 100.0]);
+    let fitted = object(UIObjectFit::Contain).sample_transform([100.0, 100.0], [101.0, 100.0]);
     // The plane's x runs up the quad from its bottom edge, and its y across
     // it from the left.
     let transform = [0.0, fitted[0], -1.0, 0.0, 1.0, fitted[4]];

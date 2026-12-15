@@ -4,7 +4,7 @@
 // input.
 
 use super::*;
-use acacia_ui_api::{UiEventId, UiEventPhase};
+use acacia_ui_api::{UIEventId, UIEventPhase};
 use acacia_ui_mount::systems::controls::picker;
 use acacia_window::PRIMARY_WINDOW_ID;
 
@@ -18,8 +18,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 </body></html>"##;
 
 const ON_DAY: [f32; 2] = [60.0, 32.0];
-const INPUT: (UiEventId, UiEventPhase) = (UiEventId::Input, UiEventPhase::End);
-const CHANGE: (UiEventId, UiEventPhase) = (UiEventId::Change, UiEventPhase::End);
+const INPUT: (UIEventId, UIEventPhase) = (UIEventId::Input, UIEventPhase::End);
+const CHANGE: (UIEventId, UIEventPhase) = (UIEventId::Change, UIEventPhase::End);
 
 fn page() -> (World, acacia_core::Entity, u32, u32) {
     let (world, canvas) = input_canvas(PAGE, 400, 400);
@@ -36,8 +36,8 @@ fn lay_out(world: &mut World) {
     settle_documents(world);
 }
 
-fn canvas_state(world: &World, canvas: acacia_core::Entity) -> acacia_ecs::Borrow<'_, MountedUiInstance> {
-    acacia_ecs::Borrow::map(world.get_resource::<UiDocumentStore>().unwrap(), |store| {
+fn canvas_state(world: &World, canvas: acacia_core::Entity) -> acacia_ecs::Borrow<'_, MountedUIInstance> {
+    acacia_ecs::Borrow::map(world.get_resource::<UIDocumentStore>().unwrap(), |store| {
         store.get(canvas).unwrap()
     })
 }

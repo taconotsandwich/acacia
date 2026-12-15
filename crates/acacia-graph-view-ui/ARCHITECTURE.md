@@ -1,7 +1,7 @@
 # acacia-graph-view-ui
 
 Shows a baked `GraphView` in a game: projects the asset and its view
-state into a fixed Acacia UI template on a `UiCanvas`, and turns hover,
+state into a fixed Acacia UI template on a `UICanvas`, and turns hover,
 click and scroll on it into view-state changes. `acacia` re-exports it as
 `acacia::graph`.
 
@@ -9,8 +9,8 @@ Package: `acacia-graph`. Zone: runtime.
 
 ## Responsibilities
 
-- Owns `GraphViewUiPlugin`, the `GraphViewUi` component and
-  `GraphViewUiBundle`, the projection (`project_graph_view`) and the
+- Owns `GraphViewUIPlugin`, the `GraphViewUI` component and
+  `GraphViewUIBundle`, the projection (`project_graph_view`) and the
   `GraphViewer` node descriptor for authored scenes.
 - Presentation only: no graph source parser, topology edit, encoder,
   persistence, scripting or FFI surface.
@@ -19,17 +19,17 @@ Package: `acacia-graph`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `component` | `GraphViewUi` (the compiled template handle, element identities, the interactive switch) and `GraphViewUiBundle` |
-| `projection` | `project_graph_view` and `GraphViewUiProjection`: keyed records for the `elements`, `edges`, `variables`, `groups` and `notes` collections, applied to a mounted instance; per-kind records in `src/projection/node.rs` and `src/projection/edge.rs`, state classes and telemetry fields in `src/projection/telemetry.rs`, numeric geometry and accent channel fields in `src/projection/style.rs` |
-| `system` | `GraphViewUiPlugin` and `graph_view_ui_system`: projection and interaction each `Update` |
+| `component` | `GraphViewUI` (the compiled template handle, element identities, the interactive switch) and `GraphViewUIBundle` |
+| `projection` | `project_graph_view` and `GraphViewUIProjection`: keyed records for the `elements`, `edges`, `variables`, `groups` and `notes` collections, applied to a mounted instance; per-kind records in `src/projection/node.rs` and `src/projection/edge.rs`, state classes and telemetry fields in `src/projection/telemetry.rs`, numeric geometry and accent channel fields in `src/projection/style.rs` |
+| `system` | `GraphViewUIPlugin` and `graph_view_ui_system`: projection and interaction each `Update` |
 | `node_descriptor` | `register_graph_view_descriptor`: the `GraphViewer` scene component |
 | `assets/graph-view.html`, `assets/graph-view.css` | The template; `build.rs` compiles it with `acacia-ui-compiler` into `graph-view.uic`, which the crate embeds |
 
 ## Key types
 
-- `GraphViewUi`: binds its entity's `UiCanvas` to the embedded template
+- `GraphViewUI`: binds its entity's `UICanvas` to the embedded template
   and maps mounted element handles back to `GraphViewElementId`s.
-- `GraphViewUiProjection`: one frame of content (title, domain, records
+- `GraphViewUIProjection`: one frame of content (title, domain, records
   with bound fields and state classes), applied through the
   `acacia-ui-mount` presentation calls.
 
@@ -43,8 +43,8 @@ Package: `acacia-graph`. Zone: runtime.
    replace-select, zoom and horizontal pan) when the surface is
    interactive, then projects the asset and state.
 3. Each projection is applied to the entity's mounted document in
-   `UiDocumentStore`, and the element identities are stored back on
-   `GraphViewUi` for the next frame's input.
+   `UIDocumentStore`, and the element identities are stored back on
+   `GraphViewUI` for the next frame's input.
 
 ## Invariants and decisions
 
@@ -90,7 +90,7 @@ Package: `acacia-graph`. Zone: runtime.
 
 ## Entry points
 
-- `GraphViewUiPlugin`, added by `acacia-runtime` in
+- `GraphViewUIPlugin`, added by `acacia-runtime` in
   `crates/acacia-runtime/src/plugins/tail.rs`.
 - `register_graph_view_descriptor`, also called by `acacia-build`
   (`crates/acacia-build/src/build/authoring_registry.rs`).

@@ -66,7 +66,7 @@ fn write_project(fixture: &mut Fixture, name: &str, version: &str, packages: &[&
     path
 }
 
-fn check(fixture: &Fixture, index: usize, id: &str) -> acacia_ui_api::UiElementId {
+fn check(fixture: &Fixture, index: usize, id: &str) -> acacia_ui_api::UIElementId {
     fixture.item("checks", &format!("check:{index}"), id)
 }
 
@@ -102,7 +102,7 @@ fn the_inspector_lists_the_selected_projects_checks() {
     }
     // Each check is tall enough for its title and its wrapped detail, and the
     // second starts below the first.
-    let store = fixture.app.world.resource::<UiDocumentStore>();
+    let store = fixture.app.world.resource::<UIDocumentStore>();
     let document = store.get(fixture.canvas).unwrap();
     let rect = |element| acacia_ui_mount::presentation_element_rect(&fixture.app.world, document, element).unwrap();
     let (first, second) = (
@@ -218,7 +218,7 @@ fn a_clean_project_passes_and_shows_its_packages_as_chips() {
     assert!(fixture.has_class(chip(platform), "chip-accent"));
     assert!(!fixture.has_class(chip(dependency), "chip-accent"));
     // The chips wrap inside the inspector instead of running past it.
-    let store = fixture.app.world.resource::<UiDocumentStore>();
+    let store = fixture.app.world.resource::<UIDocumentStore>();
     let document = store.get(fixture.canvas).unwrap();
     let rect = |element| acacia_ui_mount::presentation_element_rect(&fixture.app.world, document, element).unwrap();
     let details = rect(fixture.element("details"));

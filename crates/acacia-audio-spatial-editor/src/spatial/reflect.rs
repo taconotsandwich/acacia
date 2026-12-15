@@ -4,8 +4,8 @@
 use std::str::FromStr;
 
 use acacia_audio::AudioReflectSettings;
-use acacia_editor_rs::ui::presentation::UiActionEvent;
-use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
+use acacia_editor_rs::ui::presentation::UIActionEvent;
+use acacia_editor_rs::ui::{UIEventId, UIEventPhase};
 use serde::{Deserialize, Serialize};
 
 use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelHost, action_text, parse_valid};
@@ -108,12 +108,12 @@ impl AudioPanel for ReflectPanel {
         host.set_text(LEVEL, &settings.level_db.to_string())
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UIActionEvent<'_>) -> Result<(), PanelError> {
         let id = action.authored_id()?.to_string();
         if let Some(text) = action_text(&action)? {
             return edit(host, &id, &text);
         }
-        if id != ENABLED || action.event.what() != (UiEventId::Click, UiEventPhase::End) {
+        if id != ENABLED || action.event.what() != (UIEventId::Click, UIEventPhase::End) {
             return Ok(());
         }
         let mut enabled = false;

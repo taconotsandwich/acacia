@@ -5,7 +5,7 @@
 use acacia_launcher::launch::progress::StepState;
 use acacia_launcher::presentation::opening::{ItemCount, OpeningPanel, clock, duration, opening_panel, shows_opening};
 use acacia_launcher::project::ProjectInfo;
-use acacia_ui_script::UiCollectionRow;
+use acacia_ui_script::UICollectionRow;
 
 use super::View;
 use crate::state::LauncherState;
@@ -84,7 +84,7 @@ pub(super) fn show(view: &mut View, state: &LauncherState, now_ms: u64) {
             .iter()
             .enumerate()
             .map(|(index, segment)| {
-                UiCollectionRow::new(format!("segment:{index}"))
+                UICollectionRow::new(format!("segment:{index}"))
                     .number("weight", f64::from(segment.weight))
                     .text("state", state_class(segment.state))
             })
@@ -97,7 +97,7 @@ pub(super) fn show(view: &mut View, state: &LauncherState, now_ms: u64) {
             .into_iter()
             .enumerate()
             .map(|(index, row)| {
-                UiCollectionRow::new(format!("step:{index}"))
+                UICollectionRow::new(format!("step:{index}"))
                     .text("title", row.title)
                     .text("elapsed", row.elapsed_ms.map(duration).unwrap_or_default())
                     .text("state", state_class(row.state))

@@ -17,7 +17,7 @@ use std::fs;
 
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata};
 use acacia_core::{Asset, Color};
-use acacia_ui_core::{UI_VECTOR_IMAGE_SCHEMA_VERSION, UiVectorImage, UiVectorShape};
+use acacia_ui_core::{UI_VECTOR_IMAGE_SCHEMA_VERSION, UIVectorImage, UIVectorShape};
 use usvg::tiny_skia_path::{self, PathSegment, PathStroker};
 
 pub struct VectorImageImporter;
@@ -61,13 +61,13 @@ impl Importer for VectorImageImporter {
             .to_bytes()
             .map_err(|error| AssetRegistryError::Import(error.to_string()))?;
 
-        acacia_import_core::typed::write_payload(ctx, UiVectorImage::TYPE_NAME.to_string(), &bytes)
+        acacia_import_core::typed::write_payload(ctx, UIVectorImage::TYPE_NAME.to_string(), &bytes)
     }
 }
 
 /// The drawing an SVG `source` describes, and what it asked for that has no
 /// runtime fill.
-fn vector_image(source: &[u8]) -> Result<(UiVectorImage, BTreeSet<&'static str>), AssetRegistryError> {
+fn vector_image(source: &[u8]) -> Result<(UIVectorImage, BTreeSet<&'static str>), AssetRegistryError> {
     let options = usvg::Options {
         // An import reads one file. An `<image>` is left out rather than read
         // from wherever it points, embedded or not.
@@ -81,7 +81,7 @@ fn vector_image(source: &[u8]) -> Result<(UiVectorImage, BTreeSet<&'static str>)
         .map_err(|error| AssetRegistryError::Import(format!("not an SVG drawing: {error}")))?;
     let mut outlines = Outlines::default();
     outlines.group(tree.root(), 1.0);
-    let image = UiVectorImage {
+    let image = UIVectorImage {
         size: [tree.size().width(), tree.size().height()],
         shapes: outlines.shapes,
     };
@@ -90,7 +90,7 @@ fn vector_image(source: &[u8]) -> Result<(UiVectorImage, BTreeSet<&'static str>)
 
 #[derive(Default)]
 struct Outlines {
-    shapes: Vec<UiVectorShape>,
+    shapes: Vec<UIVectorShape>,
     left_out: BTreeSet<&'static str>,
 }
 
@@ -162,7 +162,7 @@ impl Outlines {
         if alpha <= 0.0 || bounds.width() <= 0.0 || bounds.height() <= 0.0 {
             return;
         }
-        self.shapes.push(UiVectorShape {
+        self.shapes.push(UIVectorShape {
             path: path_data(&outline),
             even_odd,
             color: Color::new(

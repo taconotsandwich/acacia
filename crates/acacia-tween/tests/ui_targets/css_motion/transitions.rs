@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn declared_transitions_animate_shorthands_all_cycling_delays_and_discrete_snaps() {
-    let mut h = UiAppHarness::new(
+    let mut h = UIAppHarness::new(
         r#"<html><head><style>
         #panel {
             width: 100px;
@@ -41,7 +41,7 @@ fn declared_transitions_animate_shorthands_all_cycling_delays_and_discrete_snaps
 
     // Shorthand `padding` expands to all four edge longhands; `all` transitions color +
     // opacity while discrete `display` snaps.
-    let mut h2 = UiAppHarness::new(
+    let mut h2 = UIAppHarness::new(
         r#"<html><head><style>
         #panel {
             opacity: 1;
@@ -65,7 +65,7 @@ fn declared_transitions_animate_shorthands_all_cycling_delays_and_discrete_snaps
     h2.step(0.0);
     h2.step(0.5);
     let style = {
-        let store = h2.world().resource::<UiDocumentStore>();
+        let store = h2.world().resource::<UIDocumentStore>();
         let state = store.get(h2.canvas).unwrap();
         state.style(h2.node("#panel")).clone()
     };
@@ -83,7 +83,7 @@ fn declared_transitions_animate_shorthands_all_cycling_delays_and_discrete_snaps
     h2.step(0.5);
     assert_eq!(
         h2.world()
-            .resource::<UiDocumentStore>()
+            .resource::<UIDocumentStore>()
             .get(h2.canvas)
             .unwrap()
             .style(h2.node("#panel"))
@@ -96,7 +96,7 @@ fn declared_transitions_animate_shorthands_all_cycling_delays_and_discrete_snaps
 
 #[test]
 fn transition_list_pairing_last_wins_positive_delay_negative_delay_and_zero_duration_delay() {
-    let mut h = UiAppHarness::new(
+    let mut h = UIAppHarness::new(
         r#"<html><head><style>
         #a {
             opacity: 0; width: 0px;
@@ -151,7 +151,7 @@ fn transition_list_pairing_last_wins_positive_delay_negative_delay_and_zero_dura
 
 #[test]
 fn reversing_shortens_duration_and_negative_delay_and_compounds_on_double_reversal() {
-    let mut h = UiAppHarness::new(
+    let mut h = UIAppHarness::new(
         r#"<html><head><style>
         #box { opacity: 0; transition: opacity 1s linear; }
         #box.on { opacity: 1; }
@@ -198,7 +198,7 @@ fn reversing_shortens_duration_and_negative_delay_and_compounds_on_double_revers
 
 #[test]
 fn compositor_opacity_promotion_reduced_motion_and_unresolvable_auto_behave_identically() {
-    let mut h = UiAppHarness::new(
+    let mut h = UIAppHarness::new(
         r#"<html><head><style>
         #op, #calm { opacity: 1; transition: opacity 1s linear; }
         #op.dim, #calm.dim { opacity: 0; }
@@ -246,7 +246,7 @@ fn compositor_opacity_promotion_reduced_motion_and_unresolvable_auto_behave_iden
 
 #[test]
 fn expanded_css_properties_and_percent_lengths_transition_smoothly() {
-    let mut h = UiAppHarness::new(
+    let mut h = UIAppHarness::new(
         r#"<html><head><style>
         #el {
             position: relative;
@@ -311,7 +311,7 @@ fn expanded_css_properties_and_percent_lengths_transition_smoothly() {
 
     let s = h
         .world()
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(h.canvas)
         .unwrap()
         .style(h.node("#el"))

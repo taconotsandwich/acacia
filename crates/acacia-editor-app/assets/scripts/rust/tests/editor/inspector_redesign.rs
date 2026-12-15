@@ -6,16 +6,16 @@ fn field_rows(app: &App, entity: acacia_core::Entity) -> Vec<(String, Option<Str
         .into_iter()
         .map(|row| {
             let key = match &row.key {
-                acacia_ui_mount::UiSelectionKey::Text(text) => text.clone(),
+                acacia_ui_mount::UISelectionKey::Text(text) => text.clone(),
                 other => format!("{other:?}"),
             };
             let slice = row
-                .field(acacia_ui_api::UiCollectionFieldId::from_name("card-slice"))
-                .and_then(acacia_ui_mount::UiBindingValue::as_text)
+                .field(acacia_ui_api::UICollectionFieldId::from_name("card-slice"))
+                .and_then(acacia_ui_mount::UIBindingValue::as_text)
                 .map(str::to_owned);
             let x = row
-                .field(acacia_ui_api::UiCollectionFieldId::from_name("x"))
-                .and_then(acacia_ui_mount::UiBindingValue::as_text)
+                .field(acacia_ui_api::UICollectionFieldId::from_name("x"))
+                .and_then(acacia_ui_mount::UIBindingValue::as_text)
                 .map(str::to_owned);
             (key, slice, x)
         })
@@ -31,16 +31,16 @@ fn position_row(thread: &SessionThread) -> InspectorRow {
 }
 
 fn popup_open(app: &App, entity: acacia_core::Entity, popup: &str) -> bool {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document
         .view()
         .is_open_popup(document.resolve(document.element_handle(popup).unwrap()).unwrap())
 }
 
-fn focused_element(app: &App) -> Option<acacia_ui_api::UiElementId> {
+fn focused_element(app: &App) -> Option<acacia_ui_api::UIElementId> {
     app.world
-        .resource::<acacia_ui_script::UiPresentationSnapshot>()
+        .resource::<acacia_ui_script::UIPresentationSnapshot>()
         .documents()[0]
         .focused
         .get()
@@ -144,7 +144,7 @@ fn horizontal_scrub_on_axis_label_updates_live_scales_with_shift_and_undoes_in_o
     run_until_idle(&mut app);
 
     let filter = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         store.get(entity).unwrap().element_handle("hierarchy-filter").unwrap()
     };
     let filter_pt = hierarchy::center(&app, entity, filter);
@@ -219,7 +219,7 @@ fn a_section_renders_as_a_card_and_a_vector_field_as_a_scrubber() {
         .clone();
     let position = position_row(&thread);
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let classes = |row: &InspectorRow, local: &str| {
             let handle = fields::element(&app, entity, row, local);

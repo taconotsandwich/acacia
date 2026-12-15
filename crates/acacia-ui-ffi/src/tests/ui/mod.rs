@@ -18,14 +18,14 @@ fn is_test_camera_target(world: &World, target: acacia_core::Entity) -> bool {
 
 fn setup() -> World {
     let mut world = World::new();
-    world.register_component::<acacia_ui_mount::UiCanvas>("UiCanvas");
-    world.insert_resource(acacia_ui_mount::UiDocumentStore::new());
+    world.register_component::<acacia_ui_mount::UICanvas>("UICanvas");
+    world.insert_resource(acacia_ui_mount::UIDocumentStore::new());
     world.insert_resource(acacia_events::EngineEventQueue::new());
     world
 }
 
-fn default_ffi_canvas() -> FfiUiCanvas {
-    FfiUiCanvas {
+fn default_ffi_canvas() -> FfiUICanvas {
+    FfiUICanvas {
         document_id: [0; 16],
         render_mode: 0,
         scale_mode: 0,
@@ -47,8 +47,8 @@ fn default_ffi_canvas() -> FfiUiCanvas {
 }
 
 /// What the FFI reports for the canvas on `entity`.
-fn canvas_of(entity: FfiEntity) -> Result<FfiUiCanvas, StatusCode> {
-    let mut out = FfiUiCanvas {
+fn canvas_of(entity: FfiEntity) -> Result<FfiUICanvas, StatusCode> {
+    let mut out = FfiUICanvas {
         target_camera: u64::MAX,
         ..default_ffi_canvas()
     };
@@ -175,7 +175,7 @@ fn canvas_add_get_round_trips_every_setting() {
     let mut world = setup();
     enter_world(&mut world, |scope| {
         let canvas_entity = scope.with_mut(|world| world.spawn());
-        let data = FfiUiCanvas {
+        let data = FfiUICanvas {
             document_id: [8; 16],
             scale_mode: 1,
             sort_layer: 3,
@@ -196,7 +196,7 @@ fn canvas_add_get_round_trips_every_setting() {
 
         scope.with_mut(|world| {
             let canvas = world
-                .get_component::<acacia_ui_mount::UiCanvas>(canvas_entity)
+                .get_component::<acacia_ui_mount::UICanvas>(canvas_entity)
                 .expect("the canvas is added");
             assert_eq!(canvas.scale_mode, acacia_ui_mount::CanvasScaleMode::ScaleWithScreenSize);
             assert_eq!(canvas.screen_match_mode, acacia_ui_mount::CanvasScreenMatchMode::Shrink);
@@ -229,7 +229,7 @@ fn canvas_add_refuses_each_world_setting_out_of_range() {
         let matching = "match_width_or_height must be finite and between 0 and 1";
         let density = "pixels_per_unit must be finite and greater than zero";
         let size = "world_size must be finite and greater than zero";
-        type Flaw = fn(&mut FfiUiCanvas);
+        type Flaw = fn(&mut FfiUICanvas);
         let flaws: [(Flaw, &str); 9] = [
             (|data| data.reference_resolution_x = f32::NAN, resolution),
             (|data| data.reference_resolution_y = f32::INFINITY, resolution),
@@ -257,7 +257,7 @@ fn canvas_add_refuses_each_world_setting_out_of_range() {
             "a refused canvas is not added"
         );
 
-        let edge = FfiUiCanvas {
+        let edge = FfiUICanvas {
             match_width_or_height: 1.0,
             ..default_ffi_canvas()
         };
@@ -279,7 +279,7 @@ fn canvas_add_names_why_a_world_placement_is_refused() {
             (gone, "world placement entity is not alive"),
             (bare, "world placement entity has no transform in an enabled dimension"),
         ] {
-            let data = FfiUiCanvas {
+            let data = FfiUICanvas {
                 render_mode: render_mode_to_u8(acacia_ui_mount::RenderMode::WorldSpace),
                 world_placement: FfiEntity::from(placement).0,
                 ..default_ffi_canvas()

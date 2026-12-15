@@ -113,7 +113,7 @@ fn field_glyphs_caret_selection_and_decorations_share_the_line_baseline() {
             &geometry.rect_baselines, &geometry.over_text_rect_baselines] {
             assert!(baselines.values().all(|value| *value == baseline));
         }
-        let list = world.resource::<UiDrawList>();
+        let list = world.resource::<UIDrawList>();
         assert!(list.text_baselines.values().all(|value| *value == baseline));
         assert!(list.rect_baselines.values().all(|value| *value == baseline));
     }

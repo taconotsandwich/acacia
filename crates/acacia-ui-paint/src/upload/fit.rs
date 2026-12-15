@@ -16,11 +16,11 @@
 //! shader, and a fitting change costs a draw-list rebuild rather than an
 //! upload.
 
-use acacia_ui_api::UiObjectFit;
+use acacia_ui_api::UIObjectFit;
 
-use crate::instance::{UiBackgroundPositionAxis, UiImageGpuInstance, UiImageLength, UiObjectImageLayout};
+use crate::instance::{UIBackgroundPositionAxis, UIImageGpuInstance, UIImageLength, UIObjectImageLayout};
 
-impl UiObjectImageLayout {
+impl UIObjectImageLayout {
     /// Used position in logical pixels inside the image quad. Unknown natural
     /// sizes follow the same fill fallback as painting.
     pub fn position_offset(self, natural: [f32; 2], area: [f32; 2]) -> [f32; 2] {
@@ -58,21 +58,21 @@ impl UiObjectImageLayout {
 /// preserve, so every fit falls back to the quad. That is exactly what the
 /// engine drew before fitting existed, so an image's geometry never jumps
 /// while it waits for pixels; it settles when they arrive.
-pub(super) fn fit_size(fit: UiObjectFit, area: [f32; 2], natural: [f32; 2]) -> [f32; 2] {
-    if fit == UiObjectFit::Fill || !has_proportions(natural) {
+pub(super) fn fit_size(fit: UIObjectFit, area: [f32; 2], natural: [f32; 2]) -> [f32; 2] {
+    if fit == UIObjectFit::Fill || !has_proportions(natural) {
         return area;
     }
     match fit {
-        UiObjectFit::Fill => area,
-        UiObjectFit::None => natural,
-        UiObjectFit::Contain => scaled(natural, contain_scale(area, natural)),
-        UiObjectFit::Cover => {
+        UIObjectFit::Fill => area,
+        UIObjectFit::None => natural,
+        UIObjectFit::Contain => scaled(natural, contain_scale(area, natural)),
+        UIObjectFit::Cover => {
             let scale = (area[0] / natural[0]).max(area[1] / natural[1]);
             scaled(natural, scale)
         }
         // The smaller of `none` and `contain`: shrink as far as fitting asks,
         // never enlarge.
-        UiObjectFit::ScaleDown => scaled(natural, contain_scale(area, natural).min(1.0)),
+        UIObjectFit::ScaleDown => scaled(natural, contain_scale(area, natural).min(1.0)),
     }
 }
 
@@ -90,7 +90,7 @@ fn scaled(natural: [f32; 2], scale: f32) -> [f32; 2] {
 }
 
 /// Where a box of `size` sits inside `area`, per axis.
-pub(super) fn place(position: [UiBackgroundPositionAxis; 2], area: [f32; 2], size: [f32; 2]) -> [f32; 2] {
+pub(super) fn place(position: [UIBackgroundPositionAxis; 2], area: [f32; 2], size: [f32; 2]) -> [f32; 2] {
     [
         place_axis(position[0], area[0], size[0]),
         place_axis(position[1], area[1], size[1]),
@@ -103,19 +103,19 @@ pub(super) fn place(position: [UiBackgroundPositionAxis; 2], area: [f32; 2], siz
 /// the box leaves over, which is what makes `50%` centre and `100%` sit flush
 /// against the far edge whatever the box's size. An edge offset is measured
 /// from the edge it names, against the whole area.
-pub(super) fn place_axis(position: UiBackgroundPositionAxis, area: f32, tile: f32) -> f32 {
+pub(super) fn place_axis(position: UIBackgroundPositionAxis, area: f32, tile: f32) -> f32 {
     match position {
-        UiBackgroundPositionAxis::Offset(UiImageLength::Px(value)) => value,
-        UiBackgroundPositionAxis::Offset(UiImageLength::Percent(value)) => (area - tile) * value / 100.0,
-        UiBackgroundPositionAxis::Start(value) => resolve_image_length(value, area),
-        UiBackgroundPositionAxis::End(value) => area - tile - resolve_image_length(value, area),
+        UIBackgroundPositionAxis::Offset(UIImageLength::Px(value)) => value,
+        UIBackgroundPositionAxis::Offset(UIImageLength::Percent(value)) => (area - tile) * value / 100.0,
+        UIBackgroundPositionAxis::Start(value) => resolve_image_length(value, area),
+        UIBackgroundPositionAxis::End(value) => area - tile - resolve_image_length(value, area),
     }
 }
 
-pub(super) fn resolve_image_length(value: UiImageLength, basis: f32) -> f32 {
+pub(super) fn resolve_image_length(value: UIImageLength, basis: f32) -> f32 {
     match value {
-        UiImageLength::Px(value) => value,
-        UiImageLength::Percent(value) => basis * value / 100.0,
+        UIImageLength::Px(value) => value,
+        UIImageLength::Percent(value) => basis * value / 100.0,
     }
 }
 
@@ -125,8 +125,8 @@ pub(super) fn resolve_image_length(value: UiImageLength, basis: f32) -> f32 {
 /// tile and told not to tile it: anything the fit puts outside the quad is
 /// clipped, and anything it leaves uncovered stays uncovered.
 pub(super) fn resolve_object_image_layout(
-    instance: &mut UiImageGpuInstance,
-    layout: UiObjectImageLayout,
+    instance: &mut UIImageGpuInstance,
+    layout: UIObjectImageLayout,
     natural_size: [f32; 2],
 ) {
     let area = instance.size;
@@ -149,7 +149,7 @@ pub(super) fn resolve_object_image_layout(
 /// whole pixels like a letterboxed image. A plane turned other than by
 /// quarter turns has no box along the quad's axes and leaves the quad as it
 /// was.
-pub(super) fn resolve_sampled_picture(instance: &mut UiImageGpuInstance, transform: [f32; 6]) {
+pub(super) fn resolve_sampled_picture(instance: &mut UIImageGpuInstance, transform: [f32; 6]) {
     let [m0, m1, m2, m3, m4, m5] = transform;
     // The scale and offset of the plane axis each quad axis drives.
     let axes = if m1 == 0.0 && m2 == 0.0 {
@@ -191,7 +191,7 @@ pub(super) fn resolve_sampled_picture(instance: &mut UiImageGpuInstance, transfo
 /// batch lands in. A turn or a skew crosses the pixels at an angle, leaving
 /// no whole pixel to land on, so a box under one stays where the fit put it,
 /// and so does a box tilted out of the plane, which has no `to_pixels` at all.
-pub(super) fn snap_to_pixels(instance: &mut UiImageGpuInstance, to_pixels: Option<[f32; 6]>) {
+pub(super) fn snap_to_pixels(instance: &mut UIImageGpuInstance, to_pixels: Option<[f32; 6]>) {
     let Some([a, b, c, d, tx, ty]) = to_pixels else {
         return;
     };

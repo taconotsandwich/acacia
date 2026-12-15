@@ -12,7 +12,7 @@ pub fn a_chord_stands_for_the_command_the_element_named() {
     hold_keys(&mut world, &["ControlLeft", "KeyS"]);
     assert_eq!(
         commands(&world),
-        vec![(canvas, save, acacia_ui_api::UiActionId::from_name("--save"))],
+        vec![(canvas, save, acacia_ui_api::UIActionId::from_name("--save"))],
         "the chord should publish the command its element names"
     );
 }
@@ -33,14 +33,14 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 
 /// Every command this frame published: which canvas and element it names, and
 /// which authored action it stands for.
-pub(crate) fn commands(world: &World) -> Vec<(acacia_core::Entity, u32, acacia_ui_api::UiActionId)> {
+pub(crate) fn commands(world: &World) -> Vec<(acacia_core::Entity, u32, acacia_ui_api::UIActionId)> {
     world
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()
         .iter()
-        .filter(|record| record.event.what() == (UiEventId::Command, UiEventPhase::End))
+        .filter(|record| record.event.what() == (UIEventId::Command, UIEventPhase::End))
         .map(|record| {
-            let acacia_ui_api::UiActionPayloadData::Command(command) = record
+            let acacia_ui_api::UIActionPayloadData::Command(command) = record
                 .event
                 .payload
                 .data()

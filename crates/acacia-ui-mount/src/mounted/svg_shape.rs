@@ -1,4 +1,4 @@
-use super::{MountedDom, MountedUiInstance};
+use super::{MountedDom, MountedUIInstance};
 
 /// Parses an SVG `viewBox="min-x min-y width height"` attribute.
 ///
@@ -131,7 +131,7 @@ pub(crate) fn synthesize_svg_shape_path(view: MountedDom<'_>, idx: u32) -> Optio
     }
 }
 
-impl MountedUiInstance {
+impl MountedUIInstance {
     pub(crate) fn refresh_svg_shape_path(&mut self, idx: u32) {
         let path = synthesize_svg_shape_path(self.view(), idx);
         self.nodes[idx as usize].svg_path = path;

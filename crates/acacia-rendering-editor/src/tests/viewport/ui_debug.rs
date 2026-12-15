@@ -8,7 +8,7 @@ impl ViewportRenderer {
         let entries = self
             .app
             .world
-            .get_resource::<acacia_ui_paint::UiOverlayDrawList>()
+            .get_resource::<acacia_ui_paint::UIOverlayDrawList>()
             .map_or(0, |list| list.entries.len());
         (counts.0, counts.1, counts.2, counts.3, entries, counts.4, counts.5)
     }
@@ -19,7 +19,7 @@ impl ViewportRenderer {
         let entries = self
             .app
             .world
-            .get_resource::<acacia_ui_paint::UiScreenCameraDrawList>()
+            .get_resource::<acacia_ui_paint::UIScreenCameraDrawList>()
             .map_or(0, |list| list.entries.len());
         (counts.0, counts.1, counts.2, counts.3, entries, counts.4, counts.5)
     }
@@ -30,19 +30,19 @@ impl ViewportRenderer {
         let entries = self
             .app
             .world
-            .get_resource::<acacia_ui_paint::UiWorldSpaceDrawList>()
+            .get_resource::<acacia_ui_paint::UIWorldSpaceDrawList>()
             .map_or(0, |list| list.entries.len());
         (counts.0, counts.1, counts.2, counts.3, entries, counts.4, counts.5)
     }
 
     fn ui_canvas_debug_counts(&self) -> (usize, usize, usize, usize, usize, usize) {
-        let assets = self.app.world.get_resource::<acacia_ui_mount::UiDocumentAssets>();
+        let assets = self.app.world.get_resource::<acacia_ui_mount::UIDocumentAssets>();
         let mut canvases = 0;
         let mut loaded_documents = 0;
         let mut cached_documents = 0;
         self.app
             .world
-            .for_each_instance::<acacia_ui_mount::UiCanvas>(IncludeInactive, |_, canvas| {
+            .for_each_instance::<acacia_ui_mount::UICanvas>(IncludeInactive, |_, canvas| {
                 canvases += 1;
                 loaded_documents += usize::from(canvas.document.get().is_some());
                 cached_documents += usize::from(
@@ -54,17 +54,17 @@ impl ViewportRenderer {
         let mounted = self
             .app
             .world
-            .get_resource::<acacia_ui_mount::UiDocumentStore>()
+            .get_resource::<acacia_ui_mount::UIDocumentStore>()
             .map_or(0, |store| store.iter().count());
         let batches = self
             .app
             .world
-            .get_resource::<acacia_ui_paint::UiDrawList>()
+            .get_resource::<acacia_ui_paint::UIDrawList>()
             .map_or(0, |list| list.batches.len());
         let rects = self
             .app
             .world
-            .get_resource::<acacia_ui_paint::UiDrawList>()
+            .get_resource::<acacia_ui_paint::UIDrawList>()
             .map_or(0, |list| list.rect_instances.len());
         (canvases, cached_documents, loaded_documents, mounted, batches, rects)
     }

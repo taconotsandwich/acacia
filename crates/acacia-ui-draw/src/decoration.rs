@@ -61,7 +61,7 @@ impl Rules {
 /// which is the thickness but never under a pixel, so a hairline rule still
 /// reads as dotted instead of as a row of touching dots.
 pub(super) fn push_rule(
-    out: &mut Vec<UiRectInstance>,
+    out: &mut Vec<UIRectInstance>,
     style: TextDecorationStyle,
     x: f32,
     top: f32,
@@ -89,7 +89,7 @@ pub(super) fn push_rule(
 /// text it marks.
 #[allow(clippy::too_many_arguments)]
 fn push_pattern(
-    out: &mut Vec<UiRectInstance>,
+    out: &mut Vec<UIRectInstance>,
     x: f32,
     top: f32,
     width: f32,
@@ -110,7 +110,7 @@ fn push_pattern(
 /// sizes. Its crest is where a solid rule would have been drawn, so a wavy rule
 /// marks the same text from the same placement.
 #[allow(clippy::too_many_arguments)]
-fn push_wave(out: &mut Vec<UiRectInstance>, x: f32, top: f32, width: f32, thickness: f32, color: [f32; 4], unit: f32) {
+fn push_wave(out: &mut Vec<UIRectInstance>, x: f32, top: f32, width: f32, thickness: f32, color: [f32; 4], unit: f32) {
     let mut offset = 0.0;
     let mut step = 0usize;
     while offset < width {
@@ -131,9 +131,9 @@ fn push_wave(out: &mut Vec<UiRectInstance>, x: f32, top: f32, width: f32, thickn
     }
 }
 
-fn push(out: &mut Vec<UiRectInstance>, x: f32, top: f32, width: f32, thickness: f32, color: [f32; 4]) {
+fn push(out: &mut Vec<UIRectInstance>, x: f32, top: f32, width: f32, thickness: f32, color: [f32; 4]) {
     if width <= 0.0 || thickness <= 0.0 {
         return;
     }
-    out.push(UiRectInstance::fill([x, top], [width, thickness], color, [0.0; 4]));
+    out.push(UIRectInstance::fill([x, top], [width, thickness], color, [0.0; 4]));
 }

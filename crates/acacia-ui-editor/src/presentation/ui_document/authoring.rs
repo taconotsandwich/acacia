@@ -19,8 +19,8 @@
 //! build declares so an author can see what that menu is choosing among.
 
 use crate::ui_document::{
-    UiAuthoringControl, UiControlSubject, UiDocumentOutlineRow, UiElementControl, UiElementTemplateRegistry,
-    UiSlotControl,
+    UIAuthoringControl, UIControlSubject, UIDocumentOutlineRow, UIElementControl, UIElementTemplateRegistry,
+    UISlotControl,
 };
 use acacia_editor::state::AssetEntry;
 
@@ -33,7 +33,7 @@ use acacia_editor::presentation::inspector::blank_inspector_row;
 /// manifest, so the compiler describes nothing and there is nothing to offer.
 pub(super) fn ui_document_authoring_rows(
     asset: &AssetEntry,
-    selected: &UiDocumentOutlineRow,
+    selected: &UIDocumentOutlineRow,
     source_file: &std::path::Path,
     markup: &str,
 ) -> Vec<InspectorRow> {
@@ -48,7 +48,7 @@ pub(super) fn ui_document_authoring_rows(
         let controls = crate::ui_document::ui_element_controls(&description, element);
         let (parameters, bindings): (Vec<_>, Vec<_>) = controls
             .into_iter()
-            .partition(|control| control.subject == UiControlSubject::Parameter);
+            .partition(|control| control.subject == UIControlSubject::Parameter);
         let slots = crate::ui_document::ui_element_slots(&description, element);
         if !parameters.is_empty() || !slots.is_empty() {
             rows.push(ui_authoring_section_row(
@@ -80,7 +80,7 @@ pub(super) fn ui_document_authoring_rows(
         &manifest,
         // The registry an insertion actually uses, so a tag the inspector says
         // carries chrome is a tag that inserts with it.
-        &UiElementTemplateRegistry::with_builtins(),
+        &UIElementTemplateRegistry::with_builtins(),
     );
     if offered.is_empty() {
         return rows;
@@ -122,7 +122,7 @@ pub(super) fn ui_document_authoring_rows(
 }
 
 /// Whether the registry carries authoring chrome for `tag`.
-fn templated(offered: &[crate::ui_document::UiPackageElementControl], tag: &str) -> bool {
+fn templated(offered: &[crate::ui_document::UIPackageElementControl], tag: &str) -> bool {
     offered.iter().any(|element| element.tag == tag && element.templated)
 }
 
@@ -133,8 +133,8 @@ fn templated(offered: &[crate::ui_document::UiPackageElementControl], tag: &str)
 /// without the value field ever showing something the element does not carry.
 fn ui_component_parameter_row(
     asset: &AssetEntry,
-    selected: &UiDocumentOutlineRow,
-    control: &UiElementControl,
+    selected: &UIDocumentOutlineRow,
+    control: &UIElementControl,
 ) -> InspectorRow {
     let name = match (control.required, control.default.as_deref()) {
         (true, _) => format!("{} (required)", control.label),
@@ -161,8 +161,8 @@ fn ui_component_parameter_row(
 /// edited.
 fn ui_element_binding_row(
     asset: &AssetEntry,
-    selected: &UiDocumentOutlineRow,
-    control: &UiElementControl,
+    selected: &UIDocumentOutlineRow,
+    control: &UIElementControl,
 ) -> InspectorRow {
     let name = format!("{} ({})", control.label, binding_kind(&control.control));
     let mut row = blank_inspector_row("ui-element-field");
@@ -177,18 +177,18 @@ fn ui_element_binding_row(
 }
 
 /// What a control says the value behind a name has to be.
-fn binding_kind(control: &UiAuthoringControl) -> &'static str {
+fn binding_kind(control: &UIAuthoringControl) -> &'static str {
     match control {
-        UiAuthoringControl::Text => "text",
-        UiAuthoringControl::Keyword(_) => "keyword",
-        UiAuthoringControl::Length => "length",
-        UiAuthoringControl::Integer => "integer",
-        UiAuthoringControl::Number { .. } => "number",
-        UiAuthoringControl::Color => "color",
-        UiAuthoringControl::Boolean => "boolean",
-        UiAuthoringControl::Asset => "asset",
-        UiAuthoringControl::CollectionKey => "collection key",
-        UiAuthoringControl::CollectionKeys => "collection keys",
+        UIAuthoringControl::Text => "text",
+        UIAuthoringControl::Keyword(_) => "keyword",
+        UIAuthoringControl::Length => "length",
+        UIAuthoringControl::Integer => "integer",
+        UIAuthoringControl::Number { .. } => "number",
+        UIAuthoringControl::Color => "color",
+        UIAuthoringControl::Boolean => "boolean",
+        UIAuthoringControl::Asset => "asset",
+        UIAuthoringControl::CollectionKey => "collection key",
+        UIAuthoringControl::CollectionKeys => "collection keys",
     }
 }
 
@@ -196,7 +196,7 @@ fn binding_kind(control: &UiAuthoringControl) -> &'static str {
 ///
 /// A slot is a place in a definition rather than a value on this element, so
 /// it is read here and filled by writing content, not by editing a field.
-fn ui_component_slot_row(asset: &AssetEntry, selected: &UiDocumentOutlineRow, slot: &UiSlotControl) -> InspectorRow {
+fn ui_component_slot_row(asset: &AssetEntry, selected: &UIDocumentOutlineRow, slot: &UISlotControl) -> InspectorRow {
     let name = match slot.name.as_deref() {
         Some(name) => format!("Slot {name}"),
         None => "Content".to_owned(),
@@ -220,7 +220,7 @@ fn ui_authoring_section_row(title: &str, summary: &str) -> InspectorRow {
     row
 }
 
-fn ui_authoring_note_row(asset: &AssetEntry, selected: &UiDocumentOutlineRow, name: &str, value: &str) -> InspectorRow {
+fn ui_authoring_note_row(asset: &AssetEntry, selected: &UIDocumentOutlineRow, name: &str, value: &str) -> InspectorRow {
     let mut row = blank_inspector_row("none");
     row.group = String::from("UI Authoring");
     row.name = String::from(name);

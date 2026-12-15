@@ -13,14 +13,14 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
     let dialog = node_index(&world, entity, "#dialog");
     let anchor = node_index(&world, entity, "#anchor");
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(entity)
         .expect("the canvas is mounted")
         .open_popup(
             dialog,
-            UiPopupAnchor::Element(anchor),
+            UIPopupAnchor::Element(anchor),
             BELOW,
-            acacia_ui_mount::popup::UiPopupBehavior::modal(),
+            acacia_ui_mount::popup::UIPopupBehavior::modal(),
         );
     settle_documents(&mut world);
     ui_popup_placement_system(&mut world);
@@ -62,14 +62,14 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
     let item = node_index(&world, entity, "#item");
     let anchor = node_index(&world, entity, "#anchor");
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(entity)
         .expect("the canvas is mounted")
         .open_popup(
             menu,
-            UiPopupAnchor::Element(anchor),
+            UIPopupAnchor::Element(anchor),
             BELOW,
-            acacia_ui_mount::popup::UiPopupBehavior::menu(),
+            acacia_ui_mount::popup::UIPopupBehavior::menu(),
         );
     settle_documents(&mut world);
     ui_popup_placement_system(&mut world);

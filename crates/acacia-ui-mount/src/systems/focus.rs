@@ -19,15 +19,15 @@
 //! put somewhere, so the two are never the same field.
 
 use acacia_ui_api::{
-    UiActionModifiers, UiActionPayloadData, UiEventId, UiEventKey, UiEventPhase, UiOptionElementId, UiPropertyId,
-    UiValue, UiValueData,
+    UIActionModifiers, UIActionPayloadData, UIEventId, UIEventKey, UIEventPhase, UIOptionElementId, UIPropertyId,
+    UIValue, UIValueData,
 };
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{Display, Visibility};
 
-use crate::action_events::{UiActionSink, UiActionSource};
+use crate::action_events::{UIActionSink, UIActionSource};
 use crate::mounted::interaction::FieldCommit;
-use crate::mounted::{MountedDom, MountedUiInstance};
+use crate::mounted::{MountedDom, MountedUIInstance};
 
 use super::controls::{self, ControlKind, control_kind, field_edit, is_within_disabled_control};
 use super::push_ui_event;
@@ -53,7 +53,7 @@ const FOCUS_SCOPE: &str = "acacia-focus-scope";
 /// a focus ring follows the second, and an element focused by a press is
 /// focused without being navigated to.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum UiFocusModality {
+pub enum UIFocusModality {
     /// A pointer press seated it.
     Pointer,
     /// A key moved it.
@@ -65,7 +65,7 @@ pub enum UiFocusModality {
 
 /// What a focus scope does with the focus inside it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum UiFocusScopeKind {
+pub enum UIFocusScopeKind {
     /// Focus may leave it for anything outside.
     #[default]
     Normal,
@@ -76,7 +76,7 @@ pub enum UiFocusScopeKind {
 /// A modal scope focus has been moved into, and where to give focus back when
 /// that scope goes away.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct UiFocusScopeFrame {
+pub struct UIFocusScopeFrame {
     /// The scope's element.
     pub scope: u32,
     /// The element focus was on when the scope took it, if any.
@@ -129,10 +129,10 @@ pub(crate) fn tab_index(view: MountedDom<'_>, node: u32) -> Option<i32> {
 
 /// What kind of scope `node` is written as, when it is written as one. A value
 /// the closed set does not name is not a scope at all.
-pub(crate) fn scope_kind(view: MountedDom<'_>, node: u32) -> Option<UiFocusScopeKind> {
+pub(crate) fn scope_kind(view: MountedDom<'_>, node: u32) -> Option<UIFocusScopeKind> {
     match view.value(node, FOCUS_SCOPE)?.trim() {
-        "" | "normal" => Some(UiFocusScopeKind::Normal),
-        "modal" => Some(UiFocusScopeKind::Modal),
+        "" | "normal" => Some(UIFocusScopeKind::Normal),
+        "modal" => Some(UIFocusScopeKind::Modal),
         _ => None,
     }
 }
@@ -184,7 +184,7 @@ pub fn active_trap(view: MountedDom<'_>) -> Option<u32> {
     let mut trapped: Option<(usize, u32)> = None;
     for live in view.live_nodes() {
         let node = live.index();
-        if scope_kind(view, node) != Some(UiFocusScopeKind::Modal) || !shown(view, node) {
+        if scope_kind(view, node) != Some(UIFocusScopeKind::Modal) || !shown(view, node) {
             continue;
         }
         let ranked = (depth(view, node), node);
@@ -268,9 +268,9 @@ impl FocusHandoff {
 /// nothing stays selected in the field focus leaves, and the field it lands
 /// on starts with nothing selected.
 pub fn seat_focus(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     target: Option<u32>,
-    modality: UiFocusModality,
+    modality: UIFocusModality,
 ) -> Option<Option<u32>> {
     hand_focus(state, target, modality, FocusHandoff::default())
 }
@@ -287,9 +287,9 @@ pub fn seat_focus(
 /// here at all is the caller's question: `may_take` answers it for an
 /// interaction, while a scope settling its own focus is never refused.
 pub(crate) fn hand_focus(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     target: Option<u32>,
-    modality: UiFocusModality,
+    modality: UIFocusModality,
     handoff: FocusHandoff,
 ) -> Option<Option<u32>> {
     let logical = target.and_then(|node| state.collection_focus_at(node));
@@ -337,7 +337,7 @@ pub(crate) fn hand_focus(
     // not, because the press said where -- except on a control that is about
     // to receive typed characters, which has to show where they will go.
     state.focus_visible = target.is_some_and(|node| {
-        modality != UiFocusModality::Pointer || control_kind(state.view(), node) == Some(ControlKind::TextInput)
+        modality != UIFocusModality::Pointer || control_kind(state.view(), node) == Some(ControlKind::TextInput)
     });
     Some(previous)
 }
@@ -346,11 +346,11 @@ pub(crate) fn hand_focus(
 /// the `blur` and `focusout` the caller publishes next (HTML: a dirty text
 /// control fires `change` before it loses focus).
 pub fn flush_field_commit(
-    state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: acacia_window::WindowId,
-    modifiers: UiActionModifiers,
+    modifiers: UIActionModifiers,
 ) {
     if let Some(commit) = state.pending_field_commit.take() {
         push_field_commit(state, stream, canvas, window, modifiers, commit);
@@ -359,11 +359,11 @@ pub fn flush_field_commit(
 
 /// Publish a text field's commit: `change` of its text, then of its number.
 pub fn push_field_commit(
-    state: &MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: acacia_window::WindowId,
-    modifiers: UiActionModifiers,
+    modifiers: UIActionModifiers,
     commit: FieldCommit,
 ) {
     let Some(sink) = stream else {
@@ -379,9 +379,9 @@ pub fn push_field_commit(
             canvas,
             commit.source,
             window,
-            UiEventKey::change(UiPropertyId::VALUE),
+            UIEventKey::change(UIPropertyId::VALUE),
             modifiers,
-            UiActionPayloadData::Value(UiValue::new(UiValueData::Number(f64::from(number)))),
+            UIActionPayloadData::Value(UIValue::new(UIValueData::Number(f64::from(number)))),
         );
     }
 }
@@ -389,20 +389,20 @@ pub fn push_field_commit(
 /// Publish the blur/focus pair one focus move produces. Each side names the
 /// other, so a consumer sees where focus went without correlating two frames.
 pub fn push_focus_change(
-    state: &MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: acacia_window::WindowId,
-    modifiers: UiActionModifiers,
-    previous: Option<UiActionSource>,
-    next: Option<UiActionSource>,
+    modifiers: UIActionModifiers,
+    previous: Option<UIActionSource>,
+    next: Option<UIActionSource>,
 ) {
     // Each side names the other by the handle the instance already minted for
     // it, so the pair is consistent without asking anything else who that node
     // is.
-    let related = |source: Option<&UiActionSource>| match source {
-        Some(source) => UiOptionElementId::some(source.element),
-        None => UiOptionElementId::none(),
+    let related = |source: Option<&UIActionSource>| match source {
+        Some(source) => UIOptionElementId::some(source.element),
+        None => UIOptionElementId::none(),
     };
     let previous_element = related(previous.as_ref());
     let next_element = related(next.as_ref());
@@ -413,9 +413,9 @@ pub fn push_focus_change(
             canvas,
             previous.clone(),
             window,
-            UiEventId::Focus.at(UiEventPhase::End),
+            UIEventId::Focus.at(UIEventPhase::End),
             modifiers,
-            UiActionPayloadData::Focus(next_element),
+            UIActionPayloadData::Focus(next_element),
         );
         push_ui_event(
             state,
@@ -423,9 +423,9 @@ pub fn push_focus_change(
             canvas,
             previous,
             window,
-            UiEventId::FocusOut.at(UiEventPhase::End),
+            UIEventId::FocusOut.at(UIEventPhase::End),
             modifiers,
-            UiActionPayloadData::Focus(next_element),
+            UIActionPayloadData::Focus(next_element),
         );
     }
     if let Some(next) = next {
@@ -435,9 +435,9 @@ pub fn push_focus_change(
             canvas,
             next.clone(),
             window,
-            UiEventId::Focus.at(UiEventPhase::Start),
+            UIEventId::Focus.at(UIEventPhase::Start),
             modifiers,
-            UiActionPayloadData::Focus(previous_element),
+            UIActionPayloadData::Focus(previous_element),
         );
         push_ui_event(
             state,
@@ -445,9 +445,9 @@ pub fn push_focus_change(
             canvas,
             next,
             window,
-            UiEventId::FocusIn.at(UiEventPhase::End),
+            UIEventId::FocusIn.at(UIEventPhase::End),
             modifiers,
-            UiActionPayloadData::Focus(previous_element),
+            UIActionPayloadData::Focus(previous_element),
         );
     }
 }

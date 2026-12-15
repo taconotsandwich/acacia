@@ -5,11 +5,11 @@ use acacia_ui_ffi::{
     acacia_ui_presentation_canvas_alive, acacia_ui_presentation_execute, acacia_ui_presentation_result_release,
 };
 
-fn call(writer: UiMessageWriter, commands: &[UiPresentationCommand]) -> Vec<u8> {
+fn call(writer: UIMessageWriter, commands: &[UIPresentationCommand]) -> Vec<u8> {
     let mut writer = writer;
     let list = writer.push_list(commands).unwrap();
     let input = writer
-        .finish(&UiPresentationCommands {
+        .finish(&UIPresentationCommands {
             producing_frame: 0,
             commands: list,
         })
@@ -43,10 +43,10 @@ fn execute(input: &[u8]) -> (StatusCode, *mut u8, i32) {
     (status, message, len)
 }
 
-fn results(bytes: &[u8]) -> Vec<UiCommandResult> {
-    let message = UiMessage::parse(bytes).unwrap();
-    assert_eq!(message.header().root_kind, UiMessageRootKind::DirectResult);
-    message.list(message.root::<UiDirectResult>().unwrap().results).unwrap()
+fn results(bytes: &[u8]) -> Vec<UICommandResult> {
+    let message = UIMessage::parse(bytes).unwrap();
+    assert_eq!(message.header().root_kind, UIMessageRootKind::DirectResult);
+    message.list(message.root::<UIDirectResult>().unwrap().results).unwrap()
 }
 
 #[test]
@@ -56,65 +56,65 @@ fn direct_commands_resolve_handles_and_own_result_text() {
         let (canvas, _, _) = scope.with_mut(mount_test_document);
         let instance = scope.with_mut(|world| {
             world
-                .resource::<acacia_ui_mount::UiDocumentStore>()
+                .resource::<acacia_ui_mount::UIDocumentStore>()
                 .get(canvas)
                 .unwrap()
                 .document_instance()
         });
-        let mut writer = UiMessageWriter::new(UiMessageRootKind::PresentationCommands);
+        let mut writer = UIMessageWriter::new(UIMessageRootKind::PresentationCommands);
         let authored_id = writer.push_str("label").unwrap();
         let lookup = call(
             writer,
-            &[UiPresentationCommand::new(UiPresentationCommandData::TryFindElement(
-                UiCommandFindElement {
-                    command: UiCommandId::new(1),
+            &[UIPresentationCommand::new(UIPresentationCommandData::TryFindElement(
+                UICommandFindElement {
+                    command: UICommandId::new(1),
                     document_instance: instance,
                     authored_id,
                 },
             ))],
         );
-        let UiCommandResultValueData::Element(element) = results(&lookup)[0].value.data().unwrap() else {
+        let UICommandResultValueData::Element(element) = results(&lookup)[0].value.data().unwrap() else {
             panic!("handle");
         };
-        let mut writer = UiMessageWriter::new(UiMessageRootKind::PresentationCommands);
+        let mut writer = UIMessageWriter::new(UIMessageRootKind::PresentationCommands);
         let text = writer.push_str("Hero").unwrap();
         let response = call(
             writer,
             &[
-                UiPresentationCommand::new(UiPresentationCommandData::WriteControlProperty(UiCommandTargetValue {
-                    command: UiCommandId::new(1),
+                UIPresentationCommand::new(UIPresentationCommandData::WriteControlProperty(UICommandTargetValue {
+                    command: UICommandId::new(1),
                     element,
-                    property: UiPropertyId::TEXT,
-                    value: UiPropertyValue::new(UiPropertyValueData::String(text)),
+                    property: UIPropertyId::TEXT,
+                    value: UIPropertyValue::new(UIPropertyValueData::String(text)),
                 })),
-                UiPresentationCommand::new(UiPresentationCommandData::ReadControlProperty(
-                    UiCommandTargetProperty {
-                        command: UiCommandId::new(2),
+                UIPresentationCommand::new(UIPresentationCommandData::ReadControlProperty(
+                    UICommandTargetProperty {
+                        command: UICommandId::new(2),
                         element,
-                        property: UiPropertyId::TEXT,
+                        property: UIPropertyId::TEXT,
                     },
                 )),
             ],
         );
         let answer = results(&response);
         assert!(answer.iter().all(|a| a.error.get().is_none()));
-        let UiCommandResultValueData::Property(value) = answer[1].value.data().unwrap() else {
+        let UICommandResultValueData::Property(value) = answer[1].value.data().unwrap() else {
             panic!("value");
         };
-        let UiPropertyValueData::String(text) = value.data().unwrap() else {
+        let UIPropertyValueData::String(text) = value.data().unwrap() else {
             panic!("text");
         };
-        assert_eq!(UiMessage::parse(&response).unwrap().string(text).unwrap(), "Hero");
+        assert_eq!(UIMessage::parse(&response).unwrap().string(text).unwrap(), "Hero");
         scope.with_mut(|world| {
-            world.resource_mut::<acacia_ui_mount::UiDocumentStore>().remove(canvas);
+            world.resource_mut::<acacia_ui_mount::UIDocumentStore>().remove(canvas);
         });
         let stale = call(
-            UiMessageWriter::new(UiMessageRootKind::PresentationCommands),
-            &[UiPresentationCommand::new(
-                UiPresentationCommandData::ReadControlProperty(UiCommandTargetProperty {
-                    command: UiCommandId::new(1),
+            UIMessageWriter::new(UIMessageRootKind::PresentationCommands),
+            &[UIPresentationCommand::new(
+                UIPresentationCommandData::ReadControlProperty(UICommandTargetProperty {
+                    command: UICommandId::new(1),
                     element,
-                    property: UiPropertyId::TEXT,
+                    property: UIPropertyId::TEXT,
                 }),
             )],
         );
@@ -130,61 +130,61 @@ fn malformed_nested_reference_refuses_the_entire_batch_before_mutation() {
         let (canvas, _, _) = scope.with_mut(mount_test_document);
         let element = scope.with_mut(|world| {
             world
-                .resource::<acacia_ui_mount::UiDocumentStore>()
+                .resource::<acacia_ui_mount::UIDocumentStore>()
                 .get(canvas)
                 .unwrap()
                 .element_handle("label")
                 .unwrap()
         });
         for followup in [
-            UiPresentationCommandData::WriteControlProperty(UiCommandTargetValue {
-                command: UiCommandId::new(2),
+            UIPresentationCommandData::WriteControlProperty(UICommandTargetValue {
+                command: UICommandId::new(2),
                 element,
-                property: UiPropertyId::TEXT_RANGES,
-                value: UiPropertyValue::new(UiPropertyValueData::RangeList(UiSliceRef::new(8, 1))),
+                property: UIPropertyId::TEXT_RANGES,
+                value: UIPropertyValue::new(UIPropertyValueData::RangeList(UISliceRef::new(8, 1))),
             }),
-            UiPresentationCommandData::TryFocusCollectionItem(UiCommandCollectionFocus {
-                command: UiCommandId::new(2),
+            UIPresentationCommandData::TryFocusCollectionItem(UICommandCollectionFocus {
+                command: UICommandId::new(2),
                 element,
-                key: UiCollectionKey::text(UiStringRef {
+                key: UICollectionKey::text(UIStringRef {
                     offset: u32::MAX,
                     byte_len: 1,
                 }),
-                local_id: UiStringRef::EMPTY,
+                local_id: UIStringRef::EMPTY,
             }),
-            UiPresentationCommandData::TryFocusCollectionItem(UiCommandCollectionFocus {
-                command: UiCommandId::new(2),
+            UIPresentationCommandData::TryFocusCollectionItem(UICommandCollectionFocus {
+                command: UICommandId::new(2),
                 element,
-                key: UiCollectionKey::integer(0),
-                local_id: UiStringRef {
+                key: UICollectionKey::integer(0),
+                local_id: UIStringRef {
                     offset: u32::MAX,
                     byte_len: 1,
                 },
             }),
-            UiPresentationCommandData::TryReplaceSelection(UiCommandTargetText {
-                command: UiCommandId::new(2),
+            UIPresentationCommandData::TryReplaceSelection(UICommandTargetText {
+                command: UICommandId::new(2),
                 element,
-                text: UiStringRef {
+                text: UIStringRef {
                     offset: u32::MAX,
                     byte_len: 1,
                 },
             }),
         ] {
-            let mut writer = UiMessageWriter::new(UiMessageRootKind::PresentationCommands);
+            let mut writer = UIMessageWriter::new(UIMessageRootKind::PresentationCommands);
             let text = writer.push_str("must not apply").unwrap();
             let commands = writer
                 .push_list(&[
-                    UiPresentationCommand::new(UiPresentationCommandData::WriteControlProperty(UiCommandTargetValue {
-                        command: UiCommandId::new(1),
+                    UIPresentationCommand::new(UIPresentationCommandData::WriteControlProperty(UICommandTargetValue {
+                        command: UICommandId::new(1),
                         element,
-                        property: UiPropertyId::TEXT,
-                        value: UiPropertyValue::new(UiPropertyValueData::String(text)),
+                        property: UIPropertyId::TEXT,
+                        value: UIPropertyValue::new(UIPropertyValueData::String(text)),
                     })),
-                    UiPresentationCommand::new(followup),
+                    UIPresentationCommand::new(followup),
                 ])
                 .unwrap();
             let input = writer
-                .finish(&UiPresentationCommands {
+                .finish(&UIPresentationCommands {
                     producing_frame: 0,
                     commands,
                 })
@@ -197,7 +197,7 @@ fn malformed_nested_reference_refuses_the_entire_batch_before_mutation() {
                 assert_eq!(
                     acacia_ui_mount::presentation_text(
                         world
-                            .resource::<acacia_ui_mount::UiDocumentStore>()
+                            .resource::<acacia_ui_mount::UIDocumentStore>()
                             .get(canvas)
                             .unwrap(),
                         element
@@ -268,7 +268,7 @@ fn direct_collection_projection_and_typed_selection_share_document_scoped_bindin
     let mut mounts = Vec::new();
     for _ in 0..2 {
         let mut context = LoadContext::new(acacia_core::AssetId::new());
-        let document = acacia_ui_core::CompiledUiDocumentLoader
+        let document = acacia_ui_core::CompiledUIDocumentLoader
             .load(&compiled_document(markup), &mut context)
             .unwrap();
         let state =
@@ -277,27 +277,27 @@ fn direct_collection_projection_and_typed_selection_share_document_scoped_bindin
         let instance = state.document_instance();
         let canvas = world.spawn();
         world
-            .resource_mut::<acacia_ui_mount::UiDocumentStore>()
+            .resource_mut::<acacia_ui_mount::UIDocumentStore>()
             .insert(canvas, state);
         mounts.push((instance, view));
     }
     enter_world(&mut world, |_| {
         let (document_instance, view) = mounts[1];
-        let mut writer = UiMessageWriter::new(UiMessageRootKind::PresentationCommands);
-        let empty = UiCollectionKey::text(writer.push_str("").unwrap());
-        let keys = [UiCollectionKey::integer(0), empty];
+        let mut writer = UIMessageWriter::new(UIMessageRootKind::PresentationCommands);
+        let empty = UICollectionKey::text(writer.push_str("").unwrap());
+        let keys = [UICollectionKey::integer(0), empty];
         let mut records = Vec::new();
         for (key, text) in keys.into_iter().zip(["zero", "empty"]) {
             let text = writer.push_str(text).unwrap();
             let fields = writer
-                .push_list(&[UiCollectionFieldValue {
-                    field: UiCollectionFieldId::from_name("label"),
-                    value: UiValue::new(UiValueData::Text(text)),
+                .push_list(&[UICollectionFieldValue {
+                    field: UICollectionFieldId::from_name("label"),
+                    value: UIValue::new(UIValueData::Text(text)),
                 }])
                 .unwrap();
-            records.push(UiCollectionRecord {
+            records.push(UICollectionRecord {
                 key,
-                parent: UiOptionCollectionKey::none(),
+                parent: UIOptionCollectionKey::none(),
                 fields,
             });
         }
@@ -307,75 +307,75 @@ fn direct_collection_projection_and_typed_selection_share_document_scoped_bindin
         let response = call(
             writer,
             &[
-                UiPresentationCommand::new(UiPresentationCommandData::ReplaceCollection(
-                    UiCommandCollectionRecords {
-                        command: UiCommandId::new(1),
+                UIPresentationCommand::new(UIPresentationCommandData::ReplaceCollection(
+                    UICommandCollectionRecords {
+                        command: UICommandId::new(1),
                         document_instance,
-                        collection: UiCollectionId::from_name("choices"),
+                        collection: UICollectionId::from_name("choices"),
                         records,
                     },
                 )),
-                UiPresentationCommand::new(UiPresentationCommandData::TrySetBinding(UiCommandBindingValue {
-                    command: UiCommandId::new(2),
+                UIPresentationCommand::new(UIPresentationCommandData::TrySetBinding(UICommandBindingValue {
+                    command: UICommandId::new(2),
                     document_instance,
-                    binding: UiBindingId::from_name("chosen"),
-                    value: UiValue::new(UiValueData::CollectionKeys(selected)),
+                    binding: UIBindingId::from_name("chosen"),
+                    value: UIValue::new(UIValueData::CollectionKeys(selected)),
                 })),
-                UiPresentationCommand::new(UiPresentationCommandData::ReadControlProperty(
-                    UiCommandTargetProperty {
-                        command: UiCommandId::new(3),
+                UIPresentationCommand::new(UIPresentationCommandData::ReadControlProperty(
+                    UICommandTargetProperty {
+                        command: UICommandId::new(3),
                         element: view,
-                        property: UiPropertyId::SELECTED_KEYS,
+                        property: UIPropertyId::SELECTED_KEYS,
                     },
                 )),
-                UiPresentationCommand::new(UiPresentationCommandData::TryFindCollectionItem(UiCommandFindItem {
-                    command: UiCommandId::new(4),
+                UIPresentationCommand::new(UIPresentationCommandData::TryFindCollectionItem(UICommandFindItem {
+                    command: UICommandId::new(4),
                     view,
                     key: empty,
                     authored_id,
                 })),
-                UiPresentationCommand::new(UiPresentationCommandData::TryGetBinding(UiCommandBinding {
-                    command: UiCommandId::new(5),
+                UIPresentationCommand::new(UIPresentationCommandData::TryGetBinding(UICommandBinding {
+                    command: UICommandId::new(5),
                     document_instance: mounts[0].0,
-                    binding: UiBindingId::from_name("chosen"),
+                    binding: UIBindingId::from_name("chosen"),
                 })),
             ],
         );
         let answers = results(&response);
         assert!(answers.iter().all(|answer| answer.error.get().is_none()), "{answers:?}");
-        let message = UiMessage::parse(&response).unwrap();
-        let UiCommandResultValueData::Property(value) = answers[2].value.data().unwrap() else {
+        let message = UIMessage::parse(&response).unwrap();
+        let UICommandResultValueData::Property(value) = answers[2].value.data().unwrap() else {
             panic!("selection value")
         };
-        let UiPropertyValueData::CollectionKeyList(selected) = value.data().unwrap() else {
+        let UIPropertyValueData::CollectionKeyList(selected) = value.data().unwrap() else {
             panic!("key list")
         };
         let selected = message.list(selected).unwrap();
         assert_eq!(selected, keys);
-        let UiCommandResultValueData::Element(option) = answers[3].value.data().unwrap() else {
+        let UICommandResultValueData::Element(option) = answers[3].value.data().unwrap() else {
             panic!("projected handle")
         };
         let text = call(
-            UiMessageWriter::new(UiMessageRootKind::PresentationCommands),
-            &[UiPresentationCommand::new(
-                UiPresentationCommandData::ReadControlProperty(UiCommandTargetProperty {
-                    command: UiCommandId::new(1),
+            UIMessageWriter::new(UIMessageRootKind::PresentationCommands),
+            &[UIPresentationCommand::new(
+                UIPresentationCommandData::ReadControlProperty(UICommandTargetProperty {
+                    command: UICommandId::new(1),
                     element: option,
-                    property: UiPropertyId::TEXT,
+                    property: UIPropertyId::TEXT,
                 }),
             )],
         );
-        let UiCommandResultValueData::Property(value) = results(&text)[0].value.data().unwrap() else {
+        let UICommandResultValueData::Property(value) = results(&text)[0].value.data().unwrap() else {
             panic!("option text");
         };
-        let UiPropertyValueData::String(text_ref) = value.data().unwrap() else {
+        let UIPropertyValueData::String(text_ref) = value.data().unwrap() else {
             panic!("text")
         };
-        assert_eq!(UiMessage::parse(&text).unwrap().string(text_ref).unwrap(), "empty");
-        let UiCommandResultValueData::Binding(binding) = answers[4].value.data().unwrap() else {
+        assert_eq!(UIMessage::parse(&text).unwrap().string(text_ref).unwrap(), "empty");
+        let UICommandResultValueData::Binding(binding) = answers[4].value.data().unwrap() else {
             panic!("binding")
         };
-        assert_eq!(binding.value.data().unwrap(), UiValueData::None);
+        assert_eq!(binding.value.data().unwrap(), UIValueData::None);
     })
     .expect("no world is bound");
 }
@@ -392,50 +392,50 @@ fn a_thread_without_a_world_presents_through_its_bound_proxy() {
     })
     .expect("no world is bound");
     let label = world
-        .resource::<acacia_ui_mount::UiDocumentStore>()
+        .resource::<acacia_ui_mount::UIDocumentStore>()
         .get(canvas)
         .unwrap()
         .element_handle("label")
         .unwrap();
     let unpresented = world.spawn();
-    let mut forwarder = acacia_ui_script::UiPresentationForwarder::default();
+    let mut forwarder = acacia_ui_script::UIPresentationForwarder::default();
     forwarder.present(canvas);
     let forward = forwarder.forward(&world).unwrap();
     let reaches =
         |entity: acacia_core::Entity| bool::from(acacia_ui_presentation_canvas_alive(FfiEntity::from(entity)));
     assert!(!reaches(canvas), "without a world or a proxy nothing is reached");
 
-    let proxy = acacia_ui_script::UiPresentationProxy::default();
+    let proxy = acacia_ui_script::UIPresentationProxy::default();
     let binding = proxy.bind();
     proxy.receive(forward);
     assert!(reaches(canvas));
     assert!(!reaches(unpresented));
-    let mut writer = UiMessageWriter::new(UiMessageRootKind::PresentationCommands);
+    let mut writer = UIMessageWriter::new(UIMessageRootKind::PresentationCommands);
     let text = writer.push_str("proxied").unwrap();
     let written = call(
         writer,
-        &[UiPresentationCommand::new(
-            UiPresentationCommandData::WriteControlProperty(UiCommandTargetValue {
-                command: UiCommandId::new(1),
+        &[UIPresentationCommand::new(
+            UIPresentationCommandData::WriteControlProperty(UICommandTargetValue {
+                command: UICommandId::new(1),
                 element: label,
-                property: UiPropertyId::TEXT,
-                value: UiPropertyValue::new(UiPropertyValueData::String(text)),
+                property: UIPropertyId::TEXT,
+                value: UIPropertyValue::new(UIPropertyValueData::String(text)),
             }),
         )],
     );
     assert!(results(&written).iter().all(|result| result.error.get().is_none()));
-    let mut writer = UiMessageWriter::new(UiMessageRootKind::PresentationCommands);
+    let mut writer = UIMessageWriter::new(UIMessageRootKind::PresentationCommands);
     let commands = writer
-        .push_list(&[UiPresentationCommand::new(
-            UiPresentationCommandData::ReadControlProperty(UiCommandTargetProperty {
-                command: UiCommandId::new(2),
+        .push_list(&[UIPresentationCommand::new(
+            UIPresentationCommandData::ReadControlProperty(UICommandTargetProperty {
+                command: UICommandId::new(2),
                 element: label,
-                property: UiPropertyId::TEXT,
+                property: UIPropertyId::TEXT,
             }),
         )])
         .unwrap();
     let read = writer
-        .finish(&UiPresentationCommands {
+        .finish(&UIPresentationCommands {
             producing_frame: 0,
             commands,
         })
@@ -444,7 +444,7 @@ fn a_thread_without_a_world_presents_through_its_bound_proxy() {
     drop(binding);
 
     acacia_ui_script::apply_presentation_messages(&world, &proxy.take_recorded());
-    let store = world.resource::<acacia_ui_mount::UiDocumentStore>();
+    let store = world.resource::<acacia_ui_mount::UIDocumentStore>();
     assert_eq!(
         acacia_ui_mount::presentation_text(store.get(canvas).unwrap(), label).unwrap(),
         "proxied"

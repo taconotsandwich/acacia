@@ -1,4 +1,4 @@
-use acacia_ui_mount::UiActionQueueExt;
+use acacia_ui_mount::UIActionQueueExt;
 // A mounted canvas takes input through its host: inside its element's content
 // box, where the host itself would have reached the element, and never where
 // the host draws something over it. What it takes, the host does not see.
@@ -54,11 +54,11 @@ pub(super) fn settle(world: &mut World) {
 pub(super) fn mount_controls(
     world: &mut World,
     host: acacia_core::Entity,
-    element: UiElementId,
+    element: UIElementId,
 ) -> acacia_core::Entity {
     let child = world.spawn();
     world.add_component(child, overlay(loaded(CONTROLS_DOC), OTHER_WINDOW));
-    world.add_component(child, UiCanvasMount { host, element });
+    world.add_component(child, UICanvasMount { host, element });
     settle(world);
     child
 }
@@ -73,7 +73,7 @@ pub(super) fn pointer(world: &mut World, position: [f32; 2], buttons: &[&str]) {
 }
 
 /// The canvas and node of every action of `kind` this frame published.
-pub(super) fn sent(world: &World, kind: (UiEventId, UiEventPhase)) -> Vec<(acacia_core::Entity, u32)> {
+pub(super) fn sent(world: &World, kind: (UIEventId, UIEventPhase)) -> Vec<(acacia_core::Entity, u32)> {
     world
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()
@@ -86,7 +86,7 @@ pub(super) fn sent(world: &World, kind: (UiEventId, UiEventPhase)) -> Vec<(acaci
 /// Press at `position`, report where the press went, and let go.
 pub(super) fn press(world: &mut World, position: [f32; 2]) -> Vec<(acacia_core::Entity, u32)> {
     pointer(world, position, &["LeftButton"]);
-    let pressed = sent(world, (UiEventId::Press, UiEventPhase::Start));
+    let pressed = sent(world, (UIEventId::Press, UIEventPhase::Start));
     pointer(world, position, &[]);
     pressed
 }
@@ -154,14 +154,14 @@ fn a_popup_the_host_opens_over_a_mounted_canvas_takes_the_press_first() {
     assert_eq!(press(&mut world, on_menu), vec![(child, target)]);
 
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(host)
         .expect("the host is mounted")
         .open_popup(
             menu,
-            UiPopupAnchor::Element(cover),
+            UIPopupAnchor::Element(cover),
             BELOW,
-            acacia_ui_mount::UiPopupBehavior::default(),
+            acacia_ui_mount::UIPopupBehavior::default(),
         );
     settle(&mut world);
     assert_eq!(
@@ -183,7 +183,7 @@ fn a_pointer_a_mounted_canvas_took_stays_its_own_outside_the_mount() {
     pointer(&mut world, PAST_PANEL, &["LeftButton"]);
     pointer(&mut world, PAST_PANEL, &[]);
     assert_eq!(
-        sent(&world, (UiEventId::Press, UiEventPhase::End)),
+        sent(&world, (UIEventId::Press, UIEventPhase::End)),
         vec![(child, target)],
         "the element that took the press hears it lift wherever it went"
     );

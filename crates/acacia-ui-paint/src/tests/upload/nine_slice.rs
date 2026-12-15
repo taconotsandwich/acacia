@@ -31,7 +31,7 @@ fn ordinary_image_resolution_carries_full_uv_and_natural_size() {
 
     assert_eq!(
         ordinary_image_resolution(&image),
-        ResolvedUiImage {
+        ResolvedUIImage {
             uv_min: [0.0, 0.0],
             uv_max: [1.0, 1.0],
             size_px: [96.0, 48.0],
@@ -41,7 +41,7 @@ fn ordinary_image_resolution_carries_full_uv_and_natural_size() {
 
 #[test]
 fn nine_slice_instance_uvs_maps_full_texture() {
-    let resolved = ResolvedUiImage {
+    let resolved = ResolvedUIImage {
         uv_min: [0.0, 0.0],
         uv_max: [1.0, 1.0],
         size_px: [100.0, 100.0],
@@ -64,7 +64,7 @@ fn nine_slice_instance_uvs_maps_full_texture() {
 #[test]
 fn nine_slice_instance_uvs_maps_into_atlas_subrect() {
     // A 64x64 sprite packed into a quarter of the atlas; 16px slices -> 0.25.
-    let resolved = ResolvedUiImage {
+    let resolved = ResolvedUIImage {
         uv_min: [0.25, 0.5],
         uv_max: [0.5, 0.75],
         size_px: [64.0, 64.0],
@@ -87,7 +87,7 @@ fn nine_slice_instance_uvs_maps_into_atlas_subrect() {
 fn nine_slice_instance_uvs_percent_is_size_independent() {
     // Percentage slices do not need the source pixel size: `size_px` is unknown
     // (zero) here yet the fractions still resolve to 25%.
-    let resolved = ResolvedUiImage {
+    let resolved = ResolvedUIImage {
         uv_min: [0.0, 0.0],
         uv_max: [1.0, 1.0],
         size_px: [0.0, 0.0],
@@ -103,7 +103,7 @@ fn nine_slice_instance_uvs_percent_is_size_independent() {
 fn nine_slice_instance_uvs_shrinks_overlapping_source_insets() {
     // 60px slices on a 100px-wide source -> 0.6 each; opposite pair sums to 1.2
     // and is scaled to 0.5 each, collapsing the middle source column.
-    let resolved = ResolvedUiImage {
+    let resolved = ResolvedUIImage {
         uv_min: [0.0, 0.0],
         uv_max: [1.0, 1.0],
         size_px: [100.0, 100.0],

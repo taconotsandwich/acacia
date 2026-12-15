@@ -7,24 +7,24 @@
 //! again once layout has placed what the frame opened.
 
 use acacia_ecs::World;
-use acacia_ui_api::UiActionModifiers;
+use acacia_ui_api::UIActionModifiers;
 use acacia_ui_layout::DirtyFlags;
 use acacia_window::WindowId;
 
-use crate::action_events::{UiActionSink, UiActionSource};
-use crate::mounted::{MountedUiInstance, UiDocumentStore};
+use crate::action_events::{UIActionSink, UIActionSource};
+use crate::mounted::{MountedUIInstance, UIDocumentStore};
 use crate::systems::action_modifiers;
 use crate::systems::controls::{field_edit, is_within_disabled_control};
 use crate::systems::inert::is_inert;
 use crate::systems::mount::routing_order;
 
 use super::{
-    FocusHandoff, UiFocusModality, UiFocusScopeFrame, active_trap, contains, default_focus, flush_field_commit,
+    FocusHandoff, UIFocusModality, UIFocusScopeFrame, active_trap, contains, default_focus, flush_field_commit,
     hand_focus, is_focusable, may_take, push_focus_change, seat_focus,
 };
 
 pub(crate) fn settle_focus_after_layout(world: &mut World) {
-    crate::screen_flow::UiScreenStack::seat_pending_initial_focus(world);
+    crate::screen_flow::UIScreenStack::seat_pending_initial_focus(world);
     settle(world);
     let order = routing_order(world);
     settle_owners(world, &order, &[]);
@@ -32,8 +32,8 @@ pub(crate) fn settle_focus_after_layout(world: &mut World) {
 
 /// Whether `canvas` is covered either by a host modal focus trap or by a modal screen on `screens`.
 pub fn covered_with_screens(
-    store: &UiDocumentStore,
-    screens: Option<&crate::screen_flow::UiScreenStack>,
+    store: &UIDocumentStore,
+    screens: Option<&crate::screen_flow::UIScreenStack>,
     canvas: acacia_core::Entity,
 ) -> bool {
     if covered(store, canvas) {
@@ -58,8 +58,8 @@ pub fn covered_with_screens(
 pub fn settle(world: &mut World) {
     let resources = world.resources();
     let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
-    let mut stream = stream_queue.as_deref_mut().map(crate::action_events::UiActionSink::new);
-    let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
+    let mut stream = stream_queue.as_deref_mut().map(crate::action_events::UIActionSink::new);
+    let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
         return;
     };
     let frames = resources.borrow::<acacia_window::WindowInputFrames>();
@@ -67,7 +67,7 @@ pub fn settle(world: &mut World) {
         frames
             .as_deref()
             .and_then(|frames| frames.get(window))
-            .map_or(UiActionModifiers::EMPTY, |input| action_modifiers(input.modifiers()))
+            .map_or(UIActionModifiers::EMPTY, |input| action_modifiers(input.modifiers()))
     };
     for (&entity, state) in store.iter_mut() {
         let modifiers = modifiers(state.target_window);
@@ -85,10 +85,10 @@ pub fn settle(world: &mut World) {
 /// focus belongs back where that trap took it from now rather than next frame.
 /// Both callers want the same act, so both call the same one.
 pub(crate) fn settle_state(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
-    modifiers: UiActionModifiers,
+    modifiers: UIActionModifiers,
 ) {
     let window = state.target_window;
     let Some(previous) = settle_traps(state) else {
@@ -102,8 +102,8 @@ pub(crate) fn settle_state(
         canvas,
         window,
         modifiers,
-        previous.map(|node| UiActionSource::new(state, node)),
-        next.map(|node| UiActionSource::new(state, node)),
+        previous.map(|node| UIActionSource::new(state, node)),
+        next.map(|node| UIActionSource::new(state, node)),
     );
 }
 
@@ -114,11 +114,11 @@ pub(crate) fn settle_state(
 /// nothing inside one keeps focus either. It is a blur with nowhere to go
 /// rather than a focus move, so it is published as one.
 pub fn drop_unfocusable(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: WindowId,
-    modifiers: UiActionModifiers,
+    modifiers: UIActionModifiers,
 ) {
     let Some(focused) = state
         .focused_node
@@ -126,7 +126,7 @@ pub fn drop_unfocusable(
     else {
         return;
     };
-    let source = UiActionSource::new(state, focused);
+    let source = UIActionSource::new(state, focused);
     field_edit::blur_field(state, focused);
     state.focused_node = None;
     state.logical_focus = None;
@@ -152,8 +152,8 @@ pub fn settle_owners(
 ) {
     let resources = world.resources();
     let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
-    let mut stream = stream_queue.as_deref_mut().map(crate::action_events::UiActionSink::new);
-    let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
+    let mut stream = stream_queue.as_deref_mut().map(crate::action_events::UIActionSink::new);
+    let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
         return;
     };
     let frames = resources.borrow::<acacia_window::WindowInputFrames>();
@@ -161,7 +161,7 @@ pub fn settle_owners(
         let modifiers = frames
             .as_deref()
             .and_then(|frames| frames.get(*window))
-            .map_or(UiActionModifiers::EMPTY, |input| action_modifiers(input.modifiers()));
+            .map_or(UIActionModifiers::EMPTY, |input| action_modifiers(input.modifiers()));
         let holder = took
             .iter()
             .find(|(other, _)| other == window)
@@ -178,12 +178,12 @@ pub fn settle_owners(
 /// is drawn; and one nothing covers any more takes back what it let go of
 /// where nothing else on the window holds focus.
 pub fn settle_window_owner(
-    store: &mut UiDocumentStore,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    store: &mut UIDocumentStore,
+    mut stream: Option<&mut UIActionSink<'_>>,
     window: WindowId,
     canvases: &[acacia_core::Entity],
     holder: Option<acacia_core::Entity>,
-    modifiers: UiActionModifiers,
+    modifiers: UIActionModifiers,
 ) {
     release_covered(store, stream.as_deref_mut(), canvases, |_| modifiers);
     let keeper = holder.or_else(|| {
@@ -200,7 +200,7 @@ pub fn settle_window_owner(
         let Some(state) = store.get_mut(other) else {
             continue;
         };
-        let Some(previous) = seat_focus(state, None, UiFocusModality::Programmatic) else {
+        let Some(previous) = seat_focus(state, None, UIFocusModality::Programmatic) else {
             continue;
         };
         flush_field_commit(state, stream.as_deref_mut(), other, window, modifiers);
@@ -210,7 +210,7 @@ pub fn settle_window_owner(
             other,
             window,
             modifiers,
-            previous.map(|node| UiActionSource::new(state, node)),
+            previous.map(|node| UIActionSource::new(state, node)),
             None,
         );
     }
@@ -223,7 +223,7 @@ pub fn settle_window_owner(
 /// A modal scope owns the keys of its whole window, not only of its own
 /// canvas, and a canvas mounted outside it is behind it as surely as the
 /// host's own elements there are. One mounted inside it is part of it.
-pub fn covered(store: &UiDocumentStore, canvas: acacia_core::Entity) -> bool {
+pub fn covered(store: &UIDocumentStore, canvas: acacia_core::Entity) -> bool {
     let mut current = canvas;
     // No chain of hosts is longer than there are canvases, whatever a cycle
     // of mounts says.
@@ -254,10 +254,10 @@ pub fn covered(store: &UiDocumentStore, canvas: acacia_core::Entity) -> bool {
 /// The element is remembered by its identity rather than its place, so focus
 /// never comes back onto whatever took that place while it was covered.
 fn release_covered(
-    store: &mut UiDocumentStore,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    store: &mut UIDocumentStore,
+    mut stream: Option<&mut UIActionSink<'_>>,
     canvases: &[acacia_core::Entity],
-    modifiers: impl Fn(WindowId) -> UiActionModifiers,
+    modifiers: impl Fn(WindowId) -> UIActionModifiers,
 ) {
     for &canvas in canvases {
         if !covered(store, canvas) {
@@ -267,7 +267,7 @@ fn release_covered(
             continue;
         };
         let held = state.focused_node.map(|node| state.identify(node));
-        let Some(previous) = hand_focus(state, None, UiFocusModality::Programmatic, FocusHandoff::SET_ASIDE) else {
+        let Some(previous) = hand_focus(state, None, UIFocusModality::Programmatic, FocusHandoff::SET_ASIDE) else {
             continue;
         };
         if let (Some(mount), Some(held)) = (state.mount.as_mut(), held) {
@@ -281,7 +281,7 @@ fn release_covered(
             canvas,
             window,
             modifiers(window),
-            previous.map(|node| UiActionSource::new(state, node)),
+            previous.map(|node| UIActionSource::new(state, node)),
             None,
         );
     }
@@ -291,10 +291,10 @@ fn release_covered(
 /// scope took from it, where nothing on its window has taken focus since and
 /// the element is still there to take it.
 fn restore_uncovered(
-    store: &mut UiDocumentStore,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    store: &mut UIDocumentStore,
+    mut stream: Option<&mut UIActionSink<'_>>,
     canvases: &[acacia_core::Entity],
-    modifiers: impl Fn(WindowId) -> UiActionModifiers,
+    modifiers: impl Fn(WindowId) -> UIActionModifiers,
 ) {
     for &canvas in canvases {
         if covered(store, canvas) {
@@ -323,7 +323,7 @@ fn restore_uncovered(
         let Some(previous) = hand_focus(
             state,
             Some(node),
-            UiFocusModality::Programmatic,
+            UIFocusModality::Programmatic,
             FocusHandoff::HANDED_BACK,
         ) else {
             continue;
@@ -335,15 +335,15 @@ fn restore_uncovered(
             canvas,
             window,
             modifiers(window),
-            previous.map(|node| UiActionSource::new(state, node)),
-            Some(UiActionSource::new(state, node)),
+            previous.map(|node| UIActionSource::new(state, node)),
+            Some(UIActionSource::new(state, node)),
         );
     }
 }
 
 /// Move focus in and out of the modal scopes this canvas now has, reporting the
 /// focus it replaced when focus moved.
-fn settle_traps(state: &mut MountedUiInstance) -> Option<Option<u32>> {
+fn settle_traps(state: &mut MountedUIInstance) -> Option<Option<u32>> {
     let trap = active_trap(state.view());
     // Leave every scope the trap is no longer inside, innermost first. The last
     // one left is the outermost, and its restore target is where focus was
@@ -362,11 +362,11 @@ fn settle_traps(state: &mut MountedUiInstance) -> Option<Option<u32>> {
         // settle at all.
         let restore = restore?;
         let target = restore.filter(|&node| is_focusable(state.view(), node));
-        return hand_focus(state, target, UiFocusModality::Programmatic, FocusHandoff::HANDED_BACK);
+        return hand_focus(state, target, UIFocusModality::Programmatic, FocusHandoff::HANDED_BACK);
     };
     let entered = state.focus_scopes.last().map(|frame| frame.scope) != Some(trap);
     if entered {
-        state.focus_scopes.push(UiFocusScopeFrame {
+        state.focus_scopes.push(UIFocusScopeFrame {
             scope: trap,
             restore: state.focused_node,
         });
@@ -395,5 +395,5 @@ fn settle_traps(state: &mut MountedUiInstance) -> Option<Option<u32>> {
         set_aside: entered,
         handed_back: restored.is_some(),
     };
-    hand_focus(state, target, UiFocusModality::Programmatic, handoff)
+    hand_focus(state, target, UIFocusModality::Programmatic, handoff)
 }

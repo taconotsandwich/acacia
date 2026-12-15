@@ -4,7 +4,7 @@
 //! comes from the shared document and the mounted state beside it, read through
 //! [`MountedDom`](crate::mounted::MountedDom). There is no semantic document
 //! model, no mirror of authored attributes, and nothing a consumer may write
-//! into. A node's identity is the same opaque [`UiElementId`] every other
+//! into. A node's identity is the same opaque [`UIElementId`] every other
 //! public surface addresses it by, so a platform client and a game script name
 //! the same element.
 //!
@@ -25,7 +25,7 @@ mod derive;
 mod table;
 mod tree;
 
-use acacia_ui_api::UiElementId;
+use acacia_ui_api::UIElementId;
 
 /// The authored attribute that names an element's role.
 pub const ROLE_ATTRIBUTE: &str = "role";
@@ -45,7 +45,7 @@ pub const VALUE_ATTRIBUTE: &str = "aria-valuetext";
 /// the input path drives, the picture the painter draws, the text it carries --
 /// and an author names one explicitly with `role`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum UiSemanticRole {
+pub enum UISemanticRole {
     /// The mounted document itself.
     Document,
     /// A box that arranges other elements and means nothing on its own.
@@ -96,7 +96,7 @@ pub enum UiSemanticRole {
     Region,
 }
 
-impl UiSemanticRole {
+impl UISemanticRole {
     /// Every role an author may name, in the order they are declared here.
     pub const ALL: &'static [Self] = &[
         Self::Document,
@@ -211,7 +211,7 @@ impl UiSemanticRole {
 
 /// What is true of an element right now.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct UiSemanticState {
+pub struct UISemanticState {
     /// The control refuses input, itself or through the control containing it.
     pub disabled: bool,
     /// The text field allows selection but refuses edits.
@@ -237,7 +237,7 @@ pub struct UiSemanticState {
 /// is one the ordinary focus and control paths already perform for a pointer or
 /// a key, never an accessibility-only entry point.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct UiSemanticActions {
+pub struct UISemanticActions {
     /// Keyboard focus may be moved to it.
     pub focus: bool,
     /// It can be invoked, the way a click invokes it.
@@ -248,7 +248,7 @@ pub struct UiSemanticActions {
     pub set_text: bool,
 }
 
-impl UiSemanticActions {
+impl UISemanticActions {
     /// Whether this element offers nothing.
     pub fn is_empty(self) -> bool {
         self == Self::default()
@@ -257,7 +257,7 @@ impl UiSemanticActions {
 
 /// The value an element holds.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub enum UiSemanticValue {
+pub enum UISemanticValue {
     /// The element holds no value.
     #[default]
     None,
@@ -271,46 +271,46 @@ pub enum UiSemanticValue {
 
 /// One element, as a platform client reads it.
 #[derive(Clone, Debug, PartialEq)]
-pub struct UiSemanticNode {
+pub struct UISemanticNode {
     /// One-based logical level of a row in a virtualized tree.
     pub level: Option<u32>,
     pub table: Option<acacia_window::WindowAccessibilityTableInfo>,
     /// The identity every public surface addresses this element by.
-    pub id: UiElementId,
+    pub id: UIElementId,
     /// The mounted node this was derived from, for an in-process consumer.
     pub node: u32,
-    pub role: UiSemanticRole,
+    pub role: UISemanticRole,
     /// What the element is called, or `None` when it is unnamed.
     pub name: Option<String>,
     /// What the element is beyond its name.
     pub description: Option<String>,
-    pub value: UiSemanticValue,
-    pub state: UiSemanticState,
+    pub value: UISemanticValue,
+    pub state: UISemanticState,
     /// The element's box in canvas coordinates: `[x, y, width, height]`.
     pub bounds: [f32; 4],
     /// The nearest included ancestor, or `None` for the root.
-    pub parent: Option<UiElementId>,
+    pub parent: Option<UIElementId>,
     /// Included children, in document order.
-    pub children: Vec<UiElementId>,
+    pub children: Vec<UIElementId>,
     /// Provisional active option while keyboard focus remains on its owner.
-    pub active_descendant: Option<UiElementId>,
-    pub actions: UiSemanticActions,
+    pub active_descendant: Option<UIElementId>,
+    pub actions: UISemanticActions,
 }
 
 /// What one mounted document means, in document order with the root first.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct UiSemanticTree {
+pub struct UISemanticTree {
     /// The document element, or `None` when nothing is perceivable.
-    pub root: Option<UiElementId>,
+    pub root: Option<UIElementId>,
     /// The element holding keyboard focus, when it is in the tree.
-    pub focus: Option<UiElementId>,
+    pub focus: Option<UIElementId>,
     /// Every included element, parents before their children.
-    pub nodes: Vec<UiSemanticNode>,
+    pub nodes: Vec<UISemanticNode>,
 }
 
-impl UiSemanticTree {
+impl UISemanticTree {
     /// The node `id` names, or `None`.
-    pub fn get(&self, id: UiElementId) -> Option<&UiSemanticNode> {
+    pub fn get(&self, id: UIElementId) -> Option<&UISemanticNode> {
         self.nodes.iter().find(|node| node.id == id)
     }
 
@@ -322,7 +322,7 @@ impl UiSemanticTree {
         self.nodes.is_empty()
     }
 
-    pub fn iter(&self) -> impl Iterator<Item = &UiSemanticNode> {
+    pub fn iter(&self) -> impl Iterator<Item = &UISemanticNode> {
         self.nodes.iter()
     }
 }

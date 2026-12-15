@@ -25,7 +25,7 @@ Package: `acacia-ui`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/parser.rs`, `src/parser/` | stylesheet and value grammar, shorthands, at-rules; `parse_wide_color` (`parser/color.rs`): a `WideColor`, unclamped linear sRGB in `f64`, so a `display-p3` colour read back from its serialization lands where it was |
-| `src/property.rs`, `src/property/` | typed property values and `registry` (`UiPropertyDescriptor`, including `scroll-snap-stop` at 394, `scroll-padding-*`/`scroll-margin-*` in 550-569 (animating as lengths) and the CSS 2.1 §17 table longhands in 570-589) |
+| `src/property.rs`, `src/property/` | typed property values and `registry` (`UIPropertyDescriptor`, including `scroll-snap-stop` at 394, `scroll-padding-*`/`scroll-margin-*` in 550-569 (animating as lengths) and the CSS 2.1 §17 table longhands in 570-589) |
 | `src/specified.rs` | `Declaration` (`set_custom_property_number`, `write_custom_property`), `SpecifiedValue`, `StyleDiagnostic`, `StyleRefusal` |
 | `src/selector.rs`, `src/selector/` | `CanonicalSelector` (`reads_style_attribute`), authored pseudo-classes (`:link` and `:any-link` match an `a` or `area` with an `href`), compile and match; what `:dir()` and `:lang()` match, the directionality (`direction.rs`) and content language (`language.rs`) |
 | `src/cascade.rs`, `src/cascade/` | `StyleResolver`, `StyleContext`, structural matches, state reach, the user-agent stylesheets (`user_agent.rs`); `resolve_owned_box` for a box the runtime styles as a pseudo-element, and `resolve_picker_part` for what `::-acacia-picker` holds, which no author rule reaches |
@@ -43,8 +43,8 @@ Package: `acacia-ui`. Zone: runtime.
 
 - `Stylesheet` / `StyleRule`: parsed CSS; `StyleRules` adds selector
   candidates for matching.
-- `UiPropertyDescriptor`: one longhand's identifier, name, grammar,
-  initial value, inheritance, `UiDamage`, interpolation and editor
+- `UIPropertyDescriptor`: one longhand's identifier, name, grammar,
+  initial value, inheritance, `UIDamage`, interpolation and editor
   control.
 - `CanonicalSelector`: a compiled selector matched through `DomAccess`.
 - `StyleResolver` with `StyleContext`: the cascade into `ComputedStyle`,

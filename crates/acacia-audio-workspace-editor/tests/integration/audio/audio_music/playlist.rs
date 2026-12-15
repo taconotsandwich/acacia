@@ -4,8 +4,8 @@
 use super::stage::Stage;
 use crate::audio_documents::{AUDIO_WINDOW, Documents, EVENT_PATH};
 use crate::{managed_session_turn, pointer_frame, run_until_idle};
-use acacia_ui_api::UiScrollAlignment;
-use acacia_ui_mount::{UiDocumentStore, UiSelectionKey};
+use acacia_ui_api::UIScrollAlignment;
+use acacia_ui_mount::{UIDocumentStore, UISelectionKey};
 
 const SAVE: &str = "audio-doc-save";
 const UNDO: &str = "audio-doc-undo";
@@ -78,11 +78,11 @@ fn rows(editor: &Documents) -> Vec<String> {
     let Some(canvas) = editor.canvas(ROWS) else {
         return Vec::new();
     };
-    let store = editor.app.world.resource::<UiDocumentStore>();
+    let store = editor.app.world.resource::<UIDocumentStore>();
     let document = store.get(canvas).unwrap();
     let view = document.element_handle(ROWS).unwrap();
     (0..)
-        .map_while(|key| document.collection_item_handle(view, &UiSelectionKey::Integer(key), ROW))
+        .map_while(|key| document.collection_item_handle(view, &UISelectionKey::Integer(key), ROW))
         .map(|row| acacia_ui_mount::presentation_text(document, row).unwrap_or_default())
         .collect()
 }
@@ -95,9 +95,9 @@ fn settle_rows(editor: &mut Documents, expected: &[&str]) {
 /// Press row `key` with the pointer.
 fn click_row(editor: &mut Documents, key: i64) {
     let canvas = editor.canvas(ROWS).unwrap();
-    let item = UiSelectionKey::Integer(key);
+    let item = UISelectionKey::Integer(key);
     {
-        let store = editor.app.world.resource_mut::<UiDocumentStore>();
+        let store = editor.app.world.resource_mut::<UIDocumentStore>();
         let document = store.get_mut(canvas).unwrap();
         let view = document.element_handle(ROWS).unwrap();
         let row = document.collection_item_handle(view, &item, ROW).unwrap();
@@ -106,14 +106,14 @@ fn click_row(editor: &mut Documents, key: i64) {
             None,
             canvas,
             row,
-            UiScrollAlignment::Center,
-            UiScrollAlignment::Nearest,
+            UIScrollAlignment::Center,
+            UIScrollAlignment::Nearest,
         )
         .unwrap();
     }
     run_until_idle(&mut editor.app);
     let center = {
-        let store = editor.app.world.resource::<UiDocumentStore>();
+        let store = editor.app.world.resource::<UIDocumentStore>();
         let document = store.get(canvas).unwrap();
         let view = document.element_handle(ROWS).unwrap();
         let row = document.collection_item_handle(view, &item, ROW).unwrap();

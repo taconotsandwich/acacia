@@ -8,14 +8,14 @@
 
 use acacia_core::{Color, Rect};
 use acacia_ui_controls::ProgressDisplay;
-use acacia_ui_paint::UiRectInstance;
+use acacia_ui_paint::UIRectInstance;
 use acacia_ui_style::{
     Appearance, BackgroundImage, BorderStyle, ComputedStyle, Corners, Direction, Display, GeneratedContent,
     LengthPercentage, LengthPercentageAuto, OutlineStyle, PseudoElement, Visibility,
 };
 
 use crate::geometry_cache::NodeGeometry;
-use crate::mounted::{MountedDom, MountedUiInstance};
+use crate::mounted::{MountedDom, MountedUIInstance};
 
 use super::{
     CONTROL_KNOB, ControlKind, absolute_layout_rect, control_accent, control_kind, fill_rect, paint_color,
@@ -202,7 +202,7 @@ fn slider_thumb_rect_in(view: MountedDom<'_>, idx: u32, content: &Rect, track: &
 
 /// The laid-out `::slider-thumb` rectangle of range input `idx` in canvas
 /// coordinates, or `None` when the node is not a range input or hides its thumb.
-pub fn slider_thumb_rect(state: &MountedUiInstance, idx: u32) -> Option<Rect> {
+pub fn slider_thumb_rect(state: &MountedUIInstance, idx: u32) -> Option<Rect> {
     let view = state.view();
     if control_kind(view, idx) != Some(ControlKind::Slider) {
         return None;
@@ -488,7 +488,7 @@ pub(crate) fn append_checkbox_mark(
             let x = left + (from[0] + (to[0] - from[0]) * along) * size;
             let y = top + (from[1] + (to[1] - from[1]) * along) * size;
             geo.control_rects
-                .push(UiRectInstance::solid([x - half, y - half], [stroke, stroke], rgba));
+                .push(UIRectInstance::solid([x - half, y - half], [stroke, stroke], rgba));
         }
     }
 }

@@ -1,15 +1,15 @@
 //! Shared inline editable text-field state machine and pending UI replacement
 //! flushing used by editor panels and package shells.
 
-use acacia_ui_api::{UiElementId, UiEventId, UiEventPhase};
+use acacia_ui_api::{UIElementId, UIEventId, UIEventPhase};
 use acacia_ui_controls::field::{FieldContext, FieldEdit, FieldEffect, FieldEvent};
-use acacia_ui_script::{UiActionEvent, UiPresentationCommands};
+use acacia_ui_script::{UIActionEvent, UIPresentationCommands};
 
 /// Flushes queued field text replacements and deferred focus clearing onto UI
 /// commands at publish time.
 pub fn publish_pending_edits(
-    commands: &mut UiPresentationCommands,
-    replacements: &mut Vec<(UiElementId, String)>,
+    commands: &mut UIPresentationCommands,
+    replacements: &mut Vec<(UIElementId, String)>,
     clear_focus: &mut Option<u64>,
 ) {
     for (element, value) in replacements.drain(..) {
@@ -24,7 +24,7 @@ pub fn publish_pending_edits(
 
 #[derive(Clone)]
 pub struct ShellFieldDraft<T> {
-    pub source: UiElementId,
+    pub source: UIElementId,
     pub target: T,
     pub value: String,
     pub bound: String,
@@ -32,7 +32,7 @@ pub struct ShellFieldDraft<T> {
 }
 
 impl<T> ShellFieldDraft<T> {
-    pub fn new(source: UiElementId, target: T, value: String, bound: String) -> Self {
+    pub fn new(source: UIElementId, target: T, value: String, bound: String) -> Self {
         Self {
             source,
             target,
@@ -68,7 +68,7 @@ pub enum ShellFieldOutcome<T> {
 #[derive(Clone)]
 pub struct ShellFieldSession<T> {
     pub draft: Option<ShellFieldDraft<T>>,
-    pub replacements: Vec<(UiElementId, String)>,
+    pub replacements: Vec<(UIElementId, String)>,
     pub clear_focus: Option<u64>,
 }
 
@@ -99,7 +99,7 @@ impl<T> ShellFieldSession<T> {
         true
     }
 
-    pub fn publish(&mut self, commands: &mut UiPresentationCommands) {
+    pub fn publish(&mut self, commands: &mut UIPresentationCommands) {
         publish_pending_edits(commands, &mut self.replacements, &mut self.clear_focus);
     }
 
@@ -107,17 +107,17 @@ impl<T> ShellFieldSession<T> {
     /// the active draft element through `FieldEdit`.
     pub fn finish_event(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         target_stamp: impl FnOnce(&T) -> String,
     ) -> Option<ShellFieldOutcome<T>> {
         if !self.draft.as_ref().is_some_and(|draft| draft.source == event.source()) {
             return None;
         }
         let transition = match event.what() {
-            (UiEventId::Submit, UiEventPhase::End) => FieldEvent::Accept,
-            (UiEventId::Focus, UiEventPhase::End) => FieldEvent::Blur,
-            (UiEventId::Submit, UiEventPhase::Cancel) => FieldEvent::Cancel,
-            (UiEventId::Mount, UiEventPhase::End) => {
+            (UIEventId::Submit, UIEventPhase::End) => FieldEvent::Accept,
+            (UIEventId::Focus, UIEventPhase::End) => FieldEvent::Blur,
+            (UIEventId::Submit, UIEventPhase::Cancel) => FieldEvent::Cancel,
+            (UIEventId::Mount, UIEventPhase::End) => {
                 self.draft = None;
                 return Some(ShellFieldOutcome::Handled);
             }

@@ -2,7 +2,7 @@ use std::path::Path;
 
 use acacia_editor_play::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayModeBackend, PlayStepResult,
-    PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame,
+    PlayUICanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame,
     ScriptReloadResult, SharedFrameSlots,
 };
 use acacia_inspection::{
@@ -150,7 +150,7 @@ impl PlayModeBackend for RuntimePlayBackend {
         )
     }
 
-    fn ui_canvas_snapshots(&self) -> Result<Vec<PlayUiCanvasSnapshot>, PlayError> {
+    fn ui_canvas_snapshots(&self) -> Result<Vec<PlayUICanvasSnapshot>, PlayError> {
         self.ensure_drivable()?;
         let session = self.session.as_ref().ok_or(PlayError::NotActive)?;
         play_ui::canvas_snapshots(session.world())

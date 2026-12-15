@@ -2,21 +2,21 @@ use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_gpu::GpuDevice;
 use acacia_rhi::TextureFormat;
-use acacia_ui_mount::canvas_state::UiFontAssets;
+use acacia_ui_mount::canvas_state::UIFontAssets;
 use acacia_ui_mount::test_support::{Work, take};
-use acacia_ui_paint::{UiDrawList, UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList};
+use acacia_ui_paint::{UIDrawList, UIOverlayDrawList, UIScreenCameraDrawList, UIWorldSpaceDrawList};
 use acacia_ui_text::{FontSystem, GlyphAtlas};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 use {
-    acacia_ui_api::{UiCollectionFieldId, UiCollectionId},
+    acacia_ui_api::{UICollectionFieldId, UICollectionId},
     acacia_ui_mount::{
-        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiBindingValue, UiCollectionRecord, UiDocumentStore,
-        UiSelectionKey, replace_presentation_collection,
+        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UIBindingValue, UICollectionRecord, UIDocumentStore,
+        UISelectionKey, replace_presentation_collection,
     },
 };
 use {
-    acacia_ui_draw::ui_paint_system, acacia_ui_mount::systems::UiFrameContext,
-    acacia_ui_mount::systems::canvas_sync::UiCanvasBuildConfig,
+    acacia_ui_draw::ui_paint_system, acacia_ui_mount::systems::UIFrameContext,
+    acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig,
     acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc,
     acacia_ui_mount::systems::layout::ui_layout_system, acacia_ui_mount::systems::style::ui_style_resolution_system,
     acacia_ui_mount::systems::text::ui_font_asset_sync_system, acacia_ui_mount::systems::text::ui_text_shaping_system,
@@ -55,11 +55,11 @@ html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
         )
     }
 
-    fn initial(&self) -> Vec<UiCollectionRecord> {
+    fn initial(&self) -> Vec<UICollectionRecord> {
         (0..if self.virtual_list { 20 } else { 3 }).map(record).collect()
     }
 
-    fn final_records(&self) -> Vec<UiCollectionRecord> {
+    fn final_records(&self) -> Vec<UICollectionRecord> {
         let mut records = if self.virtual_list {
             (3..23).map(record).collect::<Vec<_>>()
         } else {
@@ -85,7 +85,7 @@ impl Fixture {
         let state = build_canvas_state_from_doc(
             &compiled,
             None,
-            UiCanvasBuildConfig {
+            UICanvasBuildConfig {
                 mode: RenderMode::ScreenSpaceOverlay,
                 scale_mode: CanvasScaleMode::ConstantPixelSize,
                 target_window: PRIMARY_WINDOW_ID,
@@ -110,16 +110,16 @@ impl Fixture {
             scale_factor: 1.0,
             ..Default::default()
         });
-        world.insert_resource(UiFrameContext::default());
-        world.insert_resource(UiDocumentStore::new());
+        world.insert_resource(UIFrameContext::default());
+        world.insert_resource(UIDocumentStore::new());
         world.insert_resource(FontSystem::new());
         world.insert_resource(GlyphAtlas::new());
-        world.insert_resource(UiDrawList::new());
-        world.insert_resource(UiOverlayDrawList::new());
-        world.insert_resource(UiScreenCameraDrawList::new());
-        world.insert_resource(UiWorldSpaceDrawList::new());
+        world.insert_resource(UIDrawList::new());
+        world.insert_resource(UIOverlayDrawList::new());
+        world.insert_resource(UIScreenCameraDrawList::new());
+        world.insert_resource(UIWorldSpaceDrawList::new());
         let entity = world.spawn();
-        world.resource_mut::<UiDocumentStore>().insert(entity, state);
+        world.resource_mut::<UIDocumentStore>().insert(entity, state);
         let mut fixture = Self { world, entity };
         if font_loaded {
             fixture.load_font();
@@ -127,13 +127,13 @@ impl Fixture {
         fixture
     }
 
-    fn replace(&mut self, records: Vec<UiCollectionRecord>) {
+    fn replace(&mut self, records: Vec<UICollectionRecord>) {
         let state = self
             .world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(self.entity)
             .unwrap();
-        replace_presentation_collection(state, UiCollectionId::from_name("rows"), records).unwrap();
+        replace_presentation_collection(state, UICollectionId::from_name("rows"), records).unwrap();
     }
 
     fn settle(&mut self) {
@@ -147,7 +147,7 @@ impl Fixture {
     fn scroll(&mut self) {
         let state = self
             .world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(self.entity)
             .unwrap();
         let list = state.element_handle("list").unwrap();
@@ -168,7 +168,7 @@ impl Fixture {
                 "/../acacia-ui-text/src/tests/fixtures/font-face/NotoSerif-Regular.ttf"
             )),
         );
-        let mut pending = UiFontAssets::new();
+        let mut pending = UIFontAssets::new();
         pending.catalog_scanned = true;
         pending.handles.insert(id, handle);
         self.world.insert_resource(server);
@@ -178,10 +178,10 @@ impl Fixture {
     }
 
     fn pixels(&mut self, gpu: &GpuDevice) -> Vec<u8> {
-        let list = self.world.remove_resource::<UiDrawList>().unwrap();
+        let list = self.world.remove_resource::<UIDrawList>().unwrap();
         assert!(!list.rect_instances.is_empty());
         assert!(!list.text_instances.is_empty());
-        let entries = self.world.remove_resource::<UiOverlayDrawList>().unwrap();
+        let entries = self.world.remove_resource::<UIOverlayDrawList>().unwrap();
         let atlas = self.world.remove_resource::<GlyphAtlas>().unwrap();
         render_configured(gpu, list, TextureFormat::Rgba8Unorm, CanvasMode::Overlay, |world| {
             world.insert_resource(entries);
@@ -190,12 +190,12 @@ impl Fixture {
     }
 }
 
-fn record(value: i64) -> UiCollectionRecord {
-    UiCollectionRecord::new(
-        UiSelectionKey::Integer(value),
+fn record(value: i64) -> UICollectionRecord {
+    UICollectionRecord::new(
+        UISelectionKey::Integer(value),
         vec![(
-            UiCollectionFieldId::from_name("label"),
-            UiBindingValue::text(format!("Row {value}")),
+            UICollectionFieldId::from_name("label"),
+            UIBindingValue::text(format!("Row {value}")),
         )],
     )
 }

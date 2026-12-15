@@ -12,28 +12,28 @@
 //! disagree about a document.
 
 use acacia_core::Entity;
-use acacia_ui_api::{UiActionModifiers, UiCommandError, UiElementId, UiFocusDirection};
+use acacia_ui_api::{UIActionModifiers, UICommandError, UIElementId, UIFocusDirection};
 
 use super::{element_of, element_owner};
-use crate::action_events::{UiActionSink, UiActionSource};
-use crate::systems::UiFocusModality;
+use crate::action_events::{UIActionSink, UIActionSource};
+use crate::systems::UIFocusModality;
 use crate::systems::focus::order::focus_step;
 use crate::systems::focus::{focus_target, push_focus_change, seat_focus};
-use crate::{MountedUiInstance, UiDocumentStore};
+use crate::{MountedUIInstance, UIDocumentStore};
 
 /// Whether `element` contains UI focus, including canvases mounted inside it.
-pub fn presentation_focus_within(store: &UiDocumentStore, element: UiElementId) -> Result<bool, UiCommandError> {
+pub fn presentation_focus_within(store: &UIDocumentStore, element: UIElementId) -> Result<bool, UICommandError> {
     element_owner(store, element)?;
     Ok(focus_paths(store).iter().any(|path| path.contains(element)))
 }
 
 pub struct FocusPath {
-    pub focused: UiElementId,
-    ancestors: Vec<(Entity, UiElementId)>,
+    pub focused: UIElementId,
+    ancestors: Vec<(Entity, UIElementId)>,
 }
 
 impl FocusPath {
-    pub fn contains(&self, element: UiElementId) -> bool {
+    pub fn contains(&self, element: UIElementId) -> bool {
         self.ancestors.iter().any(|(_, ancestor)| *ancestor == element)
     }
 
@@ -45,7 +45,7 @@ impl FocusPath {
 /// The composed ancestry of each focused control. A mounted canvas continues
 /// at the element that hosts it, so an undeclared child control still belongs
 /// to its host's focus scope.
-pub fn focus_paths(store: &UiDocumentStore) -> Vec<FocusPath> {
+pub fn focus_paths(store: &UIDocumentStore) -> Vec<FocusPath> {
     store
         .iter()
         .filter_map(|(&canvas, state)| {
@@ -92,17 +92,17 @@ pub fn focus_paths(store: &UiDocumentStore) -> Vec<FocusPath> {
 /// a plain element, a disabled control, one inside a hidden subtree -- refuses
 /// the write, and focus stays where it was.
 pub fn try_presentation_focus(
-    state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    element: UiElementId,
-) -> Result<bool, UiCommandError> {
+    element: UIElementId,
+) -> Result<bool, UICommandError> {
     let node = element_of(state, element)?;
     crate::systems::style::settle_pending_styles(state);
     // The nearest element that can hold focus at or above the one named, which
     // is the same one a press there would focus, and nothing where there is
     // none: a plain element, a disabled control, one inside a hidden subtree.
-    let target = focus_target(state.view(), node).ok_or(UiCommandError::PropertyNotWritable)?;
+    let target = focus_target(state.view(), node).ok_or(UICommandError::PropertyNotWritable)?;
     Ok(seat(state, stream, canvas, Some(target)))
 }
 
@@ -110,8 +110,8 @@ pub fn try_presentation_focus(
 ///
 /// Returns whether focus moved; a document that had none is already clear.
 pub fn clear_presentation_focus(
-    state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
 ) -> bool {
     seat(state, stream, canvas, None)
@@ -132,17 +132,17 @@ pub fn clear_presentation_focus(
 /// command naming a direction is nobody else's. Where focus may go is the
 /// document's answer, and it is the same one either way.
 pub fn move_presentation_focus(
-    state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    direction: UiFocusDirection,
-) -> Option<UiElementId> {
+    direction: UIFocusDirection,
+) -> Option<UIElementId> {
     crate::systems::style::settle_pending_styles(state);
-    let previous = state.focused_node.map(|node| UiActionSource::new(state, node));
+    let previous = state.focused_node.map(|node| UIActionSource::new(state, node));
     let target = crate::systems::focus::order::collection_focus_step(state, direction)
         .unwrap_or_else(|| focus_step(state, direction))?;
-    seat_focus(state, Some(target), UiFocusModality::Programmatic);
-    let next = UiActionSource::new(state, target);
+    seat_focus(state, Some(target), UIFocusModality::Programmatic);
+    let next = UIActionSource::new(state, target);
     let element = next.element;
     if previous.as_ref().map(|source| source.element) == Some(element) {
         return None;
@@ -153,14 +153,14 @@ pub fn move_presentation_focus(
         stream.as_deref_mut(),
         canvas,
         state.target_window,
-        UiActionModifiers::EMPTY,
+        UIActionModifiers::EMPTY,
     );
     push_focus_change(
         state,
         stream,
         canvas,
         state.target_window,
-        UiActionModifiers::EMPTY,
+        UIActionModifiers::EMPTY,
         previous,
         Some(next),
     );
@@ -169,24 +169,24 @@ pub fn move_presentation_focus(
 
 /// Seat focus and publish the blur/focus pair the move produced.
 fn seat(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
     target: Option<u32>,
 ) -> bool {
-    let Some(previous) = seat_focus(state, target, UiFocusModality::Programmatic) else {
+    let Some(previous) = seat_focus(state, target, UIFocusModality::Programmatic) else {
         return false;
     };
     let window = state.target_window;
-    crate::systems::focus::flush_field_commit(state, stream.as_deref_mut(), canvas, window, UiActionModifiers::EMPTY);
+    crate::systems::focus::flush_field_commit(state, stream.as_deref_mut(), canvas, window, UIActionModifiers::EMPTY);
     push_focus_change(
         state,
         stream,
         canvas,
         window,
-        UiActionModifiers::EMPTY,
-        previous.map(|node| UiActionSource::new(state, node)),
-        target.map(|node| UiActionSource::new(state, node)),
+        UIActionModifiers::EMPTY,
+        previous.map(|node| UIActionSource::new(state, node)),
+        target.map(|node| UIActionSource::new(state, node)),
     );
     true
 }

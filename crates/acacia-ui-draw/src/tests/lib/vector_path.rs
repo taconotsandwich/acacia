@@ -26,7 +26,7 @@ svg { display: block; width: 100px; height: 100px; }
     let (mut world, _entity) = super::input_canvas(doc, 200, 200);
     super::ui_paint_system(&mut world);
 
-    let list = world.resource::<super::UiDrawList>();
+    let list = world.resource::<super::UIDrawList>();
     assert!(!list.path_vertices.is_empty());
     let bounds = crate::path::bounds(&list.path_vertices).expect("rect path bounds");
     // 20x10 viewBox inside 100x100 viewport scales by 5x -> 100x50 centered at y=25 (+ 1px AA fringe).
@@ -56,7 +56,7 @@ svg { display: block; width: 48px; height: 48px; }
     let (mut world, entity) = super::input_canvas(doc, 100, 100);
     super::ui_paint_system(&mut world);
 
-    let store = world.resource::<acacia_ui_mount::mounted::UiDocumentStore>();
+    let store = world.resource::<acacia_ui_mount::mounted::UIDocumentStore>();
     let state = store.get(entity).expect("mounted document");
     let view = state.view();
     let circle_idx = view
@@ -75,7 +75,7 @@ svg { display: block; width: 48px; height: 48px; }
     assert_eq!(view.svg_path(line_idx), Some("M 2 2 L 22 2"));
     assert!(view.svg_path(rect_idx).is_some_and(|d| d.contains("A 2 2")));
 
-    let list = world.resource::<super::UiDrawList>();
+    let list = world.resource::<super::UIDrawList>();
     assert!(
         list.path_vertices
             .iter()
@@ -100,7 +100,7 @@ svg { display: block; width: 40px; height: 40px; }
     let (mut world, _entity) = super::input_canvas(doc, 100, 100);
     super::ui_paint_system(&mut world);
 
-    let list = world.resource::<super::UiDrawList>();
+    let list = world.resource::<super::UIDrawList>();
     assert!(!list.path_vertices.is_empty());
     assert!(
         list.path_vertices
@@ -121,7 +121,7 @@ svg { display: block; width: 100px; height: 100px; }
     let (mut world, _entity) = super::input_canvas(doc, 200, 200);
     super::ui_paint_system(&mut world);
 
-    let list = world.resource::<super::UiDrawList>();
+    let list = world.resource::<super::UIDrawList>();
     let bounds = crate::path::bounds(&list.path_vertices).expect("rect path bounds");
     // 10x20 viewBox inside 100x100 viewport scales by 5x -> 50x100 centered at x=25 (+ 1px AA fringe).
     assert!(

@@ -3,16 +3,16 @@
 use std::collections::HashMap;
 use std::marker::PhantomData;
 
-use acacia_ui_api::{UiElementId, UiStateId};
+use acacia_ui_api::{UIElementId, UIStateId};
 use acacia_ui_layout::{DirtyFlags, LayoutTree};
-use acacia_ui_paint::UiDynamicSourceId;
+use acacia_ui_paint::UIDynamicSourceId;
 use acacia_ui_style::{ComputedStyle, PseudoElement, PseudoState};
 use acacia_ui_text::{ShapedText, TextFieldState};
 
 use super::collection::{PooledCopy, ProjectedItem};
-use super::compiled::UiItemTemplate;
+use super::compiled::UIItemTemplate;
 use super::generated::GeneratedBoxes;
-use super::{MountedDom, MountedNode, MountedSelection, MountedUiInstance, UiHandleRefusal, VectorImageSource};
+use super::{MountedDom, MountedNode, MountedSelection, MountedUIInstance, UIHandleRefusal, VectorImageSource};
 use crate::canvas_state::{InlineLayoutState, TextMeasureKey};
 use crate::dom::DomNode;
 use crate::geometry_cache::GeometryCache;
@@ -22,7 +22,7 @@ use crate::systems::controls::select::SelectInteraction;
 /// Borrowed capability for one live mounted node.
 ///
 /// The shared form borrows a [`MountedDom`] and reads node topology and mounted
-/// state. The exclusive form borrows `&mut MountedUiInstance` and exposes node
+/// state. The exclusive form borrows `&mut MountedUIInstance` and exposes node
 /// mutations. Constructors and fields are private to `mounted` so passes outside
 /// `mounted` only ever hold capabilities for live slots.
 pub struct LiveNode<'a, A = MountedDom<'a>> {
@@ -96,8 +96,8 @@ impl<'a> LiveNode<'a, MountedDom<'a>> {
     }
 }
 
-impl<'a> LiveNode<'a, &'a mut MountedUiInstance> {
-    pub(super) fn exclusive(access: &'a mut MountedUiInstance, index: u32) -> Self {
+impl<'a> LiveNode<'a, &'a mut MountedUIInstance> {
+    pub(super) fn exclusive(access: &'a mut MountedUIInstance, index: u32) -> Self {
         Self {
             access,
             index,
@@ -180,12 +180,12 @@ impl<'a> LiveNode<'a, &'a mut MountedUiInstance> {
     }
 
     /// Attach or clear the dynamic image source this element draws, reporting whether it changed.
-    pub fn set_dynamic_image(&mut self, source: Option<UiDynamicSourceId>) -> bool {
+    pub fn set_dynamic_image(&mut self, source: Option<UIDynamicSourceId>) -> bool {
         self.access.set_dynamic_image_slot(self.index, source)
     }
 
     /// Attach or clear the replaced image source this element draws, reporting whether it changed.
-    pub fn set_image_source(&mut self, source: Option<acacia_ui_paint::UiImageSource>) -> bool {
+    pub fn set_image_source(&mut self, source: Option<acacia_ui_paint::UIImageSource>) -> bool {
         self.access.set_image_source_slot(self.index, source)
     }
 
@@ -205,7 +205,7 @@ impl<'a> LiveNode<'a, &'a mut MountedUiInstance> {
     }
 
     /// Replace the text of this element's writable text slot, reporting whether it changed.
-    pub fn write_text(&mut self, value: &str) -> Result<bool, UiHandleRefusal> {
+    pub fn write_text(&mut self, value: &str) -> Result<bool, UIHandleRefusal> {
         self.access.write_text_slot(self.index, value)
     }
 
@@ -215,7 +215,7 @@ impl<'a> LiveNode<'a, &'a mut MountedUiInstance> {
     }
 
     /// Set or clear one custom presentation state on this element, reporting whether it changed.
-    pub fn write_custom_state(&mut self, state: UiStateId, enabled: bool) -> bool {
+    pub fn write_custom_state(&mut self, state: UIStateId, enabled: bool) -> bool {
         self.access.write_custom_state_slot(self.index, state, enabled)
     }
 
@@ -242,7 +242,7 @@ impl<'a> LiveNode<'a, &'a mut MountedUiInstance> {
         copy: PooledCopy,
         view: usize,
         template_id: u32,
-        template: &UiItemTemplate,
+        template: &UIItemTemplate,
     ) -> ProjectedItem {
         assert_eq!(
             copy.mount, self.access.slot_base,
@@ -395,7 +395,7 @@ impl<'a> MountedDom<'a> {
     }
 }
 
-impl MountedUiInstance {
+impl MountedUIInstance {
     pub(crate) fn is_live(&self, index: u32) -> bool {
         self.live.is_live(index)
     }
@@ -410,21 +410,21 @@ impl MountedUiInstance {
     }
 
     /// Exclusive capability for one live node, or `None` when out of range or parked.
-    pub fn live_node_mut(&mut self, index: u32) -> Option<LiveNode<'_, &mut MountedUiInstance>> {
+    pub fn live_node_mut(&mut self, index: u32) -> Option<LiveNode<'_, &mut MountedUIInstance>> {
         self.is_live(index).then(|| LiveNode::exclusive(self, index))
     }
 
     /// Resolve `id` to an exclusive live-node capability, or explain why it cannot.
     pub fn resolve_live_node_mut(
         &mut self,
-        id: UiElementId,
-    ) -> Result<LiveNode<'_, &mut MountedUiInstance>, UiHandleRefusal> {
+        id: UIElementId,
+    ) -> Result<LiveNode<'_, &mut MountedUIInstance>, UIHandleRefusal> {
         let index = self.resolve(id)?;
-        self.live_node_mut(index).ok_or(UiHandleRefusal::Stale)
+        self.live_node_mut(index).ok_or(UIHandleRefusal::Stale)
     }
 
     /// Visit every live node in ascending slot order with an exclusive capability.
-    pub fn for_each_live_node_mut(&mut self, mut visit: impl for<'a> FnMut(LiveNode<'a, &'a mut MountedUiInstance>)) {
+    pub fn for_each_live_node_mut(&mut self, mut visit: impl for<'a> FnMut(LiveNode<'a, &'a mut MountedUIInstance>)) {
         let mut cursor = 0u32;
         while let Some(index) = self.next_live_index(cursor) {
             visit(LiveNode::exclusive(self, index));

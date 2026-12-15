@@ -4,15 +4,15 @@
 use std::collections::HashMap;
 use std::str::FromStr;
 
-use acacia_editor_rs::ui::{UiDocumentInstanceId, UiEventId, UiEventPhase};
-use acacia_editor_rs::{EditorGui, EditorGuiError, UiPresentationError};
+use acacia_editor_rs::ui::{UIDocumentInstanceId, UIEventId, UIEventPhase};
+use acacia_editor_rs::{EditorGui, EditorGuiError, UIPresentationError};
 
 use acacia_audio_session_editor::document::action_text;
 
 /// What a window last wrote to its document.
 #[derive(Default)]
 pub(super) struct Bindings {
-    instance: Option<UiDocumentInstanceId>,
+    instance: Option<UIDocumentInstanceId>,
     shown: HashMap<&'static str, String>,
 }
 
@@ -21,7 +21,7 @@ impl Bindings {
         &mut self,
         gui: &EditorGui<W>,
         now: impl IntoIterator<Item = (&'static str, String)>,
-    ) -> Result<(), UiPresentationError> {
+    ) -> Result<(), UIPresentationError> {
         let Some(presentation) = gui.presentation()? else {
             return Ok(());
         };
@@ -52,7 +52,7 @@ pub(super) fn on_click<W: 'static>(
     run: impl Fn(&mut W) + 'static,
 ) -> Result<(), EditorGuiError> {
     gui.on_action(id, move |window, _, action| {
-        if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
+        if action.event.what() == (UIEventId::Click, UIEventPhase::End) {
             run(window);
         }
         Ok(())

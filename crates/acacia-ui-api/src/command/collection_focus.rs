@@ -1,10 +1,10 @@
-use crate::{UiCollectionKey, UiCommandId, UiElementId, UiStringRef};
+use crate::{UICollectionKey, UICommandId, UIElementId, UIStringRef};
 crate::abi_record! {
     /// Focus a template-local element by full record key, materializing it if needed.
-    pub struct UiCommandCollectionFocus {
-        pub command: UiCommandId,
-        pub element: UiElementId,
-        pub key: UiCollectionKey,
-        pub local_id: UiStringRef,
+    pub struct UICommandCollectionFocus {
+        pub command: UICommandId,
+        pub element: UIElementId,
+        pub key: UICollectionKey,
+        pub local_id: UIStringRef,
     }
 }

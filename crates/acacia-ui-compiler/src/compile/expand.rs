@@ -4,18 +4,18 @@ use acacia_ui_core::compiled::{CompiledComponentInstance, CompiledInstanceId, Co
 
 use crate::compile::component::{ComponentDefinition, is_use_attribute};
 use crate::compile::{DocumentBuilder, Expansion};
-use crate::diagnostic::UiCompileErrorKind;
-use crate::source::{UiSourceDocument, UiSourceElement, UiSourceRange};
+use crate::diagnostic::UICompileErrorKind;
+use crate::source::{UISourceDocument, UISourceElement, UISourceRange};
 
 impl DocumentBuilder<'_> {
     /// Replace one component instance tag with the component's body, appending
     /// whatever it expands into to `out`.
     pub(crate) fn expand_use(
         &mut self,
-        source: &UiSourceDocument,
+        source: &UISourceDocument,
         index: u32,
-        element: &UiSourceElement,
-        range: UiSourceRange,
+        element: &UISourceElement,
+        range: UISourceRange,
         parent: Option<CompiledNodeId>,
         out: &mut Vec<CompiledNodeId>,
     ) {
@@ -24,7 +24,7 @@ impl DocumentBuilder<'_> {
             return;
         };
         if self.expansion.stack.contains(&name) {
-            self.error(range, UiCompileErrorKind::RecursiveComponent { name });
+            self.error(range, UICompileErrorKind::RecursiveComponent { name });
             return;
         }
         let Some(arguments) = self.bind_arguments(&definition, element, range) else {
@@ -51,7 +51,7 @@ impl DocumentBuilder<'_> {
     }
 
     /// Record the instance this expansion mounts under.
-    fn push_instance(&mut self, name: &str, range: UiSourceRange) -> CompiledInstanceId {
+    fn push_instance(&mut self, name: &str, range: UISourceRange) -> CompiledInstanceId {
         let component = self.strings.intern(name);
         let id = CompiledInstanceId::new(self.instances.len() as u32);
         self.instances.push(CompiledComponentInstance {
@@ -70,8 +70,8 @@ impl DocumentBuilder<'_> {
     fn bind_arguments(
         &mut self,
         definition: &ComponentDefinition,
-        element: &UiSourceElement,
-        range: UiSourceRange,
+        element: &UISourceElement,
+        range: UISourceRange,
     ) -> Option<Vec<(String, String)>> {
         let mut arguments: Vec<(String, String)> = Vec::with_capacity(definition.params.len());
         let mut supplied: Vec<&str> = Vec::with_capacity(definition.params.len());
@@ -84,7 +84,7 @@ impl DocumentBuilder<'_> {
             let Some(param) = definition.param(name) else {
                 self.error(
                     range,
-                    UiCompileErrorKind::UnknownComponentArgument {
+                    UICompileErrorKind::UnknownComponentArgument {
                         component: definition.name.clone(),
                         name: name.clone(),
                     },
@@ -96,7 +96,7 @@ impl DocumentBuilder<'_> {
             if !param.param_type.accepts(&value) {
                 self.error(
                     range,
-                    UiCompileErrorKind::InvalidComponentArgument {
+                    UICompileErrorKind::InvalidComponentArgument {
                         name: name.clone(),
                         expected: param.param_type.name(),
                         value,
@@ -114,7 +114,7 @@ impl DocumentBuilder<'_> {
             let Some(default) = param.default.clone() else {
                 self.error(
                     range,
-                    UiCompileErrorKind::MissingComponentArgument {
+                    UICompileErrorKind::MissingComponentArgument {
                         component: definition.name.clone(),
                         name: param.name.clone(),
                     },
@@ -135,7 +135,7 @@ impl DocumentBuilder<'_> {
     /// the instance, decides that: content projected into a slot is compiled
     /// under the component that holds it but reads the scope it was written
     /// in, so a `$` written at document scope stays a `$` wherever it lands.
-    pub(crate) fn substitute(&mut self, text: &str, range: UiSourceRange) -> String {
+    pub(crate) fn substitute(&mut self, text: &str, range: UISourceRange) -> String {
         if self.expansion.stack.is_empty() || !text.contains('$') {
             return text.to_owned();
         }
@@ -156,7 +156,7 @@ impl DocumentBuilder<'_> {
                 None => {
                     self.error(
                         range,
-                        UiCompileErrorKind::UnknownComponentParam { name: name.to_owned() },
+                        UICompileErrorKind::UnknownComponentParam { name: name.to_owned() },
                     );
                     out.push('$');
                     out.push_str(name);
@@ -169,7 +169,7 @@ impl DocumentBuilder<'_> {
     }
 
     /// Substitute `text` and intern the result.
-    pub(crate) fn intern_substituted(&mut self, text: &str, range: UiSourceRange) -> CompiledStringId {
+    pub(crate) fn intern_substituted(&mut self, text: &str, range: UISourceRange) -> CompiledStringId {
         let text = self.substitute(text, range);
         self.strings.intern(&text)
     }

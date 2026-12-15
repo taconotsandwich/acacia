@@ -6,11 +6,11 @@
 
 use acacia_ecs::World;
 
-use crate::mounted::UiDocumentStore;
+use crate::mounted::UIDocumentStore;
 
 /// Derive the semantic tree again for every canvas whose mounted state moved.
 pub fn ui_semantics_system(world: &mut World) {
-    let Some(mut store) = world.resources().borrow_mut::<UiDocumentStore>() else {
+    let Some(mut store) = world.resources().borrow_mut::<UIDocumentStore>() else {
         return;
     };
     for (_, state) in store.iter_mut() {

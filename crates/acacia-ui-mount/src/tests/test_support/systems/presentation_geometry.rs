@@ -24,7 +24,7 @@ pub fn element_rect(
     world: &World,
     entity: acacia_core::Entity,
     authored_id: &str,
-) -> Result<acacia_ui_api::UiElementRect, acacia_ui_api::UiCommandError> {
+) -> Result<acacia_ui_api::UIElementRect, acacia_ui_api::UICommandError> {
     let state = canvas(world, entity);
     let element = state
         .element_handle(authored_id)

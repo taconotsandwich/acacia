@@ -24,7 +24,7 @@ fn inline_spans_ignore_explicit_dimensions_while_inline_block_honours_them() {
     // Non-replaced `display: inline` ignores width/height and stays in the IFC (CSS 2.1 §10.2/§10.5).
     for boxed in [true, false, true] {
         world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(entity)
             .unwrap()
             .live_node_mut(parent)
@@ -43,7 +43,7 @@ fn inline_spans_ignore_explicit_dimensions_while_inline_block_honours_them() {
     // `display: inline-block` honours width/height as an atomic inline box in the IFC.
     {
         let mut live = world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(entity)
             .unwrap()
             .live_node_mut(parent)
@@ -67,7 +67,7 @@ fn bound_spans_share_a_wrapping_paragraph_like_authored_spans() {
         "",
         "A considerably longer message wraps again while its timestamp follows the final word.",
     ] {
-        let state = dynamic.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
+        let state = dynamic.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
         let handle = state.element_handle("content").unwrap();
         acacia_ui_mount::set_presentation_text(state, handle, text).unwrap();
         placeholder_frame(&mut dynamic);
@@ -103,7 +103,7 @@ fn span_paragraphs_follow_display_changes_without_reparenting_the_document() {
     let time = node_index(&world, entity, "#time");
     let topology = canvas(&world, entity).dom().nodes.clone();
     for class in ["flex", "", "grid", "", "flex"] {
-        let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
+        let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
         let mut live = state.live_node_mut(parent).unwrap();
         live.write_class("flex", class == "flex");
         live.write_class("grid", class == "grid");

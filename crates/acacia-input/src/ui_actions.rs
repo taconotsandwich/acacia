@@ -1,7 +1,7 @@
 //! Default `"UI"` action map (`UI/Navigate`, `UI/Submit`, `UI/Cancel`) and UI
 //! action binding inspection helpers.
 
-use acacia_ui_api::navigation::UiFocusDirection;
+use acacia_ui_api::navigation::UIFocusDirection;
 
 use crate::ActionId;
 use crate::mapping::{ActionDef, ActionMap, ActionMapSet, Binding, BindingSource, CompositeBinding};
@@ -212,7 +212,7 @@ pub(crate) fn match_ui_navigate_path(
     action: ActionId,
     active_scheme: &str,
     control_path: &str,
-) -> Option<UiFocusDirection> {
+) -> Option<UIFocusDirection> {
     let map = maps.maps.get(UI_MAP_NAME)?;
     let bindings = map.bindings.get(&action)?;
     for binding in bindings
@@ -221,16 +221,16 @@ pub(crate) fn match_ui_navigate_path(
     {
         if let BindingSource::Composite(CompositeBinding::Directions { up, down, left, right }) = &binding.source {
             if up.eq_ignore_ascii_case(control_path) {
-                return Some(UiFocusDirection::Up);
+                return Some(UIFocusDirection::Up);
             }
             if down.eq_ignore_ascii_case(control_path) {
-                return Some(UiFocusDirection::Down);
+                return Some(UIFocusDirection::Down);
             }
             if left.eq_ignore_ascii_case(control_path) {
-                return Some(UiFocusDirection::Left);
+                return Some(UIFocusDirection::Left);
             }
             if right.eq_ignore_ascii_case(control_path) {
-                return Some(UiFocusDirection::Right);
+                return Some(UIFocusDirection::Right);
             }
         }
     }

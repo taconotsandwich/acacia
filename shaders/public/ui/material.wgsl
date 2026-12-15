@@ -4,7 +4,7 @@
 
 const ACACIA_UI_ABI_REVISION: u32 = 1u;
 
-struct AcaciaUiUniforms {
+struct AcaciaUIUniforms {
     // Element border-box bounds [x, y, width, height] in canvas coordinates.
     element_rect: vec4<f32>,
     // Active clip bounds [x, y, width, height] in canvas coordinates.
@@ -17,7 +17,7 @@ struct AcaciaUiUniforms {
     params: vec4<f32>,
 };
 
-struct AcaciaUiVertexOutput {
+struct AcaciaUIVertexOutput {
     @builtin(position) clip_position: vec4<f32>,
     @location(0) uv: vec2<f32>,
     @location(1) surface_uv: vec2<f32>,
@@ -25,7 +25,7 @@ struct AcaciaUiVertexOutput {
 };
 
 @group(0) @binding(0)
-var<uniform> acacia_ui: AcaciaUiUniforms;
+var<uniform> acacia_ui: AcaciaUIUniforms;
 
 @group(0) @binding(1)
 var acacia_ui_coverage_texture: texture_2d<f32>;
@@ -44,11 +44,11 @@ fn acacia_ui_quad_corner(vertex_index: u32) -> vec2<f32> {
     }
 }
 
-fn acacia_ui_vertex(vertex_index: u32) -> AcaciaUiVertexOutput {
+fn acacia_ui_vertex(vertex_index: u32) -> AcaciaUIVertexOutput {
     let corner = acacia_ui_quad_corner(vertex_index);
     let canvas_position = acacia_ui.surface_rect.xy + corner * acacia_ui.surface_rect.zw;
     let safe_size = max(acacia_ui.element_rect.zw, vec2<f32>(1e-5, 1e-5));
-    var out: AcaciaUiVertexOutput;
+    var out: AcaciaUIVertexOutput;
     out.clip_position = vec4<f32>(corner.x * 2.0 - 1.0, 1.0 - corner.y * 2.0, 0.0, 1.0);
     out.uv = (canvas_position - acacia_ui.element_rect.xy) / safe_size;
     out.surface_uv = mix(acacia_ui.surface_uv.xy, acacia_ui.surface_uv.zw, corner);
@@ -101,7 +101,7 @@ fn acacia_ui_srgb_to_linear(color: vec3<f32>) -> vec3<f32> {
 }
 
 // Sample the element's rasterized coverage surface in linear premultiplied RGBA.
-fn acacia_ui_coverage(input: AcaciaUiVertexOutput) -> vec4<f32> {
+fn acacia_ui_coverage(input: AcaciaUIVertexOutput) -> vec4<f32> {
     let texel = textureSampleLevel(acacia_ui_coverage_texture, acacia_ui_coverage_sampler, input.surface_uv, 0.0);
     if (texel.a <= 0.0001) {
         return vec4<f32>(0.0);
@@ -114,13 +114,13 @@ fn acacia_ui_coverage(input: AcaciaUiVertexOutput) -> vec4<f32> {
     return texel;
 }
 
-fn acacia_ui_coverage_alpha(input: AcaciaUiVertexOutput) -> f32 {
+fn acacia_ui_coverage_alpha(input: AcaciaUIVertexOutput) -> f32 {
     return textureSampleLevel(acacia_ui_coverage_texture, acacia_ui_coverage_sampler, input.surface_uv, 0.0).a;
 }
 
 // Convert straight linear RGBA into premultiplied target-encoded UI layer output
 // with clip and opacity applied.
-fn acacia_ui_output(input: AcaciaUiVertexOutput, color: vec4<f32>) -> vec4<f32> {
+fn acacia_ui_output(input: AcaciaUIVertexOutput, color: vec4<f32>) -> vec4<f32> {
     if (!acacia_ui_in_clip(input.canvas_position)) {
         return vec4<f32>(0.0);
     }
@@ -132,7 +132,7 @@ fn acacia_ui_output(input: AcaciaUiVertexOutput, color: vec4<f32>) -> vec4<f32> 
     return vec4<f32>(rgb * alpha, alpha);
 }
 
-fn acacia_ui_masked_output(input: AcaciaUiVertexOutput, color: vec4<f32>) -> vec4<f32> {
+fn acacia_ui_masked_output(input: AcaciaUIVertexOutput, color: vec4<f32>) -> vec4<f32> {
     var mask = 1.0;
     if (acacia_ui_has_coverage()) {
         mask = acacia_ui_coverage_alpha(input);
@@ -140,7 +140,7 @@ fn acacia_ui_masked_output(input: AcaciaUiVertexOutput, color: vec4<f32>) -> vec
     return acacia_ui_output(input, vec4<f32>(color.rgb, color.a * mask));
 }
 
-fn acacia_ui_output_premultiplied(input: AcaciaUiVertexOutput, premultiplied: vec4<f32>) -> vec4<f32> {
+fn acacia_ui_output_premultiplied(input: AcaciaUIVertexOutput, premultiplied: vec4<f32>) -> vec4<f32> {
     if (premultiplied.a <= 0.0001) {
         return vec4<f32>(0.0);
     }

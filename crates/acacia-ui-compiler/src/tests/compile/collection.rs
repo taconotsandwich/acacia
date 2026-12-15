@@ -1,10 +1,10 @@
 //! Item templates: what one record looks like, and which element repeats it.
 
-use acacia_ui_api::{UiCollectionFieldId, UiCollectionId, UiPropertyId};
-use acacia_ui_core::compiled::{CompiledBindingKind, CompiledItemSource, CompiledUiDocument};
+use acacia_ui_api::{UICollectionFieldId, UICollectionId, UIPropertyId};
+use acacia_ui_core::compiled::{CompiledBindingKind, CompiledItemSource, CompiledUIDocument};
 
 use super::{body_children, compile, document, kinds};
-use crate::diagnostic::UiCompileErrorKind;
+use crate::diagnostic::UICompileErrorKind;
 
 /// A template whose root carries a key and whose label reads a field.
 const ROW: &str = "<template name=\"row\">\
@@ -29,7 +29,7 @@ fn virtual_list_configuration_is_typed_and_rejects_invalid_overscan() {
     let compiled = compile(&markup("acacia-overscan=\"3\"")).unwrap();
     assert_eq!(compiled.collection_views()[0].overscan, Some(3));
     assert_eq!(
-        CompiledUiDocument::from_bytes(&compiled.to_bytes())
+        CompiledUIDocument::from_bytes(&compiled.to_bytes())
             .unwrap()
             .collection_views(),
         compiled.collection_views()
@@ -58,11 +58,11 @@ fn template_local_ids_are_scoped_to_their_definition() {
         "<template name=\"a\"><div acacia-item-key=\"$key\" acacia-id=\"row\"></div></template><template name=\"b\"><div acacia-item-key=\"$key\" acacia-id=\"row\"></div></template>",
         "<div acacia-id=\"row\"></div>",
     )).expect("each template and the document have their own identity scope");
-    assert!(CompiledUiDocument::from_bytes(&compiled.to_bytes()).is_ok());
+    assert!(CompiledUIDocument::from_bytes(&compiled.to_bytes()).is_ok());
 }
 
 /// The sources every binding of `compiled` reads, in compiled order.
-fn sources(compiled: &CompiledUiDocument) -> Vec<CompiledItemSource> {
+fn sources(compiled: &CompiledUIDocument) -> Vec<CompiledItemSource> {
     compiled.item_bindings().iter().map(|binding| binding.source).collect()
 }
 
@@ -81,7 +81,7 @@ fn a_template_compiles_once_where_the_document_root_does_not_reach_it() {
 
     let view = compiled.collection_views()[0];
     assert_eq!(view.element, body_children(&compiled)[0]);
-    assert_eq!(view.collection, UiCollectionId::from_name("rows"));
+    assert_eq!(view.collection, UICollectionId::from_name("rows"));
     assert_eq!(compiled.string(view.name), "rows");
     assert_eq!(view.template, 0);
     assert!(
@@ -100,7 +100,7 @@ fn a_template_binding_reads_a_field_a_key_or_a_position() {
          </template>";
     let compiled = compile(&document(markup, LIST)).expect("the document compiles");
 
-    let label = UiCollectionFieldId::from_name("label");
+    let label = UICollectionFieldId::from_name("label");
     assert_eq!(
         sources(&compiled),
         [
@@ -119,7 +119,7 @@ fn a_template_binding_reads_a_field_a_key_or_a_position() {
     let root = compiled.item_bindings()[2];
     assert_eq!(
         root.target,
-        acacia_ui_core::CompiledBindingTarget::Property(UiPropertyId::CLASS)
+        acacia_ui_core::CompiledBindingTarget::Property(UIPropertyId::CLASS)
     );
     assert_eq!(root.element, compiled.item_templates()[0].root);
 }
@@ -136,7 +136,7 @@ fn one_field_carries_one_kind_across_every_template_that_reads_it() {
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::ConflictingItemFieldKind {
+        [UICompileErrorKind::ConflictingItemFieldKind {
             name: "label".to_owned(),
             carries: "text",
             bound: "boolean",
@@ -155,7 +155,7 @@ fn a_source_that_does_not_carry_what_the_target_holds_is_refused() {
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::UnreadableItemSource {
+        [UICompileErrorKind::UnreadableItemSource {
             attribute: "acacia-bind-value".to_owned(),
             value: "$key".to_owned(),
             carries: "number",
@@ -174,7 +174,7 @@ fn a_declared_slot_name_inside_a_template_is_refused() {
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::BindingNameInsideTemplate {
+        [UICompileErrorKind::BindingNameInsideTemplate {
             attribute: "acacia-bind-text".to_owned(),
             value: "title".to_owned(),
         }]
@@ -188,7 +188,7 @@ fn a_record_reference_outside_a_template_is_refused() {
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::ItemReferenceOutsideTemplate {
+        [UICompileErrorKind::ItemReferenceOutsideTemplate {
             attribute: "acacia-bind-text".to_owned(),
             value: "$item.label".to_owned(),
         }]
@@ -206,7 +206,7 @@ fn an_unknown_reference_says_what_a_template_can_read() {
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::UnknownItemReference {
+        [UICompileErrorKind::UnknownItemReference {
             attribute: "acacia-bind-text".to_owned(),
             value: "$row".to_owned(),
         }]
@@ -217,11 +217,11 @@ fn an_unknown_reference_says_what_a_template_can_read() {
 fn the_two_collection_attributes_are_one_statement() {
     let items = compile(&document(ROW, "<div acacia-items=\"rows\"></div>"))
         .expect_err("a collection with no template says nothing about a record");
-    assert_eq!(kinds(&items), [UiCompileErrorKind::MissingItemTemplate]);
+    assert_eq!(kinds(&items), [UICompileErrorKind::MissingItemTemplate]);
 
     let template = compile(&document(ROW, "<div acacia-item-template=\"row\"></div>"))
         .expect_err("a template with no collection repeats nothing");
-    assert_eq!(kinds(&template), [UiCompileErrorKind::MissingItems]);
+    assert_eq!(kinds(&template), [UICompileErrorKind::MissingItems]);
 }
 
 #[test]
@@ -234,7 +234,7 @@ fn an_element_cannot_repeat_a_template_no_document_declares() {
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::UnknownItemTemplate {
+        [UICompileErrorKind::UnknownItemTemplate {
             name: "card".to_owned()
         }]
     );
@@ -249,7 +249,7 @@ fn a_template_states_its_identity_on_its_root_and_only_there() {
     .expect_err("a record needs a key");
     assert_eq!(
         kinds(&missing),
-        [UiCompileErrorKind::MissingItemKey { name: "row".to_owned() }]
+        [UICompileErrorKind::MissingItemKey { name: "row".to_owned() }]
     );
 
     let inner = compile(&document(
@@ -261,11 +261,11 @@ fn a_template_states_its_identity_on_its_root_and_only_there() {
         LIST,
     ))
     .expect_err("only the root stands for a record");
-    assert_eq!(kinds(&inner), [UiCompileErrorKind::ItemKeyOutsideTemplate]);
+    assert_eq!(kinds(&inner), [UICompileErrorKind::ItemKeyOutsideTemplate]);
 
     let outside = compile(&document(ROW, "<div acacia-item-key=\"$key\"></div>"))
         .expect_err("nothing outside a template stands for a record");
-    assert_eq!(kinds(&outside), [UiCompileErrorKind::ItemKeyOutsideTemplate]);
+    assert_eq!(kinds(&outside), [UICompileErrorKind::ItemKeyOutsideTemplate]);
 }
 
 #[test]
@@ -275,8 +275,8 @@ fn a_template_holds_exactly_the_one_element_a_record_is_projected_as() {
     assert_eq!(
         kinds(&empty),
         [
-            UiCompileErrorKind::EmptyItemTemplate { name: "row".to_owned() },
-            UiCompileErrorKind::UnknownItemTemplate { name: "row".to_owned() },
+            UICompileErrorKind::EmptyItemTemplate { name: "row".to_owned() },
+            UICompileErrorKind::UnknownItemTemplate { name: "row".to_owned() },
         ]
     );
 
@@ -291,11 +291,11 @@ fn a_template_holds_exactly_the_one_element_a_record_is_projected_as() {
     assert_eq!(
         kinds(&many),
         [
-            UiCompileErrorKind::ItemTemplateHoldsMany {
+            UICompileErrorKind::ItemTemplateHoldsMany {
                 name: "row".to_owned(),
                 count: 2,
             },
-            UiCompileErrorKind::UnknownItemTemplate { name: "row".to_owned() },
+            UICompileErrorKind::UnknownItemTemplate { name: "row".to_owned() },
         ]
     );
 }
@@ -307,7 +307,7 @@ fn a_template_does_not_project_a_collection_of_its_own() {
          </template>";
     let errors = compile(&document(markup, LIST)).expect_err("a template repeats nothing itself");
 
-    assert_eq!(kinds(&errors), [UiCompileErrorKind::CollectionInsideTemplate]);
+    assert_eq!(kinds(&errors), [UICompileErrorKind::CollectionInsideTemplate]);
 }
 
 #[test]
@@ -320,7 +320,7 @@ fn a_collection_name_must_be_an_identity() {
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::InvalidCollectionName {
+        [UICompileErrorKind::InvalidCollectionName {
             value: "rows!".to_owned()
         }]
     );
@@ -337,7 +337,7 @@ fn a_template_is_declared_once() {
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::DuplicateItemTemplate { name: "row".to_owned() }]
+        [UICompileErrorKind::DuplicateItemTemplate { name: "row".to_owned() }]
     );
 }
 
@@ -350,7 +350,7 @@ fn a_template_root_rejects_a_non_key_item_key() {
     .expect_err("only $key is a valid item key");
     assert_eq!(
         kinds(&invalid),
-        [UiCompileErrorKind::InvalidItemKey {
+        [UICompileErrorKind::InvalidItemKey {
             value: "$item.id".to_owned(),
         }]
     );

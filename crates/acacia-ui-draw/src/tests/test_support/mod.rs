@@ -2,22 +2,22 @@ use crate::*;
 use acacia_ui_mount::systems::*;
 use acacia_ui_mount::test_support::systems::*;
 
-use acacia_ui_api::UiPopupSide;
-use acacia_ui_mount::popup::{OpenPopup, UiPopupAnchor};
+use acacia_ui_api::UIPopupSide;
+use acacia_ui_mount::popup::{OpenPopup, UIPopupAnchor};
 
-use acacia_ui_api::UiBlendMode;
-use acacia_ui_paint::UiColorMatrix;
-use acacia_ui_paint::{UiEffect, UiMaskMode};
+use acacia_ui_api::UIBlendMode;
+use acacia_ui_paint::UIColorMatrix;
+use acacia_ui_paint::{UIEffect, UIMaskMode};
 
 use acacia_ecs::World;
 
-use acacia_ui_mount::mounted::MountedUiInstance;
+use acacia_ui_mount::mounted::MountedUIInstance;
 
-use acacia_ui_mount::mounted::UiDocumentStore;
+use acacia_ui_mount::mounted::UIDocumentStore;
 
 use acacia_loader::AssetServer;
 
-use {acacia_ui_paint::BatchKind, acacia_ui_paint::UiDrawList, acacia_ui_paint::UiTextInstance};
+use {acacia_ui_paint::BatchKind, acacia_ui_paint::UIDrawList, acacia_ui_paint::UITextInstance};
 
 use acacia_ui_text::{FontSystem, GlyphAtlas};
 

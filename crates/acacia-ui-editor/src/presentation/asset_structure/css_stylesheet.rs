@@ -2,7 +2,7 @@ use acacia_editor::presentation::hierarchy::HierarchyRow;
 use std::collections::HashSet;
 
 pub fn selected_css_structure_row(
-    rules: &[crate::ui_document::UiStylesheetRule],
+    rules: &[crate::ui_document::UIStylesheetRule],
     requested_asset_id: &str,
     asset_id: &str,
     requested_id: &str,
@@ -17,7 +17,7 @@ pub fn selected_css_structure_row(
     }
 }
 
-pub fn css_structure_id_exists(rules: &[crate::ui_document::UiStylesheetRule], id: &str) -> bool {
+pub fn css_structure_id_exists(rules: &[crate::ui_document::UIStylesheetRule], id: &str) -> bool {
     if let Some(rule) = id
         .strip_prefix("selector:")
         .and_then(|value| value.parse::<usize>().ok())
@@ -38,7 +38,7 @@ pub fn css_structure_id_exists(rules: &[crate::ui_document::UiStylesheetRule], i
 }
 
 pub fn flatten_css_structure(
-    rules: &[crate::ui_document::UiStylesheetRule],
+    rules: &[crate::ui_document::UIStylesheetRule],
     selected_id: &str,
     collapsed: &HashSet<String>,
     filter: &str,

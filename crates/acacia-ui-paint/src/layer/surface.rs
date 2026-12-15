@@ -1,6 +1,6 @@
-use crate::UiPixelGrid;
-use crate::batch::UiCanvasDrawEntry;
-use crate::layer::UiLayerPlan;
+use crate::UIPixelGrid;
+use crate::batch::UICanvasDrawEntry;
+use crate::layer::UILayerPlan;
 
 pub(super) struct LayerSurface {
     pub bounds: [f32; 4],
@@ -14,7 +14,7 @@ pub(super) struct LayerSurface {
 const ON_EDGE: f64 = 1.0 / 1024.0;
 
 /// Keep the pixels that can reach the parent, including the filter's sampling margin.
-pub(super) fn visible_region(parent: Option<&UiLayerPlan>, canvas: &UiCanvasDrawEntry) -> Option<[f32; 4]> {
+pub(super) fn visible_region(parent: Option<&UILayerPlan>, canvas: &UICanvasDrawEntry) -> Option<[f32; 4]> {
     Some(
         parent.map_or([0.0, 0.0, canvas.layout_size[0], canvas.layout_size[1]], |plan| {
             plan.bounds
@@ -34,7 +34,7 @@ pub(super) fn fit(
     visible: Option<[f32; 4]>,
     clip: Option<[f32; 4]>,
     reach: f32,
-    grid: UiPixelGrid,
+    grid: UIPixelGrid,
     limit: u32,
 ) -> Option<LayerSurface> {
     if bounds.iter().any(|value| !value.is_finite()) || bounds[2] < 0.0 || bounds[3] < 0.0 {
@@ -54,7 +54,7 @@ pub(super) fn fit(
     }
     let usable = grid.scale.iter().all(|scale| scale.is_finite() && *scale > 0.0)
         && grid.offset.iter().all(|offset| offset.is_finite());
-    let grid = if usable { grid } else { UiPixelGrid::CANVAS };
+    let grid = if usable { grid } else { UIPixelGrid::CANVAS };
     let mut pixels = [0.0; 2];
     for axis in 0..2 {
         let scale = f64::from(grid.scale[axis]);

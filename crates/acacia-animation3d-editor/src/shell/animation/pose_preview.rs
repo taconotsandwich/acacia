@@ -5,8 +5,8 @@ use acacia_editor_host::session_thread::SessionHandle;
 use acacia_graph_editor::session::GraphEditing;
 #[cfg(feature = "graph")]
 use acacia_graph_editor::snapshot::GraphSnapshot;
-use acacia_ui_api::{UiDocumentInstanceId, UiEventId, UiEventPhase};
-use acacia_ui_script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
+use acacia_ui_api::{UIDocumentInstanceId, UIEventId, UIEventPhase};
+use acacia_ui_script::{UIActionEvent, UICollectionRow, UICollectionRows, UIPresentationCommands};
 
 use super::pose_layers::{Drafts, PoseLayers};
 use acacia_editor_ui::presentation::{flag, text};
@@ -27,10 +27,10 @@ pub(super) struct PosePreview {
 impl PosePreview {
     pub(super) fn publish(
         &mut self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
-        collections: &mut UiCollectionRows,
+        collections: &mut UICollectionRows,
     ) {
         self.parameters.publish(commands);
         let view = snapshot.extensions.get::<PoseGraphPreviewView>();
@@ -68,7 +68,7 @@ impl PosePreview {
                     } else {
                         format!(" [{}]", state.tags.join(", "))
                     };
-                    UiCollectionRow::new(format!("{}:{}", channel.id, state.index))
+                    UICollectionRow::new(format!("{}:{}", channel.id, state.index))
                         .text("label", format!("{}{tags}{shown}", state.name))
                         .flag("can-follow", channel.can_follow)
                         .flag("can-reveal", state.source_node.is_some())
@@ -80,7 +80,7 @@ impl PosePreview {
             .into_iter()
             .flat_map(|view| &view.parameters)
             .map(|parameter| {
-                UiCollectionRow::new(parameter.name.clone())
+                UICollectionRow::new(parameter.name.clone())
                     .text("label", format!("{} ({})", parameter.name, parameter.kind))
                     .text("value", parameter.value.clone())
             })
@@ -91,7 +91,7 @@ impl PosePreview {
 
     pub(super) fn handle(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         if let Some(result) = self.layers.handle(event, session) {
@@ -112,7 +112,7 @@ impl PosePreview {
                 move |session, value| session.set_pose_parameter(&name, &value),
             );
         }
-        if !id.starts_with("pose-preview-") || event.what() != (UiEventId::Command, UiEventPhase::End) {
+        if !id.starts_with("pose-preview-") || event.what() != (UIEventId::Command, UIEventPhase::End) {
             return None;
         }
         let row = event.item_text_key().and_then(state_of_row);

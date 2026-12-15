@@ -15,7 +15,7 @@
 //! and hands the result to `acacia-ui-paint`'s normalizer.
 
 use acacia_core::Color;
-use acacia_ui_api::UiRadialGradientShape;
+use acacia_ui_api::UIRadialGradientShape;
 use serde::{Deserialize, Serialize};
 
 use crate::dimension::Angle;
@@ -52,7 +52,7 @@ pub enum GradientGeometry {
     Linear { direction: LinearDirection },
     /// A line from `center` outwards to the farthest corner.
     Radial {
-        shape: UiRadialGradientShape,
+        shape: UIRadialGradientShape,
         center: BackgroundPosition,
     },
     /// A line that sweeps once around `center`, starting at `from`.

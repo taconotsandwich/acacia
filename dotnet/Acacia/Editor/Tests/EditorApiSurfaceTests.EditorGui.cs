@@ -131,16 +131,16 @@ public sealed partial class EditorApiSurfaceTests
             new EditorWindowDescriptor(GuiWindowId, "Gui Window", "Tests", DockArea.Right),
             () => new GuiWindow());
 
-    private static UiActionEvent Click(string authoredId) =>
+    private static UIActionEvent Click(string authoredId) =>
         new(
             Frame: 1,
             Sequence: 1,
             Window: 0,
-            Source: new UiElementId(1, 1),
-            Event: UiEventId.Click,
-            Phase: UiEventPhase.End,
-            Modifiers: UiActionModifiers.None,
-            Payload: new UiActionPayload.Mount(1),
+            Source: new UIElementId(1, 1),
+            Event: UIEventId.Click,
+            Phase: UIEventPhase.End,
+            Modifiers: UIActionModifiers.None,
+            Payload: new UIActionPayload.Mount(1),
             AuthoredId: authoredId,
             CollectionView: null,
             CollectionKey: null);

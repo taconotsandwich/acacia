@@ -12,8 +12,8 @@ use std::sync::Arc;
 
 use acacia_image::{ImageFormat, Texture};
 use acacia_loader::AssetServer;
-use acacia_ui_api::input::UiCursorIcon;
-use acacia_ui_api::input_port::UiCursorRequest;
+use acacia_ui_api::input::UICursorIcon;
+use acacia_ui_api::input_port::UICursorRequest;
 use acacia_ui_style::Cursor;
 use acacia_window::WindowId;
 
@@ -25,18 +25,18 @@ const MAX_CURSOR_SIZE: u32 = 256;
 /// Last UI hover cursor ownership/request per window so `LateUpdate` context
 /// refreshes preserve the settled hover cursor without re-hit-testing.
 #[derive(Default)]
-pub(super) struct UiReportedCursors {
-    windows: HashMap<WindowId, (bool, Option<UiCursorRequest>)>,
+pub(super) struct UIReportedCursors {
+    windows: HashMap<WindowId, (bool, Option<UICursorRequest>)>,
 }
 
-impl acacia_ecs::Resource for UiReportedCursors {}
+impl acacia_ecs::Resource for UIReportedCursors {}
 
-impl UiReportedCursors {
-    pub(super) fn set(&mut self, window: WindowId, owns_pointer: bool, cursor: Option<UiCursorRequest>) {
+impl UIReportedCursors {
+    pub(super) fn set(&mut self, window: WindowId, owns_pointer: bool, cursor: Option<UICursorRequest>) {
         self.windows.insert(window, (owns_pointer, cursor));
     }
 
-    pub(super) fn get(&self, window: WindowId) -> (bool, Option<UiCursorRequest>) {
+    pub(super) fn get(&self, window: WindowId) -> (bool, Option<UICursorRequest>) {
         self.windows.get(&window).cloned().unwrap_or((false, None))
     }
 
@@ -48,18 +48,18 @@ impl UiReportedCursors {
 /// Cursor pictures already converted for UI cursor requests, keyed by catalog
 /// asset path and deduplicated by `Arc::ptr_eq` on `Texture`.
 #[derive(Default)]
-pub(crate) struct UiCursorPictures {
+pub(crate) struct UICursorPictures {
     converted: HashMap<String, ConvertedPicture>,
 }
 
-impl acacia_ecs::Resource for UiCursorPictures {}
+impl acacia_ecs::Resource for UICursorPictures {}
 
 struct ConvertedPicture {
     texture: Arc<Texture>,
     rgba: Option<(Arc<[u8]>, u16, u16)>,
 }
 
-impl UiCursorPictures {
+impl UICursorPictures {
     fn converted(&mut self, key: &str, texture: Arc<Texture>) -> Option<(Arc<[u8]>, u16, u16)> {
         if let Some(cached) = self.converted.get(key)
             && Arc::ptr_eq(&cached.texture, &texture)
@@ -98,19 +98,19 @@ fn convert_cursor_texture(texture: &Texture) -> Option<(Arc<[u8]>, u16, u16)> {
 /// the pointer.
 pub(super) fn window_cursor_request(
     world: &World,
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     node: u32,
-) -> (bool, Option<UiCursorRequest>) {
+) -> (bool, Option<UICursorRequest>) {
     let cursor = &state.style(node).cursor;
     match cursor {
         Cursor::Auto => {
             if controls::split::is_split(state.view(), node) && !is_within_disabled_control(state.view(), node) {
                 let icon = if controls::split::axis(state.view(), node) == 0 {
-                    UiCursorIcon::ColResize
+                    UICursorIcon::ColResize
                 } else {
-                    UiCursorIcon::RowResize
+                    UICursorIcon::RowResize
                 };
-                (true, Some(UiCursorRequest::Icon(icon)))
+                (true, Some(UICursorRequest::Icon(icon)))
             } else {
                 (false, None)
             }
@@ -124,7 +124,7 @@ pub(super) fn window_cursor_request(
             {
                 (
                     true,
-                    Some(UiCursorRequest::Image {
+                    Some(UICursorRequest::Image {
                         rgba,
                         width,
                         height,
@@ -133,10 +133,10 @@ pub(super) fn window_cursor_request(
                     }),
                 )
             } else {
-                (true, Some(UiCursorRequest::Icon(fallback)))
+                (true, Some(UICursorRequest::Icon(fallback)))
             }
         }
-        other => (true, Some(UiCursorRequest::Icon(fallback_icon(state, node, other)))),
+        other => (true, Some(UICursorRequest::Icon(fallback_icon(state, node, other)))),
     }
 }
 
@@ -146,39 +146,39 @@ fn load_cursor_image(world: &World, key: &str) -> Option<(Arc<[u8]>, u16, u16)> 
         server.load_key::<Texture>(key).ok()?.get()?
     };
     let resources = world.resources();
-    let mut cache = resources.borrow_mut::<UiCursorPictures>()?;
+    let mut cache = resources.borrow_mut::<UICursorPictures>()?;
     cache.converted(key, texture)
 }
 
-fn fallback_icon(state: &MountedUiInstance, node: u32, cursor: &Cursor) -> UiCursorIcon {
+fn fallback_icon(state: &MountedUIInstance, node: u32, cursor: &Cursor) -> UICursorIcon {
     match cursor {
         Cursor::Auto
             if controls::split::is_split(state.view(), node) && !is_within_disabled_control(state.view(), node) =>
         {
             if controls::split::axis(state.view(), node) == 0 {
-                UiCursorIcon::ColResize
+                UICursorIcon::ColResize
             } else {
-                UiCursorIcon::RowResize
+                UICursorIcon::RowResize
             }
         }
-        Cursor::Auto | Cursor::Default => UiCursorIcon::Default,
-        Cursor::Pointer => UiCursorIcon::Pointer,
-        Cursor::Text => UiCursorIcon::Text,
-        Cursor::Crosshair => UiCursorIcon::Crosshair,
-        Cursor::Move => UiCursorIcon::Move,
-        Cursor::Grab => UiCursorIcon::Grab,
-        Cursor::Grabbing => UiCursorIcon::Grabbing,
-        Cursor::NotAllowed => UiCursorIcon::NotAllowed,
-        Cursor::Wait => UiCursorIcon::Wait,
-        Cursor::Progress => UiCursorIcon::Progress,
-        Cursor::Help => UiCursorIcon::Help,
-        Cursor::EwResize => UiCursorIcon::EwResize,
-        Cursor::NsResize => UiCursorIcon::NsResize,
-        Cursor::NeswResize => UiCursorIcon::NeswResize,
-        Cursor::NwseResize => UiCursorIcon::NwseResize,
-        Cursor::ColResize => UiCursorIcon::ColResize,
-        Cursor::RowResize => UiCursorIcon::RowResize,
-        Cursor::CursorNone => UiCursorIcon::Hidden,
+        Cursor::Auto | Cursor::Default => UICursorIcon::Default,
+        Cursor::Pointer => UICursorIcon::Pointer,
+        Cursor::Text => UICursorIcon::Text,
+        Cursor::Crosshair => UICursorIcon::Crosshair,
+        Cursor::Move => UICursorIcon::Move,
+        Cursor::Grab => UICursorIcon::Grab,
+        Cursor::Grabbing => UICursorIcon::Grabbing,
+        Cursor::NotAllowed => UICursorIcon::NotAllowed,
+        Cursor::Wait => UICursorIcon::Wait,
+        Cursor::Progress => UICursorIcon::Progress,
+        Cursor::Help => UICursorIcon::Help,
+        Cursor::EwResize => UICursorIcon::EwResize,
+        Cursor::NsResize => UICursorIcon::NsResize,
+        Cursor::NeswResize => UICursorIcon::NeswResize,
+        Cursor::NwseResize => UICursorIcon::NwseResize,
+        Cursor::ColResize => UICursorIcon::ColResize,
+        Cursor::RowResize => UICursorIcon::RowResize,
+        Cursor::CursorNone => UICursorIcon::Hidden,
         Cursor::Image(image) => fallback_icon(state, node, &image.fallback),
     }
 }

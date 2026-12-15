@@ -2,9 +2,9 @@ use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{ComputedStyle, Display, StructuralMatches, structural_matches};
 
 use super::relations::TrackedDom;
-use crate::mounted::MountedUiInstance;
+use crate::mounted::MountedUIInstance;
 
-pub(crate) fn restyle_structural_readers(state: &mut MountedUiInstance) {
+pub(crate) fn restyle_structural_readers(state: &mut MountedUIInstance) {
     let readers = std::mem::take(&mut state.structural_readers.pending);
     for node in readers {
         let Some(live) = state.view().live_node(node) else {
@@ -22,7 +22,7 @@ pub(crate) fn restyle_structural_readers(state: &mut MountedUiInstance) {
     }
 }
 
-pub(super) fn read_matches(state: &mut MountedUiInstance, node: u32) -> StructuralMatches {
+pub(super) fn read_matches(state: &mut MountedUIInstance, node: u32) -> StructuralMatches {
     #[cfg(any(test, feature = "test-support"))]
     crate::test_support::record(crate::test_support::Work::StructuralProbe(node));
     let tracked = TrackedDom::new(state.view());
@@ -33,7 +33,7 @@ pub(super) fn read_matches(state: &mut MountedUiInstance, node: u32) -> Structur
 }
 
 pub(super) fn restyle_inherited_inputs(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     node: u32,
     old: &ComputedStyle,
     new: &ComputedStyle,
@@ -55,7 +55,7 @@ fn blockifies_children(display: Display) -> bool {
     )
 }
 
-fn mark_children_style_dirty(state: &mut MountedUiInstance, parent: u32, through_contents: bool) {
+fn mark_children_style_dirty(state: &mut MountedUIInstance, parent: u32, through_contents: bool) {
     let mut slot = 0;
     while let Some(&child) = state.view().children(parent).get(slot) {
         slot += 1;

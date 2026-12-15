@@ -79,7 +79,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
             .iter()
             .all(|record| !matches!(
                 record.event.what(),
-                (UiEventId::Press, UiEventPhase::Start) | (UiEventId::Press, UiEventPhase::End) | (UiEventId::Click, UiEventPhase::End)
+                (UIEventId::Press, UIEventPhase::Start) | (UIEventId::Press, UIEventPhase::End) | (UIEventId::Click, UIEventPhase::End)
             )),
         "a disabled toggle must not dispatch activation pointer actions"
     );

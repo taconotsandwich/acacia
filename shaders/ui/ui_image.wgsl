@@ -2,7 +2,7 @@
 
 #import "ui_common.wgsl"
 
-struct UiImageInstance {
+struct UIImageInstance {
     position: vec2<f32>,
     size: vec2<f32>,
     uv_min: vec2<f32>,
@@ -17,7 +17,7 @@ struct UiImageInstance {
 }
 
 @group(0) @binding(0) var<uniform> view: mat4x4<f32>;
-@group(0) @binding(1) var<storage, read> instances: array<UiImageInstance>;
+@group(0) @binding(1) var<storage, read> instances: array<UIImageInstance>;
 #ifdef PLANAR_YUV
 #define YUV_SAMPLING
 #endif
@@ -25,7 +25,7 @@ struct UiImageInstance {
 #define YUV_SAMPLING
 #endif
 #ifdef YUV_SAMPLING
-struct UiPlanarColor {
+struct UIPlanarColor {
     yuv_conversion_matrix: mat4x4<f32>,
     // Linear RGB in the source's primaries to linear RGB in the output space.
     // The identity for the canonical profile, which is most clips.
@@ -51,12 +51,12 @@ struct UiPlanarColor {
 @group(1) @binding(1) var cb_plane: texture_2d<f32>;
 @group(1) @binding(2) var cr_plane: texture_2d<f32>;
 @group(1) @binding(3) var plane_sampler: sampler;
-@group(1) @binding(4) var<uniform> video: UiPlanarColor;
+@group(1) @binding(4) var<uniform> video: UIPlanarColor;
 #else
 @group(1) @binding(0) var y_plane: texture_2d<f32>;
 @group(1) @binding(1) var uv_plane: texture_2d<f32>;
 @group(1) @binding(2) var plane_sampler: sampler;
-@group(1) @binding(3) var<uniform> video: UiPlanarColor;
+@group(1) @binding(3) var<uniform> video: UIPlanarColor;
 #endif
 fn transfer_to_linear(c: vec3<f32>, tf: vec4<f32>) -> vec3<f32> {
     let a = tf.x;

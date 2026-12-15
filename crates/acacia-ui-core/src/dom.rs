@@ -1,4 +1,4 @@
-use acacia_ui_api::UiEventSet;
+use acacia_ui_api::UIEventSet;
 use acacia_ui_style::Declaration;
 mod select;
 
@@ -23,14 +23,14 @@ pub struct DomNode {
     pub inline_style: Vec<Declaration>,
     /// The events this element asked to hear from its descendants, one bit
     /// per `(event, phase)` pair.
-    pub on_events: UiEventSet,
+    pub on_events: UIEventSet,
     /// The events that go no further up than this element, one bit per
     /// `(event, phase)` pair.
-    pub stop_events: UiEventSet,
+    pub stop_events: UIEventSet,
     /// Events observed at this element on the way to their target.
-    pub capture_events: UiEventSet,
+    pub capture_events: UIEventSet,
     /// Events that stop at this element on the way to their target.
-    pub capture_stop_events: UiEventSet,
+    pub capture_stop_events: UIEventSet,
     /// Whether this element is the compiler-synthesized picker node inside a `<select>`.
     pub is_select_picker: bool,
     pub parent: Option<u32>,
@@ -48,10 +48,10 @@ impl DomNode {
             local_id: None,
             attributes: Vec::new(),
             inline_style: Vec::new(),
-            on_events: UiEventSet::EMPTY,
-            stop_events: UiEventSet::EMPTY,
-            capture_events: UiEventSet::EMPTY,
-            capture_stop_events: UiEventSet::EMPTY,
+            on_events: UIEventSet::EMPTY,
+            stop_events: UIEventSet::EMPTY,
+            capture_events: UIEventSet::EMPTY,
+            capture_stop_events: UIEventSet::EMPTY,
             is_select_picker: false,
             parent: None,
             children: Vec::new(),
@@ -98,13 +98,13 @@ pub struct DomTree {
     pub nodes: Vec<DomNode>,
     pub root: u32,
     /// Union of the target and bubble listener masks.
-    pub any_on_events: UiEventSet,
+    pub any_on_events: UIEventSet,
     /// Union of the target and bubble stop masks.
-    pub any_stop_events: UiEventSet,
+    pub any_stop_events: UIEventSet,
     /// Union of the capture listener masks.
-    pub any_capture_events: UiEventSet,
+    pub any_capture_events: UIEventSet,
     /// Union of the capture stop masks.
-    pub any_capture_stop_events: UiEventSet,
+    pub any_capture_stop_events: UIEventSet,
 }
 
 impl DomTree {
@@ -117,10 +117,10 @@ impl DomTree {
         let mut tree = Self {
             nodes,
             root,
-            any_on_events: UiEventSet::EMPTY,
-            any_stop_events: UiEventSet::EMPTY,
-            any_capture_events: UiEventSet::EMPTY,
-            any_capture_stop_events: UiEventSet::EMPTY,
+            any_on_events: UIEventSet::EMPTY,
+            any_stop_events: UIEventSet::EMPTY,
+            any_capture_events: UIEventSet::EMPTY,
+            any_capture_stop_events: UIEventSet::EMPTY,
         };
         for node in &tree.nodes {
             tree.any_on_events |= node.on_events;

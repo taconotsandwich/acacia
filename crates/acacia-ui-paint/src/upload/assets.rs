@@ -1,10 +1,10 @@
 use acacia_image::Texture;
 use std::collections::HashMap;
 
-use super::UiImageUploadInput;
-use super::resolvers::{ResolvedUiImage, UiImageResolveContext};
-use crate::gpu_buffers::UiGpuBuffers;
-use crate::instance::UiImageSource;
+use super::UIImageUploadInput;
+use super::resolvers::{ResolvedUIImage, UIImageResolveContext};
+use crate::gpu_buffers::UIGpuBuffers;
+use crate::instance::UIImageSource;
 
 /// Make every catalog image the frame references resident, and record the UV
 /// rect each one resolved to.
@@ -16,11 +16,11 @@ use crate::instance::UiImageSource;
 /// which leaves its batch drawn with the quad it was painted with rather than
 /// with somebody else's texture.
 pub(super) fn resolve_referenced_ui_images_into(
-    gpu_buffers: &mut UiGpuBuffers,
-    input: UiImageUploadInput<'_>,
-    resolved_images: &mut HashMap<UiImageSource, ResolvedUiImage>,
+    gpu_buffers: &mut UIGpuBuffers,
+    input: UIImageUploadInput<'_>,
+    resolved_images: &mut HashMap<UIImageSource, ResolvedUIImage>,
 ) {
-    let UiImageUploadInput {
+    let UIImageUploadInput {
         asset_server,
         gpu,
         pipeline_res,
@@ -42,7 +42,7 @@ pub(super) fn resolve_referenced_ui_images_into(
         };
         if let Some(image_resolvers) = image_resolvers {
             let resolved = {
-                let mut context = UiImageResolveContext::new(asset_server, source, gpu, pipeline_res, gpu_buffers);
+                let mut context = UIImageResolveContext::new(asset_server, source, gpu, pipeline_res, gpu_buffers);
                 image_resolvers.resolve(&mut context)
             };
             if let Some(resolved) = resolved {
@@ -100,10 +100,10 @@ pub(super) fn resolve_referenced_ui_images_into(
 /// from quad to plane, so that transform is recorded beside it: it is where
 /// the picture's box is.
 pub(super) fn resolve_dynamic_ui_images_into(
-    gpu_buffers: &UiGpuBuffers,
-    image_sources: &[UiImageSource],
-    resolved_images: &mut HashMap<UiImageSource, ResolvedUiImage>,
-    sample_transforms: &mut HashMap<UiImageSource, [f32; 6]>,
+    gpu_buffers: &UIGpuBuffers,
+    image_sources: &[UIImageSource],
+    resolved_images: &mut HashMap<UIImageSource, ResolvedUIImage>,
+    sample_transforms: &mut HashMap<UIImageSource, [f32; 6]>,
 ) {
     sample_transforms.clear();
     for source in image_sources {
@@ -118,7 +118,7 @@ pub(super) fn resolve_dynamic_ui_images_into(
         };
         resolved_images.insert(
             source.clone(),
-            ResolvedUiImage {
+            ResolvedUIImage {
                 uv_min: [0.0, 0.0],
                 uv_max: [1.0, 1.0],
                 size_px: [width as f32, height as f32],
@@ -128,8 +128,8 @@ pub(super) fn resolve_dynamic_ui_images_into(
 }
 
 /// A whole texture: the unit UV square, at the image's own pixel size.
-pub(super) fn ordinary_image_resolution(image: &Texture) -> ResolvedUiImage {
-    ResolvedUiImage {
+pub(super) fn ordinary_image_resolution(image: &Texture) -> ResolvedUIImage {
+    ResolvedUIImage {
         uv_min: [0.0, 0.0],
         uv_max: [1.0, 1.0],
         size_px: [image.width as f32, image.height as f32],

@@ -4,8 +4,8 @@ use crate::session::GraphEditing;
 use crate::snapshot::GraphSnapshot;
 use acacia_editor::dock::controller::DockWindow;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UiDocumentInstanceId, UiEventId, UiEventPhase, UiPropertyId};
-use acacia_ui_script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
+use acacia_ui_api::{UIDocumentInstanceId, UIEventId, UIEventPhase, UIPropertyId};
+use acacia_ui_script::{UIActionEvent, UICollectionRow, UICollectionRows, UIPresentationCommands};
 use acacia_window::{WindowId, WindowInputFrames};
 
 use super::geometry;
@@ -127,19 +127,19 @@ impl Menus {
 
     pub fn handle(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         session: &SessionHandle,
         bounds: [f32; 4],
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         if event.authored_id().starts_with("graph-") {
             self.window = event.window();
         }
-        if event.what() == (UiEventId::Popup, UiEventPhase::End) && self.current == Some(event.authored_id()) {
+        if event.what() == (UIEventId::Popup, UIEventPhase::End) && self.current == Some(event.authored_id()) {
             self.cancel(session);
             return Some(Ok(()));
         }
         let owner = self.owner.clone()?;
-        if event.authored_id() == "graph-enum-popup" && event.what() == (UiEventId::Popup, UiEventPhase::Start) {
+        if event.authored_id() == "graph-enum-popup" && event.what() == (UIEventId::Popup, UIEventPhase::Start) {
             self.enum_focus = self
                 .view
                 .enum_options
@@ -152,12 +152,12 @@ impl Menus {
         // focus under the pointer, because Return chooses the focused row.
         if matches!(
             event.what(),
-            (UiEventId::Focus, UiEventPhase::Start) | (UiEventId::Hover, UiEventPhase::Start)
+            (UIEventId::Focus, UIEventPhase::Start) | (UIEventId::Hover, UIEventPhase::Start)
         ) && event.authored_id() == "graph-enum-option"
         {
             let key = event.item_text_key()?;
             let index = self.view.enum_options.iter().position(|option| option.value == key)?;
-            if event.what() == (UiEventId::Hover, UiEventPhase::Start) {
+            if event.what() == (UIEventId::Hover, UIEventPhase::Start) {
                 self.enum_focus = Some(key.to_owned());
             }
             session.with_services(move |services| {
@@ -167,7 +167,7 @@ impl Menus {
             })?;
             return Some(Ok(()));
         }
-        if event.authored_id() == "graph-create-option" && event.what() == (UiEventId::Hover, UiEventPhase::Start) {
+        if event.authored_id() == "graph-create-option" && event.what() == (UIEventId::Hover, UIEventPhase::Start) {
             let index = self
                 .view
                 .rows
@@ -181,18 +181,18 @@ impl Menus {
             return Some(Ok(()));
         }
         if event.authored_id() == "graph-create-filter" {
-            if event.what() == (UiEventId::Input, UiEventPhase::End) && event.subject() == UiPropertyId::TEXT.value() {
+            if event.what() == (UIEventId::Input, UIEventPhase::End) && event.subject() == UIPropertyId::TEXT.value() {
                 let filter = event.text()?.to_owned();
                 session.with_services(move |services| {
                     services.domain::<GraphSurfaceState>().filter_create(&owner, &filter)
                 })?;
                 return Some(Ok(()));
             }
-            if event.what() == (UiEventId::Submit, UiEventPhase::End) {
+            if event.what() == (UIEventId::Submit, UIEventPhase::End) {
                 return Some(self.choose(session, None));
             }
         }
-        if event.what() != (UiEventId::Command, UiEventPhase::End) {
+        if event.what() != (UIEventId::Command, UIEventPhase::End) {
             return None;
         }
         match event.authored_id() {
@@ -414,10 +414,10 @@ impl Menus {
 
     pub fn publish(
         &mut self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         elements: &Elements,
-        collections: &mut UiCollectionRows,
+        collections: &mut UICollectionRows,
         bounds: [f32; 4],
     ) {
         if (self.current == Some("graph-create-popup") && !self.view.create_open)
@@ -441,7 +441,7 @@ impl Menus {
                 .iter()
                 .enumerate()
                 .map(|(index, row)| {
-                    UiCollectionRow::new(&row.kind)
+                    UICollectionRow::new(&row.kind)
                         .text("label", &row.label)
                         .text("category", &row.category)
                         .text(
@@ -464,7 +464,7 @@ impl Menus {
                 .iter()
                 .enumerate()
                 .map(|(index, row)| {
-                    UiCollectionRow::new(&row.value)
+                    UICollectionRow::new(&row.value)
                         .text("label", &row.label)
                         .text(
                             "class",

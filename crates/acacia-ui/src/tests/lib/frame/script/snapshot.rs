@@ -75,7 +75,7 @@ fn declaring_an_element_does_not_publish_the_document_around_it() {
     assert_eq!(
         document.document_instance,
         world
-            .resource::<UiDocumentStore>()
+            .resource::<UIDocumentStore>()
             .get(canvas)
             .expect("the canvas is mounted")
             .document_instance(),
@@ -115,21 +115,21 @@ fn a_record_carries_the_control_value_the_element_actually_has() {
     };
     assert_eq!(
         value(switch),
-        UiValueData::Boolean(true.into()),
+        UIValueData::Boolean(true.into()),
         "a toggle's value is whether it is checked"
     );
     assert_eq!(
         value(volume),
-        UiValueData::Number(4.0),
+        UIValueData::Number(4.0),
         "a slider's value is its number"
     );
-    let UiValueData::Text(text) = value(caption) else {
+    let UIValueData::Text(text) = value(caption) else {
         panic!("a label's value is its text");
     };
     assert_eq!(arena_str(published.arena(), text), Some("old"));
     assert_eq!(
         value(group),
-        UiValueData::None,
+        UIValueData::None,
         "an element holding other elements holds no writable run and no \
          control value, which publishes as none rather than as a refusal"
     );
@@ -143,7 +143,7 @@ fn a_record_carries_the_gates_selection_and_custom_states_of_its_element() {
 
     queue(&mut world, |commands| {
         commands.declare_access(tags);
-        let keys = [UiCollectionKey::integer(3), commands.text_key("amber")];
+        let keys = [UICollectionKey::integer(3), commands.text_key("amber")];
         commands.set_selected_keys(tags, &keys);
         commands.set_state(tags, busy, true);
         commands.set_enabled(tags, false)
@@ -157,7 +157,7 @@ fn a_record_carries_the_gates_selection_and_custom_states_of_its_element() {
     assert_eq!(
         record.mounted_generation,
         world
-            .resource::<UiDocumentStore>()
+            .resource::<UIDocumentStore>()
             .get(canvas)
             .expect("the canvas is mounted")
             .generation(),
@@ -184,7 +184,7 @@ fn a_record_carries_the_binding_slots_its_element_reads() {
     queue(&mut world, |commands| {
         commands.declare_access(score);
         let value = commands.text_value("11");
-        commands.set_binding(document_instance, UiBindingId::from_name("score"), value)
+        commands.set_binding(document_instance, UIBindingId::from_name("score"), value)
     });
     frame(&mut world);
 
@@ -192,8 +192,8 @@ fn a_record_carries_the_binding_slots_its_element_reads() {
     let record = published.element(score).expect("the element is declared");
     let bindings = published.bindings(record);
     assert_eq!(bindings.len(), 1, "the label binds one slot");
-    assert_eq!(bindings[0].binding, UiBindingId::from_name("score"));
-    let UiValueData::Text(text) = bindings[0].value.data().expect("the value decodes") else {
+    assert_eq!(bindings[0].binding, UIBindingId::from_name("score"));
+    let UIValueData::Text(text) = bindings[0].value.data().expect("the value decodes") else {
         panic!("the slot holds text");
     };
     assert_eq!(
@@ -269,7 +269,7 @@ fn a_declared_element_of_a_mount_that_is_gone_is_absent_rather_than_stale() {
     let replacement = acacia_ui_mount::test_support::document(CONTROLS.replace("old", "fresh").as_str());
     let retired = acacia_ui_mount::systems::canvas_sync::replace_canvas_state_document(
         world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(canvas)
             .expect("the canvas is mounted"),
         &replacement,
@@ -361,7 +361,7 @@ fn a_declared_record_element_is_published_under_the_mount_that_projected_it() {
         ];
         commands.replace_collection(
             instance,
-            acacia_ui_api::UiCollectionId::from_name("rows"),
+            acacia_ui_api::UICollectionId::from_name("rows"),
             &records,
         )
     });
@@ -393,7 +393,7 @@ fn a_declared_record_element_is_published_under_the_mount_that_projected_it() {
     };
     assert_eq!(of(canvas), [list, label], "in slot order, ranges in the order taken");
     assert_eq!(of(second), [there]);
-    let UiValueData::Text(text) = published
+    let UIValueData::Text(text) = published
         .element(label)
         .expect("the record's label is declared")
         .value
@@ -471,7 +471,7 @@ fn a_scroll_no_command_asked_for_is_republished() {
     // the script's queue.
     let moved = acacia_ui_mount::presentation::try_presentation_set_scroll_offset(
         world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(canvas)
             .expect("the canvas is mounted"),
         None,
@@ -506,8 +506,8 @@ fn a_selection_and_a_binding_the_host_wrote_are_republished_without_a_command() 
     });
     frame(&mut world);
 
-    let write = |world: &mut World, write: &dyn Fn(&mut acacia_ui_mount::MountedUiInstance)| {
-        let store = world.resource_mut::<UiDocumentStore>();
+    let write = |world: &mut World, write: &dyn Fn(&mut acacia_ui_mount::MountedUIInstance)| {
+        let store = world.resource_mut::<UIDocumentStore>();
         write(store.get_mut(canvas).expect("the canvas is mounted"));
         frame(world);
     };
@@ -518,8 +518,8 @@ fn a_selection_and_a_binding_the_host_wrote_are_republished_without_a_command() 
         assert_eq!(
             acacia_ui_mount::presentation::set_presentation_binding(
                 state,
-                UiBindingId::from_name("score"),
-                acacia_ui_mount::presentation::UiBindingValue::text("0".to_owned()),
+                UIBindingId::from_name("score"),
+                acacia_ui_mount::presentation::UIBindingValue::text("0".to_owned()),
             ),
             Ok(false),
             "the label already shows what the slot was told"
@@ -537,7 +537,7 @@ fn a_selection_and_a_binding_the_host_wrote_are_republished_without_a_command() 
 
     // An element with no children restyles nothing when its selection changes.
     write(&mut world, &|state| {
-        let keys = [acacia_ui_mount::UiSelectionKey::Integer(3)];
+        let keys = [acacia_ui_mount::UISelectionKey::Integer(3)];
         assert_eq!(
             acacia_ui_mount::presentation::set_presentation_selected_keys(state, tags, &keys),
             Ok(true)

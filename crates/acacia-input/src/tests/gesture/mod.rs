@@ -6,7 +6,7 @@ struct DummyEnv {
     lands: bool,
 }
 
-impl UiGestureEnv for DummyEnv {
+impl UIGestureEnv for DummyEnv {
     fn accepts_input(&self, _node: u32) -> bool {
         self.accepted
     }
@@ -18,36 +18,36 @@ impl UiGestureEnv for DummyEnv {
     }
 }
 
-fn touch_frame(id: u64, pos: [f32; 2], delta: [f32; 2], held: bool, down: bool) -> UiInputPointerFrame {
-    UiInputPointerFrame {
-        pointer: UiPointerId::new(id),
-        pointer_type: UiPointerType::Touch,
-        pressure: UiUnitScalar::new(if held { 1.0 } else { 0.0 }).unwrap(),
+fn touch_frame(id: u64, pos: [f32; 2], delta: [f32; 2], held: bool, down: bool) -> UIInputPointerFrame {
+    UIInputPointerFrame {
+        pointer: UIPointerId::new(id),
+        pointer_type: UIPointerType::Touch,
+        pressure: UIUnitScalar::new(if held { 1.0 } else { 0.0 }).unwrap(),
         position: pos,
         delta,
         ray: None,
         any_held: held,
-        down: down.then_some(UiPointerButton::Primary),
-        up: (!held && !down).then_some(UiPointerButton::Primary),
+        down: down.then_some(UIPointerButton::Primary),
+        up: (!held && !down).then_some(UIPointerButton::Primary),
         cancel: None,
         buttons: if held {
-            UiPointerButtons::PRIMARY
+            UIPointerButtons::PRIMARY
         } else {
-            UiPointerButtons::EMPTY
+            UIPointerButtons::EMPTY
         },
         click_count: 1,
         away: false,
     }
 }
 
-fn contact(id: u64, node: u32, pos: [f32; 2], down: bool, held: bool) -> UiGestureContactInput {
-    UiGestureContactInput {
-        pointer: UiPointerId::new(id),
-        pointer_type: UiPointerType::Touch,
+fn contact(id: u64, node: u32, pos: [f32; 2], down: bool, held: bool) -> UIGestureContactInput {
+    UIGestureContactInput {
+        pointer: UIPointerId::new(id),
+        pointer_type: UIPointerType::Touch,
         node,
         position: pos,
-        buttons: UiPointerButtons::PRIMARY,
-        pressure: UiUnitScalar::new(1.0).unwrap(),
+        buttons: UIPointerButtons::PRIMARY,
+        pressure: UIUnitScalar::new(1.0).unwrap(),
         click_count: 1,
         down,
         held,
@@ -77,7 +77,7 @@ fn ui_pan_pinch_and_tap_run_through_shared_recognizer() {
     assert!(out.events.is_empty());
     let out = rec.recognize_ui(10, &[touch_frame(1, [22.0, 20.0], [2.0, 0.0], false, false)], &[], &env);
     assert_eq!(out.events.len(), 1);
-    assert!(matches!(out.events[0], UiGestureEvent::Tap { node: 5, .. }));
+    assert!(matches!(out.events[0], UIGestureEvent::Tap { node: 5, .. }));
 
     // Pan past slop then two-finger pinch cancels pan and opens pinch
     rec.recognize_ui(
@@ -89,8 +89,8 @@ fn ui_pan_pinch_and_tap_run_through_shared_recognizer() {
     let out = rec.recognize_ui(10, &[touch_frame(2, [62.0, 50.0], [12.0, 0.0], true, false)], &[], &env);
     assert!(matches!(
         out.events.as_slice(),
-        [UiGestureEvent::Pan {
-            phase: UiEventPhase::Start,
+        [UIGestureEvent::Pan {
+            phase: UIEventPhase::Start,
             node: 7,
             ..
         }]
@@ -117,16 +117,16 @@ fn ui_pan_pinch_and_tap_run_through_shared_recognizer() {
     );
     assert!(out.events.iter().any(|e| matches!(
         e,
-        UiGestureEvent::Pan {
-            phase: UiEventPhase::Cancel,
+        UIGestureEvent::Pan {
+            phase: UIEventPhase::Cancel,
             node: 7,
             ..
         }
     )));
     assert!(out.events.iter().any(|e| matches!(
         e,
-        UiGestureEvent::Pinch {
-            phase: UiEventPhase::Start,
+        UIGestureEvent::Pinch {
+            phase: UIEventPhase::Start,
             node: 7,
             ..
         }
@@ -210,10 +210,10 @@ fn gameplay_pan_and_pinch_share_the_same_recognizer() {
 }
 
 /// The same contact, its press cancelled by the platform this step.
-fn cancelled_frame(id: u64, pos: [f32; 2]) -> UiInputPointerFrame {
-    UiInputPointerFrame {
+fn cancelled_frame(id: u64, pos: [f32; 2]) -> UIInputPointerFrame {
+    UIInputPointerFrame {
         up: None,
-        cancel: Some(UiPointerButton::Primary),
+        cancel: Some(UIPointerButton::Primary),
         away: true,
         ..touch_frame(id, pos, [0.0, 0.0], false, false)
     }
@@ -249,13 +249,13 @@ fn a_cancelled_contact_cancels_its_pan_and_taps_nothing() {
     let out = rec.recognize_ui(3, &[cancelled_frame(2, [70.0, 50.0])], &[], &env);
     assert!(matches!(
         out.events.as_slice(),
-        [UiGestureEvent::Pan {
-            phase: UiEventPhase::Cancel,
+        [UIGestureEvent::Pan {
+            phase: UIEventPhase::Cancel,
             node: 7,
             ..
         }]
     ));
-    assert_eq!(out.panned, UiPanned::Nothing, "a cancelled pan flings nothing");
+    assert_eq!(out.panned, UIPanned::Nothing, "a cancelled pan flings nothing");
 }
 
 #[test]
@@ -286,11 +286,11 @@ fn a_pinch_names_its_contacts_and_ends_cancelled_when_one_is_cancelled() {
         &[],
         &env,
     );
-    let pinch_pointers = [UiPointerId::new(1), UiPointerId::new(2)];
+    let pinch_pointers = [UIPointerId::new(1), UIPointerId::new(2)];
     assert!(out.events.iter().any(|event| matches!(
         event,
-        UiGestureEvent::Pinch {
-            phase: UiEventPhase::Start,
+        UIGestureEvent::Pinch {
+            phase: UIEventPhase::Start,
             pointers,
             ..
         } if *pointers == pinch_pointers
@@ -307,8 +307,8 @@ fn a_pinch_names_its_contacts_and_ends_cancelled_when_one_is_cancelled() {
     assert!(
         matches!(
             out.events.as_slice(),
-            [UiGestureEvent::Pinch {
-                phase: UiEventPhase::Cancel,
+            [UIGestureEvent::Pinch {
+                phase: UIEventPhase::Cancel,
                 node: 6,
                 pointers,
                 ..
@@ -347,8 +347,8 @@ fn ui_pan_starts_only_after_crossing_the_slop_boundary() {
     );
     assert!(matches!(
         crossed.events.as_slice(),
-        [UiGestureEvent::Pan {
-            phase: UiEventPhase::Start,
+        [UIGestureEvent::Pan {
+            phase: UIEventPhase::Start,
             node: 7,
             ..
         }]

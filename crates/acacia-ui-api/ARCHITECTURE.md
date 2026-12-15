@@ -10,15 +10,15 @@ Package: none. Zone: runtime.
 
 - Declares every record C#, direct Rust and Rust scripts exchange with
   the running UI, as `#[repr(C)]` layouts with validating codecs.
-- Frames those records into `UiMessage`s: a header, one root record and
+- Frames those records into `UIMessage`s: a header, one root record and
   one byte arena for strings and lists.
 - Publishes the ABI manifest (`abi/manifest.txt`) generated from the
   declarations themselves.
 - Holds the authoring inventory types and `merge_authoring_fragments`.
 - Defines the ports other systems fill without linking the UI: input
-  (`UiInputPort`), gestures, CSS-only motion (`UiMotionPort`,
-  `UiPropertyPort`, `UiPropertyBackend` for CSS transitions and
-  `@keyframes`) and audio cues (`UiAudioCuePlayer`), plus the schedule
+  (`UIInputPort`), gestures, CSS-only motion (`UIMotionPort`,
+  `UIPropertyPort`, `UIPropertyBackend` for CSS transitions and
+  `@keyframes`) and audio cues (`UIAudioCuePlayer`), plus the schedule
   set names they run in.
 - Owns no renderer, platform backend or document model.
 
@@ -27,12 +27,12 @@ Package: none. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/abi.rs`, `src/abi/` | `AbiDecodeError`, `AbiRecord`, `AbiType`, scalar and compound codecs, record macros |
-| `src/arena.rs`, `src/message.rs`, `src/message/` | `UiSliceRef`, `UiStringRef`, `UiMessage`, `UiMessageWriter`, limits |
+| `src/arena.rs`, `src/message.rs`, `src/message/` | `UISliceRef`, `UIStringRef`, `UIMessage`, `UIMessageWriter`, limits |
 | `src/manifest.rs`, `src/manifest/` | the checked manifest text and its type registry |
-| `src/ids.rs`, `src/property.rs` | `UiElementId`, event-visible and control `UiPropertyId`s, and the other identities |
-| `src/value.rs`, `src/option.rs` | `UiValue`, collection keys, named option records |
+| `src/ids.rs`, `src/property.rs` | `UIElementId`, event-visible and control `UIPropertyId`s, and the other identities |
+| `src/value.rs`, `src/option.rs` | `UIValue`, collection keys, named option records |
 | `src/style.rs`, `src/style/` | shared wire value types and geometry/paint primitives used by controls, draw lists and CSS |
-| `src/action.rs`, `src/action/`, `src/input.rs` | semantic action records, `UI_EVENT_TABLE`, `UI_EVENT_NAMES`, `UiEventSet`, pointer facts |
+| `src/action.rs`, `src/action/`, `src/input.rs` | semantic action records, `UI_EVENT_TABLE`, `UI_EVENT_NAMES`, `UIEventSet`, pointer facts |
 | `src/command.rs`, `src/command/` | control-property, class, state, binding, collection, query and draw commands and their results |
 | `src/binding.rs`, `src/snapshot.rs`, `src/geometry.rs` | bindings, collections, snapshots, rects and hit tests |
 | `src/presentation.rs` | owned Rust-side presentation records |
@@ -43,20 +43,20 @@ Package: none. Zone: runtime.
 
 ## Key types
 
-- `UiMessage` / `UiMessageWriter`: one wire message and its builder.
-- `UiActionBatch`, `UiActionEvent`, `UiActionPayload`: what happened,
-  keyed by `UiEventId` and `UiEventPhase` through `UI_EVENT_TABLE`,
+- `UIMessage` / `UIMessageWriter`: one wire message and its builder.
+- `UIActionBatch`, `UIActionEvent`, `UIActionPayload`: what happened,
+  keyed by `UIEventId` and `UIEventPhase` through `UI_EVENT_TABLE`,
   with bubbling, composed and cancelable metadata on each row, and
   the dispatch phase on each record. Wheel actions preserve pointer
-  facts and the unit of their signed deltas. `UiEventSet` addresses `(id, phase)` pairs by bit.
-- `UiPresentationCommand` and `UiCommandResult`: control, class, state,
+  facts and the unit of their signed deltas. `UIEventSet` addresses `(id, phase)` pairs by bit.
+- `UIPresentationCommand` and `UICommandResult`: control, class, state,
   binding, collection and query operations and their answers.
   Listener commands register and remove callables owned by a language
-  host; `AddEventListener` answers with the engine-minted `UiListenerId`
-  in `UiCommandResultValueData::Listener`.
-- `UiValue`, `UiPropertyValue`: runtime binding/collection values and
+  host; `AddEventListener` answers with the engine-minted `UIListenerId`
+  in `UICommandResultValueData::Listener`.
+- `UIValue`, `UIPropertyValue`: runtime binding/collection values and
   wire control-property payloads.
-- `UiAuthoringFragment`, `UiAuthoringManifest`, `UiAuthoringEntryId`:
+- `UIAuthoringFragment`, `UIAuthoringManifest`, `UIAuthoringEntryId`:
   the authoring inventory and its merge result.
 
 ## Invariants and decisions
@@ -98,8 +98,8 @@ Package: none. Zone: runtime.
 ## Features
 
 - `ecs`: makes the port holders ECS resources and adds the
-  world-facing port traits (`UiAudioCuePort`, `UiPropertyBackend`,
-  `UiMotionHost`). Turned on by `acacia-ui-mount`, `acacia-input`,
+  world-facing port traits (`UIAudioCuePort`, `UIPropertyBackend`,
+  `UIMotionHost`). Turned on by `acacia-ui-mount`, `acacia-input`,
   `acacia-runtime` and the `ui` feature of `acacia-tween`.
 
 ## Testing

@@ -96,7 +96,7 @@ impl acacia_loader::Catalog for DocumentCatalog {
 fn catalogued(id: AssetId, path: &str) -> acacia_loader::CatalogEntry {
     acacia_loader::CatalogEntry {
         asset_id: id,
-        type_name: "CompiledUiDocument".to_string(),
+        type_name: "CompiledUIDocument".to_string(),
         content_group: acacia_loader::GroupId(1),
         offset: 0,
         compressed_size: 0,
@@ -108,8 +108,8 @@ fn catalogued(id: AssetId, path: &str) -> acacia_loader::CatalogEntry {
 }
 
 /// A handle whose bytes were read and refused, the way the loader leaves one.
-fn refused_document_handle() -> Handle<CompiledUiDocument> {
-    let handle = Handle::<CompiledUiDocument>::new(AssetId::new());
+fn refused_document_handle() -> Handle<CompiledUIDocument> {
+    let handle = Handle::<CompiledUIDocument>::new(AssetId::new());
     assert!(handle.set_loading());
     assert!(handle.set_failed(std::sync::Arc::new(
         acacia_loader::error::AssetError::Deserialize("compiled ui document: no nodes".into())
@@ -120,12 +120,12 @@ fn refused_document_handle() -> Handle<CompiledUiDocument> {
 /// A world with one overlay canvas per named document, and a server that can
 /// name each document's path.
 fn canvases_waiting(
-    documents: &[(&str, &Handle<CompiledUiDocument>)],
+    documents: &[(&str, &Handle<CompiledUIDocument>)],
 ) -> (acacia_ecs::World, Vec<acacia_core::Entity>) {
     let mut world = acacia_ecs::World::new();
     world.register_event::<AssetEvent>();
-    world.register_component::<UiCanvas>("UiCanvas");
-    world.insert_resource(UiDocumentStore::new());
+    world.register_component::<UICanvas>("UICanvas");
+    world.insert_resource(UIDocumentStore::new());
 
     let mut server = acacia_loader::AssetServer::new();
     server.add_catalog(DocumentCatalog(
@@ -196,7 +196,7 @@ fn a_document_deleted_under_a_mounted_canvas_is_reported_too() {
         ui_canvas_sync_system(&mut world);
     }
     assert!(world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(entities[0])
         .is_none());
 
@@ -218,7 +218,7 @@ fn a_document_available_in_the_ui_cache_is_not_reported_as_unmounted() {
     let document = loaded_document_handle("<div>cached document</div>")
         .get()
         .unwrap();
-    let mut assets = acacia_ui_mount::UiDocumentAssets::default();
+    let mut assets = acacia_ui_mount::UIDocumentAssets::default();
     assets.insert(handle.id(), document.as_ref().clone());
     world.insert_resource(assets);
     let (errors, _guard) = capture_mount_context();
@@ -227,7 +227,7 @@ fn a_document_available_in_the_ui_cache_is_not_reported_as_unmounted() {
         ui_canvas_sync_system(&mut world);
     }
     assert!(world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(entities[0])
         .is_some());
     assert!(errors.lines().is_empty(), "{:?}", errors.lines());
@@ -273,8 +273,8 @@ fn a_document_no_catalog_can_name_is_reported_by_its_id() {
     let handle = refused_document_handle();
     let mut world = acacia_ecs::World::new();
     world.register_event::<AssetEvent>();
-    world.register_component::<UiCanvas>("UiCanvas");
-    world.insert_resource(UiDocumentStore::new());
+    world.register_component::<UICanvas>("UICanvas");
+    world.insert_resource(UIDocumentStore::new());
     let entity = world.spawn();
     world.add_component(entity, overlay_canvas(handle.clone()));
     let (errors, _guard) = capture_mount_context();

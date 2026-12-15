@@ -158,7 +158,7 @@ internal enum ScriptDispatchControlKind : ushort
     InvokeMethod = 17,
     InputFixedStep = 18,
     InputProviders = 19,
-    DispatchUiEvent = 20,
+    DispatchUIEvent = 20,
 }
 
 internal readonly record struct ScriptDispatchPhaseRecord(

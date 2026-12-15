@@ -25,15 +25,15 @@ pub fn two_window_input_world(
     world.insert_resource(window(PRIMARY_WINDOW_ID));
     world.insert_resource(acacia_window::WindowCommands::default());
     world.insert_resource(acacia_window::WindowInputFrames::default());
-    world.insert_resource(UiFrameContext::default());
-    world.insert_resource(UiDocumentStore::new());
+    world.insert_resource(UIFrameContext::default());
+    world.insert_resource(UIDocumentStore::new());
     world.insert_resource(acacia_events::EngineEventQueue::new());
     world.insert_resource(FontSystem::new());
     world.insert_resource(GlyphAtlas::new());
-    world.insert_resource(UiDrawList::new());
-    world.insert_resource(UiOverlayDrawList::new());
-    world.insert_resource(UiScreenCameraDrawList::new());
-    world.insert_resource(UiWorldSpaceDrawList::new());
+    world.insert_resource(UIDrawList::new());
+    world.insert_resource(UIOverlayDrawList::new());
+    world.insert_resource(UIScreenCameraDrawList::new());
+    world.insert_resource(UIWorldSpaceDrawList::new());
     let on_primary = mount_routed_canvas(&mut world, primary, PRIMARY_WINDOW_ID, 0);
     let on_second = mount_routed_canvas(&mut world, second, SECOND_WINDOW, 0);
     settle_documents(&mut world);
@@ -51,7 +51,7 @@ pub fn mount_routed_canvas(
     let state = build_canvas_state_from_doc(
         &document,
         None,
-        UiCanvasBuildConfig {
+        UICanvasBuildConfig {
             mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: window,
@@ -71,7 +71,7 @@ pub fn mount_routed_canvas(
     );
     let entity = world.spawn();
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .insert(entity, state);
     entity
 }

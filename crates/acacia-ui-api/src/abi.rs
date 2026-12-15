@@ -12,7 +12,7 @@ mod compound;
 mod macros;
 mod scalar;
 
-pub use scalar::{UiBool, UiBool8, UiExtent, UiReserved32, UiUnitScalar};
+pub use scalar::{UIBool, UIBool8, UIExtent, UIReserved32, UIUnitScalar};
 
 /// Version of the whole ABI schema. Every wire message carries it.
 pub const UI_ABI_SCHEMA_VERSION: u32 = 0;
@@ -137,7 +137,7 @@ pub trait AbiType: Copy + Sized {
     const ABI_NAME: &'static str;
     const ABI_SIZE: u32;
     const ABI_ALIGN: u32;
-    /// Element type of a reference field, for `UiSliceRef<T>`.
+    /// Element type of a reference field, for `UISliceRef<T>`.
     const ABI_ELEMENT: Option<&'static str> = None;
     /// Extra invariant enforced by `abi_read`.
     const ABI_CONSTRAINT: Option<AbiConstraint> = None;

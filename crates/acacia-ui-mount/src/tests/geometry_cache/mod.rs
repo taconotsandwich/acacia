@@ -5,7 +5,7 @@ fn insert_and_get() {
     assert!(cache.get(0).is_none());
 
     let geo = NodeGeometry {
-        rects: vec![UiRectInstance {
+        rects: vec![UIRectInstance {
             position: [10.0, 20.0],
             size: [100.0, 50.0],
             color: [1.0, 0.0, 0.0, 1.0],
@@ -48,21 +48,21 @@ fn clear_all() {
 #[test]
 fn replay_with_opacity_scales_alpha() {
     let geo = NodeGeometry {
-        path_vertices: vec![acacia_ui_paint::UiPathVertex {
+        path_vertices: vec![acacia_ui_paint::UIPathVertex {
             position: [10.0, 20.0],
             center: [10.0, 19.0],
             color: [0.2, 0.4, 0.6, 0.8],
             radius: 1.0,
             padding: [0.0; 3],
         }],
-        rects: vec![UiRectInstance {
+        rects: vec![UIRectInstance {
             position: [0.0, 0.0],
             size: [100.0, 50.0],
             color: [1.0, 0.0, 0.0, 1.0],
             corner_radii: [0.0; 4],
             border_widths: [0.0; 4],
         }],
-        shadows: vec![UiShadowInstance {
+        shadows: vec![UIShadowInstance {
             position: [0.0, 0.0],
             size: [100.0, 50.0],
             color: [0.0, 0.0, 0.0, 0.8],
@@ -71,14 +71,14 @@ fn replay_with_opacity_scales_alpha() {
             inset: 0.0,
             _padding: 0.0,
         }],
-        gradients: vec![acacia_ui_paint::UiGradientQuad {
+        gradients: vec![acacia_ui_paint::UIGradientQuad {
             position: [0.0, 0.0],
             size: [100.0, 50.0],
             corner_radii: [0.0; 4],
             color: [1.0, 1.0, 1.0, 0.6],
             gradient: acacia_ui_paint::NormalizedGradient::normalize(
                 acacia_ui_paint::GradientGeometry::Linear {
-                    angle: acacia_ui_api::UiAngle::ZERO,
+                    angle: acacia_ui_api::UIAngle::ZERO,
                 },
                 &[
                     acacia_ui_paint::GradientStop {
@@ -93,21 +93,21 @@ fn replay_with_opacity_scales_alpha() {
             )
             .expect("two placed stops normalize"),
         }],
-        images: vec![UiImageInstance {
-            source: acacia_ui_paint::UiImageSource::Asset("textures/icon.png".to_string()),
-            instance: UiTextInstance {
+        images: vec![UIImageInstance {
+            source: acacia_ui_paint::UIImageSource::Asset("textures/icon.png".to_string()),
+            instance: UITextInstance {
                 position: [0.0, 0.0],
                 size: [64.0, 64.0],
                 uv_min: [0.0, 0.0],
                 uv_max: [1.0, 1.0],
                 color: [1.0, 1.0, 1.0, 1.0],
             },
-            placement: acacia_ui_paint::UiImagePlacement::Authored,
-            sampler: acacia_ui_api::UiImageSampler::default(),
+            placement: acacia_ui_paint::UIImagePlacement::Authored,
+            sampler: acacia_ui_api::UIImageSampler::default(),
         }],
         nine_slices: Vec::new(),
         control_rects: Vec::new(),
-        text: vec![UiTextInstance {
+        text: vec![UITextInstance {
             position: [10.0, 10.0],
             size: [8.0, 12.0],
             uv_min: [0.0, 0.0],
@@ -115,7 +115,7 @@ fn replay_with_opacity_scales_alpha() {
             color: [0.0, 0.0, 0.0, 0.9],
         }],
         over_text_rects: Vec::new(),
-        outline_rects: vec![UiRectInstance {
+        outline_rects: vec![UIRectInstance {
             position: [-2.0, -2.0],
             size: [104.0, 54.0],
             color: [0.0, 0.0, 1.0, 1.0],
@@ -180,7 +180,7 @@ fn replay_with_opacity_scales_alpha() {
 #[test]
 fn replay_with_opacity_preserves_original() {
     let geo = NodeGeometry {
-        rects: vec![UiRectInstance {
+        rects: vec![UIRectInstance {
             position: [0.0, 0.0],
             size: [10.0, 10.0],
             color: [1.0, 1.0, 1.0, 1.0],
@@ -199,7 +199,7 @@ fn replay_with_opacity_preserves_original() {
 #[test]
 fn replay_with_opacity_zero() {
     let geo = NodeGeometry {
-        rects: vec![UiRectInstance {
+        rects: vec![UIRectInstance {
             position: [0.0, 0.0],
             size: [10.0, 10.0],
             color: [1.0, 0.0, 0.0, 0.8],
@@ -216,7 +216,7 @@ fn replay_with_opacity_zero() {
 #[test]
 fn replay_with_opacity_one_is_identity() {
     let geo = NodeGeometry {
-        rects: vec![UiRectInstance {
+        rects: vec![UIRectInstance {
             position: [5.0, 10.0],
             size: [20.0, 30.0],
             color: [0.5, 0.6, 0.7, 0.8],
@@ -234,7 +234,7 @@ fn replay_with_opacity_one_is_identity() {
 fn overwrite_existing() {
     let mut cache = GeometryCache::new();
     let geo1 = NodeGeometry {
-        rects: vec![UiRectInstance {
+        rects: vec![UIRectInstance {
             position: [0.0; 2],
             size: [10.0; 2],
             color: [1.0; 4],
@@ -248,14 +248,14 @@ fn overwrite_existing() {
 
     let geo2 = NodeGeometry {
         rects: vec![
-            UiRectInstance {
+            UIRectInstance {
                 position: [0.0; 2],
                 size: [20.0; 2],
                 color: [0.5; 4],
                 corner_radii: [0.0; 4],
                 border_widths: [0.0; 4],
             },
-            UiRectInstance {
+            UIRectInstance {
                 position: [5.0; 2],
                 size: [15.0; 2],
                 color: [0.0; 4],

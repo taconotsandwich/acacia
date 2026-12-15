@@ -1,5 +1,5 @@
 use super::*;
-use acacia_ui_api::UiCollectionFieldId;
+use acacia_ui_api::UICollectionFieldId;
 use acacia_window::{WindowMenu, WindowMenuEntry, WindowMenuItem, WindowMenus, WindowShortcut};
 
 pub(super) fn item(app: &App, id: &str) -> Option<WindowMenuItem> {
@@ -42,9 +42,9 @@ pub(super) fn row_text(app: &App, entity: acacia_core::Entity, group: &str, key:
     let rows = super::activity::rows(app, entity, group);
     let row = rows
         .iter()
-        .find(|row| row.key == acacia_ui_mount::UiSelectionKey::Text(key.into()))
+        .find(|row| row.key == acacia_ui_mount::UISelectionKey::Text(key.into()))
         .unwrap_or_else(|| panic!("{group} has no row {key}"));
-    match row.field(UiCollectionFieldId::from_name(field)) {
+    match row.field(UICollectionFieldId::from_name(field)) {
         Some(value) if value.as_text().is_some() => value.as_text().unwrap().to_owned(),
         other => panic!("{group} row {key} field {field}: {other:?}"),
     }
@@ -180,7 +180,7 @@ fn managed_menu_shows_without_commands_and_create_ends_on_its_header() {
     let managed = menu(&app, "menu-managed").expect("Managed is always declared");
     assert!(managed.entries.is_empty());
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let title = document.element_handle("menu-managed-open").unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, title).unwrap();
@@ -188,7 +188,7 @@ fn managed_menu_shows_without_commands_and_create_ends_on_its_header() {
     }
     menus::open(&mut app, entity, "menu-managed");
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let popup = document
             .resolve(document.element_handle("menu-managed").unwrap())

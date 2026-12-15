@@ -4,7 +4,7 @@ use crate::MaterialSource;
 
 use acacia_core::Color;
 use acacia_curve::Ease;
-use acacia_ui_api::{UiBlendMode, UiFillRule, UiImageSampler, UiObjectFit};
+use acacia_ui_api::{UIBlendMode, UIFillRule, UIImageSampler, UIObjectFit};
 
 use crate::custom::{CustomDependencies, CustomProperties};
 use crate::dimension::Angle;
@@ -330,12 +330,12 @@ pub struct ComputedStyle {
     /// How a replaced element's own image is sized inside its box, and where
     /// the sized image sits. Meaningless on an element that presents no image
     /// of its own, exactly as in CSS.
-    pub object_fit: UiObjectFit,
+    pub object_fit: UIObjectFit,
     pub object_position: BackgroundPosition,
     /// How every image this element paints -- background, replaced content and
     /// border image alike -- is filtered when it is not drawn at its own pixel
     /// size.
-    pub image_rendering: UiImageSampler,
+    pub image_rendering: UIImageSampler,
     pub box_shadow: Vec<BoxShadow>,
     /// CSS `border-image` (nine-slice). `source` empty when unset.
     pub border_image: BorderImage,
@@ -440,7 +440,7 @@ pub struct ComputedStyle {
     /// `black` until `none` or another colour is given.
     pub fill: SvgPaint,
     /// CSS `fill-rule`: how a drawn path decides which points it encloses.
-    pub fill_rule: UiFillRule,
+    pub fill_rule: UIFillRule,
     /// CSS `stroke`: the colour that paints the outline of a drawn path,
     /// `none` until one is given.
     pub stroke: SvgPaint,
@@ -457,7 +457,7 @@ pub struct ComputedStyle {
     pub backdrop_filter: FilterList,
     /// CSS `mix-blend-mode`: how this box's drawn subtree, filtered and
     /// masked, is laid onto what lies beneath it.
-    pub mix_blend_mode: UiBlendMode,
+    pub mix_blend_mode: UIBlendMode,
     /// CSS `material`: optional custom material asset applied to this element.
     pub material: MaterialSource,
     /// CSS `material-*`: authored custom material property overrides.
@@ -622,9 +622,9 @@ impl Default for ComputedStyle {
             background_repeat: vec![BackgroundRepeat::default()],
             background_origin: vec![BackgroundBox::PaddingBox],
             background_clip: vec![BackgroundBox::default()],
-            object_fit: UiObjectFit::default(),
+            object_fit: UIObjectFit::default(),
             object_position: BackgroundPosition::CENTER,
-            image_rendering: UiImageSampler::default(),
+            image_rendering: UIImageSampler::default(),
             box_shadow: Vec::new(),
             border_image: BorderImage::default(),
 
@@ -677,13 +677,13 @@ impl Default for ComputedStyle {
             nav_left: NavTarget::Auto,
             isolation: Isolation::Auto,
             fill: SvgPaint::Color(Color::BLACK),
-            fill_rule: UiFillRule::default(),
+            fill_rule: UIFillRule::default(),
             stroke: SvgPaint::None,
             stroke_linecap: StrokeLinecap::default(),
             stroke_linejoin: StrokeLinejoin::default(),
             filter: FilterList::NONE,
             backdrop_filter: FilterList::NONE,
-            mix_blend_mode: UiBlendMode::Normal,
+            mix_blend_mode: UIBlendMode::Normal,
             material: MaterialSource::None,
             material_properties: MaterialPropertyMap::new(),
             audio_cues: AudioCues::default(),

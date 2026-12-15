@@ -1,4 +1,4 @@
-use acacia_ui_api::{UiBackgroundRepeatStyle, UiImageSampler, UiObjectFit};
+use acacia_ui_api::{UIBackgroundRepeatStyle, UIImageSampler, UIObjectFit};
 
 /// A single axis-aligned UI rectangle.
 ///
@@ -13,7 +13,7 @@ use acacia_ui_api::{UiBackgroundRepeatStyle, UiImageSampler, UiObjectFit};
 /// A plain square fill is simply all-zero `corner_radii` and `border_widths`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
-pub struct UiRectInstance {
+pub struct UIRectInstance {
     pub position: [f32; 2],
     pub size: [f32; 2],
     pub color: [f32; 4],
@@ -24,7 +24,7 @@ pub struct UiRectInstance {
     pub border_widths: [f32; 4],
 }
 
-impl UiRectInstance {
+impl UIRectInstance {
     /// A square, un-rounded solid fill.
     pub fn solid(position: [f32; 2], size: [f32; 2], color: [f32; 4]) -> Self {
         Self {
@@ -68,10 +68,10 @@ impl UiRectInstance {
     }
 }
 
-/// Visual stroke style per side in [`UiRectBorder`] and `ui_rect.wgsl`.
+/// Visual stroke style per side in [`UIRectBorder`] and `ui_rect.wgsl`.
 #[repr(u32)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum UiBorderStyle {
+pub enum UIBorderStyle {
     #[default]
     Solid = 0,
     Dotted = 1,
@@ -81,17 +81,17 @@ pub enum UiBorderStyle {
 }
 
 /// Per-side border colours (authored sRGB RGBA) and styles (`[top, right,
-/// bottom, left]`) attached to a [`UiRectInstance`] via
-/// [`crate::UiDrawList::rect_borders`].
+/// bottom, left]`) attached to a [`UIRectInstance`] via
+/// [`crate::UIDrawList::rect_borders`].
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct UiRectBorder {
+pub struct UIRectBorder {
     pub colors: [[f32; 4]; 4],
-    pub styles: [UiBorderStyle; 4],
+    pub styles: [UIBorderStyle; 4],
 }
 
-impl UiRectBorder {
+impl UIRectBorder {
     /// Four identical border colours with per-side styles.
-    pub fn with_styles(color: [f32; 4], styles: [UiBorderStyle; 4]) -> Self {
+    pub fn with_styles(color: [f32; 4], styles: [UIBorderStyle; 4]) -> Self {
         Self {
             colors: [color; 4],
             styles,
@@ -102,29 +102,29 @@ impl UiRectBorder {
     pub fn with_colors(colors: [[f32; 4]; 4]) -> Self {
         Self {
             colors,
-            styles: [UiBorderStyle::Solid; 4],
+            styles: [UIBorderStyle::Solid; 4],
         }
     }
 
     /// Full per-side control over border colours and styles.
-    pub fn per_side(colors: [[f32; 4]; 4], styles: [UiBorderStyle; 4]) -> Self {
+    pub fn per_side(colors: [[f32; 4]; 4], styles: [UIBorderStyle; 4]) -> Self {
         Self { colors, styles }
     }
 }
 
-impl Default for UiRectBorder {
+impl Default for UIRectBorder {
     fn default() -> Self {
         Self {
             colors: [[0.0; 4]; 4],
-            styles: [UiBorderStyle::Solid; 4],
+            styles: [UIBorderStyle::Solid; 4],
         }
     }
 }
 
-/// GPU-ready rect/border instance matching `UiRectInstance` in `ui_rect.wgsl`.
+/// GPU-ready rect/border instance matching `UIRectInstance` in `ui_rect.wgsl`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
-pub struct UiRectGpuInstance {
+pub struct UIRectGpuInstance {
     pub position: [f32; 2],
     pub size: [f32; 2],
     pub color: [f32; 4],
@@ -134,13 +134,13 @@ pub struct UiRectGpuInstance {
     pub border_styles: [u32; 4],
 }
 
-impl UiRectGpuInstance {
-    /// Convert a logical [`UiRectInstance`] and optional per-side [`UiRectBorder`]
+impl UIRectGpuInstance {
+    /// Convert a logical [`UIRectInstance`] and optional per-side [`UIRectBorder`]
     /// descriptor into its GPU storage layout.
-    pub fn from_rect(rect: UiRectInstance, border: Option<&UiRectBorder>) -> Self {
+    pub fn from_rect(rect: UIRectInstance, border: Option<&UIRectBorder>) -> Self {
         let (border_colors, border_styles) = match border {
             Some(border) => (border.colors, border.styles.map(|style| style as u32)),
-            None => ([rect.color; 4], [UiBorderStyle::Solid as u32; 4]),
+            None => ([rect.color; 4], [UIBorderStyle::Solid as u32; 4]),
         };
         Self {
             position: rect.position,
@@ -156,7 +156,7 @@ impl UiRectGpuInstance {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
-pub struct UiTextInstance {
+pub struct UITextInstance {
     pub position: [f32; 2],
     pub size: [f32; 2],
     pub uv_min: [f32; 2],
@@ -167,7 +167,7 @@ pub struct UiTextInstance {
 /// GPU storage layout for `shaders/ui/ui_text.wgsl`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
-pub struct UiTextGpuInstance {
+pub struct UITextGpuInstance {
     pub position: [f32; 2],
     pub size: [f32; 2],
     pub uv_min: [f32; 2],
@@ -177,8 +177,8 @@ pub struct UiTextGpuInstance {
     pub sdf_params: [f32; 4],
 }
 
-impl UiTextGpuInstance {
-    pub fn from_text(instance: UiTextInstance, sdf_px_range: f32) -> Self {
+impl UITextGpuInstance {
+    pub fn from_text(instance: UITextInstance, sdf_px_range: f32) -> Self {
         Self {
             position: instance.position,
             size: instance.size,
@@ -191,47 +191,47 @@ impl UiTextGpuInstance {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum UiImageLength {
+pub enum UIImageLength {
     Px(f32),
     Percent(f32),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum UiBackgroundSizeValue {
+pub enum UIBackgroundSizeValue {
     Auto,
-    Length(UiImageLength),
+    Length(UIImageLength),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum UiBackgroundSize {
+pub enum UIBackgroundSize {
     Explicit {
-        width: UiBackgroundSizeValue,
-        height: UiBackgroundSizeValue,
+        width: UIBackgroundSizeValue,
+        height: UIBackgroundSizeValue,
     },
     Cover,
     Contain,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum UiBackgroundPositionAxis {
-    Offset(UiImageLength),
-    Start(UiImageLength),
-    End(UiImageLength),
+pub enum UIBackgroundPositionAxis {
+    Offset(UIImageLength),
+    Start(UIImageLength),
+    End(UIImageLength),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct UiBackgroundImageLayout {
-    pub size: UiBackgroundSize,
-    pub position: [UiBackgroundPositionAxis; 2],
-    pub repeat: [UiBackgroundRepeatStyle; 2],
+pub struct UIBackgroundImageLayout {
+    pub size: UIBackgroundSize,
+    pub position: [UIBackgroundPositionAxis; 2],
+    pub repeat: [UIBackgroundRepeatStyle; 2],
 }
 
 /// The layout of a replaced element's image: how it is sized, and where the
 /// sized image sits in whatever space is left over.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct UiObjectImageLayout {
-    pub fit: UiObjectFit,
-    pub position: [UiBackgroundPositionAxis; 2],
+pub struct UIObjectImageLayout {
+    pub fit: UIObjectFit,
+    pub position: [UIBackgroundPositionAxis; 2],
 }
 
 /// Which vocabulary decides an image instance's geometry.
@@ -242,9 +242,9 @@ pub struct UiObjectImageLayout {
 /// repeat; a nine-slice instance was given its quad and its UVs by the code
 /// that built it and is fitted by nothing.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum UiImagePlacement {
-    Object(UiObjectImageLayout),
-    Background(UiBackgroundImageLayout),
+pub enum UIImagePlacement {
+    Object(UIObjectImageLayout),
+    Background(UIBackgroundImageLayout),
     Authored,
 }
 
@@ -259,14 +259,14 @@ pub enum UiImagePlacement {
 /// the bind group they resolve to differs, which is why they are one keyspace
 /// rather than several tables.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub enum UiImageSource {
+pub enum UIImageSource {
     /// A catalog key: an image path, or a sprite key a resolver understands.
     Asset(String),
     /// A per-frame source one mounted element owns.
-    Dynamic(crate::dynamic_source::UiDynamicSourceId),
+    Dynamic(crate::dynamic_source::UIDynamicSourceId),
 }
 
-impl UiImageSource {
+impl UIImageSource {
     /// The catalog key this source names, or `None` when its pixels do not come
     /// from the catalog at all.
     pub fn asset_key(&self) -> Option<&str> {
@@ -278,21 +278,21 @@ impl UiImageSource {
 }
 
 #[derive(Clone, Debug)]
-pub struct UiImageInstance {
-    pub source: UiImageSource,
-    pub instance: UiTextInstance,
+pub struct UIImageInstance {
+    pub source: UIImageSource,
+    pub instance: UITextInstance,
     /// Which vocabulary sizes and places these pixels inside the quad, once the
     /// source's natural size is known.
-    pub placement: UiImagePlacement,
+    pub placement: UIImagePlacement,
     /// How those pixels are filtered. Part of what a batch is, because the
     /// sampler is bound with the texture.
-    pub sampler: UiImageSampler,
+    pub sampler: UIImageSampler,
 }
 
 #[derive(Clone, Copy, Debug)]
-pub struct UiImageDrawInstance {
-    pub instance: UiTextInstance,
-    pub placement: UiImagePlacement,
+pub struct UIImageDrawInstance {
+    pub instance: UITextInstance,
+    pub placement: UIImagePlacement,
 }
 
 /// One gradient quad, as a draw list carries it.
@@ -304,7 +304,7 @@ pub struct UiImageDrawInstance {
 /// One gradient colour stop stored in the GPU gradient-stop storage buffer.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
-pub struct UiGradientStopGpu {
+pub struct UIGradientStopGpu {
     /// Un-premultiplied authored sRGB RGBA (`0..=1`).
     pub color: [f32; 4],
     /// Position along the normalized gradient colour line.
@@ -312,7 +312,7 @@ pub struct UiGradientStopGpu {
     pub _padding: [f32; 3],
 }
 
-impl From<crate::gradient::NormalizedStop> for UiGradientStopGpu {
+impl From<crate::gradient::NormalizedStop> for UIGradientStopGpu {
     fn from(stop: crate::gradient::NormalizedStop) -> Self {
         Self {
             color: stop.color,
@@ -324,7 +324,7 @@ impl From<crate::gradient::NormalizedStop> for UiGradientStopGpu {
 
 /// One gradient quad with resolved stop-buffer range and interpolation metadata.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct UiGradientDrawInstance {
+pub struct UIGradientDrawInstance {
     pub position: [f32; 2],
     pub size: [f32; 2],
     /// Per-corner radii, so a gradient background is bounded by the same
@@ -334,7 +334,7 @@ pub struct UiGradientDrawInstance {
     pub color: [f32; 4],
     /// Where the colour line runs inside the quad.
     pub geometry: crate::gradient::GradientGeometry,
-    /// First index into the frame's [`UiGradientStopGpu`] storage buffer.
+    /// First index into the frame's [`UIGradientStopGpu`] storage buffer.
     pub stop_start: u32,
     /// Number of stops belonging to this gradient.
     pub stop_count: u32,
@@ -346,7 +346,7 @@ pub struct UiGradientDrawInstance {
 
 /// One gradient quad as paint emits it, before stops are packed into the frame buffer.
 #[derive(Clone, Debug, PartialEq)]
-pub struct UiGradientQuad {
+pub struct UIGradientQuad {
     pub position: [f32; 2],
     pub size: [f32; 2],
     /// Per-corner radii, so a gradient background is bounded by the same
@@ -369,7 +369,7 @@ pub const UI_GRADIENT_CONIC: u32 = 2;
 /// GPU-ready gradient instance evaluated analytically from `gradient_stops`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
-pub struct UiGradientGpuInstance {
+pub struct UIGradientGpuInstance {
     pub position: [f32; 2],
     pub size: [f32; 2],
     pub corner_radii: [f32; 4],
@@ -398,7 +398,7 @@ pub struct UiGradientGpuInstance {
 /// pixel to the resolved tile grid.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
-pub struct UiImageGpuInstance {
+pub struct UIImageGpuInstance {
     pub position: [f32; 2],
     pub size: [f32; 2],
     pub uv_min: [f32; 2],
@@ -417,8 +417,8 @@ pub struct UiImageGpuInstance {
     pub corner_radii_y: [f32; 4],
 }
 
-impl UiImageGpuInstance {
-    pub fn direct(instance: UiTextInstance) -> Self {
+impl UIImageGpuInstance {
+    pub fn direct(instance: UITextInstance) -> Self {
         Self {
             position: instance.position,
             size: instance.size,
@@ -437,7 +437,7 @@ impl UiImageGpuInstance {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
-pub struct UiShadowInstance {
+pub struct UIShadowInstance {
     pub position: [f32; 2],
     pub size: [f32; 2],
     pub color: [f32; 4],
@@ -447,8 +447,8 @@ pub struct UiShadowInstance {
     pub _padding: f32,
 }
 
-/// Element cutout/clipping box and corner radii attached to a [`UiShadowInstance`]
-/// via [`crate::UiDrawList::shadow_extras`].
+/// Element cutout/clipping box and corner radii attached to a [`UIShadowInstance`]
+/// via [`crate::UIDrawList::shadow_extras`].
 ///
 /// For outset shadows (`inset == 0`), `clip_rect`/`clip_radii` cut out the
 /// element's border-box interior so shadows never show behind transparent
@@ -456,17 +456,17 @@ pub struct UiShadowInstance {
 /// to the element's padding-box while `shape_rect`/`shadow_radii` place the
 /// spread-adjusted bright opening.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct UiShadowExtra {
+pub struct UIShadowExtra {
     pub shape_rect: [f32; 4],
     pub shadow_radii: [f32; 4],
     pub clip_rect: [f32; 4],
     pub clip_radii: [f32; 4],
 }
 
-/// GPU-ready box-shadow instance matching `UiShadowInstance` in `ui_shadow.wgsl`.
+/// GPU-ready box-shadow instance matching `UIShadowInstance` in `ui_shadow.wgsl`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
-pub struct UiShadowGpuInstance {
+pub struct UIShadowGpuInstance {
     pub position: [f32; 2],
     pub size: [f32; 2],
     pub color: [f32; 4],
@@ -480,10 +480,10 @@ pub struct UiShadowGpuInstance {
     pub _padding: f32,
 }
 
-impl UiShadowGpuInstance {
-    /// Convert a logical [`UiShadowInstance`] and optional [`UiShadowExtra`]
+impl UIShadowGpuInstance {
+    /// Convert a logical [`UIShadowInstance`] and optional [`UIShadowExtra`]
     /// cutout/clip metadata into its GPU storage representation.
-    pub fn from_shadow(shadow: UiShadowInstance, extra: Option<&UiShadowExtra>) -> Self {
+    pub fn from_shadow(shadow: UIShadowInstance, extra: Option<&UIShadowExtra>) -> Self {
         match extra {
             Some(extra) => Self {
                 position: shadow.position,
@@ -549,7 +549,7 @@ mod tests;
 /// from the first two of `blur`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
-pub struct UiCompositeUniform {
+pub struct UICompositeUniform {
     /// Column-major, the way every UI view matrix is.
     pub view: [f32; 16],
     /// `[x, y, width, height]` in the parent's space.
@@ -595,12 +595,12 @@ pub struct UiCompositeUniform {
 
 /// Which way one half of a separable blur walks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum UiBlurAxis {
+pub enum UIBlurAxis {
     Across,
     Down,
 }
 
-impl UiCompositeUniform {
+impl UICompositeUniform {
     /// The composite of a layer that drew `content` pixels into a `surface`
     /// sized texture, landing at `dest` under `view`, with `effect` applied.
     pub fn new(
@@ -608,7 +608,7 @@ impl UiCompositeUniform {
         dest: [f32; 4],
         content: (u32, u32),
         surface: (u32, u32),
-        effect: &crate::layer::UiLayerComposite,
+        effect: &crate::layer::UILayerComposite,
     ) -> Self {
         Self {
             view,

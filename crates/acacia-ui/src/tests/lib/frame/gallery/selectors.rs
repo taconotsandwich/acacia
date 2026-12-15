@@ -1,5 +1,5 @@
 use super::*;
-use acacia_ui_api::UiAuthoringEntryKind::{Attribute, Element, PseudoClass, PseudoElement, Selector};
+use acacia_ui_api::UIAuthoringEntryKind::{Attribute, Element, PseudoClass, PseudoElement, Selector};
 
 pub(super) const SCENARIOS: &[Scenario] = &[
     Scenario {
@@ -153,7 +153,7 @@ fn states() {
     pointer_frame(&mut world, [10.0, 10.0], &["LeftButton"]);
     assert!(canvas(&world, entity).style(target).color.b > 0.99);
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(entity)
         .unwrap()
         .live_node_mut(target)
@@ -237,26 +237,26 @@ fn states() {
     let pop = node_index(&pop_world, pop_entity, "#pop");
     let dlg = node_index(&pop_world, pop_entity, "#dlg");
     {
-        use acacia_ui_api::{UiLengthPercentage, UiPopupAlignment, UiPopupPlacement, UiPopupSide};
-        use acacia_ui_mount::{UiPopupAnchor, UiPopupBehavior};
-        let placement = UiPopupPlacement {
-            side: UiPopupSide::Bottom,
-            alignment: UiPopupAlignment::Start,
-            offset: UiLengthPercentage::ZERO,
+        use acacia_ui_api::{UILengthPercentage, UIPopupAlignment, UIPopupPlacement, UIPopupSide};
+        use acacia_ui_mount::{UIPopupAnchor, UIPopupBehavior};
+        let placement = UIPopupPlacement {
+            side: UIPopupSide::Bottom,
+            alignment: UIPopupAlignment::Start,
+            offset: UILengthPercentage::ZERO,
         };
-        let store = pop_world.resource_mut::<UiDocumentStore>();
+        let store = pop_world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(pop_entity).unwrap();
         state.open_popup(
             pop,
-            UiPopupAnchor::Point([0.0, 0.0]),
+            UIPopupAnchor::Point([0.0, 0.0]),
             placement,
-            UiPopupBehavior::menu(),
+            UIPopupBehavior::menu(),
         );
         state.open_popup(
             dlg,
-            UiPopupAnchor::Point([0.0, 0.0]),
+            UIPopupAnchor::Point([0.0, 0.0]),
             placement,
-            UiPopupBehavior::modal(),
+            UIPopupBehavior::modal(),
         );
     }
     ui_style_resolution_system(&mut pop_world);
@@ -294,7 +294,7 @@ fn generated() {
         );
         drop(state);
         ui_paint_system(&mut world);
-        assert!(!world.resource::<UiDrawList>().text_instances.is_empty());
+        assert!(!world.resource::<UIDrawList>().text_instances.is_empty());
     }
     a_selection_rule_replaces_the_fill_the_runtime_would_have_drawn();
     a_disclosure_draws_its_marker_and_body_from_their_parts();
@@ -361,7 +361,7 @@ fn a_disclosure_draws_its_marker_and_body_from_their_parts() {
         assert!((fill.size[0] - 120.0).abs() < 0.5);
     }
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(entity)
         .unwrap()
         .live_node_mut(details)
@@ -418,14 +418,14 @@ fn a_select_draws_its_parts_and_mirrors_its_selection() {
         assert_eq!(state.direct_text_content(shown).as_deref(), Some("Beta"));
     }
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(entity)
         .unwrap()
         .live_node_mut(select)
         .unwrap()
         .set_selection(acacia_ui_mount::MountedSelection {
             index: None,
-            keys: vec![acacia_ui_mount::UiSelectionKey::Text("Alpha".to_owned())],
+            keys: vec![acacia_ui_mount::UISelectionKey::Text("Alpha".to_owned())],
         });
     assert_eq!(
         canvas(&world, entity).direct_text_content(shown).as_deref(),
@@ -517,7 +517,7 @@ fn a_title_shows_its_text_in_a_hint_styled_as_its_tooltip() {
     );
     let save = node_index(&world, entity, "#save");
     let plain = node_index(&world, entity, "#plain");
-    let store = world.resource_mut::<UiDocumentStore>();
+    let store = world.resource_mut::<UIDocumentStore>();
     let state = store.get_mut(entity).unwrap();
     let hint = state.tooltip_node(save).expect("a title owns a hint");
     assert_eq!(state.tooltip_node(plain), None, "no title, no hint");

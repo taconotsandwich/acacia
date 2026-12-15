@@ -59,7 +59,7 @@ fn imported_sprite_resolves_id_only_atlas_and_texture_dependencies() {
     assert_eq!(resolved_texture.data, [255, 0, 0, 255, 0, 255, 0, 255]);
     assert_eq!(
         sprite_ui_image_uv(&sprite, &resolved_atlas),
-        ResolvedUiImage {
+        ResolvedUIImage {
             uv_min: [0.5, 0.0],
             uv_max: [1.0, 1.0],
             size_px: [1.0, 1.0],

@@ -7,22 +7,22 @@ use acacia_api_desc::DescriptorKey;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::authoring::entry::{UiAuthoringEntry, UiAuthoringEntryId, UiAuthoringEntryKind, UiAuthoringObligation};
-use crate::authoring::fragment::UiAuthoringFragment;
+use crate::authoring::entry::{UIAuthoringEntry, UIAuthoringEntryId, UIAuthoringEntryKind, UIAuthoringObligation};
+use crate::authoring::fragment::UIAuthoringFragment;
 
 /// Namespace of the composite manifest digest.
 const DIGEST_URI_PREFIX: &str = "acacia://ui-authoring-manifest/";
 
 /// Why a set of fragments does not form a manifest.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
-pub enum UiAuthoringMergeError {
+pub enum UIAuthoringMergeError {
     #[error("authoring entry '{key}' is declared twice")]
     DuplicateKey { key: DescriptorKey },
     #[error("authoring entries '{first}' and '{second}' share identity {id}")]
     IdCollision {
         first: DescriptorKey,
         second: DescriptorKey,
-        id: UiAuthoringEntryId,
+        id: UIAuthoringEntryId,
     },
     #[error("authoring entry '{key}' is not owned by its fragment '{owner}'")]
     OwnerMismatch { key: DescriptorKey, owner: DescriptorKey },
@@ -38,20 +38,20 @@ pub enum UiAuthoringMergeError {
     DuplicateSurface {
         first: DescriptorKey,
         second: DescriptorKey,
-        kind: UiAuthoringEntryKind,
+        kind: UIAuthoringEntryKind,
         name: String,
     },
 }
 
 /// One owner's presence in a merged manifest.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UiAuthoringPackage {
+pub struct UIAuthoringPackage {
     owner: DescriptorKey,
     schema_version: u32,
     runtime_extension: Option<DescriptorKey>,
 }
 
-impl UiAuthoringPackage {
+impl UIAuthoringPackage {
     /// The crate or package this record describes.
     pub fn owner(&self) -> &DescriptorKey {
         &self.owner
@@ -76,9 +76,9 @@ impl UiAuthoringPackage {
 /// rejected instead of mounting against a surface it does not implement.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
-pub struct UiAuthoringDigest(Uuid);
+pub struct UIAuthoringDigest(Uuid);
 
-impl UiAuthoringDigest {
+impl UIAuthoringDigest {
     /// The digest of `text`, the manifest's canonical description.
     fn of(text: &str) -> Self {
         let name = format!("{DIGEST_URI_PREFIX}{text}");
@@ -91,7 +91,7 @@ impl UiAuthoringDigest {
     }
 }
 
-impl fmt::Display for UiAuthoringDigest {
+impl fmt::Display for UIAuthoringDigest {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         fmt::Display::fmt(&self.0.simple(), f)
     }
@@ -100,25 +100,25 @@ impl fmt::Display for UiAuthoringDigest {
 /// The assembled authoring inventory: every surface the selected engine and
 /// package fragments implement, ordered by identity.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UiAuthoringManifest {
-    entries: Vec<UiAuthoringEntry>,
-    packages: Vec<UiAuthoringPackage>,
-    digest: UiAuthoringDigest,
+pub struct UIAuthoringManifest {
+    entries: Vec<UIAuthoringEntry>,
+    packages: Vec<UIAuthoringPackage>,
+    digest: UIAuthoringDigest,
 }
 
-impl UiAuthoringManifest {
+impl UIAuthoringManifest {
     /// Every entry, ordered by identity.
-    pub fn entries(&self) -> &[UiAuthoringEntry] {
+    pub fn entries(&self) -> &[UIAuthoringEntry] {
         &self.entries
     }
 
     /// Every owner that contributed, ordered by key.
-    pub fn packages(&self) -> &[UiAuthoringPackage] {
+    pub fn packages(&self) -> &[UIAuthoringPackage] {
         &self.packages
     }
 
     /// The digest of this assembly.
-    pub fn digest(&self) -> UiAuthoringDigest {
+    pub fn digest(&self) -> UIAuthoringDigest {
         self.digest
     }
 
@@ -126,14 +126,14 @@ impl UiAuthoringManifest {
     ///
     /// One assembly declares a name once per kind, so this answer is exact:
     /// two owners that both claim the same element do not merge.
-    pub fn entry(&self, kind: UiAuthoringEntryKind, name: &str) -> Option<&UiAuthoringEntry> {
+    pub fn entry(&self, kind: UIAuthoringEntryKind, name: &str) -> Option<&UIAuthoringEntry> {
         self.entries
             .iter()
             .find(|entry| entry.kind() == kind && entry.name() == name)
     }
 
     /// The owner record for `owner`, when it contributed.
-    pub fn package(&self, owner: &DescriptorKey) -> Option<&UiAuthoringPackage> {
+    pub fn package(&self, owner: &DescriptorKey) -> Option<&UIAuthoringPackage> {
         self.packages.iter().find(|package| package.owner() == owner)
     }
 
@@ -173,18 +173,18 @@ impl UiAuthoringManifest {
 /// so the same selection of packages always produces the same manifest and
 /// the same digest.
 pub fn merge_authoring_fragments(
-    fragments: &[UiAuthoringFragment],
-) -> Result<UiAuthoringManifest, UiAuthoringMergeError> {
-    let mut packages: BTreeMap<DescriptorKey, UiAuthoringPackage> = BTreeMap::new();
+    fragments: &[UIAuthoringFragment],
+) -> Result<UIAuthoringManifest, UIAuthoringMergeError> {
+    let mut packages: BTreeMap<DescriptorKey, UIAuthoringPackage> = BTreeMap::new();
     for fragment in fragments {
-        let record = UiAuthoringPackage {
+        let record = UIAuthoringPackage {
             owner: fragment.owner().clone(),
             schema_version: fragment.schema_version(),
             runtime_extension: fragment.runtime_extension().cloned(),
         };
         match packages.get(fragment.owner()) {
             Some(existing) if existing.schema_version != record.schema_version => {
-                return Err(UiAuthoringMergeError::SchemaVersionConflict {
+                return Err(UIAuthoringMergeError::SchemaVersionConflict {
                     owner: record.owner,
                     first: existing.schema_version,
                     second: record.schema_version,
@@ -196,18 +196,18 @@ pub fn merge_authoring_fragments(
         }
     }
 
-    let mut by_id: BTreeMap<UiAuthoringEntryId, UiAuthoringEntry> = BTreeMap::new();
+    let mut by_id: BTreeMap<UIAuthoringEntryId, UIAuthoringEntry> = BTreeMap::new();
     for fragment in fragments {
         for entry in fragment.entries() {
             validate_entry(entry, fragment.owner())?;
             match by_id.get(&entry.id()) {
                 Some(existing) if existing.key() == entry.key() => {
-                    return Err(UiAuthoringMergeError::DuplicateKey {
+                    return Err(UIAuthoringMergeError::DuplicateKey {
                         key: entry.key().clone(),
                     });
                 }
                 Some(existing) => {
-                    return Err(UiAuthoringMergeError::IdCollision {
+                    return Err(UIAuthoringMergeError::IdCollision {
                         first: existing.key().clone(),
                         second: entry.key().clone(),
                         id: entry.id(),
@@ -226,7 +226,7 @@ pub fn merge_authoring_fragments(
             .skip(index + 1)
             .find(|other| other.kind() == entry.kind() && other.name() == entry.name())
         {
-            return Err(UiAuthoringMergeError::DuplicateSurface {
+            return Err(UIAuthoringMergeError::DuplicateSurface {
                 first: entry.key().clone(),
                 second: other.key().clone(),
                 kind: entry.kind(),
@@ -235,33 +235,33 @@ pub fn merge_authoring_fragments(
         }
     }
 
-    let mut manifest = UiAuthoringManifest {
+    let mut manifest = UIAuthoringManifest {
         entries: by_id.into_values().collect(),
         packages: packages.into_values().collect(),
-        digest: UiAuthoringDigest(Uuid::nil()),
+        digest: UIAuthoringDigest(Uuid::nil()),
     };
-    manifest.digest = UiAuthoringDigest::of(&manifest.describe());
+    manifest.digest = UIAuthoringDigest::of(&manifest.describe());
     Ok(manifest)
 }
 
 /// An entry belongs to its fragment's owner and names a coverage owner.
-fn validate_entry(entry: &UiAuthoringEntry, owner: &DescriptorKey) -> Result<(), UiAuthoringMergeError> {
+fn validate_entry(entry: &UIAuthoringEntry, owner: &DescriptorKey) -> Result<(), UIAuthoringMergeError> {
     let expected = format!("{}.{}.{}", owner.as_str(), entry.kind(), entry.name());
     let owned = entry.key().as_str() == expected
         && match entry.obligation() {
-            UiAuthoringObligation::Core { .. } => true,
-            UiAuthoringObligation::Package {
+            UIAuthoringObligation::Core { .. } => true,
+            UIAuthoringObligation::Package {
                 owner: coverage_owner, ..
             } => coverage_owner == owner,
         };
     if !owned {
-        return Err(UiAuthoringMergeError::OwnerMismatch {
+        return Err(UIAuthoringMergeError::OwnerMismatch {
             key: entry.key().clone(),
             owner: owner.clone(),
         });
     }
     if entry.obligation().coverage().trim().is_empty() {
-        return Err(UiAuthoringMergeError::MissingCoverageOwner {
+        return Err(UIAuthoringMergeError::MissingCoverageOwner {
             key: entry.key().clone(),
         });
     }

@@ -19,11 +19,11 @@ fn a_name_the_host_does_not_expose_resolves_to_nothing() {
     let events = wiring::build_event_access_registry();
 
     assert!(
-        resources.resolve("UiDocumentStore").is_none(),
+        resources.resolve("UIDocumentStore").is_none(),
         "the allowlist is the whole answer: a resource the host holds but does \
          not expose is not reachable by naming it"
     );
-    assert!(events.resolve("UiPresentationCommands").is_none());
+    assert!(events.resolve("UIPresentationCommands").is_none());
 }
 
 /// The two presentation resources resolve to the host's own types, carrying
@@ -36,30 +36,30 @@ fn a_name_the_host_does_not_expose_resolves_to_nothing() {
 #[cfg(feature = "acacia-ui")]
 #[test]
 fn the_presentation_resources_resolve_to_the_hosts_own_types_and_layouts() {
-    use acacia_ui_script::{UiPresentationCommands, UiPresentationSnapshot};
+    use acacia_ui_script::{UIPresentationCommands, UIPresentationSnapshot};
 
     let resources = wiring::build_resource_access_registry();
 
     let commands = resources
-        .resolve("UiPresentationCommands")
+        .resolve("UIPresentationCommands")
         .expect("a player with the UI package exposes the command queue");
-    assert_eq!(commands.type_id(), TypeId::of::<UiPresentationCommands>());
-    assert_eq!(commands.size(), size_of::<UiPresentationCommands>());
-    assert_eq!(commands.align(), align_of::<UiPresentationCommands>());
+    assert_eq!(commands.type_id(), TypeId::of::<UIPresentationCommands>());
+    assert_eq!(commands.size(), size_of::<UIPresentationCommands>());
+    assert_eq!(commands.align(), align_of::<UIPresentationCommands>());
 
     let snapshot = resources
-        .resolve("UiPresentationSnapshot")
+        .resolve("UIPresentationSnapshot")
         .expect("a player with the UI package exposes the published snapshot");
-    assert_eq!(snapshot.type_id(), TypeId::of::<UiPresentationSnapshot>());
-    assert_eq!(snapshot.size(), size_of::<UiPresentationSnapshot>());
-    assert_eq!(snapshot.align(), align_of::<UiPresentationSnapshot>());
+    assert_eq!(snapshot.type_id(), TypeId::of::<UIPresentationSnapshot>());
+    assert_eq!(snapshot.size(), size_of::<UIPresentationSnapshot>());
+    assert_eq!(snapshot.align(), align_of::<UIPresentationSnapshot>());
 }
 
 /// The action event resolves to the script-facing wrapper rather than to the
 /// canonical wire record that shares its name.
 ///
 /// The two are one fact in two shapes, and only one of them is an ECS event.
-/// A declaration naming `UiActionEvent` means the one a script can actually
+/// A declaration naming `UIActionEvent` means the one a script can actually
 /// read.
 #[cfg(feature = "acacia-ui")]
 #[test]
@@ -67,17 +67,17 @@ fn the_action_event_resolves_to_the_event_a_script_can_read() {
     let events = wiring::build_event_access_registry();
 
     let action = events
-        .resolve("UiActionEvent")
+        .resolve("UIActionEvent")
         .expect("a player with the UI package exposes the action stream");
-    assert_eq!(action.type_id(), TypeId::of::<acacia_ui_script::UiActionEvent>());
+    assert_eq!(action.type_id(), TypeId::of::<acacia_ui_script::UIActionEvent>());
     assert_ne!(
         action.type_id(),
-        TypeId::of::<acacia_ui_api::UiActionEvent>(),
+        TypeId::of::<acacia_ui_api::UIActionEvent>(),
         "the canonical wire record is not an event and is not what a \
          declaration reaches"
     );
-    assert_eq!(action.size(), size_of::<acacia_ui_script::UiActionEvent>());
-    assert_eq!(action.align(), align_of::<acacia_ui_script::UiActionEvent>());
+    assert_eq!(action.size(), size_of::<acacia_ui_script::UIActionEvent>());
+    assert_eq!(action.align(), align_of::<acacia_ui_script::UIActionEvent>());
 }
 
 /// Without the UI package there is nothing to name.
@@ -91,7 +91,7 @@ fn without_the_ui_package_the_presentation_names_do_not_resolve() {
     let resources = wiring::build_resource_access_registry();
     let events = wiring::build_event_access_registry();
 
-    assert!(resources.resolve("UiPresentationCommands").is_none());
-    assert!(resources.resolve("UiPresentationSnapshot").is_none());
-    assert!(events.resolve("UiActionEvent").is_none());
+    assert!(resources.resolve("UIPresentationCommands").is_none());
+    assert!(resources.resolve("UIPresentationSnapshot").is_none());
+    assert!(events.resolve("UIActionEvent").is_none());
 }

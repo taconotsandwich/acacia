@@ -468,8 +468,8 @@ mod wiring {
         // so a script reaching the UI reaches exactly these two names.
         #[cfg(feature = "acacia-ui")]
         {
-            resources.register::<acacia_ui_script::UiPresentationCommands>();
-            resources.register::<acacia_ui_script::UiPresentationSnapshot>();
+            resources.register::<acacia_ui_script::UIPresentationCommands>();
+            resources.register::<acacia_ui_script::UIPresentationSnapshot>();
         }
         #[cfg(feature = "acacia-audio")]
         {
@@ -560,7 +560,7 @@ mod wiring {
         // is published before any script's `Update`, so a script reacts to the
         // click on the frame it happened.
         #[cfg(feature = "acacia-ui")]
-        events.register::<acacia_ui_script::UiActionEvent>();
+        events.register::<acacia_ui_script::UIActionEvent>();
         events
     }
 
@@ -666,11 +666,11 @@ impl NativeScriptHost {
         Ok(())
     }
 
-    /// Expose `UiInputPort` to scripts in tool applications that route native
+    /// Expose `UIInputPort` to scripts in tool applications that route native
     /// Edit menu commands to focused text inputs.
     #[cfg(feature = "acacia-ui")]
     pub fn expose_ui_input_port(app: &mut acacia_app::App) -> Result<(), NativeScriptHostError> {
-        Self::expose_resource::<acacia_ui_api::input_port::UiInputPort>(app)
+        Self::expose_resource::<acacia_ui_api::input_port::UIInputPort>(app)
     }
 
     /// Wire this binary's linked-in Rust scripts and data types into `app`.

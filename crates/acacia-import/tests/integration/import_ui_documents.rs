@@ -1,6 +1,6 @@
 use acacia_asset::{ImportTarget, ProjectImportStore};
 use acacia_import::HostPluginRole;
-use acacia_ui_core::{CompiledUiDocument, compiled::CompiledNodeId};
+use acacia_ui_core::{CompiledUIDocument, compiled::CompiledNodeId};
 
 use crate::support;
 
@@ -49,7 +49,7 @@ fn editor_folder_document_imports_without_the_ui_package() {
     let entry = store.registry().lookup_by_path(path).unwrap();
     assert_eq!(entry.importer().unwrap().importer_id(), "ui-document");
     let bytes = store.read_output(&target, entry.id()).unwrap().unwrap();
-    let document = CompiledUiDocument::from_bytes(&bytes).unwrap();
+    let document = CompiledUIDocument::from_bytes(&bytes).unwrap();
     let text: String = (0..document.nodes().len() as u32)
         .filter_map(|index| document.text(CompiledNodeId::new(index)))
         .collect();

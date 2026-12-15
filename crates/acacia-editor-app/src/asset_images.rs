@@ -4,10 +4,10 @@ use acacia_app::{App, FrameDemand};
 use acacia_ecs::{Phase, Resource, World};
 use acacia_editor_host::session_thread::{SessionHandle, WantedThumbnails};
 use acacia_editor_ui::thumbnails::{EditorThumbnails, ThumbnailTarget};
-use acacia_ui_mount::{UiCanvas, UiDocumentStore};
+use acacia_ui_mount::{UICanvas, UIDocumentStore};
 use acacia_ui_paint::{
-    UiDynamicFrame, UiDynamicFramePayload, UiDynamicFramePumps, UiDynamicFrameSink, UiDynamicImageSources,
-    UiDynamicSourceFormat, UiDynamicSourceId,
+    UIDynamicFrame, UIDynamicFramePayload, UIDynamicFramePumps, UIDynamicFrameSink, UIDynamicImageSources,
+    UIDynamicSourceFormat, UIDynamicSourceId,
 };
 
 #[cfg(test)]
@@ -16,7 +16,7 @@ mod tests;
 
 struct ThumbnailFrame {
     target: ThumbnailTarget,
-    source: UiDynamicSourceId,
+    source: UIDynamicSourceId,
     image: Arc<image::RgbaImage>,
     revision: u64,
 }
@@ -30,7 +30,7 @@ impl Resource for ThumbnailFrames {}
 
 pub fn install(app: &mut App) {
     app.add_resource(ThumbnailFrames::default());
-    app.world.resource_mut::<UiDynamicFramePumps>().register(pump);
+    app.world.resource_mut::<UIDynamicFramePumps>().register(pump);
     app.add_exclusive_system(Phase::LateUpdate, tick);
 }
 
@@ -40,14 +40,14 @@ fn tick(world: &mut World) {
         .targets
         .iter()
         .filter_map(|target| {
-            let canvas = world.get_component::<UiCanvas>(target.canvas)?;
-            let store = world.resource::<UiDocumentStore>();
+            let canvas = world.get_component::<UICanvas>(target.canvas)?;
+            let store = world.resource::<UIDocumentStore>();
             let document = store.get(target.canvas)?;
             document.resolve(target.image).ok()?;
             document.resolve(target.container).ok()?;
             Some((
                 target.clone(),
-                UiDynamicSourceId::new(canvas.target_window, target.image),
+                UIDynamicSourceId::new(canvas.target_window, target.image),
             ))
         })
         .collect();
@@ -95,20 +95,20 @@ fn tick(world: &mut World) {
     }
     for frame in &old {
         if !frames.active.iter().any(|live| live.source == frame.source) {
-            attach(world.resource_mut::<UiDocumentStore>(), frame, false);
-            world.resource_mut::<UiDynamicImageSources>().unregister(frame.source);
+            attach(world.resource_mut::<UIDocumentStore>(), frame, false);
+            world.resource_mut::<UIDynamicImageSources>().unregister(frame.source);
         }
     }
     for frame in &frames.active {
-        attach(world.resource_mut::<UiDocumentStore>(), frame, true);
+        attach(world.resource_mut::<UIDocumentStore>(), frame, true);
         world
-            .resource_mut::<UiDynamicImageSources>()
-            .register(frame.source, UiDynamicSourceFormat::Rgba8);
+            .resource_mut::<UIDynamicImageSources>()
+            .register(frame.source, UIDynamicSourceFormat::Rgba8);
     }
     world.insert_resource(frames);
 }
 
-fn attach(store: &mut UiDocumentStore, frame: &ThumbnailFrame, available: bool) {
+fn attach(store: &mut UIDocumentStore, frame: &ThumbnailFrame, available: bool) {
     let Some(document) = store.get_mut(frame.target.canvas) else {
         return;
     };
@@ -118,18 +118,18 @@ fn attach(store: &mut UiDocumentStore, frame: &ThumbnailFrame, available: bool) 
     let _ = document.write_class(frame.target.container, "has-thumbnail", available);
 }
 
-fn pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
+fn pump(world: &World, sink: &mut UIDynamicFrameSink<'_>) {
     for frame in &world.resource::<ThumbnailFrames>().active {
         if sink.uploaded_revision(frame.source) == Some(frame.revision) {
             continue;
         }
         if let Err(error) = sink.submit(
             frame.source,
-            UiDynamicFrame {
+            UIDynamicFrame {
                 width: frame.image.width(),
                 height: frame.image.height(),
                 revision: frame.revision,
-                payload: UiDynamicFramePayload::Rgba8(frame.image.as_raw()),
+                payload: UIDynamicFramePayload::Rgba8(frame.image.as_raw()),
             },
         ) {
             tracing::error!(%error, asset = %frame.target.asset, "editor thumbnail upload failed");

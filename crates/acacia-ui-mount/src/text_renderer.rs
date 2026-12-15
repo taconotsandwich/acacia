@@ -118,7 +118,7 @@ mod color_rgba_serde {
 #[node_component(
     key = "acacia.ui.TextRenderer",
     display = "World Text",
-    category = Ui,
+    category = UI,
     dimension = Any,
     icon = acacia_node::EditorIcons::DOCUMENT_TEXT
 )]

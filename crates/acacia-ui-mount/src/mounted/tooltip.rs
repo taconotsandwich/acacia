@@ -10,11 +10,11 @@
 use acacia_ui_core::dom::DomNode;
 use acacia_ui_layout::DirtyFlags;
 
-use super::MountedUiInstance;
+use super::MountedUIInstance;
 use super::node::MountedNode;
 use crate::popup::authored::{POPOVER, TITLE};
 
-impl MountedUiInstance {
+impl MountedUIInstance {
     /// The internal hint popover shown for `owner`'s `title`, if it has one.
     pub fn tooltip_node(&self, owner: u32) -> Option<u32> {
         self.nodes.get(owner as usize).and_then(|node| node.tooltip_node)

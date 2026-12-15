@@ -9,7 +9,7 @@ use acacia_ui_compiler::authored_element_is_void;
 use super::*;
 use crate::ui_document::html_spans::{self, HtmlSpanError};
 use crate::ui_document::{
-    LOCAL_ID_ATTRIBUTE, UiDocumentError, check, element_children, element_with_local_id, local_id, move_ui_element,
+    LOCAL_ID_ATTRIBUTE, UIDocumentError, check, element_children, element_with_local_id, local_id, move_ui_element,
     ui_source,
 };
 
@@ -117,7 +117,7 @@ fn a_move_the_compiler_refuses_leaves_neither_half_of_its_splice() {
     let refused = move_ui_element(None, COMPONENT, "fill", "outside", InsertPosition::Into)
         .expect_err("the editor accepts no edit the importer would reject");
     let refusal = refused.to_string();
-    let UiDocumentError::Splice(HtmlSpanError::Validation { op, reason }) = refused else {
+    let UIDocumentError::Splice(HtmlSpanError::Validation { op, reason }) = refused else {
         panic!("a refused move names the compile that refused it: {refusal}");
     };
     assert_eq!(op, "move_element");

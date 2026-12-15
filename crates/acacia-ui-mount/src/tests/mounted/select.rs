@@ -11,8 +11,8 @@ const LIST: &str = r#"<html><body><div id="list">
     <span id="last" class="row">three</span>
     </div></body></html>"#;
 
-fn mount() -> MountedUiInstance {
-    MountedUiInstance::new(Arc::new(crate::test_support::document(LIST)), None)
+fn mount() -> MountedUIInstance {
+    MountedUIInstance::new(Arc::new(crate::test_support::document(LIST)), None)
 }
 
 #[test]

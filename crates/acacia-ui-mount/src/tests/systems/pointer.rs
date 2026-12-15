@@ -10,7 +10,7 @@ fn canvas_state_layout_root_follows_dom_root() {
     let state = build_canvas_state_from_doc(
         &document,
         None,
-        UiCanvasBuildConfig {
+        UICanvasBuildConfig {
             mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,
@@ -60,7 +60,7 @@ fn scaled_overlay_pointer_maps_viewport_position_to_canvas_layout() {
 fn overlay_authoring_pointer_maps_preview_rect_to_target_layout() {
     let state = scaled_overlay_state([960.0, 448.0]);
     let camera = acacia_core::Entity::new(42, 0);
-    let mut preview = UiScreenCameraAuthoringPreview::default();
+    let mut preview = UIScreenCameraAuthoringPreview::default();
     preview.set_main_target(camera, [120, 80, 600, 280], [1920, 896], 2.0);
     let sizes = HashMap::new();
 
@@ -93,7 +93,7 @@ fn screen_camera_authoring_pointer_maps_preview_rect_to_target_layout() {
     let state = build_canvas_state_from_doc(
         &document,
         None,
-        UiCanvasBuildConfig {
+        UICanvasBuildConfig {
             mode: crate::canvas::RenderMode::ScreenSpaceCamera,
             scale_mode: CanvasScaleMode::ScaleWithScreenSize,
             target_window: PRIMARY_WINDOW_ID,
@@ -111,7 +111,7 @@ fn screen_camera_authoring_pointer_maps_preview_rect_to_target_layout() {
             clock: acacia_core::ClockId::REAL,
         },
     );
-    let mut preview = UiScreenCameraAuthoringPreview::default();
+    let mut preview = UIScreenCameraAuthoringPreview::default();
     preview.set_main_target(camera, [120, 80, 600, 280], [1920, 896], 2.0);
     let sizes = HashMap::new();
 
@@ -135,7 +135,7 @@ fn screen_camera_runtime_pointer_maps_camera_viewport_to_canvas_layout() {
     let state = build_canvas_state_from_doc(
         &document,
         None,
-        UiCanvasBuildConfig {
+        UICanvasBuildConfig {
             mode: crate::canvas::RenderMode::ScreenSpaceCamera,
             scale_mode: CanvasScaleMode::ScaleWithScreenSize,
             target_window: PRIMARY_WINDOW_ID,

@@ -3,9 +3,9 @@
 
 use crate::test_support::*;
 use crate::*;
-use acacia_ui_api::UiPointerType;
-use acacia_ui_mount::UiActionQueueExt;
-use acacia_ui_mount::popup::UiPopupAnchor;
+use acacia_ui_api::UIPointerType;
+use acacia_ui_mount::UIActionQueueExt;
+use acacia_ui_mount::popup::UIPopupAnchor;
 use acacia_ui_mount::systems::*;
 use acacia_ui_mount::test_support::systems::*;
 
@@ -79,9 +79,9 @@ include!("on_screen_keyboard.rs");
 
 use acacia_ecs::World;
 
-use acacia_ui_api::{UiActionPayloadData, UiEventId, UiEventPhase, UiPropertyId};
+use acacia_ui_api::{UIActionPayloadData, UIEventId, UIEventPhase, UIPropertyId};
 
-use acacia_ui_mount::mounted::UiDocumentStore;
+use acacia_ui_mount::mounted::UIDocumentStore;
 
 use acacia_loader::AssetServer;
 
@@ -93,7 +93,7 @@ use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
 #[test]
 fn overlapping_buttons_hit_test_highest_z_index() {
-    use acacia_ui_mount::UiActionQueueExt;
+    use acacia_ui_mount::UIActionQueueExt;
 
     let markup = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 200px; height: 200px; position: relative; }
@@ -120,7 +120,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 200px; position: relat
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()
         .iter()
-        .filter(|record| record.event.event == UiEventId::Click)
+        .filter(|record| record.event.event == UIEventId::Click)
         .map(|record| record.node)
         .collect();
     assert_eq!(clicked_nodes, vec![front]);

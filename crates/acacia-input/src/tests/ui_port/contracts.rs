@@ -4,7 +4,7 @@ use crate::context::SystemContextRole;
 use acacia_input_core::window_feed::{
     FeedPointer, FeedPointerButton, FeedPointerKind, FeedPointerSample, FeedPointerTransition, WindowFramesFeed,
 };
-use acacia_ui_api::input_port::{UiInputDeviceKind, UiInputPort, UiScreenContextClaim, UiWindowReport};
+use acacia_ui_api::input_port::{UIInputDeviceKind, UIInputPort, UIScreenContextClaim, UIWindowReport};
 
 #[test]
 fn pointer_edges_use_logical_positions_and_displacements() {
@@ -34,7 +34,7 @@ fn pointer_edges_use_logical_positions_and_displacements() {
     });
     let mut feed = WindowFramesFeed::default();
     feed.windows.push(frame);
-    let mut port = UiInputPort::default();
+    let mut port = UIInputPort::default();
     InputResource::new().sync_ui_port(Some(&feed), &mut port);
     let window = &port.frames[0];
     assert_eq!(window.start.all[0].position, [2.0, 4.0]);
@@ -49,7 +49,7 @@ fn screen_roles(input: &InputResource) -> Vec<(u64, u64)> {
         .context_stack
         .iter()
         .filter_map(|context| match context.system_role {
-            Some(SystemContextRole::UiScreen { window, screen_id }) => Some((window, screen_id)),
+            Some(SystemContextRole::UIScreen { window, screen_id }) => Some((window, screen_id)),
             _ => None,
         })
         .collect::<Vec<_>>();
@@ -61,15 +61,15 @@ fn screen_roles(input: &InputResource) -> Vec<(u64, u64)> {
 fn screen_claim_removal_is_scoped_to_its_window() {
     let mut input = InputResource::new();
     input.enable_ui_actions();
-    let mut reports = [1, 2].map(|window| UiWindowReport {
+    let mut reports = [1, 2].map(|window| UIWindowReport {
         window,
-        screens: vec![UiScreenContextClaim {
+        screens: vec![UIScreenContextClaim {
             screen_id: window * 10,
             ..Default::default()
         }],
         ..Default::default()
     });
-    reports[0].screens.push(UiScreenContextClaim {
+    reports[0].screens.push(UIScreenContextClaim {
         screen_id: 11,
         ..Default::default()
     });
@@ -94,7 +94,7 @@ fn enter_and_space_each_activate_with_action_maps_enabled() {
         let mut keys = FeedBuilder::default();
         keys.key(key, true);
         feed.windows.push(keys.finish());
-        let mut port = UiInputPort::default();
+        let mut port = UIInputPort::default();
         input.sync_ui_port(Some(&feed), &mut port);
         assert_eq!(port.frames[0].key_steps.len(), 1, "{key}");
         assert!(port.frames[0].key_steps[0].submit_activate, "{key}");
@@ -114,10 +114,10 @@ requires = ["Keyboard", "Mouse"]
     )
     .unwrap();
     let mut input = InputResource::with_config(&config).unwrap();
-    let mut port = UiInputPort::default();
+    let mut port = UIInputPort::default();
     for (scheme, kind) in [
-        ("Arcade", UiInputDeviceKind::Gamepad),
-        ("Desktop", UiInputDeviceKind::KeyboardMouse),
+        ("Arcade", UIInputDeviceKind::Gamepad),
+        ("Desktop", UIInputDeviceKind::KeyboardMouse),
     ] {
         input.set_scheme(input.primary_user(), scheme).unwrap();
         input.sync_ui_port(None, &mut port);

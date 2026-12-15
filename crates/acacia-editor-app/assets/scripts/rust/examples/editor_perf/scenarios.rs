@@ -12,7 +12,7 @@ use acacia_editor_host::viewport_input::DragMode;
 use acacia_profiler::{
     PhaseTimings, ProfilerFrame, ProfilerFrameSummary, ProfilerSnapshot, ProfilerTarget, SpanRecord, SystemTiming,
 };
-use acacia_ui_api::UiElementId;
+use acacia_ui_api::UIElementId;
 use acacia_window::{
     PRIMARY_WINDOW_ID, WindowEvent, WindowEventKind, WindowInputFrames, WindowTextEvent, WindowWheel, WindowWheelPhase,
     WindowWheelUnit,
@@ -369,7 +369,7 @@ fn show(rig: &mut Rig, panel: &str) {
         .element(&format!("{panel}-panel"))
         .unwrap_or_else(|| panic!("the shell has a `{panel}` panel"));
     let shown = {
-        let store = rig.app.world.resource::<acacia_ui_mount::UiDocumentStore>();
+        let store = rig.app.world.resource::<acacia_ui_mount::UIDocumentStore>();
         let document = store.get(rig.canvas).expect("the shell is mounted");
         acacia_ui_mount::presentation_element_rect(&rig.app.world, document, element)
             .is_ok_and(|rect| rect.width.get() > 0.0 && rect.height.get() > 0.0)
@@ -379,14 +379,14 @@ fn show(rig: &mut Rig, panel: &str) {
 
 /// The Inspector row that edits the selected node's position, and its
 /// first channel's field.
-fn position_field(rig: &Rig) -> Option<(String, UiElementId)> {
+fn position_field(rig: &Rig) -> Option<(String, UIElementId)> {
     let row = inspector_row_by_field(rig, "position")?;
-    let store = rig.app.world.resource::<acacia_ui_mount::UiDocumentStore>();
+    let store = rig.app.world.resource::<acacia_ui_mount::UIDocumentStore>();
     let document = store.get(rig.canvas)?;
     let view = document.element_handle("inspector-fields")?;
     let field = document.collection_item_handle(
         view,
-        &acacia_ui_mount::UiSelectionKey::Text(row.key.clone()),
+        &acacia_ui_mount::UISelectionKey::Text(row.key.clone()),
         "field-channel-0",
     )?;
     Some((row.key, field))

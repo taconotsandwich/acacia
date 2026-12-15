@@ -20,7 +20,7 @@ fn edit_rename_opens_the_inline_field_with_the_caret_at_the_start() {
     let input = item(&app, entity, &a, "hierarchy-rename-input");
     assert_eq!(focused(&app), Some(input));
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let selection = store.get(entity).unwrap().selection();
         assert_eq!((selection.anchor(), selection.caret()), (0, 0));
     }

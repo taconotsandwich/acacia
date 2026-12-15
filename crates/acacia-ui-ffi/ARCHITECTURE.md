@@ -7,8 +7,8 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Responsibilities
 
-- Exports `UiCanvas` with its mount and clock, `TextRenderer`, element
-  images, `UiScreenStack` and the presentation batch. Holds no UI logic:
+- Exports `UICanvas` with its mount and clock, `TextRenderer`, element
+  images, `UIScreenStack` and the presentation batch. Holds no UI logic:
   each export checks its arguments and calls in.
 
 ## Layout
@@ -17,7 +17,7 @@ Package: `acacia-ui`. Zone: runtime.
 |---|---|
 | `canvas`, `mount`, `text_renderer`, `render_texture`, `screen_flow` | The component, element-image and screen-stack exports |
 | `direct`, `presentation` | `acacia_ui_presentation_execute` and its release; `acacia_ui_presentation_canvas_alive` |
-| `helpers`, `ffi_types` | `FfiUiCanvas`, `FfiUiCanvasMount`, enum codes, validation; `src/ffi_types_ui.rs`, written by `acacia-bindgen` from `crates/acacia-bindgen/api/ui.toml` |
+| `helpers`, `ffi_types` | `FfiUICanvas`, `FfiUICanvasMount`, enum codes, validation; `src/ffi_types_ui.rs`, written by `acacia-bindgen` from `crates/acacia-bindgen/api/ui.toml` |
 
 ## Key types
 
@@ -28,7 +28,7 @@ Package: `acacia-ui`. Zone: runtime.
 1. Every `#[unsafe(no_mangle)]` export is in the `domain_ffi_exports!`
    table in `src/lib.rs`.
 2. A presentation batch runs on the world entered on this thread, else
-   through the bound `UiPresentationProxy`, which refuses a batch that
+   through the bound `UIPresentationProxy`, which refuses a batch that
    needs the live world with `Unsupported`. Live result buffers stay owned
    by a `HandleTable` until `acacia_ui_presentation_result_release`
    reclaims them; releasing a stale or already-freed buffer returns
@@ -56,7 +56,7 @@ The managed listener host dispatches through the scripting command window.
 
 - The C exports, kept linked by `acacia-runtime` through
   `bindings/output/ffi_retain.rs` under its `acacia-ui` feature.
-- `register` installs the `UiCanvas` and `TextRenderer` component probes;
+- `register` installs the `UICanvas` and `TextRenderer` component probes;
   `acacia-runtime` calls it from
   `crates/acacia-runtime/src/package_ffi.rs`, and turns on
   `test-fixtures` in its test builds.

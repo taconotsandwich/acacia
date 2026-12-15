@@ -1,6 +1,6 @@
 use acacia_editor_host::notifications::{AUTO_DISMISS, EditorNotification, NotificationKind, NotificationQueue};
-use acacia_ui_api::{UiActionId, UiActionPayloadData, UiDocumentInstanceId};
-use acacia_ui_script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
+use acacia_ui_api::{UIActionId, UIActionPayloadData, UIDocumentInstanceId};
+use acacia_ui_script::{UIActionEvent, UICollectionRow, UICollectionRows, UIPresentationCommands};
 
 #[derive(Clone, Default)]
 pub struct Notifications {
@@ -61,11 +61,11 @@ impl Notifications {
             .reduce(f64::min)
     }
 
-    pub fn handle(&mut self, event: &UiActionEvent) -> bool {
-        let Some(UiActionPayloadData::Command(command)) = event.payload() else {
+    pub fn handle(&mut self, event: &UIActionEvent) -> bool {
+        let Some(UIActionPayloadData::Command(command)) = event.payload() else {
             return false;
         };
-        if command.action != UiActionId::from_name("--dismiss-notification") {
+        if command.action != UIActionId::from_name("--dismiss-notification") {
             return false;
         }
         if let Some(id) = event.item_text_key().and_then(|key| key.parse().ok()) {
@@ -77,9 +77,9 @@ impl Notifications {
 
     pub fn publish(
         &self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
-        rows: &mut UiCollectionRows,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
+        rows: &mut UICollectionRows,
     ) {
         crate::presentation::flag(commands, document, "has-unread-notifications", self.unread > 0);
         crate::presentation::text(
@@ -96,7 +96,7 @@ impl Notifications {
                 .entries()
                 .iter()
                 .map(|entry| {
-                    UiCollectionRow::new(entry.id.to_string())
+                    UICollectionRow::new(entry.id.to_string())
                         .text("message", &entry.text)
                         .text("severity", entry.kind.as_str())
                 })

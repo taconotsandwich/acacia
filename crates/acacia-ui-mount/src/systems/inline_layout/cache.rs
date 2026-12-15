@@ -10,7 +10,7 @@ use std::collections::HashMap;
 
 use acacia_ui_text::FontSystem;
 
-use crate::mounted::MountedUiInstance;
+use crate::mounted::MountedUIInstance;
 
 use super::format::{self, FormattedContext, InlineItem, LineSpace};
 
@@ -88,7 +88,7 @@ struct Key {
 }
 
 impl Key {
-    fn of(state: &MountedUiInstance, root: u32, space: LineSpace<'_>, items: &[InlineItem]) -> Self {
+    fn of(state: &MountedUIInstance, root: u32, space: LineSpace<'_>, items: &[InlineItem]) -> Self {
         #[cfg(any(test, feature = "test-support"))]
         crate::test_support::record(crate::test_support::Work::InlineKey(root));
         let root_style = state.style(root);
@@ -166,7 +166,7 @@ impl Key {
         key
     }
 
-    fn push_owner(&mut self, state: &MountedUiInstance, owner: u32) {
+    fn push_owner(&mut self, state: &MountedUIInstance, owner: u32) {
         let style = state.style(owner);
         self.owners.push(OwnerKey {
             node: owner,
@@ -218,7 +218,7 @@ impl FormatCache {
 /// from has moved. A formatting another slot holds from the same inputs is
 /// copied rather than formatted again.
 pub(super) fn formatted<'a>(
-    state: &'a mut MountedUiInstance,
+    state: &'a mut MountedUIInstance,
     root: u32,
     run_index: usize,
     slot: Slot,
@@ -287,7 +287,7 @@ pub(super) fn formatted<'a>(
 /// Keep `formatted` as the entry at `index`, under the revision of the twin
 /// it was copied from or, when it was formatted anew, a new one.
 fn insert(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     index: (u32, usize, Slot),
     key: Key,
     input_revision: u64,

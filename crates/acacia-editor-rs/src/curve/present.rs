@@ -1,21 +1,21 @@
 use super::{CurveDomain, CurveEditor, CurveSurface, editor::CurveEdit};
-use crate::{EditorGui, EditorGuiError, UiPresentation, UiPresentationError};
+use crate::{EditorGui, EditorGuiError, UIPresentation, UIPresentationError};
 use acacia_ui_api::{
-    UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPointerButton, presentation::UiActionEvent,
+    UIActionPayloadData, UIElementId, UIEventId, UIEventPhase, UIPointerButton, presentation::UIActionEvent,
 };
 use std::{fmt, rc::Rc};
 
 /// Why presenting a [`CurveEditor`] to its UI document failed.
 #[derive(Debug)]
 pub enum CurvePresentError {
-    UiPresentation(UiPresentationError),
+    UIPresentation(UIPresentationError),
     MissingElement { id: String },
 }
 
 impl fmt::Display for CurvePresentError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::UiPresentation(error) => fmt::Display::fmt(error, f),
+            Self::UIPresentation(error) => fmt::Display::fmt(error, f),
             Self::MissingElement { id } => write!(f, "The curve document has no element '{id}'"),
         }
     }
@@ -24,15 +24,15 @@ impl fmt::Display for CurvePresentError {
 impl std::error::Error for CurvePresentError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::UiPresentation(error) => Some(error),
+            Self::UIPresentation(error) => Some(error),
             Self::MissingElement { .. } => None,
         }
     }
 }
 
-impl From<UiPresentationError> for CurvePresentError {
-    fn from(error: UiPresentationError) -> Self {
-        Self::UiPresentation(error)
+impl From<UIPresentationError> for CurvePresentError {
+    fn from(error: UIPresentationError) -> Self {
+        Self::UIPresentation(error)
     }
 }
 
@@ -41,15 +41,15 @@ type Slot = Option<([f32; 2], bool)>;
 
 /// The elements of one mounted document, and what was last written to them.
 pub(super) struct Presented {
-    points: Vec<UiElementId>,
-    inserts: Vec<UiElementId>,
+    points: Vec<UIElementId>,
+    inserts: Vec<UIElementId>,
     sent_points: Vec<Slot>,
     sent_inserts: Vec<Slot>,
     line: Option<String>,
     readout: Option<String>,
 }
 
-fn pool(ui: &UiPresentation, id: &str, part: &str, count: usize) -> Result<Vec<UiElementId>, CurvePresentError> {
+fn pool(ui: &UIPresentation, id: &str, part: &str, count: usize) -> Result<Vec<UIElementId>, CurvePresentError> {
     (0..count)
         .map(|index| {
             let name = format!("{id}-{part}-{index}");
@@ -64,7 +64,7 @@ impl<D: CurveDomain> CurveEditor<D> {
     /// calls this once its document can have mounted, as from `on_update`; a
     /// control bound with [`bind_curve`] then keeps itself current. Before the
     /// document mounts there is nothing to write.
-    pub fn present(&mut self, ui: &UiPresentation) -> Result<(), CurvePresentError> {
+    pub fn present(&mut self, ui: &UIPresentation) -> Result<(), CurvePresentError> {
         let Some(document) = ui.document_instance()? else {
             return Ok(());
         };
@@ -101,9 +101,9 @@ impl<D: CurveDomain> CurveEditor<D> {
             ui.set_binding(&format!("{id}-readout"), readout.as_str())?;
             presented.readout = Some(readout);
         }
-        let place = |part: &str, index: usize, element: UiElementId, sent: &mut Slot, wanted: Slot| {
+        let place = |part: &str, index: usize, element: UIElementId, sent: &mut Slot, wanted: Slot| {
             if *sent == wanted {
-                return Ok::<_, UiPresentationError>(());
+                return Ok::<_, UIPresentationError>(());
             }
             match wanted {
                 None => {
@@ -208,14 +208,14 @@ where
     }
     let cancel = finish.clone();
     gui.on_action(&format!("{id}-cancel"), move |window, gui, action| {
-        if action.event.what() == (UiEventId::Command, UiEventPhase::End) && editor(window).cancel() {
+        if action.event.what() == (UIEventId::Command, UIEventPhase::End) && editor(window).cancel() {
             cancel(window, gui, None)?;
         }
         Ok(())
     })?;
     let delete = finish.clone();
     gui.on_action(&format!("{id}-delete"), move |window, gui, action| {
-        if action.event.what() == (UiEventId::Command, UiEventPhase::End)
+        if action.event.what() == (UIEventId::Command, UIEventPhase::End)
             && let Some(edit) = editor(window).delete_selected()
         {
             delete(window, gui, Some(edit))?;
@@ -225,7 +225,7 @@ where
     for (name, factor) in [("in", ZOOM_STEP), ("out", 1.0 / ZOOM_STEP)] {
         let finish = finish.clone();
         gui.on_action(&format!("{id}-zoom-{name}"), move |window, gui, action| {
-            if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
+            if action.event.what() == (UIEventId::Click, UIEventPhase::End) {
                 editor(window).zoom(factor)?;
                 finish(window, gui, None)?;
             }
@@ -248,13 +248,13 @@ enum Gesture<I> {
 
 fn gesture<D: CurveDomain>(
     editor: &mut CurveEditor<D>,
-    action: UiActionEvent<'_>,
+    action: UIActionEvent<'_>,
     press: impl FnOnce(&mut CurveEditor<D>, [f32; 2]) -> bool,
 ) -> Gesture<D::Interpolation> {
     let what = action.event.what();
     if matches!(
         what,
-        (UiEventId::Press, UiEventPhase::Cancel) | (UiEventId::Mount, UiEventPhase::End)
+        (UIEventId::Press, UIEventPhase::Cancel) | (UIEventId::Mount, UIEventPhase::End)
     ) {
         return if editor.cancel() {
             Gesture::Preview
@@ -262,26 +262,26 @@ fn gesture<D: CurveDomain>(
             Gesture::Unrelated
         };
     }
-    let Ok(UiActionPayloadData::Pointer(pointer)) = action.event.payload.data() else {
+    let Ok(UIActionPayloadData::Pointer(pointer)) = action.event.payload.data() else {
         return Gesture::Unrelated;
     };
     let at = [pointer.window_x, pointer.window_y];
     match what {
-        (UiEventId::Press, UiEventPhase::Start) if pointer.button == UiPointerButton::Primary => {
+        (UIEventId::Press, UIEventPhase::Start) if pointer.button == UIPointerButton::Primary => {
             if press(editor, at) {
                 Gesture::Preview
             } else {
                 Gesture::Unrelated
             }
         }
-        (UiEventId::Hover, UiEventPhase::Update) if editor.is_dragging() => {
+        (UIEventId::Hover, UIEventPhase::Update) if editor.is_dragging() => {
             if editor.drag_to(at) {
                 Gesture::Preview
             } else {
                 Gesture::Unrelated
             }
         }
-        (UiEventId::Press, UiEventPhase::End) if pointer.button == UiPointerButton::Primary && editor.is_dragging() => {
+        (UIEventId::Press, UIEventPhase::End) if pointer.button == UIPointerButton::Primary && editor.is_dragging() => {
             editor.drag_to(at);
             Gesture::Finished(editor.release())
         }
@@ -290,14 +290,14 @@ fn gesture<D: CurveDomain>(
 }
 
 /// Follow a press on the surface itself: its travel slides the view.
-fn pan<D: CurveDomain>(editor: &mut CurveEditor<D>, action: UiActionEvent<'_>) -> bool {
+fn pan<D: CurveDomain>(editor: &mut CurveEditor<D>, action: UIActionEvent<'_>) -> bool {
     match action.event.what() {
-        (UiEventId::Press, UiEventPhase::Start) => editor.panning = true,
-        (UiEventId::Press, UiEventPhase::End | UiEventPhase::Cancel) | (UiEventId::Mount, UiEventPhase::End) => {
+        (UIEventId::Press, UIEventPhase::Start) => editor.panning = true,
+        (UIEventId::Press, UIEventPhase::End | UIEventPhase::Cancel) | (UIEventId::Mount, UIEventPhase::End) => {
             editor.panning = false;
         }
-        (UiEventId::Hover, UiEventPhase::Update) if editor.panning => {
-            if let Ok(UiActionPayloadData::Pointer(pointer)) = action.event.payload.data() {
+        (UIEventId::Hover, UIEventPhase::Update) if editor.panning => {
+            if let Ok(UIActionPayloadData::Pointer(pointer)) = action.event.payload.data() {
                 editor.pan([pointer.delta_x, pointer.delta_y]);
                 return true;
             }

@@ -16,7 +16,7 @@ fn tell(fixture: &mut Fixture, notice: notices::Notice) {
     fixture.settle();
 }
 
-fn notice(fixture: &Fixture, key: &str, id: &str) -> acacia_ui_api::UiElementId {
+fn notice(fixture: &Fixture, key: &str, id: &str) -> acacia_ui_api::UIElementId {
     fixture.item("notices", key, id)
 }
 

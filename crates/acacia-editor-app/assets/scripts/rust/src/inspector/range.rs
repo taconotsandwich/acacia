@@ -8,10 +8,10 @@ use std::collections::BTreeMap;
 use acacia_editor::presentation::inspector::InspectorRow;
 use acacia_editor::state::FieldRange;
 use acacia_ui_api::{
-    UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPointerButton, UiPropertyId, UiValueData,
+    UIActionPayloadData, UIElementId, UIEventId, UIEventPhase, UIPointerButton, UIPropertyId, UIValueData,
 };
 use acacia_ui_controls::value_edit::{ValueContext, ValueEdit, ValueEvent};
-use acacia_ui_script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
+use acacia_ui_script::{UIActionEvent, UIPresentationCommands, UIPresentationSnapshot};
 
 use crate::collection_elements::CollectionElements;
 
@@ -72,11 +72,11 @@ fn context(row: &InspectorRow) -> ValueContext<'_> {
 }
 
 impl Ranges {
-    pub fn poll(&mut self, snapshot: &UiPresentationSnapshot) -> Vec<UiElementId> {
+    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<UIElementId> {
         self.parts.poll(snapshot)
     }
 
-    pub fn clear(&mut self, commands: &mut UiPresentationCommands) {
+    pub fn clear(&mut self, commands: &mut UIPresentationCommands) {
         self.parts.clear(commands);
         self.sliders.clear();
         self.drag = None;
@@ -84,7 +84,7 @@ impl Ranges {
 
     /// Reads where each shown slider sits, so a press can tell its thumb from
     /// the track.
-    pub fn measure(&mut self, snapshot: &UiPresentationSnapshot) {
+    pub fn measure(&mut self, snapshot: &UIPresentationSnapshot) {
         self.sliders = self
             .parts
             .iter()
@@ -104,9 +104,9 @@ impl Ranges {
     /// when the event ends a change. A drag previews without committing.
     pub fn handle(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         row: Option<&InspectorRow>,
-        commands: &mut UiPresentationCommands,
+        commands: &mut UIPresentationCommands,
     ) -> Option<String> {
         let Some((row, range)) = row
             .filter(|row| row.editable && shows(row))
@@ -118,14 +118,14 @@ impl Ranges {
         let context = context(row);
         let drag = self.drag.as_mut().filter(|drag| drag.key == row.key);
         let fraction = match (event.what(), event.payload(), drag) {
-            ((UiEventId::Press, UiEventPhase::Cancel) | (UiEventId::Mount, UiEventPhase::End), _, _) => {
+            ((UIEventId::Press, UIEventPhase::Cancel) | (UIEventId::Mount, UIEventPhase::End), _, _) => {
                 self.drag = None;
                 None
             }
-            ((UiEventId::Input, UiEventPhase::End), Some(UiActionPayloadData::Value(value)), drag)
-                if event.subject() == UiPropertyId::VALUE.value() =>
+            ((UIEventId::Input, UIEventPhase::End), Some(UIActionPayloadData::Value(value)), drag)
+                if event.subject() == UIPropertyId::VALUE.value() =>
             {
-                let Ok(UiValueData::Number(value)) = value.data() else {
+                let Ok(UIValueData::Number(value)) = value.data() else {
                     return None;
                 };
                 match drag {
@@ -142,8 +142,8 @@ impl Ranges {
                     None => Some(value as f32).filter(|value| *value != context.value),
                 }
             }
-            ((UiEventId::Press, UiEventPhase::Start), Some(UiActionPayloadData::Pointer(pointer)), _)
-                if pointer.button == UiPointerButton::Primary =>
+            ((UIEventId::Press, UIEventPhase::Start), Some(UIActionPayloadData::Pointer(pointer)), _)
+                if pointer.button == UIPointerButton::Primary =>
             {
                 let point = [pointer.window_x, pointer.window_y];
                 let on_knob = self.sliders.get(&row.key).is_some_and(|[sx, sy, sw, sh]| {
@@ -162,14 +162,14 @@ impl Ranges {
                 });
                 None
             }
-            ((UiEventId::Hover, UiEventPhase::Update), Some(UiActionPayloadData::Pointer(pointer)), Some(drag)) => {
+            ((UIEventId::Hover, UIEventPhase::Update), Some(UIActionPayloadData::Pointer(pointer)), Some(drag)) => {
                 if drag.hold != Some([pointer.window_x, pointer.window_y]) {
                     drag.hold = None;
                 }
                 None
             }
-            ((UiEventId::Press, UiEventPhase::End), Some(UiActionPayloadData::Pointer(pointer)), Some(_))
-                if pointer.button == UiPointerButton::Primary =>
+            ((UIEventId::Press, UIEventPhase::End), Some(UIActionPayloadData::Pointer(pointer)), Some(_))
+                if pointer.button == UIPointerButton::Primary =>
             {
                 let mut drag = self.drag.take()?;
                 drag.edit.transition(ValueEvent::Release, &context).commit
@@ -190,8 +190,8 @@ impl Ranges {
     /// can tell the thumb from the track.
     pub fn publish(
         &mut self,
-        commands: &mut UiPresentationCommands,
-        view: Option<UiElementId>,
+        commands: &mut UIPresentationCommands,
+        view: Option<UIElementId>,
         rows: &[&InspectorRow],
         refresh: bool,
     ) {

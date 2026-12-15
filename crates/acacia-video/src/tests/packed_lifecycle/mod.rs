@@ -11,8 +11,8 @@ use acacia_audio::{AudioClock, AudioCommand, AudioConfig, AudioState, VoiceState
 use acacia_core::Asset;
 use acacia_core::PackCompression;
 use acacia_loader::{AssetLoaderPlugin, AssetServer, BinaryCatalog, Catalog, LocalProvider};
-use acacia_ui_mount::systems::canvas_sync::{UiCanvasBuildConfig, build_canvas_state_from_doc};
-use acacia_ui_mount::{RenderMode, UiDocumentStore};
+use acacia_ui_mount::systems::canvas_sync::{UICanvasBuildConfig, build_canvas_state_from_doc};
+use acacia_ui_mount::{RenderMode, UIDocumentStore};
 use crossbeam_channel::Receiver;
 
 use crate::{
@@ -296,12 +296,12 @@ impl PlayerHarness {
         let (command_tx, commands) = crossbeam_channel::bounded(config.command_queue_capacity);
         app.world.insert_resource(AudioState::new(command_tx, &config));
         app.world.insert_resource(clock);
-        app.world.insert_resource(UiDocumentStore::new());
+        app.world.insert_resource(UIDocumentStore::new());
 
         let canvas = app.world.spawn();
         let markup = format!("<div><Video id=\"{ELEMENT_ID}\" src=\"{CATALOG_KEY}\" autoplay=\"true\" /></div>");
         app.world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .insert(canvas, build_canvas(&markup));
         let surface = VideoSurfaceId::authored(canvas, ELEMENT_ID).token();
         let output = vec![0.0; AUDIO_FRAMES_PER_PUMP * AUDIO_CHANNELS];
@@ -463,7 +463,7 @@ fn assert_playback_temp_empty(directory: &Path) {
     );
 }
 
-fn build_canvas(markup: &str) -> acacia_ui_mount::MountedUiInstance {
+fn build_canvas(markup: &str) -> acacia_ui_mount::MountedUIInstance {
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[crate::video_authoring_fragment()])
         .expect("video authoring manifest");
     let document =
@@ -471,7 +471,7 @@ fn build_canvas(markup: &str) -> acacia_ui_mount::MountedUiInstance {
     build_canvas_state_from_doc(
         &document,
         None,
-        UiCanvasBuildConfig {
+        UICanvasBuildConfig {
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
             target_window: acacia_window::WindowId::PRIMARY,

@@ -99,7 +99,7 @@ fn the_pointer_the_application_reports_reaches_the_cascade() {
     let (mut world, entity) = input_canvas(markup, 400, 400);
     let touch = node_index(&world, entity, "#touch");
 
-    world.insert_resource(crate::UiMediaPreferences {
+    world.insert_resource(crate::UIMediaPreferences {
         pointer: acacia_ui_style::PointerPrecision::Coarse,
         ..Default::default()
     });
@@ -125,7 +125,7 @@ fn color_scheme_preference_reaches_the_cascade_and_restyles_on_change() {
         LengthPercentageAuto::Px(10.0)
     );
 
-    world.insert_resource(crate::UiMediaPreferences {
+    world.insert_resource(crate::UIMediaPreferences {
         color_scheme: acacia_ui_style::ColorScheme::Dark,
         ..Default::default()
     });
@@ -181,12 +181,12 @@ fn each_window_answers_prefers_color_scheme_from_its_own_theme() {
     let (mut world, primary_entity) = input_canvas(markup, 400, 400);
     let second_window = acacia_window::WindowId(7);
     let doc = crate::test_support::document(markup);
-    let mut config = UiCanvasBuildConfig::from_state(world.resource::<UiDocumentStore>().get(primary_entity).unwrap());
+    let mut config = UICanvasBuildConfig::from_state(world.resource::<UIDocumentStore>().get(primary_entity).unwrap());
     config.target_window = second_window;
     let second_state = build_canvas_state_from_doc(&doc, None, config);
     let second_entity = world.spawn();
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .insert(second_entity, second_state);
 
     let mut windows = acacia_window::Windows::default();

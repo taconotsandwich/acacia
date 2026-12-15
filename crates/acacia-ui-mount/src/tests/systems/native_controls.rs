@@ -86,7 +86,7 @@ html, body { margin: 0; }
     assert!((fill[0].size[0] - 120.0).abs() < 1e-3 && (fill[0].size[1] - 20.0).abs() < 1e-3);
 
     {
-        let store = world.resource_mut::<crate::mounted::UiDocumentStore>();
+        let store = world.resource_mut::<crate::mounted::UIDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         for node in [summary, details] {
             state
@@ -128,7 +128,7 @@ html, body { margin: 0; }
 #[test]
 fn select_parts_style_the_picker_icon_checkmark_and_selected_content() {
     use crate::geometry_cache::NodeGeometry;
-    use crate::mounted::{MountedSelection, UiSelectionKey};
+    use crate::mounted::{MountedSelection, UISelectionKey};
     use crate::systems::controls::{self, select};
 
     let html = concat!(
@@ -201,7 +201,7 @@ option::checkmark { color: #00ff00; font-size: 10px; }
         assert!(checkmark(c).is_empty(), "only a base-select select shows checkmarks");
     }
 
-    let store = world.resource_mut::<crate::mounted::UiDocumentStore>();
+    let store = world.resource_mut::<crate::mounted::UIDocumentStore>();
     let state = store.get_mut(entity).unwrap();
     for option in [a, b] {
         state
@@ -211,7 +211,7 @@ option::checkmark { color: #00ff00; font-size: 10px; }
     }
     assert!(state.live_node_mut(fancy).unwrap().set_selection(MountedSelection {
         index: None,
-        keys: vec![UiSelectionKey::Text("Alpha".to_owned())],
+        keys: vec![UISelectionKey::Text("Alpha".to_owned())],
     }));
     assert_eq!(state.view().direct_text_content(shown).as_deref(), Some("Alpha"));
     for option in [a, b] {
@@ -306,7 +306,7 @@ html, body { margin: 0; }
 
     // Closing `reordered` hides the second `<summary>` too; opening `acc-b` closes `acc-a`.
     {
-        let store = world.resource_mut::<crate::mounted::UiDocumentStore>();
+        let store = world.resource_mut::<crate::mounted::UIDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         panels::set_expanded(state, reordered, false);
         panels::set_expanded(state, acc_b, true);
@@ -349,7 +349,7 @@ fn an_input_button_is_as_wide_as_its_label() {
         first
     };
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(entity)
         .unwrap()
         .live_node_mut(input)

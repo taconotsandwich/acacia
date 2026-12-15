@@ -4,7 +4,7 @@
 // context menus of the window keep theirs.
 
 use super::*;
-use acacia_ui_mount::UiSelectionKey;
+use acacia_ui_mount::UISelectionKey;
 use acacia_ui_mount::systems::controls::select as control;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowMenu, WindowMenuEntry, WindowMenuItem, WindowMenus};
 
@@ -30,7 +30,7 @@ fn native_world() -> (World, acacia_core::Entity) {
     (world, entity)
 }
 
-fn active(world: &World, entity: acacia_core::Entity, select: u32) -> Option<UiSelectionKey> {
+fn active(world: &World, entity: acacia_core::Entity, select: u32) -> Option<UISelectionKey> {
     canvas(world, entity)
         .view()
         .live_node(select)
@@ -52,7 +52,7 @@ fn a_native_picker_lists_the_eligible_options_and_applies_the_one_chosen() {
     assert!(!canvas(&world, entity).view().is_open_popup(popup));
     assert_eq!(
         active(&world, entity, select),
-        Some(UiSelectionKey::Text("alpha".into()))
+        Some(UISelectionKey::Text("alpha".into()))
     );
     let requests = world.resource_mut::<WindowMenus>().take_context_requests();
     assert_eq!(requests.len(), 1);
@@ -83,11 +83,11 @@ fn a_native_picker_lists_the_eligible_options_and_applies_the_one_chosen() {
     let state = canvas(&world, entity);
     assert_eq!(
         state.selection_at(select).keys,
-        vec![UiSelectionKey::Text("beta".into())]
+        vec![UISelectionKey::Text("beta".into())]
     );
     assert_eq!(state.view().live_node(select).unwrap().state().select.active, None);
     drop(state);
-    assert!(frame_kinds(&world).contains(&(UiEventId::Change, UiEventPhase::End)));
+    assert!(frame_kinds(&world).contains(&(UIEventId::Change, UIEventPhase::End)));
 }
 
 #[test]
@@ -106,10 +106,10 @@ fn a_dismissed_native_picker_only_clears_the_active_option() {
 
     assert_eq!(
         canvas(&world, entity).selection_at(select).keys,
-        vec![UiSelectionKey::Text("alpha".into())]
+        vec![UISelectionKey::Text("alpha".into())]
     );
     assert_eq!(active(&world, entity, select), None);
-    assert!(!frame_kinds(&world).contains(&(UiEventId::Change, UiEventPhase::End)));
+    assert!(!frame_kinds(&world).contains(&(UIEventId::Change, UIEventPhase::End)));
 }
 
 #[test]
@@ -205,40 +205,40 @@ fn reading_native_pickers_leaves_the_other_context_results_of_a_window() {
 #[test]
 fn a_native_picker_choice_dispatches_to_listeners_in_the_receiving_pass() {
     use acacia_ui_api::{
-        UiCommandId, UiCommandListener, UiDispatchOutcome, UiListenerCall, UiListenerHost, UiListenerHostKind,
-        UiListenerHosts, UiListenerId, UiListenerOptions, UiPropertyId,
+        UICommandId, UICommandListener, UIDispatchOutcome, UIListenerCall, UIListenerHost, UIListenerHostKind,
+        UIListenerHosts, UIListenerId, UIListenerOptions, UIPropertyId,
     };
     use std::sync::{Arc, Mutex};
 
-    struct Observe(Arc<Mutex<Vec<(UiEventId, UiPropertyId)>>>);
-    impl UiListenerHost for Observe {
-        fn dispatch(&self, _: &mut World, calls: &[UiListenerCall<'_>], _: &mut UiDispatchOutcome) {
+    struct Observe(Arc<Mutex<Vec<(UIEventId, UIPropertyId)>>>);
+    impl UIListenerHost for Observe {
+        fn dispatch(&self, _: &mut World, calls: &[UIListenerCall<'_>], _: &mut UIDispatchOutcome) {
             self.0.lock().unwrap().extend(
                 calls
                     .iter()
                     .map(|call| (call.action.event, call.action.edited().unwrap())),
             );
         }
-        fn remove(&self, _: &mut World, _: UiListenerId) {}
+        fn remove(&self, _: &mut World, _: UIListenerId) {}
     }
 
     let (mut world, entity) = native_world();
     let select = node_index(&world, entity, "#pick");
     let seen = Arc::new(Mutex::new(Vec::new()));
-    let mut hosts = UiListenerHosts::default();
-    hosts.set(UiListenerHostKind::Rust, Observe(seen.clone()));
+    let mut hosts = UIListenerHosts::default();
+    hosts.set(UIListenerHostKind::Rust, Observe(seen.clone()));
     world.insert_resource(hosts);
-    let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
-    for (id, event) in [(1, UiEventId::Input), (2, UiEventId::Change)] {
+    let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
+    for (id, event) in [(1, UIEventId::Input), (2, UIEventId::Change)] {
         state
-            .add_event_listener(UiCommandListener {
-                command: UiCommandId::new(id),
+            .add_event_listener(UICommandListener {
+                command: UICommandId::new(id),
                 element: state.identify(select),
-                listener: UiListenerId::default(),
+                listener: UIListenerId::default(),
                 event,
-                phase: UiEventPhase::End,
-                host: UiListenerHostKind::Rust,
-                options: UiListenerOptions {
+                phase: UIEventPhase::End,
+                host: UIListenerHostKind::Rust,
+                options: UIListenerOptions {
                     capture: false.into(),
                     passive: true.into(),
                     once: false.into(),
@@ -259,10 +259,10 @@ fn a_native_picker_choice_dispatches_to_listeners_in_the_receiving_pass() {
     assert_eq!(
         *seen.lock().unwrap(),
         [
-            (UiEventId::Input, UiPropertyId::SELECTED_INDEX),
-            (UiEventId::Input, UiPropertyId::SELECTED_KEYS),
-            (UiEventId::Change, UiPropertyId::SELECTED_INDEX),
-            (UiEventId::Change, UiPropertyId::SELECTED_KEYS),
+            (UIEventId::Input, UIPropertyId::SELECTED_INDEX),
+            (UIEventId::Input, UIPropertyId::SELECTED_KEYS),
+            (UIEventId::Change, UIPropertyId::SELECTED_INDEX),
+            (UIEventId::Change, UIPropertyId::SELECTED_KEYS),
         ]
     );
 }

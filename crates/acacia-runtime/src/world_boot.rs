@@ -155,7 +155,7 @@ const PRESENTATION_COMPONENTS: &[PresentationComponent] = &[
         descriptor_key: "acacia.render3d.TrailRenderer",
     },
     PresentationComponent {
-        name: "UiCanvas",
+        name: "UICanvas",
         descriptor_key: "acacia.ui.Canvas",
     },
     PresentationComponent {

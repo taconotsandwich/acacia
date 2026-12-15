@@ -1,5 +1,5 @@
 use super::{MARKUP, RICH, outline};
-use crate::ui_document::{UiDocumentError, add_missing_authoring_ids, check, edit_ui_element_field, ui_source};
+use crate::ui_document::{UIDocumentError, add_missing_authoring_ids, check, edit_ui_element_field, ui_source};
 
 #[test]
 fn reads_the_authored_outline() {
@@ -177,5 +177,5 @@ fn attribute_edit_leaves_the_rest_byte_identical() {
 fn splice_failure_reports_missing_element() {
     let err = edit_ui_element_field(None, RICH, "ghost", "text", "x").unwrap_err();
 
-    assert!(matches!(err, UiDocumentError::MissingElement(id) if id == "ghost"));
+    assert!(matches!(err, UIDocumentError::MissingElement(id) if id == "ghost"));
 }

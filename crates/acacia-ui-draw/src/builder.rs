@@ -4,16 +4,16 @@ use super::*;
 // ---------------------------------------------------------------------------
 
 pub(super) struct DrawListBuilder {
-    draw_list: UiDrawList,
+    draw_list: UIDrawList,
     /// The clips the walk has open, innermost last. The nesting behind them
     /// lives in the draw list's own tree; this is only the path down it.
     open_clips: Vec<ClipId>,
     current_clip: ClipId,
     /// The layers the walk has open, innermost last. The nesting behind them
     /// lives in the draw list's own tree; this is only the path down it.
-    open_layers: Vec<UiLayerId>,
-    current_layer: UiLayerId,
-    current_canvas: Option<acacia_ui_paint::UiDrawEntryId>,
+    open_layers: Vec<UILayerId>,
+    current_layer: UILayerId,
+    current_canvas: Option<acacia_ui_paint::UIDrawEntryId>,
     current_batch_kind: Option<BatchKind>,
     shadow_batch_start: u32,
     rect_batch_start: u32,
@@ -21,8 +21,8 @@ pub(super) struct DrawListBuilder {
     text_batch_start: u32,
     image_batch_start: u32,
     gradient_batch_start: u32,
-    current_image_source: Option<UiImageSource>,
-    current_image_sampler: UiImageSampler,
+    current_image_source: Option<UIImageSource>,
+    current_image_sampler: UIImageSampler,
     current_transform: Option<[f32; 16]>,
     current_view_slot: u32,
     /// The distinct transforms the canvas being built has asked for, in the
@@ -39,7 +39,7 @@ pub(super) struct DrawListBuilder {
     /// that has to stay borrowed for the whole frame. Rows are handed out in
     /// this list's order, so the batch ranges built while walking still name
     /// the instances they named.
-    gradient_sources: Vec<UiGradientQuad>,
+    gradient_sources: Vec<UIGradientQuad>,
     /// What maps the canvas being walked into the canvas its batches are
     /// drawn in, while the walk is inside a canvas mounted at an element.
     /// Everything stated in canvas space -- a transform, a clip, the box a
@@ -56,11 +56,11 @@ pub(super) struct MountScope {
 impl DrawListBuilder {
     pub(super) fn new() -> Self {
         Self {
-            draw_list: UiDrawList::new(),
+            draw_list: UIDrawList::new(),
             open_clips: Vec::new(),
             current_clip: ClipId::ROOT,
             open_layers: Vec::new(),
-            current_layer: UiLayerId::ROOT,
+            current_layer: UILayerId::ROOT,
             current_canvas: None,
             current_batch_kind: None,
             shadow_batch_start: 0,
@@ -70,7 +70,7 @@ impl DrawListBuilder {
             image_batch_start: 0,
             gradient_batch_start: 0,
             current_image_source: None,
-            current_image_sampler: UiImageSampler::default(),
+            current_image_sampler: UIImageSampler::default(),
             current_transform: None,
             current_view_slot: 0,
             canvas_transforms: Vec::new(),
@@ -108,14 +108,14 @@ impl DrawListBuilder {
     /// One builder collects every canvas of a frame into one draw list, but
     /// each canvas is drawn under a view matrix of its own, so the numbering
     /// starts again here rather than running across the whole list.
-    pub(super) fn begin_canvas(&mut self, canvas: acacia_ui_paint::UiDrawEntryId) {
+    pub(super) fn begin_canvas(&mut self, canvas: acacia_ui_paint::UIDrawEntryId) {
         self.current_canvas = Some(canvas);
         self.flush_active();
         self.current_transform = None;
         self.current_view_slot = 0;
         self.canvas_transforms.clear();
         self.open_layers.clear();
-        self.current_layer = UiLayerId::ROOT;
+        self.current_layer = UILayerId::ROOT;
     }
 
     /// How many view matrices the canvas being built needs: its own, and one
@@ -209,7 +209,7 @@ impl DrawListBuilder {
     /// changes on the way in: it keeps the clip it was under, the transform it
     /// is drawn through and the image identity it samples, which is what
     /// carries all three across the boundary.
-    pub(super) fn push_layer(&mut self, reach: f32, chain: Vec<UiEffect>) -> UiLayerId {
+    pub(super) fn push_layer(&mut self, reach: f32, chain: Vec<UIEffect>) -> UILayerId {
         // A batch is drawn wholly inside a layer or wholly outside it, so the
         // one being built ends where the boundary is.
         self.flush_active();
@@ -225,7 +225,7 @@ impl DrawListBuilder {
         layer
     }
 
-    pub(super) fn set_layer_mask_placement(&mut self, layer: UiLayerId, placement: UiMaskPlacement) {
+    pub(super) fn set_layer_mask_placement(&mut self, layer: UILayerId, placement: UIMaskPlacement) {
         self.draw_list.layers.set_mask_placement(layer, placement);
     }
 
@@ -237,7 +237,7 @@ impl DrawListBuilder {
         };
         let end = self.draw_list.batches.len();
         self.draw_list.layers.close(layer, end);
-        self.current_layer = self.open_layers.last().copied().unwrap_or(UiLayerId::ROOT);
+        self.current_layer = self.open_layers.last().copied().unwrap_or(UILayerId::ROOT);
     }
 
     /// Record that a box covering `rect` in canvas space was drawn, growing
@@ -289,8 +289,8 @@ impl DrawListBuilder {
 
     pub(super) fn push_shadow_with_extra(
         &mut self,
-        shadow: UiShadowInstance,
-        extra: Option<acacia_ui_paint::UiShadowExtra>,
+        shadow: UIShadowInstance,
+        extra: Option<acacia_ui_paint::UIShadowExtra>,
     ) {
         let bounds = [shadow.position[0], shadow.position[1], shadow.size[0], shadow.size[1]];
         // An isolated effect must retain the halo outside the element's box.
@@ -303,27 +303,27 @@ impl DrawListBuilder {
         self.draw_list.shadow_instances.push(shadow);
     }
 
-    pub(super) fn push_path_vertex(&mut self, vertex: acacia_ui_paint::UiPathVertex) {
+    pub(super) fn push_path_vertex(&mut self, vertex: acacia_ui_paint::UIPathVertex) {
         self.ensure_batch(BatchKind::Path);
         self.draw_list.path_vertices.push(vertex);
     }
 
-    pub(super) fn push_linear_path_vertex(&mut self, vertex: acacia_ui_paint::UiPathVertex) {
+    pub(super) fn push_linear_path_vertex(&mut self, vertex: acacia_ui_paint::UIPathVertex) {
         self.ensure_batch(BatchKind::Path);
         let index = self.draw_list.path_vertices.len();
         self.draw_list.path_vertices.push(vertex);
         self.draw_list.linear_path_vertices.insert(index);
     }
 
-    pub(super) fn push_rect(&mut self, rect: UiRectInstance) {
+    pub(super) fn push_rect(&mut self, rect: UIRectInstance) {
         self.ensure_batch(BatchKind::Rect);
         self.draw_list.rect_instances.push(rect);
     }
 
     pub(super) fn push_rect_with_border(
         &mut self,
-        rect: UiRectInstance,
-        border: Option<acacia_ui_paint::UiRectBorder>,
+        rect: UIRectInstance,
+        border: Option<acacia_ui_paint::UIRectBorder>,
     ) {
         self.ensure_batch(BatchKind::Rect);
         if let Some(border) = border {
@@ -333,17 +333,17 @@ impl DrawListBuilder {
         self.draw_list.rect_instances.push(rect);
     }
 
-    pub(super) fn push_gradient(&mut self, gradient: UiGradientQuad) {
+    pub(super) fn push_gradient(&mut self, gradient: UIGradientQuad) {
         self.ensure_batch(BatchKind::Gradient);
         self.gradient_sources.push(gradient);
     }
 
-    pub(super) fn push_text(&mut self, text: UiTextInstance) {
+    pub(super) fn push_text(&mut self, text: UITextInstance) {
         self.ensure_batch(BatchKind::Text);
         self.draw_list.text_instances.push(text);
     }
 
-    pub(super) fn push_line_text_with_sdf(&mut self, text: UiTextInstance, baseline: Option<f32>, sdf_px_range: f32) {
+    pub(super) fn push_line_text_with_sdf(&mut self, text: UITextInstance, baseline: Option<f32>, sdf_px_range: f32) {
         let index = self.draw_list.text_instances.len();
         if let Some(baseline) = baseline {
             self.draw_list.text_baselines.insert(index, baseline);
@@ -354,7 +354,7 @@ impl DrawListBuilder {
         self.push_text(text);
     }
 
-    pub(super) fn push_line_rect(&mut self, rect: UiRectInstance, baseline: Option<f32>) {
+    pub(super) fn push_line_rect(&mut self, rect: UIRectInstance, baseline: Option<f32>) {
         if let Some(baseline) = baseline {
             self.draw_list
                 .rect_baselines
@@ -363,7 +363,7 @@ impl DrawListBuilder {
         self.push_rect(rect);
     }
 
-    pub(super) fn push_image_with_radii(&mut self, image: UiImageInstance, corner_radii: [[f32; 2]; 4]) {
+    pub(super) fn push_image_with_radii(&mut self, image: UIImageInstance, corner_radii: [[f32; 2]; 4]) {
         self.ensure_image_batch(&image.source, image.sampler);
         if corner_radii.iter().any(|&[rx, ry]| rx > 0.0 && ry > 0.0) {
             let index = self.draw_list.image_instances.len();
@@ -371,7 +371,7 @@ impl DrawListBuilder {
         }
         self.draw_list
             .image_instances
-            .push(acacia_ui_paint::UiImageDrawInstance {
+            .push(acacia_ui_paint::UIImageDrawInstance {
                 instance: image.instance,
                 placement: image.placement,
             });
@@ -385,22 +385,22 @@ impl DrawListBuilder {
         &mut self,
         key: &str,
         source: NineSliceSource,
-        sampler: UiImageSampler,
-        quads: &[UiTextInstance],
+        sampler: UIImageSampler,
+        quads: &[UITextInstance],
     ) {
         // Close any active batch; afterwards `image_batch_start` equals the
         // current image-instance count, so the dedicated batch starts cleanly.
         self.flush_active();
         self.current_batch_kind = Some(BatchKind::Image);
-        self.current_image_source = Some(UiImageSource::Asset(key.to_owned()));
+        self.current_image_source = Some(UIImageSource::Asset(key.to_owned()));
         self.current_image_sampler = sampler;
         self.image_batch_start = self.draw_list.image_instances.len() as u32;
         for q in quads {
             self.draw_list
                 .image_instances
-                .push(acacia_ui_paint::UiImageDrawInstance {
+                .push(acacia_ui_paint::UIImageDrawInstance {
                     instance: *q,
-                    placement: UiImagePlacement::Authored,
+                    placement: UIImagePlacement::Authored,
                 });
         }
         let batch_index = self.draw_list.batches.len();
@@ -429,7 +429,7 @@ impl DrawListBuilder {
     /// source: one uploaded texture is drawn smooth on one element and
     /// pixelated on another, and the two are simply different batches over the
     /// same pixels.
-    pub(super) fn ensure_image_batch(&mut self, source: &UiImageSource, sampler: UiImageSampler) {
+    pub(super) fn ensure_image_batch(&mut self, source: &UIImageSource, sampler: UIImageSampler) {
         if self.current_batch_kind == Some(BatchKind::Image)
             && self.current_image_source.as_ref() == Some(source)
             && self.current_image_sampler == sampler
@@ -447,7 +447,7 @@ impl DrawListBuilder {
             return;
         };
 
-        let sampler = UiImageSampler::default();
+        let sampler = UIImageSampler::default();
         let (instance_start, instance_count, image_source, image_sampler) = match kind {
             BatchKind::Shadow => {
                 let end = self.draw_list.shadow_instances.len() as u32;
@@ -498,7 +498,7 @@ impl DrawListBuilder {
         };
 
         if instance_count > 0 {
-            self.draw_list.batches.push(UiBatch {
+            self.draw_list.batches.push(UIBatch {
                 kind,
                 instance_start,
                 instance_count,
@@ -516,7 +516,7 @@ impl DrawListBuilder {
     ///
     /// Two elements whose normalized stops match share the same range in
     /// `gradient_stops`, however differently their colour lines run.
-    pub(super) fn finish(mut self) -> UiDrawList {
+    pub(super) fn finish(mut self) -> UIDrawList {
         self.flush_active();
         let mut ranges: HashMap<Box<[u8]>, (u32, u32)> = HashMap::new();
         for quad in &self.gradient_sources {
@@ -529,11 +529,11 @@ impl DrawListBuilder {
                 let count = stops.len() as u32;
                 self.draw_list
                     .gradient_stops
-                    .extend(stops.iter().copied().map(UiGradientStopGpu::from));
+                    .extend(stops.iter().copied().map(UIGradientStopGpu::from));
                 ranges.insert(key, (start, count));
                 (start, count)
             };
-            self.draw_list.gradient_instances.push(UiGradientDrawInstance {
+            self.draw_list.gradient_instances.push(UIGradientDrawInstance {
                 position: quad.position,
                 size: quad.size,
                 corner_radii: quad.corner_radii,

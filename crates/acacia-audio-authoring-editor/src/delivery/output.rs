@@ -5,7 +5,7 @@
 
 use acacia_audio::{AmbisonicOrder, AudioConfig, AudioObjectConfig, EnvelopeMode, EnvelopeOptions, Spatializer};
 use acacia_audio_mixer::{config::HapticBusRow, config::SecondaryOutputRow};
-use acacia_editor_rs::ui::presentation::UiActionEvent;
+use acacia_editor_rs::ui::presentation::UIActionEvent;
 
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::catalog::{MIXER_DATA_TYPE, load_mixer};
@@ -103,7 +103,7 @@ impl AudioPanel for OutputPanel {
         host.set_text(CHECK, &check)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UIActionEvent<'_>) -> Result<(), PanelError> {
         form_action(self, host, action)
     }
 }

@@ -22,10 +22,10 @@ pub use result::{FailureKind, TestEvent, TestFailure, TestLog, TestResult, TestS
 mod tests;
 
 pub use aliases::fixture_aliases;
-pub use command::{TestCommand, UiTestAction};
+pub use command::{TestCommand, UITestAction};
 mod ui;
 pub use session::{TestProgress, TestSessionRequest, TestSessionResponse};
-pub use ui::{TestWindow, UiTestCanvas, UiTestItem, UiTestKey, UiTestTarget, WindowTestAction};
+pub use ui::{TestWindow, UITestCanvas, UITestItem, UITestKey, UITestTarget, WindowTestAction};
 pub use worker::{
     EVIDENCE_CHUNK_BYTES, EVIDENCE_MAX_FILE_BYTES, EVIDENCE_MAX_TRANSFER_BYTES, EvidenceFile, EvidenceRequest,
     EvidenceResponse, ProjectTestWorker, WorkerRequest, WorkerRequestEnvelope, WorkerResponse, WorkerResponseEnvelope,

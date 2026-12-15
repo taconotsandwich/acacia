@@ -8,7 +8,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use acacia_editor_protocol::routes::api;
-use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
+use acacia_editor_rs::ui::{UIEventId, UIEventPhase};
 use acacia_editor_rs::{
     EditorContext, EditorEventKind, EditorGui, EditorWindow, Value, WindowHandle, editor_window, json,
 };
@@ -168,7 +168,7 @@ impl AudioBanksWindow {
             .map_err(|_| format!("'{}' is not a number of bytes.", self.bytes))
     }
 
-    fn present(&mut self, gui: &EditorGui<Self>) -> Result<(), acacia_editor_rs::UiPresentationError> {
+    fn present(&mut self, gui: &EditorGui<Self>) -> Result<(), acacia_editor_rs::UIPresentationError> {
         // No canvas yet: try again on a later frame.
         let Some(presentation) = gui.presentation()? else {
             return Ok(());
@@ -195,7 +195,7 @@ impl AudioBanksWindow {
     }
 
     /// What the game holds, once it has said something new.
-    fn show_live(&mut self, gui: &EditorGui<Self>) -> Result<(), acacia_editor_rs::UiPresentationError> {
+    fn show_live(&mut self, gui: &EditorGui<Self>) -> Result<(), acacia_editor_rs::UIPresentationError> {
         let Some(live) = &self.live else {
             return Ok(());
         };
@@ -229,7 +229,7 @@ fn button(
     run: fn(&mut AudioBanksWindow) -> Result<(), String>,
 ) -> Result<(), acacia_editor_rs::EditorGuiError> {
     gui.on_action(id, move |window, gui, action| {
-        if action.event.what() != (UiEventId::Click, UiEventPhase::End) {
+        if action.event.what() != (UIEventId::Click, UIEventPhase::End) {
             return Ok(());
         }
         window.message = run(window).err().unwrap_or_default();

@@ -1,6 +1,6 @@
 use acacia_editor_rs::{
     EditorGui, FieldDrawer, FieldHandle, PropertyValue, field_drawer,
-    ui::{UiEventId, UiEventPhase},
+    ui::{UIEventId, UIEventPhase},
 };
 #[derive(Default)]
 struct Range;
@@ -26,7 +26,7 @@ impl FieldDrawer for Range {
         let field = field.clone();
         gui.load("assets/editor/Turret.html")?;
         gui.on_action("turret-fire", move |_, gui, action| {
-            if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
+            if action.event.what() == (UIEventId::Click, UIEventPhase::End) {
                 assert!(field.set_value(PropertyValue::Array { items: vec![] }).is_err());
                 field.set_value(PropertyValue::float(max))?;
                 if field.get_value()? != PropertyValue::float(max) {

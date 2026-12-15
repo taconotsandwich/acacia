@@ -1,6 +1,6 @@
 //! Synchronizes `WindowFramesFeed`, action-map arbitration, multi-tap click
 //! counts, shared pan/pinch/tap gestures, and resolved window cursors across
-//! the [`UiInputPort`](acacia_ui_api::input_port::UiInputPort).
+//! the [`UIInputPort`](acacia_ui_api::input_port::UIInputPort).
 
 mod key_steps;
 #[cfg(feature = "action-maps")]
@@ -14,17 +14,17 @@ use acacia_input_core::window_feed::{
     FeedPointer, FeedPointerButton, FeedPointerKind, FeedPointerSample, FeedWheelPhase, FeedWheelUnit, WindowFeedFrame,
     WindowFramesFeed,
 };
-use acacia_ui_api::abi::UiUnitScalar;
-use acacia_ui_api::ids::UiPointerId;
+use acacia_ui_api::abi::UIUnitScalar;
+use acacia_ui_api::ids::UIPointerId;
 #[cfg(feature = "action-maps")]
-use acacia_ui_api::input::UiActionModifiers;
-use acacia_ui_api::input::{UiCursorIcon, UiPointerButton, UiPointerButtons, UiPointerType, UiWheelDeltaMode};
+use acacia_ui_api::input::UIActionModifiers;
+use acacia_ui_api::input::{UICursorIcon, UIPointerButton, UIPointerButtons, UIPointerType, UIWheelDeltaMode};
 use acacia_ui_api::input_port::{
-    UiCursorRequest, UiInputKeyStep, UiInputPointerFrame, UiInputPointerStep, UiInputPort, UiInputRay, UiInputWheel,
-    UiInputWheelPhase, UiInputWindowFrame, UiWindowReport,
+    UICursorRequest, UIInputKeyStep, UIInputPointerFrame, UIInputPointerStep, UIInputPort, UIInputRay, UIInputWheel,
+    UIInputWheelPhase, UIInputWindowFrame, UIWindowReport,
 };
 #[cfg(feature = "action-maps")]
-use acacia_ui_api::navigation::UiFocusDirection;
+use acacia_ui_api::navigation::UIFocusDirection;
 
 #[cfg(all(test, feature = "action-maps"))]
 use self::key_steps::build_key_steps_raw_for_test;
@@ -33,7 +33,7 @@ use self::key_steps::{
     CHORD_MODIFIERS, FrameArbitration, binding_mentions_path, composition_from_feed, vector2_to_direction,
 };
 use self::key_steps::{build_key_steps_common, modifiers_from_feed};
-use crate::gesture::SharedUiGesturePort;
+use crate::gesture::SharedUIGesturePort;
 use crate::plugin::InputResource;
 
 #[cfg(not(feature = "action-maps"))]
@@ -50,39 +50,39 @@ pub(crate) struct FallbackCursorEntry {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum FallbackCursorRole {
     ScriptCursor,
-    UiPointer,
-    UiModal,
+    UIPointer,
+    UIModal,
 }
 
 /// Converts a UI cursor icon enum into `acacia-input-core`'s [`CursorIcon`].
-pub fn cursor_icon_from_ui(icon: UiCursorIcon) -> CursorIcon {
+pub fn cursor_icon_from_ui(icon: UICursorIcon) -> CursorIcon {
     match icon {
-        UiCursorIcon::Default => CursorIcon::Default,
-        UiCursorIcon::Pointer => CursorIcon::Pointer,
-        UiCursorIcon::Text => CursorIcon::Text,
-        UiCursorIcon::Crosshair => CursorIcon::Crosshair,
-        UiCursorIcon::Move => CursorIcon::Move,
-        UiCursorIcon::Grab => CursorIcon::Grab,
-        UiCursorIcon::Grabbing => CursorIcon::Grabbing,
-        UiCursorIcon::NotAllowed => CursorIcon::NotAllowed,
-        UiCursorIcon::Wait => CursorIcon::Wait,
-        UiCursorIcon::Progress => CursorIcon::Progress,
-        UiCursorIcon::Help => CursorIcon::Help,
-        UiCursorIcon::EwResize => CursorIcon::EwResize,
-        UiCursorIcon::NsResize => CursorIcon::NsResize,
-        UiCursorIcon::NeswResize => CursorIcon::NeswResize,
-        UiCursorIcon::NwseResize => CursorIcon::NwseResize,
-        UiCursorIcon::ColResize => CursorIcon::ColResize,
-        UiCursorIcon::RowResize => CursorIcon::RowResize,
-        UiCursorIcon::Hidden => CursorIcon::Hidden,
+        UICursorIcon::Default => CursorIcon::Default,
+        UICursorIcon::Pointer => CursorIcon::Pointer,
+        UICursorIcon::Text => CursorIcon::Text,
+        UICursorIcon::Crosshair => CursorIcon::Crosshair,
+        UICursorIcon::Move => CursorIcon::Move,
+        UICursorIcon::Grab => CursorIcon::Grab,
+        UICursorIcon::Grabbing => CursorIcon::Grabbing,
+        UICursorIcon::NotAllowed => CursorIcon::NotAllowed,
+        UICursorIcon::Wait => CursorIcon::Wait,
+        UICursorIcon::Progress => CursorIcon::Progress,
+        UICursorIcon::Help => CursorIcon::Help,
+        UICursorIcon::EwResize => CursorIcon::EwResize,
+        UICursorIcon::NsResize => CursorIcon::NsResize,
+        UICursorIcon::NeswResize => CursorIcon::NeswResize,
+        UICursorIcon::NwseResize => CursorIcon::NwseResize,
+        UICursorIcon::ColResize => CursorIcon::ColResize,
+        UICursorIcon::RowResize => CursorIcon::RowResize,
+        UICursorIcon::Hidden => CursorIcon::Hidden,
     }
 }
 
 /// Converts a UI cursor request into `acacia-input-core`'s [`CursorRequest`].
-pub fn cursor_request_from_ui(request: &UiCursorRequest) -> CursorRequest {
+pub fn cursor_request_from_ui(request: &UICursorRequest) -> CursorRequest {
     match request {
-        UiCursorRequest::Icon(icon) => CursorRequest::Icon(cursor_icon_from_ui(*icon)),
-        UiCursorRequest::Image {
+        UICursorRequest::Icon(icon) => CursorRequest::Icon(cursor_icon_from_ui(*icon)),
+        UICursorRequest::Image {
             rgba,
             width,
             height,
@@ -98,53 +98,53 @@ pub fn cursor_request_from_ui(request: &UiCursorRequest) -> CursorRequest {
     }
 }
 
-fn pointer_type_from_feed(kind: FeedPointerKind) -> UiPointerType {
+fn pointer_type_from_feed(kind: FeedPointerKind) -> UIPointerType {
     match kind {
-        FeedPointerKind::Mouse => UiPointerType::Mouse,
-        FeedPointerKind::Touch => UiPointerType::Touch,
-        FeedPointerKind::Pen => UiPointerType::Pen,
-        FeedPointerKind::Ray => UiPointerType::Ray,
+        FeedPointerKind::Mouse => UIPointerType::Mouse,
+        FeedPointerKind::Touch => UIPointerType::Touch,
+        FeedPointerKind::Pen => UIPointerType::Pen,
+        FeedPointerKind::Ray => UIPointerType::Ray,
     }
 }
 
-fn pointer_button_from_feed(button: FeedPointerButton) -> Option<UiPointerButton> {
+fn pointer_button_from_feed(button: FeedPointerButton) -> Option<UIPointerButton> {
     match button {
-        FeedPointerButton::Left => Some(UiPointerButton::Primary),
-        FeedPointerButton::Right => Some(UiPointerButton::Secondary),
-        FeedPointerButton::Middle => Some(UiPointerButton::Auxiliary),
-        FeedPointerButton::Back => Some(UiPointerButton::Back),
-        FeedPointerButton::Forward => Some(UiPointerButton::Forward),
+        FeedPointerButton::Left => Some(UIPointerButton::Primary),
+        FeedPointerButton::Right => Some(UIPointerButton::Secondary),
+        FeedPointerButton::Middle => Some(UIPointerButton::Auxiliary),
+        FeedPointerButton::Back => Some(UIPointerButton::Back),
+        FeedPointerButton::Forward => Some(UIPointerButton::Forward),
         FeedPointerButton::None | FeedPointerButton::Other => None,
     }
 }
 
-fn pointer_buttons_from_mask(mask: u8) -> UiPointerButtons {
-    let mut out = UiPointerButtons::EMPTY;
+fn pointer_buttons_from_mask(mask: u8) -> UIPointerButtons {
+    let mut out = UIPointerButtons::EMPTY;
     if mask & 0x01 != 0 {
-        out = out.with(UiPointerButtons::PRIMARY);
+        out = out.with(UIPointerButtons::PRIMARY);
     }
     if mask & 0x02 != 0 {
-        out = out.with(UiPointerButtons::SECONDARY);
+        out = out.with(UIPointerButtons::SECONDARY);
     }
     if mask & 0x04 != 0 {
-        out = out.with(UiPointerButtons::AUXILIARY);
+        out = out.with(UIPointerButtons::AUXILIARY);
     }
     if mask & 0x08 != 0 {
-        out = out.with(UiPointerButtons::BACK);
+        out = out.with(UIPointerButtons::BACK);
     }
     if mask & 0x10 != 0 {
-        out = out.with(UiPointerButtons::FORWARD);
+        out = out.with(UIPointerButtons::FORWARD);
     }
     out
 }
 
-fn wheel_from_feed(wheel: &acacia_input_core::window_feed::FeedWheel, scale: f32) -> UiInputWheel {
-    UiInputWheel {
+fn wheel_from_feed(wheel: &acacia_input_core::window_feed::FeedWheel, scale: f32) -> UIInputWheel {
+    UIInputWheel {
         phase: match wheel.phase {
-            FeedWheelPhase::Started => UiInputWheelPhase::Started,
-            FeedWheelPhase::Moved => UiInputWheelPhase::Moved,
-            FeedWheelPhase::Ended => UiInputWheelPhase::Ended,
-            FeedWheelPhase::Cancelled => UiInputWheelPhase::Cancelled,
+            FeedWheelPhase::Started => UIInputWheelPhase::Started,
+            FeedWheelPhase::Moved => UIInputWheelPhase::Moved,
+            FeedWheelPhase::Ended => UIInputWheelPhase::Ended,
+            FeedWheelPhase::Cancelled => UIInputWheelPhase::Cancelled,
         },
         travel: wheel.travel(scale),
         // A pixel report counts in physical pixels; the web counts it in the
@@ -154,16 +154,16 @@ fn wheel_from_feed(wheel: &acacia_input_core::window_feed::FeedWheel, scale: f32
             FeedWheelUnit::Pixels => wheel.travel(scale),
         },
         delta_mode: match wheel.unit {
-            FeedWheelUnit::Lines => UiWheelDeltaMode::Line,
-            FeedWheelUnit::Pixels => UiWheelDeltaMode::Pixel,
+            FeedWheelUnit::Lines => UIWheelDeltaMode::Line,
+            FeedWheelUnit::Pixels => UIWheelDeltaMode::Pixel,
         },
     }
 }
 
 #[cfg(feature = "action-maps")]
 #[derive(Clone, Copy, Debug, Default)]
-struct ExtraUiActions {
-    navigation: Option<UiFocusDirection>,
+struct ExtraUIActions {
+    navigation: Option<UIFocusDirection>,
     submit: bool,
     submit_from_keyboard: bool,
     submit_is_newline: bool,
@@ -212,7 +212,7 @@ impl InputResource {
     }
 
     /// Synchronizes input contexts and cursor requests reported by UI canvases.
-    pub fn apply_ui_reports(&mut self, reports: &[UiWindowReport]) {
+    pub fn apply_ui_reports(&mut self, reports: &[UIWindowReport]) {
         for report in reports {
             self.known_cursor_windows.insert(report.window);
         }
@@ -226,11 +226,11 @@ impl InputResource {
                 .iter()
                 .filter_map(|ctx| match &ctx.system_role {
                     Some(
-                        role @ (SystemContextRole::UiPointer { window }
-                        | SystemContextRole::UiFocus { window }
-                        | SystemContextRole::UiTextInput { window }
-                        | SystemContextRole::UiModal { window }
-                        | SystemContextRole::UiScreen { window, .. }),
+                        role @ (SystemContextRole::UIPointer { window }
+                        | SystemContextRole::UIFocus { window }
+                        | SystemContextRole::UITextInput { window }
+                        | SystemContextRole::UIModal { window }
+                        | SystemContextRole::UIScreen { window, .. }),
                     ) if !active_windows.contains(window) => Some(role.clone()),
                     _ => None,
                 })
@@ -247,7 +247,7 @@ impl InputResource {
                     .context_stack
                     .iter()
                     .filter_map(|ctx| match &ctx.system_role {
-                        Some(role @ SystemContextRole::UiScreen { window: w, screen_id })
+                        Some(role @ SystemContextRole::UIScreen { window: w, screen_id })
                             if *w == window && !report.screens.iter().any(|s| s.screen_id == *screen_id) =>
                         {
                             Some(role.clone())
@@ -280,7 +280,7 @@ impl InputResource {
                         screen.name.clone()
                     };
                     let _ = self.primary_mut().context_stack.upsert_system(
-                        SystemContextRole::UiScreen {
+                        SystemContextRole::UIScreen {
                             window,
                             screen_id: screen.screen_id,
                         },
@@ -306,7 +306,7 @@ impl InputResource {
                         .any(|s| s.modal && !s.map.is_empty() && s.map != "UI");
                 if effective_modal {
                     let _ = self.primary_mut().context_stack.upsert_system(
-                        SystemContextRole::UiModal { window },
+                        SystemContextRole::UIModal { window },
                         InputContextDescriptor {
                             name: format!("ui.modal.{window}"),
                             priority: 300,
@@ -325,13 +325,13 @@ impl InputResource {
                     let _ = self
                         .primary_mut()
                         .context_stack
-                        .remove_system(&SystemContextRole::UiModal { window });
+                        .remove_system(&SystemContextRole::UIModal { window });
                 }
 
                 if report.text_input_claimed {
                     any_ui_text_input = true;
                     let _ = self.primary_mut().context_stack.upsert_system(
-                        SystemContextRole::UiTextInput { window },
+                        SystemContextRole::UITextInput { window },
                         InputContextDescriptor {
                             name: format!("ui.text_input.{window}"),
                             priority: 200,
@@ -349,12 +349,12 @@ impl InputResource {
                     let _ = self
                         .primary_mut()
                         .context_stack
-                        .remove_system(&SystemContextRole::UiTextInput { window });
+                        .remove_system(&SystemContextRole::UITextInput { window });
                 }
 
                 if report.focused || report.claims_all_keys || !report.claimed_keys.is_empty() {
                     let _ = self.primary_mut().context_stack.upsert_system(
-                        SystemContextRole::UiFocus { window },
+                        SystemContextRole::UIFocus { window },
                         InputContextDescriptor {
                             name: format!("ui.focus.{window}"),
                             priority: 100,
@@ -373,14 +373,14 @@ impl InputResource {
                     let _ = self
                         .primary_mut()
                         .context_stack
-                        .remove_system(&SystemContextRole::UiFocus { window });
+                        .remove_system(&SystemContextRole::UIFocus { window });
                 }
 
                 if report.owns_pointer {
                     let priority = if report.modal_active { 310 } else { 250 };
                     let cursor = report.cursor_request.as_ref().map(cursor_request_from_ui);
                     let _ = self.primary_mut().context_stack.upsert_system(
-                        SystemContextRole::UiPointer { window },
+                        SystemContextRole::UIPointer { window },
                         InputContextDescriptor {
                             name: format!("ui.pointer.{window}"),
                             priority,
@@ -398,7 +398,7 @@ impl InputResource {
                     let _ = self
                         .primary_mut()
                         .context_stack
-                        .remove_system(&SystemContextRole::UiPointer { window });
+                        .remove_system(&SystemContextRole::UIPointer { window });
                 }
             }
             let _ = any_ui_text_input;
@@ -411,11 +411,11 @@ impl InputResource {
             });
             for report in reports {
                 let window = report.window;
-                self.upsert_fallback_cursor(FallbackCursorRole::UiModal, 300, window, report.modal_active, None);
+                self.upsert_fallback_cursor(FallbackCursorRole::UIModal, 300, window, report.modal_active, None);
                 let pointer_priority = if report.modal_active { 310 } else { 250 };
                 let cursor = report.cursor_request.as_ref().map(cursor_request_from_ui);
                 self.upsert_fallback_cursor(
-                    FallbackCursorRole::UiPointer,
+                    FallbackCursorRole::UIPointer,
                     pointer_priority,
                     window,
                     report.owns_pointer,
@@ -478,10 +478,10 @@ impl InputResource {
     /// Populates `port.frames` from `feed`, updates shared gameplay gestures,
     /// computes multi-tap click counts, and arbitrates `UI/Navigate`,
     /// `UI/Submit`, `UI/Cancel` and keyboard actions.
-    pub fn sync_ui_port(&mut self, feed: Option<&WindowFramesFeed>, port: &mut UiInputPort) {
+    pub fn sync_ui_port(&mut self, feed: Option<&WindowFramesFeed>, port: &mut UIInputPort) {
         self.enable_ui_actions();
         if !port.backend_installed {
-            port.set_gesture_port(Box::new(SharedUiGesturePort::new(Arc::clone(&self.gestures))));
+            port.set_gesture_port(Box::new(SharedUIGesturePort::new(Arc::clone(&self.gestures))));
         }
         port.flush_forgotten_nodes();
         port.frames.clear();
@@ -504,11 +504,11 @@ impl InputResource {
         #[cfg(not(feature = "action-maps"))]
         let (active_scheme, active_device_kind, prompts): (
             Option<String>,
-            acacia_ui_api::input_port::UiInputDeviceKind,
-            Vec<acacia_ui_api::input_port::UiInputPromptInfo>,
+            acacia_ui_api::input_port::UIInputDeviceKind,
+            Vec<acacia_ui_api::input_port::UIInputPromptInfo>,
         ) = (
             None,
-            acacia_ui_api::input_port::UiInputDeviceKind::KeyboardMouse,
+            acacia_ui_api::input_port::UIInputDeviceKind::KeyboardMouse,
             Vec::new(),
         );
         port.set_prompts(active_scheme.clone(), active_device_kind, prompts);
@@ -534,7 +534,7 @@ impl InputResource {
                 self.merge_extra_ui_actions(win, &mut key_steps, extra_actions);
             }
 
-            port.frames.push(UiInputWindowFrame {
+            port.frames.push(UIInputWindowFrame {
                 window: win.window,
                 scale_factor: win.scale_factor.max(0.0001),
                 focus_lost: win.focus_lost,
@@ -555,7 +555,7 @@ impl InputResource {
             && (extra_actions.navigation.is_some() || extra_actions.submit || extra_actions.cancel)
         {
             self.known_cursor_windows.insert(0);
-            let step = UiInputKeyStep {
+            let step = UIInputKeyStep {
                 pointer_sequence: usize::MAX,
                 navigation: extra_actions.navigation,
                 submit: extra_actions.submit,
@@ -565,13 +565,13 @@ impl InputResource {
                 cancel: extra_actions.cancel,
                 ..Default::default()
             };
-            let start = UiInputPointerStep::new(Vec::new());
+            let start = UIInputPointerStep::new(Vec::new());
             let pointer_steps = vec![start.clone()];
-            port.frames.push(UiInputWindowFrame {
+            port.frames.push(UIInputWindowFrame {
                 window: 0,
                 scale_factor: 1.0,
                 focus_lost: false,
-                held_modifiers: UiActionModifiers::EMPTY,
+                held_modifiers: UIActionModifiers::EMPTY,
                 start,
                 pointer_steps,
                 key_steps: vec![step],
@@ -581,12 +581,12 @@ impl InputResource {
         }
     }
 
-    fn build_pointer_steps(&mut self, win: &WindowFeedFrame) -> (UiInputPointerStep, Vec<UiInputPointerStep>) {
+    fn build_pointer_steps(&mut self, win: &WindowFeedFrame) -> (UIInputPointerStep, Vec<UIInputPointerStep>) {
         let scale = win.scale_factor.max(0.0001);
         let pointers = &win.pointers;
         let time = self.time;
 
-        let mut current: Vec<UiInputPointerFrame> = pointers
+        let mut current: Vec<UIInputPointerFrame> = pointers
             .iter()
             .map(|p| {
                 let count = if p.frame_start.buttons_mask != 0 {
@@ -597,7 +597,7 @@ impl InputResource {
                 feed_pointer_frame(p, p.frame_start, scale, count)
             })
             .collect();
-        let start = UiInputPointerStep::new(current.clone()).at_rest();
+        let start = UIInputPointerStep::new(current.clone()).at_rest();
 
         let mut edges: Vec<(usize, acacia_input_core::window_feed::FeedPointerTransition)> = pointers
             .iter()
@@ -622,7 +622,7 @@ impl InputResource {
                     up: None,
                     any_held: current[idx].any_held,
                 });
-                current[idx] = UiInputPointerFrame {
+                current[idx] = UIInputPointerFrame {
                     position: frame.position,
                     delta: frame.delta,
                     away: frame.away,
@@ -630,9 +630,9 @@ impl InputResource {
                     click_count: held_count,
                     ..current[idx]
                 };
-                routed.push(UiInputPointerStep {
+                routed.push(UIInputPointerStep {
                     edge: Some(edge.sequence),
-                    ..UiInputPointerStep::new(current.clone())
+                    ..UIInputPointerStep::new(current.clone())
                 });
                 current[idx].delta = [0.0; 2];
                 frame.delta = [0.0; 2];
@@ -663,9 +663,9 @@ impl InputResource {
                 }
             }
             current[idx] = frame;
-            routed.push(UiInputPointerStep {
+            routed.push(UIInputPointerStep {
                 edge: Some(edge.sequence),
-                ..UiInputPointerStep::new(current.clone())
+                ..UIInputPointerStep::new(current.clone())
             });
             current[idx].delta = [0.0; 2];
             current[idx].down = None;
@@ -688,7 +688,7 @@ impl InputResource {
             });
             *frame = next;
         }
-        let mut last = UiInputPointerStep::new(current);
+        let mut last = UIInputPointerStep::new(current);
         if let Some(pointer) = pointers.get(last.primary) {
             last.wheels = pointer.wheels.iter().map(|w| wheel_from_feed(w, scale)).collect();
         }
@@ -697,8 +697,8 @@ impl InputResource {
     }
 
     #[cfg(feature = "action-maps")]
-    fn read_ui_intent_actions(&mut self) -> ExtraUiActions {
-        let mut out = ExtraUiActions::default();
+    fn read_ui_intent_actions(&mut self) -> ExtraUIActions {
+        let mut out = ExtraUIActions::default();
         let nav_id = self.action_maps.action_id(crate::ui_actions::UI_NAVIGATE_KEY);
         let submit_id = self.action_maps.action_id(crate::ui_actions::UI_SUBMIT_KEY);
         let cancel_id = self.action_maps.action_id(crate::ui_actions::UI_CANCEL_KEY);
@@ -762,7 +762,7 @@ impl InputResource {
     }
 
     #[cfg(feature = "action-maps")]
-    fn merge_extra_ui_actions(&self, win: &WindowFeedFrame, steps: &mut Vec<UiInputKeyStep>, extra: ExtraUiActions) {
+    fn merge_extra_ui_actions(&self, win: &WindowFeedFrame, steps: &mut Vec<UIInputKeyStep>, extra: ExtraUIActions) {
         let has_kb_presses = win.key_presses.iter().any(|p| {
             p.control_path
                 .strip_prefix("Keyboard/")
@@ -795,7 +795,7 @@ impl InputResource {
                 last.cancel = true;
             }
         } else {
-            let mut step = UiInputKeyStep {
+            let mut step = UIInputKeyStep {
                 pointer_sequence: usize::MAX,
                 modifiers: modifiers_from_feed(win.keyboard_modifiers),
                 composition: composition_from_feed(&win.composition),
@@ -816,7 +816,7 @@ impl InputResource {
     }
 
     #[cfg(feature = "action-maps")]
-    fn build_key_steps_action_maps(&self, win: &WindowFeedFrame, macos: bool) -> Vec<UiInputKeyStep> {
+    fn build_key_steps_action_maps(&self, win: &WindowFeedFrame, macos: bool) -> Vec<UIInputKeyStep> {
         let primary = self.users.primary();
         let state = self.users.get(primary).expect("primary user exists");
         let effective = state.scratch.effective_maps.as_ref().unwrap_or(&self.action_maps);
@@ -855,7 +855,7 @@ impl InputResource {
     }
 
     #[cfg(not(feature = "action-maps"))]
-    fn build_key_steps_raw(&self, win: &WindowFeedFrame, macos: bool) -> Vec<UiInputKeyStep> {
+    fn build_key_steps_raw(&self, win: &WindowFeedFrame, macos: bool) -> Vec<UIInputKeyStep> {
         build_key_steps_common(win, macos)
     }
 }
@@ -874,19 +874,19 @@ fn feed_pointer_frame(
     sample: FeedPointerSample,
     scale: f32,
     click_count: u32,
-) -> UiInputPointerFrame {
-    UiInputPointerFrame {
-        pointer: UiPointerId::new(pointer.id.saturating_add(1)),
+) -> UIInputPointerFrame {
+    UIInputPointerFrame {
+        pointer: UIPointerId::new(pointer.id.saturating_add(1)),
         pointer_type: pointer_type_from_feed(pointer.kind),
-        pressure: UiUnitScalar::new(if sample.pressure.is_finite() {
+        pressure: UIUnitScalar::new(if sample.pressure.is_finite() {
             sample.pressure.clamp(0.0, 1.0)
         } else {
             0.0
         })
-        .unwrap_or(UiUnitScalar::ZERO),
+        .unwrap_or(UIUnitScalar::ZERO),
         position: [sample.position[0] / scale, sample.position[1] / scale],
         delta: [0.0, 0.0],
-        ray: sample.ray.map(|r| UiInputRay {
+        ray: sample.ray.map(|r| UIInputRay {
             origin: r.origin,
             direction: r.direction,
         }),
@@ -904,7 +904,7 @@ fn feed_pointer_frame(
 /// and `CursorState` after UI input runs.
 pub fn ui_context_and_cursor_sync_system(
     mut input: acacia_ecs::system::param::ResMut<InputResource>,
-    mut port: Option<acacia_ecs::system::param::ResMut<UiInputPort>>,
+    mut port: Option<acacia_ecs::system::param::ResMut<UIInputPort>>,
     mut cursor: Option<acacia_ecs::system::param::ResMut<CursorState>>,
     pointer_caps: Option<acacia_ecs::system::param::Res<acacia_input_core::pointer::PointerCapabilities>>,
 ) {
@@ -924,12 +924,12 @@ pub fn ui_context_and_cursor_sync_system(
     }
 }
 
-/// Bare-world helper that ensures [`InputResource`] and [`UiInputPort`] exist,
-/// polls input providers using `Time::delta_secs()`, and fills [`UiInputPort`]
+/// Bare-world helper that ensures [`InputResource`] and [`UIInputPort`] exist,
+/// polls input providers using `Time::delta_secs()`, and fills [`UIInputPort`]
 /// from [`WindowFramesFeed`].
 pub fn sync_world_ui_input_port(world: &mut acacia_ecs::World) {
     let mut input = world.remove_resource::<InputResource>().unwrap_or_default();
-    let mut port = world.remove_resource::<UiInputPort>().unwrap_or_default();
+    let mut port = world.remove_resource::<UIInputPort>().unwrap_or_default();
     let mut added_provider = false;
     if let Some(pending) = world.get_resource_mut::<crate::provider::PendingInputProviders>() {
         for provider in pending.0.drain(..) {
@@ -962,7 +962,7 @@ pub fn sync_world_ui_input_port(world: &mut acacia_ecs::World) {
     world.insert_resource(port);
 }
 
-/// Bare-world helper that applies UI context reports from [`UiInputPort`] and
+/// Bare-world helper that applies UI context reports from [`UIInputPort`] and
 /// resolves window cursor ownership into [`CursorState`].
 pub fn sync_world_ui_context_and_cursor(world: &mut acacia_ecs::World) {
     let Some(mut input) = world.remove_resource::<InputResource>() else {
@@ -971,7 +971,7 @@ pub fn sync_world_ui_context_and_cursor(world: &mut acacia_ecs::World) {
     if let Some(caps) = world.get_resource::<acacia_input_core::pointer::PointerCapabilities>() {
         input.custom_cursor_images = caps.custom_images;
     }
-    if let Some(port) = world.get_resource_mut::<UiInputPort>() {
+    if let Some(port) = world.get_resource_mut::<UIInputPort>() {
         let reports = std::mem::take(&mut port.reports);
         if !reports.is_empty() || input.ui_port_installed {
             input.apply_ui_reports(&reports);

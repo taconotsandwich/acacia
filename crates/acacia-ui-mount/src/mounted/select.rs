@@ -10,12 +10,12 @@ use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use acacia_ui_api::UiStateId;
+use acacia_ui_api::UIStateId;
 use acacia_ui_style::selector::participates_in_auto_directionality;
 use acacia_ui_style::{CanonicalSelector, Declaration, Direction, DomAccess, PseudoState};
 use acacia_ui_text::direction::first_strong_direction;
 
-use super::{MountedDom, MountedUiInstance};
+use super::{MountedDom, MountedUIInstance};
 
 /// How many selector sources one instance keeps parsed.
 pub(crate) const SELECTOR_CACHE_CAPACITY: usize = 256;
@@ -52,7 +52,7 @@ impl SelectorCache {
     }
 }
 
-impl MountedUiInstance {
+impl MountedUIInstance {
     /// The first element `source` matches among the nodes local to `origin`:
     /// the record `origin` was projected into, or the authored document.
     pub(crate) fn find_local_selector(&self, origin: u32, source: &str) -> Option<u32> {
@@ -262,7 +262,7 @@ impl DomAccess for MountedDom<'_> {
         crate::systems::controls::select::popup_owner(*self, idx)
     }
 
-    fn has_custom_state(&self, idx: u32, state: UiStateId) -> bool {
+    fn has_custom_state(&self, idx: u32, state: UIStateId) -> bool {
         MountedDom::has_custom_state(*self, idx, state)
     }
 

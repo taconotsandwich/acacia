@@ -2,10 +2,10 @@ use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
 use acacia_render::{FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderPipeline};
 use acacia_rhi::TextureFormat;
-use acacia_ui_paint::UiRectInstance;
-use acacia_ui_paint::batch::{BatchKind, UiBatch, UiOverlayDrawList, UiWorldSpaceDrawList};
+use acacia_ui_paint::UIRectInstance;
+use acacia_ui_paint::batch::{BatchKind, UIBatch, UIOverlayDrawList, UIWorldSpaceDrawList};
 use acacia_ui_paint::clip::ClipId;
-use acacia_ui_paint::feature::{UiOverlayTargetFeature, UiWorldSpaceFeature};
+use acacia_ui_paint::feature::{UIOverlayTargetFeature, UIWorldSpaceFeature};
 
 use super::{CanvasMode, SIZE, assert_pixel, configured_world, render_prepared, scene};
 
@@ -41,8 +41,8 @@ fn ui_draws_into_every_format_its_renderer_targets() {
     // a green one at batch 1.
     let mut list = scene(&[Vec::new()]);
     list.rect_instances
-        .push(UiRectInstance::solid([8.0, 8.0], [8.0, 8.0], [0.0, 1.0, 0.0, 1.0]));
-    list.batches.push(UiBatch {
+        .push(UIRectInstance::solid([8.0, 8.0], [8.0, 8.0], [0.0, 1.0, 0.0, 1.0]));
+    list.batches.push(UIBatch {
         kind: BatchKind::Rect,
         instance_start: 1,
         instance_count: 1,
@@ -59,7 +59,7 @@ fn ui_draws_into_every_format_its_renderer_targets() {
     };
     let (world, world_ui) = configured_world(&gpu, list, ldr, mode, |world| {
         let mut overlay = {
-            let world_list = world.resource_mut::<UiWorldSpaceDrawList>();
+            let world_list = world.resource_mut::<UIWorldSpaceDrawList>();
             world_list.entries[0].batch_count = 1;
             world_list.entries[0].clone()
         };
@@ -69,7 +69,7 @@ fn ui_draws_into_every_format_its_renderer_targets() {
         overlay.pixels_per_unit = 1.0;
         overlay.world_size = [0.0; 2];
         overlay.batch_start = 1;
-        world.insert_resource(UiOverlayDrawList { entries: vec![overlay] });
+        world.insert_resource(UIOverlayDrawList { entries: vec![overlay] });
         world.insert_resource(FrameTarget::imported(
             FrameTargetKind::Swapchain,
             frame_texture,
@@ -78,8 +78,8 @@ fn ui_draws_into_every_format_its_renderer_targets() {
             frame,
         ));
         let mut pipeline = RenderPipeline::new();
-        pipeline.add_feature(Box::new(UiWorldSpaceFeature::new("ldr", false)));
-        pipeline.add_feature(Box::new(UiOverlayTargetFeature::new(FRAME_TARGET_GRAPH_OUTPUT)));
+        pipeline.add_feature(Box::new(UIWorldSpaceFeature::new("ldr", false)));
+        pipeline.add_feature(Box::new(UIOverlayTargetFeature::new(FRAME_TARGET_GRAPH_OUTPUT)));
         world.insert_resource(pipeline);
     });
 
@@ -92,7 +92,7 @@ fn ui_draws_into_every_format_its_renderer_targets() {
     graph.add_pass("scene", |pass| {
         pass.write_color(FRAME_TARGET_GRAPH_OUTPUT, frame);
     });
-    UiOverlayTargetFeature::new(FRAME_TARGET_GRAPH_OUTPUT).build(&mut graph, &world);
+    UIOverlayTargetFeature::new(FRAME_TARGET_GRAPH_OUTPUT).build(&mut graph, &world);
     graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);
     graph
         .execute_with_world(

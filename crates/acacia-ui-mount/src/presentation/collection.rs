@@ -11,26 +11,26 @@
 //! Storing and projecting happen in the same call, so a collection never holds
 //! records the canvas is not showing.
 
-use acacia_ui_api::{UiCollectionFieldId, UiCollectionId, UiCommandError};
+use acacia_ui_api::{UICollectionFieldId, UICollectionId, UICommandError};
 use acacia_ui_core::CompiledItemSource;
 
-use crate::MountedUiInstance;
-use crate::mounted::{UiCollectionChange, UiCollectionRecord, UiSelectionKey};
+use crate::MountedUIInstance;
+use crate::mounted::{UICollectionChange, UICollectionRecord, UISelectionKey};
 
 /// What one collection currently holds, in projected order.
 pub fn presentation_collection(
-    state: &MountedUiInstance,
-    collection: UiCollectionId,
-) -> Result<Vec<UiCollectionRecord>, UiCommandError> {
-    records_of(state, collection).map(<[UiCollectionRecord]>::to_vec)
+    state: &MountedUIInstance,
+    collection: UICollectionId,
+) -> Result<Vec<UICollectionRecord>, UICommandError> {
+    records_of(state, collection).map(<[UICollectionRecord]>::to_vec)
 }
 
 /// Replace everything one collection holds, reporting whether anything changed.
 pub fn replace_presentation_collection(
-    state: &mut MountedUiInstance,
-    collection: UiCollectionId,
-    records: Vec<UiCollectionRecord>,
-) -> Result<bool, UiCommandError> {
+    state: &mut MountedUIInstance,
+    collection: UICollectionId,
+    records: Vec<UICollectionRecord>,
+) -> Result<bool, UICommandError> {
     validate(state, collection, &records)?;
     Ok(commit(state, collection, records))
 }
@@ -43,43 +43,43 @@ pub fn replace_presentation_collection(
 /// there, or because an earlier change in the same batch removed it -- rejects
 /// the batch rather than being skipped.
 pub fn apply_presentation_collection_diff(
-    state: &mut MountedUiInstance,
-    collection: UiCollectionId,
-    changes: &[UiCollectionChange],
-) -> Result<bool, UiCommandError> {
+    state: &mut MountedUIInstance,
+    collection: UICollectionId,
+    changes: &[UICollectionChange],
+) -> Result<bool, UICommandError> {
     let mut records = records_of(state, collection)?.to_vec();
     for change in changes {
         apply_change(&mut records, change)?;
     }
-    validate(state, collection, &records).map_err(|_| UiCommandError::TransactionRejected)?;
+    validate(state, collection, &records).map_err(|_| UICommandError::TransactionRejected)?;
     Ok(commit(state, collection, records))
 }
 
 /// What the collection `collection` holds, or why it holds nothing.
-fn records_of(state: &MountedUiInstance, collection: UiCollectionId) -> Result<&[UiCollectionRecord], UiCommandError> {
+fn records_of(state: &MountedUIInstance, collection: UICollectionId) -> Result<&[UICollectionRecord], UICommandError> {
     state
         .collection_records(collection)
-        .ok_or(UiCommandError::UnknownElement)
+        .ok_or(UICommandError::UnknownElement)
 }
 
 /// Fold one change into `records`, refusing one that names a record the fold
 /// does not hold.
-fn apply_change(records: &mut Vec<UiCollectionRecord>, change: &UiCollectionChange) -> Result<(), UiCommandError> {
+fn apply_change(records: &mut Vec<UICollectionRecord>, change: &UICollectionChange) -> Result<(), UICommandError> {
     match change {
-        UiCollectionChange::Insert { after, record } => {
+        UICollectionChange::Insert { after, record } => {
             if position_of(records, &record.key).is_some() {
-                return Err(UiCommandError::TransactionRejected);
+                return Err(UICommandError::TransactionRejected);
             }
             let at = place_after(records, after.as_ref())?;
             if after.is_some() && records[at - 1].parent != record.parent {
-                return Err(UiCommandError::TransactionRejected);
+                return Err(UICommandError::TransactionRejected);
             }
             records.insert(at, record.clone());
         }
-        UiCollectionChange::Update { key, fields } => {
+        UICollectionChange::Update { key, fields } => {
             let at = require(records, key)?;
             if duplicate_fields(fields) {
-                return Err(UiCommandError::TransactionRejected);
+                return Err(UICommandError::TransactionRejected);
             }
             for (field, value) in fields {
                 match records[at].fields.iter_mut().find(|(known, _)| known == field) {
@@ -88,30 +88,30 @@ fn apply_change(records: &mut Vec<UiCollectionRecord>, change: &UiCollectionChan
                 }
             }
         }
-        UiCollectionChange::Move { key, after } => {
+        UICollectionChange::Move { key, after } => {
             if after.as_ref() == Some(key) {
-                return Err(UiCommandError::TransactionRejected);
+                return Err(UICommandError::TransactionRejected);
             }
             let from = require(records, key)?;
             let record = records.remove(from);
             let at = place_after(records, after.as_ref())?;
             if after.is_some() && records[at - 1].parent != record.parent {
-                return Err(UiCommandError::TransactionRejected);
+                return Err(UICommandError::TransactionRejected);
             }
             records.insert(at, record);
         }
-        UiCollectionChange::Remove { key } => {
+        UICollectionChange::Remove { key } => {
             let at = require(records, key)?;
             records.remove(at);
         }
-        UiCollectionChange::Clear => records.clear(),
+        UICollectionChange::Clear => records.clear(),
     }
     Ok(())
 }
 
 /// Where a record placed after `after` goes, refusing an `after` that names no
 /// record.
-fn place_after(records: &[UiCollectionRecord], after: Option<&UiSelectionKey>) -> Result<usize, UiCommandError> {
+fn place_after(records: &[UICollectionRecord], after: Option<&UISelectionKey>) -> Result<usize, UICommandError> {
     match after {
         Some(key) => require(records, key).map(|at| at + 1),
         None => Ok(0),
@@ -119,12 +119,12 @@ fn place_after(records: &[UiCollectionRecord], after: Option<&UiSelectionKey>) -
 }
 
 /// Where `key` stands, refusing a key that names no record.
-fn require(records: &[UiCollectionRecord], key: &UiSelectionKey) -> Result<usize, UiCommandError> {
-    position_of(records, key).ok_or(UiCommandError::TransactionRejected)
+fn require(records: &[UICollectionRecord], key: &UISelectionKey) -> Result<usize, UICommandError> {
+    position_of(records, key).ok_or(UICommandError::TransactionRejected)
 }
 
 /// Where `key` stands among `records`.
-fn position_of(records: &[UiCollectionRecord], key: &UiSelectionKey) -> Option<usize> {
+fn position_of(records: &[UICollectionRecord], key: &UISelectionKey) -> Option<usize> {
     records.iter().position(|record| record.key == *key)
 }
 
@@ -135,12 +135,12 @@ fn position_of(records: &[UiCollectionRecord], key: &UiSelectionKey) -> Option<u
 /// record that would leave an element showing the record before it is refused
 /// rather than projected.
 pub fn validate(
-    state: &MountedUiInstance,
-    collection: UiCollectionId,
-    records: &[UiCollectionRecord],
-) -> Result<(), UiCommandError> {
+    state: &MountedUIInstance,
+    collection: UICollectionId,
+    records: &[UICollectionRecord],
+) -> Result<(), UICommandError> {
     if !state.declares_collection(collection) {
-        return Err(UiCommandError::UnknownElement);
+        return Err(UICommandError::UnknownElement);
     }
     let required = required_fields(state, collection);
     let mut other_select_keys = Vec::new();
@@ -171,41 +171,41 @@ pub fn validate(
         let mut depth = 0;
         while let Some(key) = parent {
             if key == &record.key || depth >= records.len() {
-                return Err(UiCommandError::TransactionRejected);
+                return Err(UICommandError::TransactionRejected);
             }
             let ancestor = records
                 .iter()
                 .find(|record| &record.key == key)
-                .ok_or(UiCommandError::TransactionRejected)?;
+                .ok_or(UICommandError::TransactionRejected)?;
             parent = ancestor.parent.as_ref();
             depth += 1;
         }
         if other_select_keys.contains(&record.key) {
-            return Err(UiCommandError::TransactionRejected);
+            return Err(UICommandError::TransactionRejected);
         }
         if position_of(&records[position + 1..], &record.key).is_some() {
-            return Err(UiCommandError::TransactionRejected);
+            return Err(UICommandError::TransactionRejected);
         }
         if duplicate_fields(&record.fields) {
-            return Err(UiCommandError::TransactionRejected);
+            return Err(UICommandError::TransactionRejected);
         }
         for (field, value) in &record.fields {
-            let declared = state.collection_field(*field).ok_or(UiCommandError::WrongValueKind)?;
+            let declared = state.collection_field(*field).ok_or(UICommandError::WrongValueKind)?;
             if value.kind() != Some(declared.kind) {
-                return Err(UiCommandError::WrongValueKind);
+                return Err(UICommandError::WrongValueKind);
             }
             if let Some(refusal) = value.unwritable() {
                 return Err(refusal);
             }
         }
         if required.iter().any(|field| record.field(*field).is_none()) {
-            return Err(UiCommandError::WrongValueKind);
+            return Err(UICommandError::WrongValueKind);
         }
     }
     Ok(())
 }
 
-fn duplicate_fields(fields: &[(UiCollectionFieldId, super::UiBindingValue)]) -> bool {
+fn duplicate_fields(fields: &[(UICollectionFieldId, super::UIBindingValue)]) -> bool {
     fields
         .iter()
         .enumerate()
@@ -213,7 +213,7 @@ fn duplicate_fields(fields: &[(UiCollectionFieldId, super::UiBindingValue)]) -> 
 }
 
 /// Every field the templates projecting `collection` read.
-fn required_fields(state: &MountedUiInstance, collection: UiCollectionId) -> Vec<UiCollectionFieldId> {
+fn required_fields(state: &MountedUIInstance, collection: UICollectionId) -> Vec<UICollectionFieldId> {
     let mut fields = Vec::new();
     for view in state.collection_views_of(collection) {
         let Some(template) = state.item_template(view.template) else {
@@ -231,7 +231,7 @@ fn required_fields(state: &MountedUiInstance, collection: UiCollectionId) -> Vec
 }
 
 /// Store `records` and project them, reporting whether anything changed.
-fn commit(state: &mut MountedUiInstance, collection: UiCollectionId, records: Vec<UiCollectionRecord>) -> bool {
+fn commit(state: &mut MountedUIInstance, collection: UICollectionId, records: Vec<UICollectionRecord>) -> bool {
     let previous = state.collection_records(collection).unwrap_or_default().to_vec();
     let mut selects: Vec<(u32, bool)> = Vec::new();
     let mut non_select_views: Vec<u32> = Vec::new();

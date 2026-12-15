@@ -34,7 +34,7 @@ public sealed class AcaciaRenderPipelineDefaultTests
             5);
         _ = TestDataPayload.Feature(default2D, AcaciaRenderFeatureIdValues.Sprites);
         _ = TestDataPayload.Feature(default2D, AcaciaRenderFeatureIdValues.Composite);
-        _ = TestDataPayload.Feature(default2D, AcaciaRenderFeatureIdValues.UiOverlay);
-        _ = TestDataPayload.Feature(default2D, AcaciaRenderFeatureIdValues.UiWorldSpace);
+        _ = TestDataPayload.Feature(default2D, AcaciaRenderFeatureIdValues.UIOverlay);
+        _ = TestDataPayload.Feature(default2D, AcaciaRenderFeatureIdValues.UIWorldSpace);
     }
 }

@@ -22,8 +22,8 @@ fn painted_decoration(css: &str, text: &str) -> (World, acacia_core::Entity) {
 
 /// Every rect the canvas painted, in draw order. A document with no background
 /// and no border paints nothing else, so these are exactly the rules.
-fn painted_rules(world: &World) -> Vec<acacia_ui_paint::UiRectInstance> {
-    world.resource::<UiDrawList>().rect_instances.clone()
+fn painted_rules(world: &World) -> Vec<acacia_ui_paint::UIRectInstance> {
+    world.resource::<UIDrawList>().rect_instances.clone()
 }
 
 /// The decoration runs the shaper placed on the first line of `selector`'s
@@ -34,7 +34,7 @@ fn shaped_runs(
     selector: &str,
 ) -> Vec<acacia_ui_text::DecorationRun> {
     let element = node_index(world, entity, selector);
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store
         .get(entity)
         .expect("the canvas should hold a document");
@@ -153,7 +153,7 @@ fn an_authored_colour_and_thickness_replace_the_ones_the_font_states() {
 #[test]
 fn an_underline_batches_before_the_text_and_a_line_through_after_it() {
     let (world, _) = painted_decoration("text-decoration: underline line-through;", "Handgloves");
-    let batches = &world.resource::<UiDrawList>().batches;
+    let batches = &world.resource::<UIDrawList>().batches;
 
     let text = batches
         .iter()
@@ -209,7 +209,7 @@ fn a_rule_authored_on_a_block_covers_the_inlines_in_it() {
 /// The rules one `style` paints under `underline`, at an authored 2px
 /// thickness so the pattern each style repeats is measured in a known unit,
 /// ordered the way they run along the text.
-fn rules_in_style(style: &str) -> Vec<acacia_ui_paint::UiRectInstance> {
+fn rules_in_style(style: &str) -> Vec<acacia_ui_paint::UIRectInstance> {
     let (world, _) = painted_decoration(
         &format!("text-decoration: underline {style} 2px;"),
         "Handgloves",
@@ -356,7 +356,7 @@ fn a_rule_is_clipped_with_the_glyphs_it_marks() {
         "text-decoration: underline; overflow: hidden; width: 40px;",
         "Handgloves and gloves again",
     );
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
     let batches = &draw_list.batches;
 
     let text = batches
@@ -383,7 +383,7 @@ fn a_rule_is_clipped_with_the_glyphs_it_marks() {
 fn a_rule_moves_with_the_glyphs_it_marks() {
     fn placed(css: &str) -> ([f32; 2], [f32; 2]) {
         let (world, _) = painted_decoration(css, "Handgloves");
-        let list = world.resource::<UiDrawList>();
+        let list = world.resource::<UIDrawList>();
         (
             list.rect_instances[0].position,
             list.text_instances[0].position,

@@ -66,18 +66,18 @@ impl StorageInstanceSlot {
 /// vertices, the composites and the clip shapes -- and the groups that bind
 /// them.
 ///
-/// Its buffers live in memory the CPU writes often, and [`UiGpuBuffers`] keeps
+/// Its buffers live in memory the CPU writes often, and [`UIGpuBuffers`] keeps
 /// a few copies of it so that each frame writes one no frame the GPU still
 /// draws reads. Those writes then land in the buffers in place, rather than
 /// being staged and copied behind the frames before.
 #[derive(Default)]
-pub struct UiFrameBuffers {
+pub struct UIFrameBuffers {
     pub view_buffer: Option<acacia_gpu::api::Buffer>,
     pub rect: StorageInstanceSlot,
     pub text: StorageInstanceSlot,
     pub shadow: StorageInstanceSlot,
     pub image: StorageInstanceSlot,
-    pub path: path::UiPathGpuBuffer,
+    pub path: path::UIPathGpuBuffer,
     pub gradient: StorageInstanceSlot,
     pub gradient_stops_buffer: Option<acacia_gpu::api::Buffer>,
     pub gradient_stops_bg: Option<acacia_gpu::api::BindGroup>,
@@ -106,7 +106,7 @@ pub struct UiFrameBuffers {
     pub clip_mask_stride: u32,
 
     /// The layouts the cached bind groups above were created from.
-    /// `UiPipelines` is rebuilt whenever the formats the UI draws into change,
+    /// `UIPipelines` is rebuilt whenever the formats the UI draws into change,
     /// and a bind group only works with the layout it was created from, so
     /// every group is rebuilt when its layout is replaced.
     bound_view_layout: Option<acacia_gpu::api::BindGroupLayout>,
@@ -114,7 +114,7 @@ pub struct UiFrameBuffers {
     bound_clip_mask_layout: Option<acacia_gpu::api::BindGroupLayout>,
 
     /// What these buffers hold, so an unchanged frame writes nothing.
-    pub(super) upload_cache: Mutex<UiUploadCache>,
+    pub(super) upload_cache: Mutex<UIUploadCache>,
 }
 
 /// Creates one of the buffers a frame writes, in memory the CPU writes often.
@@ -129,7 +129,7 @@ pub(super) fn frame_buffer(
     )
 }
 
-impl UiFrameBuffers {
+impl UIFrameBuffers {
     /// Whether every submission that used these buffers has completed.
     pub(super) fn idle(&self, gpu: &acacia_gpu::GpuDevice) -> Result<bool, acacia_gpu::GpuError> {
         let buffers = [
@@ -174,7 +174,7 @@ impl UiFrameBuffers {
     pub(super) fn rebind(
         &mut self,
         gpu: &acacia_gpu::GpuDevice,
-        pipeline_res: &UiPipelineRes,
+        pipeline_res: &UIPipelineRes,
     ) -> Result<(), acacia_gpu::GpuError> {
         if self.bound_view_layout.as_ref() != Some(&pipeline_res.view_bg_layout) {
             self.rebuild_storage_bind_groups(gpu, &pipeline_res.view_bg_layout)?;
@@ -203,7 +203,7 @@ impl UiFrameBuffers {
         shadow_count: usize,
         image_count: usize,
         gradient_count: usize,
-        pipeline_res: &UiPipelineRes,
+        pipeline_res: &UIPipelineRes,
     ) -> Result<bool, acacia_gpu::GpuError> {
         use acacia_rhi::BufferUsages;
         let mut changed = false;
@@ -313,7 +313,7 @@ impl UiFrameBuffers {
         &mut self,
         gpu: &acacia_gpu::GpuDevice,
         stop_count: usize,
-        pipeline_res: &UiPipelineRes,
+        pipeline_res: &UIPipelineRes,
     ) -> Result<bool, acacia_gpu::GpuError> {
         let needed = stop_count.max(1);
         if self.gradient_stops_buffer.is_some() && needed <= self.gradient_stops_capacity {
@@ -362,7 +362,7 @@ impl UiFrameBuffers {
     fn rebuild_clip_mask_bind_group(
         &mut self,
         gpu: &acacia_gpu::GpuDevice,
-        pipeline_res: &UiPipelineRes,
+        pipeline_res: &UIPipelineRes,
     ) -> Result<(), acacia_gpu::GpuError> {
         let (Some(view_buf), Some(mask_buf), Some(point_buf)) =
             (&self.view_buffer, &self.clip_mask_buffer, &self.clip_point_buffer)

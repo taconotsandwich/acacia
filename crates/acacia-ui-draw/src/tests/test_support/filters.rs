@@ -7,7 +7,7 @@ pub fn a_box_that_is_both_filtered_and_masked_runs_the_filter_before_the_mask() 
         "filter: blur(4px); mask-image: url(\"cutout.png\");",
     );
     let (world, _) = layered_canvas(&doc, &[]);
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
 
     assert_eq!(
         draw_list.layers.len(),
@@ -18,7 +18,7 @@ pub fn a_box_that_is_both_filtered_and_masked_runs_the_filter_before_the_mask() 
     assert!(
         matches!(
             chain.as_slice(),
-            [UiEffect::Blur(_), UiEffect::Mask { .. }]
+            [UIEffect::Blur(_), UIEffect::Mask { .. }]
         ),
         "the filter runs before the mask that reads it: {chain:?}"
     );
@@ -34,16 +34,16 @@ pub fn a_drop_shadow_lands_beyond_the_subtree_in_its_own_or_the_text_colour() {
          color: rgb(0, 255, 0);",
     );
     let (world, _) = layered_canvas(&doc, &[]);
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
     assert_eq!(
         only_chain(&draw_list),
         vec![
-            UiEffect::DropShadow {
+            UIEffect::DropShadow {
                 offset: [4.0, -6.0],
                 deviation: 4.0,
                 color: [0.0, 0.0, 1.0, 0.5],
             },
-            UiEffect::ColorMatrix(UiColorMatrix::saturate(1.5))
+            UIEffect::ColorMatrix(UIColorMatrix::saturate(1.5))
         ],
         "an 8px radius blurs by a 4px deviation, as a box shadow's does"
     );
@@ -65,8 +65,8 @@ pub fn a_drop_shadow_lands_beyond_the_subtree_in_its_own_or_the_text_colour() {
     );
     let (world, _) = layered_canvas(&doc, &[]);
     assert_eq!(
-        only_chain(&world.resource::<UiDrawList>()),
-        vec![UiEffect::DropShadow {
+        only_chain(&world.resource::<UIDrawList>()),
+        vec![UIEffect::DropShadow {
             offset: [1.0, 1.0],
             deviation: 0.0,
             color: [0.0, 1.0, 0.0, 1.0],
@@ -88,7 +88,7 @@ div { position: absolute; background-color: rgb(255, 0, 0); }
 </body></html>"#;
 
 /// The effect chain of the one layer the frame isolated.
-pub(crate) fn only_chain(draw_list: &UiDrawList) -> Vec<UiEffect> {
+pub(crate) fn only_chain(draw_list: &UIDrawList) -> Vec<UIEffect> {
     let mut chains = draw_list.layers.chains();
     let (_, chain) = chains.next().expect("one layer carries an effect");
     assert!(chains.next().is_none(), "and only one does");

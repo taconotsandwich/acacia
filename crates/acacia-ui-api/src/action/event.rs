@@ -5,14 +5,14 @@
 //! of the payload union. Publishing something new adds an identifier or a row
 //! here; no record changes its layout for it.
 
-use super::payload::UiActionPayloadKind;
-use crate::ids::UiPropertyId;
+use super::payload::UIActionPayloadKind;
+use crate::ids::UIPropertyId;
 
 crate::abi_enum! {
     /// What a semantic action is about.
     ///
     /// An identifier is permanent: it is never renumbered and never reused.
-    pub enum UiEventId {
+    pub enum UIEventId {
         /// The element entered or left the mounted tree.
         Mount = 0,
         /// A pointer is over the element.
@@ -76,7 +76,7 @@ crate::abi_enum! {
     ///
     /// These four are the whole set. An event that happens at one instant
     /// publishes `End` alone.
-    pub enum UiEventPhase {
+    pub enum UIEventPhase {
         /// The event began.
         Start = 0,
         /// The event continued.
@@ -90,7 +90,7 @@ crate::abi_enum! {
 
 crate::abi_enum! {
     /// Which part of DOM dispatch delivered an action.
-    pub enum UiDispatchPhase {
+    pub enum UIDispatchPhase {
         /// An ancestor received the action on the way to its target.
         Capture = 0,
         /// The target received the action.
@@ -103,13 +103,13 @@ crate::abi_enum! {
 /// One row of the event table: a pair the UI publishes and the payload shape
 /// that pair carries.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct UiEventRow {
+pub struct UIEventRow {
     /// What the action is about.
-    pub id: UiEventId,
+    pub id: UIEventId,
     /// Which stage of it the row describes.
-    pub phase: UiEventPhase,
+    pub phase: UIEventPhase,
     /// The one payload shape the pair carries.
-    pub payload: UiActionPayloadKind,
+    pub payload: UIActionPayloadKind,
     /// Whether the action propagates from its target to its ancestors.
     pub bubbles: bool,
     /// Whether the event is composed according to its DOM event type.
@@ -119,9 +119,9 @@ pub struct UiEventRow {
     pub cancelable: bool,
 }
 
-const fn row(id: UiEventId, phase: UiEventPhase, payload: UiActionPayloadKind) -> UiEventRow {
-    use UiEventId as Id;
-    use UiEventPhase as Phase;
+const fn row(id: UIEventId, phase: UIEventPhase, payload: UIActionPayloadKind) -> UIEventRow {
+    use UIEventId as Id;
+    use UIEventPhase as Phase;
 
     let bubbles = !matches!(
         (id, phase),
@@ -141,7 +141,7 @@ const fn row(id: UiEventId, phase: UiEventPhase, payload: UiActionPayloadKind) -
         (id, phase),
         (Id::Click | Id::Submit | Id::Reset | Id::Command, Phase::End) | (Id::Key, Phase::Start | Phase::End)
     );
-    UiEventRow {
+    UIEventRow {
         id,
         phase,
         payload,
@@ -151,60 +151,60 @@ const fn row(id: UiEventId, phase: UiEventPhase, payload: UiActionPayloadKind) -
     }
 }
 
-const fn ui_event_id_from_offset(offset: u8) -> Option<UiEventId> {
+const fn ui_event_id_from_offset(offset: u8) -> Option<UIEventId> {
     match offset {
-        0 => Some(UiEventId::Mount),
-        1 => Some(UiEventId::Hover),
-        2 => Some(UiEventId::Press),
-        3 => Some(UiEventId::Click),
-        4 => Some(UiEventId::Scroll),
-        5 => Some(UiEventId::Pan),
-        6 => Some(UiEventId::Pinch),
-        7 => Some(UiEventId::Focus),
-        8 => Some(UiEventId::Change),
-        9 => Some(UiEventId::Command),
-        10 => Some(UiEventId::Submit),
-        11 => Some(UiEventId::Drag),
-        12 => Some(UiEventId::DragOver),
-        13 => Some(UiEventId::Popup),
-        14 => Some(UiEventId::Key),
-        15 => Some(UiEventId::Transition),
-        16 => Some(UiEventId::Animation),
-        17 => Some(UiEventId::Layout),
-        18 => Some(UiEventId::Load),
-        19 => Some(UiEventId::Input),
-        20 => Some(UiEventId::DoubleClick),
-        21 => Some(UiEventId::ContextMenu),
-        22 => Some(UiEventId::Wheel),
-        23 => Some(UiEventId::FocusIn),
-        24 => Some(UiEventId::FocusOut),
-        25 => Some(UiEventId::Reset),
+        0 => Some(UIEventId::Mount),
+        1 => Some(UIEventId::Hover),
+        2 => Some(UIEventId::Press),
+        3 => Some(UIEventId::Click),
+        4 => Some(UIEventId::Scroll),
+        5 => Some(UIEventId::Pan),
+        6 => Some(UIEventId::Pinch),
+        7 => Some(UIEventId::Focus),
+        8 => Some(UIEventId::Change),
+        9 => Some(UIEventId::Command),
+        10 => Some(UIEventId::Submit),
+        11 => Some(UIEventId::Drag),
+        12 => Some(UIEventId::DragOver),
+        13 => Some(UIEventId::Popup),
+        14 => Some(UIEventId::Key),
+        15 => Some(UIEventId::Transition),
+        16 => Some(UIEventId::Animation),
+        17 => Some(UIEventId::Layout),
+        18 => Some(UIEventId::Load),
+        19 => Some(UIEventId::Input),
+        20 => Some(UIEventId::DoubleClick),
+        21 => Some(UIEventId::ContextMenu),
+        22 => Some(UIEventId::Wheel),
+        23 => Some(UIEventId::FocusIn),
+        24 => Some(UIEventId::FocusOut),
+        25 => Some(UIEventId::Reset),
         _ => None,
     }
 }
 
-const fn ui_phase_from_engine(phase: acacia_events::EventPhase) -> UiEventPhase {
+const fn ui_phase_from_engine(phase: acacia_events::EventPhase) -> UIEventPhase {
     match phase {
-        acacia_events::EventPhase::Start => UiEventPhase::Start,
-        acacia_events::EventPhase::Update => UiEventPhase::Update,
-        acacia_events::EventPhase::End => UiEventPhase::End,
-        acacia_events::EventPhase::Cancel => UiEventPhase::Cancel,
+        acacia_events::EventPhase::Start => UIEventPhase::Start,
+        acacia_events::EventPhase::Update => UIEventPhase::Update,
+        acacia_events::EventPhase::End => UIEventPhase::End,
+        acacia_events::EventPhase::Cancel => UIEventPhase::Cancel,
     }
 }
 
-const fn ui_payload_from_engine(kind: acacia_events::EventPayloadKind) -> Option<UiActionPayloadKind> {
+const fn ui_payload_from_engine(kind: acacia_events::EventPayloadKind) -> Option<UIActionPayloadKind> {
     match kind {
-        acacia_events::EventPayloadKind::None => Some(UiActionPayloadKind::None),
-        acacia_events::EventPayloadKind::UiMount => Some(UiActionPayloadKind::Mount),
-        acacia_events::EventPayloadKind::UiPointer => Some(UiActionPayloadKind::Pointer),
-        acacia_events::EventPayloadKind::UiScroll => Some(UiActionPayloadKind::Scroll),
-        acacia_events::EventPayloadKind::UiPinch => Some(UiActionPayloadKind::Pinch),
-        acacia_events::EventPayloadKind::UiFocus => Some(UiActionPayloadKind::Focus),
-        acacia_events::EventPayloadKind::UiValue => Some(UiActionPayloadKind::Value),
-        acacia_events::EventPayloadKind::UiCommand => Some(UiActionPayloadKind::Command),
-        acacia_events::EventPayloadKind::UiDrag => Some(UiActionPayloadKind::Drag),
-        acacia_events::EventPayloadKind::UiPopup => Some(UiActionPayloadKind::Popup),
-        acacia_events::EventPayloadKind::UiWheel => Some(UiActionPayloadKind::Wheel),
+        acacia_events::EventPayloadKind::None => Some(UIActionPayloadKind::None),
+        acacia_events::EventPayloadKind::UIMount => Some(UIActionPayloadKind::Mount),
+        acacia_events::EventPayloadKind::UIPointer => Some(UIActionPayloadKind::Pointer),
+        acacia_events::EventPayloadKind::UIScroll => Some(UIActionPayloadKind::Scroll),
+        acacia_events::EventPayloadKind::UIPinch => Some(UIActionPayloadKind::Pinch),
+        acacia_events::EventPayloadKind::UIFocus => Some(UIActionPayloadKind::Focus),
+        acacia_events::EventPayloadKind::UIValue => Some(UIActionPayloadKind::Value),
+        acacia_events::EventPayloadKind::UICommand => Some(UIActionPayloadKind::Command),
+        acacia_events::EventPayloadKind::UIDrag => Some(UIActionPayloadKind::Drag),
+        acacia_events::EventPayloadKind::UIPopup => Some(UIActionPayloadKind::Popup),
+        acacia_events::EventPayloadKind::UIWheel => Some(UIActionPayloadKind::Wheel),
         _ => None,
     }
 }
@@ -223,8 +223,8 @@ const fn count_ui_rows() -> usize {
 }
 
 const UI_ROW_COUNT: usize = count_ui_rows();
-const UI_EVENT_ROWS: [UiEventRow; UI_ROW_COUNT] = {
-    let placeholder = row(UiEventId::Mount, UiEventPhase::Start, UiActionPayloadKind::None);
+const UI_EVENT_ROWS: [UIEventRow; UI_ROW_COUNT] = {
+    let placeholder = row(UIEventId::Mount, UIEventPhase::Start, UIActionPayloadKind::None);
     let mut rows = [placeholder; UI_ROW_COUNT];
     let mut out = 0;
     let mut i = 0;
@@ -250,94 +250,94 @@ const UI_EVENT_ROWS: [UiEventRow; UI_ROW_COUNT] = {
 
 /// Every `(event, phase)` pair the UI publishes, projected directly from
 /// [`acacia_events::ENGINE_EVENT_TABLE`]'s UI (`0x0500`) domain block.
-pub const UI_EVENT_TABLE: &[UiEventRow] = &UI_EVENT_ROWS;
+pub const UI_EVENT_TABLE: &[UIEventRow] = &UI_EVENT_ROWS;
 
 /// One web event name and the `(event, phase)` pair it matches in `acacia-on`
 /// and `acacia-on-stop`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct UiEventNameRow {
+pub struct UIEventNameRow {
     /// Authored web event name.
     pub name: &'static str,
     /// Event identifier the name matches.
-    pub id: UiEventId,
+    pub id: UIEventId,
     /// Event phase the name matches.
-    pub phase: UiEventPhase,
+    pub phase: UIEventPhase,
 }
 
-const fn name_row(name: &'static str, id: UiEventId, phase: UiEventPhase) -> UiEventNameRow {
-    UiEventNameRow { name, id, phase }
+const fn name_row(name: &'static str, id: UIEventId, phase: UIEventPhase) -> UIEventNameRow {
+    UIEventNameRow { name, id, phase }
 }
 
 /// Explicit mapping from authored web event names to published `(event, phase)`
 /// pairs, covering every row of [`UI_EVENT_TABLE`].
-pub const UI_EVENT_NAMES: &[UiEventNameRow] = &[
-    name_row("mount", UiEventId::Mount, UiEventPhase::Start),
-    name_row("mount", UiEventId::Mount, UiEventPhase::End),
-    name_row("pointerenter", UiEventId::Hover, UiEventPhase::Start),
-    name_row("pointermove", UiEventId::Hover, UiEventPhase::Update),
-    name_row("pointerleave", UiEventId::Hover, UiEventPhase::End),
-    name_row("pointerdown", UiEventId::Press, UiEventPhase::Start),
-    name_row("pointerup", UiEventId::Press, UiEventPhase::End),
-    name_row("pointercancel", UiEventId::Press, UiEventPhase::Cancel),
-    name_row("click", UiEventId::Click, UiEventPhase::End),
-    name_row("scroll", UiEventId::Scroll, UiEventPhase::Update),
-    name_row("scrollend", UiEventId::Scroll, UiEventPhase::End),
-    name_row("pan", UiEventId::Pan, UiEventPhase::Start),
-    name_row("pan", UiEventId::Pan, UiEventPhase::Update),
-    name_row("pan", UiEventId::Pan, UiEventPhase::End),
-    name_row("pan", UiEventId::Pan, UiEventPhase::Cancel),
-    name_row("pinch", UiEventId::Pinch, UiEventPhase::Start),
-    name_row("pinch", UiEventId::Pinch, UiEventPhase::Update),
-    name_row("pinch", UiEventId::Pinch, UiEventPhase::End),
-    name_row("pinch", UiEventId::Pinch, UiEventPhase::Cancel),
-    name_row("focus", UiEventId::Focus, UiEventPhase::Start),
-    name_row("blur", UiEventId::Focus, UiEventPhase::End),
-    name_row("change", UiEventId::Change, UiEventPhase::End),
-    name_row("command", UiEventId::Command, UiEventPhase::End),
-    name_row("submit", UiEventId::Submit, UiEventPhase::End),
-    name_row("cancel", UiEventId::Submit, UiEventPhase::Cancel),
-    name_row("cancel", UiEventId::Input, UiEventPhase::Cancel),
-    name_row("dragstart", UiEventId::Drag, UiEventPhase::Start),
-    name_row("drag", UiEventId::Drag, UiEventPhase::Update),
-    name_row("dragend", UiEventId::Drag, UiEventPhase::End),
-    name_row("dragend", UiEventId::Drag, UiEventPhase::Cancel),
-    name_row("dragenter", UiEventId::DragOver, UiEventPhase::Start),
-    name_row("dragover", UiEventId::DragOver, UiEventPhase::Update),
-    name_row("drop", UiEventId::DragOver, UiEventPhase::End),
-    name_row("dragleave", UiEventId::DragOver, UiEventPhase::Cancel),
-    name_row("toggle", UiEventId::Popup, UiEventPhase::Start),
-    name_row("toggle", UiEventId::Popup, UiEventPhase::End),
-    name_row("keydown", UiEventId::Key, UiEventPhase::Start),
-    name_row("keyup", UiEventId::Key, UiEventPhase::End),
-    name_row("keyup", UiEventId::Key, UiEventPhase::Cancel),
-    name_row("transitionstart", UiEventId::Transition, UiEventPhase::Start),
-    name_row("transitionend", UiEventId::Transition, UiEventPhase::End),
-    name_row("transitioncancel", UiEventId::Transition, UiEventPhase::Cancel),
-    name_row("animationstart", UiEventId::Animation, UiEventPhase::Start),
-    name_row("animationiteration", UiEventId::Animation, UiEventPhase::Update),
-    name_row("animationend", UiEventId::Animation, UiEventPhase::End),
-    name_row("animationcancel", UiEventId::Animation, UiEventPhase::Cancel),
-    name_row("layout", UiEventId::Layout, UiEventPhase::End),
-    name_row("input", UiEventId::Input, UiEventPhase::End),
-    name_row("dblclick", UiEventId::DoubleClick, UiEventPhase::End),
-    name_row("contextmenu", UiEventId::ContextMenu, UiEventPhase::End),
-    name_row("wheel", UiEventId::Wheel, UiEventPhase::End),
-    name_row("focusin", UiEventId::FocusIn, UiEventPhase::End),
-    name_row("focusout", UiEventId::FocusOut, UiEventPhase::End),
-    name_row("reset", UiEventId::Reset, UiEventPhase::End),
+pub const UI_EVENT_NAMES: &[UIEventNameRow] = &[
+    name_row("mount", UIEventId::Mount, UIEventPhase::Start),
+    name_row("mount", UIEventId::Mount, UIEventPhase::End),
+    name_row("pointerenter", UIEventId::Hover, UIEventPhase::Start),
+    name_row("pointermove", UIEventId::Hover, UIEventPhase::Update),
+    name_row("pointerleave", UIEventId::Hover, UIEventPhase::End),
+    name_row("pointerdown", UIEventId::Press, UIEventPhase::Start),
+    name_row("pointerup", UIEventId::Press, UIEventPhase::End),
+    name_row("pointercancel", UIEventId::Press, UIEventPhase::Cancel),
+    name_row("click", UIEventId::Click, UIEventPhase::End),
+    name_row("scroll", UIEventId::Scroll, UIEventPhase::Update),
+    name_row("scrollend", UIEventId::Scroll, UIEventPhase::End),
+    name_row("pan", UIEventId::Pan, UIEventPhase::Start),
+    name_row("pan", UIEventId::Pan, UIEventPhase::Update),
+    name_row("pan", UIEventId::Pan, UIEventPhase::End),
+    name_row("pan", UIEventId::Pan, UIEventPhase::Cancel),
+    name_row("pinch", UIEventId::Pinch, UIEventPhase::Start),
+    name_row("pinch", UIEventId::Pinch, UIEventPhase::Update),
+    name_row("pinch", UIEventId::Pinch, UIEventPhase::End),
+    name_row("pinch", UIEventId::Pinch, UIEventPhase::Cancel),
+    name_row("focus", UIEventId::Focus, UIEventPhase::Start),
+    name_row("blur", UIEventId::Focus, UIEventPhase::End),
+    name_row("change", UIEventId::Change, UIEventPhase::End),
+    name_row("command", UIEventId::Command, UIEventPhase::End),
+    name_row("submit", UIEventId::Submit, UIEventPhase::End),
+    name_row("cancel", UIEventId::Submit, UIEventPhase::Cancel),
+    name_row("cancel", UIEventId::Input, UIEventPhase::Cancel),
+    name_row("dragstart", UIEventId::Drag, UIEventPhase::Start),
+    name_row("drag", UIEventId::Drag, UIEventPhase::Update),
+    name_row("dragend", UIEventId::Drag, UIEventPhase::End),
+    name_row("dragend", UIEventId::Drag, UIEventPhase::Cancel),
+    name_row("dragenter", UIEventId::DragOver, UIEventPhase::Start),
+    name_row("dragover", UIEventId::DragOver, UIEventPhase::Update),
+    name_row("drop", UIEventId::DragOver, UIEventPhase::End),
+    name_row("dragleave", UIEventId::DragOver, UIEventPhase::Cancel),
+    name_row("toggle", UIEventId::Popup, UIEventPhase::Start),
+    name_row("toggle", UIEventId::Popup, UIEventPhase::End),
+    name_row("keydown", UIEventId::Key, UIEventPhase::Start),
+    name_row("keyup", UIEventId::Key, UIEventPhase::End),
+    name_row("keyup", UIEventId::Key, UIEventPhase::Cancel),
+    name_row("transitionstart", UIEventId::Transition, UIEventPhase::Start),
+    name_row("transitionend", UIEventId::Transition, UIEventPhase::End),
+    name_row("transitioncancel", UIEventId::Transition, UIEventPhase::Cancel),
+    name_row("animationstart", UIEventId::Animation, UIEventPhase::Start),
+    name_row("animationiteration", UIEventId::Animation, UIEventPhase::Update),
+    name_row("animationend", UIEventId::Animation, UIEventPhase::End),
+    name_row("animationcancel", UIEventId::Animation, UIEventPhase::Cancel),
+    name_row("layout", UIEventId::Layout, UIEventPhase::End),
+    name_row("input", UIEventId::Input, UIEventPhase::End),
+    name_row("dblclick", UIEventId::DoubleClick, UIEventPhase::End),
+    name_row("contextmenu", UIEventId::ContextMenu, UIEventPhase::End),
+    name_row("wheel", UIEventId::Wheel, UIEventPhase::End),
+    name_row("focusin", UIEventId::FocusIn, UIEventPhase::End),
+    name_row("focusout", UIEventId::FocusOut, UIEventPhase::End),
+    name_row("reset", UIEventId::Reset, UIEventPhase::End),
 ];
 
-/// A set of `(UiEventId, UiEventPhase)` pairs, with bit `id * 4 + phase`.
+/// A set of `(UIEventId, UIEventPhase)` pairs, with bit `id * 4 + phase`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(transparent)]
-pub struct UiEventSet(u128);
+pub struct UIEventSet(u128);
 
-impl UiEventSet {
+impl UIEventSet {
     /// An empty set matching no event or phase.
     pub const EMPTY: Self = Self(0);
 
     /// The single bit for `(id, phase)` at `id as u32 * 4 + phase as u32`.
-    pub const fn of(id: UiEventId, phase: UiEventPhase) -> Self {
+    pub const fn of(id: UIEventId, phase: UIEventPhase) -> Self {
         Self(1u128 << Self::bit_index(id, phase))
     }
 
@@ -357,7 +357,7 @@ impl UiEventSet {
     }
 
     /// Whether `(id, phase)` is in the set.
-    pub const fn contains(self, id: UiEventId, phase: UiEventPhase) -> bool {
+    pub const fn contains(self, id: UIEventId, phase: UIEventPhase) -> bool {
         (self.0 & (1u128 << Self::bit_index(id, phase))) != 0
     }
 
@@ -371,12 +371,12 @@ impl UiEventSet {
         (self.0 & other.0) != 0
     }
 
-    const fn bit_index(id: UiEventId, phase: UiEventPhase) -> u32 {
+    const fn bit_index(id: UIEventId, phase: UIEventPhase) -> u32 {
         (id as u32) * 4 + (phase as u32)
     }
 }
 
-impl core::ops::BitOr for UiEventSet {
+impl core::ops::BitOr for UIEventSet {
     type Output = Self;
 
     fn bitor(self, rhs: Self) -> Self::Output {
@@ -384,50 +384,50 @@ impl core::ops::BitOr for UiEventSet {
     }
 }
 
-impl core::ops::BitOrAssign for UiEventSet {
+impl core::ops::BitOrAssign for UIEventSet {
     fn bitor_assign(&mut self, rhs: Self) {
         self.0 |= rhs.0;
     }
 }
 
 const _: () = {
-    assert!((UiEventId::Reset as u32) * 4 + (UiEventPhase::Cancel as u32) < 128);
+    assert!((UIEventId::Reset as u32) * 4 + (UIEventPhase::Cancel as u32) < 128);
 };
 
 /// What one action reports: an event, the stage of it, and what it names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct UiEventKey {
+pub struct UIEventKey {
     /// What the action is about.
-    pub id: UiEventId,
+    pub id: UIEventId,
     /// Which stage of the event the action reports.
-    pub phase: UiEventPhase,
+    pub phase: UIEventPhase,
     /// What the event names, or zero when it names nothing.
     pub subject: u32,
 }
 
-impl UiEventKey {
+impl UIEventKey {
     /// The live edit of a property.
-    pub const fn input(property: UiPropertyId) -> Self {
+    pub const fn input(property: UIPropertyId) -> Self {
         Self {
-            id: UiEventId::Input,
-            phase: UiEventPhase::End,
+            id: UIEventId::Input,
+            phase: UIEventPhase::End,
             subject: property.value(),
         }
     }
 
     /// The change of a property.
-    pub const fn change(property: UiPropertyId) -> Self {
+    pub const fn change(property: UIPropertyId) -> Self {
         Self {
-            id: UiEventId::Change,
-            phase: UiEventPhase::End,
+            id: UIEventId::Change,
+            phase: UIEventPhase::End,
             subject: property.value(),
         }
     }
 
     /// `phase` of a transition of `property`.
-    pub const fn transition(property: UiPropertyId, phase: UiEventPhase) -> Self {
+    pub const fn transition(property: UIPropertyId, phase: UIEventPhase) -> Self {
         Self {
-            id: UiEventId::Transition,
+            id: UIEventId::Transition,
             phase,
             subject: property.value(),
         }
@@ -438,28 +438,28 @@ impl UiEventKey {
     /// The subject is the identifier the name derives, the same number every
     /// language surface derives an authored name to, so a listener names the
     /// animation it waits for without asking a running engine.
-    pub const fn animation(name: &str, phase: UiEventPhase) -> Self {
+    pub const fn animation(name: &str, phase: UIEventPhase) -> Self {
         Self {
-            id: UiEventId::Animation,
+            id: UIEventId::Animation,
             phase,
             subject: crate::ids::derived_id(name),
         }
     }
 
     /// `phase` of the key named `name`.
-    pub const fn key(name: &str, phase: UiEventPhase) -> Self {
+    pub const fn key(name: &str, phase: UIEventPhase) -> Self {
         Self {
-            id: UiEventId::Key,
+            id: UIEventId::Key,
             phase,
             subject: crate::ids::derived_id(name),
         }
     }
 }
 
-impl UiEventId {
+impl UIEventId {
     /// This event at `phase`, naming nothing.
-    pub const fn at(self, phase: UiEventPhase) -> UiEventKey {
-        UiEventKey {
+    pub const fn at(self, phase: UIEventPhase) -> UIEventKey {
+        UIEventKey {
             id: self,
             phase,
             subject: 0,
@@ -467,7 +467,7 @@ impl UiEventId {
     }
 
     /// Whether the published event at this phase bubbles.
-    pub const fn bubbles(self, phase: UiEventPhase) -> bool {
+    pub const fn bubbles(self, phase: UIEventPhase) -> bool {
         match self.payload_kind(phase) {
             Some(payload) => row(self, phase, payload).bubbles,
             None => false,
@@ -475,7 +475,7 @@ impl UiEventId {
     }
 
     /// Whether the published event at this phase is composed.
-    pub const fn composed(self, phase: UiEventPhase) -> bool {
+    pub const fn composed(self, phase: UIEventPhase) -> bool {
         match self.payload_kind(phase) {
             Some(payload) => row(self, phase, payload).composed,
             None => false,
@@ -484,7 +484,7 @@ impl UiEventId {
 
     /// Whether a listener can cancel the published event at this phase:
     /// `click`, `submit`, `reset`, `command`, `keydown` and `keyup`.
-    pub const fn cancelable(self, phase: UiEventPhase) -> bool {
+    pub const fn cancelable(self, phase: UIEventPhase) -> bool {
         match self.payload_kind(phase) {
             Some(payload) => row(self, phase, payload).cancelable,
             None => false,
@@ -493,12 +493,12 @@ impl UiEventId {
 
     /// The payload shape this event carries at `phase`, when the pair is
     /// published at all.
-    pub const fn payload_kind(self, phase: UiEventPhase) -> Option<UiActionPayloadKind> {
+    pub const fn payload_kind(self, phase: UIEventPhase) -> Option<UIActionPayloadKind> {
         let engine_phase = match phase {
-            UiEventPhase::Start => acacia_events::EventPhase::Start,
-            UiEventPhase::Update => acacia_events::EventPhase::Update,
-            UiEventPhase::End => acacia_events::EventPhase::End,
-            UiEventPhase::Cancel => acacia_events::EventPhase::Cancel,
+            UIEventPhase::Start => acacia_events::EventPhase::Start,
+            UIEventPhase::Update => acacia_events::EventPhase::Update,
+            UIEventPhase::End => acacia_events::EventPhase::End,
+            UIEventPhase::Cancel => acacia_events::EventPhase::Cancel,
         };
         let id = acacia_events::EventId(acacia_events::EventBlock::UI + self as u16);
         match acacia_events::lookup_event_row(id, engine_phase) {

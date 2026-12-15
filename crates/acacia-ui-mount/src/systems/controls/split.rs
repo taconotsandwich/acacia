@@ -1,6 +1,6 @@
 use crate::{
     geometry_cache::NodeGeometry,
-    mounted::{MountedDom, MountedUiInstance},
+    mounted::{MountedDom, MountedUIInstance},
 };
 use acacia_core::Rect;
 use acacia_ui_layout::{DirtyFlags, LayoutTree};
@@ -102,13 +102,13 @@ fn resolve(length: LengthPercentageAuto, extent: f32, auto: f32) -> f32 {
     length.resolve_definite(extent).unwrap_or(auto)
 }
 
-fn extent(state: &MountedUiInstance, owner: u32) -> Option<f32> {
+fn extent(state: &MountedUIInstance, owner: u32) -> Option<f32> {
     let id = state.view().live_node(owner)?.state().taffy_node?;
     let (width, height) = state.layout_tree.content_box(id);
     Some(([width, height][axis(state.view(), owner)] - THICKNESS).max(0.0))
 }
 
-pub fn range(state: &MountedUiInstance, owner: u32) -> (f32, f32) {
+pub fn range(state: &MountedUIInstance, owner: u32) -> (f32, f32) {
     let (mut min, mut max) = super::control_range(state.view(), owner);
     min = min.clamp(0.0, 1.0);
     max = max.clamp(min, 1.0);
@@ -143,7 +143,7 @@ pub fn range(state: &MountedUiInstance, owner: u32) -> (f32, f32) {
     (min, max)
 }
 
-fn box_extra(state: &MountedUiInstance, owner: u32, pane: u32) -> f32 {
+fn box_extra(state: &MountedUIInstance, owner: u32, pane: u32) -> f32 {
     let style = state.style(pane);
     if style.box_sizing == acacia_ui_style::BoxSizing::BorderBox {
         return 0.0;
@@ -168,7 +168,7 @@ fn box_extra(state: &MountedUiInstance, owner: u32, pane: u32) -> f32 {
     }
 }
 
-pub fn set_value(state: &mut MountedUiInstance, owner: u32, wanted: f32) -> Option<f32> {
+pub fn set_value(state: &mut MountedUIInstance, owner: u32, wanted: f32) -> Option<f32> {
     if !wanted.is_finite() {
         return None;
     }
@@ -181,7 +181,7 @@ pub fn set_value(state: &mut MountedUiInstance, owner: u32, wanted: f32) -> Opti
     changed.then_some(value)
 }
 
-pub(crate) fn value_changed(state: &mut MountedUiInstance, owner: u32, name: &str) {
+pub(crate) fn value_changed(state: &mut MountedUIInstance, owner: u32, name: &str) {
     if !is_split(state.view(), owner) || !matches!(name, "value" | "open" | "aria-orientation" | "min" | "max") {
         return;
     }
@@ -212,7 +212,7 @@ pub fn shown(view: MountedDom<'_>, node: u32) -> bool {
 
 // A resized container may narrow the legal ratio. Resolve that one value
 // before the layout pass finishes so callers and separator geometry agree.
-pub fn settle(state: &mut MountedUiInstance) -> bool {
+pub fn settle(state: &mut MountedUIInstance) -> bool {
     let mut changed = false;
     let mut cursor = 0u32;
     while let Some(owner) = state.next_live_index(cursor) {
@@ -307,7 +307,7 @@ pub fn append(
         return;
     };
     let color = view.style(owner).color;
-    geometry.control_rects.push(acacia_ui_paint::UiRectInstance::solid(
+    geometry.control_rects.push(acacia_ui_paint::UIRectInstance::solid(
         [x, y],
         [width, height],
         crate::systems::geometry::linear_rgba(color, opacity * 0.35),

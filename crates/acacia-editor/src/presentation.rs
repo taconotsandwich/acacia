@@ -36,7 +36,7 @@ pub struct EditorPresentation {
     pub lighting_profile: Option<String>,
     pub show_texel_density: bool,
     pub lighting_status: String,
-    pub ui_preview_mode: preview::UiDocumentPreviewMode,
+    pub ui_preview_mode: preview::UIDocumentPreviewMode,
     /// What the Asset Preview panel shows of a provider's preview.
     pub asset_preview: Option<preview::provider::AssetPreviewStatus>,
     /// Whether the editor's World View draws 3D, so the 3D previews render.

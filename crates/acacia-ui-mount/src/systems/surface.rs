@@ -6,11 +6,11 @@
 use acacia_ecs::World;
 
 use super::layout::{canvas_size, layout_size_changed};
-use super::style::{UiMediaPreferences, media_for_canvas};
+use super::style::{UIMediaPreferences, media_for_canvas};
 use super::{
     ui_frame_context, ui_layout_system, ui_popup_placement_system, ui_style_resolution_system, ui_text_shaping_system,
 };
-use crate::mounted::UiDocumentStore;
+use crate::mounted::UIDocumentStore;
 
 /// Style and lay out again, before paint, the canvases whose surface changed
 /// since their frame's update settled them. After an update every canvas is
@@ -30,9 +30,9 @@ pub fn ui_surface_layout_system(world: &mut World) {
 fn surface_changed(world: &World) -> bool {
     let frame_context = ui_frame_context(world);
     let preferences = world
-        .get_resource::<UiMediaPreferences>()
-        .map_or_else(UiMediaPreferences::default, |preferences| *preferences);
-    let Some(store) = world.get_resource::<UiDocumentStore>() else {
+        .get_resource::<UIMediaPreferences>()
+        .map_or_else(UIMediaPreferences::default, |preferences| *preferences);
+    let Some(store) = world.get_resource::<UIDocumentStore>() else {
         return false;
     };
     store.iter().any(|(_, state)| {

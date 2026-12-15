@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use acacia_ui_api::UiStateId;
+use acacia_ui_api::UIStateId;
 use acacia_ui_style::{Declaration, Direction, DomAccess, PseudoState};
 
 use crate::mounted::MountedDom;
@@ -200,7 +200,7 @@ impl DomAccess for TrackedDom<'_> {
     fn select_picker_owner(&self, idx: u32) -> Option<u32> {
         DomAccess::select_picker_owner(&self.view, idx)
     }
-    fn has_custom_state(&self, idx: u32, state: UiStateId) -> bool {
+    fn has_custom_state(&self, idx: u32, state: UIStateId) -> bool {
         self.note(Read::Input(idx));
         self.view.has_custom_state(idx, state)
     }

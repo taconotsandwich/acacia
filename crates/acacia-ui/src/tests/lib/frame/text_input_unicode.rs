@@ -49,7 +49,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         );
     }
     assert!(
-        !world.resource::<UiDrawList>().text_instances.is_empty(),
+        !world.resource::<UIDrawList>().text_instances.is_empty(),
         "preedit should emit visible glyph geometry"
     );
 

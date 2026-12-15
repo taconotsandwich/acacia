@@ -1,8 +1,8 @@
 pub fn canvas(
     world: &World,
     entity: acacia_core::Entity,
-) -> acacia_ecs::Borrow<'_, MountedUiInstance> {
-    acacia_ecs::Borrow::map(world.get_resource::<UiDocumentStore>().unwrap(), |store| {
+) -> acacia_ecs::Borrow<'_, MountedUIInstance> {
+    acacia_ecs::Borrow::map(world.get_resource::<UIDocumentStore>().unwrap(), |store| {
         store.get(entity).unwrap()
     })
 }

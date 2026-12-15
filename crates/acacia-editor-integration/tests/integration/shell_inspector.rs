@@ -9,8 +9,8 @@ use acacia_editor::presentation::{
     inspector::{InspectorPanel, InspectorRow},
 };
 use acacia_editor_host::session_thread::SessionThread;
-use acacia_ui_api::UiElementId;
-use acacia_ui_mount::{UiDocumentStore, UiSelectionKey};
+use acacia_ui_api::UIElementId;
+use acacia_ui_mount::{UIDocumentStore, UISelectionKey};
 use acacia_window::PRIMARY_WINDOW_ID;
 
 fn pointer_frame(app: &mut App, position: [f32; 2], pressed: bool) {
@@ -35,18 +35,18 @@ fn secondary(app: &mut App, point: [f32; 2]) {
     run_until_idle(app);
 }
 
-fn visible(app: &App, entity: acacia_core::Entity, element: UiElementId) -> bool {
-    let store = app.world.resource::<UiDocumentStore>();
+fn visible(app: &App, entity: acacia_core::Entity, element: UIElementId) -> bool {
+    let store = app.world.resource::<UIDocumentStore>();
     acacia_ui_mount::presentation_visible(store.get(entity).unwrap(), element).unwrap()
 }
 
-fn named(app: &App, entity: acacia_core::Entity, id: &str) -> UiElementId {
-    let store = app.world.resource::<UiDocumentStore>();
+fn named(app: &App, entity: acacia_core::Entity, id: &str) -> UIElementId {
+    let store = app.world.resource::<UIDocumentStore>();
     store.get(entity).unwrap().element_handle(id).unwrap()
 }
 
 fn popup_open(app: &App, entity: acacia_core::Entity, popup: &str) -> bool {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document
         .view()
@@ -58,13 +58,13 @@ fn panel(thread: &SessionThread) -> InspectorPanel {
     InspectorPanel::from_snapshot(&snapshot, &AssetStructurePanel::from_snapshot(&snapshot))
 }
 
-fn element(app: &App, entity: acacia_core::Entity, row: &InspectorRow, local: &str) -> UiElementId {
-    let store = app.world.resource::<UiDocumentStore>();
+fn element(app: &App, entity: acacia_core::Entity, row: &InspectorRow, local: &str) -> UIElementId {
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document
         .collection_item_handle(
             document.element_handle("inspector-fields").unwrap(),
-            &UiSelectionKey::Text(row.key.clone()),
+            &UISelectionKey::Text(row.key.clone()),
             local,
         )
         .unwrap()
@@ -73,34 +73,34 @@ fn element(app: &App, entity: acacia_core::Entity, row: &InspectorRow, local: &s
 fn scroll(app: &mut App, entity: acacia_core::Entity, offset: f32) {
     let view = app
         .world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(entity)
         .unwrap()
         .element_handle("inspector-fields")
         .unwrap();
     app.world
-        .resource_mut::<acacia_ui_script::UiPresentationCommands>()
+        .resource_mut::<acacia_ui_script::UIPresentationCommands>()
         .set_scroll_offset(view, [0.0, offset]);
     for _ in 0..8 {
         app.update();
     }
 }
 
-fn center(app: &App, entity: acacia_core::Entity, element: UiElementId) -> [f32; 2] {
-    let store = app.world.resource::<UiDocumentStore>();
+fn center(app: &App, entity: acacia_core::Entity, element: UIElementId) -> [f32; 2] {
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
     [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
 }
 
 fn menu_point(app: &App, entity: acacia_core::Entity, popup: &str, item: Option<&str>) -> [f32; 2] {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let element = document.element_handle(popup).unwrap();
     let element = item
         .map(|key| {
             document
-                .collection_item_handle(element, &UiSelectionKey::Text(key.into()), "menu-command")
+                .collection_item_handle(element, &UISelectionKey::Text(key.into()), "menu-command")
                 .unwrap()
         })
         .unwrap_or(element);
@@ -146,13 +146,13 @@ fn component_picker_reopens_at_the_top_of_its_list() {
     let options = named(&app, entity, "component-options");
     let offset = |app: &App| {
         app.world
-            .resource::<acacia_ui_script::UiPresentationSnapshot>()
+            .resource::<acacia_ui_script::UIPresentationSnapshot>()
             .element(options)
             .unwrap()
             .scroll_y
     };
     app.world
-        .resource_mut::<acacia_ui_script::UiPresentationCommands>()
+        .resource_mut::<acacia_ui_script::UIPresentationCommands>()
         .set_scroll_offset(options, [0.0, 76.0]);
     run_until_idle(&mut app);
     assert!(offset(&app) > 0.0, "the list must scroll: {}", offset(&app));

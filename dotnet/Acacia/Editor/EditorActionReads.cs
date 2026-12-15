@@ -18,18 +18,18 @@ internal static class EditorActionReads
     /// yet lost nothing, since what the stream retired was never its own, so it joins at
     /// the end.
     /// </summary>
-    internal static UiActionBatch Unread(
-        Func<UiActionCursor, UiActionBatch> read,
-        UiActionCursor? position,
+    internal static UIActionBatch Unread(
+        Func<UIActionCursor, UIActionBatch> read,
+        UIActionCursor? position,
         Action<string> report)
     {
-        var batch = read(position ?? UiActionCursor.Start);
+        var batch = read(position ?? UIActionCursor.Start);
         switch (batch.Error)
         {
-            case UiActionReadError.InvalidCursor:
-                report($"The action stream never issued cursor {(position ?? UiActionCursor.Start).Value}.");
+            case UIActionReadError.InvalidCursor:
+                report($"The action stream never issued cursor {(position ?? UIActionCursor.Start).Value}.");
                 break;
-            case UiActionReadError.CursorOverrun overrun when position is { } stale:
+            case UIActionReadError.CursorOverrun overrun when position is { } stale:
                 report(
                     $"The action stream retired actions {stale.Value} to {overrun.OldestAvailable.Value} " +
                     "before they were read.");

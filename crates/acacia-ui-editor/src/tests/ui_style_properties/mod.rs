@@ -1,8 +1,8 @@
 //! An authoring field is one registry row, never a copy of one.
 
-use acacia_ui_style::{UiEditorControl, longhands, shorthand_css_names, shorthand_longhands};
+use acacia_ui_style::{UIEditorControl, longhands, shorthand_css_names, shorthand_longhands};
 
-use super::{UiPropertyId, ui_style_authoring_field};
+use super::{UIPropertyId, ui_style_authoring_field};
 
 #[test]
 fn every_longhand_is_authorable_as_its_own_registry_row() {
@@ -33,21 +33,21 @@ fn every_shorthand_is_authorable_without_an_identifier() {
 #[test]
 fn a_shorthand_is_edited_with_the_control_its_longhands_agree_on() {
     let border_color = ui_style_authoring_field("border-color").expect("a shorthand");
-    assert_eq!(border_color.control(), UiEditorControl::Color);
+    assert_eq!(border_color.control(), UIEditorControl::Color);
     for id in shorthand_longhands("border-color") {
         let longhand = acacia_ui_style::descriptor(id).expect("an expanded longhand");
-        assert_eq!(longhand.editor_control(), UiEditorControl::Color);
+        assert_eq!(longhand.editor_control(), UIEditorControl::Color);
     }
 
     assert_eq!(
         ui_style_authoring_field("border-radius")
             .expect("a shorthand")
             .control(),
-        UiEditorControl::Length
+        UIEditorControl::Length
     );
     assert_eq!(
         ui_style_authoring_field("border-image").expect("a shorthand").control(),
-        UiEditorControl::Text
+        UIEditorControl::Text
     );
 }
 
@@ -76,6 +76,6 @@ fn a_label_is_the_registry_name_an_inspector_spells_out() {
 #[test]
 fn a_longhand_field_carries_a_usable_identifier() {
     let width = ui_style_authoring_field("width").expect("a canonical longhand");
-    let id: UiPropertyId = width.id().expect("a longhand has an identifier");
+    let id: UIPropertyId = width.id().expect("a longhand has an identifier");
     assert_eq!(acacia_ui_style::longhand_css_name(id), Some(width.css_name()));
 }

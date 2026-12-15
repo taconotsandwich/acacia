@@ -693,7 +693,7 @@ fn aim1_new_properties_and_enums_cascade_and_inherit() {
     let ui_parent_dom = TestDom::single("div").with_inline_style("image-rendering: pixelated; user-select: none;");
     let ui_parent = resolve_style(&ui_parent_dom, 0, None, &[]);
     let ui_child = resolve_style(&child_dom, 0, Some(&ui_parent), &[]);
-    assert_eq!(ui_child.image_rendering, acacia_ui_api::UiImageSampler::Pixelated);
+    assert_eq!(ui_child.image_rendering, acacia_ui_api::UIImageSampler::Pixelated);
     assert_eq!(ui_child.user_select, UserSelect::Auto);
 }
 

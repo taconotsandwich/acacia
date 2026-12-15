@@ -31,7 +31,7 @@ fn a_changed_order_reorders_a_laid_out_canvas() {
     let c = node_index(&world, entity, "#c");
 
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).expect("canvas");
         assert!(state.live_node_mut(a).unwrap().write_class("first", true));
     }

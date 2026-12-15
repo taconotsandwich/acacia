@@ -1,4 +1,4 @@
-use acacia_ui_script::{UiCollectionRow, UiCollectionRows};
+use acacia_ui_script::{UICollectionRow, UICollectionRows};
 use std::sync::Arc;
 
 use acacia_core::Resource;
@@ -6,8 +6,8 @@ use acacia_editor_host::{
     profiler_projection as rows, render_coordinator::tick::ProfilerPanelUpdate, session_thread::SessionHandle,
 };
 use acacia_profiler::{ProfilerDetailLevel, ProfilerTarget};
-use acacia_ui_api::{UiActionPayloadData, UiDocumentInstanceId, UiEventId, UiEventPhase, UiPropertyId, UiValueData};
-use acacia_ui_script::{UiActionEvent, UiPresentationCommands};
+use acacia_ui_api::{UIActionPayloadData, UIDocumentInstanceId, UIEventId, UIEventPhase, UIPropertyId, UIValueData};
+use acacia_ui_script::{UIActionEvent, UIPresentationCommands};
 
 use crate::{
     platform::{EditorPlatform, PlatformRequest},
@@ -40,23 +40,23 @@ impl Profiler {
 
     pub fn handle(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         session: &SessionHandle,
         platform: &mut EditorPlatform,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
         match (event.authored_id(), event.what(), event.payload()) {
-            ("profiler-export", (UiEventId::Command, UiEventPhase::End), _) => {
+            ("profiler-export", (UIEventId::Command, UIEventPhase::End), _) => {
                 if !platform.dialog_open {
                     platform.requests.push(PlatformRequest::ExportTrace);
                 }
             }
-            ("profiler-frame", (UiEventId::Command, UiEventPhase::End), _) => {
+            ("profiler-frame", (UIEventId::Command, UIEventPhase::End), _) => {
                 let frame = event.item_text_key()?.parse::<u64>().ok()?;
                 session.with_services(move |services| services.select_profiler_frame(frame))?;
             }
             (
                 id @ ("profiler-target-viewport" | "profiler-target-play" | "profiler-target-remote"),
-                (UiEventId::Command, UiEventPhase::End),
+                (UIEventId::Command, UIEventPhase::End),
                 _,
             ) => {
                 let target = match id {
@@ -68,7 +68,7 @@ impl Profiler {
             }
             (
                 id @ ("profiler-detail-minimal" | "profiler-detail-standard" | "profiler-detail-detailed"),
-                (UiEventId::Command, UiEventPhase::End),
+                (UIEventId::Command, UIEventPhase::End),
                 _,
             ) => {
                 let level = match id {
@@ -80,10 +80,10 @@ impl Profiler {
             }
             (
                 id @ ("profiler-enabled" | "profiler-live" | "profiler-gpu-toggle"),
-                (UiEventId::Change, UiEventPhase::End),
-                Some(UiActionPayloadData::Value(value)),
-            ) if event.changed() == Some(UiPropertyId::VALUE) => {
-                let UiValueData::Boolean(enabled) = value.data().ok()? else {
+                (UIEventId::Change, UIEventPhase::End),
+                Some(UIActionPayloadData::Value(value)),
+            ) if event.changed() == Some(UIPropertyId::VALUE) => {
+                let UIValueData::Boolean(enabled) = value.data().ok()? else {
                     return None;
                 };
                 let enabled = enabled.get();
@@ -106,11 +106,11 @@ impl Profiler {
 
     pub fn publish(
         &mut self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         data: &EditorProfiler,
         view: &acacia_editor::presentation::ProfilerView,
-        collections: &mut UiCollectionRows,
+        collections: &mut UICollectionRows,
     ) {
         let frame_data = data.frame.as_deref();
         let enabled = frame_data.is_some_and(|frame| frame.enabled);
@@ -165,7 +165,7 @@ impl Profiler {
             "profiler-frames",
             bars.iter()
                 .map(|bar| {
-                    UiCollectionRow::new(bar.frame.to_string())
+                    UICollectionRow::new(bar.frame.to_string())
                         .text(
                             "class",
                             if bar.selected {
@@ -188,7 +188,7 @@ impl Profiler {
             phases
                 .iter()
                 .map(|row| {
-                    UiCollectionRow::new(&row.name)
+                    UICollectionRow::new(&row.name)
                         .text("name", &row.name)
                         .text("duration", &row.ms_text)
                         .number("width-pct", f64::from(100.0 * row.frac))
@@ -204,7 +204,7 @@ impl Profiler {
                 .into_iter()
                 .enumerate()
                 .map(|(index, row)| {
-                    UiCollectionRow::new(index.to_string())
+                    UICollectionRow::new(index.to_string())
                         .text("name", row.name)
                         .text("scope", row.phase)
                         .text("duration", row.ms_text)
@@ -221,7 +221,7 @@ impl Profiler {
                 .iter()
                 .enumerate()
                 .map(|(index, row)| {
-                    UiCollectionRow::new(index.to_string())
+                    UICollectionRow::new(index.to_string())
                         .text("name", &row.name)
                         .text("duration", &row.ms_text)
                         .number(
@@ -247,7 +247,7 @@ impl Profiler {
             gpu.into_iter()
                 .enumerate()
                 .map(|(index, row)| {
-                    UiCollectionRow::new(index.to_string())
+                    UICollectionRow::new(index.to_string())
                         .text("name", row.name)
                         .text("duration", row.ms_text)
                 })
@@ -263,7 +263,7 @@ impl Profiler {
                 .iter()
                 .enumerate()
                 .map(|(index, row)| {
-                    UiCollectionRow::new(index.to_string())
+                    UICollectionRow::new(index.to_string())
                         .text("name", &row.name)
                         .text("value", &row.value_text)
                 })
@@ -279,7 +279,7 @@ impl Profiler {
                 .iter()
                 .enumerate()
                 .map(|(index, row)| {
-                    UiCollectionRow::new(index.to_string())
+                    UICollectionRow::new(index.to_string())
                         .text("name", &row.name)
                         .text("value", &row.value_text)
                 })

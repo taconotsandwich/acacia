@@ -3,10 +3,10 @@ use acacia_editor::panels::{PanelAvailability, VIEWPORT};
 use acacia_terrain::terrain2d::ShapeTangentMode;
 
 impl PointEditor {
-    fn edit(&mut self, id: &str, value: &str, finish: UiEventKey) {
+    fn edit(&mut self, id: &str, value: &str, finish: UIEventKey) {
         let (canvas, source) = self.control(id);
         type_field(&mut self.app, canvas, &source, value);
-        if finish.id == UiEventId::Focus {
+        if finish.id == UIEventId::Focus {
             let stream = self.app.world.resource_mut::<acacia_events::EngineEventQueue>();
             stream.begin_frame();
             assert!(stream.push_ui_action(
@@ -14,8 +14,8 @@ impl PointEditor {
                 source,
                 0,
                 finish,
-                UiActionModifiers::EMPTY,
-                UiActionPayload::new(UiActionPayloadData::Focus(acacia_ui_api::UiOptionElementId::none(),)),
+                UIActionModifiers::EMPTY,
+                UIActionPayload::new(UIActionPayloadData::Focus(acacia_ui_api::UIOptionElementId::none(),)),
             ));
             run_until_idle(&mut self.app);
         } else {
@@ -25,7 +25,7 @@ impl PointEditor {
 
     fn click(&mut self, id: &str) {
         let (canvas, source) = self.control(id);
-        let store = self.app.world.resource::<UiDocumentStore>();
+        let store = self.app.world.resource::<UIDocumentStore>();
         let rect =
             acacia_ui_mount::presentation_element_rect(&self.app.world, store.get(canvas).unwrap(), source.element)
                 .unwrap();
@@ -36,7 +36,7 @@ impl PointEditor {
     }
 
     fn assert_controls_fit(&self) {
-        let store = self.app.world.resource::<UiDocumentStore>();
+        let store = self.app.world.resource::<UIDocumentStore>();
         let (_, shell) = store
             .iter()
             .find(|(_, document)| document.element_handle("viewport-overlays").is_some())
@@ -45,7 +45,7 @@ impl PointEditor {
         let content = shell
             .collection_item_handle(
                 view,
-                &acacia_ui_mount::UiSelectionKey::Text(OVERLAY.into()),
+                &acacia_ui_mount::UISelectionKey::Text(OVERLAY.into()),
                 "viewport-overlay-content",
             )
             .unwrap();
@@ -138,7 +138,7 @@ fn controls_edit_local_values_and_match_keyboard_interpolation() {
     for (field, value) in [("point-x", "0.125"), ("point-y", "-0.25"), ("point-variant", "-5")] {
         let before = editor.points();
         editor.clear_undo();
-        editor.edit(field, value, UiEventId::Focus.at(UiEventPhase::End));
+        editor.edit(field, value, UIEventId::Focus.at(UIEventPhase::End));
         let after = editor.points();
         assert_eq!(&after[1..], &before[1..]);
         assert_eq!(after[0].height, before[0].height);
@@ -205,11 +205,11 @@ fn invalid_cancelled_and_unchanged_drafts_leave_no_undo_entry() {
         ("point-variant", "1.5"),
         ("point-height", "2.25"),
     ] {
-        editor.edit(field, value, UiEventId::Submit.at(UiEventPhase::End));
+        editor.edit(field, value, UIEventId::Submit.at(UIEventPhase::End));
         assert_eq!(editor.points(), before, "{field}: {value}");
         assert!(!editor.thread.handle().read().snapshot.can_undo);
     }
-    editor.edit("point-height", "9", UiEventId::Submit.at(UiEventPhase::Cancel));
+    editor.edit("point-height", "9", UIEventId::Submit.at(UIEventPhase::Cancel));
     assert_eq!(editor.points(), before);
     assert_eq!(editor.text("point-height"), "2.25");
     assert!(!editor.thread.handle().read().snapshot.can_undo);
@@ -297,7 +297,7 @@ fn viewport_recreation_reload_and_node_deletion_retire_old_actions() {
     submit_field(&mut editor.app, new_canvas, new_source);
     assert_eq!(editor.points(), before);
     editor.clear_undo();
-    editor.edit("point-height", "4", UiEventId::Submit.at(UiEventPhase::End));
+    editor.edit("point-height", "4", UIEventId::Submit.at(UIEventPhase::End));
     assert_eq!(editor.points()[0].height, 4.0);
     editor.undo();
     assert_eq!(editor.points(), before);

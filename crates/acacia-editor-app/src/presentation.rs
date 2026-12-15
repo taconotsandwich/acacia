@@ -3,11 +3,11 @@ use acacia_editor_host::{
     presentation::{PresentationEndpoint, PresentationPayload, PresentationProvider},
     session_thread::{EditorOverlayCanvases, EditorSettingsPageCanvas, EditorWindowCanvases, SessionHandle},
 };
-use acacia_ui_script::{UiPresentationForward, UiPresentationForwarder, UiPresentationProxy};
+use acacia_ui_script::{UIPresentationForward, UIPresentationForwarder, UIPresentationProxy};
 use std::{any::Any, rc::Rc};
 
 #[derive(Default)]
-struct EditorPresentation(UiPresentationProxy);
+struct EditorPresentation(UIPresentationProxy);
 
 const PRESENTATION: PresentationProvider = PresentationProvider {
     create: || Rc::new(EditorPresentation::default()),
@@ -25,7 +25,7 @@ impl PresentationEndpoint for EditorPresentation {
     fn receive(&self, payload: PresentationPayload) {
         self.0.receive(
             *payload
-                .downcast::<UiPresentationForward>()
+                .downcast::<UIPresentationForward>()
                 .expect("the editor frontend sends UI presentation deliveries"),
         );
     }
@@ -50,19 +50,19 @@ impl PresentationEndpoint for EditorPresentation {
         canvas: Entity,
     ) -> Result<Vec<u8>, acacia_editor_host::presentation::PresentationError> {
         self.0
-            .read_actions(acacia_ui_api::UiActionCursor::new(cursor), Some(canvas))
+            .read_actions(acacia_ui_api::UIActionCursor::new(cursor), Some(canvas))
             .map_err(acacia_editor_host::presentation::PresentationError::endpoint)
     }
 }
 
 pub(crate) fn install(app: &mut acacia_app::App) {
-    app.add_resource(UiPresentationForwarder::default());
+    app.add_resource(UIPresentationForwarder::default());
     app.add_exclusive_system(acacia_ecs::Phase::Update, forward_presentation);
 }
 
 pub fn forward_presentation(world: &mut acacia_ecs::World) {
     let world = &*world;
-    let forward = match world.resources().borrow_mut::<UiPresentationForwarder>() {
+    let forward = match world.resources().borrow_mut::<UIPresentationForwarder>() {
         Some(mut forwarder) => forwarder.forward(world),
         None => return,
     };

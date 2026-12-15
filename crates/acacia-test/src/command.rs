@@ -11,9 +11,10 @@ pub enum TestCommand {
         #[serde(default)]
         source: Option<crate::SourceLocation>,
     },
-    Ui {
-        target: crate::UiTestTarget,
-        action: UiTestAction,
+    #[serde(rename = "ui")]
+    UI {
+        target: crate::UITestTarget,
+        action: UITestAction,
         #[serde(default)]
         source: Option<crate::SourceLocation>,
     },
@@ -100,7 +101,7 @@ pub enum TestCommand {
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
-pub enum UiTestAction {
+pub enum UITestAction {
     Click,
     PointerDown,
     PointerUp,

@@ -22,7 +22,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     );
 
     {
-        let store = world.resource_mut::<crate::mounted::UiDocumentStore>();
+        let store = world.resource_mut::<crate::mounted::UIDocumentStore>();
         let state = store.get_mut(entity).expect("the canvas is mounted");
         assert!(state.live_node_mut(panel).unwrap().set_value("data-label", "written at runtime"));
     }

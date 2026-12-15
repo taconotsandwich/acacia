@@ -47,7 +47,7 @@ public static partial class AudioMixer
     public static AudioBus VoiceBus => GetBus(AudioBusId.Voice);
 
     /// <summary>The default user-interface bus.</summary>
-    public static AudioBus UiBus => GetBus(AudioBusId.Ui);
+    public static AudioBus UIBus => GetBus(AudioBusId.UI);
 
     /// <summary>Return a typed handle for a generated bus identifier.</summary>
     public static AudioBus GetBus(AudioBusId id) => new(id);

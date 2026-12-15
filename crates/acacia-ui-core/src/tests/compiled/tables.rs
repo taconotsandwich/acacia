@@ -1,4 +1,4 @@
-use acacia_ui_api::{UiCollectionFieldId, UiCollectionId};
+use acacia_ui_api::{UICollectionFieldId, UICollectionId};
 
 use super::*;
 use crate::compiled::collection::CompiledListLayout;
@@ -17,7 +17,7 @@ const COUNT_TD: CompiledNodeId = CompiledNodeId::new(10);
 /// The fixture with a two-column table beside the label: a header row of two
 /// `th`, and a row template of two `td` that read the record's `title` and
 /// `count`.
-fn table_parts() -> CompiledUiDocumentParts {
+fn table_parts() -> CompiledUIDocumentParts {
     let (mut parts, named) = document_parts(&["table", "thead", "tr", "th", "td", "rows", "title", "count"]);
     let (table, thead, tr, th, td) = (named[0], named[1], named[2], named[3], named[4]);
     let (rows, title, count) = (named[5], named[6], named[7]);
@@ -46,7 +46,7 @@ fn table_parts() -> CompiledUiDocumentParts {
         .item_templates
         .push(CompiledItemTemplate { name: rows, root: ROW });
     let field = |name, text, kind| CompiledCollectionField {
-        id: UiCollectionFieldId::from_name(text),
+        id: UICollectionFieldId::from_name(text),
         name,
         kind,
     };
@@ -56,7 +56,7 @@ fn table_parts() -> CompiledUiDocumentParts {
     ]);
     parts.collection_views.push(CompiledCollectionView {
         element: TABLE,
-        collection: UiCollectionId::from_name("rows"),
+        collection: UICollectionId::from_name("rows"),
         name: rows,
         template: 0,
         overscan: Some(2),
@@ -65,7 +65,7 @@ fn table_parts() -> CompiledUiDocumentParts {
         name,
         header,
         cell,
-        field: UiCollectionFieldId::from_name(text),
+        field: UICollectionFieldId::from_name(text),
         sortable: true,
     };
     parts.tables.push(CompiledTable {
@@ -79,11 +79,11 @@ fn table_parts() -> CompiledUiDocumentParts {
     parts
 }
 
-fn invalid_table() -> CompiledUiDocumentError {
-    CompiledUiDocumentError::InvalidTable { node: TABLE.value() }
+fn invalid_table() -> CompiledUIDocumentError {
+    CompiledUIDocumentError::InvalidTable { node: TABLE.value() }
 }
 
-fn tag_of(parts: &CompiledUiDocumentParts, node: CompiledNodeId) -> CompiledStringId {
+fn tag_of(parts: &CompiledUIDocumentParts, node: CompiledNodeId) -> CompiledStringId {
     match &parts.nodes[node.value() as usize].kind {
         CompiledNodeKind::Element(element) => element.tag,
         CompiledNodeKind::Text(_) => unreachable!("the fixture's table nodes are elements"),
@@ -92,11 +92,11 @@ fn tag_of(parts: &CompiledUiDocumentParts, node: CompiledNodeId) -> CompiledStri
 
 #[test]
 fn a_table_whose_header_and_rows_agree_is_a_document() {
-    let document = CompiledUiDocument::new(table_parts()).expect("the table agrees with its nodes");
+    let document = CompiledUIDocument::new(table_parts()).expect("the table agrees with its nodes");
     assert_eq!(document.tables().len(), 1);
     assert_eq!(document.tables()[0].columns.len(), 2);
     assert_eq!(document.collection_views()[0].overscan, Some(2));
-    let decoded = CompiledUiDocument::from_bytes(&document.to_bytes()).expect("the bytes decode");
+    let decoded = CompiledUIDocument::from_bytes(&document.to_bytes()).expect("the bytes decode");
     assert_eq!(decoded, document);
 }
 
@@ -133,7 +133,7 @@ fn a_column_header_is_a_th_and_its_cell_a_td() {
 #[test]
 fn a_column_reads_a_field_the_document_declares() {
     let mut parts = table_parts();
-    parts.tables[0].columns[0].field = UiCollectionFieldId::from_name("subtitle");
+    parts.tables[0].columns[0].field = UICollectionFieldId::from_name("subtitle");
     assert_eq!(error(parts), invalid_table());
 }
 

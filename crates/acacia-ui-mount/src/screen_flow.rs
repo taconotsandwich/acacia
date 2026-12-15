@@ -11,21 +11,21 @@ use std::collections::HashMap;
 use acacia_core::Entity;
 use acacia_ecs::{Resource, World};
 use acacia_events::EngineEventQueue;
-use acacia_ui_api::input_port::UiScreenContextClaim;
-use acacia_ui_api::{UiActionModifiers, UiElementId, UiFocusDirection};
+use acacia_ui_api::input_port::UIScreenContextClaim;
+use acacia_ui_api::{UIActionModifiers, UIElementId, UIFocusDirection};
 use acacia_ui_layout::DirtyFlags;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowId};
 
-use crate::action_events::{UiActionSink, UiActionSource};
-use crate::canvas::UiCanvas;
-use crate::mounted::{MountedUiInstance, UiDocumentStore};
+use crate::action_events::{UIActionSink, UIActionSource};
+use crate::canvas::UICanvas;
+use crate::mounted::{MountedUIInstance, UIDocumentStore};
 use crate::systems::focus::order::focus_step;
-use crate::systems::focus::{FocusHandoff, UiFocusModality, hand_focus, is_focusable, may_take, push_focus_change};
+use crate::systems::focus::{FocusHandoff, UIFocusModality, hand_focus, is_focusable, may_take, push_focus_change};
 
-/// Configuration for pushing or replacing a screen on [`UiScreenStack`].
+/// Configuration for pushing or replacing a screen on [`UIScreenStack`].
 #[derive(Clone, Debug)]
-pub struct UiScreenDescriptor {
-    /// Mounted (or pending-mount) `UiCanvas` entity acting as this screen.
+pub struct UIScreenDescriptor {
+    /// Mounted (or pending-mount) `UICanvas` entity acting as this screen.
     pub canvas: Entity,
     /// Modal screens block input to underlying screens and gameplay contexts.
     pub modal: bool,
@@ -37,11 +37,11 @@ pub struct UiScreenDescriptor {
     pub priority: i32,
     /// Human-readable identifier forwarded to `ContextStack`.
     pub name: Option<String>,
-    /// When `true`, pushing shows `UiCanvas.visible` and popping/replacing hides the leaving canvas.
+    /// When `true`, pushing shows `UICanvas.visible` and popping/replacing hides the leaving canvas.
     pub manage_visibility: bool,
 }
 
-impl UiScreenDescriptor {
+impl UIScreenDescriptor {
     /// Create a default modal, cancel-popping descriptor targeting `canvas`.
     pub fn new(canvas: Entity) -> Self {
         Self {
@@ -58,14 +58,14 @@ impl UiScreenDescriptor {
 
 /// Focus target remembered beneath a pushed screen so popping restores it.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct UiSavedScreenFocus {
+pub struct UISavedScreenFocus {
     pub canvas: Entity,
-    pub element: UiElementId,
+    pub element: UIElementId,
 }
 
 /// Active screen stack entry on one window.
 #[derive(Clone, Debug)]
-pub struct UiScreenEntry {
+pub struct UIScreenEntry {
     pub id: u64,
     pub window: WindowId,
     pub canvas: Entity,
@@ -75,36 +75,36 @@ pub struct UiScreenEntry {
     pub priority: i32,
     pub name: String,
     pub manage_visibility: bool,
-    pub restore_on_pop: Option<UiSavedScreenFocus>,
+    pub restore_on_pop: Option<UISavedScreenFocus>,
     pub needs_initial_focus: bool,
 }
 
 /// Per-window screen stacks managing UI navigation depth, modal blocking, and focus restore.
 #[derive(Debug, Default)]
-pub struct UiScreenStack {
+pub struct UIScreenStack {
     next_id: u64,
-    stacks: HashMap<WindowId, Vec<UiScreenEntry>>,
+    stacks: HashMap<WindowId, Vec<UIScreenEntry>>,
 }
 
-impl Resource for UiScreenStack {}
+impl Resource for UIScreenStack {}
 
 /// Shared virtual keyboard inset overrides (in layout pixels per window) written by
 /// in-engine UI on-screen keyboard fallbacks cleanly without introducing input-to-mount cycles.
 #[derive(Debug, Default)]
-pub struct UiKeyboardInsets(pub HashMap<WindowId, f32>);
+pub struct UIKeyboardInsets(pub HashMap<WindowId, f32>);
 
-impl Resource for UiKeyboardInsets {}
+impl Resource for UIKeyboardInsets {}
 
-impl UiScreenStack {
+impl UIScreenStack {
     pub fn new() -> Self {
         Self::default()
     }
 
-    pub fn stack(&self, window: WindowId) -> &[UiScreenEntry] {
+    pub fn stack(&self, window: WindowId) -> &[UIScreenEntry] {
         self.stacks.get(&window).map(Vec::as_slice).unwrap_or(&[])
     }
 
-    pub fn top(&self, window: WindowId) -> Option<&UiScreenEntry> {
+    pub fn top(&self, window: WindowId) -> Option<&UIScreenEntry> {
         self.stack(window).last()
     }
 
@@ -116,15 +116,15 @@ impl UiScreenStack {
         self.stack(window).iter().any(|entry| entry.modal)
     }
 
-    pub fn find_by_id(&self, id: u64) -> Option<&UiScreenEntry> {
+    pub fn find_by_id(&self, id: u64) -> Option<&UIScreenEntry> {
         self.stacks.values().flatten().find(|entry| entry.id == id)
     }
 
     /// Context claims ordered bottom-to-top for publishing to `acacia-input`.
-    pub fn claims_for_window(&self, window: WindowId) -> Vec<UiScreenContextClaim> {
+    pub fn claims_for_window(&self, window: WindowId) -> Vec<UIScreenContextClaim> {
         self.stack(window)
             .iter()
-            .map(|entry| UiScreenContextClaim {
+            .map(|entry| UIScreenContextClaim {
                 screen_id: entry.id,
                 priority: entry.priority,
                 name: entry.name.clone(),
@@ -135,7 +135,7 @@ impl UiScreenStack {
     }
 
     /// Whether `canvas` sits beneath a higher `modal` screen on `window`.
-    pub fn is_canvas_covered(&self, window: WindowId, canvas: Entity, store: &UiDocumentStore) -> bool {
+    pub fn is_canvas_covered(&self, window: WindowId, canvas: Entity, store: &UIDocumentStore) -> bool {
         let stack = self.stack(window);
         let Some(modal_idx) = stack.iter().rposition(|entry| entry.modal) else {
             return false;
@@ -156,7 +156,7 @@ impl UiScreenStack {
 
     /// Push a screen onto `canvas`'s window stack, saving current focus on that window
     /// and seating initial focus onto the pushed screen.
-    pub fn push_screen(world: &mut World, desc: UiScreenDescriptor) -> u64 {
+    pub fn push_screen(world: &mut World, desc: UIScreenDescriptor) -> u64 {
         ensure_screen_stack(world);
         let window = resolve_canvas_window(world, desc.canvas);
         let saved_focus = capture_and_blur_window_focus(world, window, Some(desc.canvas));
@@ -165,11 +165,11 @@ impl UiScreenStack {
 
     /// Replace the topmost screen on `canvas`'s window (or push if stack is empty),
     /// carrying the underlying screen's saved focus onto the replacement.
-    pub fn replace_screen(world: &mut World, desc: UiScreenDescriptor) -> u64 {
+    pub fn replace_screen(world: &mut World, desc: UIScreenDescriptor) -> u64 {
         ensure_screen_stack(world);
         let window = resolve_canvas_window(world, desc.canvas);
         let popped = {
-            let stack = world.resource_mut::<UiScreenStack>();
+            let stack = world.resource_mut::<UIScreenStack>();
             stack.stacks.get_mut(&window).and_then(Vec::pop)
         };
         let inherited_restore = match popped {
@@ -183,9 +183,9 @@ impl UiScreenStack {
     }
 
     /// Pop the topmost screen from `window` and restore focus to whatever held focus before it.
-    pub fn pop_screen(world: &mut World, window: WindowId) -> Option<UiScreenEntry> {
+    pub fn pop_screen(world: &mut World, window: WindowId) -> Option<UIScreenEntry> {
         let popped = world
-            .get_resource_mut::<UiScreenStack>()
+            .get_resource_mut::<UIScreenStack>()
             .and_then(|stack| stack.stacks.get_mut(&window).and_then(Vec::pop))?;
         cleanup_leaving_screen(world, &popped);
         if let Some(saved) = popped.restore_on_pop {
@@ -195,9 +195,9 @@ impl UiScreenStack {
     }
 
     /// Pop the topmost screen on `window` only if `cancel_pops` is enabled on it.
-    pub fn pop_if_cancel_allowed(world: &mut World, window: WindowId) -> Option<UiScreenEntry> {
+    pub fn pop_if_cancel_allowed(world: &mut World, window: WindowId) -> Option<UIScreenEntry> {
         let allowed = world
-            .get_resource::<UiScreenStack>()
+            .get_resource::<UIScreenStack>()
             .is_some_and(|s| s.top(window).is_some_and(|entry| entry.cancel_pops));
         if allowed { Self::pop_screen(world, window) } else { None }
     }
@@ -205,7 +205,7 @@ impl UiScreenStack {
     /// Seat initial focus on any pushed screens that were waiting to mount/lay out.
     pub fn seat_pending_initial_focus(world: &mut World) {
         let pending: Vec<(WindowId, u64, Entity, bool)> = {
-            let Some(stack) = world.get_resource::<UiScreenStack>() else {
+            let Some(stack) = world.get_resource::<UIScreenStack>() else {
                 return;
             };
             stack
@@ -224,7 +224,7 @@ impl UiScreenStack {
                 set_canvas_visibility(world, canvas, true);
             }
             if seat_screen_initial_focus(world, window, canvas)
-                && let Some(stack) = world.get_resource_mut::<UiScreenStack>()
+                && let Some(stack) = world.get_resource_mut::<UIScreenStack>()
                 && let Some(entries) = stack.stacks.get_mut(&window)
                 && let Some(entry) = entries.iter_mut().find(|e| e.id == id)
             {
@@ -235,34 +235,34 @@ impl UiScreenStack {
 }
 
 fn ensure_screen_stack(world: &mut World) {
-    if !world.resources().contains::<UiScreenStack>() {
-        world.insert_resource(UiScreenStack::default());
+    if !world.resources().contains::<UIScreenStack>() {
+        world.insert_resource(UIScreenStack::default());
     }
 }
 
 fn resolve_canvas_window(world: &World, canvas: Entity) -> WindowId {
     world
-        .get_resource::<UiDocumentStore>()
+        .get_resource::<UIDocumentStore>()
         .and_then(|store| store.get(canvas).map(|st| st.target_window))
-        .or_else(|| world.get_component::<UiCanvas>(canvas).map(|c| c.target_window))
+        .or_else(|| world.get_component::<UICanvas>(canvas).map(|c| c.target_window))
         .unwrap_or(PRIMARY_WINDOW_ID)
 }
 
 fn insert_screen_entry(
     world: &mut World,
     window: WindowId,
-    desc: UiScreenDescriptor,
-    restore_on_pop: Option<UiSavedScreenFocus>,
+    desc: UIScreenDescriptor,
+    restore_on_pop: Option<UISavedScreenFocus>,
 ) -> u64 {
     if desc.manage_visibility {
         set_canvas_visibility(world, desc.canvas, true);
     }
     let id = {
-        let stack = world.resource_mut::<UiScreenStack>();
+        let stack = world.resource_mut::<UIScreenStack>();
         stack.next_id += 1;
         let id = stack.next_id;
         let name = desc.name.unwrap_or_else(|| format!("ui.screen.{}.{id}", window.0));
-        stack.stacks.entry(window).or_default().push(UiScreenEntry {
+        stack.stacks.entry(window).or_default().push(UIScreenEntry {
             id,
             window,
             canvas: desc.canvas,
@@ -278,7 +278,7 @@ fn insert_screen_entry(
         id
     };
     if seat_screen_initial_focus(world, window, desc.canvas)
-        && let Some(stack) = world.get_resource_mut::<UiScreenStack>()
+        && let Some(stack) = world.get_resource_mut::<UIScreenStack>()
         && let Some(entries) = stack.stacks.get_mut(&window)
         && let Some(entry) = entries.iter_mut().find(|e| e.id == id)
     {
@@ -287,7 +287,7 @@ fn insert_screen_entry(
     id
 }
 
-fn cleanup_leaving_screen(world: &mut World, leaving: &UiScreenEntry) {
+fn cleanup_leaving_screen(world: &mut World, leaving: &UIScreenEntry) {
     if leaving.manage_visibility {
         set_canvas_visibility(world, leaving.canvas, false);
     }
@@ -295,7 +295,7 @@ fn cleanup_leaving_screen(world: &mut World, leaving: &UiScreenEntry) {
 }
 
 fn set_canvas_visibility(world: &mut World, canvas: Entity, visible: bool) {
-    if let Some(store) = world.get_resource_mut::<UiDocumentStore>()
+    if let Some(store) = world.get_resource_mut::<UIDocumentStore>()
         && let Some(state) = store.get_mut(canvas)
         && let Some(mut root) = state.live_node_mut(state.root())
     {
@@ -307,9 +307,9 @@ fn capture_and_blur_window_focus(
     world: &mut World,
     window: WindowId,
     exclude_canvas: Option<Entity>,
-) -> Option<UiSavedScreenFocus> {
+) -> Option<UISavedScreenFocus> {
     let target = {
-        let store = world.get_resource::<UiDocumentStore>()?;
+        let store = world.get_resource::<UIDocumentStore>()?;
         store.iter().find_map(|(&entity, state)| {
             if state.target_window == window && Some(entity) != exclude_canvas {
                 state.focused_node.map(|node| (entity, state.identify(node)))
@@ -319,7 +319,7 @@ fn capture_and_blur_window_focus(
         })
     }?;
     clear_canvas_focus(world, window, target.0, true);
-    Some(UiSavedScreenFocus {
+    Some(UISavedScreenFocus {
         canvas: target.0,
         element: target.1,
     })
@@ -327,7 +327,7 @@ fn capture_and_blur_window_focus(
 
 fn clear_canvas_focus(world: &mut World, window: WindowId, canvas: Entity, set_aside: bool) {
     let resources = world.resources();
-    let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
+    let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
         return;
     };
     let Some(state) = store.get_mut(canvas) else {
@@ -338,19 +338,19 @@ fn clear_canvas_focus(world: &mut World, window: WindowId, canvas: Entity, set_a
     } else {
         FocusHandoff::default()
     };
-    let Some(previous) = hand_focus(state, None, UiFocusModality::Programmatic, handoff) else {
+    let Some(previous) = hand_focus(state, None, UIFocusModality::Programmatic, handoff) else {
         return;
     };
     let mut stream_queue = resources.borrow_mut::<EngineEventQueue>();
-    let mut stream = stream_queue.as_deref_mut().map(UiActionSink::new);
-    crate::systems::focus::flush_field_commit(state, stream.as_mut(), canvas, window, UiActionModifiers::EMPTY);
+    let mut stream = stream_queue.as_deref_mut().map(UIActionSink::new);
+    crate::systems::focus::flush_field_commit(state, stream.as_mut(), canvas, window, UIActionModifiers::EMPTY);
     push_focus_change(
         state,
         stream.as_mut(),
         canvas,
         window,
-        UiActionModifiers::EMPTY,
-        previous.map(|node| UiActionSource::new(state, node)),
+        UIActionModifiers::EMPTY,
+        previous.map(|node| UIActionSource::new(state, node)),
         None,
     );
     if let Some(mut root) = state.live_node_mut(state.root()) {
@@ -358,9 +358,9 @@ fn clear_canvas_focus(world: &mut World, window: WindowId, canvas: Entity, set_a
     }
 }
 
-fn restore_saved_focus(world: &mut World, window: WindowId, saved: UiSavedScreenFocus) {
+fn restore_saved_focus(world: &mut World, window: WindowId, saved: UISavedScreenFocus) {
     let resources = world.resources();
-    let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
+    let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
         return;
     };
     let Some(state) = store.get_mut(saved.canvas) else {
@@ -375,29 +375,29 @@ fn restore_saved_focus(world: &mut World, window: WindowId, saved: UiSavedScreen
     let Some(previous) = hand_focus(
         state,
         Some(node),
-        UiFocusModality::Programmatic,
+        UIFocusModality::Programmatic,
         FocusHandoff::HANDED_BACK,
     ) else {
         return;
     };
     let mut stream_queue = resources.borrow_mut::<EngineEventQueue>();
-    let mut stream = stream_queue.as_deref_mut().map(UiActionSink::new);
-    crate::systems::focus::flush_field_commit(state, stream.as_mut(), saved.canvas, window, UiActionModifiers::EMPTY);
+    let mut stream = stream_queue.as_deref_mut().map(UIActionSink::new);
+    crate::systems::focus::flush_field_commit(state, stream.as_mut(), saved.canvas, window, UIActionModifiers::EMPTY);
     push_focus_change(
         state,
         stream.as_mut(),
         saved.canvas,
         window,
-        UiActionModifiers::EMPTY,
-        previous.map(|prev| UiActionSource::new(state, prev)),
-        Some(UiActionSource::new(state, node)),
+        UIActionModifiers::EMPTY,
+        previous.map(|prev| UIActionSource::new(state, prev)),
+        Some(UIActionSource::new(state, node)),
     );
     if let Some(mut live) = state.live_node_mut(node) {
         live.mark_dirty(DirtyFlags::STYLE_DIRTY);
     }
 }
 
-fn find_default_focus(state: &MountedUiInstance) -> Option<u32> {
+fn find_default_focus(state: &MountedUIInstance) -> Option<u32> {
     let view = state.view();
     for live in view.live_nodes() {
         let node = live.index();
@@ -405,12 +405,12 @@ fn find_default_focus(state: &MountedUiInstance) -> Option<u32> {
             return Some(node);
         }
     }
-    focus_step(state, UiFocusDirection::Next).filter(|&n| is_focusable(view, n) && may_take(view, Some(n)))
+    focus_step(state, UIFocusDirection::Next).filter(|&n| is_focusable(view, n) && may_take(view, Some(n)))
 }
 
 fn seat_screen_initial_focus(world: &mut World, window: WindowId, canvas: Entity) -> bool {
     let resources = world.resources();
-    let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
+    let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
         return false;
     };
     let Some(state) = store.get_mut(canvas) else {
@@ -427,22 +427,22 @@ fn seat_screen_initial_focus(world: &mut World, window: WindowId, canvas: Entity
     let Some(previous) = hand_focus(
         state,
         Some(target),
-        UiFocusModality::Programmatic,
+        UIFocusModality::Programmatic,
         FocusHandoff::default(),
     ) else {
         return false;
     };
     let mut stream_queue = resources.borrow_mut::<EngineEventQueue>();
-    let mut stream = stream_queue.as_deref_mut().map(UiActionSink::new);
-    crate::systems::focus::flush_field_commit(state, stream.as_mut(), canvas, window, UiActionModifiers::EMPTY);
+    let mut stream = stream_queue.as_deref_mut().map(UIActionSink::new);
+    crate::systems::focus::flush_field_commit(state, stream.as_mut(), canvas, window, UIActionModifiers::EMPTY);
     push_focus_change(
         state,
         stream.as_mut(),
         canvas,
         window,
-        UiActionModifiers::EMPTY,
-        previous.map(|prev| UiActionSource::new(state, prev)),
-        Some(UiActionSource::new(state, target)),
+        UIActionModifiers::EMPTY,
+        previous.map(|prev| UIActionSource::new(state, prev)),
+        Some(UIActionSource::new(state, target)),
     );
     if let Some(mut live) = state.live_node_mut(target) {
         live.mark_dirty(DirtyFlags::STYLE_DIRTY);

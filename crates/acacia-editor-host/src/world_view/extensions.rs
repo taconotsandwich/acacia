@@ -3,7 +3,7 @@ use std::path::Path;
 
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{World, WorldTransform2D, WorldTransform3D};
-use acacia_editor::play::PlayUiCanvasSnapshot;
+use acacia_editor::play::PlayUICanvasSnapshot;
 use acacia_editor_protocol::viewport::GizmoKind;
 use acacia_editor_theme::viewport::ViewportPalette;
 use glam::{Mat4, Vec2, Vec3};
@@ -290,7 +290,7 @@ pub trait WorldViewExtension {
         _world: &mut World,
         _entity_to_node: &HashMap<Entity, String>,
         _skipped: &mut HashSet<uuid::Uuid>,
-        _snapshots: &[PlayUiCanvasSnapshot],
+        _snapshots: &[PlayUICanvasSnapshot],
     ) -> Result<(), super::WorldViewError> {
         Ok(())
     }

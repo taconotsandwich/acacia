@@ -6,11 +6,11 @@ use std::sync::Arc;
 use acacia_audio::{AudioEvent, EventLayer, Instrument, ParameterDefinition, ParameterFlags, ParameterKind};
 use acacia_audio_effects::CurveShape;
 use acacia_audio_event_model::layer_crossfade::LayerCrossfade;
-use acacia_editor_rs::ui::presentation::UiActionEvent as PanelAction;
+use acacia_editor_rs::ui::presentation::UIActionEvent as PanelAction;
 use acacia_editor_rs::ui::{
-    UiActionBatch, UiActionCursor, UiActionEvent, UiActionModifiers, UiActionPayload, UiActionPayloadData, UiElementId,
-    UiEventId, UiEventPhase, UiMessage, UiMessageRootKind, UiMessageWriter, UiOptionActionReadError, UiPointerButton,
-    UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType, UiSliceRef, UiUnitScalar,
+    UIActionBatch, UIActionCursor, UIActionEvent, UIActionModifiers, UIActionPayload, UIActionPayloadData, UIElementId,
+    UIEventId, UIEventPhase, UIMessage, UIMessageRootKind, UIMessageWriter, UIOptionActionReadError, UIPointerButton,
+    UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UISliceRef, UIUnitScalar,
 };
 use acacia_editor_rs::{CurveEditor, CurvePoint};
 
@@ -159,45 +159,45 @@ fn zooming_the_view_leaves_the_values() {
     assert_eq!(crossfade_of("mix", editor.points()).unwrap(), fade);
 }
 
-const CLICK: (UiEventId, UiEventPhase) = (UiEventId::Click, UiEventPhase::End);
-const PRESS: (UiEventId, UiEventPhase) = (UiEventId::Press, UiEventPhase::Start);
-const MOVE: (UiEventId, UiEventPhase) = (UiEventId::Hover, UiEventPhase::Update);
-const RELEASE: (UiEventId, UiEventPhase) = (UiEventId::Press, UiEventPhase::End);
+const CLICK: (UIEventId, UIEventPhase) = (UIEventId::Click, UIEventPhase::End);
+const PRESS: (UIEventId, UIEventPhase) = (UIEventId::Press, UIEventPhase::Start);
+const MOVE: (UIEventId, UIEventPhase) = (UIEventId::Hover, UIEventPhase::Update);
+const RELEASE: (UIEventId, UIEventPhase) = (UIEventId::Press, UIEventPhase::End);
 
 /// An action batch holding nothing: the arena a panel's action is read against.
 fn arena() -> Vec<u8> {
-    UiMessageWriter::new(UiMessageRootKind::ActionBatch)
-        .finish(&UiActionBatch {
-            first_cursor: UiActionCursor::new(0),
-            next_cursor: UiActionCursor::new(0),
-            error: UiOptionActionReadError::none(),
-            events: UiSliceRef::EMPTY,
+    UIMessageWriter::new(UIMessageRootKind::ActionBatch)
+        .finish(&UIActionBatch {
+            first_cursor: UIActionCursor::new(0),
+            next_cursor: UIActionCursor::new(0),
+            error: UIOptionActionReadError::none(),
+            events: UISliceRef::EMPTY,
         })
         .unwrap()
 }
 
 /// The primary pointer at `at`, in window units, reporting `what`.
-fn pointer((event, phase): (UiEventId, UiEventPhase), at: [f32; 2]) -> UiActionEvent {
-    let facts = UiPointerFacts {
-        pointer: UiPointerId::new(1),
-        pointer_type: UiPointerType::Mouse,
-        button: UiPointerButton::Primary,
-        buttons: UiPointerButtons::PRIMARY,
+fn pointer((event, phase): (UIEventId, UIEventPhase), at: [f32; 2]) -> UIActionEvent {
+    let facts = UIPointerFacts {
+        pointer: UIPointerId::new(1),
+        pointer_type: UIPointerType::Mouse,
+        button: UIPointerButton::Primary,
+        buttons: UIPointerButtons::PRIMARY,
         window_x: at[0],
         window_y: at[1],
         delta_x: 0.0,
         delta_y: 0.0,
-        pressure: UiUnitScalar::ONE,
+        pressure: UIUnitScalar::ONE,
         click_count: 1,
     };
-    UiActionEvent::new(
+    UIActionEvent::new(
         1,
         1,
         1,
-        UiElementId::new(1, 1),
+        UIElementId::new(1, 1),
         event.at(phase),
-        UiActionModifiers::EMPTY,
-        UiActionPayload::new(UiActionPayloadData::Pointer(facts)),
+        UIActionModifiers::EMPTY,
+        UIActionPayload::new(UIActionPayloadData::Pointer(facts)),
     )
     .unwrap()
 }
@@ -207,7 +207,7 @@ fn the_zoom_buttons_scale_the_view_a_drag_travels_and_zooming_out_undoes_zooming
     let fade = crossfade(0.0, 1.0, 0.25, 0.25, CurveShape::Linear);
     let event = blended(vec![Some(fade.clone())]);
     let arena = arena();
-    let message = UiMessage::parse(&arena).unwrap();
+    let message = UIMessage::parse(&arena).unwrap();
     let act = |curve: &mut BlendCurve, id: &str, what, at| {
         curve
             .action(

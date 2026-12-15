@@ -39,7 +39,7 @@ fn a_reorder_restyles_only_copies_whose_structural_answers_flip() {
     acacia_ui_mount::apply_presentation_collection_diff(
         state_mut(&mut world, entity),
         collection(),
-        &[UiCollectionChange::Move {
+        &[UICollectionChange::Move {
             key: key(5),
             after: Some(key(3)),
         }],

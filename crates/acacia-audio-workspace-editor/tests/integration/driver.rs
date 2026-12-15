@@ -12,9 +12,9 @@ use acacia_window::{
     WindowEventKind, WindowId, WindowInputFrames, WindowMenus, WindowState, Windows,
 };
 use {
-    acacia_ui::UiPlugin,
-    acacia_ui_core::CompiledUiDocumentLoader,
-    acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas, UiDocumentStore},
+    acacia_ui::UIPlugin,
+    acacia_ui_core::CompiledUIDocumentLoader,
+    acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UIDocumentStore},
 };
 
 const FRAME_CAP: usize = 16;
@@ -36,7 +36,7 @@ pub(crate) fn run_until_idle(app: &mut App) {
     let news = published != published_documents(app)
         || app
             .world
-            .get_resource::<acacia_ui_script::UiPresentationSnapshot>()
+            .get_resource::<acacia_ui_script::UIPresentationSnapshot>()
             .is_some_and(|snapshot| !snapshot.command_results().is_empty());
     let follow_ups = app
         .world
@@ -142,16 +142,16 @@ fn update_window(app: &mut App, id: WindowId, change: impl Fn(&mut WindowState))
     }
 }
 
-fn published_documents(app: &App) -> Option<(Vec<acacia_ui_script::UiDocumentSnapshot>, Vec<u8>)> {
+fn published_documents(app: &App) -> Option<(Vec<acacia_ui_script::UIDocumentSnapshot>, Vec<u8>)> {
     app.world
-        .get_resource::<acacia_ui_script::UiPresentationSnapshot>()
+        .get_resource::<acacia_ui_script::UIPresentationSnapshot>()
         .map(|snapshot| (snapshot.documents().to_vec(), snapshot.arena().to_vec()))
 }
 
 fn unread_actions(app: &App) -> bool {
     let (Some(queue), Some(cursor)) = (
         app.world.get_resource::<acacia_events::EngineEventQueue>(),
-        app.world.get_resource::<acacia_ui_script::UiScriptActionCursor>(),
+        app.world.get_resource::<acacia_ui_script::UIScriptActionCursor>(),
     ) else {
         return false;
     };
@@ -202,13 +202,13 @@ fn compiled_document_bytes(markup: &str) -> Vec<u8> {
     compiled.to_bytes()
 }
 
-fn load_compiled_document(bytes: &[u8]) -> acacia_ui_core::CompiledUiDocument {
-    CompiledUiDocumentLoader
+fn load_compiled_document(bytes: &[u8]) -> acacia_ui_core::CompiledUIDocument {
+    CompiledUIDocumentLoader
         .load(bytes, &mut LoadContext::new(acacia_core::AssetId::new()))
         .unwrap()
 }
 
-fn load_document(markup: &str) -> acacia_ui_core::CompiledUiDocument {
+fn load_document(markup: &str) -> acacia_ui_core::CompiledUIDocument {
     load_compiled_document(&compiled_document_bytes(markup))
 }
 
@@ -219,7 +219,7 @@ pub(crate) fn prepare_document(destination: &std::path::Path) -> Result<(), Stri
 
 pub(crate) fn fixture_from(thread: SessionThread) -> (App, SessionThread, acacia_core::Entity) {
     fixture_with(thread, |app| {
-        app.add_plugin(UiPlugin);
+        app.add_plugin(UIPlugin);
     })
 }
 
@@ -283,7 +283,7 @@ fn fixture_with(thread: SessionThread, install_ui: impl FnOnce(&mut App)) -> (Ap
 fn fixture_with_document(
     thread: SessionThread,
     install_ui: impl FnOnce(&mut App),
-    loaded: acacia_ui_core::CompiledUiDocument,
+    loaded: acacia_ui_core::CompiledUIDocument,
 ) -> (App, SessionThread, acacia_core::Entity) {
     acacia_runtime::retain_managed_pinvoke_exports();
     let id = acacia_core::AssetId::new();
@@ -355,7 +355,7 @@ fn fixture_with_document(
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
-        UiCanvas {
+        UICanvas {
             document,
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
@@ -385,7 +385,7 @@ fn fixture_with_document(
     app.run_once();
     run_until_idle(&mut app);
     let area = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         acacia_ui_mount::presentation_element_rect(&app.world, document, document.element_handle("dock-area").unwrap())
             .unwrap()

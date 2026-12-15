@@ -91,9 +91,9 @@ fn inspector_member_script_fields_show_modified_marks_and_revert() {
     assert!(speed.editable);
     let source = {
         let field = fields::element(&app, entity, &speed, "field-value");
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        acacia_ui_mount::UiActionSource::new(document, document.resolve(field).unwrap())
+        acacia_ui_mount::UIActionSource::new(document, document.resolve(field).unwrap())
     };
     type_field(&mut app, entity, &source, "9");
     submit_field(&mut app, entity, source);
@@ -111,7 +111,7 @@ fn inspector_member_script_fields_show_modified_marks_and_revert() {
     assert!(header.is_modified);
     let mark = fields::element(&app, entity, header, "field-modified");
     assert!(
-        acacia_ui_mount::presentation_visible(app.world.resource::<UiDocumentStore>().get(entity).unwrap(), mark)
+        acacia_ui_mount::presentation_visible(app.world.resource::<UIDocumentStore>().get(entity).unwrap(), mark)
             .unwrap()
     );
     scroll_to(&mut app, &thread, entity, "speed");

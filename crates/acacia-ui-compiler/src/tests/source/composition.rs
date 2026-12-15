@@ -1,5 +1,5 @@
 use crate::source::load_ui_source;
-use crate::{UiCompileErrorKind, assemble_authoring_manifest, compile_ui_document, compile_ui_source};
+use crate::{UICompileErrorKind, assemble_authoring_manifest, compile_ui_document, compile_ui_source};
 use std::path::Path;
 
 fn write(root: &Path, name: &str, text: &str) {
@@ -8,7 +8,7 @@ fn write(root: &Path, name: &str, text: &str) {
     std::fs::write(path, text).unwrap();
 }
 
-fn compile(root: &Path) -> Result<acacia_ui_core::CompiledUiDocument, crate::UiCompileErrors> {
+fn compile(root: &Path) -> Result<acacia_ui_core::CompiledUIDocument, crate::UICompileErrors> {
     let entry = root.join("main.html");
     let source = load_ui_source(&entry)?;
     compile_ui_source(
@@ -20,7 +20,7 @@ fn compile(root: &Path) -> Result<acacia_ui_core::CompiledUiDocument, crate::UiC
 
 /// Every stylesheet link: its `href` and how many inline rules, `@keyframes`
 /// and `@font-face` rules precede it.
-fn links(document: &acacia_ui_core::CompiledUiDocument) -> Vec<(&str, u32, u32, u32)> {
+fn links(document: &acacia_ui_core::CompiledUIDocument) -> Vec<(&str, u32, u32, u32)> {
     document
         .stylesheet_links()
         .iter()
@@ -83,7 +83,7 @@ fn shared_imports_expand_once_and_keep_definition_and_slot_origins() {
         assert_eq!(location.line, line);
     }
     assert_eq!(
-        acacia_ui_core::CompiledUiDocument::from_bytes(&document.to_bytes()).unwrap(),
+        acacia_ui_core::CompiledUIDocument::from_bytes(&document.to_bytes()).unwrap(),
         document
     );
 }
@@ -357,7 +357,7 @@ fn a_component_href_must_be_a_relative_file_path() {
         };
         assert_eq!(
             error.kind,
-            UiCompileErrorKind::InvalidSourceImport {
+            UICompileErrorKind::InvalidSourceImport {
                 reason: "component href must be a relative file path".to_owned()
             },
             "{href:?}"

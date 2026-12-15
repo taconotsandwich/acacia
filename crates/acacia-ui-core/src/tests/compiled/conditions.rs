@@ -4,7 +4,7 @@ use acacia_ui_style::{
     Viewport, parse_container_condition, parse_media_condition,
 };
 
-use super::{CompiledUiDocument, parts};
+use super::{CompiledUIDocument, parts};
 use crate::compiled::CompiledStyleRule;
 
 struct BoxQuery(ContainerBox);
@@ -29,8 +29,8 @@ fn compiled_conditions_preserve_evaluation_and_dependencies() {
         containers: vec![parse_container_condition("card (min-height: 200px)").unwrap()],
         declarations: Vec::new(),
     });
-    let document = CompiledUiDocument::new(parts).unwrap();
-    let loaded = CompiledUiDocument::from_bytes(&document.to_bytes()).unwrap();
+    let document = CompiledUIDocument::new(parts).unwrap();
+    let loaded = CompiledUIDocument::from_bytes(&document.to_bytes()).unwrap();
     assert_eq!(loaded, document);
     let media = loaded.rules()[0].condition.as_ref().unwrap();
     assert_eq!(

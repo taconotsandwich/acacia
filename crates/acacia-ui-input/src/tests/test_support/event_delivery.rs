@@ -1,12 +1,12 @@
 use super::*;
-use acacia_ui_api::UiElementId;
-use acacia_ui_mount::UiActionQueueExt;
+use acacia_ui_api::UIElementId;
+use acacia_ui_mount::UIActionQueueExt;
 use acacia_window::WindowInputFrames;
 
 pub fn a_listening_ancestor_receives_a_copy_naming_where_it_happened() {
     let (mut world, [outer, _, inner]) = nested([r#"acacia-on="click""#, "", ""]);
 
-    let clicks = click(&mut world, UiEventId::Click);
+    let clicks = click(&mut world, UIEventId::Click);
 
     let (outer_id, inner_id) = (element(&world, outer), element(&world, inner));
     assert_eq!(clicks, [(inner, inner_id, inner_id), (outer, outer_id, inner_id)]);
@@ -14,7 +14,7 @@ pub fn a_listening_ancestor_receives_a_copy_naming_where_it_happened() {
     let records: Vec<_> = stream
         .ui_actions_with_arena()
         .into_iter()
-        .filter(|(record, _)| record.event.event == UiEventId::Click)
+        .filter(|(record, _)| record.event.event == UIEventId::Click)
         .collect();
     let (heard, arena) = records[1];
     assert_eq!(heard.event.payload, records[0].0.event.payload);
@@ -31,7 +31,7 @@ pub fn an_element_an_event_stops_at_hears_it_and_ends_the_way_up() {
         "",
     ]);
 
-    let nodes: Vec<_> = click(&mut world, UiEventId::Click)
+    let nodes: Vec<_> = click(&mut world, UIEventId::Click)
         .into_iter()
         .map(|(node, ..)| node)
         .collect();
@@ -56,7 +56,7 @@ html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
 
 /// Click the innermost element and answer where each record of `event` was
 /// delivered, with the element it names as its origin.
-pub(crate) fn click(world: &mut World, event: UiEventId) -> Vec<(u32, UiElementId, UiElementId)> {
+pub(crate) fn click(world: &mut World, event: UIEventId) -> Vec<(u32, UIElementId, UIElementId)> {
     for pressed in [true, false] {
         world.resource_mut::<WindowInputFrames>().drive_pointer(
             PRIMARY_WINDOW_ID,
@@ -74,8 +74,8 @@ pub(crate) fn click(world: &mut World, event: UiEventId) -> Vec<(u32, UiElementI
         .collect()
 }
 
-pub(crate) fn element(world: &World, node: u32) -> UiElementId {
-    let store = world.resource::<UiDocumentStore>();
+pub(crate) fn element(world: &World, node: u32) -> UIElementId {
+    let store = world.resource::<UIDocumentStore>();
     let (_, state) = store.iter().next().unwrap();
     state.identify(node)
 }

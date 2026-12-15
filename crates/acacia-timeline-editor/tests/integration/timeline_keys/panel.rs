@@ -6,8 +6,8 @@ use acacia_editor::{
     presentation::timeline::TimelineSelection,
     state::{TimelineClipView, TimelinePanelView},
 };
-use acacia_ui_api::UiElementId;
-use acacia_ui_script::UiPresentationCommands;
+use acacia_ui_api::UIElementId;
+use acacia_ui_script::UIPresentationCommands;
 
 const FIELDS: &str = "timeline-fields";
 
@@ -88,26 +88,26 @@ impl Panel {
             .collect()
     }
 
-    pub(super) fn element(&self, id: &str) -> UiElementId {
-        let store = self.app.world.resource::<UiDocumentStore>();
+    pub(super) fn element(&self, id: &str) -> UIElementId {
+        let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         document.element_handle(id).unwrap_or_else(|| panic!("no element {id}"))
     }
 
-    pub(super) fn row(&self, collection: &str, key: &str, id: &str) -> UiElementId {
-        let store = self.app.world.resource::<UiDocumentStore>();
+    pub(super) fn row(&self, collection: &str, key: &str, id: &str) -> UIElementId {
+        let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         document
             .collection_item_handle(
                 document.element_handle(collection).unwrap(),
-                &acacia_ui_mount::UiSelectionKey::Text(key.into()),
+                &acacia_ui_mount::UISelectionKey::Text(key.into()),
                 id,
             )
             .unwrap_or_else(|| panic!("no element {id} in row {key} of {collection}"))
     }
 
-    pub(super) fn text_of(&self, element: UiElementId) -> String {
-        let store = self.app.world.resource::<UiDocumentStore>();
+    pub(super) fn text_of(&self, element: UIElementId) -> String {
+        let store = self.app.world.resource::<UIDocumentStore>();
         acacia_ui_mount::presentation_text(store.get(self.entity).unwrap(), element).unwrap()
     }
 
@@ -120,24 +120,24 @@ impl Panel {
     }
 
     pub(super) fn visible(&self, id: &str) -> bool {
-        let store = self.app.world.resource::<UiDocumentStore>();
+        let store = self.app.world.resource::<UIDocumentStore>();
         acacia_ui_mount::presentation_visible(store.get(self.entity).unwrap(), self.element(id)).unwrap()
     }
 
-    pub(super) fn rect(&self, element: UiElementId) -> acacia_ui_api::UiElementRect {
-        let store = self.app.world.resource::<UiDocumentStore>();
+    pub(super) fn rect(&self, element: UIElementId) -> acacia_ui_api::UIElementRect {
+        let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         acacia_ui_mount::presentation_element_rect(&self.app.world, document, element).unwrap()
     }
 
-    pub(super) fn centre(&self, element: UiElementId) -> [f32; 2] {
+    pub(super) fn centre(&self, element: UIElementId) -> [f32; 2] {
         let rect = self.rect(element);
         [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
     }
 
     /// The details column scrolled to show `element`, and where the middle of it
     /// is then.
-    pub(super) fn reveal(&mut self, element: UiElementId) -> [f32; 2] {
+    pub(super) fn reveal(&mut self, element: UIElementId) -> [f32; 2] {
         let column = self.element("timeline-details");
         self.scroll(column, 0.0);
         let offset = self.rect(element).y - self.rect(column).y - 8.0;
@@ -145,10 +145,10 @@ impl Panel {
         self.centre(element)
     }
 
-    pub(super) fn scroll(&mut self, column: UiElementId, offset: f32) {
+    pub(super) fn scroll(&mut self, column: UIElementId, offset: f32) {
         self.app
             .world
-            .resource_mut::<UiPresentationCommands>()
+            .resource_mut::<UIPresentationCommands>()
             .set_scroll_offset(column, [0.0, offset]);
         run_until_idle(&mut self.app);
     }
@@ -159,7 +159,7 @@ impl Panel {
         click_at(&mut self.app, point);
     }
 
-    pub(super) fn press_element(&mut self, element: UiElementId) {
+    pub(super) fn press_element(&mut self, element: UIElementId) {
         let point = self.centre(element);
         click_at(&mut self.app, point);
     }
@@ -221,12 +221,12 @@ impl Panel {
         self.press_row(FIELDS, row, "timeline-field-next");
     }
 
-    fn first_toast(&self) -> Option<UiElementId> {
-        let store = self.app.world.resource::<UiDocumentStore>();
+    fn first_toast(&self) -> Option<UIElementId> {
+        let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         let toasts = acacia_ui_mount::presentation_collection(
             document,
-            acacia_ui_api::UiCollectionId::from_name("notifications"),
+            acacia_ui_api::UICollectionId::from_name("notifications"),
         )
         .unwrap();
         let row = toasts.first()?;
@@ -275,7 +275,7 @@ impl Panel {
 
     /// Press `element` and hold it `seconds` along the ruler. Returns where the
     /// pointer is, for the release.
-    pub(super) fn hold_drag(&mut self, element: UiElementId, seconds: f32) -> [f32; 2] {
+    pub(super) fn hold_drag(&mut self, element: UIElementId, seconds: f32) -> [f32; 2] {
         let start = self.centre(element);
         let end = [start[0] + seconds * scale(&self.app, self.entity), start[1]];
         pointer_frame(&mut self.app, start, true);
@@ -297,7 +297,7 @@ impl Panel {
     /// The horizontal middle of `element` sits on `time` of the ruler, so a mark
     /// is drawn where its key plays. A mark is a 7 px square turned 45 degrees,
     /// so its box is the square's diagonal wide.
-    pub(super) fn assert_on_ruler(&self, element: UiElementId, time: f32) {
+    pub(super) fn assert_on_ruler(&self, element: UIElementId, time: f32) {
         let rect = self.rect(element);
         let diagonal = 7.0 * std::f32::consts::SQRT_2;
         assert!(

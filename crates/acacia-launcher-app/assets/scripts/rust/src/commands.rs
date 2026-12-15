@@ -7,9 +7,9 @@ use acacia_launcher::presentation::notices::{Notice, NoticeAction};
 use acacia_launcher::presentation::{ProjectOpen, movable_to_trash, removable_from_list};
 use acacia_launcher::project::{ProjectInfo, reveal_project};
 use acacia_ui_api::{
-    UiActionId, UiActionPayloadData, UiEventId, UiEventPhase, UiPointerButton, UiPropertyId, UiValueData,
+    UIActionId, UIActionPayloadData, UIEventId, UIEventPhase, UIPointerButton, UIPropertyId, UIValueData,
 };
-use acacia_ui_script::{UiActionEvent, arena_str};
+use acacia_ui_script::{UIActionEvent, arena_str};
 
 use crate::state::{DeleteRequest, FolderTarget, LauncherState, Tab};
 use crate::view::notices;
@@ -43,20 +43,20 @@ const COMMANDS: &[&str] = &[
 ];
 
 /// Apply one UI action, a command or an edited field, to `state`.
-pub(crate) fn dispatch(state: &mut LauncherState, event: &UiActionEvent) {
+pub(crate) fn dispatch(state: &mut LauncherState, event: &UIActionEvent) {
     if event.authored_id() == "new-project-sheet"
-        && event.what() == (UiEventId::Popup, UiEventPhase::End)
+        && event.what() == (UIEventId::Popup, UIEventPhase::End)
         && state.controller.wizard().open
     {
         run(state, "cancel-create", None);
         return;
     }
     if event.authored_id() != "section-header"
-        && event.what() == (UiEventId::Click, UiEventPhase::End)
+        && event.what() == (UIEventId::Click, UIEventPhase::End)
         && matches!(
             event.payload(),
-            Some(UiActionPayloadData::Pointer(pointer))
-                if pointer.button == UiPointerButton::Primary
+            Some(UIActionPayloadData::Pointer(pointer))
+                if pointer.button == UIPointerButton::Primary
                     && pointer.click_count >= 2
                     && pointer.click_count.is_multiple_of(2)
         )
@@ -73,10 +73,10 @@ pub(crate) fn dispatch(state: &mut LauncherState, event: &UiActionEvent) {
         return;
     }
     match event.payload() {
-        Some(UiActionPayloadData::Command(command)) => {
+        Some(UIActionPayloadData::Command(command)) => {
             if let Some(name) = COMMANDS
                 .iter()
-                .find(|name| command.action == UiActionId::from_name(&format!("--{name}")))
+                .find(|name| command.action == UIActionId::from_name(&format!("--{name}")))
             {
                 if *name == "project-select" {
                     if let Some(key) = event.item_text_key() {
@@ -87,9 +87,9 @@ pub(crate) fn dispatch(state: &mut LauncherState, event: &UiActionEvent) {
                 }
             }
         }
-        Some(UiActionPayloadData::Value(_))
-            if event.what() == (UiEventId::Input, UiEventPhase::End)
-                && event.subject() == UiPropertyId::TEXT.value() =>
+        Some(UIActionPayloadData::Value(_))
+            if event.what() == (UIEventId::Input, UIEventPhase::End)
+                && event.subject() == UIPropertyId::TEXT.value() =>
         {
             if let Some(text) = event.text() {
                 match event.authored_id() {
@@ -105,18 +105,18 @@ pub(crate) fn dispatch(state: &mut LauncherState, event: &UiActionEvent) {
                 state.revision += 1;
             }
         }
-        Some(UiActionPayloadData::Value(value)) if event.changed() == Some(UiPropertyId::VALUE) => {
-            if let (Ok(UiValueData::Boolean(checked)), "create-git") = (value.data(), event.authored_id()) {
+        Some(UIActionPayloadData::Value(value)) if event.changed() == Some(UIPropertyId::VALUE) => {
+            if let (Ok(UIValueData::Boolean(checked)), "create-git") = (value.data(), event.authored_id()) {
                 state.controller.set_git_init(checked.get());
                 state.revision += 1;
             } else if event.authored_id() == "template-radio" {
                 run(state, "template", event.item_text_key());
             }
         }
-        Some(UiActionPayloadData::Value(_))
+        Some(UIActionPayloadData::Value(_))
             if matches!(
                 event.changed(),
-                Some(UiPropertyId::SELECTED_INDEX | UiPropertyId::SELECTED_KEYS)
+                Some(UIPropertyId::SELECTED_INDEX | UIPropertyId::SELECTED_KEYS)
             ) =>
         {
             let key = event

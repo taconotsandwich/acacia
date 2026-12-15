@@ -6,7 +6,7 @@
 //! lands on a text field with its text selected.
 
 use acacia_core::Entity;
-use acacia_ui_api::{UiActionModifiers, UiFocusDirection};
+use acacia_ui_api::{UIActionModifiers, UIFocusDirection};
 
 use acacia_ui_mount::systems::focus::order::{
     collection_focus_step, focus_step, is_sequential, radio_step, window_step,
@@ -38,7 +38,7 @@ pub(super) fn answers_directions(view: MountedDom<'_>, focused: Option<u32>) -> 
 pub(super) struct Navigation {
     /// The canvas whose focus moves.
     pub(super) canvas: Entity,
-    pub(super) step: UiFocusDirection,
+    pub(super) step: UIFocusDirection,
     /// Where on `canvas` Tab lands, read from the window's whole order. An
     /// arrow is answered from the canvas's own layout and names nothing here.
     pub(super) to: Option<u32>,
@@ -51,10 +51,10 @@ pub(super) struct Navigation {
 /// one mounted in it or the one it is mounted in. An arrow stays on the canvas
 /// focus is on.
 pub(super) fn plan(
-    store: &UiDocumentStore,
-    screens: Option<&acacia_ui_mount::screen_flow::UiScreenStack>,
+    store: &UIDocumentStore,
+    screens: Option<&acacia_ui_mount::screen_flow::UIScreenStack>,
     canvases: &[Entity],
-    step: Option<UiFocusDirection>,
+    step: Option<UIFocusDirection>,
 ) -> Option<Navigation> {
     let step = step?;
     let canvas = answering_canvas_with_screens(store, screens, canvases)?;
@@ -74,8 +74,8 @@ pub(super) fn plan(
 /// what lets a first Tab reach a window nobody has touched yet. A canvas a
 /// host's modal scope covers answers for nothing.
 pub(super) fn answering_canvas_with_screens(
-    store: &UiDocumentStore,
-    screens: Option<&acacia_ui_mount::screen_flow::UiScreenStack>,
+    store: &UIDocumentStore,
+    screens: Option<&acacia_ui_mount::screen_flow::UIScreenStack>,
     canvases: &[Entity],
 ) -> Option<Entity> {
     let mut open = canvases
@@ -97,14 +97,14 @@ pub(super) fn answering_canvas_with_screens(
 /// Declared key claims are checked before planning this move. Native fields
 /// and sliders additionally keep arrows for editing and stepping.
 pub(super) fn apply(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     window: WindowId,
-    modifiers: UiActionModifiers,
+    modifiers: UIActionModifiers,
     navigation: Navigation,
 ) -> bool {
     let Navigation { canvas, step, to } = navigation;
-    if matches!(step, UiFocusDirection::Left | UiFocusDirection::Right)
+    if matches!(step, UIFocusDirection::Left | UIFocusDirection::Right)
         && state
             .focused_node
             .is_some_and(|node| control_kind(state.view(), node) == Some(ControlKind::Disclosure))
@@ -122,7 +122,7 @@ pub(super) fn apply(
         && state
             .focused_node
             .is_some_and(|node| control_kind(state.view(), node) == Some(ControlKind::Radio));
-    let previous_source = state.focused_node.map(|node| UiActionSource::new(state, node));
+    let previous_source = state.focused_node.map(|node| UIActionSource::new(state, node));
     let target = if let Some(to) = to {
         Some(to)
     } else if radio {
@@ -145,7 +145,7 @@ pub(super) fn apply(
     let Some(target) = target else {
         return false;
     };
-    seat_focus(state, Some(target), UiFocusModality::Keyboard);
+    seat_focus(state, Some(target), UIFocusModality::Keyboard);
     if previous_source.as_ref().map(|source| source.element) == Some(state.identify(target)) {
         if radio && !state.is_checked(target) {
             super::publish::invoke(state, stream, canvas, window, modifiers, target, None);
@@ -170,7 +170,7 @@ pub(super) fn apply(
         window,
         modifiers,
         previous_source,
-        Some(UiActionSource::new(state, target)),
+        Some(UIActionSource::new(state, target)),
     );
     super::collection::select(state, stream.as_deref_mut(), canvas, modifiers, target, true);
     if radio || tab {

@@ -4,7 +4,7 @@ use acacia_editor_ui::{
     dock::EditorDock,
     surfaces::{EditorSurfaces, SurfaceKind},
 };
-use acacia_ui_editor::session::UiEditing;
+use acacia_ui_editor::session::UIEditing;
 
 pub(super) fn project_fixture() -> (tempfile::TempDir, App, SessionThread, acacia_core::Entity) {
     let temp = tempfile::tempdir().unwrap();
@@ -66,13 +66,13 @@ fn structure_selection_drives_the_inspector_and_preview_modes_use_session_state(
         .find(|row| !row.id.is_empty() && row.id != panel.selected_id)
         .unwrap();
     let point = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let tree = document.element_handle("asset-structure").unwrap();
         let item = document
             .collection_item_handle(
                 tree,
-                &acacia_ui_mount::UiSelectionKey::Text(row.id.clone()),
+                &acacia_ui_mount::UISelectionKey::Text(row.id.clone()),
                 "structure-row",
             )
             .unwrap();
@@ -91,19 +91,19 @@ fn structure_selection_drives_the_inspector_and_preview_modes_use_session_state(
     click_at(&mut app, mode);
     assert_eq!(
         thread.handle().read().snapshot.presentation.ui_preview_mode,
-        acacia_editor::presentation::preview::UiDocumentPreviewMode::Overlay
+        acacia_editor::presentation::preview::UIDocumentPreviewMode::Overlay
     );
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         for (mode, checked) in [("document", false), ("overlay", true)] {
             assert_eq!(
                 acacia_ui_mount::presentation_binding(
                     document,
-                    acacia_ui_api::UiBindingId::from_name(&format!("preview-mode-{mode}")),
+                    acacia_ui_api::UIBindingId::from_name(&format!("preview-mode-{mode}")),
                 )
                 .unwrap(),
-                Some(acacia_ui_mount::UiBindingValue::boolean(checked)),
+                Some(acacia_ui_mount::UIBindingValue::boolean(checked)),
                 "the active mode's radio is checked"
             );
         }
@@ -133,7 +133,7 @@ fn preview_zoom_keeps_render_resolution_stable_and_resets_for_a_new_asset() {
     let zoom = menus::point(&app, entity, "preview-zoom-in", None);
     click_at(&mut app, zoom);
     let (width, height) = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let reset = document.element_handle("preview-scale").unwrap();
         assert_eq!(acacia_ui_mount::presentation_text(document, reset).unwrap(), "112%");
@@ -167,7 +167,7 @@ fn preview_zoom_keeps_render_resolution_stable_and_resets_for_a_new_asset() {
         })
         .unwrap();
     run_until_idle(&mut app);
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     assert_eq!(
         acacia_ui_mount::presentation_text(document, document.element_handle("preview-scale").unwrap()).unwrap(),
@@ -206,7 +206,7 @@ fn preview_wheel_zoom_is_owned_by_the_hovered_window() {
         run_until_idle(app);
     };
     let scale = |app: &App| {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         acacia_ui_mount::presentation_text(document, document.element_handle("preview-scale").unwrap()).unwrap()
     };
@@ -259,7 +259,7 @@ fn stylesheet_preview_displays_read_only_source_without_a_render_surface() {
             ("Backspace", false),
         ],
     );
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let field = document.element_handle("preview-source").unwrap();
     assert_eq!(acacia_ui_mount::presentation_text(document, field).unwrap(), source);

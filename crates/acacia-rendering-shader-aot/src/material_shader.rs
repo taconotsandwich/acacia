@@ -40,7 +40,7 @@ pub enum MaterialShaderCompileError {
         entry: String,
     },
     NoPasses,
-    MixedUiAnd3DPasses,
+    MixedUIAnd3DPasses,
     DuplicatePass {
         name: String,
     },
@@ -56,7 +56,7 @@ pub enum MaterialShaderCompileError {
         phase: MaterialPassPhase,
         name: String,
     },
-    UiPassDepthWriteUnsupported {
+    UIPassDepthWriteUnsupported {
         name: String,
     },
     TransparentPassNeedsBlend {
@@ -177,7 +177,7 @@ impl fmt::Display for MaterialShaderCompileError {
                  material passes support vertex and fragment stages only"
             ),
             Self::NoPasses => f.write_str("material shader must declare at least one pass"),
-            Self::MixedUiAnd3DPasses => f.write_str("material shader cannot mix ui passes with 3D render passes"),
+            Self::MixedUIAnd3DPasses => f.write_str("material shader cannot mix ui passes with 3D render passes"),
             Self::DuplicatePass { name } => write!(f, "material pass '{name}' is declared more than once"),
             Self::MissingEntryPoint { name } => write!(f, "shader has no entry point named '{name}'"),
             Self::WrongEntryPointStage { name, actual, expected } => {
@@ -186,7 +186,7 @@ impl fmt::Display for MaterialShaderCompileError {
             Self::PassRequiresFragmentEntry { phase, name } => {
                 write!(f, "{phase:?} material pass '{name}' requires a fragment entry point")
             }
-            Self::UiPassDepthWriteUnsupported { name } => {
+            Self::UIPassDepthWriteUnsupported { name } => {
                 write!(f, "ui material pass '{name}' cannot enable depth writes")
             }
             Self::TransparentPassNeedsBlend { name } => {
@@ -384,7 +384,7 @@ fn validate_reserved_bindings(
                 )),
                 _ => None,
             },
-            MaterialShaderDomain::Ui => match (binding.group, binding.binding) {
+            MaterialShaderDomain::UI => match (binding.group, binding.binding) {
                 (0, 0) => Some(("acacia_ui", naga::AddressSpace::Uniform)),
                 (0, 1) => Some(("acacia_ui_coverage_texture", naga::AddressSpace::Handle)),
                 (0, 2) => Some(("acacia_ui_coverage_sampler", naga::AddressSpace::Handle)),

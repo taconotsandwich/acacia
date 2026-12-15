@@ -7,7 +7,7 @@ fn native_control_state_resets_on_document_reload() {
     let mut state = build_canvas_state_from_doc(
         &doc,
         None,
-        UiCanvasBuildConfig {
+        UICanvasBuildConfig {
             mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,

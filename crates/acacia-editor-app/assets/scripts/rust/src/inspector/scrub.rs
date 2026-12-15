@@ -11,9 +11,9 @@ use acacia_editor::{
 };
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::{
-    UiActionModifiers, UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPointerButton, UiPointerButtons,
+    UIActionModifiers, UIActionPayloadData, UIElementId, UIEventId, UIEventPhase, UIPointerButton, UIPointerButtons,
 };
-use acacia_ui_script::UiActionEvent;
+use acacia_ui_script::UIActionEvent;
 
 use super::draft::{Draft, Edit, commit};
 
@@ -21,7 +21,7 @@ const DEADZONE_PX: f32 = 2.0;
 
 #[derive(Clone)]
 struct ActiveScrub {
-    source: UiElementId,
+    source: UIElementId,
     key: String,
     stamp: String,
     channel: Option<usize>,
@@ -91,7 +91,7 @@ impl Scrub {
 
     pub fn handle(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
         let id = event.authored_id();
@@ -99,15 +99,15 @@ impl Scrub {
             && active.source == event.source()
             && matches!(
                 event.what(),
-                (UiEventId::Press, UiEventPhase::Cancel) | (UiEventId::Mount, UiEventPhase::End)
+                (UIEventId::Press, UIEventPhase::Cancel) | (UIEventId::Mount, UIEventPhase::End)
             )
         {
             self.active = None;
             return Some(Ok(()));
         }
         match (event.what(), event.payload()) {
-            ((UiEventId::Press, UiEventPhase::Start), Some(UiActionPayloadData::Pointer(pointer)))
-                if pointer.button == UiPointerButton::Primary =>
+            ((UIEventId::Press, UIEventPhase::Start), Some(UIActionPayloadData::Pointer(pointer)))
+                if pointer.button == UIPointerButton::Primary =>
             {
                 let channel = match id {
                     "field-name" => None,
@@ -158,16 +158,16 @@ impl Scrub {
                 });
                 Some(Ok(()))
             }
-            ((UiEventId::Hover, UiEventPhase::Update), Some(UiActionPayloadData::Pointer(pointer))) => {
+            ((UIEventId::Hover, UIEventPhase::Update), Some(UIActionPayloadData::Pointer(pointer))) => {
                 let active = self.active.as_mut().filter(|active| active.source == event.source())?;
-                if !pointer.buttons.contains(UiPointerButtons::PRIMARY) {
+                if !pointer.buttons.contains(UIPointerButtons::PRIMARY) {
                     return Some(Ok(()));
                 }
                 advance_scrub(active, pointer.window_x, event.modifiers());
                 Some(Ok(()))
             }
-            ((UiEventId::Press, UiEventPhase::End), Some(UiActionPayloadData::Pointer(pointer)))
-                if pointer.button == UiPointerButton::Primary =>
+            ((UIEventId::Press, UIEventPhase::End), Some(UIActionPayloadData::Pointer(pointer)))
+                if pointer.button == UIPointerButton::Primary =>
             {
                 if !self
                     .active
@@ -201,7 +201,7 @@ impl Scrub {
     }
 }
 
-fn advance_scrub(active: &mut ActiveScrub, window_x: f32, modifiers: UiActionModifiers) {
+fn advance_scrub(active: &mut ActiveScrub, window_x: f32, modifiers: UIActionModifiers) {
     if !active.started {
         let delta_origin = window_x - active.origin_x;
         if delta_origin.abs() < DEADZONE_PX {
@@ -215,9 +215,9 @@ fn advance_scrub(active: &mut ActiveScrub, window_x: f32, modifiers: UiActionMod
     if dx == 0.0 {
         return;
     }
-    let mult = if modifiers.contains(UiActionModifiers::SHIFT) {
+    let mult = if modifiers.contains(UIActionModifiers::SHIFT) {
         10.0
-    } else if modifiers.contains(UiActionModifiers::ALT) {
+    } else if modifiers.contains(UIActionModifiers::ALT) {
         0.1
     } else {
         1.0

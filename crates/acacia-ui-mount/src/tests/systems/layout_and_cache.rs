@@ -1,5 +1,5 @@
 use super::*;
-use acacia_ui_api::{UiEventId, UiEventPhase};
+use acacia_ui_api::{UIEventId, UIEventPhase};
 use acacia_ui_style::LengthPercentageAuto;
 
 #[test]
@@ -8,7 +8,7 @@ fn whitespace_keeps_advance_but_emits_no_raster_quad() {
     ui_layout_system(&mut world);
     ui_text_shaping_system(&mut world);
 
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let shaped = store
         .get(entity)
         .unwrap()
@@ -34,13 +34,13 @@ fn text_wraps_in_narrow_flex_container() {
 
     let (mut narrow_world, narrow_entity) = world_with_text_in_container(60.0, long);
     ui_layout_system(&mut narrow_world);
-    let narrow_store = narrow_world.get_resource::<UiDocumentStore>().unwrap();
+    let narrow_store = narrow_world.get_resource::<UIDocumentStore>().unwrap();
     let narrow_state = narrow_store.get(narrow_entity).unwrap();
     let narrow_shaped = narrow_state.shaped_text.get(&text_child_idx()).unwrap();
 
     let (mut wide_world, wide_entity) = world_with_text_in_container(2000.0, long);
     ui_layout_system(&mut wide_world);
-    let wide_store = wide_world.get_resource::<UiDocumentStore>().unwrap();
+    let wide_store = wide_world.get_resource::<UIDocumentStore>().unwrap();
     let wide_state = wide_store.get(wide_entity).unwrap();
     let wide_shaped = wide_state.shaped_text.get(&text_child_idx()).unwrap();
 
@@ -77,7 +77,7 @@ fn text_reshapes_when_container_resizes() {
     ui_layout_system(&mut world);
 
     let wide_width = {
-        let store = world.get_resource::<UiDocumentStore>().unwrap();
+        let store = world.get_resource::<UIDocumentStore>().unwrap();
         let shaped = store
             .get(entity)
             .unwrap()
@@ -90,7 +90,7 @@ fn text_reshapes_when_container_resizes() {
 
     // Shrink the container and mark the tree dirty (parent resize).
     {
-        let store = world.get_resource_mut::<UiDocumentStore>().unwrap();
+        let store = world.get_resource_mut::<UIDocumentStore>().unwrap();
         let state = store.get_mut(entity).unwrap();
         let (taffy_id, taffy_style) = {
             let mut root = state.live_node_mut(0).unwrap();
@@ -106,7 +106,7 @@ fn text_reshapes_when_container_resizes() {
     }
     ui_layout_system(&mut world);
 
-    let store = world.get_resource::<UiDocumentStore>().unwrap();
+    let store = world.get_resource::<UIDocumentStore>().unwrap();
     let shaped = store
         .get(entity)
         .unwrap()
@@ -141,7 +141,7 @@ fn measure_cache_reuses_shape_for_same_width() {
     ui_layout_system(&mut world);
 
     let cache_len_before = {
-        let store = world.get_resource::<UiDocumentStore>().unwrap();
+        let store = world.get_resource::<UIDocumentStore>().unwrap();
         let state = store.get(entity).unwrap();
         // The text child should have a cache entry at its final width bucket.
         let text_live = state.view().live_node(text_child_idx()).unwrap();
@@ -178,7 +178,7 @@ fn measure_cache_reuses_shape_for_same_width() {
 
     // Re-running layout with no dirty nodes leaves the cache untouched.
     ui_layout_system(&mut world);
-    let store = world.get_resource::<UiDocumentStore>().unwrap();
+    let store = world.get_resource::<UIDocumentStore>().unwrap();
     let state = store.get(entity).unwrap();
     assert_eq!(
         state.measure_cache.len(),
@@ -193,7 +193,7 @@ fn dirty_same_size_layout_reuses_existing_final_shape() {
     ui_layout_system(&mut world);
 
     let (shape_ptr_before, key_before) = {
-        let store = world.get_resource::<UiDocumentStore>().unwrap();
+        let store = world.get_resource::<UIDocumentStore>().unwrap();
         let state = store.get(entity).unwrap();
         let shaped = state.shaped_text.get(&text_child_idx()).unwrap();
         (
@@ -207,7 +207,7 @@ fn dirty_same_size_layout_reuses_existing_final_shape() {
     };
 
     {
-        let store = world.get_resource_mut::<UiDocumentStore>().unwrap();
+        let store = world.get_resource_mut::<UIDocumentStore>().unwrap();
         let state = store.get_mut(entity).unwrap();
         state.for_each_live_node_mut(|mut node| {
             node.mark_dirty(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
@@ -216,7 +216,7 @@ fn dirty_same_size_layout_reuses_existing_final_shape() {
 
     ui_layout_system(&mut world);
 
-    let store = world.get_resource::<UiDocumentStore>().unwrap();
+    let store = world.get_resource::<UIDocumentStore>().unwrap();
     let state = store.get(entity).unwrap();
     let shaped = state.shaped_text.get(&text_child_idx()).unwrap();
     let shape_ptr_after = shaped as *const ShapedText as usize;
@@ -239,7 +239,7 @@ fn text_shaping_skips_already_atlas_resolved_shape() {
     ui_text_shaping_system(&mut world);
 
     let first_glyph_x = {
-        let store = world.get_resource::<UiDocumentStore>().unwrap();
+        let store = world.get_resource::<UIDocumentStore>().unwrap();
         let state = store.get(entity).unwrap();
         assert!(
             state.shaped_text_atlas_keys.contains_key(&text_child_idx()),
@@ -259,7 +259,7 @@ fn text_shaping_skips_already_atlas_resolved_shape() {
     };
 
     {
-        let store = world.get_resource_mut::<UiDocumentStore>().unwrap();
+        let store = world.get_resource_mut::<UIDocumentStore>().unwrap();
         let state = store.get_mut(entity).unwrap();
         state
             .live_node_mut(text_child_idx())
@@ -269,7 +269,7 @@ fn text_shaping_skips_already_atlas_resolved_shape() {
 
     ui_text_shaping_system(&mut world);
 
-    let store = world.get_resource::<UiDocumentStore>().unwrap();
+    let store = world.get_resource::<UIDocumentStore>().unwrap();
     let state = store.get(entity).unwrap();
     let second_glyph_x = state
         .shaped_text
@@ -312,12 +312,12 @@ fn font_asset_sync_discovers_catalog_fonts_once() {
 
     let mut world = World::new();
     world.insert_resource(server);
-    world.insert_resource(UiFontAssets::new());
+    world.insert_resource(UIFontAssets::new());
 
     ui_font_asset_sync_system(&mut world);
 
     {
-        let fonts = world.get_resource::<UiFontAssets>().unwrap();
+        let fonts = world.get_resource::<UIFontAssets>().unwrap();
         assert!(
             fonts.catalog_scanned,
             "font catalog should be marked scanned"
@@ -347,7 +347,7 @@ fn font_asset_sync_discovers_catalog_fonts_once() {
 
     ui_font_asset_sync_system(&mut world);
 
-    let fonts = world.get_resource::<UiFontAssets>().unwrap();
+    let fonts = world.get_resource::<UIFontAssets>().unwrap();
     assert!(
         !fonts.handles.contains_key(&second_font),
         "font discovery is cached and should not rescan every frame"
@@ -361,7 +361,7 @@ fn replace_canvas_state_document_skips_identical_runtime_snapshot() {
     ui_layout_system(&mut world);
 
     let (same_document, cache_len_before) = {
-        let store = world.get_resource::<UiDocumentStore>().unwrap();
+        let store = world.get_resource::<UIDocumentStore>().unwrap();
         let state = store.get(entity).unwrap();
         assert!(
             !state.any_dirty(DirtyFlags::LAYOUT_DIRTY),
@@ -375,7 +375,7 @@ fn replace_canvas_state_document_skips_identical_runtime_snapshot() {
     };
 
     {
-        let store = world.get_resource_mut::<UiDocumentStore>().unwrap();
+        let store = world.get_resource_mut::<UIDocumentStore>().unwrap();
         let state = store.get_mut(entity).unwrap();
         let _ = replace_canvas_state_document(state, &same_document);
         assert_eq!(
@@ -395,7 +395,7 @@ fn replace_canvas_state_document_skips_identical_runtime_snapshot() {
     let sheets = crate::mounted::compiled::MountSeed::from_compiled(&same_document).stylesheets;
     let changed_document = crate::test_support::from_dom(changed_dom, sheets);
     {
-        let store = world.get_resource_mut::<UiDocumentStore>().unwrap();
+        let store = world.get_resource_mut::<UIDocumentStore>().unwrap();
         let state = store.get_mut(entity).unwrap();
         let _ = replace_canvas_state_document(state, &changed_document);
         assert!(

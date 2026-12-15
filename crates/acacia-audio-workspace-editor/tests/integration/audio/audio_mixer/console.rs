@@ -12,7 +12,7 @@ use acacia_audio_mixer_editor::mixer::{LiveMixError, MixSource, set_mix_source};
 use acacia_audio_session_editor::catalog::load_mixer;
 use acacia_audio_session_editor::live::LiveObservation;
 use acacia_editor::dock::model::DockNode;
-use acacia_ui_mount::UiDocumentStore;
+use acacia_ui_mount::UIDocumentStore;
 use acacia_ui_mount::systems::{controls, coordinates};
 
 use super::{MIXER_PATH, MIXER_WINDOW, UNDO, drag, mixer_editor};
@@ -138,7 +138,7 @@ pub(super) fn run_frames(editor: &mut Documents) {
 
 fn bus_volume_at(editor: &Documents, fraction: f32) -> f32 {
     let canvas = editor.canvas(FADER).expect("the bus fader is mounted");
-    let store = editor.app.world.resource::<UiDocumentStore>();
+    let store = editor.app.world.resource::<UIDocumentStore>();
     let document = store.get(canvas).unwrap();
     let index = document.resolve(document.element_handle(FADER).unwrap()).unwrap();
     let view = document.view();

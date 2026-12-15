@@ -1,10 +1,10 @@
-use acacia_ui_api::{UiEventId, UiEventPhase, UiStateId};
-use acacia_ui_paint::UiDynamicSourceId;
+use acacia_ui_api::{UIEventId, UIEventPhase, UIStateId};
+use acacia_ui_paint::UIDynamicSourceId;
 
 use acacia_ui_api::audio_cue::AudioCueSource;
 use acacia_ui_style::{Declaration, MaterialSource};
 
-use super::{super::MountedDom, MountedSelection, UiSelectionKey};
+use super::{super::MountedDom, MountedSelection, UISelectionKey};
 use crate::mounted::MountedNode;
 
 impl<'a> MountedDom<'a> {
@@ -145,8 +145,8 @@ impl<'a> MountedDom<'a> {
             return false;
         };
         selection.keys.iter().any(|key| match key {
-            UiSelectionKey::Text(text) => text == value,
-            UiSelectionKey::Integer(number) => value.parse::<i64>().is_ok_and(|parsed| parsed == *number),
+            UISelectionKey::Text(text) => text == value,
+            UISelectionKey::Integer(number) => value.parse::<i64>().is_ok_and(|parsed| parsed == *number),
         })
     }
 
@@ -205,30 +205,30 @@ impl<'a> MountedDom<'a> {
     ///
     /// They are the identifiers the one interned store handed out, which is
     /// what `:state()` matches against: nothing here keeps the names.
-    pub fn custom_states(self, idx: u32) -> &'a [UiStateId] {
+    pub fn custom_states(self, idx: u32) -> &'a [UIStateId] {
         &self.nodes[idx as usize].custom_states
     }
 
     /// Whether one custom presentation state is set on this element.
-    pub fn has_custom_state(self, idx: u32, state: UiStateId) -> bool {
+    pub fn has_custom_state(self, idx: u32, state: UIStateId) -> bool {
         self.nodes[idx as usize].custom_states.binary_search(&state).is_ok()
     }
 
     /// The dynamic image source attached to this element, when a package
     /// attached one.
-    pub fn dynamic_image(self, idx: u32) -> Option<UiDynamicSourceId> {
+    pub fn dynamic_image(self, idx: u32) -> Option<UIDynamicSourceId> {
         match self.image_source(idx) {
-            Some(acacia_ui_paint::UiImageSource::Dynamic(id)) => Some(*id),
+            Some(acacia_ui_paint::UIImageSource::Dynamic(id)) => Some(*id),
             _ => None,
         }
     }
 
     /// The package-owned image replacing this element's authored content.
-    pub fn image_source(self, idx: u32) -> Option<&'a acacia_ui_paint::UiImageSource> {
+    pub fn image_source(self, idx: u32) -> Option<&'a acacia_ui_paint::UIImageSource> {
         self.nodes[idx as usize].image_source.as_ref()
     }
 
-    pub fn image_placement(self, idx: u32) -> Option<acacia_ui_paint::UiImagePlacement> {
+    pub fn image_placement(self, idx: u32) -> Option<acacia_ui_paint::UIImagePlacement> {
         self.nodes[idx as usize].image_placement
     }
 
@@ -251,12 +251,12 @@ impl<'a> MountedDom<'a> {
 
     /// Effective declarative audio cue `(source, volume)` for `(event_id, phase)` on
     /// element `idx`, resolved from CSS `-acacia-audio-cue-*`.
-    pub fn audio_cue(self, idx: u32, event_id: UiEventId, phase: UiEventPhase) -> Option<(AudioCueSource, f32)> {
+    pub fn audio_cue(self, idx: u32, event_id: UIEventId, phase: UIEventPhase) -> Option<(AudioCueSource, f32)> {
         node_audio_cue(&self.nodes[idx as usize], event_id, phase)
     }
 
     /// Whether element `idx` defines any non-none audio cue for `event_id` across any phase.
-    pub fn has_audio_cue_for_event(self, idx: u32, event_id: UiEventId) -> bool {
+    pub fn has_audio_cue_for_event(self, idx: u32, event_id: UIEventId) -> bool {
         self.nodes[idx as usize].computed_style.audio_cues.has_event(event_id)
     }
 }
@@ -293,8 +293,8 @@ pub(crate) fn format_inline_style(decls: &[Declaration]) -> String {
 
 pub(crate) fn node_audio_cue(
     node: &MountedNode,
-    event_id: UiEventId,
-    phase: UiEventPhase,
+    event_id: UIEventId,
+    phase: UIEventPhase,
 ) -> Option<(AudioCueSource, f32)> {
     node.computed_style
         .audio_cues

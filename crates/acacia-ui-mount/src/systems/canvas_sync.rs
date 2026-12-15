@@ -4,28 +4,28 @@ use std::sync::Arc;
 use acacia_core::{AssetState, ClockId};
 use acacia_ecs::{Active, Resource, World};
 use acacia_loader::{AssetEvent, AssetServer};
-use acacia_ui_api::motion::UiMotionPort;
+use acacia_ui_api::motion::UIMotionPort;
 use acacia_ui_api::{
-    UiActionModifiers, UiActionMount, UiActionPayloadData, UiEventId, UiEventPhase, UiListenerHostKind,
-    UiListenerHosts, UiListenerId,
+    UIActionModifiers, UIActionMount, UIActionPayloadData, UIEventId, UIEventPhase, UIListenerHostKind,
+    UIListenerHosts, UIListenerId,
 };
 use acacia_ui_layout::DirtyFlags;
 use acacia_window::WindowId;
 
-use crate::canvas::{UiCanvas, UiCanvasMount};
-use crate::canvas_state::UiDocumentAssets;
-use crate::mounted::{MountedUiInstance, UiDocumentStore};
-use crate::packages::UiPackageRegistry;
+use crate::canvas::{UICanvas, UICanvasMount};
+use crate::canvas_state::UIDocumentAssets;
+use crate::mounted::{MountedUIInstance, UIDocumentStore};
+use crate::packages::UIPackageRegistry;
 
 use super::mount::CanvasMount;
-use super::{UiActionSource, push_ui_event, window_physical_size_scales_into};
+use super::{UIActionSource, push_ui_event, window_physical_size_scales_into};
 
 mod mount_cycles;
 
 type CanvasHosts = HashMap<acacia_core::Entity, (WindowId, Option<acacia_core::Entity>)>;
 
 #[derive(Default)]
-pub struct UiCanvasSyncScratch {
+pub struct UICanvasSyncScratch {
     pub(super) active_entities: HashSet<acacia_core::Entity>,
     pub(super) stale_entities: Vec<acacia_core::Entity>,
     /// Every active canvas's own window and the host it is mounted in, for
@@ -40,14 +40,14 @@ pub struct UiCanvasSyncScratch {
     /// keep a constant physical size.
     physical_scales: HashMap<WindowId, f32>,
     /// The document asset each mounted canvas mounted. A canvas whose
-    /// `UiCanvas::document` names another one is unmounted and mounts that
+    /// `UICanvas::document` names another one is unmounted and mounts that
     /// one as it would a first document.
     mounted_documents: HashMap<acacia_core::Entity, acacia_core::AssetId>,
 }
 
-impl Resource for UiCanvasSyncScratch {}
+impl Resource for UICanvasSyncScratch {}
 
-pub struct UiCanvasBuildConfig {
+pub struct UICanvasBuildConfig {
     pub mode: crate::canvas::RenderMode,
     pub scale_mode: crate::canvas::CanvasScaleMode,
     pub target_window: WindowId,
@@ -65,8 +65,8 @@ pub struct UiCanvasBuildConfig {
     pub clock: acacia_core::ClockId,
 }
 
-impl UiCanvasBuildConfig {
-    pub fn from_canvas(canvas: &UiCanvas) -> Self {
+impl UICanvasBuildConfig {
+    pub fn from_canvas(canvas: &UICanvas) -> Self {
         Self {
             mode: canvas.mode,
             scale_mode: canvas.scale_mode,
@@ -86,7 +86,7 @@ impl UiCanvasBuildConfig {
         }
     }
 
-    pub fn from_state(state: &MountedUiInstance) -> Self {
+    pub fn from_state(state: &MountedUIInstance) -> Self {
         Self {
             mode: state.render_mode,
             scale_mode: state.scale_mode,
@@ -108,7 +108,7 @@ impl UiCanvasBuildConfig {
 }
 
 // ---------------------------------------------------------------------------
-// Canvas sync: bridges UiCanvas entities -> UiDocumentStore
+// Canvas sync: bridges UICanvas entities -> UIDocumentStore
 // ---------------------------------------------------------------------------
 
 /// Says once that a canvas is waiting for a document that will not arrive.
@@ -128,7 +128,7 @@ fn report_unloadable_document(
     reported: &mut HashSet<(acacia_core::Entity, acacia_core::AssetId)>,
     server: Option<&AssetServer>,
     entity: acacia_core::Entity,
-    canvas: &UiCanvas,
+    canvas: &UICanvas,
 ) {
     let refusal = match canvas.document.state() {
         AssetState::Failed => "failed to load",
@@ -166,34 +166,34 @@ pub fn ui_canvas_sync_system(world: &mut World) {
     crate::motion::ensure_property_port(world);
     let mut synced_clocks: Vec<(acacia_core::Entity, ClockId)> = Vec::new();
     let mut cleared_canvases: Vec<acacia_core::Entity> = Vec::new();
-    let mut retired_listeners: Vec<(UiListenerHostKind, UiListenerId)> = Vec::new();
+    let mut retired_listeners: Vec<(UIListenerHostKind, UIListenerId)> = Vec::new();
     // Snapshot the asset ids that reloaded this frame. A mounted canvas whose
     // bound document asset appears here rebuilds its state from the reloaded
     // content so the running world reflects on-disk edits (hot reload).
     // Collected up front as an owned set so it does not alias the store borrow.
     let reloaded_assets = reloaded_asset_ids(world);
 
-    if !world.resources().contains::<UiCanvasSyncScratch>() {
-        world.insert_resource(UiCanvasSyncScratch::default());
+    if !world.resources().contains::<UICanvasSyncScratch>() {
+        world.insert_resource(UICanvasSyncScratch::default());
     }
 
     {
         let resources = world.resources();
-        let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
+        let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
             return;
         };
         let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
-        let mut stream = stream_queue.as_deref_mut().map(crate::action_events::UiActionSink::new);
-        let assets = resources.borrow::<UiDocumentAssets>();
+        let mut stream = stream_queue.as_deref_mut().map(crate::action_events::UIActionSink::new);
+        let assets = resources.borrow::<UIDocumentAssets>();
         let server = resources.borrow::<AssetServer>();
-        let packages = resources.borrow::<UiPackageRegistry>();
-        let mut scratch = resources.borrow_mut::<UiCanvasSyncScratch>().expect("inserted above");
+        let packages = resources.borrow::<UIPackageRegistry>();
+        let mut scratch = resources.borrow_mut::<UICanvasSyncScratch>().expect("inserted above");
         let scratch = &mut *scratch;
         scratch.active_entities.clear();
         scratch.stale_entities.clear();
         scratch.hosts.clear();
         window_physical_size_scales_into(world, &mut scratch.physical_scales);
-        world.query_each::<(acacia_core::Entity, &UiCanvas, Option<&UiCanvasMount>), Active, ()>(
+        world.query_each::<(acacia_core::Entity, &UICanvas, Option<&UICanvasMount>), Active, ()>(
             |(entity, canvas, mount)| {
                 scratch
                     .hosts
@@ -202,7 +202,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
         );
         let refused = mount_cycles::refuse(&mut scratch.hosts, &mut scratch.reported_cycles);
 
-        world.query_each::<(acacia_core::Entity, &UiCanvas, Option<&UiCanvasMount>), Active, ()>(
+        world.query_each::<(acacia_core::Entity, &UICanvas, Option<&UICanvasMount>), Active, ()>(
             |(entity, canvas, mount)| {
                 let target_window = drawn_window(&scratch.hosts, entity).unwrap_or(canvas.target_window);
                 let mount = mount.copied().filter(|_| !refused.contains(&entity));
@@ -228,7 +228,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                     {
                         retired_listeners.extend(state.code_listeners.drain_handles());
                         cleared_canvases.push(entity);
-                        publish_mount(stream.as_mut(), entity, &state, UiEventPhase::End);
+                        publish_mount(stream.as_mut(), entity, &state, UIEventPhase::End);
                     }
                 }
 
@@ -314,7 +314,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                 }
 
                 // If the handle hasn't been loaded yet, try to populate it from the
-                // pre-loaded UiDocumentAssets cache.
+                // pre-loaded UIDocumentAssets cache.
                 let cached_document = if canvas.document.get().is_none() {
                     assets
                         .as_deref()
@@ -350,14 +350,14 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                     let mut state = build_canvas_state_from_doc(
                         doc,
                         document_key.as_deref(),
-                        UiCanvasBuildConfig {
+                        UICanvasBuildConfig {
                             target_window,
-                            ..UiCanvasBuildConfig::from_canvas(canvas)
+                            ..UICanvasBuildConfig::from_canvas(canvas)
                         },
                     );
                     state.physical_size_scale = physical_size_scale;
                     state.mount = mount.map(CanvasMount::new);
-                    publish_mount(stream.as_mut(), entity, &state, UiEventPhase::Start);
+                    publish_mount(stream.as_mut(), entity, &state, UIEventPhase::Start);
                     scratch.mounted_documents.insert(entity, canvas.document.id());
                     store.insert(entity, state);
                 }
@@ -380,7 +380,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
             if let Some(mut state) = store.remove(entity) {
                 retired_listeners.extend(state.code_listeners.drain_handles());
                 cleared_canvases.push(entity);
-                publish_mount(stream.as_mut(), entity, &state, UiEventPhase::End);
+                publish_mount(stream.as_mut(), entity, &state, UIEventPhase::End);
             }
         }
         scratch.mounted_documents.retain(|entity, _| store.contains(*entity));
@@ -388,10 +388,10 @@ pub fn ui_canvas_sync_system(world: &mut World) {
     notify_retired_listeners(world, &retired_listeners);
     if !cleared_canvases.is_empty() || !synced_clocks.is_empty() {
         let host = world
-            .get_resource::<UiMotionPort>()
+            .get_resource::<UIMotionPort>()
             .as_deref()
             .copied()
-            .map(UiMotionPort::host);
+            .map(UIMotionPort::host);
         if let Some(host) = host {
             for canvas in cleared_canvases {
                 host.clear_canvas(world, canvas);
@@ -429,15 +429,15 @@ pub(super) fn reloaded_asset_ids(world: &World) -> HashSet<acacia_core::AssetId>
 /// A runtime assembled without the package registry has no engine packages, so
 /// a document that needs one is refused there too.
 fn document_package_refusal(
-    packages: Option<&UiPackageRegistry>,
-    doc: &acacia_ui_core::CompiledUiDocument,
-) -> Option<crate::packages::UiPackageRefusal> {
+    packages: Option<&UIPackageRegistry>,
+    doc: &acacia_ui_core::CompiledUIDocument,
+) -> Option<crate::packages::UIPackageRefusal> {
     if doc.packages().is_empty() {
         return None;
     }
     match packages {
         Some(packages) => packages.refusal(doc),
-        None => UiPackageRegistry::new().refusal(doc),
+        None => UIPackageRegistry::new().refusal(doc),
     }
 }
 
@@ -449,10 +449,10 @@ fn document_package_refusal(
 /// instance is dropped after this is published, which is what retires the
 /// identities it handed out: nothing else holds them.
 fn publish_mount(
-    stream: Option<&mut crate::action_events::UiActionSink<'_>>,
+    stream: Option<&mut crate::action_events::UIActionSink<'_>>,
     entity: acacia_core::Entity,
-    state: &MountedUiInstance,
-    phase: UiEventPhase,
+    state: &MountedUIInstance,
+    phase: UIEventPhase,
 ) {
     push_ui_event(
         state,
@@ -460,25 +460,25 @@ fn publish_mount(
         entity,
         mount_action_source(state),
         state.target_window,
-        UiEventId::Mount.at(phase),
-        UiActionModifiers::EMPTY,
-        UiActionPayloadData::Mount(UiActionMount {
+        UIEventId::Mount.at(phase),
+        UIActionModifiers::EMPTY,
+        UIActionPayloadData::Mount(UIActionMount {
             mounted_generation: state.generation(),
         }),
     );
 }
 
-fn mount_action_source(state: &MountedUiInstance) -> UiActionSource {
+fn mount_action_source(state: &MountedUIInstance) -> UIActionSource {
     let root = state.root();
     let target = if super::scroll::is_html_root(state) {
         super::scroll::html_body_child(state, root).unwrap_or(root)
     } else {
         root
     };
-    UiActionSource::new(state, target)
+    UIActionSource::new(state, target)
 }
 
-pub fn mark_canvas_layout_dirty(state: &mut MountedUiInstance) {
+pub fn mark_canvas_layout_dirty(state: &mut MountedUIInstance) {
     state.mark_all_dirty(DirtyFlags::LAYOUT_DIRTY);
 }
 
@@ -488,20 +488,20 @@ pub fn mark_canvas_layout_dirty(state: &mut MountedUiInstance) {
 /// thing, so it is shared rather than copied; everything this canvas makes of
 /// it belongs to the instance this returns.
 pub fn build_canvas_state_from_doc(
-    doc: &acacia_ui_core::CompiledUiDocument,
+    doc: &acacia_ui_core::CompiledUIDocument,
     document_key: Option<&str>,
-    config: UiCanvasBuildConfig,
-) -> MountedUiInstance {
+    config: UICanvasBuildConfig,
+) -> MountedUIInstance {
     build_canvas_state_from_shared(Arc::new(doc.clone()), document_key, config)
 }
 
 /// Mount a document this world already holds, without copying it.
 pub fn build_canvas_state_from_shared(
-    document: Arc<acacia_ui_core::CompiledUiDocument>,
+    document: Arc<acacia_ui_core::CompiledUIDocument>,
     document_key: Option<&str>,
-    config: UiCanvasBuildConfig,
-) -> MountedUiInstance {
-    let UiCanvasBuildConfig {
+    config: UICanvasBuildConfig,
+) -> MountedUIInstance {
+    let UICanvasBuildConfig {
         mode,
         scale_mode,
         target_window,
@@ -526,7 +526,7 @@ pub fn build_canvas_state_from_shared(
     let pending_css_keys = external_css_keys.clone();
     let external_stylesheets = vec![None; external_css_keys.len()];
 
-    let mut state = MountedUiInstance::new(document, document_key);
+    let mut state = MountedUIInstance::new(document, document_key);
     let mut cursor = 0u32;
     while let Some(idx) = state.next_live_index(cursor) {
         cursor = idx + 1;
@@ -583,22 +583,22 @@ pub fn build_canvas_state_from_shared(
 }
 
 /// Notify registered listener hosts that `listeners` were retired so they drop
-/// their callback entries. Call outside any `UiDocumentStore` borrow.
-pub fn notify_retired_listeners(world: &mut World, listeners: &[(UiListenerHostKind, UiListenerId)]) {
+/// their callback entries. Call outside any `UIDocumentStore` borrow.
+pub fn notify_retired_listeners(world: &mut World, listeners: &[(UIListenerHostKind, UIListenerId)]) {
     if listeners.is_empty() {
         return;
     }
-    let hosts = world.get_resource::<UiListenerHosts>().map(|hosts| {
+    let hosts = world.get_resource::<UIListenerHosts>().map(|hosts| {
         (
-            hosts.get(UiListenerHostKind::Rust),
-            hosts.get(UiListenerHostKind::Managed),
+            hosts.get(UIListenerHostKind::Rust),
+            hosts.get(UIListenerHostKind::Managed),
         )
     });
     if let Some((rust_host, managed_host)) = hosts {
         for &(kind, listener) in listeners {
             let host = match kind {
-                UiListenerHostKind::Rust => rust_host.as_ref(),
-                UiListenerHostKind::Managed => managed_host.as_ref(),
+                UIListenerHostKind::Rust => rust_host.as_ref(),
+                UIListenerHostKind::Managed => managed_host.as_ref(),
             };
             if let Some(host) = host {
                 host.remove(world, listener);
@@ -609,13 +609,13 @@ pub fn notify_retired_listeners(world: &mut World, listeners: &[(UiListenerHostK
 
 /// Replace `state`'s document in place when `doc` differs, retiring any
 /// listeners installed on the old document and returning them so the caller
-/// passes them to [`notify_retired_listeners`] once its `UiDocumentStore`
+/// passes them to [`notify_retired_listeners`] once its `UIDocumentStore`
 /// borrow ends.
 #[must_use]
 pub fn replace_canvas_state_document(
-    state: &mut MountedUiInstance,
-    doc: &acacia_ui_core::CompiledUiDocument,
-) -> Vec<(UiListenerHostKind, UiListenerId)> {
+    state: &mut MountedUIInstance,
+    doc: &acacia_ui_core::CompiledUIDocument,
+) -> Vec<(UIListenerHostKind, UIListenerId)> {
     let document_key = state.document_key.clone();
     let mut retired = Vec::new();
     replace_canvas_state_document_with_key(state, doc, document_key.as_deref(), &mut retired);
@@ -623,16 +623,16 @@ pub fn replace_canvas_state_document(
 }
 
 pub(super) fn replace_canvas_state_document_with_key(
-    state: &mut MountedUiInstance,
-    doc: &acacia_ui_core::CompiledUiDocument,
+    state: &mut MountedUIInstance,
+    doc: &acacia_ui_core::CompiledUIDocument,
     document_key: Option<&str>,
-    retired_listeners: &mut Vec<(UiListenerHostKind, UiListenerId)>,
+    retired_listeners: &mut Vec<(UIListenerHostKind, UIListenerId)>,
 ) -> bool {
     let (external_css_keys, _) = resolve_document_css_keys(doc, document_key);
     if canvas_state_document_matches(state, doc, &external_css_keys) {
         return false;
     }
-    let mut replacement = build_canvas_state_from_doc(doc, document_key, UiCanvasBuildConfig::from_state(state));
+    let mut replacement = build_canvas_state_from_doc(doc, document_key, UICanvasBuildConfig::from_state(state));
     // The canvas keeps its slot range across the remount, so a handle the
     // previous mount handed out is refused as stale rather than resolving onto
     // whatever node now sits at that index.
@@ -646,8 +646,8 @@ pub(super) fn replace_canvas_state_document_with_key(
 }
 
 fn canvas_state_document_matches(
-    state: &MountedUiInstance,
-    doc: &acacia_ui_core::CompiledUiDocument,
+    state: &MountedUIInstance,
+    doc: &acacia_ui_core::CompiledUIDocument,
     external_css_keys: &[String],
 ) -> bool {
     state.document.as_ref() == doc && state.external_css_keys == external_css_keys
@@ -657,7 +657,7 @@ fn canvas_state_document_matches(
 /// link in tree order the slot of its key among them, or `None` for a link
 /// whose href resolves to no key.
 fn resolve_document_css_keys(
-    doc: &acacia_ui_core::CompiledUiDocument,
+    doc: &acacia_ui_core::CompiledUIDocument,
     document_key: Option<&str>,
 ) -> (Vec<String>, Vec<Option<usize>>) {
     let links = doc.stylesheet_links();

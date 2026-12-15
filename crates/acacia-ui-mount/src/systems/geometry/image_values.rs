@@ -1,7 +1,7 @@
-use acacia_ui_api::UiImageSampler;
+use acacia_ui_api::UIImageSampler;
 use acacia_ui_paint::{
-    UiBackgroundImageLayout, UiBackgroundPositionAxis, UiBackgroundSize, UiBackgroundSizeValue, UiImageLength,
-    UiObjectImageLayout, UiTextInstance,
+    UIBackgroundImageLayout, UIBackgroundPositionAxis, UIBackgroundSize, UIBackgroundSizeValue, UIImageLength,
+    UIObjectImageLayout, UITextInstance,
 };
 use acacia_ui_style::{
     BackgroundImage, BackgroundPositionAxis, BackgroundSize, BackgroundSizeValue, ComputedStyle, LengthPercentage,
@@ -9,26 +9,26 @@ use acacia_ui_style::{
 
 use super::boxes::{containing_block_width, content_paint_box, paint_box};
 
-fn ui_image_length(value: LengthPercentage) -> UiImageLength {
+fn ui_image_length(value: LengthPercentage) -> UIImageLength {
     match value {
-        LengthPercentage::Px(value) => UiImageLength::Px(value),
-        LengthPercentage::Percent(value) => UiImageLength::Percent(value),
-        LengthPercentage::Calc(id) => UiImageLength::Px(id.evaluate(0.0)),
+        LengthPercentage::Px(value) => UIImageLength::Px(value),
+        LengthPercentage::Percent(value) => UIImageLength::Percent(value),
+        LengthPercentage::Calc(id) => UIImageLength::Px(id.evaluate(0.0)),
     }
 }
 
-fn ui_background_size_value(value: BackgroundSizeValue) -> UiBackgroundSizeValue {
+fn ui_background_size_value(value: BackgroundSizeValue) -> UIBackgroundSizeValue {
     match value {
-        BackgroundSizeValue::Auto => UiBackgroundSizeValue::Auto,
-        BackgroundSizeValue::Length(value) => UiBackgroundSizeValue::Length(ui_image_length(value)),
+        BackgroundSizeValue::Auto => UIBackgroundSizeValue::Auto,
+        BackgroundSizeValue::Length(value) => UIBackgroundSizeValue::Length(ui_image_length(value)),
     }
 }
 
-fn ui_background_position_axis(value: BackgroundPositionAxis) -> UiBackgroundPositionAxis {
+fn ui_background_position_axis(value: BackgroundPositionAxis) -> UIBackgroundPositionAxis {
     match value {
-        BackgroundPositionAxis::Offset(value) => UiBackgroundPositionAxis::Offset(ui_image_length(value)),
-        BackgroundPositionAxis::Start(value) => UiBackgroundPositionAxis::Start(ui_image_length(value)),
-        BackgroundPositionAxis::End(value) => UiBackgroundPositionAxis::End(ui_image_length(value)),
+        BackgroundPositionAxis::Offset(value) => UIBackgroundPositionAxis::Offset(ui_image_length(value)),
+        BackgroundPositionAxis::Start(value) => UIBackgroundPositionAxis::Start(ui_image_length(value)),
+        BackgroundPositionAxis::End(value) => UIBackgroundPositionAxis::End(ui_image_length(value)),
     }
 }
 
@@ -36,16 +36,16 @@ fn image_layout(
     size: BackgroundSize,
     position: acacia_ui_style::BackgroundPosition,
     repeat: acacia_ui_style::BackgroundRepeat,
-) -> UiBackgroundImageLayout {
+) -> UIBackgroundImageLayout {
     let size = match size {
-        BackgroundSize::Explicit { width, height } => UiBackgroundSize::Explicit {
+        BackgroundSize::Explicit { width, height } => UIBackgroundSize::Explicit {
             width: ui_background_size_value(width),
             height: ui_background_size_value(height),
         },
-        BackgroundSize::Cover => UiBackgroundSize::Cover,
-        BackgroundSize::Contain => UiBackgroundSize::Contain,
+        BackgroundSize::Cover => UIBackgroundSize::Cover,
+        BackgroundSize::Contain => UIBackgroundSize::Contain,
     };
-    UiBackgroundImageLayout {
+    UIBackgroundImageLayout {
         size,
         position: [
             ui_background_position_axis(position.x),
@@ -65,7 +65,7 @@ fn layer_value<T: Copy>(values: &[T], layer: usize, default: T) -> T {
 
 /// CSS `background-size`, `background-position`, and `background-repeat`
 /// translated into paint's tiled background descriptor for layer `layer`.
-pub fn ui_background_image_layout_at(style: &ComputedStyle, layer: usize) -> UiBackgroundImageLayout {
+pub fn ui_background_image_layout_at(style: &ComputedStyle, layer: usize) -> UIBackgroundImageLayout {
     image_layout(
         layer_value(&style.background_size, layer, BackgroundSize::default()),
         layer_value(
@@ -83,18 +83,18 @@ pub fn ui_background_image_layout_at(style: &ComputedStyle, layer: usize) -> UiB
 
 /// CSS `background-size`, `background-position`, and `background-repeat`
 /// for the top-most layer translated into paint's tiled background descriptor.
-pub fn ui_background_image_layout(style: &ComputedStyle) -> UiBackgroundImageLayout {
+pub fn ui_background_image_layout(style: &ComputedStyle) -> UIBackgroundImageLayout {
     ui_background_image_layout_at(style, 0)
 }
 
 /// CSS `mask-size`, `mask-position`, and `mask-repeat` translated into paint's
 /// tiled image descriptor.
-pub fn ui_mask_image_layout(style: &ComputedStyle) -> UiBackgroundImageLayout {
+pub fn ui_mask_image_layout(style: &ComputedStyle) -> UIBackgroundImageLayout {
     image_layout(style.mask_size, style.mask_position, style.mask_repeat)
 }
 
-pub fn ui_object_image_layout(style: &ComputedStyle) -> UiObjectImageLayout {
-    UiObjectImageLayout {
+pub fn ui_object_image_layout(style: &ComputedStyle) -> UIObjectImageLayout {
+    UIObjectImageLayout {
         fit: style.object_fit,
         position: [
             ui_background_position_axis(style.object_position.x),
@@ -104,12 +104,12 @@ pub fn ui_object_image_layout(style: &ComputedStyle) -> UiObjectImageLayout {
 }
 
 /// The sampler policy an element's images are filtered with.
-pub fn ui_image_sampler(value: UiImageSampler) -> UiImageSampler {
+pub fn ui_image_sampler(value: UIImageSampler) -> UIImageSampler {
     value
 }
 
-pub fn image_quad(layout: &acacia_core::Rect, opacity: f32) -> UiTextInstance {
-    UiTextInstance {
+pub fn image_quad(layout: &acacia_core::Rect, opacity: f32) -> UITextInstance {
+    UITextInstance {
         position: [layout.x, layout.y],
         size: [layout.width, layout.height],
         uv_min: [0.0, 0.0],
@@ -118,21 +118,21 @@ pub fn image_quad(layout: &acacia_core::Rect, opacity: f32) -> UiTextInstance {
     }
 }
 
-impl crate::MountedUiInstance {
+impl crate::MountedUIInstance {
     /// Capture an image position using paint's fitted image size. `background`
     /// selects the CSS background; otherwise this reads replaced content.
     /// Metrics describe the last resolved frame; absent images use paint's
     /// unknown-size fallback. Runtime placement overrides remain authoritative.
     pub fn image_position(
         &self,
-        element: acacia_ui_api::UiElementId,
+        element: acacia_ui_api::UIElementId,
         background: bool,
-        metrics: Option<&acacia_ui_paint::UiImageMetrics>,
-    ) -> Result<[f32; 2], crate::UiHandleRefusal> {
+        metrics: Option<&acacia_ui_paint::UIImageMetrics>,
+    ) -> Result<[f32; 2], crate::UIHandleRefusal> {
         let index = self.resolve(element)?;
         let [width, height] = self
             .layout_size(index)
-            .ok_or(crate::UiHandleRefusal::UnsupportedValue)?;
+            .ok_or(crate::UIHandleRefusal::UnsupportedValue)?;
         let style = self.style(index);
         let view = self.view();
         let cb_width = containing_block_width(view, &self.layout_tree, index, width);

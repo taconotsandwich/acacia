@@ -54,13 +54,13 @@ pub mod split;
 use acacia_core::Color;
 use acacia_core::Rect;
 use acacia_ui_layout::DirtyFlags;
-use acacia_ui_paint::UiRectInstance;
+use acacia_ui_paint::UIRectInstance;
 use acacia_ui_style::{Appearance, ComputedStyle, PseudoElement, TextAlign};
 use acacia_ui_text::{ShapedLine, ShapedText, TextAffinity, TextHit};
 use acacia_ui_text::{TextFieldPolicy, TextFieldState, TextInputFilter, TextSelection};
 
 use crate::geometry_cache::NodeGeometry;
-use crate::mounted::{MountedDom, MountedUiInstance};
+use crate::mounted::{MountedDom, MountedUIInstance};
 
 /// Accent fill for a checked toggle and the played portion of a slider track.
 /// Matches the authoring button accent (`#2f6fed`).
@@ -221,7 +221,7 @@ pub fn control_kind(view: MountedDom<'_>, idx: u32) -> Option<ControlKind> {
 /// A control the document gives no text slot is read-only for the same reason:
 /// there is nowhere to put a new value. Saying so here is what keeps a cut from
 /// handing text over that the field then fails to remove.
-pub fn text_field_policy(state: &MountedUiInstance, idx: u32) -> TextFieldPolicy {
+pub fn text_field_policy(state: &MountedUIInstance, idx: u32) -> TextFieldPolicy {
     let view = state.view();
     TextFieldPolicy {
         read_only: state.text_slot_of(idx).is_none()
@@ -313,7 +313,7 @@ pub fn is_within_disabled_control(view: MountedDom<'_>, start: u32) -> bool {
 
 /// Absolute layout rect of a node in canvas space, including every ancestor's
 /// child scroll offset through the shared paint/hit-test coordinate path.
-pub fn absolute_layout_rect(state: &MountedUiInstance, idx: u32) -> Option<Rect> {
+pub fn absolute_layout_rect(state: &MountedUIInstance, idx: u32) -> Option<Rect> {
     state.layout_rect(idx)
 }
 
@@ -331,7 +331,7 @@ pub fn absolute_layout_rect(state: &MountedUiInstance, idx: u32) -> Option<Rect>
 /// `.toggle:checked` rule applies immediately, and it fans out to descendants so
 /// a `:checked` rule targeting inner parts restyles too. The write is
 /// runtime-only: the authored markup is never rewritten.
-pub fn toggle_checked(state: &mut MountedUiInstance, control: u32) -> bool {
+pub fn toggle_checked(state: &mut MountedUIInstance, control: u32) -> bool {
     let checked = !state.is_checked(control);
     set_checked(state, control, checked);
     checked
@@ -344,7 +344,7 @@ pub fn toggle_checked(state: &mut MountedUiInstance, control: u32) -> bool {
 /// every other member of the group it belongs to. Doing it here rather than in
 /// the press path is what keeps a group with one answer whichever surface wrote
 /// it -- a click, a script, or a bound property.
-pub fn set_checked(state: &mut MountedUiInstance, control: u32, checked: bool) -> bool {
+pub fn set_checked(state: &mut MountedUIInstance, control: u32, checked: bool) -> bool {
     let mut changed = state.is_checked(control) != checked;
     if changed {
         write_checked(state, control, checked);
@@ -362,7 +362,7 @@ pub fn set_checked(state: &mut MountedUiInstance, control: u32, checked: bool) -
 
 /// Write one control's checked state and mark what it costs. `:checked`
 /// decides which rules match it, so the change restyles as well as repaints.
-fn write_checked(state: &mut MountedUiInstance, control: u32, checked: bool) {
+fn write_checked(state: &mut MountedUIInstance, control: u32, checked: bool) {
     if let Some(mut live) = state.live_node_mut(control) {
         live.set_value("checked", if checked { "true" } else { "false" });
         live.mark_dirty(DirtyFlags::STYLE_DIRTY | DirtyFlags::PAINT_DIRTY);
@@ -372,7 +372,7 @@ fn write_checked(state: &mut MountedUiInstance, control: u32, checked: bool) {
 /// Select `radio` in the group the author wrote it into, reporting the element
 /// the change is addressed to and the value the group now holds. `None` when
 /// the press changes nothing.
-pub fn select_radio(state: &mut MountedUiInstance, radio: u32) -> Option<(u32, String)> {
+pub fn select_radio(state: &mut MountedUIInstance, radio: u32) -> Option<(u32, String)> {
     radio::select(state, radio)
 }
 
@@ -384,8 +384,8 @@ pub fn select_radio(state: &mut MountedUiInstance, radio: u32) -> Option<(u32, S
 // Rendering
 // ---------------------------------------------------------------------------
 
-fn fill_rect(x: f32, y: f32, width: f32, height: f32, color: [f32; 4]) -> UiRectInstance {
-    UiRectInstance::solid([x, y], [width, height], color)
+fn fill_rect(x: f32, y: f32, width: f32, height: f32, color: [f32; 4]) -> UIRectInstance {
+    UIRectInstance::solid([x, y], [width, height], color)
 }
 
 pub(crate) fn shaped_line_width(line: &ShapedLine) -> f32 {
@@ -509,7 +509,7 @@ pub fn append_control_parts(
             let baseline_shaped = shaped.or(text_input.display_shaped);
             let line_height = style.line_height.resolve(style.font_size);
             let line = text_input_line(layout, style.text_align, line_height, shaped);
-            let mut push_text_rect = |rect: UiRectInstance, top: f32, clip: Option<&Rect>| {
+            let mut push_text_rect = |rect: UIRectInstance, top: f32, clip: Option<&Rect>| {
                 let Some(rect) = clip_rect(rect, clip) else {
                     return;
                 };
@@ -600,7 +600,7 @@ pub fn append_control_parts(
 }
 
 /// The part of `rect` inside `clip`, or `None` when none of it is.
-fn clip_rect(mut rect: UiRectInstance, clip: Option<&Rect>) -> Option<UiRectInstance> {
+fn clip_rect(mut rect: UIRectInstance, clip: Option<&Rect>) -> Option<UIRectInstance> {
     let Some(clip) = clip else {
         return Some(rect);
     };

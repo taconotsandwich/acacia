@@ -194,12 +194,12 @@ fn public_ui_material_module_composes_into_project_shader() {
         r#"#import "{UI_MATERIAL_SHADER_IMPORT}"
 
 @vertex
-fn vs_main(@builtin(vertex_index) vertex_index: u32) -> AcaciaUiVertexOutput {{
+fn vs_main(@builtin(vertex_index) vertex_index: u32) -> AcaciaUIVertexOutput {{
     return acacia_ui_vertex(vertex_index);
 }}
 
 @fragment
-fn fs_main(input: AcaciaUiVertexOutput) -> @location(0) vec4<f32> {{
+fn fs_main(input: AcaciaUIVertexOutput) -> @location(0) vec4<f32> {{
     let cov = acacia_ui_coverage(input);
     let base = vec4<f32>(input.uv.x, input.uv.y, 0.5, max(cov.a, 0.5));
     return acacia_ui_masked_output(input, base);
@@ -217,7 +217,7 @@ fn fs_main(input: AcaciaUiVertexOutput) -> @location(0) vec4<f32> {{
     .expect("public UI material ABI module should compose");
 
     assert!(!composed.wgsl.contains("#import"));
-    assert!(composed.wgsl.contains("struct AcaciaUiUniforms"));
+    assert!(composed.wgsl.contains("struct AcaciaUIUniforms"));
     assert!(composed.wgsl.contains("fn acacia_ui_vertex"));
     assert!(composed.wgsl.contains("fn acacia_ui_masked_output"));
 }

@@ -43,7 +43,7 @@ fn generated_content_paints_its_background_on_each_fragment_of_its_box() {
     assert!(fragments.len() > 1, "the box breaks over lines: {fragments:?}");
 
     ui_paint_system(&mut world);
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
     let green_rects: Vec<_> = draw_list
         .rect_instances
         .iter()
@@ -74,7 +74,7 @@ fn a_sliced_generated_box_has_its_start_edge_first_and_end_edge_last() {
     assert!(fragments > 2, "the box breaks over at least three lines: {fragments}");
 
     ui_paint_system(&mut world);
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
     let mut rings: Vec<_> = draw_list
         .rect_instances
         .iter()

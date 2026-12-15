@@ -12,10 +12,10 @@ use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_inspection::{InspectionReply, InspectionRequest, InspectionUnavailable, PlaySessionId};
 use acacia_node::NodeFile;
-use acacia_ui_editor::live_debugger::model::UiLiveDebuggerModel;
+use acacia_ui_editor::live_debugger::model::UILiveDebuggerModel;
 use acacia_ui_editor::routes::api::UI_LIVE_DEBUGGER_INSPECT;
-use acacia_ui_editor::session::{UiInspecting, UiInspectionSession};
-use acacia_ui_mount::inspection::{UiCanvasInspection, UiInspectionQuery};
+use acacia_ui_editor::session::{UIInspecting, UIInspectionSession};
+use acacia_ui_mount::inspection::{UICanvasInspection, UIInspectionQuery};
 use serde_json::Value;
 
 const HUD_HTML: &str = r#"<!doctype html>
@@ -74,10 +74,10 @@ fn setup_ui_project(project_dir: &std::path::Path) -> EditorSession {
         session.create_node_with_options(Some("HudCanvas"), NewNodeParent::TopLevel, None, NodeDimension::D2);
     assert!(created.is_success());
     let canvas_id = node_id.unwrap();
-    assert!(session.attach_component_to_node(&canvas_id, "UiCanvas").is_success());
+    assert!(session.attach_component_to_node(&canvas_id, "UICanvas").is_success());
     assert!(
         session
-            .set_node_component_field(&canvas_id, "UiCanvas", "Document", &hud_asset_id)
+            .set_node_component_field(&canvas_id, "UICanvas", "Document", &hud_asset_id)
             .is_success()
     );
     session
@@ -190,12 +190,12 @@ impl PlayModeBackend for SendRuntimePlayBackend {
 fn capture_over_backend<B: PlayModeBackend + Send + 'static>(
     project_dir: &std::path::Path,
     backend: B,
-) -> UiCanvasInspection {
+) -> UICanvasInspection {
     let host = EditorHost::new();
     let mut session = setup_ui_project(project_dir);
     session.install_play_backend(backend).unwrap();
 
-    let mut ui_session = UiInspectionSession::new();
+    let mut ui_session = UIInspectionSession::new();
     assert!(matches!(
         ui_session.refresh(&mut session),
         Err(InspectionUnavailable::NoSession)
@@ -231,7 +231,7 @@ fn capture_over_backend<B: PlayModeBackend + Send + 'static>(
     assert_eq!(route_json["status"], "ok");
     assert_eq!(route_json["canvases"].as_array().unwrap().len(), 1);
 
-    let mut model = UiLiveDebuggerModel::default();
+    let mut model = UILiveDebuggerModel::default();
     {
         let session_cell = RefCell::new(&mut session);
         model
@@ -254,7 +254,7 @@ fn capture_over_backend<B: PlayModeBackend + Send + 'static>(
     assert!(model.tree_rows().iter().any(|r| r.label.contains("#badge [badge-btn]")));
 
     let direct = session
-        .inspect_ui_play(&UiInspectionQuery::default())
+        .inspect_ui_play(&UIInspectionQuery::default())
         .expect("direct inspect_ui_play succeeds");
     assert_eq!(direct.canvases.len(), 1);
 
@@ -266,7 +266,7 @@ fn capture_over_backend<B: PlayModeBackend + Send + 'static>(
     canvas
 }
 
-fn normalized_summary(canvas: &UiCanvasInspection) -> Value {
+fn normalized_summary(canvas: &UICanvasInspection) -> Value {
     let elements: Vec<Value> = canvas
         .elements
         .iter()

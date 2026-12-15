@@ -1,17 +1,17 @@
 use super::*;
 use acacia_input::injection::PendingInput;
-use acacia_test::{TestWindow, UiTestItem, WindowTestAction};
+use acacia_test::{TestWindow, UITestItem, WindowTestAction};
 use acacia_window::{WindowId, Windows};
 use {
-    acacia_ui_api::UiCollectionId,
-    acacia_ui_mount::{UiCollectionRecord, UiSelectionKey},
+    acacia_ui_api::UICollectionId,
+    acacia_ui_mount::{UICollectionRecord, UISelectionKey},
 };
 
 fn perform(
     world: &mut World,
     aliases: &BTreeMap<String, NodeRef>,
-    target: &UiTestTarget,
-    action: UiTestAction,
+    target: &UITestTarget,
+    action: UITestAction,
     pending: &mut PendingInput,
 ) {
     for command in resolve(world, aliases, target, action).unwrap() {
@@ -53,10 +53,10 @@ fn two_windows() -> (World, BTreeMap<String, NodeRef>) {
     let (mut world, aliases) = fixture(1.0);
     let (mut other, other_aliases) = fixture(2.0);
     let other_canvas = other.lookup_by_id(other_aliases["Hud"].value()).unwrap();
-    let mut document = other.resource_mut::<UiDocumentStore>().remove(other_canvas).unwrap();
+    let mut document = other.resource_mut::<UIDocumentStore>().remove(other_canvas).unwrap();
     document.target_window = WindowId(7);
     let canvas = world.spawn();
-    world.resource_mut::<UiDocumentStore>().insert(canvas, document);
+    world.resource_mut::<UIDocumentStore>().insert(canvas, document);
     let mut windows = Windows::from_primary(world.resource::<WindowState>().clone());
     windows.insert(WindowState {
         id: WindowId(7),
@@ -76,7 +76,7 @@ fn two_windows() -> (World, BTreeMap<String, NodeRef>) {
 #[test]
 fn same_authored_id_in_two_windows_routes_using_the_destination_scale() {
     let (mut world, aliases) = two_windows();
-    let target = UiTestTarget::window("Inspector", "choice");
+    let target = UITestTarget::window("Inspector", "choice");
     let mut pending = PendingInput::default();
     window_action(
         &mut world,
@@ -84,13 +84,13 @@ fn same_authored_id_in_two_windows_routes_using_the_destination_scale() {
         "Inspector",
         WindowTestAction::Focus { focused: true },
     );
-    perform(&mut world, &aliases, &target, UiTestAction::Click, &mut pending);
-    resolve(&world, &aliases, &target, UiTestAction::ExpectChecked { value: true }).unwrap();
+    perform(&mut world, &aliases, &target, UITestAction::Click, &mut pending);
+    resolve(&world, &aliases, &target, UITestAction::ExpectChecked { value: true }).unwrap();
     resolve(
         &world,
         &aliases,
-        &UiTestTarget::window(0, "choice"),
-        UiTestAction::ExpectChecked { value: false },
+        &UITestTarget::window(0, "choice"),
+        UITestAction::ExpectChecked { value: false },
     )
     .unwrap();
     let frames = world.resource::<WindowInputFrames>();
@@ -106,9 +106,9 @@ fn same_authored_id_in_two_windows_routes_using_the_destination_scale() {
 #[test]
 fn window_focus_cancels_held_input_and_does_not_replay_it_on_refocus() {
     let (mut world, aliases) = two_windows();
-    let target = UiTestTarget::window(7, "choice");
+    let target = UITestTarget::window(7, "choice");
     let mut pending = PendingInput::default();
-    perform(&mut world, &aliases, &target, UiTestAction::PointerDown, &mut pending);
+    perform(&mut world, &aliases, &target, UITestAction::PointerDown, &mut pending);
     window_action(&mut world, &mut pending, 7, WindowTestAction::Focus { focused: false });
     frame(&mut world, &mut pending);
     let frames = world.resource::<WindowInputFrames>();
@@ -123,9 +123,9 @@ fn window_focus_cancels_held_input_and_does_not_replay_it_on_refocus() {
     drop(frames);
     window_action(&mut world, &mut pending, 7, WindowTestAction::Focus { focused: true });
     frame(&mut world, &mut pending);
-    resolve(&world, &aliases, &target, UiTestAction::ExpectChecked { value: false }).unwrap();
-    perform(&mut world, &aliases, &target, UiTestAction::Click, &mut pending);
-    resolve(&world, &aliases, &target, UiTestAction::ExpectChecked { value: true }).unwrap();
+    resolve(&world, &aliases, &target, UITestAction::ExpectChecked { value: false }).unwrap();
+    perform(&mut world, &aliases, &target, UITestAction::Click, &mut pending);
+    resolve(&world, &aliases, &target, UITestAction::ExpectChecked { value: true }).unwrap();
 }
 
 #[test]
@@ -136,8 +136,8 @@ fn duplicate_window_titles_and_occluded_canvases_fail_instead_of_clicking_anothe
         resolve(
             &world,
             &aliases,
-            &UiTestTarget::window("Acacia", "choice"),
-            UiTestAction::Click
+            &UITestTarget::window("Acacia", "choice"),
+            UITestAction::Click
         )
         .unwrap_err()
         .message
@@ -145,15 +145,15 @@ fn duplicate_window_titles_and_occluded_canvases_fail_instead_of_clicking_anothe
     );
     let (mut overlay, overlay_aliases) = fixture(1.0);
     let canvas = overlay.lookup_by_id(overlay_aliases["Hud"].value()).unwrap();
-    let document = overlay.resource_mut::<UiDocumentStore>().remove(canvas).unwrap();
+    let document = overlay.resource_mut::<UIDocumentStore>().remove(canvas).unwrap();
     let entity = world.spawn();
-    world.resource_mut::<UiDocumentStore>().insert(entity, document);
+    world.resource_mut::<UIDocumentStore>().insert(entity, document);
     assert!(
         resolve(
             &world,
             &aliases,
-            &UiTestTarget::fixture("Hud", "choice"),
-            UiTestAction::Click
+            &UITestTarget::fixture("Hud", "choice"),
+            UITestAction::Click
         )
         .unwrap_err()
         .message
@@ -163,8 +163,8 @@ fn duplicate_window_titles_and_occluded_canvases_fail_instead_of_clicking_anothe
         resolve(
             &world,
             &aliases,
-            &UiTestTarget::window(0, "choice"),
-            UiTestAction::Click
+            &UITestTarget::window(0, "choice"),
+            UITestAction::Click
         )
         .unwrap_err()
         .message
@@ -185,10 +185,10 @@ acacia-item-template="row"></acacia-list-view></body></html>"#;
     let canvas = world.lookup_by_id(aliases["Hud"].value()).unwrap();
     let fill = |world: &mut World, keys: &[i64]| {
         acacia_ui_mount::replace_presentation_collection(
-            world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap(),
-            UiCollectionId::from_name("rows"),
+            world.resource_mut::<UIDocumentStore>().get_mut(canvas).unwrap(),
+            UICollectionId::from_name("rows"),
             keys.iter()
-                .map(|key| UiCollectionRecord::new(UiSelectionKey::Integer(*key), vec![]))
+                .map(|key| UICollectionRecord::new(UISelectionKey::Integer(*key), vec![]))
                 .collect(),
         )
         .unwrap();
@@ -196,20 +196,20 @@ acacia-item-template="row"></acacia-list-view></body></html>"#;
         ui_layout_system(world);
     };
     fill(&mut world, &[10, 20]);
-    let mut target = UiTestTarget::fixture("Hud", "list");
-    target.item = Some(UiTestItem {
+    let mut target = UITestTarget::fixture("Hud", "list");
+    target.item = Some(UITestItem {
         key: 20.into(),
         element: "choice".into(),
     });
     let mut pending = PendingInput::default();
-    perform(&mut world, &aliases, &target, UiTestAction::Click, &mut pending);
-    resolve(&world, &aliases, &target, UiTestAction::ExpectChecked { value: true }).unwrap();
+    perform(&mut world, &aliases, &target, UITestAction::Click, &mut pending);
+    resolve(&world, &aliases, &target, UITestAction::ExpectChecked { value: true }).unwrap();
     fill(&mut world, &[20, 10]);
-    perform(&mut world, &aliases, &target, UiTestAction::Click, &mut pending);
-    resolve(&world, &aliases, &target, UiTestAction::ExpectChecked { value: false }).unwrap();
+    perform(&mut world, &aliases, &target, UITestAction::Click, &mut pending);
+    resolve(&world, &aliases, &target, UITestAction::ExpectChecked { value: false }).unwrap();
     fill(&mut world, &[10]);
     assert!(
-        resolve(&world, &aliases, &target, UiTestAction::Click)
+        resolve(&world, &aliases, &target, UITestAction::Click)
             .unwrap_err()
             .message
             .contains("not mounted")
@@ -259,14 +259,14 @@ fn text_and_key_actions_edit_only_the_focused_field() {
     let markup = r#"<html><head><style>html,body {margin:0;padding:0;}
 input {width:100px;height:30px;}</style></head><body><input id="name"></input></body></html>"#;
     let (mut world, aliases) = fixture_markup(1.0, markup);
-    let target = UiTestTarget::fixture("Hud", "name");
+    let target = UITestTarget::fixture("Hud", "name");
     let mut pending = PendingInput::default();
     assert!(
         resolve(
             &world,
             &aliases,
             &target,
-            UiTestAction::TypeText {
+            UITestAction::TypeText {
                 text: "rejected".into()
             }
         )
@@ -274,19 +274,19 @@ input {width:100px;height:30px;}</style></head><body><input id="name"></input></
         .message
         .contains("focus")
     );
-    perform(&mut world, &aliases, &target, UiTestAction::Click, &mut pending);
+    perform(&mut world, &aliases, &target, UITestAction::Click, &mut pending);
     perform(
         &mut world,
         &aliases,
         &target,
-        UiTestAction::TypeText { text: "test".into() },
+        UITestAction::TypeText { text: "test".into() },
         &mut pending,
     );
     resolve(
         &world,
         &aliases,
         &target,
-        UiTestAction::ExpectText { value: "test".into() },
+        UITestAction::ExpectText { value: "test".into() },
     )
     .unwrap();
     for pressed in [true, false] {
@@ -294,7 +294,7 @@ input {width:100px;height:30px;}</style></head><body><input id="name"></input></
             &world,
             &aliases,
             &target,
-            UiTestAction::Key {
+            UITestAction::Key {
                 key: "Backspace".into(),
                 pressed,
             },
@@ -309,7 +309,7 @@ input {width:100px;height:30px;}</style></head><body><input id="name"></input></
         &world,
         &aliases,
         &target,
-        UiTestAction::ExpectText { value: "tes".into() },
+        UITestAction::ExpectText { value: "tes".into() },
     )
     .unwrap();
     window_action(&mut world, &mut pending, 0, WindowTestAction::Focus { focused: false });
@@ -319,7 +319,7 @@ input {width:100px;height:30px;}</style></head><body><input id="name"></input></
             &world,
             &aliases,
             &target,
-            UiTestAction::TypeText {
+            UITestAction::TypeText {
                 text: "rejected".into()
             }
         )
@@ -363,17 +363,17 @@ fn mounted_page_in(chrome: &str) -> (World, BTreeMap<String, NodeRef>) {
     let (mut world, aliases) = fixture_markup(1.0, chrome);
     let chrome = world.lookup_by_id(aliases["Hud"].value()).unwrap();
     let content = {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(chrome).unwrap();
         state.sort_order = 11;
         state.element_handle("browser-content").unwrap()
     };
     let (mut other, other_aliases) = fixture_markup(1.0, PAGE);
     let built = other.lookup_by_id(other_aliases["Hud"].value()).unwrap();
-    let mut page = other.resource_mut::<UiDocumentStore>().remove(built).unwrap();
+    let mut page = other.resource_mut::<UIDocumentStore>().remove(built).unwrap();
     page.sort_order = 10;
     page.mount = Some(acacia_ui_mount::systems::mount::CanvasMount::new(
-        acacia_ui_mount::UiCanvasMount {
+        acacia_ui_mount::UICanvasMount {
             host: chrome,
             element: content,
         },
@@ -381,7 +381,7 @@ fn mounted_page_in(chrome: &str) -> (World, BTreeMap<String, NodeRef>) {
     acacia_ui_mount::systems::canvas_sync::mark_canvas_layout_dirty(&mut page);
     let entity = world.spawn();
     let node = NodeRef::from_uuid(world.assign_id(entity));
-    world.resource_mut::<UiDocumentStore>().insert(entity, page);
+    world.resource_mut::<UIDocumentStore>().insert(entity, page);
     ui_frame_context_system(&mut world);
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
@@ -392,53 +392,53 @@ fn mounted_page_in(chrome: &str) -> (World, BTreeMap<String, NodeRef>) {
 #[test]
 fn a_canvas_mounted_in_a_host_drawn_above_it_takes_clicks_and_text_at_its_element() {
     let (mut world, aliases) = mounted_page();
-    let search = UiTestTarget::fixture("Page", "site-search");
+    let search = UITestTarget::fixture("Page", "site-search");
     let mut pending = PendingInput::default();
-    perform(&mut world, &aliases, &search, UiTestAction::Click, &mut pending);
+    perform(&mut world, &aliases, &search, UITestAction::Click, &mut pending);
     perform(
         &mut world,
         &aliases,
         &search,
-        UiTestAction::TypeText { text: "  the  ".into() },
+        UITestAction::TypeText { text: "  the  ".into() },
         &mut pending,
     );
     resolve(
         &world,
         &aliases,
         &search,
-        UiTestAction::ExpectText {
+        UITestAction::ExpectText {
             value: "  the  ".into(),
         },
     )
     .unwrap();
-    let address = UiTestTarget::fixture("Chrome", "address");
+    let address = UITestTarget::fixture("Chrome", "address");
     resolve(
         &world,
         &aliases,
         &address,
-        UiTestAction::ExpectText { value: "".into() },
+        UITestAction::ExpectText { value: "".into() },
     )
     .unwrap();
-    perform(&mut world, &aliases, &address, UiTestAction::Click, &mut pending);
+    perform(&mut world, &aliases, &address, UITestAction::Click, &mut pending);
     perform(
         &mut world,
         &aliases,
         &address,
-        UiTestAction::TypeText { text: "url".into() },
+        UITestAction::TypeText { text: "url".into() },
         &mut pending,
     );
     resolve(
         &world,
         &aliases,
         &address,
-        UiTestAction::ExpectText { value: "url".into() },
+        UITestAction::ExpectText { value: "url".into() },
     )
     .unwrap();
     resolve(
         &world,
         &aliases,
         &search,
-        UiTestAction::ExpectText {
+        UITestAction::ExpectText {
             value: "  the  ".into(),
         },
     )
@@ -448,41 +448,41 @@ fn a_canvas_mounted_in_a_host_drawn_above_it_takes_clicks_and_text_at_its_elemen
 #[test]
 fn a_host_popup_over_a_mounted_page_covers_its_element_and_takes_the_click() {
     let (mut world, aliases) = mounted_page_in(CHROME_WITH_MENU);
-    let search = UiTestTarget::fixture("Page", "site-search");
-    let remember = UiTestTarget::fixture("Chrome", "remember");
-    resolve(&world, &aliases, &search, UiTestAction::Click).unwrap();
+    let search = UITestTarget::fixture("Page", "site-search");
+    let remember = UITestTarget::fixture("Chrome", "remember");
+    resolve(&world, &aliases, &search, UITestAction::Click).unwrap();
 
     let chrome = world.lookup_by_id(aliases["Chrome"].value()).unwrap();
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(chrome).unwrap();
         let menu = state.dom().query_selector("#menu").unwrap();
         let address = state.dom().query_selector("#address").unwrap();
-        let below = acacia_ui_api::UiPopupPlacement {
-            side: acacia_ui_api::UiPopupSide::Bottom,
-            alignment: acacia_ui_api::UiPopupAlignment::Start,
-            offset: acacia_ui_api::UiLengthPercentage {
+        let below = acacia_ui_api::UIPopupPlacement {
+            side: acacia_ui_api::UIPopupSide::Bottom,
+            alignment: acacia_ui_api::UIPopupAlignment::Start,
+            offset: acacia_ui_api::UILengthPercentage {
                 value: 0.0,
-                unit: acacia_ui_api::UiLengthPercentageUnit::Px,
+                unit: acacia_ui_api::UILengthPercentageUnit::Px,
             },
         };
         assert!(state.open_popup(
             menu,
-            acacia_ui_mount::UiPopupAnchor::Element(address),
+            acacia_ui_mount::UIPopupAnchor::Element(address),
             below,
-            acacia_ui_mount::UiPopupBehavior::default(),
+            acacia_ui_mount::UIPopupBehavior::default(),
         ));
     }
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
     ui_popup_placement_system(&mut world);
 
-    let covered = resolve(&world, &aliases, &search, UiTestAction::Click).unwrap_err();
+    let covered = resolve(&world, &aliases, &search, UITestAction::Click).unwrap_err();
     assert!(
         covered.message.contains("occluded"),
         "the menu over the page covers its field: {covered:?}"
     );
     let mut pending = PendingInput::default();
-    perform(&mut world, &aliases, &remember, UiTestAction::Click, &mut pending);
-    resolve(&world, &aliases, &remember, UiTestAction::ExpectChecked { value: true }).unwrap();
+    perform(&mut world, &aliases, &remember, UITestAction::Click, &mut pending);
+    resolve(&world, &aliases, &remember, UITestAction::ExpectChecked { value: true }).unwrap();
 }

@@ -22,7 +22,7 @@ fn canvases(world: &mut World) -> (acacia_core::Entity, acacia_core::Entity) {
 /// What the FFI reports `entity` is mounted at, as host bits, slot and
 /// generation.
 fn mount_of(entity: acacia_core::Entity) -> (StatusCode, (u64, u64, u32)) {
-    let mut out = FfiUiCanvasMount {
+    let mut out = FfiUICanvasMount {
         host: u64::MAX,
         element_slot: u64::MAX,
         element_generation: u32::MAX,
@@ -32,7 +32,7 @@ fn mount_of(entity: acacia_core::Entity) -> (StatusCode, (u64, u64, u32)) {
 }
 
 fn mount_at(entity: acacia_core::Entity, host: u64, slot: u64, generation: u32) -> StatusCode {
-    let data = FfiUiCanvasMount {
+    let data = FfiUICanvasMount {
         host,
         element_slot: slot,
         element_generation: generation,
@@ -56,11 +56,11 @@ fn canvas_mount_set_get_round_trips_and_unmounts_with_host_zero() {
         scope.with_mut(|world| {
             assert_eq!(
                 world
-                    .get_component::<acacia_ui_mount::UiCanvasMount>(child)
+                    .get_component::<acacia_ui_mount::UICanvasMount>(child)
                     .map(|mount| *mount),
-                Some(acacia_ui_mount::UiCanvasMount {
+                Some(acacia_ui_mount::UICanvasMount {
                     host,
-                    element: acacia_ui_api::UiElementId::new(3, 2),
+                    element: acacia_ui_api::UIElementId::new(3, 2),
                 })
             );
         });
@@ -68,7 +68,7 @@ fn canvas_mount_set_get_round_trips_and_unmounts_with_host_zero() {
 
         assert_eq!(mount_at(child, 0, 0, 0), StatusCode::Ok);
         scope.with_mut(|world| {
-            assert!(world.get_component::<acacia_ui_mount::UiCanvasMount>(child).is_none());
+            assert!(world.get_component::<acacia_ui_mount::UICanvasMount>(child).is_none());
         });
         assert_eq!(mount_of(child), (StatusCode::Ok, (0, 0, 0)));
     })
@@ -84,7 +84,7 @@ fn canvas_remove_takes_the_mount_with_the_canvas() {
 
         assert_eq!(acacia_ui_canvas_remove(FfiEntity::from(child)), StatusCode::Ok);
         scope.with_mut(|world| {
-            assert!(world.get_component::<acacia_ui_mount::UiCanvasMount>(child).is_none());
+            assert!(world.get_component::<acacia_ui_mount::UICanvasMount>(child).is_none());
         });
         let status = acacia_ui_canvas_add(FfiEntity::from(child), Some(&default_ffi_canvas()));
         assert_eq!(status, StatusCode::Ok);
@@ -119,7 +119,7 @@ fn canvas_mount_set_rejects_a_host_that_is_not_a_live_canvas_or_no_element() {
             );
         }
         scope.with_mut(|world| {
-            assert!(world.get_component::<acacia_ui_mount::UiCanvasMount>(child).is_none());
+            assert!(world.get_component::<acacia_ui_mount::UICanvasMount>(child).is_none());
         });
 
         assert_eq!(

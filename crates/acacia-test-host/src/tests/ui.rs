@@ -1,6 +1,6 @@
 use super::*;
 use acacia_ecs::World;
-use acacia_ui_mount::{UiDocumentStore, systems::*};
+use acacia_ui_mount::{UIDocumentStore, systems::*};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowInputFrames, WindowState};
 
 fn fixture(scale_factor: f64) -> (World, BTreeMap<String, NodeRef>) {
@@ -19,7 +19,7 @@ fn fixture_markup(scale_factor: f64, markup: &str) -> (World, BTreeMap<String, N
     let mounted = build_canvas_state_from_doc(
         &document,
         None,
-        UiCanvasBuildConfig {
+        UICanvasBuildConfig {
             mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
             scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,
@@ -48,12 +48,12 @@ fn fixture_markup(scale_factor: f64, markup: &str) -> (World, BTreeMap<String, N
     world.insert_resource(WindowInputFrames::default());
     world.insert_resource(acacia_input::InputResource::new());
     world.insert_resource(acacia_events::EngineEventQueue::new());
-    world.register_event::<acacia_ui_script::UiActionEvent>();
-    world.insert_resource(UiDocumentStore::new());
+    world.register_event::<acacia_ui_script::UIActionEvent>();
+    world.insert_resource(UIDocumentStore::new());
     world.insert_resource(acacia_ui_text::FontSystem::new());
     let canvas = world.spawn();
     let node = NodeRef::from_uuid(world.assign_id(canvas));
-    world.resource_mut::<UiDocumentStore>().insert(canvas, mounted);
+    world.resource_mut::<UIDocumentStore>().insert(canvas, mounted);
     ui_frame_context_system(&mut world);
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
@@ -68,8 +68,8 @@ fn semantic_click_uses_production_window_routing_and_reports_real_state() {
             resolve(
                 world,
                 &aliases,
-                &UiTestTarget::fixture("Hud", "choice"),
-                UiTestAction::ExpectChecked { value },
+                &UITestTarget::fixture("Hud", "choice"),
+                UITestAction::ExpectChecked { value },
             )
         };
         inspect(&world, false).unwrap();
@@ -79,8 +79,8 @@ fn semantic_click_uses_production_window_routing_and_reports_real_state() {
         let commands = resolve(
             &world,
             &aliases,
-            &UiTestTarget::fixture("Hud", "choice"),
-            UiTestAction::Click,
+            &UITestTarget::fixture("Hud", "choice"),
+            UITestAction::Click,
         )
         .unwrap();
         let mut pending = acacia_input::injection::PendingInput::default();
@@ -99,8 +99,8 @@ fn semantic_click_uses_production_window_routing_and_reports_real_state() {
             resolve(
                 &world,
                 &aliases,
-                &UiTestTarget::fixture("Hud", "missing"),
-                UiTestAction::Click
+                &UITestTarget::fixture("Hud", "missing"),
+                UITestAction::Click
             )
             .is_err()
         );
@@ -112,7 +112,7 @@ fn semantic_click_refuses_disabled_hidden_and_stale_elements() {
     let (mut world, aliases) = fixture(1.0);
     let canvas = world.lookup_by_id(aliases["Hud"].value()).unwrap();
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let document = store.get_mut(canvas).unwrap();
         let target = document.element_handle("choice").unwrap();
         acacia_ui_mount::set_presentation_enabled(document, target, false).unwrap();
@@ -121,13 +121,13 @@ fn semantic_click_refuses_disabled_hidden_and_stale_elements() {
         resolve(
             &world,
             &aliases,
-            &UiTestTarget::fixture("Hud", "choice"),
-            UiTestAction::Click
+            &UITestTarget::fixture("Hud", "choice"),
+            UITestAction::Click
         )
         .is_err()
     );
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let document = store.get_mut(canvas).unwrap();
         let target = document.element_handle("choice").unwrap();
         acacia_ui_mount::set_presentation_enabled(document, target, true).unwrap();
@@ -137,8 +137,8 @@ fn semantic_click_refuses_disabled_hidden_and_stale_elements() {
         resolve(
             &world,
             &aliases,
-            &UiTestTarget::fixture("Hud", "choice"),
-            UiTestAction::Click
+            &UITestTarget::fixture("Hud", "choice"),
+            UITestAction::Click
         )
         .is_err()
     );
@@ -147,8 +147,8 @@ fn semantic_click_refuses_disabled_hidden_and_stale_elements() {
         resolve(
             &world,
             &aliases,
-            &UiTestTarget::fixture("Hud", "choice"),
-            UiTestAction::Click
+            &UITestTarget::fixture("Hud", "choice"),
+            UITestAction::Click
         )
         .is_err()
     );
@@ -160,8 +160,8 @@ fn scroll_action_resolves_pointer_move_and_scroll_command() {
     let commands = resolve(
         &world,
         &aliases,
-        &UiTestTarget::fixture("Hud", "choice"),
-        UiTestAction::Scroll { x: 1.5, y: -3.0 },
+        &UITestTarget::fixture("Hud", "choice"),
+        UITestAction::Scroll { x: 1.5, y: -3.0 },
     )
     .unwrap();
     assert_eq!(

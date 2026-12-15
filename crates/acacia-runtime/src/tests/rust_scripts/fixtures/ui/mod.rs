@@ -1,8 +1,8 @@
 use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering};
 
 use acacia_script_rs::{ScriptCtx, Update, script};
-use acacia_ui_api::UiElementId;
-use acacia_ui_script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
+use acacia_ui_api::UIElementId;
+use acacia_ui_script::{UIActionEvent, UIPresentationCommands, UIPresentationSnapshot};
 
 // The mounted driver's test compiles its document from markup, which only a
 // `test-support` build can do.
@@ -37,7 +37,7 @@ static DECLARED: AtomicUsize = AtomicUsize::new(0);
 static FIRST_COMMAND: AtomicU64 = AtomicU64::new(0);
 
 /// Read the committed snapshot and this frame's actions.
-#[script(access(resource_read(UiPresentationSnapshot), event_read(UiActionEvent)))]
+#[script(access(resource_read(UIPresentationSnapshot), event_read(UIActionEvent)))]
 #[derive(Default, Clone)]
 struct Reader {
     /// Actions this instance has seen, kept as script state.
@@ -47,7 +47,7 @@ struct Reader {
 impl Update for Reader {
     fn update(&mut self, cx: &mut ScriptCtx) {
         READER_UPDATES.fetch_add(1, Ordering::SeqCst);
-        let actions = cx.events::<UiActionEvent>();
+        let actions = cx.events::<UIActionEvent>();
         self.seen += actions.len() as u32;
         ACTION_COUNT.store(actions.len(), Ordering::SeqCst);
         match actions.first() {
@@ -60,7 +60,7 @@ impl Update for Reader {
                 ACTION_WINDOW.store(0, Ordering::SeqCst);
             }
         }
-        let Some(snapshot) = cx.resource::<UiPresentationSnapshot>() else {
+        let Some(snapshot) = cx.resource::<UIPresentationSnapshot>() else {
             return;
         };
         SNAPSHOT_FRAME.store(snapshot.frame(), Ordering::SeqCst);
@@ -84,7 +84,7 @@ impl Update for Reader {
 
 /// Queue one command on the frame it first runs, and never again: the host
 /// looks at what one write produced, not at a growing pile.
-#[script(access(resource_write(UiPresentationCommands)))]
+#[script(access(resource_write(UIPresentationCommands)))]
 #[derive(Default, Clone)]
 struct Driver {
     /// Whether this instance has already written its command.
@@ -97,10 +97,10 @@ impl Update for Driver {
         if self.wrote {
             return;
         }
-        let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>() else {
+        let Some(mut commands) = cx.resource_mut::<UIPresentationCommands>() else {
             return;
         };
-        let target = UiElementId::new(TARGET_SLOT, TARGET_GENERATION);
+        let target = UIElementId::new(TARGET_SLOT, TARGET_GENERATION);
         commands.declare_access(target);
         let command = commands.set_text(target, "from the plugin");
         FIRST_COMMAND.store(command.value(), Ordering::SeqCst);

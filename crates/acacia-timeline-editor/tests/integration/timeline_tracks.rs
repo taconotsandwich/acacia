@@ -127,7 +127,7 @@ fn menu_command(app: &mut App, entity: acacia_core::Entity, menu: &str, item: &s
 }
 
 fn text_of(app: &App, entity: acacia_core::Entity, id: &str) -> String {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     acacia_ui_mount::presentation_text(document, document.element_handle(id).unwrap()).unwrap()
 }
@@ -137,12 +137,12 @@ fn clip_label(app: &App, thread: &SessionThread, entity: acacia_core::Entity) ->
     let view = panel(thread);
     let clip = &view.clips[0];
     let key = format!("{}:{}{}", clip.track_id.len(), clip.track_id, clip.id);
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let body = document
         .collection_item_handle(
             document.element_handle("timeline-clips").unwrap(),
-            &acacia_ui_mount::UiSelectionKey::Text(key),
+            &acacia_ui_mount::UISelectionKey::Text(key),
             "timeline-clip-body",
         )
         .unwrap();
@@ -167,7 +167,7 @@ fn edit_row(app: &mut App, thread: &SessionThread, entity: acacia_core::Entity, 
     fields::scroll(app, entity, index as f32 * 26.0);
     let field = fields::element(app, entity, &row, "field-value");
     let at = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, field).unwrap();
         [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
@@ -199,7 +199,7 @@ fn edit_row(app: &mut App, thread: &SessionThread, entity: acacia_core::Entity, 
 
 /// Where a press on the ruler lands on `time`.
 fn ruler_point(app: &App, entity: acacia_core::Entity, time: f32) -> [f32; 2] {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let ruler = document.element_handle("timeline-ruler").unwrap();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, ruler).unwrap();

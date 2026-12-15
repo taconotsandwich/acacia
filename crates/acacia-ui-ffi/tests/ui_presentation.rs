@@ -14,16 +14,16 @@ use acacia_loader::{
 use acacia_script_cs::test_harness::CoreClrTestHost;
 use acacia_scripting_build::script_test_assembly::{ScriptTestAssemblyPaths, build_script_test_assembly};
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_ui::UiPlugin;
+use acacia_ui::UIPlugin;
 use acacia_ui_api::{
-    UiActionModifiers, UiActionPayload, UiActionPayloadData, UiCollectionId, UiElementId, UiEventId, UiEventPhase,
-    UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType, UiUnitScalar,
+    UIActionModifiers, UIActionPayload, UIActionPayloadData, UICollectionId, UIElementId, UIEventId, UIEventPhase,
+    UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIUnitScalar,
 };
 use acacia_ui_compiler::{assemble_authoring_manifest, compile_ui_document};
-use acacia_ui_core::{CompiledUiDocument, CompiledUiDocumentLoader};
+use acacia_ui_core::{CompiledUIDocument, CompiledUIDocumentLoader};
 use acacia_ui_mount::{
-    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiActionQueueExt, UiActionSource, UiCanvas, UiDocumentStore,
-    UiSelectionKey, presentation_collection, presentation_element_rect, presentation_text,
+    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UIActionQueueExt, UIActionSource, UICanvas, UIDocumentStore,
+    UISelectionKey, presentation_collection, presentation_element_rect, presentation_text,
 };
 use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowId, WindowInputFrames, WindowState, Windows};
 
@@ -58,11 +58,11 @@ fn host() -> (&'static CoreClrTestHost, PathBuf) {
     (host, paths.assembly_dll.clone())
 }
 
-fn mount(app: &mut App, document: Handle<CompiledUiDocument>, window: WindowId) -> Entity {
+fn mount(app: &mut App, document: Handle<CompiledUIDocument>, window: WindowId) -> Entity {
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
-        UiCanvas {
+        UICanvas {
             document,
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
@@ -90,7 +90,7 @@ fn app_with_two_mounts() -> (App, [Entity; 2]) {
         .unwrap()
         .to_bytes();
     let id = AssetId::new();
-    let document = CompiledUiDocumentLoader
+    let document = CompiledUIDocumentLoader
         .load(&bytes, &mut LoadContext::new(id))
         .unwrap();
     let handle = Handle::new(id);
@@ -99,7 +99,7 @@ fn app_with_two_mounts() -> (App, [Entity; 2]) {
 
     let mut app = App::new();
     app.add_plugin(InputPlugin);
-    app.add_plugin(UiPlugin);
+    app.add_plugin(UIPlugin);
     let primary = WindowState {
         width: 320,
         height: 240,
@@ -126,7 +126,7 @@ fn app_with_two_mounts() -> (App, [Entity; 2]) {
 }
 
 fn assert_native_state(app: &App, canvases: [Entity; 2], stage: u32) {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     for (index, canvas) in canvases.into_iter().enumerate() {
         let state = store.get(canvas).unwrap();
         let changed = index == 1;
@@ -143,7 +143,7 @@ fn assert_native_state(app: &App, canvases: [Entity; 2], stage: u32) {
         let rect = presentation_element_rect(&app.world, state, note).unwrap();
         assert_eq!(rect.window, if changed { SECONDARY.0 } else { PRIMARY_WINDOW_ID.0 });
         assert_eq!(rect.width.get(), if changed && stage < 2 { 137.0 } else { 180.0 });
-        let records = presentation_collection(state, UiCollectionId::from_name("rows")).unwrap();
+        let records = presentation_collection(state, UICollectionId::from_name("rows")).unwrap();
         assert_eq!(
             records.len(),
             if !changed {
@@ -155,7 +155,7 @@ fn assert_native_state(app: &App, canvases: [Entity; 2], stage: u32) {
             }
         );
         if changed {
-            let key = UiSelectionKey::Integer(if stage == 0 { 30 } else { 100 });
+            let key = UISelectionKey::Integer(if stage == 0 { 30 } else { 100 });
             let item = state
                 .collection_item_handle(state.element_handle("view").unwrap(), &key, "edit")
                 .unwrap();
@@ -181,7 +181,7 @@ fn managed_presentation_mutates_compiled_mounts_and_reports_recycled_handles() {
     let step: unsafe extern "C" fn(u32, u64, u64) -> i32 = unsafe {
         host.runtime().get_function_pointer(
             &assembly_dll,
-            "ScriptTestAssembly.UiPresentationProbe, ScriptTestAssembly",
+            "ScriptTestAssembly.UIPresentationProbe, ScriptTestAssembly",
             "Step",
         )
     }
@@ -192,7 +192,7 @@ fn managed_presentation_mutates_compiled_mounts_and_reports_recycled_handles() {
         {
             enter_world(&mut app.world, |_| {
                 assert_eq!(
-                    // SAFETY: `step` is `UiPresentationProbe.Step`, resolved above with its exact
+                    // SAFETY: `step` is `UIPresentationProbe.Step`, resolved above with its exact
                     // native signature from the static shared runtime. All three arguments are
                     // plain values (the stage and the two canvas entity bit patterns), and
                     // `enter_world` binds `app.world` for the managed presentation edits.
@@ -212,7 +212,7 @@ fn managed_presentation_mutates_compiled_mounts_and_reports_recycled_handles() {
     app.update();
     assert!(
         app.world
-            .resource::<acacia_ui_script::UiPresentationSnapshot>()
+            .resource::<acacia_ui_script::UIPresentationSnapshot>()
             .documents()
             .is_empty()
     );
@@ -220,37 +220,37 @@ fn managed_presentation_mutates_compiled_mounts_and_reports_recycled_handles() {
 
 /// One click on `element` of `canvas`, reported the way the input pass reports
 /// one.
-fn click(app: &mut App, canvas: Entity, element: UiElementId) {
-    let facts = UiPointerFacts {
-        pointer: UiPointerId::new(1),
-        pointer_type: UiPointerType::Mouse,
-        button: UiPointerButton::Primary,
-        buttons: UiPointerButtons::EMPTY,
+fn click(app: &mut App, canvas: Entity, element: UIElementId) {
+    let facts = UIPointerFacts {
+        pointer: UIPointerId::new(1),
+        pointer_type: UIPointerType::Mouse,
+        button: UIPointerButton::Primary,
+        buttons: UIPointerButtons::EMPTY,
         window_x: 1.0,
         window_y: 2.0,
         delta_x: 0.0,
         delta_y: 0.0,
-        pressure: UiUnitScalar::ZERO,
+        pressure: UIUnitScalar::ZERO,
         click_count: 1,
     };
     assert!(app.world.resource_mut::<EngineEventQueue>().push_ui_action(
         canvas,
-        UiActionSource {
+        UIActionSource {
             node: 0,
             element,
             ..Default::default()
         },
         SECONDARY.0,
-        UiEventId::Click.at(UiEventPhase::End),
-        UiActionModifiers::EMPTY,
-        UiActionPayload::new(UiActionPayloadData::Pointer(facts)),
+        UIEventId::Click.at(UIEventPhase::End),
+        UIActionModifiers::EMPTY,
+        UIActionPayload::new(UIActionPayloadData::Pointer(facts)),
     ));
 }
 
 #[test]
 fn managed_presentation_on_a_thread_without_the_world_reaches_it_through_a_proxy() {
     use acacia_ui_script::{
-        UiPresentationForward, UiPresentationForwarder, UiPresentationProxy, apply_presentation_messages,
+        UIPresentationForward, UIPresentationForwarder, UIPresentationProxy, apply_presentation_messages,
     };
     let (host, assembly_dll) = host();
     let _serial = host.serial();
@@ -259,7 +259,7 @@ fn managed_presentation_on_a_thread_without_the_world_reaches_it_through_a_proxy
     let step: unsafe extern "C" fn(u32, u64, u64) -> i32 = unsafe {
         host.runtime().get_function_pointer(
             &assembly_dll,
-            "ScriptTestAssembly.UiPresentationProxyProbe, ScriptTestAssembly",
+            "ScriptTestAssembly.UIPresentationProxyProbe, ScriptTestAssembly",
             "Step",
         )
     }
@@ -269,14 +269,14 @@ fn managed_presentation_on_a_thread_without_the_world_reaches_it_through_a_proxy
 
     // The presenting thread holds no world, only a proxy for the one canvas
     // this thread presents to it.
-    let (deliver, deliveries) = std::sync::mpsc::channel::<(u32, UiPresentationForward)>();
+    let (deliver, deliveries) = std::sync::mpsc::channel::<(u32, UIPresentationForward)>();
     let (answer, answers) = std::sync::mpsc::channel::<(i32, Vec<Vec<u8>>)>();
     let presenter = std::thread::spawn(move || {
-        let proxy = UiPresentationProxy::default();
+        let proxy = UIPresentationProxy::default();
         let _bound = proxy.bind();
         for (stage, forward) in deliveries {
             proxy.receive(forward);
-            // SAFETY: `step` is `UiPresentationProxyProbe.Step`, resolved above with its exact
+            // SAFETY: `step` is `UIPresentationProxyProbe.Step`, resolved above with its exact
             // native signature from the static shared runtime, which accepts calls from any native
             // thread. It takes only plain values (stage and canvas bits); this thread binds no
             // world, so the probe reaches presentation state only through the bound `proxy`.
@@ -284,7 +284,7 @@ fn managed_presentation_on_a_thread_without_the_world_reaches_it_through_a_proxy
             answer.send((status, proxy.take_recorded())).unwrap();
         }
     });
-    let mut forwarder = UiPresentationForwarder::default();
+    let mut forwarder = UIPresentationForwarder::default();
     forwarder.present(canvases[1]);
     let mut run = |app: &mut App, stage: u32| {
         let forward = forwarder.forward(&app.world).expect("something to deliver");
@@ -299,7 +299,7 @@ fn managed_presentation_on_a_thread_without_the_world_reaches_it_through_a_proxy
     apply_presentation_messages(&app.world, &recorded);
     app.update();
     let note = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let text = |canvas: Entity, id: &str| {
             let state = store.get(canvas).unwrap();
             presentation_text(state, state.element_handle(id).unwrap())

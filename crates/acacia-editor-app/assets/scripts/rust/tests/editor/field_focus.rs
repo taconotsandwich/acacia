@@ -6,11 +6,11 @@
 
 use super::*;
 use acacia_editor::presentation::inspector::InspectorRow;
-use acacia_ui_api::UiElementId;
+use acacia_ui_api::UIElementId;
 
-fn focused(app: &App) -> Option<UiElementId> {
+fn focused(app: &App) -> Option<UIElementId> {
     app.world
-        .resource::<acacia_ui_script::UiPresentationSnapshot>()
+        .resource::<acacia_ui_script::UIPresentationSnapshot>()
         .documents()[0]
         .focused
         .get()
@@ -71,7 +71,7 @@ pub(super) fn click_field(
     entity: acacia_core::Entity,
     key: &str,
     local: &str,
-) -> UiElementId {
+) -> UIElementId {
     let rows = fields::panel(thread).rows;
     let index = rows.iter().position(|row| row.field_key == key).unwrap();
     fields::scroll(app, entity, index as f32 * 26.0);
@@ -104,7 +104,7 @@ fn assert_return_keeps_focus(
         "the {key} row keeps its element across the commit"
     );
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         assert_eq!(
             acacia_ui_mount::presentation_text(document, field).unwrap(),
@@ -120,7 +120,7 @@ fn assert_return_keeps_focus(
     let name = menus::point(app, entity, "inspector-name", None);
     click_at(app, name);
     assert_ne!(focused(app), Some(field), "the click takes focus");
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     assert_eq!(
         acacia_ui_mount::presentation_text(store.get(entity).unwrap(), field).unwrap(),
         committed,
@@ -253,7 +253,7 @@ fn tab_and_a_click_elsewhere_commit_the_field_and_move_focus() {
     click_at(&mut app, name);
     assert_eq!(row(&thread, "position").value_y, "4.000", "a click commits");
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         assert_eq!(
             focused(&app),

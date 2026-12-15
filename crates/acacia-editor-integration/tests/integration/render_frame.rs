@@ -114,7 +114,7 @@ fn ui_scene() -> String {
     format!(
         r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000ad"
-name = "UiOverlayTest"
+name = "UIOverlayTest"
 format_version = {node_format}
 
 [[node]]
@@ -123,7 +123,7 @@ name = "HUD Canvas"
 order = 0
 dimension = "general"
 
-[node.components.UiCanvas]
+[node.components.UICanvas]
 Document = "11111111-1111-4111-8111-111111111111"
 RenderMode = "ScreenSpaceOverlay"
 ScaleMode = "ConstantPixelSize"

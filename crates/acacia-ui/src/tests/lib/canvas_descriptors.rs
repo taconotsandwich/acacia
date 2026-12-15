@@ -10,13 +10,13 @@ use uuid::Uuid;
 fn ui_canvas_descriptor_rejects_screen_space_camera_without_target_camera() {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
-    app.add_plugin(UiPlugin);
+    app.add_plugin(UIPlugin);
 
     let registry = app
         .world
         .remove_resource::<NodeComponentRegistry>()
         .unwrap();
-    let descriptor = registry.get_by_name("UiCanvas").unwrap();
+    let descriptor = registry.get_by_name("UICanvas").unwrap();
     let entity = app.world.spawn();
     let mut value = descriptor.default_fn.as_ref().unwrap()().unwrap();
     let table = value.as_table_mut().unwrap();
@@ -41,7 +41,7 @@ fn test_camera_target(world: &acacia_ecs::World, target: acacia_core::Entity) ->
 fn ui_canvas_descriptor_accepts_screen_space_camera_with_registered_camera_target() {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
-    app.add_plugin(UiPlugin);
+    app.add_plugin(UIPlugin);
 
     let camera = app.world.spawn();
     let camera_id = app.world.assign_id(camera);
@@ -51,7 +51,7 @@ fn ui_canvas_descriptor_accepts_screen_space_camera_with_registered_camera_targe
         .world
         .remove_resource::<NodeComponentRegistry>()
         .unwrap();
-    let descriptor = registry.get_by_name("UiCanvas").unwrap();
+    let descriptor = registry.get_by_name("UICanvas").unwrap();
     let entity = app.world.spawn();
     let mut value = descriptor.default_fn.as_ref().unwrap()().unwrap();
     let table = value.as_table_mut().unwrap();
@@ -65,7 +65,7 @@ fn ui_canvas_descriptor_accepts_screen_space_camera_with_registered_camera_targe
     );
 
     (descriptor.deserialize_fn)(&mut app.world, entity, &value).unwrap();
-    let canvas = app.world.get_component::<UiCanvas>(entity).unwrap();
+    let canvas = app.world.get_component::<UICanvas>(entity).unwrap();
     assert_eq!(canvas.mode, RenderMode::ScreenSpaceCamera);
     assert_eq!(canvas.target_camera, Some(camera));
 }
@@ -74,13 +74,13 @@ fn ui_canvas_descriptor_accepts_screen_space_camera_with_registered_camera_targe
 fn ui_canvas_descriptor_rejects_world_space_without_world_placement() {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
-    app.add_plugin(UiPlugin);
+    app.add_plugin(UIPlugin);
 
     let registry = app
         .world
         .remove_resource::<NodeComponentRegistry>()
         .unwrap();
-    let descriptor = registry.get_by_name("UiCanvas").unwrap();
+    let descriptor = registry.get_by_name("UICanvas").unwrap();
     let entity = app.world.spawn();
     let mut value = descriptor.default_fn.as_ref().unwrap()().unwrap();
     let table = value.as_table_mut().unwrap();
@@ -102,7 +102,7 @@ fn decode_world_space_canvas_with_placement(
 ) -> (App, acacia_core::Entity, acacia_core::Entity, Result<(), acacia_node::NodeError>) {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
-    app.add_plugin(UiPlugin);
+    app.add_plugin(UIPlugin);
 
     let placement = app.world.spawn();
     let placement_id = app.world.assign_id(placement);
@@ -114,7 +114,7 @@ fn decode_world_space_canvas_with_placement(
         .world
         .remove_resource::<NodeComponentRegistry>()
         .unwrap();
-    let descriptor = registry.get_by_name("UiCanvas").unwrap();
+    let descriptor = registry.get_by_name("UICanvas").unwrap();
     let entity = app.world.spawn();
     let mut value = descriptor.default_fn.as_ref().unwrap()().unwrap();
     let table = value.as_table_mut().unwrap();
@@ -136,7 +136,7 @@ fn ui_canvas_descriptor_accepts_world_space_with_node2d_placement() {
     let (app, entity, placement, result) =
         decode_world_space_canvas_with_placement(Some(NodeDimension::D2));
     result.unwrap();
-    let canvas = app.world.get_component::<UiCanvas>(entity).unwrap();
+    let canvas = app.world.get_component::<UICanvas>(entity).unwrap();
     assert_eq!(canvas.mode, RenderMode::WorldSpace);
     assert_eq!(canvas.world_placement, Some(placement));
 }
@@ -146,7 +146,7 @@ fn ui_canvas_descriptor_accepts_world_space_with_node3d_placement() {
     let (app, entity, placement, result) =
         decode_world_space_canvas_with_placement(Some(NodeDimension::D3));
     result.unwrap();
-    let canvas = app.world.get_component::<UiCanvas>(entity).unwrap();
+    let canvas = app.world.get_component::<UICanvas>(entity).unwrap();
     assert_eq!(canvas.mode, RenderMode::WorldSpace);
     assert_eq!(canvas.world_placement, Some(placement));
 }
@@ -160,12 +160,12 @@ fn ui_canvas_descriptor_rejects_world_space_with_general_node_placement() {
         matches!(
             &err,
             acacia_node::NodeError::ComponentDeserialize { component, message }
-                if component == "UiCanvas"
+                if component == "UICanvas"
                     && message.contains("WorldPlacement must reference a 2D or 3D node")
         ),
         "unexpected error: {err}"
     );
-    assert!(app.world.get_component::<UiCanvas>(entity).is_none());
+    assert!(app.world.get_component::<UICanvas>(entity).is_none());
 }
 
 #[test]
@@ -176,12 +176,12 @@ fn ui_canvas_descriptor_rejects_world_space_with_non_node_placement() {
         matches!(
             &err,
             acacia_node::NodeError::ComponentDeserialize { component, message }
-                if component == "UiCanvas"
+                if component == "UICanvas"
                     && message.contains("WorldPlacement must reference a 2D or 3D node")
         ),
         "unexpected error: {err}"
     );
-    assert!(app.world.get_component::<UiCanvas>(entity).is_none());
+    assert!(app.world.get_component::<UICanvas>(entity).is_none());
 }
 
 #[cfg(feature = "dimension-2d")]
@@ -189,14 +189,14 @@ fn ui_canvas_descriptor_rejects_world_space_with_non_node_placement() {
 fn plugin_node_components_save_and_load_with_stable_fields() {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
-    app.add_plugin(UiPlugin);
+    app.add_plugin(UIPlugin);
 
     let document = AssetId::new();
     let entity = app.world.spawn();
     app.world.assign_id(entity);
     let placement = app.world.spawn();
     app.world.assign_id(placement);
-    // UiCanvas is `ComponentDimension::Any` and attaches to a general node, which
+    // UICanvas is `ComponentDimension::Any` and attaches to a general node, which
     // carries no transform component of any kind. World-space placement is an
     // explicit reference to a separate dimensional node.
     app.world.add_component(entity, NodeDimension::General);
@@ -207,8 +207,8 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     );
     app.world.add_component(
         entity,
-        UiCanvas {
-            document: Handle::<CompiledUiDocument>::new(document),
+        UICanvas {
+            document: Handle::<CompiledUIDocument>::new(document),
             mode: RenderMode::WorldSpace,
             scale_mode: CanvasScaleMode::ScaleWithScreenSize,
             target_window: acacia_window::PRIMARY_WINDOW_ID,
@@ -227,18 +227,18 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         },
     );
 
-    let node_file = save_world_node(&app.world, Uuid::new_v4(), "UiNode", &[entity, placement])
+    let node_file = save_world_node(&app.world, Uuid::new_v4(), "UINode", &[entity, placement])
         .expect("ui components should save");
     let toml = to_toml_string(&node_file).expect("node file should serialize");
 
     let mut loaded_app = App::new();
     loaded_app.add_plugin(NodePlugin);
-    loaded_app.add_plugin(UiPlugin);
+    loaded_app.add_plugin(UIPlugin);
     let loaded_doc = loaded_app
         .world
         .get_resource::<AssetServer>()
         .expect("AssetServer should be registered")
-        .load_from_bytes::<CompiledUiDocument>(
+        .load_from_bytes::<CompiledUIDocument>(
             document,
             &acacia_ui_mount::test_support::compiled_bytes(r#"<html><body><div id="loaded">hi</div></body></html>"#),
         );
@@ -258,14 +258,14 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         .find_map(|&entity| {
             loaded_app
                 .world
-                .get_component::<UiCanvas>(entity)
+                .get_component::<UICanvas>(entity)
                 .map(|canvas| (entity, canvas))
         })
         .expect("ui canvas should load");
     assert_eq!(canvas.document.id(), document);
     assert!(
         canvas.document.get().is_some(),
-        "serialized UiCanvas document handle should use the AssetServer handle"
+        "serialized UICanvas document handle should use the AssetServer handle"
     );
     assert_eq!(canvas.mode, RenderMode::WorldSpace);
     assert_eq!(canvas.scale_mode, CanvasScaleMode::ScaleWithScreenSize);
@@ -300,13 +300,13 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
 fn canvas_clock_defaults_by_space_and_round_trips_override() {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
-    app.add_plugin(UiPlugin);
+    app.add_plugin(UIPlugin);
 
     let registry = app
         .world
         .remove_resource::<NodeComponentRegistry>()
         .unwrap();
-    let descriptor = registry.get_by_name("UiCanvas").unwrap();
+    let descriptor = registry.get_by_name("UICanvas").unwrap();
 
     // Missing Clock key defaults to None -> "real" in screen space.
     let overlay_e = app.world.spawn();
@@ -314,7 +314,7 @@ fn canvas_clock_defaults_by_space_and_round_trips_override() {
     value.as_table_mut().unwrap().remove("Clock");
     (descriptor.deserialize_fn)(&mut app.world, overlay_e, &value).unwrap();
     {
-        let overlay = app.world.get_component::<UiCanvas>(overlay_e).unwrap();
+        let overlay = app.world.get_component::<UICanvas>(overlay_e).unwrap();
         assert_eq!(overlay.clock, None);
         assert_eq!(overlay.effective_clock(), acacia_core::ClockId::REAL);
     }
@@ -328,7 +328,7 @@ fn canvas_clock_defaults_by_space_and_round_trips_override() {
         .insert("Clock".to_string(), acacia_binary::Value::String("ui".to_string()));
     (descriptor.deserialize_fn)(&mut app.world, custom_e, &custom_value).unwrap();
     {
-        let custom = app.world.get_component::<UiCanvas>(custom_e).unwrap();
+        let custom = app.world.get_component::<UICanvas>(custom_e).unwrap();
         let ui_clock = acacia_core::ClockId::new("ui").unwrap();
         assert_eq!(custom.clock, Some(ui_clock));
         assert_eq!(custom.effective_clock(), ui_clock);
@@ -353,8 +353,8 @@ fn canvas_clock_defaults_by_space_and_round_trips_override() {
 
 /// Mount a tree the runtime built itself, so the dirty column it owns can be
 /// asked what one change cost.
-fn mount(dom: acacia_ui_core::dom::DomTree) -> acacia_ui_mount::mounted::MountedUiInstance {
-    acacia_ui_mount::mounted::MountedUiInstance::new(
+fn mount(dom: acacia_ui_core::dom::DomTree) -> acacia_ui_mount::mounted::MountedUIInstance {
+    acacia_ui_mount::mounted::MountedUIInstance::new(
         std::sync::Arc::new(acacia_ui_mount::test_support::from_dom(dom, Vec::new())),
         None,
     )
@@ -362,13 +362,13 @@ fn mount(dom: acacia_ui_core::dom::DomTree) -> acacia_ui_mount::mounted::Mounted
 
 /// Every node a fresh mount holds is dirty; clear the column so a single mark
 /// is the only thing in it.
-fn settle(state: &mut acacia_ui_mount::mounted::MountedUiInstance) {
+fn settle(state: &mut acacia_ui_mount::mounted::MountedUIInstance) {
     state.for_each_live_node_mut(|mut node| {
         node.clear_dirty(DirtyFlags::all());
     });
 }
 
-fn dirty(state: &acacia_ui_mount::mounted::MountedUiInstance, node: u32) -> DirtyFlags {
+fn dirty(state: &acacia_ui_mount::mounted::MountedUIInstance, node: u32) -> DirtyFlags {
     state.view().live_node(node).unwrap().state().dirty
 }
 
@@ -410,8 +410,8 @@ fn marking_one_instance_leaves_another_mount_of_the_document_clean() {
     let mut dom = acacia_ui_core::dom::DomTree::new();
     let child = dom.add_node(0, "div");
     let document = std::sync::Arc::new(acacia_ui_mount::test_support::from_dom(dom, Vec::new()));
-    let mut first = acacia_ui_mount::mounted::MountedUiInstance::new(document.clone(), None);
-    let mut second = acacia_ui_mount::mounted::MountedUiInstance::new(document, None);
+    let mut first = acacia_ui_mount::mounted::MountedUIInstance::new(document.clone(), None);
+    let mut second = acacia_ui_mount::mounted::MountedUIInstance::new(document, None);
     settle(&mut first);
     settle(&mut second);
 
@@ -563,7 +563,7 @@ fn display_none_skips_painting() {
 #[test]
 fn geometry_cache_replay_produces_identical_geometry() {
     use acacia_ui_mount::geometry_cache::{GeometryCache, NodeGeometry};
-    use acacia_ui_paint::UiRectInstance;
+    use acacia_ui_paint::UIRectInstance;
 
     let mut cache = GeometryCache::new();
 
@@ -572,14 +572,14 @@ fn geometry_cache_replay_produces_identical_geometry() {
         path_vertices: Vec::new(),
         shadows: vec![],
         rects: vec![
-            UiRectInstance {
+            UIRectInstance {
                 position: [10.0, 20.0],
                 size: [100.0, 50.0],
                 color: [1.0, 0.0, 0.0, 1.0],
                 corner_radii: [4.0; 4],
                 border_widths: [0.0; 4],
             },
-            UiRectInstance {
+            UIRectInstance {
                 position: [30.0, 40.0],
                 size: [60.0, 30.0],
                 color: [0.0, 1.0, 0.0, 0.8],

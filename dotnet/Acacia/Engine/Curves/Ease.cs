@@ -262,7 +262,7 @@ public readonly struct Ease : IEquatable<Ease>
         }
     }
 
-    internal void WriteUiWire(Span<byte> bytes)
+    internal void WriteUIWire(Span<byte> bytes)
     {
         BinaryPrimitives.WriteUInt32LittleEndian(bytes, Wire.Tag);
         BinaryPrimitives.WriteUInt32LittleEndian(bytes[4..], Wire.A);

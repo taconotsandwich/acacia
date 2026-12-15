@@ -12,7 +12,7 @@ fn a_standalone_text_scene_settles_its_font_registry_before_activation() {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
     app.add_plugin(AssetLoaderPlugin);
-    app.add_plugin(crate::UiPlugin);
+    app.add_plugin(crate::UIPlugin);
     let font = AssetId::new();
     let unrelated = AssetId::new();
     let mut catalog = DevelopmentCatalog::new();

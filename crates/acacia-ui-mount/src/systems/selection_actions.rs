@@ -1,30 +1,30 @@
-use crate::action_events::UiActionSink;
-use crate::{MountedSelection, MountedUiInstance, UiDocumentStore, UiSelectionKey};
+use crate::action_events::UIActionSink;
+use crate::{MountedSelection, MountedUIInstance, UIDocumentStore, UISelectionKey};
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui_api::{
-    UiActionModifiers, UiActionPayloadData, UiCollectionKey, UiEventKey, UiPropertyId, UiValue, UiValueData,
+    UIActionModifiers, UIActionPayloadData, UICollectionKey, UIEventKey, UIPropertyId, UIValue, UIValueData,
 };
 
 pub fn publish(
-    state: &MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
     element: u32,
     selection: &MountedSelection,
-    modifiers: UiActionModifiers,
+    modifiers: UIActionModifiers,
 ) {
-    publish_with_key(state, stream, canvas, element, selection, modifiers, UiEventKey::change);
+    publish_with_key(state, stream, canvas, element, selection, modifiers, UIEventKey::change);
 }
 
 /// Publish `<select>` selection edits: `input` followed immediately by `change`.
 pub fn publish_select(
-    state: &MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
     element: u32,
     selection: &MountedSelection,
-    modifiers: UiActionModifiers,
+    modifiers: UIActionModifiers,
 ) {
     publish_with_key(
         state,
@@ -33,19 +33,19 @@ pub fn publish_select(
         element,
         selection,
         modifiers,
-        UiEventKey::input,
+        UIEventKey::input,
     );
-    publish_with_key(state, stream, canvas, element, selection, modifiers, UiEventKey::change);
+    publish_with_key(state, stream, canvas, element, selection, modifiers, UIEventKey::change);
 }
 
 fn publish_with_key(
-    state: &MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
     element: u32,
     selection: &MountedSelection,
-    modifiers: UiActionModifiers,
-    make_key: fn(UiPropertyId) -> UiEventKey,
+    modifiers: UIActionModifiers,
+    make_key: fn(UIPropertyId) -> UIEventKey,
 ) {
     let Some(stream) = stream else {
         return;
@@ -53,12 +53,12 @@ fn publish_with_key(
     let mut keys = Vec::new();
     for key in &selection.keys {
         keys.push(match key {
-            UiSelectionKey::Integer(value) => UiCollectionKey::integer(*value),
-            UiSelectionKey::Text(value) => {
+            UISelectionKey::Integer(value) => UICollectionKey::integer(*value),
+            UISelectionKey::Text(value) => {
                 let Some(text) = stream.push_text(value) else {
                     return;
                 };
-                UiCollectionKey::text(text)
+                UICollectionKey::text(text)
             }
         });
     }
@@ -69,34 +69,34 @@ fn publish_with_key(
     // change: the position when there is one, and the keys when there are any.
     // A selection that holds neither still reports its keys, so clearing one
     // is not silent.
-    let mut emit = |property: UiPropertyId, value: UiValue| {
+    let mut emit = |property: UIPropertyId, value: UIValue| {
         super::push_ui_event(
             state,
             Some(&mut *stream),
             canvas,
-            super::UiActionSource::new(state, element),
+            super::UIActionSource::new(state, element),
             state.target_window,
             make_key(property),
             modifiers,
-            UiActionPayloadData::Value(value),
+            UIActionPayloadData::Value(value),
         );
     };
     if let Some(index) = selection.index {
-        emit(UiPropertyId::SELECTED_INDEX, UiValue::integer(index));
+        emit(UIPropertyId::SELECTED_INDEX, UIValue::integer(index));
     }
     if selection.index.is_none() || !selection.keys.is_empty() {
         emit(
-            UiPropertyId::SELECTED_KEYS,
-            UiValue::new(UiValueData::CollectionKeys(keys)),
+            UIPropertyId::SELECTED_KEYS,
+            UIValue::new(UIValueData::CollectionKeys(keys)),
         );
     }
 }
 
 pub fn flush(
-    state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    modifiers: UiActionModifiers,
+    modifiers: UIActionModifiers,
 ) {
     let Some(stream) = stream else {
         return;
@@ -121,10 +121,10 @@ pub fn flush(
 /// started. The change names the property and carries no value: a range is
 /// read back as `text-selection`, which is where it stands now.
 fn flush_text(
-    state: &mut MountedUiInstance,
-    stream: &mut UiActionSink<'_>,
+    state: &mut MountedUIInstance,
+    stream: &mut UIActionSink<'_>,
     canvas: Entity,
-    modifiers: UiActionModifiers,
+    modifiers: UIActionModifiers,
 ) {
     for pending in std::mem::take(&mut state.pending_text_selections) {
         let Ok(control) = state.resolve(pending.id) else {
@@ -141,26 +141,26 @@ fn flush_text(
             state,
             Some(&mut *stream),
             canvas,
-            super::UiActionSource::new(state, control),
+            super::UIActionSource::new(state, control),
             state.target_window,
-            UiEventKey::change(UiPropertyId::TEXT_SELECTION),
+            UIEventKey::change(UIPropertyId::TEXT_SELECTION),
             modifiers,
-            UiActionPayloadData::Value(UiValue::none()),
+            UIActionPayloadData::Value(UIValue::none()),
         );
     }
 }
 
 pub fn flush_world(world: &World) {
     let resources = world.resources();
-    let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
+    let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
         return;
     };
     let Some(mut stream_queue) = resources.borrow_mut::<acacia_events::EngineEventQueue>() else {
         return;
     };
-    let mut stream = crate::action_events::UiActionSink::new(&mut stream_queue);
+    let mut stream = crate::action_events::UIActionSink::new(&mut stream_queue);
     for (&canvas, state) in store.iter_mut() {
         super::focus_actions::flush(state, &mut stream, canvas);
-        flush(state, Some(&mut stream), canvas, UiActionModifiers::EMPTY);
+        flush(state, Some(&mut stream), canvas, UIActionModifiers::EMPTY);
     }
 }

@@ -10,11 +10,11 @@
 //! the value is `input` then `change` at the input, as browsers fire them
 //! for these inputs.
 
-use acacia_ui_api::input_port::{UiInputKeyStep, UiInputStepOp, UiInputTextEvent};
-use acacia_ui_api::{UiActionModifiers, UiEventKey, UiFocusDirection, UiPopupReason, UiPropertyId};
+use acacia_ui_api::input_port::{UIInputKeyStep, UIInputStepOp, UIInputTextEvent};
+use acacia_ui_api::{UIActionModifiers, UIEventKey, UIFocusDirection, UIPopupReason, UIPropertyId};
 
-use acacia_ui_mount::action_events::UiActionSink;
-use acacia_ui_mount::mounted::MountedUiInstance;
+use acacia_ui_mount::action_events::UIActionSink;
+use acacia_ui_mount::mounted::MountedUIInstance;
 use acacia_ui_mount::systems::controls::calendar::{self, CalendarClick, CalendarMove};
 use acacia_ui_mount::systems::controls::date_field;
 use acacia_ui_mount::systems::controls::date_time::DateKind;
@@ -22,15 +22,15 @@ use acacia_ui_mount::systems::controls::picker;
 
 /// Publish `input`'s value as changed by the user: `input`, then `change`.
 fn changed(
-    mut stream: Option<&mut UiActionSink<'_>>,
-    state: &MountedUiInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
+    state: &MountedUIInstance,
     canvas: acacia_core::Entity,
     input: u32,
-    modifiers: UiActionModifiers,
+    modifiers: UIActionModifiers,
 ) {
     for key in [
-        UiEventKey::input(UiPropertyId::VALUE),
-        UiEventKey::change(UiPropertyId::VALUE),
+        UIEventKey::input(UIPropertyId::VALUE),
+        UIEventKey::change(UIPropertyId::VALUE),
     ] {
         picker::push_value_event(stream.as_deref_mut(), state, canvas, input, key, modifiers);
     }
@@ -38,10 +38,10 @@ fn changed(
 
 /// Take a click on `node` inside the open picker of a date-like input.
 pub(super) fn click(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
-    modifiers: UiActionModifiers,
+    modifiers: UIActionModifiers,
     node: u32,
 ) {
     let Some(input) = picker::open_owner(state) else {
@@ -52,18 +52,18 @@ pub(super) fn click(
             changed(stream.as_deref_mut(), state, canvas, input, modifiers);
         }
         if close {
-            picker::close(state, stream, canvas, UiPopupReason::Invoke, modifiers);
+            picker::close(state, stream, canvas, UIPopupReason::Invoke, modifiers);
         }
     }
 }
 
 /// Route one step's keys to the focused date-like `input`.
 pub(super) fn keyboard(
-    state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     input: u32,
-    keyboard: &UiInputKeyStep,
+    keyboard: &UIInputKeyStep,
 ) {
     if state.is_disabled(input) {
         return;
@@ -72,10 +72,10 @@ pub(super) fn keyboard(
     let open = picker::is_open_for(state.view(), input);
     if matches!(
         keyboard.alt_navigation,
-        Some(UiFocusDirection::Up | UiFocusDirection::Down)
+        Some(UIFocusDirection::Up | UIFocusDirection::Down)
     ) {
         if open {
-            picker::close(state, stream, canvas, UiPopupReason::Invoke, modifiers);
+            picker::close(state, stream, canvas, UIPopupReason::Invoke, modifiers);
         } else {
             picker::open(state, stream, canvas, input, modifiers);
         }
@@ -88,17 +88,17 @@ pub(super) fn keyboard(
     let start = date_field::step_start(state.view(), input);
     let mut moved = false;
     match keyboard.navigation {
-        Some(UiFocusDirection::Left) => moved |= date_field::edit(state, input, |field| _ = field.move_active(-1)),
-        Some(UiFocusDirection::Right) => moved |= date_field::edit(state, input, |field| _ = field.move_active(1)),
-        Some(UiFocusDirection::Up) => moved |= date_field::edit(state, input, |field| field.step(1, start)),
-        Some(UiFocusDirection::Down) => moved |= date_field::edit(state, input, |field| field.step(-1, start)),
+        Some(UIFocusDirection::Left) => moved |= date_field::edit(state, input, |field| _ = field.move_active(-1)),
+        Some(UIFocusDirection::Right) => moved |= date_field::edit(state, input, |field| _ = field.move_active(1)),
+        Some(UIFocusDirection::Up) => moved |= date_field::edit(state, input, |field| field.step(1, start)),
+        Some(UIFocusDirection::Down) => moved |= date_field::edit(state, input, |field| field.step(-1, start)),
         _ => {}
     }
     if keyboard.edit_keys.backspace || keyboard.edit_keys.delete {
         moved |= date_field::edit(state, input, |field| field.clear());
     }
     for event in &keyboard.text_events {
-        let (UiInputTextEvent::Committed(text) | UiInputTextEvent::KeyText(text)) = event else {
+        let (UIInputTextEvent::Committed(text) | UIInputTextEvent::KeyText(text)) = event else {
             continue;
         };
         for digit in text.chars().filter_map(|typed| typed.to_digit(10)) {
@@ -112,32 +112,32 @@ pub(super) fn keyboard(
 
 /// Move through, step or pick in the open picker of `input`.
 fn picker_keys(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     input: u32,
-    keyboard: &UiInputKeyStep,
+    keyboard: &UIInputKeyStep,
 ) {
     let modifiers = keyboard.modifiers;
     if keyboard.submit {
         if calendar::choose_active(state) == Some(true) {
             changed(stream.as_deref_mut(), state, canvas, input, modifiers);
         }
-        picker::close(state, stream, canvas, UiPopupReason::Invoke, modifiers);
+        picker::close(state, stream, canvas, UIPopupReason::Invoke, modifiers);
         return;
     }
     let time = DateKind::of(state.view(), input) == Some(DateKind::Time);
     let by = match (keyboard.navigation, keyboard.step) {
-        (Some(UiFocusDirection::Left), _) if time => CalendarMove::Unit(-1),
-        (Some(UiFocusDirection::Right), _) if time => CalendarMove::Unit(1),
-        (Some(UiFocusDirection::Up), _) if time => CalendarMove::Time(1),
-        (Some(UiFocusDirection::Down), _) if time => CalendarMove::Time(-1),
-        (Some(UiFocusDirection::Left), _) => CalendarMove::Cells(-1),
-        (Some(UiFocusDirection::Right), _) => CalendarMove::Cells(1),
-        (Some(UiFocusDirection::Up), _) => CalendarMove::Rows(-1),
-        (Some(UiFocusDirection::Down), _) => CalendarMove::Rows(1),
-        (_, Some(UiInputStepOp::PageIncrement)) => CalendarMove::Pages(-1),
-        (_, Some(UiInputStepOp::PageDecrement)) => CalendarMove::Pages(1),
+        (Some(UIFocusDirection::Left), _) if time => CalendarMove::Unit(-1),
+        (Some(UIFocusDirection::Right), _) if time => CalendarMove::Unit(1),
+        (Some(UIFocusDirection::Up), _) if time => CalendarMove::Time(1),
+        (Some(UIFocusDirection::Down), _) if time => CalendarMove::Time(-1),
+        (Some(UIFocusDirection::Left), _) => CalendarMove::Cells(-1),
+        (Some(UIFocusDirection::Right), _) => CalendarMove::Cells(1),
+        (Some(UIFocusDirection::Up), _) => CalendarMove::Rows(-1),
+        (Some(UIFocusDirection::Down), _) => CalendarMove::Rows(1),
+        (_, Some(UIInputStepOp::PageIncrement)) => CalendarMove::Pages(-1),
+        (_, Some(UIInputStepOp::PageDecrement)) => CalendarMove::Pages(1),
         _ => return,
     };
     if calendar::move_active(state, by) {

@@ -8,7 +8,7 @@ Package: `acacia-ui`. Zone: tooling.
 
 ## Responsibilities
 
-- Collects package `UiAuthoringFragment`s without naming or linking any
+- Collects package `UIAuthoringFragment`s without naming or linking any
   package crate, and hands them to `assemble_authoring_manifest` in
   `acacia-ui-compiler`, which adds the engine's own fragments.
 - Holds no merge rules and no entries of its own: validation is
@@ -18,13 +18,13 @@ Package: `acacia-ui`. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs` | `UiAuthoringContributor`, `UiAuthoringRegistry`, the global registry and its free functions |
+| `src/lib.rs` | `UIAuthoringContributor`, `UIAuthoringRegistry`, the global registry and its free functions |
 
 ## Key types
 
-- `UiAuthoringContributor`: anything that yields a fragment; every
-  `Fn() -> UiAuthoringFragment` is one.
-- `UiAuthoringRegistry`: a set of contributors. `fragments` sorts them
+- `UIAuthoringContributor`: anything that yields a fragment; every
+  `Fn() -> UIAuthoringFragment` is one.
+- `UIAuthoringRegistry`: a set of contributors. `fragments` sorts them
   by owner, then schema version, and drops adjacent identical copies;
   `manifest` merges them with the engine's own surface.
 
@@ -52,7 +52,7 @@ Package: `acacia-ui`. Zone: tooling.
 
 - `src/tests/lib/mod.rs`: ordering, deduplication, closure and
   function contributors and conflict rejection on a local
-  `UiAuthoringRegistry`. One test alone registers with the global
+  `UIAuthoringRegistry`. One test alone registers with the global
   registry, so no other test sees its selection change; it checks that
   both registrations reach the selection and that the manifest holds
   them and the engine's own surface.

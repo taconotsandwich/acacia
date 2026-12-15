@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
 use acacia_audio::AudioDeviceInfo;
-use acacia_editor_rs::ui::presentation::UiActionEvent;
+use acacia_editor_rs::ui::presentation::UIActionEvent;
 use acacia_editor_rs::{EditorGui, EditorWindow};
 
 use acacia_audio_session_editor::audio_panel;
@@ -144,7 +144,7 @@ impl OutputBench {
 }
 
 /// Show an answer that has arrived on the page, when the page is what shows.
-pub(super) fn update<T: EditorWindow>(gui: &EditorGui<T>) -> Result<(), acacia_editor_rs::UiPresentationError> {
+pub(super) fn update<T: EditorWindow>(gui: &EditorGui<T>) -> Result<(), acacia_editor_rs::UIPresentationError> {
     let lines = BENCH.with_borrow_mut(|bench| bench.collect().then(|| bench.lines()));
     let Some(lines) = lines else {
         return Ok(());
@@ -190,7 +190,7 @@ impl AudioPanel for OutputPanel {
         Ok(())
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UIActionEvent<'_>) -> Result<(), PanelError> {
         form_action(self, host, action)
     }
 }

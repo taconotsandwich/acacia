@@ -5,7 +5,7 @@
 // with.
 
 use super::*;
-use acacia_ui_api::{UiEventId, UiEventPhase};
+use acacia_ui_api::{UIEventId, UIEventPhase};
 use acacia_ui_mount::systems::controls::picker;
 
 const PAGE: &str = r##"<html><head><style>
@@ -28,8 +28,8 @@ fn press_key(world: &mut World, key: &str, check: impl FnOnce(&World)) {
 /// The middle of `#pick`, which the user-agent sheet makes 50 by 27.
 const ON_PICK: [f32; 2] = [45.0, 33.0];
 const AWAY: [f32; 2] = [360.0, 360.0];
-const INPUT: (UiEventId, UiEventPhase) = (UiEventId::Input, UiEventPhase::End);
-const CHANGE: (UiEventId, UiEventPhase) = (UiEventId::Change, UiEventPhase::End);
+const INPUT: (UIEventId, UIEventPhase) = (UIEventId::Input, UIEventPhase::End);
+const CHANGE: (UIEventId, UIEventPhase) = (UIEventId::Change, UIEventPhase::End);
 
 fn page() -> (World, acacia_core::Entity, u32) {
     let (world, canvas) = input_canvas(PAGE, 400, 400);
@@ -49,8 +49,8 @@ fn open_for(world: &World, canvas: acacia_core::Entity) -> Option<u32> {
     picker::open_owner(&canvas_state(world, canvas))
 }
 
-fn canvas_state(world: &World, canvas: acacia_core::Entity) -> acacia_ecs::Borrow<'_, MountedUiInstance> {
-    acacia_ecs::Borrow::map(world.get_resource::<UiDocumentStore>().unwrap(), |store| {
+fn canvas_state(world: &World, canvas: acacia_core::Entity) -> acacia_ecs::Borrow<'_, MountedUIInstance> {
+    acacia_ecs::Borrow::map(world.get_resource::<UIDocumentStore>().unwrap(), |store| {
         store.get(canvas).unwrap()
     })
 }

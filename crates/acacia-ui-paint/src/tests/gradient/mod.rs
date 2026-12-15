@@ -8,12 +8,12 @@ const BLUE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
 const WHITE: [f32; 4] = [1.0, 1.0, 1.0, 1.0];
 
 fn linear() -> GradientGeometry {
-    GradientGeometry::Linear { angle: UiAngle::ZERO }
+    GradientGeometry::Linear { angle: UIAngle::ZERO }
 }
 
 fn radial() -> GradientGeometry {
     GradientGeometry::Radial {
-        shape: UiRadialGradientShape::Circle,
+        shape: UIRadialGradientShape::Circle,
         center: [0.5, 0.5],
     }
 }

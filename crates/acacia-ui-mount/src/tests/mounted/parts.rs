@@ -9,7 +9,7 @@ fn part_styles_resolve_with_part_state_and_no_taffy_node() {
         dialog::backdrop:active { opacity: 0.75; }
     </style></head><body><dialog id="dlg"></dialog></body></html>"#;
     let document = Arc::new(crate::test_support::document(html));
-    let mut state = MountedUiInstance::new(document, None);
+    let mut state = MountedUIInstance::new(document, None);
     let dlg = node(&state, "dlg");
     let dlg_taffy = state.layout_tree.add_node(
         acacia_ui_layout::computed_to_taffy(&state.nodes[dlg as usize].computed_style),

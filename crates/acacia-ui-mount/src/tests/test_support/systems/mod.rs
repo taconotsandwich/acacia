@@ -1,7 +1,7 @@
 //! The systems tests that need neither paint nor input: they mount, style,
 //! lay out, animate and hit test documents.
 
-use crate::action_events::UiActionQueueExt;
+use crate::action_events::UIActionQueueExt;
 
 pub mod draw_list;
 pub mod inert;
@@ -65,7 +65,7 @@ use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode};
 
 use crate::dom::DomTree;
 
-use crate::mounted::UiDocumentStore;
+use crate::mounted::UIDocumentStore;
 
 use crate::css_loader::CascadingStyleSheets;
 
@@ -73,7 +73,7 @@ use acacia_loader::AssetServer;
 
 use acacia_ui_layout::{DirtyFlags, computed_to_taffy};
 
-use acacia_ui_paint::{UiDrawList, UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList};
+use acacia_ui_paint::{UIDrawList, UIOverlayDrawList, UIScreenCameraDrawList, UIWorldSpaceDrawList};
 
 use acacia_ui_style::{Display, MediaEnvironment, Viewport};
 
@@ -85,9 +85,9 @@ use crate::systems::style::resolve_styles_for_canvas;
 
 use acacia_ecs::World;
 
-use acacia_ui_api::{UiActionPayloadData, UiEventId, UiEventPhase};
+use acacia_ui_api::{UIActionPayloadData, UIEventId, UIEventPhase};
 
-use crate::mounted::MountedUiInstance;
+use crate::mounted::MountedUIInstance;
 
 #[cfg(test)]
 pub(crate) mod controls;

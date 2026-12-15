@@ -3,7 +3,7 @@
 //! `hit-test-alpha` lets a pointer through the parts of an image that are
 //! more transparent than a threshold. The hit test runs on the CPU, long after
 //! the pixels went to the GPU, so the alpha it reads is kept here, beside the
-//! natural sizes [`crate::UiImageMetrics`] keeps: one byte per cell, built
+//! natural sizes [`crate::UIImageMetrics`] keeps: one byte per cell, built
 //! from the decoded texture where the upload already holds it, and only for
 //! the images some element asked to be hit-tested that way.
 //!
@@ -25,7 +25,7 @@ const MAX_CELLS: u32 = 512;
 
 /// The alpha of one image, as the hit test reads it.
 #[derive(Debug, PartialEq, Eq)]
-pub struct UiCoverageMask {
+pub struct UICoverageMask {
     /// The image's own size in pixels, which is what `object-fit` fits.
     size: [u32; 2],
     /// How many texels along each axis one cell stands for.
@@ -38,7 +38,7 @@ pub struct UiCoverageMask {
     alpha: Box<[u8]>,
 }
 
-impl UiCoverageMask {
+impl UICoverageMask {
     /// The mask of `texture`, or `None` when its texels are not ones the CPU
     /// can read.
     pub fn of(texture: &Texture) -> Option<Self> {
@@ -101,11 +101,11 @@ impl UiCoverageMask {
 /// copied, and each mask is shared again inside it, so a mask built or
 /// dropped later copies only the map's pointers.
 #[derive(Clone, Debug, Default)]
-pub struct UiCoverageMasks(Arc<HashMap<String, Arc<UiCoverageMask>>>);
+pub struct UICoverageMasks(Arc<HashMap<String, Arc<UICoverageMask>>>);
 
-impl UiCoverageMasks {
+impl UICoverageMasks {
     /// The mask of the catalog image `key`, when one has been built.
-    pub fn get(&self, key: &str) -> Option<&UiCoverageMask> {
+    pub fn get(&self, key: &str) -> Option<&UICoverageMask> {
         self.0.get(key).map(Arc::as_ref)
     }
 }
@@ -116,13 +116,13 @@ impl UiCoverageMasks {
 /// builds a mask for each from the texture it decoded, once, and drops a mask
 /// nothing wants any more.
 #[derive(Debug, Default)]
-pub struct UiImageCoverage {
-    masks: UiCoverageMasks,
+pub struct UIImageCoverage {
+    masks: UICoverageMasks,
     wanted: HashSet<String>,
 }
-impl Resource for UiImageCoverage {}
+impl Resource for UIImageCoverage {}
 
-impl UiImageCoverage {
+impl UIImageCoverage {
     /// Forget which images were wanted, before this frame says again.
     pub fn begin_frame(&mut self) {
         self.wanted.clear();
@@ -141,7 +141,7 @@ impl UiImageCoverage {
     }
 
     /// The masks as they stand, for a canvas to hit-test against.
-    pub fn masks(&self) -> UiCoverageMasks {
+    pub fn masks(&self) -> UICoverageMasks {
         self.masks.clone()
     }
 
@@ -149,15 +149,15 @@ impl UiImageCoverage {
     /// and not built yet. A headless preview with no upload calls this the
     /// way the upload does.
     pub fn record(&mut self, key: &str, texture: &Texture) {
-        self.insert_mask(key, || UiCoverageMask::of(texture));
+        self.insert_mask(key, || UICoverageMask::of(texture));
     }
 
     /// Build the mask of `key` from RGBA8 pixels, when wanted and not built yet.
     pub fn record_rgba8(&mut self, key: &str, width: u32, height: u32, data: &[u8]) {
-        self.insert_mask(key, || UiCoverageMask::from_rgba8(width, height, data));
+        self.insert_mask(key, || UICoverageMask::from_rgba8(width, height, data));
     }
 
-    fn insert_mask(&mut self, key: &str, build: impl FnOnce() -> Option<UiCoverageMask>) {
+    fn insert_mask(&mut self, key: &str, build: impl FnOnce() -> Option<UICoverageMask>) {
         if !self.is_wanted(key) || self.masks.get(key).is_some() {
             return;
         }

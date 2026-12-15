@@ -1,7 +1,7 @@
 use super::*;
 use acacia_asset::ImportExecuteRequest;
 use acacia_core::AssetId;
-use acacia_ui_core::CompiledUiDocument;
+use acacia_ui_core::CompiledUIDocument;
 use std::fs;
 
 fn make_ctx(cache_dir: &Path, source: &Path) -> ImportExecuteRequest {
@@ -20,20 +20,20 @@ fn temp() -> std::path::PathBuf {
 }
 
 /// Import `markup` as `ui.html` and return what the importer produced.
-fn import(markup: &str) -> Result<(CompiledUiDocument, String), String> {
+fn import(markup: &str) -> Result<(CompiledUIDocument, String), String> {
     let asset_dir = temp();
     let cache_dir = temp();
     let source = asset_dir.join("ui.html");
     fs::write(&source, markup).expect("write source");
 
     let ctx = make_ctx(&cache_dir, &source);
-    let result = UiDocumentImporter.execute(&ctx, &mut ()).map_err(|err| err.to_string());
+    let result = UIDocumentImporter.execute(&ctx, &mut ()).map_err(|err| err.to_string());
     let imported = result.map(|result| {
         let output = &result.outputs[0];
         assert_eq!(output.type_name, "acacia.uicore.compileduidocument");
         let bytes = fs::read(&output.output_path).expect("read cache");
         (
-            CompiledUiDocument::from_bytes(&bytes).expect("the import wrote a compiled document"),
+            CompiledUIDocument::from_bytes(&bytes).expect("the import wrote a compiled document"),
             output.type_name.clone(),
         )
     });
@@ -91,14 +91,14 @@ fn dropped_css_fails_the_import_on_its_authored_line() {
 
 #[test]
 fn declares_html_extension() {
-    let importer = UiDocumentImporter;
+    let importer = UIDocumentImporter;
     assert_eq!(importer.metadata().extensions, &["html"]);
 }
 
 #[test]
 fn the_algorithm_version_follows_the_stored_declarations() {
     let committed = algorithm_version(acacia_ui_core::COMPILED_UI_DECLARATIONS);
-    assert_eq!(UiDocumentImporter.metadata().algorithm_version, committed);
+    assert_eq!(UIDocumentImporter.metadata().algorithm_version, committed);
 
     let schema = acacia_ui_core::compiled::COMPILED_UI_DOCUMENT_SCHEMA_VERSION;
     let before = algorithm_version(&format!("schema_version {schema}\ncolor color 1\n"));
@@ -144,13 +144,13 @@ fn component_sources_are_declared_inputs_and_reimported_into_the_document() {
         [(key, asset)].into_iter().collect(),
     )
     .unwrap();
-    let analysis = UiDocumentImporter.analyze(&request).unwrap();
+    let analysis = UIDocumentImporter.analyze(&request).unwrap();
     assert_eq!(analysis.source_inputs(), std::slice::from_ref(&component));
     analysis.validate_for(&request).unwrap();
     let context = make_ctx(&root.join("cache"), &source);
     let imported_text = || {
-        let result = UiDocumentImporter.execute(&context, &mut ()).unwrap();
-        let document = CompiledUiDocument::from_bytes(&fs::read(&result.outputs[0].output_path).unwrap()).unwrap();
+        let result = UIDocumentImporter.execute(&context, &mut ()).unwrap();
+        let document = CompiledUIDocument::from_bytes(&fs::read(&result.outputs[0].output_path).unwrap()).unwrap();
         document
             .nodes()
             .iter()
@@ -183,7 +183,7 @@ fn the_compiled_document_names_its_files_by_project_key_from_any_checkout() {
         )
         .unwrap();
         let context = make_ctx(&checkout.join("cache"), &assets.join("main.html"));
-        let result = UiDocumentImporter.execute(&context, &mut ()).unwrap();
+        let result = UIDocumentImporter.execute(&context, &mut ()).unwrap();
         fs::read(&result.outputs[0].output_path).unwrap()
     };
     let first = tempfile::tempdir().unwrap();
@@ -191,7 +191,7 @@ fn the_compiled_document_names_its_files_by_project_key_from_any_checkout() {
     let bytes = import_from(first.path());
     assert_eq!(bytes, import_from(&second.path().join("another/checkout")));
 
-    let document = CompiledUiDocument::from_bytes(&bytes).unwrap();
+    let document = CompiledUIDocument::from_bytes(&bytes).unwrap();
     assert_eq!(
         document.string(document.source().document),
         "project://assets/main.html"
@@ -221,7 +221,7 @@ fn every_application_ui_document_imports_on_its_own() {
         assert!(!documents.is_empty(), "{application} ships no UI documents");
         for document in documents {
             let context = make_ctx(cache.path(), &document);
-            if let Err(error) = UiDocumentImporter.execute(&context, &mut ()) {
+            if let Err(error) = UIDocumentImporter.execute(&context, &mut ()) {
                 failures.push(format!("{}: {error}", document.display()));
             }
         }

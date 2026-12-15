@@ -8,34 +8,34 @@ use super::*;
 /// Graph resource handles (`result_id`, optional `backdrop_id`) declared for a
 /// set of isolated UI layers at pass-build time.
 #[derive(Clone, Default)]
-pub struct UiLayerHandles(HashMap<UiLayerId, (VirtualResourceId, Option<VirtualResourceId>)>);
+pub struct UILayerHandles(HashMap<UILayerId, (VirtualResourceId, Option<VirtualResourceId>)>);
 
-impl UiLayerHandles {
-    pub(super) fn from_map(map: HashMap<UiLayerId, (VirtualResourceId, Option<VirtualResourceId>)>) -> Self {
+impl UILayerHandles {
+    pub(super) fn from_map(map: HashMap<UILayerId, (VirtualResourceId, Option<VirtualResourceId>)>) -> Self {
         Self(map)
     }
 
-    pub(super) fn get(&self, layer: UiLayerId) -> Option<(VirtualResourceId, Option<VirtualResourceId>)> {
+    pub(super) fn get(&self, layer: UILayerId) -> Option<(VirtualResourceId, Option<VirtualResourceId>)> {
         self.0.get(&layer).copied()
     }
 
-    pub(super) fn into_iter(self) -> impl Iterator<Item = (UiLayerId, (VirtualResourceId, Option<VirtualResourceId>))> {
+    pub(super) fn into_iter(self) -> impl Iterator<Item = (UILayerId, (VirtualResourceId, Option<VirtualResourceId>))> {
         self.0.into_iter()
     }
 }
 
 /// The name the render graph knows one layer's surface by: what the layer drew,
 /// before anything was done to it.
-pub(super) fn ui_layer_surface_name(target: &str, layer: UiLayerId) -> String {
+pub(super) fn ui_layer_surface_name(target: &str, layer: UILayerId) -> String {
     format!("ui_layer_{target}_{}", layer.value())
 }
 
-fn ui_layer_result_name(target: &str, plan: &UiLayerPlan) -> String {
+fn ui_layer_result_name(target: &str, plan: &UILayerPlan) -> String {
     ui_layer_filter_name(target, plan, plan.passes.len())
 }
 
 /// The copy of what lies behind a layer, drawn for a blend that reads it.
-fn ui_layer_backdrop_name(target: &str, plan: &UiLayerPlan) -> Option<String> {
+fn ui_layer_backdrop_name(target: &str, plan: &UILayerPlan) -> Option<String> {
     plan.composite
         .blend
         .reads_backdrop()
@@ -46,18 +46,18 @@ fn ui_layer_backdrop_name(target: &str, plan: &UiLayerPlan) -> Option<String> {
 pub(super) fn declare_layer_reads<'a>(
     builder: &mut PassBuilder<'_>,
     target: &str,
-    plans: impl IntoIterator<Item = &'a UiLayerPlan>,
-) -> UiLayerHandles {
+    plans: impl IntoIterator<Item = &'a UILayerPlan>,
+) -> UILayerHandles {
     let mut handles = HashMap::new();
     for plan in plans {
         let result = builder.read(&ui_layer_result_name(target, plan));
         let backdrop = ui_layer_backdrop_name(target, plan).map(|name| builder.read(&name));
         handles.insert(plan.layer, (result, backdrop));
     }
-    UiLayerHandles(handles)
+    UILayerHandles(handles)
 }
 
-fn ui_layer_filter_name(target: &str, plan: &UiLayerPlan, stage: usize) -> String {
+fn ui_layer_filter_name(target: &str, plan: &UILayerPlan, stage: usize) -> String {
     let surface = ui_layer_surface_name(target, plan.layer);
     if stage == 0 {
         surface
@@ -86,9 +86,9 @@ pub(super) fn add_ui_layer_passes(
     root_target: &str,
     format: acacia_rhi::TextureFormat,
     graph: &mut RenderGraph,
-    plans: &Arc<Vec<UiLayerPlan>>,
-    layers: &crate::UiLayerTree,
-    entry: &UiCanvasDrawEntry,
+    plans: &Arc<Vec<UILayerPlan>>,
+    layers: &crate::UILayerTree,
+    entry: &UICanvasDrawEntry,
 ) {
     let targets = LayerTargets {
         prefix: target,
@@ -96,7 +96,7 @@ pub(super) fn add_ui_layer_passes(
         format,
     };
     for (index, plan) in plans.iter().enumerate() {
-        if plan.parent == UiLayerId::ROOT && plan.canvas == entry.id() {
+        if plan.parent == UILayerId::ROOT && plan.canvas == entry.id() {
             add_layer(&targets, graph, plans, layers, entry, index);
         }
     }
@@ -105,9 +105,9 @@ pub(super) fn add_ui_layer_passes(
 fn add_layer(
     targets: &LayerTargets,
     graph: &mut RenderGraph,
-    plans: &Arc<Vec<UiLayerPlan>>,
-    layers: &crate::UiLayerTree,
-    entry: &UiCanvasDrawEntry,
+    plans: &Arc<Vec<UILayerPlan>>,
+    layers: &crate::UILayerTree,
+    entry: &UICanvasDrawEntry,
     index: usize,
 ) {
     let plan = &plans[index];
@@ -135,9 +135,9 @@ fn add_layer(
 fn add_surface_pass(
     targets: LayerTargets,
     graph: &mut RenderGraph,
-    plans: &Arc<Vec<UiLayerPlan>>,
-    layers: &crate::UiLayerTree,
-    entry: &UiCanvasDrawEntry,
+    plans: &Arc<Vec<UILayerPlan>>,
+    layers: &crate::UILayerTree,
+    entry: &UICanvasDrawEntry,
     draw: SurfaceDraw,
     surface: String,
 ) {
@@ -147,14 +147,14 @@ fn add_surface_pass(
     let child_indices: Vec<usize> = steps
         .iter()
         .filter_map(|step| {
-            let UiLayerStep::Composite(child) = step else {
+            let UILayerStep::Composite(child) = step else {
                 return None;
             };
             let (child_index, _) = ui_layer_plan(plans, *child)?;
             Some(child_index)
         })
         .collect();
-    let capture = draw.behind && plan.parent == UiLayerId::ROOT;
+    let capture = draw.behind && plan.parent == UILayerId::ROOT;
     let pass_plans = Arc::clone(plans);
     let pass_entry = entry.clone();
     let pass_name = surface.clone();
@@ -194,7 +194,7 @@ fn add_surface_pass(
     });
 }
 
-fn add_ui_filter_passes(targets: &LayerTargets, graph: &mut RenderGraph, plans: &Arc<Vec<UiLayerPlan>>, index: usize) {
+fn add_ui_filter_passes(targets: &LayerTargets, graph: &mut RenderGraph, plans: &Arc<Vec<UILayerPlan>>, index: usize) {
     let plan = &plans[index];
     for stage in 0..plan.passes.len() {
         let from = ui_layer_filter_name(targets.prefix, plan, stage);
@@ -204,7 +204,7 @@ fn add_ui_filter_passes(targets: &LayerTargets, graph: &mut RenderGraph, plans: 
         let format = targets.format;
         let pass_name = to.clone();
         let under = match plan.passes[stage] {
-            UiEffectPass::Shadow { source, .. } if source != stage => {
+            UIEffectPass::Shadow { source, .. } if source != stage => {
                 Some(ui_layer_filter_name(targets.prefix, plan, source))
             }
             _ => None,
@@ -228,25 +228,25 @@ fn draw_ui_layer(
     world: &World,
     res: &acacia_render::context::RenderResources<'_>,
     format: acacia_rhi::TextureFormat,
-    plans: &[UiLayerPlan],
-    entry: &UiCanvasDrawEntry,
+    plans: &[UILayerPlan],
+    entry: &UICanvasDrawEntry,
     draw: SurfaceDraw,
     root_id: Option<VirtualResourceId>,
-    layer_handles: &UiLayerHandles,
+    layer_handles: &UILayerHandles,
 ) {
     let Some(plan) = plans.get(draw.index) else {
         return;
     };
-    let Some(pipelines) = world.get_resource::<UiPipelines>() else {
+    let Some(pipelines) = world.get_resource::<UIPipelines>() else {
         return;
     };
     let Some(pipeline_res) = pipelines.for_format(format) else {
         return;
     };
-    let Some(draw_list) = world.get_resource::<UiDrawList>() else {
+    let Some(draw_list) = world.get_resource::<UIDrawList>() else {
         return;
     };
-    let Some(gpu_buffers) = world.get_resource::<UiGpuBuffers>() else {
+    let Some(gpu_buffers) = world.get_resource::<UIGpuBuffers>() else {
         return;
     };
 
@@ -277,10 +277,10 @@ fn draw_ui_layer(
 
     for step in steps {
         match step {
-            UiLayerStep::Batches(range) => render_ui_batches(
+            UILayerStep::Batches(range) => render_ui_batches(
                 pass,
                 &draw_list.batches[range],
-                UiBatchRenderInput {
+                UIBatchRenderInput {
                     clips: &draw_list.clips,
                     pipeline_res,
                     gpu_buffers: &gpu_buffers,
@@ -296,13 +296,13 @@ fn draw_ui_layer(
                     clip_scale: plan.raster_scale,
                 },
             ),
-            UiLayerStep::Composite(child) => {
+            UILayerStep::Composite(child) => {
                 pass.set_scissor_rect(x, y, width, height);
                 composite_ui_layer(
                     pass,
                     res,
                     child,
-                    UiLayerCompositeInput {
+                    UILayerCompositeInput {
                         pipeline_res,
                         gpu_buffers: &gpu_buffers,
                         clips: &draw_list.clips,
@@ -329,7 +329,7 @@ fn draw_ui_layer_filter(
     world: &World,
     res: &acacia_render::context::RenderResources<'_>,
     format: acacia_rhi::TextureFormat,
-    plans: &[UiLayerPlan],
+    plans: &[UILayerPlan],
     index: usize,
     stage: usize,
     from_id: VirtualResourceId,
@@ -346,11 +346,11 @@ fn draw_ui_layer_filter(
         return;
     };
     let result = match &plan.passes[stage] {
-        UiEffectPass::Shader(spec) => {
-            let Some(material_cache) = world.get_resource::<crate::UiMaterialGpuCache>() else {
+        UIEffectPass::Shader(spec) => {
+            let Some(material_cache) = world.get_resource::<crate::UIMaterialGpuCache>() else {
                 return;
             };
-            let Some(draw_list) = world.get_resource::<UiDrawList>() else {
+            let Some(draw_list) = world.get_resource::<UIDrawList>() else {
                 return;
             };
             crate::material::draw_ui_material_pass(
@@ -367,29 +367,29 @@ fn draw_ui_layer_filter(
             )
             .map_err(|error| error.to_string())
         }
-        UiEffectPass::Blur { axis, sigma } => {
+        UIEffectPass::Blur { axis, sigma } => {
             let (Some(filters), Some(gpu_buffers)) =
-                (world.get_resource::<FilterGpu>(), world.get_resource::<UiGpuBuffers>())
+                (world.get_resource::<FilterGpu>(), world.get_resource::<UIGpuBuffers>())
             else {
                 return;
             };
             let slot = gpu_buffers.filter_uniforms.slot(plan.uniform_base + stage + 1);
             let blur_axis = match axis {
-                crate::UiBlurAxis::Across => BlurAxis::Horizontal,
-                crate::UiBlurAxis::Down => BlurAxis::Vertical,
+                crate::UIBlurAxis::Across => BlurAxis::Horizontal,
+                crate::UIBlurAxis::Down => BlurAxis::Vertical,
             };
             let scale = plan.raster_scale[match axis {
-                crate::UiBlurAxis::Across => 0,
-                crate::UiBlurAxis::Down => 1,
+                crate::UIBlurAxis::Across => 0,
+                crate::UIBlurAxis::Down => 1,
             }];
             let spec = SeparableBlurSpec::ui_layer(blur_axis, plan.content, plan.surface, *sigma * scale);
             record_separable_blur(ctx, res.gpu, &filters, &slot, format, 1, view, None, &spec)
                 .map_err(|error| error.to_string())
         }
-        UiEffectPass::Color(effect) => {
+        UIEffectPass::Color(effect) => {
             let (Some(pipelines), Some(gpu_buffers)) = (
-                world.get_resource::<UiPipelines>(),
-                world.get_resource::<UiGpuBuffers>(),
+                world.get_resource::<UIPipelines>(),
+                world.get_resource::<UIGpuBuffers>(),
             ) else {
                 return;
             };
@@ -399,7 +399,7 @@ fn draw_ui_layer_filter(
             let slot = plan.uniform_base + stage + 1;
             let ortho = crate::gpu_buffers::orthographic_2d(plan.surface.0.max(1) as f32, plan.surface.1.max(1) as f32);
             let dest = [0.0, 0.0, plan.content.0 as f32, plan.content.1 as f32];
-            let mut uniform = UiCompositeUniform::new(ortho, dest, plan.content, plan.surface, effect);
+            let mut uniform = UICompositeUniform::new(ortho, dest, plan.content, plan.surface, effect);
             let extent = [
                 plan.content.0 as f32 / plan.raster_scale[0],
                 plan.content.1 as f32 / plan.raster_scale[1],
@@ -410,7 +410,7 @@ fn draw_ui_layer_filter(
             };
             let pass = ctx.pass();
             gpu_buffers.record_composite_at(pass, slot, &uniform);
-            let flavours = pipeline_res.composite.for_blend(acacia_ui_api::UiBlendMode::Normal);
+            let flavours = pipeline_res.composite.for_blend(acacia_ui_api::UIBlendMode::Normal);
             pass.set_pipeline(&flavours.plain);
             pass.set_bind_group(0, &bind_group, &[]);
             pass.draw(0..6, 0..1);
@@ -418,9 +418,9 @@ fn draw_ui_layer_filter(
         }
         // The shadow's coverage is the stage just written; what lands on top is
         // the stage before the blur.
-        UiEffectPass::Shadow { offset, color, .. } => {
+        UIEffectPass::Shadow { offset, color, .. } => {
             let (Some(filters), Some(gpu_buffers)) =
-                (world.get_resource::<FilterGpu>(), world.get_resource::<UiGpuBuffers>())
+                (world.get_resource::<FilterGpu>(), world.get_resource::<UIGpuBuffers>())
             else {
                 return;
             };
@@ -463,12 +463,12 @@ pub(super) enum CompositeTarget {
     },
 }
 
-pub(super) struct UiLayerCompositeInput<'a> {
-    pub pipeline_res: &'a UiPipelineRes,
-    pub gpu_buffers: &'a UiGpuBuffers,
+pub(super) struct UILayerCompositeInput<'a> {
+    pub pipeline_res: &'a UIPipelineRes,
+    pub gpu_buffers: &'a UIGpuBuffers,
     pub clips: &'a crate::ClipTree,
-    pub layer_handles: &'a UiLayerHandles,
-    pub plans: &'a [UiLayerPlan],
+    pub layer_handles: &'a UILayerHandles,
+    pub plans: &'a [UILayerPlan],
     pub base: &'a [f32; 16],
     pub attachment: CompositeTarget,
 }
@@ -476,10 +476,10 @@ pub(super) struct UiLayerCompositeInput<'a> {
 pub(super) fn composite_ui_layer(
     pass: &mut acacia_gpu::api::RenderPass<'_>,
     res: &acacia_render::context::RenderResources<'_>,
-    child: UiLayerId,
-    input: UiLayerCompositeInput<'_>,
+    child: UILayerId,
+    input: UILayerCompositeInput<'_>,
 ) {
-    let UiLayerCompositeInput {
+    let UILayerCompositeInput {
         pipeline_res,
         gpu_buffers,
         clips,
@@ -521,7 +521,7 @@ pub(super) fn composite_ui_layer(
                 return;
             };
             pass.set_scissor_rect(x, y, width, height);
-            let mut cut = UiStencilCut::new(true, stop);
+            let mut cut = UIStencilCut::new(true, stop);
             cut.enter(
                 pass,
                 pipeline_res,
@@ -535,7 +535,7 @@ pub(super) fn composite_ui_layer(
         CompositeTarget::Depth { .. } => None,
     };
     let slot = plan.uniform_base;
-    let mut uniform = UiCompositeUniform::new(*base, plan.bounds, plan.content, plan.surface, &plan.composite);
+    let mut uniform = UICompositeUniform::new(*base, plan.bounds, plan.content, plan.surface, &plan.composite);
     let extent = [plan.bounds[2], plan.bounds[3]];
     let mask = mask_view(gpu_buffers, &plan.composite, &mut uniform, plan, extent);
     gpu_buffers.record_composite_at(pass, slot, &uniform);
@@ -571,7 +571,7 @@ pub(super) fn composite_ui_layer(
 /// the layer's bounds, and the mask is read over the layer's mask bounds.
 /// A mask whose pixels have not arrived leaves the layer as it is, rather than
 /// hiding what it covers until they do.
-fn mask_uv_bounds(plan: &UiLayerPlan, extent: [f32; 2]) -> [f32; 4] {
+fn mask_uv_bounds(plan: &UILayerPlan, extent: [f32; 2]) -> [f32; 4] {
     let mut mask_uv = [0.0; 4];
     for (axis, extent) in extent.into_iter().enumerate() {
         let mask_extent = plan.mask_bounds[axis + 2].max(f32::MIN_POSITIVE);
@@ -582,10 +582,10 @@ fn mask_uv_bounds(plan: &UiLayerPlan, extent: [f32; 2]) -> [f32; 4] {
 }
 
 fn mask_view<'a>(
-    gpu_buffers: &'a UiGpuBuffers,
-    effect: &UiLayerComposite,
-    uniform: &mut UiCompositeUniform,
-    plan: &UiLayerPlan,
+    gpu_buffers: &'a UIGpuBuffers,
+    effect: &UILayerComposite,
+    uniform: &mut UICompositeUniform,
+    plan: &UILayerPlan,
     extent: [f32; 2],
 ) -> Option<&'a acacia_gpu::api::TextureView> {
     uniform.mask_uv = mask_uv_bounds(plan, extent);
@@ -595,7 +595,7 @@ fn mask_view<'a>(
         return None;
     };
     let (view, natural_size) = match source {
-        crate::layer::UiMaskSource::Image(image) => {
+        crate::layer::UIMaskSource::Image(image) => {
             let view = gpu_buffers.image_source_view(image);
             if view.is_none() {
                 uniform.params[1] = 0.0;
@@ -604,7 +604,7 @@ fn mask_view<'a>(
             let size = gpu_buffers.image_source_size(image).map(|[w, h]| [w as f32, h as f32]);
             (view, size)
         }
-        crate::layer::UiMaskSource::Gradient(grad_mask) => {
+        crate::layer::UIMaskSource::Gradient(grad_mask) => {
             if let Some((stop_start, stop_count)) = gpu_buffers.mask_stop_range(&grad_mask.gradient)
                 && stop_count > 0
             {

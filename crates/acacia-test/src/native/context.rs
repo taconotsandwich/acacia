@@ -32,12 +32,12 @@ pub struct TestContext {
 }
 
 impl TestContext {
-    pub fn ui_element(&self, canvas: impl Into<String>, authored_id: impl Into<String>) -> super::TestUiElement {
-        super::TestUiElement::new(crate::UiTestTarget::fixture(canvas, authored_id), self.commands.clone())
+    pub fn ui_element(&self, canvas: impl Into<String>, authored_id: impl Into<String>) -> super::TestUIElement {
+        super::TestUIElement::new(crate::UITestTarget::fixture(canvas, authored_id), self.commands.clone())
     }
 
-    pub fn ui_window(&self, window: impl Into<crate::TestWindow>) -> super::TestUiWindow {
-        super::TestUiWindow::new(window.into(), self.commands.clone())
+    pub fn ui_window(&self, window: impl Into<crate::TestWindow>) -> super::TestUIWindow {
+        super::TestUIWindow::new(window.into(), self.commands.clone())
     }
 
     pub(crate) fn drain_commands(&mut self) -> Vec<TestCommand> {

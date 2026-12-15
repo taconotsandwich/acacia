@@ -39,7 +39,7 @@ fn build_fixture(packages: &[&str]) -> (tempfile::TempDir, App, SessionThread, a
 }
 
 fn enabled(app: &App, entity: acacia_core::Entity, id: &str) -> bool {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     acacia_ui_mount::presentation_enabled(document, document.element_handle(id).unwrap()).unwrap()
 }
@@ -49,14 +49,14 @@ fn click(app: &mut App, entity: acacia_core::Entity, id: &str) {
     click_at(app, point);
 }
 
-fn rect(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui_api::UiElementRect {
-    let store = app.world.resource::<UiDocumentStore>();
+fn rect(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui_api::UIElementRect {
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     acacia_ui_mount::presentation_element_rect(&app.world, document, document.element_handle(id).unwrap()).unwrap()
 }
 
 fn popup_open(app: &App, entity: acacia_core::Entity) -> bool {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document.view().is_open_popup(
         document
@@ -67,7 +67,7 @@ fn popup_open(app: &App, entity: acacia_core::Entity) -> bool {
 
 /// The words the platform field shows.
 fn platform(app: &App, entity: acacia_core::Entity) -> String {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     acacia_ui_mount::presentation_text(document, document.element_handle("build-target-value").unwrap()).unwrap()
 }
@@ -85,12 +85,12 @@ fn choose_platform(app: &mut App, entity: acacia_core::Entity, token: &str, coun
     assert_eq!(popup.width.get(), field.width.get().max(120.0));
     assert_eq!(popup.height.get(), (count as f32 * 24.0 + 2.0).min(260.0));
     let option = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         document
             .collection_item_handle(
                 document.element_handle("build-target-options").unwrap(),
-                &acacia_ui_mount::UiSelectionKey::Text(token.into()),
+                &acacia_ui_mount::UISelectionKey::Text(token.into()),
                 "build-target-option",
             )
             .unwrap()
@@ -192,7 +192,7 @@ fn build_menu_opens_the_panel_and_build_failures_use_the_shared_error_state() {
             .contains("'web' is not enabled")
     );
     assert!(!app.world.resource::<EditorWorkflow>().is_building);
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     assert!(
         acacia_ui_mount::presentation_text(document, document.element_handle("build-error").unwrap())
@@ -216,7 +216,7 @@ fn missing_platform_packages_leave_an_explanation_and_disable_build_actions() {
             .resource_mut::<WindowMenus>()
             .activate(PRIMARY_WINDOW_ID, "open-build", false)
     );
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     assert!(
         acacia_ui_mount::presentation_text(document, document.element_handle("build-error").unwrap())
@@ -267,7 +267,7 @@ fn the_build_panel_shows_when_a_player_build_is_waiting_for_imports() {
     app.world.resource_mut::<EditorWorkflow>().is_building = true;
     run_until_idle(&mut app);
     let status = |app: &App| {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         acacia_ui_mount::presentation_text(document, document.element_handle("build-status").unwrap()).unwrap()
     };

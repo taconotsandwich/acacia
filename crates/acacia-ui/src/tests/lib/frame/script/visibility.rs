@@ -5,20 +5,20 @@ const BOUND_VISIBILITY: &str = r#"<html><head><style>
 
 fn visibility_binding(world: &mut World, canvas: Entity, visible: bool) {
     let instance = world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(canvas)
         .unwrap()
         .document_instance();
     queue(world, |commands| {
         commands.set_binding(
             instance,
-            UiBindingId::from_name("shown"),
-            UiValue::boolean(visible),
+            UIBindingId::from_name("shown"),
+            UIValue::boolean(visible),
         )
     });
 }
 
-fn presented_visibility(world: &World, screen: UiElementId, visible: bool) {
+fn presented_visibility(world: &World, screen: UIElementId, visible: bool) {
     let published = snapshot(world);
     let record = published.element(screen).unwrap();
     assert_eq!(bool::from(record.visible), visible);
@@ -95,7 +95,7 @@ fn visibility_binding_reload_hides_until_the_new_source_is_written() {
         );
         let retired = acacia_ui_mount::systems::canvas_sync::replace_canvas_state_document(
             world
-                .resource_mut::<UiDocumentStore>()
+                .resource_mut::<UIDocumentStore>()
                 .get_mut(canvas)
                 .unwrap(),
             &replacement,
@@ -106,15 +106,15 @@ fn visibility_binding_reload_hides_until_the_new_source_is_written() {
         frame(&mut world);
         presented_visibility(&world, screen, false);
         let instance = world
-            .resource::<UiDocumentStore>()
+            .resource::<UIDocumentStore>()
             .get(canvas)
             .unwrap()
             .document_instance();
         queue(&mut world, |commands| {
             commands.set_binding(
                 instance,
-                UiBindingId::from_name(source),
-                UiValue::boolean(true),
+                UIBindingId::from_name(source),
+                UIValue::boolean(true),
             )
         });
         frame(&mut world);

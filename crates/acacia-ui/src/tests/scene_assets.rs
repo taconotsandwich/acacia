@@ -3,20 +3,20 @@ use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_loader::AssetServer;
 use acacia_node::{NodeComponentRegistry, NodeFile};
-use acacia_ui_api::audio_cue::{UiAudioCuePlayer, UiAudioCuePort, UiAudioCueRequest};
-use acacia_ui_core::CompiledUiDocument;
+use acacia_ui_api::audio_cue::{UIAudioCuePlayer, UIAudioCuePort, UIAudioCueRequest};
+use acacia_ui_core::CompiledUIDocument;
 
 use super::collect;
 
 struct SilentPort;
 
-impl UiAudioCuePort for SilentPort {
-    fn play(&mut self, _world: &World, _request: UiAudioCueRequest<'_>) {}
+impl UIAudioCuePort for SilentPort {
+    fn play(&mut self, _world: &World, _request: UIAudioCueRequest<'_>) {}
 }
 
 fn ui_app() -> App {
     let mut app = App::new();
-    crate::UiPlugin.build(&mut app);
+    crate::UIPlugin.build(&mut app);
     app
 }
 
@@ -38,7 +38,7 @@ fn references(app: &App, markup: &str) -> Vec<String> {
     let document = app
         .world
         .resource::<AssetServer>()
-        .load_from_bytes::<CompiledUiDocument>(id, &acacia_ui_mount::test_support::compiled_bytes(markup));
+        .load_from_bytes::<CompiledUIDocument>(id, &acacia_ui_mount::test_support::compiled_bytes(markup));
     assert!(document.get().is_some());
     let mut references = collect(&app.world, &empty_scene(), &NodeComponentRegistry::new(), &[id]);
     references.sort();
@@ -71,7 +71,7 @@ fn inline_audio_cue_declarations_name_assets_only_while_an_audio_port_is_attache
     );
     assert_eq!(references(&app, &markup), Vec::<String>::new());
 
-    app.world.resource_mut::<UiAudioCuePlayer>().set_port(SilentPort);
+    app.world.resource_mut::<UIAudioCuePlayer>().set_port(SilentPort);
     let mut expected = vec!["sfx/click.wav".to_string(), cue.to_string()];
     expected.sort();
     assert_eq!(references(&app, &markup), expected);
@@ -106,7 +106,7 @@ fn style_declarations_name_their_urls_and_material() {
     silent.sort();
     assert_eq!(references(&app, &markup), silent);
 
-    app.world.resource_mut::<UiAudioCuePlayer>().set_port(SilentPort);
+    app.world.resource_mut::<UIAudioCuePlayer>().set_port(SilentPort);
     let mut heard = silent;
     heard.push("sfx/rule.wav".to_owned());
     heard.sort();

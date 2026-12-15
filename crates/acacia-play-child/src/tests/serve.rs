@@ -58,7 +58,7 @@ fn expect_backend_error(response: &Response) -> String {
         Response::Ack(Err(error))
         | Response::Step(Err(error))
         | Response::Snapshot(Err(error))
-        | Response::UiCanvasSnapshots(Err(error))
+        | Response::UICanvasSnapshots(Err(error))
         | Response::InputState(Err(error))
         | Response::NodeIds(Err(error))
         | Response::RenderFrame(Err(error))
@@ -92,7 +92,7 @@ fn every_method() -> Vec<Request> {
         Request::Step { frames: 3 },
         Request::Exit,
         Request::Snapshot,
-        Request::UiCanvasSnapshots,
+        Request::UICanvasSnapshots,
         Request::SnapshotSince {
             query: PlayWorldQuery {
                 since: 6,
@@ -240,7 +240,7 @@ fn every_method_answers_on_the_wire_with_its_result() {
         other => panic!("expected a snapshot, got {other:?}"),
     }
     match &answers[5] {
-        Response::UiCanvasSnapshots(Ok(canvases)) => {
+        Response::UICanvasSnapshots(Ok(canvases)) => {
             assert_eq!(canvases.len(), 1);
             assert_eq!(canvases[0].node_id, minimal_node().id);
             assert_eq!(canvases[0].presentation, [0, 1, 127, 255]);
@@ -341,7 +341,7 @@ fn defaulted_methods_cross_the_wire_as_their_default_bodies() {
 
     let envelopes = drive(
         vec![
-            Request::UiCanvasSnapshots,
+            Request::UICanvasSnapshots,
             Request::InputState,
             Request::SendCommand {
                 script: "S".to_owned(),
@@ -401,7 +401,7 @@ fn defaulted_methods_cross_the_wire_as_their_default_bodies() {
 
     assert_eq!(answers.len(), 17, "every defaulted method must be answered");
     match &answers[0] {
-        Response::UiCanvasSnapshots(Ok(canvases)) => {
+        Response::UICanvasSnapshots(Ok(canvases)) => {
             assert!(canvases.is_empty(), "the defaulted canvas list is empty, not an error")
         }
         other => panic!("expected an empty canvas list, got {other:?}"),

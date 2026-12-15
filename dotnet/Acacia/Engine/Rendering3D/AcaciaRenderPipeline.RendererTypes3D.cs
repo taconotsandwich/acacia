@@ -57,14 +57,14 @@ public sealed class AcaciaRendererAsset3D : AcaciaRendererAsset
             _ => Array.Empty<AcaciaRenderFeatureId>(),
         };
 
-    internal static byte[] CreateForwardDefaultConfigPayload(bool includeUi = true) =>
-        CreateDefaultConfigPayload(RenderingPath.Forward, includeUi);
+    internal static byte[] CreateForwardDefaultConfigPayload(bool includeUI = true) =>
+        CreateDefaultConfigPayload(RenderingPath.Forward, includeUI);
 
-    internal static byte[] CreateForwardPlusDefaultConfigPayload(bool includeUi = true) =>
-        CreateDefaultConfigPayload(RenderingPath.ForwardPlus, includeUi);
+    internal static byte[] CreateForwardPlusDefaultConfigPayload(bool includeUI = true) =>
+        CreateDefaultConfigPayload(RenderingPath.ForwardPlus, includeUI);
 
-    internal static byte[] CreateDeferredDefaultConfigPayload(bool includeUi = true) =>
-        CreateDefaultConfigPayload(RenderingPath.Deferred, includeUi);
+    internal static byte[] CreateDeferredDefaultConfigPayload(bool includeUI = true) =>
+        CreateDefaultConfigPayload(RenderingPath.Deferred, includeUI);
 
     protected override void ValidateRendererSettings(List<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
@@ -84,7 +84,7 @@ public sealed class AcaciaRendererAsset3D : AcaciaRendererAsset
 
     private static byte[] CreateDefaultConfigPayload(
         RenderingPath renderingPath,
-        bool includeUi)
+        bool includeUI)
     {
         var config = new Dictionary<string, object>(StringComparer.Ordinal)
         {
@@ -129,11 +129,11 @@ public sealed class AcaciaRendererAsset3D : AcaciaRendererAsset
             features,
             AcaciaRenderFeatureIdValues.Tonemap,
             FeatureSettings(("contrast", 1.0f)));
-        if (includeUi)
+        if (includeUI)
         {
-            AddDefaultFeature(features, AcaciaRenderFeatureIdValues.UiWorldSpace);
-            AddDefaultFeature(features, AcaciaRenderFeatureIdValues.UiScreenCamera);
-            AddDefaultFeature(features, AcaciaRenderFeatureIdValues.UiOverlay);
+            AddDefaultFeature(features, AcaciaRenderFeatureIdValues.UIWorldSpace);
+            AddDefaultFeature(features, AcaciaRenderFeatureIdValues.UIScreenCamera);
+            AddDefaultFeature(features, AcaciaRenderFeatureIdValues.UIOverlay);
         }
         AddDefaultFeature(features, AcaciaRenderFeatureIdValues.Composite);
         config["features"] = features;

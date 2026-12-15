@@ -2,7 +2,7 @@
 
 use acacia_core::AssetId;
 use acacia_ui_api::audio_cue::AudioCueSource;
-use acacia_ui_api::{UiEventId, UiEventPhase};
+use acacia_ui_api::{UIEventId, UIEventPhase};
 use serde::{Deserialize, Serialize};
 
 /// One declarative UI audio cue: the sound asset to play and its per-cue linear gain.
@@ -85,7 +85,7 @@ impl AudioCue {
     }
 }
 
-/// Every `(UiEventId, UiEventPhase)` slot that supports a declarative audio cue.
+/// Every `(UIEventId, UIEventPhase)` slot that supports a declarative audio cue.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[repr(usize)]
 pub enum AudioCueSlot {
@@ -119,22 +119,22 @@ pub enum AudioCueSlot {
     AnimationCancel = 27,
 }
 
-/// Metadata linking an [`AudioCueSlot`] to its CSS property and `(UiEventId, UiEventPhase)`.
+/// Metadata linking an [`AudioCueSlot`] to its CSS property and `(UIEventId, UIEventPhase)`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AudioCueSlotMeta {
     pub slot: AudioCueSlot,
     pub property_id: u32,
     pub css_name: &'static str,
-    pub event: UiEventId,
-    pub phase: UiEventPhase,
+    pub event: UIEventId,
+    pub phase: UIEventPhase,
 }
 
 const fn slot_meta(
     slot: AudioCueSlot,
     property_id: u32,
     css_name: &'static str,
-    event: UiEventId,
-    phase: UiEventPhase,
+    event: UIEventId,
+    phase: UIEventPhase,
 ) -> AudioCueSlotMeta {
     AudioCueSlotMeta {
         slot,
@@ -151,197 +151,197 @@ pub const AUDIO_CUE_SLOTS: &[AudioCueSlotMeta] = &[
         AudioCueSlot::HoverStart,
         460,
         "-acacia-audio-cue-pointerenter",
-        UiEventId::Hover,
-        UiEventPhase::Start,
+        UIEventId::Hover,
+        UIEventPhase::Start,
     ),
     slot_meta(
         AudioCueSlot::HoverEnd,
         461,
         "-acacia-audio-cue-pointerleave",
-        UiEventId::Hover,
-        UiEventPhase::End,
+        UIEventId::Hover,
+        UIEventPhase::End,
     ),
     slot_meta(
         AudioCueSlot::PressStart,
         462,
         "-acacia-audio-cue-pointerdown",
-        UiEventId::Press,
-        UiEventPhase::Start,
+        UIEventId::Press,
+        UIEventPhase::Start,
     ),
     slot_meta(
         AudioCueSlot::PressEnd,
         463,
         "-acacia-audio-cue-pointerup",
-        UiEventId::Press,
-        UiEventPhase::End,
+        UIEventId::Press,
+        UIEventPhase::End,
     ),
     slot_meta(
         AudioCueSlot::PressCancel,
         464,
         "-acacia-audio-cue-pointercancel",
-        UiEventId::Press,
-        UiEventPhase::Cancel,
+        UIEventId::Press,
+        UIEventPhase::Cancel,
     ),
     slot_meta(
         AudioCueSlot::Click,
         465,
         "-acacia-audio-cue-click",
-        UiEventId::Click,
-        UiEventPhase::End,
+        UIEventId::Click,
+        UIEventPhase::End,
     ),
     slot_meta(
         AudioCueSlot::FocusStart,
         466,
         "-acacia-audio-cue-focus",
-        UiEventId::Focus,
-        UiEventPhase::Start,
+        UIEventId::Focus,
+        UIEventPhase::Start,
     ),
     slot_meta(
         AudioCueSlot::FocusEnd,
         467,
         "-acacia-audio-cue-blur",
-        UiEventId::Focus,
-        UiEventPhase::End,
+        UIEventId::Focus,
+        UIEventPhase::End,
     ),
     slot_meta(
         AudioCueSlot::Submit,
         468,
         "-acacia-audio-cue-submit",
-        UiEventId::Submit,
-        UiEventPhase::End,
+        UIEventId::Submit,
+        UIEventPhase::End,
     ),
     slot_meta(
         AudioCueSlot::SubmitCancel,
         469,
         "-acacia-audio-cue-cancel",
-        UiEventId::Submit,
-        UiEventPhase::Cancel,
+        UIEventId::Submit,
+        UIEventPhase::Cancel,
     ),
     slot_meta(
         AudioCueSlot::Change,
         470,
         "-acacia-audio-cue-change",
-        UiEventId::Change,
-        UiEventPhase::End,
+        UIEventId::Change,
+        UIEventPhase::End,
     ),
     slot_meta(
         AudioCueSlot::Command,
         471,
         "-acacia-audio-cue-command",
-        UiEventId::Command,
-        UiEventPhase::End,
+        UIEventId::Command,
+        UIEventPhase::End,
     ),
     slot_meta(
         AudioCueSlot::PopupStart,
         472,
         "-acacia-audio-cue-toggle-open",
-        UiEventId::Popup,
-        UiEventPhase::Start,
+        UIEventId::Popup,
+        UIEventPhase::Start,
     ),
     slot_meta(
         AudioCueSlot::PopupEnd,
         473,
         "-acacia-audio-cue-toggle-close",
-        UiEventId::Popup,
-        UiEventPhase::End,
+        UIEventId::Popup,
+        UIEventPhase::End,
     ),
     slot_meta(
         AudioCueSlot::DragStart,
         474,
         "-acacia-audio-cue-dragstart",
-        UiEventId::Drag,
-        UiEventPhase::Start,
+        UIEventId::Drag,
+        UIEventPhase::Start,
     ),
     slot_meta(
         AudioCueSlot::DragEnd,
         475,
         "-acacia-audio-cue-dragend",
-        UiEventId::Drag,
-        UiEventPhase::End,
+        UIEventId::Drag,
+        UIEventPhase::End,
     ),
     slot_meta(
         AudioCueSlot::DragCancel,
         476,
         "-acacia-audio-cue-dragend-cancel",
-        UiEventId::Drag,
-        UiEventPhase::Cancel,
+        UIEventId::Drag,
+        UIEventPhase::Cancel,
     ),
     slot_meta(
         AudioCueSlot::DragOverStart,
         477,
         "-acacia-audio-cue-dragenter",
-        UiEventId::DragOver,
-        UiEventPhase::Start,
+        UIEventId::DragOver,
+        UIEventPhase::Start,
     ),
     slot_meta(
         AudioCueSlot::DragOverEnd,
         478,
         "-acacia-audio-cue-drop",
-        UiEventId::DragOver,
-        UiEventPhase::End,
+        UIEventId::DragOver,
+        UIEventPhase::End,
     ),
     slot_meta(
         AudioCueSlot::DragOverCancel,
         479,
         "-acacia-audio-cue-dragleave",
-        UiEventId::DragOver,
-        UiEventPhase::Cancel,
+        UIEventId::DragOver,
+        UIEventPhase::Cancel,
     ),
     slot_meta(
         AudioCueSlot::ScrollEnd,
         480,
         "-acacia-audio-cue-scrollend",
-        UiEventId::Scroll,
-        UiEventPhase::End,
+        UIEventId::Scroll,
+        UIEventPhase::End,
     ),
     slot_meta(
         AudioCueSlot::MountStart,
         481,
         "-acacia-audio-cue-mount",
-        UiEventId::Mount,
-        UiEventPhase::Start,
+        UIEventId::Mount,
+        UIEventPhase::Start,
     ),
     slot_meta(
         AudioCueSlot::TransitionStart,
         482,
         "-acacia-audio-cue-transitionstart",
-        UiEventId::Transition,
-        UiEventPhase::Start,
+        UIEventId::Transition,
+        UIEventPhase::Start,
     ),
     slot_meta(
         AudioCueSlot::TransitionEnd,
         483,
         "-acacia-audio-cue-transitionend",
-        UiEventId::Transition,
-        UiEventPhase::End,
+        UIEventId::Transition,
+        UIEventPhase::End,
     ),
     slot_meta(
         AudioCueSlot::TransitionCancel,
         484,
         "-acacia-audio-cue-transitioncancel",
-        UiEventId::Transition,
-        UiEventPhase::Cancel,
+        UIEventId::Transition,
+        UIEventPhase::Cancel,
     ),
     slot_meta(
         AudioCueSlot::AnimationStart,
         485,
         "-acacia-audio-cue-animationstart",
-        UiEventId::Animation,
-        UiEventPhase::Start,
+        UIEventId::Animation,
+        UIEventPhase::Start,
     ),
     slot_meta(
         AudioCueSlot::AnimationEnd,
         486,
         "-acacia-audio-cue-animationend",
-        UiEventId::Animation,
-        UiEventPhase::End,
+        UIEventId::Animation,
+        UIEventPhase::End,
     ),
     slot_meta(
         AudioCueSlot::AnimationCancel,
         487,
         "-acacia-audio-cue-animationcancel",
-        UiEventId::Animation,
-        UiEventPhase::Cancel,
+        UIEventId::Animation,
+        UIEventPhase::Cancel,
     ),
 ];
 
@@ -357,7 +357,7 @@ impl AudioCueSlot {
     }
 
     /// Resolves `(event, phase)` to its matching cue slot, if supported.
-    pub const fn from_event(event: UiEventId, phase: UiEventPhase) -> Option<Self> {
+    pub const fn from_event(event: UIEventId, phase: UIEventPhase) -> Option<Self> {
         let mut i = 0;
         while i < AUDIO_CUE_SLOTS.len() {
             let entry = &AUDIO_CUE_SLOTS[i];
@@ -375,7 +375,7 @@ impl AudioCueSlot {
     }
 
     /// Returns `(event, phase)` matched by this slot.
-    pub const fn event_and_phase(self) -> (UiEventId, UiEventPhase) {
+    pub const fn event_and_phase(self) -> (UIEventId, UIEventPhase) {
         let meta = self.meta();
         (meta.event, meta.phase)
     }
@@ -435,14 +435,14 @@ impl AudioCues {
     }
 
     /// Returns the cue configured for `(event, phase)`, if any and non-empty.
-    pub fn get(&self, event: UiEventId, phase: UiEventPhase) -> Option<&AudioCue> {
+    pub fn get(&self, event: UIEventId, phase: UIEventPhase) -> Option<&AudioCue> {
         let slot = AudioCueSlot::from_event(event, phase)?;
         let cue = self.get_slot(slot);
         (!cue.is_none()).then_some(cue)
     }
 
     /// Whether any slot for `event` (across any phase) is configured on this style.
-    pub fn has_event(&self, event: UiEventId) -> bool {
+    pub fn has_event(&self, event: UIEventId) -> bool {
         let Some(slots) = self.slots.as_ref() else {
             return false;
         };
@@ -452,7 +452,7 @@ impl AudioCues {
     }
 
     /// Resolves `(source, effective_volume)` for `(event, phase)` if configured.
-    pub fn effective_cue(&self, event: UiEventId, phase: UiEventPhase) -> Option<(&AudioCueSource, f32)> {
+    pub fn effective_cue(&self, event: UIEventId, phase: UIEventPhase) -> Option<(&AudioCueSource, f32)> {
         let cue = self.get(event, phase)?;
         let volume = if self.volume.is_finite() && self.volume >= 0.0 {
             cue.volume * self.volume

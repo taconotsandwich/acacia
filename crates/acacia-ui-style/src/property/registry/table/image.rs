@@ -12,11 +12,11 @@ macro_rules! rows_image {
         // by different declarations even though one resolver settles both.
         210, "object-fit", ObjectFit -> object_fit,
             grammar keywords!(CssProperty::ObjectFit {
-                "fill" => UiObjectFit::Fill,
-                "contain" => UiObjectFit::Contain,
-                "cover" => UiObjectFit::Cover,
-                "none" => UiObjectFit::None,
-                "scale-down" => UiObjectFit::ScaleDown,
+                "fill" => UIObjectFit::Fill,
+                "contain" => UIObjectFit::Contain,
+                "cover" => UIObjectFit::Cover,
+                "none" => UIObjectFit::None,
+                "scale-down" => UIObjectFit::ScaleDown,
             }),
             initial "fill",
             kinds [Keyword], editor control::KEYWORD, damage PAINT;
@@ -32,9 +32,9 @@ macro_rules! rows_image {
         // beside the fitting rows instead of among the background ones.
         212, "image-rendering", ImageRendering -> image_rendering,
             grammar keywords!(CssProperty::ImageRendering {
-                "auto" => UiImageSampler::Smooth,
-                "smooth" => UiImageSampler::Smooth,
-                "pixelated" => UiImageSampler::Pixelated,
+                "auto" => UIImageSampler::Smooth,
+                "smooth" => UIImageSampler::Smooth,
+                "pixelated" => UIImageSampler::Pixelated,
             }),
             initial "auto",
             inherit yes,

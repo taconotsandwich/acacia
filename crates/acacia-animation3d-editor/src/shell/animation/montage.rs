@@ -9,8 +9,8 @@ use crate::{
 };
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::UiDocumentInstanceId;
-use acacia_ui_script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
+use acacia_ui_api::UIDocumentInstanceId;
+use acacia_ui_script::{UIActionEvent, UICollectionRow, UICollectionRows, UIPresentationCommands};
 
 use acacia_editor_ui::presentation::{flag, text};
 
@@ -32,10 +32,10 @@ impl MontagePanel {
 
     pub(super) fn publish(
         &mut self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
-        collections: &mut UiCollectionRows,
+        collections: &mut UICollectionRows,
     ) {
         let view = snapshot.extensions.get::<MontageEditorSnapshot>();
         self.fields.set_stamp(view.map(stamp).unwrap_or_default());
@@ -183,7 +183,7 @@ impl MontagePanel {
                 })
                 .map(|(section_index, section, index, event)| {
                     let key = format!("{section_index}:{index}");
-                    UiCollectionRow::new(key.clone())
+                    UICollectionRow::new(key.clone())
                         .text("owner", section.name.clone())
                         .text("kind", if event.start == event.end { "Marker" } else { "Event" })
                         .text(
@@ -209,9 +209,9 @@ impl MontagePanel {
         snapshot: &EditorPanelSnapshot,
         index: usize,
         section: &MontageSectionDescriptor,
-    ) -> UiCollectionRow {
+    ) -> UICollectionRow {
         let key = index.to_string();
-        UiCollectionRow::new(key.clone())
+        UICollectionRow::new(key.clone())
             .text(
                 "name",
                 self.fields
@@ -251,7 +251,7 @@ impl MontagePanel {
 
     pub(super) fn handle(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         let id = event.authored_id();

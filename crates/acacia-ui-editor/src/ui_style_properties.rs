@@ -8,9 +8,9 @@
 //! engine does not implement resolves to nothing rather than to a row the
 //! editor invented.
 
-use acacia_ui_style::{UiPropertyDescriptor, descriptor, descriptor_by_name, shorthand_css_names, shorthand_longhands};
+use acacia_ui_style::{UIPropertyDescriptor, descriptor, descriptor_by_name, shorthand_css_names, shorthand_longhands};
 
-pub use acacia_ui_style::{UiEditorControl, UiPropertyId};
+pub use acacia_ui_style::{UIEditorControl, UIPropertyId};
 
 /// One property the editor can author, taken from the registry.
 ///
@@ -19,16 +19,16 @@ pub use acacia_ui_style::{UiEditorControl, UiPropertyId};
 /// stylesheet is parsed. Both are authorable in CSS source, so both are
 /// offered, and both name themselves with the registry's own static name.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct UiStyleAuthoringField {
-    id: Option<UiPropertyId>,
+pub struct UIStyleAuthoringField {
+    id: Option<UIPropertyId>,
     css_name: &'static str,
-    control: UiEditorControl,
+    control: UIEditorControl,
     keywords: &'static [&'static str],
 }
 
-impl UiStyleAuthoringField {
+impl UIStyleAuthoringField {
     /// The stable identifier of this longhand, or `None` for a shorthand.
-    pub fn id(&self) -> Option<UiPropertyId> {
+    pub fn id(&self) -> Option<UIPropertyId> {
         self.id
     }
 
@@ -38,7 +38,7 @@ impl UiStyleAuthoringField {
     }
 
     /// The control an editor offers for this value.
-    pub fn control(&self) -> UiEditorControl {
+    pub fn control(&self) -> UIEditorControl {
         self.control
     }
 
@@ -68,9 +68,9 @@ impl UiStyleAuthoringField {
 
 /// The property the editor authors under `css_name`, longhand or shorthand, or
 /// `None` when the engine implements no such property.
-pub fn ui_style_authoring_field(css_name: &str) -> Option<UiStyleAuthoringField> {
+pub fn ui_style_authoring_field(css_name: &str) -> Option<UIStyleAuthoringField> {
     if let Some(row) = descriptor_by_name(css_name) {
-        return Some(UiStyleAuthoringField {
+        return Some(UIStyleAuthoringField {
             id: Some(row.id()),
             css_name: row.name(),
             control: row.editor_control(),
@@ -79,7 +79,7 @@ pub fn ui_style_authoring_field(css_name: &str) -> Option<UiStyleAuthoringField>
     }
     shorthand_css_names()
         .find(|shorthand| *shorthand == css_name)
-        .map(|shorthand| UiStyleAuthoringField {
+        .map(|shorthand| UIStyleAuthoringField {
             id: None,
             css_name: shorthand,
             control: shorthand_control(shorthand),
@@ -94,16 +94,16 @@ pub fn ui_style_authoring_field(css_name: &str) -> Option<UiStyleAuthoringField>
 /// `border-color` is four colors and edits as a color. Where the longhands
 /// disagree, or where each accepts a keyword of its own rather than the
 /// shorthand accepting one, the value is free CSS text.
-fn shorthand_control(css_name: &str) -> UiEditorControl {
+fn shorthand_control(css_name: &str) -> UIEditorControl {
     let mut controls = shorthand_longhands(css_name)
         .into_iter()
         .filter_map(descriptor)
-        .map(UiPropertyDescriptor::editor_control);
+        .map(UIPropertyDescriptor::editor_control);
     let Some(first) = controls.next() else {
-        return UiEditorControl::Text;
+        return UIEditorControl::Text;
     };
-    if first == UiEditorControl::Keyword || controls.any(|control| control != first) {
-        return UiEditorControl::Text;
+    if first == UIEditorControl::Keyword || controls.any(|control| control != first) {
+        return UIEditorControl::Text;
     }
     first
 }

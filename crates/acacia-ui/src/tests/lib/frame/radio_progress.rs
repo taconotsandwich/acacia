@@ -17,7 +17,7 @@ progress { width: 100px; height: 10px; }
 
     fn checked(world: &World, canvas: acacia_core::Entity, selector: &str) -> bool {
         world
-            .resource::<UiDocumentStore>()
+            .resource::<UIDocumentStore>()
             .get(canvas)
             .unwrap()
             .is_checked(node_index(world, canvas, selector))
@@ -34,7 +34,7 @@ progress { width: 100px; height: 10px; }
         hold_keys(&mut world, &["Tab"]);
         assert_eq!(
             world
-                .resource::<UiDocumentStore>()
+                .resource::<UIDocumentStore>()
                 .get(canvas)
                 .unwrap()
                 .focused_node,
@@ -44,7 +44,7 @@ progress { width: 100px; height: 10px; }
         hold_keys(&mut world, &["ArrowRight"]);
         assert_eq!(
             world
-                .resource::<UiDocumentStore>()
+                .resource::<UIDocumentStore>()
                 .get(canvas)
                 .unwrap()
                 .focused_node,
@@ -53,21 +53,21 @@ progress { width: 100px; height: 10px; }
         assert!(checked(&world, canvas, "#a"));
         assert!(!checked(&world, canvas, "#c"));
         assert_eq!(
-            addressed_change(&world, UiPropertyId::VALUE),
+            addressed_change(&world, UIPropertyId::VALUE),
             vec![(canvas, first)]
         );
         hold_keys(&mut world, &[]);
         hold_keys(&mut world, &["ArrowRight"]);
         assert_eq!(
             world
-                .resource::<UiDocumentStore>()
+                .resource::<UIDocumentStore>()
                 .get(canvas)
                 .unwrap()
                 .focused_node,
             Some(last)
         );
         assert_eq!(
-            addressed_change(&world, UiPropertyId::VALUE),
+            addressed_change(&world, UIPropertyId::VALUE),
             vec![(canvas, last)]
         );
         hold_keys(&mut world, &[]);
@@ -75,7 +75,7 @@ progress { width: 100px; height: 10px; }
         let after = node_index(&world, canvas, "#after");
         assert_eq!(
             world
-                .resource::<UiDocumentStore>()
+                .resource::<UIDocumentStore>()
                 .get(canvas)
                 .unwrap()
                 .focused_node,
@@ -94,10 +94,10 @@ progress { width: 100px; height: 10px; }
         );
         report_pointer(&mut world, PRIMARY_WINDOW_ID, [100.0, 10.0], &[]);
         assert!(checked(&world, canvas, "#c"));
-        assert!(addressed_change(&world, UiPropertyId::VALUE).is_empty());
+        assert!(addressed_change(&world, UIPropertyId::VALUE).is_empty());
         let group = node_index(&world, canvas, "#group");
         world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(canvas)
             .unwrap()
             .live_node_mut(group)
@@ -118,17 +118,17 @@ progress { width: 100px; height: 10px; }
         ui_semantics_system(&mut world);
         ui_paint_system(&mut world);
         {
-            let store = world.resource::<UiDocumentStore>();
+            let store = world.resource::<UIDocumentStore>();
             let state = store.get(canvas).unwrap();
             let semantic = state
                 .semantics()
                 .iter()
                 .find(|node| node.node == bar)
                 .unwrap();
-            assert_eq!(semantic.role, acacia_ui_mount::UiSemanticRole::Progress);
+            assert_eq!(semantic.role, acacia_ui_mount::UISemanticRole::Progress);
             assert_eq!(
                 semantic.value,
-                acacia_ui_mount::UiSemanticValue::Number {
+                acacia_ui_mount::UISemanticValue::Number {
                     value: 4.0,
                     min: 0.0,
                     max: 10.0
@@ -141,7 +141,7 @@ progress { width: 100px; height: 10px; }
             assert_eq!(fill.layout.width, 40.0);
         }
         world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(canvas)
             .unwrap()
             .live_node_mut(bar)
@@ -150,7 +150,7 @@ progress { width: 100px; height: 10px; }
         settle_documents(&mut world);
         ui_semantics_system(&mut world);
         ui_paint_system(&mut world);
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
         let semantic = state
             .semantics()
@@ -158,7 +158,7 @@ progress { width: 100px; height: 10px; }
             .find(|node| node.node == bar)
             .unwrap();
         assert!(semantic.state.indeterminate);
-        assert_eq!(semantic.value, acacia_ui_mount::UiSemanticValue::None);
+        assert_eq!(semantic.value, acacia_ui_mount::UISemanticValue::None);
         assert_eq!(
             state.geometry_cache.get(bar).unwrap().control_parts[0].layout.width,
             100.0
@@ -186,7 +186,7 @@ progress { width: 100px; height: 10px; }
         let r2 = node_index(&world, canvas, "#r2");
         let u2 = node_index(&world, canvas, "#u2");
         {
-            let store = world.resource_mut::<UiDocumentStore>();
+            let store = world.resource_mut::<UIDocumentStore>();
             let state = store.get_mut(canvas).unwrap();
             assert_eq!(controls::radio::select(state, r2), Some((r2, "on".to_owned())));
             assert_eq!(controls::radio::select(state, u2), Some((u2, "on".to_owned())));

@@ -21,20 +21,20 @@ pub struct InputContextDescriptor {
 /// and script text/cursor claims.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SystemContextRole {
-    UiPointer {
+    UIPointer {
         window: u64,
     },
-    UiFocus {
+    UIFocus {
         window: u64,
     },
-    UiTextInput {
+    UITextInput {
         window: u64,
     },
-    UiModal {
+    UIModal {
         window: u64,
     },
     /// Pushed screen flow entry from UI, scoped by `(window, screen_id)`.
-    UiScreen {
+    UIScreen {
         window: u64,
         screen_id: u64,
     },

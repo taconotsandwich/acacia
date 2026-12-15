@@ -40,9 +40,9 @@ use acacia_window::{
     WindowState, WindowTextEvent, Windows,
 };
 use {
-    acacia_ui::UiPlugin,
-    acacia_ui_core::CompiledUiDocumentLoader,
-    acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas, UiDocumentStore},
+    acacia_ui::UIPlugin,
+    acacia_ui_core::CompiledUIDocumentLoader,
+    acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UIDocumentStore},
 };
 
 struct Fixture {
@@ -86,7 +86,7 @@ impl Fixture {
         let mut app = App::new();
         app.world.register_event::<acacia_loader::AssetEvent>();
         app.add_plugin(acacia_input::InputPlugin);
-        app.add_plugin(UiPlugin);
+        app.add_plugin(UIPlugin);
         let primary = WindowState {
             width: 1120,
             height: 720,
@@ -114,7 +114,7 @@ impl Fixture {
         let canvas = app.world.spawn();
         app.world.add_component(
             canvas,
-            UiCanvas {
+            UICanvas {
                 document: handle,
                 mode: RenderMode::ScreenSpaceOverlay,
                 scale_mode: CanvasScaleMode::ConstantPixelSize,
@@ -147,7 +147,7 @@ impl Fixture {
         fixture
     }
 
-    fn document() -> acacia_ui_core::CompiledUiDocument {
+    fn document() -> acacia_ui_core::CompiledUIDocument {
         let markup = [
             ("theme.css", include_str!("../../../ui/theme.css")),
             ("launcher.css", include_str!("../../../ui/launcher.css")),
@@ -166,7 +166,7 @@ impl Fixture {
         let entry = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/launcher.html");
         let source = acacia_ui_compiler::source::resolve_ui_source(&entry, &markup).unwrap();
         let compiled = acacia_ui_compiler::compile_ui_source(entry.to_str().unwrap(), &source, &manifest).unwrap();
-        CompiledUiDocumentLoader
+        CompiledUIDocumentLoader
             .load(&compiled.to_bytes(), &mut LoadContext::new(acacia_core::AssetId::new()))
             .unwrap()
     }
@@ -181,7 +181,7 @@ impl Fixture {
         let handle = self
             .app
             .world
-            .get_component::<UiCanvas>(self.canvas)
+            .get_component::<UICanvas>(self.canvas)
             .unwrap()
             .document
             .clone();
@@ -192,31 +192,31 @@ impl Fixture {
         self.settle();
     }
 
-    fn element(&self, id: &str) -> acacia_ui_api::UiElementId {
+    fn element(&self, id: &str) -> acacia_ui_api::UIElementId {
         self.app
             .world
-            .resource::<UiDocumentStore>()
+            .resource::<UIDocumentStore>()
             .get(self.canvas)
             .unwrap()
             .element_handle(id)
             .unwrap()
     }
 
-    fn item(&self, view: &str, key: &str, id: &str) -> acacia_ui_api::UiElementId {
-        let store = self.app.world.resource::<UiDocumentStore>();
+    fn item(&self, view: &str, key: &str, id: &str) -> acacia_ui_api::UIElementId {
+        let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.canvas).unwrap();
         document
             .collection_item_handle(
                 document.element_handle(view).unwrap(),
-                &acacia_ui_mount::UiSelectionKey::Text(key.into()),
+                &acacia_ui_mount::UISelectionKey::Text(key.into()),
                 id,
             )
             .unwrap()
     }
 
     /// The middle of a visible `element`.
-    fn center(&self, element: acacia_ui_api::UiElementId) -> [f32; 2] {
-        let store = self.app.world.resource::<UiDocumentStore>();
+    fn center(&self, element: acacia_ui_api::UIElementId) -> [f32; 2] {
+        let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.canvas).unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(&self.app.world, document, element).unwrap();
         assert!(document.is_visible_at(document.resolve(element).unwrap()));
@@ -226,7 +226,7 @@ impl Fixture {
 
     /// The words of the tooltip shown while the pointer rests on the middle
     /// of `element`.
-    fn hint(&mut self, element: acacia_ui_api::UiElementId) -> Option<String> {
+    fn hint(&mut self, element: acacia_ui_api::UIElementId) -> Option<String> {
         let point = self.center(element);
         let frames = self.app.world.resource_mut::<WindowInputFrames>();
         frames.begin_frame();
@@ -234,7 +234,7 @@ impl Fixture {
         self.app.update();
         self.app.world.resource_mut::<WindowInputFrames>().begin_frame();
         self.settle();
-        let store = self.app.world.resource::<UiDocumentStore>();
+        let store = self.app.world.resource::<UIDocumentStore>();
         let view = store.get(self.canvas).unwrap().view();
         let mut open = (0..view.len() as u32)
             .filter(|&node| view.is_open_popup(node) && view.classes(node).iter().any(|class| class == "tooltip"));
@@ -243,7 +243,7 @@ impl Fixture {
         Some(words(view, tooltip))
     }
 
-    fn click(&mut self, element: acacia_ui_api::UiElementId) {
+    fn click(&mut self, element: acacia_ui_api::UIElementId) {
         let point = self.center(element);
         self.click_at(point);
     }
@@ -260,7 +260,7 @@ impl Fixture {
         self.settle();
     }
 
-    fn double_click(&mut self, element: acacia_ui_api::UiElementId) {
+    fn double_click(&mut self, element: acacia_ui_api::UIElementId) {
         let point = self.center(element);
         for buttons in [&["LeftButton"][..], &[][..], &["LeftButton"][..], &[][..]] {
             let frames = self.app.world.resource_mut::<WindowInputFrames>();
@@ -272,7 +272,7 @@ impl Fixture {
         self.settle();
     }
 
-    fn secondary(&mut self, element: acacia_ui_api::UiElementId) {
+    fn secondary(&mut self, element: acacia_ui_api::UIElementId) {
         let point = self.center(element);
         for buttons in [&["RightButton"][..], &[][..]] {
             let frames = self.app.world.resource_mut::<WindowInputFrames>();
@@ -285,7 +285,7 @@ impl Fixture {
     }
 
     fn popup_open(&self, id: &str) -> bool {
-        let store = self.app.world.resource::<UiDocumentStore>();
+        let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.canvas).unwrap();
         document
             .resolve(self.element(id))
@@ -331,8 +331,8 @@ impl Fixture {
     }
 
     /// Whether keyboard focus is on `element`.
-    fn focused(&self, element: acacia_ui_api::UiElementId) -> bool {
-        let store = self.app.world.resource::<UiDocumentStore>();
+    fn focused(&self, element: acacia_ui_api::UIElementId) -> bool {
+        let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.canvas).unwrap();
         document.focused_node.is_some() && document.focused_node == document.resolve(element).ok()
     }
@@ -356,30 +356,30 @@ impl Fixture {
     fn text(&mut self, id: &str, value: &str) {
         let element = self.element(id);
         let source = {
-            let store = self.app.world.resource_mut::<UiDocumentStore>();
+            let store = self.app.world.resource_mut::<UIDocumentStore>();
             let document = store.get_mut(self.canvas).unwrap();
             acacia_ui_mount::set_presentation_text(document, element, value).unwrap();
-            acacia_ui_mount::UiActionSource::new(document, document.resolve(element).unwrap())
+            acacia_ui_mount::UIActionSource::new(document, document.resolve(element).unwrap())
         };
         let queue = self.app.world.resource_mut::<acacia_events::EngineEventQueue>();
         queue.begin_frame();
-        let mut stream = acacia_ui_mount::UiActionSink::new(queue);
+        let mut stream = acacia_ui_mount::UIActionSink::new(queue);
         let value = stream.push_text(value).unwrap();
         assert!(stream.push(
             self.canvas,
             source,
             0,
-            acacia_ui_api::UiEventKey::input(acacia_ui_api::UiPropertyId::TEXT),
-            acacia_ui_api::UiActionModifiers::EMPTY,
-            acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Value(
-                acacia_ui_api::UiValue::text(value)
+            acacia_ui_api::UIEventKey::input(acacia_ui_api::UIPropertyId::TEXT),
+            acacia_ui_api::UIActionModifiers::EMPTY,
+            acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Value(
+                acacia_ui_api::UIValue::text(value)
             ))
         ));
         self.settle();
     }
 
-    fn selected_key(&self, id: &str) -> Option<acacia_ui_mount::UiSelectionKey> {
-        let store = self.app.world.resource::<UiDocumentStore>();
+    fn selected_key(&self, id: &str) -> Option<acacia_ui_mount::UISelectionKey> {
+        let store = self.app.world.resource::<UIDocumentStore>();
         acacia_ui_mount::presentation_selected_key(store.get(self.canvas).unwrap(), self.element(id)).unwrap()
     }
 
@@ -388,28 +388,28 @@ impl Fixture {
     }
 
     /// Whether `element` is shown.
-    fn shows(&self, element: acacia_ui_api::UiElementId) -> bool {
-        let store = self.app.world.resource::<UiDocumentStore>();
+    fn shows(&self, element: acacia_ui_api::UIElementId) -> bool {
+        let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.canvas).unwrap();
         document.view().is_displayed(document.resolve(element).unwrap())
     }
 
     /// The text of the label or field `element`.
-    fn label(&self, element: acacia_ui_api::UiElementId) -> String {
-        let store = self.app.world.resource::<UiDocumentStore>();
+    fn label(&self, element: acacia_ui_api::UIElementId) -> String {
+        let store = self.app.world.resource::<UIDocumentStore>();
         acacia_ui_mount::presentation_text(store.get(self.canvas).unwrap(), element).unwrap()
     }
 
-    fn has_class(&self, element: acacia_ui_api::UiElementId, class: &str) -> bool {
-        let store = self.app.world.resource::<UiDocumentStore>();
+    fn has_class(&self, element: acacia_ui_api::UIElementId, class: &str) -> bool {
+        let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.canvas).unwrap();
         let node = document.resolve(element).unwrap();
         document.view().classes(node).iter().any(|name| name == class)
     }
 
     /// Whether `element` is disabled.
-    fn disabled(&self, element: acacia_ui_api::UiElementId) -> bool {
-        let store = self.app.world.resource::<UiDocumentStore>();
+    fn disabled(&self, element: acacia_ui_api::UIElementId) -> bool {
+        let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.canvas).unwrap();
         document.view().is_disabled(document.resolve(element).unwrap())
     }

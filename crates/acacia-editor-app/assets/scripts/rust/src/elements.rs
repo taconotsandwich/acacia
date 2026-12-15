@@ -1,27 +1,27 @@
 use std::collections::BTreeMap;
 
-use acacia_ui_api::{UiCommandId, UiCommandResultValueData, UiDocumentInstanceId, UiElementId};
-use acacia_ui_script::{UiPresentationCommands, UiPresentationSnapshot};
+use acacia_ui_api::{UICommandId, UICommandResultValueData, UIDocumentInstanceId, UIElementId};
+use acacia_ui_script::{UIPresentationCommands, UIPresentationSnapshot};
 
 #[derive(Clone, Default)]
 pub struct Elements {
-    document: Option<(UiDocumentInstanceId, u32)>,
-    pending: Vec<(&'static str, UiCommandId)>,
-    resolved: BTreeMap<&'static str, UiElementId>,
+    document: Option<(UIDocumentInstanceId, u32)>,
+    pending: Vec<(&'static str, UICommandId)>,
+    resolved: BTreeMap<&'static str, UIElementId>,
 }
 
 impl Elements {
-    pub fn get(&self, name: &str) -> Option<UiElementId> {
+    pub fn get(&self, name: &str) -> Option<UIElementId> {
         self.resolved.get(name).copied()
     }
 
-    pub fn poll(&mut self, snapshot: &UiPresentationSnapshot) -> Vec<UiElementId> {
+    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<UIElementId> {
         let mut found = Vec::new();
         self.pending.retain(|(name, command)| {
             let Some(result) = snapshot.result(*command) else {
                 return true;
             };
-            if let Ok(UiCommandResultValueData::Element(element)) = result.value.data() {
+            if let Ok(UICommandResultValueData::Element(element)) = result.value.data() {
                 self.resolved.insert(name, element);
                 found.push(element);
             }
@@ -30,7 +30,7 @@ impl Elements {
         found
     }
 
-    pub fn mount(&mut self, document: UiDocumentInstanceId, generation: u32, commands: &mut UiPresentationCommands) {
+    pub fn mount(&mut self, document: UIDocumentInstanceId, generation: u32, commands: &mut UIPresentationCommands) {
         if self.document == Some((document, generation)) {
             return;
         }

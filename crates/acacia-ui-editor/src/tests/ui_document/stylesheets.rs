@@ -1,6 +1,6 @@
 use super::MARKUP;
 use crate::ui_document::{
-    UiStyleSourceKind, UiStylesheetSource, css_selector_for_element, edit_stylesheet_field, embedded_style_blocks,
+    UIStyleSourceKind, UIStylesheetSource, css_selector_for_element, edit_stylesheet_field, embedded_style_blocks,
     insert_embedded_style_block, resolve_element_style_properties, set_inline_style_property, set_stylesheet_property,
     stylesheet_rules, ui_source,
 };
@@ -52,13 +52,13 @@ fn a_style_block_after_a_link_wins_the_property_the_link_also_sets() {
               <style>#hud { width: 2px; }</style>
             </head><body><div id="hud" acacia-id="hud"></div></body></html>"#,
     );
-    let embedded = vec![UiStylesheetSource {
-        kind: UiStyleSourceKind::EmbeddedStyle,
+    let embedded = vec![UIStylesheetSource {
+        kind: UIStyleSourceKind::EmbeddedStyle,
         key: "style:0",
         css: "#hud { width: 2px; }",
     }];
-    let linked = vec![UiStylesheetSource {
-        kind: UiStyleSourceKind::LinkedStylesheet,
+    let linked = vec![UIStylesheetSource {
+        kind: UIStyleSourceKind::LinkedStylesheet,
         key: "theme.css",
         css: "#hud { width: 1px; }",
     }];
@@ -71,7 +71,7 @@ fn a_style_block_after_a_link_wins_the_property_the_link_also_sets() {
         .expect("resolved width");
     assert_eq!(
         (width.value.as_str(), width.source_kind),
-        ("2px", UiStyleSourceKind::EmbeddedStyle),
+        ("2px", UIStyleSourceKind::EmbeddedStyle),
         "the style block written after the link outranks it, as the runtime cascades them"
     );
 }
@@ -152,8 +152,8 @@ fn resolves_selected_element_style_properties_by_specificity_and_order() {
           .panel .button { width: 96px; }
           #start { width: 128px; }
         "#;
-    let stylesheet = UiStylesheetSource {
-        kind: UiStyleSourceKind::EmbeddedStyle,
+    let stylesheet = UIStylesheetSource {
+        kind: UIStyleSourceKind::EmbeddedStyle,
         key: "style:0",
         css,
     };
@@ -182,8 +182,8 @@ fn class_matching_splits_on_ascii_whitespace_only() {
         "<html><body><div id=\"hud\" acacia-id=\"hud\" class=\"panel&#12;wide&nbsp;bar\"></div></body></html>",
     );
     let css = ".panel { width: 10px; } .wide { width: 20px; } .bar { color: red; }";
-    let stylesheet = UiStylesheetSource {
-        kind: UiStyleSourceKind::EmbeddedStyle,
+    let stylesheet = UIStylesheetSource {
+        kind: UIStyleSourceKind::EmbeddedStyle,
         key: "style:0",
         css,
     };
@@ -214,8 +214,8 @@ fn resolves_with_runtime_attribute_sibling_and_structural_selectors() {
           button:hover { height: 99px; }
           button:unsupported { width: 999px; }
         "#;
-    let stylesheet = UiStylesheetSource {
-        kind: UiStyleSourceKind::EmbeddedStyle,
+    let stylesheet = UIStylesheetSource {
+        kind: UIStyleSourceKind::EmbeddedStyle,
         key: "style:0",
         css,
     };
@@ -254,8 +254,8 @@ fn resolves_form_state_pseudo_classes_against_source_tree() {
               <input id="chk" acacia-id="chk" type="checkbox" checked="true">
             </body></html>"#,
     );
-    let stylesheet = UiStylesheetSource {
-        kind: UiStyleSourceKind::EmbeddedStyle,
+    let stylesheet = UIStylesheetSource {
+        kind: UIStyleSourceKind::EmbeddedStyle,
         key: "style:0",
         css: r#"
             button:enabled { opacity: 0.9; }
@@ -291,8 +291,8 @@ fn resolves_open_pseudo_class_against_source_tree() {
               <div id="pop" acacia-id="pop" popover="auto" open="true">Pop</div>
             </body></html>"#,
     );
-    let stylesheet = UiStylesheetSource {
-        kind: UiStyleSourceKind::EmbeddedStyle,
+    let stylesheet = UIStylesheetSource {
+        kind: UIStyleSourceKind::EmbeddedStyle,
         key: "style:0",
         css: r#"
             details, dialog, div { z-index: 1; }
@@ -322,8 +322,8 @@ fn sets_an_inline_style_property_in_place() {
 
     assert!(edited.contains("style=\"color: white; width: 12px;\""));
     let source = ui_source(&edited);
-    let stylesheet = UiStylesheetSource {
-        kind: UiStyleSourceKind::EmbeddedStyle,
+    let stylesheet = UIStylesheetSource {
+        kind: UIStyleSourceKind::EmbeddedStyle,
         key: "style:0",
         css: "",
     };
@@ -333,7 +333,7 @@ fn sets_an_inline_style_property_in_place() {
         .find(|property| property.property == "width")
         .expect("resolved width");
     assert_eq!(width.value, "12px");
-    assert_eq!(width.source_kind, UiStyleSourceKind::Inline);
+    assert_eq!(width.source_kind, UIStyleSourceKind::Inline);
 }
 
 #[test]

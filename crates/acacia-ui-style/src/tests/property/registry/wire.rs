@@ -28,7 +28,7 @@ fn a_stored_declaration_starts_with_its_property_identifier() {
 #[test]
 fn an_identifier_no_longhand_carries_is_refused() {
     let unassigned = 3_u32;
-    assert!(descriptor(UiPropertyId::new(unassigned)).is_none());
+    assert!(descriptor(UIPropertyId::new(unassigned)).is_none());
     let bytes = postcard::to_allocvec(&(unassigned, 0_u8)).expect("the pair encodes");
 
     let error = postcard::from_bytes::<CssProperty>(&bytes)

@@ -1,6 +1,6 @@
-use acacia_ui_api::{UiBindingId, UiCollectionFieldId, UiCollectionId};
+use acacia_ui_api::{UIBindingId, UICollectionFieldId, UICollectionId};
 use acacia_ui_core::compiled::{
-    CompiledBindingKind, CompiledBindingTarget, CompiledNodeId, CompiledNodeKind, CompiledUiDocument,
+    CompiledBindingKind, CompiledBindingTarget, CompiledNodeId, CompiledNodeKind, CompiledUIDocument,
     writable_text_slot,
 };
 use acacia_ui_core::dom::{DomNode, DomTree};
@@ -8,23 +8,23 @@ use acacia_ui_style::keyframes::{KeyframeBlock, KeyframesRule};
 use acacia_ui_style::{FontFaceRule, StyleRule, Stylesheet};
 mod collection;
 mod table;
-pub use collection::{UiCollectionField, UiCollectionView, UiItemBinding, UiItemTemplate};
-pub use table::UiTable;
+pub use collection::{UICollectionField, UICollectionView, UIItemBinding, UIItemTemplate};
+pub use table::UITable;
 
 pub(crate) struct MountSeed {
     pub dom: DomTree,
     pub compiled_nodes: Vec<CompiledNodeId>,
-    /// The document's inline styles laid out as `MountedUiInstance::stylesheets`
+    /// The document's inline styles laid out as `MountedUIInstance::stylesheets`
     /// holds them, with an empty sheet at each link's place.
     pub stylesheets: Vec<Stylesheet>,
-    pub text_slots: Vec<UiTextSlot>,
-    pub binding_slots: Vec<UiBindingSlot>,
-    pub bindings: Vec<UiBinding>,
-    pub item_templates: Vec<UiItemTemplate>,
-    pub collection_views: Vec<UiCollectionView>,
-    pub tables: Vec<UiTable>,
+    pub text_slots: Vec<UITextSlot>,
+    pub binding_slots: Vec<UIBindingSlot>,
+    pub bindings: Vec<UIBinding>,
+    pub item_templates: Vec<UIItemTemplate>,
+    pub collection_views: Vec<UICollectionView>,
+    pub tables: Vec<UITable>,
     /// Every record field the templates read, in the order first read.
-    pub collection_fields: Vec<UiCollectionField>,
+    pub collection_fields: Vec<UICollectionField>,
 }
 
 /// One element of a mounted document whose text may be replaced.
@@ -32,7 +32,7 @@ pub(crate) struct MountSeed {
 /// Compiled text slots are remapped onto the mounted node array. Mixed content
 /// has no writable slot, so text writes preserve authored children.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct UiTextSlot {
+pub struct UITextSlot {
     /// The element that owns the slot.
     pub element: u32,
     /// The authored text node the slot writes, or `None` when the element was
@@ -47,9 +47,9 @@ pub struct UiTextSlot {
 /// running engine what number it was given. The kind was decided at compile
 /// time, so applying a value is a check against one number.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UiBindingSlot {
+pub struct UIBindingSlot {
     /// The identity derived from the slot's name.
-    pub id: UiBindingId,
+    pub id: UIBindingId,
     /// The authored binding name.
     pub name: String,
     /// The kind of value the slot carries.
@@ -58,7 +58,7 @@ pub struct UiBindingSlot {
 
 /// One mounted element a binding slot drives.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct UiBinding {
+pub struct UIBinding {
     /// The mounted element carrying the binding.
     pub element: u32,
     /// The typed property or inline custom property target the binding drives on it.
@@ -71,7 +71,7 @@ pub struct UiBinding {
 
 impl MountSeed {
     /// Derive the initial mounted fields from validated compiled tables.
-    pub(crate) fn from_compiled(compiled: &CompiledUiDocument) -> Self {
+    pub(crate) fn from_compiled(compiled: &CompiledUIDocument) -> Self {
         let (dom, mounted) = compiled_dom(compiled);
         let mounted_index = |id: CompiledNodeId| mounted.get(id.value() as usize).copied();
         Self {
@@ -80,7 +80,7 @@ impl MountSeed {
                 .text_slots()
                 .iter()
                 .filter_map(|slot| {
-                    Some(UiTextSlot {
+                    Some(UITextSlot {
                         element: mounted_index(slot.element)??,
                         text: match slot.text {
                             Some(text) => Some(mounted_index(text)??),
@@ -92,7 +92,7 @@ impl MountSeed {
             binding_slots: compiled
                 .binding_slots()
                 .iter()
-                .map(|slot| UiBindingSlot {
+                .map(|slot| UIBindingSlot {
                     id: slot.id,
                     name: compiled.string(slot.name).to_owned(),
                     kind: slot.kind,
@@ -102,7 +102,7 @@ impl MountSeed {
                 .bindings()
                 .iter()
                 .filter_map(|binding| {
-                    Some(UiBinding {
+                    Some(UIBinding {
                         element: mounted_index(binding.element)??,
                         target: binding.target,
                         slot: binding.slot,
@@ -116,7 +116,7 @@ impl MountSeed {
                 .collection_views()
                 .iter()
                 .filter_map(|view| {
-                    Some(UiCollectionView {
+                    Some(UICollectionView {
                         element: mounted_index(view.element)??,
                         collection: view.collection,
                         overscan: view.overscan,
@@ -128,7 +128,7 @@ impl MountSeed {
             collection_fields: compiled
                 .collection_fields()
                 .iter()
-                .map(|field| UiCollectionField {
+                .map(|field| UICollectionField {
                     id: field.id,
                     name: compiled.string(field.name).to_owned(),
                     kind: field.kind,
@@ -150,15 +150,15 @@ pub(super) fn compiled_identities(mounted: &[Option<u32>], count: usize) -> Vec<
     identities
 }
 
-impl super::MountedUiInstance {
+impl super::MountedUIInstance {
     /// The writable text slot of `element`, or `None` when its content is not
     /// a slot a consumer may replace.
-    pub fn text_slot(&self, element: u32) -> Option<UiTextSlot> {
+    pub fn text_slot(&self, element: u32) -> Option<UITextSlot> {
         self.text_slots.iter().find(|slot| slot.element == element).copied()
     }
 
     /// The binding slot `id` names, and where it stands in the slot table.
-    pub fn binding_slot(&self, id: UiBindingId) -> Option<(u32, &UiBindingSlot)> {
+    pub fn binding_slot(&self, id: UIBindingId) -> Option<(u32, &UIBindingSlot)> {
         self.binding_slots
             .iter()
             .position(|slot| slot.id == id)
@@ -166,22 +166,22 @@ impl super::MountedUiInstance {
     }
 
     /// The item template at `index`.
-    pub(crate) fn item_template(&self, index: u32) -> Option<&UiItemTemplate> {
+    pub(crate) fn item_template(&self, index: u32) -> Option<&UIItemTemplate> {
         self.item_templates.get(index as usize)
     }
 
     /// The record field `id` names, when a template reads one.
-    pub(crate) fn collection_field(&self, id: UiCollectionFieldId) -> Option<&UiCollectionField> {
+    pub(crate) fn collection_field(&self, id: UICollectionFieldId) -> Option<&UICollectionField> {
         self.collection_fields.iter().find(|field| field.id == id)
     }
 
     /// Every element that projects the collection `id`, in document order.
-    pub(crate) fn collection_views_of(&self, id: UiCollectionId) -> impl Iterator<Item = &UiCollectionView> {
+    pub(crate) fn collection_views_of(&self, id: UICollectionId) -> impl Iterator<Item = &UICollectionView> {
         self.collection_views.iter().filter(move |view| view.collection == id)
     }
 
     /// Whether this document projects the collection `id` anywhere.
-    pub fn declares_collection(&self, id: UiCollectionId) -> bool {
+    pub fn declares_collection(&self, id: UICollectionId) -> bool {
         self.collection_views_of(id).next().is_some()
     }
 
@@ -189,13 +189,13 @@ impl super::MountedUiInstance {
     ///
     /// A name bound by several elements is one slot: one write drives every
     /// element that carries it.
-    pub fn bindings_of(&self, slot: u32) -> impl Iterator<Item = &UiBinding> {
+    pub fn bindings_of(&self, slot: u32) -> impl Iterator<Item = &UIBinding> {
         self.bound_elements.iter().filter(move |binding| binding.slot == slot)
     }
 }
 
 /// Remap template text slots using the compiler's writable-content rule.
-pub(crate) fn derived_text_slots(dom: &DomTree) -> Vec<UiTextSlot> {
+pub(crate) fn derived_text_slots(dom: &DomTree) -> Vec<UITextSlot> {
     (0..dom.nodes.len() as u32)
         .filter(|index| dom.nodes[*index as usize].is_element())
         .filter_map(|element| {
@@ -203,14 +203,14 @@ pub(crate) fn derived_text_slots(dom: &DomTree) -> Vec<UiTextSlot> {
                 .children
                 .iter()
                 .map(|child| (*child, dom.nodes[*child as usize].is_text()));
-            writable_text_slot(children).map(|text| UiTextSlot { element, text })
+            writable_text_slot(children).map(|text| UITextSlot { element, text })
         })
         .collect()
 }
 
 /// The compiled node table as runtime DOM nodes, in document order from the
 /// compiled root, and where each compiled node landed.
-fn compiled_dom(compiled: &CompiledUiDocument) -> (DomTree, Vec<Option<u32>>) {
+fn compiled_dom(compiled: &CompiledUIDocument) -> (DomTree, Vec<Option<u32>>) {
     let mut nodes = Vec::with_capacity(compiled.nodes().len());
     let mut mounted = vec![None; compiled.nodes().len()];
     push_compiled_node(compiled, compiled.root(), None, &mut nodes, &mut mounted);
@@ -218,7 +218,7 @@ fn compiled_dom(compiled: &CompiledUiDocument) -> (DomTree, Vec<Option<u32>>) {
 }
 
 pub(crate) fn push_compiled_node(
-    compiled: &CompiledUiDocument,
+    compiled: &CompiledUIDocument,
     id: CompiledNodeId,
     parent: Option<u32>,
     nodes: &mut Vec<DomNode>,
@@ -276,7 +276,7 @@ pub(crate) fn push_compiled_node(
 }
 
 /// Where the sheet of stylesheet link `link` sits in
-/// `MountedUiInstance::stylesheets`: right after the inline run before it.
+/// `MountedUIInstance::stylesheets`: right after the inline run before it.
 const fn linked_stylesheet_position(link: usize) -> usize {
     2 * link + 1
 }
@@ -293,7 +293,7 @@ fn empty_stylesheet() -> Stylesheet {
 /// the run before each link, an empty sheet at the link's place, and the run
 /// after the last link. A linked sheet that loads takes its link's place, so
 /// it outranks the styles above its link and not the ones below it.
-fn compiled_stylesheets(compiled: &CompiledUiDocument) -> Vec<Stylesheet> {
+fn compiled_stylesheets(compiled: &CompiledUIDocument) -> Vec<Stylesheet> {
     let links = compiled.stylesheet_links();
     let mut rules = compiled_rules(compiled).into_iter();
     let mut keyframes = compiled_keyframes(compiled).into_iter();
@@ -319,7 +319,7 @@ fn compiled_stylesheets(compiled: &CompiledUiDocument) -> Vec<Stylesheet> {
 }
 
 /// The document's authored rules, in the order they were authored in.
-fn compiled_rules(compiled: &CompiledUiDocument) -> Vec<StyleRule> {
+fn compiled_rules(compiled: &CompiledUIDocument) -> Vec<StyleRule> {
     let mut rules: Vec<_> = compiled.rules().iter().collect();
     rules.sort_by_key(|rule| rule.order);
     rules
@@ -333,7 +333,7 @@ fn compiled_rules(compiled: &CompiledUiDocument) -> Vec<StyleRule> {
         .collect()
 }
 
-impl super::MountedUiInstance {
+impl super::MountedUIInstance {
     /// The document's inline runs, in tree order.
     pub(crate) fn inline_stylesheets(&self) -> impl Iterator<Item = &Stylesheet> {
         self.stylesheets
@@ -368,7 +368,7 @@ impl super::MountedUiInstance {
 /// Nothing here is re-read: a compiled keyframe already holds the declarations
 /// the style parser produced, so projecting one is interning its name back into
 /// a string and copying what it says.
-fn compiled_keyframes(compiled: &CompiledUiDocument) -> Vec<KeyframesRule> {
+fn compiled_keyframes(compiled: &CompiledUIDocument) -> Vec<KeyframesRule> {
     compiled
         .keyframes()
         .iter()
@@ -386,7 +386,7 @@ fn compiled_keyframes(compiled: &CompiledUiDocument) -> Vec<KeyframesRule> {
         .collect()
 }
 
-fn compiled_font_faces(compiled: &CompiledUiDocument) -> Vec<FontFaceRule> {
+fn compiled_font_faces(compiled: &CompiledUIDocument) -> Vec<FontFaceRule> {
     compiled
         .font_faces()
         .iter()

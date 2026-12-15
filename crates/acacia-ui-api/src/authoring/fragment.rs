@@ -2,7 +2,7 @@
 
 use acacia_api_desc::{DescriptorError, DescriptorKey};
 
-use crate::authoring::entry::{UiAuthoringEntry, UiAuthoringEntryKind, UiAuthoringObligation};
+use crate::authoring::entry::{UIAuthoringEntry, UIAuthoringEntryKind, UIAuthoringObligation};
 
 /// Everything one crate declares about the surfaces it implements.
 ///
@@ -10,14 +10,14 @@ use crate::authoring::entry::{UiAuthoringEntry, UiAuthoringEntryKind, UiAuthorin
 /// tables, and the merger validates it against every other fragment. Nothing
 /// merges fragments except [`crate::authoring::merge_authoring_fragments`].
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UiAuthoringFragment {
+pub struct UIAuthoringFragment {
     owner: DescriptorKey,
     schema_version: u32,
     runtime_extension: Option<DescriptorKey>,
-    entries: Vec<UiAuthoringEntry>,
+    entries: Vec<UIAuthoringEntry>,
 }
 
-impl UiAuthoringFragment {
+impl UIAuthoringFragment {
     /// Start a fragment owned by `owner` at `schema_version`.
     pub fn new(owner: DescriptorKey, schema_version: u32) -> Self {
         Self {
@@ -38,11 +38,11 @@ impl UiAuthoringFragment {
     /// Add one entry owned by this fragment.
     pub fn entry(
         mut self,
-        kind: UiAuthoringEntryKind,
+        kind: UIAuthoringEntryKind,
         name: impl Into<String>,
-        obligation: UiAuthoringObligation,
+        obligation: UIAuthoringObligation,
     ) -> Result<Self, DescriptorError> {
-        let entry = UiAuthoringEntry::new(&self.owner, kind, name, obligation)?;
+        let entry = UIAuthoringEntry::new(&self.owner, kind, name, obligation)?;
         self.entries.push(entry);
         Ok(self)
     }
@@ -50,14 +50,14 @@ impl UiAuthoringFragment {
     /// Add one engine-owned entry covered by `scenario`.
     pub fn core_entry(
         self,
-        kind: UiAuthoringEntryKind,
+        kind: UIAuthoringEntryKind,
         name: impl Into<String>,
         scenario: &str,
     ) -> Result<Self, DescriptorError> {
         self.entry(
             kind,
             name,
-            UiAuthoringObligation::Core {
+            UIAuthoringObligation::Core {
                 scenario: scenario.to_owned(),
             },
         )
@@ -66,7 +66,7 @@ impl UiAuthoringFragment {
     /// Add one package-owned entry whose behavior belongs to `suite`.
     pub fn package_entry(
         self,
-        kind: UiAuthoringEntryKind,
+        kind: UIAuthoringEntryKind,
         name: impl Into<String>,
         suite: &str,
     ) -> Result<Self, DescriptorError> {
@@ -74,7 +74,7 @@ impl UiAuthoringFragment {
         self.entry(
             kind,
             name,
-            UiAuthoringObligation::Package {
+            UIAuthoringObligation::Package {
                 owner,
                 suite: suite.to_owned(),
             },
@@ -98,7 +98,7 @@ impl UiAuthoringFragment {
     }
 
     /// The entries this fragment contributes, in declaration order.
-    pub fn entries(&self) -> &[UiAuthoringEntry] {
+    pub fn entries(&self) -> &[UIAuthoringEntry] {
         &self.entries
     }
 }

@@ -3,13 +3,13 @@ use acacia_editor::{
     state::{DropPosition, EditorPanelSnapshot},
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UiActionModifiers, UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPointerButton};
+use acacia_ui_api::{UIActionModifiers, UIActionPayloadData, UIElementId, UIEventId, UIEventPhase, UIPointerButton};
 use acacia_ui_controls::{
     TreeDropTarget, TreeDropZone,
     pointer::{Effect, Event, Phase, PointerGesture, Policy},
     tree_drop_target,
 };
-use acacia_ui_script::{UiActionEvent, UiPresentationSnapshot};
+use acacia_ui_script::{UIActionEvent, UIPresentationSnapshot};
 use acacia_window::{WindowId, WindowInputFrames};
 
 use crate::{actions, asset_structure, elements::Elements};
@@ -61,7 +61,7 @@ struct Capture {
     tree: Tree,
     project: String,
     document: String,
-    element: UiElementId,
+    element: UIElementId,
     window: u64,
 }
 
@@ -88,7 +88,7 @@ impl TreeDrag {
 
     pub fn observe(
         &mut self,
-        snapshot: &UiPresentationSnapshot,
+        snapshot: &UIPresentationSnapshot,
         frames: &WindowInputFrames,
         elements: &Elements,
         session: &SessionHandle,
@@ -125,8 +125,8 @@ impl TreeDrag {
 
     pub fn handle(
         &mut self,
-        event: &UiActionEvent,
-        snapshot: &UiPresentationSnapshot,
+        event: &UIActionEvent,
+        snapshot: &UIPresentationSnapshot,
         elements: &Elements,
         session: &SessionHandle,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
@@ -136,18 +136,18 @@ impl TreeDrag {
             .is_some_and(|capture| capture.element == event.source())
             && matches!(
                 event.what(),
-                (UiEventId::Press, UiEventPhase::Cancel) | (UiEventId::Mount, UiEventPhase::End)
+                (UIEventId::Press, UIEventPhase::Cancel) | (UIEventId::Mount, UIEventPhase::End)
             )
         {
             self.cancel(session);
             return Some(Ok(()));
         }
-        let UiActionPayloadData::Pointer(pointer) = event.payload()? else {
+        let UIActionPayloadData::Pointer(pointer) = event.payload()? else {
             return None;
         };
         let point = [pointer.window_x, pointer.window_y];
         let model = session.read().snapshot;
-        if event.what() == (UiEventId::Press, UiEventPhase::Start) && pointer.button == UiPointerButton::Primary {
+        if event.what() == (UIEventId::Press, UIEventPhase::Start) && pointer.button == UIPointerButton::Primary {
             // The disclosure chevron and the inline rename field keep their
             // own presses, as they do in Slint.
             if event.authored_id().ends_with("-disclosure") || event.authored_id().ends_with("rename-input") {
@@ -180,8 +180,8 @@ impl TreeDrag {
             return None;
         }
         let transition = match event.what() {
-            (UiEventId::Hover, UiEventPhase::Update) => Event::Move,
-            (UiEventId::Press, UiEventPhase::End) if pointer.button == UiPointerButton::Primary => Event::Release,
+            (UIEventId::Hover, UIEventPhase::Update) => Event::Move,
+            (UIEventId::Press, UIEventPhase::End) if pointer.button == UIPointerButton::Primary => Event::Release,
             _ => return None,
         };
         let key = self.gesture.target.clone();
@@ -262,11 +262,11 @@ impl TreeDrag {
             // Control (Command on macOS) toggles the row, Shift takes the range.
             let modifiers = event.modifiers();
             let additive = modifiers.contains(if cfg!(target_os = "macos") {
-                UiActionModifiers::META
+                UIActionModifiers::META
             } else {
-                UiActionModifiers::CONTROL
+                UIActionModifiers::CONTROL
             });
-            let range = modifiers.contains(UiActionModifiers::SHIFT);
+            let range = modifiers.contains(UIActionModifiers::SHIFT);
             return Some(actions::result(
                 session.command(move |session| session.select_hierarchy_row(&key, additive, range))?,
             ));
@@ -279,7 +279,7 @@ impl TreeDrag {
         tree: Tree,
         point: [f32; 2],
         model: &EditorPanelSnapshot,
-        snapshot: &UiPresentationSnapshot,
+        snapshot: &UIPresentationSnapshot,
         elements: &Elements,
     ) {
         self.target = None;

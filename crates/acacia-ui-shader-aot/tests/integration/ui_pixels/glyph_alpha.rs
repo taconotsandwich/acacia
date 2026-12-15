@@ -1,6 +1,6 @@
 use super::{CanvasMode, assert_pixel, pixel, render_configured};
 use acacia_rhi::TextureFormat;
-use acacia_ui_paint::{BatchKind, ClipId, UiBatch, UiDrawList, UiRectInstance, UiTextInstance};
+use acacia_ui_paint::{BatchKind, ClipId, UIBatch, UIDrawList, UIRectInstance, UITextInstance};
 use acacia_ui_text::{FontSystem, GlyphAtlas, PreparedText, TextAttributes, TextShaper};
 
 fn fractional_coverage_atlas() -> (GlyphAtlas, [f32; 2], f32) {
@@ -38,23 +38,23 @@ fn glyph_coverage_blends_once_like_other_ui_primitives() {
         for alpha in [1.0, 0.5] {
             let (atlas, uv, coverage) = fractional_coverage_atlas();
             let color = [0.5, 0.5, 0.5, alpha];
-            let mut list = UiDrawList::new();
+            let mut list = UIDrawList::new();
             // A constant UV at a real raster texel isolates coverage from
             // placement and interpolation, while using the production atlas.
-            list.text_instances.push(UiTextInstance {
+            list.text_instances.push(UITextInstance {
                 position: [8.0, 8.0],
                 size: [16.0, 16.0],
                 uv_min: uv,
                 uv_max: uv,
                 color,
             });
-            list.rect_instances.push(UiRectInstance::solid(
+            list.rect_instances.push(UIRectInstance::solid(
                 [32.0, 8.0],
                 [16.0, 16.0],
                 [color[0], color[1], color[2], alpha * coverage],
             ));
             for kind in [BatchKind::Text, BatchKind::Rect] {
-                list.batches.push(UiBatch {
+                list.batches.push(UIBatch {
                     kind,
                     instance_start: 0,
                     instance_count: 1,

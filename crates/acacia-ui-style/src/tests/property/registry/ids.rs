@@ -326,8 +326,8 @@ fn every_longhand_name_parses_back_to_its_own_identifier() {
             *id,
             "`{name}` parsed into the wrong identifier"
         );
-        assert_eq!(longhand_id(name), Some(UiPropertyId::new(*id)));
-        assert_eq!(longhand_css_name(UiPropertyId::new(*id)), Some(*name));
+        assert_eq!(longhand_id(name), Some(UIPropertyId::new(*id)));
+        assert_eq!(longhand_css_name(UIPropertyId::new(*id)), Some(*name));
         assert_eq!(
             descriptor_of(
                 &declarations[0]
@@ -425,7 +425,7 @@ fn every_shorthand_declares_the_longhands_its_expansion_writes() {
             diagnostics.is_empty(),
             "`{name}: {value}` must parse cleanly: {diagnostics:?}"
         );
-        let written: Vec<UiPropertyId> = declarations.iter().filter_map(Declaration::longhand).collect();
+        let written: Vec<UIPropertyId> = declarations.iter().filter_map(Declaration::longhand).collect();
         assert!(!written.is_empty(), "`{name}: {value}` must expand");
         assert_eq!(
             written,
@@ -439,8 +439,8 @@ fn every_shorthand_declares_the_longhands_its_expansion_writes() {
 fn unknown_names_have_no_identifier() {
     assert_eq!(longhand_id("wiggle"), None);
     assert!(!is_shorthand("wiggle"));
-    assert_eq!(longhand_css_name(UiPropertyId::ZERO), None);
-    assert_eq!(longhand_css_name(UiPropertyId::new(u32::MAX)), None);
+    assert_eq!(longhand_css_name(UIPropertyId::ZERO), None);
+    assert_eq!(longhand_css_name(UIPropertyId::new(u32::MAX)), None);
     assert!(descriptor_by_name("wiggle").is_none());
-    assert!(descriptor(UiPropertyId::new(u32::MAX)).is_none());
+    assert!(descriptor(UIPropertyId::new(u32::MAX)).is_none());
 }

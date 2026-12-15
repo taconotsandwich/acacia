@@ -16,7 +16,7 @@ fn formatting_indentation_does_not_create_an_inline_context() {
     let (world, entity) = input_canvas(html, 200, 160);
     let first = node_index(&world, entity, "#first");
     let second = node_index(&world, entity, "#second");
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
     let body = state.dom().node(first).parent.unwrap();
     assert!(!state.inline_layout.contexts.contains_key(&body));
@@ -41,7 +41,7 @@ fn inline_preparation_keeps_shaped_clusters_in_authored_offsets() {
     "#;
     let (world, entity) = input_canvas(html, 480, 160);
     let line = node_index(&world, entity, "#line");
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
     let text = state.dom().node(line).children[0];
     let source = state.dom().node(text).text().expect("authored text");
@@ -88,7 +88,7 @@ fn restyling_one_element_does_not_reshape_other_inline_contexts() {
     crate::test_support::take();
 
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(entity)
         .unwrap()
         .live_node_mut(restyled)
@@ -133,7 +133,7 @@ fn a_font_the_database_gains_reshapes_every_kept_inline_context() {
             "/../acacia-ui-text/fonts/JetBrainsMono-Regular.ttf"
         )),
     );
-    let mut fonts = UiFontAssets::new();
+    let mut fonts = UIFontAssets::new();
     fonts.catalog_scanned = true;
     fonts.handles.insert(id, handle);
     world.insert_resource(server);
@@ -161,7 +161,7 @@ fn only_a_restyle_its_lines_read_reaches_an_inline_context() {
     let word = node_index(&world, entity, "#word");
     let revision = |world: &World| canvas(world, entity).inline_layout.contexts[&para].input_revision;
     let toggle_class = |world: &mut World, class: &str| {
-        let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
+        let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
         assert!(state.live_node_mut(word).unwrap().write_class(class, true));
         ui_style_resolution_system(world);
     };
@@ -195,7 +195,7 @@ fn atomic_inline_width_change_invalidates_its_inline_context() {
     let before = canvas(&world, entity).inline_layout.contexts[&para].input_revision;
 
     {
-        let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
+        let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
         assert!(state.live_node_mut(inline_box).unwrap().write_class("wide", true));
     }
     ui_style_resolution_system(&mut world);

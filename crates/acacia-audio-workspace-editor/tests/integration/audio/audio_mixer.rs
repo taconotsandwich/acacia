@@ -25,7 +25,7 @@ mod snapshot;
 #[path = "audio_mixer/state_group.rs"]
 mod state_group;
 
-use acacia_ui_mount::UiDocumentStore;
+use acacia_ui_mount::UIDocumentStore;
 
 use crate::audio_documents::Documents;
 use crate::{pointer_frame, run_until_idle};
@@ -50,7 +50,7 @@ pub(super) fn drag(editor: &mut Documents, id: &str, fraction: f32) {
     editor.settle(&format!("{id} is shown"), |editor| editor.canvas(id).is_some());
     let canvas = editor.canvas(id).unwrap();
     let at = {
-        let store = editor.app.world.resource::<UiDocumentStore>();
+        let store = editor.app.world.resource::<UIDocumentStore>();
         let document = store.get(canvas).unwrap();
         let element = document.element_handle(id).unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(&editor.app.world, document, element).unwrap();

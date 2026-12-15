@@ -12,7 +12,7 @@ use acacia_editor::state::{NewNodeParent, NodeDimension};
 use acacia_editor_host::session_thread::SessionThread;
 use acacia_gpu::GpuDevice;
 use acacia_render::{FrameTargetDescriptor, RenderPipeline};
-use {acacia_ui_api::UiElementId, acacia_ui_mount::UiDocumentStore};
+use {acacia_ui_api::UIElementId, acacia_ui_mount::UIDocumentStore};
 
 use crate::support;
 
@@ -112,14 +112,14 @@ impl Rig {
     }
 
     /// The shell element `id`, if the shell has one.
-    pub fn element(&self, id: &str) -> Option<UiElementId> {
-        let store = self.app.world.resource::<UiDocumentStore>();
+    pub fn element(&self, id: &str) -> Option<UIElementId> {
+        let store = self.app.world.resource::<UIDocumentStore>();
         store.get(self.canvas)?.element_handle(id)
     }
 
     /// The center of `element`, where a pointer aims at it.
-    pub fn center(&self, element: UiElementId) -> [f32; 2] {
-        let store = self.app.world.resource::<UiDocumentStore>();
+    pub fn center(&self, element: UIElementId) -> [f32; 2] {
+        let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.canvas).expect("the shell is mounted");
         let rect = acacia_ui_mount::presentation_element_rect(&self.app.world, document, element)
             .expect("a shell element has a box");
@@ -151,7 +151,7 @@ fn install_offscreen(app: &mut App, gpu: GpuDevice) {
         app.add_resource(RenderPipeline::new());
     }
     app.add_exclusive_system(acacia_ecs::Phase::Render, acacia_render::render_pipeline_system);
-    app.add_plugin(acacia_ui::UiPlugin::with_overlay_target(
+    app.add_plugin(acacia_ui::UIPlugin::with_overlay_target(
         acacia_render::FRAME_TARGET_GRAPH_OUTPUT,
     ));
     let target = FrameTargetDescriptor::game_view(WIDTH, HEIGHT)

@@ -1,7 +1,7 @@
 use acacia_editor::presentation::{GameViewSettings, GameViewSize};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UiActionPayloadData, UiDocumentInstanceId, UiEventId, UiEventPhase, UiPropertyId, UiValueData};
-use acacia_ui_script::{UiActionEvent, UiPresentationCommands};
+use acacia_ui_api::{UIActionPayloadData, UIDocumentInstanceId, UIEventId, UIEventPhase, UIPropertyId, UIValueData};
+use acacia_ui_script::{UIActionEvent, UIPresentationCommands};
 
 use crate::{
     elements::Elements,
@@ -71,10 +71,10 @@ impl CustomEditor {
 
     pub fn handle(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
-        if event.authored_id() == "game-custom-popup" && event.what() == (UiEventId::Popup, UiEventPhase::End) {
+        if event.authored_id() == "game-custom-popup" && event.what() == (UIEventId::Popup, UIEventPhase::End) {
             self.draft = None;
             self.shown = false;
             return Some(Ok(()));
@@ -83,8 +83,8 @@ impl CustomEditor {
         match (event.authored_id(), event.what()) {
             (
                 "game-custom-label" | "game-custom-width" | "game-custom-height",
-                (UiEventId::Input, UiEventPhase::End),
-            ) if event.subject() == UiPropertyId::TEXT.value() => {
+                (UIEventId::Input, UIEventPhase::End),
+            ) if event.subject() == UIPropertyId::TEXT.value() => {
                 let value = event.text()?.to_owned();
                 match event.authored_id() {
                     "game-custom-label" => draft.label = value,
@@ -93,22 +93,22 @@ impl CustomEditor {
                 }
                 draft.error.clear();
             }
-            ("game-custom-aspect", (UiEventId::Change, UiEventPhase::End))
-                if event.changed() == Some(UiPropertyId::VALUE) =>
+            ("game-custom-aspect", (UIEventId::Change, UIEventPhase::End))
+                if event.changed() == Some(UIPropertyId::VALUE) =>
             {
-                let Some(UiActionPayloadData::Value(value)) = event.payload() else {
+                let Some(UIActionPayloadData::Value(value)) = event.payload() else {
                     return None;
                 };
-                let Ok(UiValueData::Boolean(value)) = value.data() else {
+                let Ok(UIValueData::Boolean(value)) = value.data() else {
                     return None;
                 };
                 draft.aspect = value.get();
                 draft.error.clear();
             }
-            ("game-custom-cancel", (UiEventId::Command, UiEventPhase::End))
-            | (_, (UiEventId::Submit, UiEventPhase::Cancel)) => self.draft = None,
-            ("game-custom-save", (UiEventId::Command, UiEventPhase::End))
-            | ("game-custom-height", (UiEventId::Submit, UiEventPhase::End)) => {
+            ("game-custom-cancel", (UIEventId::Command, UIEventPhase::End))
+            | (_, (UIEventId::Submit, UIEventPhase::Cancel)) => self.draft = None,
+            ("game-custom-save", (UIEventId::Command, UIEventPhase::End))
+            | ("game-custom-height", (UIEventId::Submit, UIEventPhase::End)) => {
                 let draft = draft.clone();
                 let result = (|| {
                     let width = draft
@@ -146,8 +146,8 @@ impl CustomEditor {
 
     pub fn publish(
         &mut self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         elements: &Elements,
     ) {
         let Some(popup) = elements.get("game-custom-popup") else {
@@ -189,7 +189,7 @@ impl CustomEditor {
     }
 }
 
-pub(super) fn menu_rows(view: &GameViewSettings) -> Vec<acacia_ui_script::UiCollectionRow> {
+pub(super) fn menu_rows(view: &GameViewSettings) -> Vec<acacia_ui_script::UICollectionRow> {
     let custom = view.custom_entry(view.profile_index).is_some();
     [
         ("add", "Add custom size...", true),
@@ -198,7 +198,7 @@ pub(super) fn menu_rows(view: &GameViewSettings) -> Vec<acacia_ui_script::UiColl
     ]
     .into_iter()
     .map(|(key, label, enabled)| {
-        acacia_ui_script::UiCollectionRow::new(key)
+        acacia_ui_script::UICollectionRow::new(key)
             .text("label", label)
             .text("state", "")
             .flag("enabled", enabled)

@@ -4,16 +4,16 @@
 //! press lands on the first canvas that reaches something there.
 
 use super::*;
-use crate::canvas::UiCanvasMount;
-use crate::popup::{UiPopupAnchor, UiPopupBehavior};
+use crate::canvas::UICanvasMount;
+use crate::popup::{UIPopupAnchor, UIPopupBehavior};
 use crate::systems::canvas_sync::mark_canvas_layout_dirty;
 use crate::systems::mount::{CanvasMount, MountLayers, routing_order};
 use crate::systems::ui_popup_placement_system;
 use crate::systems::window_hit::{
-    UiCanvasTarget, UiModalReach, UiWindowHit, UiWindowPointing, canvas_target_at, hit_test_window,
+    UICanvasTarget, UIModalReach, UIWindowHit, UIWindowPointing, canvas_target_at, hit_test_window,
 };
 use crate::test_support::systems::{BELOW, mount_routed_canvas, settle_documents, two_window_input_world};
-use acacia_ui_api::input_port::UiInputPointerFrame;
+use acacia_ui_api::input_port::UIInputPointerFrame;
 
 /// A 200 by 100 window's host: a panel to mount a page at, holding a menu it
 /// can open as a popup; a box drawn over the panel's corner; and a scroller
@@ -67,25 +67,25 @@ fn mount(world: &mut World, host: acacia_core::Entity, id: &str, markup: &str) -
         .expect("the host authors the element");
     let page = mount_routed_canvas(world, markup, PRIMARY_WINDOW_ID, 0);
     let state = world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(page)
         .expect("the page is mounted");
-    state.mount = Some(CanvasMount::new(UiCanvasMount { host, element }));
+    state.mount = Some(CanvasMount::new(UICanvasMount { host, element }));
     mark_canvas_layout_dirty(state);
     settle_documents(world);
     page
 }
 
 /// Open `selector` of `canvas` as a popup below `anchor`, and place it.
-fn open(world: &mut World, canvas: acacia_core::Entity, selector: &str, anchor: UiPopupAnchor, modal: bool) {
+fn open(world: &mut World, canvas: acacia_core::Entity, selector: &str, anchor: UIPopupAnchor, modal: bool) {
     let node = node_index(world, canvas, selector);
-    let behavior = UiPopupBehavior {
+    let behavior = UIPopupBehavior {
         modal,
-        ..UiPopupBehavior::default()
+        ..UIPopupBehavior::default()
     };
     assert!(
         world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(canvas)
             .expect("the canvas is mounted")
             .open_popup(node, anchor, BELOW, behavior)
@@ -104,23 +104,23 @@ fn canvases(world: &World) -> Vec<acacia_core::Entity> {
 
 /// Where one pointer at `at` on the primary window is on each canvas, its
 /// press bound to `held`.
-fn pointing(world: &World, at: [f32; 2], held: Option<acacia_core::Entity>) -> UiWindowPointing {
-    let pointer = UiInputPointerFrame {
+fn pointing(world: &World, at: [f32; 2], held: Option<acacia_core::Entity>) -> UIWindowPointing {
+    let pointer = UIInputPointerFrame {
         position: at,
         away: false,
-        ..UiInputPointerFrame::none_reported()
+        ..UIInputPointerFrame::none_reported()
     };
     let frame_context = crate::systems::ui_frame_context(world);
-    let store = world.resource::<UiDocumentStore>();
-    UiWindowPointing::read(world, &frame_context, &store, &canvases(world), &[pointer], |_| held)
+    let store = world.resource::<UIDocumentStore>();
+    UIWindowPointing::read(world, &frame_context, &store, &canvases(world), &[pointer], |_| held)
 }
 
 /// What a pointer at `at` lands on on each canvas that sees it, front first.
-fn targets(world: &World, at: [f32; 2]) -> Vec<(acacia_core::Entity, UiCanvasTarget)> {
+fn targets(world: &World, at: [f32; 2]) -> Vec<(acacia_core::Entity, UICanvasTarget)> {
     let pointing = pointing(world, at, None);
     let order = canvases(world);
-    let store = world.resource::<UiDocumentStore>();
-    let modal = UiModalReach::read(&store, &order);
+    let store = world.resource::<UIDocumentStore>();
+    let modal = UIModalReach::read(&store, &order);
     order
         .iter()
         .filter_map(|&canvas| {
@@ -153,7 +153,7 @@ fn a_point_inside_the_element_a_page_is_mounted_at_is_the_pages_and_not_the_host
         Some(panel),
         "the host learns its panel holds it"
     );
-    assert_eq!(targets(&world, ON_PAGE), vec![(page, UiCanvasTarget::Element(target))]);
+    assert_eq!(targets(&world, ON_PAGE), vec![(page, UICanvasTarget::Element(target))]);
 }
 
 #[test]
@@ -163,7 +163,7 @@ fn a_box_the_host_draws_over_the_mount_takes_the_point() {
     let cover = node_index(&world, host, "#cover");
 
     assert_eq!(pointing(&world, ON_COVER, None).position(page, 0), None);
-    assert_eq!(targets(&world, ON_COVER), vec![(host, UiCanvasTarget::Element(cover))]);
+    assert_eq!(targets(&world, ON_COVER), vec![(host, UICanvasTarget::Element(cover))]);
 }
 
 #[test]
@@ -173,13 +173,13 @@ fn a_popup_the_host_opens_over_the_mount_takes_the_point() {
     let target = node_index(&world, page, "#target");
     let cover = node_index(&world, host, "#cover");
     let menu = node_index(&world, host, "#menu");
-    assert_eq!(targets(&world, ON_MENU), vec![(page, UiCanvasTarget::Element(target))]);
+    assert_eq!(targets(&world, ON_MENU), vec![(page, UICanvasTarget::Element(target))]);
 
-    open(&mut world, host, "#menu", UiPopupAnchor::Element(cover), false);
+    open(&mut world, host, "#menu", UIPopupAnchor::Element(cover), false);
 
     assert_eq!(
         targets(&world, ON_MENU),
-        vec![(host, UiCanvasTarget::Element(menu))],
+        vec![(host, UICanvasTarget::Element(menu))],
         "the menu is written inside the panel, and still drawn over the page mounted there"
     );
 }
@@ -193,7 +193,7 @@ fn a_scrollbar_the_host_draws_over_the_mount_takes_the_point() {
     assert_eq!(pointing(&world, ON_BAR, None).position(page, 0), None);
     let landed = targets(&world, ON_BAR);
     assert!(
-        matches!(landed.as_slice(), [(canvas, UiCanvasTarget::Scrollbar(bar))]
+        matches!(landed.as_slice(), [(canvas, UICanvasTarget::Scrollbar(bar))]
             if *canvas == host && bar.node == scroller),
         "the scroller's bar stands over its row and the page mounted there: {landed:?}"
     );
@@ -211,11 +211,11 @@ fn a_popup_the_page_opens_past_its_element_takes_the_point_there() {
         "below the panel is the host's"
     );
 
-    open(&mut world, page, "#tip", UiPopupAnchor::Element(target), false);
+    open(&mut world, page, "#tip", UIPopupAnchor::Element(target), false);
 
     assert_eq!(
         targets(&world, ON_TIP),
-        vec![(page, UiCanvasTarget::Element(tip))],
+        vec![(page, UICanvasTarget::Element(tip))],
         "a mounted canvas's popups are drawn over the whole window"
     );
 }
@@ -226,7 +226,7 @@ fn of_two_pages_mounted_at_one_element_the_one_drawn_higher_takes_the_point() {
     let over = mount(&mut world, host, "panel", PAGE);
     let under = mount(&mut world, host, "panel", PAGE);
     for (page, document) in [(over, 5), (under, 1)] {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let mount = store
             .get_mut(page)
             .and_then(|state| state.mount.as_mut())
@@ -269,8 +269,8 @@ fn a_modal_popup_keeps_every_canvas_behind_it_out_of_reach() {
     let panel = node_index(&world, host, "#panel");
     let lid = node_index(&world, front, "#lid");
     let reach = |world: &World| {
-        let store = world.resource::<UiDocumentStore>();
-        let modal = UiModalReach::read(&store, &canvases(world));
+        let store = world.resource::<UIDocumentStore>();
+        let modal = UIModalReach::read(&store, &canvases(world));
         let host_state = store.get(host).expect("mounted");
         let front_state = store.get(front).expect("mounted");
         (
@@ -279,9 +279,9 @@ fn a_modal_popup_keeps_every_canvas_behind_it_out_of_reach() {
             modal.reaches(front_state.view(), front, lid),
         )
     };
-    assert_eq!(reach(&world), (true, Some(UiCanvasTarget::Element(panel)), true));
+    assert_eq!(reach(&world), (true, Some(UICanvasTarget::Element(panel)), true));
 
-    open(&mut world, front, "#lid", UiPopupAnchor::Point([150.0, 70.0]), true);
+    open(&mut world, front, "#lid", UIPopupAnchor::Point([150.0, 70.0]), true);
 
     assert_eq!(
         reach(&world),
@@ -291,8 +291,8 @@ fn a_modal_popup_keeps_every_canvas_behind_it_out_of_reach() {
 }
 
 /// What a press at `at` on the primary window lands on.
-fn hit(world: &World, at: [f32; 2]) -> Option<UiWindowHit> {
-    let store = world.resource::<UiDocumentStore>();
+fn hit(world: &World, at: [f32; 2]) -> Option<UIWindowHit> {
+    let store = world.resource::<UIDocumentStore>();
     hit_test_window(world, &store, PRIMARY_WINDOW_ID, at)
 }
 
@@ -306,20 +306,20 @@ fn a_press_lands_where_input_routes_it_and_reads_the_point_in_that_canvas() {
 
     assert_eq!(
         hit(&world, ON_PAGE),
-        Some(UiWindowHit {
+        Some(UIWindowHit {
             canvas: page,
-            target: UiCanvasTarget::Element(target),
+            target: UICanvasTarget::Element(target),
             position: [50.0, 40.0],
         })
     );
     assert_eq!(
         hit(&world, ON_COVER).map(|hit| (hit.canvas, hit.target)),
-        Some((host, UiCanvasTarget::Element(cover))),
+        Some((host, UICanvasTarget::Element(cover))),
         "the host's box over the page takes the press"
     );
     let on_bar = hit(&world, ON_BAR);
     assert!(
-        matches!(&on_bar, Some(UiWindowHit { canvas, target: UiCanvasTarget::Scrollbar(bar), .. })
+        matches!(&on_bar, Some(UIWindowHit { canvas, target: UICanvasTarget::Scrollbar(bar), .. })
             if *canvas == host && bar.node == scroller),
         "a scrollbar stands in front of its box: {on_bar:?}"
     );
@@ -336,12 +336,12 @@ fn a_press_passes_a_canvas_that_takes_nothing_there_to_the_one_behind() {
 
     assert_eq!(
         hit(&world, ON_PAGE).map(|hit| (hit.canvas, hit.target)),
-        Some((page, UiCanvasTarget::Element(target))),
+        Some((page, UICanvasTarget::Element(target))),
         "the front canvas takes no pointer away from its lid"
     );
     assert_eq!(
         hit(&world, [5.0, 5.0]).map(|hit| (hit.canvas, hit.target)),
-        Some((front, UiCanvasTarget::Element(lid))),
+        Some((front, UICanvasTarget::Element(lid))),
         "and the first canvas that reaches something takes the press"
     );
 }
@@ -354,19 +354,19 @@ fn a_modal_popup_leaves_no_press_to_land_behind_it() {
     settle_documents(&mut world);
     let lid = node_index(&world, front, "#lid");
 
-    open(&mut world, front, "#lid", UiPopupAnchor::Point([150.0, 70.0]), true);
+    open(&mut world, front, "#lid", UIPopupAnchor::Point([150.0, 70.0]), true);
 
     assert_eq!(hit(&world, ON_PAGE), None, "nothing behind the modal popup is in reach");
     assert_eq!(
         hit(&world, [160.0, 80.0]).map(|hit| (hit.canvas, hit.target)),
-        Some((front, UiCanvasTarget::Element(lid)))
+        Some((front, UICanvasTarget::Element(lid)))
     );
 }
 
 #[test]
 fn a_point_that_is_no_number_or_a_window_with_no_canvas_lands_nowhere() {
     let (world, _) = host_world();
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
 
     assert_eq!(
         hit_test_window(&world, &store, PRIMARY_WINDOW_ID, [f32::NAN, 5.0]),

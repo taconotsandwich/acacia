@@ -54,9 +54,9 @@ public partial class ProjectSettingsTests
         string[] featureTypes =
         {
             "AcaciaSpritesFeature",
-            "AcaciaUiWorldSpaceFeature",
+            "AcaciaUIWorldSpaceFeature",
             "AcaciaCompositeFeature",
-            "AcaciaUiOverlayFeature",
+            "AcaciaUIOverlayFeature",
         };
         var featureIds = new string[featureTypes.Length];
         for (int i = 0; i < featureTypes.Length; i++)

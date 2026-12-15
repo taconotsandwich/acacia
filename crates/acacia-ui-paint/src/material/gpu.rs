@@ -1,4 +1,4 @@
-//! GPU resource preparation and draw recording for custom UI materials (`UiEffect::Shader`).
+//! GPU resource preparation and draw recording for custom UI materials (`UIEffect::Shader`).
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
@@ -26,12 +26,12 @@ use acacia_rhi::{
 use acacia_shader::{Shader, ShaderVariantCache, VariantKey};
 use acacia_value::Value;
 
-use crate::batch::UiDrawList;
-use crate::layer::{UiLayerId, UiLayerPlan, UiLayerStep, UiMaterialRef, UiShaderEffect, ui_layer_plan};
+use crate::batch::UIDrawList;
+use crate::layer::{UILayerId, UILayerPlan, UILayerStep, UIMaterialRef, UIShaderEffect, ui_layer_plan};
 
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-pub struct AcaciaUiUniforms {
+pub struct AcaciaUIUniforms {
     pub element_rect: [f32; 4],
     pub clip_rect: [f32; 4],
     pub surface_rect: [f32; 4],
@@ -90,32 +90,32 @@ struct DeviceResources {
 }
 
 #[derive(Default)]
-struct UiMaterialGpuState {
+struct UIMaterialGpuState {
     device: Option<DeviceResources>,
     samplers: HashMap<[u8; 5], Sampler>,
     textures: HashMap<(AssetId, TextureColorSpace), CachedMaterialTexture>,
     shaders: HashMap<ShaderCacheKey, CachedShader>,
-    instances: HashMap<(UiLayerId, usize), CachedInstanceGroup>,
-    prepared: HashMap<(UiLayerId, usize), PreparedMaterialPass>,
-    reported_failures: HashMap<(UiLayerId, usize), String>,
+    instances: HashMap<(UILayerId, usize), CachedInstanceGroup>,
+    prepared: HashMap<(UILayerId, usize), PreparedMaterialPass>,
+    reported_failures: HashMap<(UILayerId, usize), String>,
 }
 
-/// GPU cache for custom UI materials referenced via [`UiEffect::Shader`].
+/// GPU cache for custom UI materials referenced via [`UIEffect::Shader`].
 #[derive(Clone, Default)]
-pub struct UiMaterialGpuCache {
-    inner: Arc<Mutex<UiMaterialGpuState>>,
+pub struct UIMaterialGpuCache {
+    inner: Arc<Mutex<UIMaterialGpuState>>,
 }
 
-impl Resource for UiMaterialGpuCache {}
+impl Resource for UIMaterialGpuCache {}
 
 /// Prepares GPU shader modules, pipelines, uniform buffers, and `@group(1)` bindings for
-/// active `UiEffectPass::Shader` stages.
+/// active `UIEffectPass::Shader` stages.
 pub fn prepare_ui_materials(
-    cache: &UiMaterialGpuCache,
+    cache: &UIMaterialGpuCache,
     gpu: &GpuDevice,
     assets: Option<&AssetServer>,
     shaders: Option<&ShaderVariantCache>,
-    plans: &[UiLayerPlan],
+    plans: &[UILayerPlan],
 ) {
     let mut state = cache.inner.lock().unwrap_or_else(PoisonError::into_inner);
     if let Err(error) = state.ensure_device(gpu) {
@@ -126,7 +126,7 @@ pub fn prepare_ui_materials(
     let mut active = HashSet::new();
     for plan in plans {
         for (stage, pass) in plan.passes.iter().enumerate() {
-            let crate::layer::UiEffectPass::Shader(spec) = pass else {
+            let crate::layer::UIEffectPass::Shader(spec) = pass else {
                 continue;
             };
             let key = (plan.layer, stage);
@@ -153,13 +153,13 @@ pub fn prepare_ui_materials(
 
 /// Error returned when recording a UI shader material pass.
 #[derive(Debug)]
-pub enum UiMaterialPassError {
+pub enum UIMaterialPassError {
     CreatePipeline { label: String, source: GpuError },
     UploadUniform(GpuError),
     CreateBindGroup(GpuError),
 }
 
-impl std::fmt::Display for UiMaterialPassError {
+impl std::fmt::Display for UIMaterialPassError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::CreatePipeline { label, source } => write!(f, "create UI material pipeline '{label}': {source}"),
@@ -169,7 +169,7 @@ impl std::fmt::Display for UiMaterialPassError {
     }
 }
 
-impl std::error::Error for UiMaterialPassError {
+impl std::error::Error for UIMaterialPassError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::CreatePipeline { source, .. } | Self::UploadUniform(source) | Self::CreateBindGroup(source) => {
@@ -179,20 +179,20 @@ impl std::error::Error for UiMaterialPassError {
     }
 }
 
-/// Records one [`UiEffectPass::Shader`] draw pass onto `ctx`.
+/// Records one [`UIEffectPass::Shader`] draw pass onto `ctx`.
 #[allow(clippy::too_many_arguments)]
 pub fn draw_ui_material_pass(
     ctx: &mut RenderPassContext<'_>,
     gpu: &GpuDevice,
-    cache: &UiMaterialGpuCache,
-    draw_list: &UiDrawList,
-    plans: &[UiLayerPlan],
-    plan: &UiLayerPlan,
+    cache: &UIMaterialGpuCache,
+    draw_list: &UIDrawList,
+    plans: &[UILayerPlan],
+    plan: &UILayerPlan,
     stage: usize,
     target_format: TextureFormat,
     coverage_view: &TextureView,
-    spec: &UiShaderEffect,
-) -> Result<(), UiMaterialPassError> {
+    spec: &UIShaderEffect,
+) -> Result<(), UIMaterialPassError> {
     if plan.content.0 == 0 || plan.content.1 == 0 {
         return Ok(());
     }
@@ -232,8 +232,8 @@ pub fn draw_ui_material_pass(
             .layers
             .steps(plan.layer)
             .iter()
-            .any(|step| matches!(step, UiLayerStep::Composite(child) if ui_layer_plan(plans, *child).is_some()));
-    let uniforms = AcaciaUiUniforms {
+            .any(|step| matches!(step, UILayerStep::Composite(child) if ui_layer_plan(plans, *child).is_some()));
+    let uniforms = AcaciaUIUniforms {
         element_rect: spec.element_rect,
         clip_rect,
         surface_rect: plan.bounds,
@@ -253,7 +253,7 @@ pub fn draw_ui_material_pass(
     let bytes = bytemuck::bytes_of(&uniforms);
     let uniform_buffer = uniform_buf_slot
         .write(gpu, bytes, |buffer, slice| ctx.write_buffer(buffer, 0, slice))
-        .map_err(UiMaterialPassError::UploadUniform)?;
+        .map_err(UIMaterialPassError::UploadUniform)?;
     let group0_bg = gpu
         .create_bind_group(&BindGroupDescriptor {
             label: Some("ui_material_group0_bg"),
@@ -277,7 +277,7 @@ pub fn draw_ui_material_pass(
                 },
             ],
         })
-        .map_err(UiMaterialPassError::CreateBindGroup)?;
+        .map_err(UIMaterialPassError::CreateBindGroup)?;
     let pass = ctx.pass();
     pass.set_viewport(0.0, 0.0, plan.content.0 as f32, plan.content.1 as f32, 0.0, 1.0);
     pass.set_scissor_rect(0, 0, plan.content.0, plan.content.1);
@@ -290,7 +290,7 @@ pub fn draw_ui_material_pass(
     Ok(())
 }
 
-impl UiMaterialGpuState {
+impl UIMaterialGpuState {
     fn ensure_device(&mut self, gpu: &GpuDevice) -> Result<(), GpuError> {
         if self.device.as_ref().is_some_and(|d| d.device_id == gpu.id()) {
             return Ok(());
@@ -309,7 +309,7 @@ impl UiMaterialGpuState {
                     ty: BindingType::Buffer {
                         ty: BufferBindingType::Uniform,
                         has_dynamic_offset: false,
-                        min_binding_size: Some(std::mem::size_of::<AcaciaUiUniforms>() as u64),
+                        min_binding_size: Some(std::mem::size_of::<AcaciaUIUniforms>() as u64),
                     },
                     count: None,
                 },
@@ -387,12 +387,12 @@ impl UiMaterialGpuState {
         gpu: &GpuDevice,
         assets: &AssetServer,
         shaders: &ShaderVariantCache,
-        key: (UiLayerId, usize),
-        spec: &UiShaderEffect,
+        key: (UILayerId, usize),
+        spec: &UIShaderEffect,
     ) -> Result<(), String> {
         let loaded = match &spec.material {
-            UiMaterialRef::Key(raw) => super::load_by_key(assets, raw),
-            UiMaterialRef::Asset(id) => super::load_by_id(assets, *id),
+            UIMaterialRef::Key(raw) => super::load_by_key(assets, raw),
+            UIMaterialRef::Asset(id) => super::load_by_id(assets, *id),
         }
         .ok_or_else(|| "UI material asset is not loaded yet".to_string())?;
         if let Some(instance) = &loaded.instance
@@ -523,11 +523,11 @@ impl UiMaterialGpuState {
         let ui_passes: Vec<MaterialPass> = shader
             .passes
             .iter()
-            .filter(|pass| pass.phase == MaterialPassPhase::Ui)
+            .filter(|pass| pass.phase == MaterialPassPhase::UI)
             .cloned()
             .collect();
         if ui_passes.is_empty() {
-            return Err("material shader has no MaterialPassPhase::Ui pass".to_string());
+            return Err("material shader has no MaterialPassPhase::UI pass".to_string());
         }
         let shader_asset = assets
             .load::<Shader>(shader.shader.id())
@@ -587,7 +587,7 @@ impl UiMaterialGpuState {
         &mut self,
         gpu: &GpuDevice,
         assets: &AssetServer,
-        loaded: &super::LoadedUiMaterial,
+        loaded: &super::LoadedUIMaterial,
         overrides: &[(String, Value)],
     ) -> Result<Vec<(u32, AssetId, TextureColorSpace)>, String> {
         let mut out = Vec::new();
@@ -641,7 +641,7 @@ impl UiMaterialGpuState {
         _group0_layout: &BindGroupLayout,
         key: &ShaderCacheKey,
         format: TextureFormat,
-    ) -> Result<Vec<RenderPipeline>, UiMaterialPassError> {
+    ) -> Result<Vec<RenderPipeline>, UIMaterialPassError> {
         let Some(shader) = self.shaders.get_mut(key) else {
             return Ok(Vec::new());
         };
@@ -678,7 +678,7 @@ impl UiMaterialGpuState {
                     multiview_mask: None,
                     cache: None,
                 })
-                .map_err(|source| UiMaterialPassError::CreatePipeline { label, source })?;
+                .map_err(|source| UIMaterialPassError::CreatePipeline { label, source })?;
             created.push(pipeline);
         }
         shader.pipelines.insert(format, created.clone());

@@ -22,22 +22,22 @@ mod plan;
 mod surface;
 
 pub use effect::{
-    COLOR_IDENTITY, UiColorMatrix, UiColorTransform, UiEffect, UiEffectId, UiEffectPass, UiLayerComposite,
-    UiMaskPlacement, UiMaskSource, UiMaterialRef, UiShaderEffect,
+    COLOR_IDENTITY, UIColorMatrix, UIColorTransform, UIEffect, UIEffectId, UIEffectPass, UILayerComposite,
+    UIMaskPlacement, UIMaskSource, UIMaterialRef, UIShaderEffect,
 };
 pub use plan::{
-    UiLayerPlan, padded_surface_size, ui_canvas_steps, ui_layer_plan, ui_layer_plans, ui_layer_steps, ui_layer_view_end,
+    UILayerPlan, padded_surface_size, ui_canvas_steps, ui_layer_plan, ui_layer_plans, ui_layer_steps, ui_layer_view_end,
 };
 
 /// Names one node of a frame's layer graph.
 ///
-/// [`UiLayerId::ROOT`] is the frame itself. What it holds is drawn straight to
+/// [`UILayerId::ROOT`] is the frame itself. What it holds is drawn straight to
 /// the target and never into a surface of its own, so it is the one layer that
 /// has no bounds and is never resolved.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct UiLayerId(u32);
+pub struct UILayerId(u32);
 
-impl UiLayerId {
+impl UILayerId {
     pub const ROOT: Self = Self(0);
 
     pub fn value(self) -> usize {
@@ -45,7 +45,7 @@ impl UiLayerId {
     }
 }
 
-impl Default for UiLayerId {
+impl Default for UILayerId {
     fn default() -> Self {
         Self::ROOT
     }
@@ -59,11 +59,11 @@ impl Default for UiLayerId {
 /// batches were emitted, an isolated subtree lands back in the order it was
 /// painted in rather than on top of everything.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum UiLayerStep {
+pub enum UILayerStep {
     /// Draw this range of the layer's own batches.
     Batches(Range<usize>),
     /// Composite the surface this child layer resolved into.
-    Composite(UiLayerId),
+    Composite(UILayerId),
 }
 
 /// Which channel of a mask image says how much of a layer survives.
@@ -73,7 +73,7 @@ pub enum UiLayerStep {
 /// style. `match-source` is not here, because by the time a mask reaches paint
 /// the source is known and the question it asks has been answered.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum UiMaskMode {
+pub enum UIMaskMode {
     /// The mask's alpha decides.
     #[default]
     Alpha,
@@ -82,9 +82,9 @@ pub enum UiMaskMode {
 }
 
 #[derive(Debug, Clone)]
-struct UiLayerNode {
-    parent: UiLayerId,
-    canvas: Option<crate::UiDrawEntryId>,
+struct UILayerNode {
+    parent: UILayerId,
+    canvas: Option<crate::UIDrawEntryId>,
     boundary_clip: crate::ClipId,
     batch_start: usize,
     batch_count: usize,
@@ -92,14 +92,14 @@ struct UiLayerNode {
     /// nothing. A layer with no content resolves into no surface.
     content: Option<[f32; 4]>,
     reach: f32,
-    chain: Vec<UiEffect>,
-    mask_placement: Option<UiMaskPlacement>,
+    chain: Vec<UIEffect>,
+    mask_placement: Option<UIMaskPlacement>,
 }
 
-impl UiLayerNode {
+impl UILayerNode {
     fn root() -> Self {
         Self {
-            parent: UiLayerId::ROOT,
+            parent: UILayerId::ROOT,
             canvas: None,
             boundary_clip: crate::ClipId::ROOT,
             batch_start: 0,
@@ -115,21 +115,21 @@ impl UiLayerNode {
 /// Every layer a frame isolated, nested once here rather than carried per
 /// batch.
 #[derive(Debug, Clone)]
-pub struct UiLayerTree {
-    nodes: Vec<UiLayerNode>,
+pub struct UILayerTree {
+    nodes: Vec<UILayerNode>,
 }
 
-impl UiLayerTree {
+impl UILayerTree {
     pub fn new() -> Self {
         Self {
-            nodes: vec![UiLayerNode::root()],
+            nodes: vec![UILayerNode::root()],
         }
     }
 
     /// Drop every layer, leaving the root a frame starts from.
     pub fn clear(&mut self) {
         self.nodes.clear();
-        self.nodes.push(UiLayerNode::root());
+        self.nodes.push(UILayerNode::root());
     }
 
     /// How many layers the frame has, the root included.
@@ -153,14 +153,14 @@ impl UiLayerTree {
     /// layer's id is always above its parent's. Everything below relies on
     /// that: it is what makes counting down from the last layer a walk that
     /// reaches every child before the layer that composites it.
-    pub fn open(&mut self, parent: UiLayerId, batch_start: usize, reach: f32) -> UiLayerId {
+    pub fn open(&mut self, parent: UILayerId, batch_start: usize, reach: f32) -> UILayerId {
         let parent = if parent.value() < self.nodes.len() {
             parent
         } else {
-            UiLayerId::ROOT
+            UILayerId::ROOT
         };
-        let id = UiLayerId(self.nodes.len() as u32);
-        self.nodes.push(UiLayerNode {
+        let id = UILayerId(self.nodes.len() as u32);
+        self.nodes.push(UILayerNode {
             parent,
             canvas: self.nodes[parent.value()].canvas,
             boundary_clip: crate::ClipId::ROOT,
@@ -176,13 +176,13 @@ impl UiLayerTree {
 
     /// Record the element-local `mask-origin`, `mask-clip`, transform inverse,
     /// and tiling parameters used when compositing `layer`'s CSS mask.
-    pub fn set_mask_placement(&mut self, layer: UiLayerId, placement: UiMaskPlacement) {
+    pub fn set_mask_placement(&mut self, layer: UILayerId, placement: UIMaskPlacement) {
         if let Some(node) = self.nodes.get_mut(layer.value()) {
             node.mask_placement = Some(placement);
         }
     }
 
-    pub fn mask_placement(&self, layer: UiLayerId) -> Option<&UiMaskPlacement> {
+    pub fn mask_placement(&self, layer: UILayerId) -> Option<&UIMaskPlacement> {
         self.nodes
             .get(layer.value())
             .and_then(|node| node.mask_placement.as_ref())
@@ -194,29 +194,29 @@ impl UiLayerTree {
     /// things: how far the chain reads is what the surface has to cover, and
     /// is known as soon as the subtree is isolated, while the chain itself is
     /// read off the style that asked for the isolation.
-    pub fn set_chain(&mut self, layer: UiLayerId, chain: Vec<UiEffect>) {
+    pub fn set_chain(&mut self, layer: UILayerId, chain: Vec<UIEffect>) {
         if let Some(node) = self.nodes.get_mut(layer.value()) {
             node.chain = chain;
         }
     }
 
-    pub fn set_canvas(&mut self, layer: UiLayerId, canvas: crate::UiDrawEntryId) {
+    pub fn set_canvas(&mut self, layer: UILayerId, canvas: crate::UIDrawEntryId) {
         if let Some(node) = self.nodes.get_mut(layer.value()) {
             node.canvas = Some(canvas);
         }
     }
 
-    pub fn canvas(&self, layer: UiLayerId) -> Option<crate::UiDrawEntryId> {
+    pub fn canvas(&self, layer: UILayerId) -> Option<crate::UIDrawEntryId> {
         self.nodes.get(layer.value()).and_then(|node| node.canvas)
     }
 
-    pub fn set_boundary_clip(&mut self, layer: UiLayerId, clip: crate::ClipId) {
+    pub fn set_boundary_clip(&mut self, layer: UILayerId, clip: crate::ClipId) {
         if let Some(node) = self.nodes.get_mut(layer.value()) {
             node.boundary_clip = clip;
         }
     }
 
-    pub fn boundary_clip(&self, layer: UiLayerId) -> crate::ClipId {
+    pub fn boundary_clip(&self, layer: UILayerId) -> crate::ClipId {
         self.nodes
             .get(layer.value())
             .map_or(crate::ClipId::ROOT, |node| node.boundary_clip)
@@ -230,19 +230,19 @@ impl UiLayerTree {
     /// the boxes underneath it. A blurred subtree inside a masked one is the
     /// case that needs it: the mask reads the blur's result, so a surface
     /// sized to the boxes alone would cut the halo off.
-    pub fn close(&mut self, layer: UiLayerId, batch_end: usize) {
+    pub fn close(&mut self, layer: UILayerId, batch_end: usize) {
         let Some(node) = self.nodes.get_mut(layer.value()) else {
             return;
         };
         node.batch_count = batch_end.saturating_sub(node.batch_start);
         let parent = node.parent;
-        if let (Some(bounds), true) = (self.bounds(layer), layer != UiLayerId::ROOT) {
+        if let (Some(bounds), true) = (self.bounds(layer), layer != UILayerId::ROOT) {
             self.grow(parent, bounds);
         }
     }
 
     /// Grow `layer` to hold `rect`, a box its subtree drew in canvas space.
-    pub fn grow(&mut self, layer: UiLayerId, rect: [f32; 4]) {
+    pub fn grow(&mut self, layer: UILayerId, rect: [f32; 4]) {
         let Some(node) = self.nodes.get_mut(layer.value()) else {
             return;
         };
@@ -254,8 +254,8 @@ impl UiLayerTree {
     }
 
     /// The layer `layer` composites into, or `None` for the root.
-    pub fn parent(&self, layer: UiLayerId) -> Option<UiLayerId> {
-        if layer == UiLayerId::ROOT {
+    pub fn parent(&self, layer: UILayerId) -> Option<UILayerId> {
+        if layer == UILayerId::ROOT {
             return None;
         }
         self.nodes.get(layer.value()).map(|node| node.parent)
@@ -263,36 +263,36 @@ impl UiLayerTree {
 
     /// The effects `layer` is put through, in order. A layer with none is
     /// drawn back as it is.
-    pub fn chain(&self, layer: UiLayerId) -> &[UiEffect] {
+    pub fn chain(&self, layer: UILayerId) -> &[UIEffect] {
         self.nodes.get(layer.value()).map_or(&[], |node| &node.chain)
     }
 
     /// Every layer that carries an effect, with its chain, in opening order.
     ///
     /// The root is never here: nothing composites it.
-    pub fn chains(&self) -> impl Iterator<Item = (UiLayerId, &[UiEffect])> + '_ {
+    pub fn chains(&self) -> impl Iterator<Item = (UILayerId, &[UIEffect])> + '_ {
         self.nodes
             .iter()
             .enumerate()
             .skip(1)
             .filter(|(_, node)| !node.chain.is_empty())
-            .map(|(index, node)| (UiLayerId(index as u32), node.chain.as_slice()))
+            .map(|(index, node)| (UILayerId(index as u32), node.chain.as_slice()))
     }
 
     /// How far outside its content whatever composites `layer` reads.
-    pub fn reach(&self, layer: UiLayerId) -> f32 {
+    pub fn reach(&self, layer: UILayerId) -> f32 {
         self.nodes.get(layer.value()).map_or(0.0, |node| node.reach)
     }
 
     /// Where `layer`'s subtree drew, in canvas space, before inflation.
-    pub fn content(&self, layer: UiLayerId) -> Option<[f32; 4]> {
+    pub fn content(&self, layer: UILayerId) -> Option<[f32; 4]> {
         self.nodes.get(layer.value()).and_then(|node| node.content)
     }
 
     /// [`Self::content`] grown by [`Self::reach`] on every side: what the
     /// layer's surface has to cover for whatever composites it to read
     /// everything it reaches for.
-    pub fn bounds(&self, layer: UiLayerId) -> Option<[f32; 4]> {
+    pub fn bounds(&self, layer: UILayerId) -> Option<[f32; 4]> {
         let node = self.nodes.get(layer.value())?;
         let [x, y, width, height] = node.content?;
         let reach = node.reach;
@@ -312,13 +312,13 @@ impl UiLayerTree {
     ///
     /// Bounds are rounded out rather than to nearest, because a surface that
     /// fell half a pixel short of what the layer drew would cut it.
-    pub fn surface_size(&self, layer: UiLayerId) -> Option<(u32, u32)> {
+    pub fn surface_size(&self, layer: UILayerId) -> Option<(u32, u32)> {
         let [_, _, width, height] = self.bounds(layer)?;
         Some((whole_pixels(width), whole_pixels(height)))
     }
 
     /// Every batch drawn inside `layer`, its children's included.
-    pub fn batches(&self, layer: UiLayerId) -> Range<usize> {
+    pub fn batches(&self, layer: UILayerId) -> Range<usize> {
         match self.nodes.get(layer.value()) {
             Some(node) => node.batch_start..node.batch_start + node.batch_count,
             None => 0..0,
@@ -326,17 +326,17 @@ impl UiLayerTree {
     }
 
     /// The layers `layer` composites, in the order they were opened.
-    pub fn children(&self, layer: UiLayerId) -> impl Iterator<Item = UiLayerId> + '_ {
+    pub fn children(&self, layer: UILayerId) -> impl Iterator<Item = UILayerId> + '_ {
         self.nodes
             .iter()
             .enumerate()
             .skip(1)
             .filter(move |(_, node)| node.parent == layer)
-            .map(|(index, _)| UiLayerId(index as u32))
+            .map(|(index, _)| UILayerId(index as u32))
     }
 
     /// How deep `layer` sits below the root.
-    pub fn depth(&self, layer: UiLayerId) -> usize {
+    pub fn depth(&self, layer: UILayerId) -> usize {
         let mut depth = 0;
         let mut current = layer;
         while let Some(parent) = self.parent(current) {
@@ -351,8 +351,8 @@ impl UiLayerTree {
     /// A layer's id is always above its parent's, so counting down reaches
     /// every child before the layer that composites it. The root is not here:
     /// it has no surface.
-    pub fn resolve_order(&self) -> impl Iterator<Item = UiLayerId> + '_ {
-        (1..self.nodes.len()).rev().map(|index| UiLayerId(index as u32))
+    pub fn resolve_order(&self) -> impl Iterator<Item = UILayerId> + '_ {
+        (1..self.nodes.len()).rev().map(|index| UILayerId(index as u32))
     }
 
     /// How to draw what `layer` holds: its own batches in order, with each
@@ -360,17 +360,17 @@ impl UiLayerTree {
     ///
     /// The root holds no span of its own -- a canvas names the batches it
     /// draws -- so use [`Self::canvas_steps`] for those.
-    pub fn steps(&self, layer: UiLayerId) -> Vec<UiLayerStep> {
+    pub fn steps(&self, layer: UILayerId) -> Vec<UILayerStep> {
         self.steps_in(layer, self.batches(layer))
     }
 
     /// The same, for one canvas's batches.
-    pub fn canvas_steps(&self, span: Range<usize>) -> Vec<UiLayerStep> {
-        self.steps_in(UiLayerId::ROOT, span)
+    pub fn canvas_steps(&self, span: Range<usize>) -> Vec<UILayerStep> {
+        self.steps_in(UILayerId::ROOT, span)
     }
 
-    fn steps_in(&self, parent: UiLayerId, span: Range<usize>) -> Vec<UiLayerStep> {
-        let mut children: Vec<(Range<usize>, UiLayerId)> = self
+    fn steps_in(&self, parent: UILayerId, span: Range<usize>) -> Vec<UILayerStep> {
+        let mut children: Vec<(Range<usize>, UILayerId)> = self
             .children(parent)
             .map(|child| (self.batches(child), child))
             .filter(|(range, child)| {
@@ -385,19 +385,19 @@ impl UiLayerTree {
         let mut cursor = span.start;
         for (range, child) in children {
             if range.start > cursor {
-                steps.push(UiLayerStep::Batches(cursor..range.start));
+                steps.push(UILayerStep::Batches(cursor..range.start));
             }
-            steps.push(UiLayerStep::Composite(child));
+            steps.push(UILayerStep::Composite(child));
             cursor = cursor.max(range.end);
         }
         if cursor < span.end {
-            steps.push(UiLayerStep::Batches(cursor..span.end));
+            steps.push(UILayerStep::Batches(cursor..span.end));
         }
         steps
     }
 }
 
-impl Default for UiLayerTree {
+impl Default for UILayerTree {
     fn default() -> Self {
         Self::new()
     }

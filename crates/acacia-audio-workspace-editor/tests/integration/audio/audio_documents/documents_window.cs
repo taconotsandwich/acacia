@@ -39,11 +39,11 @@ public sealed class AudioDocumentsWindow : EditorWindow
         gui.Load("assets/editor/AudioDocuments.html");
         gui.OnAction("audio-new-name", action =>
         {
-            if (action.Is(UiEventId.Input) && action.Payload is UiActionPayload.Value { Data: UiValue.Text text }) newName = text.Value;
+            if (action.Is(UIEventId.Input) && action.Payload is UIActionPayload.Value { Data: UIValue.Text text }) newName = text.Value;
         });
         gui.OnAction("audio-source-text", action =>
         {
-            if (action.Is(UiEventId.Input) && action.Payload is UiActionPayload.Value { Data: UiValue.Text text })
+            if (action.Is(UIEventId.Input) && action.Payload is UIActionPayload.Value { Data: UIValue.Text text })
             {
                 diagnostics = "";
                 draft = text.Value == saved ? null : text.Value;
@@ -67,7 +67,7 @@ public sealed class AudioDocumentsWindow : EditorWindow
     private void OnClick(string id, Action run) =>
         gui!.OnAction(id, action =>
         {
-            if (!action.Is(UiEventId.Click)) return;
+            if (!action.Is(UIEventId.Click)) return;
             run();
             Present(true);
         });

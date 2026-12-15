@@ -3,8 +3,8 @@ use std::collections::BTreeSet;
 
 use crate::graph_projection::minimap_fit_region;
 use acacia_editor::state::AssetEntry;
-use acacia_ui_api::UiDocumentInstanceId;
-use acacia_ui_script::{UiCollectionRow, UiCollectionRows, UiPresentationCommands};
+use acacia_ui_api::UIDocumentInstanceId;
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UIPresentationCommands};
 
 use super::{Graph, geometry, regions, rows, side};
 use acacia_editor_ui::{
@@ -19,12 +19,12 @@ pub(super) struct PortStyle {
 }
 
 pub(super) fn item_style_fields(
-    row: UiCollectionRow,
+    row: UICollectionRow,
     rect: Rect,
     item_class: &str,
     port: Option<PortStyle>,
     swatch: Option<[u8; 4]>,
-) -> UiCollectionRow {
+) -> UICollectionRow {
     let port = port.unwrap_or(PortStyle {
         border_width: 0.0,
         border_color: [0, 0, 0, 0],
@@ -51,12 +51,12 @@ pub(super) fn item_style_fields(
 impl Graph {
     pub fn publish(
         &mut self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         generation: u32,
         assets: &[AssetEntry],
         elements: &Elements,
-        collections: &mut UiCollectionRows,
+        collections: &mut UICollectionRows,
     ) {
         if self.document != Some((document, generation)) {
             self.items.clear(commands);
@@ -192,7 +192,7 @@ impl Graph {
             grid.iter()
                 .map(|path| {
                     geometry::row_color(
-                        UiCollectionRow::new(path.key)
+                        UICollectionRow::new(path.key)
                             .text("path", &path.path)
                             .number("stroke", 2.0),
                         path.color,
@@ -231,7 +231,7 @@ impl Graph {
                     kind.into()
                 };
                 geometry::row_rect(
-                    UiCollectionRow::new(key)
+                    UICollectionRow::new(key)
                         .text("title", title)
                         .text("description", description)
                         .text("class", class),
@@ -254,7 +254,7 @@ impl Graph {
                     [r, g, b, 255]
                 };
                 geometry::row_color(
-                    UiCollectionRow::new(wire.id.to_string())
+                    UICollectionRow::new(wire.id.to_string())
                         .text("path", &wire.path)
                         .number("stroke", (if wire.selected { 2.5 } else { 1.75 }) / f64::from(zoom)),
                     color,
@@ -268,7 +268,7 @@ impl Graph {
                 (wire.cursor, wire.origin)
             };
             wires.push(geometry::row_color(
-                UiCollectionRow::new("preview")
+                UICollectionRow::new("preview")
                     .text("path", crate::graph_projection::graph_wire_segment(start, end))
                     .number("stroke", 2.0 / f64::from(zoom)),
                 brighter(wire.tint),
@@ -292,7 +292,7 @@ impl Graph {
                     ([guide.span_from, position], [guide.span_to, position])
                 };
                 geometry::row_color(
-                    UiCollectionRow::new(index.to_string())
+                    UICollectionRow::new(index.to_string())
                         .text("path", format!("M {} {} L {} {}", start[0], start[1], end[0], end[1]))
                         .number("stroke", 1.0 / f64::from(zoom)),
                     [255, 255, 255, 102],
@@ -419,7 +419,7 @@ impl Graph {
                 rect.width = rect.width.max(2.0);
                 rect.height = rect.height.max(2.0);
                 geometry::row_rect(
-                    UiCollectionRow::new(node.id.to_string())
+                    UICollectionRow::new(node.id.to_string())
                         .text("class", if node.selected { "selected" } else { "" }),
                     rect,
                 )

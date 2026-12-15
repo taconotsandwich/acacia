@@ -1,5 +1,5 @@
 use acacia_core::AssetId;
-use acacia_editor::play::PlayUiCanvasSnapshot;
+use acacia_editor::play::PlayUICanvasSnapshot;
 use acacia_editor_host::world_view::contribution_view::ContributionView;
 use acacia_editor_test_support::ui_fixtures::{
     PREVIEW_PICK_FIXTURE, approx2, approx4, drive_preview_ui_systems, loaded_ui_document, preview_canvas_state,

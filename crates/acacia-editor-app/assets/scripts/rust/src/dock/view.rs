@@ -1,23 +1,23 @@
-use acacia_ui_script::{UiCollectionRow, UiCollectionRows};
+use acacia_ui_script::{UICollectionRow, UICollectionRows};
 use std::collections::BTreeSet;
 
 use acacia_editor::dock::controller::{DockTab, DockWindow};
-use acacia_ui_api::{UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase};
+use acacia_ui_api::{UIActionPayloadData, UIDocumentInstanceId, UIElementId, UIEventId, UIEventPhase};
 use acacia_ui_controls::pointer::{Effect, Event, Phase, PointerGesture, Policy};
-use acacia_ui_script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
+use acacia_ui_script::{UIActionEvent, UIPresentationCommands, UIPresentationSnapshot};
 
 use super::{DockAction, DockFrame, DockRequest, EditorDock};
 use crate::elements::Elements;
 
 #[derive(Clone, Default)]
 pub struct DockView {
-    document: Option<(UiDocumentInstanceId, u32)>,
+    document: Option<(UIDocumentInstanceId, u32)>,
     frame: Option<DockFrame>,
     focused_panel: Option<String>,
     playing: bool,
     items: crate::collection_elements::CollectionElements,
     gesture: PointerGesture,
-    capture: Option<(UiElementId, u64)>,
+    capture: Option<(UIElementId, u64)>,
     splitter: Option<bool>,
     pointer_terminal: bool,
     /// Whether the tabs were last published mid-drag, when their hints hide.
@@ -25,7 +25,7 @@ pub struct DockView {
 }
 
 impl DockView {
-    pub fn focused_panel<'a>(&self, snapshot: &UiPresentationSnapshot, frame: &'a DockFrame) -> Option<&'a str> {
+    pub fn focused_panel<'a>(&self, snapshot: &UIPresentationSnapshot, frame: &'a DockFrame) -> Option<&'a str> {
         let contains_focus = |key: &str| {
             self.items
                 .get(key)
@@ -64,7 +64,7 @@ impl DockView {
         true
     }
 
-    pub fn lost_capture(&self, snapshot: &UiPresentationSnapshot, frames: &acacia_window::WindowInputFrames) -> bool {
+    pub fn lost_capture(&self, snapshot: &UIPresentationSnapshot, frames: &acacia_window::WindowInputFrames) -> bool {
         let Some((element, window)) = self.capture else {
             return false;
         };
@@ -94,34 +94,34 @@ impl DockView {
         self.splitter.is_none() && self.gesture.phase == Phase::Dragging
     }
 
-    pub fn poll(&mut self, snapshot: &UiPresentationSnapshot) -> Vec<UiElementId> {
+    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<UIElementId> {
         self.items.poll(snapshot)
     }
 
-    pub fn handle(&mut self, event: &UiActionEvent, dock: &mut EditorDock) -> bool {
+    pub fn handle(&mut self, event: &UIActionEvent, dock: &mut EditorDock) -> bool {
         if self.capture.is_some_and(|(source, _)| source == event.source())
             && matches!(
                 event.what(),
-                (UiEventId::Press, UiEventPhase::Cancel) | (UiEventId::Mount, UiEventPhase::End)
+                (UIEventId::Press, UIEventPhase::Cancel) | (UIEventId::Mount, UIEventPhase::End)
             )
         {
             return self.cancel(dock);
         }
         let action = match (event.authored_id(), event.payload()) {
-            ("dock-tab", Some(UiActionPayloadData::Pointer(pointer))) => {
+            ("dock-tab", Some(UIActionPayloadData::Pointer(pointer))) => {
                 let transition = match event.what() {
-                    (UiEventId::Press, UiEventPhase::Start)
-                        if pointer.button == acacia_ui_api::UiPointerButton::Primary =>
+                    (UIEventId::Press, UIEventPhase::Start)
+                        if pointer.button == acacia_ui_api::UIPointerButton::Primary =>
                     {
                         Event::Press
                     }
-                    (UiEventId::Hover, UiEventPhase::Update) => Event::Move,
-                    (UiEventId::Press, UiEventPhase::End)
-                        if pointer.button == acacia_ui_api::UiPointerButton::Primary =>
+                    (UIEventId::Hover, UIEventPhase::Update) => Event::Move,
+                    (UIEventId::Press, UIEventPhase::End)
+                        if pointer.button == acacia_ui_api::UIPointerButton::Primary =>
                     {
                         Event::Release
                     }
-                    (UiEventId::Press, UiEventPhase::Cancel) => Event::Cancel,
+                    (UIEventId::Press, UIEventPhase::Cancel) => Event::Cancel,
                     _ => return false,
                 };
                 let Some(panel) = event.item_text_key() else {
@@ -150,26 +150,26 @@ impl DockView {
                     Effect::None => None,
                 }
             }
-            ("dock-tab", Some(UiActionPayloadData::Command(_))) => {
+            ("dock-tab", Some(UIActionPayloadData::Command(_))) => {
                 if std::mem::take(&mut self.pointer_terminal) {
                     return true;
                 }
                 event.item_text_key().map(|panel| DockAction::Select(panel.to_owned()))
             }
-            ("dock-float", Some(UiActionPayloadData::Command(_))) => {
+            ("dock-float", Some(UIActionPayloadData::Command(_))) => {
                 event.item_text_key().map(|panel| DockAction::Float(panel.to_owned()))
             }
-            ("dock-close", Some(UiActionPayloadData::Command(_))) => {
+            ("dock-close", Some(UIActionPayloadData::Command(_))) => {
                 event.item_text_key().map(|panel| DockAction::Toggle(panel.to_owned()))
             }
-            ("dock-reset" | "top-layout-reset", Some(UiActionPayloadData::Command(_))) => Some(DockAction::Reset),
-            ("dock-redock", Some(UiActionPayloadData::Command(_))) => {
+            ("dock-reset" | "top-layout-reset", Some(UIActionPayloadData::Command(_))) => Some(DockAction::Reset),
+            ("dock-redock", Some(UIActionPayloadData::Command(_))) => {
                 self.frame.as_ref().and_then(|frame| match &frame.owner {
                     DockWindow::Floating(panel) => Some(DockAction::Redock(panel.clone())),
                     _ => None,
                 })
             }
-            ("dock-splitter", Some(UiActionPayloadData::Pointer(pointer))) => {
+            ("dock-splitter", Some(UIActionPayloadData::Pointer(pointer))) => {
                 let index = event.item_text_key().and_then(|key| key.parse::<usize>().ok());
                 let Some(vertical) = index
                     .and_then(|index| self.frame.as_ref()?.splitters.get(index))
@@ -184,8 +184,8 @@ impl DockView {
                     pointer.window_y - origin[1]
                 };
                 match event.what() {
-                    (UiEventId::Press, UiEventPhase::Start)
-                        if pointer.button == acacia_ui_api::UiPointerButton::Primary =>
+                    (UIEventId::Press, UIEventPhase::Start)
+                        if pointer.button == acacia_ui_api::UIPointerButton::Primary =>
                     {
                         self.cancel(dock);
                         self.capture = Some((event.source(), event.window()));
@@ -195,13 +195,13 @@ impl DockView {
                             cursor,
                         })
                     }
-                    (UiEventId::Hover, UiEventPhase::Update)
+                    (UIEventId::Hover, UIEventPhase::Update)
                         if self.splitter.is_some() && self.capture == Some((event.source(), event.window())) =>
                     {
                         Some(DockAction::MoveSplitterDrag(cursor))
                     }
-                    (UiEventId::Press, UiEventPhase::End)
-                        if pointer.button == acacia_ui_api::UiPointerButton::Primary
+                    (UIEventId::Press, UIEventPhase::End)
+                        if pointer.button == acacia_ui_api::UIPointerButton::Primary
                             && self.capture == Some((event.source(), event.window()))
                             && self.splitter.take().is_some() =>
                     {
@@ -225,15 +225,15 @@ impl DockView {
     #[allow(clippy::too_many_arguments)]
     pub fn publish(
         &mut self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         generation: u32,
         frame: &DockFrame,
         focused_panel: Option<&str>,
         playing: bool,
         windows: &[acacia_editor_host::managed_editor::presentation::RegisteredWindowView],
         elements: &Elements,
-        collections: &mut UiCollectionRows,
+        collections: &mut UICollectionRows,
     ) {
         let remounted = self.document != Some((document, generation));
         if remounted {
@@ -277,7 +277,7 @@ impl DockView {
             .map(|(index, leaf)| {
                 let leaf_focused = floating || active_focus == Some(leaf.selected_panel.as_str());
                 row_rect(
-                    UiCollectionRow::new(index.to_string())
+                    UICollectionRow::new(index.to_string())
                         .text("class", if floating { "floating" } else { "" })
                         .text("focus-accent", accent_class)
                         .flag("focused", leaf_focused)
@@ -293,7 +293,7 @@ impl DockView {
                 for (index, tab) in leaf.tabs.iter().enumerate() {
                     focus_keys.insert(format!("tab:{}", tab.panel_id));
                     tabs.push(row_rect(
-                        UiCollectionRow::new(&tab.panel_id)
+                        UICollectionRow::new(&tab.panel_id)
                             .text("title", &tab.title)
                             .text("tooltip", tab_tooltip(&frame.owner, tab))
                             .text("class", "floating")
@@ -336,7 +336,7 @@ impl DockView {
                 let class = if tab.active { "active" } else { "" };
                 focus_keys.insert(format!("tab:{}", tab.panel_id));
                 tabs.push(row_rect(
-                    UiCollectionRow::new(&tab.panel_id)
+                    UICollectionRow::new(&tab.panel_id)
                         .text("title", if compact { &tab.short_title } else { &tab.title })
                         .text("tooltip", tab_tooltip(&frame.owner, tab))
                         .text("class", class)
@@ -376,7 +376,7 @@ impl DockView {
                     [rect.x, rect.y - (hit - rect.height) / 2.0, rect.width, hit]
                 };
                 row_rect(
-                    UiCollectionRow::new(index.to_string())
+                    UICollectionRow::new(index.to_string())
                         .text("class", if splitter.vertical { "vertical" } else { "horizontal" }),
                     bounds,
                 )
@@ -398,7 +398,7 @@ impl DockView {
                     .find(|window| &window.id == id)
                     .and_then(|window| window.error.as_deref());
                 row_rect(
-                    UiCollectionRow::new(id)
+                    UICollectionRow::new(id)
                         .text("id", id)
                         .text("error", error.unwrap_or_default())
                         .flag("failed", error.is_some()),
@@ -504,7 +504,7 @@ fn snap_rect([x, y, w, h]: [f32; 4]) -> [f32; 4] {
     [left, top, (x + w).round() - left, (y + h).round() - top]
 }
 
-fn row_rect(row: UiCollectionRow, rect: [f32; 4]) -> UiCollectionRow {
+fn row_rect(row: UICollectionRow, rect: [f32; 4]) -> UICollectionRow {
     let [x, y, w, h] = snap_rect(rect);
     row.number("rect-x", f64::from(x))
         .number("rect-y", f64::from(y))

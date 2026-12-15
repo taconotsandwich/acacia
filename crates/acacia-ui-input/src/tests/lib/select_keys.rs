@@ -17,7 +17,7 @@ select { width: 100px; height: 20px; }
 
 /// The position of the option the select has chosen.
 fn chosen(world: &World, canvas: acacia_core::Entity) -> Option<i64> {
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
     state.selection_at(state.find_authored_node("pick").unwrap()).index
 }
@@ -58,12 +58,12 @@ fn arrow_up_with_no_initial_selection_moves_to_the_last_option() {
     assert_eq!(chosen(&world, canvas), None);
 
     tap_key(&mut world, &[], "ArrowUp");
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
     let select = state.find_authored_node("pick").unwrap();
     let active = state
         .view()
         .live_node(select)
         .and_then(|node| node.state().select.active.as_ref());
-    assert_eq!(active, Some(&acacia_ui_mount::UiSelectionKey::Text("apricot".into())));
+    assert_eq!(active, Some(&acacia_ui_mount::UISelectionKey::Text("apricot".into())));
 }

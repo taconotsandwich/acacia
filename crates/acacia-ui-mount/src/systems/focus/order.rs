@@ -29,10 +29,10 @@ use std::collections::BTreeMap;
 
 use acacia_core::Entity;
 use acacia_core::Rect;
-use acacia_ui_api::UiFocusDirection;
+use acacia_ui_api::UIFocusDirection;
 use acacia_ui_style::NavTarget;
 
-use crate::mounted::{MountedDom, MountedUiInstance, UiDocumentStore};
+use crate::mounted::{MountedDom, MountedUIInstance, UIDocumentStore};
 use crate::systems::controls::{self, ControlKind, control_kind};
 
 use super::{active_trap, contains, focus_target, is_focusable, tab_index};
@@ -47,8 +47,8 @@ const ACROSS_WEIGHT: f32 = 2.0;
 /// the whole difference between the two halves of the direction vocabulary:
 /// `Next` is wherever the author wrote next, `Right` is whatever was laid out
 /// to the right.
-pub fn is_sequential(step: UiFocusDirection) -> bool {
-    matches!(step, UiFocusDirection::Next | UiFocusDirection::Previous)
+pub fn is_sequential(step: UIFocusDirection) -> bool {
+    matches!(step, UIFocusDirection::Next | UIFocusDirection::Previous)
 }
 
 /// Where `step` moves focus from where it is now, or `None` where it moves
@@ -62,7 +62,7 @@ pub fn is_sequential(step: UiFocusDirection) -> bool {
 ///
 /// Tab from the keys walks the window's order instead, which is this canvas's
 /// own wherever no canvas is mounted in it or around it.
-pub fn focus_step(state: &MountedUiInstance, step: UiFocusDirection) -> Option<u32> {
+pub fn focus_step(state: &MountedUIInstance, step: UIFocusDirection) -> Option<u32> {
     let view = state.view();
     let scope = active_trap(view).unwrap_or(view.root());
     let from = state.focused_node.filter(|&node| contains(view, scope, node));
@@ -80,13 +80,13 @@ pub fn focus_step(state: &MountedUiInstance, step: UiFocusDirection) -> Option<u
 }
 
 /// The element the author named for this direction via CSS `nav-*`, when one is named.
-fn override_selector(view: MountedDom<'_>, from: u32, step: UiFocusDirection) -> Option<&str> {
+fn override_selector(view: MountedDom<'_>, from: u32, step: UIFocusDirection) -> Option<&str> {
     let target = match step {
-        UiFocusDirection::Left => &view.style(from).nav_left,
-        UiFocusDirection::Right => &view.style(from).nav_right,
-        UiFocusDirection::Up => &view.style(from).nav_up,
-        UiFocusDirection::Down => &view.style(from).nav_down,
-        UiFocusDirection::Next | UiFocusDirection::Previous => return None,
+        UIFocusDirection::Left => &view.style(from).nav_left,
+        UIFocusDirection::Right => &view.style(from).nav_right,
+        UIFocusDirection::Up => &view.style(from).nav_up,
+        UIFocusDirection::Down => &view.style(from).nav_down,
+        UIFocusDirection::Next | UIFocusDirection::Previous => return None,
     };
     match target {
         NavTarget::Auto => None,
@@ -102,33 +102,33 @@ fn in_scope(view: MountedDom<'_>, scope: u32, node: u32) -> Option<u32> {
 /// The next or previous element in the authored order, wrapping at the ends of
 /// `scope`. Where focus is outside the order entirely, `Next` starts at its
 /// beginning and `Previous` at its end.
-fn sequential(view: MountedDom<'_>, scope: u32, from: Option<u32>, step: UiFocusDirection) -> Option<u32> {
+fn sequential(view: MountedDom<'_>, scope: u32, from: Option<u32>, step: UIFocusDirection) -> Option<u32> {
     step_through(&tab_order(view, scope, from, step), from, step)
 }
 
 /// The stop after or before `from` in `order`, wrapping at its ends. Where
 /// `from` is not in it, `Next` starts at its beginning and `Previous` at its
 /// end.
-fn step_through<T: Copy + PartialEq>(order: &[T], from: Option<T>, step: UiFocusDirection) -> Option<T> {
+fn step_through<T: Copy + PartialEq>(order: &[T], from: Option<T>, step: UIFocusDirection) -> Option<T> {
     let at = from.and_then(|from| order.iter().position(|&stop| stop == from));
     let next = match (step, at) {
-        (UiFocusDirection::Next, Some(at)) => (at + 1) % order.len(),
-        (UiFocusDirection::Next, None) => 0,
-        (UiFocusDirection::Previous, Some(at)) => (at + order.len() - 1) % order.len(),
-        (UiFocusDirection::Previous, None) => order.len().checked_sub(1)?,
+        (UIFocusDirection::Next, Some(at)) => (at + 1) % order.len(),
+        (UIFocusDirection::Next, None) => 0,
+        (UIFocusDirection::Previous, Some(at)) => (at + order.len() - 1) % order.len(),
+        (UIFocusDirection::Previous, None) => order.len().checked_sub(1)?,
         _ => return None,
     };
     order.get(next).copied()
 }
 
 /// The authored order within `scope`.
-fn tab_order(view: MountedDom<'_>, scope: u32, focused: Option<u32>, step: UiFocusDirection) -> Vec<u32> {
+fn tab_order(view: MountedDom<'_>, scope: u32, focused: Option<u32>, step: UIFocusDirection) -> Vec<u32> {
     authored_order(view, scope, focused, step, |node| node, |_| Vec::new())
 }
 
 /// Where Tab moves the window's focus from `canvas`, the canvas answering for
 /// it: the canvas it lands on and the element there.
-pub fn window_step(store: &UiDocumentStore, canvas: Entity, step: UiFocusDirection) -> Option<(Entity, u32)> {
+pub fn window_step(store: &UIDocumentStore, canvas: Entity, step: UIFocusDirection) -> Option<(Entity, u32)> {
     let mounted = mounted_at(store);
     let from = store.get(canvas)?.focused_node.map(|node| (canvas, node));
     let order = canvas_order(store, &mounted, walk_root(store, canvas), from, step, &mut Vec::new());
@@ -137,7 +137,7 @@ pub fn window_step(store: &UiDocumentStore, canvas: Entity, step: UiFocusDirecti
 
 /// The placed canvases mounted in each canvas, each with the node of the
 /// element it is at, in the order they are drawn there.
-fn mounted_at(store: &UiDocumentStore) -> BTreeMap<Entity, Vec<(u32, Entity)>> {
+fn mounted_at(store: &UIDocumentStore) -> BTreeMap<Entity, Vec<(u32, Entity)>> {
     let mut mounted: BTreeMap<Entity, Vec<(u32, Entity)>> = BTreeMap::new();
     for (&entity, state) in store.iter() {
         let Some(mount) = state.mount else {
@@ -157,7 +157,7 @@ fn mounted_at(store: &UiDocumentStore) -> BTreeMap<Entity, Vec<(u32, Entity)>> {
 /// nearest from it outward that has a modal scope up, since focus may not
 /// leave that, and failing that the one the window holds at the root of its
 /// chain of hosts.
-fn walk_root(store: &UiDocumentStore, canvas: Entity) -> Entity {
+fn walk_root(store: &UIDocumentStore, canvas: Entity) -> Entity {
     let mut current = canvas;
     let mut seen = vec![canvas];
     while let Some(state) = store.get(current) {
@@ -179,11 +179,11 @@ fn walk_root(store: &UiDocumentStore, canvas: Entity) -> Entity {
 /// order of every canvas mounted at an element of it coming where that element
 /// is, after what the element holds -- where the mounted canvas is drawn.
 fn canvas_order(
-    store: &UiDocumentStore,
+    store: &UIDocumentStore,
     mounted: &BTreeMap<Entity, Vec<(u32, Entity)>>,
     canvas: Entity,
     focused: Option<(Entity, u32)>,
-    step: UiFocusDirection,
+    step: UIFocusDirection,
     seen: &mut Vec<Entity>,
 ) -> Vec<(Entity, u32)> {
     let Some(state) = store.get(canvas).filter(|_| !seen.contains(&canvas)) else {
@@ -219,7 +219,7 @@ fn authored_order<T>(
     view: MountedDom<'_>,
     scope: u32,
     focused: Option<u32>,
-    step: UiFocusDirection,
+    step: UIFocusDirection,
     stop: impl Fn(u32) -> T,
     mut after: impl FnMut(u32) -> Vec<T>,
 ) -> Vec<T> {
@@ -260,7 +260,7 @@ fn eligible_radios(view: MountedDom<'_>, radio: u32) -> Vec<u32> {
         .collect()
 }
 
-fn radio_tab_stop(view: MountedDom<'_>, node: u32, focused: Option<u32>, step: UiFocusDirection) -> bool {
+fn radio_tab_stop(view: MountedDom<'_>, node: u32, focused: Option<u32>, step: UIFocusDirection) -> bool {
     if control_kind(view, node) != Some(ControlKind::Radio) {
         return true;
     }
@@ -269,7 +269,7 @@ fn radio_tab_stop(view: MountedDom<'_>, node: u32, focused: Option<u32>, step: U
         .filter(|candidate| members.contains(candidate))
         .or_else(|| members.iter().copied().find(|&member| view.is_checked(member)))
         .or_else(|| {
-            if step == UiFocusDirection::Previous {
+            if step == UIFocusDirection::Previous {
                 members.last().copied()
             } else {
                 members.first().copied()
@@ -278,12 +278,12 @@ fn radio_tab_stop(view: MountedDom<'_>, node: u32, focused: Option<u32>, step: U
     target == Some(node)
 }
 
-pub fn radio_step(view: MountedDom<'_>, radio: u32, step: UiFocusDirection) -> Option<u32> {
+pub fn radio_step(view: MountedDom<'_>, radio: u32, step: UIFocusDirection) -> Option<u32> {
     let members = eligible_radios(view, radio);
     let current = members.iter().position(|&node| node == radio)?;
     let next = match step {
-        UiFocusDirection::Right | UiFocusDirection::Down => (current + 1) % members.len(),
-        UiFocusDirection::Left | UiFocusDirection::Up => (current + members.len() - 1) % members.len(),
+        UIFocusDirection::Right | UIFocusDirection::Down => (current + 1) % members.len(),
+        UIFocusDirection::Left | UIFocusDirection::Up => (current + members.len() - 1) % members.len(),
         _ => return None,
     };
     members.get(next).copied()
@@ -292,7 +292,7 @@ pub fn radio_step(view: MountedDom<'_>, radio: u32, step: UiFocusDirection) -> O
 /// The nearest element `step`'s way by geometry, preferring the one most in
 /// line with where focus is now. An element that was never laid out is nowhere,
 /// so it is nowhere to go.
-fn spatial(state: &MountedUiInstance, scope: u32, from: u32, step: UiFocusDirection) -> Option<u32> {
+fn spatial(state: &MountedUIInstance, scope: u32, from: u32, step: UIFocusDirection) -> Option<u32> {
     let view = state.view();
     let here = state.layout_rect(from)?;
     let mut best: Option<(f32, u32)> = None;
@@ -319,23 +319,23 @@ fn spatial(state: &MountedUiInstance, scope: u32, from: u32, step: UiFocusDirect
 
 /// What `there` costs to reach from `here` going `step`'s way, or `None` where
 /// it is not that way at all.
-fn score(step: UiFocusDirection, here: &Rect, there: &Rect) -> Option<f32> {
+fn score(step: UIFocusDirection, here: &Rect, there: &Rect) -> Option<f32> {
     let here_middle = [here.x + here.width / 2.0, here.y + here.height / 2.0];
     let there_middle = [there.x + there.width / 2.0, there.y + there.height / 2.0];
     let sideways = (there_middle[0] - here_middle[0]).abs();
     let upright = (there_middle[1] - here_middle[1]).abs();
     let (along, across) = match step {
-        UiFocusDirection::Left => (here.x - (there.x + there.width), upright),
-        UiFocusDirection::Right => (there.x - (here.x + here.width), upright),
-        UiFocusDirection::Up => (here.y - (there.y + there.height), sideways),
-        UiFocusDirection::Down => (there.y - (here.y + here.height), sideways),
-        UiFocusDirection::Next | UiFocusDirection::Previous => return None,
+        UIFocusDirection::Left => (here.x - (there.x + there.width), upright),
+        UIFocusDirection::Right => (there.x - (here.x + here.width), upright),
+        UIFocusDirection::Up => (here.y - (there.y + there.height), sideways),
+        UIFocusDirection::Down => (there.y - (here.y + here.height), sideways),
+        UIFocusDirection::Next | UIFocusDirection::Previous => return None,
     };
     (along >= 0.0).then_some(along + ACROSS_WEIGHT * across)
 }
 
-pub fn collection_focus_step(state: &mut MountedUiInstance, step: UiFocusDirection) -> Option<Option<u32>> {
-    if !matches!(step, UiFocusDirection::Up | UiFocusDirection::Down) {
+pub fn collection_focus_step(state: &mut MountedUIInstance, step: UIFocusDirection) -> Option<Option<u32>> {
+    if !matches!(step, UIFocusDirection::Up | UIFocusDirection::Down) {
         return None;
     }
     let focus = state
@@ -350,7 +350,7 @@ pub fn collection_focus_step(state: &mut MountedUiInstance, step: UiFocusDirecti
     }
     let keys = state.logical_keys(focus.view);
     let at = keys.iter().position(|key| key == &focus.key)?;
-    let target = if step == UiFocusDirection::Up {
+    let target = if step == UIFocusDirection::Up {
         at.checked_sub(1)
     } else {
         (at + 1 < keys.len()).then_some(at + 1)

@@ -4,7 +4,7 @@
 // paths drive, so these build a real canvas, drive it the ordinary way, and
 // then read what the derivation made of it.
 
-use crate::semantics::UiSemanticRole;
+use crate::semantics::UISemanticRole;
 
 #[test]
 fn what_an_element_is_decides_the_role_it_reports() {
@@ -15,25 +15,25 @@ fn what_an_element_is_decides_the_role_it_reports() {
     let root = tree.root.expect("a mounted document has a root");
     assert_eq!(
         tree.get(root).map(|node| node.role),
-        Some(UiSemanticRole::Document)
+        Some(UISemanticRole::Document)
     );
     assert!(tree.iter().skip(1).all(|node| node.parent.is_some()));
 
     // An element that carries only text is what a reader announces, whatever
     // its tag; the box that merely arranges other elements is a group.
     let greeting = named(&tree, "Hello");
-    assert_eq!(greeting.role, UiSemanticRole::Label);
+    assert_eq!(greeting.role, UISemanticRole::Label);
     assert_eq!(greeting.bounds[2], 80.0, "the width layout settled on");
     assert_eq!(greeting.bounds[3], 20.0, "the height layout settled on");
 
-    assert_eq!(named(&tree, "Go").role, UiSemanticRole::Button);
-    assert_eq!(named(&tree, "the logo").role, UiSemanticRole::Image);
+    assert_eq!(named(&tree, "Go").role, UISemanticRole::Button);
+    assert_eq!(named(&tree, "the logo").role, UISemanticRole::Image);
 
     let nested = named(&tree, "nested");
     let row = tree
         .get(nested.parent.expect("the span has a parent"))
         .expect("its parent is in the tree");
-    assert_eq!(row.role, UiSemanticRole::Group);
+    assert_eq!(row.role, UISemanticRole::Group);
     assert_eq!(row.children, vec![nested.id], "children in document order");
 }
 
@@ -63,7 +63,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let tree = semantics(&mut world, entity);
 
-    assert_eq!(named(&tree, "Go").role, UiSemanticRole::Button);
+    assert_eq!(named(&tree, "Go").role, UISemanticRole::Button);
 }
 
 #[test]
@@ -86,7 +86,7 @@ fn the_tree_is_derived_again_only_when_a_node_says_it_moved() {
     );
 
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).expect("the canvas is mounted");
         assert!(
             !state.refresh_semantics(),
@@ -100,7 +100,7 @@ fn the_tree_is_derived_again_only_when_a_node_says_it_moved() {
     }
 
     let tree = semantics(&mut world, entity);
-    assert_eq!(named(&tree, "Goodbye").role, UiSemanticRole::Label);
+    assert_eq!(named(&tree, "Goodbye").role, UISemanticRole::Label);
 }
 
 #[test]
@@ -143,37 +143,37 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         tree.iter().find(|n| n.node == node)
     };
 
-    assert_eq!(by_id("hdr").unwrap().role, UiSemanticRole::Banner);
-    assert_eq!(by_id("nav").unwrap().role, UiSemanticRole::Navigation);
-    assert_eq!(by_id("main").unwrap().role, UiSemanticRole::Main);
-    assert_eq!(by_id("aside").unwrap().role, UiSemanticRole::Complementary);
-    assert_eq!(by_id("sec").unwrap().role, UiSemanticRole::Region);
-    assert_eq!(by_id("ftr").unwrap().role, UiSemanticRole::ContentInfo);
+    assert_eq!(by_id("hdr").unwrap().role, UISemanticRole::Banner);
+    assert_eq!(by_id("nav").unwrap().role, UISemanticRole::Navigation);
+    assert_eq!(by_id("main").unwrap().role, UISemanticRole::Main);
+    assert_eq!(by_id("aside").unwrap().role, UISemanticRole::Complementary);
+    assert_eq!(by_id("sec").unwrap().role, UISemanticRole::Region);
+    assert_eq!(by_id("ftr").unwrap().role, UISemanticRole::ContentInfo);
 
     let h1 = by_id("h1").unwrap();
-    assert_eq!(h1.role, UiSemanticRole::Heading);
+    assert_eq!(h1.role, UISemanticRole::Heading);
     assert_eq!(h1.level, Some(1));
     assert_eq!(h1.name.as_deref(), Some("One"));
 
     let h3 = by_id("h3").unwrap();
-    assert_eq!(h3.role, UiSemanticRole::Heading);
+    assert_eq!(h3.role, UISemanticRole::Heading);
     assert_eq!(h3.level, Some(3));
     assert_eq!(h3.name.as_deref(), Some("Nested Heading"));
 
     let h6 = by_id("h6").unwrap();
-    assert_eq!(h6.role, UiSemanticRole::Heading);
+    assert_eq!(h6.role, UISemanticRole::Heading);
     assert_eq!(h6.level, Some(6));
 
     let lnk = by_id("lnk").unwrap();
-    assert_eq!(lnk.role, UiSemanticRole::Link);
+    assert_eq!(lnk.role, UISemanticRole::Link);
     assert_eq!(lnk.name.as_deref(), Some("Go Next"));
-    assert_eq!(by_id("anchor").unwrap().role, UiSemanticRole::Label);
+    assert_eq!(by_id("anchor").unwrap().role, UISemanticRole::Label);
 
     assert_eq!(by_id("save").unwrap().name.as_deref(), Some("Save File"));
     assert_eq!(by_id("user").unwrap().name.as_deref(), Some("Username"));
 
     let agree = by_id("agree").unwrap();
-    assert_eq!(agree.role, UiSemanticRole::CheckBox);
+    assert_eq!(agree.role, UISemanticRole::CheckBox);
     assert_eq!(agree.name.as_deref(), Some("Accept Terms"));
 
     let pw = by_id("pw").unwrap();
@@ -185,11 +185,11 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     assert!(panel_btn.actions.is_empty());
 
     let custom_opt = by_id("custom-opt").unwrap();
-    assert_eq!(custom_opt.role, UiSemanticRole::Option);
+    assert_eq!(custom_opt.role, UISemanticRole::Option);
     assert!(custom_opt.state.selected);
 
     let tri = by_id("tri").unwrap();
-    assert_eq!(tri.role, UiSemanticRole::CheckBox);
+    assert_eq!(tri.role, UISemanticRole::CheckBox);
     assert!(!tri.state.checked);
     assert!(tri.state.indeterminate);
 

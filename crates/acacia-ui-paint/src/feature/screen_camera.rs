@@ -1,9 +1,9 @@
 use super::*;
 /// Screen-space UI rendered into its camera's viewport of the LDR target,
 /// depth tested against the scene.
-pub struct UiScreenCameraFeature;
+pub struct UIScreenCameraFeature;
 
-impl RenderFeature for UiScreenCameraFeature {
+impl RenderFeature for UIScreenCameraFeature {
     fn in_capture(&self) -> bool {
         false
     }
@@ -21,26 +21,26 @@ impl RenderFeature for UiScreenCameraFeature {
     }
 
     fn requires(&self) -> Vec<PipelineSlot> {
-        UiScreenCameraTargetFeature::default().requires()
+        UIScreenCameraTargetFeature::default().requires()
     }
 
     fn produces(&self) -> Vec<PipelineSlot> {
-        UiScreenCameraTargetFeature::default().produces()
+        UIScreenCameraTargetFeature::default().produces()
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
-        UiScreenCameraTargetFeature::default().build(graph, world);
+        UIScreenCameraTargetFeature::default().build(graph, world);
     }
 }
 
 /// Screen-space UI rendered into its camera's viewport of `target`. A target
 /// with no scene depth, like a 2D camera's, draws it untested.
-pub struct UiScreenCameraTargetFeature {
+pub struct UIScreenCameraTargetFeature {
     target: &'static str,
     depth_attachment: bool,
 }
 
-impl UiScreenCameraTargetFeature {
+impl UIScreenCameraTargetFeature {
     pub fn new(target: &'static str, depth_attachment: bool) -> Self {
         Self {
             target,
@@ -49,13 +49,13 @@ impl UiScreenCameraTargetFeature {
     }
 }
 
-impl Default for UiScreenCameraTargetFeature {
+impl Default for UIScreenCameraTargetFeature {
     fn default() -> Self {
         Self::new("ldr", true)
     }
 }
 
-impl RenderFeature for UiScreenCameraTargetFeature {
+impl RenderFeature for UIScreenCameraTargetFeature {
     fn in_capture(&self) -> bool {
         false
     }
@@ -91,10 +91,10 @@ impl RenderFeature for UiScreenCameraTargetFeature {
 
         let plans = Arc::new(ui_frame_layer_plans(world));
         let entries = world
-            .get_resource::<UiScreenCameraDrawList>()
+            .get_resource::<UIScreenCameraDrawList>()
             .map(|list| list.entries.clone())
             .unwrap_or_default();
-        let Some(draw_list) = world.get_resource::<UiDrawList>() else {
+        let Some(draw_list) = world.get_resource::<UIDrawList>() else {
             return;
         };
         let render_window = current_render_window(world);
@@ -111,7 +111,7 @@ impl RenderFeature for UiScreenCameraTargetFeature {
                     "camera",
                     plans
                         .iter()
-                        .filter(|plan| plan.parent == UiLayerId::ROOT && plan.canvas == canvas),
+                        .filter(|plan| plan.parent == UILayerId::ROOT && plan.canvas == canvas),
                 );
                 b.read(target);
                 if depth_attachment {
@@ -119,19 +119,19 @@ impl RenderFeature for UiScreenCameraTargetFeature {
                 }
                 let target_id = b.write_color(target, format);
                 b.set_execute_with_world(move |ctx, world, res| {
-                    let Some(pipelines) = world.get_resource::<UiPipelines>() else {
+                    let Some(pipelines) = world.get_resource::<UIPipelines>() else {
                         return;
                     };
                     let Some(pipeline_res) = pipelines.for_format(format) else {
                         return;
                     };
-                    let Some(draw_list) = world.get_resource::<UiDrawList>() else {
+                    let Some(draw_list) = world.get_resource::<UIDrawList>() else {
                         return;
                     };
-                    let Some(camera_list) = world.get_resource::<UiScreenCameraDrawList>() else {
+                    let Some(camera_list) = world.get_resource::<UIScreenCameraDrawList>() else {
                         return;
                     };
-                    let Some(gpu_buffers) = world.get_resource::<UiGpuBuffers>() else {
+                    let Some(gpu_buffers) = world.get_resource::<UIGpuBuffers>() else {
                         return;
                     };
                     if camera_list.entries.is_empty() {
@@ -144,12 +144,12 @@ impl RenderFeature for UiScreenCameraTargetFeature {
                     };
                     let current_view = world.get_resource::<CurrentRenderView>();
                     let authoring_preview = world
-                        .get_resource::<UiScreenCameraAuthoringPreview>()
+                        .get_resource::<UIScreenCameraAuthoringPreview>()
                         .is_some_and(|preview| preview.is_active());
                     render_ui_entries(
                         ctx.pass(),
                         &camera_list.entries,
-                        UiEntryRenderInput {
+                        UIEntryRenderInput {
                             draw_list: &draw_list,
                             pipeline_res,
                             gpu_buffers: &gpu_buffers,
@@ -174,7 +174,7 @@ impl RenderFeature for UiScreenCameraTargetFeature {
                                 pass,
                                 res,
                                 layer,
-                                UiLayerCompositeInput {
+                                UILayerCompositeInput {
                                     pipeline_res,
                                     gpu_buffers: &gpu_buffers,
                                     clips: &draw_list.clips,

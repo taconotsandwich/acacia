@@ -1,10 +1,10 @@
 use acacia_gpu::GpuDevice;
 use acacia_rhi::TextureFormat;
-use acacia_ui_api::{UiAngle, UiImageSampler, UiRadialGradientShape};
+use acacia_ui_api::{UIAngle, UIImageSampler, UIRadialGradientShape};
 use acacia_ui_paint::{
-    BatchKind, ClipId, GradientColorSpace, GradientGeometry, GradientStop, NormalizedGradient, UiBatch,
-    UiCanvasDrawEntry, UiDrawList, UiEffect, UiGradientDrawInstance, UiGradientMask, UiGradientStopGpu, UiLayerId,
-    UiMaskMode, UiMaskSource, UiOverlayDrawList,
+    BatchKind, ClipId, GradientColorSpace, GradientGeometry, GradientStop, NormalizedGradient, UIBatch,
+    UICanvasDrawEntry, UIDrawList, UIEffect, UIGradientDrawInstance, UIGradientMask, UIGradientStopGpu, UILayerId,
+    UIMaskMode, UIMaskSource, UIOverlayDrawList,
 };
 use acacia_window::PRIMARY_WINDOW_ID;
 
@@ -46,8 +46,8 @@ fn faint_gradient_stops_preserve_the_precision_of_equivalent_element_opacity() {
 fn authored(gpu: &GpuDevice, css: &str, markup: &str) -> Vec<u8> {
     let css = format!("#image {{ display: none; }} {css}");
     let mut authored = gallery::authored(&css, markup, false, SIZE);
-    let list = authored.remove_resource::<UiDrawList>().unwrap();
-    let entries = authored.remove_resource::<UiOverlayDrawList>().unwrap();
+    let list = authored.remove_resource::<UIDrawList>().unwrap();
+    let entries = authored.remove_resource::<UIOverlayDrawList>().unwrap();
     render_configured(gpu, list, TextureFormat::Rgba8UnormSrgb, CanvasMode::Overlay, |world| {
         world.insert_resource(entries);
     })
@@ -138,11 +138,11 @@ fn a_radial_gradient_draws_its_centre_and_edge_stops_radially() {
 }
 
 fn render_gradient(gpu: &GpuDevice, gradient: &NormalizedGradient) -> Vec<u8> {
-    let mut list = UiDrawList::new();
+    let mut list = UIDrawList::new();
     let stop_start = list.gradient_stops.len() as u32;
     list.gradient_stops
-        .extend(gradient.stops().iter().copied().map(UiGradientStopGpu::from));
-    list.gradient_instances.push(UiGradientDrawInstance {
+        .extend(gradient.stops().iter().copied().map(UIGradientStopGpu::from));
+    list.gradient_instances.push(UIGradientDrawInstance {
         position: [0.0, 0.0],
         size: [SIZE as f32, SIZE as f32],
         corner_radii: [0.0; 4],
@@ -153,19 +153,19 @@ fn render_gradient(gpu: &GpuDevice, gradient: &NormalizedGradient) -> Vec<u8> {
         repeating: gradient.is_repeating(),
         color_space: gradient.color_space(),
     });
-    list.batches.push(UiBatch {
+    list.batches.push(UIBatch {
         kind: BatchKind::Gradient,
         instance_start: 0,
         instance_count: 1,
         clip: ClipId::ROOT,
         image_source: None,
-        image_sampler: UiImageSampler::default(),
+        image_sampler: UIImageSampler::default(),
         transform: None,
         view_slot: 0,
     });
     render_configured(gpu, list, TextureFormat::Rgba8UnormSrgb, CanvasMode::Overlay, |world| {
-        world.insert_resource(UiOverlayDrawList {
-            entries: vec![UiCanvasDrawEntry {
+        world.insert_resource(UIOverlayDrawList {
+            entries: vec![UICanvasDrawEntry {
                 entity: acacia_core::Entity::new(0, 1),
                 target_window: PRIMARY_WINDOW_ID,
                 sort_layer: 0,
@@ -193,7 +193,7 @@ fn repeating_gradient_wraps_periods_analytically_on_gpu() {
         return;
     };
     let geometry = GradientGeometry::Linear {
-        angle: UiAngle::radians(std::f32::consts::FRAC_PI_2),
+        angle: UIAngle::radians(std::f32::consts::FRAC_PI_2),
     };
     let gradient = NormalizedGradient::normalize_with(
         geometry,
@@ -233,7 +233,7 @@ fn gradient_interpolation_color_spaces_render_distinctly_on_gpu() {
         return;
     };
     let geometry = GradientGeometry::Linear {
-        angle: UiAngle::radians(std::f32::consts::FRAC_PI_2),
+        angle: UIAngle::radians(std::f32::consts::FRAC_PI_2),
     };
     let stops = [
         GradientStop {
@@ -270,7 +270,7 @@ fn analytic_gradient_mask_applies_before_and_with_filter_chain() {
     };
     let mask_grad = NormalizedGradient::normalize(
         GradientGeometry::Radial {
-            shape: UiRadialGradientShape::Circle,
+            shape: UIRadialGradientShape::Circle,
             center: [0.5, 0.5],
         },
         &[
@@ -285,30 +285,30 @@ fn analytic_gradient_mask_applies_before_and_with_filter_chain() {
         ],
     )
     .unwrap();
-    let mut list = UiDrawList::new();
-    let layer = list.layers.open(UiLayerId::ROOT, 0, 3.0);
+    let mut list = UIDrawList::new();
+    let layer = list.layers.open(UILayerId::ROOT, 0, 3.0);
     list.layers.set_chain(
         layer,
         vec![
-            UiEffect::Mask {
-                source: UiMaskSource::Gradient(UiGradientMask::new(mask_grad, [64.0, 64.0]).unwrap()),
-                mode: UiMaskMode::Alpha,
+            UIEffect::Mask {
+                source: UIMaskSource::Gradient(UIGradientMask::new(mask_grad, [64.0, 64.0]).unwrap()),
+                mode: UIMaskMode::Alpha,
             },
-            UiEffect::Blur(1.0),
+            UIEffect::Blur(1.0),
         ],
     );
-    list.rect_instances.push(acacia_ui_paint::UiRectInstance::solid(
+    list.rect_instances.push(acacia_ui_paint::UIRectInstance::solid(
         [0.0, 0.0],
         [64.0, 64.0],
         [1.0, 0.0, 0.0, 1.0],
     ));
-    list.batches.push(UiBatch {
+    list.batches.push(UIBatch {
         kind: BatchKind::Rect,
         instance_start: 0,
         instance_count: 1,
         clip: ClipId::ROOT,
         image_source: None,
-        image_sampler: UiImageSampler::default(),
+        image_sampler: UIImageSampler::default(),
         transform: None,
         view_slot: 0,
     });
@@ -321,8 +321,8 @@ fn analytic_gradient_mask_applies_before_and_with_filter_chain() {
         TextureFormat::Rgba8UnormSrgb,
         CanvasMode::Overlay,
         |world| {
-            world.insert_resource(UiOverlayDrawList {
-                entries: vec![UiCanvasDrawEntry {
+            world.insert_resource(UIOverlayDrawList {
+                entries: vec![UICanvasDrawEntry {
                     entity: acacia_core::Entity::new(0, 1),
                     target_window: PRIMARY_WINDOW_ID,
                     sort_layer: 0,

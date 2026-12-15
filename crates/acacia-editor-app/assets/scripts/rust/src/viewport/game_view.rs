@@ -1,8 +1,8 @@
 use acacia_editor::{play::PlayCursor, state::EditorPanelSnapshot};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiValueData};
+use acacia_ui_api::{UIActionPayloadData, UIDocumentInstanceId, UIElementId, UIEventId, UIEventPhase, UIValueData};
 use acacia_ui_script::{
-    UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot,
+    UIActionEvent, UICollectionRow, UICollectionRows, UIPresentationCommands, UIPresentationSnapshot,
 };
 
 use crate::{
@@ -30,14 +30,14 @@ pub(crate) struct GameView {
     cursor: Option<PlayCursor>,
     /// What held the keyboard when Play gave it to the frame, until Play
     /// ends.
-    before_play: Option<Option<UiElementId>>,
+    before_play: Option<Option<UIElementId>>,
 }
 
 impl GameView {
     pub fn handle(
         &mut self,
-        event: &UiActionEvent,
-        snapshot: &UiPresentationSnapshot,
+        event: &UIActionEvent,
+        snapshot: &UIPresentationSnapshot,
         session: &SessionHandle,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
         if let Some(result) = self.scale.handle(event, self.stage, session) {
@@ -47,9 +47,9 @@ impl GameView {
             return Some(result);
         }
         match (event.authored_id(), event.what(), event.payload()) {
-            ("game-profile", (UiEventId::Command, UiEventPhase::End), _) => self.list.ask(event, Some(snapshot)),
-            ("game-profile-popup", (UiEventId::Popup, UiEventPhase::End), _) => self.list.close(),
-            ("game-profile-option", (UiEventId::Command, UiEventPhase::End), _) => {
+            ("game-profile", (UIEventId::Command, UIEventPhase::End), _) => self.list.ask(event, Some(snapshot)),
+            ("game-profile-popup", (UIEventId::Popup, UIEventPhase::End), _) => self.list.close(),
+            ("game-profile-option", (UIEventId::Command, UIEventPhase::End), _) => {
                 self.list.close();
                 if let Some(result) = event.item_text_key().and_then(|key| self.custom.menu(key, session)) {
                     return Some(result);
@@ -73,8 +73,8 @@ impl GameView {
                         .unwrap_or(Err(crate::actions::ShellActionError::ViewportServicesUnavailable)),
                 );
             }
-            ("game-stats", _, Some(UiActionPayloadData::Value(value))) => {
-                let UiValueData::Boolean(value) = value.data().ok()? else {
+            ("game-stats", _, Some(UIActionPayloadData::Value(value))) => {
+                let UIValueData::Boolean(value) = value.data().ok()? else {
                     return None;
                 };
                 self.stats = value.get();
@@ -93,12 +93,12 @@ impl GameView {
     #[allow(clippy::too_many_arguments)]
     pub fn publish(
         &mut self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
         camera: &str,
         cursor: Option<PlayCursor>,
-        rows: &mut UiCollectionRows,
+        rows: &mut UICollectionRows,
         elements: &Elements,
     ) {
         self.cursor = cursor;
@@ -116,7 +116,7 @@ impl GameView {
             .enumerate()
             .map(|(row, label)| {
                 let current = i32::try_from(row).is_ok_and(|row| row == index);
-                UiCollectionRow::new(row.to_string())
+                UICollectionRow::new(row.to_string())
                     .text("label", label)
                     .text("state", if current { "current" } else { "" })
                     .flag("enabled", true)
@@ -179,10 +179,10 @@ impl GameView {
     /// during Play took it from the frame.
     pub fn focus_play(
         &mut self,
-        commands: &mut UiPresentationCommands,
+        commands: &mut UIPresentationCommands,
         elements: &Elements,
         window: u64,
-        focused: Option<UiElementId>,
+        focused: Option<UIElementId>,
         playing: bool,
         live: bool,
     ) {
@@ -209,7 +209,7 @@ impl GameView {
     }
 
     /// Whether the frame shows, laid out, where it can hold the keyboard.
-    pub fn live(snapshot: &UiPresentationSnapshot, elements: &Elements) -> bool {
+    pub fn live(snapshot: &UIPresentationSnapshot, elements: &Elements) -> bool {
         elements
             .get("game-input")
             .is_some_and(|frame| super::keyboard::is_live(snapshot, frame))
@@ -217,7 +217,7 @@ impl GameView {
 
     /// The size of the stage the frame is fitted into, once laid out.
     pub fn stage(
-        snapshot: Option<&UiPresentationSnapshot>,
+        snapshot: Option<&UIPresentationSnapshot>,
         elements: &Elements,
         display_scale: f32,
     ) -> Option<[f32; 3]> {
@@ -243,8 +243,8 @@ impl GameView {
 
     pub fn fit(
         &mut self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
         stage: Option<[f32; 3]>,
     ) {
@@ -264,7 +264,7 @@ impl GameView {
         self.publish_input_class(commands, document);
     }
 
-    fn publish_input_class(&self, commands: &mut UiPresentationCommands, document: UiDocumentInstanceId) {
+    fn publish_input_class(&self, commands: &mut UIPresentationCommands, document: UIDocumentInstanceId) {
         let cursor = self.cursor.and_then(|cursor| css_cursor(cursor.icon));
         let class = match (self.stage.is_some(), cursor) {
             (true, Some(shape)) => format!("fitted cursor-{shape}"),

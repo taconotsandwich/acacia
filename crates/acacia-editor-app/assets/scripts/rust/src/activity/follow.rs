@@ -1,5 +1,5 @@
 use acacia_ui_controls::follow_scroll::{Event, FollowScroll};
-use acacia_ui_script::{UiPresentationCommands, UiPresentationSnapshot};
+use acacia_ui_script::{UIPresentationCommands, UIPresentationSnapshot};
 
 use crate::elements::Elements;
 
@@ -14,7 +14,7 @@ pub(super) struct LogFollow {
 }
 
 impl LogFollow {
-    pub fn observe(&mut self, snapshot: &UiPresentationSnapshot, elements: &Elements) -> bool {
+    pub fn observe(&mut self, snapshot: &UIPresentationSnapshot, elements: &Elements) -> bool {
         let Some(record) = elements.get("logs").and_then(|element| snapshot.element(element)) else {
             return false;
         };
@@ -77,7 +77,7 @@ impl LogFollow {
         }
     }
 
-    pub fn publish(&mut self, rows: usize, commands: &mut UiPresentationCommands, elements: &Elements) {
+    pub fn publish(&mut self, rows: usize, commands: &mut UIPresentationCommands, elements: &Elements) {
         if let Some(geometry) = self.geometry {
             self.transition(Event::Rows, rows, geometry);
         }

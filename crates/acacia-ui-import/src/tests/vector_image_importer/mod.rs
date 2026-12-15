@@ -82,8 +82,8 @@ fn an_import_writes_the_drawing_the_runtime_loads() {
     let imported = VectorImageImporter.execute(&ctx, &mut ()).unwrap();
     let output = &imported.outputs[0];
     assert_eq!(output.asset_id, ctx.asset_id());
-    assert_eq!(output.type_name, UiVectorImage::TYPE_NAME);
-    let loaded = UiVectorImage::from_bytes(&fs::read(ctx.output_path(ctx.asset_id())).unwrap());
+    assert_eq!(output.type_name, UIVectorImage::TYPE_NAME);
+    let loaded = UIVectorImage::from_bytes(&fs::read(ctx.output_path(ctx.asset_id())).unwrap());
     assert_eq!(loaded.unwrap(), vector_image(DRAWING.as_bytes()).unwrap().0);
 }
 

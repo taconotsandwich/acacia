@@ -14,7 +14,7 @@ fn a_ui_document_asset_preview_draws_at_its_own_size_before_it_is_measured() {
     let project = tempfile::tempdir().unwrap();
     let markup = "<html><body><div>ready</div></body></html>";
     let document_id = AssetId::new();
-    publish::<acacia_ui_core::CompiledUiDocument>(
+    publish::<acacia_ui_core::CompiledUIDocument>(
         project.path(),
         document_id,
         &acacia_editor_test_support::ui_documents::compiled_bytes(markup),

@@ -2,12 +2,12 @@
 
 use super::*;
 
-const CLICK: (UiEventId, UiEventPhase) = (UiEventId::Click, UiEventPhase::End);
-const KEYDOWN: (UiEventId, UiEventPhase) = (UiEventId::Key, UiEventPhase::Start);
-const SUBMIT: (UiEventId, UiEventPhase) = (UiEventId::Submit, UiEventPhase::End);
-const RESET: (UiEventId, UiEventPhase) = (UiEventId::Reset, UiEventPhase::End);
-const COMMAND: (UiEventId, UiEventPhase) = (UiEventId::Command, UiEventPhase::End);
-const REPORTED: [UiEventId; 3] = [UiEventId::Click, UiEventId::Input, UiEventId::Change];
+const CLICK: (UIEventId, UIEventPhase) = (UIEventId::Click, UIEventPhase::End);
+const KEYDOWN: (UIEventId, UIEventPhase) = (UIEventId::Key, UIEventPhase::Start);
+const SUBMIT: (UIEventId, UIEventPhase) = (UIEventId::Submit, UIEventPhase::End);
+const RESET: (UIEventId, UIEventPhase) = (UIEventId::Reset, UIEventPhase::End);
+const COMMAND: (UIEventId, UIEventPhase) = (UIEventId::Command, UIEventPhase::End);
+const REPORTED: [UIEventId; 3] = [UIEventId::Click, UIEventId::Input, UIEventId::Change];
 
 const PAGE: &str = r#"<html><head><style>
 html, body { margin: 0; width: 300px; height: 400px; }
@@ -35,7 +35,7 @@ fn cursor(world: &World) -> u64 {
 
 /// Where each record of `what` published since `from` was delivered, and
 /// its sequence.
-fn records(world: &World, from: u64, what: (UiEventId, UiEventPhase)) -> Vec<(u32, u64)> {
+fn records(world: &World, from: u64, what: (UIEventId, UIEventPhase)) -> Vec<(u32, u64)> {
     world
         .resource::<acacia_events::EngineEventQueue>()
         .ui_actions()
@@ -46,7 +46,7 @@ fn records(world: &World, from: u64, what: (UiEventId, UiEventPhase)) -> Vec<(u3
 }
 
 /// Where each click, input and change published since `from` went.
-fn reported(world: &World, from: u64) -> Vec<(u32, UiEventId)> {
+fn reported(world: &World, from: u64) -> Vec<(u32, UIEventId)> {
     world
         .resource::<acacia_events::EngineEventQueue>()
         .ui_actions()
@@ -58,20 +58,20 @@ fn reported(world: &World, from: u64) -> Vec<(u32, UiEventId)> {
 
 struct Cancel {
     preactivated: bool,
-    target: acacia_ui_api::UiListenerId,
+    target: acacia_ui_api::UIListenerId,
 }
 
-impl acacia_ui_api::UiListenerHost for Cancel {
+impl acacia_ui_api::UIListenerHost for Cancel {
     fn dispatch(
         &self,
         world: &mut World,
-        calls: &[acacia_ui_api::UiListenerCall<'_>],
-        outcome: &mut acacia_ui_api::UiDispatchOutcome,
+        calls: &[acacia_ui_api::UIListenerCall<'_>],
+        outcome: &mut acacia_ui_api::UIDispatchOutcome,
     ) {
         assert_eq!(calls.len(), 1);
         if self.preactivated {
             let handle = calls[0].action.origin;
-            let store = world.resource::<UiDocumentStore>();
+            let store = world.resource::<UIDocumentStore>();
             let canvas = acacia_ui_mount::presentation::element_owner(&store, handle).unwrap();
             let state = store.get(canvas).unwrap();
             assert!(state.is_checked(state.resolve(handle).unwrap()));
@@ -79,37 +79,37 @@ impl acacia_ui_api::UiListenerHost for Cancel {
         outcome.default_prevented = calls[0].listener == self.target;
     }
 
-    fn remove(&self, _: &mut World, _: acacia_ui_api::UiListenerId) {}
+    fn remove(&self, _: &mut World, _: acacia_ui_api::UIListenerId) {}
 }
 
 fn cancel_next(
     world: &mut World,
     canvas: acacia_core::Entity,
     node: u32,
-    what: (UiEventId, UiEventPhase),
+    what: (UIEventId, UIEventPhase),
     preactivated: bool,
 ) {
     use acacia_ui_api::{
-        UiCommandId, UiCommandListener, UiListenerHostKind, UiListenerHosts, UiListenerId, UiListenerOptions,
+        UICommandId, UICommandListener, UIListenerHostKind, UIListenerHosts, UIListenerId, UIListenerOptions,
     };
-    let state = world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap();
+    let state = world.resource_mut::<UIDocumentStore>().get_mut(canvas).unwrap();
     let target = state
-        .add_event_listener(UiCommandListener {
-            command: UiCommandId::new(1),
+        .add_event_listener(UICommandListener {
+            command: UICommandId::new(1),
             element: state.identify(node),
-            listener: UiListenerId::default(),
+            listener: UIListenerId::default(),
             event: what.0,
             phase: what.1,
-            host: UiListenerHostKind::Rust,
-            options: UiListenerOptions {
+            host: UIListenerHostKind::Rust,
+            options: UIListenerOptions {
                 capture: false.into(),
                 passive: false.into(),
                 once: true.into(),
             },
         })
         .unwrap();
-    let mut hosts = UiListenerHosts::default();
-    hosts.set(UiListenerHostKind::Rust, Cancel { preactivated, target });
+    let mut hosts = UIListenerHosts::default();
+    hosts.set(UIListenerHostKind::Rust, Cancel { preactivated, target });
     world.insert_resource(hosts);
 }
 
@@ -121,7 +121,7 @@ fn checked(world: &World, canvas: acacia_core::Entity, node: u32) -> bool {
 fn open(world: &mut World, canvas: acacia_core::Entity, selector: &str) -> u32 {
     let popup = node_index(world, canvas, selector);
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(canvas).unwrap();
         let element = state.identify(popup);
         assert!(acacia_ui_mount::try_presentation_open_popup(state, None, canvas, element, None).unwrap());
@@ -143,7 +143,7 @@ fn a_canceled_click_puts_a_checkbox_back_and_reports_no_change() {
     let from = cursor(&world);
     click_at(&mut world, ON_BOX);
     assert!(!checked(&world, canvas, checkbox));
-    assert_eq!(reported(&world, from), [(checkbox, UiEventId::Click)]);
+    assert_eq!(reported(&world, from), [(checkbox, UIEventId::Click)]);
 
     let from = cursor(&world);
     click_at(&mut world, ON_BOX);
@@ -151,9 +151,9 @@ fn a_canceled_click_puts_a_checkbox_back_and_reports_no_change() {
     assert_eq!(
         reported(&world, from),
         [
-            (checkbox, UiEventId::Click),
-            (checkbox, UiEventId::Input),
-            (checkbox, UiEventId::Change)
+            (checkbox, UIEventId::Click),
+            (checkbox, UIEventId::Input),
+            (checkbox, UIEventId::Change)
         ]
     );
 }
@@ -168,7 +168,7 @@ fn a_canceled_click_gives_a_radio_group_back_the_member_it_had() {
     hold_keys(&mut world, &["Space"]);
     hold_keys(&mut world, &[]);
     assert!(checked(&world, canvas, first) && !checked(&world, canvas, second));
-    assert_eq!(reported(&world, from), [(second, UiEventId::Click)]);
+    assert_eq!(reported(&world, from), [(second, UIEventId::Click)]);
 
     let from = cursor(&world);
     hold_keys(&mut world, &["Space"]);
@@ -177,9 +177,9 @@ fn a_canceled_click_gives_a_radio_group_back_the_member_it_had() {
     assert_eq!(
         reported(&world, from),
         [
-            (second, UiEventId::Click),
-            (second, UiEventId::Input),
-            (second, UiEventId::Change)
+            (second, UIEventId::Click),
+            (second, UIEventId::Input),
+            (second, UIEventId::Change)
         ]
     );
 }
@@ -225,18 +225,18 @@ fn a_canceled_submit_keeps_its_popup_open() {
     let dialog = open(&mut world, canvas, "#dialog");
     super::forms::focus(&mut world, canvas, "#done");
     cancel_next(&mut world, canvas, dialog, SUBMIT, false);
-    use acacia_ui_api::{UiCommandId, UiCommandListener, UiListenerHostKind, UiListenerId, UiListenerOptions};
+    use acacia_ui_api::{UICommandId, UICommandListener, UIListenerHostKind, UIListenerId, UIListenerOptions};
     let done = node_index(&world, canvas, "#done");
-    let state = world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap();
+    let state = world.resource_mut::<UIDocumentStore>().get_mut(canvas).unwrap();
     state
-        .add_event_listener(UiCommandListener {
-            command: UiCommandId::new(2),
+        .add_event_listener(UICommandListener {
+            command: UICommandId::new(2),
             element: state.identify(done),
-            listener: UiListenerId::default(),
+            listener: UIListenerId::default(),
             event: CLICK.0,
             phase: CLICK.1,
-            host: UiListenerHostKind::Rust,
-            options: UiListenerOptions {
+            host: UIListenerHostKind::Rust,
+            options: UIListenerOptions {
                 capture: false.into(),
                 passive: false.into(),
                 once: true.into(),
@@ -280,9 +280,9 @@ fn a_canceled_keydown_activates_nothing() {
     assert_eq!(
         reported(&world, from),
         [
-            (keyed, UiEventId::Click),
-            (keyed, UiEventId::Input),
-            (keyed, UiEventId::Change)
+            (keyed, UIEventId::Click),
+            (keyed, UIEventId::Input),
+            (keyed, UIEventId::Change)
         ]
     );
 }
@@ -342,7 +342,7 @@ fn a_canceled_keydown_types_and_deletes_nothing() {
     key_with_text(&mut world, "KeyB", [KeyText("b".to_owned())]);
     hold_keys(&mut world, &[]);
     assert_eq!(field_text(&world, canvas, name), "b");
-    assert_eq!(reported(&world, from), [(name, UiEventId::Input)]);
+    assert_eq!(reported(&world, from), [(name, UIEventId::Input)]);
 
     cancel_next(&mut world, canvas, name, KEYDOWN, false);
     hold_keys(&mut world, &["Backspace"]);
@@ -411,7 +411,7 @@ fn a_canceled_click_from_assistive_technology_changes_nothing() {
     let from = cursor(&world);
     ask(&mut world, id, WindowAccessibilityRequest::Invoke);
     assert!(!checked(&world, canvas, checkbox));
-    assert_eq!(reported(&world, from), [(checkbox, UiEventId::Click)]);
+    assert_eq!(reported(&world, from), [(checkbox, UIEventId::Click)]);
 
     let from = cursor(&world);
     ask(&mut world, id, WindowAccessibilityRequest::Invoke);
@@ -419,9 +419,9 @@ fn a_canceled_click_from_assistive_technology_changes_nothing() {
     assert_eq!(
         reported(&world, from),
         [
-            (checkbox, UiEventId::Click),
-            (checkbox, UiEventId::Input),
-            (checkbox, UiEventId::Change)
+            (checkbox, UIEventId::Click),
+            (checkbox, UIEventId::Input),
+            (checkbox, UIEventId::Change)
         ]
     );
 }
@@ -510,7 +510,7 @@ fn canceled_space_release_consumes_the_armed_activation() {
     let (mut world, canvas) = navigation_world(PAGE);
     let show = super::forms::focus(&mut world, canvas, "#show");
     let pop = node_index(&world, canvas, "#pop");
-    cancel_next(&mut world, canvas, show, (UiEventId::Key, UiEventPhase::End), false);
+    cancel_next(&mut world, canvas, show, (UIEventId::Key, UIEventPhase::End), false);
     tap_key(&mut world, &[], "Space");
     assert!(!is_open(&mut world, canvas, pop));
     tap_key(&mut world, &[], "Space");

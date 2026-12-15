@@ -2,11 +2,11 @@
 // draw a canvas inside itself, the way a document is never a frame of its own.
 
 use super::*;
-use acacia_ui_mount::canvas::{UiCanvasMountRefusal, set_canvas_mount};
+use acacia_ui_mount::canvas::{UICanvasMountRefusal, set_canvas_mount};
 
 /// The mount of whatever `entity` carries.
-fn mount_of(world: &World, entity: acacia_core::Entity) -> Option<UiCanvasMount> {
-    world.get_component::<UiCanvasMount>(entity).map(|mount| *mount)
+fn mount_of(world: &World, entity: acacia_core::Entity) -> Option<UICanvasMount> {
+    world.get_component::<UICanvasMount>(entity).map(|mount| *mount)
 }
 
 #[test]
@@ -15,7 +15,7 @@ fn a_canvas_is_never_mounted_inside_itself() {
     let panel = element(&world, host, "panel");
     let child = mount_child(&mut world, host, panel);
     let fill = element(&world, child, "fill");
-    let at = |host, element| Some(UiCanvasMount { host, element });
+    let at = |host, element| Some(UICanvasMount { host, element });
 
     for (canvas, mount, why) in [
         (host, at(host, panel), "a canvas mounted at its own element"),
@@ -24,7 +24,7 @@ fn a_canvas_is_never_mounted_inside_itself() {
     ] {
         assert_eq!(
             set_canvas_mount(&mut world, canvas, mount),
-            Err(UiCanvasMountRefusal::Cycle),
+            Err(UICanvasMountRefusal::Cycle),
             "{why}"
         );
     }
@@ -47,14 +47,14 @@ fn a_canvas_is_mounted_at_an_element_of_a_live_canvas() {
     let plain = world.spawn();
     let gone = world.spawn();
     assert!(world.despawn(gone));
-    let at = |host, element| Some(UiCanvasMount { host, element });
+    let at = |host, element| Some(UICanvasMount { host, element });
 
     for (canvas, mount, refusal) in [
-        (child, at(plain, panel), UiCanvasMountRefusal::HostNotACanvas),
-        (child, at(gone, panel), UiCanvasMountRefusal::HostNotACanvas),
-        (child, at(host, UiElementId::NONE), UiCanvasMountRefusal::NoElement),
-        (plain, at(host, panel), UiCanvasMountRefusal::NotACanvas),
-        (gone, None, UiCanvasMountRefusal::NotACanvas),
+        (child, at(plain, panel), UICanvasMountRefusal::HostNotACanvas),
+        (child, at(gone, panel), UICanvasMountRefusal::HostNotACanvas),
+        (child, at(host, UIElementId::NONE), UICanvasMountRefusal::NoElement),
+        (plain, at(host, panel), UICanvasMountRefusal::NotACanvas),
+        (gone, None, UICanvasMountRefusal::NotACanvas),
     ] {
         assert_eq!(set_canvas_mount(&mut world, canvas, mount), Err(refusal));
     }
@@ -79,14 +79,14 @@ fn a_loop_of_mounts_set_some_other_way_is_walked_round_once() {
     });
     world.add_component(
         first,
-        UiCanvasMount {
+        UICanvasMount {
             host: second,
             element: panel,
         },
     );
     world.add_component(
         second,
-        UiCanvasMount {
+        UICanvasMount {
             host: first,
             element: panel,
         },
@@ -96,7 +96,7 @@ fn a_loop_of_mounts_set_some_other_way_is_walked_round_once() {
         set_canvas_mount(
             &mut world,
             host,
-            Some(UiCanvasMount {
+            Some(UICanvasMount {
                 host: first,
                 element: panel
             })
@@ -110,14 +110,14 @@ fn a_loop_of_mounts_set_some_other_way_is_walked_round_once() {
 fn a_direct_self_mount_is_resolved_as_an_unmounted_canvas() {
     let (mut world, host) = host_world();
     let panel = element(&world, host, "panel");
-    world.add_component(host, UiCanvasMount { host, element: panel });
+    world.add_component(host, UICanvasMount { host, element: panel });
     frame(&mut world);
 
     assert!(canvas(&world, host).mount.is_none());
     assert_eq!(layout_size(&world, host), Some([800.0, 600.0]));
     assert!(
         world
-            .resource::<UiOverlayDrawList>()
+            .resource::<UIOverlayDrawList>()
             .entries
             .iter()
             .any(|entry| entry.entity == host),
@@ -137,7 +137,7 @@ fn a_direct_cycle_unmounts_every_member_and_repair_restores_the_chain() {
     let (diagnostics, _guard) = Diagnostics::capture();
     world.add_component(
         host,
-        UiCanvasMount {
+        UICanvasMount {
             host: inner,
             element: inner_fill,
         },
@@ -202,10 +202,10 @@ fn direct_mount_cycles_report_once_each_until_repaired() {
     let child = mount_child(&mut world, host, panel);
     let fill = element(&world, child, "fill");
     let (diagnostics, _guard) = Diagnostics::capture();
-    world.add_component(host, UiCanvasMount { host, element: panel });
+    world.add_component(host, UICanvasMount { host, element: panel });
     world.add_component(
         child,
-        UiCanvasMount {
+        UICanvasMount {
             host: child,
             element: fill,
         },
@@ -218,7 +218,7 @@ fn direct_mount_cycles_report_once_each_until_repaired() {
     set_canvas_mount(&mut world, host, None).unwrap();
     frame(&mut world);
     assert_eq!(diagnostics.cycles(), 2);
-    world.add_component(host, UiCanvasMount { host, element: panel });
+    world.add_component(host, UICanvasMount { host, element: panel });
     frame(&mut world);
     assert_eq!(diagnostics.cycles(), 3, "a repaired cycle can recur");
 }

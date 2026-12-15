@@ -1,7 +1,7 @@
 use super::*;
-use acacia_ui_api::{UiCollectionId, UiElementId};
+use acacia_ui_api::{UICollectionId, UIElementId};
 use acacia_ui_mount::test_support::take;
-use acacia_ui_mount::{UiCollectionChange, UiCollectionRecord, UiSelectionKey};
+use acacia_ui_mount::{UICollectionChange, UICollectionRecord, UISelectionKey};
 
 pub const MARKUP: &str = r#"<html><head><style>
 html, body { margin:0; padding:0; width:100%; height:100%; }
@@ -18,16 +18,16 @@ html, body { margin:0; padding:0; width:100%; height:100%; }
 <div id="chart" acacia-items="frames" acacia-item-template="bar"></div>
 </body></html>"#;
 
-pub fn collection() -> UiCollectionId {
-    UiCollectionId::from_name("frames")
+pub fn collection() -> UICollectionId {
+    UICollectionId::from_name("frames")
 }
 
-pub fn record(value: i64) -> UiCollectionRecord {
-    UiCollectionRecord::new(key(value), vec![])
+pub fn record(value: i64) -> UICollectionRecord {
+    UICollectionRecord::new(key(value), vec![])
 }
 
-pub fn state_mut(world: &mut World, entity: acacia_core::Entity) -> &mut MountedUiInstance {
-    world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap()
+pub fn state_mut(world: &mut World, entity: acacia_core::Entity) -> &mut MountedUIInstance {
+    world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap()
 }
 
 pub fn settle(world: &mut World) {
@@ -61,8 +61,8 @@ pub fn replace_oldest(world: &mut World, entity: acacia_core::Entity, oldest: i6
         state_mut(world, entity),
         collection(),
         &[
-            UiCollectionChange::Remove { key: key(oldest) },
-            UiCollectionChange::Insert {
+            UICollectionChange::Remove { key: key(oldest) },
+            UICollectionChange::Insert {
                 after: Some(key(oldest + count - 1)),
                 record: record(oldest + count),
             },
@@ -71,12 +71,12 @@ pub fn replace_oldest(world: &mut World, entity: acacia_core::Entity, oldest: i6
     .unwrap();
 }
 
-pub fn item(state: &MountedUiInstance, value: i64) -> UiElementId {
+pub fn item(state: &MountedUIInstance, value: i64) -> UIElementId {
     state
         .collection_item_handle(state.element_handle("chart").unwrap(), &key(value), "bar")
         .unwrap()
 }
 
-pub(crate) fn key(value: i64) -> UiSelectionKey {
-    UiSelectionKey::Integer(value)
+pub(crate) fn key(value: i64) -> UISelectionKey {
+    UISelectionKey::Integer(value)
 }

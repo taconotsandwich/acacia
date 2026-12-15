@@ -1,4 +1,4 @@
-use acacia_ui_mount::UiActionQueueExt;
+use acacia_ui_mount::UIActionQueueExt;
 // What losing focus does to the pointer: nothing. Focus loss hands the keyboard
 // to another window, and a press held through it stays held, so the capture,
 // drag, pan or pinch it drives completes on the release the platform reports
@@ -71,7 +71,7 @@ fn button_doc() -> String {
 }
 
 fn bound(world: &World, window: acacia_window::WindowId) -> usize {
-    world.resource::<crate::UiPointerCapture>().bound_on(window).count()
+    world.resource::<crate::UIPointerCapture>().bound_on(window).count()
 }
 
 /// The commands this frame published, by the canvas each came from.
@@ -80,7 +80,7 @@ fn commands(world: &World) -> Vec<acacia_core::Entity> {
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()
         .iter()
-        .filter(|record| record.event.what() == (UiEventId::Command, UiEventPhase::End))
+        .filter(|record| record.event.what() == (UIEventId::Command, UIEventPhase::End))
         .map(|record| record.canvas)
         .collect()
 }
@@ -91,15 +91,15 @@ fn nothing_ends(world: &World, case: &str) {
     assert!(
         kinds.iter().all(|kind| !matches!(
             kind,
-            (UiEventId::Click, UiEventPhase::End)
-                | (UiEventId::Command, UiEventPhase::End)
-                | (UiEventId::DragOver, UiEventPhase::End)
-                | (UiEventId::Drag, UiEventPhase::End)
-                | (UiEventId::Drag, UiEventPhase::Cancel)
-                | (UiEventId::Pan, UiEventPhase::End)
-                | (UiEventId::Pan, UiEventPhase::Cancel)
-                | (UiEventId::Pinch, UiEventPhase::End)
-                | (UiEventId::Pinch, UiEventPhase::Cancel)
+            (UIEventId::Click, UIEventPhase::End)
+                | (UIEventId::Command, UIEventPhase::End)
+                | (UIEventId::DragOver, UIEventPhase::End)
+                | (UIEventId::Drag, UIEventPhase::End)
+                | (UIEventId::Drag, UIEventPhase::Cancel)
+                | (UIEventId::Pan, UIEventPhase::End)
+                | (UIEventId::Pan, UIEventPhase::Cancel)
+                | (UIEventId::Pinch, UIEventPhase::End)
+                | (UIEventId::Pinch, UIEventPhase::Cancel)
         )),
         "{case}: losing focus ends nothing the pointer holds, got {kinds:?}"
     );
@@ -161,7 +161,7 @@ fn a_drag_held_through_focus_loss_drops_on_its_release() {
     let target = node_index(&world, entity, "#target");
     start_drag(&mut world);
     drag_frame(&mut world, [130.0, 30.0], true);
-    assert!(frame_kinds(&world).contains(&(UiEventId::DragOver, UiEventPhase::Start)));
+    assert!(frame_kinds(&world).contains(&(UIEventId::DragOver, UIEventPhase::Start)));
 
     lose_focus(&mut world, false);
     nothing_ends(&world, "a drag");
@@ -171,8 +171,8 @@ fn a_drag_held_through_focus_loss_drops_on_its_release() {
     ));
 
     drag_frame(&mut world, [130.0, 30.0], false);
-    assert_eq!(drag_action(&world, (UiEventId::DragOver, UiEventPhase::End)).0, target);
-    assert_eq!(drag_action(&world, (UiEventId::Drag, UiEventPhase::End)).0, source);
+    assert_eq!(drag_action(&world, (UIEventId::DragOver, UIEventPhase::End)).0, target);
+    assert_eq!(drag_action(&world, (UIEventId::Drag, UIEventPhase::End)).0, source);
 }
 
 #[test]
@@ -195,13 +195,13 @@ fn a_pan_or_pinch_held_through_focus_loss_ends_when_its_contacts_lift() {
         route_frame(&mut world);
         let (start, end) = if pinch {
             (
-                (UiEventId::Pinch, UiEventPhase::Start),
-                (UiEventId::Pinch, UiEventPhase::End),
+                (UIEventId::Pinch, UIEventPhase::Start),
+                (UIEventId::Pinch, UIEventPhase::End),
             )
         } else {
             (
-                (UiEventId::Pan, UiEventPhase::Start),
-                (UiEventId::Pan, UiEventPhase::End),
+                (UIEventId::Pan, UIEventPhase::Start),
+                (UIEventId::Pan, UIEventPhase::End),
             )
         };
         assert!(frame_kinds(&world).contains(&start));

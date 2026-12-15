@@ -1,8 +1,8 @@
-use crate::{compile::DocumentBuilder, diagnostic::UiCompileErrorKind, source::UiSourceRange};
+use crate::{compile::DocumentBuilder, diagnostic::UICompileErrorKind, source::UISourceRange};
 use acacia_ui_core::compiled::{CompiledElement, CompiledNodeId, CompiledNodeKind};
 
 impl DocumentBuilder<'_> {
-    pub(crate) fn validate_panel(&mut self, id: CompiledNodeId, range: UiSourceRange) {
+    pub(crate) fn validate_panel(&mut self, id: CompiledNodeId, range: UISourceRange) {
         let CompiledNodeKind::Element(element) = &self.nodes[id.value() as usize].kind else {
             return;
         };
@@ -28,7 +28,7 @@ impl DocumentBuilder<'_> {
         if let Some(reason) = reason {
             self.error(
                 range,
-                UiCompileErrorKind::InvalidPanel {
+                UICompileErrorKind::InvalidPanel {
                     tag: tag.to_owned(),
                     reason,
                 },

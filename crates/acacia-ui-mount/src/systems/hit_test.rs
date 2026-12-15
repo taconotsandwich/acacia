@@ -8,7 +8,7 @@ use std::collections::HashMap;
 
 use acacia_ecs::World;
 use acacia_ui_layout::LayoutTree;
-use acacia_ui_paint::{ClipId, ClipShape, ClipTree, UiScreenCameraAuthoringPreview, UiViewSpace};
+use acacia_ui_paint::{ClipId, ClipShape, ClipTree, UIScreenCameraAuthoringPreview, UIViewSpace};
 use acacia_ui_style::{Display, PointerEvents, PseudoElement, Visibility};
 use acacia_window::WindowId;
 use glam::{Mat4, Vec3, Vec4};
@@ -20,7 +20,7 @@ use super::geometry::stacking::{
 use super::inert::is_inert;
 use super::{authoring_screen_camera_target, canvas_layout_size, screen_camera_viewport_for_state, ui_frame_context};
 use crate::mounted::generated::GeneratedBoxes;
-use crate::mounted::{MountedDom, MountedUiInstance};
+use crate::mounted::{MountedDom, MountedUIInstance};
 
 #[derive(Clone, Copy)]
 struct HitTestRect {
@@ -51,7 +51,7 @@ struct HitTestContext<'a> {
     layout_tree: &'a LayoutTree,
     inline_layout: &'a crate::canvas_state::InlineLayoutState,
     generated: &'a GeneratedBoxes,
-    coverage: &'a acacia_ui_paint::UiCoverageMasks,
+    coverage: &'a acacia_ui_paint::UICoverageMasks,
     point: [f32; 2],
 }
 
@@ -278,7 +278,7 @@ fn hit_test_stacking_context(
     }
 }
 
-pub fn hit_test_canvas_at(state: &MountedUiInstance, canvas_position: [f32; 2]) -> Option<u32> {
+pub fn hit_test_canvas_at(state: &MountedUIInstance, canvas_position: [f32; 2]) -> Option<u32> {
     let mut hovered_node = None;
     walk_boxes_at(state, canvas_position, |idx, hittable| {
         if hittable {
@@ -289,7 +289,7 @@ pub fn hit_test_canvas_at(state: &MountedUiInstance, canvas_position: [f32; 2]) 
 }
 
 /// Whether `canvas_position` is on one of `state`'s open popups.
-pub fn on_open_popup(state: &MountedUiInstance, canvas_position: [f32; 2]) -> bool {
+pub fn on_open_popup(state: &MountedUIInstance, canvas_position: [f32; 2]) -> bool {
     let view = state.view();
     let mut walked = hit_test_canvas_at(state, canvas_position);
     while let Some(node) = walked {
@@ -312,7 +312,7 @@ fn backdrop_is_hittable(view: MountedDom<'_>, popup: u32) -> bool {
 
 /// Whether `canvas_position` lands inside `popup`'s own rendered box (or one of
 /// its descendants), excluding its `::backdrop`.
-pub fn on_popup_box(state: &MountedUiInstance, popup: u32, canvas_position: [f32; 2]) -> bool {
+pub fn on_popup_box(state: &MountedUIInstance, popup: u32, canvas_position: [f32; 2]) -> bool {
     let view = state.view();
     if !view.is_displayed(popup) {
         return false;
@@ -349,7 +349,7 @@ pub fn on_popup_box(state: &MountedUiInstance, popup: u32, canvas_position: [f32
 /// Hand `hit` every box that holds `canvas_position`, bottom first. A box in
 /// an inert subtree is handed as one the pointer cannot reach, so a hit falls
 /// through it to what lies beneath (HTML §6.3).
-pub fn walk_boxes_at(state: &MountedUiInstance, canvas_position: [f32; 2], mut reach: impl FnMut(u32, bool)) {
+pub fn walk_boxes_at(state: &MountedUIInstance, canvas_position: [f32; 2], mut reach: impl FnMut(u32, bool)) {
     let view = state.view();
     let mut hit = |node: u32, reachable: bool| reach(node, reachable && !is_inert(view, node));
     let context = HitTestContext {
@@ -406,7 +406,7 @@ pub fn walk_boxes_at(state: &MountedUiInstance, canvas_position: [f32; 2], mut r
 
 pub fn canvas_position_from_window(
     world: &World,
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     window_position: [f32; 2],
 ) -> Option<[f32; 2]> {
     let frame_context = ui_frame_context(world);
@@ -423,7 +423,7 @@ pub fn canvas_position_from_window(
     )
 }
 
-fn local_from_canvas_pixels_state(state: &MountedUiInstance) -> Mat4 {
+fn local_from_canvas_pixels_state(state: &MountedUIInstance) -> Mat4 {
     let pixels_per_unit = state.pixels_per_unit.max(0.0001);
     let world_width = state.world_size[0].max(0.0001);
     let world_height = state.world_size[1].max(0.0001);
@@ -449,7 +449,7 @@ fn local_from_canvas_pixels_state(state: &MountedUiInstance) -> Mat4 {
 
 pub fn world_space_canvas_position(
     world: &World,
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     window_position: [f32; 2],
     sizes: &HashMap<WindowId, (f32, f32)>,
 ) -> Option<[f32; 2]> {
@@ -467,12 +467,12 @@ pub fn world_space_canvas_position(
     let world_to_canvas = canvas_to_world.inverse();
 
     let world_point = match view.space {
-        UiViewSpace::World2D => {
+        UIViewSpace::World2D => {
             let inv = view.view_projection.inverse();
             let p = inv * Vec4::new(ndc_x, ndc_y, 0.0, 1.0);
             Vec3::new(p.x / p.w, p.y / p.w, 0.0)
         }
-        UiViewSpace::World3D => {
+        UIViewSpace::World3D => {
             let inv = view.view_projection.inverse();
             let near = inv * Vec4::new(ndc_x, ndc_y, -1.0, 1.0);
             let far = inv * Vec4::new(ndc_x, ndc_y, 1.0, 1.0);
@@ -490,7 +490,7 @@ pub fn world_space_canvas_position(
 /// Projects a 3D world-space pointer ray onto a world-space canvas plane.
 pub fn world_space_canvas_ray_position(
     world: &World,
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     origin: [f32; 3],
     direction: [f32; 3],
 ) -> Option<[f32; 2]> {
@@ -498,8 +498,8 @@ pub fn world_space_canvas_ray_position(
         return None;
     }
     let placement = state.world_placement?;
-    let view = acacia_ui_paint::current_ui_view_projection(world).unwrap_or(acacia_ui_paint::UiViewProjection {
-        space: UiViewSpace::World3D,
+    let view = acacia_ui_paint::current_ui_view_projection(world).unwrap_or(acacia_ui_paint::UIViewProjection {
+        space: UIViewSpace::World3D,
         view_projection: Mat4::IDENTITY,
         camera_rotation: glam::Quat::IDENTITY,
     });
@@ -537,7 +537,7 @@ fn intersect_world_ray_canvas(
     Some([canvas_point.x, canvas_point.y])
 }
 
-pub fn hit_test_canvas_from_window(world: &World, state: &MountedUiInstance, window_position: [f32; 2]) -> Option<u32> {
+pub fn hit_test_canvas_from_window(world: &World, state: &MountedUIInstance, window_position: [f32; 2]) -> Option<u32> {
     canvas_position_from_window(world, state, window_position)
         .and_then(|canvas_position| hit_test_canvas_at(state, canvas_position))
 }
@@ -550,10 +550,10 @@ pub fn hit_test_canvas_from_window(world: &World, state: &MountedUiInstance, win
 /// camera happens to look -- and reports `None`. A mounted canvas is presented
 /// where its element is.
 pub fn window_position_from_canvas(
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     canvas_position: [f32; 2],
     sizes: &HashMap<WindowId, (f32, f32)>,
-    preview: Option<&UiScreenCameraAuthoringPreview>,
+    preview: Option<&UIScreenCameraAuthoringPreview>,
     runtime_viewport: Option<[f32; 4]>,
 ) -> Option<[f32; 2]> {
     if let Some(mount) = &state.mount {
@@ -611,10 +611,10 @@ pub fn window_position_from_canvas(
 }
 
 pub fn canvas_pointer_position(
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     window_position: [f32; 2],
     sizes: &HashMap<WindowId, (f32, f32)>,
-    preview: Option<&UiScreenCameraAuthoringPreview>,
+    preview: Option<&UIScreenCameraAuthoringPreview>,
     runtime_viewport: Option<[f32; 4]>,
 ) -> Option<[f32; 2]> {
     // A mounted canvas is the content box of its element, wherever that is on

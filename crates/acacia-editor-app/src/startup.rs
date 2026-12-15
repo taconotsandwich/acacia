@@ -6,7 +6,7 @@ use acacia_core::Resource;
 use acacia_ecs::{Phase, World};
 use acacia_editor_protocol::startup::report::StartupReport;
 use acacia_editor_protocol::startup::{STARTUP_DIR_ENV, StartupEvent, StartupFiles, StartupStep};
-use acacia_ui_mount::{UiCanvas, UiDocumentStore};
+use acacia_ui_mount::{UICanvas, UIDocumentStore};
 use acacia_window::PRIMARY_WINDOW_ID;
 
 /// Where the editor reports its startup to the launcher that started it. The
@@ -74,8 +74,8 @@ pub fn install(app: &mut acacia_app::App, startup: EditorStartup) {
 }
 
 fn report_ready(world: &mut World) {
-    let mounted = world.resource::<UiDocumentStore>().iter().any(|(entity, document)| {
-        world.get_component::<UiCanvas>(*entity).is_some_and(|canvas| {
+    let mounted = world.resource::<UIDocumentStore>().iter().any(|(entity, document)| {
+        world.get_component::<UICanvas>(*entity).is_some_and(|canvas| {
             canvas.target_window == PRIMARY_WINDOW_ID
                 && document.element_handle("status-context").is_some_and(|title| {
                     acacia_ui_mount::presentation_text(document, title).is_ok_and(|text| !text.is_empty())

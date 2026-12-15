@@ -14,7 +14,7 @@ fn mixed_block_and_inline_children_split_into_anonymous_block_runs() {
     let a = node_index(&world, entity, "#a");
     let mid = node_index(&world, entity, "#mid");
     let b = node_index(&world, entity, "#b");
-    let rect_of = |state: &crate::mounted::MountedUiInstance, idx| {
+    let rect_of = |state: &crate::mounted::MountedUIInstance, idx| {
         crate::systems::coordinates::absolute_layout_rect(state.view(), &state.layout_tree, &state.inline_layout, idx)
             .unwrap()
     };
@@ -33,7 +33,7 @@ fn mixed_block_and_inline_children_split_into_anonymous_block_runs() {
 
     // Changing `#mid` to `inline` collapses `#p` back into a single continuous inline context.
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         assert!(state.live_node_mut(mid).unwrap().write_class("as-inline", true));
     }
@@ -49,7 +49,7 @@ fn mixed_block_and_inline_children_split_into_anonymous_block_runs() {
 
     // Switching `#mid` back to `block` splits `#p` again.
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         assert!(state.live_node_mut(mid).unwrap().write_class("as-inline", false));
     }

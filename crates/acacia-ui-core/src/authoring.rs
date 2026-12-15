@@ -6,7 +6,7 @@
 //! add their own fragments; the compiler merges them into one manifest.
 
 use acacia_api_desc::DescriptorKey;
-use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UI_EVENT_NAMES, UiAuthoringEntryKind, UiAuthoringFragment, UiEventSet};
+use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UI_EVENT_NAMES, UIAuthoringEntryKind, UIAuthoringFragment, UIEventSet};
 
 use crate::compiled::binding_attributes;
 
@@ -316,7 +316,7 @@ const COLLECTION_ATTRIBUTES: &[&str] = &[
 /// every reader -- the compiler, the importer, the editor -- asking one place
 /// what an element is instead of keeping a tag table of its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum UiAuthoredElementRole {
+pub enum UIAuthoredElementRole {
     /// The document's own frame: read for structure and stylesheets, never
     /// mounted, and never given an authoring identity.
     Document,
@@ -330,16 +330,16 @@ pub enum UiAuthoredElementRole {
 ///
 /// An element no fragment declares is still described as mounting: whether it
 /// exists at all is the manifest's answer, not this one.
-pub fn authored_element_role(tag: &str) -> UiAuthoredElementRole {
+pub fn authored_element_role(tag: &str) -> UIAuthoredElementRole {
     let lowered = tag.to_ascii_lowercase();
     let name = lowered.as_str();
     if DOCUMENT_ELEMENTS.contains(&name) {
-        return UiAuthoredElementRole::Document;
+        return UIAuthoredElementRole::Document;
     }
     if COMPONENT_ELEMENTS.contains(&name) || SLOT_ELEMENTS.contains(&name) || TEMPLATE_ELEMENTS.contains(&name) {
-        return UiAuthoredElementRole::Definition;
+        return UIAuthoredElementRole::Definition;
     }
-    UiAuthoredElementRole::Mounted
+    UIAuthoredElementRole::Mounted
 }
 
 /// Whether HTML closes `tag` at its own tag.
@@ -357,9 +357,9 @@ pub fn authored_element_is_void(tag: &str) -> bool {
 ///
 /// Panics when a name here is not a valid descriptor key, which would mean an
 /// entry could never be addressed by identity.
-pub fn core_authoring_fragment() -> UiAuthoringFragment {
+pub fn core_authoring_fragment() -> UIAuthoringFragment {
     let owner = DescriptorKey::new(CORE_AUTHORING_OWNER).expect("core owner key");
-    let mut fragment = UiAuthoringFragment::new(owner, CORE_AUTHORING_SCHEMA_VERSION);
+    let mut fragment = UIAuthoringFragment::new(owner, CORE_AUTHORING_SCHEMA_VERSION);
     let elements = [
         (DOCUMENT_ELEMENTS, STRUCTURE_SCENARIO),
         (BOX_ELEMENTS, STRUCTURE_SCENARIO),
@@ -392,7 +392,7 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
         ),
     ];
     for (names, scenario) in elements {
-        fragment = entries(fragment, UiAuthoringEntryKind::Element, names, scenario);
+        fragment = entries(fragment, UIAuthoringEntryKind::Element, names, scenario);
     }
     let attributes = [
         (STRUCTURE_ATTRIBUTES, STRUCTURE_SCENARIO),
@@ -434,15 +434,15 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
         (COLLECTION_ATTRIBUTES, COLLECTION_SCENARIO),
     ];
     for (names, scenario) in attributes {
-        fragment = entries(fragment, UiAuthoringEntryKind::Attribute, names, scenario);
+        fragment = entries(fragment, UIAuthoringEntryKind::Attribute, names, scenario);
     }
     for (_, attribute) in binding_attributes() {
         fragment = fragment
-            .core_entry(UiAuthoringEntryKind::Attribute, attribute, BINDING_SCENARIO)
+            .core_entry(UIAuthoringEntryKind::Attribute, attribute, BINDING_SCENARIO)
             .expect("binding attribute names are descriptor keys");
     }
     fragment = fragment
-        .core_entry(UiAuthoringEntryKind::Attribute, BIND_STYLE_ATTRIBUTE, BINDING_SCENARIO)
+        .core_entry(UIAuthoringEntryKind::Attribute, BIND_STYLE_ATTRIBUTE, BINDING_SCENARIO)
         .expect("binding attribute names are descriptor keys");
     fragment
 }
@@ -459,22 +459,22 @@ pub fn is_author_data_attribute(name: &str) -> bool {
 ///
 /// Names come from [`UI_EVENT_NAMES`], matching only the phases published for
 /// that web event name.
-pub fn authored_event(name: &str) -> Option<UiEventSet> {
-    let mut events = UiEventSet::EMPTY;
+pub fn authored_event(name: &str) -> Option<UIEventSet> {
+    let mut events = UIEventSet::EMPTY;
     for row in UI_EVENT_NAMES {
         if row.name == name {
-            events |= UiEventSet::of(row.id, row.phase);
+            events |= UIEventSet::of(row.id, row.phase);
         }
     }
     (!events.is_empty()).then_some(events)
 }
 
 fn entries(
-    fragment: UiAuthoringFragment,
-    kind: UiAuthoringEntryKind,
+    fragment: UIAuthoringFragment,
+    kind: UIAuthoringEntryKind,
     names: &[&str],
     scenario: &str,
-) -> UiAuthoringFragment {
+) -> UIAuthoringFragment {
     let mut fragment = fragment;
     for name in names {
         fragment = fragment

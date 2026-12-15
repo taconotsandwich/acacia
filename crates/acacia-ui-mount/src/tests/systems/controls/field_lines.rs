@@ -5,7 +5,7 @@
 use acacia_ecs::World;
 use acacia_ui_text::ShapedLine;
 
-use crate::mounted::UiDocumentStore;
+use crate::mounted::UIDocumentStore;
 use crate::systems::controls::field_scroll::field_scroll;
 use crate::systems::controls::{text_input_caret_rect, text_input_hit};
 use crate::systems::coordinates::field_clip_rect;
@@ -27,7 +27,7 @@ fn holding(field: &str, top: f32, align: &str, value: &str) -> (World, acacia_co
     let node = node_index(&world, entity, "#f");
     {
         let state = world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(entity)
             .expect("the canvas is mounted");
         let mut live = state.live_node_mut(node).expect("field is live");
@@ -84,7 +84,7 @@ fn a_press_on_a_line_of_a_field_low_on_the_canvas_reads_that_line() {
 /// Focus `field` with its caret seated after `before`.
 fn focus_after(world: &mut World, entity: acacia_core::Entity, field: u32, before: &str) {
     let state = world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(entity)
         .expect("the canvas is mounted");
     state.focused_node = Some(field);
@@ -137,7 +137,7 @@ fn a_focused_textarea_scrolls_down_to_the_line_its_caret_is_on() {
     assert_eq!(field_scroll(&canvas(&world, entity), field, &CONTENT), [0.0, 36.0]);
 
     let state = world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(entity)
         .expect("the canvas is mounted");
     state.focused_node = None;
@@ -268,7 +268,7 @@ fn a_field_draws_its_selection_inside_its_clip_and_its_caret_whole() {
 fn selection_only_field_edit_marks_paint_dirty_without_rewriting_text() {
     let (mut world, entity, field) = holding(r#"<input id="f">"#, 0.0, "left", "abc");
     let state = world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(entity)
         .expect("the canvas is mounted");
     state

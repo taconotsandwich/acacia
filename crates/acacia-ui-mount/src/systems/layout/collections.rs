@@ -1,11 +1,11 @@
-use crate::mounted::MountedUiInstance;
+use crate::mounted::MountedUIInstance;
 use acacia_ui_core::compiled::collection::CompiledListLayout;
 use acacia_ui_layout::computed_to_taffy;
 use std::sync::Arc;
 
 /// Rows use the same layout nodes and recycler as every collection. Only
 /// their vertical placement and the unmaterialized extent are derived here.
-pub fn prepare(state: &mut MountedUiInstance) {
+pub fn prepare(state: &mut MountedUIInstance) {
     super::tables::prepare(state);
     let views = Arc::clone(&state.collection_views);
     for (index, view) in views.iter().enumerate() {
@@ -107,7 +107,7 @@ pub fn prepare(state: &mut MountedUiInstance) {
 /// Measurements and viewport size settle before this layout is presented.
 /// Keeping the first visible record's key and intra-row position makes an
 /// estimate correction or a reorder leave the content under the same pixel.
-pub fn settle(state: &mut MountedUiInstance) -> bool {
+pub fn settle(state: &mut MountedUIInstance) -> bool {
     let views = Arc::clone(&state.collection_views);
     let templates = Arc::clone(&state.item_templates);
     let mut changed = super::tables::settle(state);

@@ -7,7 +7,7 @@ use crate::state::{AssetEntry, EditorPanelSnapshot};
 pub mod provider;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum UiDocumentPreviewMode {
+pub enum UIDocumentPreviewMode {
     #[default]
     Document,
     Overlay,
@@ -15,7 +15,7 @@ pub enum UiDocumentPreviewMode {
     World2D,
 }
 
-impl UiDocumentPreviewMode {
+impl UIDocumentPreviewMode {
     pub fn key(self) -> &'static str {
         match self {
             Self::Document => "document",
@@ -38,7 +38,7 @@ impl UiDocumentPreviewMode {
 pub struct AssetPreviewSelection {
     pub asset_id: String,
     pub element_id: String,
-    pub ui_mode: UiDocumentPreviewMode,
+    pub ui_mode: UIDocumentPreviewMode,
 }
 
 impl AssetPreviewSelection {

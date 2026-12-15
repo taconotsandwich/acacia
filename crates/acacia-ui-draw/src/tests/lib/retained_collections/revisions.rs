@@ -63,7 +63,7 @@ fn a_freed_copys_paragraph_keeps_later_restyles_out_of_every_other_paragraph() {
     acacia_ui_mount::apply_presentation_collection_diff(
         state_mut(&mut world, entity),
         collection(),
-        &[UiCollectionChange::Remove { key: key(0) }],
+        &[UICollectionChange::Remove { key: key(0) }],
     )
     .unwrap();
     settle(&mut world);
@@ -188,7 +188,7 @@ fn chart_update_leaves_unrelated_virtual_placements_idle() {
     let (mut world, entity) = fixture_with(&markup, 600);
     acacia_ui_mount::replace_presentation_collection(
         state_mut(&mut world, entity),
-        UiCollectionId::from_name("rows"),
+        UICollectionId::from_name("rows"),
         (0..1000).map(record).collect(),
     )
     .unwrap();
@@ -274,7 +274,7 @@ fn viewport_and_font_arrival_reach_inline_readers() {
             "/../acacia-ui-text/fonts/JetBrainsMono-Regular.ttf"
         )),
     );
-    let mut fonts = UiFontAssets::new();
+    let mut fonts = UIFontAssets::new();
     fonts.catalog_scanned = true;
     fonts.handles.insert(id, handle);
     world.insert_resource(server);

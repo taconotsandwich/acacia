@@ -9,20 +9,20 @@ use super::*;
 
 /// Whether `id` is shown.
 fn visible(fixture: &Fixture, id: &str) -> bool {
-    let store = fixture.app.world.resource::<UiDocumentStore>();
+    let store = fixture.app.world.resource::<UIDocumentStore>();
     let document = store.get(fixture.canvas).unwrap();
     document.is_visible_at(document.resolve(fixture.element(id)).unwrap())
 }
 
 /// Whether the label `id` is shown, and the text it shows.
 fn shown(fixture: &Fixture, id: &str) -> (bool, String) {
-    let store = fixture.app.world.resource::<UiDocumentStore>();
+    let store = fixture.app.world.resource::<UIDocumentStore>();
     let text = acacia_ui_mount::presentation_text(store.get(fixture.canvas).unwrap(), fixture.element(id));
     (visible(fixture, id), text.unwrap())
 }
 
 fn has_class(fixture: &Fixture, id: &str, class: &str) -> bool {
-    let store = fixture.app.world.resource::<UiDocumentStore>();
+    let store = fixture.app.world.resource::<UIDocumentStore>();
     let document = store.get(fixture.canvas).unwrap();
     let node = document.resolve(fixture.element(id)).unwrap();
     document.view().classes(node).iter().any(|name| name == class)
@@ -103,7 +103,7 @@ fn the_graphics_select_starts_native_and_keeps_the_chosen_backend() {
     let mut fixture = Fixture::new();
     fixture.click(fixture.element("tab-settings"));
     {
-        let store = fixture.app.world.resource::<UiDocumentStore>();
+        let store = fixture.app.world.resource::<UIDocumentStore>();
         let launcher = store.get(fixture.canvas).unwrap();
         for (id, label) in [("graphics-native", native()), ("graphics-wgpu", "wgpu")] {
             assert_eq!(
@@ -114,7 +114,7 @@ fn the_graphics_select_starts_native_and_keeps_the_chosen_backend() {
     }
     assert_eq!(
         fixture.selected_key("graphics-backend"),
-        Some(acacia_ui_mount::UiSelectionKey::Text("native".into()))
+        Some(acacia_ui_mount::UISelectionKey::Text("native".into()))
     );
 
     fixture.click(fixture.element("graphics-backend"));
@@ -126,7 +126,7 @@ fn the_graphics_select_starts_native_and_keeps_the_chosen_backend() {
     );
     assert_eq!(
         fixture.selected_key("graphics-backend"),
-        Some(acacia_ui_mount::UiSelectionKey::Text("wgpu".into()))
+        Some(acacia_ui_mount::UISelectionKey::Text("wgpu".into()))
     );
     assert_eq!(shown(&fixture, "build-backend").1, "wgpu");
     let saved = LauncherStore::at(fixture.directory.path().join("user-data"))
@@ -147,7 +147,7 @@ fn the_graphics_select_starts_native_and_keeps_the_chosen_backend() {
     fixture.settle();
     assert_eq!(
         fixture.selected_key("graphics-backend"),
-        Some(acacia_ui_mount::UiSelectionKey::Text("native".into()))
+        Some(acacia_ui_mount::UISelectionKey::Text("native".into()))
     );
 }
 
@@ -354,7 +354,7 @@ fn settings_subpanel_details_collapse_and_expand_on_summary_click() {
     let version = fixture.element("about-version");
     assert!(fixture.shows(version));
     let summary = {
-        let store = fixture.app.world.resource::<UiDocumentStore>();
+        let store = fixture.app.world.resource::<UIDocumentStore>();
         let document = store.get(fixture.canvas).unwrap();
         let about = document.resolve(version).unwrap();
         let mut cursor = Some(about);

@@ -55,7 +55,7 @@ fn the_inspector_opens_on_the_document_its_package_embeds() {
     install_linked_editors(&services, &project, &[GRAPH_EDITOR]);
 
     // The editor app decodes the window from the bytes its package embeds.
-    acacia_ui_core::CompiledUiDocument::from_bytes(&services.package_asset(DOCUMENT).unwrap()).unwrap();
+    acacia_ui_core::CompiledUIDocument::from_bytes(&services.package_asset(DOCUMENT).unwrap()).unwrap();
 
     services.execute_extension_command(MENU).unwrap();
     services.sync_extension_windows();

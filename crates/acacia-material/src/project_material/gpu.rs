@@ -277,7 +277,7 @@ impl AuthoredMaterialGpuStore {
             match pass.phase {
                 MaterialPassPhase::Opaque => opaque.push(pipeline),
                 MaterialPassPhase::Transparent => transparent.push(pipeline),
-                MaterialPassPhase::Shadow | MaterialPassPhase::DepthOnly | MaterialPassPhase::Ui => unreachable!(),
+                MaterialPassPhase::Shadow | MaterialPassPhase::DepthOnly | MaterialPassPhase::UI => unreachable!(),
             }
         }
         if opaque.is_empty() && transparent.is_empty() {

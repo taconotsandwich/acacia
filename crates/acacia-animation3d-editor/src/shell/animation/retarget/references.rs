@@ -15,8 +15,8 @@ use acacia_editor::{
     state::{EditorPanelSnapshot, SkeletonPoseView},
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UiElementId, UiEventId, UiEventPhase};
-use acacia_ui_script::UiActionEvent;
+use acacia_ui_api::{UIElementId, UIEventId, UIEventPhase};
+use acacia_ui_script::UIActionEvent;
 
 use acacia_editor_ui::reference_field::{ReferenceField, ReferenceTarget};
 
@@ -212,10 +212,10 @@ fn bone_rows(pose: &SkeletonPoseView) -> Vec<ReferenceOptionRow> {
 
 /// The reference field a press in the retarget panel asks to open.
 pub(in crate::shell::animation) fn reference_field(
-    event: &UiActionEvent,
+    event: &UIActionEvent,
     session: &SessionHandle,
-) -> Option<(ReferenceField, UiElementId)> {
-    if event.what() != (UiEventId::Command, UiEventPhase::End) {
+) -> Option<(ReferenceField, UIElementId)> {
+    if event.what() != (UIEventId::Command, UIEventPhase::End) {
         return None;
     }
     let row = event.item_text_key().and_then(|key| key.parse().ok());

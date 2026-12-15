@@ -1,13 +1,13 @@
 use super::*;
 use acacia_core::Asset;
 
-use acacia_ui_core::{UiVectorImage, UiVectorImageLoader, UiVectorShape};
+use acacia_ui_core::{UIVectorImage, UIVectorImageLoader, UIVectorShape};
 
 pub fn an_img_naming_a_vector_image_fills_its_drawing_over_its_box() {
     let world = painted("fill", "assets/icon.svg", &square(RED));
     assert_eq!(solid_bounds(&world, RED), [0.0, 0.0, 40.0, 20.0]);
     assert!(
-        world.resource::<UiDrawList>().image_instances.is_empty(),
+        world.resource::<UIDrawList>().image_instances.is_empty(),
         "a vector image is filled, never sampled"
     );
 }
@@ -15,7 +15,7 @@ pub fn an_img_naming_a_vector_image_fills_its_drawing_over_its_box() {
 pub fn cover_cuts_the_drawing_off_at_its_box() {
     // Covering 40 by 20 scales the drawing to 40 by 40 and centres it, so its
     // top quarter lands above the box and its middle half fills it.
-    let drawing = UiVectorImage {
+    let drawing = UIVectorImage {
         size: [10.0, 10.0],
         shapes: vec![
             shape("M 0 0 H 10 V 2.5 H 0 Z", BLUE),
@@ -26,7 +26,7 @@ pub fn cover_cuts_the_drawing_off_at_its_box() {
     assert_eq!(solid_bounds(&world, RED), [0.0, 0.0, 40.0, 20.0]);
     assert!(
         world
-            .resource::<UiDrawList>()
+            .resource::<UIDrawList>()
             .path_vertices
             .iter()
             .all(|vertex| vertex.color != BLUE),
@@ -38,15 +38,15 @@ pub(crate) const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
 
 pub(crate) const BLUE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
 
-pub(crate) fn shape(path: &str, color: [f32; 4]) -> UiVectorShape {
-    UiVectorShape {
+pub(crate) fn shape(path: &str, color: [f32; 4]) -> UIVectorShape {
+    UIVectorShape {
         path: path.into(),
         even_odd: false,
         color: acacia_core::Color::new(color[0], color[1], color[2], color[3]),
     }
 }
 
-pub(crate) fn painted(fit: &str, src: &str, drawing: &UiVectorImage) -> World {
+pub(crate) fn painted(fit: &str, src: &str, drawing: &UIVectorImage) -> World {
     let (mut world, _) = input_canvas(&document(fit, src), 100, 100);
     let (server, _held) = served(drawing);
     world.insert_resource(server);
@@ -57,7 +57,7 @@ pub(crate) fn painted(fit: &str, src: &str, drawing: &UiVectorImage) -> World {
 /// The box `[left, top, right, bottom]` the solid inside of the fills in
 /// `color` spans.
 pub(crate) fn solid_bounds(world: &World, color: [f32; 4]) -> [f32; 4] {
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     let mut bounds = [f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY];
     for vertex in list.path_vertices.iter() {
         if vertex.radius > 0.0 && vertex.color == color {
@@ -68,8 +68,8 @@ pub(crate) fn solid_bounds(world: &World, color: [f32; 4]) -> [f32; 4] {
     bounds
 }
 
-pub(crate) fn square(color: [f32; 4]) -> UiVectorImage {
-    UiVectorImage {
+pub(crate) fn square(color: [f32; 4]) -> UIVectorImage {
+    UIVectorImage {
         size: [10.0, 10.0],
         shapes: vec![shape("M 0 0 L 10 0 L 10 10 L 0 10 Z", color)],
     }
@@ -87,14 +87,14 @@ img {{ display: block; width: 40px; height: 20px; object-fit: {fit}; }}
 
 /// A server holding `drawing` as the import of `assets/icon.svg`, and an
 /// unrelated asset at `assets/photo.png`.
-pub(crate) fn served(drawing: &UiVectorImage) -> (AssetServer, acacia_loader::Handle<UiVectorImage>) {
+pub(crate) fn served(drawing: &UIVectorImage) -> (AssetServer, acacia_loader::Handle<UIVectorImage>) {
     let id = acacia_core::AssetId::new();
     let mut server = AssetServer::new();
-    server.register_loader(UiVectorImageLoader);
+    server.register_loader(UIVectorImageLoader);
     let mut catalog = acacia_loader::DevelopmentCatalog::new();
     catalog.register(
         id,
-        UiVectorImage::TYPE_NAME,
+        UIVectorImage::TYPE_NAME,
         "caches/builds/icon.bin",
         Some("assets/icon.svg"),
     );
@@ -105,7 +105,7 @@ pub(crate) fn served(drawing: &UiVectorImage) -> (AssetServer, acacia_loader::Ha
         Some("assets/photo.png"),
     );
     server.add_catalog(catalog);
-    let handle = server.load_from_bytes::<UiVectorImage>(id, &drawing.to_bytes().unwrap());
+    let handle = server.load_from_bytes::<UIVectorImage>(id, &drawing.to_bytes().unwrap());
     assert!(handle.get().is_some());
     (server, handle)
 }

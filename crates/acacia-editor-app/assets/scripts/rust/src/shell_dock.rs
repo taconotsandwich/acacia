@@ -2,7 +2,7 @@ use super::*;
 
 impl EditorShell {
     pub(super) fn current_dock_bounds(&self, cx: &ScriptCtx) -> Option<(u64, [f32; 4])> {
-        let snapshot = cx.resource::<UiPresentationSnapshot>()?;
+        let snapshot = cx.resource::<UIPresentationSnapshot>()?;
         let rect = snapshot.element(self.elements.get("dock-area")?)?.rect.get()?;
         let root = snapshot.element(self.elements.get("editor")?)?.rect.get()?;
         let windows = cx.resource::<Windows>()?;

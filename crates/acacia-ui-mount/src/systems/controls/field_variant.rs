@@ -1,4 +1,4 @@
-use crate::mounted::{MountedDom, MountedUiInstance};
+use crate::mounted::{MountedDom, MountedUIInstance};
 pub fn is_numeric(view: MountedDom<'_>, control: u32) -> bool {
     view.node(control).tag == "input" && view.value(control, "type") == Some("number")
 }
@@ -16,7 +16,7 @@ pub fn is_search(view: MountedDom<'_>, control: u32) -> bool {
 }
 
 /// Source text the field displays before the password policy conceals it.
-pub(crate) fn display_source(state: &MountedUiInstance, control: u32) -> String {
+pub(crate) fn display_source(state: &MountedUIInstance, control: u32) -> String {
     let value = state.direct_text_content(control).unwrap_or_default();
     let Some(field) = state.text_field(control) else {
         return value;
@@ -29,7 +29,7 @@ pub(crate) fn display_source(state: &MountedUiInstance, control: u32) -> String 
 
 /// Keep numeric value reads in step with a valid editor draft. An unfinished
 /// sign or exponent remains an edit, and does not replace the last number.
-pub(crate) fn accept_number(state: &mut MountedUiInstance, control: u32, text: &str) {
+pub(crate) fn accept_number(state: &mut MountedUIInstance, control: u32, text: &str) {
     if is_numeric(state.view(), control)
         && let Some(value) = acacia_ui_controls::parse_value(text)
     {
@@ -42,7 +42,7 @@ pub(crate) fn accept_number(state: &mut MountedUiInstance, control: u32, text: &
 }
 
 /// Commit a numeric draft by parsing and clamping through the numeric writer.
-pub fn finish_number(state: &mut MountedUiInstance, control: u32) -> Option<f32> {
+pub fn finish_number(state: &mut MountedUIInstance, control: u32) -> Option<f32> {
     if !is_numeric(state.view(), control) || super::text_field_policy(state, control).read_only {
         return None;
     }
@@ -54,7 +54,7 @@ pub fn finish_number(state: &mut MountedUiInstance, control: u32) -> Option<f32>
     super::set_control_value(state, control, value)
 }
 
-pub fn step_number(state: &mut MountedUiInstance, control: u32, up: bool) -> Option<f32> {
+pub fn step_number(state: &mut MountedUIInstance, control: u32, up: bool) -> Option<f32> {
     if !is_numeric(state.view(), control) || super::text_field_policy(state, control).read_only {
         return None;
     }

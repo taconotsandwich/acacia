@@ -2,8 +2,8 @@
 //! built from the launcher state one region at a time.
 
 use acacia_editor_protocol::startup::unix_now_ms;
-use acacia_ui_api::{UiBindingId, UiDocumentInstanceId, UiValue, UiValueData};
-use acacia_ui_script::{UiCollectionRow, UiCollectionRows, UiPresentationCommands};
+use acacia_ui_api::{UIBindingId, UIDocumentInstanceId, UIValue, UIValueData};
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UIPresentationCommands};
 
 use crate::state::LauncherState;
 
@@ -21,7 +21,7 @@ pub struct View {
     flags: Vec<(&'static str, bool)>,
     numbers: Vec<(&'static str, f64)>,
     keys: Vec<(&'static str, &'static str)>,
-    collections: Vec<(&'static str, Vec<UiCollectionRow>)>,
+    collections: Vec<(&'static str, Vec<UICollectionRow>)>,
 }
 
 impl View {
@@ -55,29 +55,29 @@ impl View {
         self.keys.push((name, key));
     }
 
-    fn rows(&mut self, name: &'static str, rows: Vec<UiCollectionRow>) {
+    fn rows(&mut self, name: &'static str, rows: Vec<UICollectionRow>) {
         self.collections.push((name, rows));
     }
 
     pub fn publish(
         self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
-        collections: &mut UiCollectionRows,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
+        collections: &mut UICollectionRows,
     ) {
         for (name, text) in self.text {
             let value = commands.text_value(&text);
-            commands.set_binding(document, UiBindingId::from_name(name), value);
+            commands.set_binding(document, UIBindingId::from_name(name), value);
         }
         for (name, flag) in self.flags {
-            commands.set_binding(document, UiBindingId::from_name(name), UiValue::boolean(flag));
+            commands.set_binding(document, UIBindingId::from_name(name), UIValue::boolean(flag));
         }
         for (name, number) in self.numbers {
-            commands.set_binding(document, UiBindingId::from_name(name), UiValue::number(number));
+            commands.set_binding(document, UIBindingId::from_name(name), UIValue::number(number));
         }
         for (name, key) in self.keys {
-            let value = UiValue::new(UiValueData::CollectionKey(commands.text_key(key)));
-            commands.set_binding(document, UiBindingId::from_name(name), value);
+            let value = UIValue::new(UIValueData::CollectionKey(commands.text_key(key)));
+            commands.set_binding(document, UIBindingId::from_name(name), value);
         }
         for (name, rows) in self.collections {
             collections.publish(commands, document, name, rows);

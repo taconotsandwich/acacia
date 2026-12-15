@@ -13,8 +13,8 @@
 
 use std::sync::Arc;
 
-use crate::mounted::compiled::{UiItemBinding, UiItemTemplate, UiTextSlot};
-use acacia_ui_api::{UiCollectionId, UiPropertyId};
+use crate::mounted::compiled::{UIItemBinding, UIItemTemplate, UITextSlot};
+use acacia_ui_api::{UICollectionId, UIPropertyId};
 use acacia_ui_core::compiled::collection::CompiledListLayout;
 use acacia_ui_core::dom::DomNode;
 use acacia_ui_core::{CompiledBindingTarget, CompiledItemSource};
@@ -24,9 +24,9 @@ use acacia_ui_style::{
     MediaEnvironment, PseudoState, QueryContainers, StyleContext, StyleResolver,
 };
 
-use super::collection::{ProjectedItem, UiCollectionRecord, UiProjection};
-use super::{MountedDom, MountedNode, MountedUiInstance, UiSelectionKey};
-use crate::presentation::UiBindingValue;
+use super::collection::{ProjectedItem, UICollectionRecord, UIProjection};
+use super::{MountedDom, MountedNode, MountedUIInstance, UISelectionKey};
+use crate::presentation::UIBindingValue;
 use crate::presentation::binding::drive;
 
 /// Geometry already measured by the source world of a presentation snapshot.
@@ -37,14 +37,14 @@ pub struct ProjectionGeometry {
 }
 use crate::systems::inline_layout::build_inline_layout_state;
 
-impl MountedUiInstance {
+impl MountedUIInstance {
     /// The writable text slot of `element`, whether it is a node the document
     /// holds or one a projection made.
     ///
     /// A projected element's slot is its template's, moved onto the copy: the
     /// copy is the template's tree with every index shifted by where the copy
     /// starts, so the slot moves the same way.
-    pub(crate) fn text_slot_of(&self, element: u32) -> Option<UiTextSlot> {
+    pub(crate) fn text_slot_of(&self, element: u32) -> Option<UITextSlot> {
         if let Some(slot) = self.text_slot(element) {
             return Some(slot);
         }
@@ -52,7 +52,7 @@ impl MountedUiInstance {
         let template = self.item_template(self.collection_views[view].template)?;
         let root = self.collections.projection(view)?.mounted[item].1.root;
         let slot = template.text_slot(element - root)?;
-        Some(UiTextSlot {
+        Some(UITextSlot {
             element,
             text: slot.text.map(|text| text + root),
         })
@@ -77,7 +77,7 @@ impl MountedUiInstance {
 
     /// Project what the collection `collection` now holds into every view of
     /// it, reporting whether anything the canvas shows changed.
-    pub(crate) fn project_collection(&mut self, collection: UiCollectionId) -> bool {
+    pub(crate) fn project_collection(&mut self, collection: UICollectionId) -> bool {
         let views = Arc::clone(&self.collection_views);
         let templates = Arc::clone(&self.item_templates);
         let records = views.iter().any(|view| view.collection == collection).then(|| {
@@ -127,12 +127,12 @@ impl MountedUiInstance {
         &mut self,
         index: usize,
         element: u32,
-        template: &UiItemTemplate,
-        records: &[UiCollectionRecord],
+        template: &UIItemTemplate,
+        records: &[UICollectionRecord],
         geometry: Option<ProjectionGeometry>,
     ) -> (bool, bool) {
         self.remember_collection_focus();
-        let previous_focus = self.focused_node.map(|node| crate::UiActionSource::new(self, node));
+        let previous_focus = self.focused_node.map(|node| crate::UIActionSource::new(self, node));
         let layout = self.virtual_list_layout(index, element);
         let Some(slot) = self.collections.projection_mut(index) else {
             return (false, false);
@@ -271,9 +271,9 @@ impl MountedUiInstance {
         view: usize,
         element: u32,
         template_id: u32,
-        projection: &mut UiProjection,
-        template: &UiItemTemplate,
-        records: &[UiCollectionRecord],
+        projection: &mut UIProjection,
+        template: &UIItemTemplate,
+        records: &[UICollectionRecord],
     ) {
         let previous = std::mem::take(&mut projection.mounted);
         let mut survivors: Vec<Option<ProjectedItem>> = (0..records.len()).map(|_| None).collect();
@@ -325,7 +325,7 @@ impl MountedUiInstance {
     /// The copy is the template's own tree with every index shifted to where
     /// it landed. Its root has no parent until the view takes it, which is
     /// also what a parked copy goes back to.
-    fn materialize(&mut self, template: &UiItemTemplate) -> ProjectedItem {
+    fn materialize(&mut self, template: &UIItemTemplate) -> ProjectedItem {
         let base = self.dom.nodes.len() as u32;
         for (offset, node) in template.dom.nodes.iter().enumerate() {
             let mut copy = node.clone();
@@ -354,7 +354,7 @@ impl MountedUiInstance {
 
     /// Make the view's children be what it was authored with followed by the
     /// projected copies in record order, reporting whether that changed.
-    fn attach(&mut self, element: u32, projection: &UiProjection) -> bool {
+    fn attach(&mut self, element: u32, projection: &UIProjection) -> bool {
         let mut children = self.authored_children[element as usize].clone();
         for (_, item) in &projection.mounted {
             children.push(item.root);
@@ -396,8 +396,8 @@ impl MountedUiInstance {
     fn write_items(
         &mut self,
         view: usize,
-        template: &UiItemTemplate,
-        records: &[UiCollectionRecord],
+        template: &UIItemTemplate,
+        records: &[UICollectionRecord],
         indices: &[usize],
     ) -> bool {
         let mut wrote = false;
@@ -564,7 +564,7 @@ impl MountedUiInstance {
 
     fn row_root_size_reads_bound_property(
         &self,
-        template: &UiItemTemplate,
+        template: &UIItemTemplate,
         root_node: &DomNode,
         parent_style: &ComputedStyle,
         element: u32,
@@ -873,26 +873,26 @@ impl QueryContainers for TemplateRootContainers<'_> {
 /// facts of the projection rather than of the record, and each is spelled the
 /// way the target it drives reads it -- the compiler already refused every
 /// other pairing.
-fn item_value(binding: &UiItemBinding, record: &UiCollectionRecord, position: usize) -> Option<UiBindingValue> {
+fn item_value(binding: &UIItemBinding, record: &UICollectionRecord, position: usize) -> Option<UIBindingValue> {
     match binding.source {
         CompiledItemSource::Field(field) => record.field(field).cloned(),
         CompiledItemSource::Key => Some(match binding.target {
-            CompiledBindingTarget::Property(UiPropertyId::SELECTED_KEY) => {
-                UiBindingValue::CollectionKey(record.key.clone())
+            CompiledBindingTarget::Property(UIPropertyId::SELECTED_KEY) => {
+                UIBindingValue::CollectionKey(record.key.clone())
             }
-            _ => UiBindingValue::text(key_text(&record.key)),
+            _ => UIBindingValue::text(key_text(&record.key)),
         }),
         CompiledItemSource::Index => Some(match binding.target {
-            CompiledBindingTarget::Property(UiPropertyId::SELECTED_INDEX) => UiBindingValue::integer(position as i64),
-            _ => UiBindingValue::text(position.to_string()),
+            CompiledBindingTarget::Property(UIPropertyId::SELECTED_INDEX) => UIBindingValue::integer(position as i64),
+            _ => UIBindingValue::text(position.to_string()),
         }),
     }
 }
 
 /// How a key reads as text.
-fn key_text(key: &UiSelectionKey) -> String {
+fn key_text(key: &UISelectionKey) -> String {
     match key {
-        UiSelectionKey::Integer(number) => number.to_string(),
-        UiSelectionKey::Text(text) => text.clone(),
+        UISelectionKey::Integer(number) => number.to_string(),
+        UISelectionKey::Text(text) => text.clone(),
     }
 }

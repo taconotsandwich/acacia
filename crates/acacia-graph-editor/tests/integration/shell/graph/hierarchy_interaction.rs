@@ -52,7 +52,7 @@ fn a_drag_reorders_ordered_children_in_one_undo_step() {
             &format!("node:{node}"),
             "graph-node-title",
         );
-        let store = fixture.app.world.resource::<UiDocumentStore>();
+        let store = fixture.app.world.resource::<UIDocumentStore>();
         acacia_ui_mount::presentation_text(store.get(fixture.entity).unwrap(), row)
             .unwrap()
             .to_string()

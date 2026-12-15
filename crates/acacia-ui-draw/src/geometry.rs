@@ -35,7 +35,7 @@ pub(super) struct SelectedRun {
 #[derive(Clone, Copy, Default)]
 pub(super) enum ReplacedImage<'a> {
     /// The surface a package attached to this element.
-    Package(&'a UiImageSource, Option<UiImagePlacement>),
+    Package(&'a UIImageSource, Option<UIImagePlacement>),
     /// The catalog image key an `<img>` element names.
     Asset(&'a str),
     /// The element presents no pixels of its own.
@@ -90,7 +90,7 @@ pub(super) fn emit_node_geometry_with_opacity(
         let sy = layout.y + shadow.offset_y - expand;
         let sw = layout.width + 2.0 * expand;
         let sh = layout.height + 2.0 * expand;
-        geo.shadows.push(UiShadowInstance {
+        geo.shadows.push(UIShadowInstance {
             position: [sx, sy],
             size: [sw, sh],
             color: srgb_rgba(sc, opacity),
@@ -110,7 +110,7 @@ pub(super) fn emit_node_geometry_with_opacity(
     let background_paints = background_clip.rect.width > 0.0 && background_clip.rect.height > 0.0;
     let bg = style.background_color;
     if bg.a > 0.0 && background_paints {
-        geo.rects.push(UiRectInstance::fill(
+        geo.rects.push(UIRectInstance::fill(
             [background_clip.rect.x, background_clip.rect.y],
             [background_clip.rect.width, background_clip.rect.height],
             srgb_rgba(bg, opacity),
@@ -125,19 +125,19 @@ pub(super) fn emit_node_geometry_with_opacity(
     let content_box = content_paint_box(style, layout, cb_width);
     let replaced_source = match replaced {
         ReplacedImage::Package(source, _) => Some(source.clone()),
-        ReplacedImage::Asset(key) if !key.is_empty() => Some(UiImageSource::Asset(key.to_owned())),
+        ReplacedImage::Asset(key) if !key.is_empty() => Some(UIImageSource::Asset(key.to_owned())),
         ReplacedImage::Asset(_) | ReplacedImage::None => None,
     };
     if let (true, Some(source)) = (
         content_box.rect.width > 0.0 && content_box.rect.height > 0.0,
         replaced_source,
     ) {
-        geo.images.push(UiImageInstance {
+        geo.images.push(UIImageInstance {
             source,
             instance: image_quad(&content_box.rect, opacity),
             placement: match replaced {
                 ReplacedImage::Package(_, Some(placement)) => placement,
-                _ => UiImagePlacement::Object(ui_object_image_layout(style)),
+                _ => UIImagePlacement::Object(ui_object_image_layout(style)),
             },
             sampler,
         });
@@ -181,7 +181,7 @@ pub(super) fn emit_node_geometry_with_opacity(
             if !shadow.inset {
                 continue;
             }
-            geo.shadows.push(UiShadowInstance {
+            geo.shadows.push(UIShadowInstance {
                 position: [pad_box.rect.x, pad_box.rect.y],
                 size: [pad_box.rect.width, pad_box.rect.height],
                 color: srgb_rgba(shadow.color.resolve(style.color), opacity),
@@ -214,7 +214,7 @@ fn shadow_extra_for_box(
     border_box: [f32; 4],
     cb_width: f32,
     shadow: &acacia_ui_style::BoxShadow,
-) -> acacia_ui_paint::UiShadowExtra {
+) -> acacia_ui_paint::UIShadowExtra {
     let border_rect = acacia_core::Rect {
         x: border_box[0],
         y: border_box[1],
@@ -230,7 +230,7 @@ fn shadow_extra_for_box(
                 .min(0.5 * shape_w)
                 .min(0.5 * shape_h)
         });
-        acacia_ui_paint::UiShadowExtra {
+        acacia_ui_paint::UIShadowExtra {
             shape_rect: [
                 border_box[0] + shadow.offset_x - shadow.spread_radius,
                 border_box[1] + shadow.offset_y - shadow.spread_radius,
@@ -252,7 +252,7 @@ fn shadow_extra_for_inset_pad(
     pad_rect: [f32; 4],
     pad_radii: [f32; 4],
     shadow: &acacia_ui_style::BoxShadow,
-) -> acacia_ui_paint::UiShadowExtra {
+) -> acacia_ui_paint::UIShadowExtra {
     let open_w = (pad_rect[2] - 2.0 * shadow.spread_radius).max(0.0);
     let open_h = (pad_rect[3] - 2.0 * shadow.spread_radius).max(0.0);
     let shadow_radii = pad_radii.map(|r| {
@@ -260,7 +260,7 @@ fn shadow_extra_for_inset_pad(
             .min(0.5 * open_w)
             .min(0.5 * open_h)
     });
-    acacia_ui_paint::UiShadowExtra {
+    acacia_ui_paint::UIShadowExtra {
         shape_rect: [
             pad_rect[0] + shadow.offset_x + shadow.spread_radius,
             pad_rect[1] + shadow.offset_y + shadow.spread_radius,
@@ -277,8 +277,8 @@ fn shadow_extras_for_replay(
     style: &ComputedStyle,
     layout: &acacia_core::Rect,
     cb_width: f32,
-    shadows: &[UiShadowInstance],
-) -> Vec<Option<acacia_ui_paint::UiShadowExtra>> {
+    shadows: &[UIShadowInstance],
+) -> Vec<Option<acacia_ui_paint::UIShadowExtra>> {
     if shadows.is_empty() || style.box_shadow.is_empty() {
         return vec![None; shadows.len()];
     }
@@ -408,9 +408,9 @@ pub(super) fn append_shaped_text(
             }
             if shadow_first < geo.text.len() {
                 let deviation = shadow.deviation();
-                let mut effects = vec![UiEffect::Blur(deviation)];
+                let mut effects = vec![UIEffect::Blur(deviation)];
                 if shadow_rgba[3] < 1.0 - f32::EPSILON {
-                    effects.push(UiEffect::ColorMatrix(UiColorMatrix::opacity(shadow_rgba[3])));
+                    effects.push(UIEffect::ColorMatrix(UIColorMatrix::opacity(shadow_rgba[3])));
                 }
                 geo.text_effects.push(TextEffect {
                     glyphs: shadow_first..geo.text.len(),
@@ -604,7 +604,7 @@ fn approx_box(pos: [f32; 2], size: [f32; 2], rect: &acacia_core::Rect) -> bool {
 }
 
 fn replay_background_gradient(
-    g: &acacia_ui_paint::UiGradientQuad,
+    g: &acacia_ui_paint::UIGradientQuad,
     clip_box: Option<(&PaintedBox, acacia_ui_style::Transform)>,
     opacity: f32,
     apply: bool,
@@ -622,7 +622,7 @@ fn replay_background_gradient(
 }
 
 fn replay_background_image(
-    i: &UiImageInstance,
+    i: &UIImageInstance,
     clip_box: Option<(&PaintedBox, acacia_ui_style::Transform)>,
     opacity: f32,
     apply: bool,
@@ -736,7 +736,7 @@ pub(super) fn replay_box_surfaces_with_style(
         replay_background_gradient(g, clip_box, opacity, apply, builder);
     }
     for i in &geo.images {
-        if !matches!(i.placement, UiImagePlacement::Background(_)) {
+        if !matches!(i.placement, UIImagePlacement::Background(_)) {
             continue;
         }
         let clip_box = style_boxes
@@ -832,7 +832,7 @@ pub(super) fn replay_box_surfaces_with_style(
 
     // 8. Replaced `<img>` / `<video>` images (framed inside content-box).
     for i in &geo.images {
-        if matches!(i.placement, UiImagePlacement::Background(_)) {
+        if matches!(i.placement, UIImagePlacement::Background(_)) {
             continue;
         }
         let mut i = i.clone();
@@ -925,7 +925,7 @@ pub(super) fn replay_box_text_with_opacity(geo: &NodeGeometry, builder: &mut Dra
 }
 
 /// The rectangle `text` covers, in the space it was tessellated in.
-fn text_bounds(text: &[UiTextInstance]) -> [f32; 4] {
+fn text_bounds(text: &[UITextInstance]) -> [f32; 4] {
     let [x0, y0, x1, y1] = text.iter().fold(
         [f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY],
         |[x0, y0, x1, y1], quad| {

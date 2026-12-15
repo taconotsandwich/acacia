@@ -18,7 +18,7 @@ pub fn bar_canvas(viewport_css: &str, content: &str) -> (World, acacia_core::Ent
 /// The rectangles the scrollbars painted, track and thumb apart, as
 /// `[x, y, width, height]`.
 pub fn painted_bars(world: &World) -> (Vec<[f32; 4]>, Vec<[f32; 4]>) {
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
     let of = |fill: [f32; 4]| {
         draw_list
             .rect_instances

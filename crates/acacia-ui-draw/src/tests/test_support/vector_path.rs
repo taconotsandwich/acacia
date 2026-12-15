@@ -12,7 +12,7 @@ acacia-bind-d="wire-data" acacia-bind-stroke-width="wire-width"></path></svg></d
     let (mut world, entity) = input_canvas(doc, 200, 200);
     ui_paint_system(&mut world);
     {
-        let list = world.resource::<UiDrawList>();
+        let list = world.resource::<UIDrawList>();
         let batch = list.batches.iter().find(|b| b.kind == BatchKind::Path).unwrap();
         assert_ne!(batch.clip, acacia_ui_paint::ClipId::ROOT);
         assert!(batch.transform.is_some());
@@ -20,27 +20,27 @@ acacia-bind-d="wire-data" acacia-bind-stroke-width="wire-width"></path></svg></d
         assert!(list.path_vertices.iter().any(|v| v.center == [90.0, 60.0]));
     }
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         assert!(
             acacia_ui_mount::set_presentation_binding(
                 state,
-                acacia_ui_api::UiBindingId::from_name("wire-data"),
-                acacia_ui_mount::UiBindingValue::text("M 10 20 L 70 20".into())
+                acacia_ui_api::UIBindingId::from_name("wire-data"),
+                acacia_ui_mount::UIBindingValue::text("M 10 20 L 70 20".into())
             )
             .is_ok()
         );
         assert!(
             acacia_ui_mount::set_presentation_binding(
                 state,
-                acacia_ui_api::UiBindingId::from_name("wire-width"),
-                acacia_ui_mount::UiBindingValue::number(4.0)
+                acacia_ui_api::UIBindingId::from_name("wire-width"),
+                acacia_ui_mount::UIBindingValue::number(4.0)
             )
             .is_ok()
         );
     }
     ui_paint_system(&mut world);
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     assert!(list.path_vertices.iter().all(|v| v.radius == 2.0));
     assert!(list.path_vertices.iter().any(|v| v.center == [70.0, 20.0]));
     assert!(list.path_vertices.iter().all(|v| v.center != [90.0, 60.0]));
@@ -60,11 +60,11 @@ d="M 0 0 H 60 V 60 H 0 Z M 20 20 H 40 V 40 H 20 Z" stroke-width="2"></path></svg
 d="M 0 0 H 60 V 60 H 0 Z" stroke-width="2"></path></svg></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 300);
     ui_paint_system(&mut world);
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
     let ring = state.dom().query_selector("#ring").unwrap();
-    assert_eq!(state.style(ring).fill_rule, acacia_ui_api::UiFillRule::EvenOdd);
-    let list = world.resource::<UiDrawList>();
+    assert_eq!(state.style(ring).fill_rule, acacia_ui_api::UIFillRule::EvenOdd);
+    let list = world.resource::<UIDrawList>();
     let lime = [0.0, 1.0, 0.0, 1.0];
     let red = [1.0, 0.0, 0.0, 1.0];
     let colors: Vec<[f32; 4]> = list.path_vertices.iter().map(|v| v.color).collect();
@@ -87,7 +87,7 @@ svg { display: block; width: 80px; height: 80px; }
 d="M 0 0 H 40 V 40 H 0 Z" stroke-width="4"></path></svg></body></html>"#;
     let (mut world, _entity) = input_canvas(doc, 100, 100);
     ui_paint_system(&mut world);
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     assert!(!list.path_vertices.is_empty());
     assert!(list.path_vertices.iter().all(|v| v.color == [0.0, 0.0, 0.0, 1.0]));
 }

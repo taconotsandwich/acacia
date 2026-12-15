@@ -34,7 +34,7 @@ pub fn handle(
         Request::Step { frames } => Response::Step(backend.step(frames)),
         Request::Exit => Response::Ack(backend.exit()),
         Request::Snapshot => Response::Snapshot(backend.snapshot()),
-        Request::UiCanvasSnapshots => Response::UiCanvasSnapshots(backend.ui_canvas_snapshots()),
+        Request::UICanvasSnapshots => Response::UICanvasSnapshots(backend.ui_canvas_snapshots()),
         Request::SnapshotSince { query } => Response::WorldDiff(backend.snapshot_since(query)),
         Request::CameraStatus => Response::CameraStatus(backend.camera_status()),
         Request::InputState => Response::InputState(backend.input_state()),

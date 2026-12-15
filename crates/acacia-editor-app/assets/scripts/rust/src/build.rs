@@ -4,9 +4,9 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UiActionId, UiDocumentInstanceId, UiEventId, UiEventPhase, UiPropertyId};
+use acacia_ui_api::{UIActionId, UIDocumentInstanceId, UIEventId, UIEventPhase, UIPropertyId};
 use acacia_ui_script::{
-    UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot,
+    UIActionEvent, UICollectionRow, UICollectionRows, UIPresentationCommands, UIPresentationSnapshot,
 };
 
 use crate::{
@@ -26,29 +26,29 @@ pub struct Build {
 impl Build {
     pub fn handle(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         session: &SessionHandle,
         workflow: &EditorWorkflow,
-        snapshot: Option<&UiPresentationSnapshot>,
+        snapshot: Option<&UIPresentationSnapshot>,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
         let release = match (event.authored_id(), event.what()) {
-            ("build-dev", (UiEventId::Change, UiEventPhase::End)) if event.changed() == Some(UiPropertyId::VALUE) => {
+            ("build-dev", (UIEventId::Change, UIEventPhase::End)) if event.changed() == Some(UIPropertyId::VALUE) => {
                 Some(false)
             }
-            ("build-release", (UiEventId::Change, UiEventPhase::End))
-                if event.changed() == Some(UiPropertyId::VALUE) =>
+            ("build-release", (UIEventId::Change, UIEventPhase::End))
+                if event.changed() == Some(UIPropertyId::VALUE) =>
             {
                 Some(true)
             }
-            ("build-target", (UiEventId::Command, UiEventPhase::End)) => {
+            ("build-target", (UIEventId::Command, UIEventPhase::End)) => {
                 self.list.ask(event, snapshot);
                 return Some(Ok(()));
             }
-            ("build-target-popup", (UiEventId::Popup, UiEventPhase::End)) => {
+            ("build-target-popup", (UIEventId::Popup, UIEventPhase::End)) => {
                 self.list.close();
                 return Some(Ok(()));
             }
-            ("build-target-option", (UiEventId::Command, UiEventPhase::End)) => {
+            ("build-target-option", (UIEventId::Command, UIEventPhase::End)) => {
                 self.list.close();
                 None
             }
@@ -71,11 +71,11 @@ impl Build {
     #[allow(clippy::too_many_arguments)]
     pub fn publish(
         &mut self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
         workflow: &EditorWorkflow,
-        rows: &mut UiCollectionRows,
+        rows: &mut UICollectionRows,
         elements: &Elements,
     ) {
         let panel = BuildPanel::from_snapshot(snapshot);
@@ -95,7 +95,7 @@ impl Build {
                 .enumerate()
                 .map(|(index, target)| {
                     let current = i32::try_from(index).is_ok_and(|index| index == panel.selected_index);
-                    UiCollectionRow::new(target.token)
+                    UICollectionRow::new(target.token)
                         .text("label", target.label)
                         .text("state", if current { "current" } else { "" })
                 })
@@ -176,14 +176,14 @@ impl Build {
 }
 
 pub fn command(
-    action: UiActionId,
+    action: UIActionId,
     session: &SessionHandle,
     workflow: &mut EditorWorkflow,
 ) -> Option<Result<(), crate::actions::ShellActionError>> {
     use crate::actions::ShellActionError;
-    let run = if action == UiActionId::from_name("--build-player") {
+    let run = if action == UIActionId::from_name("--build-player") {
         false
-    } else if action == UiActionId::from_name("--build-player-run") {
+    } else if action == UIActionId::from_name("--build-player-run") {
         true
     } else {
         return None;

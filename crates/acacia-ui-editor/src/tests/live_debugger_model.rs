@@ -13,8 +13,8 @@ use acacia_inspection::{
 };
 use acacia_node::{NodeComponentRegistry, NodeFile};
 use acacia_ui_mount::inspection::{
-    UI_INSPECTION_DOMAIN, UiCanvasInspection, UiCanvasRenderMode, UiCanvasScaleMode, UiComputedStyleEntry,
-    UiElementIdSnapshot, UiElementInspection, UiElementStyleDetail, UiInspectionQuery, decode_ui_query,
+    UI_INSPECTION_DOMAIN, UICanvasInspection, UICanvasRenderMode, UICanvasScaleMode, UIComputedStyleEntry,
+    UIElementIdSnapshot, UIElementInspection, UIElementStyleDetail, UIInspectionQuery, decode_ui_query,
     encode_ui_canvas,
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -28,19 +28,19 @@ struct WorkerState {
     handle: Option<std::thread::JoinHandle<()>>,
 }
 
-struct HeadlessUiPlayBackend {
+struct HeadlessUIPlayBackend {
     // Keep RuntimePlayBackend on one dedicated worker thread so this test backend remains Send
     // even when workspace feature unification enables `acacia-editor-runtime/project-tests`.
     state: std::sync::Mutex<WorkerState>,
 }
 
-impl std::fmt::Debug for HeadlessUiPlayBackend {
+impl std::fmt::Debug for HeadlessUIPlayBackend {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("HeadlessUiPlayBackend").finish_non_exhaustive()
+        f.debug_struct("HeadlessUIPlayBackend").finish_non_exhaustive()
     }
 }
 
-impl Drop for HeadlessUiPlayBackend {
+impl Drop for HeadlessUIPlayBackend {
     fn drop(&mut self) {
         if let Ok(mut guard) = self.state.lock() {
             drop(guard.tx.take());
@@ -51,12 +51,12 @@ impl Drop for HeadlessUiPlayBackend {
     }
 }
 
-impl HeadlessUiPlayBackend {
+impl HeadlessUIPlayBackend {
     fn new(hud_asset_id: String) -> Self {
         let (tx, rx) = std::sync::mpsc::channel::<BackendJob>();
         let handle = std::thread::spawn(move || {
             let mut inner =
-                RuntimePlayBackend::new(&[]).with_inspection_provider(acacia_ui::inspection::UiInspectionProvider);
+                RuntimePlayBackend::new(&[]).with_inspection_provider(acacia_ui::inspection::UIInspectionProvider);
             while let Ok(job) = rx.recv() {
                 job(&mut inner, &hud_asset_id);
             }
@@ -105,12 +105,12 @@ fn enter_headless_ui(
     let step = step_res?;
     let play = inner.play_session_mut().ok_or(PlayError::NotActive)?;
     let app = play.app_mut();
-    app.add_plugin(acacia_ui::UiPlugin);
+    app.add_plugin(acacia_ui::UIPlugin);
     let deserialize = app
         .world
         .resource::<NodeComponentRegistry>()
-        .get_by_name("UiCanvas")
-        .ok_or_else(|| PlayError::backend("missing UiCanvas descriptor"))?
+        .get_by_name("UICanvas")
+        .ok_or_else(|| PlayError::backend("missing UICanvas descriptor"))?
         .deserialize_fn
         .clone();
     let mut table = acacia_binary::Table::new();
@@ -142,16 +142,16 @@ fn enter_headless_ui(
     let compiled = acacia_ui_compiler::compile_ui_document("assets/ui/hud.html", &markup, &authoring_manifest)
         .map_err(|err| PlayError::backend(format!("compile hud.html: {err}")))?;
     app.world
-        .resource_mut::<acacia_ui_mount::UiDocumentAssets>()
+        .resource_mut::<acacia_ui_mount::UIDocumentAssets>()
         .insert(asset_id, compiled);
     let entity = app.world.spawn();
     app.world.assign_id(entity);
     deserialize(&mut app.world, entity, &acacia_binary::Value::Table(table))
-        .map_err(|err| PlayError::backend(format!("headless UiCanvas deserialize failed: {err}")))?;
+        .map_err(|err| PlayError::backend(format!("headless UICanvas deserialize failed: {err}")))?;
     Ok(step)
 }
 
-impl PlayModeBackend for HeadlessUiPlayBackend {
+impl PlayModeBackend for HeadlessUIPlayBackend {
     fn set_viewport(&mut self, viewport: PlayViewport) -> Result<(), PlayError> {
         self.call(move |inner, _| inner.set_viewport(viewport))
     }
@@ -194,7 +194,7 @@ impl PlayModeBackend for HeadlessUiPlayBackend {
     }
 }
 
-impl InspectionTransport for HeadlessUiPlayBackend {
+impl InspectionTransport for HeadlessUIPlayBackend {
     fn session(&self) -> Option<PlaySessionId> {
         self.call(|inner, _| InspectionTransport::session(inner))
     }
@@ -210,23 +210,23 @@ impl InspectionTransport for HeadlessUiPlayBackend {
 
 use super::*;
 use crate::routes::api::UI_LIVE_DEBUGGER_INSPECT;
-use crate::session::{UiInspecting, UiInspectionSession};
+use crate::session::{UIInspecting, UIInspectionSession};
 
 #[derive(Default)]
 struct MockPlayRoutes {
     session: Option<String>,
     refusal: Option<(&'static str, &'static str)>,
-    canvases: Vec<UiCanvasInspection>,
-    last_query: Option<UiInspectionQuery>,
+    canvases: Vec<UICanvasInspection>,
+    last_query: Option<UIInspectionQuery>,
 }
 
-fn sample_canvas(id: Uuid, path: &str) -> UiCanvasInspection {
-    UiCanvasInspection {
+fn sample_canvas(id: Uuid, path: &str) -> UICanvasInspection {
+    UICanvasInspection {
         canvas_entity: id,
         document_instance: 7,
         generation: 1,
-        render_mode: UiCanvasRenderMode::ScreenSpaceOverlay,
-        scale_mode: UiCanvasScaleMode::ConstantPixelSize,
+        render_mode: UICanvasRenderMode::ScreenSpaceOverlay,
+        scale_mode: UICanvasScaleMode::ConstantPixelSize,
         sort_layer: 1,
         sort_order: 0,
         target_window: 1,
@@ -239,9 +239,9 @@ fn sample_canvas(id: Uuid, path: &str) -> UiCanvasInspection {
         hovered_node: Some(2),
         pressed_node: None,
         elements: vec![
-            UiElementInspection {
+            UIElementInspection {
                 node_index: 0,
-                element_id: UiElementIdSnapshot { slot: 1, generation: 1 },
+                element_id: UIElementIdSnapshot { slot: 1, generation: 1 },
                 authored_id: None,
                 id_attr: None,
                 tag: "html".to_string(),
@@ -262,9 +262,9 @@ fn sample_canvas(id: Uuid, path: &str) -> UiCanvasInspection {
                 text_preview: None,
                 computed_styles: vec![],
             },
-            UiElementInspection {
+            UIElementInspection {
                 node_index: 1,
-                element_id: UiElementIdSnapshot { slot: 2, generation: 1 },
+                element_id: UIElementIdSnapshot { slot: 2, generation: 1 },
                 authored_id: Some("hud-panel".to_string()),
                 id_attr: Some("hud".to_string()),
                 tag: "div".to_string(),
@@ -283,16 +283,16 @@ fn sample_canvas(id: Uuid, path: &str) -> UiCanvasInspection {
                 pressed: false,
                 disabled: false,
                 text_preview: None,
-                computed_styles: vec![UiComputedStyleEntry {
+                computed_styles: vec![UIComputedStyleEntry {
                     property: "background-color".to_string(),
                     value: "#102030".to_string(),
                     non_initial: true,
                     inherited: false,
                 }],
             },
-            UiElementInspection {
+            UIElementInspection {
                 node_index: 2,
-                element_id: UiElementIdSnapshot { slot: 3, generation: 1 },
+                element_id: UIElementIdSnapshot { slot: 3, generation: 1 },
                 authored_id: Some("cta-btn".to_string()),
                 id_attr: Some("start".to_string()),
                 tag: "button".to_string(),
@@ -312,13 +312,13 @@ fn sample_canvas(id: Uuid, path: &str) -> UiCanvasInspection {
                 disabled: false,
                 text_preview: Some("Start".to_string()),
                 computed_styles: vec![
-                    UiComputedStyleEntry {
+                    UIComputedStyleEntry {
                         property: "color".to_string(),
                         value: "#ff0000".to_string(),
                         non_initial: true,
                         inherited: true,
                     },
-                    UiComputedStyleEntry {
+                    UIComputedStyleEntry {
                         property: "display".to_string(),
                         value: "block".to_string(),
                         non_initial: false,
@@ -347,7 +347,7 @@ fn dispatch_mock(
                     STANDARD.decode(query_b64).unwrap()
                 };
                 let parsed = if query_bytes.is_empty() {
-                    UiInspectionQuery::default()
+                    UIInspectionQuery::default()
                 } else {
                     decode_ui_query(&query_bytes).unwrap()
                 };
@@ -363,7 +363,7 @@ fn dispatch_mock(
                         if let Some(node) = parsed.selected_node
                             && let Some(el) = c.elements.iter().find(|e| e.node_index == node)
                         {
-                            c.selected_computed_styles = Some(UiElementStyleDetail {
+                            c.selected_computed_styles = Some(UIElementStyleDetail {
                                 node_index: el.node_index,
                                 element_id: el.element_id,
                                 entries: el.computed_styles.clone(),
@@ -401,7 +401,7 @@ fn debugger_model_tracks_session_tree_selection_style_filters_and_clears_on_exit
         ],
         last_query: None,
     });
-    let mut model = UiLiveDebuggerModel::default();
+    let mut model = UILiveDebuggerModel::default();
     model.refresh(&dispatch_mock(&mock)).unwrap();
     assert!(model.session().is_none());
     assert!(model.tree_rows().is_empty());
@@ -450,10 +450,10 @@ fn debugger_model_prefers_selected_computed_styles_only_for_matching_node() {
     let canvas_id = Uuid::new_v4();
     let mut canvas = sample_canvas(canvas_id, "assets/ui/hud.html");
     canvas.elements[1].computed_styles.clear();
-    canvas.selected_computed_styles = Some(UiElementStyleDetail {
+    canvas.selected_computed_styles = Some(UIElementStyleDetail {
         node_index: 2,
         element_id: canvas.elements[1].element_id,
-        entries: vec![UiComputedStyleEntry {
+        entries: vec![UIComputedStyleEntry {
             property: "padding-left".into(),
             value: "10px".into(),
             non_initial: true,
@@ -462,7 +462,7 @@ fn debugger_model_prefers_selected_computed_styles_only_for_matching_node() {
     });
     let session_id = PlaySessionId::fresh().to_string();
     let encoded = STANDARD.encode(encode_ui_canvas(&canvas).unwrap());
-    let mut model = UiLiveDebuggerModel::default();
+    let mut model = UILiveDebuggerModel::default();
     let call = |route: &str, _args: Value| -> Result<Value, Box<dyn std::error::Error + Send + Sync>> {
         match route {
             "Acacia.Editor.Inspection.Play.Session" => Ok(json!({ "session": session_id })),
@@ -542,20 +542,20 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     let mut manifest = acacia_api_manifest::DescriptorManifest::new();
     manifest
         .components
-        .push(<acacia_ui_mount::UiCanvas as acacia_node::NodeComponent>::component_descriptor());
+        .push(<acacia_ui_mount::UICanvas as acacia_node::NodeComponent>::component_descriptor());
     session.set_component_manifest(manifest);
-    assert!(session.attach_component_to_node(&canvas_id, "UiCanvas").is_success());
+    assert!(session.attach_component_to_node(&canvas_id, "UICanvas").is_success());
     assert!(
         session
-            .set_node_component_field(&canvas_id, "UiCanvas", "Document", &hud_asset_id)
+            .set_node_component_field(&canvas_id, "UICanvas", "Document", &hud_asset_id)
             .is_success()
     );
 
     session
-        .install_play_backend(HeadlessUiPlayBackend::new(hud_asset_id))
+        .install_play_backend(HeadlessUIPlayBackend::new(hud_asset_id))
         .unwrap();
 
-    let mut ui_session = UiInspectionSession::new();
+    let mut ui_session = UIInspectionSession::new();
     assert!(matches!(
         ui_session.refresh(&mut session),
         Err(InspectionUnavailable::NoSession)
@@ -569,7 +569,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     ui_session.select_element(None, Some("cta-btn".into()));
     ui_session.refresh(&mut session).unwrap();
     let canvas = ui_session.active_canvas().expect("mounted Play UI canvas");
-    assert_eq!(canvas.render_mode, UiCanvasRenderMode::ScreenSpaceOverlay);
+    assert_eq!(canvas.render_mode, UICanvasRenderMode::ScreenSpaceOverlay);
     let cta = ui_session.selected_element().expect("selected button element");
     assert_eq!(cta.id_attr.as_deref(), Some("cta"));
     assert_eq!(cta.text_preview.as_deref(), Some("Go"));
@@ -610,8 +610,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
             .any(|e| e["property"] == "padding-left" && e["value"] == "10px")
     );
 
-    // Exercise `UiLiveDebuggerModel` driving the standard generic Play inspection routes.
-    let mut model = UiLiveDebuggerModel::default();
+    // Exercise `UILiveDebuggerModel` driving the standard generic Play inspection routes.
+    let mut model = UILiveDebuggerModel::default();
     {
         let session_cell = RefCell::new(&mut session);
         model
@@ -647,7 +647,7 @@ fn embedded_live_debugger_document_compiles_with_expected_controls() {
         .iter()
         .find(|asset| asset.package == "acacia-ui" && asset.path == "ui-live-debugger.html")
         .expect("ui-live-debugger.html embedded into package assets");
-    let document = acacia_ui_core::CompiledUiDocument::from_bytes(embedded.bytes).unwrap();
+    let document = acacia_ui_core::CompiledUIDocument::from_bytes(embedded.bytes).unwrap();
     let dom_ids: Vec<&str> = document
         .nodes()
         .iter()

@@ -1,13 +1,13 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use crate::ui_style_properties::{UiEditorControl, UiStyleAuthoringField, ui_style_authoring_field};
+use crate::ui_style_properties::{UIEditorControl, UIStyleAuthoringField, ui_style_authoring_field};
 use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
 use acacia_editor_theme::Rgba8;
 
 use acacia_editor::presentation::inspector::InspectorRow;
 
-use super::UiDocumentStyleSource;
+use super::UIDocumentStyleSource;
 use super::style_specs::UI_STYLE_GROUPS;
 use crate::authoring_source::read_linked_stylesheet;
 use acacia_editor::presentation::inspector::{blank_inspector_row, parse_swatch_color};
@@ -16,12 +16,12 @@ pub(super) fn ui_document_style_sources(
     snapshot: &EditorPanelSnapshot,
     source_file: &Path,
     markup: &str,
-    source: &crate::ui_document::UiSourceDocument,
-) -> Result<Vec<UiDocumentStyleSource>, String> {
+    source: &crate::ui_document::UISourceDocument,
+) -> Result<Vec<UIDocumentStyleSource>, String> {
     let embedded = crate::ui_document::embedded_style_blocks(markup)
         .into_iter()
-        .map(|block| UiDocumentStyleSource {
-            kind: crate::ui_document::UiStyleSourceKind::EmbeddedStyle,
+        .map(|block| UIDocumentStyleSource {
+            kind: crate::ui_document::UIStyleSourceKind::EmbeddedStyle,
             key: format!("style:{}", block.index),
             css: block.css,
         })
@@ -31,8 +31,8 @@ pub(super) fn ui_document_style_sources(
     for href in source.stylesheet_links() {
         let css =
             read_linked_stylesheet(&snapshot.project_path, source_file, href).map_err(|error| error.to_string())?;
-        linked.push(UiDocumentStyleSource {
-            kind: crate::ui_document::UiStyleSourceKind::LinkedStylesheet,
+        linked.push(UIDocumentStyleSource {
+            kind: crate::ui_document::UIStyleSourceKind::LinkedStylesheet,
             key: href.to_string(),
             css,
         });
@@ -43,13 +43,13 @@ pub(super) fn ui_document_style_sources(
 
 pub(super) fn ui_document_style_property_rows(
     asset: &AssetEntry,
-    source: &crate::ui_document::UiSourceDocument,
-    selected: &crate::ui_document::UiDocumentOutlineRow,
-    sources: &[UiDocumentStyleSource],
+    source: &crate::ui_document::UISourceDocument,
+    selected: &crate::ui_document::UIDocumentOutlineRow,
+    sources: &[UIDocumentStyleSource],
 ) -> Vec<InspectorRow> {
     let source_refs = sources
         .iter()
-        .map(|source| crate::ui_document::UiStylesheetSource {
+        .map(|source| crate::ui_document::UIStylesheetSource {
             kind: source.kind,
             key: source.key.as_str(),
             css: source.css.as_str(),
@@ -105,9 +105,9 @@ pub(super) fn ui_document_style_property_rows(
                 asset,
                 selected,
                 match source.kind {
-                    crate::ui_document::UiStyleSourceKind::Inline => "Inline",
-                    crate::ui_document::UiStyleSourceKind::EmbeddedStyle => "Embedded",
-                    crate::ui_document::UiStyleSourceKind::LinkedStylesheet => "Linked",
+                    crate::ui_document::UIStyleSourceKind::Inline => "Inline",
+                    crate::ui_document::UIStyleSourceKind::EmbeddedStyle => "Embedded",
+                    crate::ui_document::UIStyleSourceKind::LinkedStylesheet => "Linked",
                 },
                 &source.key,
             ));
@@ -127,16 +127,16 @@ fn ui_style_section_row(title: &str, summary: &str) -> InspectorRow {
 
 fn ui_style_property_row(
     asset: &AssetEntry,
-    selected: &crate::ui_document::UiDocumentOutlineRow,
+    selected: &crate::ui_document::UIDocumentOutlineRow,
     group: &str,
-    field: &UiStyleAuthoringField,
-    resolved: Option<&crate::ui_document::UiResolvedStyleProperty>,
+    field: &UIStyleAuthoringField,
+    resolved: Option<&crate::ui_document::UIResolvedStyleProperty>,
     add_selector: Option<&str>,
 ) -> InspectorRow {
     let mut row = blank_inspector_row(match field.control() {
-        UiEditorControl::Keyword => "ui-style-enum",
-        UiEditorControl::Color => "ui-style-color",
-        UiEditorControl::Length | UiEditorControl::Number { .. } | UiEditorControl::Integer | UiEditorControl::Text => {
+        UIEditorControl::Keyword => "ui-style-enum",
+        UIEditorControl::Color => "ui-style-color",
+        UIEditorControl::Length | UIEditorControl::Number { .. } | UIEditorControl::Integer | UIEditorControl::Text => {
             "ui-style-text"
         }
     });
@@ -152,7 +152,7 @@ fn ui_style_property_row(
         .or_else(|| add_selector.map(|selector| format!("New rule {selector}")))
         .unwrap_or_else(|| "Needs id".to_string());
     match field.control() {
-        UiEditorControl::Keyword => {
+        UIEditorControl::Keyword => {
             let keywords = field.keywords();
             row.variants = keywords.iter().map(|keyword| String::from(*keyword)).collect();
             row.selected_index = keywords
@@ -161,10 +161,10 @@ fn ui_style_property_row(
                 .map(|index| index as i32)
                 .unwrap_or(-1);
         }
-        UiEditorControl::Color => {
+        UIEditorControl::Color => {
             row.swatch_color = css_swatch_color(row.value.as_str());
         }
-        UiEditorControl::Length | UiEditorControl::Number { .. } | UiEditorControl::Integer | UiEditorControl::Text => {
+        UIEditorControl::Length | UIEditorControl::Number { .. } | UIEditorControl::Integer | UIEditorControl::Text => {
         }
     }
     row
@@ -172,7 +172,7 @@ fn ui_style_property_row(
 
 fn ui_style_note_row(
     asset: &AssetEntry,
-    selected: &crate::ui_document::UiDocumentOutlineRow,
+    selected: &crate::ui_document::UIDocumentOutlineRow,
     name: &str,
     value: &str,
 ) -> InspectorRow {
@@ -187,7 +187,7 @@ fn ui_style_note_row(
 
 fn ui_style_error_row(
     asset: &AssetEntry,
-    selected: &crate::ui_document::UiDocumentOutlineRow,
+    selected: &crate::ui_document::UIDocumentOutlineRow,
     message: &str,
 ) -> InspectorRow {
     let mut row = ui_style_note_row(asset, selected, "Error", message);
@@ -195,11 +195,11 @@ fn ui_style_error_row(
     row
 }
 
-fn ui_style_source_label(style: &crate::ui_document::UiResolvedStyleProperty) -> String {
+fn ui_style_source_label(style: &crate::ui_document::UIResolvedStyleProperty) -> String {
     match style.source_kind {
-        crate::ui_document::UiStyleSourceKind::Inline => "Inline style".to_string(),
-        crate::ui_document::UiStyleSourceKind::EmbeddedStyle
-        | crate::ui_document::UiStyleSourceKind::LinkedStylesheet => {
+        crate::ui_document::UIStyleSourceKind::Inline => "Inline style".to_string(),
+        crate::ui_document::UIStyleSourceKind::EmbeddedStyle
+        | crate::ui_document::UIStyleSourceKind::LinkedStylesheet => {
             format!("{} {}", style.source_key, style.selector)
         }
     }

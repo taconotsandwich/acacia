@@ -5,15 +5,15 @@
 // injected to prove the sync system responds correctly when one arrives.
 // -----------------------------------------------------------------------
 
-fn loaded_document_handle(markup: &str) -> Handle<CompiledUiDocument> {
-    let handle = Handle::<CompiledUiDocument>::new(AssetId::new());
+fn loaded_document_handle(markup: &str) -> Handle<CompiledUIDocument> {
+    let handle = Handle::<CompiledUIDocument>::new(AssetId::new());
     assert!(handle.set_loading());
     assert!(handle.set_loaded(acacia_ui_mount::test_support::document(markup)));
     handle
 }
 
-fn overlay_canvas(handle: Handle<CompiledUiDocument>) -> UiCanvas {
-    UiCanvas {
+fn overlay_canvas(handle: Handle<CompiledUIDocument>) -> UICanvas {
+    UICanvas {
         document: handle,
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
@@ -41,12 +41,12 @@ fn world_with_mounted_canvas(
 ) -> (
     acacia_ecs::World,
     acacia_core::Entity,
-    Handle<CompiledUiDocument>,
+    Handle<CompiledUIDocument>,
 ) {
     let mut world = acacia_ecs::World::new();
     world.register_event::<AssetEvent>();
-    world.register_component::<UiCanvas>("UiCanvas");
-    world.insert_resource(UiDocumentStore::new());
+    world.register_component::<UICanvas>("UICanvas");
+    world.insert_resource(UIDocumentStore::new());
 
     let handle = loaded_document_handle(markup);
     let entity = world.spawn();
@@ -69,14 +69,14 @@ fn canvas_element_text(
     entity: acacia_core::Entity,
     selector: &str,
 ) -> Option<String> {
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity)?;
     let idx = state.dom().query_selector(selector)?;
     state.direct_text_content(idx)
 }
 
 fn seed_geometry_cache(world: &mut acacia_ecs::World, entity: acacia_core::Entity) {
-    let store = world.resource_mut::<UiDocumentStore>();
+    let store = world.resource_mut::<UIDocumentStore>();
     let state = store.get_mut(entity).expect("canvas should be mounted");
     state.geometry_cache.insert(0, NodeGeometry::default());
 }
@@ -102,7 +102,7 @@ fn bound_document_reload_rebuilds_canvas_from_new_content() {
         Some("new"),
         "reloading the bound document rebuilds the canvas DOM from the new file content"
     );
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
     assert!(
         state.geometry_cache.get(0).is_none(),
@@ -128,7 +128,7 @@ fn unrelated_asset_reload_leaves_canvas_untouched() {
         Some("stable"),
         "an unrelated asset reload must not rebuild the canvas"
     );
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
     assert!(
         state.geometry_cache.get(0).is_some(),
@@ -147,7 +147,7 @@ fn identical_document_reload_preserves_canvas_caches() {
         r#"<div id="scroller"><div id="label">same</div></div>"#,
     );
     let (mut world, entity, handle) = world_with_mounted_canvas(markup);
-    world.insert_resource(acacia_ui_mount::systems::UiFrameContext::default());
+    world.insert_resource(acacia_ui_mount::systems::UIFrameContext::default());
     world.insert_resource(WindowState {
         width: 100,
         height: 100,
@@ -162,7 +162,7 @@ fn identical_document_reload_preserves_canvas_caches() {
     // mount's own state, not the document's: an identical document is no reason
     // to lose it.
     let scroller = {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).expect("canvas should be mounted");
         let scroller = state.dom().query_selector("#scroller").expect("scroller");
         acacia_ui_mount::systems::scroll::scroll_to(state, scroller, [0.0, 32.0])
@@ -187,7 +187,7 @@ fn identical_document_reload_preserves_canvas_caches() {
         Some("same"),
         "identical reload keeps the same content"
     );
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
     assert!(
         state.geometry_cache.get(0).is_some(),
@@ -213,11 +213,11 @@ fn identical_document_reload_preserves_canvas_caches() {
 fn disabling_a_canvas_unmounts_it_and_enabling_mounts_it_again() {
     let (mut world, entity, _handle) =
         world_with_mounted_canvas(r#"<html><body><div id="a">hi</div></body></html>"#);
-    assert!(world.resource::<UiDocumentStore>().get(entity).is_some());
+    assert!(world.resource::<UIDocumentStore>().get(entity).is_some());
 
     world.set_active(entity, false);
     ui_canvas_sync_system(&mut world);
-    assert!(world.resource::<UiDocumentStore>().get(entity).is_none());
+    assert!(world.resource::<UIDocumentStore>().get(entity).is_none());
 
     world.set_active(entity, true);
     ui_canvas_sync_system(&mut world);

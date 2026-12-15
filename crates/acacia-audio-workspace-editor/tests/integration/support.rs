@@ -1,6 +1,6 @@
 pub(crate) use acacia_app::App;
 pub(crate) use acacia_editor_host::session_thread::SessionThread;
-pub(crate) use acacia_ui_mount::UiDocumentStore;
+pub(crate) use acacia_ui_mount::UIDocumentStore;
 pub(crate) use acacia_window::PRIMARY_WINDOW_ID;
 
 use crate::{host_frame, run_until_idle};
@@ -31,22 +31,22 @@ pub(crate) fn window_focus(app: &mut App, focused: bool) {
 pub(crate) fn type_field(
     app: &mut App,
     entity: acacia_core::Entity,
-    source: &acacia_ui_mount::UiActionSource,
+    source: &acacia_ui_mount::UIActionSource,
     value: &str,
 ) {
-    let store = app.world.resource_mut::<UiDocumentStore>();
+    let store = app.world.resource_mut::<UIDocumentStore>();
     acacia_ui_mount::set_presentation_text(store.get_mut(entity).unwrap(), source.element, value).unwrap();
     let queue = app.world.resource_mut::<acacia_events::EngineEventQueue>();
     queue.begin_frame();
-    let mut stream = acacia_ui_mount::UiActionSink::new(queue);
+    let mut stream = acacia_ui_mount::UIActionSink::new(queue);
     let value = stream.push_text(value).unwrap();
     assert!(stream.push(
         entity,
         source.clone(),
         0,
-        acacia_ui_api::UiEventKey::input(acacia_ui_api::UiPropertyId::TEXT),
-        acacia_ui_api::UiActionModifiers::EMPTY,
-        acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Value(acacia_ui_api::UiValue::text(
+        acacia_ui_api::UIEventKey::input(acacia_ui_api::UIPropertyId::TEXT),
+        acacia_ui_api::UIActionModifiers::EMPTY,
+        acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Value(acacia_ui_api::UIValue::text(
             value
         )))
     ));
@@ -84,13 +84,13 @@ pub(crate) mod fields {
         entity: acacia_core::Entity,
         row: &InspectorRow,
         local: &str,
-    ) -> acacia_ui_api::UiElementId {
-        let store = app.world.resource::<UiDocumentStore>();
+    ) -> acacia_ui_api::UIElementId {
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         document
             .collection_item_handle(
                 document.element_handle("inspector-fields").unwrap(),
-                &acacia_ui_mount::UiSelectionKey::Text(row.key.clone()),
+                &acacia_ui_mount::UISelectionKey::Text(row.key.clone()),
                 local,
             )
             .unwrap()
@@ -99,13 +99,13 @@ pub(crate) mod fields {
     pub(crate) fn scroll(app: &mut App, entity: acacia_core::Entity, offset: f32) {
         let view = app
             .world
-            .resource::<UiDocumentStore>()
+            .resource::<UIDocumentStore>()
             .get(entity)
             .unwrap()
             .element_handle("inspector-fields")
             .unwrap();
         app.world
-            .resource_mut::<acacia_ui_script::UiPresentationCommands>()
+            .resource_mut::<acacia_ui_script::UIPresentationCommands>()
             .set_scroll_offset(view, [0.0, offset]);
         for _ in 0..8 {
             app.update();
@@ -116,16 +116,16 @@ pub(crate) mod fields {
 #[cfg(feature = "timeline")]
 pub(crate) mod menus {
     use super::*;
-    use acacia_ui_mount::UiSelectionKey;
+    use acacia_ui_mount::UISelectionKey;
 
     pub(crate) fn point(app: &App, entity: acacia_core::Entity, popup: &str, item: Option<&str>) -> [f32; 2] {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let element = document.element_handle(popup).unwrap();
         let element = item
             .map(|key| {
                 document
-                    .collection_item_handle(element, &UiSelectionKey::Text(key.into()), "menu-command")
+                    .collection_item_handle(element, &UISelectionKey::Text(key.into()), "menu-command")
                     .unwrap()
             })
             .unwrap_or(element);

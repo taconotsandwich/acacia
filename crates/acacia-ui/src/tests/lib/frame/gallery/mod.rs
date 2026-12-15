@@ -1,5 +1,5 @@
 use super::*;
-use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringObligation};
+use acacia_ui_api::{UIAuthoringEntryKind, UIAuthoringObligation};
 use std::collections::BTreeSet;
 
 mod claims;
@@ -14,7 +14,7 @@ mod styles;
 
 struct Scenario {
     assert: fn(),
-    entries: &'static [(UiAuthoringEntryKind, &'static str)],
+    entries: &'static [(UIAuthoringEntryKind, &'static str)],
 }
 
 #[test]
@@ -34,7 +34,7 @@ fn every_core_authoring_entry_runs_its_behavior_assertion() {
         .entries()
         .iter()
         .filter(|entry| {
-            matches!(entry.obligation(), UiAuthoringObligation::Core { .. })
+            matches!(entry.obligation(), UIAuthoringObligation::Core { .. })
                 && !executed.contains(&(entry.kind(), entry.name().to_owned()))
         })
         .map(|entry| entry.key().as_str())

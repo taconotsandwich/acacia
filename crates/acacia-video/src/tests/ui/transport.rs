@@ -273,7 +273,7 @@ fn a_cleared_source_blanks_the_surface_without_ending_it() {
     assert_eq!(snapshot.state, PlaybackState::Stopped);
     assert_eq!(snapshot.generation, 1, "it did play one source");
 
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let canvas = store.get(entity).expect("canvas");
     assert!(canvas.dynamic_image_at(video_index(canvas)).is_none());
 

@@ -8,10 +8,10 @@ use html5ever::tree_builder::{ElementFlags, NodeOrText, QuirksMode, TreeSink};
 use html5ever::{Attribute, QualName};
 use markup5ever::{local_name, ns};
 
-use crate::source::{UiSourceElement, UiSourceNode, UiSourceNodeKind};
+use crate::source::{UISourceElement, UISourceNode, UISourceNodeKind};
 
 struct SinkData {
-    nodes: Vec<UiSourceNode>,
+    nodes: Vec<UISourceNode>,
     /// The qualified name of each node, or `None` for a node that is not an
     /// element. Comments and processing instructions keep a slot so handles
     /// stay stable, and are never appended to a parent.
@@ -37,14 +37,14 @@ impl SourceSink {
     }
 }
 
-fn element_node(tag: &str, line: u32) -> UiSourceNode {
-    UiSourceNode {
+fn element_node(tag: &str, line: u32) -> UISourceNode {
+    UISourceNode {
         document: 0,
         parent: None,
         children: Vec::new(),
         line,
         end_line: line,
-        kind: UiSourceNodeKind::Element(UiSourceElement {
+        kind: UISourceNodeKind::Element(UISourceElement {
             tag: tag.to_owned(),
             attributes: Vec::new(),
         }),
@@ -55,14 +55,14 @@ fn element_node(tag: &str, line: u32) -> UiSourceNode {
 ///
 /// The tokenizer reports where a token ends, so a run written across several
 /// lines began as many lines earlier as it holds newlines.
-fn text_node(text: String, line: u32) -> UiSourceNode {
-    UiSourceNode {
+fn text_node(text: String, line: u32) -> UISourceNode {
+    UISourceNode {
         document: 0,
         parent: None,
         children: Vec::new(),
         line: line.saturating_sub(newlines(&text)),
         end_line: line,
-        kind: UiSourceNodeKind::Text(text),
+        kind: UISourceNodeKind::Text(text),
     }
 }
 
@@ -71,8 +71,8 @@ fn newlines(text: &str) -> u32 {
     text.bytes().filter(|byte| *byte == b'\n').count() as u32
 }
 
-fn push_attributes(node: &mut UiSourceNode, attrs: &[Attribute], skip_existing: bool) {
-    let UiSourceNodeKind::Element(element) = &mut node.kind else {
+fn push_attributes(node: &mut UISourceNode, attrs: &[Attribute], skip_existing: bool) {
+    let UISourceNodeKind::Element(element) = &mut node.kind else {
         return;
     };
     for attr in attrs {
@@ -93,7 +93,7 @@ fn insert_text(data: &mut SinkData, parent: usize, position: usize, text: StrTen
     if position > 0 {
         let previous = data.nodes[parent].children[position - 1] as usize;
         let node = &mut data.nodes[previous];
-        if let UiSourceNodeKind::Text(existing) = &mut node.kind {
+        if let UISourceNodeKind::Text(existing) = &mut node.kind {
             existing.push_str(&text);
             node.end_line = node.end_line.max(line);
             return;
@@ -117,10 +117,10 @@ fn detach(data: &mut SinkData, node: usize) {
 
 impl TreeSink for SourceSink {
     type Handle = usize;
-    type Output = (Vec<UiSourceNode>, u32);
+    type Output = (Vec<UISourceNode>, u32);
     type ElemName<'a> = Ref<'a, QualName>;
 
-    fn finish(self) -> (Vec<UiSourceNode>, u32) {
+    fn finish(self) -> (Vec<UISourceNode>, u32) {
         (self.data.into_inner().nodes, 0)
     }
 
@@ -267,7 +267,7 @@ impl TreeSink for SourceSink {
 /// is the last line of what it holds, which is the line its closing tag stands
 /// on whenever anything at all separates the two -- the newline before it is
 /// itself a run of text the element holds.
-fn close_ranges(nodes: &mut [UiSourceNode], root: u32) {
+fn close_ranges(nodes: &mut [UISourceNode], root: u32) {
     let mut order = Vec::with_capacity(nodes.len());
     let mut open = vec![root];
     while let Some(index) = open.pop() {
@@ -288,7 +288,7 @@ fn close_ranges(nodes: &mut [UiSourceNode], root: u32) {
 }
 
 /// Parse `markup` into source nodes and the index of the document element.
-pub(crate) fn parse_source(markup: &str) -> (Vec<UiSourceNode>, u32) {
+pub(crate) fn parse_source(markup: &str) -> (Vec<UISourceNode>, u32) {
     let sink = SourceSink::new();
     let (mut nodes, root) = html5ever::parse_document(sink, html5ever::ParseOpts::default())
         .from_utf8()

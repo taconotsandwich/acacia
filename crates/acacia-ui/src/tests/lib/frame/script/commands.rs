@@ -38,7 +38,7 @@ fn every_queued_command_is_answered_once_by_its_own_identity() {
             commands.set_checked(switch, true),
             // An identity no mount ever handed out: still a command, so still
             // an answer.
-            commands.get_text(UiElementId::NONE),
+            commands.get_text(UIElementId::NONE),
         )
     });
     frame(&mut world);
@@ -51,8 +51,8 @@ fn every_queued_command_is_answered_once_by_its_own_identity() {
     assert_ne!(read, write);
     assert_ne!(write, gone);
     assert_eq!(served_text(&world, read), "old");
-    assert_eq!(served(&world, write), UiCommandResultValueData::None);
-    assert_eq!(refused(&world, gone), UiCommandError::UnknownElement);
+    assert_eq!(served(&world, write), UICommandResultValueData::None);
+    assert_eq!(refused(&world, gone), UICommandError::UnknownElement);
 }
 
 #[test]
@@ -89,7 +89,7 @@ fn a_write_is_visible_to_a_read_queued_behind_it_in_the_same_frame() {
     });
     frame(&mut world);
 
-    assert_eq!(served(&world, write), UiCommandResultValueData::None);
+    assert_eq!(served(&world, write), UICommandResultValueData::None);
     assert_eq!(
         served_text(&world, read),
         "new",
@@ -102,11 +102,11 @@ fn a_write_is_visible_to_a_read_queued_behind_it_in_the_same_frame() {
 fn a_handle_from_an_earlier_mount_is_refused_as_stale_not_as_unknown() {
     let (mut world, canvas) = world(CONTROLS);
     let live = element(&world, canvas, "caption");
-    let stale = UiElementId::new(live.slot, live.generation.wrapping_add(1));
+    let stale = UIElementId::new(live.slot, live.generation.wrapping_add(1));
 
     let (unknown, expired) = queue(&mut world, |commands| {
         (
-            commands.get_text(UiElementId::NONE),
+            commands.get_text(UIElementId::NONE),
             commands.get_text(stale),
         )
     });
@@ -114,12 +114,12 @@ fn a_handle_from_an_earlier_mount_is_refused_as_stale_not_as_unknown() {
 
     assert_eq!(
         refused(&world, unknown),
-        UiCommandError::UnknownElement,
+        UICommandError::UnknownElement,
         "an identity outside every mounted range names no element at all"
     );
     assert_eq!(
         refused(&world, expired),
-        UiCommandError::StaleGeneration,
+        UICommandError::StaleGeneration,
         "an identity inside a live range but of an earlier mount names an \
          element that is gone, which is a different answer"
     );
@@ -133,7 +133,7 @@ fn a_remount_makes_the_handles_it_replaced_stale() {
     let replacement = acacia_ui_mount::test_support::document(CONTROLS.replace("old", "fresh").as_str());
     let retired = acacia_ui_mount::systems::canvas_sync::replace_canvas_state_document(
         world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(canvas)
             .expect("the canvas is mounted"),
         &replacement,
@@ -143,7 +143,7 @@ fn a_remount_makes_the_handles_it_replaced_stale() {
     let read = queue(&mut world, |commands| commands.get_text(before));
     frame(&mut world);
 
-    assert_eq!(refused(&world, read), UiCommandError::StaleGeneration);
+    assert_eq!(refused(&world, read), UICommandError::StaleGeneration);
     let after = element(&world, canvas, "caption");
     assert_ne!(after, before, "a remount hands out fresh identities");
 }
@@ -158,7 +158,7 @@ fn a_control_refuses_a_facet_it_does_not_have() {
 
     assert_eq!(
         refused(&world, wrong),
-        UiCommandError::WrongValueKind,
+        UICommandError::WrongValueKind,
         "a label is not a toggle, and asking it whether it is checked is \
          refused rather than answered with a default"
     );
@@ -181,8 +181,8 @@ fn a_selected_index_is_written_and_read_back_through_the_queue() {
     });
     frame(&mut world);
 
-    assert_eq!(served(&world, write), UiCommandResultValueData::None);
-    assert_eq!(served_value(&world, read), UiValueData::Integer(2));
+    assert_eq!(served(&world, write), UICommandResultValueData::None);
+    assert_eq!(served_value(&world, read), UIValueData::Integer(2));
 
     let cleared = queue(&mut world, |commands| {
         commands.set_selected_index(menu, None);
@@ -191,7 +191,7 @@ fn a_selected_index_is_written_and_read_back_through_the_queue() {
     frame(&mut world);
     assert_eq!(
         served(&world, cleared),
-        UiCommandResultValueData::None,
+        UICommandResultValueData::None,
         "clearing a selection is a selection of nothing, not a refusal"
     );
 }
@@ -210,9 +210,9 @@ fn a_text_selected_key_survives_the_queue_that_carried_it() {
     });
     frame(&mut world);
 
-    assert_eq!(served(&world, write), UiCommandResultValueData::None);
+    assert_eq!(served(&world, write), UICommandResultValueData::None);
     let published = snapshot(&world);
-    let UiPropertyValueData::CollectionKey(key) = served_property(&world, read) else {
+    let UIPropertyValueData::CollectionKey(key) = served_property(&world, read) else {
         panic!("a selected key reads back as a collection key");
     };
     assert_eq!(
@@ -231,7 +231,7 @@ fn selected_keys_round_trip_as_a_set() {
     let read = queue(&mut world, |commands| {
         let keys = [
             commands.text_key("red"),
-            UiCollectionKey::integer(7),
+            UICollectionKey::integer(7),
             commands.text_key("blue"),
         ];
         commands.set_selected_keys(tags, &keys);
@@ -240,15 +240,15 @@ fn selected_keys_round_trip_as_a_set() {
     frame(&mut world);
 
     let published = snapshot(&world);
-    let UiPropertyValueData::CollectionKeyList(keys) = served_property(&world, read) else {
+    let UIPropertyValueData::CollectionKeyList(keys) = served_property(&world, read) else {
         panic!("selected keys read back as a key list");
     };
     let keys = arena_slice(published.arena(), keys).expect("the key list decodes");
     let spelled: Vec<String> = keys
         .iter()
         .map(|key| match key.kind {
-            acacia_ui_api::UiCollectionKeyKind::Integer => key.integer.to_string(),
-            acacia_ui_api::UiCollectionKeyKind::Text => arena_str(published.arena(), key.text)
+            acacia_ui_api::UICollectionKeyKind::Integer => key.integer.to_string(),
+            acacia_ui_api::UICollectionKeyKind::Text => arena_str(published.arena(), key.text)
                 .expect("a text key names the snapshot's arena")
                 .to_owned(),
         })
@@ -262,14 +262,14 @@ fn a_single_selection_element_refuses_a_multiple_selection_write() {
     let menu = element(&world, canvas, "menu");
 
     let refusal = queue(&mut world, |commands| {
-        let keys = [UiCollectionKey::integer(1), UiCollectionKey::integer(2)];
+        let keys = [UICollectionKey::integer(1), UICollectionKey::integer(2)];
         commands.set_selected_keys(menu, &keys)
     });
     frame(&mut world);
 
     assert_eq!(
         refused(&world, refusal),
-        UiCommandError::PropertyNotWritable,
+        UICommandError::PropertyNotWritable,
         "what an element can select is what it declared, and the queue does \
          not widen it"
     );
@@ -295,7 +295,7 @@ fn a_custom_state_is_set_and_read_back_by_identity() {
     });
     frame(&mut world);
 
-    assert_eq!(served(&world, set), UiCommandResultValueData::None);
+    assert_eq!(served(&world, set), UICommandResultValueData::None);
     assert!(served_bool(&world, held));
     assert!(
         !served_bool(&world, other),
@@ -322,17 +322,17 @@ fn a_binding_reads_back_what_the_frame_committed_into_it() {
     let document_instance = collection_instance(&world, canvas);
     let read = queue(&mut world, |commands| {
         let value = commands.text_value("9");
-        commands.set_binding(document_instance, UiBindingId::from_name("score"), value);
-        commands.get_binding(document_instance, UiBindingId::from_name("score"))
+        commands.set_binding(document_instance, UIBindingId::from_name("score"), value);
+        commands.get_binding(document_instance, UIBindingId::from_name("score"))
     });
     frame(&mut world);
 
     let published = snapshot(&world);
-    let UiCommandResultValueData::Binding(readback) = served(&world, read) else {
+    let UICommandResultValueData::Binding(readback) = served(&world, read) else {
         panic!("a binding read answers with a readback");
     };
-    assert_eq!(readback.binding, UiBindingId::from_name("score"));
-    let UiValueData::Text(text) = readback.value.data().expect("the value decodes") else {
+    assert_eq!(readback.binding, UIBindingId::from_name("score"));
+    let UIValueData::Text(text) = readback.value.data().expect("the value decodes") else {
         panic!("the slot holds text");
     };
     assert_eq!(arena_str(published.arena(), text), Some("9"));
@@ -355,12 +355,12 @@ fn a_binding_no_document_declares_is_refused() {
     let missing = queue(&mut world, |commands| {
         commands.get_binding(
             document_instance,
-            UiBindingId::from_name("nothing-declares-this"),
+            UIBindingId::from_name("nothing-declares-this"),
         )
     });
     frame(&mut world);
 
-    assert_eq!(refused(&world, missing), UiCommandError::UnknownElement);
+    assert_eq!(refused(&world, missing), UICommandError::UnknownElement);
 }
 
 #[test]
@@ -372,13 +372,13 @@ fn a_rejected_batch_publishes_one_refusal_and_applies_nothing() {
     // something a checked slot can hold.
     let document_instance = collection_instance(&world, canvas);
     let batch = queue(&mut world, |commands| {
-        let good = UiBindingUpdate {
-            binding: UiBindingId::from_name("score"),
+        let good = UIBindingUpdate {
+            binding: UIBindingId::from_name("score"),
             value: commands.text_value("42"),
         };
-        let bad = UiBindingUpdate {
-            binding: UiBindingId::from_name("muted"),
-            value: UiValue::color([1.0, 0.0, 0.0, 1.0]),
+        let bad = UIBindingUpdate {
+            binding: UIBindingId::from_name("muted"),
+            value: UIValue::color([1.0, 0.0, 0.0, 1.0]),
         };
         commands.apply_bindings(document_instance, &[good, bad])
     });
@@ -389,7 +389,7 @@ fn a_rejected_batch_publishes_one_refusal_and_applies_nothing() {
         1,
         "a batch is one command and one result, whatever it holds"
     );
-    assert_eq!(refused(&world, batch), UiCommandError::TransactionRejected);
+    assert_eq!(refused(&world, batch), UICommandError::TransactionRejected);
 
     let after = queue(&mut world, |commands| commands.get_text(score));
     frame(&mut world);
@@ -409,19 +409,19 @@ fn an_accepted_batch_applies_every_update_together() {
     let document_instance = collection_instance(&world, canvas);
     let batch = queue(&mut world, |commands| {
         let updates = [
-            UiBindingUpdate {
-                binding: UiBindingId::from_name("score"),
+            UIBindingUpdate {
+                binding: UIBindingId::from_name("score"),
                 value: commands.text_value("42"),
             },
-            UiBindingUpdate {
-                binding: UiBindingId::from_name("muted"),
-                value: UiValue::boolean(true),
+            UIBindingUpdate {
+                binding: UIBindingId::from_name("muted"),
+                value: UIValue::boolean(true),
             },
         ];
         commands.apply_bindings(document_instance, &updates)
     });
     frame(&mut world);
-    assert_eq!(served(&world, batch), UiCommandResultValueData::None);
+    assert_eq!(served(&world, batch), UICommandResultValueData::None);
 
     let (text, checked) = queue(&mut world, |commands| {
         (commands.get_text(score), commands.get_checked(mute))

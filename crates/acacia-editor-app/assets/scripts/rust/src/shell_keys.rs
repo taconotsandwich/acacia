@@ -4,7 +4,7 @@
 
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_script_rs::ScriptCtx;
-use acacia_ui_script::{UiPresentationCommands, UiPresentationSnapshot};
+use acacia_ui_script::{UIPresentationCommands, UIPresentationSnapshot};
 use acacia_window::{WindowId, WindowInputFrames, WindowKeyPress, WindowMenus, Windows};
 
 use crate::{EditorShell, menus::MenuFrame};
@@ -38,7 +38,7 @@ impl EditorShell {
             })
             .unwrap_or_default();
         let focus_changed = self.update_window_focus(cx, session, window);
-        let focused = cx.resource::<UiPresentationSnapshot>().and_then(|snapshot| {
+        let focused = cx.resource::<UIPresentationSnapshot>().and_then(|snapshot| {
             snapshot
                 .documents()
                 .iter()
@@ -47,7 +47,7 @@ impl EditorShell {
         });
         let popup_before = self.menus.popup_open();
         let mut changed = focus_changed
-            | cx.resource_mut::<UiPresentationCommands>().is_some_and(|mut commands| {
+            | cx.resource_mut::<UIPresentationCommands>().is_some_and(|mut commands| {
                 self.menus.frame(
                     MenuFrame {
                         now,
@@ -62,9 +62,9 @@ impl EditorShell {
         if let Some(window) = window {
             let playing = session.read().snapshot.play_session_state.is_active();
             let live = cx
-                .resource::<UiPresentationSnapshot>()
+                .resource::<UIPresentationSnapshot>()
                 .is_some_and(|snapshot| crate::viewport::game_view::GameView::live(&snapshot, &self.elements));
-            if let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>() {
+            if let Some(mut commands) = cx.resource_mut::<UIPresentationCommands>() {
                 self.viewport
                     .game
                     .focus_play(&mut commands, &self.elements, window.0, focused, playing, live);
@@ -114,7 +114,7 @@ impl EditorShell {
         }
         let (Some(frames), Some(snapshot)) = (
             cx.resource::<WindowInputFrames>(),
-            cx.resource::<UiPresentationSnapshot>(),
+            cx.resource::<UIPresentationSnapshot>(),
         ) else {
             return changed;
         };
@@ -156,7 +156,7 @@ impl EditorShell {
         if let Some(mut menus) = cx.resource_mut::<WindowMenus>() {
             menus.activate(window, &action, text_focused);
         }
-        if let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>() {
+        if let Some(mut commands) = cx.resource_mut::<UIPresentationCommands>() {
             self.follow_up
                 .request(&mut commands, "a chosen menu action runs on the next frame");
         }

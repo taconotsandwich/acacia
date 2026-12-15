@@ -5,7 +5,7 @@ use acacia_value::{Length, LengthUnit, Value};
 use glam::{Vec2, Vec4};
 
 use crate::dimension::Angle;
-use crate::property::registry::{self, UiInterpolation};
+use crate::property::registry::{self, UIInterpolation};
 use crate::property::{
     AutoColor, BackgroundPosition, BackgroundPositionAxis, ColorOrCurrent, LengthPercentage, LengthPercentageAuto,
     LineHeight, SvgPaint, TextDecorationThickness, TextSpacing,
@@ -331,15 +331,15 @@ pub fn interpolate(target: &AnimationTarget, a: &Value, b: &Value, t: f32) -> Va
     let AnimationTarget::Longhand(id) = target else {
         return acacia_value::interpolate(a, b, t);
     };
-    let kind = registry::descriptor(*id).map_or(UiInterpolation::Discrete, |d| d.interpolation());
+    let kind = registry::descriptor(*id).map_or(UIInterpolation::Discrete, |d| d.interpolation());
     match kind {
-        UiInterpolation::Transform => interpolate_transform(a, b, t),
-        UiInterpolation::Filter => interpolate_filter(a, b, t),
-        UiInterpolation::Shadow => interpolate_shadow(a, b, t),
-        UiInterpolation::ClipPath => interpolate_clip_path(a, b, t),
-        UiInterpolation::Vector => interpolate_vector(a, b, t),
-        UiInterpolation::Discrete => step(a, b, t),
-        UiInterpolation::Length | UiInterpolation::Number | UiInterpolation::Color => {
+        UIInterpolation::Transform => interpolate_transform(a, b, t),
+        UIInterpolation::Filter => interpolate_filter(a, b, t),
+        UIInterpolation::Shadow => interpolate_shadow(a, b, t),
+        UIInterpolation::ClipPath => interpolate_clip_path(a, b, t),
+        UIInterpolation::Vector => interpolate_vector(a, b, t),
+        UIInterpolation::Discrete => step(a, b, t),
+        UIInterpolation::Length | UIInterpolation::Number | UIInterpolation::Color => {
             interpolate_scalar_or_length(a, b, t)
         }
     }

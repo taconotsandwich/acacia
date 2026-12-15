@@ -1,7 +1,7 @@
 use crate::instance::VideoSurfaceId;
-use acacia_ui_mount::{UiExtensionElement, UiExtensionElements};
+use acacia_ui_mount::{UIExtensionElement, UIExtensionElements};
 
-pub(super) fn surface_id(elements: &UiExtensionElements<'_>, element: UiExtensionElement) -> VideoSurfaceId {
+pub(super) fn surface_id(elements: &UIExtensionElements<'_>, element: UIExtensionElement) -> VideoSurfaceId {
     match elements.authored_id(element).ok().flatten().filter(|id| !id.is_empty()) {
         Some(id) => VideoSurfaceId::authored(element.canvas, id),
         None => VideoSurfaceId::positional(element.canvas, element.node),
@@ -22,7 +22,7 @@ pub(crate) struct AuthoredSurface {
     pub(super) poster_when_stopped: Option<bool>,
 }
 
-pub(super) fn authored_surface(elements: &UiExtensionElements<'_>, element: UiExtensionElement) -> AuthoredSurface {
+pub(super) fn authored_surface(elements: &UIExtensionElements<'_>, element: UIExtensionElement) -> AuthoredSurface {
     let attr = |name| elements.value(element, name).ok().flatten();
     AuthoredSurface {
         src: attr("src").unwrap_or("").to_string(),

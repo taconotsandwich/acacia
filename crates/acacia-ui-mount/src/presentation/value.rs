@@ -7,15 +7,15 @@
 //! caller is told which of the two it got wrong instead of being handed a
 //! default that means nothing.
 
-use acacia_ui_api::{UiCommandError, UiElementId};
+use acacia_ui_api::{UICommandError, UIElementId};
 use acacia_ui_layout::DirtyFlags;
 
 use super::element_of;
-use crate::MountedUiInstance;
+use crate::MountedUIInstance;
 use crate::systems::controls::{ControlKind, control_kind, control_value, progress, set_checked, set_control_value};
 
 /// Resolve an element that offers a numeric value.
-fn numeric_of(state: &MountedUiInstance, element: UiElementId, refusal: UiCommandError) -> Result<u32, UiCommandError> {
+fn numeric_of(state: &MountedUIInstance, element: UIElementId, refusal: UICommandError) -> Result<u32, UICommandError> {
     let node = element_of(state, element)?;
     if !matches!(
         control_kind(state.view(), node),
@@ -33,10 +33,10 @@ fn numeric_of(state: &MountedUiInstance, element: UiElementId, refusal: UiComman
 /// A toggle and a radio hold the same thing and differ in what turning one on
 /// does to its neighbours, so both answer the checked facet.
 fn two_state_of(
-    state: &MountedUiInstance,
-    element: UiElementId,
-    refusal: UiCommandError,
-) -> Result<u32, UiCommandError> {
+    state: &MountedUIInstance,
+    element: UIElementId,
+    refusal: UICommandError,
+) -> Result<u32, UICommandError> {
     let node = element_of(state, element)?;
     if !control_kind(state.view(), node).is_some_and(ControlKind::is_two_state) {
         return Err(refusal);
@@ -49,10 +49,10 @@ fn two_state_of(
 /// Enabled and visible are facets of an element: a text run is what an element
 /// says, and is shown or disabled with the element that holds it.
 fn element_node(
-    state: &MountedUiInstance,
-    element: UiElementId,
-    refusal: UiCommandError,
-) -> Result<u32, UiCommandError> {
+    state: &MountedUIInstance,
+    element: UIElementId,
+    refusal: UICommandError,
+) -> Result<u32, UICommandError> {
     let node = element_of(state, element)?;
     if !state.dom().nodes[node as usize].is_element() {
         return Err(refusal);
@@ -61,8 +61,8 @@ fn element_node(
 }
 
 /// A numeric control's value, clamped into its authored range.
-pub fn presentation_number(state: &MountedUiInstance, element: UiElementId) -> Result<f64, UiCommandError> {
-    let node = numeric_of(state, element, UiCommandError::WrongValueKind)?;
+pub fn presentation_number(state: &MountedUIInstance, element: UIElementId) -> Result<f64, UICommandError> {
+    let node = numeric_of(state, element, UICommandError::WrongValueKind)?;
     Ok(f64::from(control_value(state.view(), node)))
 }
 
@@ -72,13 +72,13 @@ pub fn presentation_number(state: &MountedUiInstance, element: UiElementId) -> R
 /// keyboard step end in, so a value set from a script and one dragged to the
 /// same place are the same value.
 pub fn set_presentation_number(
-    state: &mut MountedUiInstance,
-    element: UiElementId,
+    state: &mut MountedUIInstance,
+    element: UIElementId,
     value: f64,
-) -> Result<bool, UiCommandError> {
-    let node = numeric_of(state, element, UiCommandError::PropertyNotWritable)?;
+) -> Result<bool, UICommandError> {
+    let node = numeric_of(state, element, UICommandError::PropertyNotWritable)?;
     if !value.is_finite() {
-        return Err(UiCommandError::WrongValueKind);
+        return Err(UICommandError::WrongValueKind);
     }
     let value = value.clamp(f64::from(f32::MIN), f64::from(f32::MAX)) as f32;
     let changed = set_control_value(state, node, value).is_some();
@@ -87,8 +87,8 @@ pub fn set_presentation_number(
 }
 
 /// Whether a two-state control is checked.
-pub fn presentation_checked(state: &MountedUiInstance, element: UiElementId) -> Result<bool, UiCommandError> {
-    let node = two_state_of(state, element, UiCommandError::WrongValueKind)?;
+pub fn presentation_checked(state: &MountedUIInstance, element: UIElementId) -> Result<bool, UICommandError> {
+    let node = two_state_of(state, element, UICommandError::WrongValueKind)?;
     Ok(state.is_checked(node))
 }
 
@@ -97,18 +97,18 @@ pub fn presentation_checked(state: &MountedUiInstance, element: UiElementId) -> 
 /// Checking a radio takes its group from whichever member held it, through the
 /// same write a press ends in: a group has one answer however it was set.
 pub fn set_presentation_checked(
-    state: &mut MountedUiInstance,
-    element: UiElementId,
+    state: &mut MountedUIInstance,
+    element: UIElementId,
     checked: bool,
-) -> Result<bool, UiCommandError> {
-    let node = two_state_of(state, element, UiCommandError::PropertyNotWritable)?;
+) -> Result<bool, UICommandError> {
+    let node = two_state_of(state, element, UICommandError::PropertyNotWritable)?;
     Ok(set_checked(state, node, checked))
 }
 
 /// Whether an element responds to input. An element the author wrote
 /// `disabled` on starts disabled; nothing else seeds it.
-pub fn presentation_enabled(state: &MountedUiInstance, element: UiElementId) -> Result<bool, UiCommandError> {
-    let node = element_node(state, element, UiCommandError::WrongValueKind)?;
+pub fn presentation_enabled(state: &MountedUIInstance, element: UIElementId) -> Result<bool, UICommandError> {
+    let node = element_node(state, element, UICommandError::WrongValueKind)?;
     Ok(!state.is_disabled(node))
 }
 
@@ -118,11 +118,11 @@ pub fn presentation_enabled(state: &MountedUiInstance, element: UiElementId) -> 
 /// inside it, and `:disabled` decides which rules match it, so the change
 /// restyles and repaints.
 pub fn set_presentation_enabled(
-    state: &mut MountedUiInstance,
-    element: UiElementId,
+    state: &mut MountedUIInstance,
+    element: UIElementId,
     enabled: bool,
-) -> Result<bool, UiCommandError> {
-    let node = element_node(state, element, UiCommandError::PropertyNotWritable)?;
+) -> Result<bool, UICommandError> {
+    let node = element_node(state, element, UICommandError::PropertyNotWritable)?;
     Ok(set_enabled_at(state, node, enabled))
 }
 
@@ -131,7 +131,7 @@ pub fn set_presentation_enabled(
 /// The identity a caller names has already been resolved here, so a binding
 /// driving the same facet writes it the one way this surface does rather than
 /// restating what disabling an element means.
-pub(crate) fn set_enabled_at(state: &mut MountedUiInstance, node: u32, enabled: bool) -> bool {
+pub(crate) fn set_enabled_at(state: &mut MountedUIInstance, node: u32, enabled: bool) -> bool {
     if state.is_disabled(node) != enabled {
         return false;
     }
@@ -148,8 +148,8 @@ pub(crate) fn set_enabled_at(state: &mut MountedUiInstance, node: u32, enabled: 
 /// This answers the gate, not what the element resolves to: an element the
 /// author hid with `display: none` or `visibility: hidden` reports the gate it
 /// was given, so a write and the read after it agree.
-pub fn presentation_visible(state: &MountedUiInstance, element: UiElementId) -> Result<bool, UiCommandError> {
-    let node = element_node(state, element, UiCommandError::WrongValueKind)?;
+pub fn presentation_visible(state: &MountedUIInstance, element: UIElementId) -> Result<bool, UICommandError> {
+    let node = element_node(state, element, UICommandError::WrongValueKind)?;
     Ok(state.is_visible_at(node))
 }
 
@@ -159,11 +159,11 @@ pub fn presentation_visible(state: &MountedUiInstance, element: UiElementId) -> 
 /// hit-testing and the semantic tree. Showing removes the runtime gate and
 /// nothing else: an element the author hid stays hidden.
 pub fn set_presentation_visible(
-    state: &mut MountedUiInstance,
-    element: UiElementId,
+    state: &mut MountedUIInstance,
+    element: UIElementId,
     visible: bool,
-) -> Result<bool, UiCommandError> {
-    let node = element_node(state, element, UiCommandError::PropertyNotWritable)?;
-    let mut live = state.live_node_mut(node).ok_or(crate::UiHandleRefusal::Stale)?;
+) -> Result<bool, UICommandError> {
+    let node = element_node(state, element, UICommandError::PropertyNotWritable)?;
+    let mut live = state.live_node_mut(node).ok_or(crate::UIHandleRefusal::Stale)?;
     Ok(live.set_visible(visible))
 }

@@ -12,7 +12,7 @@ mod ui_document_importer;
 mod vector_image_importer;
 
 pub fn register(registry: &mut impl ImporterRegistry) {
-    registry.register_builtin(ui_document_importer::UiDocumentImporter);
+    registry.register_builtin(ui_document_importer::UIDocumentImporter);
     registry.register_builtin(vector_image_importer::VectorImageImporter);
 }
 

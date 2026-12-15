@@ -3,7 +3,7 @@ use acacia_ui_style::{Display, PseudoElement, RangeClass, TextAlign, VerticalAli
 use acacia_ui_text::{FontSystem, ShapedGlyph, ShapedLine, ShapedText, decoration};
 use std::collections::HashMap;
 
-use crate::mounted::MountedUiInstance;
+use crate::mounted::MountedUIInstance;
 use crate::systems::geometry::stacking::BoxKey;
 
 use super::bidi::BidiText;
@@ -125,7 +125,7 @@ impl LineBox {
 }
 
 pub(super) struct LineResolver<'a> {
-    pub(super) state: &'a MountedUiInstance,
+    pub(super) state: &'a MountedUIInstance,
     pub(super) root: u32,
     pub(super) width: f32,
     pub(super) container_height: f32,
@@ -614,7 +614,7 @@ fn generated_range(owners: &[BoxKey]) -> Option<usize> {
 /// The classes the glyphs [`generated_range`] marked in `node`'s text are
 /// drawn in, one per derived box slot: each the colour of `node`'s inline
 /// pseudo-element in that slot. None when no glyph is marked.
-fn generated_ranges(state: &MountedUiInstance, node: u32, lines: &[ShapedLine]) -> Vec<RangeClass> {
+fn generated_ranges(state: &MountedUIInstance, node: u32, lines: &[ShapedLine]) -> Vec<RangeClass> {
     let marked = lines
         .iter()
         .flat_map(|line| &line.glyphs)

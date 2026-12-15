@@ -172,7 +172,7 @@ fn a_pointer_on_a_bar_reaches_nothing_the_bar_is_drawn_over() {
         );
     }
     assert!(
-        !frame_kinds(&world).contains(&(UiEventId::Press, UiEventPhase::Start)),
+        !frame_kinds(&world).contains(&(UIEventId::Press, UIEventPhase::Start)),
         "a bar is no element, so nothing was pressed"
     );
 

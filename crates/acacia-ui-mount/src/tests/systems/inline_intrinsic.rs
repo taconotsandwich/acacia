@@ -15,7 +15,7 @@ fn inline_text_under_hidden_page_is_not_shaped_and_returns_when_shown() {
     assert!(!canvas(&world, entity).shaped_text.contains_key(&text));
     {
         let state = world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(entity)
             .unwrap();
         let element = state.element_handle("page").unwrap();
@@ -26,7 +26,7 @@ fn inline_text_under_hidden_page_is_not_shaped_and_returns_when_shown() {
     assert!(canvas(&world, entity).shaped_text[&text].width > 0.0);
     {
         let state = world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(entity)
             .unwrap();
         state.live_node_mut(page).unwrap().set_visible(false);
@@ -96,7 +96,7 @@ fn intrinsic_inline_text_sizes_and_centers_its_flex_item() {
         );
     }
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         let element = state.element_handle("title").unwrap();
         crate::set_presentation_text(state, element, "A LONGER MOMENT").unwrap();
@@ -270,7 +270,7 @@ fn intrinsic_inline_text_sizes_auto_width_column_and_grid_owners() {
     let (mut world, entity) = input_canvas(html, 640, 480);
     for updated in [false, true] {
         if updated {
-            let store = world.resource_mut::<UiDocumentStore>();
+            let store = world.resource_mut::<UIDocumentStore>();
             let state = store.get_mut(entity).unwrap();
             for id in ["column", "grid"] {
                 let element = state.element_handle(id).unwrap();

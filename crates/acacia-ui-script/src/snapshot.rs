@@ -3,12 +3,12 @@
 use acacia_core::Entity;
 use acacia_ecs::Resource;
 use acacia_ui_api::{
-    UiBindingReadback, UiCollectionKey, UiCommandId, UiCommandResult, UiCustomStateEntry, UiDocumentInstanceId,
-    UiElementId, UiElementSnapshot, UiOptionElementId, UiPresentationCommand,
+    UIBindingReadback, UICollectionKey, UICommandId, UICommandResult, UICustomStateEntry, UIDocumentInstanceId,
+    UIElementId, UIElementSnapshot, UIOptionElementId, UIPresentationCommand,
 };
 
-use super::arena::{UiMessageArena, arena_slice};
-use super::project::UiMountMark;
+use super::arena::{UIMessageArena, arena_slice};
+use super::project::UIMountMark;
 
 /// One mounted document instance's published state.
 ///
@@ -16,17 +16,17 @@ use super::project::UiMountMark;
 /// which is what keeps a snapshot a statement about what a consumer is reading
 /// rather than a copy of the document.
 #[derive(Debug, Clone, PartialEq)]
-pub struct UiDocumentSnapshot {
+pub struct UIDocumentSnapshot {
     /// Canvas that holds the instance.
     pub canvas: Entity,
     /// Identity of the mounted instance.
-    pub document_instance: UiDocumentInstanceId,
+    pub document_instance: UIDocumentInstanceId,
     /// Mount generation; changes when a reload invalidates element handles.
     pub generation: u32,
     /// Element holding keyboard focus, when one does.
-    pub focused: UiOptionElementId,
+    pub focused: UIOptionElementId,
     /// One record per declared element, in declaration order.
-    pub elements: Vec<UiElementSnapshot>,
+    pub elements: Vec<UIElementSnapshot>,
 }
 
 /// The frame's committed presentation state, as a script reads it.
@@ -42,19 +42,19 @@ pub struct UiDocumentSnapshot {
 /// text values) name bytes in this snapshot's own arena, so a record is read
 /// back through the accessors below rather than dereferenced directly.
 #[derive(Default, Debug)]
-pub struct UiPresentationSnapshot {
+pub struct UIPresentationSnapshot {
     frame: u64,
-    documents: Vec<UiDocumentSnapshot>,
-    results: Vec<UiCommandResult>,
-    arena: UiMessageArena,
+    documents: Vec<UIDocumentSnapshot>,
+    results: Vec<UICommandResult>,
+    arena: UIMessageArena,
     /// The declarations and the mount marks `documents` was projected from.
-    declared: Vec<UiElementId>,
-    marks: Vec<UiMountMark>,
+    declared: Vec<UIElementId>,
+    marks: Vec<UIMountMark>,
 }
 
-impl Resource for UiPresentationSnapshot {}
+impl Resource for UIPresentationSnapshot {}
 
-impl UiPresentationSnapshot {
+impl UIPresentationSnapshot {
     /// An empty snapshot, before any frame has published one.
     pub fn new() -> Self {
         Self::default()
@@ -66,12 +66,12 @@ impl UiPresentationSnapshot {
     }
 
     /// The mounted document instances this snapshot covers.
-    pub fn documents(&self) -> &[UiDocumentSnapshot] {
+    pub fn documents(&self) -> &[UIDocumentSnapshot] {
         &self.documents
     }
 
     /// The results of the commands the producing frame retired.
-    pub fn command_results(&self) -> &[UiCommandResult] {
+    pub fn command_results(&self) -> &[UICommandResult] {
         &self.results
     }
 
@@ -81,29 +81,29 @@ impl UiPresentationSnapshot {
     }
 
     /// The record published for `element`, if it was declared and mounted.
-    pub fn element(&self, element: UiElementId) -> Option<&UiElementSnapshot> {
+    pub fn element(&self, element: UIElementId) -> Option<&UIElementSnapshot> {
         self.documents
             .iter()
             .find_map(|document| document.elements.iter().find(|record| record.element == element))
     }
 
     /// The result the frame published for `command`, if it retired it.
-    pub fn result(&self, command: UiCommandId) -> Option<&UiCommandResult> {
+    pub fn result(&self, command: UICommandId) -> Option<&UICommandResult> {
         self.results.iter().find(|result| result.command == command)
     }
 
     /// The keys `record` has selected.
-    pub fn selected_keys(&self, record: &UiElementSnapshot) -> Vec<UiCollectionKey> {
+    pub fn selected_keys(&self, record: &UIElementSnapshot) -> Vec<UICollectionKey> {
         arena_slice(self.arena.bytes(), record.selected_keys).unwrap_or_default()
     }
 
     /// The custom presentation states `record` publishes.
-    pub fn custom_states(&self, record: &UiElementSnapshot) -> Vec<UiCustomStateEntry> {
+    pub fn custom_states(&self, record: &UIElementSnapshot) -> Vec<UICustomStateEntry> {
         arena_slice(self.arena.bytes(), record.custom_states).unwrap_or_default()
     }
 
     /// The binding slots `record` reads, with what they currently hold.
-    pub fn bindings(&self, record: &UiElementSnapshot) -> Vec<UiBindingReadback> {
+    pub fn bindings(&self, record: &UIElementSnapshot) -> Vec<UIBindingReadback> {
         arena_slice(self.arena.bytes(), record.bindings).unwrap_or_default()
     }
 
@@ -119,11 +119,11 @@ impl UiPresentationSnapshot {
     pub(super) fn publish(
         &mut self,
         frame: u64,
-        documents: Vec<UiDocumentSnapshot>,
-        results: Vec<UiCommandResult>,
-        arena: UiMessageArena,
-        declared: &[UiElementId],
-        marks: Vec<UiMountMark>,
+        documents: Vec<UIDocumentSnapshot>,
+        results: Vec<UICommandResult>,
+        arena: UIMessageArena,
+        declared: &[UIElementId],
+        marks: Vec<UIMountMark>,
     ) -> bool {
         let news = !results.is_empty() || self.documents != documents || self.arena != arena;
         self.frame = frame;
@@ -138,7 +138,7 @@ impl UiPresentationSnapshot {
 
     /// Whether the documents held were projected from exactly `declared`, over
     /// mounts that still carry `marks`.
-    pub(super) fn projected_from(&self, declared: &[UiElementId], marks: &[UiMountMark]) -> bool {
+    pub(super) fn projected_from(&self, declared: &[UIElementId], marks: &[UIMountMark]) -> bool {
         self.declared == declared && self.marks == marks
     }
 
@@ -170,32 +170,32 @@ impl UiPresentationSnapshot {
 /// resource that carries results between them. Nothing outside this module can
 /// put results into it or take them out.
 #[derive(Default, Debug)]
-pub struct UiScriptCommandResults {
-    results: Vec<UiCommandResult>,
-    arena: UiMessageArena,
+pub struct UIScriptCommandResults {
+    results: Vec<UICommandResult>,
+    arena: UIMessageArena,
     /// The geometry reads held for the publishing pass to answer, each with
     /// how many of `results` answer commands written before it.
-    reads: Vec<(usize, UiPresentationCommand)>,
+    reads: Vec<(usize, UIPresentationCommand)>,
 }
 
-impl Resource for UiScriptCommandResults {}
+impl Resource for UIScriptCommandResults {}
 
 /// What a frame's command pass leaves for its publishing pass: the results,
 /// the arena they name, and the geometry reads still to answer.
 pub(crate) type HeldCommandResults = (
-    Vec<UiCommandResult>,
-    UiMessageArena,
-    Vec<(usize, UiPresentationCommand)>,
+    Vec<UICommandResult>,
+    UIMessageArena,
+    Vec<(usize, UIPresentationCommand)>,
 );
 
-impl UiScriptCommandResults {
+impl UIScriptCommandResults {
     /// Hold this frame's results, and the geometry reads still to answer,
     /// until the snapshot is published.
     pub(crate) fn hold(
         &mut self,
-        results: Vec<UiCommandResult>,
-        arena: UiMessageArena,
-        reads: Vec<(usize, UiPresentationCommand)>,
+        results: Vec<UICommandResult>,
+        arena: UIMessageArena,
+        reads: Vec<(usize, UIPresentationCommand)>,
     ) {
         self.results = results;
         self.arena = arena;

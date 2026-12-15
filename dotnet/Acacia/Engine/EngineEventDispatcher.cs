@@ -9,7 +9,7 @@ namespace Acacia.Engine;
 internal static class EngineEventDispatcher
 {
     internal const uint DrainFlagAdvanceCursor = 1u << 0;
-    internal const uint DrainFlagAllowUiProxy = 1u << 1;
+    internal const uint DrainFlagAllowUIProxy = 1u << 1;
 
     internal const uint BatchStatusInvalidCursor = 1u << 0;
     internal const uint BatchStatusCursorOverrun = 1u << 1;
@@ -315,9 +315,9 @@ internal static class EngineEventDispatcher
                 Tweening.TweenDispatch.DeliverEngineEvent(in evt, ref context.TweenFailures);
 #endif
                 break;
-            case EngineEventBlock.Ui:
+            case EngineEventBlock.UI:
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-                DispatchUi(in evt, payload);
+                DispatchUI(in evt, payload);
 #endif
                 break;
             case EngineEventBlock.Animation:
@@ -483,9 +483,9 @@ internal static class EngineEventDispatcher
     }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    private static void DispatchUi(in FfiEngineEvent evt, ReadOnlySpan<byte> payload)
+    private static void DispatchUI(in FfiEngineEvent evt, ReadOnlySpan<byte> payload)
     {
-        UI.UiActionEvent action = UI.UiWire.ReadEngineUiEvent(payload, evt.Frame, evt.Sequence);
+        UI.UIActionEvent action = UI.UIWire.ReadEngineUIEvent(payload, evt.Frame, evt.Sequence);
         Events.Send(action);
         if (TryLiveNode(evt.SourceEntity) is { } node)
         {
@@ -493,7 +493,7 @@ internal static class EngineEventDispatcher
         }
     }
 
-    internal static unsafe UI.UiActionBatch ReadUiActions(ulong canvasEntityBits, UI.UiActionCursor cursor)
+    internal static unsafe UI.UIActionBatch ReadUIActions(ulong canvasEntityBits, UI.UIActionCursor cursor)
     {
         FfiEngineEvent[] events = ArrayPool<FfiEngineEvent>.Shared.Rent(DefaultEventCapacity);
         byte[] arena = ArrayPool<byte>.Shared.Rent(DefaultArenaCapacity);
@@ -503,7 +503,7 @@ internal static class EngineEventDispatcher
             ulong firstCursor = cursor.Value;
             ulong lastNextCursor = cursor.Value;
             bool haveFirst = false;
-            var list = System.Collections.Immutable.ImmutableArray.CreateBuilder<UI.UiActionEvent>();
+            var list = System.Collections.Immutable.ImmutableArray.CreateBuilder<UI.UIActionEvent>();
 
             while (true)
             {
@@ -512,10 +512,10 @@ internal static class EngineEventDispatcher
                 fixed (byte* arenaPtr = arena)
                 {
                     StatusCode status = NativeMethods.acacia_events_drain(
-                        EngineEventBlock.UiMask,
+                        EngineEventBlock.UIMask,
                         canvasEntityBits,
                         queryCursor,
-                        DrainFlagAllowUiProxy,
+                        DrainFlagAllowUIProxy,
                         (IntPtr)eventPtr,
                         events.Length,
                         (IntPtr)arenaPtr,
@@ -530,22 +530,22 @@ internal static class EngineEventDispatcher
 
                 if ((info.StatusFlags & BatchStatusInvalidCursor) != 0)
                 {
-                    return new UI.UiActionBatch(
+                    return new UI.UIActionBatch(
                         cursor,
                         cursor,
-                        UI.UiActionReadError.InvalidCursor.Instance,
-                        System.Collections.Immutable.ImmutableArray<UI.UiActionEvent>.Empty);
+                        UI.UIActionReadError.InvalidCursor.Instance,
+                        System.Collections.Immutable.ImmutableArray<UI.UIActionEvent>.Empty);
                 }
 
                 if ((info.StatusFlags & BatchStatusCursorOverrun) != 0)
                 {
-                    return new UI.UiActionBatch(
-                        new UI.UiActionCursor(info.FirstCursor),
-                        new UI.UiActionCursor(info.NextCursor),
-                        new UI.UiActionReadError.CursorOverrun(
-                            new UI.UiActionCursor(info.OldestAvailable),
+                    return new UI.UIActionBatch(
+                        new UI.UIActionCursor(info.FirstCursor),
+                        new UI.UIActionCursor(info.NextCursor),
+                        new UI.UIActionReadError.CursorOverrun(
+                            new UI.UIActionCursor(info.OldestAvailable),
                             info.OldestFrame),
-                        System.Collections.Immutable.ImmutableArray<UI.UiActionEvent>.Empty);
+                        System.Collections.Immutable.ImmutableArray<UI.UIActionEvent>.Empty);
                 }
 
                 if ((info.StatusFlags & BatchStatusInsufficientBuffer) != 0 && info.ReadCount == 0)
@@ -570,14 +570,14 @@ internal static class EngineEventDispatcher
                 for (int i = 0; i < count; i++)
                 {
                     ref readonly FfiEngineEvent evt = ref events[i];
-                    if (evt.EventId < EngineEventBlock.Ui || evt.EventId >= EngineEventBlock.Ui + 0x0100)
+                    if (evt.EventId < EngineEventBlock.UI || evt.EventId >= EngineEventBlock.UI + 0x0100)
                         continue;
                     int offset = checked((int)evt.PayloadOffset);
                     int length = checked((int)evt.PayloadLen);
                     ReadOnlySpan<byte> payload = length == 0
                         ? ReadOnlySpan<byte>.Empty
                         : arena.AsSpan(offset, length);
-                    list.Add(UI.UiWire.ReadEngineUiEvent(payload, evt.Frame, evt.Sequence));
+                    list.Add(UI.UIWire.ReadEngineUIEvent(payload, evt.Frame, evt.Sequence));
                 }
 
                 if (info.ReadCount >= info.TotalAvailable)
@@ -586,9 +586,9 @@ internal static class EngineEventDispatcher
                 queryCursor = info.NextCursor;
             }
 
-            return new UI.UiActionBatch(
-                new UI.UiActionCursor(firstCursor),
-                new UI.UiActionCursor(lastNextCursor),
+            return new UI.UIActionBatch(
+                new UI.UIActionCursor(firstCursor),
+                new UI.UIActionCursor(lastNextCursor),
                 null,
                 list.ToImmutable());
         }

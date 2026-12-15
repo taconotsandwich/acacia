@@ -8,7 +8,7 @@ use super::*;
 use acacia_ui_style::PseudoState;
 use acacia_window::{PointerButton, PointerId, PointerKind, WindowEvent, WindowEventKind, WindowInputFrames};
 
-const CANCEL: (UiEventId, UiEventPhase) = (UiEventId::Press, UiEventPhase::Cancel);
+const CANCEL: (UIEventId, UIEventPhase) = (UIEventId::Press, UIEventPhase::Cancel);
 
 fn report(world: &mut World, kind: WindowEventKind) {
     world.resource_mut::<WindowInputFrames>().ingest(&WindowEvent {
@@ -71,12 +71,12 @@ fn nothing_released(world: &World, case: &str) {
     assert!(
         kinds.iter().all(|kind| !matches!(
             kind,
-            (UiEventId::Press, UiEventPhase::End)
-                | (UiEventId::Click, UiEventPhase::End)
-                | (UiEventId::Command, UiEventPhase::End)
-                | (UiEventId::Change, UiEventPhase::End)
-                | (UiEventId::DragOver, UiEventPhase::End)
-                | (UiEventId::Drag, UiEventPhase::End)
+            (UIEventId::Press, UIEventPhase::End)
+                | (UIEventId::Click, UIEventPhase::End)
+                | (UIEventId::Command, UIEventPhase::End)
+                | (UIEventId::Change, UIEventPhase::End)
+                | (UIEventId::DragOver, UIEventPhase::End)
+                | (UIEventId::Drag, UIEventPhase::End)
         )),
         "{case}: a cancelled press releases nothing, got {kinds:?}"
     );
@@ -111,7 +111,7 @@ fn a_cancelled_press_reports_pointercancel_and_neither_releases_nor_clicks() {
         assert!(!pressed(&world, entity, target), "{case}: nothing stays pressed");
         assert_eq!(
             world
-                .resource::<crate::UiPointerCapture>()
+                .resource::<crate::UIPointerCapture>()
                 .bound_on(PRIMARY_WINDOW_ID)
                 .count(),
             0,
@@ -122,7 +122,7 @@ fn a_cancelled_press_reports_pointercancel_and_neither_releases_nor_clicks() {
         press(&mut world, kind, [8.0, 8.0], true);
         press(&mut world, kind, [8.0, 8.0], false);
         assert_eq!(
-            addressed(&world, (UiEventId::Command, UiEventPhase::End)).len(),
+            addressed(&world, (UIEventId::Command, UIEventPhase::End)).len(),
             1,
             "{case}: got {:?}",
             frame_kinds(&world)
@@ -166,7 +166,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
     report_pointer(&mut world, PRIMARY_WINDOW_ID, [80.0, 12.0], &["LeftButton"]);
     report_pointer(&mut world, PRIMARY_WINDOW_ID, [120.0, 12.0], &["LeftButton"]);
     assert_eq!(
-        addressed(&world, (UiEventId::Input, UiEventPhase::End)),
+        addressed(&world, (UIEventId::Input, UIEventPhase::End)),
         [(entity, slider)]
     );
     let dragged = controls::control_value(canvas(&world, entity).view(), slider);
@@ -180,7 +180,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
         "the slider keeps the value the drag reached"
     );
     report_pointer(&mut world, PRIMARY_WINDOW_ID, [120.0, 12.0], &[]);
-    assert!(addressed_change(&world, UiPropertyId::VALUE).is_empty());
+    assert!(addressed_change(&world, UIPropertyId::VALUE).is_empty());
 }
 
 #[test]
@@ -199,15 +199,15 @@ acacia-split-view { width: 200px; height: 80px; }
     report_pointer(&mut world, PRIMARY_WINDOW_ID, [x, 40.0], &["LeftButton"]);
     report_pointer(&mut world, PRIMARY_WINDOW_ID, [x + 10.0, 40.0], &["LeftButton"]);
     assert_eq!(
-        addressed(&world, (UiEventId::Input, UiEventPhase::End)),
+        addressed(&world, (UIEventId::Input, UIEventPhase::End)),
         [(entity, split)]
     );
 
     cancel(&mut world, PointerKind::Mouse);
     nothing_released(&world, "a split drag");
-    assert!(addressed_change(&world, UiPropertyId::VALUE).is_empty());
+    assert!(addressed_change(&world, UIPropertyId::VALUE).is_empty());
     report_pointer(&mut world, PRIMARY_WINDOW_ID, [x + 10.0, 40.0], &[]);
-    assert!(addressed_change(&world, UiPropertyId::VALUE).is_empty());
+    assert!(addressed_change(&world, UIPropertyId::VALUE).is_empty());
 }
 
 #[test]
@@ -221,10 +221,10 @@ fn a_cancelled_carry_cancels_the_drag_and_drops_nothing() {
     cancel(&mut world, PointerKind::Mouse);
     nothing_released(&world, "a drag");
     assert_eq!(
-        drag_action(&world, (UiEventId::DragOver, UiEventPhase::Cancel)).0,
+        drag_action(&world, (UIEventId::DragOver, UIEventPhase::Cancel)).0,
         target
     );
-    assert_eq!(drag_action(&world, (UiEventId::Drag, UiEventPhase::Cancel)).0, source);
+    assert_eq!(drag_action(&world, (UIEventId::Drag, UIEventPhase::Cancel)).0, source);
     assert_eq!(addressed(&world, CANCEL), [(entity, source)]);
 }
 
@@ -242,7 +242,7 @@ fn a_pan_takes_its_press_over_and_its_lift_releases_nothing() {
     let cancel_at = kinds.iter().position(|kind| *kind == CANCEL);
     let pan_at = kinds
         .iter()
-        .position(|kind| *kind == (UiEventId::Pan, UiEventPhase::Start));
+        .position(|kind| *kind == (UIEventId::Pan, UIEventPhase::Start));
     assert!(
         matches!((cancel_at, pan_at), (Some(cancel_at), Some(pan_at)) if cancel_at < pan_at),
         "the press is cancelled before the pan starts, got {kinds:?}"
@@ -253,9 +253,9 @@ fn a_pan_takes_its_press_over_and_its_lift_releases_nothing() {
     drive_contacts(&mut world, &[(1, [120.0, 60.0], false)]);
     route_frame(&mut world);
     let kinds = frame_kinds(&world);
-    assert!(kinds.contains(&(UiEventId::Pan, UiEventPhase::End)), "got {kinds:?}");
+    assert!(kinds.contains(&(UIEventId::Pan, UIEventPhase::End)), "got {kinds:?}");
     assert!(
-        !kinds.contains(&(UiEventId::Press, UiEventPhase::End)) && !kinds.contains(&CANCEL),
+        !kinds.contains(&(UIEventId::Press, UIEventPhase::End)) && !kinds.contains(&CANCEL),
         "the press already ended, got {kinds:?}"
     );
 }
@@ -278,6 +278,6 @@ fn a_cancelled_pan_ends_cancelled() {
     );
     route_frame(&mut world);
     let kinds = frame_kinds(&world);
-    assert!(kinds.contains(&(UiEventId::Pan, UiEventPhase::Cancel)), "got {kinds:?}");
-    assert!(!kinds.contains(&(UiEventId::Pan, UiEventPhase::End)), "got {kinds:?}");
+    assert!(kinds.contains(&(UIEventId::Pan, UIEventPhase::Cancel)), "got {kinds:?}");
+    assert!(!kinds.contains(&(UIEventId::Pan, UIEventPhase::End)), "got {kinds:?}");
 }

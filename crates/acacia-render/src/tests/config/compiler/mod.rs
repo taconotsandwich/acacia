@@ -14,7 +14,7 @@ feature_assets = ["render", "overlay"]
     );
     let config = compile_authored_renderer(&renderer, |reference| match reference {
         "render" => Ok(table("type = \"AcaciaSpritesFeature\"\norder = 10")),
-        "overlay" => Ok(table("type = \"AcaciaUiOverlayFeature\"\norder = 20")),
+        "overlay" => Ok(table("type = \"AcaciaUIOverlayFeature\"\norder = 20")),
         _ => unreachable!(),
     })
     .unwrap();
@@ -235,11 +235,11 @@ fn renderer_naming_each_2d_feature_compiles_to_the_pinned_pipeline() {
             "AcaciaBloomFeature",
             "AcaciaColorGradingFeature",
             "AcaciaTonemapFeature",
-            "AcaciaUiWorldSpaceFeature",
-            "AcaciaUiScreenCameraFeature",
+            "AcaciaUIWorldSpaceFeature",
+            "AcaciaUIScreenCameraFeature",
             "AcaciaAntiAliasingFeature",
             "AcaciaCompositeFeature",
-            "AcaciaUiOverlayFeature",
+            "AcaciaUIOverlayFeature",
         ],
     );
 

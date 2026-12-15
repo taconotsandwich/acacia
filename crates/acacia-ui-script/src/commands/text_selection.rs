@@ -1,53 +1,53 @@
 use std::ops::Range;
 
-use super::UiPresentationCommands;
+use super::UIPresentationCommands;
 use acacia_ui_api::{
-    UiCommandId, UiCommandTargetText, UiElementId, UiPresentationCommandData, UiPropertyId, UiPropertyValue,
-    UiPropertyValueData, UiRange, UiStringRef,
+    UICommandId, UICommandTargetText, UIElementId, UIPresentationCommandData, UIPropertyId, UIPropertyValue,
+    UIPropertyValueData, UIRange, UIStringRef,
 };
 
-impl UiPresentationCommands {
+impl UIPresentationCommands {
     /// Read the field's text selection as UTF-8 byte offsets.
-    pub fn get_text_selection(&mut self, element: UiElementId) -> UiCommandId {
-        self.get_control(element, UiPropertyId::TEXT_SELECTION)
+    pub fn get_text_selection(&mut self, element: UIElementId) -> UICommandId {
+        self.get_control(element, UIPropertyId::TEXT_SELECTION)
     }
 
     /// Select from `anchor` to `focus`, UTF-8 byte offsets of the field's
     /// value; the caret is at `focus`.
-    pub fn set_text_selection(&mut self, element: UiElementId, anchor: u32, focus: u32) -> UiCommandId {
-        let range = UiRange {
+    pub fn set_text_selection(&mut self, element: UIElementId, anchor: u32, focus: u32) -> UICommandId {
+        let range = UIRange {
             start: anchor,
             end: focus,
-            class: UiStringRef::EMPTY,
+            class: UIStringRef::EMPTY,
         };
         self.set_control(
             element,
-            UiPropertyId::TEXT_SELECTION,
-            UiPropertyValue::new(UiPropertyValueData::Range(range)),
+            UIPropertyId::TEXT_SELECTION,
+            UIPropertyValue::new(UIPropertyValueData::Range(range)),
         )
     }
 
     /// Highlight UTF-8 byte ranges in the field with authored CSS classes.
-    pub fn set_text_ranges(&mut self, element: UiElementId, ranges: &[(Range<u32>, &str)]) -> UiCommandId {
-        let records: Vec<UiRange> = ranges
+    pub fn set_text_ranges(&mut self, element: UIElementId, ranges: &[(Range<u32>, &str)]) -> UICommandId {
+        let records: Vec<UIRange> = ranges
             .iter()
-            .map(|(range, class)| UiRange {
+            .map(|(range, class)| UIRange {
                 start: range.start,
                 end: range.end,
                 class: self.arena.push_str(class),
             })
             .collect();
-        let value = UiPropertyValue::new(UiPropertyValueData::RangeList(self.arena.push_slice(&records)));
-        self.set_control(element, UiPropertyId::TEXT_RANGES, value)
+        let value = UIPropertyValue::new(UIPropertyValueData::RangeList(self.arena.push_slice(&records)));
+        self.set_control(element, UIPropertyId::TEXT_RANGES, value)
     }
 
     /// Put `text` in place of what the field has selected, as typing does.
-    pub fn try_replace_selection(&mut self, element: UiElementId, text: &str) -> UiCommandId {
+    pub fn try_replace_selection(&mut self, element: UIElementId, text: &str) -> UICommandId {
         let command = self.claim();
         let text = self.arena.push_str(text);
         self.push(
             command,
-            UiPresentationCommandData::TryReplaceSelection(UiCommandTargetText { command, element, text }),
+            UIPresentationCommandData::TryReplaceSelection(UICommandTargetText { command, element, text }),
         )
     }
 }

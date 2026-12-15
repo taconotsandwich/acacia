@@ -2,7 +2,7 @@ use super::*;
 use acacia_editor_ui::dock::{DockAction, EditorDock};
 
 fn is_open(app: &App, entity: acacia_core::Entity) -> bool {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let dialog = document
         .resolve(document.element_handle("command-palette-dialog").unwrap())
@@ -10,19 +10,19 @@ fn is_open(app: &App, entity: acacia_core::Entity) -> bool {
     document.view().is_open_popup(dialog)
 }
 
-fn input_source(app: &App, entity: acacia_core::Entity) -> acacia_ui_mount::UiActionSource {
-    let store = app.world.resource::<UiDocumentStore>();
+fn input_source(app: &App, entity: acacia_core::Entity) -> acacia_ui_mount::UIActionSource {
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let input = document.element_handle("command-palette-input").unwrap();
-    acacia_ui_mount::UiActionSource::new(document, document.resolve(input).unwrap())
+    acacia_ui_mount::UIActionSource::new(document, document.resolve(input).unwrap())
 }
 
 fn selected_key(app: &App, entity: acacia_core::Entity) -> Option<String> {
     activity::rows(app, entity, "command-palette-results")
         .into_iter()
         .find(|row| {
-            row.field(acacia_ui_api::UiCollectionFieldId::from_name("palette-state"))
-                .and_then(acacia_ui_mount::UiBindingValue::as_text)
+            row.field(acacia_ui_api::UICollectionFieldId::from_name("palette-state"))
+                .and_then(acacia_ui_mount::UIBindingValue::as_text)
                 == Some("selected")
         })
         .map(|row| format!("{:?}", row.key))
@@ -88,7 +88,7 @@ fn command_palette_filters_ranks_and_activates_panels_nodes_and_commands() {
         selected_key(&app, entity),
         Some(format!(
             "{:?}",
-            acacia_ui_mount::UiSelectionKey::Text(format!("node:{first}"))
+            acacia_ui_mount::UISelectionKey::Text(format!("node:{first}"))
         ))
     );
     submit_field(&mut app, entity, source);
@@ -129,7 +129,7 @@ fn command_palette_filters_ranks_and_activates_panels_nodes_and_commands() {
     let source = input_source(&app, entity);
     type_field(&mut app, entity, &source, "unmatched_palette_query_xyz");
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         assert!(
             acacia_ui_mount::presentation_visible(document, document.element_handle("command-palette-empty").unwrap())
@@ -145,13 +145,13 @@ fn command_palette_filters_ranks_and_activates_panels_nodes_and_commands() {
     }
     type_field(&mut app, entity, &source, "Project Settings");
     let row = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let list = document.element_handle("command-palette-results").unwrap();
         let entry = document
             .collection_item_handle(
                 list,
-                &acacia_ui_mount::UiSelectionKey::Text("cmd:project-settings".into()),
+                &acacia_ui_mount::UISelectionKey::Text("cmd:project-settings".into()),
                 "command-palette-row",
             )
             .unwrap();
@@ -191,14 +191,14 @@ fn command_palette_finds_nodes_the_hierarchy_filter_hides() {
     let source = input_source(&app, entity);
     type_field(&mut app, entity, &source, "BeaconAnchor");
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let list = document.element_handle("command-palette-results").unwrap();
         assert!(
             document
                 .collection_item_handle(
                     list,
-                    &acacia_ui_mount::UiSelectionKey::Text(format!("node:{node}")),
+                    &acacia_ui_mount::UISelectionKey::Text(format!("node:{node}")),
                     "command-palette-row",
                 )
                 .is_some()
@@ -243,7 +243,7 @@ fn command_palette_finds_nodes_under_a_collapsed_parent() {
         selected_key(&app, entity),
         Some(format!(
             "{:?}",
-            acacia_ui_mount::UiSelectionKey::Text(format!("node:{node}"))
+            acacia_ui_mount::UISelectionKey::Text(format!("node:{node}"))
         ))
     );
     submit_field(&mut app, entity, source);
@@ -264,7 +264,7 @@ fn command_palette_panel_row_icon_keeps_width_gap_and_full_label() {
     let source = input_source(&app, entity);
     type_field(&mut app, entity, &source, "Game View");
 
-    let key = acacia_ui_mount::UiSelectionKey::Text("panel:game-view".into());
+    let key = acacia_ui_mount::UISelectionKey::Text("panel:game-view".into());
     let rows = activity::rows(&app, entity, "command-palette-results");
     let panel_row = rows
         .iter()
@@ -272,13 +272,13 @@ fn command_palette_panel_row_icon_keeps_width_gap_and_full_label() {
         .expect("Game View panel row is published");
     assert_eq!(
         panel_row
-            .field(acacia_ui_api::UiCollectionFieldId::from_name("palette-icon"))
-            .and_then(acacia_ui_mount::UiBindingValue::as_text),
+            .field(acacia_ui_api::UICollectionFieldId::from_name("palette-icon"))
+            .and_then(acacia_ui_mount::UIBindingValue::as_text),
         Some("palette-icon-panel")
     );
 
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let list = document.element_handle("command-palette-results").unwrap();
         let row = document

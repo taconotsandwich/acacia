@@ -3,14 +3,14 @@ use acacia_ecs::World;
 use acacia_gpu::GpuDevice;
 use acacia_rhi::TextureFormat;
 use acacia_ui_mount::{
-    UiDocumentStore,
+    UIDocumentStore,
     canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode},
 };
 use acacia_ui_paint::*;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 use {
-    acacia_ui_draw::ui_paint_system, acacia_ui_mount::systems::UiFrameContext,
-    acacia_ui_mount::systems::canvas_sync::UiCanvasBuildConfig,
+    acacia_ui_draw::ui_paint_system, acacia_ui_mount::systems::UIFrameContext,
+    acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig,
     acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc,
     acacia_ui_mount::systems::layout::ui_layout_system, acacia_ui_mount::systems::style::ui_style_resolution_system,
     acacia_ui_mount::systems::text::ui_text_shaping_system, acacia_ui_mount::systems::ui_frame_context_system,
@@ -18,7 +18,7 @@ use {
 
 const COLORS: [[u8; 4]; 3] = [[16, 18, 23, 255], [128, 128, 128, 255], [230, 185, 93, 255]];
 
-fn resolve(context: &mut UiImageResolveContext<'_>) -> Option<ResolvedUiImage> {
+fn resolve(context: &mut UIImageResolveContext<'_>) -> Option<ResolvedUIImage> {
     let color = match context.key() {
         "dark.png" => COLORS[0],
         "gray.png" => COLORS[1],
@@ -34,7 +34,7 @@ fn resolve(context: &mut UiImageResolveContext<'_>) -> Option<ResolvedUiImage> {
         data: color.to_vec(),
         mips: Vec::new(),
     }));
-    Some(ResolvedUiImage {
+    Some(ResolvedUIImage {
         uv_min: [0.0; 2],
         uv_max: [1.0; 2],
         size_px: [1.0; 2],
@@ -44,15 +44,15 @@ fn resolve(context: &mut UiImageResolveContext<'_>) -> Option<ResolvedUiImage> {
 struct DynamicColor([u8; 4]);
 impl acacia_ecs::Resource for DynamicColor {}
 
-fn pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
-    for (source, _) in world.resource::<UiDynamicImageSources>().iter() {
+fn pump(world: &World, sink: &mut UIDynamicFrameSink<'_>) {
+    for (source, _) in world.resource::<UIDynamicImageSources>().iter() {
         sink.submit(
             source,
-            UiDynamicFrame {
+            UIDynamicFrame {
                 width: 1,
                 height: 1,
                 revision: 1,
-                payload: acacia_ui_paint::UiDynamicFramePayload::Rgba8(&world.resource::<DynamicColor>().0),
+                payload: acacia_ui_paint::UIDynamicFramePayload::Rgba8(&world.resource::<DynamicColor>().0),
             },
         )
         .unwrap();
@@ -80,7 +80,7 @@ img {{ object-fit: fill; image-rendering: pixelated; }}
     let mut state = build_canvas_state_from_doc(
         &compiled,
         None,
-        UiCanvasBuildConfig {
+        UICanvasBuildConfig {
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,
@@ -102,7 +102,7 @@ img {{ object-fit: fill; image-rendering: pixelated; }}
     state
         .resolve_live_node_mut(handle)
         .unwrap()
-        .set_dynamic_image(Some(UiDynamicSourceId::new(PRIMARY_WINDOW_ID, handle)));
+        .set_dynamic_image(Some(UIDynamicSourceId::new(PRIMARY_WINDOW_ID, handle)));
     let mut world = World::new();
     world.insert_resource(WindowState {
         width: SIZE,
@@ -110,16 +110,16 @@ img {{ object-fit: fill; image-rendering: pixelated; }}
         scale_factor: 1.0,
         ..Default::default()
     });
-    world.insert_resource(UiFrameContext::default());
-    world.insert_resource(UiDocumentStore::new());
+    world.insert_resource(UIFrameContext::default());
+    world.insert_resource(UIDocumentStore::new());
     world.insert_resource(acacia_ui_text::FontSystem::new());
     world.insert_resource(acacia_ui_text::GlyphAtlas::new());
-    world.insert_resource(UiDrawList::new());
-    world.insert_resource(UiOverlayDrawList::new());
-    world.insert_resource(UiScreenCameraDrawList::new());
-    world.insert_resource(UiWorldSpaceDrawList::new());
+    world.insert_resource(UIDrawList::new());
+    world.insert_resource(UIOverlayDrawList::new());
+    world.insert_resource(UIScreenCameraDrawList::new());
+    world.insert_resource(UIWorldSpaceDrawList::new());
     let entity = world.spawn();
-    world.resource_mut::<UiDocumentStore>().insert(entity, state);
+    world.resource_mut::<UIDocumentStore>().insert(entity, state);
     ui_frame_context_system(&mut world);
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
@@ -130,23 +130,23 @@ img {{ object-fit: fill; image-rendering: pixelated; }}
 
 fn draw(gpu: &GpuDevice, color: usize, effect: &str, format: TextureFormat) -> Vec<u8> {
     let mut world = authored(color, effect);
-    let list = world.remove_resource::<UiDrawList>().unwrap();
-    let entries = world.remove_resource::<UiOverlayDrawList>().unwrap();
-    let mut sources = UiDynamicImageSources::new();
+    let list = world.remove_resource::<UIDrawList>().unwrap();
+    let entries = world.remove_resource::<UIOverlayDrawList>().unwrap();
+    let mut sources = UIDynamicImageSources::new();
     for batch in &list.batches {
-        if let Some(UiImageSource::Dynamic(source)) = batch.image_source {
-            sources.register(source, UiDynamicSourceFormat::Rgba8);
+        if let Some(UIImageSource::Dynamic(source)) = batch.image_source {
+            sources.register(source, UIDynamicSourceFormat::Rgba8);
         }
     }
     render_configured(gpu, list, format, CanvasMode::Overlay, |world| {
         world.insert_resource(entries);
         world.insert_resource(acacia_loader::AssetServer::new());
-        let mut resolvers = UiImageResolvers::new();
+        let mut resolvers = UIImageResolvers::new();
         resolvers.register(resolve);
         world.insert_resource(resolvers);
         world.insert_resource(sources);
         world.insert_resource(DynamicColor(COLORS[color]));
-        let mut pumps = UiDynamicFramePumps::new();
+        let mut pumps = UIDynamicFramePumps::new();
         pumps.register(pump);
         world.insert_resource(pumps);
     })

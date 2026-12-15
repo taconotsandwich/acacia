@@ -1,6 +1,6 @@
 use acacia_ui_api::{
-    UiCommandId, UiElementId, UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType,
-    UiUnitScalar,
+    UICommandId, UIElementId, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType,
+    UIUnitScalar,
 };
 use acacia_window::PRIMARY_WINDOW_ID;
 
@@ -8,33 +8,33 @@ use acacia_window::PRIMARY_WINDOW_ID;
 pub const WINDOW: u64 = PRIMARY_WINDOW_ID.0;
 
 /// The pointer facts a click carries.
-pub fn facts() -> UiPointerFacts {
-    UiPointerFacts {
-        pointer: UiPointerId::new(1),
-        pointer_type: UiPointerType::Mouse,
-        button: UiPointerButton::Primary,
-        buttons: UiPointerButtons::EMPTY,
+pub fn facts() -> UIPointerFacts {
+    UIPointerFacts {
+        pointer: UIPointerId::new(1),
+        pointer_type: UIPointerType::Mouse,
+        button: UIPointerButton::Primary,
+        buttons: UIPointerButtons::EMPTY,
         window_x: 1.0,
         window_y: 2.0,
         delta_x: 0.0,
         delta_y: 0.0,
-        pressure: UiUnitScalar::ZERO,
+        pressure: UIUnitScalar::ZERO,
         click_count: 1,
     }
 }
 
 /// One canonical command batch, as a managed caller writes one.
 pub fn batch(
-    write: impl FnOnce(&mut acacia_ui_api::UiMessageWriter) -> Vec<acacia_ui_api::UiPresentationCommandData>,
+    write: impl FnOnce(&mut acacia_ui_api::UIMessageWriter) -> Vec<acacia_ui_api::UIPresentationCommandData>,
 ) -> Vec<u8> {
-    let mut writer = acacia_ui_api::UiMessageWriter::new(acacia_ui_api::UiMessageRootKind::PresentationCommands);
+    let mut writer = acacia_ui_api::UIMessageWriter::new(acacia_ui_api::UIMessageRootKind::PresentationCommands);
     let commands: Vec<_> = write(&mut writer)
         .into_iter()
-        .map(acacia_ui_api::UiPresentationCommand::new)
+        .map(acacia_ui_api::UIPresentationCommand::new)
         .collect();
     let commands = writer.push_list(&commands).unwrap();
     writer
-        .finish(&acacia_ui_api::UiPresentationCommands {
+        .finish(&acacia_ui_api::UIPresentationCommands {
             producing_frame: 0,
             commands,
         })
@@ -44,17 +44,17 @@ pub fn batch(
 /// The command writing `text` as `element`'s text.
 pub fn write_text(
     command: u64,
-    element: UiElementId,
-    text: acacia_ui_api::UiStringRef,
-) -> acacia_ui_api::UiPresentationCommandData {
-    acacia_ui_api::UiPresentationCommandData::WriteControlProperty(acacia_ui_api::UiCommandTargetValue {
-        command: UiCommandId::new(command),
+    element: UIElementId,
+    text: acacia_ui_api::UIStringRef,
+) -> acacia_ui_api::UIPresentationCommandData {
+    acacia_ui_api::UIPresentationCommandData::WriteControlProperty(acacia_ui_api::UICommandTargetValue {
+        command: UICommandId::new(command),
         element,
-        property: acacia_ui_api::UiPropertyId::TEXT,
-        value: acacia_ui_api::UiPropertyValue::new(acacia_ui_api::UiPropertyValueData::String(text)),
+        property: acacia_ui_api::UIPropertyId::TEXT,
+        value: acacia_ui_api::UIPropertyValue::new(acacia_ui_api::UIPropertyValueData::String(text)),
     })
 }
 
-pub fn set_text(element: UiElementId, text: &str) -> Vec<u8> {
+pub fn set_text(element: UIElementId, text: &str) -> Vec<u8> {
     batch(|writer| vec![write_text(3, element, writer.push_str(text).unwrap())])
 }

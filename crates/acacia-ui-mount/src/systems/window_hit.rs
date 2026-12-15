@@ -17,7 +17,7 @@
 //!    topmost of overlapping elements does, and one holding the pointer takes
 //!    it above them all. Every other canvas under that window canvas, the
 //!    window canvas included, sees nothing of it; the hosts learn that their
-//!    element holds it through [`UiWindowPointing::hosts`].
+//!    element holds it through [`UIWindowPointing::hosts`].
 //! 4. On a canvas that sees the point, a scrollbar stands in front of the
 //!    content of its box, and boxes are hit where they are drawn. While a
 //!    modal popup is up, only it and what was opened over it can be reached.
@@ -28,8 +28,8 @@ use std::collections::HashMap;
 
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ui_api::UiPointerId;
-use acacia_ui_api::input_port::UiInputPointerFrame;
+use acacia_ui_api::UIPointerId;
+use acacia_ui_api::input_port::UIInputPointerFrame;
 use acacia_window::WindowId;
 
 use super::focus;
@@ -41,14 +41,14 @@ use super::layout::screen_camera_viewport_for_state;
 use super::mount::store_routing_order;
 use super::scroll;
 use super::scroll::wheel::Reach;
-use super::{UiFrameContext, ui_frame_context};
+use super::{UIFrameContext, ui_frame_context};
 use crate::canvas::RenderMode;
-use crate::mounted::{MountedDom, MountedUiInstance, UiDocumentStore};
+use crate::mounted::{MountedDom, MountedUIInstance, UIDocumentStore};
 use crate::popup::OpenPopup;
 
 /// What a point on a canvas lands on: a scrollbar of a box, or an element.
 #[derive(Clone, Debug, PartialEq)]
-pub enum UiCanvasTarget {
+pub enum UICanvasTarget {
     Element(u32),
     Scrollbar(Box<scroll::bar::BarHit>),
 }
@@ -56,9 +56,9 @@ pub enum UiCanvasTarget {
 /// What a press at a point on a window lands on, and where that point is in
 /// the space of the canvas it lands on.
 #[derive(Clone, Debug, PartialEq)]
-pub struct UiWindowHit {
+pub struct UIWindowHit {
     pub canvas: Entity,
-    pub target: UiCanvasTarget,
+    pub target: UICanvasTarget,
     pub position: [f32; 2],
 }
 
@@ -70,25 +70,25 @@ pub struct UiWindowHit {
 /// modal popup keeps out of reach, or a point that is not a number.
 pub fn hit_test_window(
     world: &World,
-    store: &UiDocumentStore,
+    store: &UIDocumentStore,
     window: WindowId,
     window_position: [f32; 2],
-) -> Option<UiWindowHit> {
+) -> Option<UIWindowHit> {
     if !window_position.iter().all(|value| value.is_finite()) {
         return None;
     }
     let canvases = window_canvases(store, window)?;
-    let pointer = UiInputPointerFrame {
+    let pointer = UIInputPointerFrame {
         position: window_position,
         away: false,
-        ..UiInputPointerFrame::none_reported()
+        ..UIInputPointerFrame::none_reported()
     };
-    let pointing = UiWindowPointing::read(world, &ui_frame_context(world), store, &canvases, &[pointer], |_| None);
-    let modal = UiModalReach::read(store, &canvases);
+    let pointing = UIWindowPointing::read(world, &ui_frame_context(world), store, &canvases, &[pointer], |_| None);
+    let modal = UIModalReach::read(store, &canvases);
     canvases.iter().find_map(|&canvas| {
         let position = pointing.position(canvas, 0)?;
         let target = canvas_target_at(store.get(canvas)?, canvas, position, &modal)?;
-        Some(UiWindowHit {
+        Some(UIWindowHit {
             canvas,
             target,
             position,
@@ -98,7 +98,7 @@ pub fn hit_test_window(
 
 /// The canvases `window` holds among those of `store`, in the order a pointer
 /// meets them, or `None` when it holds none.
-pub(crate) fn window_canvases(store: &UiDocumentStore, window: WindowId) -> Option<Vec<Entity>> {
+pub(crate) fn window_canvases(store: &UIDocumentStore, window: WindowId) -> Option<Vec<Entity>> {
     store_routing_order(store)
         .into_iter()
         .find_map(|(routed, canvases)| (routed == window).then_some(canvases))
@@ -108,18 +108,18 @@ pub(crate) fn window_canvases(store: &UiDocumentStore, window: WindowId) -> Opti
 /// scrollbar it can reach, or else the topmost box drawn there that takes a
 /// pointer, so long as `modal` lets it be reached.
 pub fn canvas_target_at(
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     canvas: Entity,
     position: [f32; 2],
-    modal: &UiModalReach,
-) -> Option<UiCanvasTarget> {
+    modal: &UIModalReach,
+) -> Option<UICanvasTarget> {
     let view = state.view();
     if let Some(bar) = bar_at(state, position).filter(|bar| modal.reaches(view, canvas, bar.node)) {
-        return Some(UiCanvasTarget::Scrollbar(Box::new(bar)));
+        return Some(UICanvasTarget::Scrollbar(Box::new(bar)));
     }
     hit_test_canvas_at(state, position)
         .filter(|&node| modal.reaches(view, canvas, node))
-        .map(UiCanvasTarget::Element)
+        .map(UICanvasTarget::Element)
 }
 
 /// The popups up on a window, in the order a pointer meets them.
@@ -130,9 +130,9 @@ pub fn canvas_target_at(
 /// the author has taken away is no part of it: the walks that would have drawn
 /// it stop above it, so nothing can be pointing at it either.
 pub fn window_popups<'a>(
-    store: &'a UiDocumentStore,
+    store: &'a UIDocumentStore,
     canvases: &'a [Entity],
-) -> impl Iterator<Item = (Entity, &'a MountedUiInstance, &'a OpenPopup)> + 'a {
+) -> impl Iterator<Item = (Entity, &'a MountedUIInstance, &'a OpenPopup)> + 'a {
     canvases
         .iter()
         .filter_map(move |&canvas| store.get(canvas).map(|state| (canvas, state)))
@@ -154,15 +154,15 @@ pub fn window_popups<'a>(
 /// at all -- a menu opened from inside a dialog is over the dialog in this
 /// order, and a dialog does not keep the pointer out of what it opened itself.
 #[derive(Clone, Debug, Default)]
-pub struct UiModalReach {
+pub struct UIModalReach {
     /// The popups from the front of the window back to the frontmost modal
     /// one, by canvas and node, or `None` while no modal popup is up.
     open: Option<Vec<(Entity, u32)>>,
 }
 
-impl UiModalReach {
+impl UIModalReach {
     /// Read what the popups up on the window of `canvases` leave reachable.
-    pub fn read(store: &UiDocumentStore, canvases: &[Entity]) -> Self {
+    pub fn read(store: &UIDocumentStore, canvases: &[Entity]) -> Self {
         let mut open = Vec::new();
         for (canvas, _, popup) in window_popups(store, canvases) {
             open.push((canvas, popup.node));
@@ -186,7 +186,7 @@ impl UiModalReach {
 /// Where every pointer is on each canvas of one window, in that canvas's own
 /// space, and `None` where the canvas does not see it.
 #[derive(Debug, Default)]
-pub struct UiWindowPointing {
+pub struct UIWindowPointing {
     positions: HashMap<Entity, Vec<Option<[f32; 2]>>>,
     /// For each mounted canvas, the hosts each pointer on it is seen through,
     /// innermost first: the element it is mounted at there, and where the
@@ -194,7 +194,7 @@ pub struct UiWindowPointing {
     hosts: HashMap<Entity, Vec<Vec<Reach>>>,
 }
 
-impl UiWindowPointing {
+impl UIWindowPointing {
     /// Read where `pointers` are on `canvases`, one window's canvases of
     /// `store` in [`routing_order`](super::mount::routing_order). `held` names
     /// the canvas a pointer's press is bound to, if it is bound to one.
@@ -204,11 +204,11 @@ impl UiWindowPointing {
     /// rather than read from `world`, so a caller holding it can ask.
     pub fn read(
         world: &World,
-        frame_context: &UiFrameContext,
-        store: &UiDocumentStore,
+        frame_context: &UIFrameContext,
+        store: &UIDocumentStore,
         canvases: &[Entity],
-        pointers: &[UiInputPointerFrame],
-        held: impl Fn(UiPointerId) -> Option<Entity>,
+        pointers: &[UIInputPointerFrame],
+        held: impl Fn(UIPointerId) -> Option<Entity>,
     ) -> Self {
         let mut positions = world_space_positions(world, frame_context, store, pointers, canvases);
         let mut reading = Reading {
@@ -282,9 +282,9 @@ impl UiWindowPointing {
 /// desktop and screen pointers unproject from the active camera viewport.
 fn world_space_positions(
     world: &World,
-    frame_context: &UiFrameContext,
-    store: &UiDocumentStore,
-    pointers: &[UiInputPointerFrame],
+    frame_context: &UIFrameContext,
+    store: &UIDocumentStore,
+    pointers: &[UIInputPointerFrame],
     canvases: &[Entity],
 ) -> HashMap<Entity, Vec<Option<[f32; 2]>>> {
     let mut positions = HashMap::new();
@@ -315,9 +315,9 @@ fn world_space_positions(
 /// Where each pointer is in the space of the screen canvas `state`, or `None`
 /// for one that is over nothing there.
 fn screen_positions(
-    state: &MountedUiInstance,
-    frame_context: &UiFrameContext,
-    pointers: &[UiInputPointerFrame],
+    state: &MountedUIInstance,
+    frame_context: &UIFrameContext,
+    pointers: &[UIInputPointerFrame],
 ) -> Vec<Option<[f32; 2]>> {
     let viewport = screen_camera_viewport_for_state(state, &frame_context.camera_viewports);
     pointers
@@ -338,14 +338,14 @@ fn screen_positions(
 }
 
 /// The bar under `position`, accounting for popups drawn over its box.
-fn bar_at(state: &MountedUiInstance, position: [f32; 2]) -> Option<scroll::bar::BarHit> {
+fn bar_at(state: &MountedUIInstance, position: [f32; 2]) -> Option<scroll::bar::BarHit> {
     scroll::bar::hit(state.scroll_view(), state.root(), position).filter(|hit| !covered(state, position, hit.node))
 }
 
 /// Whether an open popup stands over `position` in front of the box `node`
 /// whose bar is there. A popup is drawn over the document, so where it covers
 /// the bar of a box outside it, the pointer is on the popup, not on the bar.
-fn covered(state: &MountedUiInstance, position: [f32; 2], node: u32) -> bool {
+fn covered(state: &MountedUIInstance, position: [f32; 2], node: u32) -> bool {
     let view = state.view();
     hit_test_canvas_at(state, position).is_some_and(|top| {
         state
@@ -367,9 +367,9 @@ enum Rank {
 
 /// What reading one window's mounted canvases has found so far.
 struct Reading<'a> {
-    store: &'a UiDocumentStore,
-    held: &'a dyn Fn(UiPointerId) -> Option<Entity>,
-    pointers: &'a [UiInputPointerFrame],
+    store: &'a UIDocumentStore,
+    held: &'a dyn Fn(UIPointerId) -> Option<Entity>,
+    pointers: &'a [UIInputPointerFrame],
     /// Which pointers reached each canvas, before any was taken from it.
     reached: HashMap<Entity, Vec<bool>>,
     /// The canvas the window holds at the end of each canvas's chain of hosts.
@@ -442,7 +442,7 @@ impl Reading<'_> {
         &mut self,
         positions: &HashMap<Entity, Vec<Option<[f32; 2]>>>,
         entity: Entity,
-        state: &MountedUiInstance,
+        state: &MountedUIInstance,
     ) -> Vec<Option<[f32; 2]>> {
         let count = self.pointers.len();
         let mut mine = vec![None; count];
@@ -516,13 +516,13 @@ impl Reading<'_> {
 /// Whether `canvas` holds the pointer `frame` reports, given the canvas its
 /// press is bound to: an element of it took the press, or one of its
 /// scrollbars is being dragged by it.
-fn holds(held: Option<Entity>, frame: &UiInputPointerFrame, canvas: Entity, state: &MountedUiInstance) -> bool {
+fn holds(held: Option<Entity>, frame: &UIInputPointerFrame, canvas: Entity, state: &MountedUIInstance) -> bool {
     held == Some(canvas) || state.scrollbar_grab.is_some_and(|grab| grab.pointer == frame.pointer)
 }
 
 /// Whether `host`, at `at` in its own space, is pointing at `node` or at
 /// something `node` holds, clear of boxes, scrollbars and popups drawn over it.
-fn shows(host: &MountedUiInstance, at: [f32; 2], node: u32) -> bool {
+fn shows(host: &MountedUIInstance, at: [f32; 2], node: u32) -> bool {
     if bar_at(host, at).is_some() {
         return false;
     }

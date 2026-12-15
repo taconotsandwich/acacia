@@ -1,11 +1,11 @@
 #![forbid(unsafe_code)]
 
 use acacia_script_rs::{ScriptCtx, Update, script};
-use acacia_ui_api::input_port::UiInputPort;
+use acacia_ui_api::input_port::UIInputPort;
 use acacia_ui_api::{
-    UiCommandId, UiCommandResultValueData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase,
+    UICommandId, UICommandResultValueData, UIDocumentInstanceId, UIElementId, UIEventId, UIEventPhase,
 };
-use acacia_ui_script::{UiActionEvent, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot};
+use acacia_ui_script::{UIActionEvent, UICollectionRows, UIPresentationCommands, UIPresentationSnapshot};
 use acacia_window::{
     PRIMARY_WINDOW_ID, TextInputClaims, TextInputOwner, WindowCommands, WindowInputFrames, WindowMenus, Windows,
 };
@@ -21,30 +21,30 @@ use state::LauncherState;
 
 #[derive(Clone, Default)]
 struct CreateDialog {
-    element: Option<UiElementId>,
-    lookup: Option<UiCommandId>,
+    element: Option<UIElementId>,
+    lookup: Option<UICommandId>,
     open: bool,
 }
 
 impl CreateDialog {
-    fn mount(&mut self, commands: &mut UiPresentationCommands, document: UiDocumentInstanceId) {
+    fn mount(&mut self, commands: &mut UIPresentationCommands, document: UIDocumentInstanceId) {
         *self = Self {
             lookup: Some(commands.find_element(document, "new-project-sheet")),
             ..Self::default()
         };
     }
 
-    fn poll(&mut self, snapshot: &UiPresentationSnapshot) {
+    fn poll(&mut self, snapshot: &UIPresentationSnapshot) {
         if let Some(result) = self.lookup.and_then(|lookup| snapshot.result(lookup)) {
-            if let Ok(UiCommandResultValueData::Element(element)) = result.value.data() {
+            if let Ok(UICommandResultValueData::Element(element)) = result.value.data() {
                 self.element = Some(element);
             }
             self.lookup = None;
         }
     }
 
-    fn follow(&mut self, event: &UiActionEvent) {
-        if event.authored_id() == "new-project-sheet" && event.what() == (UiEventId::Popup, UiEventPhase::End) {
+    fn follow(&mut self, event: &UIActionEvent) {
+        if event.authored_id() == "new-project-sheet" && event.what() == (UIEventId::Popup, UIEventPhase::End) {
             self.open = false;
         }
     }
@@ -53,7 +53,7 @@ impl CreateDialog {
         self.element.is_some() && self.open != wanted
     }
 
-    fn apply(&mut self, commands: &mut UiPresentationCommands, wanted: bool) {
+    fn apply(&mut self, commands: &mut UIPresentationCommands, wanted: bool) {
         let Some(element) = self.element else {
             return;
         };
@@ -70,23 +70,23 @@ impl CreateDialog {
 }
 
 #[script(access(
-    resource_read(UiPresentationSnapshot, Windows, TextInputClaims),
+    resource_read(UIPresentationSnapshot, Windows, TextInputClaims),
     resource_write(
         LauncherState,
-        UiPresentationCommands,
-        UiInputPort,
+        UIPresentationCommands,
+        UIInputPort,
         WindowInputFrames,
         WindowCommands,
         WindowMenus
     ),
-    event_read(UiActionEvent)
+    event_read(UIActionEvent)
 ))]
 #[derive(Clone, Default)]
 pub struct LauncherShell {
-    document: Option<(UiDocumentInstanceId, u32)>,
+    document: Option<(UIDocumentInstanceId, u32)>,
     revision: u64,
     last_action: u64,
-    collections: UiCollectionRows,
+    collections: UICollectionRows,
     keys: keys::Keys,
     menu: menu::Menu,
     create_dialog: CreateDialog,
@@ -102,7 +102,7 @@ impl Update for LauncherShell {
         // text input, which it does for as long as a text field has focus.
         let text_focused = cx
             .resource::<TextInputClaims>()
-            .is_some_and(|claims| claims.get(PRIMARY_WINDOW_ID, TextInputOwner::Ui).is_some());
+            .is_some_and(|claims| claims.get(PRIMARY_WINDOW_ID, TextInputOwner::UI).is_some());
         let (menu_actions, native_results) = cx
             .resource_mut::<WindowMenus>()
             .map(|mut menus| {
@@ -131,7 +131,7 @@ impl Update for LauncherShell {
             }
         }
         let text_edited = !pending_edits.is_empty();
-        if text_edited && let Some(mut port) = cx.resource_mut::<UiInputPort>() {
+        if text_edited && let Some(mut port) = cx.resource_mut::<UIInputPort>() {
             port.pending_text_edits.extend(pending_edits);
         }
         if quit_requested && let Some(mut window_commands) = cx.resource_mut::<WindowCommands>() {
@@ -142,7 +142,7 @@ impl Update for LauncherShell {
         }
 
         let canvas = cx.entity();
-        let Some((document, focused)) = cx.resource::<UiPresentationSnapshot>().and_then(|snapshot| {
+        let Some((document, focused)) = cx.resource::<UIPresentationSnapshot>().and_then(|snapshot| {
             self.keys.poll(&snapshot);
             self.menu.poll(&snapshot);
             self.create_dialog.poll(&snapshot);
@@ -157,7 +157,7 @@ impl Update for LauncherShell {
                     )
                 })
         }) else {
-            if text_edited && let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>() {
+            if text_edited && let Some(mut commands) = cx.resource_mut::<UIPresentationCommands>() {
                 commands.request_frame_after(std::time::Duration::ZERO);
             }
             return;
@@ -178,7 +178,7 @@ impl Update for LauncherShell {
             })
             .unwrap_or_else(|| (Vec::new(), None, [0.0, 0.0]));
         let events: Vec<_> = cx
-            .events::<UiActionEvent>()
+            .events::<UIActionEvent>()
             .iter()
             .filter(|event| event.canvas == canvas && event.sequence() > self.last_action)
             .cloned()
@@ -233,7 +233,7 @@ impl Update for LauncherShell {
         {
             return;
         }
-        let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>() else {
+        let Some(mut commands) = cx.resource_mut::<UIPresentationCommands>() else {
             return;
         };
         if self.document != Some(document) {

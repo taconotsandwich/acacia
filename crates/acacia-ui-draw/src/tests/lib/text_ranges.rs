@@ -3,7 +3,7 @@
 
 use std::ops::Range;
 
-use acacia_ui_api::UiCommandError;
+use acacia_ui_api::UICommandError;
 
 use super::*;
 use acacia_ui_mount::test_support::take_counters;
@@ -35,8 +35,8 @@ fn field() -> (World, acacia_core::Entity, u32) {
 
 /// Put `ranges` on the field, then run one frame and say what that frame
 /// shaped.
-fn put(world: &mut World, entity: acacia_core::Entity, ranges: &[(Range<usize>, &str)]) -> Result<u64, UiCommandError> {
-    let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
+fn put(world: &mut World, entity: acacia_core::Entity, ranges: &[(Range<usize>, &str)]) -> Result<u64, UICommandError> {
+    let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
     let target = state.element_handle("f").unwrap();
     acacia_ui_mount::set_presentation_text_ranges(state, target, ranges)?;
     take_counters();

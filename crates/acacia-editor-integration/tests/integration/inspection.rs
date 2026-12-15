@@ -33,7 +33,7 @@ fn an_app_with_every_provider_owning_plugin_serves_every_inspection_domain() {
     #[cfg(feature = "acacia-behavior")]
     app.add_plugin(acacia_behavior::BehaviorPlugin);
     #[cfg(feature = "acacia-ui")]
-    app.add_plugin(acacia_ui::plugin::UiPlugin);
+    app.add_plugin(acacia_ui::plugin::UIPlugin);
     #[cfg(feature = "acacia-audio")]
     app.add_plugin(acacia_audio::AudioPlugin::without_output());
     #[cfg(feature = "acacia-networking")]

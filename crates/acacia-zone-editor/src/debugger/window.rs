@@ -6,7 +6,7 @@ use std::sync::Mutex;
 use acacia_editor_protocol::routes::api::{
     EDITOR_APPLICATION_PLAY_INSPECT, EDITOR_APPLICATION_PLAY_INSPECTION_SESSION,
 };
-use acacia_editor_rs::ui::presentation::{UiCollectionField, UiCollectionKey, UiCollectionRecord};
+use acacia_editor_rs::ui::presentation::{UICollectionField, UICollectionKey, UICollectionRecord};
 use acacia_editor_rs::{
     EditorContext, EditorGui, EditorWindow, EditorWindowError, EditorWindows, WindowHandle, editor_window,
 };
@@ -216,33 +216,33 @@ impl ZoneQueryDebuggerWindow {
         if let Some(el) = presentation.find_element(LAYERS_ID)? {
             presentation.set_text(el, &model.layer_summary)?;
         }
-        let type_records: Vec<UiCollectionRecord> = model
+        let type_records: Vec<UICollectionRecord> = model
             .type_rows
             .iter()
             .enumerate()
             .map(|(i, (title, base, resolved))| {
-                UiCollectionRecord::new(
-                    UiCollectionKey::Integer(i as i64),
+                UICollectionRecord::new(
+                    UICollectionKey::Integer(i as i64),
                     vec![
-                        UiCollectionField::new("name", title.as_str()),
-                        UiCollectionField::new("base", base.as_str()),
-                        UiCollectionField::new("resolved", resolved.as_str()),
+                        UICollectionField::new("name", title.as_str()),
+                        UICollectionField::new("base", base.as_str()),
+                        UICollectionField::new("resolved", resolved.as_str()),
                     ],
                 )
             })
             .collect();
         presentation.replace_collection(TYPES_COLLECTION, &type_records)?;
 
-        let source_records: Vec<UiCollectionRecord> = model
+        let source_records: Vec<UICollectionRecord> = model
             .source_rows
             .iter()
             .enumerate()
             .map(|(i, (label, detail))| {
-                UiCollectionRecord::new(
-                    UiCollectionKey::Integer(i as i64),
+                UICollectionRecord::new(
+                    UICollectionKey::Integer(i as i64),
                     vec![
-                        UiCollectionField::new("name", label.as_str()),
-                        UiCollectionField::new("detail", detail.as_str()),
+                        UICollectionField::new("name", label.as_str()),
+                        UICollectionField::new("detail", detail.as_str()),
                     ],
                 )
             })

@@ -37,7 +37,7 @@ fn the_measure_key_records_the_case() {
         "<div id=\"a\">handgloves</div><div id=\"b\">handgloves</div>"
     );
     let (world, entity) = input_canvas(html, 640, 320);
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store
         .get(entity)
         .expect("the canvas should hold a document");
@@ -77,7 +77,7 @@ fn the_content_language_tailors_the_case_that_is_shaped() {
         "<div id=\"tr\" lang=\"tr\">i</div><div id=\"en\" lang=\"en\">i</div><div id=\"dotted\">\u{0130}</div>"
     );
     let (world, entity) = input_canvas(html, 640, 320);
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store
         .get(entity)
         .expect("the canvas should hold a document");

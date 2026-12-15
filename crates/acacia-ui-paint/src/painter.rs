@@ -1,8 +1,8 @@
-use acacia_ui_api::UiImageSampler;
+use acacia_ui_api::UIImageSampler;
 
 use crate::clip::{ClipId, ClipTree};
 use crate::instance::{
-    UiImageInstance, UiImagePlacement, UiImageSource, UiRectInstance, UiShadowInstance, UiTextInstance,
+    UIImageInstance, UIImagePlacement, UIImageSource, UIRectInstance, UIShadowInstance, UITextInstance,
 };
 use crate::paint_list::PaintList;
 
@@ -10,12 +10,12 @@ use crate::paint_list::PaintList;
 ///
 /// The nesting itself lives in the [`ClipTree`]; what the painter adds is the
 /// path down it that the walk is currently on.
-pub struct UiPainter {
+pub struct UIPainter {
     clips: ClipTree,
     open: Vec<ClipId>,
 }
 
-impl UiPainter {
+impl UIPainter {
     pub fn new() -> Self {
         Self {
             clips: ClipTree::new(),
@@ -56,7 +56,7 @@ impl UiPainter {
             return;
         }
         list.rects
-            .push(UiRectInstance::fill([x, y], [w, h], color, [corner_radius; 4]));
+            .push(UIRectInstance::fill([x, y], [w, h], color, [corner_radius; 4]));
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -78,7 +78,7 @@ impl UiPainter {
         if self.clipped_out([x, y, w, h]) {
             return;
         }
-        list.shadows.push(UiShadowInstance {
+        list.shadows.push(UIShadowInstance {
             position: [x, y],
             size: [w, h],
             color,
@@ -107,7 +107,7 @@ impl UiPainter {
         if self.clipped_out([x, y, w, h]) {
             return;
         }
-        list.text.push(UiTextInstance {
+        list.text.push(UITextInstance {
             position: [x, y],
             size: [w, h],
             uv_min,
@@ -135,19 +135,19 @@ impl UiPainter {
         if self.clipped_out([x, y, w, h]) {
             return;
         }
-        list.images.push(UiImageInstance {
-            source: UiImageSource::Asset(key.into()),
-            instance: UiTextInstance {
+        list.images.push(UIImageInstance {
+            source: UIImageSource::Asset(key.into()),
+            instance: UITextInstance {
                 position: [x, y],
                 size: [w, h],
                 uv_min,
                 uv_max,
                 color,
             },
-            placement: UiImagePlacement::Authored,
+            placement: UIImagePlacement::Authored,
             // An immediate-mode caller hands paint a quad and its UVs, not a
             // style, so it gets the initial policy.
-            sampler: UiImageSampler::default(),
+            sampler: UIImageSampler::default(),
         });
     }
 
@@ -165,7 +165,7 @@ impl UiPainter {
     }
 }
 
-impl Default for UiPainter {
+impl Default for UIPainter {
     fn default() -> Self {
         Self::new()
     }

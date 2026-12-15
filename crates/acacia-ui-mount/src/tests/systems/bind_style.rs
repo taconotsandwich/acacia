@@ -2,13 +2,13 @@ use std::sync::{Arc, LazyLock, Mutex};
 
 use acacia_core::{ClockId, Color, Entity};
 use acacia_ecs::World;
-use acacia_ui_api::motion::{UiKeyframeTrackInput, UiMotionHost, UiMotionPort, UiTransitionCandidate};
-use acacia_ui_api::{UiBindingId, UiCollectionFieldId, UiCollectionId, UiCommandError, UiElementId};
+use acacia_ui_api::motion::{UIKeyframeTrackInput, UIMotionHost, UIMotionPort, UITransitionCandidate};
+use acacia_ui_api::{UIBindingId, UICollectionFieldId, UICollectionId, UICommandError, UIElementId};
 use acacia_ui_core::compiled::collection::CompiledListLayout;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{LengthPercentage, LengthPercentageAuto};
 
-use crate::mounted::{MountedUiInstance, UiCollectionRecord, UiDocumentStore, UiSelectionKey};
+use crate::mounted::{MountedUIInstance, UICollectionRecord, UIDocumentStore, UISelectionKey};
 use crate::systems::layout::ui_layout_system;
 use crate::systems::popup::ui_popup_state_system;
 use crate::systems::style::ui_style_resolution_system;
@@ -17,20 +17,20 @@ use crate::systems::ui_frame_context_system;
 use crate::test_support::systems::{canvas, input_canvas, node_index};
 use crate::test_support::{Work, take};
 use crate::{
-    UiBindingValue, UiBindingWrite, apply_presentation_bindings, replace_presentation_collection,
+    UIBindingValue, UIBindingWrite, apply_presentation_bindings, replace_presentation_collection,
     set_presentation_binding, snapshot,
 };
 
-fn items_id() -> UiCollectionId {
-    UiCollectionId::from_name("items")
+fn items_id() -> UICollectionId {
+    UICollectionId::from_name("items")
 }
 
-fn key(id: i64) -> UiSelectionKey {
-    UiSelectionKey::Integer(id)
+fn key(id: i64) -> UISelectionKey {
+    UISelectionKey::Integer(id)
 }
 
-fn state_mut(world: &mut World, entity: Entity) -> &mut MountedUiInstance {
-    world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap()
+fn state_mut(world: &mut World, entity: Entity) -> &mut MountedUIInstance {
+    world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap()
 }
 
 fn settle(world: &mut World) {
@@ -58,8 +58,8 @@ fn independent_rows_equal_writes_and_restyle_locality() {
         "<div id=\"list\" acacia-items=\"items\" acacia-item-template=\"row\"></div>",
         "</body></html>",
     );
-    let depth = UiCollectionFieldId::from_name("depth");
-    let rec = |id: i64, d: f64| UiCollectionRecord::new(key(id), vec![(depth, UiBindingValue::number(d))]);
+    let depth = UICollectionFieldId::from_name("depth");
+    let rec = |id: i64, d: f64| UICollectionRecord::new(key(id), vec![(depth, UIBindingValue::number(d))]);
 
     let (mut world, entity) = input_canvas(markup, 400, 200);
     replace_presentation_collection(
@@ -156,38 +156,38 @@ fn invalid_writes_are_atomic_for_slots_and_collections() {
         "</body></html>",
     );
     let (mut world, entity) = input_canvas(markup, 400, 200);
-    let a = UiBindingId::from_name("a");
-    let b = UiBindingId::from_name("b");
-    let w_field = UiCollectionFieldId::from_name("w");
-    let rec = |id: i64, val: UiBindingValue| UiCollectionRecord::new(key(id), vec![(w_field, val)]);
+    let a = UIBindingId::from_name("a");
+    let b = UIBindingId::from_name("b");
+    let w_field = UICollectionFieldId::from_name("w");
+    let rec = |id: i64, val: UIBindingValue| UICollectionRecord::new(key(id), vec![(w_field, val)]);
 
-    set_presentation_binding(state_mut(&mut world, entity), a, UiBindingValue::number(10.0)).unwrap();
+    set_presentation_binding(state_mut(&mut world, entity), a, UIBindingValue::number(10.0)).unwrap();
     replace_presentation_collection(
         state_mut(&mut world, entity),
         items_id(),
-        vec![rec(1, UiBindingValue::number(20.0))],
+        vec![rec(1, UIBindingValue::number(20.0))],
     )
     .unwrap();
     settle(&mut world);
 
     // Atomic slot batch: valid write to `a` paired with NaN/text write to `b` rejects the whole batch.
     for bad in [
-        UiBindingValue::number(f64::NAN),
-        UiBindingValue::number(f64::INFINITY),
-        UiBindingValue::text("10".to_owned()),
+        UIBindingValue::number(f64::NAN),
+        UIBindingValue::number(f64::INFINITY),
+        UIBindingValue::text("10".to_owned()),
     ] {
         let err = apply_presentation_bindings(
             state_mut(&mut world, entity),
             &[
-                UiBindingWrite {
+                UIBindingWrite {
                     binding: a,
-                    value: UiBindingValue::number(99.0),
+                    value: UIBindingValue::number(99.0),
                 },
-                UiBindingWrite { binding: b, value: bad },
+                UIBindingWrite { binding: b, value: bad },
             ],
         )
         .unwrap_err();
-        assert_eq!(err, UiCommandError::TransactionRejected);
+        assert_eq!(err, UICommandError::TransactionRejected);
         let a_node = node_index(&world, entity, "#a");
         assert!(
             !canvas(&world, entity)
@@ -207,16 +207,16 @@ fn invalid_writes_are_atomic_for_slots_and_collections() {
     // Atomic collection write: missing field, text value, or non-finite number leaves prior rows intact.
     for bad_records in [
         vec![
-            rec(1, UiBindingValue::number(50.0)),
-            UiCollectionRecord::new(key(2), vec![]),
+            rec(1, UIBindingValue::number(50.0)),
+            UICollectionRecord::new(key(2), vec![]),
         ],
         vec![
-            rec(1, UiBindingValue::number(50.0)),
-            rec(2, UiBindingValue::text("50".to_owned())),
+            rec(1, UIBindingValue::number(50.0)),
+            rec(2, UIBindingValue::text("50".to_owned())),
         ],
         vec![
-            rec(1, UiBindingValue::number(50.0)),
-            rec(2, UiBindingValue::number(f64::NAN)),
+            rec(1, UIBindingValue::number(50.0)),
+            rec(2, UIBindingValue::number(f64::NAN)),
         ],
     ] {
         assert!(replace_presentation_collection(state_mut(&mut world, entity), items_id(), bad_records).is_err());
@@ -246,12 +246,12 @@ fn released_rebound_and_snapshot_restored_rows_rebuild_inline_custom_properties(
         "<div id=\"list\" acacia-items=\"items\" acacia-item-template=\"row\"></div>",
         "</body></html>",
     );
-    let h_slot = UiBindingId::from_name("h");
-    let w_field = UiCollectionFieldId::from_name("w");
-    let rec = |id: i64, w: f64| UiCollectionRecord::new(key(id), vec![(w_field, UiBindingValue::number(w))]);
+    let h_slot = UIBindingId::from_name("h");
+    let w_field = UICollectionFieldId::from_name("w");
+    let rec = |id: i64, w: f64| UICollectionRecord::new(key(id), vec![(w_field, UIBindingValue::number(w))]);
 
     let (mut world, entity) = input_canvas(markup, 400, 200);
-    set_presentation_binding(state_mut(&mut world, entity), h_slot, UiBindingValue::number(33.0)).unwrap();
+    set_presentation_binding(state_mut(&mut world, entity), h_slot, UIBindingValue::number(33.0)).unwrap();
     replace_presentation_collection(
         state_mut(&mut world, entity),
         items_id(),
@@ -296,7 +296,7 @@ fn released_rebound_and_snapshot_restored_rows_rebuild_inline_custom_properties(
 
     // Snapshot capture and restore rebuilds both slot and collection inline custom properties.
     let bytes = snapshot::capture(&canvas(&world, entity)).unwrap();
-    let mut restored = MountedUiInstance::new(Arc::new(crate::test_support::document(markup)), None);
+    let mut restored = MountedUIInstance::new(Arc::new(crate::test_support::document(markup)), None);
     snapshot::restore(&mut restored, &bytes).unwrap();
     crate::systems::style::settle_pending_styles(&mut restored);
     let restored_slot = restored.dom().query_selector("#slot").unwrap();
@@ -330,7 +330,7 @@ fn style_attribute_selector_reach_restyles_ancestors_descendants_and_siblings() 
         "<div id=\"tip\" class=\"tip\"></div>",
         "</div></body></html>",
     );
-    let depth = UiBindingId::from_name("depth");
+    let depth = UIBindingId::from_name("depth");
     let (mut world, entity) = input_canvas(markup, 400, 200);
     settle(&mut world);
 
@@ -345,7 +345,7 @@ fn style_attribute_selector_reach_restyles_ancestors_descendants_and_siblings() 
         LengthPercentage::Px(0.0)
     );
 
-    set_presentation_binding(state_mut(&mut world, entity), depth, UiBindingValue::number(2.0)).unwrap();
+    set_presentation_binding(state_mut(&mut world, entity), depth, UIBindingValue::number(2.0)).unwrap();
     settle(&mut world);
     assert_eq!(
         canvas(&world, entity).style(wrap).background_color,
@@ -362,7 +362,7 @@ fn style_attribute_selector_reach_restyles_ancestors_descendants_and_siblings() 
     );
 
     // Flipping away from 2 reverts all four readers.
-    set_presentation_binding(state_mut(&mut world, entity), depth, UiBindingValue::number(1.0)).unwrap();
+    set_presentation_binding(state_mut(&mut world, entity), depth, UIBindingValue::number(1.0)).unwrap();
     settle(&mut world);
     assert_eq!(canvas(&world, entity).style(wrap).background_color, Color::BLACK);
     assert_eq!(canvas(&world, entity).style(row).color, Color::BLACK);
@@ -384,7 +384,7 @@ fn tooltip_reader_restyles_when_bound_custom_property_changes() {
         "<span id=\"child\" title=\"Child tip\"></span>",
         "</div></body></html>",
     );
-    let depth = UiBindingId::from_name("depth");
+    let depth = UIBindingId::from_name("depth");
     let (mut world, entity) = input_canvas(markup, 400, 200);
     settle(&mut world);
 
@@ -413,7 +413,7 @@ fn tooltip_reader_restyles_when_bound_custom_property_changes() {
         LengthPercentage::Px(4.0)
     );
 
-    set_presentation_binding(state_mut(&mut world, entity), depth, UiBindingValue::number(3.0)).unwrap();
+    set_presentation_binding(state_mut(&mut world, entity), depth, UIBindingValue::number(3.0)).unwrap();
     settle(&mut world);
     assert_eq!(
         canvas(&world, entity).style(row_tip).padding.left,
@@ -451,9 +451,9 @@ fn virtual_row_uses_variable_measurement_when_row_size_reads_bound_property() {
         "acacia-item-template=\"fix-row\"></acacia-list-view>",
         "</body></html>",
     );
-    let var_items = UiCollectionId::from_name("var_items");
-    let h_field = UiCollectionFieldId::from_name("h");
-    let rec = |id: i64, h: f64| UiCollectionRecord::new(key(id), vec![(h_field, UiBindingValue::number(h))]);
+    let var_items = UICollectionId::from_name("var_items");
+    let h_field = UICollectionFieldId::from_name("h");
+    let rec = |id: i64, h: f64| UICollectionRecord::new(key(id), vec![(h_field, UIBindingValue::number(h))]);
 
     let (mut world, entity) = input_canvas(markup, 300, 400);
     settle(&mut world);
@@ -507,19 +507,19 @@ fn virtual_row_uses_variable_measurement_when_row_size_reads_bound_property() {
 
 #[test]
 fn transition_candidate_fires_only_after_first_projection_and_not_on_rebind_or_reuse() {
-    static TRANSITIONS: LazyLock<Mutex<Vec<UiElementId>>> = LazyLock::new(|| Mutex::new(Vec::new()));
+    static TRANSITIONS: LazyLock<Mutex<Vec<UIElementId>>> = LazyLock::new(|| Mutex::new(Vec::new()));
     struct MotionRecorder;
     static HOST: MotionRecorder = MotionRecorder;
-    impl UiMotionHost for MotionRecorder {
-        fn collect_canvas_transition_elements(&self, _world: &World, _canvas: Entity, _out: &mut Vec<UiElementId>) {}
+    impl UIMotionHost for MotionRecorder {
+        fn collect_canvas_transition_elements(&self, _world: &World, _canvas: Entity, _out: &mut Vec<UIElementId>) {}
         fn reconcile_element_transitions(
             &self,
             _world: &mut World,
             _canvas: Entity,
             _clock: ClockId,
-            element: UiElementId,
+            element: UIElementId,
             _reduced_motion: bool,
-            candidates: &[UiTransitionCandidate],
+            candidates: &[UITransitionCandidate],
         ) {
             if !candidates.is_empty() {
                 TRANSITIONS.lock().unwrap().push(element);
@@ -530,9 +530,9 @@ fn transition_candidate_fires_only_after_first_projection_and_not_on_rebind_or_r
             _world: &mut World,
             _canvas: Entity,
             _clock: ClockId,
-            _element: UiElementId,
+            _element: UIElementId,
             _reduced_motion: bool,
-            _tracks: &[UiKeyframeTrackInput],
+            _tracks: &[UIKeyframeTrackInput],
         ) {
         }
         fn flush_restyled_elements(
@@ -540,12 +540,12 @@ fn transition_candidate_fires_only_after_first_projection_and_not_on_rebind_or_r
             _world: &mut World,
             _canvas: Entity,
             _clock: ClockId,
-            _elements: &[UiElementId],
+            _elements: &[UIElementId],
         ) {
         }
         fn sync_canvas_clock(&self, _world: &mut World, _canvas: Entity, _clock: ClockId) {}
         fn clear_canvas(&self, _world: &mut World, _canvas: Entity) {}
-        fn prune_element(&self, _world: &mut World, _canvas: Entity, _element: UiElementId) {}
+        fn prune_element(&self, _world: &mut World, _canvas: Entity, _element: UIElementId) {}
         fn has_moving_tracks(&self, _world: &World, _canvas: Entity) -> bool {
             false
         }
@@ -561,12 +561,12 @@ fn transition_candidate_fires_only_after_first_projection_and_not_on_rebind_or_r
         "<div id=\"list\" acacia-items=\"items\" acacia-item-template=\"bar\"></div>",
         "</body></html>",
     );
-    let height = UiCollectionFieldId::from_name("height");
-    let rec = |id: i64, h: f64| UiCollectionRecord::new(key(id), vec![(height, UiBindingValue::number(h))]);
+    let height = UICollectionFieldId::from_name("height");
+    let rec = |id: i64, h: f64| UICollectionRecord::new(key(id), vec![(height, UIBindingValue::number(h))]);
 
     TRANSITIONS.lock().unwrap().clear();
     let (mut world, entity) = input_canvas(markup, 300, 200);
-    world.insert_resource(UiMotionPort::new(&HOST));
+    world.insert_resource(UIMotionPort::new(&HOST));
 
     // First projection: no transition candidate.
     replace_presentation_collection(state_mut(&mut world, entity), items_id(), vec![rec(1, 20.0)]).unwrap();

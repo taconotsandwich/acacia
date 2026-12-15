@@ -11,15 +11,15 @@
 //! neither question, which is what the pointer path answers about it too.
 
 use acacia_ecs::World;
-use acacia_ui_api::{UiCommandError, UiElementId, UiElementRect, UiExtent, UiHitTestResult, UiOptionElementId};
+use acacia_ui_api::{UICommandError, UIElementId, UIElementRect, UIExtent, UIHitTestResult, UIOptionElementId};
 
 use acacia_window::WindowId;
 
 use super::element_of;
-use crate::MountedUiInstance;
-use crate::mounted::UiDocumentStore;
+use crate::MountedUIInstance;
+use crate::mounted::UIDocumentStore;
 use crate::systems::node_window_rect;
-use crate::systems::window_hit::{UiCanvasTarget, hit_test_window, window_canvases};
+use crate::systems::window_hit::{UICanvasTarget, hit_test_window, window_canvases};
 
 /// The box an element occupies on its window, in logical window coordinates.
 ///
@@ -31,18 +31,18 @@ use crate::systems::window_hit::{UiCanvasTarget, hit_test_window, window_canvase
 /// refused.
 pub fn presentation_element_rect(
     world: &World,
-    state: &MountedUiInstance,
-    element: UiElementId,
-) -> Result<UiElementRect, UiCommandError> {
+    state: &MountedUIInstance,
+    element: UIElementId,
+) -> Result<UIElementRect, UICommandError> {
     let node = element_of(state, element)?;
-    let [x, y, width, height] = node_window_rect(world, state, node).ok_or(UiCommandError::WrongValueKind)?;
-    let (Some(width), Some(height)) = (UiExtent::new(width), UiExtent::new(height)) else {
-        return Err(UiCommandError::WrongValueKind);
+    let [x, y, width, height] = node_window_rect(world, state, node).ok_or(UICommandError::WrongValueKind)?;
+    let (Some(width), Some(height)) = (UIExtent::new(width), UIExtent::new(height)) else {
+        return Err(UICommandError::WrongValueKind);
     };
     if !x.is_finite() || !y.is_finite() {
-        return Err(UiCommandError::WrongValueKind);
+        return Err(UICommandError::WrongValueKind);
     }
-    Ok(UiElementRect {
+    Ok(UIElementRect {
         window: state.target_window.0,
         x,
         y,
@@ -63,16 +63,16 @@ pub fn presentation_element_rect(
 /// them without converting anything. `None` when the window holds no canvas.
 pub fn presentation_hit_test_window(
     world: &World,
-    store: &UiDocumentStore,
+    store: &UIDocumentStore,
     window: WindowId,
     window_position: [f32; 2],
-) -> Option<UiHitTestResult> {
+) -> Option<UIHitTestResult> {
     window_canvases(store, window)?;
     let [window_x, window_y] = window_position;
     let hit = hit_test_window(world, store, window, window_position).and_then(|hit| {
         let node = match hit.target {
-            UiCanvasTarget::Element(node) => node,
-            UiCanvasTarget::Scrollbar(bar) => bar.node,
+            UICanvasTarget::Element(node) => node,
+            UICanvasTarget::Scrollbar(bar) => bar.node,
         };
         Some((store.get(hit.canvas)?, node))
     });
@@ -81,10 +81,10 @@ pub fn presentation_hit_test_window(
     let [local_x, local_y] = hit
         .and_then(|(state, node)| node_window_rect(world, state, node))
         .map_or([0.0, 0.0], |rect| [window_x - rect[0], window_y - rect[1]]);
-    Some(UiHitTestResult {
+    Some(UIHitTestResult {
         window: window.0,
-        element: hit.map_or_else(UiOptionElementId::none, |(state, node)| {
-            UiOptionElementId::some(state.identify(node))
+        element: hit.map_or_else(UIOptionElementId::none, |(state, node)| {
+            UIOptionElementId::some(state.identify(node))
         }),
         window_x,
         window_y,

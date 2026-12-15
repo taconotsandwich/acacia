@@ -7,13 +7,13 @@
 use acacia_core::AssetId;
 use acacia_editor::authoring_source::{is_node_asset, project_source_file};
 use acacia_editor::package::{PackageViewportPreview, PreviewSurface, ViewportPreviewProvider};
-use acacia_editor::presentation::preview::{AssetPreviewSelection, UiDocumentPreviewMode};
+use acacia_editor::presentation::preview::{AssetPreviewSelection, UIDocumentPreviewMode};
 use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
 use acacia_editor_host::viewport_preview_key::viewport_source_stamp;
 use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings};
 
 use crate::authoring_source::{is_ui_document_asset, ui_document_source_path};
-use crate::presentation::preview::{UiDocumentCanvasPreviewSettings, ui_document_canvas_preview_settings};
+use crate::presentation::preview::{UIDocumentCanvasPreviewSettings, ui_document_canvas_preview_settings};
 
 const UI_DOCUMENT_VIEWPORT: ViewportPreviewProvider = ViewportPreviewProvider {
     package: "acacia-ui",
@@ -54,7 +54,7 @@ fn preview_target_asset<'a>(
         .filter(|asset| previews(asset))
 }
 
-fn preview_render_size(settings: UiDocumentCanvasPreviewSettings) -> [u32; 2] {
+fn preview_render_size(settings: UIDocumentCanvasPreviewSettings) -> [u32; 2] {
     [
         settings.reference_resolution[0].round().max(1.0) as u32,
         settings.reference_resolution[1].round().max(1.0) as u32,
@@ -62,9 +62,9 @@ fn preview_render_size(settings: UiDocumentCanvasPreviewSettings) -> [u32; 2] {
 }
 
 #[derive(Debug, thiserror::Error)]
-enum UiViewportPreviewError {
+enum UIViewportPreviewError {
     #[error("Asset {asset_id} is not a UIDocument source.")]
-    NotUiDocumentSource { asset_id: String },
+    NotUIDocumentSource { asset_id: String },
     #[error("UIDocument source '{path}' was not found.")]
     SourceNotFound { path: String },
     #[error(transparent)]
@@ -81,13 +81,13 @@ fn ui_document_preview<'a>(
     asset: &AssetEntry,
     snapshot: &EditorPanelSnapshot,
     selected_element_id: &str,
-    preview_mode: UiDocumentPreviewMode,
-) -> Result<PackageViewportPreview<'a>, UiViewportPreviewError> {
-    let source = ui_document_source_path(&asset.path).ok_or_else(|| UiViewportPreviewError::NotUiDocumentSource {
+    preview_mode: UIDocumentPreviewMode,
+) -> Result<PackageViewportPreview<'a>, UIViewportPreviewError> {
+    let source = ui_document_source_path(&asset.path).ok_or_else(|| UIViewportPreviewError::NotUIDocumentSource {
         asset_id: asset.id.clone(),
     })?;
     let source_file = project_source_file(&snapshot.project_path, &source)
-        .ok_or_else(|| UiViewportPreviewError::SourceNotFound { path: source.clone() })?;
+        .ok_or_else(|| UIViewportPreviewError::SourceNotFound { path: source.clone() })?;
     let canvas_settings = ui_document_canvas_preview_settings(snapshot, asset.id.as_str());
     let render_size = preview_render_size(canvas_settings);
     let source_stamp = viewport_source_stamp(&source_file)?;
@@ -106,13 +106,13 @@ fn ui_document_preview<'a>(
 
 fn ui_document_preview_world(
     asset: &AssetEntry,
-    preview_mode: UiDocumentPreviewMode,
-    settings: UiDocumentCanvasPreviewSettings,
-) -> Result<NodeFile, UiViewportPreviewError> {
+    preview_mode: UIDocumentPreviewMode,
+    settings: UIDocumentCanvasPreviewSettings,
+) -> Result<NodeFile, UIViewportPreviewError> {
     let document_id = asset
         .id
         .parse::<AssetId>()
-        .map_err(|source| UiViewportPreviewError::InvalidAssetId {
+        .map_err(|source| UIViewportPreviewError::InvalidAssetId {
             asset_id: asset.id.clone(),
             source,
         })?;
@@ -121,10 +121,10 @@ fn ui_document_preview_world(
     let (camera_node, placement_node) = (
         matches!(
             preview_mode,
-            UiDocumentPreviewMode::Camera2D | UiDocumentPreviewMode::World2D
+            UIDocumentPreviewMode::Camera2D | UIDocumentPreviewMode::World2D
         )
         .then(ui_preview_camera_node),
-        (preview_mode == UiDocumentPreviewMode::World2D).then(ui_preview_world_placement_node),
+        (preview_mode == UIDocumentPreviewMode::World2D).then(ui_preview_world_placement_node),
     );
     // Without Rendering2D there is no camera or placement to author, so a
     // Camera2D or World2D canvas names none and fails to load.
@@ -169,7 +169,7 @@ fn ui_document_preview_world(
     );
     canvas.insert(
         "WorldSize".to_string(),
-        acacia_binary::Value::Array(if preview_mode == UiDocumentPreviewMode::World2D {
+        acacia_binary::Value::Array(if preview_mode == UIDocumentPreviewMode::World2D {
             vec![acacia_binary::Value::Float(8.0), acacia_binary::Value::Float(4.5)]
         } else {
             vec![
@@ -188,7 +188,7 @@ fn ui_document_preview_world(
     );
     canvas.insert(
         "TargetCamera".to_string(),
-        acacia_binary::Value::String(if preview_mode == UiDocumentPreviewMode::Camera2D {
+        acacia_binary::Value::String(if preview_mode == UIDocumentPreviewMode::Camera2D {
             camera_id.map(|id| id.to_string()).unwrap_or_default()
         } else {
             String::new()
@@ -196,7 +196,7 @@ fn ui_document_preview_world(
     );
     canvas.insert(
         "WorldPlacement".to_string(),
-        acacia_binary::Value::String(if preview_mode == UiDocumentPreviewMode::World2D {
+        acacia_binary::Value::String(if preview_mode == UIDocumentPreviewMode::World2D {
             placement_id.map(|id| id.to_string()).unwrap_or_default()
         } else {
             String::new()
@@ -204,7 +204,7 @@ fn ui_document_preview_world(
     );
 
     let mut components = acacia_binary::Table::new();
-    components.insert("UiCanvas".to_string(), acacia_binary::Value::Table(canvas));
+    components.insert("UICanvas".to_string(), acacia_binary::Value::Table(canvas));
 
     let mut nodes = Vec::new();
     if let Some(camera_node) = camera_node {

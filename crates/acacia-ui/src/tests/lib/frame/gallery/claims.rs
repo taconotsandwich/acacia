@@ -1,6 +1,6 @@
 use super::super::key_claims;
 use super::{Scenario, core};
-use acacia_ui_api::UiAuthoringEntryKind::{Attribute, Element};
+use acacia_ui_api::UIAuthoringEntryKind::{Attribute, Element};
 
 pub(super) const SCENARIOS: &[Scenario] = &[
     Scenario {

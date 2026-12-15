@@ -1,9 +1,9 @@
 use super::*;
 pub(super) fn keyboard(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    mut stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
-    keyboard: &UiInputKeyStep,
+    keyboard: &UIInputKeyStep,
 ) {
     let Some(node) = state
         .focused_node
@@ -28,7 +28,7 @@ pub(super) fn keyboard(
             let Some(target) = target else {
                 return;
             };
-            if let Some(previous) = seat_focus(state, Some(target), UiFocusModality::Keyboard) {
+            if let Some(previous) = seat_focus(state, Some(target), UIFocusModality::Keyboard) {
                 focus::flush_field_commit(
                     state,
                     stream.as_deref_mut(),
@@ -42,8 +42,8 @@ pub(super) fn keyboard(
                     canvas,
                     state.target_window,
                     keyboard.modifiers,
-                    previous.map(|node| UiActionSource::new(state, node)),
-                    Some(UiActionSource::new(state, target)),
+                    previous.map(|node| UIActionSource::new(state, node)),
+                    Some(UIActionSource::new(state, target)),
                 );
             }
             publish::invoke(
@@ -61,8 +61,8 @@ pub(super) fn keyboard(
                 return;
             };
             let desired = match keyboard.navigation {
-                Some(acacia_ui_api::UiFocusDirection::Left) => false,
-                Some(acacia_ui_api::UiFocusDirection::Right) => true,
+                Some(acacia_ui_api::UIFocusDirection::Left) => false,
+                Some(acacia_ui_api::UIFocusDirection::Right) => true,
                 _ => return,
             };
             if controls::panels::expanded(state.view(), owner) != desired {

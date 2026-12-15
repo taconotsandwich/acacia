@@ -1,11 +1,11 @@
-use crate::action_events::UiActionQueueExt;
+use crate::action_events::UIActionQueueExt;
 use acacia_core::Entity;
 use acacia_events::EngineEventQueue;
 use acacia_ui_api::{
-    UiActionBatch, UiActionCursor, UiActionModifiers, UiActionMount, UiActionPayload, UiActionPayloadData,
-    UiActionReadErrorData, UiActionScroll, UiElementId, UiEventId, UiEventKey, UiEventPhase, UiEventSet, UiMessage,
-    UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType, UiPropertyId, UiUnitScalar, UiValue,
-    UiValueData,
+    UIActionBatch, UIActionCursor, UIActionModifiers, UIActionMount, UIActionPayload, UIActionPayloadData,
+    UIActionReadErrorData, UIActionScroll, UIElementId, UIEventId, UIEventKey, UIEventPhase, UIEventSet, UIMessage,
+    UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIPropertyId, UIUnitScalar, UIValue,
+    UIValueData,
 };
 
 use super::*;
@@ -18,17 +18,17 @@ fn other_entity() -> Entity {
     Entity::new(2, 1)
 }
 
-fn facts(x: f32, y: f32) -> UiPointerFacts {
-    UiPointerFacts {
-        pointer: UiPointerId::new(1),
-        pointer_type: UiPointerType::Mouse,
-        button: UiPointerButton::Primary,
-        buttons: UiPointerButtons::EMPTY,
+fn facts(x: f32, y: f32) -> UIPointerFacts {
+    UIPointerFacts {
+        pointer: UIPointerId::new(1),
+        pointer_type: UIPointerType::Mouse,
+        button: UIPointerButton::Primary,
+        buttons: UIPointerButtons::EMPTY,
         window_x: x,
         window_y: y,
         delta_x: 0.0,
         delta_y: 0.0,
-        pressure: UiUnitScalar::ZERO,
+        pressure: UIUnitScalar::ZERO,
         click_count: 1,
     }
 }
@@ -36,42 +36,42 @@ fn facts(x: f32, y: f32) -> UiPointerFacts {
 fn push_click(stream: &mut EngineEventQueue, canvas: Entity, node: u32) -> bool {
     stream.push_ui_action(
         canvas,
-        crate::UiActionSource {
+        crate::UIActionSource {
             node,
-            element: UiElementId::NONE,
+            element: UIElementId::NONE,
             ..Default::default()
         },
         0,
-        UiEventId::Click.at(UiEventPhase::End),
-        UiActionModifiers::EMPTY,
-        UiActionPayload::new(UiActionPayloadData::Pointer(facts(1.0, 2.0))),
+        UIEventId::Click.at(UIEventPhase::End),
+        UIActionModifiers::EMPTY,
+        UIActionPayload::new(UIActionPayloadData::Pointer(facts(1.0, 2.0))),
     )
 }
 
 fn push_text(stream: &mut EngineEventQueue, canvas: Entity, node: u32, text: &str) -> bool {
-    let mut sink = crate::action_events::UiActionSink::new(stream);
+    let mut sink = crate::action_events::UIActionSink::new(stream);
     let Some(text) = sink.push_text(text) else {
         return false;
     };
     sink.push(
         canvas,
-        crate::UiActionSource {
+        crate::UIActionSource {
             node,
-            element: UiElementId::NONE,
+            element: UIElementId::NONE,
             ..Default::default()
         },
         0,
-        UiEventKey::change(UiPropertyId::TEXT),
-        UiActionModifiers::EMPTY,
-        UiActionPayload::new(UiActionPayloadData::Value(UiValue::text(text))),
+        UIEventKey::change(UIPropertyId::TEXT),
+        UIActionModifiers::EMPTY,
+        UIActionPayload::new(UIActionPayloadData::Value(UIValue::text(text))),
     )
 }
 
 /// Decode one batch message into its error and its events.
-fn batch(bytes: &[u8]) -> (Option<UiActionReadErrorData>, Vec<UiActionEvent>, u64) {
-    let message = UiMessage::parse(bytes).expect("a batch read is a well-formed message");
+fn batch(bytes: &[u8]) -> (Option<UIActionReadErrorData>, Vec<UIActionEvent>, u64) {
+    let message = UIMessage::parse(bytes).expect("a batch read is a well-formed message");
     let batch = message
-        .root::<UiActionBatch>()
+        .root::<UIActionBatch>()
         .expect("the root decodes as an action batch");
     let error = batch
         .error
@@ -87,8 +87,8 @@ fn reads_do_not_drain_and_a_cursor_replays_the_same_actions() {
     assert!(push_click(&mut stream, canvas_entity(), 7));
     assert!(push_click(&mut stream, canvas_entity(), 8));
 
-    let first = stream.read_ui_actions(UiActionCursor::new(0), None).expect("reads");
-    let again = stream.read_ui_actions(UiActionCursor::new(0), None).expect("reads");
+    let first = stream.read_ui_actions(UIActionCursor::new(0), None).expect("reads");
+    let again = stream.read_ui_actions(UIActionCursor::new(0), None).expect("reads");
     assert_eq!(
         first, again,
         "a read never drains, so the same cursor answers the same bytes"
@@ -99,7 +99,7 @@ fn reads_do_not_drain_and_a_cursor_replays_the_same_actions() {
     assert_eq!(events.len(), 2);
     assert_eq!(next, 2, "the batch reports where the reader should resume");
 
-    let (error, events, _) = batch(&stream.read_ui_actions(UiActionCursor::new(next), None).expect("reads"));
+    let (error, events, _) = batch(&stream.read_ui_actions(UIActionCursor::new(next), None).expect("reads"));
     assert!(error.is_none());
     assert!(events.is_empty(), "resuming at the reported cursor yields nothing new");
 }
@@ -112,15 +112,15 @@ fn a_read_narrows_to_one_canvas_without_hiding_it_from_another_reader() {
 
     let (_, mine, _) = batch(
         &stream
-            .read_ui_actions(UiActionCursor::new(0), Some(canvas_entity()))
+            .read_ui_actions(UIActionCursor::new(0), Some(canvas_entity()))
             .expect("reads"),
     );
     let (_, theirs, _) = batch(
         &stream
-            .read_ui_actions(UiActionCursor::new(0), Some(other_entity()))
+            .read_ui_actions(UIActionCursor::new(0), Some(other_entity()))
             .expect("reads"),
     );
-    let (_, all, _) = batch(&stream.read_ui_actions(UiActionCursor::new(0), None).expect("reads"));
+    let (_, all, _) = batch(&stream.read_ui_actions(UIActionCursor::new(0), None).expect("reads"));
     assert_eq!(mine.len(), 1);
     assert_eq!(theirs.len(), 1);
     assert_eq!(all.len(), 2, "narrowing one reader hides nothing from another");
@@ -135,13 +135,13 @@ fn a_cursor_that_fell_out_of_retention_overruns_instead_of_going_silent() {
         assert!(push_click(&mut stream, canvas_entity(), 2));
     }
 
-    let (error, events, _) = batch(&stream.read_ui_actions(UiActionCursor::new(0), None).expect("reads"));
+    let (error, events, _) = batch(&stream.read_ui_actions(UIActionCursor::new(0), None).expect("reads"));
     assert!(
         events.is_empty(),
         "an overrun answers no actions, so a reader cannot mistake a gap for a quiet frame"
     );
     match error {
-        Some(UiActionReadErrorData::CursorOverrun(overrun)) => {
+        Some(UIActionReadErrorData::CursorOverrun(overrun)) => {
             assert_eq!(overrun.oldest_available.value(), stream.ui_oldest_cursor());
             assert_eq!(overrun.oldest_frame, stream.ui_oldest_frame());
             assert!(
@@ -154,7 +154,7 @@ fn a_cursor_that_fell_out_of_retention_overruns_instead_of_going_silent() {
 
     let (error, _, _) = batch(
         &stream
-            .read_ui_actions(UiActionCursor::new(stream.ui_oldest_cursor()), None)
+            .read_ui_actions(UIActionCursor::new(stream.ui_oldest_cursor()), None)
             .expect("reads"),
     );
     assert!(
@@ -167,9 +167,9 @@ fn a_cursor_that_fell_out_of_retention_overruns_instead_of_going_silent() {
 fn a_cursor_beyond_the_stream_is_an_invalid_cursor() {
     let mut stream = acacia_events::EngineEventQueue::new();
     assert!(push_click(&mut stream, canvas_entity(), 1));
-    let (error, events, _) = batch(&stream.read_ui_actions(UiActionCursor::new(99), None).expect("reads"));
+    let (error, events, _) = batch(&stream.read_ui_actions(UIActionCursor::new(99), None).expect("reads"));
     assert!(events.is_empty());
-    assert!(matches!(error, Some(UiActionReadErrorData::InvalidCursor)));
+    assert!(matches!(error, Some(UIActionReadErrorData::InvalidCursor)));
 }
 
 #[test]
@@ -177,18 +177,18 @@ fn payload_text_is_copied_into_the_message_and_outlives_its_frame() {
     let mut stream = acacia_events::EngineEventQueue::new();
     assert!(push_text(&mut stream, canvas_entity(), 3, "héllo"));
 
-    let bytes = stream.read_ui_actions(UiActionCursor::new(0), None).expect("reads");
+    let bytes = stream.read_ui_actions(UIActionCursor::new(0), None).expect("reads");
     // Retire the frame that owns the arena the action was published into.
     for _ in 0..(UI_RETAINED_ACTION_FRAMES + 1) {
         stream.begin_frame();
     }
 
-    let message = UiMessage::parse(&bytes).expect("the message parses");
-    let root = message.root::<UiActionBatch>().expect("the root decodes");
+    let message = UIMessage::parse(&bytes).expect("the message parses");
+    let root = message.root::<UIActionBatch>().expect("the root decodes");
     let events = message.list(root.events).expect("the events decode");
     let text = match events[0].payload.data().expect("the payload decodes") {
-        UiActionPayloadData::Value(value) => match value.data().expect("the value decodes") {
-            UiValueData::Text(text) => text,
+        UIActionPayloadData::Value(value) => match value.data().expect("the value decodes") {
+            UIValueData::Text(text) => text,
             other => panic!("a text change carries text, got {other:?}"),
         },
         other => panic!("a text change carries a value, got {other:?}"),
@@ -206,15 +206,15 @@ fn a_payload_that_does_not_belong_to_the_kind_is_refused() {
     assert!(
         !stream.push_ui_action(
             canvas_entity(),
-            crate::UiActionSource {
+            crate::UIActionSource {
                 node: 1,
-                element: UiElementId::NONE,
+                element: UIElementId::NONE,
                 ..Default::default()
             },
             0,
-            UiEventId::Click.at(UiEventPhase::End),
-            UiActionModifiers::EMPTY,
-            UiActionPayload::new(UiActionPayloadData::Scroll(UiActionScroll {
+            UIEventId::Click.at(UIEventPhase::End),
+            UIActionModifiers::EMPTY,
+            UIActionPayload::new(UIActionPayloadData::Scroll(UIActionScroll {
                 delta_x: 0.0,
                 delta_y: 1.0,
             })),
@@ -235,30 +235,30 @@ fn a_payload_that_breaks_a_field_constraint_is_refused() {
     assert!(
         !stream.push_ui_action(
             canvas_entity(),
-            crate::UiActionSource {
+            crate::UIActionSource {
                 node: 1,
-                element: UiElementId::NONE,
+                element: UIElementId::NONE,
                 ..Default::default()
             },
             0,
-            UiEventId::Hover.at(UiEventPhase::Update),
-            UiActionModifiers::EMPTY,
-            UiActionPayload::new(UiActionPayloadData::Pointer(facts(f32::NAN, 0.0))),
+            UIEventId::Hover.at(UIEventPhase::Update),
+            UIActionModifiers::EMPTY,
+            UIActionPayload::new(UIActionPayloadData::Pointer(facts(f32::NAN, 0.0))),
         ),
         "a non-finite coordinate is not a decodable pointer position"
     );
     assert!(
         !stream.push_ui_action(
             canvas_entity(),
-            crate::UiActionSource {
+            crate::UIActionSource {
                 node: 1,
-                element: UiElementId::NONE,
+                element: UIElementId::NONE,
                 ..Default::default()
             },
             0,
-            UiEventId::Pan.at(UiEventPhase::Start),
-            UiActionModifiers::EMPTY,
-            UiActionPayload::new(UiActionPayloadData::Pointer(UiPointerFacts {
+            UIEventId::Pan.at(UIEventPhase::Start),
+            UIActionModifiers::EMPTY,
+            UIActionPayload::new(UIActionPayloadData::Pointer(UIPointerFacts {
                 delta_x: 4.0,
                 ..facts(1.0, 1.0)
             })),
@@ -267,7 +267,7 @@ fn a_payload_that_breaks_a_field_constraint_is_refused() {
     );
     assert_eq!(stream.ui_actions().len(), 0);
     assert!(
-        stream.read_ui_actions(UiActionCursor::new(0), None).is_ok(),
+        stream.read_ui_actions(UIActionCursor::new(0), None).is_ok(),
         "nothing malformed was retained, so the read cannot fail on it"
     );
 }
@@ -282,7 +282,7 @@ fn a_full_frame_arena_refuses_the_text_rather_than_publishing_a_dangling_referen
         assert!(published < 1024, "the arena must be bounded");
     }
     assert!(published > 0, "the arena holds at least one payload");
-    let (error, events, _) = batch(&stream.read_ui_actions(UiActionCursor::new(0), None).expect("reads"));
+    let (error, events, _) = batch(&stream.read_ui_actions(UIActionCursor::new(0), None).expect("reads"));
     assert!(error.is_none());
     assert_eq!(
         events.len(),
@@ -298,27 +298,27 @@ fn mount_actions_stay_readable_from_a_later_frame() {
     let generation = 2;
     assert!(stream.push_ui_action(
         canvas_entity(),
-        crate::UiActionSource {
+        crate::UIActionSource {
             node: 0,
-            element: UiElementId::NONE,
+            element: UIElementId::NONE,
             ..Default::default()
         },
         0,
-        UiEventId::Mount.at(UiEventPhase::Start),
-        UiActionModifiers::EMPTY,
-        UiActionPayload::new(UiActionPayloadData::Mount(UiActionMount {
+        UIEventId::Mount.at(UIEventPhase::Start),
+        UIActionModifiers::EMPTY,
+        UIActionPayload::new(UIActionPayloadData::Mount(UIActionMount {
             mounted_generation: generation,
         })),
     ));
 
     stream.begin_frame();
-    let (error, events, _) = batch(&stream.read_ui_actions(UiActionCursor::new(0), None).expect("reads"));
+    let (error, events, _) = batch(&stream.read_ui_actions(UIActionCursor::new(0), None).expect("reads"));
     assert!(error.is_none());
     assert_eq!(events.len(), 1);
-    assert_eq!(events[0].what(), (UiEventId::Mount, UiEventPhase::Start));
+    assert_eq!(events[0].what(), (UIEventId::Mount, UIEventPhase::Start));
     assert_eq!(
         events[0].payload.data().expect("the payload decodes"),
-        UiActionPayloadData::Mount(UiActionMount {
+        UIActionPayloadData::Mount(UIActionMount {
             mounted_generation: generation,
         }),
         "the next frame reads the mount the previous frame published"
@@ -328,19 +328,19 @@ fn mount_actions_stay_readable_from_a_later_frame() {
 #[test]
 fn a_copy_for_a_listening_ancestor_reads_back_whole() {
     let mut stream = acacia_events::EngineEventQueue::new();
-    let mut sink = crate::action_events::UiActionSink::new(&mut stream);
+    let mut sink = crate::action_events::UIActionSink::new(&mut stream);
     let text = sink.push_text("héllo").expect("the text fits");
-    let heard_at = UiElementId::new(7, 1);
-    let happened_at = UiElementId::new(3, 1);
+    let heard_at = UIElementId::new(7, 1);
+    let happened_at = UIElementId::new(3, 1);
     assert!(sink.push(
         canvas_entity(),
-        crate::UiActionSource {
+        crate::UIActionSource {
             node: 3,
             element: happened_at,
             authored_id: "field".to_owned(),
-            listeners: vec![crate::action_events::UiActionListener {
-                hears: UiEventSet::of(UiEventId::Change, UiEventPhase::End),
-                source: crate::UiActionSource {
+            listeners: vec![crate::action_events::UIActionListener {
+                hears: UIEventSet::of(UIEventId::Change, UIEventPhase::End),
+                source: crate::UIActionSource {
                     node: 7,
                     element: heard_at,
                     authored_id: "form".to_owned(),
@@ -351,21 +351,21 @@ fn a_copy_for_a_listening_ancestor_reads_back_whole() {
             ..Default::default()
         },
         0,
-        UiEventKey::change(UiPropertyId::TEXT),
-        UiActionModifiers::EMPTY,
-        UiActionPayload::new(UiActionPayloadData::Value(UiValue::text(text))),
+        UIEventKey::change(UIPropertyId::TEXT),
+        UIActionModifiers::EMPTY,
+        UIActionPayload::new(UIActionPayloadData::Value(UIValue::text(text))),
     ));
 
-    let bytes = stream.read_ui_actions(UiActionCursor::new(0), None).expect("reads");
-    let message = UiMessage::parse(&bytes).expect("the message parses");
-    let root = message.root::<UiActionBatch>().expect("the root decodes");
+    let bytes = stream.read_ui_actions(UIActionCursor::new(0), None).expect("reads");
+    let message = UIMessage::parse(&bytes).expect("the message parses");
+    let root = message.root::<UIActionBatch>().expect("the root decodes");
     let events = message.list(root.events).expect("the events decode");
     let read: Vec<_> = events
         .iter()
         .map(|event| {
             let text = match event.payload.data().expect("the payload decodes") {
-                UiActionPayloadData::Value(value) => match value.data().expect("decodes") {
-                    UiValueData::Text(text) => message.string(text).expect("the text decodes"),
+                UIActionPayloadData::Value(value) => match value.data().expect("decodes") {
+                    UIValueData::Text(text) => message.string(text).expect("the text decodes"),
                     other => panic!("a text change carries text, got {other:?}"),
                 },
                 other => panic!("a text change carries a value, got {other:?}"),
@@ -393,7 +393,7 @@ fn a_copy_for_a_listening_ancestor_reads_back_whole() {
 fn a_sink_reads_the_stream_it_stages_for() {
     let mut stream = acacia_events::EngineEventQueue::new();
     assert!(push_click(&mut stream, canvas_entity(), 4));
-    let sink = crate::action_events::UiActionSink::new(&mut stream);
+    let sink = crate::action_events::UIActionSink::new(&mut stream);
     let published = sink.queue().current_frame_ui_actions();
     assert_eq!(published.len(), 1, "the click an earlier pass published is there");
     assert_eq!(published[0].node, 4);
@@ -404,16 +404,16 @@ fn canvas_mount_and_unmount_target_body_authored_id_for_html_documents() {
     let mut world = acacia_ecs::World::new();
     crate::canvas::register_canvas_components(&mut world);
     world.insert_resource(acacia_events::EngineEventQueue::new());
-    world.insert_resource(crate::UiDocumentStore::new());
+    world.insert_resource(crate::UIDocumentStore::new());
     let doc = crate::test_support::document(r#"<html><body acacia-id="point-overlay"><div>hello</div></body></html>"#);
     let doc_id = acacia_core::AssetId::new();
-    let mut assets = crate::UiDocumentAssets::new();
+    let mut assets = crate::UIDocumentAssets::new();
     assets.insert(doc_id, doc);
     world.insert_resource(assets);
     let entity = world.spawn();
     world.add_component(
         entity,
-        crate::canvas::UiCanvas {
+        crate::canvas::UICanvas {
             document: acacia_loader::Handle::new(doc_id),
             mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
             scale_mode: crate::canvas::CanvasScaleMode::ConstantPixelSize,
@@ -437,13 +437,13 @@ fn canvas_mount_and_unmount_target_body_authored_id_for_html_documents() {
     world.resource_mut::<EngineEventQueue>().begin_frame();
     let read_start = world
         .resource::<EngineEventQueue>()
-        .read_ui_actions(UiActionCursor::new(0), None)
+        .read_ui_actions(UIActionCursor::new(0), None)
         .expect("mount start action reads");
-    let message_start = UiMessage::parse(&read_start).expect("start batch message");
-    let batch_start = message_start.root::<UiActionBatch>().expect("start batch");
+    let message_start = UIMessage::parse(&read_start).expect("start batch message");
+    let batch_start = message_start.root::<UIActionBatch>().expect("start batch");
     let events_start = message_start.list(batch_start.events).expect("start events");
     assert_eq!(events_start.len(), 1);
-    assert_eq!(events_start[0].what(), (UiEventId::Mount, UiEventPhase::Start));
+    assert_eq!(events_start[0].what(), (UIEventId::Mount, UIEventPhase::Start));
     assert_eq!(
         message_start.string(events_start[0].authored_id).expect("authored id"),
         "point-overlay"
@@ -455,22 +455,22 @@ fn canvas_mount_and_unmount_target_body_authored_id_for_html_documents() {
     world.resource_mut::<EngineEventQueue>().begin_frame();
     let read_end = world
         .resource::<EngineEventQueue>()
-        .read_ui_actions(UiActionCursor::new(cursor), None)
+        .read_ui_actions(UIActionCursor::new(cursor), None)
         .expect("mount end action reads");
-    let message_end = UiMessage::parse(&read_end).expect("end batch message");
-    let batch_end = message_end.root::<UiActionBatch>().expect("end batch");
+    let message_end = UIMessage::parse(&read_end).expect("end batch message");
+    let batch_end = message_end.root::<UIActionBatch>().expect("end batch");
     let events_end = message_end.list(batch_end.events).expect("end events");
     assert_eq!(events_end.len(), 1);
-    assert_eq!(events_end[0].what(), (UiEventId::Mount, UiEventPhase::End));
+    assert_eq!(events_end[0].what(), (UIEventId::Mount, UIEventPhase::End));
     assert_eq!(
         message_end.string(events_end[0].authored_id).expect("authored id"),
         "point-overlay"
     );
 }
 
-fn mounted(html: &str) -> crate::MountedUiInstance {
+fn mounted(html: &str) -> crate::MountedUIInstance {
     let doc = crate::test_support::document(html);
-    let canvas = crate::canvas::UiCanvas {
+    let canvas = crate::canvas::UICanvas {
         document: acacia_loader::Handle::new(acacia_core::AssetId::new()),
         mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
         scale_mode: crate::canvas::CanvasScaleMode::ConstantPixelSize,
@@ -488,7 +488,7 @@ fn mounted(html: &str) -> crate::MountedUiInstance {
         face_camera: false,
         clock: None,
     };
-    crate::systems::build_canvas_state_from_doc(&doc, None, crate::systems::UiCanvasBuildConfig::from_canvas(&canvas))
+    crate::systems::build_canvas_state_from_doc(&doc, None, crate::systems::UICanvasBuildConfig::from_canvas(&canvas))
 }
 
 #[test]
@@ -509,7 +509,7 @@ fn push_node_enforces_capture_target_bubble_and_non_bubbling_rules() {
             .unwrap() as u32
     });
     let mut queue = EngineEventQueue::new();
-    let mut sink = crate::action_events::UiActionSink::new(&mut queue);
+    let mut sink = crate::action_events::UIActionSink::new(&mut queue);
 
     // Bubbling click: Capture(outer) -> Capture(middle) -> Target(inner) -> Bubble(middle) -> Bubble(outer).
     assert!(sink.push_node(
@@ -517,9 +517,9 @@ fn push_node_enforces_capture_target_bubble_and_non_bubbling_rules() {
         canvas_entity(),
         inner,
         0,
-        UiEventId::Click.at(UiEventPhase::End),
-        UiActionModifiers::EMPTY,
-        UiActionPayload::new(UiActionPayloadData::Pointer(facts(0.0, 0.0))),
+        UIEventId::Click.at(UIEventPhase::End),
+        UIActionModifiers::EMPTY,
+        UIActionPayload::new(UIActionPayloadData::Pointer(facts(0.0, 0.0))),
     ));
     let clicks: Vec<_> = queue
         .current_frame_ui_actions()
@@ -530,25 +530,25 @@ fn push_node_enforces_capture_target_bubble_and_non_bubbling_rules() {
     assert_eq!(
         clicks,
         [
-            (outer, acacia_ui_api::UiDispatchPhase::Capture, origin),
-            (middle, acacia_ui_api::UiDispatchPhase::Capture, origin),
-            (inner, acacia_ui_api::UiDispatchPhase::Target, origin),
-            (middle, acacia_ui_api::UiDispatchPhase::Bubble, origin),
-            (outer, acacia_ui_api::UiDispatchPhase::Bubble, origin),
+            (outer, acacia_ui_api::UIDispatchPhase::Capture, origin),
+            (middle, acacia_ui_api::UIDispatchPhase::Capture, origin),
+            (inner, acacia_ui_api::UIDispatchPhase::Target, origin),
+            (middle, acacia_ui_api::UIDispatchPhase::Bubble, origin),
+            (outer, acacia_ui_api::UIDispatchPhase::Bubble, origin),
         ]
     );
 
     // Non-bubbling scroll: Capture(outer) -> Capture(middle) -> Target(inner); NO bubble!
     queue.begin_frame();
-    let mut sink = crate::action_events::UiActionSink::new(&mut queue);
+    let mut sink = crate::action_events::UIActionSink::new(&mut queue);
     assert!(sink.push_node(
         &state,
         canvas_entity(),
         inner,
         0,
-        UiEventId::Scroll.at(UiEventPhase::Update),
-        UiActionModifiers::EMPTY,
-        UiActionPayload::new(UiActionPayloadData::Scroll(acacia_ui_api::UiActionScroll {
+        UIEventId::Scroll.at(UIEventPhase::Update),
+        UIActionModifiers::EMPTY,
+        UIActionPayload::new(UIActionPayloadData::Scroll(acacia_ui_api::UIActionScroll {
             delta_x: 0.0,
             delta_y: 12.0,
         })),
@@ -561,9 +561,9 @@ fn push_node_enforces_capture_target_bubble_and_non_bubbling_rules() {
     assert_eq!(
         scrolls,
         [
-            (outer, acacia_ui_api::UiDispatchPhase::Capture),
-            (middle, acacia_ui_api::UiDispatchPhase::Capture),
-            (inner, acacia_ui_api::UiDispatchPhase::Target),
+            (outer, acacia_ui_api::UIDispatchPhase::Capture),
+            (middle, acacia_ui_api::UIDispatchPhase::Capture),
+            (inner, acacia_ui_api::UIDispatchPhase::Target),
         ]
     );
 
@@ -584,22 +584,22 @@ fn push_node_enforces_capture_target_bubble_and_non_bubbling_rules() {
             .unwrap() as u32
     });
     queue.begin_frame();
-    let mut sink = crate::action_events::UiActionSink::new(&mut queue);
+    let mut sink = crate::action_events::UIActionSink::new(&mut queue);
     assert!(sink.push_node(
         &stopped_state,
         canvas_entity(),
         inner,
         0,
-        UiEventId::Click.at(UiEventPhase::End),
-        UiActionModifiers::EMPTY,
-        UiActionPayload::new(UiActionPayloadData::Pointer(facts(0.0, 0.0))),
+        UIEventId::Click.at(UIEventPhase::End),
+        UIActionModifiers::EMPTY,
+        UIActionPayload::new(UIActionPayloadData::Pointer(facts(0.0, 0.0))),
     ));
     let stopped: Vec<_> = queue
         .current_frame_ui_actions()
         .into_iter()
         .map(|rec| (rec.node, rec.event.dispatch_phase))
         .collect();
-    assert_eq!(stopped, [(outer, acacia_ui_api::UiDispatchPhase::Capture)]);
+    assert_eq!(stopped, [(outer, acacia_ui_api::UIDispatchPhase::Capture)]);
 }
 
 #[test]
@@ -621,37 +621,37 @@ fn focus_change_emits_blur_focusout_focus_focusin_in_web_order_and_bubbles_only_
     });
     let (a_id, b_id) = (state.identify(a), state.identify(b));
     let mut queue = EngineEventQueue::new();
-    let mut sink = crate::action_events::UiActionSink::new(&mut queue);
+    let mut sink = crate::action_events::UIActionSink::new(&mut queue);
     crate::systems::focus::push_focus_change(
         &state,
         Some(&mut sink),
         canvas_entity(),
         acacia_window::PRIMARY_WINDOW_ID,
-        UiActionModifiers::EMPTY,
-        Some(crate::UiActionSource::new(&state, a)),
-        Some(crate::UiActionSource::new(&state, b)),
+        UIActionModifiers::EMPTY,
+        Some(crate::UIActionSource::new(&state, a)),
+        Some(crate::UIActionSource::new(&state, b)),
     );
     let actions: Vec<_> = queue
         .current_frame_ui_actions()
         .into_iter()
         .map(|rec| {
             let related = match rec.event.payload.data().unwrap() {
-                UiActionPayloadData::Focus(rel) => rel.get(),
+                UIActionPayloadData::Focus(rel) => rel.get(),
                 other => panic!("expected focus payload, got {other:?}"),
             };
             (rec.node, rec.event.what(), rec.event.dispatch_phase, related)
         })
         .collect();
-    use acacia_ui_api::UiDispatchPhase as DP;
+    use acacia_ui_api::UIDispatchPhase as DP;
     assert_eq!(
         actions,
         [
-            (a, (UiEventId::Focus, UiEventPhase::End), DP::Target, Some(b_id)),
-            (a, (UiEventId::FocusOut, UiEventPhase::End), DP::Target, Some(b_id)),
-            (form, (UiEventId::FocusOut, UiEventPhase::End), DP::Bubble, Some(b_id)),
-            (b, (UiEventId::Focus, UiEventPhase::Start), DP::Target, Some(a_id)),
-            (b, (UiEventId::FocusIn, UiEventPhase::End), DP::Target, Some(a_id)),
-            (form, (UiEventId::FocusIn, UiEventPhase::End), DP::Bubble, Some(a_id)),
+            (a, (UIEventId::Focus, UIEventPhase::End), DP::Target, Some(b_id)),
+            (a, (UIEventId::FocusOut, UIEventPhase::End), DP::Target, Some(b_id)),
+            (form, (UIEventId::FocusOut, UIEventPhase::End), DP::Bubble, Some(b_id)),
+            (b, (UIEventId::Focus, UIEventPhase::Start), DP::Target, Some(a_id)),
+            (b, (UIEventId::FocusIn, UIEventPhase::End), DP::Target, Some(a_id)),
+            (form, (UIEventId::FocusIn, UIEventPhase::End), DP::Bubble, Some(a_id)),
         ]
     );
 }
@@ -673,26 +673,26 @@ fn a_listener_on_the_path_is_what_hears_an_event() {
         r#"</div></body></html>"#,
     );
     let mut state = mounted(html);
-    use acacia_ui_api::{UiCommandId, UiCommandListener, UiListenerHostKind, UiListenerId, UiListenerOptions};
+    use acacia_ui_api::{UICommandId, UICommandListener, UIListenerHostKind, UIListenerId, UIListenerOptions};
     for (id, element, event, phase, capture) in [
-        (1, "outer", UiEventId::Click, UiEventPhase::End, false),
-        (2, "outer", UiEventId::Focus, UiEventPhase::Start, false),
-        (3, "outer", UiEventId::Key, UiEventPhase::Start, true),
-        (4, "child", UiEventId::Submit, UiEventPhase::End, false),
-        (5, "aside", UiEventId::Reset, UiEventPhase::End, false),
-        (6, "walled", UiEventId::Click, UiEventPhase::End, false),
-        (7, "walled", UiEventId::Key, UiEventPhase::End, true),
-        (8, "gate-inner", UiEventId::Key, UiEventPhase::Start, true),
+        (1, "outer", UIEventId::Click, UIEventPhase::End, false),
+        (2, "outer", UIEventId::Focus, UIEventPhase::Start, false),
+        (3, "outer", UIEventId::Key, UIEventPhase::Start, true),
+        (4, "child", UIEventId::Submit, UIEventPhase::End, false),
+        (5, "aside", UIEventId::Reset, UIEventPhase::End, false),
+        (6, "walled", UIEventId::Click, UIEventPhase::End, false),
+        (7, "walled", UIEventId::Key, UIEventPhase::End, true),
+        (8, "gate-inner", UIEventId::Key, UIEventPhase::Start, true),
     ] {
         state
-            .add_event_listener(UiCommandListener {
-                command: UiCommandId::new(id),
+            .add_event_listener(UICommandListener {
+                command: UICommandId::new(id),
                 element: state.element_handle(element).unwrap(),
-                listener: UiListenerId::default(),
+                listener: UIListenerId::default(),
                 event,
                 phase,
-                host: UiListenerHostKind::Rust,
-                options: UiListenerOptions {
+                host: UIListenerHostKind::Rust,
+                options: UIListenerOptions {
                     capture: capture.into(),
                     passive: false.into(),
                     once: false.into(),
@@ -701,50 +701,50 @@ fn a_listener_on_the_path_is_what_hears_an_event() {
             .unwrap();
     }
     let node = |id: &str| state.resolve(state.element_handle(id).unwrap()).unwrap();
-    let heard = |id: &str, event: UiEventId, phase: UiEventPhase| {
+    let heard = |id: &str, event: UIEventId, phase: UIEventPhase| {
         crate::action_events::has_listener(&state, node(id), event.at(phase))
     };
-    assert!(heard("inner", UiEventId::Click, UiEventPhase::End), "a bubbling click");
+    assert!(heard("inner", UIEventId::Click, UIEventPhase::End), "a bubbling click");
     assert!(
-        heard("outer", UiEventId::Click, UiEventPhase::End),
+        heard("outer", UIEventId::Click, UIEventPhase::End),
         "at the listener itself"
     );
     assert!(
-        !heard("inner", UiEventId::Focus, UiEventPhase::Start),
+        !heard("inner", UIEventId::Focus, UIEventPhase::Start),
         "focus does not bubble"
     );
     assert!(
-        heard("outer", UiEventId::Focus, UiEventPhase::Start),
+        heard("outer", UIEventId::Focus, UIEventPhase::Start),
         "focus at its target"
     );
     assert!(
-        heard("inner", UiEventId::Key, UiEventPhase::Start),
+        heard("inner", UIEventId::Key, UIEventPhase::Start),
         "a capture listener"
     );
-    assert!(!heard("inner", UiEventId::Key, UiEventPhase::End), "keyup is not named");
+    assert!(!heard("inner", UIEventId::Key, UIEventPhase::End), "keyup is not named");
     assert!(
-        !heard("inner", UiEventId::Submit, UiEventPhase::End),
+        !heard("inner", UIEventId::Submit, UIEventPhase::End),
         "a descendant hears nothing above it"
     );
-    assert!(heard("note", UiEventId::Reset, UiEventPhase::End));
+    assert!(heard("note", UIEventId::Reset, UIEventPhase::End));
     assert!(
-        !heard("loose", UiEventId::Reset, UiEventPhase::End),
+        !heard("loose", UIEventId::Reset, UIEventPhase::End),
         "a sibling's listener"
     );
     assert!(
-        !heard("loose", UiEventId::Command, UiEventPhase::End),
+        !heard("loose", UIEventId::Command, UIEventPhase::End),
         "no element names it"
     );
     assert!(
-        !heard("behind", UiEventId::Click, UiEventPhase::End),
+        !heard("behind", UIEventId::Click, UIEventPhase::End),
         "a stop ends the way up before the listener"
     );
     assert!(
-        heard("behind", UiEventId::Key, UiEventPhase::End),
+        heard("behind", UIEventId::Key, UIEventPhase::End),
         "a capture listener outside the stop hears it first"
     );
     assert!(
-        !heard("deep", UiEventId::Key, UiEventPhase::Start),
+        !heard("deep", UIEventId::Key, UIEventPhase::Start),
         "a capture stop ends the way down before the listener"
     );
 }

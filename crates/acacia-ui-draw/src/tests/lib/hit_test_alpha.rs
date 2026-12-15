@@ -18,7 +18,7 @@ fn an_image_whose_alpha_is_not_known_yet_is_hit_by_its_box() {
 
     assert!(
         world
-            .resource::<acacia_ui_paint::UiImageCoverage>()
+            .resource::<acacia_ui_paint::UIImageCoverage>()
             .is_wanted("strip.png"),
         "painting it asked for its mask"
     );

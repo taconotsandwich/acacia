@@ -2,13 +2,13 @@
 
 use std::ops::Range;
 
-use acacia_ui_api::{UiCommandError, UiElementId};
+use acacia_ui_api::{UICommandError, UIElementId};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::RangeClass;
 use acacia_ui_text::ClassedRange;
 
 use super::element_of;
-use crate::MountedUiInstance;
+use crate::MountedUIInstance;
 use crate::systems::controls::is_text_input;
 
 /// Put `ranges` on a text field in place of the ones it had, reporting whether
@@ -22,13 +22,13 @@ use crate::systems::controls::is_text_input;
 /// class is read when it is put on, so a rule that changes after that changes
 /// nothing until the ranges are put on again.
 pub fn set_presentation_text_ranges(
-    state: &mut MountedUiInstance,
-    element: UiElementId,
+    state: &mut MountedUIInstance,
+    element: UIElementId,
     ranges: &[(Range<usize>, &str)],
-) -> Result<bool, UiCommandError> {
+) -> Result<bool, UICommandError> {
     let node = element_of(state, element)?;
     if !is_text_input(state.view(), node) {
-        return Err(UiCommandError::PropertyNotWritable);
+        return Err(UICommandError::PropertyNotWritable);
     }
     let value = state.direct_text_content(node).unwrap_or_default();
     let mut reached = 0;
@@ -39,11 +39,11 @@ pub fn set_presentation_text_ranges(
             || !value.is_char_boundary(source.start)
             || !value.is_char_boundary(source.end)
         {
-            return Err(UiCommandError::WrongValueKind);
+            return Err(UICommandError::WrongValueKind);
         }
         let class = RangeClass::resolve(&state.stylesheets, class).map_err(|error| {
             tracing::warn!("text-ranges refused: {error}");
-            UiCommandError::WrongValueKind
+            UICommandError::WrongValueKind
         })?;
         classed.push(ClassedRange {
             source: source.clone(),
@@ -51,7 +51,7 @@ pub fn set_presentation_text_ranges(
         });
         reached = source.end;
     }
-    let mut live = state.live_node_mut(node).ok_or(crate::UiHandleRefusal::Stale)?;
+    let mut live = state.live_node_mut(node).ok_or(crate::UIHandleRefusal::Stale)?;
     if live.state().text_ranges == classed {
         return Ok(false);
     }

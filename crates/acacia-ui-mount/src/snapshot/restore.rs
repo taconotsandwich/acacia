@@ -6,18 +6,18 @@ use acacia_loader::{AssetLoader, LoadContext};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_text::{TextComposition, TextFieldOp, TextFieldPolicy, TextFieldState};
 
-use super::{UiSnapshotError, address, invalid, model::*};
+use super::{UISnapshotError, address, invalid, model::*};
 use crate::mounted::project::ProjectionGeometry;
-use crate::{CompiledUiDocumentLoader, MountedUiInstance, UiFocusModality, UiFocusScopeFrame};
+use crate::{CompiledUIDocumentLoader, MountedUIInstance, UIFocusModality, UIFocusScopeFrame};
 
-pub fn restore(previous: &mut MountedUiInstance, snapshot: Snapshot) -> Result<(), UiSnapshotError> {
-    let document = CompiledUiDocumentLoader
+pub fn restore(previous: &mut MountedUIInstance, snapshot: Snapshot) -> Result<(), UISnapshotError> {
+    let document = CompiledUIDocumentLoader
         .load(&snapshot.document, &mut LoadContext::new(AssetId::NIL))
         .map_err(invalid)?;
     let mut state = crate::systems::build_canvas_state_from_doc(
         &document,
         snapshot.document_key.as_deref(),
-        crate::systems::UiCanvasBuildConfig::from_state(previous),
+        crate::systems::UICanvasBuildConfig::from_state(previous),
     );
     state.adopt_identity_of(previous);
     state.physical_size_scale = previous.physical_size_scale;
@@ -83,20 +83,20 @@ pub fn restore(previous: &mut MountedUiInstance, snapshot: Snapshot) -> Result<(
     }
     state.focus_visible = snapshot.focus_visible;
     state.focus_modality = match snapshot.focus_modality {
-        FocusModality::Pointer => UiFocusModality::Pointer,
-        FocusModality::Keyboard => UiFocusModality::Keyboard,
-        FocusModality::Programmatic => UiFocusModality::Programmatic,
+        FocusModality::Pointer => UIFocusModality::Pointer,
+        FocusModality::Keyboard => UIFocusModality::Keyboard,
+        FocusModality::Programmatic => UIFocusModality::Programmatic,
     };
     state.focus_scopes = snapshot
         .focus_scopes
         .iter()
         .map(|(scope, restore)| {
-            Ok(UiFocusScopeFrame {
+            Ok(UIFocusScopeFrame {
                 scope: address::resolve(&state, scope)?,
                 restore: restore.as_ref().map(|id| address::resolve(&state, id)).transpose()?,
             })
         })
-        .collect::<Result<_, UiSnapshotError>>()?;
+        .collect::<Result<_, UISnapshotError>>()?;
     restore_fields(&mut state, &snapshot.fields)?;
     for (id, opacity) in snapshot.opacity {
         if !opacity.is_finite() || !(0.0..=1.0).contains(&opacity) {
@@ -120,7 +120,7 @@ pub fn restore(previous: &mut MountedUiInstance, snapshot: Snapshot) -> Result<(
     Ok(())
 }
 
-fn restore_bindings(state: &mut MountedUiInstance, snapshot: &Snapshot) -> Result<(), UiSnapshotError> {
+fn restore_bindings(state: &mut MountedUIInstance, snapshot: &Snapshot) -> Result<(), UISnapshotError> {
     if snapshot.bindings.len() != state.bindings.len() {
         return Err(invalid("snapshot binding table differs from the compiled asset"));
     }
@@ -133,7 +133,7 @@ fn restore_bindings(state: &mut MountedUiInstance, snapshot: &Snapshot) -> Resul
     Ok(())
 }
 
-fn restore_collections(state: &mut MountedUiInstance, snapshot: &Snapshot) -> Result<(), UiSnapshotError> {
+fn restore_collections(state: &mut MountedUIInstance, snapshot: &Snapshot) -> Result<(), UISnapshotError> {
     let mut collections = HashSet::new();
     for (id, records) in &snapshot.collections {
         if !collections.insert(*id) {
@@ -229,7 +229,7 @@ fn restore_collections(state: &mut MountedUiInstance, snapshot: &Snapshot) -> Re
     Ok(())
 }
 
-fn validate_node(node: &Node) -> Result<(), UiSnapshotError> {
+fn validate_node(node: &Node) -> Result<(), UISnapshotError> {
     let selection = &node.selection;
     if !finite_nonnegative(&node.scroll_offset)
         || !node.typed_at.is_finite()
@@ -247,7 +247,7 @@ fn validate_node(node: &Node) -> Result<(), UiSnapshotError> {
     Ok(())
 }
 
-fn apply_node(state: &mut MountedUiInstance, snapshot: &Node) -> Result<(), UiSnapshotError> {
+fn apply_node(state: &mut MountedUIInstance, snapshot: &Node) -> Result<(), UISnapshotError> {
     let index = address::resolve(state, &snapshot.address)?;
     let mut live = state
         .live_node_mut(index)
@@ -274,7 +274,7 @@ fn apply_node(state: &mut MountedUiInstance, snapshot: &Node) -> Result<(), UiSn
     Ok(())
 }
 
-fn restore_popups(state: &mut MountedUiInstance, popups: &[Popup]) -> Result<(), UiSnapshotError> {
+fn restore_popups(state: &mut MountedUIInstance, popups: &[Popup]) -> Result<(), UISnapshotError> {
     let mut open = HashSet::new();
     let identities = popups
         .iter()
@@ -284,7 +284,7 @@ fn restore_popups(state: &mut MountedUiInstance, popups: &[Popup]) -> Result<(),
                 popup.owner.as_ref().map(|id| address::resolve(state, id)).transpose()?,
             ))
         })
-        .collect::<Result<Vec<_>, UiSnapshotError>>()?;
+        .collect::<Result<Vec<_>, UISnapshotError>>()?;
     for &(node, mut owner) in &identities {
         if !open.insert(node) {
             return Err(invalid("duplicate snapshot popup"));
@@ -305,20 +305,20 @@ fn restore_popups(state: &mut MountedUiInstance, popups: &[Popup]) -> Result<(),
         let node = address::resolve(state, &popup.node)?;
         let owner = popup.owner.as_ref().map(|id| address::resolve(state, id)).transpose()?;
         let anchor = match &popup.anchor {
-            Anchor::Element(id) => crate::UiPopupAnchor::Element(address::resolve(state, id)?),
-            Anchor::Point(point) if point.iter().all(|value| value.is_finite()) => crate::UiPopupAnchor::Point(*point),
+            Anchor::Element(id) => crate::UIPopupAnchor::Element(address::resolve(state, id)?),
+            Anchor::Point(point) if point.iter().all(|value| value.is_finite()) => crate::UIPopupAnchor::Point(*point),
             Anchor::Point(_) => return Err(invalid("invalid popup anchor")),
         };
         if !popup.offset.is_finite() {
             return Err(invalid("invalid popup placement"));
         }
-        let placement = acacia_ui_api::UiPopupPlacement {
-            side: acacia_ui_api::UiPopupSide::from_u32(popup.side).ok_or_else(|| invalid("invalid popup side"))?,
-            alignment: acacia_ui_api::UiPopupAlignment::from_u32(popup.alignment)
+        let placement = acacia_ui_api::UIPopupPlacement {
+            side: acacia_ui_api::UIPopupSide::from_u32(popup.side).ok_or_else(|| invalid("invalid popup side"))?,
+            alignment: acacia_ui_api::UIPopupAlignment::from_u32(popup.alignment)
                 .ok_or_else(|| invalid("invalid popup alignment"))?,
-            offset: acacia_ui_api::UiLengthPercentage {
+            offset: acacia_ui_api::UILengthPercentage {
                 value: popup.offset,
-                unit: acacia_ui_api::UiLengthPercentageUnit::from_u32(popup.offset_unit)
+                unit: acacia_ui_api::UILengthPercentageUnit::from_u32(popup.offset_unit)
                     .ok_or_else(|| invalid("invalid popup offset unit"))?,
             },
         };
@@ -326,7 +326,7 @@ fn restore_popups(state: &mut MountedUiInstance, popups: &[Popup]) -> Result<(),
             node,
             anchor,
             placement,
-            crate::UiPopupBehavior {
+            crate::UIPopupBehavior {
                 modal: popup.modal,
                 dismiss_on_click_away: popup.dismiss_on_click_away,
                 dismiss_on_escape: popup.dismiss_on_escape,
@@ -337,7 +337,7 @@ fn restore_popups(state: &mut MountedUiInstance, popups: &[Popup]) -> Result<(),
     Ok(())
 }
 
-fn restore_fields(state: &mut MountedUiInstance, fields: &[Field]) -> Result<(), UiSnapshotError> {
+fn restore_fields(state: &mut MountedUIInstance, fields: &[Field]) -> Result<(), UISnapshotError> {
     for field in fields {
         let node = address::resolve(state, &field.address)?;
         let value = state.view().value(node, "value").unwrap_or_default().to_owned();

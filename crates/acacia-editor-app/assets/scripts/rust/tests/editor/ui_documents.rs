@@ -41,7 +41,7 @@ fn imported_html_without_authoring_ids_can_be_inspected_and_prepared() {
         .resource_mut::<acacia_app::Time>()
         .advance_seconds_before_schedule(0.2);
     run_until_idle(&mut app);
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let tree = document.element_handle("asset-structure").unwrap();
     for index in 0..3 {
@@ -49,7 +49,7 @@ fn imported_html_without_authoring_ids_can_be_inspected_and_prepared() {
             document
                 .collection_item_handle(
                     tree,
-                    &acacia_ui_mount::UiSelectionKey::Text(format!("unidentified:{index}")),
+                    &acacia_ui_mount::UISelectionKey::Text(format!("unidentified:{index}")),
                     "structure-row"
                 )
                 .is_some()
@@ -58,7 +58,7 @@ fn imported_html_without_authoring_ids_can_be_inspected_and_prepared() {
     let view = document.element_handle("inspector-fields").unwrap();
     let records = acacia_ui_mount::presentation_collection(
         document,
-        acacia_ui_api::UiCollectionId::from_name("inspector-fields"),
+        acacia_ui_api::UICollectionId::from_name("inspector-fields"),
     )
     .unwrap();
     assert_eq!(
@@ -74,7 +74,7 @@ fn imported_html_without_authoring_ids_can_be_inspected_and_prepared() {
     let button = document
         .collection_item_handle(
             view,
-            &acacia_ui_mount::UiSelectionKey::Text(row.key.clone()),
+            &acacia_ui_mount::UISelectionKey::Text(row.key.clone()),
             "field-ui-prepare",
         )
         .unwrap_or_else(|| {
@@ -82,7 +82,7 @@ fn imported_html_without_authoring_ids_can_be_inspected_and_prepared() {
                 "the imported HTML must offer authoring preparation; present={}, row={}, rect={:?}",
                 records
                     .iter()
-                    .any(|record| record.key == acacia_ui_mount::UiSelectionKey::Text(row.key.clone())),
+                    .any(|record| record.key == acacia_ui_mount::UISelectionKey::Text(row.key.clone())),
                 panel
                     .rows
                     .iter()
@@ -111,7 +111,7 @@ fn imported_html_without_authoring_ids_can_be_inspected_and_prepared() {
             .collect::<Vec<_>>()
     );
     let panel = AssetStructurePanel::from_snapshot(&thread.handle().read().snapshot);
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let tree = document.element_handle("asset-structure").unwrap();
     for row in &panel.rows {
@@ -119,7 +119,7 @@ fn imported_html_without_authoring_ids_can_be_inspected_and_prepared() {
             document
                 .collection_item_handle(
                     tree,
-                    &acacia_ui_mount::UiSelectionKey::Text(row.id.clone()),
+                    &acacia_ui_mount::UISelectionKey::Text(row.id.clone()),
                     "structure-row"
                 )
                 .is_some(),
@@ -155,19 +155,19 @@ fn elements_without_ids_fold_one_at_a_time() {
         super::activity::rows(app, entity, "structure-rows")
             .into_iter()
             .filter_map(|row| match row.key {
-                acacia_ui_mount::UiSelectionKey::Text(key) => Some(key),
+                acacia_ui_mount::UISelectionKey::Text(key) => Some(key),
                 _ => None,
             })
             .collect()
     };
     assert_eq!(shown(&app).len(), 5);
     let chevron = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         document
             .collection_item_handle(
                 document.element_handle("asset-structure").unwrap(),
-                &acacia_ui_mount::UiSelectionKey::Text("unidentified:1".into()),
+                &acacia_ui_mount::UISelectionKey::Text("unidentified:1".into()),
                 "structure-disclosure",
             )
             .unwrap()

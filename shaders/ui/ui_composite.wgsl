@@ -22,7 +22,7 @@
 
 #import "ui_common.wgsl"
 
-struct UiComposite {
+struct UIComposite {
     // The parent's own view matrix: the layer lands where its batches would.
     view: mat4x4<f32>,
     // The layer's bounds in the parent's space: origin then size.
@@ -59,14 +59,14 @@ struct UiComposite {
     mask_flags: vec4<u32>,
 }
 
-@group(0) @binding(0) var<uniform> composite: UiComposite;
+@group(0) @binding(0) var<uniform> composite: UIComposite;
 @group(0) @binding(1) var layer_texture: texture_2d<f32>;
 @group(0) @binding(2) var layer_sampler: sampler;
 // The mask, when there is one, a shadow's blurred coverage, or the copy of the
 // backdrop a blend reads. A pass that reads none of them binds its own surface
 // here and never reads it, so one layout serves them all.
 @group(0) @binding(3) var mask_texture: texture_2d<f32>;
-@group(0) @binding(4) var<storage, read> gradient_stops: array<UiGradientStop>;
+@group(0) @binding(4) var<storage, read> gradient_stops: array<UIGradientStop>;
 
 const MASK_ALPHA: f32 = 1.0;
 const MASK_LUMINANCE: f32 = 2.0;
@@ -297,7 +297,7 @@ fn fs_clear() -> @location(0) vec4<f32> {
     return vec4<f32>(0.0, 0.0, 0.0, 0.0);
 }
 
-// Blend modes, numbered as `UiBlendMode::shader_code` numbers them. The ones a
+// Blend modes, numbered as `UIBlendMode::shader_code` numbers them. The ones a
 // blend state computes are here only to be told apart from the rest.
 const BLEND_NORMAL: u32 = 0u;
 const BLEND_MULTIPLY: u32 = 1u;

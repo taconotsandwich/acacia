@@ -10,11 +10,11 @@ use std::collections::BTreeMap;
 
 use acacia_core::Entity;
 use acacia_ecs::Resource;
-use acacia_ui_api::UiElementId;
+use acacia_ui_api::UIElementId;
 
-use crate::mounted::UiDocumentStore;
+use crate::mounted::UIDocumentStore;
 
-use super::UiMountedExtensions;
+use super::UIMountedExtensions;
 
 /// One element an extension owns.
 ///
@@ -24,11 +24,11 @@ use super::UiMountedExtensions;
 /// terms (which is what a `dom_index` in an engine event is); it is never a
 /// write key, so it cannot outlive the handle beside it.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct UiExtensionElement {
+pub struct UIExtensionElement {
     /// The canvas whose mounted document holds this element.
     pub canvas: Entity,
     /// The handle this mount issued for it.
-    pub element: UiElementId,
+    pub element: UIElementId,
     /// Its index in the mounted document's node table.
     pub node: u32,
 }
@@ -36,23 +36,23 @@ pub struct UiExtensionElement {
 #[derive(Clone, Copy, Debug)]
 pub(super) struct AttachedRow {
     pub extension: usize,
-    pub element: UiExtensionElement,
+    pub element: UIExtensionElement,
 }
 
 struct CanvasAttachments {
-    root: UiElementId,
+    root: UIElementId,
     rows: Vec<AttachedRow>,
 }
 
 /// Every extension element live in this world.
 #[derive(Default)]
-pub struct UiExtensionAttachments {
+pub struct UIExtensionAttachments {
     canvases: BTreeMap<Entity, CanvasAttachments>,
 }
 
-impl Resource for UiExtensionAttachments {}
+impl Resource for UIExtensionAttachments {}
 
-impl UiExtensionAttachments {
+impl UIExtensionAttachments {
     /// A world with nothing attached.
     pub fn new() -> Self {
         Self::default()
@@ -68,7 +68,7 @@ impl UiExtensionAttachments {
     }
 
     /// The live elements of the extension registered at `extension`.
-    pub(super) fn elements_of(&self, extension: usize) -> impl Iterator<Item = UiExtensionElement> + use<'_> {
+    pub(super) fn elements_of(&self, extension: usize) -> impl Iterator<Item = UIExtensionElement> + use<'_> {
         self.canvases
             .values()
             .flat_map(|attached| attached.rows.iter())
@@ -84,8 +84,8 @@ impl UiExtensionAttachments {
     /// anything the moment the mount they belong to ended.
     pub(super) fn reconcile(
         &mut self,
-        store: &UiDocumentStore,
-        extensions: &UiMountedExtensions,
+        store: &UIDocumentStore,
+        extensions: &UIMountedExtensions,
         departed: &mut Vec<AttachedRow>,
         arrived: &mut Vec<AttachedRow>,
     ) {
@@ -120,7 +120,7 @@ impl UiExtensionAttachments {
                 };
                 rows.push(AttachedRow {
                     extension,
-                    element: UiExtensionElement {
+                    element: UIExtensionElement {
                         canvas: entity,
                         element: instance.identify(node),
                         node,

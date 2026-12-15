@@ -2,13 +2,13 @@ use super::*;
 use acacia_editor::state::{AssetEntry, ToolEntry};
 
 fn has_tool(app: &App, entity: acacia_core::Entity, key: &str) -> bool {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document.element_handle("viewport-declared-tools").is_some_and(|tools| {
         document
             .collection_item_handle(
                 tools,
-                &acacia_ui_mount::UiSelectionKey::Text(key.into()),
+                &acacia_ui_mount::UISelectionKey::Text(key.into()),
                 "declared-tool",
             )
             .is_some()
@@ -100,7 +100,7 @@ fn declared_tools_follow_builtins_in_order_with_project_icons() {
     ]);
     let (mut app, thread, entity) = service_fixture_with(EditorSession::from_state(state));
     run_until_idle(&mut app);
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let tools = document
         .element_handle("viewport-declared-tools")
@@ -109,7 +109,7 @@ fn declared_tools_follow_builtins_in_order_with_project_icons() {
         document
             .collection_item_handle(
                 tools,
-                &acacia_ui_mount::UiSelectionKey::Text(key.into()),
+                &acacia_ui_mount::UISelectionKey::Text(key.into()),
                 "declared-tool",
             )
             .unwrap()
@@ -179,14 +179,14 @@ fn engine_tool_uses_a_shipped_icon_without_a_project_thumbnail() {
     acacia_editor_host::managed_editor::apply_declared_tools(&mut session, &declarations, &|_| None);
     let (mut app, thread, entity) = service_fixture_with(session);
     run_until_idle(&mut app);
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let tools = document.element_handle("viewport-declared-tools").unwrap();
     let item = |local: &str| {
         document
             .collection_item_handle(
                 tools,
-                &acacia_ui_mount::UiSelectionKey::Text("acacia.shape".into()),
+                &acacia_ui_mount::UISelectionKey::Text("acacia.shape".into()),
                 local,
             )
             .unwrap()

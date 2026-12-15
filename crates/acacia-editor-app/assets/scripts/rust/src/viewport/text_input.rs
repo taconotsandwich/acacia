@@ -5,7 +5,7 @@
 
 use acacia_core::Rect;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_script::UiPresentationSnapshot;
+use acacia_ui_script::UIPresentationSnapshot;
 use acacia_window::{TextInputClaim, WindowId, Windows};
 
 use super::{View, Viewport};
@@ -16,7 +16,7 @@ impl Viewport {
     pub fn game_text_input(
         &self,
         session: &SessionHandle,
-        snapshot: Option<&UiPresentationSnapshot>,
+        snapshot: Option<&UIPresentationSnapshot>,
         windows: Option<&Windows>,
     ) -> Option<(WindowId, TextInputClaim)> {
         let focus = self.focus.as_ref().filter(|focus| focus.view == View::Game)?;

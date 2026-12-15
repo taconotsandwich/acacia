@@ -1,8 +1,8 @@
 use acacia_ecs::{World, WorldTransform2D};
 use acacia_render::feature::RenderFeature;
 use acacia_render::{CameraSourceKind, CurrentRenderCamera, CurrentRenderView, RenderViewSpace};
-use acacia_ui_paint::batch::{UiCanvasDrawEntry, UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList};
-use acacia_ui_paint::feature::{UiOverlayFeature, UiScreenCameraFeature, UiWorldSpaceFeature};
+use acacia_ui_paint::batch::{UICanvasDrawEntry, UIOverlayDrawList, UIScreenCameraDrawList, UIWorldSpaceDrawList};
+use acacia_ui_paint::feature::{UIOverlayFeature, UIScreenCameraFeature, UIWorldSpaceFeature};
 
 #[derive(Debug, Clone, Copy)]
 pub enum CanvasMode {
@@ -17,12 +17,12 @@ pub enum CanvasMode {
     },
 }
 
-pub fn prepare(world: &mut World, mut entry: UiCanvasDrawEntry, mode: CanvasMode) -> Box<dyn RenderFeature> {
+pub fn prepare(world: &mut World, mut entry: UICanvasDrawEntry, mode: CanvasMode) -> Box<dyn RenderFeature> {
     let camera = acacia_core::Entity::new(100, 1);
     match mode {
         CanvasMode::Overlay => {
-            world.insert_resource(UiOverlayDrawList { entries: vec![entry] });
-            Box::new(UiOverlayFeature)
+            world.insert_resource(UIOverlayDrawList { entries: vec![entry] });
+            Box::new(UIOverlayFeature)
         }
         CanvasMode::Camera { screen_rect } => {
             entry.target_camera = Some(camera);
@@ -35,8 +35,8 @@ pub fn prepare(world: &mut World, mut entry: UiCanvasDrawEntry, mode: CanvasMode
                 kind: Some(CameraSourceKind::Camera3D),
                 culling_mask: u32::MAX,
             });
-            world.insert_resource(UiScreenCameraDrawList { entries: vec![entry] });
-            Box::new(UiScreenCameraFeature)
+            world.insert_resource(UIScreenCameraDrawList { entries: vec![entry] });
+            Box::new(UIScreenCameraFeature)
         }
         CanvasMode::World {
             projection,
@@ -57,8 +57,8 @@ pub fn prepare(world: &mut World, mut entry: UiCanvasDrawEntry, mode: CanvasMode
                 glam::Quat::IDENTITY,
                 None,
             ));
-            world.insert_resource(UiWorldSpaceDrawList { entries: vec![entry] });
-            Box::new(UiWorldSpaceFeature::new("ldr", depth_attachment))
+            world.insert_resource(UIWorldSpaceDrawList { entries: vec![entry] });
+            Box::new(UIWorldSpaceFeature::new("ldr", depth_attachment))
         }
     }
 }

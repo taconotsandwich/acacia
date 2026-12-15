@@ -35,9 +35,9 @@ pub fn navigation_world(html: &str) -> (World, acacia_core::Entity) {
 }
 
 /// The focus moves this frame published, in the order they went out.
-pub fn focus_kinds(world: &World) -> Vec<(UiEventId, UiEventPhase)> {
+pub fn focus_kinds(world: &World) -> Vec<(UIEventId, UIEventPhase)> {
     frame_kinds(world)
         .into_iter()
-        .filter(|kind| matches!(kind, (UiEventId::Focus, UiEventPhase::End) | (UiEventId::Focus, UiEventPhase::Start)))
+        .filter(|kind| matches!(kind, (UIEventId::Focus, UIEventPhase::End) | (UIEventId::Focus, UIEventPhase::Start)))
         .collect()
 }

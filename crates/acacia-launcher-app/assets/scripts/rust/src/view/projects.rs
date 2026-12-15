@@ -7,7 +7,7 @@ use acacia_launcher::presentation::list::{EditorOpen, ProjectRow, ProjectSection
 use acacia_launcher::presentation::notices::{Notice, NoticeTone};
 use acacia_launcher::presentation::opening::{OpeningPanel, clock};
 use acacia_launcher::project::ProjectInfo;
-use acacia_ui_script::UiCollectionRow;
+use acacia_ui_script::UICollectionRow;
 
 use super::{View, progress};
 use crate::state::LauncherState;
@@ -59,8 +59,8 @@ pub(super) fn show(view: &mut View, state: &LauncherState, now_ms: u64) {
 
 /// A section's header row. Every row sets every field the template reads,
 /// so a recycled row never keeps another row's text.
-fn header(section: ProjectSection, count: usize) -> UiCollectionRow {
-    UiCollectionRow::new(format!("header:{}", section.label()))
+fn header(section: ProjectSection, count: usize) -> UICollectionRow {
+    UICollectionRow::new(format!("header:{}", section.label()))
         .text("title", section.label())
         .text("count", count.to_string())
         .text("subtitle", "")
@@ -84,8 +84,8 @@ fn card(
     notice: Option<&Notice>,
     selected: bool,
     now_ms: u64,
-) -> UiCollectionRow {
-    UiCollectionRow::new(project.path.to_string_lossy())
+) -> UICollectionRow {
+    UICollectionRow::new(project.path.to_string_lossy())
         .text("title", "")
         .text("count", "")
         .text(

@@ -3,12 +3,12 @@
 /// How the units of a canvas map onto the pixels of the attachment they are
 /// drawn into: a scale, then an offset, on each axis.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct UiPixelGrid {
+pub struct UIPixelGrid {
     pub scale: [f32; 2],
     pub offset: [f32; 2],
 }
 
-pub(crate) fn uniform_pixel_grid(map: [f32; 6]) -> Option<UiPixelGrid> {
+pub(crate) fn uniform_pixel_grid(map: [f32; 6]) -> Option<UIPixelGrid> {
     let [a, b, c, d, tx, ty] = map;
     let tolerance = a.abs().max(d.abs()) * 1.0e-6;
     (map.iter().all(|value| value.is_finite())
@@ -17,13 +17,13 @@ pub(crate) fn uniform_pixel_grid(map: [f32; 6]) -> Option<UiPixelGrid> {
         && b == 0.0
         && c == 0.0
         && (a - d).abs() <= tolerance)
-        .then_some(UiPixelGrid {
+        .then_some(UIPixelGrid {
             scale: [a, d],
             offset: [tx, ty],
         })
 }
 
-impl UiPixelGrid {
+impl UIPixelGrid {
     /// The canvas's own units, for a canvas no attachment is known to draw.
     pub const CANVAS: Self = Self {
         scale: [1.0; 2],

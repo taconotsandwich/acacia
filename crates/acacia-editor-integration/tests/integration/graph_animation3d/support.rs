@@ -5,8 +5,8 @@ use acacia_app::App;
 use acacia_editor_host::session_thread::SessionThread;
 use acacia_editor_ui::dock::EditorDock;
 use acacia_graph_editor::session::GraphEditing;
-use acacia_ui_api::{UiCollectionFieldId, UiCollectionId};
-use acacia_ui_mount::UiDocumentStore;
+use acacia_ui_api::{UICollectionFieldId, UICollectionId};
+use acacia_ui_mount::UIDocumentStore;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowEvent, WindowEventKind, WindowInputFrames, WindowTextEvent};
 
 use crate::editor_driver::{host_frame, run_until_idle, service_fixture_with};
@@ -112,32 +112,32 @@ pub(crate) fn item(
     collection: &str,
     key: &str,
     local: &str,
-) -> acacia_ui_api::UiElementId {
-    let store = app.world.resource::<UiDocumentStore>();
+) -> acacia_ui_api::UIElementId {
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document
         .collection_item_handle(
             document.element_handle(collection).unwrap(),
-            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
+            &acacia_ui_mount::UISelectionKey::Text(key.into()),
             local,
         )
         .unwrap()
 }
 
-pub(crate) fn rect(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UiElementId) -> [f32; 4] {
-    let store = app.world.resource::<UiDocumentStore>();
+pub(crate) fn rect(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UIElementId) -> [f32; 4] {
+    let store = app.world.resource::<UIDocumentStore>();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), element).unwrap();
     [rect.x, rect.y, rect.width.get(), rect.height.get()]
 }
 
-pub(crate) fn center(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UiElementId) -> [f32; 2] {
+pub(crate) fn center(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UIElementId) -> [f32; 2] {
     let bounds = rect(app, entity, element);
     [bounds[0] + bounds[2] / 2.0, bounds[1] + bounds[3] / 2.0]
 }
 
 /// Whether the field picker is open.
 pub(crate) fn is_open(app: &App, entity: acacia_core::Entity) -> bool {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document.view().is_open_popup(
         document
@@ -146,9 +146,9 @@ pub(crate) fn is_open(app: &App, entity: acacia_core::Entity) -> bool {
     )
 }
 
-pub(crate) fn rows(app: &App, canvas: acacia_core::Entity, name: &str) -> Vec<acacia_ui_mount::UiCollectionRecord> {
-    let store = app.world.resource::<UiDocumentStore>();
-    acacia_ui_mount::presentation_collection(store.get(canvas).unwrap(), UiCollectionId::from_name(name)).unwrap()
+pub(crate) fn rows(app: &App, canvas: acacia_core::Entity, name: &str) -> Vec<acacia_ui_mount::UICollectionRecord> {
+    let store = app.world.resource::<UIDocumentStore>();
+    acacia_ui_mount::presentation_collection(store.get(canvas).unwrap(), UICollectionId::from_name(name)).unwrap()
 }
 
 /// The text a row of `group` shows in `field`.
@@ -156,9 +156,9 @@ pub(crate) fn row_text(app: &App, entity: acacia_core::Entity, group: &str, key:
     let rows = rows(app, entity, group);
     let row = rows
         .iter()
-        .find(|row| row.key == acacia_ui_mount::UiSelectionKey::Text(key.into()))
+        .find(|row| row.key == acacia_ui_mount::UISelectionKey::Text(key.into()))
         .unwrap_or_else(|| panic!("{group} has no row {key}"));
-    match row.field(UiCollectionFieldId::from_name(field)) {
+    match row.field(UICollectionFieldId::from_name(field)) {
         Some(value) if value.as_text().is_some() => value.as_text().unwrap().to_owned(),
         other => panic!("{group} row {key} field {field}: {other:?}"),
     }

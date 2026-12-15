@@ -1,7 +1,7 @@
 use acacia_input_core::window_feed::{FeedComposition, FeedKeyModifiers, FeedKeyPress, FeedTextEvent, WindowFeedFrame};
-use acacia_ui_api::input::UiActionModifiers;
-use acacia_ui_api::input_port::{UiInputClipboardIntent, UiInputHistoryStep, UiInputKeyStep};
-use acacia_ui_api::navigation::UiFocusDirection;
+use acacia_ui_api::input::UIActionModifiers;
+use acacia_ui_api::input_port::{UIInputClipboardIntent, UIInputHistoryStep, UIInputKeyStep};
+use acacia_ui_api::navigation::UIFocusDirection;
 
 #[derive(Default)]
 struct FeedBuilder {
@@ -56,13 +56,13 @@ impl FeedBuilder {
     }
 }
 
-fn only_step(win: &WindowFeedFrame, macos: bool) -> UiInputKeyStep {
+fn only_step(win: &WindowFeedFrame, macos: bool) -> UIInputKeyStep {
     let mut steps = super::build_key_steps_raw_for_test(win, macos);
     assert_eq!(steps.len(), 1, "one press is one step");
     steps.remove(0)
 }
 
-fn keys(names: &[&str], macos: bool) -> UiInputKeyStep {
+fn keys(names: &[&str], macos: bool) -> UIInputKeyStep {
     let mut b = FeedBuilder::default();
     for name in names {
         b.key(name, true);
@@ -85,7 +85,7 @@ fn released_chords_keep_press_time_modifiers_without_claiming_later_plain_keys()
             assert_eq!(steps.len(), 2, "each press is its own step");
             match letter {
                 "KeyA" => assert!(steps[0].select_all),
-                "KeyZ" => assert_eq!(steps[0].history, Some(UiInputHistoryStep::Back)),
+                "KeyZ" => assert_eq!(steps[0].history, Some(UIInputHistoryStep::Back)),
                 _ => assert!(steps[0].clipboard.is_some()),
             }
             let plain = &steps[1];
@@ -99,7 +99,7 @@ fn released_chords_keep_press_time_modifiers_without_claiming_later_plain_keys()
     }
     assert_eq!(
         only_step(&b.finish(), true).navigation,
-        Some(UiFocusDirection::Previous)
+        Some(UIFocusDirection::Previous)
     );
 }
 
@@ -138,7 +138,7 @@ fn each_press_is_its_own_step_after_the_text_that_came_before_it() {
         ],
     );
     assert!(!steps[1].edit_keys.extend && steps[2].edit_keys.extend);
-    assert_eq!(steps[2].modifiers, UiActionModifiers::SHIFT);
+    assert_eq!(steps[2].modifiers, UIActionModifiers::SHIFT);
     assert_eq!(
         super::build_key_steps_raw_for_test(&FeedBuilder::default().finish(), false).len(),
         1,
@@ -149,9 +149,9 @@ fn each_press_is_its_own_step_after_the_text_that_came_before_it() {
 fn platform_editing_accelerators_use_command_on_macos_and_control_elsewhere() {
     for (macos, accelerator, other) in [(true, "MetaLeft", "ControlLeft"), (false, "ControlLeft", "MetaLeft")] {
         for (key, intent) in [
-            ("KeyC", UiInputClipboardIntent::Copy),
-            ("KeyX", UiInputClipboardIntent::Cut),
-            ("KeyV", UiInputClipboardIntent::Paste),
+            ("KeyC", UIInputClipboardIntent::Copy),
+            ("KeyX", UIInputClipboardIntent::Cut),
+            ("KeyV", UIInputClipboardIntent::Paste),
         ] {
             assert_eq!(keys(&[accelerator, key], macos).clipboard, Some(intent));
             assert_eq!(keys(&[other, key], macos).clipboard, None);
@@ -160,11 +160,11 @@ fn platform_editing_accelerators_use_command_on_macos_and_control_elsewhere() {
         assert!(!keys(&[other, "KeyA"], macos).select_all);
         assert_eq!(
             keys(&[accelerator, "KeyZ"], macos).history,
-            Some(UiInputHistoryStep::Back)
+            Some(UIInputHistoryStep::Back)
         );
         assert_eq!(
             keys(&[accelerator, "ShiftLeft", "KeyZ"], macos).history,
-            Some(UiInputHistoryStep::Forward)
+            Some(UIInputHistoryStep::Forward)
         );
         assert_eq!(keys(&[other, "KeyZ"], macos).history, None);
     }
@@ -183,11 +183,11 @@ fn word_navigation_uses_option_on_macos_and_control_elsewhere() {
 fn super_modifiers_preserve_meta_without_becoming_shortcut_keys() {
     for name in ["MetaLeft", "MetaRight"] {
         let frame = keys(&[name, "KeyS"], false);
-        assert!(frame.modifiers.contains(UiActionModifiers::META));
-        assert!(!frame.modifiers.contains(UiActionModifiers::CONTROL));
+        assert!(frame.modifiers.contains(UIActionModifiers::META));
+        assert!(!frame.modifiers.contains(UIActionModifiers::CONTROL));
         assert_eq!(frame.pressed_keys.len(), 1);
         assert_eq!(frame.pressed_keys[0].key, "KeyS");
-        assert!(frame.pressed_keys[0].modifiers.contains(UiActionModifiers::META));
+        assert!(frame.pressed_keys[0].modifiers.contains(UIActionModifiers::META));
     }
 }
 
@@ -198,7 +198,7 @@ fn later_modifiers_do_not_turn_an_earlier_letter_into_an_accelerator() {
     b.key("ControlLeft", true);
     let frame = only_step(&b.finish(), false);
     assert!(!frame.select_all);
-    assert_eq!(frame.pressed_keys[0].modifiers, UiActionModifiers::EMPTY);
+    assert_eq!(frame.pressed_keys[0].modifiers, UIActionModifiers::EMPTY);
 }
 
 /// A window feed whose mouse presses (`pressed`) or releases the primary
@@ -252,10 +252,10 @@ fn click_feed(pos: [f32; 2], pressed: bool) -> acacia_input_core::window_feed::W
 
 #[test]
 fn ui_port_populates_multi_tap_click_count_within_delay_and_slop() {
-    use acacia_ui_api::input_port::UiInputPort;
+    use acacia_ui_api::input_port::UIInputPort;
 
     let mut input = crate::plugin::InputResource::new();
-    let mut port = UiInputPort::default();
+    let mut port = UIInputPort::default();
 
     // Click 1
     input.poll_tick(0.05).unwrap();
@@ -281,8 +281,8 @@ fn ui_port_populates_multi_tap_click_count_within_delay_and_slop() {
 
 #[test]
 fn a_cancelled_press_reports_cancel_not_up_and_breaks_the_click_streak() {
-    use acacia_ui_api::input::UiPointerButton;
-    use acacia_ui_api::input_port::UiInputPort;
+    use acacia_ui_api::input::UIPointerButton;
+    use acacia_ui_api::input_port::UIInputPort;
 
     let cancel_feed = |pos| {
         let mut feed = click_feed(pos, false);
@@ -290,7 +290,7 @@ fn a_cancelled_press_reports_cancel_not_up_and_breaks_the_click_streak() {
         feed
     };
     let mut input = crate::plugin::InputResource::new();
-    let mut port = UiInputPort::default();
+    let mut port = UIInputPort::default();
     input.poll_tick(0.05).unwrap();
     input.sync_ui_port(Some(&click_feed([20.0, 20.0], true)), &mut port);
     input.poll_tick(0.05).unwrap();
@@ -302,7 +302,7 @@ fn a_cancelled_press_reports_cancel_not_up_and_breaks_the_click_streak() {
     input.poll_tick(0.05).unwrap();
     input.sync_ui_port(Some(&cancel_feed([20.0, 20.0])), &mut port);
     let edge = port.frames[0].pointer_steps[0].all[0];
-    assert_eq!(edge.cancel, Some(UiPointerButton::Primary));
+    assert_eq!(edge.cancel, Some(UIPointerButton::Primary));
     assert_eq!(edge.up, None, "a cancelled press never comes up");
     assert_eq!(edge.click_count, 1);
     let last = port.frames[0].pointer_steps.last().unwrap().all[0];
@@ -322,7 +322,7 @@ fn ui_text_input_blocks_gameplay_and_locks_non_rebindable_keys_only_while_claime
     use crate::types::ActionValue;
     use acacia_input_core::control_path::DeviceId;
     use acacia_input_core::provider::{InputProvider, MockProvider, QueuedInputEvent};
-    use acacia_ui_api::input_port::{UiInputPort, UiWindowReport};
+    use acacia_ui_api::input_port::{UIInputPort, UIWindowReport};
     use std::sync::{Arc, Mutex};
 
     struct SharedProvider(Arc<Mutex<MockProvider>>);
@@ -372,7 +372,7 @@ path = "Keyboard/Space"
     let cfg = crate::config::InputConfig::from_asset_toml(toml).unwrap();
     let prepared = input.prepare_asset_maps("gameplay", &cfg).unwrap();
     input.apply_prepared_asset_maps(prepared);
-    let mut port = UiInputPort::default();
+    let mut port = UIInputPort::default();
     input.enable_ui_actions();
 
     let mock = Arc::new(Mutex::new(MockProvider::with_keyboard_and_mouse()));
@@ -424,8 +424,8 @@ path = "Keyboard/Space"
     );
     assert!(input.override_binding(&jump_slot, "Keyboard/Space").is_ok());
 
-    // Push UI text-input claim via UiWindowReport
-    input.apply_ui_reports(&[UiWindowReport {
+    // Push UI text-input claim via UIWindowReport
+    input.apply_ui_reports(&[UIWindowReport {
         window: 0,
         focused: true,
         modal_active: false,
@@ -485,15 +485,15 @@ path = "Keyboard/Space"
             .primary()
             .intent_log
             .was_pressed_this_frame(attack_id, input.frame),
-        "UiTextInput claim blocks gameplay Attack key"
+        "UITextInput claim blocks gameplay Attack key"
     );
     assert_eq!(
         port.frames[0].key_steps[0].text_events,
-        vec![acacia_ui_api::input_port::UiInputTextEvent::Committed("a".into())]
+        vec![acacia_ui_api::input_port::UIInputTextEvent::Committed("a".into())]
     );
 
     // Clear text-input claim -> keys become rebindable again, and gameplay resumes.
-    input.apply_ui_reports(&[UiWindowReport::default()]);
+    input.apply_ui_reports(&[UIWindowReport::default()]);
     assert!(input.override_binding(&jump_slot, "Keyboard/Backspace").is_ok());
 
     mock.lock().unwrap().enqueue(QueuedInputEvent {
@@ -513,7 +513,7 @@ path = "Keyboard/Space"
             .primary()
             .intent_log
             .was_pressed_this_frame(attack_id, input.frame),
-        "releasing UiTextInput lets gameplay Attack fire again"
+        "releasing UITextInput lets gameplay Attack fire again"
     );
 }
 
@@ -541,11 +541,11 @@ fn a_wheel_report_keeps_its_unit_and_its_own_count() {
     use acacia_input_core::window_feed::{
         FeedPointer, FeedPointerKind, FeedPointerSample, FeedWheel, FeedWheelPhase, FeedWheelUnit, WindowFramesFeed,
     };
-    use acacia_ui_api::input::UiWheelDeltaMode;
-    use acacia_ui_api::input_port::UiInputPort;
+    use acacia_ui_api::input::UIWheelDeltaMode;
+    use acacia_ui_api::input_port::UIInputPort;
 
     let mut input = crate::plugin::InputResource::new();
-    let mut port = UiInputPort::default();
+    let mut port = UIInputPort::default();
     let mut feed = WindowFramesFeed::default();
     let mut frame = FeedBuilder::default().finish();
     frame.scale_factor = 2.0;
@@ -573,10 +573,10 @@ fn a_wheel_report_keeps_its_unit_and_its_own_count() {
 
     let wheels = &port.frames[0].pointer_steps.last().unwrap().wheels;
     assert_eq!(wheels.len(), 2);
-    assert_eq!(wheels[0].delta_mode, UiWheelDeltaMode::Line);
+    assert_eq!(wheels[0].delta_mode, UIWheelDeltaMode::Line);
     assert_eq!(wheels[0].raw_delta, [0.0, -2.0], "a line report counts lines");
     assert_eq!(wheels[0].travel, [0.0, -120.0]);
-    assert_eq!(wheels[1].delta_mode, UiWheelDeltaMode::Pixel);
+    assert_eq!(wheels[1].delta_mode, UIWheelDeltaMode::Pixel);
     assert_eq!(
         wheels[1].raw_delta,
         [4.0, 2.0],
@@ -588,12 +588,12 @@ fn a_wheel_report_keeps_its_unit_and_its_own_count() {
 #[test]
 fn the_window_feed_carries_the_platform_click_limits() {
     use acacia_input_core::window_feed::{FeedDoubleClick, WindowFramesFeed};
-    use acacia_ui_api::input_port::UiInputPort;
+    use acacia_ui_api::input_port::UIInputPort;
 
     // Two clicks 0.8 seconds apart chain under a 0.9 second setting, where
     // the half-second default would not.
     let mut input = crate::plugin::InputResource::new();
-    let mut port = UiInputPort::default();
+    let mut port = UIInputPort::default();
     let slow = |pos, pressed| WindowFramesFeed {
         double_click: FeedDoubleClick {
             interval_secs: 0.9,

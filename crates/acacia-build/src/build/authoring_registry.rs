@@ -317,13 +317,13 @@ pub(super) fn register_authoring_ecs_components(app: &mut acacia_app::App) {
 
     #[cfg(feature = "acacia-ui")]
     {
-        app.world.register_component::<acacia_ui::UiCanvas>("UiCanvas");
+        app.world.register_component::<acacia_ui::UICanvas>("UICanvas");
         app.world.register_component::<acacia_ui::TextRenderer>("TextRenderer");
     }
 
     #[cfg(feature = "acacia-graph")]
     {
-        app.add_plugin(acacia_graph_view_ui::GraphViewUiPlugin);
+        app.add_plugin(acacia_graph_view_ui::GraphViewUIPlugin);
         let _ = app.world.remove_resource::<acacia_loader::AssetServer>();
     }
 

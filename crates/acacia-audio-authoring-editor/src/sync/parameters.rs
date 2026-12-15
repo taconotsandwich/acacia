@@ -2,8 +2,8 @@
 //! labels and scope.
 
 use acacia_audio::{AudioEvent, BuiltinParameter, Instrument, ParameterDefinition, ParameterFlags, ParameterKind};
-use acacia_editor_rs::ui::presentation::UiActionEvent;
-use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
+use acacia_editor_rs::ui::presentation::UIActionEvent;
+use acacia_editor_rs::ui::{UIEventId, UIEventPhase};
 
 use crate::event::relabel_cases;
 use acacia_audio_session_editor::audio_panel;
@@ -326,12 +326,12 @@ impl AudioPanel for ParameterPanel {
         show_list(host)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UIActionEvent<'_>) -> Result<(), PanelError> {
         let id = action.authored_id()?;
         if let Some(text) = action_text(&action)? {
             return self.field(host, id, text);
         }
-        if action.event.what() != (UiEventId::Click, UiEventPhase::End) {
+        if action.event.what() != (UIEventId::Click, UIEventPhase::End) {
             return Ok(());
         }
         host.document.clear_diagnostics();

@@ -7,13 +7,13 @@ use acacia_ecs::{Phase, World};
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_editor_ui::managed_windows::{SHELL_WORLD_HOOKS, ShellWorldHook, WINDOW_FRONTENDS, WindowDocumentLoadError};
 use acacia_editor_ui::surfaces::EditorSurfaces;
-use acacia_editor_ui::ui_designer::{UiDesignerElementBox, UiDesignerLength, UiDesignerPosition};
+use acacia_editor_ui::ui_designer::{UIDesignerElementBox, UIDesignerLength, UIDesignerPosition};
 use acacia_loader::Handle;
-use acacia_ui_api::UiDocumentInstanceId;
-use acacia_ui_core::CompiledUiDocument;
+use acacia_ui_api::UIDocumentInstanceId;
+use acacia_ui_core::CompiledUIDocument;
 use acacia_ui_mount::systems::{notify_retired_listeners, replace_canvas_state_document};
 use acacia_ui_mount::{
-    CanvasScaleMode, CanvasScreenMatchMode, CascadingStyleSheets, RenderMode, UiCanvas, UiCanvasMount, UiDocumentStore,
+    CanvasScaleMode, CanvasScreenMatchMode, CascadingStyleSheets, RenderMode, UICanvas, UICanvasMount, UIDocumentStore,
 };
 use acacia_ui_style::Stylesheet;
 
@@ -24,7 +24,7 @@ use crate::designer::{DesignerElement, DesignerLength, DesignerPosition};
 static DESIGNER_HOOK: ShellWorldHook = ShellWorldHook { install };
 
 #[derive(Default)]
-struct UiDesignerMount {
+struct UIDesignerMount {
     canvas: Option<Entity>,
     project: String,
     path: String,
@@ -39,25 +39,25 @@ struct UiDesignerMount {
     /// while the canvas sync has not yet mounted that document: the
     /// stylesheets and the element snapshot wait for the instance that
     /// replaces it.
-    replaced_instance: Option<UiDocumentInstanceId>,
+    replaced_instance: Option<UIDocumentInstanceId>,
     last_error: Option<String>,
 }
 
-impl Resource for UiDesignerMount {}
+impl Resource for UIDesignerMount {}
 
-impl UiDesignerMount {
+impl UIDesignerMount {
     /// Whether `state` shows the document the designer presented, rather than
     /// the one it replaced on the canvas before the canvas sync ran.
-    fn shows_presented(&self, state: &acacia_ui_mount::MountedUiInstance) -> bool {
+    fn shows_presented(&self, state: &acacia_ui_mount::MountedUIInstance) -> bool {
         Some(state.document_instance()) != self.replaced_instance
     }
 }
 
 pub(super) fn install(app: &mut App) {
-    if app.world.get_resource::<UiDesignerMount>().is_some() {
+    if app.world.get_resource::<UIDesignerMount>().is_some() {
         return;
     }
-    app.add_resource(UiDesignerMount::default());
+    app.add_resource(UIDesignerMount::default());
     app.add_exclusive_system(Phase::EarlyUpdate, sync_designer_canvas);
 }
 
@@ -72,7 +72,7 @@ fn sync_designer_canvas(world: &mut World) {
         return;
     };
 
-    let mut mount = std::mem::take(world.resource_mut::<UiDesignerMount>());
+    let mut mount = std::mem::take(world.resource_mut::<UIDesignerMount>());
     let mut dirty = false;
 
     if !request.active || request.document_path.is_empty() || request.canvas_host.is_none() {
@@ -102,7 +102,7 @@ fn sync_designer_canvas(world: &mut World) {
                 dirty = true;
             }
         }
-        *world.resource_mut::<UiDesignerMount>() = mount;
+        *world.resource_mut::<UIDesignerMount>() = mount;
         if dirty {
             world.resource::<FrameDemand>().request_frame();
         }
@@ -111,14 +111,14 @@ fn sync_designer_canvas(world: &mut World) {
 
     let host = request.canvas_host.unwrap();
     let target = {
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         store
             .get(host)
             .and_then(|doc| doc.element_handle("ui-designer-canvas"))
-            .map(|element| UiCanvasMount { host, element })
+            .map(|element| UICanvasMount { host, element })
     };
     let Some(target) = target else {
-        *world.resource_mut::<UiDesignerMount>() = mount;
+        *world.resource_mut::<UIDesignerMount>() = mount;
         return;
     };
 
@@ -191,25 +191,25 @@ fn sync_designer_canvas(world: &mut World) {
         && world.is_alive(canvas)
     {
         if mount.reference_resolution != request.reference_resolution
-            && let Some(ui_canvas) = world.get_component_mut::<UiCanvas>(canvas)
+            && let Some(ui_canvas) = world.get_component_mut::<UICanvas>(canvas)
         {
             ui_canvas.reference_resolution = request.reference_resolution;
             mount.reference_resolution = request.reference_resolution;
             dirty = true;
         }
-        if world.get_component::<UiCanvasMount>(canvas).as_deref() != Some(&target) {
+        if world.get_component::<UICanvasMount>(canvas).as_deref() != Some(&target) {
             acacia_ui_mount::set_canvas_mount(world, canvas, Some(target))
                 .expect("ui-designer-canvas is a valid canvas mount target");
             dirty = true;
         }
 
         if !mount.stylesheets_applied {
-            let store = world.resource_mut::<UiDocumentStore>();
+            let store = world.resource_mut::<UIDocumentStore>();
             if let Some(state) = store.get_mut(canvas).filter(|state| mount.shows_presented(state)) {
                 if !mount.external_stylesheets.is_empty() {
                     attach_external_stylesheets(state, &mount.external_stylesheets);
                     mount.stylesheets_applied = true;
-                    *world.resource_mut::<UiDesignerMount>() = mount;
+                    *world.resource_mut::<UIDesignerMount>() = mount;
                     world.resource::<FrameDemand>().request_frame();
                     return;
                 }
@@ -223,7 +223,7 @@ fn sync_designer_canvas(world: &mut World) {
     }
 
     let extracted = mount.canvas.filter(|&c| world.is_alive(c)).and_then(|canvas| {
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).filter(|state| mount.shows_presented(state))?;
         state.last_layout_size?;
         Some((
@@ -260,7 +260,7 @@ fn sync_designer_canvas(world: &mut World) {
         dirty = true;
     }
 
-    *world.resource_mut::<UiDesignerMount>() = mount;
+    *world.resource_mut::<UIDesignerMount>() = mount;
     if dirty {
         world.resource::<FrameDemand>().request_frame();
     }
@@ -276,18 +276,18 @@ fn present_preview_document(
     world: &mut World,
     existing: Option<Entity>,
     asset: AssetId,
-    document: CompiledUiDocument,
+    document: CompiledUIDocument,
     reference_resolution: [f32; 2],
-) -> (Entity, Option<UiDocumentInstanceId>) {
+) -> (Entity, Option<UIDocumentInstanceId>) {
     let handle = Handle::new(asset);
     assert!(handle.set_loading());
     assert!(handle.set_loaded(document));
     if let Some(canvas) = existing {
-        let component = world.get_component_mut::<UiCanvas>(canvas).unwrap();
+        let component = world.get_component_mut::<UICanvas>(canvas).unwrap();
         let switched = component.document.id() != asset;
         component.document = handle.clone();
         component.reference_resolution = reference_resolution;
-        let (replaced, retired) = match world.resource_mut::<UiDocumentStore>().get_mut(canvas) {
+        let (replaced, retired) = match world.resource_mut::<UIDocumentStore>().get_mut(canvas) {
             Some(state) if switched => (Some(state.document_instance()), Vec::new()),
             Some(state) => (
                 None,
@@ -301,7 +301,7 @@ fn present_preview_document(
     let canvas = world.spawn();
     world.add_component(
         canvas,
-        UiCanvas {
+        UICanvas {
             document: handle,
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
@@ -325,7 +325,7 @@ fn present_preview_document(
 
 /// Give the canvas the sheet of each of its document's stylesheet links, so
 /// each cascades at its link's place.
-fn attach_external_stylesheets(state: &mut acacia_ui_mount::MountedUiInstance, stylesheets: &[Option<Stylesheet>]) {
+fn attach_external_stylesheets(state: &mut acacia_ui_mount::MountedUIInstance, stylesheets: &[Option<Stylesheet>]) {
     state.pending_css_keys.clear();
     state.css_handles.clear();
     state.css_asset_orders.clear();
@@ -345,7 +345,7 @@ fn attach_external_stylesheets(state: &mut acacia_ui_mount::MountedUiInstance, s
     }
 }
 
-type LoadedPreview = Option<(AssetId, CompiledUiDocument, Vec<Option<Stylesheet>>, u64, Vec<String>)>;
+type LoadedPreview = Option<(AssetId, CompiledUIDocument, Vec<Option<Stylesheet>>, u64, Vec<String>)>;
 
 fn load_preview_from_session(
     project_path: &str,
@@ -375,7 +375,7 @@ fn load_preview_from_session(
 fn load_session_stylesheets(
     project_root: &std::path::Path,
     doc_path: &str,
-    document: &CompiledUiDocument,
+    document: &CompiledUIDocument,
 ) -> Result<(Vec<String>, Vec<Option<Stylesheet>>), String> {
     let mut paths = Vec::new();
     let mut stylesheets = Vec::new();
@@ -440,8 +440,8 @@ fn source_revision(project_root: &std::path::Path, markup: &str, css_paths: &[St
     hash | 1
 }
 
-pub(super) fn element_box_from_designer(element: &DesignerElement) -> UiDesignerElementBox {
-    UiDesignerElementBox {
+pub(super) fn element_box_from_designer(element: &DesignerElement) -> UIDesignerElementBox {
+    UIDesignerElementBox {
         id: element.id.clone(),
         parent_id: element.parent_id.clone(),
         tag: element.tag.clone(),
@@ -453,9 +453,9 @@ pub(super) fn element_box_from_designer(element: &DesignerElement) -> UiDesigner
         can_accept_children: element.can_accept_children,
         flex_row: element.flex_row,
         position: match element.position {
-            DesignerPosition::Static => UiDesignerPosition::Static,
-            DesignerPosition::Relative => UiDesignerPosition::Relative,
-            DesignerPosition::Absolute => UiDesignerPosition::Absolute,
+            DesignerPosition::Static => UIDesignerPosition::Static,
+            DesignerPosition::Relative => UIDesignerPosition::Relative,
+            DesignerPosition::Absolute => UIDesignerPosition::Absolute,
         },
         insets: element.insets.map(length_to_bridge),
         size: element.size.map(length_to_bridge),
@@ -464,7 +464,7 @@ pub(super) fn element_box_from_designer(element: &DesignerElement) -> UiDesigner
     }
 }
 
-pub(super) fn elements_from_bridge(boxes: &[UiDesignerElementBox]) -> Vec<DesignerElement> {
+pub(super) fn elements_from_bridge(boxes: &[UIDesignerElementBox]) -> Vec<DesignerElement> {
     boxes
         .iter()
         .map(|entry| DesignerElement {
@@ -479,9 +479,9 @@ pub(super) fn elements_from_bridge(boxes: &[UiDesignerElementBox]) -> Vec<Design
             can_accept_children: entry.can_accept_children,
             flex_row: entry.flex_row,
             position: match entry.position {
-                UiDesignerPosition::Static => DesignerPosition::Static,
-                UiDesignerPosition::Relative => DesignerPosition::Relative,
-                UiDesignerPosition::Absolute => DesignerPosition::Absolute,
+                UIDesignerPosition::Static => DesignerPosition::Static,
+                UIDesignerPosition::Relative => DesignerPosition::Relative,
+                UIDesignerPosition::Absolute => DesignerPosition::Absolute,
             },
             insets: entry.insets.map(length_from_bridge),
             size: entry.size.map(length_from_bridge),
@@ -491,19 +491,19 @@ pub(super) fn elements_from_bridge(boxes: &[UiDesignerElementBox]) -> Vec<Design
         .collect()
 }
 
-fn length_to_bridge(length: DesignerLength) -> UiDesignerLength {
+fn length_to_bridge(length: DesignerLength) -> UIDesignerLength {
     match length {
-        DesignerLength::Auto => UiDesignerLength::Auto,
-        DesignerLength::Px(px) => UiDesignerLength::Px(px),
-        DesignerLength::Percent(pct) => UiDesignerLength::Percent(pct),
+        DesignerLength::Auto => UIDesignerLength::Auto,
+        DesignerLength::Px(px) => UIDesignerLength::Px(px),
+        DesignerLength::Percent(pct) => UIDesignerLength::Percent(pct),
     }
 }
 
-fn length_from_bridge(length: UiDesignerLength) -> DesignerLength {
+fn length_from_bridge(length: UIDesignerLength) -> DesignerLength {
     match length {
-        UiDesignerLength::Auto => DesignerLength::Auto,
-        UiDesignerLength::Px(px) => DesignerLength::Px(px),
-        UiDesignerLength::Percent(pct) => DesignerLength::Percent(pct),
+        UIDesignerLength::Auto => DesignerLength::Auto,
+        UIDesignerLength::Px(px) => DesignerLength::Px(px),
+        UIDesignerLength::Percent(pct) => DesignerLength::Percent(pct),
     }
 }
 

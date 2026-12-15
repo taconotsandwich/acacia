@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 
 use acacia_audio::{AudioEvent, Instrument, ParameterDefinition, ParameterFlags, ParameterKind};
 use acacia_audio_event_model::{dialogue::DIALOGUE_WILDCARD, dialogue::DialogueEntry, dialogue::DialogueEvent};
-use acacia_editor_rs::ui::presentation::UiActionEvent;
-use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
+use acacia_editor_rs::ui::presentation::UIActionEvent;
+use acacia_editor_rs::ui::{UIEventId, UIEventPhase};
 
 use super::DeliveryTemplateError;
 use crate::event::target_problem;
@@ -344,10 +344,10 @@ impl AudioPanel for DialoguePanel {
         host.set_text(RESULT, &self.result)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UIActionEvent<'_>) -> Result<(), PanelError> {
         let id = action.authored_id()?;
         if id == TEST {
-            if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
+            if action.event.what() == (UIEventId::Click, UIEventPhase::End) {
                 let event: AudioEvent = host.document.read()?;
                 self.result = test_labels(&event, &self.labels, &self.seed).unwrap_or_else(|message| message);
                 host.set_text(RESULT, &self.result)?;

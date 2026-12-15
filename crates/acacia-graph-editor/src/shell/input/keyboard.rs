@@ -1,7 +1,7 @@
 use crate::session::GraphEditing;
 use acacia_editor::session::EditorCommandStatus;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_script::UiPresentationSnapshot;
+use acacia_ui_script::UIPresentationSnapshot;
 use acacia_window::{WindowId, WindowInputFrames, WindowWheelUnit, Windows};
 
 use super::Graph;
@@ -12,7 +12,7 @@ impl Graph {
         &mut self,
         frames: &WindowInputFrames,
         windows: Option<&Windows>,
-        snapshot: &UiPresentationSnapshot,
+        snapshot: &UIPresentationSnapshot,
         session: &SessionHandle,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         if let Some(result) = self.menus.keyboard(frames, session) {

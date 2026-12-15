@@ -6,8 +6,8 @@ use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::TextRendering;
 use acacia_ui_text::{AtlasRegion, Font, FontSystem, GlyphAtlas, GlyphQuad, ShapedText};
 
-use crate::canvas_state::{FontFaceLoad, FontFaceLoadKey, UiFontAssets};
-use crate::mounted::{MountedUiInstance, UiDocumentStore};
+use crate::canvas_state::{FontFaceLoad, FontFaceLoadKey, UIFontAssets};
+use crate::mounted::{MountedUIInstance, UIDocumentStore};
 
 /// Smallest target scale the raster path divides by. Window scale factors are
 /// clamped positive where they are read, so this only keeps a degenerate value
@@ -24,7 +24,7 @@ pub fn ui_font_asset_sync_system(world: &mut World) {
         let Some(server) = resources.borrow::<AssetServer>() else {
             return;
         };
-        let Some(mut font_assets) = resources.borrow_mut::<UiFontAssets>() else {
+        let Some(mut font_assets) = resources.borrow_mut::<UIFontAssets>() else {
             return;
         };
         let font_assets = &mut *font_assets;
@@ -39,7 +39,7 @@ pub fn ui_font_asset_sync_system(world: &mut World) {
             font_assets.catalog_scanned = true;
         }
 
-        if let Some(store) = resources.borrow::<UiDocumentStore>() {
+        if let Some(store) = resources.borrow::<UIDocumentStore>() {
             for (_entity, state) in store.iter() {
                 for inline in state.inline_stylesheets() {
                     queue_font_faces(&server, font_assets, &inline.font_faces, None);
@@ -122,7 +122,7 @@ pub fn ui_font_asset_sync_system(world: &mut World) {
         return;
     }
 
-    let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
+    let Some(store) = world.get_resource_mut::<UIDocumentStore>() else {
         return;
     };
     mark_all_text_dirty(store);
@@ -130,7 +130,7 @@ pub fn ui_font_asset_sync_system(world: &mut World) {
 
 fn queue_font_faces(
     server: &AssetServer,
-    font_assets: &mut UiFontAssets,
+    font_assets: &mut UIFontAssets,
     faces: &[acacia_ui_style::FontFaceRule],
     stylesheet_key: Option<&str>,
 ) {
@@ -186,7 +186,7 @@ fn is_font_entry(entry: &CatalogEntry) -> bool {
 /// Controls whose display text is derived rather than stored as a text child
 /// (an IME preedit, or an empty field's placeholder) are marked alongside the
 /// document's text nodes, so their shape is rebuilt instead of lost.
-fn mark_all_text_dirty(store: &mut UiDocumentStore) {
+fn mark_all_text_dirty(store: &mut UIDocumentStore) {
     for (_entity, state) in store.iter_mut() {
         state.shaped_text.clear();
         state.shaped_text_keys.clear();
@@ -211,7 +211,7 @@ fn mark_all_text_dirty(store: &mut UiDocumentStore) {
 /// Apply `flags` to every node whose display text is shaped: the document's own
 /// text nodes plus the controls that derive their display text (a placeholder
 /// or an IME preedit) instead of storing it as a text child.
-fn mark_text_nodes_dirty(state: &mut MountedUiInstance, flags: DirtyFlags) {
+fn mark_text_nodes_dirty(state: &mut MountedUIInstance, flags: DirtyFlags) {
     let mut cursor = 0u32;
     while let Some(idx) = state.next_live_index(cursor) {
         cursor = idx + 1;
@@ -261,7 +261,7 @@ pub fn ui_text_shaping_system(world: &mut World) {
     let Some(mut atlas) = resources.borrow_mut::<GlyphAtlas>() else {
         return;
     };
-    let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
+    let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
         return;
     };
 
@@ -342,7 +342,7 @@ pub fn ui_text_shaping_system(world: &mut World) {
 
 /// Growth can relocate glyphs populated by an earlier node or canvas. Keep
 /// layout and shaping caches, but replace UVs and text geometry before paint.
-pub fn refresh_document_glyph_uvs(store: &mut UiDocumentStore, atlas: &GlyphAtlas) {
+pub fn refresh_document_glyph_uvs(store: &mut UIDocumentStore, atlas: &GlyphAtlas) {
     for (_, state) in store.iter_mut() {
         if state.atlas_placement_revision == atlas.placement_revision() {
             continue;

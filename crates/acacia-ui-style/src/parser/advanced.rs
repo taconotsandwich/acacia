@@ -704,13 +704,13 @@ pub(crate) fn parse_background_repeat_list<'i>(input: &mut Parser<'i>) -> Result
 pub(crate) fn parse_background_repeat_inner<'i>(input: &mut Parser<'i>) -> Result<BackgroundRepeat, ()> {
     if input.try_parse(|i| i.expect_ident_matching("repeat-x")).is_ok() {
         Ok(BackgroundRepeat {
-            x: UiBackgroundRepeatStyle::Repeat,
-            y: UiBackgroundRepeatStyle::NoRepeat,
+            x: UIBackgroundRepeatStyle::Repeat,
+            y: UIBackgroundRepeatStyle::NoRepeat,
         })
     } else if input.try_parse(|i| i.expect_ident_matching("repeat-y")).is_ok() {
         Ok(BackgroundRepeat {
-            x: UiBackgroundRepeatStyle::NoRepeat,
-            y: UiBackgroundRepeatStyle::Repeat,
+            x: UIBackgroundRepeatStyle::NoRepeat,
+            y: UIBackgroundRepeatStyle::Repeat,
         })
     } else {
         let x = parse_background_repeat_style(input)?;
@@ -719,13 +719,13 @@ pub(crate) fn parse_background_repeat_inner<'i>(input: &mut Parser<'i>) -> Resul
     }
 }
 
-fn parse_background_repeat_style<'i>(input: &mut Parser<'i>) -> Result<UiBackgroundRepeatStyle, ()> {
+fn parse_background_repeat_style<'i>(input: &mut Parser<'i>) -> Result<UIBackgroundRepeatStyle, ()> {
     let ident = input.expect_ident().map_err(|_| ())?;
     match ident.to_ascii_lowercase().as_str() {
-        "repeat" => Ok(UiBackgroundRepeatStyle::Repeat),
-        "no-repeat" => Ok(UiBackgroundRepeatStyle::NoRepeat),
-        "space" => Ok(UiBackgroundRepeatStyle::Space),
-        "round" => Ok(UiBackgroundRepeatStyle::Round),
+        "repeat" => Ok(UIBackgroundRepeatStyle::Repeat),
+        "no-repeat" => Ok(UIBackgroundRepeatStyle::NoRepeat),
+        "space" => Ok(UIBackgroundRepeatStyle::Space),
+        "round" => Ok(UIBackgroundRepeatStyle::Round),
         _ => Err(()),
     }
 }

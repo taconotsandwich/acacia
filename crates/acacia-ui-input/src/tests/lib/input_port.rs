@@ -54,13 +54,13 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     let (mut world, entity) = input_canvas(doc, 200, 100);
     let btn = node_index(&world, entity, "#btn");
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         let el = state.identify(btn);
         acacia_ui_mount::try_presentation_focus(state, None, entity, el).unwrap();
     }
 
-    // Frame 1: KeyG down -> UiEventId::Key Start
+    // Frame 1: KeyG down -> UIEventId::Key Start
     world.resource_mut::<WindowInputFrames>().begin_frame();
     world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
     world.resource_mut::<WindowInputFrames>().ingest(&WindowEvent {
@@ -76,30 +76,30 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     let actions = stream.ui_actions_with_arena();
     let starts: Vec<_> = actions
         .iter()
-        .filter(|(r, _)| r.event.what() == (UiEventId::Key, UiEventPhase::Start))
+        .filter(|(r, _)| r.event.what() == (UIEventId::Key, UIEventPhase::Start))
         .collect();
     assert_eq!(starts.len(), 1);
     assert_eq!(starts[0].0.node, btn);
     assert_eq!(
         starts[0].0.event.subject,
-        UiEventKey::key("KeyG", UiEventPhase::Start).subject
+        UIEventKey::key("KeyG", UIEventPhase::Start).subject
     );
-    let UiActionPayloadData::Value(val) = starts[0].0.event.payload.data().expect("valid payload") else {
-        panic!("UiEventId::Key payload must be Value(Text)");
+    let UIActionPayloadData::Value(val) = starts[0].0.event.payload.data().expect("valid payload") else {
+        panic!("UIEventId::Key payload must be Value(Text)");
     };
-    let acacia_ui_api::UiValueData::Text(text_ref) = val.data().expect("valid value") else {
-        panic!("UiEventId::Key value must be Text");
+    let acacia_ui_api::UIValueData::Text(text_ref) = val.data().expect("valid value") else {
+        panic!("UIEventId::Key value must be Text");
     };
     let start_byte = text_ref.offset as usize;
     let end_byte = start_byte + text_ref.byte_len as usize;
     assert_eq!(
         std::str::from_utf8(&starts[0].1[start_byte..end_byte]).ok(),
         Some("KeyG"),
-        "UiEventId::Key payload carries the key name"
+        "UIEventId::Key payload carries the key name"
     );
     drop(stream);
 
-    // Frame 2: Focus lost -> active KeyG receives UiEventId::Key Cancel
+    // Frame 2: Focus lost -> active KeyG receives UIEventId::Key Cancel
     world.resource_mut::<WindowInputFrames>().begin_frame();
     world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
     world.resource_mut::<WindowInputFrames>().ingest(&WindowEvent {
@@ -111,12 +111,12 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()
         .into_iter()
-        .filter(|r| r.event.what() == (UiEventId::Key, UiEventPhase::Cancel))
+        .filter(|r| r.event.what() == (UIEventId::Key, UIEventPhase::Cancel))
         .collect();
     assert_eq!(cancels.len(), 1);
     assert_eq!(
         cancels[0].event.subject,
-        UiEventKey::key("KeyG", UiEventPhase::Cancel).subject
+        UIEventKey::key("KeyG", UIEventPhase::Cancel).subject
     );
 
     // Frame 3: KeyH down & up in same frame -> Start then End
@@ -136,17 +136,17 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()
         .into_iter()
-        .filter(|r| r.event.event == UiEventId::Key)
+        .filter(|r| r.event.event == UIEventId::Key)
         .map(|r| (r.event.phase, r.event.subject))
         .collect();
     assert_eq!(
         phases,
         vec![
             (
-                UiEventPhase::Start,
-                UiEventKey::key("KeyH", UiEventPhase::Start).subject
+                UIEventPhase::Start,
+                UIEventKey::key("KeyH", UIEventPhase::Start).subject
             ),
-            (UiEventPhase::End, UiEventKey::key("KeyH", UiEventPhase::End).subject),
+            (UIEventPhase::End, UIEventKey::key("KeyH", UIEventPhase::End).subject),
         ]
     );
 }
@@ -177,7 +177,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
             .current_frame_ui_actions()
             .into_iter()
             .find_map(|r| match (r.event.what(), r.event.payload.data().ok()?) {
-                ((UiEventId::Click, UiEventPhase::End), UiActionPayloadData::Pointer(facts)) => Some(facts.click_count),
+                ((UIEventId::Click, UIEventPhase::End), UIActionPayloadData::Pointer(facts)) => Some(facts.click_count),
                 _ => None,
             })
             .expect("Click::End expected")
@@ -205,7 +205,7 @@ button { width: 120px; height: 24px; }
     let second = node_index(&world, entity, "#second");
     let popup = node_index(&world, entity, "#popup");
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         let el = state.identify(first);
         acacia_ui_mount::try_presentation_focus(state, None, entity, el).unwrap();
@@ -225,7 +225,7 @@ button { width: 120px; height: 24px; }
     }));
     input.enable_ui_actions();
     world.insert_resource(input);
-    world.insert_resource(UiInputPort::default());
+    world.insert_resource(UIInputPort::default());
     // Flush initial UI focus claim onto InputResource context stack before Frame 1.
     publish_ui_context_claims(&mut world);
     acacia_input::sync_world_ui_context_and_cursor(&mut world);
@@ -260,19 +260,19 @@ button { width: 120px; height: 24px; }
             .resource::<acacia_events::EngineEventQueue>()
             .current_frame_ui_actions()
             .iter()
-            .any(|r| r.node == second && r.event.what() == (UiEventId::Command, UiEventPhase::End)),
+            .any(|r| r.node == second && r.event.what() == (UIEventId::Command, UIEventPhase::End)),
         "Gamepad South must activate the focused UI button via UI/Submit"
     );
 
     // Frame 3: open dismissible menu popup, press Gamepad/East -> UI/Cancel closes popup
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         state.open_popup(
             popup,
-            acacia_ui_mount::popup::UiPopupAnchor::Element(second),
+            acacia_ui_mount::popup::UIPopupAnchor::Element(second),
             BELOW,
-            acacia_ui_mount::popup::UiPopupBehavior::menu(),
+            acacia_ui_mount::popup::UIPopupBehavior::menu(),
         );
     }
     settle_documents(&mut world);
@@ -350,13 +350,13 @@ html, body { margin: 0; padding: 0; width: 200px; height: 200px; position: relat
 
     // 4. Open modal popup -> modal claims pointer with None -> falls back to Default
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         state.open_popup(
             dialog,
-            acacia_ui_mount::popup::UiPopupAnchor::Point([10.0, 80.0]),
+            acacia_ui_mount::popup::UIPopupAnchor::Point([10.0, 80.0]),
             BELOW,
-            acacia_ui_mount::popup::UiPopupBehavior::modal(),
+            acacia_ui_mount::popup::UIPopupBehavior::modal(),
         );
     }
     settle_documents(&mut world);
@@ -436,7 +436,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; position: relat
     route_frame(&mut world);
     assert!(is_dash_pressed(&world));
 
-    // Click to focus #field -> settles UiTextInput context on frame end
+    // Click to focus #field -> settles UITextInput context on frame end
     queue.lock().unwrap().push(QueuedInputEvent {
         device_id: DeviceId(0),
         control_path: "Keyboard/KeyF".into(),
@@ -465,7 +465,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; position: relat
     let field = node_index(&world, entity, "#field");
     assert_eq!(canvas(&world, entity).direct_text_content(field).as_deref(), Some("f"));
 
-    // Click away from #field -> releases UiTextInput claim; Dash works again!
+    // Click away from #field -> releases UITextInput claim; Dash works again!
     queue.lock().unwrap().push(QueuedInputEvent {
         device_id: DeviceId(0),
         control_path: "Keyboard/KeyF".into(),

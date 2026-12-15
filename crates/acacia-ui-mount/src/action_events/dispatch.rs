@@ -8,18 +8,18 @@ use acacia_ecs::{Entity, World};
 use acacia_events::EngineEventQueue;
 use acacia_ffi_abi::HandleTable;
 use acacia_ui_api::{
-    AbiType, UiActionEvent, UiCommandError, UiCommandListener, UiCommandListenerId, UiDispatchOutcome, UiDispatchPhase,
-    UiElementId, UiEventKey, UiEventSet, UiListenerCall, UiListenerHostKind, UiListenerHosts, UiListenerId,
+    AbiType, UIActionEvent, UICommandError, UICommandListener, UICommandListenerId, UIDispatchOutcome, UIDispatchPhase,
+    UIElementId, UIEventKey, UIEventSet, UIListenerCall, UIListenerHostKind, UIListenerHosts, UIListenerId,
 };
 
-use super::{BorrowedSource, UiAction, UiActionSource, action_for_source, deliver_source_to_queue};
-use crate::{MountedUiInstance, UiDocumentStore};
+use super::{BorrowedSource, UIAction, UIActionSource, action_for_source, deliver_source_to_queue};
+use crate::{MountedUIInstance, UIDocumentStore};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct ListenerSlot {
     pub(crate) canvas: Option<Entity>,
-    pub(crate) element: UiElementId,
-    pub(crate) host: UiListenerHostKind,
+    pub(crate) element: UIElementId,
+    pub(crate) host: UIListenerHostKind,
 }
 
 #[derive(Default)]
@@ -32,17 +32,17 @@ impl ListenerHandleTable {
         self.table.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    pub(crate) fn insert(&self, slot: ListenerSlot) -> Option<UiListenerId> {
+    pub(crate) fn insert(&self, slot: ListenerSlot) -> Option<UIListenerId> {
         self.lock()
             .insert(slot)
-            .map(|raw| UiListenerId::abi_read(&raw.to_le_bytes()).expect("u64 decodes as UiListenerId"))
+            .map(|raw| UIListenerId::abi_read(&raw.to_le_bytes()).expect("u64 decodes as UIListenerId"))
     }
 
-    pub(crate) fn get(&self, listener: UiListenerId) -> Option<ListenerSlot> {
+    pub(crate) fn get(&self, listener: UIListenerId) -> Option<ListenerSlot> {
         self.lock().get(listener.value()).copied()
     }
 
-    pub(crate) fn remove(&self, listener: UiListenerId) -> Option<ListenerSlot> {
+    pub(crate) fn remove(&self, listener: UIListenerId) -> Option<ListenerSlot> {
         self.lock().remove(listener.value())
     }
 }
@@ -51,11 +51,11 @@ impl ListenerHandleTable {
 pub(crate) struct ListenerTable {
     handles: Arc<ListenerHandleTable>,
     canvas: Option<Entity>,
-    nodes: BTreeMap<(u64, u32), Vec<UiCommandListener>>,
-    events: UiEventSet,
+    nodes: BTreeMap<(u64, u32), Vec<UICommandListener>>,
+    events: UIEventSet,
 }
 
-fn slot(element: UiElementId) -> (u64, u32) {
+fn slot(element: UIElementId) -> (u64, u32) {
     (element.slot, element.generation)
 }
 
@@ -63,7 +63,7 @@ impl ListenerTable {
     pub(crate) fn attach_handles(&mut self, handles: Arc<ListenerHandleTable>, canvas: Entity) {
         debug_assert!(
             self.nodes.is_empty(),
-            "listeners must be registered after inserting the mounted instance into UiDocumentStore"
+            "listeners must be registered after inserting the mounted instance into UIDocumentStore"
         );
         self.handles = handles;
         self.canvas = Some(canvas);
@@ -75,11 +75,11 @@ impl ListenerTable {
         self.canvas = previous.canvas;
     }
 
-    pub(crate) fn on(&self, element: UiElementId) -> &[UiCommandListener] {
+    pub(crate) fn on(&self, element: UIElementId) -> &[UICommandListener] {
         self.nodes.get(&slot(element)).map_or(&[], Vec::as_slice)
     }
 
-    fn mint(&self, element: UiElementId, host: UiListenerHostKind) -> Option<UiListenerId> {
+    fn mint(&self, element: UIElementId, host: UIListenerHostKind) -> Option<UIListenerId> {
         self.handles.insert(ListenerSlot {
             canvas: self.canvas,
             element,
@@ -87,7 +87,7 @@ impl ListenerTable {
         })
     }
 
-    fn remove(&mut self, args: UiCommandListenerId) -> bool {
+    fn remove(&mut self, args: UICommandListenerId) -> bool {
         let Some(entry_slot) = self.handles.get(args.listener) else {
             return false;
         };
@@ -107,14 +107,14 @@ impl ListenerTable {
         if listeners.is_empty() {
             self.nodes.remove(&slot(args.element));
         }
-        self.events = self.nodes.values().flatten().fold(UiEventSet::EMPTY, |events, entry| {
-            events | UiEventSet::of(entry.event, entry.phase)
+        self.events = self.nodes.values().flatten().fold(UIEventSet::EMPTY, |events, entry| {
+            events | UIEventSet::of(entry.event, entry.phase)
         });
         self.handles.remove(args.listener);
         true
     }
 
-    pub(crate) fn drain_handles(&mut self) -> Vec<(UiListenerHostKind, UiListenerId)> {
+    pub(crate) fn drain_handles(&mut self) -> Vec<(UIListenerHostKind, UIListenerId)> {
         let mut retired = Vec::new();
         {
             let mut table = self.handles.lock();
@@ -124,7 +124,7 @@ impl ListenerTable {
             }
         }
         self.nodes.clear();
-        self.events = UiEventSet::EMPTY;
+        self.events = UIEventSet::EMPTY;
         retired
     }
 }
@@ -141,36 +141,36 @@ impl Drop for ListenerTable {
     }
 }
 
-impl MountedUiInstance {
+impl MountedUIInstance {
     /// Install a listener on a live element and return its engine-minted generational id.
-    pub fn add_event_listener(&mut self, mut registration: UiCommandListener) -> Result<UiListenerId, UiCommandError> {
+    pub fn add_event_listener(&mut self, mut registration: UICommandListener) -> Result<UIListenerId, UICommandError> {
         self.resolve(registration.element).map_err(|err| match err {
-            crate::UiHandleRefusal::Stale => UiCommandError::StaleGeneration,
-            _ => UiCommandError::UnknownElement,
+            crate::UIHandleRefusal::Stale => UICommandError::StaleGeneration,
+            _ => UICommandError::UnknownElement,
         })?;
         if registration.event.payload_kind(registration.phase).is_none() {
-            return Err(UiCommandError::TransactionRejected);
+            return Err(UICommandError::TransactionRejected);
         }
         let listener = self
             .code_listeners
             .mint(registration.element, registration.host)
-            .ok_or(UiCommandError::TransactionRejected)?;
+            .ok_or(UICommandError::TransactionRejected)?;
         registration.listener = listener;
         self.code_listeners
             .nodes
             .entry(slot(registration.element))
             .or_default()
             .push(registration);
-        self.code_listeners.events |= UiEventSet::of(registration.event, registration.phase);
+        self.code_listeners.events |= UIEventSet::of(registration.event, registration.phase);
         Ok(listener)
     }
 
     /// Remove an installed listener and release its handle-table slot.
-    pub fn remove_event_listener(&mut self, registration: UiCommandListenerId) -> bool {
+    pub fn remove_event_listener(&mut self, registration: UICommandListenerId) -> bool {
         self.code_listeners.remove(registration)
     }
 
-    pub(super) fn has_code_listener(&self, source: &UiActionSource, key: UiEventKey, active_only: bool) -> bool {
+    pub(super) fn has_code_listener(&self, source: &UIActionSource, key: UIEventKey, active_only: bool) -> bool {
         let matches = |element, capture: Option<bool>| {
             self.code_listeners.on(element).iter().any(|entry| {
                 entry.event == key.id
@@ -204,14 +204,14 @@ impl MountedUiInstance {
         false
     }
 
-    pub(super) fn needs_code_path(&self, key: UiEventKey) -> bool {
+    pub(super) fn needs_code_path(&self, key: UIEventKey) -> bool {
         self.code_listeners.events.contains(key.id, key.phase)
     }
 }
 
 pub(super) struct PendingEvent {
-    pub(super) action: UiAction,
-    pub(super) source: UiActionSource,
+    pub(super) action: UIAction,
+    pub(super) source: UIActionSource,
     pub(super) arena: Vec<u8>,
 }
 
@@ -243,8 +243,8 @@ impl Drop for Dispatching<'_> {
 }
 
 /// Dispatch the next queued event while no UI resources are borrowed.
-pub fn dispatch_next(world: &mut World) -> Option<(Entity, u64, UiDispatchOutcome)> {
-    let queue = world.get_resource::<UiDocumentStore>()?.dispatch_queue.clone();
+pub fn dispatch_next(world: &mut World) -> Option<(Entity, u64, UIDispatchOutcome)> {
+    let queue = world.get_resource::<UIDocumentStore>()?.dispatch_queue.clone();
     if queue.dispatching() {
         return None;
     }
@@ -254,15 +254,15 @@ pub fn dispatch_next(world: &mut World) -> Option<(Entity, u64, UiDispatchOutcom
     Some((pending.action.canvas, id, dispatch(world, pending)))
 }
 
-fn dispatch(world: &mut World, mut pending: PendingEvent) -> UiDispatchOutcome {
+fn dispatch(world: &mut World, mut pending: PendingEvent) -> UIDispatchOutcome {
     let PendingEvent { action, source, arena } = &mut pending;
-    if let Some(store) = world.get_resource::<UiDocumentStore>()
+    if let Some(store) = world.get_resource::<UIDocumentStore>()
         && let Some(state) = store.get(action.canvas)
         && let Ok(node) = state.resolve(source.element)
     {
-        source.listeners = UiActionSource::path(state, node, true).listeners;
+        source.listeners = UIActionSource::path(state, node, true).listeners;
     }
-    let mut outcome = UiDispatchOutcome::default();
+    let mut outcome = UIDispatchOutcome::default();
     let key = action.key;
     for ancestor in source.listeners.iter().rev() {
         let Some(listeners) = live_listeners(
@@ -278,7 +278,7 @@ fn dispatch(world: &mut World, mut pending: PendingEvent) -> UiDispatchOutcome {
             world,
             action,
             &ancestor.source,
-            UiDispatchPhase::Capture,
+            UIDispatchPhase::Capture,
             arena,
             listeners,
             &mut outcome,
@@ -292,7 +292,7 @@ fn dispatch(world: &mut World, mut pending: PendingEvent) -> UiDispatchOutcome {
             world,
             action,
             source,
-            UiDispatchPhase::Target,
+            UIDispatchPhase::Target,
             arena,
             listeners,
             &mut outcome,
@@ -306,7 +306,7 @@ fn dispatch(world: &mut World, mut pending: PendingEvent) -> UiDispatchOutcome {
             world,
             action,
             source,
-            UiDispatchPhase::Target,
+            UIDispatchPhase::Target,
             arena,
             listeners,
             &mut outcome,
@@ -329,7 +329,7 @@ fn dispatch(world: &mut World, mut pending: PendingEvent) -> UiDispatchOutcome {
             world,
             action,
             &ancestor.source,
-            UiDispatchPhase::Bubble,
+            UIDispatchPhase::Bubble,
             arena,
             listeners,
             &mut outcome,
@@ -343,17 +343,17 @@ fn dispatch(world: &mut World, mut pending: PendingEvent) -> UiDispatchOutcome {
 
 struct Delivery {
     record: bool,
-    code: Vec<UiCommandListener>,
+    code: Vec<UICommandListener>,
 }
 
 fn live_listeners(
     world: &World,
-    action: &UiAction,
-    source: &UiActionSource,
+    action: &UIAction,
+    source: &UIActionSource,
     capture: bool,
     record: bool,
 ) -> Option<Delivery> {
-    let store = world.get_resource::<UiDocumentStore>()?;
+    let store = world.get_resource::<UIDocumentStore>()?;
     let state = store.get(action.canvas)?;
     let code = state
         .code_listeners
@@ -369,12 +369,12 @@ fn live_listeners(
 
 fn deliver(
     world: &mut World,
-    action: &UiAction,
-    source: &UiActionSource,
-    phase: UiDispatchPhase,
+    action: &UIAction,
+    source: &UIActionSource,
+    phase: UIDispatchPhase,
     arena: &[u8],
     delivery: Delivery,
-    outcome: &mut UiDispatchOutcome,
+    outcome: &mut UIDispatchOutcome,
 ) {
     if delivery.record
         && let Some(queue) = world.get_resource_mut::<EngineEventQueue>()
@@ -397,11 +397,11 @@ fn deliver(
 
 fn dispatch_calls(
     world: &mut World,
-    action: &UiAction,
-    listeners: Vec<UiCommandListener>,
-    event: UiActionEvent,
+    action: &UIAction,
+    listeners: Vec<UICommandListener>,
+    event: UIActionEvent,
     arena: &[u8],
-    outcome: &mut UiDispatchOutcome,
+    outcome: &mut UIDispatchOutcome,
 ) {
     let mut listeners = listeners.as_slice();
     while let Some((first, rest)) = listeners.split_first() {
@@ -409,14 +409,14 @@ fn dispatch_calls(
             break;
         }
         let Some(host) = world
-            .get_resource::<UiListenerHosts>()
+            .get_resource::<UIListenerHosts>()
             .and_then(|hosts| hosts.get(first.host))
         else {
             listeners = rest;
             continue;
         };
         let mut count = 1;
-        if first.host == acacia_ui_api::UiListenerHostKind::Managed && !first.options.once.get() {
+        if first.host == acacia_ui_api::UIListenerHostKind::Managed && !first.options.once.get() {
             count += rest
                 .iter()
                 .take_while(|entry| entry.host == first.host && !entry.options.once.get())
@@ -424,7 +424,7 @@ fn dispatch_calls(
         }
         let batch = &listeners[..count];
         listeners = &listeners[count..];
-        let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
+        let Some(store) = world.get_resource_mut::<UIDocumentStore>() else {
             return;
         };
         let Some(state) = store.get_mut(action.canvas) else {
@@ -436,7 +436,7 @@ fn dispatch_calls(
         let calls: Vec<_> = batch
             .iter()
             .filter(|entry| state.code_listeners.on(entry.element).contains(entry))
-            .map(|entry| UiListenerCall {
+            .map(|entry| UIListenerCall {
                 listener: entry.listener,
                 options: entry.options,
                 action: event,
@@ -447,7 +447,7 @@ fn dispatch_calls(
             continue;
         }
         if first.options.once.get() {
-            state.remove_event_listener(UiCommandListenerId {
+            state.remove_event_listener(UICommandListenerId {
                 command: first.command,
                 element: first.element,
                 listener: first.listener,

@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use acacia_audio_source_graph::authoring::AudioGraphDescriptorKeys as Keys;
 use acacia_editor_protocol::routes::api;
-use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
+use acacia_editor_rs::ui::{UIEventId, UIEventPhase};
 use acacia_editor_rs::{EditorContext, EditorGui, EditorWindow, WindowHandle, editor_window, json};
 use acacia_graph::GraphSourceDocument;
 use acacia_graph_editor::routes::api as graph_api;
@@ -144,7 +144,7 @@ fn button(
     run: fn(&mut AudioGraphWindow) -> Result<(), String>,
 ) -> Result<(), acacia_editor_rs::EditorGuiError> {
     gui.on_action(id, move |window, gui, action| {
-        if action.event.what() != (UiEventId::Click, UiEventPhase::End) {
+        if action.event.what() != (UIEventId::Click, UIEventPhase::End) {
             return Ok(());
         }
         let message = run(window).err().unwrap_or_default();
@@ -153,7 +153,7 @@ fn button(
     })
 }
 
-fn show(gui: &EditorGui<AudioGraphWindow>, id: &str, text: &str) -> Result<(), acacia_editor_rs::UiPresentationError> {
+fn show(gui: &EditorGui<AudioGraphWindow>, id: &str, text: &str) -> Result<(), acacia_editor_rs::UIPresentationError> {
     let Some(presentation) = gui.presentation()? else {
         return Ok(());
     };

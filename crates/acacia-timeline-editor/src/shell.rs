@@ -8,9 +8,9 @@ use acacia_editor_ui::{
     elements::Elements,
     panels::{SHELL_PANELS, ShellPanel, ShellPanelProvider},
 };
-use acacia_ui_api::{UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPointerButton};
+use acacia_ui_api::{UIActionPayloadData, UIElementId, UIEventId, UIEventPhase, UIPointerButton};
 use acacia_ui_controls::TimeSpanDrag;
-use acacia_ui_script::{UiActionEvent, UiPresentationSnapshot};
+use acacia_ui_script::{UIActionEvent, UIPresentationSnapshot};
 use acacia_window::WindowInputFrames;
 
 use crate::session::{TimelineGestures, TimelineKeys, TimelineScrub};
@@ -34,7 +34,7 @@ enum CaptureKind {
 
 #[derive(Clone)]
 struct Capture {
-    source: UiElementId,
+    source: UIElementId,
     window: u64,
     context: String,
     kind: CaptureKind,
@@ -42,12 +42,12 @@ struct Capture {
 
 #[derive(Clone, Default)]
 pub struct Timeline {
-    document: Option<(acacia_ui_api::UiDocumentInstanceId, u32)>,
+    document: Option<(acacia_ui_api::UIDocumentInstanceId, u32)>,
     bounds: [f32; 4],
     context: String,
     capture: Option<Capture>,
     tween: tween::TweenControls,
-    access: Vec<(UiElementId, bool)>,
+    access: Vec<(UIElementId, bool)>,
     details: details::Details,
     /// What the viewport last showed of an open preview.
     shown: Option<(f32, TimelinePanelView)>,
@@ -79,7 +79,7 @@ impl Timeline {
 
     pub fn observe(
         &mut self,
-        snapshot: &UiPresentationSnapshot,
+        snapshot: &UIPresentationSnapshot,
         frames: &WindowInputFrames,
         elements: &Elements,
         visible: bool,
@@ -151,14 +151,14 @@ impl Timeline {
         Ok(())
     }
 
-    pub fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), ShellActionError>> {
+    pub fn handle(&mut self, event: &UIActionEvent, session: &SessionHandle) -> Option<Result<(), ShellActionError>> {
         let id = event.authored_id();
         if !id.starts_with("timeline-") {
             return None;
         }
         if matches!(
             event.what(),
-            (UiEventId::Press, UiEventPhase::Cancel) | (UiEventId::Mount, UiEventPhase::End)
+            (UIEventId::Press, UIEventPhase::Cancel) | (UIEventId::Mount, UIEventPhase::End)
         ) {
             // Rows come and go with the selection. Only losing what holds the
             // pointer ends a gesture.
@@ -182,7 +182,7 @@ impl Timeline {
         if let Some(result) = self.tween.handle(event, session) {
             return Some(result);
         }
-        if event.what() == (UiEventId::Command, UiEventPhase::End) {
+        if event.what() == (UIEventId::Command, UIEventPhase::End) {
             let result = match id {
                 "timeline-add-track" => {
                     let type_name = self.details.track_type().to_owned();
@@ -216,10 +216,10 @@ impl Timeline {
             }?;
             return Some(acacia_editor_ui::actions::result(result));
         }
-        let UiActionPayloadData::Pointer(pointer) = event.payload()? else {
+        let UIActionPayloadData::Pointer(pointer) = event.payload()? else {
             return None;
         };
-        if event.what() == (UiEventId::Press, UiEventPhase::Start) && pointer.button == UiPointerButton::Primary {
+        if event.what() == (UIEventId::Press, UIEventPhase::Start) && pointer.button == UIPointerButton::Primary {
             let Some(view) = snapshot.timeline_panel.as_ref() else {
                 return Some(Ok(()));
             };
@@ -290,7 +290,7 @@ impl Timeline {
             return None;
         }
         match event.what() {
-            (UiEventId::Hover, UiEventPhase::Update) => {
+            (UIEventId::Hover, UIEventPhase::Update) => {
                 let x = pointer.window_x;
                 match capture.kind {
                     CaptureKind::Scrub => {
@@ -308,7 +308,7 @@ impl Timeline {
                 }
                 Some(Ok(()))
             }
-            (UiEventId::Press, UiEventPhase::End) if pointer.button == UiPointerButton::Primary => {
+            (UIEventId::Press, UIEventPhase::End) if pointer.button == UIPointerButton::Primary => {
                 let capture = self.capture.take().unwrap();
                 self.access.push((capture.source, false));
                 let result = match capture.kind {
@@ -379,7 +379,7 @@ impl ShellPanel for Timeline {
 
     fn observe(
         &mut self,
-        snapshot: &UiPresentationSnapshot,
+        snapshot: &UIPresentationSnapshot,
         frames: &WindowInputFrames,
         elements: &Elements,
         visible: bool,
@@ -394,18 +394,18 @@ impl ShellPanel for Timeline {
         Timeline::cancel(self, session).map(|()| false)
     }
 
-    fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), ShellActionError>> {
+    fn handle(&mut self, event: &UIActionEvent, session: &SessionHandle) -> Option<Result<(), ShellActionError>> {
         Timeline::handle(self, event, session)
     }
 
     fn publish(
         &mut self,
-        commands: &mut acacia_ui_script::UiPresentationCommands,
-        document: acacia_ui_api::UiDocumentInstanceId,
+        commands: &mut acacia_ui_script::UIPresentationCommands,
+        document: acacia_ui_api::UIDocumentInstanceId,
         generation: u32,
         snapshot: &EditorPanelSnapshot,
         elements: &Elements,
-        collections: &mut acacia_ui_script::UiCollectionRows,
+        collections: &mut acacia_ui_script::UICollectionRows,
     ) {
         Timeline::publish(self, commands, document, generation, snapshot, elements, collections);
     }

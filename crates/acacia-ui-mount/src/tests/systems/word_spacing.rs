@@ -88,7 +88,7 @@ fn the_measure_key_records_the_word_spacing() {
         "<div id=\"a\">a b</div><div id=\"b\">a b</div>"
     );
     let (world, entity) = input_canvas(html, 640, 320);
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
 
     let mut keys = Vec::new();
@@ -125,7 +125,7 @@ fn an_inline_span_spaces_words_on_its_own() {
         "<div id=\"mixed\">m m<span id=\"spaced\">m m</span></div>"
     );
     let (world, entity) = input_canvas(html, 640, 320);
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
 
     let mixed = node_index(&world, entity, "#mixed");

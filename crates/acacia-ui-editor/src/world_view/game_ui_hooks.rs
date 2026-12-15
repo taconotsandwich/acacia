@@ -1,11 +1,11 @@
 //! The game-UI hooks the World View calls, over acacia-ui.
 
 use acacia_ecs::{ActivityPolicyKind, World};
-use acacia_ui_mount::{MountedUiInstance, RenderMode, UiCanvas, UiDebugHighlight, UiDocumentStore};
+use acacia_ui_mount::{MountedUIInstance, RenderMode, UICanvas, UIDebugHighlight, UIDocumentStore};
 
-use acacia_editor_host::viewport_contract::{GameUiHooks, WorldSpaceCanvas};
+use acacia_editor_host::viewport_contract::{GameUIHooks, WorldSpaceCanvas};
 
-const GAME_UI: GameUiHooks = GameUiHooks {
+const GAME_UI: GameUIHooks = GameUIHooks {
     package: "acacia-ui",
     world_space_canvases,
     element_at,
@@ -19,7 +19,7 @@ pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
 
 fn world_space_canvases(world: &World, policy: ActivityPolicyKind) -> Vec<WorldSpaceCanvas> {
     let mut canvases = Vec::new();
-    world.for_each_instance::<UiCanvas>(policy, |entity, canvas| {
+    world.for_each_instance::<UICanvas>(policy, |entity, canvas| {
         if canvas.mode == RenderMode::WorldSpace {
             canvases.push(WorldSpaceCanvas {
                 entity,
@@ -38,7 +38,7 @@ fn world_space_canvases(world: &World, policy: ActivityPolicyKind) -> Vec<WorldS
 /// cursor, so every render mode resolves through the same path it renders
 /// through.
 fn element_at(world: &World, window_position: [f32; 2]) -> Option<String> {
-    let store = world.get_resource::<UiDocumentStore>()?;
+    let store = world.get_resource::<UIDocumentStore>()?;
     // A UI-document preview world always mounts exactly one canvas.
     let (_entity, state) = store.iter().next()?;
     let dom_index = acacia_ui_mount::hit_test_canvas_from_window(world, state, window_position)?;
@@ -50,7 +50,7 @@ fn element_at(world: &World, window_position: [f32; 2]) -> Option<String> {
 /// an unlabelled descendant (such as a text leaf) still resolves to the labelled
 /// element the outline lists. The synthetic root wrapper has no id, so a
 /// background click yields `None`.
-fn data_acacia_id_for(state: &MountedUiInstance, dom_index: u32) -> Option<String> {
+fn data_acacia_id_for(state: &MountedUIInstance, dom_index: u32) -> Option<String> {
     let view = state.view();
     let mut current = Some(dom_index);
     while let Some(idx) = current {
@@ -66,7 +66,7 @@ fn data_acacia_id_for(state: &MountedUiInstance, dom_index: u32) -> Option<Strin
 /// Re-derived from the current layout tree each call, so an id a document
 /// edit removed maps to `None`.
 fn element_rect(world: &World, acacia_id: &str) -> Option<[f32; 4]> {
-    let store = world.get_resource::<UiDocumentStore>()?;
+    let store = world.get_resource::<UIDocumentStore>()?;
     // A UI-document preview world always mounts exactly one canvas.
     let (_entity, state) = store.iter().next()?;
     selection_highlight_rect(state, acacia_id)
@@ -74,7 +74,7 @@ fn element_rect(world: &World, acacia_id: &str) -> Option<[f32; 4]> {
 
 /// Absolute layout rect of the element carrying `acacia_id`. `None` when no
 /// live element carries the id.
-fn selection_highlight_rect(state: &MountedUiInstance, acacia_id: &str) -> Option<[f32; 4]> {
+fn selection_highlight_rect(state: &MountedUIInstance, acacia_id: &str) -> Option<[f32; 4]> {
     let dom_index = state
         .live_nodes()
         .find_map(|live| (live.node().local_id.as_deref() == Some(acacia_id)).then_some(live.index()))?;
@@ -83,20 +83,20 @@ fn selection_highlight_rect(state: &MountedUiInstance, acacia_id: &str) -> Optio
     Some([rect.x, rect.y, rect.width, rect.height])
 }
 
-/// Publish the outline as the editor-only [`UiDebugHighlight`] overlay
+/// Publish the outline as the editor-only [`UIDebugHighlight`] overlay
 /// resource, so the UI paint path outlines it mode-correctly this frame. It
 /// never inserts the resource for worlds that carry no UI selection, leaving
 /// the world viewport (and shipped games) untouched.
 fn highlight(world: &mut World, rect: Option<[f32; 4]>, color: acacia_core::Color, thickness: f32) {
-    let has_resource = world.get_resource::<UiDebugHighlight>().is_some();
+    let has_resource = world.get_resource::<UIDebugHighlight>().is_some();
     if rect.is_none() && !has_resource {
         return;
     }
-    if let Some(existing) = world.get_resource_mut::<UiDebugHighlight>() {
+    if let Some(existing) = world.get_resource_mut::<UIDebugHighlight>() {
         existing.rect = rect;
         existing.color = color;
         existing.thickness = thickness;
     } else {
-        world.insert_resource(UiDebugHighlight { rect, color, thickness });
+        world.insert_resource(UIDebugHighlight { rect, color, thickness });
     }
 }

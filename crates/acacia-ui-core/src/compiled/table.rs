@@ -1,4 +1,4 @@
-use acacia_ui_api::UiCollectionFieldId;
+use acacia_ui_api::UICollectionFieldId;
 use serde::{Deserialize, Serialize};
 
 use super::{CompiledNodeId, CompiledStringId};
@@ -8,7 +8,7 @@ pub struct CompiledTableColumn {
     pub name: CompiledStringId,
     pub header: CompiledNodeId,
     pub cell: CompiledNodeId,
-    pub field: UiCollectionFieldId,
+    pub field: UICollectionFieldId,
     pub sortable: bool,
 }
 

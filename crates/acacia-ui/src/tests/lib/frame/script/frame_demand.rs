@@ -48,7 +48,7 @@ fn a_binding_write_asks_for_the_frame_its_result_is_read_on() {
     let document_instance = collection_instance(&world, canvas);
     queue(&mut world, |commands| {
         let value = commands.text_value("9");
-        commands.set_binding(document_instance, UiBindingId::from_name("score"), value)
+        commands.set_binding(document_instance, UIBindingId::from_name("score"), value)
     });
     frame(&mut world);
     assert_eq!(
@@ -81,7 +81,7 @@ fn an_action_raised_after_publication_asks_for_the_frame_that_publishes_it() {
     frame(&mut world);
     let events = published(&world);
     assert_eq!(events.len(), 1, "the next frame hands the action over");
-    assert_eq!(events[0].what(), (UiEventId::Click, UiEventPhase::End));
+    assert_eq!(events[0].what(), (UIEventId::Click, UIEventPhase::End));
     assert_eq!(demand.take_work(), NO_FRAME);
 }
 

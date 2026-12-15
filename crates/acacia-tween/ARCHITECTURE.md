@@ -24,7 +24,7 @@ Package: `acacia-tweening`. Zone: runtime.
 | `target`, `typed_binding`, `registry`, `bindings` | Destinations: `TweenTarget` over a `TargetBinding` (transform, field, component path, output, adapter, named, channel mask); `TweenBinding` and `TweenRegistry` for registered fields; `TweenBindings` resolve named targets and callbacks at play |
 | `handle`, `id`, `lifecycle`, `completion`, `dispatch`, `error` | `TweenHandle` over a generational `TweenId`, `PlaybackLease`, waits and cancellation, `TweenOutcome`, the `TweenCompleted` and `TweenTerminated` events, `TweenDispatchReport` |
 | `runtime` | `TweenRuntime`; `admission` (play), `advancement` (domain steps), `ordering` (per clock and phase lists), `ownership` (conflict claims), `capture`, `sampling`, `writes`, `events` and `callbacks` (notifications), `control`, `preview`, `session` (reset), `one_shot`, `schedule` |
-| `runtime::ui_tracks` | With `ui`: `TweenUiMotionHost`, which runs UI CSS transitions and animations as tracks in `UiTrackBank` |
+| `runtime::ui_tracks` | With `ui`: `TweenUIMotionHost`, which runs UI CSS transitions and animations as tracks in `UITrackBank` |
 | `adapters` | Audio voice volume and pitch, camera field of view and orthographic size, and renderer material parameters, each behind its feature |
 | `output` | Hidden: `OutputState` values a tween writes for a callback or a script to read; `output::registry` with `script-bridge` |
 | `wire`, `serialization` | Hidden `wire` decoder shared with the C ABI (`wire::bindings` decodes the binding transport); `TweenClip::serialize` and `TweenClip::deserialize` over versioned JSON |
@@ -112,7 +112,7 @@ Package: `acacia-tweening`. Zone: runtime.
   writes; turned on by the `acacia` and `acacia-runtime` dimension
   features.
 - `audio`, `camera-2d`, `camera-3d`, `material`: the matching adapters.
-- `ui`: installs the `UiMotionPort` and orders the late advance between
+- `ui`: installs the `UIMotionPort` and orders the late advance between
   `UI_PRE_STYLE_SET` and `UI_STYLE_SET`. Turned on by the matching
   `acacia` and `acacia-runtime` package features and editors.
 - `script-bridge`: managed callbacks and outputs (tracked in a

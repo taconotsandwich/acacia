@@ -1,19 +1,19 @@
 //! Typed style payload rules.
 
 use crate::abi::{AbiDecodeError, AbiType, AbiUnion};
-use crate::arena::{UiSliceRef, UiStringRef};
-use crate::geometry::UiElementRect;
-use crate::ids::{UiKeywordId, UiPropertyId};
-use crate::option::UiOptionLengthPercentage;
+use crate::arena::{UISliceRef, UIStringRef};
+use crate::geometry::UIElementRect;
+use crate::ids::{UIKeywordId, UIPropertyId};
+use crate::option::UIOptionLengthPercentage;
 use crate::style::{
-    UiAngle, UiClipInset, UiClipPath, UiClipPathData, UiCornerRadii, UiDropShadow, UiDuration, UiEase, UiEdgeSizes,
-    UiFilterItem, UiFilterItemData, UiFilterList, UiGradient, UiGradientGeometry, UiGradientGeometryData,
-    UiGradientRadial, UiGradientStop, UiLengthPercentage, UiLengthPercentageUnit, UiPosition2, UiPropertyValue,
-    UiPropertyValueData, UiPropertyValueKind, UiRadialGradientShape, UiRange, UiShadow, UiTrack, UiTrackKind,
-    UiTrackRepeat, UiTrackRepeatData, UiTransformList, UiTransformMatrix3d, UiTransformOp, UiTransformOpData,
-    UiTransformRotation3d, UiTransformScale, UiTransformScale3d,
+    UIAngle, UIClipInset, UIClipPath, UIClipPathData, UICornerRadii, UIDropShadow, UIDuration, UIEase, UIEdgeSizes,
+    UIFilterItem, UIFilterItemData, UIFilterList, UIGradient, UIGradientGeometry, UIGradientGeometryData,
+    UIGradientRadial, UIGradientStop, UILengthPercentage, UILengthPercentageUnit, UIPosition2, UIPropertyValue,
+    UIPropertyValueData, UIPropertyValueKind, UIRadialGradientShape, UIRange, UIShadow, UITrack, UITrackKind,
+    UITrackRepeat, UITrackRepeatData, UITransformList, UITransformMatrix3d, UITransformOp, UITransformOpData,
+    UITransformRotation3d, UITransformScale, UITransformScale3d,
 };
-use crate::value::{UiCollectionKey, UiValue};
+use crate::value::{UICollectionKey, UIValue};
 
 fn encoded<T: AbiType>(value: &T) -> Vec<u8> {
     let mut bytes = vec![0u8; T::ABI_SIZE as usize];
@@ -23,14 +23,14 @@ fn encoded<T: AbiType>(value: &T) -> Vec<u8> {
 
 #[test]
 fn a_length_carries_its_unit_and_rejects_non_finite_values() {
-    let value = UiLengthPercentage::percent(50.0);
-    assert_eq!(value.unit, UiLengthPercentageUnit::Percent);
-    assert_eq!(UiLengthPercentage::abi_read(&encoded(&value)), Ok(value));
+    let value = UILengthPercentage::percent(50.0);
+    assert_eq!(value.unit, UILengthPercentageUnit::Percent);
+    assert_eq!(UILengthPercentage::abi_read(&encoded(&value)), Ok(value));
 
     let mut bytes = encoded(&value);
     bytes[..4].copy_from_slice(&f32::NAN.to_le_bytes());
     assert!(matches!(
-        UiLengthPercentage::abi_read(&bytes),
+        UILengthPercentage::abi_read(&bytes),
         Err(AbiDecodeError::NonFinite { .. })
     ));
 }
@@ -38,141 +38,141 @@ fn a_length_carries_its_unit_and_rejects_non_finite_values() {
 #[test]
 fn every_property_value_kind_round_trips() {
     let values = [
-        UiPropertyValueData::Keyword(UiKeywordId::new(3)),
-        UiPropertyValueData::Boolean(crate::abi::UiBool::TRUE),
-        UiPropertyValueData::Integer(-4),
-        UiPropertyValueData::Number(1.5),
-        UiPropertyValueData::LengthPercentage(UiLengthPercentage::px(12.0)),
-        UiPropertyValueData::Angle(UiAngle::radians(1.0)),
-        UiPropertyValueData::Duration(UiDuration::seconds(0.25)),
-        UiPropertyValueData::Color([1.0, 0.0, 0.0, 1.0]),
-        UiPropertyValueData::AssetId([9u8; 16]),
-        UiPropertyValueData::String(crate::arena::UiStringRef {
+        UIPropertyValueData::Keyword(UIKeywordId::new(3)),
+        UIPropertyValueData::Boolean(crate::abi::UIBool::TRUE),
+        UIPropertyValueData::Integer(-4),
+        UIPropertyValueData::Number(1.5),
+        UIPropertyValueData::LengthPercentage(UILengthPercentage::px(12.0)),
+        UIPropertyValueData::Angle(UIAngle::radians(1.0)),
+        UIPropertyValueData::Duration(UIDuration::seconds(0.25)),
+        UIPropertyValueData::Color([1.0, 0.0, 0.0, 1.0]),
+        UIPropertyValueData::AssetId([9u8; 16]),
+        UIPropertyValueData::String(crate::arena::UIStringRef {
             offset: 64,
             byte_len: 4,
         }),
-        UiPropertyValueData::Position2(UiPosition2::ZERO),
-        UiPropertyValueData::TrackList(UiSliceRef::EMPTY),
-        UiPropertyValueData::TransformList(UiTransformList {
-            operations: UiSliceRef::EMPTY,
+        UIPropertyValueData::Position2(UIPosition2::ZERO),
+        UIPropertyValueData::TrackList(UISliceRef::EMPTY),
+        UIPropertyValueData::TransformList(UITransformList {
+            operations: UISliceRef::EMPTY,
         }),
-        UiPropertyValueData::ShadowList(UiSliceRef::EMPTY),
-        UiPropertyValueData::Gradient(UiGradient {
-            geometry: UiGradientGeometry::new(UiGradientGeometryData::Linear(UiAngle::ZERO)),
-            stops: UiSliceRef::new(64, 2),
+        UIPropertyValueData::ShadowList(UISliceRef::EMPTY),
+        UIPropertyValueData::Gradient(UIGradient {
+            geometry: UIGradientGeometry::new(UIGradientGeometryData::Linear(UIAngle::ZERO)),
+            stops: UISliceRef::new(64, 2),
         }),
-        UiPropertyValueData::ClipPath(UiClipPath::new(UiClipPathData::Inset(UiClipInset {
-            edges: UiEdgeSizes::ZERO,
-            radii: UiCornerRadii::ZERO,
+        UIPropertyValueData::ClipPath(UIClipPath::new(UIClipPathData::Inset(UIClipInset {
+            edges: UIEdgeSizes::ZERO,
+            radii: UICornerRadii::ZERO,
         }))),
-        UiPropertyValueData::FilterList(UiFilterList {
-            items: UiSliceRef::EMPTY,
+        UIPropertyValueData::FilterList(UIFilterList {
+            items: UISliceRef::EMPTY,
         }),
-        UiPropertyValueData::TimingFunctionList(UiSliceRef::EMPTY),
-        UiPropertyValueData::PropertyIdList(UiSliceRef::<UiPropertyId>::EMPTY),
-        UiPropertyValueData::AnimationNameList(UiSliceRef::EMPTY),
-        UiPropertyValueData::CollectionKey(UiCollectionKey::integer(7)),
-        UiPropertyValueData::CollectionKeyList(UiSliceRef::new(64, 2)),
-        UiPropertyValueData::Rect(UiElementRect::empty(1)),
-        UiPropertyValueData::Range(UiRange {
+        UIPropertyValueData::TimingFunctionList(UISliceRef::EMPTY),
+        UIPropertyValueData::PropertyIdList(UISliceRef::<UIPropertyId>::EMPTY),
+        UIPropertyValueData::AnimationNameList(UISliceRef::EMPTY),
+        UIPropertyValueData::CollectionKey(UICollectionKey::integer(7)),
+        UIPropertyValueData::CollectionKeyList(UISliceRef::new(64, 2)),
+        UIPropertyValueData::Rect(UIElementRect::empty(1)),
+        UIPropertyValueData::Range(UIRange {
             start: 2,
             end: 9,
-            class: UiStringRef::EMPTY,
+            class: UIStringRef::EMPTY,
         }),
-        UiPropertyValueData::RangeList(UiSliceRef::new(64, 3)),
-        UiPropertyValueData::Vec2([1.0, 2.0]),
-        UiPropertyValueData::Vec3([1.0, 2.0, 3.0]),
-        UiPropertyValueData::Vec4([1.0, 2.0, 3.0, 4.0]),
+        UIPropertyValueData::RangeList(UISliceRef::new(64, 3)),
+        UIPropertyValueData::Vec2([1.0, 2.0]),
+        UIPropertyValueData::Vec3([1.0, 2.0, 3.0]),
+        UIPropertyValueData::Vec4([1.0, 2.0, 3.0, 4.0]),
     ];
-    assert_eq!(values.len(), UiPropertyValueKind::ALL.len());
+    assert_eq!(values.len(), UIPropertyValueKind::ALL.len());
     for data in values {
-        let value = UiPropertyValue::new(data);
+        let value = UIPropertyValue::new(data);
         assert_eq!(value.data(), Ok(data));
-        assert_eq!(UiPropertyValue::abi_read(&encoded(&value)), Ok(value));
+        assert_eq!(UIPropertyValue::abi_read(&encoded(&value)), Ok(value));
     }
 }
 
 #[test]
 fn the_widest_style_payload_is_the_clip_path() {
     assert_eq!(
-        <UiPropertyValue as AbiUnion>::ABI_PAYLOAD_SIZE,
+        <UIPropertyValue as AbiUnion>::ABI_PAYLOAD_SIZE,
         104,
         "the payload block rounds the widest variant up to its alignment"
     );
-    assert_eq!(<UiClipPath as AbiType>::ABI_SIZE, 100);
-    assert_eq!(<UiPropertyValue as AbiType>::ABI_SIZE, 112);
+    assert_eq!(<UIClipPath as AbiType>::ABI_SIZE, 100);
+    assert_eq!(<UIPropertyValue as AbiType>::ABI_SIZE, 112);
 }
 
 #[test]
 fn a_gradient_needs_at_least_two_stops() {
-    let gradient = UiGradient {
-        geometry: UiGradientGeometry::new(UiGradientGeometryData::Radial(UiGradientRadial {
-            shape: UiRadialGradientShape::Circle,
-            position: UiPosition2::ZERO,
+    let gradient = UIGradient {
+        geometry: UIGradientGeometry::new(UIGradientGeometryData::Radial(UIGradientRadial {
+            shape: UIRadialGradientShape::Circle,
+            position: UIPosition2::ZERO,
         })),
-        stops: UiSliceRef::new(64, 1),
+        stops: UISliceRef::new(64, 1),
     };
     assert!(matches!(
-        UiGradient::abi_read(&encoded(&gradient)),
+        UIGradient::abi_read(&encoded(&gradient)),
         Err(AbiDecodeError::OutOfRange { field: "stops", .. })
     ));
-    let gradient = UiGradient {
-        stops: UiSliceRef::new(64, 2),
+    let gradient = UIGradient {
+        stops: UISliceRef::new(64, 2),
         ..gradient
     };
-    assert!(UiGradient::abi_read(&encoded(&gradient)).is_ok());
+    assert!(UIGradient::abi_read(&encoded(&gradient)).is_ok());
 }
 
 #[test]
 fn a_gradient_stop_may_leave_its_position_absent() {
-    let stop = UiGradientStop {
+    let stop = UIGradientStop {
         color: [0.0, 0.0, 0.0, 1.0],
-        position: UiOptionLengthPercentage::none(),
+        position: UIOptionLengthPercentage::none(),
     };
-    assert_eq!(UiGradientStop::abi_read(&encoded(&stop)), Ok(stop));
-    let placed = UiGradientStop {
-        position: UiOptionLengthPercentage::some(UiLengthPercentage::percent(25.0)),
+    assert_eq!(UIGradientStop::abi_read(&encoded(&stop)), Ok(stop));
+    let placed = UIGradientStop {
+        position: UIOptionLengthPercentage::some(UILengthPercentage::percent(25.0)),
         ..stop
     };
-    assert_eq!(UiGradientStop::abi_read(&encoded(&placed)), Ok(placed));
+    assert_eq!(UIGradientStop::abi_read(&encoded(&placed)), Ok(placed));
 }
 
 #[test]
 fn a_track_zeroes_the_fields_its_kind_does_not_use() {
-    let auto = UiTrack::simple(UiTrackKind::Auto);
-    assert!(UiTrack::abi_read(&encoded(&auto)).is_ok());
+    let auto = UITrack::simple(UITrackKind::Auto);
+    assert!(UITrack::abi_read(&encoded(&auto)).is_ok());
 
     let mut dirty = auto;
     dirty.scalar = 1.0;
     assert!(matches!(
-        UiTrack::abi_read(&encoded(&dirty)),
+        UITrack::abi_read(&encoded(&dirty)),
         Err(AbiDecodeError::ReservedNotZero { field: "scalar", .. })
     ));
 
     let mut dirty = auto;
-    dirty.value = UiLengthPercentage::px(4.0);
+    dirty.value = UILengthPercentage::px(4.0);
     assert!(matches!(
-        UiTrack::abi_read(&encoded(&dirty)),
+        UITrack::abi_read(&encoded(&dirty)),
         Err(AbiDecodeError::ReservedNotZero { field: "value", .. })
     ));
 
     let mut dirty = auto;
-    dirty.repeat = UiTrackRepeat::count(2);
+    dirty.repeat = UITrackRepeat::count(2);
     assert!(matches!(
-        UiTrack::abi_read(&encoded(&dirty)),
+        UITrack::abi_read(&encoded(&dirty)),
         Err(AbiDecodeError::ReservedNotZero { field: "repeat", .. })
     ));
 }
 
 #[test]
 fn a_min_max_track_names_exactly_two_children() {
-    let mut track = UiTrack::simple(UiTrackKind::MinMax);
+    let mut track = UITrack::simple(UITrackKind::MinMax);
     track.first_child = 4;
     track.child_count = 2;
-    assert!(UiTrack::abi_read(&encoded(&track)).is_ok());
+    assert!(UITrack::abi_read(&encoded(&track)).is_ok());
     track.child_count = 3;
     assert!(matches!(
-        UiTrack::abi_read(&encoded(&track)),
+        UITrack::abi_read(&encoded(&track)),
         Err(AbiDecodeError::OutOfRange {
             field: "child_count",
             ..
@@ -182,10 +182,10 @@ fn a_min_max_track_names_exactly_two_children() {
 
 #[test]
 fn a_repeat_track_needs_children_and_a_nonzero_count() {
-    let mut track = UiTrack::simple(UiTrackKind::Repeat);
-    track.repeat = UiTrackRepeat::count(2);
+    let mut track = UITrack::simple(UITrackKind::Repeat);
+    track.repeat = UITrackRepeat::count(2);
     assert!(matches!(
-        UiTrack::abi_read(&encoded(&track)),
+        UITrack::abi_read(&encoded(&track)),
         Err(AbiDecodeError::OutOfRange {
             field: "child_count",
             ..
@@ -193,65 +193,65 @@ fn a_repeat_track_needs_children_and_a_nonzero_count() {
     ));
     track.first_child = 1;
     track.child_count = 2;
-    assert!(UiTrack::abi_read(&encoded(&track)).is_ok());
+    assert!(UITrack::abi_read(&encoded(&track)).is_ok());
 
-    track.repeat = UiTrackRepeat::count(0);
+    track.repeat = UITrackRepeat::count(0);
     assert!(matches!(
-        UiTrack::abi_read(&encoded(&track)),
+        UITrack::abi_read(&encoded(&track)),
         Err(AbiDecodeError::OutOfRange { field: "repeat", .. })
     ));
 
-    track.repeat = UiTrackRepeat::new(UiTrackRepeatData::AutoFill);
-    assert!(UiTrack::abi_read(&encoded(&track)).is_ok());
+    track.repeat = UITrackRepeat::new(UITrackRepeatData::AutoFill);
+    assert!(UITrack::abi_read(&encoded(&track)).is_ok());
 }
 
 #[test]
 fn transforms_filters_and_timings_round_trip() {
     for data in [
-        UiTransformOpData::Translate(UiPosition2::new(
-            UiLengthPercentage::px(4.0),
-            UiLengthPercentage::percent(10.0),
+        UITransformOpData::Translate(UIPosition2::new(
+            UILengthPercentage::px(4.0),
+            UILengthPercentage::percent(10.0),
         )),
-        UiTransformOpData::Scale(UiTransformScale { x: 2.0, y: 0.5 }),
-        UiTransformOpData::Rotate(1.5),
-        UiTransformOpData::TranslateZ(-30.0),
-        UiTransformOpData::Scale3d(UiTransformScale3d {
+        UITransformOpData::Scale(UITransformScale { x: 2.0, y: 0.5 }),
+        UITransformOpData::Rotate(1.5),
+        UITransformOpData::TranslateZ(-30.0),
+        UITransformOpData::Scale3d(UITransformScale3d {
             x: 2.0,
             y: 0.5,
             z: -1.0,
         }),
-        UiTransformOpData::Rotate3d(UiTransformRotation3d {
+        UITransformOpData::Rotate3d(UITransformRotation3d {
             x: 0.0,
             y: 1.0,
             z: 0.0,
             radians: 0.75,
         }),
-        UiTransformOpData::Perspective(400.0),
-        UiTransformOpData::Matrix3d(UiTransformMatrix3d {
+        UITransformOpData::Perspective(400.0),
+        UITransformOpData::Matrix3d(UITransformMatrix3d {
             column0: [1.0, 0.0, 0.0, 0.0],
             column1: [0.0, 1.0, 0.0, 0.0],
             column2: [0.0, 0.0, 1.0, -0.0025],
             column3: [10.0, 20.0, 0.0, 1.0],
         }),
     ] {
-        let op = UiTransformOp::new(data);
-        assert_eq!(UiTransformOp::abi_read(&encoded(&op)), Ok(op));
+        let op = UITransformOp::new(data);
+        assert_eq!(UITransformOp::abi_read(&encoded(&op)), Ok(op));
     }
 
     for data in [
-        UiFilterItemData::Blur(UiLengthPercentage::px(2.0)),
-        UiFilterItemData::Brightness(1.2),
-        UiFilterItemData::Saturate(0.5),
-        UiFilterItemData::DropShadow(UiDropShadow {
-            offset_x: UiLengthPercentage::px(2.0),
-            offset_y: UiLengthPercentage::px(-3.0),
-            blur: UiLengthPercentage::px(4.0),
+        UIFilterItemData::Blur(UILengthPercentage::px(2.0)),
+        UIFilterItemData::Brightness(1.2),
+        UIFilterItemData::Saturate(0.5),
+        UIFilterItemData::DropShadow(UIDropShadow {
+            offset_x: UILengthPercentage::px(2.0),
+            offset_y: UILengthPercentage::px(-3.0),
+            blur: UILengthPercentage::px(4.0),
             color: [1.0, 0.0, 0.0, 0.5],
-            current_color: crate::abi::UiBool::FALSE,
+            current_color: crate::abi::UIBool::FALSE,
         }),
     ] {
-        let item = UiFilterItem::new(data);
-        assert_eq!(UiFilterItem::abi_read(&encoded(&item)), Ok(item));
+        let item = UIFilterItem::new(data);
+        assert_eq!(UIFilterItem::abi_read(&encoded(&item)), Ok(item));
     }
 
     for ease in [
@@ -268,14 +268,14 @@ fn transforms_filters_and_timings_round_trip() {
             position: acacia_curve::StepPosition::JumpBoth,
         },
     ] {
-        let timing = UiEase::from(ease);
-        assert_eq!(UiEase::abi_read(&encoded(&timing)), Ok(timing));
+        let timing = UIEase::from(ease);
+        assert_eq!(UIEase::abi_read(&encoded(&timing)), Ok(timing));
     }
 }
 
 #[test]
 fn a_stepped_curve_needs_at_least_one_step() {
-    let ease = UiEase {
+    let ease = UIEase {
         tag: 35,
         a: 0,
         b: acacia_curve::StepPosition::JumpStart as u32,
@@ -283,32 +283,32 @@ fn a_stepped_curve_needs_at_least_one_step() {
         d: 0,
     };
     assert!(matches!(
-        UiEase::abi_read(&encoded(&ease)),
+        UIEase::abi_read(&encoded(&ease)),
         Err(AbiDecodeError::OutOfRange { field: "tag", .. })
     ));
 }
 
 #[test]
 fn a_shadow_keeps_its_physical_field_order() {
-    let shadow = UiShadow {
-        offset_x: UiLengthPercentage::px(1.0),
-        offset_y: UiLengthPercentage::px(2.0),
-        blur: UiLengthPercentage::px(3.0),
-        spread: UiLengthPercentage::px(4.0),
+    let shadow = UIShadow {
+        offset_x: UILengthPercentage::px(1.0),
+        offset_y: UILengthPercentage::px(2.0),
+        blur: UILengthPercentage::px(3.0),
+        spread: UILengthPercentage::px(4.0),
         color: [0.0, 0.0, 0.0, 0.5],
-        inset: crate::abi::UiBool::TRUE,
+        inset: crate::abi::UIBool::TRUE,
     };
-    let names: Vec<&str> = <UiShadow as crate::abi::AbiRecord>::ABI_FIELDS
+    let names: Vec<&str> = <UIShadow as crate::abi::AbiRecord>::ABI_FIELDS
         .iter()
         .map(|field| field.name)
         .collect();
     assert_eq!(names, vec!["offset_x", "offset_y", "blur", "spread", "color", "inset"]);
-    assert_eq!(UiShadow::abi_read(&encoded(&shadow)), Ok(shadow));
+    assert_eq!(UIShadow::abi_read(&encoded(&shadow)), Ok(shadow));
 }
 
 #[test]
 fn the_kinds_a_value_gained_keep_the_numbers_they_were_appended_at() {
-    use UiPropertyValueKind as K;
+    use UIPropertyValueKind as K;
     assert_eq!(K::AnimationNameList as u32, 19, "the last style kind");
     assert_eq!(K::CollectionKey as u32, 20);
     assert_eq!(K::CollectionKeyList as u32, 21);
@@ -322,31 +322,31 @@ fn the_kinds_a_value_gained_keep_the_numbers_they_were_appended_at() {
 
 #[test]
 fn every_scalar_becomes_the_property_value_that_says_the_same_and_back() {
-    let text = UiStringRef {
+    let text = UIStringRef {
         offset: 64,
         byte_len: 5,
     };
     let scalars = [
-        (UiValue::boolean(true), UiPropertyValueKind::Boolean),
-        (UiValue::integer(-3), UiPropertyValueKind::Integer),
-        (UiValue::number(0.5), UiPropertyValueKind::Number),
-        (UiValue::text(text), UiPropertyValueKind::String),
-        (UiValue::color([0.0, 1.0, 0.0, 1.0]), UiPropertyValueKind::Color),
-        (UiValue::asset([4u8; 16]), UiPropertyValueKind::AssetId),
-        (UiValue::vec2([0.25, 0.75]), UiPropertyValueKind::Vec2),
-        (UiValue::vec3([0.1, 0.2, 0.3]), UiPropertyValueKind::Vec3),
-        (UiValue::vec4([1.0, 2.0, 3.0, 4.0]), UiPropertyValueKind::Vec4),
+        (UIValue::boolean(true), UIPropertyValueKind::Boolean),
+        (UIValue::integer(-3), UIPropertyValueKind::Integer),
+        (UIValue::number(0.5), UIPropertyValueKind::Number),
+        (UIValue::text(text), UIPropertyValueKind::String),
+        (UIValue::color([0.0, 1.0, 0.0, 1.0]), UIPropertyValueKind::Color),
+        (UIValue::asset([4u8; 16]), UIPropertyValueKind::AssetId),
+        (UIValue::vec2([0.25, 0.75]), UIPropertyValueKind::Vec2),
+        (UIValue::vec3([0.1, 0.2, 0.3]), UIPropertyValueKind::Vec3),
+        (UIValue::vec4([1.0, 2.0, 3.0, 4.0]), UIPropertyValueKind::Vec4),
         (
-            UiValue::new(crate::value::UiValueData::CollectionKey(UiCollectionKey::integer(9))),
-            UiPropertyValueKind::CollectionKey,
+            UIValue::new(crate::value::UIValueData::CollectionKey(UICollectionKey::integer(9))),
+            UIPropertyValueKind::CollectionKey,
         ),
         (
-            UiValue::new(crate::value::UiValueData::CollectionKeys(UiSliceRef::new(64, 2))),
-            UiPropertyValueKind::CollectionKeyList,
+            UIValue::new(crate::value::UIValueData::CollectionKeys(UISliceRef::new(64, 2))),
+            UIPropertyValueKind::CollectionKeyList,
         ),
     ];
     for (scalar, kind) in scalars {
-        let value = UiPropertyValue::from_value(scalar).expect("a scalar that holds a value");
+        let value = UIPropertyValue::from_value(scalar).expect("a scalar that holds a value");
         assert_eq!(value.kind(), kind);
         assert_eq!(value.to_value(), Some(scalar));
     }
@@ -354,15 +354,15 @@ fn every_scalar_becomes_the_property_value_that_says_the_same_and_back() {
 
 #[test]
 fn the_empty_scalar_and_a_structured_value_have_no_counterpart() {
-    assert_eq!(UiPropertyValue::from_value(UiValue::none()), None);
+    assert_eq!(UIPropertyValue::from_value(UIValue::none()), None);
     let structured = [
-        UiPropertyValueData::Keyword(UiKeywordId::new(3)),
-        UiPropertyValueData::LengthPercentage(UiLengthPercentage::px(1.0)),
-        UiPropertyValueData::Rect(UiElementRect::empty(1)),
-        UiPropertyValueData::RangeList(UiSliceRef::EMPTY),
+        UIPropertyValueData::Keyword(UIKeywordId::new(3)),
+        UIPropertyValueData::LengthPercentage(UILengthPercentage::px(1.0)),
+        UIPropertyValueData::Rect(UIElementRect::empty(1)),
+        UIPropertyValueData::RangeList(UISliceRef::EMPTY),
     ];
     for data in structured {
-        assert_eq!(UiPropertyValue::new(data).to_value(), None);
+        assert_eq!(UIPropertyValue::new(data).to_value(), None);
     }
 }
 
@@ -371,71 +371,71 @@ fn ui_values_project_onto_canonical_acacia_value_shapes() {
     use acacia_value::{Length, Value, ValueShape};
 
     let mut arena = b"helloalpha".to_vec();
-    let hello = UiStringRef { offset: 0, byte_len: 5 };
-    let alpha = UiStringRef { offset: 5, byte_len: 5 };
+    let hello = UIStringRef { offset: 0, byte_len: 5 };
+    let alpha = UIStringRef { offset: 5, byte_len: 5 };
     let prop_offset = arena.len() as u32;
     arena.extend_from_slice(&42u32.to_le_bytes());
 
-    let scalar = UiValue::text(hello);
+    let scalar = UIValue::text(hello);
     assert_eq!(scalar.value_shape(), Some(ValueShape::String));
     assert_eq!(
         scalar.to_canonical_value(&arena),
         Some(Value::String("hello".to_owned()))
     );
-    assert_eq!(UiValue::none().value_shape(), None);
-    assert_eq!(UiValue::none().to_canonical_value(&arena), None);
+    assert_eq!(UIValue::none().value_shape(), None);
+    assert_eq!(UIValue::none().to_canonical_value(&arena), None);
     assert_eq!(
-        UiValue::color([0.1, 0.2, 0.3, 1.0]).value_shape(),
+        UIValue::color([0.1, 0.2, 0.3, 1.0]).value_shape(),
         Some(ValueShape::Color)
     );
     assert_eq!(
-        UiValue::vec2([0.5, 1.5]).to_canonical_value(&arena),
+        UIValue::vec2([0.5, 1.5]).to_canonical_value(&arena),
         Some(Value::Vec2(glam::Vec2::new(0.5, 1.5)))
     );
-    assert_eq!(UiValue::vec3([0.5, 1.5, 2.5]).value_shape(), Some(ValueShape::Vec3));
+    assert_eq!(UIValue::vec3([0.5, 1.5, 2.5]).value_shape(), Some(ValueShape::Vec3));
     assert_eq!(
-        UiPropertyValue::new(UiPropertyValueData::Vec4([1.0, 2.0, 3.0, 4.0])).to_canonical_value(&arena),
+        UIPropertyValue::new(UIPropertyValueData::Vec4([1.0, 2.0, 3.0, 4.0])).to_canonical_value(&arena),
         Some(Value::Vec4(glam::Vec4::new(1.0, 2.0, 3.0, 4.0)))
     );
 
-    let text_key = UiValue::new(crate::value::UiValueData::CollectionKey(UiCollectionKey::text(alpha)));
+    let text_key = UIValue::new(crate::value::UIValueData::CollectionKey(UICollectionKey::text(alpha)));
     assert_eq!(text_key.value_shape(), Some(ValueShape::String));
     assert_eq!(
         text_key.to_canonical_value(&arena),
         Some(Value::String("alpha".to_owned()))
     );
 
-    let px = UiLengthPercentage::px(12.5);
+    let px = UILengthPercentage::px(12.5);
     assert_eq!(px.to_value_length(), Some(Length::px(12.5)));
     assert_eq!(
-        UiLengthPercentage::from_value_length(Length::percent(40.0)),
-        UiLengthPercentage::percent(40.0)
+        UILengthPercentage::from_value_length(Length::percent(40.0)),
+        UILengthPercentage::percent(40.0)
     );
-    let em = UiLengthPercentage {
+    let em = UILengthPercentage {
         value: 2.0,
-        unit: UiLengthPercentageUnit::Em,
+        unit: UILengthPercentageUnit::Em,
     };
     assert_eq!(em.to_value_length(), None);
 
-    let prop_px = UiPropertyValue::new(UiPropertyValueData::LengthPercentage(px));
+    let prop_px = UIPropertyValue::new(UIPropertyValueData::LengthPercentage(px));
     assert_eq!(prop_px.value_shape(), Some(ValueShape::Length));
     assert_eq!(
         prop_px.to_canonical_value(&arena),
         Some(Value::Length(Length::px(12.5)))
     );
     assert_eq!(
-        UiPropertyValue::new(UiPropertyValueData::LengthPercentage(em)).value_shape(),
+        UIPropertyValue::new(UIPropertyValueData::LengthPercentage(em)).value_shape(),
         None
     );
 
-    let prop_ids = UiPropertyValue::new(UiPropertyValueData::PropertyIdList(UiSliceRef::new(prop_offset, 1)));
+    let prop_ids = UIPropertyValue::new(UIPropertyValueData::PropertyIdList(UISliceRef::new(prop_offset, 1)));
     assert_eq!(prop_ids.value_shape(), Some(ValueShape::List));
     assert_eq!(
         prop_ids.to_canonical_value(&arena),
         Some(Value::List(vec![Value::Id(42)]))
     );
     assert_eq!(
-        UiPropertyValue::new(UiPropertyValueData::Rect(UiElementRect::empty(1))).value_shape(),
+        UIPropertyValue::new(UIPropertyValueData::Rect(UIElementRect::empty(1))).value_shape(),
         None
     );
 }
@@ -448,7 +448,7 @@ fn a_list_projects_every_element_in_its_order() {
     for id in [42u32, 43, 44] {
         arena.extend_from_slice(&id.to_le_bytes());
     }
-    let ids = UiPropertyValue::new(UiPropertyValueData::PropertyIdList(UiSliceRef::new(0, 3)));
+    let ids = UIPropertyValue::new(UIPropertyValueData::PropertyIdList(UISliceRef::new(0, 3)));
     assert_eq!(
         ids.to_canonical_value(&arena),
         Some(Value::List(vec![Value::Id(42), Value::Id(43), Value::Id(44)]))
@@ -459,17 +459,17 @@ fn a_list_projects_every_element_in_its_order() {
 fn a_percentage_projects_onto_the_canonical_percentage() {
     use acacia_value::{Length, Value};
 
-    let half = UiLengthPercentage::percent(50.0);
+    let half = UILengthPercentage::percent(50.0);
     assert_eq!(half.to_value_length(), Some(Length::percent(50.0)));
     assert_eq!(
-        UiPropertyValue::new(UiPropertyValueData::LengthPercentage(half)).to_canonical_value(&[]),
+        UIPropertyValue::new(UIPropertyValueData::LengthPercentage(half)).to_canonical_value(&[]),
         Some(Value::Length(Length::percent(50.0)))
     );
 }
 
 #[test]
 fn the_composite_shader_knows_a_blend_mode_by_its_place_in_the_list() {
-    use crate::style::UiBlendMode as B;
+    use crate::style::UIBlendMode as B;
 
     let modes = [
         B::Normal,

@@ -22,12 +22,12 @@ fn painted_outline(css: &str) -> World {
 }
 
 /// Every rect the canvas painted, in draw order.
-fn painted_rects(world: &World) -> Vec<acacia_ui_paint::UiRectInstance> {
-    world.resource::<UiDrawList>().rect_instances.clone()
+fn painted_rects(world: &World) -> Vec<acacia_ui_paint::UIRectInstance> {
+    world.resource::<UIDrawList>().rect_instances.clone()
 }
 
 /// The one rect `css` painted, when the box paints nothing else.
-fn the_ring(css: &str) -> acacia_ui_paint::UiRectInstance {
+fn the_ring(css: &str) -> acacia_ui_paint::UIRectInstance {
     let world = painted_outline(css);
     let mut rects = painted_rects(&world);
     assert_eq!(rects.len(), 1, "one ring was asked for: {rects:?}");
@@ -193,7 +193,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
     let (mut world, _) = input_canvas(html, 200, 200);
     ui_paint_system(&mut world);
 
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
     let rects = &draw_list.rect_instances;
     assert_eq!(rects.len(), 2, "the child's fill and the ring: {rects:?}");
     assert_eq!(rects[0].position, [10.0, 10.0], "the child fill paints before the ring");
@@ -253,7 +253,7 @@ fn a_dotted_outline_s_marks_walk_the_whole_ring() {
             "a mark off the ring: {rect:?}"
         );
     }
-    let on = |side: fn(&acacia_ui_paint::UiRectInstance) -> bool| rects.iter().any(side);
+    let on = |side: fn(&acacia_ui_paint::UIRectInstance) -> bool| rects.iter().any(side);
     assert!(on(|rect| rect.position[0] == 50.0), "marks down the right side");
     assert!(on(|rect| rect.position[1] == 30.0), "marks along the bottom");
     assert!(on(|rect| rect.position[0] == 8.0), "marks up the left side");

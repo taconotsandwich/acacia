@@ -1,23 +1,23 @@
 use std::collections::HashSet;
 
-use super::UiSemanticRole;
-use crate::MountedUiInstance;
+use super::UISemanticRole;
+use crate::MountedUIInstance;
 use acacia_ui_layout::{TableCellSlot, TableRole};
 use acacia_window::WindowAccessibilityTableInfo;
 
-pub fn role(state: &MountedUiInstance, node: u32) -> Option<UiSemanticRole> {
+pub fn role(state: &MountedUIInstance, node: u32) -> Option<UISemanticRole> {
     let tag = state.view().node(node).tag.as_str();
     if state.tables.iter().any(|table| table.view == node) {
-        return Some(UiSemanticRole::Table);
+        return Some(UISemanticRole::Table);
     }
     if state.tables.iter().any(|table| table.header == node) {
-        return Some(UiSemanticRole::Row);
+        return Some(UISemanticRole::Row);
     }
     if state
         .table_column(node)
         .is_some_and(|(table, column)| state.tables[table].columns[column].header == node)
     {
-        return Some(UiSemanticRole::ColumnHeader);
+        return Some(UISemanticRole::ColumnHeader);
     }
     if let Some((view, _)) = state.projected_item(node)
         && state
@@ -26,16 +26,16 @@ pub fn role(state: &MountedUiInstance, node: u32) -> Option<UiSemanticRole> {
             .any(|table| table.view == state.collection_views[view].element)
     {
         return match tag {
-            "tr" => Some(UiSemanticRole::Row),
-            "td" => Some(UiSemanticRole::Cell),
+            "tr" => Some(UISemanticRole::Row),
+            "td" => Some(UISemanticRole::Cell),
             _ => None,
         };
     }
     match tag {
-        "table" => return Some(UiSemanticRole::Table),
-        "tr" if has_static_table_ancestor(state, node) => return Some(UiSemanticRole::Row),
+        "table" => return Some(UISemanticRole::Table),
+        "tr" if has_static_table_ancestor(state, node) => return Some(UISemanticRole::Row),
         "th" if has_static_table_ancestor(state, node) => return Some(header_role(state, node)),
-        "td" if has_static_table_ancestor(state, node) => return Some(UiSemanticRole::Cell),
+        "td" if has_static_table_ancestor(state, node) => return Some(UISemanticRole::Cell),
         _ => {}
     }
     None
@@ -48,14 +48,14 @@ pub fn role(state: &MountedUiInstance, node: u32) -> Option<UiSemanticRole> {
 /// when no data cell covers its rows, else a row header when none covers its
 /// columns, else a cell. Before the table is laid out its grid is unknown,
 /// and such a header is a column header.
-fn header_role(state: &MountedUiInstance, node: u32) -> UiSemanticRole {
+fn header_role(state: &MountedUIInstance, node: u32) -> UISemanticRole {
     let scope = state.view().value(node, "scope").unwrap_or_default();
     let scope_is = |keywords: [&str; 2]| keywords.iter().any(|keyword| scope.eq_ignore_ascii_case(keyword));
     if scope_is(["row", "rowgroup"]) {
-        return UiSemanticRole::RowHeader;
+        return UISemanticRole::RowHeader;
     }
     if scope_is(["col", "colgroup"]) {
-        return UiSemanticRole::ColumnHeader;
+        return UISemanticRole::ColumnHeader;
     }
     let tree = &state.layout_tree;
     let placed = state
@@ -68,7 +68,7 @@ fn header_role(state: &MountedUiInstance, node: u32) -> UiSemanticRole {
             Some((geometry, header))
         });
     let Some((geometry, header)) = placed else {
-        return UiSemanticRole::ColumnHeader;
+        return UISemanticRole::ColumnHeader;
     };
     let data = data_cells(state, node);
     let data_covers = |covers: fn(&TableCellSlot, &TableCellSlot) -> bool| {
@@ -78,11 +78,11 @@ fn header_role(state: &MountedUiInstance, node: u32) -> UiSemanticRole {
             .any(|slot| data.contains(&slot.node) && covers(slot, header))
     };
     if !data_covers(|slot, header| overlap(slot.row, slot.rows, header.row, header.rows)) {
-        UiSemanticRole::ColumnHeader
+        UISemanticRole::ColumnHeader
     } else if !data_covers(|slot, header| overlap(slot.column, slot.columns, header.column, header.columns)) {
-        UiSemanticRole::RowHeader
+        UISemanticRole::RowHeader
     } else {
-        UiSemanticRole::Cell
+        UISemanticRole::Cell
     }
 }
 
@@ -92,7 +92,7 @@ fn overlap(start: u32, length: u32, other: u32, other_length: u32) -> bool {
 
 /// The layout nodes of the data cells (`td`) in the table `node` sits in,
 /// leaving out the tables nested in it.
-fn data_cells(state: &MountedUiInstance, node: u32) -> HashSet<taffy::NodeId> {
+fn data_cells(state: &MountedUIInstance, node: u32) -> HashSet<taffy::NodeId> {
     let view = state.view();
     let table = std::iter::successors(view.parent(node), |&parent| view.parent(parent))
         .find(|&ancestor| view.node(ancestor).tag == "table");
@@ -108,7 +108,7 @@ fn data_cells(state: &MountedUiInstance, node: u32) -> HashSet<taffy::NodeId> {
     cells
 }
 
-fn has_static_table_ancestor(state: &MountedUiInstance, mut node: u32) -> bool {
+fn has_static_table_ancestor(state: &MountedUIInstance, mut node: u32) -> bool {
     while let Some(parent) = state.view().parent(node) {
         if state.view().node(parent).tag == "table" {
             return !state.tables.iter().any(|table| table.view == parent);
@@ -118,7 +118,7 @@ fn has_static_table_ancestor(state: &MountedUiInstance, mut node: u32) -> bool {
     false
 }
 
-pub fn info(state: &MountedUiInstance, node: u32) -> Option<WindowAccessibilityTableInfo> {
+pub fn info(state: &MountedUIInstance, node: u32) -> Option<WindowAccessibilityTableInfo> {
     for table in &state.tables {
         let Some(view) = state
             .collection_views
@@ -172,7 +172,7 @@ pub fn info(state: &MountedUiInstance, node: u32) -> Option<WindowAccessibilityT
 
 /// What a laid-out HTML table, row or cell tells assistive technology: the
 /// table's grid size, a row's index, a cell's slot and spans.
-fn static_info(state: &MountedUiInstance, node: u32) -> Option<WindowAccessibilityTableInfo> {
+fn static_info(state: &MountedUIInstance, node: u32) -> Option<WindowAccessibilityTableInfo> {
     let tree = &state.layout_tree;
     let taffy = state.view().live_node(node)?.state().taffy_node?;
     match tree.table_box(taffy)?.role {

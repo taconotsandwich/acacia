@@ -31,7 +31,7 @@ pub(crate) fn rest(world: &mut World, position: [f32; 2]) {
 /// Where `selector` is drawn, as `[x, y, width, height]` in the window.
 pub(crate) fn rect(world: &World, canvas: acacia_core::Entity, selector: &str) -> [f32; 4] {
     let node = node_index(world, canvas, selector);
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
     let rect = acacia_ui_mount::systems::coordinates::absolute_layout_rect(
         state.view(),
@@ -112,15 +112,15 @@ pub(crate) fn world_with_page(html: &str) -> (World, acacia_core::Entity) {
     world.insert_resource(window);
     world.insert_resource(acacia_window::WindowCommands::default());
     world.insert_resource(acacia_window::WindowInputFrames::default());
-    world.insert_resource(UiFrameContext::default());
-    world.insert_resource(UiDocumentStore::new());
+    world.insert_resource(UIFrameContext::default());
+    world.insert_resource(UIDocumentStore::new());
     world.insert_resource(acacia_events::EngineEventQueue::new());
     world.insert_resource(FontSystem::new());
     world.insert_resource(GlyphAtlas::new());
-    world.insert_resource(UiDrawList::new());
-    world.insert_resource(UiOverlayDrawList::new());
-    world.insert_resource(UiScreenCameraDrawList::new());
-    world.insert_resource(UiWorldSpaceDrawList::new());
+    world.insert_resource(UIDrawList::new());
+    world.insert_resource(UIOverlayDrawList::new());
+    world.insert_resource(UIScreenCameraDrawList::new());
+    world.insert_resource(UIWorldSpaceDrawList::new());
     world.insert_resource(acacia_app::Time::new());
     let canvas = mount_routed_canvas(&mut world, html, PRIMARY_WINDOW_ID, 0);
     settle(&mut world);

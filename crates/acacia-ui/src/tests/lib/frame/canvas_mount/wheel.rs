@@ -1,4 +1,4 @@
-use acacia_ui_mount::UiActionQueueExt;
+use acacia_ui_mount::UIActionQueueExt;
 // A mounted canvas is drawn inside the boxes holding its element, so a wheel
 // none of its own boxes takes goes on to those boxes on its host, the way a
 // component embedded in a Slint Flickable leaves it the wheel it cannot use.
@@ -27,11 +27,11 @@ fn mount_scroll_at_its_end(world: &mut World, host: acacia_core::Entity, style: 
     let markup = SCROLL_DOC.replace("overflow: auto;", &format!("overflow: auto; {style}"));
     let child = world.spawn();
     world.add_component(child, overlay(loaded(&markup), OTHER_WINDOW));
-    world.add_component(child, UiCanvasMount { host, element: inner });
+    world.add_component(child, UICanvasMount { host, element: inner });
     settle(world);
     let scroll = node_index(world, child, "#scroll");
     let state = world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(child)
         .expect("the child is mounted");
     assert!(acacia_ui_mount::systems::scroll::scroll_to(state, scroll, [0.0, f32::MAX]).is_some());
@@ -83,9 +83,9 @@ fn scrolls(world: &World) -> Vec<(acacia_core::Entity, u32, [f32; 2])> {
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()
         .iter()
-        .filter(|record| record.event.what() == (UiEventId::Scroll, UiEventPhase::Update))
+        .filter(|record| record.event.what() == (UIEventId::Scroll, UIEventPhase::Update))
         .map(|record| match record.event.payload.data() {
-            Ok(UiActionPayloadData::Scroll(scroll)) => (record.canvas, record.node, [scroll.delta_x, scroll.delta_y]),
+            Ok(UIActionPayloadData::Scroll(scroll)) => (record.canvas, record.node, [scroll.delta_x, scroll.delta_y]),
             other => panic!("a scroll action must carry a scroll, got {other:?}"),
         })
         .collect()

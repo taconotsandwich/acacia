@@ -1,13 +1,13 @@
 use crate::*;
-impl UiMessage<'_> {
+impl UIMessage<'_> {
     /// Validate the complete batch and every nested arena reference before execution.
-    pub fn presentation_commands(&self) -> Result<Vec<UiPresentationCommand>, AbiDecodeError> {
-        if self.header().root_kind != UiMessageRootKind::PresentationCommands {
+    pub fn presentation_commands(&self) -> Result<Vec<UIPresentationCommand>, AbiDecodeError> {
+        if self.header().root_kind != UIMessageRootKind::PresentationCommands {
             return Err(AbiDecodeError::MalformedHeader {
                 reason: "expected presentation commands",
             });
         }
-        let root = self.root::<UiPresentationCommands>()?;
+        let root = self.root::<UIPresentationCommands>()?;
         if root.commands.count() > UI_ABI_MAX_COMMAND_COUNT {
             return Err(AbiDecodeError::LimitExceeded {
                 what: "commands",
@@ -29,8 +29,8 @@ impl UiMessage<'_> {
         Ok(commands)
     }
 
-    fn command_references(&self, command: UiPresentationCommandData) -> Result<(), AbiDecodeError> {
-        use UiPresentationCommandData as C;
+    fn command_references(&self, command: UIPresentationCommandData) -> Result<(), AbiDecodeError> {
+        use UIPresentationCommandData as C;
         match command {
             C::TryGetTreeExpanded(a) => self.key(a.key)?,
             C::TrySetTreeExpanded(a) => self.key(a.key)?,
@@ -64,20 +64,20 @@ impl UiMessage<'_> {
             C::ApplyCollectionDiff(a) => {
                 for change in self.list(a.changes)? {
                     match change.data()? {
-                        UiCollectionChangeData::Insert(a) => {
+                        UICollectionChangeData::Insert(a) => {
                             self.optional_key(a.after_key)?;
                             self.record(a.record)?;
                         }
-                        UiCollectionChangeData::Update(a) => {
+                        UICollectionChangeData::Update(a) => {
                             self.key(a.key)?;
                             self.fields(a.fields)?;
                         }
-                        UiCollectionChangeData::Move(a) => {
+                        UICollectionChangeData::Move(a) => {
                             self.key(a.key)?;
                             self.optional_key(a.after_key)?;
                         }
-                        UiCollectionChangeData::Remove(key) => self.key(key)?,
-                        UiCollectionChangeData::Clear => {}
+                        UICollectionChangeData::Remove(key) => self.key(key)?,
+                        UICollectionChangeData::Clear => {}
                     }
                 }
             }
@@ -99,24 +99,24 @@ impl UiMessage<'_> {
         Ok(())
     }
 
-    fn key(&self, key: UiCollectionKey) -> Result<(), AbiDecodeError> {
+    fn key(&self, key: UICollectionKey) -> Result<(), AbiDecodeError> {
         self.string(key.text).map(|_| ())
     }
 
-    fn optional_key(&self, key: UiOptionCollectionKey) -> Result<(), AbiDecodeError> {
+    fn optional_key(&self, key: UIOptionCollectionKey) -> Result<(), AbiDecodeError> {
         if let Some(key) = key.get() {
             self.key(key)?;
         }
         Ok(())
     }
 
-    fn value(&self, value: UiValue) -> Result<(), AbiDecodeError> {
+    fn value(&self, value: UIValue) -> Result<(), AbiDecodeError> {
         match value.data()? {
-            UiValueData::Text(text) => {
+            UIValueData::Text(text) => {
                 self.string(text)?;
             }
-            UiValueData::CollectionKey(key) => self.key(key)?,
-            UiValueData::CollectionKeys(keys) => {
+            UIValueData::CollectionKey(key) => self.key(key)?,
+            UIValueData::CollectionKeys(keys) => {
                 for key in self.list(keys)? {
                     self.key(key)?;
                 }
@@ -126,21 +126,21 @@ impl UiMessage<'_> {
         Ok(())
     }
 
-    fn fields(&self, fields: UiSliceRef<UiCollectionFieldValue>) -> Result<(), AbiDecodeError> {
+    fn fields(&self, fields: UISliceRef<UICollectionFieldValue>) -> Result<(), AbiDecodeError> {
         for field in self.list(fields)? {
             self.value(field.value)?;
         }
         Ok(())
     }
 
-    fn record(&self, record: UiCollectionRecord) -> Result<(), AbiDecodeError> {
+    fn record(&self, record: UICollectionRecord) -> Result<(), AbiDecodeError> {
         self.key(record.key)?;
         self.optional_key(record.parent)?;
         self.fields(record.fields)
     }
 
-    fn property(&self, value: UiPropertyValue) -> Result<(), AbiDecodeError> {
-        use UiPropertyValueData as S;
+    fn property(&self, value: UIPropertyValue) -> Result<(), AbiDecodeError> {
+        use UIPropertyValueData as S;
         match value.data()? {
             S::String(text) => {
                 self.string(text)?;
@@ -158,7 +158,7 @@ impl UiMessage<'_> {
                 self.list(gradient.stops)?;
             }
             S::ClipPath(clip) => {
-                if let UiClipPathData::Polygon(polygon) = clip.data()? {
+                if let UIClipPathData::Polygon(polygon) = clip.data()? {
                     self.list(polygon.points)?;
                 }
             }

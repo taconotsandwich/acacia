@@ -5,7 +5,7 @@
 /// The element `canvas` currently holds focus on.
 pub fn focused(world: &World, canvas: acacia_core::Entity) -> Option<u32> {
     world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(canvas)
         .and_then(|state| state.focused_node)
 }

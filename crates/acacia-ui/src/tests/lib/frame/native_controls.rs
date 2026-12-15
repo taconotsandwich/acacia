@@ -3,12 +3,12 @@ fn native_checked_toggle_paints_a_checkmark() {
     let (mut world, _entity) = input_canvas(TOGGLE_DOC, 200, 200);
     // Baseline paint with the toggle unchecked.
     ui_paint_system(&mut world);
-    let unchecked_rects = world.resource::<UiDrawList>().rect_instances.len();
+    let unchecked_rects = world.resource::<UIDrawList>().rect_instances.len();
 
     pointer_frame(&mut world, [10.0, 10.0], &["LeftButton"]);
     pointer_frame(&mut world, [10.0, 10.0], &[]);
     ui_paint_system(&mut world);
-    let checked_rects = world.resource::<UiDrawList>().rect_instances.len();
+    let checked_rects = world.resource::<UIDrawList>().rect_instances.len();
     assert!(
         checked_rects > unchecked_rects,
         "a checked toggle should emit an extra checkmark rect ({unchecked_rects} -> {checked_rects})"

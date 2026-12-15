@@ -15,7 +15,7 @@ pub fn font_size_css(size: &str) -> String {
 }
 
 /// That stylesheet in a document that writes all four elements.
-pub fn font_size_document(size: &str) -> crate::CompiledUiDocument {
+pub fn font_size_document(size: &str) -> crate::CompiledUIDocument {
     crate::test_support::document(&format!(
         r#"
             <html>
@@ -46,7 +46,7 @@ pub fn root_font_size_css(size: &str) -> String {
 }
 
 /// That stylesheet in a document that writes all three elements.
-pub fn root_font_size_document(size: &str) -> crate::CompiledUiDocument {
+pub fn root_font_size_document(size: &str) -> crate::CompiledUIDocument {
     crate::test_support::document(&format!(
         r#"
             <html>

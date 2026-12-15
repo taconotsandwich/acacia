@@ -23,15 +23,15 @@ pub fn context_click_opens_at_the_pointer_without_dismissing_its_own_menu() {
     report_pointer(&mut world, PRIMARY_WINDOW_ID, [20.0, 10.0], &["RightButton"]);
     report_pointer(&mut world, PRIMARY_WINDOW_ID, [20.0, 10.0], &[]);
     settle(&mut world);
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let popup = store.get(canvas).unwrap().popups.entry(menu).unwrap();
-    assert_eq!(popup.anchor, acacia_ui_mount::UiPopupAnchor::Point([20.0, 10.0]));
+    assert_eq!(popup.anchor, acacia_ui_mount::UIPopupAnchor::Point([20.0, 10.0]));
     assert_eq!(popup.origin(), Some([20.0, 10.0]));
     drop(store);
     report_pointer(&mut world, PRIMARY_WINDOW_ID, [180.0, 90.0], &[]);
     report_pointer(&mut world, PRIMARY_WINDOW_ID, [180.0, 90.0], &["LeftButton"]);
     assert!(!up(&world, canvas, menu));
-    assert_eq!(closed(&world), vec![(menu, acacia_ui_api::UiPopupReason::ClickAway)]);
+    assert_eq!(closed(&world), vec![(menu, acacia_ui_api::UIPopupReason::ClickAway)]);
 }
 
 /// A menu with no room on its side is pushed back inside the window over
@@ -46,30 +46,30 @@ pub fn a_menu_without_room_is_clamped_into_the_window_rather_than_flipped() {
         node_index(&world, canvas, "#menu-flip"),
         node_index(&world, canvas, "#dialog"),
     );
-    let side = |side| acacia_ui_api::UiPopupPlacement {
+    let side = |side| acacia_ui_api::UIPopupPlacement {
         side,
-        alignment: acacia_ui_api::UiPopupAlignment::Start,
-        offset: acacia_ui_api::UiLengthPercentage::px(5.0),
+        alignment: acacia_ui_api::UIPopupAlignment::Start,
+        offset: acacia_ui_api::UILengthPercentage::px(5.0),
     };
     let origin = |world: &mut World, node, point, placement| {
         {
-            let store = world.resource_mut::<UiDocumentStore>();
+            let store = world.resource_mut::<UIDocumentStore>();
             let state = store.get_mut(canvas).unwrap();
             state.close_popup(node);
             state.open_popup(
                 node,
-                acacia_ui_mount::UiPopupAnchor::Point(point),
+                acacia_ui_mount::UIPopupAnchor::Point(point),
                 placement,
-                acacia_ui_mount::UiPopupBehavior::menu(),
+                acacia_ui_mount::UIPopupBehavior::menu(),
             );
         }
         settle(world);
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         store.get(canvas).unwrap().popups.entry(node).unwrap().origin()
     };
     let (bottom, right) = (
-        side(acacia_ui_api::UiPopupSide::Bottom),
-        side(acacia_ui_api::UiPopupSide::Right),
+        side(acacia_ui_api::UIPopupSide::Bottom),
+        side(acacia_ui_api::UIPopupSide::Right),
     );
     assert_eq!(
         origin(&mut world, menu, [190.0, 90.0], bottom),
@@ -118,7 +118,7 @@ pub fn authored_dialog_submission_closes_and_restores_focus() {
     // the opener.
     tab_key(&mut world);
     assert_eq!(
-        world.resource::<UiDocumentStore>().get(canvas).unwrap().focused_node,
+        world.resource::<UIDocumentStore>().get(canvas).unwrap().focused_node,
         Some(opener)
     );
     hold_keys(&mut world, &["Enter"]);
@@ -126,15 +126,15 @@ pub fn authored_dialog_submission_closes_and_restores_focus() {
     hold_keys(&mut world, &[]);
     assert!(up(&world, canvas, dialog));
     assert_eq!(
-        world.resource::<UiDocumentStore>().get(canvas).unwrap().focused_node,
+        world.resource::<UIDocumentStore>().get(canvas).unwrap().focused_node,
         Some(accept)
     );
     hold_keys(&mut world, &["Enter"]);
     settle(&mut world);
     assert!(!up(&world, canvas, dialog));
-    assert!(addressed(&world, (UiEventId::Submit, UiEventPhase::End)).contains(&(canvas, dialog)));
+    assert!(addressed(&world, (UIEventId::Submit, UIEventPhase::End)).contains(&(canvas, dialog)));
     assert_eq!(
-        world.resource::<UiDocumentStore>().get(canvas).unwrap().focused_node,
+        world.resource::<UIDocumentStore>().get(canvas).unwrap().focused_node,
         Some(opener)
     );
 }

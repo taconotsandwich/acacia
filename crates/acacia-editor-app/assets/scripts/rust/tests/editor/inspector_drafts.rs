@@ -32,7 +32,7 @@ fn inspector_channel_edit_commits_once_and_rejects_invalid_input() {
     assert!(after.contains("12.5"), "{after}");
     let source = position_source(&app, &thread, entity);
     let displayed = acacia_ui_mount::presentation_text(
-        app.world.resource::<UiDocumentStore>().get(entity).unwrap(),
+        app.world.resource::<UIDocumentStore>().get(entity).unwrap(),
         source.element,
     )
     .unwrap();
@@ -40,7 +40,7 @@ fn inspector_channel_edit_commits_once_and_rejects_invalid_input() {
     submit_field(&mut app, entity, source.clone());
     assert_eq!(
         acacia_ui_mount::presentation_text(
-            app.world.resource::<UiDocumentStore>().get(entity).unwrap(),
+            app.world.resource::<UIDocumentStore>().get(entity).unwrap(),
             source.element
         )
         .unwrap(),
@@ -51,12 +51,12 @@ fn inspector_channel_edit_commits_once_and_rejects_invalid_input() {
         &mut app,
         entity,
         source.clone(),
-        acacia_ui_api::UiEventId::Submit.at(acacia_ui_api::UiEventPhase::Cancel),
+        acacia_ui_api::UIEventId::Submit.at(acacia_ui_api::UIEventPhase::Cancel),
     );
     assert_eq!(thread.handle().read().snapshot.selected_node_position, after);
     assert_eq!(
         acacia_ui_mount::presentation_text(
-            app.world.resource::<UiDocumentStore>().get(entity).unwrap(),
+            app.world.resource::<UIDocumentStore>().get(entity).unwrap(),
             source.element
         )
         .unwrap(),
@@ -82,11 +82,11 @@ fn inspector_channel_edit_commits_once_and_rejects_invalid_input() {
     run_until_idle(&mut app);
     assert_eq!(
         acacia_ui_mount::presentation_binding(
-            app.world.resource::<UiDocumentStore>().get(entity).unwrap(),
-            acacia_ui_api::UiBindingId::from_name("inspector-error"),
+            app.world.resource::<UIDocumentStore>().get(entity).unwrap(),
+            acacia_ui_api::UIBindingId::from_name("inspector-error"),
         )
         .unwrap(),
-        Some(acacia_ui_mount::UiBindingValue::text(String::new())),
+        Some(acacia_ui_mount::UIBindingValue::text(String::new())),
         "undo must hide feedback for the rejected value's obsolete edit stamp"
     );
     app.shutdown().unwrap();
@@ -142,12 +142,12 @@ fn a_new_inspector_target_blurs_the_field_and_drops_its_edit() {
     let name = menus::point(&app, entity, "inspector-name", None);
     click_at(&mut app, name);
     let (field, source) = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let field = document.element_handle("inspector-name").unwrap();
         let node = document.resolve(field).unwrap();
         assert_eq!(document.focused_node, Some(node), "a click focuses the name");
-        (field, acacia_ui_mount::UiActionSource::new(document, node))
+        (field, acacia_ui_mount::UIActionSource::new(document, node))
     };
     type_field(&mut app, entity, &source, "Parked");
     thread.handle().command(|session| session.create_node()).unwrap();
@@ -155,7 +155,7 @@ fn a_new_inspector_target_blurs_the_field_and_drops_its_edit() {
     let target = fields::panel(&thread).target;
     assert_ne!(target.id, original.id);
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         assert_eq!(document.focused_node, None, "the field blurs");
         assert_eq!(
@@ -191,7 +191,7 @@ fn key_in_the_focusing_frame_types_and_fires_no_shortcut() {
     run_until_idle(&mut app);
     let nodes = shortcut_scope::node_count(&thread);
     let shown = |app: &App| {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let field = document.element_handle("inspector-name").unwrap();
         acacia_ui_mount::presentation_text(document, field).unwrap()
@@ -258,7 +258,7 @@ fn click_on_second_field_after_drafting_the_first_reaches_it() {
     pointer_frame(&mut app, [x + 2.0, y + 1.0], false);
     run_until_idle(&mut app);
     let open = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let select = document
             .resolve(document.element_handle("field-enum-select").unwrap())

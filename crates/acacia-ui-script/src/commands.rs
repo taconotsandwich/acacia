@@ -4,16 +4,16 @@ use core::time::Duration;
 
 use acacia_ecs::Resource;
 use acacia_ui_api::{
-    UiBindingId, UiBindingUpdate, UiBool, UiCollectionChange, UiCollectionFieldValue, UiCollectionId, UiCollectionKey,
-    UiCollectionRecord, UiCommandBinding, UiCommandBindingUpdates, UiCommandBindingValue, UiCommandCollectionChanges,
-    UiCommandCollectionRecords, UiCommandHitTest, UiCommandId, UiCommandPopupAnchor, UiCommandTarget,
-    UiCommandTargetClass, UiCommandTargetScroll, UiCommandTargetState, UiCommandTargetStateFlag, UiCommandWindow,
-    UiCommandWindowDirection, UiDocumentInstanceId, UiElementId, UiFocusDirection, UiOptionCollectionKey,
-    UiPresentationCommand, UiPresentationCommandData, UiPropertyId, UiPropertyValue, UiPropertyValueData as Data,
-    UiScrollAlignment, UiStateId, UiValue,
+    UIBindingId, UIBindingUpdate, UIBool, UICollectionChange, UICollectionFieldValue, UICollectionId, UICollectionKey,
+    UICollectionRecord, UICommandBinding, UICommandBindingUpdates, UICommandBindingValue, UICommandCollectionChanges,
+    UICommandCollectionRecords, UICommandHitTest, UICommandId, UICommandPopupAnchor, UICommandTarget,
+    UICommandTargetClass, UICommandTargetScroll, UICommandTargetState, UICommandTargetStateFlag, UICommandWindow,
+    UICommandWindowDirection, UIDocumentInstanceId, UIElementId, UIFocusDirection, UIOptionCollectionKey,
+    UIPresentationCommand, UIPresentationCommandData, UIPropertyId, UIPropertyValue, UIPropertyValueData as Data,
+    UIScrollAlignment, UIStateId, UIValue,
 };
 
-use super::arena::UiMessageArena;
+use super::arena::UIMessageArena;
 mod collection_focus;
 mod draw;
 mod listeners;
@@ -27,43 +27,43 @@ mod tree;
 /// The queue is the script-writable half of the presentation surface: a script
 /// names an element and a facet of it, the command lands here with an identity
 /// of its own, and the apply pass answers every one of them with a
-/// [`UiCommandResult`](acacia_ui_api::UiCommandResult) in the snapshot the next
+/// [`UICommandResult`](acacia_ui_api::UICommandResult) in the snapshot the next
 /// frame publishes. Nothing here touches the document, and nothing here is
 /// applied where it is written -- writing a command is always a request.
 ///
-/// Commands are the canonical [`UiPresentationCommand`] records, so the queue a
+/// Commands are the canonical [`UIPresentationCommand`] records, so the queue a
 /// script fills and the queue a managed caller fills are the same queue read
 /// the same way. The builders below exist so a caller never spells an arena
 /// offset itself.
 #[derive(Default, Debug)]
-pub struct UiPresentationCommands {
-    pub(super) arena: UiMessageArena,
-    commands: Vec<UiPresentationCommand>,
+pub struct UIPresentationCommands {
+    pub(super) arena: UIMessageArena,
+    commands: Vec<UIPresentationCommand>,
     next: u64,
-    declared: Vec<UiElementId>,
+    declared: Vec<UIElementId>,
     frame_after: Option<Duration>,
 }
 
 /// The order declared elements are held and published in.
 ///
-/// A `UiElementId` is an opaque record with no ordering of its own, so the
+/// A `UIElementId` is an opaque record with no ordering of its own, so the
 /// declaration list is kept in slot order explicitly. That is what makes the
 /// published snapshot's element order a function of the declarations rather
 /// than of the order they happened to be made in.
-fn declaration_key(element: UiElementId) -> (u64, u32) {
+fn declaration_key(element: UIElementId) -> (u64, u32) {
     (element.slot, element.generation)
 }
 
-impl Resource for UiPresentationCommands {}
+impl Resource for UIPresentationCommands {}
 
-impl UiPresentationCommands {
+impl UIPresentationCommands {
     /// An empty queue.
     pub fn new() -> Self {
         Self::default()
     }
 
     /// The commands queued so far, in the order they were written.
-    pub fn commands(&self) -> &[UiPresentationCommand] {
+    pub fn commands(&self) -> &[UIPresentationCommand] {
         &self.commands
     }
 
@@ -77,13 +77,13 @@ impl UiPresentationCommands {
     /// A text key names bytes rather than carrying them, so it is built here
     /// rather than by the caller: the reference it holds names this queue's own
     /// arena and stays valid exactly as long as the commands that carry it.
-    pub fn text_key(&mut self, text: &str) -> UiCollectionKey {
-        UiCollectionKey::text(self.arena.push_str(text))
+    pub fn text_key(&mut self, text: &str) -> UICollectionKey {
+        UICollectionKey::text(self.arena.push_str(text))
     }
 
     /// Spell `text` as a runtime value, interned the same way as a text key.
-    pub fn text_value(&mut self, text: &str) -> UiValue {
-        UiValue::text(self.arena.push_str(text))
+    pub fn text_value(&mut self, text: &str) -> UIValue {
+        UIValue::text(self.arena.push_str(text))
     }
 
     /// Declare that the published snapshot should carry `element`.
@@ -95,7 +95,7 @@ impl UiPresentationCommands {
     /// declaring the same element twice declares it once.
     ///
     /// Returns whether the declaration was new.
-    pub fn declare_access(&mut self, element: UiElementId) -> bool {
+    pub fn declare_access(&mut self, element: UIElementId) -> bool {
         match self
             .declared
             .binary_search_by_key(&declaration_key(element), |held| declaration_key(*held))
@@ -111,7 +111,7 @@ impl UiPresentationCommands {
     /// Stop carrying `element` in the published snapshot.
     ///
     /// Returns whether it had been declared.
-    pub fn release_access(&mut self, element: UiElementId) -> bool {
+    pub fn release_access(&mut self, element: UIElementId) -> bool {
         match self
             .declared
             .binary_search_by_key(&declaration_key(element), |held| declaration_key(*held))
@@ -125,12 +125,12 @@ impl UiPresentationCommands {
     }
 
     /// The elements the published snapshot carries records for.
-    pub fn declared_access(&self) -> &[UiElementId] {
+    pub fn declared_access(&self) -> &[UIElementId] {
         &self.declared
     }
 
     /// Whether `element` is declared.
-    pub fn declares(&self, element: UiElementId) -> bool {
+    pub fn declares(&self, element: UIElementId) -> bool {
         self.declared
             .binary_search_by_key(&declaration_key(element), |held| declaration_key(*held))
             .is_ok()
@@ -145,7 +145,7 @@ impl UiPresentationCommands {
     /// frame. The identity counter is deliberately not reset: a command id is
     /// unique for the life of the queue, so a result can never be matched to
     /// the wrong request.
-    pub fn take(&mut self) -> (Vec<UiPresentationCommand>, UiMessageArena) {
+    pub fn take(&mut self) -> (Vec<UIPresentationCommand>, UIMessageArena) {
         (core::mem::take(&mut self.commands), core::mem::take(&mut self.arena))
     }
 
@@ -163,157 +163,157 @@ impl UiPresentationCommands {
     }
 
     /// The next unused command identity.
-    pub(super) fn claim(&mut self) -> UiCommandId {
+    pub(super) fn claim(&mut self) -> UICommandId {
         self.next += 1;
-        UiCommandId::new(self.next)
+        UICommandId::new(self.next)
     }
 
     /// Queue `data` and answer the identity its result will carry.
-    pub(super) fn push(&mut self, command: UiCommandId, data: UiPresentationCommandData) -> UiCommandId {
-        self.commands.push(UiPresentationCommand::new(data));
+    pub(super) fn push(&mut self, command: UICommandId, data: UIPresentationCommandData) -> UICommandId {
+        self.commands.push(UIPresentationCommand::new(data));
         command
     }
 
     /// Queue a command that names only its target.
-    fn target(&mut self, element: UiElementId, wrap: fn(UiCommandTarget) -> UiPresentationCommandData) -> UiCommandId {
+    fn target(&mut self, element: UIElementId, wrap: fn(UICommandTarget) -> UIPresentationCommandData) -> UICommandId {
         let command = self.claim();
-        self.push(command, wrap(UiCommandTarget { command, element }))
+        self.push(command, wrap(UICommandTarget { command, element }))
     }
 
     /// Read an element's text.
-    pub fn get_text(&mut self, element: UiElementId) -> UiCommandId {
-        self.get_control(element, UiPropertyId::TEXT)
+    pub fn get_text(&mut self, element: UIElementId) -> UICommandId {
+        self.get_control(element, UIPropertyId::TEXT)
     }
 
     /// Write an element's text.
-    pub fn set_text(&mut self, element: UiElementId, text: &str) -> UiCommandId {
-        let text = UiPropertyValue::new(Data::String(self.arena.push_str(text)));
-        self.set_control(element, UiPropertyId::TEXT, text)
+    pub fn set_text(&mut self, element: UIElementId, text: &str) -> UICommandId {
+        let text = UIPropertyValue::new(Data::String(self.arena.push_str(text)));
+        self.set_control(element, UIPropertyId::TEXT, text)
     }
 
     /// Read an element's number.
-    pub fn get_number(&mut self, element: UiElementId) -> UiCommandId {
-        self.get_control(element, UiPropertyId::VALUE)
+    pub fn get_number(&mut self, element: UIElementId) -> UICommandId {
+        self.get_control(element, UIPropertyId::VALUE)
     }
 
     /// Write an element's number.
-    pub fn set_number(&mut self, element: UiElementId, number: f64) -> UiCommandId {
-        self.set_control(element, UiPropertyId::VALUE, UiPropertyValue::new(Data::Number(number)))
+    pub fn set_number(&mut self, element: UIElementId, number: f64) -> UICommandId {
+        self.set_control(element, UIPropertyId::VALUE, UIPropertyValue::new(Data::Number(number)))
     }
 
     /// Read an input's value as a number, answered with no value while it
     /// holds none.
-    pub fn get_value_as_number(&mut self, element: UiElementId) -> UiCommandId {
-        self.get_control(element, UiPropertyId::VALUE_AS_NUMBER)
+    pub fn get_value_as_number(&mut self, element: UIElementId) -> UICommandId {
+        self.get_control(element, UIPropertyId::VALUE_AS_NUMBER)
     }
 
     /// Write an input's value as a number, or empty it with `None`.
-    pub fn set_value_as_number(&mut self, element: UiElementId, number: Option<f64>) -> UiCommandId {
+    pub fn set_value_as_number(&mut self, element: UIElementId, number: Option<f64>) -> UICommandId {
         match number {
             Some(number) => self.set_control(
                 element,
-                UiPropertyId::VALUE_AS_NUMBER,
-                UiPropertyValue::new(Data::Number(number)),
+                UIPropertyId::VALUE_AS_NUMBER,
+                UIPropertyValue::new(Data::Number(number)),
             ),
-            None => self.clear_control(element, UiPropertyId::VALUE_AS_NUMBER),
+            None => self.clear_control(element, UIPropertyId::VALUE_AS_NUMBER),
         }
     }
 
     /// Read the paths of the files a file input holds, each a text key.
-    pub fn get_files(&mut self, element: UiElementId) -> UiCommandId {
-        self.get_control(element, UiPropertyId::FILES)
+    pub fn get_files(&mut self, element: UIElementId) -> UICommandId {
+        self.get_control(element, UIPropertyId::FILES)
     }
 
     /// Read whether an element is checked.
-    pub fn get_checked(&mut self, element: UiElementId) -> UiCommandId {
-        self.get_control(element, UiPropertyId::CHECKED)
+    pub fn get_checked(&mut self, element: UIElementId) -> UICommandId {
+        self.get_control(element, UIPropertyId::CHECKED)
     }
 
     /// Write whether an element is checked.
-    pub fn set_checked(&mut self, element: UiElementId, checked: bool) -> UiCommandId {
-        self.set_control(element, UiPropertyId::CHECKED, flag(checked))
+    pub fn set_checked(&mut self, element: UIElementId, checked: bool) -> UICommandId {
+        self.set_control(element, UIPropertyId::CHECKED, flag(checked))
     }
 
     /// Read whether an element is enabled.
-    pub fn get_enabled(&mut self, element: UiElementId) -> UiCommandId {
-        self.get_control(element, UiPropertyId::ENABLED)
+    pub fn get_enabled(&mut self, element: UIElementId) -> UICommandId {
+        self.get_control(element, UIPropertyId::ENABLED)
     }
 
     /// Write whether an element is enabled.
-    pub fn set_enabled(&mut self, element: UiElementId, enabled: bool) -> UiCommandId {
-        self.set_control(element, UiPropertyId::ENABLED, flag(enabled))
+    pub fn set_enabled(&mut self, element: UIElementId, enabled: bool) -> UICommandId {
+        self.set_control(element, UIPropertyId::ENABLED, flag(enabled))
     }
 
     /// Read whether an element is visible.
-    pub fn get_visible(&mut self, element: UiElementId) -> UiCommandId {
-        self.get_control(element, UiPropertyId::VISIBLE)
+    pub fn get_visible(&mut self, element: UIElementId) -> UICommandId {
+        self.get_control(element, UIPropertyId::VISIBLE)
     }
 
     /// Read whether an element or one of its descendants holds UI focus.
-    pub fn get_focus_within(&mut self, element: UiElementId) -> UiCommandId {
-        self.get_control(element, UiPropertyId::FOCUS_WITHIN)
+    pub fn get_focus_within(&mut self, element: UIElementId) -> UICommandId {
+        self.get_control(element, UIPropertyId::FOCUS_WITHIN)
     }
 
     /// Write whether an element is visible.
-    pub fn set_visible(&mut self, element: UiElementId, visible: bool) -> UiCommandId {
-        self.set_control(element, UiPropertyId::VISIBLE, flag(visible))
+    pub fn set_visible(&mut self, element: UIElementId, visible: bool) -> UICommandId {
+        self.set_control(element, UIPropertyId::VISIBLE, flag(visible))
     }
 
     /// Read an element's selected index.
-    pub fn get_selected_index(&mut self, element: UiElementId) -> UiCommandId {
-        self.get_control(element, UiPropertyId::SELECTED_INDEX)
+    pub fn get_selected_index(&mut self, element: UIElementId) -> UICommandId {
+        self.get_control(element, UIPropertyId::SELECTED_INDEX)
     }
 
     /// Write an element's selected index, or clear it with `None`.
-    pub fn set_selected_index(&mut self, element: UiElementId, index: Option<i64>) -> UiCommandId {
+    pub fn set_selected_index(&mut self, element: UIElementId, index: Option<i64>) -> UICommandId {
         match index {
             Some(index) => self.set_control(
                 element,
-                UiPropertyId::SELECTED_INDEX,
-                UiPropertyValue::new(Data::Integer(index)),
+                UIPropertyId::SELECTED_INDEX,
+                UIPropertyValue::new(Data::Integer(index)),
             ),
-            None => self.clear_control(element, UiPropertyId::SELECTED_INDEX),
+            None => self.clear_control(element, UIPropertyId::SELECTED_INDEX),
         }
     }
 
     /// Read an element's selected key.
-    pub fn get_selected_key(&mut self, element: UiElementId) -> UiCommandId {
-        self.get_control(element, UiPropertyId::SELECTED_KEY)
+    pub fn get_selected_key(&mut self, element: UIElementId) -> UICommandId {
+        self.get_control(element, UIPropertyId::SELECTED_KEY)
     }
 
     /// Write an element's selected key, or clear it with `None`.
-    pub fn set_selected_key(&mut self, element: UiElementId, key: Option<UiCollectionKey>) -> UiCommandId {
+    pub fn set_selected_key(&mut self, element: UIElementId, key: Option<UICollectionKey>) -> UICommandId {
         match key {
             Some(key) => self.set_control(
                 element,
-                UiPropertyId::SELECTED_KEY,
-                UiPropertyValue::new(Data::CollectionKey(key)),
+                UIPropertyId::SELECTED_KEY,
+                UIPropertyValue::new(Data::CollectionKey(key)),
             ),
-            None => self.clear_control(element, UiPropertyId::SELECTED_KEY),
+            None => self.clear_control(element, UIPropertyId::SELECTED_KEY),
         }
     }
 
     /// Read an element's selected keys.
-    pub fn get_selected_keys(&mut self, element: UiElementId) -> UiCommandId {
-        self.get_control(element, UiPropertyId::SELECTED_KEYS)
+    pub fn get_selected_keys(&mut self, element: UIElementId) -> UICommandId {
+        self.get_control(element, UIPropertyId::SELECTED_KEYS)
     }
 
     /// Write an element's selected keys.
-    pub fn set_selected_keys(&mut self, element: UiElementId, keys: &[UiCollectionKey]) -> UiCommandId {
+    pub fn set_selected_keys(&mut self, element: UIElementId, keys: &[UICollectionKey]) -> UICommandId {
         let keys = self.arena.push_slice(keys);
         self.set_control(
             element,
-            UiPropertyId::SELECTED_KEYS,
-            UiPropertyValue::new(Data::CollectionKeyList(keys)),
+            UIPropertyId::SELECTED_KEYS,
+            UIPropertyValue::new(Data::CollectionKeyList(keys)),
         )
     }
 
     /// Read whether a custom presentation state is set on an element.
-    pub fn get_state(&mut self, element: UiElementId, state: UiStateId) -> UiCommandId {
+    pub fn get_state(&mut self, element: UIElementId, state: UIStateId) -> UICommandId {
         let command = self.claim();
         self.push(
             command,
-            UiPresentationCommandData::TryGetState(UiCommandTargetState {
+            UIPresentationCommandData::TryGetState(UICommandTargetState {
                 command,
                 element,
                 state,
@@ -322,41 +322,41 @@ impl UiPresentationCommands {
     }
 
     /// Set or clear a custom presentation state on an element.
-    pub fn set_state(&mut self, element: UiElementId, state: UiStateId, enabled: bool) -> UiCommandId {
+    pub fn set_state(&mut self, element: UIElementId, state: UIStateId, enabled: bool) -> UICommandId {
         let command = self.claim();
         self.push(
             command,
-            UiPresentationCommandData::TrySetState(UiCommandTargetStateFlag {
+            UIPresentationCommandData::TrySetState(UICommandTargetStateFlag {
                 command,
                 element,
                 state,
-                enabled: UiBool::from(enabled),
+                enabled: UIBool::from(enabled),
             }),
         )
     }
 
     /// Add or remove one class on an element.
-    pub fn set_class(&mut self, element: UiElementId, class: &str, enabled: bool) -> UiCommandId {
+    pub fn set_class(&mut self, element: UIElementId, class: &str, enabled: bool) -> UICommandId {
         let command = self.claim();
         let class = self.arena.push_str(class);
         self.push(
             command,
-            UiPresentationCommandData::TrySetClass(UiCommandTargetClass {
+            UIPresentationCommandData::TrySetClass(UICommandTargetClass {
                 command,
                 element,
                 class,
-                enabled: UiBool::from(enabled),
+                enabled: UIBool::from(enabled),
             }),
         )
     }
 
     /// Open a popup, against `anchor` where one is named and against what the
     /// popup itself is written to open against otherwise.
-    pub fn open_popup(&mut self, popup: UiElementId, anchor: Option<UiElementId>) -> UiCommandId {
+    pub fn open_popup(&mut self, popup: UIElementId, anchor: Option<UIElementId>) -> UICommandId {
         let command = self.claim();
         self.push(
             command,
-            UiPresentationCommandData::TryOpenPopup(UiCommandPopupAnchor {
+            UIPresentationCommandData::TryOpenPopup(UICommandPopupAnchor {
                 command,
                 popup,
                 anchor: anchor.into(),
@@ -366,11 +366,11 @@ impl UiPresentationCommands {
 
     /// Open a popup modally (`showModal()` semantics), against `anchor` where
     /// one is named.
-    pub fn open_modal(&mut self, popup: UiElementId, anchor: Option<UiElementId>) -> UiCommandId {
+    pub fn open_modal(&mut self, popup: UIElementId, anchor: Option<UIElementId>) -> UICommandId {
         let command = self.claim();
         self.push(
             command,
-            UiPresentationCommandData::TryOpenModal(UiCommandPopupAnchor {
+            UIPresentationCommandData::TryOpenModal(UICommandPopupAnchor {
                 command,
                 popup,
                 anchor: anchor.into(),
@@ -379,30 +379,30 @@ impl UiPresentationCommands {
     }
 
     /// Close a popup, and everything it opened.
-    pub fn close_popup(&mut self, popup: UiElementId) -> UiCommandId {
-        self.target(popup, UiPresentationCommandData::TryClosePopup)
+    pub fn close_popup(&mut self, popup: UIElementId) -> UICommandId {
+        self.target(popup, UIPresentationCommandData::TryClosePopup)
     }
 
     /// Move focus to an element.
-    pub fn focus(&mut self, element: UiElementId) -> UiCommandId {
-        self.target(element, UiPresentationCommandData::TryFocus)
+    pub fn focus(&mut self, element: UIElementId) -> UICommandId {
+        self.target(element, UIPresentationCommandData::TryFocus)
     }
 
     /// Clear focus in a window.
-    pub fn clear_focus(&mut self, window: u64) -> UiCommandId {
+    pub fn clear_focus(&mut self, window: u64) -> UICommandId {
         let command = self.claim();
         self.push(
             command,
-            UiPresentationCommandData::ClearFocus(UiCommandWindow { command, window }),
+            UIPresentationCommandData::ClearFocus(UICommandWindow { command, window }),
         )
     }
 
     /// Move focus in a window.
-    pub fn move_focus(&mut self, window: u64, direction: UiFocusDirection) -> UiCommandId {
+    pub fn move_focus(&mut self, window: u64, direction: UIFocusDirection) -> UICommandId {
         let command = self.claim();
         self.push(
             command,
-            UiPresentationCommandData::MoveFocus(UiCommandWindowDirection {
+            UIPresentationCommandData::MoveFocus(UICommandWindowDirection {
                 command,
                 window,
                 direction,
@@ -411,21 +411,21 @@ impl UiPresentationCommands {
     }
 
     /// Read an element's box.
-    pub fn get_element_rect(&mut self, element: UiElementId) -> UiCommandId {
-        self.get_control(element, UiPropertyId::RECT)
+    pub fn get_element_rect(&mut self, element: UIElementId) -> UICommandId {
+        self.get_control(element, UIPropertyId::RECT)
     }
 
     /// Bring an element into view through the ordinary ancestor scroll state.
     pub fn scroll_into_view(
         &mut self,
-        element: UiElementId,
-        block: UiScrollAlignment,
-        inline: UiScrollAlignment,
-    ) -> UiCommandId {
+        element: UIElementId,
+        block: UIScrollAlignment,
+        inline: UIScrollAlignment,
+    ) -> UICommandId {
         let command = self.claim();
         self.push(
             command,
-            UiPresentationCommandData::TryScrollIntoView(UiCommandTargetScroll {
+            UIPresentationCommandData::TryScrollIntoView(UICommandTargetScroll {
                 command,
                 element,
                 block,
@@ -435,11 +435,11 @@ impl UiPresentationCommands {
     }
 
     /// Read one binding slot.
-    pub fn get_binding(&mut self, document_instance: UiDocumentInstanceId, binding: UiBindingId) -> UiCommandId {
+    pub fn get_binding(&mut self, document_instance: UIDocumentInstanceId, binding: UIBindingId) -> UICommandId {
         let command = self.claim();
         self.push(
             command,
-            UiPresentationCommandData::TryGetBinding(UiCommandBinding {
+            UIPresentationCommandData::TryGetBinding(UICommandBinding {
                 command,
                 document_instance,
                 binding,
@@ -450,14 +450,14 @@ impl UiPresentationCommands {
     /// Write one binding slot.
     pub fn set_binding(
         &mut self,
-        document_instance: UiDocumentInstanceId,
-        binding: UiBindingId,
-        value: UiValue,
-    ) -> UiCommandId {
+        document_instance: UIDocumentInstanceId,
+        binding: UIBindingId,
+        value: UIValue,
+    ) -> UICommandId {
         let command = self.claim();
         self.push(
             command,
-            UiPresentationCommandData::TrySetBinding(UiCommandBindingValue {
+            UIPresentationCommandData::TrySetBinding(UICommandBindingValue {
                 command,
                 document_instance,
                 binding,
@@ -471,10 +471,10 @@ impl UiPresentationCommands {
     /// A record names its field values rather than carrying them, so it is
     /// built here for the same reason a text key is: the reference it holds
     /// names this queue's own arena.
-    pub fn record(&mut self, key: UiCollectionKey, fields: &[UiCollectionFieldValue]) -> UiCollectionRecord {
-        UiCollectionRecord {
+    pub fn record(&mut self, key: UICollectionKey, fields: &[UICollectionFieldValue]) -> UICollectionRecord {
+        UICollectionRecord {
             key,
-            parent: UiOptionCollectionKey::none(),
+            parent: UIOptionCollectionKey::none(),
             fields: self.arena.push_slice(fields),
         }
     }
@@ -482,15 +482,15 @@ impl UiPresentationCommands {
     /// Replace everything one collection holds.
     pub fn replace_collection(
         &mut self,
-        document_instance: acacia_ui_api::UiDocumentInstanceId,
-        collection: UiCollectionId,
-        records: &[UiCollectionRecord],
-    ) -> UiCommandId {
+        document_instance: acacia_ui_api::UIDocumentInstanceId,
+        collection: UICollectionId,
+        records: &[UICollectionRecord],
+    ) -> UICommandId {
         let command = self.claim();
         let records = self.arena.push_slice(records);
         self.push(
             command,
-            UiPresentationCommandData::ReplaceCollection(UiCommandCollectionRecords {
+            UIPresentationCommandData::ReplaceCollection(UICommandCollectionRecords {
                 command,
                 document_instance,
                 collection,
@@ -502,15 +502,15 @@ impl UiPresentationCommands {
     /// Apply an ordered diff to one collection as one transaction.
     pub fn apply_collection_diff(
         &mut self,
-        document_instance: acacia_ui_api::UiDocumentInstanceId,
-        collection: UiCollectionId,
-        changes: &[UiCollectionChange],
-    ) -> UiCommandId {
+        document_instance: acacia_ui_api::UIDocumentInstanceId,
+        collection: UICollectionId,
+        changes: &[UICollectionChange],
+    ) -> UICommandId {
         let command = self.claim();
         let changes = self.arena.push_slice(changes);
         self.push(
             command,
-            UiPresentationCommandData::ApplyCollectionDiff(UiCommandCollectionChanges {
+            UIPresentationCommandData::ApplyCollectionDiff(UICommandCollectionChanges {
                 command,
                 document_instance,
                 collection,
@@ -522,14 +522,14 @@ impl UiPresentationCommands {
     /// Apply several binding writes as one transaction.
     pub fn apply_bindings(
         &mut self,
-        document_instance: UiDocumentInstanceId,
-        updates: &[UiBindingUpdate],
-    ) -> UiCommandId {
+        document_instance: UIDocumentInstanceId,
+        updates: &[UIBindingUpdate],
+    ) -> UICommandId {
         let command = self.claim();
         let updates = self.arena.push_slice(updates);
         self.push(
             command,
-            UiPresentationCommandData::ApplyBindings(UiCommandBindingUpdates {
+            UIPresentationCommandData::ApplyBindings(UICommandBindingUpdates {
                 command,
                 document_instance,
                 updates,
@@ -538,11 +538,11 @@ impl UiPresentationCommands {
     }
 
     /// Hit test one window point.
-    pub fn hit_test_window(&mut self, window: u64, window_x: f32, window_y: f32) -> UiCommandId {
+    pub fn hit_test_window(&mut self, window: u64, window_x: f32, window_y: f32) -> UICommandId {
         let command = self.claim();
         self.push(
             command,
-            UiPresentationCommandData::HitTestWindow(UiCommandHitTest {
+            UIPresentationCommandData::HitTestWindow(UICommandHitTest {
                 command,
                 window,
                 window_x,
@@ -553,8 +553,8 @@ impl UiPresentationCommands {
 }
 
 /// A flag, as the property value that carries it.
-fn flag(enabled: bool) -> UiPropertyValue {
-    UiPropertyValue::new(Data::Boolean(UiBool::from(enabled)))
+fn flag(enabled: bool) -> UIPropertyValue {
+    UIPropertyValue::new(Data::Boolean(UIBool::from(enabled)))
 }
 
 #[path = "commands/query.rs"]

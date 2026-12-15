@@ -39,7 +39,7 @@ Package: `acacia-editor`. Zone: tooling.
   `current_editor_package_manifest` and `template_presets`, builds
   `LauncherState` with the boot's `EngineBuildIdentity`, opens the dark
   dark window maximized with its title and minimum size, and exposes
-  `LauncherState`, `UiInputPort` and the window resources
+  `LauncherState`, `UIInputPort` and the window resources
   (`WindowInputFrames`, `WindowCommands`, `WindowMenus`, `Windows`,
   `TextInputClaims`) to native scripts.
 

@@ -3,15 +3,15 @@ use acacia_editor_host::world_view::stages::{WorldViewAppStage, WorldViewStage};
 use acacia_render::RenderPipeline;
 
 pub fn add_plugins(app: &mut App) {
-    app.add_plugin(acacia_ui::UiPlugin);
+    app.add_plugin(acacia_ui::UIPlugin);
 }
 
 pub fn add_pipeline_features(app: &mut App) {
     let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() else {
         return;
     };
-    pipeline.add_feature(Box::new(acacia_ui_paint::UiWorldSpaceFeature::default()));
-    pipeline.add_feature(Box::new(acacia_ui_paint::UiScreenCameraFeature));
+    pipeline.add_feature(Box::new(acacia_ui_paint::UIWorldSpaceFeature::default()));
+    pipeline.add_feature(Box::new(acacia_ui_paint::UIScreenCameraFeature));
 }
 
 const UI_APP: WorldViewAppStage = WorldViewAppStage(WorldViewStage {

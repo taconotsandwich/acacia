@@ -1,5 +1,5 @@
 //! Declaration macros for the two compound ABI shapes: closed tagged unions
-//! and the named `UiOption<T>` specializations. Both emit the wire record, an
+//! and the named `UIOption<T>` specializations. Both emit the wire record, an
 //! ergonomic Rust view, the codec, and the layout description together.
 
 /// Payload record name of one union variant, or `None` for an empty variant.
@@ -239,7 +239,7 @@ macro_rules! abi_union {
     };
 }
 
-/// Declare one named `UiOption<T>` specialization. An absent option carries a
+/// Declare one named `UIOption<T>` specialization. An absent option carries a
 /// zero `present` flag and zeroed value bytes, and decoding rejects anything
 /// else.
 #[macro_export]
@@ -252,9 +252,9 @@ macro_rules! abi_option {
             $(#[$meta])*
             pub struct $name {
                 /// One when a value is present, zero otherwise.
-                pub present: $crate::abi::UiBool,
+                pub present: $crate::abi::UIBool,
                 /// Reserved; always zero.
-                pub reserved: $crate::abi::UiReserved32,
+                pub reserved: $crate::abi::UIReserved32,
                 /// The value. Every byte is zero when the option is absent.
                 pub value: $ty,
             }
@@ -282,8 +282,8 @@ macro_rules! abi_option {
             /// A present option carrying `value`.
             pub fn some(value: $ty) -> Self {
                 Self {
-                    present: $crate::abi::UiBool::TRUE,
-                    reserved: $crate::abi::UiReserved32::ZERO,
+                    present: $crate::abi::UIBool::TRUE,
+                    reserved: $crate::abi::UIReserved32::ZERO,
                     value,
                 }
             }

@@ -9,7 +9,7 @@ use acacia_scripting_core::{FfiEntity, StatusCode, report};
 #[path = "ui/helpers.rs"]
 mod helpers;
 
-pub use helpers::{FfiUiCanvas, FfiUiCanvasMount};
+pub use helpers::{FfiUICanvas, FfiUICanvasMount};
 use helpers::{
     bits_to_optional_entity, optional_entity_to_bits, render_mode_to_u8, require_canvas, scale_mode_to_u8,
     screen_match_mode_to_u8, u8_to_render_mode, u8_to_scale_mode, u8_to_screen_match_mode, ui_document_handle,
@@ -54,16 +54,16 @@ pub use text_renderer::{
 };
 
 pub fn register() {
-    struct UiCanvas;
-    acacia_scripting_ffi::package_hooks::register_schedule_hooks::<UiCanvas>(
+    struct UICanvas;
+    acacia_scripting_ffi::package_hooks::register_schedule_hooks::<UICanvas>(
         acacia_scripting_ffi::package_hooks::ScheduleHooks {
             before_dispatch: Some(|app| managed_listener::install(&mut app.world)),
             ..Default::default()
         },
     );
-    acacia_scripting_ffi::ffi::component_probe::register_component_probe::<UiCanvas>(
+    acacia_scripting_ffi::ffi::component_probe::register_component_probe::<UICanvas>(
         |world, entity, kind| match kind {
-            20 => acacia_scripting_ffi::component_exists!(20, world, entity, acacia_ui_mount::UiCanvas),
+            20 => acacia_scripting_ffi::component_exists!(20, world, entity, acacia_ui_mount::UICanvas),
             _ => None,
         },
     );
@@ -78,7 +78,7 @@ pub fn register() {
             _ => None,
         }
     });
-    acacia_scripting_core::requested_assets::register::<UiCanvas>(&[
+    acacia_scripting_core::requested_assets::register::<UICanvas>(&[
         "acacia.uitext.font",
         "acacia.uicore.cascadingstylesheets",
         "acacia.uicore.compileduidocument",

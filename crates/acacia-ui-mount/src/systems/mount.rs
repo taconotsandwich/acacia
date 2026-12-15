@@ -14,18 +14,18 @@ use acacia_ecs::World;
 use acacia_ui_style::Transform;
 use acacia_window::WindowId;
 
-use crate::canvas::UiCanvasMount;
-use crate::mounted::{MountedUiInstance, UiDocumentStore};
+use crate::canvas::UICanvasMount;
+use crate::mounted::{MountedUIInstance, UIDocumentStore};
 
-use super::UiFrameContext;
+use super::UIFrameContext;
 use super::coordinates::{absolute_node_coordinates, content_rect};
 use super::layout::{canvas_layout_size, canvas_size, canvas_window_placement};
-use super::style::{CanvasMotionBatch, UiMediaPreferences, media_for_canvas, resolve_styles_with_motion};
+use super::style::{CanvasMotionBatch, UIMediaPreferences, media_for_canvas, resolve_styles_with_motion};
 
 /// What a mounted canvas knows of its mount.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CanvasMount {
-    pub target: UiCanvasMount,
+    pub target: UICanvasMount,
     /// Where the element was when its host was last laid out, or `None` while
     /// it is not placed.
     pub placement: Option<MountPlacement>,
@@ -35,11 +35,11 @@ pub struct CanvasMount {
     /// The element that held focus here when a modal scope up on a host took
     /// the window's keys from this canvas, which focus goes back to once
     /// nothing covers it.
-    pub(crate) covered_focus: Option<acacia_ui_api::UiElementId>,
+    pub(crate) covered_focus: Option<acacia_ui_api::UIElementId>,
 }
 
 impl CanvasMount {
-    pub fn new(target: UiCanvasMount) -> Self {
+    pub fn new(target: UICanvasMount) -> Self {
         Self {
             target,
             placement: None,
@@ -85,7 +85,7 @@ pub struct MountPlacement {
 ///
 /// A chain of mounts that loops never gets a placement, since no canvas in it
 /// is placed first; its depth is only counted far enough to stop.
-pub(super) fn layout_order(store: &UiDocumentStore) -> Vec<Entity> {
+pub(super) fn layout_order(store: &UIDocumentStore) -> Vec<Entity> {
     let limit = store.iter().count();
     let host_of = |entity: Entity| {
         store
@@ -122,12 +122,12 @@ pub(super) fn layout_order(store: &UiDocumentStore) -> Vec<Entity> {
 /// so it is met just ahead of the host it is drawn in.
 pub fn routing_order(world: &World) -> Vec<(WindowId, Vec<acacia_core::Entity>)> {
     world
-        .get_resource::<UiDocumentStore>()
+        .get_resource::<UIDocumentStore>()
         .map_or_else(Vec::new, |store| store_routing_order(&store))
 }
 
 /// [`routing_order`] of the canvases in `store`.
-pub(crate) fn store_routing_order(store: &UiDocumentStore) -> Vec<(WindowId, Vec<acacia_core::Entity>)> {
+pub(crate) fn store_routing_order(store: &UIDocumentStore) -> Vec<(WindowId, Vec<acacia_core::Entity>)> {
     let mut windows: BTreeMap<WindowId, Vec<(u8, i16, acacia_core::Entity)>> = BTreeMap::new();
     // The placed canvases mounted in each host.
     let mut mounted: BTreeMap<acacia_core::Entity, Vec<acacia_core::Entity>> = BTreeMap::new();
@@ -182,20 +182,20 @@ fn push_with_mounted(
 /// size, the values that read it are resolved again here, before the canvas
 /// is laid out at it.
 pub fn place(
-    store: &mut UiDocumentStore,
+    store: &mut UIDocumentStore,
     entity: Entity,
-    frame_context: &UiFrameContext,
-    preferences: UiMediaPreferences,
+    frame_context: &UIFrameContext,
+    preferences: UIMediaPreferences,
     _time_secs: f64,
 ) {
     place_with_motion(store, entity, frame_context, preferences, None);
 }
 
 pub(crate) fn place_with_motion(
-    store: &mut UiDocumentStore,
+    store: &mut UIDocumentStore,
     entity: Entity,
-    frame_context: &UiFrameContext,
-    preferences: UiMediaPreferences,
+    frame_context: &UIFrameContext,
+    preferences: UIMediaPreferences,
     motion: Option<&mut CanvasMotionBatch>,
 ) {
     let Some(target) = store
@@ -225,9 +225,9 @@ pub(crate) fn place_with_motion(
 /// host that is not laid out in anything itself, a handle the host does not
 /// recognise, or an element that is not shown.
 fn element_placement(
-    host: &MountedUiInstance,
-    target: UiCanvasMount,
-    frame_context: &UiFrameContext,
+    host: &MountedUIInstance,
+    target: UICanvasMount,
+    frame_context: &UIFrameContext,
 ) -> Option<MountPlacement> {
     canvas_size(host, frame_context)?;
     host.last_layout_size?;
@@ -255,7 +255,7 @@ fn element_placement(
 
 /// What maps `canvas`'s own space onto its window, in logical window pixels,
 /// or `None` while it is not a rectangle on one.
-fn canvas_to_window(canvas: &MountedUiInstance, frame_context: &UiFrameContext) -> Option<Transform> {
+fn canvas_to_window(canvas: &MountedUIInstance, frame_context: &UIFrameContext) -> Option<Transform> {
     if let Some(mount) = &canvas.mount {
         return mount.placement?.to_window;
     }

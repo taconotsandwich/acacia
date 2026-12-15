@@ -1,32 +1,32 @@
 use super::*;
-use acacia_ui_api::UiBackgroundRepeatStyle;
+use acacia_ui_api::UIBackgroundRepeatStyle;
 
 use crate::instance::{
-    UiBackgroundImageLayout, UiBackgroundPositionAxis, UiBackgroundSize, UiBackgroundSizeValue, UiImageGpuInstance,
-    UiImageLength, UiImagePlacement,
+    UIBackgroundImageLayout, UIBackgroundPositionAxis, UIBackgroundSize, UIBackgroundSizeValue, UIImageGpuInstance,
+    UIImageLength, UIImagePlacement,
 };
 
 fn resolve_background_for_test(
-    layout: UiBackgroundImageLayout,
+    layout: UIBackgroundImageLayout,
     area: [f32; 2],
     natural: [f32; 2],
-) -> UiImageGpuInstance {
-    let mut draw_list = UiDrawList::new();
-    draw_list.image_instances = vec![UiImageDrawInstance {
-        instance: UiTextInstance {
+) -> UIImageGpuInstance {
+    let mut draw_list = UIDrawList::new();
+    draw_list.image_instances = vec![UIImageDrawInstance {
+        instance: UITextInstance {
             position: [10.0, 20.0],
             size: area,
             uv_min: [0.0, 0.0],
             uv_max: [1.0, 1.0],
             color: [1.0; 4],
         },
-        placement: UiImagePlacement::Background(layout),
+        placement: UIImagePlacement::Background(layout),
     }];
     draw_list.batches = vec![image_batch("image", 0, 1)];
     let mut resolved = HashMap::new();
     resolved.insert(
-        UiImageSource::Asset("image".to_string()),
-        ResolvedUiImage {
+        UIImageSource::Asset("image".to_string()),
+        ResolvedUIImage {
             uv_min: [0.2, 0.3],
             uv_max: [0.7, 0.9],
             size_px: natural,
@@ -37,21 +37,21 @@ fn resolve_background_for_test(
     output[0]
 }
 
-fn centered_no_repeat_layout(size: UiBackgroundSize) -> UiBackgroundImageLayout {
-    UiBackgroundImageLayout {
+fn centered_no_repeat_layout(size: UIBackgroundSize) -> UIBackgroundImageLayout {
+    UIBackgroundImageLayout {
         size,
         position: [
-            UiBackgroundPositionAxis::Offset(UiImageLength::Percent(50.0)),
-            UiBackgroundPositionAxis::Offset(UiImageLength::Percent(50.0)),
+            UIBackgroundPositionAxis::Offset(UIImageLength::Percent(50.0)),
+            UIBackgroundPositionAxis::Offset(UIImageLength::Percent(50.0)),
         ],
-        repeat: [UiBackgroundRepeatStyle::NoRepeat, UiBackgroundRepeatStyle::NoRepeat],
+        repeat: [UIBackgroundRepeatStyle::NoRepeat, UIBackgroundRepeatStyle::NoRepeat],
     }
 }
 
 #[test]
 fn background_contain_uses_natural_aspect_ratio_and_center_position() {
     let instance = resolve_background_for_test(
-        centered_no_repeat_layout(UiBackgroundSize::Contain),
+        centered_no_repeat_layout(UIBackgroundSize::Contain),
         [200.0, 100.0],
         [100.0, 100.0],
     );
@@ -68,7 +68,7 @@ fn background_contain_uses_natural_aspect_ratio_and_center_position() {
 #[test]
 fn background_cover_clips_centered_overscan_inside_original_quad() {
     let instance = resolve_background_for_test(
-        centered_no_repeat_layout(UiBackgroundSize::Cover),
+        centered_no_repeat_layout(UIBackgroundSize::Cover),
         [200.0, 100.0],
         [100.0, 100.0],
     );
@@ -81,9 +81,9 @@ fn background_cover_clips_centered_overscan_inside_original_quad() {
 #[test]
 fn background_explicit_width_preserves_natural_aspect_for_auto_height() {
     let instance = resolve_background_for_test(
-        centered_no_repeat_layout(UiBackgroundSize::Explicit {
-            width: UiBackgroundSizeValue::Length(UiImageLength::Percent(50.0)),
-            height: UiBackgroundSizeValue::Auto,
+        centered_no_repeat_layout(UIBackgroundSize::Explicit {
+            width: UIBackgroundSizeValue::Length(UIImageLength::Percent(50.0)),
+            height: UIBackgroundSizeValue::Auto,
         }),
         [200.0, 120.0],
         [400.0, 200.0],
@@ -95,18 +95,18 @@ fn background_explicit_width_preserves_natural_aspect_for_auto_height() {
 
 #[test]
 fn background_repeat_modes_resolve_independently_per_axis() {
-    let size = UiBackgroundSize::Explicit {
-        width: UiBackgroundSizeValue::Length(UiImageLength::Px(30.0)),
-        height: UiBackgroundSizeValue::Length(UiImageLength::Px(40.0)),
+    let size = UIBackgroundSize::Explicit {
+        width: UIBackgroundSizeValue::Length(UIImageLength::Px(30.0)),
+        height: UIBackgroundSizeValue::Length(UIImageLength::Px(40.0)),
     };
     let instance = resolve_background_for_test(
-        UiBackgroundImageLayout {
+        UIBackgroundImageLayout {
             size,
             position: [
-                UiBackgroundPositionAxis::Offset(UiImageLength::Percent(50.0)),
-                UiBackgroundPositionAxis::End(UiImageLength::Px(5.0)),
+                UIBackgroundPositionAxis::Offset(UIImageLength::Percent(50.0)),
+                UIBackgroundPositionAxis::End(UIImageLength::Px(5.0)),
             ],
-            repeat: [UiBackgroundRepeatStyle::Space, UiBackgroundRepeatStyle::NoRepeat],
+            repeat: [UIBackgroundRepeatStyle::Space, UIBackgroundRepeatStyle::NoRepeat],
         },
         [100.0, 100.0],
         [30.0, 40.0],
@@ -121,16 +121,16 @@ fn background_repeat_modes_resolve_independently_per_axis() {
 #[test]
 fn background_round_resizes_tiles_to_an_integral_axis_count() {
     let instance = resolve_background_for_test(
-        UiBackgroundImageLayout {
-            size: UiBackgroundSize::Explicit {
-                width: UiBackgroundSizeValue::Length(UiImageLength::Px(30.0)),
-                height: UiBackgroundSizeValue::Length(UiImageLength::Px(25.0)),
+        UIBackgroundImageLayout {
+            size: UIBackgroundSize::Explicit {
+                width: UIBackgroundSizeValue::Length(UIImageLength::Px(30.0)),
+                height: UIBackgroundSizeValue::Length(UIImageLength::Px(25.0)),
             },
             position: [
-                UiBackgroundPositionAxis::Offset(UiImageLength::Percent(50.0)),
-                UiBackgroundPositionAxis::Offset(UiImageLength::Percent(50.0)),
+                UIBackgroundPositionAxis::Offset(UIImageLength::Percent(50.0)),
+                UIBackgroundPositionAxis::Offset(UIImageLength::Percent(50.0)),
             ],
-            repeat: [UiBackgroundRepeatStyle::Round, UiBackgroundRepeatStyle::Repeat],
+            repeat: [UIBackgroundRepeatStyle::Round, UIBackgroundRepeatStyle::Repeat],
         },
         [100.0, 80.0],
         [30.0, 25.0],
@@ -148,16 +148,16 @@ fn background_round_resizes_tiles_to_an_integral_axis_count() {
 #[test]
 fn background_round_resizes_rows_and_keeps_an_automatic_width_in_proportion() {
     let instance = resolve_background_for_test(
-        UiBackgroundImageLayout {
-            size: UiBackgroundSize::Explicit {
-                width: UiBackgroundSizeValue::Auto,
-                height: UiBackgroundSizeValue::Length(UiImageLength::Px(25.0)),
+        UIBackgroundImageLayout {
+            size: UIBackgroundSize::Explicit {
+                width: UIBackgroundSizeValue::Auto,
+                height: UIBackgroundSizeValue::Length(UIImageLength::Px(25.0)),
             },
             position: [
-                UiBackgroundPositionAxis::Offset(UiImageLength::Percent(50.0)),
-                UiBackgroundPositionAxis::Offset(UiImageLength::Percent(50.0)),
+                UIBackgroundPositionAxis::Offset(UIImageLength::Percent(50.0)),
+                UIBackgroundPositionAxis::Offset(UIImageLength::Percent(50.0)),
             ],
-            repeat: [UiBackgroundRepeatStyle::Repeat, UiBackgroundRepeatStyle::Round],
+            repeat: [UIBackgroundRepeatStyle::Repeat, UIBackgroundRepeatStyle::Round],
         },
         [100.0, 80.0],
         [30.0, 25.0],
@@ -182,16 +182,16 @@ fn background_round_resizes_rows_and_keeps_an_automatic_width_in_proportion() {
 #[test]
 fn background_lands_on_whole_pixels_only_on_an_axis_that_does_not_repeat() {
     let instance = resolve_background_for_test(
-        UiBackgroundImageLayout {
-            size: UiBackgroundSize::Explicit {
-                width: UiBackgroundSizeValue::Length(UiImageLength::Px(30.0)),
-                height: UiBackgroundSizeValue::Length(UiImageLength::Px(40.0)),
+        UIBackgroundImageLayout {
+            size: UIBackgroundSize::Explicit {
+                width: UIBackgroundSizeValue::Length(UIImageLength::Px(30.0)),
+                height: UIBackgroundSizeValue::Length(UIImageLength::Px(40.0)),
             },
             position: [
-                UiBackgroundPositionAxis::Offset(UiImageLength::Percent(50.0)),
-                UiBackgroundPositionAxis::Offset(UiImageLength::Percent(50.0)),
+                UIBackgroundPositionAxis::Offset(UIImageLength::Percent(50.0)),
+                UIBackgroundPositionAxis::Offset(UIImageLength::Percent(50.0)),
             ],
-            repeat: [UiBackgroundRepeatStyle::Repeat, UiBackgroundRepeatStyle::NoRepeat],
+            repeat: [UIBackgroundRepeatStyle::Repeat, UIBackgroundRepeatStyle::NoRepeat],
         },
         [101.0, 101.0],
         [30.0, 40.0],

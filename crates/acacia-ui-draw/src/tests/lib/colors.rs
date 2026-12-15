@@ -16,7 +16,7 @@ fn authored_colors_stay_encoded_in_styles_and_decode_for_every_painted_primitive
     ui_paint_system(&mut world);
     let node = node_index(&world, entity, "#swatch");
     let authored = world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(entity)
         .unwrap()
         .view()
@@ -24,7 +24,7 @@ fn authored_colors_stay_encoded_in_styles_and_decode_for_every_painted_primitive
         .color;
     assert_eq!(authored.r, 128.0 / 255.0);
     assert_eq!(authored.a, 128.0 / 255.0);
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     assert!(list.rect_instances.len() >= 4, "fill, border, outline and underline");
     assert!(!list.text_instances.is_empty(), "glyphs must paint");
     assert!(!list.shadow_instances.is_empty(), "shadow must paint");

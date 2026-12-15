@@ -4,8 +4,8 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UiEventId, UiEventPhase};
-use acacia_ui_script::{UiActionEvent, UiPresentationCommands};
+use acacia_ui_api::{UIEventId, UIEventPhase};
+use acacia_ui_script::{UIActionEvent, UIPresentationCommands};
 use acacia_window::{WindowMenu, WindowMenuEntry};
 
 use crate::{actions, elements::Elements, menus::model::item};
@@ -44,14 +44,14 @@ impl Menus {
 
     pub fn handle(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         panel: &InspectorPanel,
         session: &SessionHandle,
         elements: &Elements,
-        commands: &mut UiPresentationCommands,
+        commands: &mut UIPresentationCommands,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
         let id = event.authored_id();
-        if event.what() == (UiEventId::Popup, UiEventPhase::End) && matches!(id, COMPONENT | OVERRIDES | MORE) {
+        if event.what() == (UIEventId::Popup, UIEventPhase::End) && matches!(id, COMPONENT | OVERRIDES | MORE) {
             self.cancel();
             return Some(Ok(()));
         }
@@ -60,7 +60,7 @@ impl Menus {
             return None;
         }
         let (popup, target) = if id == "inspector-more"
-            && event.what() == (UiEventId::Command, UiEventPhase::End)
+            && event.what() == (UIEventId::Command, UIEventPhase::End)
             && panel.target.has_selection
         {
             (MORE, Target::More)
@@ -69,14 +69,14 @@ impl Menus {
                 return None;
             }
             // As Slint's header, the menu opens from the title, not the chevron.
-            let asked = id == "field-fold" && event.what() == (UiEventId::ContextMenu, UiEventPhase::End);
+            let asked = id == "field-fold" && event.what() == (UIEventId::ContextMenu, UIEventPhase::End);
             if id == "inspector-overrides"
-                && event.what() == (UiEventId::Command, UiEventPhase::End)
+                && event.what() == (UIEventId::Command, UIEventPhase::End)
                 && snapshot.selected_is_node_instance
                 && snapshot.inspector_selection_count <= 1
             {
                 (OVERRIDES, Target::Overrides)
-            } else if (id == "field-menu" && event.what() == (UiEventId::Command, UiEventPhase::End)) || asked {
+            } else if (id == "field-menu" && event.what() == (UIEventId::Command, UIEventPhase::End)) || asked {
                 let row = panel.rows.iter().find(|row| {
                     Some(row.key.as_str()) == event.item_text_key()
                         && row.editor_kind == "section-header"

@@ -1,11 +1,11 @@
 use super::*;
-use crate::instance::{UiImageInstance, UiImagePlacement, UiImageSource, UiRectInstance, UiTextInstance};
-use acacia_ui_api::UiImageSampler;
+use crate::instance::{UIImageInstance, UIImagePlacement, UIImageSource, UIRectInstance, UITextInstance};
+use acacia_ui_api::UIImageSampler;
 
 #[test]
 fn empty_paint_list_produces_no_batches() {
     let list = PaintList::new();
-    let painter = UiPainter::new();
+    let painter = UIPainter::new();
     let draw_list = build_draw_list(&list, &painter);
     assert!(draw_list.batches.is_empty());
 }
@@ -13,16 +13,16 @@ fn empty_paint_list_produces_no_batches() {
 #[test]
 fn rects_only_single_batch() {
     let mut list = PaintList::new();
-    list.rects.push(UiRectInstance::fill(
+    list.rects.push(UIRectInstance::fill(
         [0.0, 0.0],
         [100.0, 50.0],
         [1.0, 0.0, 0.0, 1.0],
         [4.0; 4],
     ));
     list.rects
-        .push(UiRectInstance::solid([10.0, 10.0], [80.0, 30.0], [0.0, 1.0, 0.0, 1.0]));
+        .push(UIRectInstance::solid([10.0, 10.0], [80.0, 30.0], [0.0, 1.0, 0.0, 1.0]));
 
-    let painter = UiPainter::new();
+    let painter = UIPainter::new();
     let draw_list = build_draw_list(&list, &painter);
     assert_eq!(draw_list.batches.len(), 1);
     assert_eq!(draw_list.batches[0].kind, BatchKind::Rect);
@@ -33,7 +33,7 @@ fn rects_only_single_batch() {
 #[test]
 fn text_only_single_batch() {
     let mut list = PaintList::new();
-    list.text.push(UiTextInstance {
+    list.text.push(UITextInstance {
         position: [10.0, 10.0],
         size: [8.0, 12.0],
         uv_min: [0.0, 0.0],
@@ -41,7 +41,7 @@ fn text_only_single_batch() {
         color: [1.0; 4],
     });
 
-    let painter = UiPainter::new();
+    let painter = UIPainter::new();
     let draw_list = build_draw_list(&list, &painter);
     assert_eq!(draw_list.batches.len(), 1);
     assert_eq!(draw_list.batches[0].kind, BatchKind::Text);
@@ -52,32 +52,32 @@ fn text_only_single_batch() {
 #[test]
 fn images_split_batches_by_key() {
     let mut list = PaintList::new();
-    list.images.push(UiImageInstance {
-        source: UiImageSource::Asset("ui/a.png".to_string()),
-        instance: UiTextInstance {
+    list.images.push(UIImageInstance {
+        source: UIImageSource::Asset("ui/a.png".to_string()),
+        instance: UITextInstance {
             position: [0.0, 0.0],
             size: [8.0, 8.0],
             uv_min: [0.0, 0.0],
             uv_max: [1.0, 1.0],
             color: [1.0; 4],
         },
-        placement: UiImagePlacement::Authored,
-        sampler: UiImageSampler::default(),
+        placement: UIImagePlacement::Authored,
+        sampler: UIImageSampler::default(),
     });
-    list.images.push(UiImageInstance {
-        source: UiImageSource::Asset("ui/b.png".to_string()),
-        instance: UiTextInstance {
+    list.images.push(UIImageInstance {
+        source: UIImageSource::Asset("ui/b.png".to_string()),
+        instance: UITextInstance {
             position: [8.0, 0.0],
             size: [8.0, 8.0],
             uv_min: [0.0, 0.0],
             uv_max: [1.0, 1.0],
             color: [1.0; 4],
         },
-        placement: UiImagePlacement::Authored,
-        sampler: UiImageSampler::default(),
+        placement: UIImagePlacement::Authored,
+        sampler: UIImageSampler::default(),
     });
 
-    let painter = UiPainter::new();
+    let painter = UIPainter::new();
     let draw_list = build_draw_list(&list, &painter);
     assert_eq!(draw_list.batches.len(), 2);
     assert_eq!(draw_list.batches[0].kind, BatchKind::Image);
@@ -100,25 +100,25 @@ fn images_split_batches_by_key() {
 fn images_split_batches_by_sampler() {
     let mut list = PaintList::new();
     for (x, sampler) in [
-        (0.0, UiImageSampler::Smooth),
-        (8.0, UiImageSampler::Pixelated),
-        (16.0, UiImageSampler::Pixelated),
+        (0.0, UIImageSampler::Smooth),
+        (8.0, UIImageSampler::Pixelated),
+        (16.0, UIImageSampler::Pixelated),
     ] {
-        list.images.push(UiImageInstance {
-            source: UiImageSource::Asset("ui/a.png".to_string()),
-            instance: UiTextInstance {
+        list.images.push(UIImageInstance {
+            source: UIImageSource::Asset("ui/a.png".to_string()),
+            instance: UITextInstance {
                 position: [x, 0.0],
                 size: [8.0, 8.0],
                 uv_min: [0.0, 0.0],
                 uv_max: [1.0, 1.0],
                 color: [1.0; 4],
             },
-            placement: UiImagePlacement::Authored,
+            placement: UIImagePlacement::Authored,
             sampler,
         });
     }
 
-    let painter = UiPainter::new();
+    let painter = UIPainter::new();
     let draw_list = build_draw_list(&list, &painter);
     assert_eq!(
         draw_list
@@ -126,7 +126,7 @@ fn images_split_batches_by_sampler() {
             .iter()
             .map(|batch| (batch.image_sampler, batch.instance_count))
             .collect::<Vec<_>>(),
-        vec![(UiImageSampler::Smooth, 1), (UiImageSampler::Pixelated, 2)],
+        vec![(UIImageSampler::Smooth, 1), (UIImageSampler::Pixelated, 2)],
         "the policy splits the batch, and a run of one policy still coalesces"
     );
     assert!(
@@ -143,19 +143,19 @@ fn images_split_batches_by_sampler() {
 fn mixed_rects_and_text_two_batches() {
     let mut list = PaintList::new();
     list.rects
-        .push(UiRectInstance::solid([0.0, 0.0], [100.0, 50.0], [1.0; 4]));
+        .push(UIRectInstance::solid([0.0, 0.0], [100.0, 50.0], [1.0; 4]));
     list.rects
-        .push(UiRectInstance::fill([10.0, 10.0], [80.0, 30.0], [0.5; 4], [2.0; 4]));
+        .push(UIRectInstance::fill([10.0, 10.0], [80.0, 30.0], [0.5; 4], [2.0; 4]));
     list.rects
-        .push(UiRectInstance::solid([20.0, 20.0], [60.0, 20.0], [0.2; 4]));
-    list.text.push(UiTextInstance {
+        .push(UIRectInstance::solid([20.0, 20.0], [60.0, 20.0], [0.2; 4]));
+    list.text.push(UITextInstance {
         position: [5.0, 5.0],
         size: [8.0, 12.0],
         uv_min: [0.0, 0.0],
         uv_max: [0.1, 0.1],
         color: [1.0; 4],
     });
-    list.text.push(UiTextInstance {
+    list.text.push(UITextInstance {
         position: [15.0, 5.0],
         size: [8.0, 12.0],
         uv_min: [0.1, 0.0],
@@ -163,7 +163,7 @@ fn mixed_rects_and_text_two_batches() {
         color: [1.0; 4],
     });
 
-    let painter = UiPainter::new();
+    let painter = UIPainter::new();
     let draw_list = build_draw_list(&list, &painter);
     assert_eq!(draw_list.batches.len(), 2);
     assert_eq!(draw_list.batches[0].kind, BatchKind::Rect);
@@ -178,9 +178,9 @@ fn mixed_rects_and_text_two_batches() {
 fn scissor_propagated_to_batches() {
     let mut list = PaintList::new();
     list.rects
-        .push(UiRectInstance::solid([0.0, 0.0], [50.0, 50.0], [1.0; 4]));
+        .push(UIRectInstance::solid([0.0, 0.0], [50.0, 50.0], [1.0; 4]));
 
-    let mut painter = UiPainter::new();
+    let mut painter = UIPainter::new();
     painter.push_clip(10.0, 20.0, 100.0, 80.0);
 
     let draw_list = build_draw_list(&list, &painter);

@@ -4,20 +4,20 @@ pub(crate) mod style;
 mod telemetry;
 
 use acacia_graph_view::{GraphView, GraphViewElementId, GraphViewState};
-use acacia_ui_core::CompiledUiDocument;
+use acacia_ui_core::CompiledUIDocument;
 use std::sync::LazyLock;
 use {
-    acacia_ui_api::{UiCollectionFieldId, UiCollectionId, UiCommandError, UiElementId},
-    acacia_ui_mount::{MountedUiInstance, UiBindingValue, UiCollectionRecord, UiSelectionKey},
+    acacia_ui_api::{UICollectionFieldId, UICollectionId, UICommandError, UIElementId},
+    acacia_ui_mount::{MountedUIInstance, UIBindingValue, UICollectionRecord, UISelectionKey},
 };
 
 pub(crate) const TOP_BAR_HEIGHT: f32 = 36.0;
 pub(crate) const NODE_HEADER_HEIGHT: f32 = 38.0;
 pub(crate) const PORT_ROW_HEIGHT: f32 = 24.0;
 
-pub(crate) fn document() -> &'static CompiledUiDocument {
-    static DOCUMENT: LazyLock<CompiledUiDocument> = LazyLock::new(|| {
-        CompiledUiDocument::from_bytes(include_bytes!(concat!(env!("OUT_DIR"), "/graph-view.uic")))
+pub(crate) fn document() -> &'static CompiledUIDocument {
+    static DOCUMENT: LazyLock<CompiledUIDocument> = LazyLock::new(|| {
+        CompiledUIDocument::from_bytes(include_bytes!(concat!(env!("OUT_DIR"), "/graph-view.uic")))
             .expect("build-compiled graph template")
     });
     &DOCUMENT
@@ -26,7 +26,7 @@ pub(crate) fn document() -> &'static CompiledUiDocument {
 #[derive(Clone, Debug)]
 pub(crate) struct ProjectedRecord {
     pub id: GraphViewElementId,
-    pub record: UiCollectionRecord,
+    pub record: UICollectionRecord,
     pub classes: Vec<String>,
 }
 
@@ -34,7 +34,7 @@ impl ProjectedRecord {
     fn new(state: &GraphViewState, id: GraphViewElementId) -> Self {
         let mut record = Self {
             id,
-            record: UiCollectionRecord::new(key(id), Vec::new()),
+            record: UICollectionRecord::new(key(id), Vec::new()),
             classes: Vec::new(),
         };
         telemetry::apply(&mut record, state, id);
@@ -43,44 +43,44 @@ impl ProjectedRecord {
 
     fn text(&mut self, name: &str, value: &str) {
         self.record.fields.push((
-            UiCollectionFieldId::from_name(name),
-            UiBindingValue::text(value.to_owned()),
+            UICollectionFieldId::from_name(name),
+            UIBindingValue::text(value.to_owned()),
         ));
     }
 
     fn boolean(&mut self, name: &str, value: bool) {
         self.record
             .fields
-            .push((UiCollectionFieldId::from_name(name), UiBindingValue::boolean(value)));
+            .push((UICollectionFieldId::from_name(name), UIBindingValue::boolean(value)));
     }
 
     pub(crate) fn number(&mut self, name: &str, value: f32) {
         self.record.fields.push((
-            UiCollectionFieldId::from_name(name),
-            UiBindingValue::number(f64::from(value)),
+            UICollectionFieldId::from_name(name),
+            UIBindingValue::number(f64::from(value)),
         ));
     }
 }
 
 /// Keyed content and typed presentation values for the fixed graph template.
 #[derive(Clone, Debug)]
-pub struct GraphViewUiProjection {
+pub struct GraphViewUIProjection {
     title: String,
     domain: String,
     collections: Vec<(&'static str, Vec<ProjectedRecord>)>,
 }
 
-impl GraphViewUiProjection {
+impl GraphViewUIProjection {
     /// Apply a frame while retaining the canvas and surviving record identities.
-    pub fn apply(&self, state: &mut MountedUiInstance) -> Result<bool, UiCommandError> {
+    pub fn apply(&self, state: &mut MountedUIInstance) -> Result<bool, UICommandError> {
         let mut changed = false;
         for (name, records) in &self.collections {
             changed |= acacia_ui_mount::replace_presentation_collection(
                 state,
-                UiCollectionId::from_name(name),
+                UICollectionId::from_name(name),
                 records.iter().map(|record| record.record.clone()).collect(),
             )?;
-            let view = state.element_handle(name).ok_or(UiCommandError::UnknownElement)?;
+            let view = state.element_handle(name).ok_or(UICommandError::UnknownElement)?;
             for record in records {
                 let locals: &[&str] = if *name == "elements" {
                     &["item", "node", "port"]
@@ -90,7 +90,7 @@ impl GraphViewUiProjection {
                 for local in locals {
                     let handle = state
                         .collection_item_handle(view, &record.record.key, local)
-                        .ok_or(UiCommandError::UnknownElement)?;
+                        .ok_or(UICommandError::UnknownElement)?;
                     for &class in telemetry::CLASSES {
                         changed |= acacia_ui_mount::set_presentation_class(
                             state,
@@ -103,12 +103,12 @@ impl GraphViewUiProjection {
             }
         }
         for (name, value) in [("title", self.title.as_str()), ("domain", self.domain.as_str())] {
-            let handle = state.element_handle(name).ok_or(UiCommandError::UnknownElement)?;
+            let handle = state.element_handle(name).ok_or(UICommandError::UnknownElement)?;
             changed |= acacia_ui_mount::set_presentation_text(state, handle, value)?;
         }
         let panel = state
             .element_handle("variables-panel")
-            .ok_or(UiCommandError::UnknownElement)?;
+            .ok_or(UICommandError::UnknownElement)?;
         let visible = self
             .collections
             .iter()
@@ -117,7 +117,7 @@ impl GraphViewUiProjection {
         Ok(changed)
     }
 
-    pub(crate) fn identities(&self, state: &MountedUiInstance) -> Vec<(UiElementId, GraphViewElementId)> {
+    pub(crate) fn identities(&self, state: &MountedUIInstance) -> Vec<(UIElementId, GraphViewElementId)> {
         self.collections
             .iter()
             .flat_map(|(name, records)| {
@@ -133,7 +133,7 @@ impl GraphViewUiProjection {
     }
 }
 
-pub fn project_graph_view(asset: &GraphView, state: &GraphViewState) -> GraphViewUiProjection {
+pub fn project_graph_view(asset: &GraphView, state: &GraphViewState) -> GraphViewUIProjection {
     let groups = asset
         .groups()
         .iter()
@@ -187,7 +187,7 @@ pub fn project_graph_view(asset: &GraphView, state: &GraphViewState) -> GraphVie
             record
         })
         .collect();
-    GraphViewUiProjection {
+    GraphViewUIProjection {
         title: asset.title().to_owned(),
         domain: format!("{} · v{}", asset.domain().label(), asset.domain_version()),
         collections: vec![
@@ -200,7 +200,7 @@ pub fn project_graph_view(asset: &GraphView, state: &GraphViewState) -> GraphVie
     }
 }
 
-pub(crate) fn key(id: GraphViewElementId) -> UiSelectionKey {
+pub(crate) fn key(id: GraphViewElementId) -> UISelectionKey {
     let value = match id {
         GraphViewElementId::Node(id) => format!("node:{id}"),
         GraphViewElementId::Port(id) => format!("port:{id}"),
@@ -209,7 +209,7 @@ pub(crate) fn key(id: GraphViewElementId) -> UiSelectionKey {
         GraphViewElementId::Note(id) => format!("note:{id}"),
         GraphViewElementId::Variable(id) => format!("variable:{id}"),
     };
-    UiSelectionKey::Text(value)
+    UISelectionKey::Text(value)
 }
 
 pub(crate) const PORT_METRICS: acacia_graph_view::geometry::GraphNodeBoxMetrics =

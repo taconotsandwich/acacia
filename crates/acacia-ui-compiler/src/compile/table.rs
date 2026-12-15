@@ -1,5 +1,5 @@
 use super::*;
-use acacia_ui_api::UiCollectionFieldId;
+use acacia_ui_api::UICollectionFieldId;
 use acacia_ui_core::compiled::table::{CompiledTable, CompiledTableColumn};
 
 /// The attribute naming the collection field a `<th>` displays.
@@ -9,7 +9,7 @@ const FIELD_ATTRIBUTE: &str = "acacia-field";
 const SORTABLE_ATTRIBUTE: &str = "acacia-sortable";
 
 impl DocumentBuilder<'_> {
-    pub(super) fn record_table(&mut self, view: CompiledNodeId, range: UiSourceRange) {
+    pub(super) fn record_table(&mut self, view: CompiledNodeId, range: UISourceRange) {
         let Some(template_idx) = self
             .collection_views
             .iter()
@@ -18,7 +18,7 @@ impl DocumentBuilder<'_> {
         else {
             self.error(
                 range,
-                UiCompileErrorKind::InvalidTable {
+                UICompileErrorKind::InvalidTable {
                     reason: "table requires a collection and row template".to_owned(),
                 },
             );
@@ -27,14 +27,14 @@ impl DocumentBuilder<'_> {
         let header = match self.table_header_row(view) {
             Ok(header) => header,
             Err(reason) => {
-                self.error(range, UiCompileErrorKind::InvalidTable { reason });
+                self.error(range, UICompileErrorKind::InvalidTable { reason });
                 return;
             }
         };
         if let Err(reason) = self.table_columns(template_idx, header).map(|columns| {
             self.tables.push(CompiledTable { view, header, columns });
         }) {
-            self.error(range, UiCompileErrorKind::InvalidTable { reason });
+            self.error(range, UICompileErrorKind::InvalidTable { reason });
         }
     }
 
@@ -121,7 +121,7 @@ impl DocumentBuilder<'_> {
                 explicit_names.push(name.clone());
             }
 
-            let field = UiCollectionFieldId::from_name(&field_name);
+            let field = UICollectionFieldId::from_name(&field_name);
             if !self.item_bindings.iter().any(|binding| {
                 binding.template == template_idx
                     && binding.source == acacia_ui_core::compiled::CompiledItemSource::Field(field)

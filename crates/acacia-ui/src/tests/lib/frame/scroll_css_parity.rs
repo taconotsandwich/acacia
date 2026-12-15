@@ -20,7 +20,7 @@ fn scrollbar_width_thin_and_none_affect_layout_painting_and_hit_testing() {
 #[test]
 fn scrollbar_color_paints_custom_thumb_and_track_colors() {
     let (world, _) = bar_canvas("scrollbar-color: #ff0000 #00ff00;", HALF_ON_SCREEN);
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
     let approx = |c: [f32; 4], want: [f32; 4]| {
         (0..4).all(|i| (c[i] - want[i]).abs() < 0.01)
     };

@@ -2,7 +2,7 @@
 //! a select may be written with in front of them.
 
 use super::*;
-use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UiSelectionMode};
+use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UISelectionMode};
 
 impl DocumentBuilder<'_> {
     /// Compile a select's children: its options and optgroups into the picker,
@@ -11,10 +11,10 @@ impl DocumentBuilder<'_> {
     /// a `selectedcontent` in it mirroring the selected option.
     pub(super) fn compile_select(
         &mut self,
-        source: &UiSourceDocument,
+        source: &UISourceDocument,
         index: u32,
         select: CompiledNodeId,
-        range: UiSourceRange,
+        range: UISourceRange,
         attributes: &mut CompiledAttributes,
     ) -> Vec<CompiledNodeId> {
         let value = |name: &str| {
@@ -24,7 +24,7 @@ impl DocumentBuilder<'_> {
                     .flatten()
             })
         };
-        let mode = UiSelectionMode::for_element("select", value(SELECTION_MODE_ATTRIBUTE), value("multiple"));
+        let mode = UISelectionMode::for_element("select", value(SELECTION_MODE_ATTRIBUTE), value("multiple"));
         let mode_name = self.strings.intern(SELECTION_MODE_ATTRIBUTE);
         let mode_value = self.strings.intern(mode.authored().unwrap_or("none"));
         attributes.attributes.retain(|attribute| attribute.name != mode_name);
@@ -49,10 +49,10 @@ impl DocumentBuilder<'_> {
                         value: popover_value,
                     }],
                     inline_style: Vec::new(),
-                    on_events: acacia_ui_api::UiEventSet::EMPTY,
-                    stop_events: acacia_ui_api::UiEventSet::EMPTY,
-                    capture_events: acacia_ui_api::UiEventSet::EMPTY,
-                    capture_stop_events: acacia_ui_api::UiEventSet::EMPTY,
+                    on_events: acacia_ui_api::UIEventSet::EMPTY,
+                    stop_events: acacia_ui_api::UIEventSet::EMPTY,
+                    capture_events: acacia_ui_api::UIEventSet::EMPTY,
+                    capture_stop_events: acacia_ui_api::UIEventSet::EMPTY,
                     is_select_picker: true,
                     children: Vec::new(),
                 }),
@@ -80,7 +80,7 @@ impl DocumentBuilder<'_> {
                 Some("optgroup") => self.validate_optgroup_children(child, range, &mut keys),
                 _ => self.error(
                     range,
-                    UiCompileErrorKind::InvalidSelectOptions {
+                    UICompileErrorKind::InvalidSelectOptions {
                         reason: "children must be options or optgroups".to_owned(),
                     },
                 ),
@@ -99,7 +99,7 @@ impl DocumentBuilder<'_> {
     pub(crate) fn validate_optgroup_children(
         &mut self,
         optgroup: CompiledNodeId,
-        range: UiSourceRange,
+        range: UISourceRange,
         keys: &mut Vec<String>,
     ) {
         let children = match &self.nodes[optgroup.value() as usize].kind {
@@ -116,7 +116,7 @@ impl DocumentBuilder<'_> {
             } else {
                 self.error(
                     range,
-                    UiCompileErrorKind::InvalidSelectOptions {
+                    UICompileErrorKind::InvalidSelectOptions {
                         reason: "optgroup children must be options".to_owned(),
                     },
                 );
@@ -124,7 +124,7 @@ impl DocumentBuilder<'_> {
         }
     }
 
-    fn register_static_option(&mut self, child: CompiledNodeId, range: UiSourceRange, keys: &mut Vec<String>) {
+    fn register_static_option(&mut self, child: CompiledNodeId, range: UISourceRange, keys: &mut Vec<String>) {
         let CompiledNodeKind::Element(option) = &self.nodes[child.value() as usize].kind else {
             return;
         };
@@ -152,7 +152,7 @@ impl DocumentBuilder<'_> {
         if keys.contains(&key) {
             self.error(
                 range,
-                UiCompileErrorKind::InvalidSelectOptions {
+                UICompileErrorKind::InvalidSelectOptions {
                     reason: format!("duplicate option key '{key}'"),
                 },
             );

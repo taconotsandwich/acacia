@@ -2828,7 +2828,7 @@ internal enum FfiCanvasScreenMatchMode : byte
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
 [StructLayout(LayoutKind.Sequential)]
-internal unsafe struct FfiUiCanvas
+internal unsafe struct FfiUICanvas
 {
     public fixed byte DocumentId[16];
     public byte RenderMode;
@@ -2852,7 +2852,7 @@ internal unsafe struct FfiUiCanvas
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiUiCanvasMount
+internal struct FfiUICanvasMount
 {
     public ulong Host;
     public ulong ElementSlot;

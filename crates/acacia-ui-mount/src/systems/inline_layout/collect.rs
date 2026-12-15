@@ -5,13 +5,13 @@ use acacia_ui_style::{Display, Position, PseudoElement};
 use acacia_ui_text::PreparedText;
 
 use crate::canvas_state::BlockChildSlot;
-use crate::mounted::MountedUiInstance;
+use crate::mounted::MountedUIInstance;
 
 use super::format::InlineItem;
 
 /// What `root`'s `run_index` lines hold, in source order. Each box is
 /// unsized: the layout sizes it for the width the lines get.
-pub(super) fn collect_context_run(state: &MountedUiInstance, root: u32, run_index: usize) -> Vec<InlineItem> {
+pub(super) fn collect_context_run(state: &MountedUIInstance, root: u32, run_index: usize) -> Vec<InlineItem> {
     let mut items = Vec::new();
     let mut owners = Vec::new();
     if let Some(split) = state.inline_layout.splits.get(&root) {
@@ -45,7 +45,7 @@ pub(super) fn collect_context_run(state: &MountedUiInstance, root: u32, run_inde
     items
 }
 
-fn push_pseudo(state: &MountedUiInstance, node: u32, slot: PseudoElement, owners: &[u32], items: &mut Vec<InlineItem>) {
+fn push_pseudo(state: &MountedUIInstance, node: u32, slot: PseudoElement, owners: &[u32], items: &mut Vec<InlineItem>) {
     let Some(pseudo_style) = state.inline_layout.inline_pseudos.get(&(node, slot)) else {
         return;
     };
@@ -64,7 +64,7 @@ fn push_pseudo(state: &MountedUiInstance, node: u32, slot: PseudoElement, owners
 }
 
 fn collect_items(
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     element: u32,
     root: u32,
     owners: &mut Vec<u32>,
@@ -75,7 +75,7 @@ fn collect_items(
     }
 }
 
-fn collect_child(state: &MountedUiInstance, child: u32, root: u32, owners: &mut Vec<u32>, items: &mut Vec<InlineItem>) {
+fn collect_child(state: &MountedUIInstance, child: u32, root: u32, owners: &mut Vec<u32>, items: &mut Vec<InlineItem>) {
     if state.style(child).display == Display::None {
         return;
     }
@@ -141,7 +141,7 @@ fn collect_child(state: &MountedUiInstance, child: u32, root: u32, owners: &mut 
 /// takes none, and one positioned absolutely is laid out against its
 /// containing block instead, the way a closed or open popup written inside a
 /// label is: neither moves the words around it.
-fn in_flow(state: &MountedUiInstance, node: u32) -> bool {
+fn in_flow(state: &MountedUIInstance, node: u32) -> bool {
     let style = state.style(node);
     style.display != Display::None && !matches!(style.position, Position::Absolute | Position::Fixed)
 }

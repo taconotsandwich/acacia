@@ -4,8 +4,8 @@
 // -----------------------------------------------------------------------
 
 /// Every gradient the frame drew, in the order its batches drew them.
-fn painted_gradients(world: &World) -> Vec<acacia_ui_paint::UiGradientDrawInstance> {
-    let list = world.resource::<UiDrawList>();
+fn painted_gradients(world: &World) -> Vec<acacia_ui_paint::UIGradientDrawInstance> {
+    let list = world.resource::<UIDrawList>();
     let mut painted = Vec::new();
     for batch in &list.batches {
         if batch.kind != BatchKind::Gradient {
@@ -105,12 +105,12 @@ fn opacity_multiplies_into_the_colour_a_gradient_samples_with() {
     let painted = painted_gradients(&world);
     assert_eq!(painted.len(), 1, "one gradient in group layer: {painted:?}");
     assert_eq!(painted[0].color, [1.0, 1.0, 1.0, 1.0]);
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     assert!(
         list.layers
             .chains()
-            .any(|(_, chain)| chain.contains(&acacia_ui_paint::UiEffect::ColorMatrix(
-                acacia_ui_paint::UiColorMatrix::opacity(0.5)
+            .any(|(_, chain)| chain.contains(&acacia_ui_paint::UIEffect::ColorMatrix(
+                acacia_ui_paint::UIColorMatrix::opacity(0.5)
             ))),
         "multi-primitive translucent box isolates group opacity layer"
     );
@@ -135,7 +135,7 @@ fn two_elements_with_the_same_colours_share_one_stop_range() {
         "the same colours share one slice of the stop buffer"
     );
     assert_eq!(
-        world.resource::<UiDrawList>().gradient_stops.len(),
+        world.resource::<UIDrawList>().gradient_stops.len(),
         2,
         "so only one stop range was emitted"
     );
@@ -174,8 +174,8 @@ fn a_pixel_stop_is_resolved_against_the_box_it_paints() {
 }
 
 /// The stop offsets `gradient` samples, as fractions of its colour line.
-fn gradient_stop_offsets(world: &World, gradient: &acacia_ui_paint::UiGradientDrawInstance) -> Vec<f32> {
-    let list = world.resource::<UiDrawList>();
+fn gradient_stop_offsets(world: &World, gradient: &acacia_ui_paint::UIGradientDrawInstance) -> Vec<f32> {
+    let list = world.resource::<UIDrawList>();
     let start = gradient.stop_start as usize;
     list.gradient_stops[start..start + gradient.stop_count as usize]
         .iter()
@@ -184,7 +184,7 @@ fn gradient_stop_offsets(world: &World, gradient: &acacia_ui_paint::UiGradientDr
 }
 
 /// The centre a radial or conic gradient was painted around.
-fn gradient_center(gradient: &acacia_ui_paint::UiGradientDrawInstance) -> [f32; 2] {
+fn gradient_center(gradient: &acacia_ui_paint::UIGradientDrawInstance) -> [f32; 2] {
     match gradient.geometry {
         acacia_ui_paint::GradientGeometry::Radial { center, .. }
         | acacia_ui_paint::GradientGeometry::Conic { center, .. } => center,

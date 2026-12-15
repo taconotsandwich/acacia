@@ -6,13 +6,13 @@
 //! the input opened with. What a date-like input does with its picker and
 //! its segments is in [`super::date_field`].
 
-use acacia_ui_api::input_port::{UiInputKeyStep, UiInputPointerFrame, UiInputStepOp};
+use acacia_ui_api::input_port::{UIInputKeyStep, UIInputPointerFrame, UIInputStepOp};
 use acacia_ui_api::{
-    UiActionModifiers, UiEventKey, UiFocusDirection, UiPointerButton, UiPointerButtons, UiPopupReason, UiPropertyId,
+    UIActionModifiers, UIEventKey, UIFocusDirection, UIPointerButton, UIPointerButtons, UIPopupReason, UIPropertyId,
 };
 
-use acacia_ui_mount::action_events::UiActionSink;
-use acacia_ui_mount::mounted::{MountedDom, MountedUiInstance};
+use acacia_ui_mount::action_events::UIActionSink;
+use acacia_ui_mount::mounted::{MountedDom, MountedUIInstance};
 use acacia_ui_mount::systems::controls::color::{self, ColorNudge};
 use acacia_ui_mount::systems::controls::{ControlKind, control_kind, file, nearest_interactive_control, picker};
 
@@ -24,10 +24,10 @@ const PAGE_HUE_STEP: f32 = 10.0;
 /// Open or close the picker of the input `target` activates, or take a
 /// click inside an open picker. Answers whether `target` was either.
 pub(super) fn invoke(
-    state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
-    modifiers: UiActionModifiers,
+    modifiers: UIActionModifiers,
     target: u32,
 ) -> bool {
     let view = state.view();
@@ -43,7 +43,7 @@ pub(super) fn invoke(
         return false;
     };
     if picker::is_open_for(view, input) {
-        picker::close(state, stream, canvas, UiPopupReason::Invoke, modifiers);
+        picker::close(state, stream, canvas, UIPopupReason::Invoke, modifiers);
     } else {
         picker::open(state, stream, canvas, input, modifiers);
     }
@@ -61,24 +61,24 @@ pub(super) fn claims_arrows(view: MountedDom<'_>, focused: u32) -> bool {
 /// colour area or a strip grabs it, and each move while held drags it.
 /// Answers whether the pointer is dragging in the picker.
 pub(super) fn hold(
-    state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
-    modifiers: UiActionModifiers,
-    pointer: &UiInputPointerFrame,
+    modifiers: UIActionModifiers,
+    pointer: &UIInputPointerFrame,
     pressed: u32,
     position: Option<[f32; 2]>,
 ) -> bool {
     let Some(position) = position else {
         return false;
     };
-    let changed = if pointer.down == Some(UiPointerButton::Primary) {
+    let changed = if pointer.down == Some(UIPointerButton::Primary) {
         let Some(grab) = color::grab_at(state, pressed) else {
             return false;
         };
         color::press(state, grab, position)
     } else if color::dragging(state)
-        && pointer.buttons.contains(UiPointerButtons::PRIMARY)
+        && pointer.buttons.contains(UIPointerButtons::PRIMARY)
         && pointer.delta != [0.0, 0.0]
     {
         color::drag(state, position)
@@ -91,7 +91,7 @@ pub(super) fn hold(
             state,
             canvas,
             input,
-            UiEventKey::input(UiPropertyId::VALUE),
+            UIEventKey::input(UIPropertyId::VALUE),
             modifiers,
         );
     }
@@ -99,8 +99,8 @@ pub(super) fn hold(
 }
 
 /// Letting the primary button go ends the drag in the picker.
-pub(super) fn release(state: &mut MountedUiInstance, pointer: &UiInputPointerFrame) {
-    if pointer.up == Some(UiPointerButton::Primary) || pointer.cancel.is_some() {
+pub(super) fn release(state: &mut MountedUIInstance, pointer: &UIInputPointerFrame) {
+    if pointer.up == Some(UIPointerButton::Primary) || pointer.cancel.is_some() {
         color::release(state);
     }
 }
@@ -108,10 +108,10 @@ pub(super) fn release(state: &mut MountedUiInstance, pointer: &UiInputPointerFra
 /// Step the colour of the open picker from the keyboard: the arrows move
 /// saturation and value, Page Up and Page Down turn the hue.
 pub(super) fn keyboard(
-    state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    state: &mut MountedUIInstance,
+    stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
-    keyboard: &UiInputKeyStep,
+    keyboard: &UIInputKeyStep,
 ) {
     if let Some(focused) = state.focused_node
         && control_kind(state.view(), focused) == Some(ControlKind::DateTime)
@@ -123,12 +123,12 @@ pub(super) fn keyboard(
         return;
     };
     let nudge = match (keyboard.navigation, keyboard.step) {
-        (Some(UiFocusDirection::Left), _) => ColorNudge::Saturation(-ARROW_STEP),
-        (Some(UiFocusDirection::Right), _) => ColorNudge::Saturation(ARROW_STEP),
-        (Some(UiFocusDirection::Up), _) => ColorNudge::Value(ARROW_STEP),
-        (Some(UiFocusDirection::Down), _) => ColorNudge::Value(-ARROW_STEP),
-        (_, Some(UiInputStepOp::PageIncrement)) => ColorNudge::Hue(PAGE_HUE_STEP),
-        (_, Some(UiInputStepOp::PageDecrement)) => ColorNudge::Hue(-PAGE_HUE_STEP),
+        (Some(UIFocusDirection::Left), _) => ColorNudge::Saturation(-ARROW_STEP),
+        (Some(UIFocusDirection::Right), _) => ColorNudge::Saturation(ARROW_STEP),
+        (Some(UIFocusDirection::Up), _) => ColorNudge::Value(ARROW_STEP),
+        (Some(UIFocusDirection::Down), _) => ColorNudge::Value(-ARROW_STEP),
+        (_, Some(UIInputStepOp::PageIncrement)) => ColorNudge::Hue(PAGE_HUE_STEP),
+        (_, Some(UIInputStepOp::PageDecrement)) => ColorNudge::Hue(-PAGE_HUE_STEP),
         _ => return,
     };
     if color::nudge(state, nudge) {
@@ -137,7 +137,7 @@ pub(super) fn keyboard(
             state,
             canvas,
             input,
-            UiEventKey::input(UiPropertyId::VALUE),
+            UIEventKey::input(UIPropertyId::VALUE),
             keyboard.modifiers,
         );
     }

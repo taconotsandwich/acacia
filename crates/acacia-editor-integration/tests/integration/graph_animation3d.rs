@@ -11,7 +11,7 @@ use acacia_graph::{
 };
 use acacia_graph_editor::session::GraphEditing;
 use acacia_graph_editor::session::schemas::{GraphConnectionProposal, GraphSchemaHookError, GraphSchemaHooks};
-use acacia_ui_mount::UiDocumentStore;
+use acacia_ui_mount::UIDocumentStore;
 
 use crate::editor_driver::{run_until_idle, wait};
 
@@ -130,23 +130,23 @@ fn property_key(owner: impl std::fmt::Display, property: &str) -> String {
     format!("property:{owner}:{property}")
 }
 
-fn element(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui_api::UiElementId {
-    let store = app.world.resource::<UiDocumentStore>();
+fn element(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui_api::UIElementId {
+    let store = app.world.resource::<UIDocumentStore>();
     store.get(entity).unwrap().element_handle(id).unwrap()
 }
 
-fn text_of(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UiElementId) -> String {
-    let store = app.world.resource::<UiDocumentStore>();
+fn text_of(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UIElementId) -> String {
+    let store = app.world.resource::<UIDocumentStore>();
     acacia_ui_mount::presentation_text(store.get(entity).unwrap(), element).unwrap()
 }
 
 fn has_item(app: &App, entity: acacia_core::Entity, collection: &str, key: &str, local: &str) -> bool {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document
         .collection_item_handle(
             document.element_handle(collection).unwrap(),
-            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
+            &acacia_ui_mount::UISelectionKey::Text(key.into()),
             local,
         )
         .is_some()

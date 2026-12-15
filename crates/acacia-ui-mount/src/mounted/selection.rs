@@ -1,7 +1,7 @@
-use super::{MountedSelection, MountedUiInstance};
+use super::{MountedSelection, MountedUIInstance};
 use acacia_ui_layout::DirtyFlags;
 
-impl MountedUiInstance {
+impl MountedUIInstance {
     /// What the element at `idx` has selected.
     pub fn selection_at(&self, idx: u32) -> &MountedSelection {
         self.view().selection(idx)

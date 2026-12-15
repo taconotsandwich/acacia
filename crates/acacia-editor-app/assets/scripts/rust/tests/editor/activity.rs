@@ -1,9 +1,9 @@
 use super::*;
 use acacia_editor::state::ConsoleEntry;
 use acacia_ui_api::{
-    UiActionPayload, UiActionPayloadData, UiCollectionId, UiEventId, UiEventKey, UiEventPhase, UiPropertyId, UiValue,
+    UIActionPayload, UIActionPayloadData, UICollectionId, UIEventId, UIEventKey, UIEventPhase, UIPropertyId, UIValue,
 };
-use acacia_ui_script::UiPresentationCommands;
+use acacia_ui_script::UIPresentationCommands;
 
 #[path = "activity/follow.rs"]
 mod follow;
@@ -25,23 +25,23 @@ fn select(app: &mut App, panel: &str) {
     leaf.selected_panel = panel.to_owned();
 }
 
-pub(super) fn source(app: &App, canvas: acacia_core::Entity, id: &str) -> acacia_ui_mount::UiActionSource {
-    let store = app.world.resource::<UiDocumentStore>();
+pub(super) fn source(app: &App, canvas: acacia_core::Entity, id: &str) -> acacia_ui_mount::UIActionSource {
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(canvas).unwrap();
-    acacia_ui_mount::UiActionSource::new(
+    acacia_ui_mount::UIActionSource::new(
         document,
         document.resolve(document.element_handle(id).unwrap()).unwrap(),
     )
 }
 
-pub(super) fn rows(app: &App, canvas: acacia_core::Entity, name: &str) -> Vec<acacia_ui_mount::UiCollectionRecord> {
-    let store = app.world.resource::<UiDocumentStore>();
-    acacia_ui_mount::presentation_collection(store.get(canvas).unwrap(), UiCollectionId::from_name(name)).unwrap()
+pub(super) fn rows(app: &App, canvas: acacia_core::Entity, name: &str) -> Vec<acacia_ui_mount::UICollectionRecord> {
+    let store = app.world.resource::<UIDocumentStore>();
+    acacia_ui_mount::presentation_collection(store.get(canvas).unwrap(), UICollectionId::from_name(name)).unwrap()
 }
 
 fn scroll(app: &App, canvas: acacia_core::Entity) -> (f32, f32) {
     let element = source(app, canvas, "logs").element;
-    let snapshot = app.world.resource::<acacia_ui_script::UiPresentationSnapshot>();
+    let snapshot = app.world.resource::<acacia_ui_script::UIPresentationSnapshot>();
     let record = snapshot.element(element).unwrap();
     (record.scroll_y, record.scroll_extent_y.get())
 }
@@ -66,12 +66,12 @@ fn log_follow_preserves_reader_position_and_console_drafts() {
     assert!(extent > 0.0);
     assert_eq!(position, extent);
     let input = source(&app, canvas, "console-command");
-    app.world.resource_mut::<UiPresentationCommands>().focus(input.element);
+    app.world.resource_mut::<UIPresentationCommands>().focus(input.element);
     run_until_idle(&mut app);
     type_field(&mut app, canvas, &input, "help");
     let logs = source(&app, canvas, "logs");
     app.world
-        .resource_mut::<UiPresentationCommands>()
+        .resource_mut::<UIPresentationCommands>()
         .set_scroll_offset(logs.element, [0.0, 100.0]);
     run_until_idle(&mut app);
     thread
@@ -81,7 +81,7 @@ fn log_follow_preserves_reader_position_and_console_drafts() {
     run_until_idle(&mut app);
     run_until_idle(&mut app);
     assert_eq!(scroll(&app, canvas).0, 100.0);
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(canvas).unwrap();
     assert_eq!(
         acacia_ui_mount::presentation_text(document, input.element).unwrap(),
@@ -93,11 +93,11 @@ fn log_follow_preserves_reader_position_and_console_drafts() {
         &mut app,
         canvas,
         input.clone(),
-        UiEventId::Submit.at(UiEventPhase::Cancel),
+        UIEventId::Submit.at(UIEventPhase::Cancel),
     );
     assert_eq!(
         acacia_ui_mount::presentation_text(
-            app.world.resource::<UiDocumentStore>().get(canvas).unwrap(),
+            app.world.resource::<UIDocumentStore>().get(canvas).unwrap(),
             input.element
         )
         .unwrap(),
@@ -130,23 +130,23 @@ fn activity_rows_filter_logs_and_clear_only_finished_jobs() {
     assert_eq!(rows(&app, canvas, "debugger").len(), 3);
     show(&mut app, "log");
     let toggle = source(&app, canvas, "log-info");
-    use acacia_ui_mount::UiActionQueueExt;
+    use acacia_ui_mount::UIActionQueueExt;
     let stream = app.world.resource_mut::<acacia_events::EngineEventQueue>();
     stream.begin_frame();
     assert!(stream.push_ui_action(
         canvas,
         toggle,
         0,
-        UiEventKey::change(UiPropertyId::VALUE),
-        acacia_ui_api::UiActionModifiers::EMPTY,
-        UiActionPayload::new(UiActionPayloadData::Value(UiValue::boolean(false)))
+        UIEventKey::change(UIPropertyId::VALUE),
+        acacia_ui_api::UIActionModifiers::EMPTY,
+        UIActionPayload::new(UIActionPayloadData::Value(UIValue::boolean(false)))
     ));
     run_until_idle(&mut app);
     assert_eq!(rows(&app, canvas, "logs").len(), 1);
     assert!(!thread.handle().read().snapshot.log_panel.options.show_info);
     show(&mut app, "tasks");
     let clear = source(&app, canvas, "tasks-clear");
-    finish_field(&mut app, canvas, clear, UiEventId::Command.at(UiEventPhase::End));
+    finish_field(&mut app, canvas, clear, UIEventId::Command.at(UIEventPhase::End));
     assert_eq!(rows(&app, canvas, "tasks").len(), 1);
     assert_eq!(thread.handle().read().snapshot.jobs[0].id, running);
     app.shutdown().unwrap();
@@ -172,13 +172,13 @@ fn a_log_row_takes_the_hover_fill_under_the_pointer() {
     run_until_idle(&mut app);
     let logs = source(&app, canvas, "logs").element;
     let rect = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(canvas).unwrap();
         acacia_ui_mount::presentation_element_rect(&app.world, document, logs).unwrap()
     };
     pointer_frame(&mut app, [rect.x + 20.0, rect.y + 12.0], false);
     run_until_idle(&mut app);
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(canvas).unwrap();
     let on = document.hovered_node.expect("the pointer rests on the log");
     let row = std::iter::successors(Some(on), |&node| document.view().parent(node))
@@ -214,7 +214,7 @@ fn a_log_row_takes_the_hover_fill_under_the_pointer() {
 fn showing_the_log_focuses_its_command_field() {
     let (mut app, thread, canvas) = fixture();
     let focused = |app: &App| {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(canvas).unwrap();
         let input = document.element_handle("console-command").unwrap();
         document.focused_node == Some(document.resolve(input).unwrap())
@@ -224,7 +224,7 @@ fn showing_the_log_focuses_its_command_field() {
     assert!(focused(&app));
     show(&mut app, "assets");
     let editor = source(&app, canvas, "editor").element;
-    app.world.resource_mut::<UiPresentationCommands>().focus(editor);
+    app.world.resource_mut::<UIPresentationCommands>().focus(editor);
     run_until_idle(&mut app);
     assert!(!focused(&app));
     show(&mut app, "log");
@@ -251,12 +251,12 @@ fn a_running_task_fills_its_share_of_the_track() {
     run_until_idle(&mut app);
     let key = running.value().to_string();
     let (track, fill) = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(canvas).unwrap();
         let element = document
             .collection_item_handle(
                 document.element_handle("tasks").unwrap(),
-                &acacia_ui_mount::UiSelectionKey::Text(key.clone()),
+                &acacia_ui_mount::UISelectionKey::Text(key.clone()),
                 "task-progress",
             )
             .unwrap();
@@ -276,12 +276,12 @@ fn a_running_task_fills_its_share_of_the_track() {
 
 /// Whether the log row `key` paints its selection fill.
 fn lit(app: &App, canvas: acacia_core::Entity, key: &str) -> bool {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(canvas).unwrap();
     let row = document
         .collection_item_handle(
             document.element_handle("logs").unwrap(),
-            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
+            &acacia_ui_mount::UISelectionKey::Text(key.into()),
             "log-row",
         )
         .unwrap();
@@ -308,7 +308,7 @@ fn the_entry_the_log_selects_on_its_own_is_lit() {
     assert!(!lit(&app, canvas, "0"));
     assert!(lit(&app, canvas, "1"), "the newest entry is selected and lit");
     let clear = source(&app, canvas, "log-clear");
-    finish_field(&mut app, canvas, clear, UiEventId::Command.at(UiEventPhase::End));
+    finish_field(&mut app, canvas, clear, UIEventId::Command.at(UIEventPhase::End));
     thread
         .handle()
         .with_session(|session| {
@@ -329,17 +329,17 @@ fn input_debugger_panel_mounts_with_its_stopped_state() {
     let (mut app, thread, canvas) = fixture();
     show(&mut app, "input-debugger");
     let panel = source(&app, canvas, "input-debugger-panel");
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(canvas).unwrap();
     assert!(acacia_ui_mount::presentation_visible(document, panel.element).unwrap());
     drop(store);
     assert!(rows(&app, canvas, "input-debugger").is_empty());
     assert!(rows(&app, canvas, "input-trace").is_empty());
     let pause = source(&app, canvas, "input-trace-pause");
-    finish_field(&mut app, canvas, pause, UiEventId::Command.at(UiEventPhase::End));
+    finish_field(&mut app, canvas, pause, UIEventId::Command.at(UIEventPhase::End));
     assert!(thread.handle().read().snapshot.play_input_trace_paused);
     let resume = source(&app, canvas, "input-trace-pause");
-    finish_field(&mut app, canvas, resume, UiEventId::Command.at(UiEventPhase::End));
+    finish_field(&mut app, canvas, resume, UIEventId::Command.at(UIEventPhase::End));
     assert!(!thread.handle().read().snapshot.play_input_trace_paused);
     app.shutdown().unwrap();
     thread.stop().unwrap();

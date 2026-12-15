@@ -20,7 +20,7 @@ use acacia_ui_style::{GeneratedContent, PseudoElement};
 use super::date_time::{self, DateKind, DateRange};
 use super::{SELECTION_FILL, TextInputPaintState, fill_rect, paint_color, text_origin_x};
 use crate::geometry_cache::NodeGeometry;
-use crate::mounted::{MountedDom, MountedUiInstance};
+use crate::mounted::{MountedDom, MountedUIInstance};
 
 /// One part of a date-like value that is edited on its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -301,7 +301,7 @@ pub fn active_range(view: MountedDom<'_>, input: u32) -> Option<Range<usize>> {
 /// the segments did not make lays the segments out again, as does a change
 /// to what the time shows. An input that is no longer date-like lets its
 /// face go.
-pub(crate) fn sync(state: &mut MountedUiInstance, input: u32) {
+pub(crate) fn sync(state: &mut MountedUIInstance, input: u32) {
     let view = state.view();
     let Some(kind) = DateKind::of(view, input) else {
         if state.date_field(input).is_some() {
@@ -332,7 +332,7 @@ pub(crate) fn sync(state: &mut MountedUiInstance, input: u32) {
 }
 
 /// Hold `field` as `input`'s and show its face.
-fn show(state: &mut MountedUiInstance, input: u32, field: DateField) {
+fn show(state: &mut MountedUIInstance, input: u32, field: DateField) {
     let (face, _) = field.face();
     state.set_date_field(input, Some(field));
     if let Some(mut live) = state.live_node_mut(input) {
@@ -342,7 +342,7 @@ fn show(state: &mut MountedUiInstance, input: u32, field: DateField) {
 }
 
 /// Sanitize `input`'s value and show its face, when it is a date-like input.
-pub(crate) fn initialize_one(state: &mut MountedUiInstance, input: u32) {
+pub(crate) fn initialize_one(state: &mut MountedUIInstance, input: u32) {
     let view = state.view();
     if let Some(kind) = DateKind::of(view, input) {
         let current = date_time::value(view, input);
@@ -357,7 +357,7 @@ pub(crate) fn initialize_one(state: &mut MountedUiInstance, input: u32) {
 }
 
 /// Show `input`'s face again after `name` changed what it holds or shows.
-pub(crate) fn attribute_changed(state: &mut MountedUiInstance, input: u32, name: &str) {
+pub(crate) fn attribute_changed(state: &mut MountedUIInstance, input: u32, name: &str) {
     if matches!(name, date_time::VALUE | date_time::STEP | "type")
         && (DateKind::of(state.view(), input).is_some() || state.date_field(input).is_some())
     {
@@ -367,7 +367,7 @@ pub(crate) fn attribute_changed(state: &mut MountedUiInstance, input: u32, name:
 
 /// Edit `input`'s field with `edit`, then show it and write the value its
 /// segments make. Answers whether the value changed.
-pub fn edit(state: &mut MountedUiInstance, input: u32, edit: impl FnOnce(&mut DateField)) -> bool {
+pub fn edit(state: &mut MountedUIInstance, input: u32, edit: impl FnOnce(&mut DateField)) -> bool {
     let Some(kind) = DateKind::of(state.view(), input) else {
         return false;
     };

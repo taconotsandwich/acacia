@@ -6,7 +6,7 @@ pub fn a_blended_subtree_is_laid_onto_its_backdrop_after_its_filter() {
         "filter: blur(4px); mix-blend-mode: multiply;",
     );
     let (world, _) = layered_canvas(&doc, &[]);
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
 
     assert_eq!(
         draw_list.layers.len(),
@@ -15,7 +15,7 @@ pub fn a_blended_subtree_is_laid_onto_its_backdrop_after_its_filter() {
     );
     assert_eq!(
         only_chain(&draw_list),
-        vec![UiEffect::Blur(4.0), UiEffect::Blend(UiBlendMode::Multiply)]
+        vec![UIEffect::Blur(4.0), UIEffect::Blend(UIBlendMode::Multiply)]
     );
 
     let doc = FILTERED_DOC.replace(
@@ -24,8 +24,8 @@ pub fn a_blended_subtree_is_laid_onto_its_backdrop_after_its_filter() {
     );
     let (world, _) = layered_canvas(&doc, &[]);
     assert_eq!(
-        only_chain(&world.resource::<UiDrawList>()),
-        vec![UiEffect::Blend(UiBlendMode::Difference)],
+        only_chain(&world.resource::<UIDrawList>()),
+        vec![UIEffect::Blend(UIBlendMode::Difference)],
         "a blend alone isolates the subtree"
     );
 }

@@ -1,6 +1,6 @@
 //! Turning a frame's layer tree into the passes that resolve it.
 //!
-//! [`UiLayerTree`] says which subtrees are isolated and how large a surface
+//! [`UILayerTree`] says which subtrees are isolated and how large a surface
 //! each one needs. What it does not say is where those surfaces come from, and
 //! that is settled here: one plan per layer that gets a surface, worked out
 //! once, and read again by everything that has to agree about it -- the buffer
@@ -13,9 +13,9 @@
 
 use std::ops::Range;
 
-use crate::UiPixelGrid;
-use crate::batch::{UiCanvasDrawEntry, UiDrawEntryId, UiDrawList};
-use crate::layer::{UiEffect, UiEffectPass, UiLayerComposite, UiLayerId, UiLayerStep, UiLayerTree};
+use crate::UIPixelGrid;
+use crate::batch::{UICanvasDrawEntry, UIDrawEntryId, UIDrawList};
+use crate::layer::{UIEffect, UIEffectPass, UILayerComposite, UILayerId, UILayerStep, UILayerTree};
 
 /// The granularity a surface is allocated at.
 ///
@@ -40,18 +40,18 @@ fn padded_extent(extent: u32) -> u32 {
 
 /// One isolated layer, sized and slotted, ready for a pass of its own.
 #[derive(Debug, Clone, PartialEq)]
-pub struct UiLayerPlan {
-    pub layer: UiLayerId,
-    pub canvas: UiDrawEntryId,
-    /// What the layer composites back into. [`UiLayerId::ROOT`] is the canvas
+pub struct UILayerPlan {
+    pub layer: UILayerId,
+    pub canvas: UIDrawEntryId,
+    /// What the layer composites back into. [`UILayerId::ROOT`] is the canvas
     /// itself.
-    pub parent: UiLayerId,
+    pub parent: UILayerId,
     pub boundary_clip: crate::ClipId,
     /// Where the layer drew, in the space of whatever it sits in, already grown
     /// by how far its effect reads.
     pub bounds: [f32; 4],
     pub mask_bounds: [f32; 4],
-    pub mask_placement: Option<super::UiMaskPlacement>,
+    pub mask_placement: Option<super::UIMaskPlacement>,
     /// Raster pixels per canvas unit; large surfaces are sampled at this scale.
     pub raster_scale: [f32; 2],
     /// The corner of the surface the layer occupies, in pixels.
@@ -65,15 +65,15 @@ pub struct UiLayerPlan {
     /// The first uniform slot; ordered passes occupy the following slots.
     pub uniform_base: usize,
     /// The passes the layer's effect chain runs over its surface, in order.
-    pub passes: Vec<UiEffectPass>,
+    pub passes: Vec<UIEffectPass>,
     /// Whether the surface starts from the parent's paint preceding the layer
     /// rather than from the layer's own batches.
     pub backdrop: bool,
     /// The final composite, after the ordered passes.
-    pub composite: UiLayerComposite,
+    pub composite: UILayerComposite,
 }
 
-impl UiLayerPlan {
+impl UILayerPlan {
     /// Whether a pass draws what lies behind the layer: the layer's own, when
     /// its surface starts from its backdrop, or the copy a blend that reads the
     /// backdrop composites against. Either takes one more uniform slot, for
@@ -117,9 +117,9 @@ impl UiLayerPlan {
 
     /// The surface's own pixels, from the layer's corner: the grid a layer
     /// nested in this one composites onto.
-    pub fn surface_grid(&self) -> UiPixelGrid {
+    pub fn surface_grid(&self) -> UIPixelGrid {
         let [sx, sy] = self.raster_scale;
-        UiPixelGrid {
+        UIPixelGrid {
             scale: self.raster_scale,
             offset: [-self.bounds[0] * sx, -self.bounds[1] * sy],
         }
@@ -142,21 +142,21 @@ impl UiLayerPlan {
 /// after the one it sits in: a layer whose parent went unplanned goes unplanned
 /// too, because there would be nothing to composite it into.
 pub fn ui_layer_plans(
-    draw_list: &UiDrawList,
-    canvases: &[(UiCanvasDrawEntry, UiPixelGrid)],
+    draw_list: &UIDrawList,
+    canvases: &[(UICanvasDrawEntry, UIPixelGrid)],
     first_view_slot: usize,
     max_texture_dimension_2d: u32,
-) -> Vec<UiLayerPlan> {
+) -> Vec<UILayerPlan> {
     let layers = &draw_list.layers;
-    let mut plans: Vec<UiLayerPlan> = Vec::new();
+    let mut plans: Vec<UILayerPlan> = Vec::new();
     let mut view_slot = first_view_slot;
     let mut uniform_slot = 0;
     // `resolve_order` is deepest first; opened order is the reverse of it, and
     // that is the one where a parent is decided before its children.
-    let opened: Vec<UiLayerId> = layers.resolve_order().collect();
+    let opened: Vec<UILayerId> = layers.resolve_order().collect();
     for layer in opened.into_iter().rev() {
-        let parent = layers.parent(layer).unwrap_or(UiLayerId::ROOT);
-        if parent != UiLayerId::ROOT && !plans.iter().any(|plan| plan.layer == parent) {
+        let parent = layers.parent(layer).unwrap_or(UILayerId::ROOT);
+        if parent != UILayerId::ROOT && !plans.iter().any(|plan| plan.layer == parent) {
             continue;
         }
         let Some(bounds) = layers.bounds(layer) else {
@@ -164,7 +164,7 @@ pub fn ui_layer_plans(
         };
         let batches = layers.batches(layer);
         let chain = layers.chain(layer);
-        let backdrop = matches!(chain.first(), Some(UiEffect::Backdrop));
+        let backdrop = matches!(chain.first(), Some(UIEffect::Backdrop));
         let Some((canvas, canvas_grid)) = canvases.iter().find(|(entry, _)| {
             layers.canvas(layer).is_none_or(|canvas| canvas == entry.id())
                 && batches.start >= entry.batch_start
@@ -173,7 +173,7 @@ pub fn ui_layer_plans(
             continue;
         };
         let parent_plan = plans.iter().find(|plan| plan.layer == parent);
-        let grid = parent_plan.map_or(*canvas_grid, UiLayerPlan::surface_grid);
+        let grid = parent_plan.map_or(*canvas_grid, UILayerPlan::surface_grid);
         let clip_stop = parent_plan.map_or(crate::ClipId::ROOT, |plan| plan.boundary_clip);
         let clip = draw_list.clips.rect_since(layers.boundary_clip(layer), clip_stop);
         let Some(fit) = super::surface::fit(
@@ -186,7 +186,7 @@ pub fn ui_layer_plans(
         ) else {
             continue;
         };
-        let (passes, composite) = UiEffectPass::ordered(chain);
+        let (passes, composite) = UIEffectPass::ordered(chain);
         // The views of every batch a pass of this layer draws: what lies
         // behind it as well as its own, when anything draws what lies behind.
         let source_batches = if backdrop {
@@ -201,7 +201,7 @@ pub fn ui_layer_plans(
             .map(|batch| batch.view_slot as usize)
             .max()
             .unwrap_or(0);
-        let plan = UiLayerPlan {
+        let plan = UILayerPlan {
             layer,
             canvas: canvas.id(),
             parent,
@@ -227,7 +227,7 @@ pub fn ui_layer_plans(
 }
 
 /// One past the last view matrix slot `plans` reach.
-pub fn ui_layer_view_end(plans: &[UiLayerPlan], first_view_slot: usize) -> usize {
+pub fn ui_layer_view_end(plans: &[UILayerPlan], first_view_slot: usize) -> usize {
     plans
         .iter()
         .map(|plan| plan.view_base + plan.view_count)
@@ -236,48 +236,48 @@ pub fn ui_layer_view_end(plans: &[UiLayerPlan], first_view_slot: usize) -> usize
 }
 
 /// The plan for `layer`, if it has one.
-pub fn ui_layer_plan(plans: &[UiLayerPlan], layer: UiLayerId) -> Option<(usize, &UiLayerPlan)> {
+pub fn ui_layer_plan(plans: &[UILayerPlan], layer: UILayerId) -> Option<(usize, &UILayerPlan)> {
     plans.iter().enumerate().find(|(_, plan)| plan.layer == layer)
 }
 
 /// How a canvas's own span of batches is drawn: its batches in order, with a
 /// planned layer composited where its batches sat.
 pub fn ui_canvas_steps(
-    layers: &UiLayerTree,
-    plans: &[UiLayerPlan],
+    layers: &UILayerTree,
+    plans: &[UILayerPlan],
     span: Range<usize>,
-    canvas: UiDrawEntryId,
-) -> Vec<UiLayerStep> {
+    canvas: UIDrawEntryId,
+) -> Vec<UILayerStep> {
     let steps = layers
         .canvas_steps(span)
         .into_iter()
         .filter(|step| match step {
-            UiLayerStep::Batches(_) => true,
-            UiLayerStep::Composite(layer) => layers.canvas(*layer).is_none_or(|owner| owner == canvas),
+            UILayerStep::Batches(_) => true,
+            UILayerStep::Composite(layer) => layers.canvas(*layer).is_none_or(|owner| owner == canvas),
         })
         .collect();
     expand(layers, plans, steps)
 }
 
 /// The same, for what one planned layer holds.
-pub fn ui_layer_steps(layers: &UiLayerTree, plans: &[UiLayerPlan], layer: UiLayerId) -> Vec<UiLayerStep> {
+pub fn ui_layer_steps(layers: &UILayerTree, plans: &[UILayerPlan], layer: UILayerId) -> Vec<UILayerStep> {
     expand(layers, plans, layers.steps(layer))
 }
 
 /// Replace the composite of every unplanned layer with what that layer holds,
 /// so a layer that went unplanned is drawn in place instead of being skipped.
-fn expand(layers: &UiLayerTree, plans: &[UiLayerPlan], steps: Vec<UiLayerStep>) -> Vec<UiLayerStep> {
-    let mut out: Vec<UiLayerStep> = Vec::with_capacity(steps.len());
+fn expand(layers: &UILayerTree, plans: &[UILayerPlan], steps: Vec<UILayerStep>) -> Vec<UILayerStep> {
+    let mut out: Vec<UILayerStep> = Vec::with_capacity(steps.len());
     for step in steps {
         match step {
-            UiLayerStep::Batches(range) => push_batches(&mut out, range),
-            UiLayerStep::Composite(child) if plans.iter().any(|plan| plan.layer == child) => {
-                out.push(UiLayerStep::Composite(child));
+            UILayerStep::Batches(range) => push_batches(&mut out, range),
+            UILayerStep::Composite(child) if plans.iter().any(|plan| plan.layer == child) => {
+                out.push(UILayerStep::Composite(child));
             }
-            UiLayerStep::Composite(child) => {
+            UILayerStep::Composite(child) => {
                 for inner in expand(layers, plans, layers.steps(child)) {
                     match inner {
-                        UiLayerStep::Batches(range) => push_batches(&mut out, range),
+                        UILayerStep::Batches(range) => push_batches(&mut out, range),
                         composite => out.push(composite),
                     }
                 }
@@ -289,17 +289,17 @@ fn expand(layers: &UiLayerTree, plans: &[UiLayerPlan], steps: Vec<UiLayerStep>) 
 
 /// Append a batch range, joining it to the one before it when they meet, so
 /// expanding a layer away leaves the run of batches it was cut out of whole.
-fn push_batches(steps: &mut Vec<UiLayerStep>, range: Range<usize>) {
+fn push_batches(steps: &mut Vec<UILayerStep>, range: Range<usize>) {
     if range.start >= range.end {
         return;
     }
-    if let Some(UiLayerStep::Batches(last)) = steps.last_mut()
+    if let Some(UILayerStep::Batches(last)) = steps.last_mut()
         && last.end == range.start
     {
         last.end = range.end;
         return;
     }
-    steps.push(UiLayerStep::Batches(range));
+    steps.push(UILayerStep::Batches(range));
 }
 
 #[cfg(test)]

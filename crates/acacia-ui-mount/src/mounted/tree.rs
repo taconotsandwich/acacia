@@ -1,6 +1,6 @@
-use super::{MountedUiInstance, UiCollectionRecord, UiSelectionKey};
+use super::{MountedUIInstance, UICollectionRecord, UISelectionKey};
 /// Flatten the expanded hierarchy into the order the existing recycler reads.
-pub fn order(records: &[UiCollectionRecord], expanded: &[UiSelectionKey]) -> Vec<(usize, u32)> {
+pub fn order(records: &[UICollectionRecord], expanded: &[UISelectionKey]) -> Vec<(usize, u32)> {
     let mut stack: Vec<_> = records
         .iter()
         .enumerate()
@@ -26,7 +26,7 @@ pub fn order(records: &[UiCollectionRecord], expanded: &[UiSelectionKey]) -> Vec
     rows
 }
 
-impl MountedUiInstance {
+impl MountedUIInstance {
     pub(crate) fn tree_view_index(&self, element: u32) -> Option<usize> {
         if self.view().node(element).tag != "acacia-tree-view" {
             return None;

@@ -2,7 +2,7 @@
 //! out, and an element that did not ask hears nothing.
 
 use super::*;
-use crate::action_events::UiActionQueueExt;
+use crate::action_events::UIActionQueueExt;
 
 /// `#outer` listens for layout and `#box`, inside it, for clicks alone.
 /// `#box` grows while it carries `wide`.
@@ -18,9 +18,9 @@ pub fn layout_records(world: &World) -> Vec<u32> {
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()
         .iter()
-        .filter(|record| record.event.event == UiEventId::Layout)
+        .filter(|record| record.event.event == UIEventId::Layout)
         .map(|record| {
-            assert_eq!(record.event.phase, UiEventPhase::End, "layout publishes its end alone");
+            assert_eq!(record.event.phase, UIEventPhase::End, "layout publishes its end alone");
             record.node
         })
         .collect()
@@ -38,7 +38,7 @@ pub fn laid_out(world: &mut World) -> Vec<u32> {
 pub fn widen(world: &mut World, entity: acacia_core::Entity) {
     let boxed = node_index(world, entity, "#box");
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(entity)
         .expect("the canvas is mounted")
         .live_node_mut(boxed)

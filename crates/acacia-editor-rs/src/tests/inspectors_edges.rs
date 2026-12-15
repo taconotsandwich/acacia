@@ -1,13 +1,13 @@
 use crate::native::{HostRequest, PresentationOperation};
 use crate::ui::{
-    UiActionBatch, UiActionCursor, UiMessageRootKind, UiMessageWriter, UiOptionActionReadError, UiSliceRef,
+    UIActionBatch, UIActionCursor, UIMessageRootKind, UIMessageWriter, UIOptionActionReadError, UISliceRef,
 };
-use crate::{ComponentEditor, EditorPluginSession, InspectorGui, UiPresentation, Value, component_editor, json};
+use crate::{ComponentEditor, EditorPluginSession, InspectorGui, UIPresentation, Value, component_editor, json};
 use std::cell::{Cell, RefCell};
 
 thread_local! {
     static KEPT: RefCell<Option<InspectorGui<Retiring>>> = const { RefCell::new(None) };
-    static PRESENTATION: RefCell<Option<UiPresentation>> = const { RefCell::new(None) };
+    static PRESENTATION: RefCell<Option<UIPresentation>> = const { RefCell::new(None) };
     static DROPS: Cell<usize> = const { Cell::new(0) };
 }
 struct DropAction(InspectorGui<Retiring>);
@@ -47,7 +47,7 @@ fn remounted_presentation() {
     PRESENTATION.with(|held| {
         assert!(matches!(
             held.borrow().as_ref().unwrap().is_mounted(),
-            Err(crate::UiPresentationError::Remounted)
+            Err(crate::UIPresentationError::Remounted)
         ))
     });
 }
@@ -68,12 +68,12 @@ fn retiring_an_inspector_drops_actions_after_disable_failure_and_rejects_old_can
             operation: PresentationOperation::ReadActions { .. },
             ..
         } => {
-            let bytes = UiMessageWriter::new(UiMessageRootKind::ActionBatch)
-                .finish(&UiActionBatch {
-                    first_cursor: UiActionCursor::new(0),
-                    next_cursor: UiActionCursor::new(0),
-                    error: UiOptionActionReadError::none(),
-                    events: UiSliceRef::EMPTY,
+            let bytes = UIMessageWriter::new(UIMessageRootKind::ActionBatch)
+                .finish(&UIActionBatch {
+                    first_cursor: UIActionCursor::new(0),
+                    next_cursor: UIActionCursor::new(0),
+                    error: UIOptionActionReadError::none(),
+                    events: UISliceRef::EMPTY,
                 })
                 .unwrap();
             Ok(json!(bytes))

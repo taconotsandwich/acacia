@@ -2,13 +2,13 @@ use acacia_core::Entity;
 use acacia_gpu::{RenderTextureRegistry, RuntimeTextureRegistry};
 use acacia_loader::AssetServer;
 use acacia_rhi::Handle;
-use acacia_ui_core::UiVectorImage;
+use acacia_ui_core::UIVectorImage;
 use acacia_ui_layout::{DirtyFlags, computed_to_taffy_with_scrollbar, establishes_fixed_containing_block};
-use acacia_ui_paint::{UiImageMetrics, UiImageSource};
+use acacia_ui_paint::{UIImageMetrics, UIImageSource};
 use acacia_ui_style::{ComputedStyle, Display, LengthPercentageAuto, PseudoElement, PseudoState};
 
-use crate::element_image::{UiElementImage, UiElementImages};
-use crate::mounted::{MountedDom, MountedUiInstance};
+use crate::element_image::{UIElementImage, UIElementImages};
+use crate::mounted::{MountedDom, MountedUIInstance};
 
 const DEFAULT_CANVAS_WIDTH: f32 = 300.0;
 const DEFAULT_CANVAS_HEIGHT: f32 = 150.0;
@@ -32,7 +32,7 @@ pub(crate) fn is_atomic_inline(view: MountedDom<'_>, idx: u32) -> bool {
     ) || (live.style().display == Display::Inline && is_replaced_node(view, idx))
 }
 
-pub(crate) fn sync_node_taffy_style(state: &mut MountedUiInstance, idx: u32) {
+pub(crate) fn sync_node_taffy_style(state: &mut MountedUIInstance, idx: u32) {
     let (taffy_id, taffy_style, fixed_cb, top_layer) = {
         let view = state.view();
         let Some(live) = view.live_node(idx) else {
@@ -76,15 +76,15 @@ pub(crate) fn sync_node_taffy_style(state: &mut MountedUiInstance, idx: u32) {
 
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn sync_replaced_intrinsic_sizes(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     canvas: Entity,
     asset_server: Option<&AssetServer>,
-    image_metrics: Option<&UiImageMetrics>,
-    element_images: Option<&UiElementImages>,
+    image_metrics: Option<&UIImageMetrics>,
+    element_images: Option<&UIElementImages>,
     render_targets: Option<&RenderTextureRegistry>,
     textures: Option<&RuntimeTextureRegistry>,
 ) {
-    let fallback_metrics = UiImageMetrics::default();
+    let fallback_metrics = UIImageMetrics::default();
     let metrics = image_metrics.unwrap_or(&fallback_metrics);
     let mut cursor = 0u32;
     while let Some(idx) = state.next_live_index(cursor) {
@@ -144,10 +144,10 @@ fn resolve_replaced_size(
     view: MountedDom<'_>,
     idx: u32,
     canvas: Entity,
-    element: crate::UiElementId,
+    element: crate::UIElementId,
     asset_server: Option<&AssetServer>,
-    metrics: &UiImageMetrics,
-    element_images: Option<&UiElementImages>,
+    metrics: &UIImageMetrics,
+    element_images: Option<&UIElementImages>,
     render_targets: Option<&RenderTextureRegistry>,
     textures: Option<&RuntimeTextureRegistry>,
 ) -> Option<[f32; 2]> {
@@ -155,8 +155,8 @@ fn resolve_replaced_size(
     let node = live.state();
     let size = if let Some(source) = node.image_source.as_ref() {
         match source {
-            UiImageSource::Asset(key) => metrics.resolve_asset_size(asset_server, key),
-            UiImageSource::Dynamic(_) => metrics
+            UIImageSource::Asset(key) => metrics.resolve_asset_size(asset_server, key),
+            UIImageSource::Dynamic(_) => metrics
                 .source_size(source)
                 .or_else(|| element_image_size(canvas, element, element_images, render_targets, textures)),
         }
@@ -228,24 +228,24 @@ fn vector_size_by_key(asset_server: Option<&AssetServer>, key: &str) -> Option<[
     }
     let server = asset_server?;
     let id = server.key_to_id(key)?;
-    let drawing = server.get_handle::<UiVectorImage>(id)?.get()?;
+    let drawing = server.get_handle::<UIVectorImage>(id)?.get()?;
     Some(drawing.size)
 }
 
 fn element_image_size(
     canvas: Entity,
-    element: crate::UiElementId,
-    element_images: Option<&UiElementImages>,
+    element: crate::UIElementId,
+    element_images: Option<&UIElementImages>,
     render_targets: Option<&RenderTextureRegistry>,
     textures: Option<&RuntimeTextureRegistry>,
 ) -> Option<[f32; 2]> {
     match element_images?.image(canvas, element)? {
-        UiElementImage::RenderTexture(bits) => {
+        UIElementImage::RenderTexture(bits) => {
             let handle = Handle::from_bits(bits)?;
             let target = render_targets?.get(handle)?;
             Some([target.width as f32, target.height as f32])
         }
-        UiElementImage::Texture(bits) => {
+        UIElementImage::Texture(bits) => {
             let handle = Handle::from_bits(bits)?;
             let texture = textures?.get(handle)?;
             Some([texture.width as f32, texture.height as f32])

@@ -37,7 +37,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `clock` | `ControlledClock` |
 | `offscreen_render`, `imported_assets` | Screenshots outside Play and `ImportedAssetHydrator`, which hydrates through an `ArtifactReader` |
 | `failed_loads` | `ServedImports`, the import generation a world is served, and the imported assets a world failed to decode |
-| `presenter`, `play_setup`, `session_extension`, `play_ui`, `camera_status`, `nav_mesh` | Extension points: `PlayPresenter`, `PlaySetupHook`, `PlaySessionExtension`, `PlayUiProvider`, `CameraDescriber`, `NavMeshBaker` |
+| `presenter`, `play_setup`, `session_extension`, `play_ui`, `camera_status`, `nav_mesh` | Extension points: `PlayPresenter`, `PlaySetupHook`, `PlaySessionExtension`, `PlayUIProvider`, `CameraDescriber`, `NavMeshBaker` |
 | `editor_capture`, `testing` | Project test sessions (`project-tests`); `testing::editor` (`EditorSession` with the start request's import worker) and `EditorCapture` (`editor-project-tests`) |
 | `test_support` | Play helpers for tests in and outside this crate |
 
@@ -83,7 +83,7 @@ Package: `acacia-editor`. Zone: tooling.
    imported assets a hydrator found undecodable; the enter or step that
    ran the frame (`PlayStepResult::failed_loads`), or the offscreen frame
    (`RenderedFrame::failed_loads`), hands them to the editor to import
-   them again from source; a `PlayUiProvider` adds the documents it
+   them again from source; a `PlayUIProvider` adds the documents it
    could not decode. An instance that does not decode refuses the load
    with `PlayError::Undecodable`, which names it.
 10. The world loads through `load_registered_node_file`, as a built

@@ -2,7 +2,7 @@
 //! button does to it, what Enter in one of its fields submits, and what
 //! resetting it restores.
 
-use crate::mounted::{MountedDom, MountedUiInstance};
+use crate::mounted::{MountedDom, MountedUIInstance};
 
 use super::{ControlKind, control_kind, is_within_disabled_control};
 
@@ -140,12 +140,12 @@ fn owned_controls(view: MountedDom<'_>, form: u32) -> Vec<u32> {
 /// options carrying `selected`, a single select without one to its first
 /// enabled option. Answers whether anything changed. A reset fires no `input`
 /// or `change`, as in HTML.
-pub fn reset(state: &mut MountedUiInstance, form: u32) -> bool {
+pub fn reset(state: &mut MountedUIInstance, form: u32) -> bool {
     let owned = owned_controls(state.view(), form);
-    let written = |state: &MountedUiInstance, control: u32, name: &str| {
+    let written = |state: &MountedUIInstance, control: u32, name: &str| {
         state.dom().nodes[control as usize].attribute(name).map(str::to_owned)
     };
-    let written_checked = |state: &MountedUiInstance, control: u32| {
+    let written_checked = |state: &MountedUIInstance, control: u32| {
         written(state, control, "checked").is_some_and(|checked| checked != "false" && checked != "mixed")
     };
     let mut changed = false;

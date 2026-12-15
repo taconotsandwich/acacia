@@ -1,6 +1,6 @@
 # acacia-ui
 
-The UI package's facade: `UiPlugin` assembles the UI crates into one
+The UI package's facade: `UIPlugin` assembles the UI crates into one
 frame (input, scripts, style, layout, paint and upload) and the crate
 re-exports the surface games and engine crates use.
 
@@ -13,7 +13,7 @@ Package: `acacia-ui`. Zone: runtime.
 - Re-exports the public UI surface of `acacia-ui-api`, `acacia-ui-core`,
   `acacia-ui-mount`, `acacia-ui-style`, `acacia-ui-input` and
   `acacia-ui-script` under one name.
-- Decodes and validates `UiCanvas` and `TextRenderer` node components,
+- Decodes and validates `UICanvas` and `TextRenderer` node components,
   and encodes them under `authoring`.
 - Provides the `"acacia.ui"` inspection provider for live Play
   inspection.
@@ -25,18 +25,18 @@ Package: `acacia-ui`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | the re-exported UI surface |
-| `src/plugin.rs` | `UiPlugin`, `UiPluginWithOverlayTarget`, resources, loaders, schedule |
+| `src/plugin.rs` | `UIPlugin`, `UIPluginWithOverlayTarget`, resources, loaders, schedule |
 | `src/node_descriptors.rs` | `register_ui_canvas_descriptor`, `register_text_renderer_descriptor` |
-| `src/inspection.rs` | `UiInspectionProvider`, `ui_inspection_provider` |
+| `src/inspection.rs` | `UIInspectionProvider`, `ui_inspection_provider` |
 | `src/scene_assets.rs` | asset references a scene's UI components carry |
 | `examples/platform_conformance.rs`, `examples/platform_conformance/` | platform scenarios at two scales |
 
 ## Key types
 
-- `UiPlugin`: the UI frame with the default overlay target.
-- `UiPluginWithOverlayTarget`: the same frame drawing its overlay into
-  a named render target (`UiPlugin::with_overlay_target`).
-- `UiInspectionProvider`: answers `UiInspectionQuery` for mounted
+- `UIPlugin`: the UI frame with the default overlay target.
+- `UIPluginWithOverlayTarget`: the same frame drawing its overlay into
+  a named render target (`UIPlugin::with_overlay_target`).
+- `UIInspectionProvider`: answers `UIInspectionQuery` for mounted
   canvases.
 
 ## Flow
@@ -57,13 +57,13 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Invariants and decisions
 
-1. Building `UiPlugin` twice installs nothing twice: a second build
-   finds `UiFrameContext` and returns. `UiPluginWithOverlayTarget` is
+1. Building `UIPlugin` twice installs nothing twice: a second build
+   finds `UIFrameContext` and returns. `UIPluginWithOverlayTarget` is
    an explicit re-target and always builds.
 2. The presentation commands, snapshot and action cursor exist whether
    or not a script host is assembled, so a direct Rust caller and a
    script reach one surface.
-3. The plugin owns a `UiInputPort` when no input plugin made one, so a
+3. The plugin owns a `UIInputPort` when no input plugin made one, so a
    headless or render-only world runs every UI system.
 4. Script commands written in `Update` apply in the same frame, before
    style resolves; the snapshot publishes after layout settles.
@@ -71,7 +71,7 @@ Package: `acacia-ui`. Zone: runtime.
    world without a device still attaches, paints and retires sources.
 6. Scene asset collection is dependency metadata only; loading and
    activation belong to the node barrier.
-7. A `UiCanvas` refuses to decode unless its target camera is an
+7. A `UICanvas` refuses to decode unless its target camera is an
    enabled camera, its world placement is a 2D or 3D node
    (`acacia_node::node_dimension`) and its target window exists.
 
@@ -100,7 +100,7 @@ Package: `acacia-ui`. Zone: runtime.
   canvases resolve 2D or 3D placement transforms. Turned on by the
   dimension features of `acacia-runtime` and by the 2D and 3D physics,
   navigation and rendering features of `acacia`.
-- `authoring`: encodes `UiCanvas` and `TextRenderer` components and
+- `authoring`: encodes `UICanvas` and `TextRenderer` components and
   turns on `authoring` in `acacia-ui-mount` and `acacia-ui-paint`.
   Turned on by `acacia-build`, `acacia-runtime`'s `editor-host` and
   `acacia-editor-manifest`'s `editor-package-acacia-ui`.
@@ -113,7 +113,7 @@ Package: `acacia-ui`. Zone: runtime.
 - The authoring gallery mounts capture and capture-stop attributes and
   checks that their event masks reach the document.
 - `src/tests/plugin/`: commands, audio cues, render-only worlds.
-- `src/tests/text_renderer_descriptor/`: the `UiCanvas` and
+- `src/tests/text_renderer_descriptor/`: the `UICanvas` and
   `TextRenderer` codecs, the canvas field checks and scene readiness.
 - `src/tests/scene_assets.rs`: the asset keys a document's attributes
   and declarations and a stylesheet's font faces name;
@@ -134,8 +134,8 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Entry points
 
-- `UiPlugin::with_overlay_target`, added by
-  `crates/acacia-runtime/src/plugins/tail.rs`; `UiPlugin`, added by
+- `UIPlugin::with_overlay_target`, added by
+  `crates/acacia-runtime/src/plugins/tail.rs`; `UIPlugin`, added by
   `crates/acacia-editor-manifest/src/lib.rs` and editor World View
   stages.
-- `UiInspectionProvider`, registered by `UiPlugin`.
+- `UIInspectionProvider`, registered by `UIPlugin`.

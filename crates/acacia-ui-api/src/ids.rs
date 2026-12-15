@@ -16,52 +16,52 @@ const KEYWORD_KEY_PREFIX: &str = "acacia-ui-style.keyword.";
 
 crate::abi_id! {
     /// Stable identifier of one canonical style longhand.
-    pub struct UiPropertyId(u32);
+    pub struct UIPropertyId(u32);
 }
 
 crate::abi_id! {
     /// Stable identifier of one property-specific style keyword.
-    pub struct UiKeywordId(u32);
+    pub struct UIKeywordId(u32);
 }
 
 crate::abi_id! {
     /// Stable identifier of one authored semantic action name.
-    pub struct UiActionId(u32);
+    pub struct UIActionId(u32);
 }
 
 crate::abi_id! {
     /// Stable identifier of one interned custom presentation state.
-    pub struct UiStateId(u32);
+    pub struct UIStateId(u32);
 }
 
 crate::abi_id! {
     /// Stable identifier of one compiled binding slot.
-    pub struct UiBindingId(u32);
+    pub struct UIBindingId(u32);
 }
 
 crate::abi_id! {
     /// Stable identifier of one authored collection.
-    pub struct UiCollectionId(u32);
+    pub struct UICollectionId(u32);
 }
 
 crate::abi_id! {
     /// Stable identifier of one field within a collection record.
-    pub struct UiCollectionFieldId(u32);
+    pub struct UICollectionFieldId(u32);
 }
 
 crate::abi_id! {
     /// Identifier of one mounted document instance.
-    pub struct UiDocumentInstanceId(u64);
+    pub struct UIDocumentInstanceId(u64);
 }
 
 crate::abi_id! {
     /// Identifier of one physical or logical pointer.
-    pub struct UiPointerId(u64);
+    pub struct UIPointerId(u64);
 }
 
 crate::abi_id! {
     /// Identifier of one queued presentation command.
-    pub struct UiCommandId(u64);
+    pub struct UICommandId(u64);
 }
 
 /// Identity of one listener within its host, minted by the engine from a
@@ -69,9 +69,9 @@ crate::abi_id! {
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(transparent)]
-pub struct UiListenerId(u64);
+pub struct UIListenerId(u64);
 
-impl UiListenerId {
+impl UIListenerId {
     #[cfg(test)]
     pub(crate) const ZERO: Self = Self(0);
 
@@ -91,8 +91,8 @@ impl UiListenerId {
     }
 }
 
-impl crate::abi::AbiType for UiListenerId {
-    const ABI_NAME: &'static str = "UiListenerId";
+impl crate::abi::AbiType for UIListenerId {
+    const ABI_NAME: &'static str = "UIListenerId";
     const ABI_SIZE: u32 = <u64 as crate::abi::AbiType>::ABI_SIZE;
     const ABI_ALIGN: u32 = <u64 as crate::abi::AbiType>::ABI_ALIGN;
 
@@ -105,16 +105,16 @@ impl crate::abi::AbiType for UiListenerId {
     }
 }
 
-impl crate::abi::AbiId for UiListenerId {
+impl crate::abi::AbiId for UIListenerId {
     const ABI_REPR: &'static str = <u64 as crate::abi::AbiType>::ABI_NAME;
 }
 
 crate::abi_id! {
     /// Position in the retained semantic action stream.
-    pub struct UiActionCursor(u64);
+    pub struct UIActionCursor(u64);
 }
 
-impl UiActionId {
+impl UIActionId {
     /// Derive the identifier of an authored action name.
     ///
     /// Zero is reserved for "no action", so an empty name never collides with
@@ -124,7 +124,7 @@ impl UiActionId {
     }
 }
 
-impl UiBindingId {
+impl UIBindingId {
     /// Derive the identifier of an authored binding name.
     ///
     /// The name is the slot. A consumer that knows the name a document was
@@ -135,7 +135,7 @@ impl UiBindingId {
     }
 }
 
-impl UiCollectionId {
+impl UICollectionId {
     /// Derive the identifier of an authored collection name.
     ///
     /// `acacia-items` names a collection the same way `acacia-bind-text` names a
@@ -148,7 +148,7 @@ impl UiCollectionId {
     }
 }
 
-impl UiCollectionFieldId {
+impl UICollectionFieldId {
     /// Derive the identifier of a record field name.
     ///
     /// A template reads `$item.<field>`; a record carries its fields under the
@@ -177,7 +177,7 @@ pub(crate) const fn derived_id(name: &str) -> u32 {
     }
 }
 
-impl UiKeywordId {
+impl UIKeywordId {
     /// Derive the identifier of a style keyword spelling.
     ///
     /// The identity is the first 32 bits of the UUID the authoring manifest
@@ -214,22 +214,22 @@ crate::abi_record! {
     /// instance path, and authored identifier. `generation` distinguishes
     /// successive occupants of the same slot, so a stale handle is rejected
     /// instead of addressing an unrelated element.
-    pub struct UiElementId {
+    pub struct UIElementId {
         /// Index into the mounted identity table.
         pub slot: u64,
         /// Mount generation of the occupant this identity refers to.
         pub generation: u32,
         /// Reserved; always zero.
-        pub reserved: crate::abi::UiReserved32,
+        pub reserved: crate::abi::UIReserved32,
     }
 }
 
-impl UiElementId {
+impl UIElementId {
     /// The identity no mounted element ever has.
     pub const NONE: Self = Self {
         slot: 0,
         generation: 0,
-        reserved: crate::abi::UiReserved32::ZERO,
+        reserved: crate::abi::UIReserved32::ZERO,
     };
 
     /// Identity of the occupant of `slot` at `generation`.
@@ -237,7 +237,7 @@ impl UiElementId {
         Self {
             slot,
             generation,
-            reserved: crate::abi::UiReserved32::ZERO,
+            reserved: crate::abi::UIReserved32::ZERO,
         }
     }
 

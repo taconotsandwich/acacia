@@ -9,7 +9,7 @@ pub fn an_img_paints_the_image_its_src_names() {
     assert_eq!(painted.len(), 1, "one image, from the src: {painted:?}");
     assert_eq!(
         painted[0].0,
-        acacia_ui_paint::UiImageSource::Asset("photos/hero.png".to_string())
+        acacia_ui_paint::UIImageSource::Asset("photos/hero.png".to_string())
     );
 }
 
@@ -21,15 +21,15 @@ pub fn object_fit_and_position_reach_paint_as_the_replaced_placement() {
     ui_paint_system(&mut world);
 
     let layout = object_layout(painted_images(&world)[0].1);
-    assert_eq!(layout.fit, acacia_ui_api::UiObjectFit::Contain);
+    assert_eq!(layout.fit, acacia_ui_api::UIObjectFit::Contain);
     assert_eq!(
         layout.position,
         [
-            acacia_ui_paint::UiBackgroundPositionAxis::Offset(
-                acacia_ui_paint::UiImageLength::Percent(0.0)
+            acacia_ui_paint::UIBackgroundPositionAxis::Offset(
+                acacia_ui_paint::UIImageLength::Percent(0.0)
             ),
-            acacia_ui_paint::UiBackgroundPositionAxis::Offset(
-                acacia_ui_paint::UiImageLength::Percent(0.0)
+            acacia_ui_paint::UIBackgroundPositionAxis::Offset(
+                acacia_ui_paint::UIImageLength::Percent(0.0)
             ),
         ]
     );
@@ -41,12 +41,12 @@ pub fn object_fit_and_position_reach_paint_as_the_replaced_placement() {
 pub fn an_attached_surface_is_replaced_content_and_outranks_an_authored_src() {
     let (mut world, entity) = input_canvas(IMG_DOC, 200, 200);
     let photo = node_index(&world, entity, "#photo");
-    let attached = acacia_ui_paint::UiDynamicSourceId::new(
+    let attached = acacia_ui_paint::UIDynamicSourceId::new(
         PRIMARY_WINDOW_ID,
-        acacia_ui_api::UiElementId::new(4, 1),
+        acacia_ui_api::UIElementId::new(4, 1),
     );
     world
-        .get_resource_mut::<UiDocumentStore>()
+        .get_resource_mut::<UIDocumentStore>()
         .unwrap()
         .get_mut(entity)
         .unwrap()
@@ -58,10 +58,10 @@ pub fn an_attached_surface_is_replaced_content_and_outranks_an_authored_src() {
 
     let painted = painted_images(&world);
     assert_eq!(painted.len(), 1, "the surface stands in: {painted:?}");
-    assert_eq!(painted[0].0, acacia_ui_paint::UiImageSource::Dynamic(attached));
+    assert_eq!(painted[0].0, acacia_ui_paint::UIImageSource::Dynamic(attached));
     assert_eq!(
         object_layout(painted[0].1).fit,
-        acacia_ui_api::UiObjectFit::Contain
+        acacia_ui_api::UIObjectFit::Contain
     );
 }
 // -----------------------------------------------------------------------
@@ -74,10 +74,10 @@ pub fn an_attached_surface_is_replaced_content_and_outranks_an_authored_src() {
 pub(crate) fn painted_images(
     world: &World,
 ) -> Vec<(
-    acacia_ui_paint::UiImageSource,
-    acacia_ui_paint::UiImagePlacement,
+    acacia_ui_paint::UIImageSource,
+    acacia_ui_paint::UIImagePlacement,
 )> {
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
     let mut painted = Vec::new();
     for batch in &draw_list.batches {
         if batch.kind != BatchKind::Image {
@@ -96,10 +96,10 @@ pub(crate) fn painted_images(
 }
 
 pub(crate) fn object_layout(
-    placement: acacia_ui_paint::UiImagePlacement,
-) -> acacia_ui_paint::UiObjectImageLayout {
+    placement: acacia_ui_paint::UIImagePlacement,
+) -> acacia_ui_paint::UIObjectImageLayout {
     match placement {
-        acacia_ui_paint::UiImagePlacement::Object(layout) => layout,
+        acacia_ui_paint::UIImagePlacement::Object(layout) => layout,
         other => panic!("expected replaced content, found {other:?}"),
     }
 }

@@ -8,20 +8,20 @@ mod units;
 mod value;
 
 pub use effect::{
-    UiBlendMode, UiDropShadow, UiEase, UiFilterItem, UiFilterItemData, UiFilterItemKind, UiFilterList, UiTransformList,
-    UiTransformMatrix3d, UiTransformOp, UiTransformOpData, UiTransformOpKind, UiTransformRotation3d, UiTransformScale,
-    UiTransformScale3d,
+    UIBlendMode, UIDropShadow, UIEase, UIFilterItem, UIFilterItemData, UIFilterItemKind, UIFilterList, UITransformList,
+    UITransformMatrix3d, UITransformOp, UITransformOpData, UITransformOpKind, UITransformRotation3d, UITransformScale,
+    UITransformScale3d,
 };
 pub use paint::{
-    UiBackgroundRepeatStyle, UiClipCircle, UiClipEllipse, UiClipInset, UiClipPath, UiClipPathData, UiClipPathKind,
-    UiClipPolygon, UiFillRule, UiGradient, UiGradientConic, UiGradientGeometry, UiGradientGeometryData, UiGradientKind,
-    UiGradientRadial, UiGradientStop, UiImageSampler, UiObjectFit, UiRadialGradientShape, UiShadow,
+    UIBackgroundRepeatStyle, UIClipCircle, UIClipEllipse, UIClipInset, UIClipPath, UIClipPathData, UIClipPathKind,
+    UIClipPolygon, UIFillRule, UIGradient, UIGradientConic, UIGradientGeometry, UIGradientGeometryData, UIGradientKind,
+    UIGradientRadial, UIGradientStop, UIImageSampler, UIObjectFit, UIRadialGradientShape, UIShadow,
 };
-pub use track::{UiTrack, UiTrackKind, UiTrackRepeat, UiTrackRepeatData, UiTrackRepeatKind};
+pub use track::{UITrack, UITrackKind, UITrackRepeat, UITrackRepeatData, UITrackRepeatKind};
 pub use units::{
-    UiAngle, UiCornerRadii, UiDuration, UiEdgeSizes, UiLengthPercentage, UiLengthPercentageUnit, UiPosition2,
+    UIAngle, UICornerRadii, UIDuration, UIEdgeSizes, UILengthPercentage, UILengthPercentageUnit, UIPosition2,
 };
-pub use value::{UiPropertyValue, UiPropertyValueData, UiPropertyValueKind, UiRange};
+pub use value::{UIPropertyValue, UIPropertyValueData, UIPropertyValueKind, UIRange};
 
 #[cfg(test)]
 #[path = "tests/style/mod.rs"]

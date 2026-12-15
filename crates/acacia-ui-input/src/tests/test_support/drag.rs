@@ -8,20 +8,20 @@ pub fn a_release_over_a_compatible_target_drops_on_it_and_then_ends() {
     drag_frame(&mut world, [130.0, 30.0], false);
 
     let kinds = frame_kinds(&world);
-    let drop_at = kinds.iter().position(|kind| *kind == (UiEventId::DragOver, UiEventPhase::End));
-    let end_at = kinds.iter().position(|kind| *kind == (UiEventId::Drag, UiEventPhase::End));
+    let drop_at = kinds.iter().position(|kind| *kind == (UIEventId::DragOver, UIEventPhase::End));
+    let end_at = kinds.iter().position(|kind| *kind == (UIEventId::Drag, UIEventPhase::End));
     assert!(
         matches!((drop_at, end_at), (Some(drop_at), Some(end_at)) if drop_at < end_at),
         "the drop lands before the drag closes, got {kinds:?}"
     );
-    let (node, drop) = drag_action(&world, (UiEventId::DragOver, UiEventPhase::End));
+    let (node, drop) = drag_action(&world, (UIEventId::DragOver, UIEventPhase::End));
     assert_eq!(node, target, "the drop is addressed to what received it");
     assert_eq!(
         drop.source,
         canvas(&world, entity).identify(source),
         "the drop names what was carried onto it"
     );
-    let (node, end) = drag_action(&world, (UiEventId::Drag, UiEventPhase::End));
+    let (node, end) = drag_action(&world, (UIEventId::Drag, UIEventPhase::End));
     assert_eq!(node, source, "the source learns its drag is over");
     assert_eq!(
         end.target.get(),
@@ -64,7 +64,7 @@ pub(crate) fn start_drag(world: &mut World) {
 }
 
 /// The node and drag state of this frame's first action of `kind`.
-pub(crate) fn drag_action(world: &World, kind: (UiEventId, UiEventPhase)) -> (u32, acacia_ui_api::UiActionDrag) {
+pub(crate) fn drag_action(world: &World, kind: (UIEventId, UIEventPhase)) -> (u32, acacia_ui_api::UIActionDrag) {
     let stream = world.resource::<acacia_events::EngineEventQueue>();
     let actions = stream.current_frame_ui_actions();
     let record = actions
@@ -72,7 +72,7 @@ pub(crate) fn drag_action(world: &World, kind: (UiEventId, UiEventPhase)) -> (u3
         .find(|record| record.event.what() == kind)
         .unwrap_or_else(|| panic!("{kind:?} should be published, got {:?}", frame_kinds(world)));
     match record.event.payload.data() {
-        Ok(UiActionPayloadData::Drag(drag)) => (record.node, drag),
+        Ok(UIActionPayloadData::Drag(drag)) => (record.node, drag),
         other => panic!("a drag action must carry drag state, got {other:?}"),
     }
 }

@@ -3,7 +3,7 @@ use acacia_editor::{
     presentation::hierarchy::{reparent_mark, world_hierarchy_rows},
     state::ConsoleLevel,
 };
-use acacia_ui_api::UiElementId;
+use acacia_ui_api::UIElementId;
 
 #[path = "hierarchy_rows/rename.rs"]
 mod rename;
@@ -70,25 +70,25 @@ fn last_log(thread: &SessionThread) -> (ConsoleLevel, String, String) {
     (entry.level, entry.message, entry.source)
 }
 
-fn item(app: &App, entity: acacia_core::Entity, key: &str, local: &str) -> UiElementId {
-    let store = app.world.resource::<UiDocumentStore>();
+fn item(app: &App, entity: acacia_core::Entity, key: &str, local: &str) -> UIElementId {
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document
         .collection_item_handle(
             document.element_handle("hierarchy").unwrap(),
-            &acacia_ui_mount::UiSelectionKey::Text(key.into()),
+            &acacia_ui_mount::UISelectionKey::Text(key.into()),
             local,
         )
         .unwrap()
 }
 
-fn named(app: &App, entity: acacia_core::Entity, id: &str) -> UiElementId {
-    let store = app.world.resource::<UiDocumentStore>();
+fn named(app: &App, entity: acacia_core::Entity, id: &str) -> UIElementId {
+    let store = app.world.resource::<UIDocumentStore>();
     store.get(entity).unwrap().element_handle(id).unwrap()
 }
 
-fn rect(app: &App, entity: acacia_core::Entity, element: UiElementId) -> [f32; 4] {
-    let store = app.world.resource::<UiDocumentStore>();
+fn rect(app: &App, entity: acacia_core::Entity, element: UIElementId) -> [f32; 4] {
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
     [rect.x, rect.y, rect.width.get(), rect.height.get()]
@@ -102,14 +102,14 @@ fn row(app: &App, entity: acacia_core::Entity, key: &str) -> [f32; 4] {
     rect(app, entity, item(app, entity, key, "hierarchy-row"))
 }
 
-fn fill(app: &App, entity: acacia_core::Entity, element: UiElementId) -> [f32; 4] {
-    let store = app.world.resource::<UiDocumentStore>();
+fn fill(app: &App, entity: acacia_core::Entity, element: UIElementId) -> [f32; 4] {
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let color = document.style(document.resolve(element).unwrap()).background_color;
     [color.r, color.g, color.b, color.a]
 }
 
-fn assert_fill(app: &App, entity: acacia_core::Entity, element: UiElementId, color: acacia_editor_theme::Rgba8) {
+fn assert_fill(app: &App, entity: acacia_core::Entity, element: UIElementId, color: acacia_editor_theme::Rgba8) {
     let expected = [
         f32::from(color.red) / 255.0,
         f32::from(color.green) / 255.0,
@@ -129,19 +129,19 @@ fn assert_fill(app: &App, entity: acacia_core::Entity, element: UiElementId, col
     );
 }
 
-fn visible(app: &App, entity: acacia_core::Entity, element: UiElementId) -> bool {
-    let store = app.world.resource::<UiDocumentStore>();
+fn visible(app: &App, entity: acacia_core::Entity, element: UIElementId) -> bool {
+    let store = app.world.resource::<UIDocumentStore>();
     acacia_ui_mount::presentation_visible(store.get(entity).unwrap(), element).unwrap()
 }
 
-fn text(app: &App, entity: acacia_core::Entity, element: UiElementId) -> String {
-    let store = app.world.resource::<UiDocumentStore>();
+fn text(app: &App, entity: acacia_core::Entity, element: UIElementId) -> String {
+    let store = app.world.resource::<UIDocumentStore>();
     acacia_ui_mount::presentation_text(store.get(entity).unwrap(), element).unwrap()
 }
 
-fn focused(app: &App) -> Option<UiElementId> {
+fn focused(app: &App) -> Option<UIElementId> {
     app.world
-        .resource::<acacia_ui_script::UiPresentationSnapshot>()
+        .resource::<acacia_ui_script::UIPresentationSnapshot>()
         .documents()[0]
         .focused
         .get()
@@ -332,7 +332,7 @@ fn hierarchy_panel_lays_out_like_the_slint_panel() {
         entity,
         item(&app, entity, &child, "hierarchy-disclosure")
     ));
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let style = |selector: &str| {
         let node = document.dom().query_selector(selector).unwrap();
@@ -443,13 +443,13 @@ fn releasing_a_drag_on_its_own_row_changes_nothing() {
     assert_eq!(after.nodes, before.nodes);
     assert_eq!(after.undo_label, before.undo_label);
     assert!(after.selected_node_ids.is_empty());
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     assert!(
         document
             .collection_item_handle(
                 document.element_handle("notifications").unwrap(),
-                &acacia_ui_mount::UiSelectionKey::Text("0".into()),
+                &acacia_ui_mount::UISelectionKey::Text("0".into()),
                 "notification",
             )
             .is_none()
@@ -487,13 +487,13 @@ fn dropping_a_node_onto_its_own_child_changes_nothing() {
     release(&mut app, target);
     assert_eq!(parent(&thread, &inner).as_deref(), Some(outer.as_str()));
     assert_eq!(parent(&thread, &outer), None);
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     assert!(
         document
             .collection_item_handle(
                 document.element_handle("notifications").unwrap(),
-                &acacia_ui_mount::UiSelectionKey::Text("0".into()),
+                &acacia_ui_mount::UISelectionKey::Text("0".into()),
                 "notification",
             )
             .is_none()
@@ -518,10 +518,10 @@ fn a_filtered_hierarchy_selects_on_release_but_does_not_drag() {
         .collect::<String>();
     assert!(!filter.is_empty(), "{first} / {second}");
     let field = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let field = document.element_handle("hierarchy-filter").unwrap();
-        acacia_ui_mount::UiActionSource::new(document, document.resolve(field).unwrap())
+        acacia_ui_mount::UIActionSource::new(document, document.resolve(field).unwrap())
     };
     type_field(&mut app, entity, &field, &filter);
     assert_eq!(world_hierarchy_rows(&thread.handle().read().snapshot).len(), 2);
@@ -557,7 +557,7 @@ fn nested_hierarchy_rows_indent_guides_disclosure_and_row_tip_by_depth() {
         .unwrap();
     run_until_idle(&mut app);
 
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let measure = |key: &str| {
         let row_node = document.resolve(item(&app, entity, key, "hierarchy-row")).unwrap();

@@ -1,7 +1,7 @@
 use super::*;
 
 pub(super) struct PresentationFrame {
-    pub found: Vec<acacia_ui_api::UiElementId>,
+    pub found: Vec<acacia_ui_api::UIElementId>,
     pub changed: bool,
     pub dock_frame: Option<dock::DockFrame>,
     /// Whether the document's layout fits its window.
@@ -21,7 +21,7 @@ impl EditorShell {
             text_focused,
         } = frame;
         changed |= self.notifications.take_dirty();
-        let document = cx.resource::<UiPresentationSnapshot>().and_then(|snapshot| {
+        let document = cx.resource::<UIPresentationSnapshot>().and_then(|snapshot| {
             snapshot
                 .documents()
                 .iter()
@@ -71,7 +71,7 @@ impl EditorShell {
             .unwrap_or(1.0)
             .max(1.0e-3);
         let game_stage = viewport::game_view::GameView::stage(
-            cx.resource::<UiPresentationSnapshot>().as_deref(),
+            cx.resource::<UIPresentationSnapshot>().as_deref(),
             &self.elements,
             game_display_scale,
         );
@@ -95,7 +95,7 @@ impl EditorShell {
             // Profiler updates stream in on every tick while it records, and
             // change nothing but the profiler panel.
             if !self.profiler.current(&profiler)
-                && let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>()
+                && let Some(mut commands) = cx.resource_mut::<UIPresentationCommands>()
             {
                 self.profiler.publish(
                     &mut commands,
@@ -178,7 +178,7 @@ impl EditorShell {
             }
             surfaces.ui_designer.clone()
         });
-        let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>() else {
+        let Some(mut commands) = cx.resource_mut::<UIPresentationCommands>() else {
             return;
         };
         if self.document != Some((document, generation)) {

@@ -7,13 +7,13 @@ use crate::format::VideoCodec;
 use crate::presentation::VideoFit;
 use crate::session::{PlaybackSession, PlaybackState, Readiness};
 use acacia_loader::AssetServer;
-use acacia_ui_mount::UiDocumentStore;
-use acacia_ui_paint::UiImageSource;
+use acacia_ui_mount::UIDocumentStore;
+use acacia_ui_paint::UIImageSource;
 const VIDEO_TAG: &str = "video";
 use acacia_ecs::World;
 use acacia_loader::{MemoryProvider, TomlCatalog};
 use acacia_ui_mount::RenderMode;
-use acacia_ui_mount::systems::canvas_sync::{UiCanvasBuildConfig, build_canvas_state_from_doc};
+use acacia_ui_mount::systems::canvas_sync::{UICanvasBuildConfig, build_canvas_state_from_doc};
 
 const WEBM: &[u8] = include_bytes!("../../decode/fixtures/stereo_audio.webm");
 const FULL_RANGE: &[u8] = include_bytes!("../../decode/fixtures/full_range.webm");
@@ -32,22 +32,22 @@ fn world_with_video(markup: &str) -> (World, acacia_core::Entity) {
     let mut server = AssetServer::new();
     server.register_loader(VideoClipLoader);
     world.insert_resource(server);
-    world.insert_resource(UiDocumentStore::new());
-    let mut extensions = acacia_ui_mount::UiMountedExtensions::new();
-    extensions.register(Box::new(crate::VideoUiExtension));
+    world.insert_resource(UIDocumentStore::new());
+    let mut extensions = acacia_ui_mount::UIMountedExtensions::new();
+    extensions.register(Box::new(crate::VideoUIExtension));
     world.insert_resource(extensions);
 
     let entity = world.spawn();
     let canvas = build_canvas(markup);
     world
-        .get_resource_mut::<UiDocumentStore>()
+        .get_resource_mut::<UIDocumentStore>()
         .expect("document store")
         .insert(entity, canvas);
     acacia_ui_mount::systems::style::ui_style_resolution_system(&mut world);
     (world, entity)
 }
 
-fn video_index(canvas: &acacia_ui_mount::MountedUiInstance) -> u32 {
+fn video_index(canvas: &acacia_ui_mount::MountedUIInstance) -> u32 {
     canvas
         .dom()
         .nodes
@@ -57,7 +57,7 @@ fn video_index(canvas: &acacia_ui_mount::MountedUiInstance) -> u32 {
 }
 
 fn set_video_value(world: &mut World, entity: acacia_core::Entity, key: &str, value: &str) {
-    let canvas = world.resource_mut::<UiDocumentStore>().get_mut(entity).expect("canvas");
+    let canvas = world.resource_mut::<UIDocumentStore>().get_mut(entity).expect("canvas");
     let index = video_index(canvas);
     canvas.live_node_mut(index).expect("live video").set_value(key, value);
 }
@@ -80,13 +80,13 @@ fn control(world: &mut World, entity: acacia_core::Entity, action: impl FnOnce(&
 fn reload_document(world: &mut World, entity: acacia_core::Entity, markup: &str) {
     let canvas = build_canvas(markup);
     world
-        .get_resource_mut::<UiDocumentStore>()
+        .get_resource_mut::<UIDocumentStore>()
         .expect("document store")
         .insert(entity, canvas);
     acacia_ui_mount::systems::style::ui_style_resolution_system(world);
 }
 
-fn build_canvas(markup: &str) -> acacia_ui_mount::MountedUiInstance {
+fn build_canvas(markup: &str) -> acacia_ui_mount::MountedUIInstance {
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[crate::video_authoring_fragment()])
         .expect("video authoring manifest");
     let doc =
@@ -94,7 +94,7 @@ fn build_canvas(markup: &str) -> acacia_ui_mount::MountedUiInstance {
     build_canvas_state_from_doc(
         &doc,
         None,
-        UiCanvasBuildConfig {
+        UICanvasBuildConfig {
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
             target_window: acacia_window::WindowId::PRIMARY,
@@ -280,7 +280,7 @@ fn creates_streaming_playback_and_marks_node() {
             .is_some()
     );
 
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let canvas = store.get(entity).expect("canvas");
     assert!(canvas.dynamic_image_at(video_index(canvas)).is_some());
     drop(store);
@@ -336,7 +336,7 @@ fn supports_multiple_video_surfaces() {
         let state = world.resource::<VideoState>();
         assert_eq!(state.sessions.len(), 2);
         let ids: Vec<_> = state.sessions.keys().cloned().collect();
-        let scratch = world.resource::<VideoUiScratch>();
+        let scratch = world.resource::<VideoUIScratch>();
         let keys: std::collections::HashSet<_> = ids.iter().map(|id| scratch.surface_keys[id]).collect();
         assert_eq!(keys.len(), 2);
         let asset_ids: std::collections::HashSet<_> =
@@ -472,7 +472,7 @@ fn disappearing_or_empty_node_releases_stream() {
             .get_handle::<VideoClip>(asset_id)
             .is_none()
     );
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let canvas = store.get(entity).expect("canvas");
     assert!(canvas.view().image_source(video_index(canvas)).is_none());
     assert_eq!(
@@ -492,7 +492,7 @@ fn clearing_one_transient_surface_releases_its_clip_when_another_uses_a_differen
     let entity_two = world.spawn();
     let second_canvas = build_canvas(&second_markup);
     world
-        .get_resource_mut::<UiDocumentStore>()
+        .get_resource_mut::<UIDocumentStore>()
         .expect("document store")
         .insert(entity_two, second_canvas);
     acacia_ui_mount::systems::style::ui_style_resolution_system(&mut world);
@@ -544,7 +544,7 @@ fn clearing_one_transient_surface_drops_its_file_watcher_while_another_stays_act
     let entity_two = world.spawn();
     let second_canvas = build_canvas(&second_markup);
     world
-        .get_resource_mut::<UiDocumentStore>()
+        .get_resource_mut::<UIDocumentStore>()
         .expect("document store")
         .insert(entity_two, second_canvas);
     acacia_ui_mount::systems::style::ui_style_resolution_system(&mut world);
@@ -626,7 +626,7 @@ fn playback_survives_reorder(tag: &str, video_attrs: &str) -> (bool, u32) {
     acacia_ui_mount::ui_extension_system(&mut world);
 
     let dom_index = world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(entity)
         .expect("canvas")
         .dom()
@@ -661,29 +661,29 @@ fn without_an_authored_id_the_playback_follows_the_index() {
 fn dynamic_source_action_and_backing_transform_handle_nv12_format_and_padding() {
     use crate::ui::bind::upload_extent_and_transform;
     use crate::ui::presentation::{DynamicSourceAction, dynamic_source_action};
-    use acacia_ui_api::UiElementId;
-    use acacia_ui_paint::{UiDynamicSourceFormat, UiDynamicSourceId};
+    use acacia_ui_api::UIElementId;
+    use acacia_ui_paint::{UIDynamicSourceFormat, UIDynamicSourceId};
     use acacia_window::WindowId;
 
-    let id = UiDynamicSourceId::new(WindowId(1), UiElementId::new(1, 1));
+    let id = UIDynamicSourceId::new(WindowId(1), UIElementId::new(1, 1));
     assert_eq!(
-        dynamic_source_action(None, None, UiDynamicSourceFormat::Nv12),
+        dynamic_source_action(None, None, UIDynamicSourceFormat::Nv12),
         DynamicSourceAction::Attach
     );
     assert_eq!(
-        dynamic_source_action(Some(id), Some(UiDynamicSourceFormat::Nv12), UiDynamicSourceFormat::Nv12),
+        dynamic_source_action(Some(id), Some(UIDynamicSourceFormat::Nv12), UIDynamicSourceFormat::Nv12),
         DynamicSourceAction::Reuse(id)
     );
     assert_eq!(
         dynamic_source_action(
             Some(id),
-            Some(UiDynamicSourceFormat::Nv12),
-            UiDynamicSourceFormat::Yuv420Planar
+            Some(UIDynamicSourceFormat::Nv12),
+            UIDynamicSourceFormat::Yuv420Planar
         ),
         DynamicSourceAction::Reattach
     );
     assert_eq!(
-        dynamic_source_action(Some(id), None, UiDynamicSourceFormat::Nv12),
+        dynamic_source_action(Some(id), None, UIDynamicSourceFormat::Nv12),
         DynamicSourceAction::Reattach
     );
 

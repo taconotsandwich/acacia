@@ -2,7 +2,7 @@ use acacia_binary::typed_payload;
 use acacia_core::{Asset, AssetId};
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_ui_api::{
-    UiAuthoringDigest, UiBindingId, UiEventId, UiEventPhase, UiEventSet, UiPropertyId, merge_authoring_fragments,
+    UIAuthoringDigest, UIBindingId, UIEventId, UIEventPhase, UIEventSet, UIPropertyId, merge_authoring_fragments,
 };
 use acacia_ui_style::{
     CssProperty, Declaration, MediaEnvironment, Viewport, parse_container_condition, parse_inline_style,
@@ -16,16 +16,16 @@ use tracing::{Event, Subscriber};
 use tracing_subscriber::Layer;
 use tracing_subscriber::layer::{Context, SubscriberExt};
 
-use crate::MountedUiInstance;
+use crate::MountedUIInstance;
 use crate::dom::DomTree;
-use crate::mounted::compiled::{UiBinding, UiBindingSlot, UiTextSlot};
-use acacia_ui_core::CompiledUiDocumentLoader;
+use crate::mounted::compiled::{UIBinding, UIBindingSlot, UITextSlot};
+use acacia_ui_core::CompiledUIDocumentLoader;
 use acacia_ui_core::authoring::core_authoring_fragment;
 use acacia_ui_core::compiled::{
     COMPILED_UI_DOCUMENT_SCHEMA_VERSION, CompiledAttribute, CompiledBinding, CompiledBindingKind, CompiledBindingSlot,
     CompiledElement, CompiledNode, CompiledNodeId, CompiledNodeKind, CompiledPackageRequirement, CompiledSource,
     CompiledStringId, CompiledStringsBuilder, CompiledStyleRule, CompiledStylesheetLink, CompiledTextSlot,
-    CompiledUiDocument, CompiledUiDocumentParts,
+    CompiledUIDocument, CompiledUIDocumentParts,
 };
 
 /// The one rule the fixture document carries, as its author wrote it.
@@ -46,10 +46,10 @@ const TEXT: CompiledNodeId = CompiledNodeId::new(2);
 #[derive(Serialize)]
 struct Payload<'a> {
     schema_version: u32,
-    document: &'a CompiledUiDocumentParts,
+    document: &'a CompiledUIDocumentParts,
 }
 
-fn digest() -> UiAuthoringDigest {
+fn digest() -> UIAuthoringDigest {
     merge_authoring_fragments(&[core_authoring_fragment()])
         .expect("the core fragment merges")
         .digest()
@@ -58,13 +58,13 @@ fn digest() -> UiAuthoringDigest {
 /// `<body><div id="panel" class="a b" acacia-id="panel" command="--play"
 /// style="color: red">hi</div></body>`, with one `<style>` rule and one
 /// `<link>`, compiled by hand.
-fn parts() -> CompiledUiDocumentParts {
+fn parts() -> CompiledUIDocumentParts {
     fixture().parts
 }
 
 /// The fixture and the string ids a test needs to refer to it by.
 struct Fixture {
-    parts: CompiledUiDocumentParts,
+    parts: CompiledUIDocumentParts,
     owner: CompiledStringId,
     extension: CompiledStringId,
     /// A binding name, interned in the document's own string table.
@@ -88,7 +88,7 @@ fn fixture() -> Fixture {
     let extension = strings.intern("acacia-video.ui");
     let binding = strings.intern("tone");
 
-    let parts = CompiledUiDocumentParts {
+    let parts = CompiledUIDocumentParts {
         nodes: vec![
             CompiledNode {
                 parent: None,
@@ -100,10 +100,10 @@ fn fixture() -> Fixture {
                     local_id: None,
                     attributes: Vec::new(),
                     inline_style: Vec::new(),
-                    on_events: UiEventSet::EMPTY,
-                    stop_events: UiEventSet::EMPTY,
-                    capture_events: UiEventSet::EMPTY,
-                    capture_stop_events: UiEventSet::EMPTY,
+                    on_events: UIEventSet::EMPTY,
+                    stop_events: UIEventSet::EMPTY,
+                    capture_events: UIEventSet::EMPTY,
+                    capture_stop_events: UIEventSet::EMPTY,
                     is_select_picker: false,
                     children: vec![PANEL],
                 }),
@@ -121,10 +121,10 @@ fn fixture() -> Fixture {
                         value: play,
                     }],
                     inline_style: declarations("color: red"),
-                    on_events: UiEventSet::of(UiEventId::Click, UiEventPhase::End),
-                    stop_events: UiEventSet::of(UiEventId::Scroll, UiEventPhase::End),
-                    capture_events: UiEventSet::of(UiEventId::Focus, UiEventPhase::Start),
-                    capture_stop_events: UiEventSet::of(UiEventId::Hover, UiEventPhase::End),
+                    on_events: UIEventSet::of(UIEventId::Click, UIEventPhase::End),
+                    stop_events: UIEventSet::of(UIEventId::Scroll, UIEventPhase::End),
+                    capture_events: UIEventSet::of(UIEventId::Focus, UIEventPhase::Start),
+                    capture_stop_events: UIEventSet::of(UIEventId::Hover, UIEventPhase::End),
                     is_select_picker: false,
                     children: vec![TEXT],
                 }),
@@ -189,17 +189,17 @@ fn rule_declarations(css: &str) -> Vec<Declaration> {
     stylesheet.rules.into_iter().next().unwrap().declarations
 }
 
-fn document(parts: CompiledUiDocumentParts) -> CompiledUiDocument {
-    CompiledUiDocument::new(parts).expect("the parts describe a document")
+fn document(parts: CompiledUIDocumentParts) -> CompiledUIDocument {
+    CompiledUIDocument::new(parts).expect("the parts describe a document")
 }
 
-fn load(bytes: &[u8]) -> Result<CompiledUiDocument, acacia_loader::error::AssetError> {
+fn load(bytes: &[u8]) -> Result<CompiledUIDocument, acacia_loader::error::AssetError> {
     load_as(AssetId::new(), bytes)
 }
 
-fn load_as(id: AssetId, bytes: &[u8]) -> Result<CompiledUiDocument, acacia_loader::error::AssetError> {
+fn load_as(id: AssetId, bytes: &[u8]) -> Result<CompiledUIDocument, acacia_loader::error::AssetError> {
     let mut ctx = LoadContext::new(id);
-    CompiledUiDocumentLoader.load(bytes, &mut ctx)
+    CompiledUIDocumentLoader.load(bytes, &mut ctx)
 }
 
 /// Every `ERROR` event written on this thread, with its target, so a
@@ -260,15 +260,15 @@ fn the_projected_dom_carries_the_identity_the_compiler_resolved() {
     assert_eq!(panel.attribute("class"), None);
     assert_eq!(panel.attribute("style"), None);
     assert_eq!(panel.attributes.len(), 1);
-    assert_eq!(panel.on_events, UiEventSet::of(UiEventId::Click, UiEventPhase::End));
-    assert_eq!(panel.stop_events, UiEventSet::of(UiEventId::Scroll, UiEventPhase::End));
+    assert_eq!(panel.on_events, UIEventSet::of(UIEventId::Click, UIEventPhase::End));
+    assert_eq!(panel.stop_events, UIEventSet::of(UIEventId::Scroll, UIEventPhase::End));
     assert_eq!(
         panel.capture_events,
-        UiEventSet::of(UiEventId::Focus, UiEventPhase::Start)
+        UIEventSet::of(UIEventId::Focus, UIEventPhase::Start)
     );
     assert_eq!(
         panel.capture_stop_events,
-        UiEventSet::of(UiEventId::Hover, UiEventPhase::End)
+        UIEventSet::of(UIEventId::Hover, UIEventPhase::End)
     );
     assert_eq!(projected.dom.any_on_events, panel.on_events);
     assert_eq!(projected.dom.any_stop_events, panel.stop_events);
@@ -406,14 +406,14 @@ fn the_loader_reads_the_bytes_an_import_wrote() {
             .map(|id| loaded.string(id)),
         Some("panel")
     );
-    assert_eq!(CompiledUiDocumentLoader.extensions(), &["html"]);
+    assert_eq!(CompiledUIDocumentLoader.extensions(), &["html"]);
 }
 
 #[test]
 fn bytes_from_another_schema_version_do_not_load() {
     let parts = parts();
     let bytes = typed_payload::encode(
-        CompiledUiDocument::TYPE_NAME,
+        CompiledUIDocument::TYPE_NAME,
         &Payload {
             schema_version: COMPILED_UI_DOCUMENT_SCHEMA_VERSION + 1,
             document: &parts,
@@ -443,8 +443,8 @@ fn bytes_that_will_not_read_are_reported_with_the_reason_the_caller_gets() {
     let (errors, _guard) = capture_errors();
 
     let mut server = acacia_loader::AssetServer::new();
-    server.register_loader(CompiledUiDocumentLoader);
-    let handle = server.load_from_bytes::<CompiledUiDocument>(id, b"<html><body><div>hi</div></body></html>");
+    server.register_loader(CompiledUIDocumentLoader);
+    let handle = server.load_from_bytes::<CompiledUIDocument>(id, b"<html><body><div>hi</div></body></html>");
     let error = handle.error().expect("the runtime reads compiled bytes, not markup");
     server.drain_events();
 
@@ -503,7 +503,7 @@ fn the_projection_keeps_node_indices_and_the_text_slots_that_name_them() {
     assert_eq!(projected.dom.nodes[PANEL.value() as usize].id.as_deref(), Some("panel"));
     assert_eq!(projected.dom.nodes[TEXT.value() as usize].text(), Some("hi"));
 
-    let slot = UiTextSlot {
+    let slot = UITextSlot {
         element: PANEL.value(),
         text: Some(TEXT.value()),
     };
@@ -524,35 +524,35 @@ fn the_projection_carries_the_binding_slots_and_what_they_drive() {
     let fixture = fixture();
     let mut parts = fixture.parts;
     parts.binding_slots = vec![CompiledBindingSlot {
-        id: UiBindingId::from_name("tone"),
+        id: UIBindingId::from_name("tone"),
         name: fixture.binding,
         kind: CompiledBindingKind::Text,
     }];
     parts.bindings = vec![CompiledBinding {
         element: PANEL,
-        target: acacia_ui_core::CompiledBindingTarget::Property(UiPropertyId::CLASS),
+        target: acacia_ui_core::CompiledBindingTarget::Property(UIPropertyId::CLASS),
         slot: 0,
         inverted: false,
     }];
     let projected = mount(&document(parts));
 
-    let slot = UiBindingSlot {
-        id: UiBindingId::from_name("tone"),
+    let slot = UIBindingSlot {
+        id: UIBindingId::from_name("tone"),
         name: "tone".to_owned(),
         kind: CompiledBindingKind::Text,
     };
     assert_eq!(projected.binding_slots, vec![slot.clone()]);
     assert_eq!(
-        projected.binding_slot(UiBindingId::from_name("tone")),
+        projected.binding_slot(UIBindingId::from_name("tone")),
         Some((0, &slot)),
         "a consumer reaches the slot by the name the document was authored with"
     );
-    assert_eq!(projected.binding_slot(UiBindingId::from_name("other")), None);
+    assert_eq!(projected.binding_slot(UIBindingId::from_name("other")), None);
     assert_eq!(
         projected.bindings_of(0).collect::<Vec<_>>(),
-        [&UiBinding {
+        [&UIBinding {
             element: PANEL.value(),
-            target: acacia_ui_core::CompiledBindingTarget::Property(UiPropertyId::CLASS),
+            target: acacia_ui_core::CompiledBindingTarget::Property(UIPropertyId::CLASS),
             slot: 0,
             inverted: false,
         }],
@@ -579,14 +579,14 @@ fn compiled_fixtures_mount_the_declared_writable_slots() {
 
     assert_eq!(
         built.text_slot(label),
-        Some(UiTextSlot {
+        Some(UITextSlot {
             element: label,
             text: Some(run)
         })
     );
     assert_eq!(
         built.text_slot(empty),
-        Some(UiTextSlot {
+        Some(UITextSlot {
             element: empty,
             text: None
         }),
@@ -601,16 +601,16 @@ fn compiled_fixtures_mount_the_declared_writable_slots() {
     assert_eq!(built.text_slot(run), None, "a text node is not an element");
 }
 
-fn mount(compiled: &CompiledUiDocument) -> MountedUiInstance {
-    MountedUiInstance::new(Arc::new(compiled.clone()), None)
+fn mount(compiled: &CompiledUIDocument) -> MountedUIInstance {
+    MountedUIInstance::new(Arc::new(compiled.clone()), None)
 }
 
 #[test]
 fn a_binding_table_change_remounts_even_when_nodes_and_rules_are_identical() {
     let fixture = fixture();
     let mut parts = fixture.parts;
-    let old = UiBindingId::from_name("tone");
-    let new = UiBindingId::from_name("acacia-video");
+    let old = UIBindingId::from_name("tone");
+    let new = UIBindingId::from_name("acacia-video");
     parts.binding_slots.push(CompiledBindingSlot {
         id: old,
         name: fixture.binding,
@@ -618,14 +618,14 @@ fn a_binding_table_change_remounts_even_when_nodes_and_rules_are_identical() {
     });
     parts.bindings.push(CompiledBinding {
         element: PANEL,
-        target: acacia_ui_core::CompiledBindingTarget::Property(UiPropertyId::ENABLED),
+        target: acacia_ui_core::CompiledBindingTarget::Property(UIPropertyId::ENABLED),
         slot: 0,
         inverted: false,
     });
     let before = document(parts.clone());
     let mut mounted = mount(&before);
     let handle = mounted.identify(1);
-    crate::set_presentation_binding(&mut mounted, old, crate::UiBindingValue::boolean(false)).unwrap();
+    crate::set_presentation_binding(&mut mounted, old, crate::UIBindingValue::boolean(false)).unwrap();
     parts.binding_slots[0].id = new;
     parts.binding_slots[0].name = fixture.owner;
     let after = document(parts);
@@ -633,6 +633,6 @@ fn a_binding_table_change_remounts_even_when_nodes_and_rules_are_identical() {
     assert_eq!(before.rules(), after.rules());
     let _ = crate::systems::replace_canvas_state_document(&mut mounted, &after);
     assert!(mounted.resolve(handle).is_err());
-    assert!(crate::set_presentation_binding(&mut mounted, old, crate::UiBindingValue::boolean(true)).is_err());
-    assert!(crate::set_presentation_binding(&mut mounted, new, crate::UiBindingValue::boolean(false)).unwrap());
+    assert!(crate::set_presentation_binding(&mut mounted, old, crate::UIBindingValue::boolean(true)).is_err());
+    assert!(crate::set_presentation_binding(&mut mounted, new, crate::UIBindingValue::boolean(false)).unwrap());
 }

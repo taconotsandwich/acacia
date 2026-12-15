@@ -20,7 +20,7 @@ fn mixed_text_and_inline_element_share_source_order() {
     let middle = node_index(&world, entity, "#middle");
 
     {
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let state = store.get(entity).unwrap();
         let children = &state.dom().node(mixed).children;
         assert_eq!(children.len(), 3);
@@ -53,7 +53,7 @@ fn mixed_text_and_inline_element_share_source_order() {
     }
 
     ui_paint_system(&mut world);
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
     assert!(draw_list
         .text_instances
         .iter()
@@ -84,7 +84,7 @@ fn wrapping_inline_element_uses_exact_fragments_for_layout_paint_and_hit_test() 
     let middle = node_index(&world, entity, "#middle");
 
     let (middle_rect, fragments) = {
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let state = store.get(entity).unwrap();
         let middle_rect = state.layout_rect(middle).unwrap();
         let fragments = state.inline_layout.fragments(middle).to_vec();
@@ -123,7 +123,7 @@ fn wrapping_inline_element_uses_exact_fragments_for_layout_paint_and_hit_test() 
     };
 
     ui_paint_system(&mut world);
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
     let green_rects: Vec<_> = draw_list
         .rect_instances
         .iter()
@@ -154,14 +154,14 @@ fn css_fragmentation_3_5_4_a_sliced_inline_box_has_its_start_edge_first_and_end_
     let (mut world, entity) = input_canvas(html, 320, 240);
     let middle = node_index(&world, entity, "#middle");
     let fragments = {
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let state = store.get(entity).unwrap();
         state.inline_layout.fragments(middle).len()
     };
     assert!(fragments > 2, "the span wraps over at least three lines: {fragments}");
 
     ui_paint_system(&mut world);
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
     let mut rings: Vec<_> = draw_list
         .rect_instances
         .iter()

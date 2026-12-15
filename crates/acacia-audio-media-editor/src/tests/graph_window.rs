@@ -12,7 +12,7 @@ fn setting_a_clip_with_no_editor_says_why_it_did_nothing() {
 
 #[test]
 fn show_updates_status_elements_and_propagates_refusal() {
-    use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
+    use acacia_editor_rs::ui::{UIEventId, UIEventPhase};
     use acacia_editor_rs::{Value, json};
 
     use crate::editor::Editor;
@@ -24,14 +24,14 @@ fn show_updates_status_elements_and_propagates_refusal() {
     editor.call("windowPresent", json!({ window: 2 }));
     editor.act(
         window,
-        &[(UiEventId::Click.at(UiEventPhase::End), "graph-audition-stop")],
+        &[(UIEventId::Click.at(UIEventPhase::End), "graph-audition-stop")],
     );
     assert_eq!(editor.shown("graph-status").as_deref(), Some(""));
 
     editor.refuse_text(Some("graph-status"));
     editor.act(
         window,
-        &[(UiEventId::Click.at(UiEventPhase::End), "graph-audition-stop")],
+        &[(UIEventId::Click.at(UIEventPhase::End), "graph-audition-stop")],
     );
     let snapshot = editor.call("windowSnapshot", Value::Null);
     assert!(

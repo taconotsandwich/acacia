@@ -3,9 +3,9 @@ use crate::VideoState;
 #[cfg(all(feature = "audio", feature = "ui"))]
 use acacia_ecs::World;
 #[cfg(all(feature = "audio", feature = "ui"))]
-use acacia_ui_mount::systems::canvas_sync::{UiCanvasBuildConfig, build_canvas_state_from_doc};
+use acacia_ui_mount::systems::canvas_sync::{UICanvasBuildConfig, build_canvas_state_from_doc};
 #[cfg(all(feature = "audio", feature = "ui"))]
-use acacia_ui_mount::{RenderMode, UiDocumentStore};
+use acacia_ui_mount::{RenderMode, UIDocumentStore};
 
 /// Removes the file it names when it is dropped, so a test that wrote a video
 /// fixture leaves nothing behind whether it passes or fails.
@@ -53,13 +53,13 @@ pub(crate) fn audio_world(markup: &str) -> (acacia_app::App, acacia_core::Entity
     app.world
         .resource_mut::<VideoState>()
         .allow_filesystem_root(std::env::temp_dir());
-    app.world.insert_resource(UiDocumentStore::new());
+    app.world.insert_resource(UIDocumentStore::new());
 
     let document = if let Some(directory) = std::env::var_os("ACACIA_BENCH_FIXTURE") {
         app.world
             .resource_mut::<VideoState>()
             .allow_filesystem_root(std::path::PathBuf::from(&directory));
-        acacia_ui_compiler::CompiledUiDocument::from_bytes(
+        acacia_ui_compiler::CompiledUIDocument::from_bytes(
             &std::fs::read(document_path(std::path::Path::new(&directory), markup)).expect("prepared audio sync UI"),
         )
         .expect("decode prepared audio sync UI")
@@ -69,7 +69,7 @@ pub(crate) fn audio_world(markup: &str) -> (acacia_app::App, acacia_core::Entity
     let canvas = build_canvas_state_from_doc(
         &document,
         None,
-        UiCanvasBuildConfig {
+        UICanvasBuildConfig {
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
             target_window: acacia_window::WindowId::PRIMARY,
@@ -88,7 +88,7 @@ pub(crate) fn audio_world(markup: &str) -> (acacia_app::App, acacia_core::Entity
         },
     );
     let entity = app.world.spawn();
-    app.world.resource_mut::<UiDocumentStore>().insert(entity, canvas);
+    app.world.resource_mut::<UIDocumentStore>().insert(entity, canvas);
     (app, entity)
 }
 
@@ -129,7 +129,7 @@ pub(crate) fn settings(app: &mut acacia_app::App, entity: acacia_core::Entity) -
 }
 
 #[cfg(all(feature = "audio", feature = "ui"))]
-fn compile_document(markup: &str) -> acacia_ui_compiler::CompiledUiDocument {
+fn compile_document(markup: &str) -> acacia_ui_compiler::CompiledUIDocument {
     assert!(
         std::env::var_os("ACACIA_BENCH_RUN").is_none(),
         "UI fixtures must be prepared before running"

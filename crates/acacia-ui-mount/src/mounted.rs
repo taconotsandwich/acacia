@@ -1,11 +1,11 @@
 //! The mounted half of a UI document.
 //!
-//! A [`CompiledUiDocument`] is what the author wrote: immutable, shareable, and the
-//! same for every canvas that mounts it. A [`MountedUiInstance`] is what one
+//! A [`CompiledUIDocument`] is what the author wrote: immutable, shareable, and the
+//! same for every canvas that mounts it. A [`MountedUIInstance`] is what one
 //! canvas made of it -- computed styles, dirty flags, layout nodes, control
 //! state, runtime text, classes, custom states and style overrides -- and it is
 //! the only half anything mutates. Two canvases mounting the same
-//! `Arc<CompiledUiDocument>` therefore hover, scroll, type and restyle independently.
+//! `Arc<CompiledUIDocument>` therefore hover, scroll, type and restyle independently.
 //!
 //! Per-node mounted state is a column of [`MountedNode`] parallel to the
 //! document's nodes: index `i` of `nodes` is index `i` of `dom.nodes`, the
@@ -17,7 +17,7 @@ pub mod collection;
 pub mod compiled;
 mod damage;
 mod default_summary;
-use compiled::{MountSeed, UiBinding, UiBindingSlot, UiCollectionField, UiCollectionView, UiItemTemplate, UiTextSlot};
+use compiled::{MountSeed, UIBinding, UIBindingSlot, UICollectionField, UICollectionView, UIItemTemplate, UITextSlot};
 pub mod generated;
 mod identity;
 pub mod interaction;
@@ -47,7 +47,7 @@ use std::sync::Arc;
 use acacia_core::{AssetId, ClockId, Entity, Rect};
 use acacia_ecs::Resource;
 use acacia_loader::Handle;
-use acacia_ui_api::UiPropertyId;
+use acacia_ui_api::UIPropertyId;
 use acacia_ui_layout::{DirtyFlags, LayoutTree, VisualOrder};
 use acacia_ui_paint::PaintList;
 use acacia_ui_style::{ComputedStyle, Stylesheet};
@@ -58,19 +58,19 @@ use crate::canvas_state::{InlineLayoutState, TextMeasureKey};
 use crate::css_loader::CascadingStyleSheets;
 use crate::dom::DomTree;
 use crate::geometry_cache::GeometryCache;
-use crate::popup::{TooltipHover, UiPopupLayer};
-use crate::semantics::UiSemanticTree;
+use crate::popup::{TooltipHover, UIPopupLayer};
+use crate::semantics::UISemanticTree;
 use crate::systems::scroll::ScrollbarGrab;
-use crate::systems::{UiFocusModality, UiFocusScopeFrame};
-use acacia_ui_core::CompiledUiDocument;
+use crate::systems::{UIFocusModality, UIFocusScopeFrame};
+use acacia_ui_core::CompiledUIDocument;
 use interaction::{DragState, PendingTextSelection, SplitGrab, TypedField};
 
-pub use collection::{UiCollectionChange, UiCollectionRecord};
-pub use identity::UiHandleRefusal;
+pub use collection::{UICollectionChange, UICollectionRecord};
+pub use identity::UIHandleRefusal;
 pub use live::{LiveNode, MountedPaint};
 pub use node::MountedNode;
 pub use node::{SelectionStyle, VectorImageSource};
-pub use values::{MountedSelection, UiSelectionKey};
+pub use values::{MountedSelection, UISelectionKey};
 
 /// A borrowed read view of one mounted document: the shared authored tree and
 /// the mounted column beside it.
@@ -86,7 +86,7 @@ pub struct MountedDom<'a> {
     pub visual_order: &'a VisualOrder,
     /// The popups this instance is projecting. A walk that draws or points at
     /// the document reads it to know which of its boxes are somewhere else.
-    pub popups: &'a UiPopupLayer,
+    pub popups: &'a UIPopupLayer,
     /// What each editable control holds beside its value. A preedit is text a
     /// field displays without holding, so a reader that asks what a field is
     /// showing -- the cascade included, for `:placeholder-shown` -- cannot
@@ -98,7 +98,7 @@ pub struct MountedDom<'a> {
 
 impl<'a> MountedDom<'a> {
     /// The view of one instance.
-    pub fn of(instance: &'a MountedUiInstance) -> Self {
+    pub fn of(instance: &'a MountedUIInstance) -> Self {
         Self {
             dom: &instance.dom,
             nodes: &instance.nodes,
@@ -162,17 +162,17 @@ impl<'a> MountedDom<'a> {
 }
 
 /// One canvas's mounted document.
-pub struct MountedUiInstance {
+pub struct MountedUIInstance {
     /// The document this instance mounted. Shared, and never written.
-    pub document: Arc<CompiledUiDocument>,
+    pub document: Arc<CompiledUIDocument>,
     pub(crate) authored_children: Vec<Vec<u32>>,
-    pub text_slots: Vec<UiTextSlot>,
-    pub binding_slots: Vec<UiBindingSlot>,
-    pub bound_elements: Vec<UiBinding>,
-    pub item_templates: Arc<[UiItemTemplate]>,
-    pub collection_views: Arc<[UiCollectionView]>,
-    pub collection_fields: Vec<UiCollectionField>,
-    pub tables: Vec<compiled::UiTable>,
+    pub text_slots: Vec<UITextSlot>,
+    pub binding_slots: Vec<UIBindingSlot>,
+    pub bound_elements: Vec<UIBinding>,
+    pub item_templates: Arc<[UIItemTemplate]>,
+    pub collection_views: Arc<[UICollectionView]>,
+    pub collection_fields: Vec<UICollectionField>,
+    pub tables: Vec<compiled::UITable>,
     /// The tree this instance mounts: the document's, plus the records it has
     /// projected into it. It starts as a copy of the authored tree and only
     /// ever grows, so a node index never means a different node than it did.
@@ -187,7 +187,7 @@ pub struct MountedUiInstance {
     pub(crate) style_dirty_stack: Vec<u32>,
     /// What each collection the document projects currently holds, and where
     /// each record's copy of the template stands.
-    pub(crate) collections: collection::UiCollections,
+    pub(crate) collections: collection::UICollections,
     /// First identity slot of this canvas's contiguous range.
     pub(crate) slot_base: u64,
     /// How many slots that range holds.
@@ -233,7 +233,7 @@ pub struct MountedUiInstance {
     pub(crate) anonymous_tables: crate::systems::layout::anonymous_tables::AnonymousTables,
     /// The image alpha masks the canvas hit-tests `hit-test-alpha` against,
     /// handed over by paint each frame.
-    pub(crate) image_coverage: acacia_ui_paint::UiCoverageMasks,
+    pub(crate) image_coverage: acacia_ui_paint::UICoverageMasks,
     pub(crate) pending_layout_structure: std::collections::BTreeSet<u32>,
     pub structural_readers: crate::systems::style::RelationIndex,
     /// The cascade, in tree order: the run of inline styles before each
@@ -299,7 +299,7 @@ pub struct MountedUiInstance {
     pub geometry_cache: GeometryCache,
     /// The popups this instance is projecting: the authored subgraphs it is
     /// showing somewhere other than where they were written.
-    pub popups: UiPopupLayer,
+    pub popups: UIPopupLayer,
     /// The boxes the runtime derived for `::before` and `::after`. They are
     /// not nodes: nothing in `nodes`, no identity, no query and no binding
     /// reaches one, and only their owner addresses them.
@@ -308,11 +308,11 @@ pub struct MountedUiInstance {
     pub parts: parts::PartStyles,
     /// DOM node index of the node the pointer is over, or `None`. What the
     /// pointer is holding is not here: a press binds a pointer rather than a
-    /// canvas, so `UiPointerCapture` keys it by the pointer that took it.
+    /// canvas, so `UIPointerCapture` keys it by the pointer that took it.
     pub hovered_node: Option<u32>,
     /// Root-to-deepest ancestor chain currently hovered, paired with each
     /// element's identity so recycled rows do not emit stale `pointerleave`s.
-    pub hovered_chain: Vec<(u32, acacia_ui_api::UiElementId)>,
+    pub hovered_chain: Vec<(u32, acacia_ui_api::UIElementId)>,
     /// DOM node index of the control that currently holds keyboard focus, or
     /// `None`. Mirrored onto `PseudoState::FOCUS` so `:focus` keeps resolving.
     /// One window's focus is one element, so a canvas taking it takes it from
@@ -335,17 +335,17 @@ pub struct MountedUiInstance {
     /// What moved focus to where it is. A ring belongs to focus a person
     /// navigated to, so this is a fact of its own rather than part of
     /// `focused_node`.
-    pub focus_modality: UiFocusModality,
+    pub focus_modality: UIFocusModality,
     /// The modal scopes focus has been moved into, innermost last, each
     /// remembering where to give focus back when it goes away.
-    pub focus_scopes: Vec<UiFocusScopeFrame>,
+    pub focus_scopes: Vec<UIFocusScopeFrame>,
     /// What each editable control holds beside its value -- its selection, the
     /// composition open on it, and what it can be stepped back through --
     /// keyed by node index. A control nothing has edited yet holds no entry,
     /// and answers as an untouched field would.
     pub text_fields: HashMap<u32, TextFieldState>,
     /// The clipboard read the focused text input is waiting for, if any.
-    pub pending_paste: Option<crate::canvas_state::UiPendingPaste>,
+    pub pending_paste: Option<crate::canvas_state::UIPendingPaste>,
     /// The focused field someone has typed into, which keeps that text in
     /// front of them until focus leaves it.
     pub(crate) typed_field: Option<TypedField>,
@@ -358,7 +358,7 @@ pub struct MountedUiInstance {
     pub slider_drag_commit: Option<interaction::SliderDragCommit>,
     /// The element the last click on this canvas landed on, which the next
     /// click of a streak pairs with into a `dblclick`.
-    pub last_click: Option<acacia_ui_api::UiElementId>,
+    pub last_click: Option<acacia_ui_api::UIElementId>,
     /// The button Space went down on. HTML activates a button as Space comes
     /// back up, and only if it is still the button focus is on.
     pub space_activation: Option<u32>,
@@ -402,10 +402,10 @@ pub struct MountedUiInstance {
     pub compositor_opacity: HashMap<u32, f32>,
     /// What each of the document's binding slots last committed, in slot order.
     /// A slot nothing has written holds nothing.
-    pub bindings: Vec<Option<crate::presentation::UiBindingValue>>,
+    pub bindings: Vec<Option<crate::presentation::UIBindingValue>>,
     /// What this mount currently means, derived from the nodes above. Refreshed
     /// by the semantics pass while any node carries `SEMANTICS_DIRTY`.
-    semantics: UiSemanticTree,
+    semantics: UISemanticTree,
     /// Moves on whenever something a script's snapshot reads may have: every
     /// recorded damage stales the semantic tree, so each derivation counts,
     /// and so does a binding slot taking a value that damaged nothing.
@@ -414,9 +414,9 @@ pub struct MountedUiInstance {
     pub selectors: select::SelectorCache,
 }
 
-impl MountedUiInstance {
+impl MountedUIInstance {
     /// Mount `document`, with everything derived from it left to be computed.
-    pub fn new(document: Arc<CompiledUiDocument>, document_key: Option<&str>) -> Self {
+    pub fn new(document: Arc<CompiledUIDocument>, document_key: Option<&str>) -> Self {
         let seed = MountSeed::from_compiled(&document);
         let stylesheet_links = document.stylesheet_links().len();
         let node_count = seed.dom.nodes.len();
@@ -427,7 +427,7 @@ impl MountedUiInstance {
             scaffold_epoch: 0,
             style_dirty_stack: Vec::with_capacity(node_count),
             bindings: vec![None; seed.binding_slots.len()],
-            collections: collection::UiCollections::of(&seed.collection_views),
+            collections: collection::UICollections::of(&seed.collection_views),
             authored_children: seed.dom.nodes.iter().map(|node| node.children.clone()).collect(),
             dom: seed.dom,
             compiled_nodes: seed.compiled_nodes,
@@ -490,7 +490,7 @@ impl MountedUiInstance {
             clock: ClockId::REAL,
             mount: None,
             geometry_cache: GeometryCache::new(),
-            popups: UiPopupLayer::default(),
+            popups: UIPopupLayer::default(),
             generated: generated::GeneratedBoxes::default(),
             parts: parts::PartStyles::default(),
             hovered_node: None,
@@ -502,7 +502,7 @@ impl MountedUiInstance {
             pending_details_toggles: Vec::new(),
             pending_focus: None,
             focus_visible: false,
-            focus_modality: UiFocusModality::default(),
+            focus_modality: UIFocusModality::default(),
             focus_scopes: Vec::new(),
             text_fields: HashMap::new(),
             pending_paste: None,
@@ -527,14 +527,14 @@ impl MountedUiInstance {
             file_dialog: None,
             caret_blink: Default::default(),
             compositor_opacity: HashMap::new(),
-            semantics: UiSemanticTree::default(),
+            semantics: UISemanticTree::default(),
             presentation_revision: 0,
             selectors: select::SelectorCache::default(),
         };
         // An unwritten visibility slot must never expose its element, even
         // on the first frame of a new or replacement mount.
         for binding in &instance.bound_elements {
-            if binding.target == acacia_ui_core::CompiledBindingTarget::Property(UiPropertyId::VISIBLE) {
+            if binding.target == acacia_ui_core::CompiledBindingTarget::Property(UIPropertyId::VISIBLE) {
                 instance.nodes[binding.element as usize].visible = false;
             }
         }
@@ -552,7 +552,7 @@ impl MountedUiInstance {
     }
 
     /// The document this instance mounted.
-    pub fn document(&self) -> &CompiledUiDocument {
+    pub fn document(&self) -> &CompiledUIDocument {
         &self.document
     }
 
@@ -619,7 +619,7 @@ impl MountedUiInstance {
     }
 
     /// What this mount means, as of the last refresh.
-    pub fn semantics(&self) -> &UiSemanticTree {
+    pub fn semantics(&self) -> &UISemanticTree {
         &self.semantics
     }
 
@@ -645,16 +645,16 @@ impl MountedUiInstance {
 }
 
 /// The mounted documents of every canvas in a world.
-pub struct UiDocumentStore {
-    canvases: BTreeMap<Entity, MountedUiInstance>,
+pub struct UIDocumentStore {
+    canvases: BTreeMap<Entity, MountedUIInstance>,
     pub(crate) dispatch_queue: Arc<crate::action_events::dispatch::DispatchQueue>,
     pub(crate) listener_handles: Arc<crate::action_events::dispatch::ListenerHandleTable>,
     pub(crate) accessibility_ids: crate::systems::accessibility::AccessibilityNodeIds,
 }
 
-impl Resource for UiDocumentStore {}
+impl Resource for UIDocumentStore {}
 
-impl UiDocumentStore {
+impl UIDocumentStore {
     pub fn new() -> Self {
         Self {
             canvases: BTreeMap::new(),
@@ -664,15 +664,15 @@ impl UiDocumentStore {
         }
     }
 
-    pub fn get(&self, entity: Entity) -> Option<&MountedUiInstance> {
+    pub fn get(&self, entity: Entity) -> Option<&MountedUIInstance> {
         self.canvases.get(&entity)
     }
 
-    pub fn get_mut(&mut self, entity: Entity) -> Option<&mut MountedUiInstance> {
+    pub fn get_mut(&mut self, entity: Entity) -> Option<&mut MountedUIInstance> {
         self.canvases.get_mut(&entity)
     }
 
-    pub fn insert(&mut self, entity: Entity, mut state: MountedUiInstance) {
+    pub fn insert(&mut self, entity: Entity, mut state: MountedUIInstance) {
         state.dispatch_queue = Arc::clone(&self.dispatch_queue);
         state
             .code_listeners
@@ -681,7 +681,7 @@ impl UiDocumentStore {
         self.canvases.insert(entity, state);
     }
 
-    pub fn remove(&mut self, entity: Entity) -> Option<MountedUiInstance> {
+    pub fn remove(&mut self, entity: Entity) -> Option<MountedUIInstance> {
         self.accessibility_ids.retire_canvas(entity);
         self.canvases.remove(&entity)
     }
@@ -689,8 +689,8 @@ impl UiDocumentStore {
     /// Remove a listener by id, retiring its handle-table slot.
     pub fn remove_event_listener(
         &mut self,
-        registration: acacia_ui_api::UiCommandListenerId,
-    ) -> Result<bool, acacia_ui_api::UiCommandError> {
+        registration: acacia_ui_api::UICommandListenerId,
+    ) -> Result<bool, acacia_ui_api::UICommandError> {
         if let Some(slot) = self.listener_handles.get(registration.listener)
             && slot.element == registration.element
             && slot.host == registration.host
@@ -708,7 +708,7 @@ impl UiDocumentStore {
         let _ = self
             .canvases
             .get(&canvas)
-            .ok_or(acacia_ui_api::UiCommandError::UnknownElement)?;
+            .ok_or(acacia_ui_api::UICommandError::UnknownElement)?;
         Ok(false)
     }
 
@@ -716,9 +716,9 @@ impl UiDocumentStore {
     pub fn owns_listener(
         &self,
         canvas: Entity,
-        element: acacia_ui_api::UiElementId,
-        host: acacia_ui_api::UiListenerHostKind,
-        listener: acacia_ui_api::UiListenerId,
+        element: acacia_ui_api::UIElementId,
+        host: acacia_ui_api::UIListenerHostKind,
+        listener: acacia_ui_api::UIListenerId,
     ) -> bool {
         self.listener_handles
             .get(listener)
@@ -734,25 +734,25 @@ impl UiDocumentStore {
         self.accessibility_ids.retire_stale(&self.canvases);
     }
 
-    pub fn iter(&self) -> impl Iterator<Item = (&Entity, &MountedUiInstance)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&Entity, &MountedUIInstance)> {
         self.canvases.iter()
     }
 
-    pub fn iter_mut(&mut self) -> impl Iterator<Item = (&Entity, &mut MountedUiInstance)> {
+    pub fn iter_mut(&mut self) -> impl Iterator<Item = (&Entity, &mut MountedUIInstance)> {
         self.canvases.iter_mut()
     }
 
     pub(crate) fn accessibility_parts_mut(
         &mut self,
     ) -> (
-        &BTreeMap<Entity, MountedUiInstance>,
+        &BTreeMap<Entity, MountedUIInstance>,
         &mut crate::systems::accessibility::AccessibilityNodeIds,
     ) {
         (&self.canvases, &mut self.accessibility_ids)
     }
 }
 
-impl Default for UiDocumentStore {
+impl Default for UIDocumentStore {
     fn default() -> Self {
         Self::new()
     }

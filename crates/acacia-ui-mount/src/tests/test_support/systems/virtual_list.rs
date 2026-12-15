@@ -1,9 +1,9 @@
-use super::{UiDocumentStore, input_canvas, ui_layout_system, ui_style_resolution_system};
-use crate::{MountedUiInstance, UiCollectionRecord, UiSelectionKey};
-use acacia_ui_api::UiCollectionId;
+use super::{UIDocumentStore, input_canvas, ui_layout_system, ui_style_resolution_system};
+use crate::{MountedUIInstance, UICollectionRecord, UISelectionKey};
+use acacia_ui_api::UICollectionId;
 
-pub fn key(index: i64) -> UiSelectionKey {
-    UiSelectionKey::Integer(index)
+pub fn key(index: i64) -> UISelectionKey {
+    UISelectionKey::Integer(index)
 }
 
 pub fn markup(row_css: &str, attrs: &str) -> String {
@@ -20,29 +20,29 @@ pub fn markup(row_css: &str, attrs: &str) -> String {
     )
 }
 
-pub fn fill(state: &mut MountedUiInstance) {
+pub fn fill(state: &mut MountedUIInstance) {
     crate::replace_presentation_collection(
         state,
-        UiCollectionId::from_name("rows"),
+        UICollectionId::from_name("rows"),
         (0..1000)
-            .map(|index| UiCollectionRecord::new(key(index), vec![]))
+            .map(|index| UICollectionRecord::new(key(index), vec![]))
             .collect(),
     )
     .unwrap();
 }
 
-pub fn list(state: &MountedUiInstance) -> u32 {
+pub fn list(state: &MountedUIInstance) -> u32 {
     state.resolve(state.element_handle("list").unwrap()).unwrap()
 }
 
 pub fn fixed_virtual_list_bounds_projection_recycles_and_keeps_absolute_indices() {
     let (mut world, entity) = input_canvas(&markup("height: 20px;", "acacia-overscan=\"1\""), 300, 200);
-    fill(world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap());
+    fill(world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap());
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
     let old;
     {
-        let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
+        let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
         let list = list(state);
         let area = crate::systems::scroll::area(state.scroll_view(), list).unwrap();
         assert_eq!(area.content[1], 20_000.0);
@@ -55,9 +55,9 @@ pub fn fixed_virtual_list_bounds_projection_recycles_and_keeps_absolute_indices(
     }
     ui_layout_system(&mut world);
     {
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let state = store.get(entity).unwrap();
-        assert_eq!(state.resolve(old), Err(crate::UiHandleRefusal::Stale));
+        assert_eq!(state.resolve(old), Err(crate::UIHandleRefusal::Stale));
         let projection = state.collections.projection(0).unwrap();
         assert_eq!(projection.mounted.len(), 7);
         assert!(projection.total_copies() <= 7);
@@ -83,13 +83,13 @@ pub fn variable_virtual_list_corrects_estimates_without_moving_the_visible_recor
         300,
         200,
     );
-    fill(world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap());
+    fill(world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap());
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
     let anchor;
     let within;
     {
-        let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
+        let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
         let projection = state.collections.projection(0).unwrap();
         assert!(projection.mounted.len() <= 5);
         assert_eq!(projection.rows.heights[0].1, 40.0);
@@ -99,7 +99,7 @@ pub fn variable_virtual_list_corrects_estimates_without_moving_the_visible_recor
         crate::systems::scroll::scroll_to(state, list(state), [0.0, 1007.0]).unwrap();
     }
     ui_layout_system(&mut world);
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
     let handle = state
         .collection_item_handle(state.identify(list(state)), &anchor, "row")

@@ -75,8 +75,8 @@ public sealed class Tilemap3DToolTests
         overlay.Create(new Viewport(new("world")));
         overlay.BuildPanelContent(gui);
         Assert.Equal("package://acacia-tilemap3d/Palette.html", gui.DocumentPath);
-        gui.Dispatch(new UiActionEvent(1, 1, 0, default, UiEventId.Click, UiEventPhase.End, UiActionModifiers.None,
-            new UiActionPayload.Mount(1), "tile", null, new(UiCollectionKeyKind.Integer, 8, string.Empty)));
+        gui.Dispatch(new UIActionEvent(1, 1, 0, default, UIEventId.Click, UIEventPhase.End, UIActionModifiers.None,
+            new UIActionPayload.Mount(1), "tile", null, new(UICollectionKeyKind.Integer, 8, string.Empty)));
         Assert.Equal(8, Tilemap3DBrush.Current.TileId);
         Assert.Equal(1, fixture.Activations);
         overlay.Destroy();
@@ -87,13 +87,13 @@ public sealed class Tilemap3DToolTests
     {
         var overlay = new Tilemap3DPaletteOverlay();
         Assert.False(overlay.IsMounted);
-        var start = new UiActionEvent(1, 1, 0, default, UiEventId.Mount, UiEventPhase.Start, UiActionModifiers.None,
-            new UiActionPayload.Mount(1), "tilemap-palette", null, null);
+        var start = new UIActionEvent(1, 1, 0, default, UIEventId.Mount, UIEventPhase.Start, UIActionModifiers.None,
+            new UIActionPayload.Mount(1), "tilemap-palette", null, null);
         Assert.True(overlay.ApplyMountAction(start));
         Assert.True(overlay.IsMounted);
 
-        var end = new UiActionEvent(1, 1, 0, default, UiEventId.Mount, UiEventPhase.End, UiActionModifiers.None,
-            new UiActionPayload.Mount(1), "tilemap-palette", null, null);
+        var end = new UIActionEvent(1, 1, 0, default, UIEventId.Mount, UIEventPhase.End, UIActionModifiers.None,
+            new UIActionPayload.Mount(1), "tilemap-palette", null, null);
         Assert.False(overlay.ApplyMountAction(end));
         Assert.False(overlay.IsMounted);
     }

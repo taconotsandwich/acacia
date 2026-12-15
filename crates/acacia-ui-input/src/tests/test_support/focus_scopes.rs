@@ -31,7 +31,7 @@ pub fn a_modal_scope_takes_focus_to_the_element_it_starts_on() {
         "the scope should start on the element that says it is the default, not on {cancel:?}"
     );
     assert_eq!(
-        addressed(&world, (UiEventId::Focus, UiEventPhase::Start)),
+        addressed(&world, (UIEventId::Focus, UIEventPhase::Start)),
         vec![(canvas, ok)],
         "the scope seating focus should be published like any other focus move"
     );
@@ -73,7 +73,7 @@ pub(crate) fn focus_world(html: &str, hidden: &str) -> (World, acacia_core::Enti
 /// its own so a press an earlier frame reported is not delivered twice.
 pub(crate) fn show(world: &mut World, canvas: acacia_core::Entity, node: u32, visible: bool) {
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(canvas)
         .expect("the canvas should still be mounted")
         .live_node_mut(node)

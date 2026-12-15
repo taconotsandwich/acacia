@@ -273,7 +273,7 @@ pub struct PlayFailedLoad {
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
-pub struct PlayUiCanvasSnapshot {
+pub struct PlayUICanvasSnapshot {
     pub node_id: uuid::Uuid,
     /// Opaque presentation bytes, validated and restored by the UI package.
     pub presentation: Vec<u8>,

@@ -17,12 +17,12 @@
 
 #import "ui_common.wgsl"
 
-struct UiClipView {
+struct UIClipView {
     view: mat4x4<f32>,
 }
 
 // A shape, in canvas pixels.
-struct UiClipMask {
+struct UIClipMask {
     // Canvas-space quad bounding box: origin then size. `vs_mask` covers this.
     rect: vec4<f32>,
     // Local-space shape bounding box tested after `inverse` maps `canvas`.
@@ -36,8 +36,8 @@ struct UiClipMask {
     params: vec4<u32>,
 }
 
-@group(0) @binding(0) var<uniform> clip_view: UiClipView;
-@group(0) @binding(1) var<uniform> mask: UiClipMask;
+@group(0) @binding(0) var<uniform> clip_view: UIClipView;
+@group(0) @binding(1) var<uniform> mask: UIClipMask;
 @group(0) @binding(2) var<storage, read> mask_points: array<vec2<f32>>;
 
 const KIND_RECT: u32 = 0u;

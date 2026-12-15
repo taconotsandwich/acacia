@@ -20,7 +20,7 @@ pub(super) fn context(app: &mut App, entity: acacia_core::Entity, asset: Option<
     app.update();
     pointer_frame(app, point, false);
     run_until_idle(app);
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     assert_eq!(
         document.view().is_open_popup(
@@ -309,7 +309,7 @@ fn an_item_clicked_while_a_sibling_submenu_is_open_runs() {
     command(&mut app, entity, "asset-context", "submenu:asset-context-create");
     command(&mut app, entity, "asset-context-create", "submenu:asset-context-data");
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let data = document.element_handle("asset-context-data").unwrap();
         assert!(document.view().is_open_popup(document.resolve(data).unwrap()));

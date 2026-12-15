@@ -225,13 +225,13 @@ impl SpriteProject {
     }
 
     fn shown(&self, id: &str) -> bool {
-        let store = self.app.world.resource::<UiDocumentStore>();
+        let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         acacia_ui_mount::presentation_visible(document, document.element_handle(id).unwrap()).unwrap()
     }
 
-    fn has_class(&self, element: acacia_ui_api::UiElementId, class: &str) -> bool {
-        let store = self.app.world.resource::<UiDocumentStore>();
+    fn has_class(&self, element: acacia_ui_api::UIElementId, class: &str) -> bool {
+        let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         document
             .view()
@@ -240,13 +240,13 @@ impl SpriteProject {
             .any(|token| token == class)
     }
 
-    fn key_element(&self, index: usize, local: &str) -> acacia_ui_api::UiElementId {
-        let store = self.app.world.resource::<UiDocumentStore>();
+    fn key_element(&self, index: usize, local: &str) -> acacia_ui_api::UIElementId {
+        let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         document
             .collection_item_handle(
                 document.element_handle("animation-keys").unwrap(),
-                &acacia_ui_mount::UiSelectionKey::Text(index.to_string()),
+                &acacia_ui_mount::UISelectionKey::Text(index.to_string()),
                 local,
             )
             .unwrap()
@@ -278,7 +278,7 @@ impl SpriteProject {
     fn select_frame(&mut self, index: usize) {
         let key = self.key_element(index, "animation-key");
         let point = {
-            let store = self.app.world.resource::<UiDocumentStore>();
+            let store = self.app.world.resource::<UIDocumentStore>();
             let document = store.get(self.entity).unwrap();
             let rect = acacia_ui_mount::presentation_element_rect(&self.app.world, document, key).unwrap();
             // A frame with no duration sits on the panel's edge, half clipped.
@@ -290,7 +290,7 @@ impl SpriteProject {
 
     /// The point on the ruler that shows `fraction` of the timeline.
     fn ruler(&self, fraction: f32) -> [f32; 2] {
-        let store = self.app.world.resource::<UiDocumentStore>();
+        let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(
             &self.app.world,

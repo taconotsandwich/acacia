@@ -1,21 +1,21 @@
-use super::{MountedUiInstance, UiCollectionRecord, UiSelectionKey};
-use acacia_ui_api::UiCommandError;
+use super::{MountedUIInstance, UICollectionRecord, UISelectionKey};
+use acacia_ui_api::UICommandError;
 
 pub(crate) struct PendingFocus {
-    pub previous: Option<crate::UiActionSource>,
-    pub next: Option<crate::UiActionSource>,
+    pub previous: Option<crate::UIActionSource>,
+    pub next: Option<crate::UIActionSource>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CollectionFocus {
     pub view: usize,
-    pub key: UiSelectionKey,
+    pub key: UISelectionKey,
     pub local: u32,
 }
 
-impl MountedUiInstance {
-    pub(super) fn record_collection_focus(&mut self, previous: Option<crate::UiActionSource>) {
-        let next = self.focused_node.map(|node| crate::UiActionSource::new(self, node));
+impl MountedUIInstance {
+    pub(super) fn record_collection_focus(&mut self, previous: Option<crate::UIActionSource>) {
+        let next = self.focused_node.map(|node| crate::UIActionSource::new(self, node));
         if previous.as_ref().map(|source| source.element) == next.as_ref().map(|source| source.element) {
             return;
         }
@@ -46,8 +46,8 @@ impl MountedUiInstance {
 
     pub(crate) fn remap_removed_focus(
         &mut self,
-        collection: acacia_ui_api::UiCollectionId,
-        records: &[UiCollectionRecord],
+        collection: acacia_ui_api::UICollectionId,
+        records: &[UICollectionRecord],
     ) {
         self.remember_collection_focus();
         let Some(focus) = self.logical_focus.as_ref() else {
@@ -116,15 +116,15 @@ impl MountedUiInstance {
     pub fn materialize_collection_target(
         &mut self,
         view: usize,
-        key: &UiSelectionKey,
+        key: &UISelectionKey,
         local: u32,
-    ) -> Result<u32, UiCommandError> {
+    ) -> Result<u32, UICommandError> {
         let collection = self.collection_views[view].collection;
         let records = self.collection_records(collection).unwrap_or_default();
         let record = records
             .iter()
             .find(|record| &record.key == key)
-            .ok_or(UiCommandError::UnknownElement)?;
+            .ok_or(UICommandError::UnknownElement)?;
         let mut ancestors = Vec::new();
         if self.tree_view_index(self.collection_views[view].element).is_some() {
             let mut parent = record.parent.as_ref();
@@ -139,7 +139,7 @@ impl MountedUiInstance {
         let projection = self
             .collections
             .projection_mut(view)
-            .ok_or(UiCommandError::UnknownElement)?;
+            .ok_or(UICommandError::UnknownElement)?;
         for ancestor in ancestors {
             if !projection.expanded.contains(&ancestor) {
                 projection.expanded.push(ancestor);
@@ -150,13 +150,13 @@ impl MountedUiInstance {
         let projection = self
             .collections
             .projection(view)
-            .ok_or(UiCommandError::UnknownElement)?;
+            .ok_or(UICommandError::UnknownElement)?;
         let index = projection
             .rows
             .heights
             .iter()
             .position(|(known, _)| known == key)
-            .ok_or(UiCommandError::UnknownElement)?;
+            .ok_or(UICommandError::UnknownElement)?;
         let top = projection.rows.offsets[index];
         let bottom = top + projection.rows.heights[index].1;
         let node = &self.nodes[element as usize];
@@ -175,10 +175,10 @@ impl MountedUiInstance {
         let projection = self
             .collections
             .projection(view)
-            .ok_or(UiCommandError::UnknownElement)?;
-        let item = &projection.mounted[projection.item_of(key).ok_or(UiCommandError::UnknownElement)?].1;
+            .ok_or(UICommandError::UnknownElement)?;
+        let item = &projection.mounted[projection.item_of(key).ok_or(UICommandError::UnknownElement)?].1;
         if local >= item.length {
-            return Err(UiCommandError::UnknownElement);
+            return Err(UICommandError::UnknownElement);
         }
         let target = item.root + local;
         // A preceding collection write can reveal an inline control whose

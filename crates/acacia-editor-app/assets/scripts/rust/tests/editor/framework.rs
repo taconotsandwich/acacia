@@ -92,7 +92,7 @@ impl ScriptTest for InspectorHistory {
 fn position(
     snapshot: &acacia_editor::state::EditorPanelSnapshot,
     test: &TestContext,
-) -> Result<acacia_test::native::TestUiElement, TestFailure> {
+) -> Result<acacia_test::native::TestUIElement, TestFailure> {
     use acacia_editor::presentation::{asset_structure::AssetStructurePanel, inspector::InspectorPanel};
     let panel = InspectorPanel::from_snapshot(snapshot, &AssetStructurePanel::from_snapshot(snapshot));
     let row = panel

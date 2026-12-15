@@ -1,34 +1,34 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ui_api::UiElementId;
-use acacia_ui_api::action::{UiEventId, UiEventKey, UiEventPhase};
-use acacia_ui_api::motion::{UiKeyframeTrackInput, UiPropertyPort, UiTransitionCandidate};
+use acacia_ui_api::UIElementId;
+use acacia_ui_api::action::{UIEventId, UIEventKey, UIEventPhase};
+use acacia_ui_api::motion::{UIKeyframeTrackInput, UIPropertyPort, UITransitionCandidate};
 
-use super::{UiAnimationTrack, UiTrackBank, UiTransitionTrack, element_key};
+use super::{UIAnimationTrack, UITrackBank, UITransitionTrack, element_key};
 
 fn is_transition_movement(duration_secs: f32, delay_secs: f32) -> bool {
     duration_secs + delay_secs > 0.0
 }
 
-fn take_named(running: &mut [Option<UiAnimationTrack>], name: &str) -> Option<UiAnimationTrack> {
+fn take_named(running: &mut [Option<UIAnimationTrack>], name: &str) -> Option<UIAnimationTrack> {
     running
         .iter_mut()
         .find(|slot| slot.as_ref().is_some_and(|track| track.name == name))
         .and_then(Option::take)
 }
 
-impl UiTrackBank {
+impl UITrackBank {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn reconcile_transitions(
         &mut self,
         world: &mut World,
         canvas: Entity,
         clock: crate::TweenClock,
-        element: UiElementId,
+        element: UIElementId,
         _reduced_motion: bool,
-        candidates: &[UiTransitionCandidate],
+        candidates: &[UITransitionCandidate],
     ) {
-        let Some(backend) = world.get_resource::<UiPropertyPort>().map(|port| port.backend()) else {
+        let Some(backend) = world.get_resource::<UIPropertyPort>().map(|port| port.backend()) else {
             return;
         };
         if !self.canvases.contains_key(&canvas) {
@@ -47,7 +47,7 @@ impl UiTrackBank {
                     && old_val != new_val
                     && is_transition_movement(candidate.duration_secs, candidate.delay_secs)
                 {
-                    active.push(UiTransitionTrack {
+                    active.push(UITransitionTrack {
                         target: candidate.target.clone(),
                         event_property: candidate.event_property,
                         start: old_val.clone(),
@@ -88,11 +88,11 @@ impl UiTrackBank {
                     removed_any = true;
                     if stopped.begun {
                         let phase = if stopped.finished() {
-                            UiEventPhase::End
+                            UIEventPhase::End
                         } else {
-                            UiEventPhase::Cancel
+                            UIEventPhase::Cancel
                         };
-                        events.push((element, UiEventKey::transition(stopped.event_property, phase)));
+                        events.push((element, UIEventKey::transition(stopped.event_property, phase)));
                     }
                 }
                 continue;
@@ -114,11 +114,11 @@ impl UiTrackBank {
                     removed_any = true;
                     if stopped.begun {
                         let phase = if stopped.finished() {
-                            UiEventPhase::End
+                            UIEventPhase::End
                         } else {
-                            UiEventPhase::Cancel
+                            UIEventPhase::Cancel
                         };
-                        events.push((element, UiEventKey::transition(stopped.event_property, phase)));
+                        events.push((element, UIEventKey::transition(stopped.event_property, phase)));
                     }
                 }
                 continue;
@@ -127,11 +127,11 @@ impl UiTrackBank {
             let (start, reversing_adjusted_start, factor) = if let Some(active) = running {
                 if active.begun {
                     let phase = if active.finished() {
-                        UiEventPhase::End
+                        UIEventPhase::End
                     } else {
-                        UiEventPhase::Cancel
+                        UIEventPhase::Cancel
                     };
-                    events.push((element, UiEventKey::transition(active.event_property, phase)));
+                    events.push((element, UIEventKey::transition(active.event_property, phase)));
                 }
                 let current = active.value_at(active.local_elapsed(), backend);
                 if &active.reversing_adjusted_start == new_val {
@@ -143,7 +143,7 @@ impl UiTrackBank {
                 (old_val.clone(), old_val.clone(), 1.0)
             };
 
-            next.push(UiTransitionTrack {
+            next.push(UITransitionTrack {
                 target: candidate.target.clone(),
                 event_property: candidate.event_property,
                 start,
@@ -166,11 +166,11 @@ impl UiTrackBank {
             removed_any = true;
             if stopped.begun {
                 let phase = if stopped.finished() {
-                    UiEventPhase::End
+                    UIEventPhase::End
                 } else {
-                    UiEventPhase::Cancel
+                    UIEventPhase::Cancel
                 };
-                events.push((element, UiEventKey::transition(stopped.event_property, phase)));
+                events.push((element, UIEventKey::transition(stopped.event_property, phase)));
             }
         }
 
@@ -191,11 +191,11 @@ impl UiTrackBank {
         world: &mut World,
         canvas: Entity,
         clock: crate::TweenClock,
-        element: UiElementId,
+        element: UIElementId,
         _reduced_motion: bool,
-        inputs: &[UiKeyframeTrackInput],
+        inputs: &[UIKeyframeTrackInput],
     ) {
-        let Some(backend) = world.get_resource::<UiPropertyPort>().map(|port| port.backend()) else {
+        let Some(backend) = world.get_resource::<UIPropertyPort>().map(|port| port.backend()) else {
             return;
         };
         let el_key = element_key(element);
@@ -215,7 +215,7 @@ impl UiTrackBank {
         canvas_tracks.clock = clock;
 
         let previous = canvas_tracks.animations.remove(&el_key).unwrap_or_default();
-        let mut running: Vec<Option<UiAnimationTrack>> = previous.into_iter().map(Some).collect();
+        let mut running: Vec<Option<UIAnimationTrack>> = previous.into_iter().map(Some).collect();
         let mut mounted = Vec::with_capacity(inputs.len());
 
         for input in inputs {
@@ -232,7 +232,7 @@ impl UiTrackBank {
                     existing.needs_flush = true;
                     existing
                 }
-                None => UiAnimationTrack {
+                None => UIAnimationTrack {
                     name: input.name.clone(),
                     tracks: input.tracks.clone(),
                     duration_secs: input.duration_secs,
@@ -259,8 +259,8 @@ impl UiTrackBank {
         events.clear();
         for stopped in running.into_iter().flatten() {
             if stopped.underway() {
-                let mut key = UiEventKey::animation(&stopped.name, UiEventPhase::Cancel);
-                key.id = UiEventId::Animation;
+                let mut key = UIEventKey::animation(&stopped.name, UIEventPhase::Cancel);
+                key.id = UIEventId::Animation;
                 events.push((element, key));
             }
         }

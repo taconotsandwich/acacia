@@ -9,41 +9,41 @@
 //! layout and paint passes of that same frame.
 
 use acacia_ecs::{Resource, World};
-use acacia_ui_paint::UiDynamicImageSources;
+use acacia_ui_paint::UIDynamicImageSources;
 
-use crate::mounted::UiDocumentStore;
+use crate::mounted::UIDocumentStore;
 
 use super::attach::AttachedRow;
-use super::{UiExtensionAttachments, UiExtensionElements, UiExtensionFrame, UiMountedExtensions};
+use super::{UIExtensionAttachments, UIExtensionElements, UIExtensionFrame, UIMountedExtensions};
 
 /// Reused buffers, so a frame in which nothing mounts or unmounts allocates
 /// nothing.
 #[derive(Default)]
-struct UiExtensionScratch {
+struct UIExtensionScratch {
     departed: Vec<AttachedRow>,
     arrived: Vec<AttachedRow>,
-    rows: Vec<super::UiExtensionElement>,
+    rows: Vec<super::UIExtensionElement>,
 }
 
-impl Resource for UiExtensionScratch {}
+impl Resource for UIExtensionScratch {}
 
 /// LateUpdate: attach newly mounted elements, advance every extension, and
 /// retire what unmounted.
 pub fn ui_extension_system(world: &mut World) {
-    let Some(extensions) = world.remove_resource::<UiMountedExtensions>() else {
+    let Some(extensions) = world.remove_resource::<UIMountedExtensions>() else {
         return;
     };
     if extensions.is_empty() {
         world.insert_resource(extensions);
         return;
     }
-    let Some(mut store) = world.remove_resource::<UiDocumentStore>() else {
+    let Some(mut store) = world.remove_resource::<UIDocumentStore>() else {
         world.insert_resource(extensions);
         return;
     };
-    let mut sources = world.remove_resource::<UiDynamicImageSources>().unwrap_or_default();
-    let mut attachments = world.remove_resource::<UiExtensionAttachments>().unwrap_or_default();
-    let mut scratch = world.remove_resource::<UiExtensionScratch>().unwrap_or_default();
+    let mut sources = world.remove_resource::<UIDynamicImageSources>().unwrap_or_default();
+    let mut attachments = world.remove_resource::<UIExtensionAttachments>().unwrap_or_default();
+    let mut scratch = world.remove_resource::<UIExtensionScratch>().unwrap_or_default();
 
     attachments.reconcile(&store, &extensions, &mut scratch.departed, &mut scratch.arrived);
 
@@ -52,9 +52,9 @@ pub fn ui_extension_system(world: &mut World) {
         scratch.rows.extend(attachments.elements_of(index));
 
         for row in scratch.departed.iter().filter(|row| row.extension == index) {
-            let mut frame = UiExtensionFrame {
+            let mut frame = UIExtensionFrame {
                 world: &mut *world,
-                elements: UiExtensionElements {
+                elements: UIExtensionElements {
                     store: &mut store,
                     sources: &mut sources,
                     rows: &scratch.rows,
@@ -64,9 +64,9 @@ pub fn ui_extension_system(world: &mut World) {
             extension.on_unmount(&mut frame, row.element);
         }
         for row in scratch.arrived.iter().filter(|row| row.extension == index) {
-            let mut frame = UiExtensionFrame {
+            let mut frame = UIExtensionFrame {
                 world: &mut *world,
-                elements: UiExtensionElements {
+                elements: UIExtensionElements {
                     store: &mut store,
                     sources: &mut sources,
                     rows: &scratch.rows,
@@ -76,9 +76,9 @@ pub fn ui_extension_system(world: &mut World) {
             extension.on_mount(&mut frame, row.element);
         }
 
-        let mut frame = UiExtensionFrame {
+        let mut frame = UIExtensionFrame {
             world: &mut *world,
-            elements: UiExtensionElements {
+            elements: UIExtensionElements {
                 store: &mut store,
                 sources: &mut sources,
                 rows: &scratch.rows,

@@ -1,7 +1,7 @@
 //! Applying one frame's queued presentation commands.
 //!
 //! Every command in the queue is answered, in the order it was written, with
-//! exactly one [`UiCommandResult`] carrying the identity the queue gave it. A
+//! exactly one [`UICommandResult`] carrying the identity the queue gave it. A
 //! command that names nothing mounted is refused rather than dropped, so a
 //! caller that queued four commands always reads four results back and never
 //! has to infer which one went missing.
@@ -23,20 +23,20 @@ mod text_selection;
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui_api::{
-    UiBindingId, UiBindingReadback, UiBindingUpdate, UiCommandError, UiCommandResult, UiCommandResultValue,
-    UiCommandResultValueData, UiDocumentInstanceId, UiElementId, UiFocusDirection, UiHitTestResult,
-    UiPresentationCommand, UiPresentationCommandData, UiPropertyId, UiSliceRef, UiValue,
+    UIBindingId, UIBindingReadback, UIBindingUpdate, UICommandError, UICommandResult, UICommandResultValue,
+    UICommandResultValueData, UIDocumentInstanceId, UIElementId, UIFocusDirection, UIHitTestResult,
+    UIPresentationCommand, UIPresentationCommandData, UIPropertyId, UISliceRef, UIValue,
 };
 use acacia_window::WindowId;
 
-use super::arena::{UiMessageArena, arena_slice};
+use super::arena::{UIMessageArena, arena_slice};
 use super::collection::{apply_collection_diff, replace_collection};
 use super::value::{arena_text, binding_value, selection_key, wire_value};
-use acacia_ui_mount::action_events::UiActionSink;
-use acacia_ui_mount::mounted::{MountedUiInstance, UiDocumentStore, UiHandleRefusal};
+use acacia_ui_mount::action_events::UIActionSink;
+use acacia_ui_mount::mounted::{MountedUIInstance, UIDocumentStore, UIHandleRefusal};
 pub(super) use acacia_ui_mount::presentation::element_owner as owner;
 use acacia_ui_mount::presentation::{
-    UiBindingWrite, apply_presentation_bindings, clear_presentation_focus, move_presentation_focus,
+    UIBindingWrite, apply_presentation_bindings, clear_presentation_focus, move_presentation_focus,
     presentation_binding, presentation_hit_test_window, set_presentation_binding, set_presentation_class,
     try_presentation_close_popup, try_presentation_focus, try_presentation_open_modal, try_presentation_open_popup,
     try_presentation_scroll_into_view,
@@ -51,13 +51,13 @@ use acacia_ui_mount::presentation::{
 /// will own.
 pub(super) fn apply_commands(
     world: &World,
-    store: &mut UiDocumentStore,
-    stream: Option<&mut UiActionSink<'_>>,
+    store: &mut UIDocumentStore,
+    stream: Option<&mut UIActionSink<'_>>,
     order: &[(WindowId, Vec<Entity>)],
-    commands: &[UiPresentationCommand],
+    commands: &[UIPresentationCommand],
     arena: &[u8],
-    out: &mut UiMessageArena,
-) -> Vec<UiCommandResult> {
+    out: &mut UIMessageArena,
+) -> Vec<UICommandResult> {
     let mut stream = stream;
     let mut results = Vec::with_capacity(commands.len());
     for command in commands {
@@ -69,11 +69,11 @@ pub(super) fn apply_commands(
         };
         let outcome = match command.data() {
             Ok(data) => apply_one(world, store, stream.as_deref_mut(), order, arena, out, data),
-            Err(_) => Err(UiCommandError::WrongValueKind),
+            Err(_) => Err(UICommandError::WrongValueKind),
         };
         results.push(match outcome {
-            Ok(value) => UiCommandResult::served(id, value),
-            Err(error) => UiCommandResult::refused(id, error),
+            Ok(value) => UICommandResult::served(id, value),
+            Err(error) => UICommandResult::refused(id, error),
         });
     }
     // A collection edit can prune selection before a later command selects
@@ -84,7 +84,7 @@ pub(super) fn apply_commands(
             state,
             stream.as_deref_mut(),
             canvas,
-            acacia_ui_api::UiActionModifiers::EMPTY,
+            acacia_ui_api::UIActionModifiers::EMPTY,
         );
     }
     results
@@ -95,10 +95,10 @@ pub(super) fn apply_commands(
 /// Such a read is held until layout has settled, so it answers with the box
 /// the frame lays the element out at, on the frame its document mounts too,
 /// rather than with the box the frame started from.
-pub(super) fn reads_layout(command: &UiPresentationCommand) -> bool {
+pub(super) fn reads_layout(command: &UIPresentationCommand) -> bool {
     match command.data() {
-        Ok(UiPresentationCommandData::ReadControlProperty(args)) => args.property == UiPropertyId::RECT,
-        Ok(UiPresentationCommandData::HitTestWindow(_)) => true,
+        Ok(UIPresentationCommandData::ReadControlProperty(args)) => args.property == UIPropertyId::RECT,
+        Ok(UIPresentationCommandData::HitTestWindow(_)) => true,
         _ => false,
     }
 }
@@ -110,14 +110,14 @@ pub(super) fn reads_layout(command: &UiPresentationCommand) -> bool {
 /// presentation surface rather than a place where behaviour accumulates.
 fn apply_one(
     world: &World,
-    store: &mut UiDocumentStore,
-    stream: Option<&mut UiActionSink<'_>>,
+    store: &mut UIDocumentStore,
+    stream: Option<&mut UIActionSink<'_>>,
     order: &[(WindowId, Vec<Entity>)],
     arena: &[u8],
-    out: &mut UiMessageArena,
-    data: UiPresentationCommandData,
-) -> Result<UiCommandResultValue, UiCommandError> {
-    use UiPresentationCommandData as Command;
+    out: &mut UIMessageArena,
+    data: UIPresentationCommandData,
+) -> Result<UICommandResultValue, UICommandError> {
+    use UIPresentationCommandData as Command;
     match data {
         Command::ReadControlProperty(args) => property::get(world, store, args.element, args.property, out),
         Command::WriteControlProperty(args) => changed(property::set(
@@ -178,12 +178,12 @@ fn apply_one(
         Command::AddEventListener(args) => write(store, args.element, |state| {
             state
                 .add_event_listener(args)
-                .map(|listener| UiCommandResultValue::new(UiCommandResultValueData::Listener(listener)))
+                .map(|listener| UICommandResultValue::new(UICommandResultValueData::Listener(listener)))
         }),
         Command::RemoveEventListener(args) => boolean_value(store.remove_event_listener(args)),
         Command::TryScrollIntoView(args) => {
             let canvas = owner(store, args.element)?;
-            let state = store.get_mut(canvas).ok_or(UiCommandError::UnknownElement)?;
+            let state = store.get_mut(canvas).ok_or(UICommandError::UnknownElement)?;
             changed(try_presentation_scroll_into_view(
                 state,
                 stream,
@@ -197,29 +197,29 @@ fn apply_one(
 }
 
 /// A mounted-layer refusal, in the closed command terms.
-fn refusal(handle: UiHandleRefusal) -> UiCommandError {
+fn refusal(handle: UIHandleRefusal) -> UICommandError {
     handle.into()
 }
 
 /// Read one facet of the instance that owns `element`.
 fn read<T>(
-    store: &UiDocumentStore,
-    element: UiElementId,
-    read: impl FnOnce(&MountedUiInstance) -> Result<T, UiCommandError>,
-) -> Result<T, UiCommandError> {
+    store: &UIDocumentStore,
+    element: UIElementId,
+    read: impl FnOnce(&MountedUIInstance) -> Result<T, UICommandError>,
+) -> Result<T, UICommandError> {
     let canvas = owner(store, element)?;
-    let state = store.get(canvas).ok_or(UiCommandError::UnknownElement)?;
+    let state = store.get(canvas).ok_or(UICommandError::UnknownElement)?;
     read(state)
 }
 
 /// Write one facet of the instance that owns `element`.
 fn write<T>(
-    store: &mut UiDocumentStore,
-    element: UiElementId,
-    write: impl FnOnce(&mut MountedUiInstance) -> Result<T, UiCommandError>,
-) -> Result<T, UiCommandError> {
+    store: &mut UIDocumentStore,
+    element: UIElementId,
+    write: impl FnOnce(&mut MountedUIInstance) -> Result<T, UICommandError>,
+) -> Result<T, UICommandError> {
     let canvas = owner(store, element)?;
-    let state = store.get_mut(canvas).ok_or(UiCommandError::UnknownElement)?;
+    let state = store.get_mut(canvas).ok_or(UICommandError::UnknownElement)?;
     write(state)
 }
 
@@ -237,48 +237,48 @@ fn window_canvases(order: &[(WindowId, Vec<Entity>)], window: u64) -> &[Entity] 
 
 /// Focus the element, publishing the focus change on the stream.
 fn focus_element(
-    store: &mut UiDocumentStore,
-    stream: Option<&mut UiActionSink<'_>>,
-    element: UiElementId,
-) -> Result<UiCommandResultValue, UiCommandError> {
+    store: &mut UIDocumentStore,
+    stream: Option<&mut UIActionSink<'_>>,
+    element: UIElementId,
+) -> Result<UICommandResultValue, UICommandError> {
     let canvas = owner(store, element)?;
-    let state = store.get_mut(canvas).ok_or(UiCommandError::UnknownElement)?;
-    try_presentation_focus(state, stream, canvas, element).map(|_| UiCommandResultValue::none())
+    let state = store.get_mut(canvas).ok_or(UICommandError::UnknownElement)?;
+    try_presentation_focus(state, stream, canvas, element).map(|_| UICommandResultValue::none())
 }
 
 /// Open a popup, publishing the open on the stream.
 fn open_popup(
-    store: &mut UiDocumentStore,
-    stream: Option<&mut UiActionSink<'_>>,
-    element: UiElementId,
-    anchor: Option<UiElementId>,
-) -> Result<UiCommandResultValue, UiCommandError> {
+    store: &mut UIDocumentStore,
+    stream: Option<&mut UIActionSink<'_>>,
+    element: UIElementId,
+    anchor: Option<UIElementId>,
+) -> Result<UICommandResultValue, UICommandError> {
     let canvas = owner(store, element)?;
-    let state = store.get_mut(canvas).ok_or(UiCommandError::UnknownElement)?;
-    try_presentation_open_popup(state, stream, canvas, element, anchor).map(|_| UiCommandResultValue::none())
+    let state = store.get_mut(canvas).ok_or(UICommandError::UnknownElement)?;
+    try_presentation_open_popup(state, stream, canvas, element, anchor).map(|_| UICommandResultValue::none())
 }
 
 /// Open a popup modally, publishing the open on the stream.
 fn open_modal(
-    store: &mut UiDocumentStore,
-    stream: Option<&mut UiActionSink<'_>>,
-    element: UiElementId,
-    anchor: Option<UiElementId>,
-) -> Result<UiCommandResultValue, UiCommandError> {
+    store: &mut UIDocumentStore,
+    stream: Option<&mut UIActionSink<'_>>,
+    element: UIElementId,
+    anchor: Option<UIElementId>,
+) -> Result<UICommandResultValue, UICommandError> {
     let canvas = owner(store, element)?;
-    let state = store.get_mut(canvas).ok_or(UiCommandError::UnknownElement)?;
-    try_presentation_open_modal(state, stream, canvas, element, anchor).map(|_| UiCommandResultValue::none())
+    let state = store.get_mut(canvas).ok_or(UICommandError::UnknownElement)?;
+    try_presentation_open_modal(state, stream, canvas, element, anchor).map(|_| UICommandResultValue::none())
 }
 
 /// Close a popup and everything it opened, publishing each close on the stream.
 fn close_popup(
-    store: &mut UiDocumentStore,
-    stream: Option<&mut UiActionSink<'_>>,
-    element: UiElementId,
-) -> Result<UiCommandResultValue, UiCommandError> {
+    store: &mut UIDocumentStore,
+    stream: Option<&mut UIActionSink<'_>>,
+    element: UIElementId,
+) -> Result<UICommandResultValue, UICommandError> {
     let canvas = owner(store, element)?;
-    let state = store.get_mut(canvas).ok_or(UiCommandError::UnknownElement)?;
-    try_presentation_close_popup(state, stream, canvas, element).map(|_| UiCommandResultValue::none())
+    let state = store.get_mut(canvas).ok_or(UICommandError::UnknownElement)?;
+    try_presentation_close_popup(state, stream, canvas, element).map(|_| UICommandResultValue::none())
 }
 
 /// Clear focus on each of a window's `canvases`.
@@ -286,12 +286,12 @@ fn close_popup(
 /// A window holds its canvases together: focus is seated on one of them, and
 /// clearing the window's focus is clearing it wherever it sits.
 fn clear_window_focus(
-    store: &mut UiDocumentStore,
-    stream: Option<&mut UiActionSink<'_>>,
+    store: &mut UIDocumentStore,
+    stream: Option<&mut UIActionSink<'_>>,
     canvases: &[Entity],
-) -> Result<UiCommandResultValue, UiCommandError> {
+) -> Result<UICommandResultValue, UICommandError> {
     if canvases.is_empty() {
-        return Err(UiCommandError::UnknownElement);
+        return Err(UICommandError::UnknownElement);
     }
     let mut stream = stream;
     for &canvas in canvases {
@@ -299,19 +299,19 @@ fn clear_window_focus(
             clear_presentation_focus(state, stream.as_deref_mut(), canvas);
         }
     }
-    Ok(UiCommandResultValue::none())
+    Ok(UICommandResultValue::none())
 }
 
 /// Move focus on the first of a window's `canvases`, topmost first, that has
 /// somewhere to move it to, answering the element that now holds it.
 fn move_window_focus(
-    store: &mut UiDocumentStore,
-    stream: Option<&mut UiActionSink<'_>>,
+    store: &mut UIDocumentStore,
+    stream: Option<&mut UIActionSink<'_>>,
     canvases: &[Entity],
-    direction: UiFocusDirection,
-) -> Result<UiCommandResultValue, UiCommandError> {
+    direction: UIFocusDirection,
+) -> Result<UICommandResultValue, UICommandError> {
     if canvases.is_empty() {
-        return Err(UiCommandError::UnknownElement);
+        return Err(UICommandError::UnknownElement);
     }
     let mut stream = stream;
     for &canvas in canvases {
@@ -319,10 +319,10 @@ fn move_window_focus(
             continue;
         };
         if let Some(element) = move_presentation_focus(state, stream.as_deref_mut(), canvas, direction) {
-            return Ok(UiCommandResultValue::new(UiCommandResultValueData::Element(element)));
+            return Ok(UICommandResultValue::new(UICommandResultValueData::Element(element)));
         }
     }
-    Ok(UiCommandResultValue::none())
+    Ok(UICommandResultValue::none())
 }
 
 /// What a press at a point on a window lands on, the way input lands it.
@@ -331,53 +331,53 @@ fn move_window_focus(
 /// refusal; a window holding no canvas is refused.
 fn hit_test(
     world: &World,
-    store: &UiDocumentStore,
+    store: &UIDocumentStore,
     window: u64,
     position: [f32; 2],
-) -> Result<UiHitTestResult, UiCommandError> {
-    presentation_hit_test_window(world, store, WindowId(window), position).ok_or(UiCommandError::UnknownElement)
+) -> Result<UIHitTestResult, UICommandError> {
+    presentation_hit_test_window(world, store, WindowId(window), position).ok_or(UICommandError::UnknownElement)
 }
 
 /// The explicitly requested mounted document, if it declares `binding`.
 fn binding_owner(
-    store: &UiDocumentStore,
-    document_instance: UiDocumentInstanceId,
-    binding: UiBindingId,
-) -> Result<Entity, UiCommandError> {
+    store: &UIDocumentStore,
+    document_instance: UIDocumentInstanceId,
+    binding: UIBindingId,
+) -> Result<Entity, UICommandError> {
     store
         .iter()
         .find(|(_, state)| state.document_instance() == document_instance && state.binding_slot(binding).is_some())
         .map(|(&canvas, _)| canvas)
-        .ok_or(UiCommandError::UnknownElement)
+        .ok_or(UICommandError::UnknownElement)
 }
 
 /// Write one binding slot.
 fn set_binding(
-    store: &mut UiDocumentStore,
-    document_instance: UiDocumentInstanceId,
-    binding: UiBindingId,
-    value: UiValue,
+    store: &mut UIDocumentStore,
+    document_instance: UIDocumentInstanceId,
+    binding: UIBindingId,
+    value: UIValue,
     arena: &[u8],
-) -> Result<UiCommandResultValue, UiCommandError> {
+) -> Result<UICommandResultValue, UICommandError> {
     let canvas = binding_owner(store, document_instance, binding)?;
     let value = binding_value(value, arena)?;
-    let state = store.get_mut(canvas).ok_or(UiCommandError::UnknownElement)?;
-    set_presentation_binding(state, binding, value).map(|_| UiCommandResultValue::none())
+    let state = store.get_mut(canvas).ok_or(UICommandError::UnknownElement)?;
+    set_presentation_binding(state, binding, value).map(|_| UICommandResultValue::none())
 }
 
 /// Read what one binding slot holds.
 fn get_binding(
-    store: &UiDocumentStore,
-    document_instance: UiDocumentInstanceId,
-    binding: UiBindingId,
-    out: &mut UiMessageArena,
-) -> Result<UiCommandResultValue, UiCommandError> {
+    store: &UIDocumentStore,
+    document_instance: UIDocumentInstanceId,
+    binding: UIBindingId,
+    out: &mut UIMessageArena,
+) -> Result<UICommandResultValue, UICommandError> {
     let canvas = binding_owner(store, document_instance, binding)?;
-    let state = store.get(canvas).ok_or(UiCommandError::UnknownElement)?;
+    let state = store.get(canvas).ok_or(UICommandError::UnknownElement)?;
     let held = presentation_binding(state, binding)?;
-    let value = held.map_or_else(UiValue::none, |value| wire_value(&value, out));
-    Ok(UiCommandResultValue::new(UiCommandResultValueData::Binding(
-        UiBindingReadback { binding, value },
+    let value = held.map_or_else(UIValue::none, |value| wire_value(&value, out));
+    Ok(UICommandResultValue::new(UICommandResultValueData::Binding(
+        UIBindingReadback { binding, value },
     )))
 }
 
@@ -387,37 +387,37 @@ fn get_binding(
 /// batch the presentation surface refuses is rejected: nothing is applied and
 /// the caller is told that nothing was.
 fn apply_binding_batch(
-    store: &mut UiDocumentStore,
-    document_instance: UiDocumentInstanceId,
-    updates: UiSliceRef<UiBindingUpdate>,
+    store: &mut UIDocumentStore,
+    document_instance: UIDocumentInstanceId,
+    updates: UISliceRef<UIBindingUpdate>,
     arena: &[u8],
-) -> Result<UiCommandResultValue, UiCommandError> {
-    let updates = arena_slice(arena, updates).ok_or(UiCommandError::TransactionRejected)?;
+) -> Result<UICommandResultValue, UICommandError> {
+    let updates = arena_slice(arena, updates).ok_or(UICommandError::TransactionRejected)?;
     let Some(first) = updates.first() else {
-        return Ok(UiCommandResultValue::none());
+        return Ok(UICommandResultValue::none());
     };
     let canvas = binding_owner(store, document_instance, first.binding)?;
     let mut writes = Vec::with_capacity(updates.len());
     for update in &updates {
-        writes.push(UiBindingWrite {
+        writes.push(UIBindingWrite {
             binding: update.binding,
-            value: binding_value(update.value, arena).map_err(|_| UiCommandError::TransactionRejected)?,
+            value: binding_value(update.value, arena).map_err(|_| UICommandError::TransactionRejected)?,
         });
     }
-    let state = store.get_mut(canvas).ok_or(UiCommandError::UnknownElement)?;
-    apply_presentation_bindings(state, &writes).map(|_| UiCommandResultValue::none())
+    let state = store.get_mut(canvas).ok_or(UICommandError::UnknownElement)?;
+    apply_presentation_bindings(state, &writes).map(|_| UICommandResultValue::none())
 }
 
 /// A write's result: whether it changed anything is not what the command asked,
 /// so the result carries nothing.
-fn changed(outcome: Result<bool, UiCommandError>) -> Result<UiCommandResultValue, UiCommandError> {
-    outcome.map(|_| UiCommandResultValue::none())
+fn changed(outcome: Result<bool, UICommandError>) -> Result<UICommandResultValue, UICommandError> {
+    outcome.map(|_| UICommandResultValue::none())
 }
 
-fn boolean_value(outcome: Result<bool, UiCommandError>) -> Result<UiCommandResultValue, UiCommandError> {
-    outcome.map(|value| UiCommandResultValue::new(UiCommandResultValueData::Boolean(value.into())))
+fn boolean_value(outcome: Result<bool, UICommandError>) -> Result<UICommandResultValue, UICommandError> {
+    outcome.map(|value| UICommandResultValue::new(UICommandResultValueData::Boolean(value.into())))
 }
 
-fn hit_value(outcome: Result<UiHitTestResult, UiCommandError>) -> Result<UiCommandResultValue, UiCommandError> {
-    outcome.map(|hit| UiCommandResultValue::new(UiCommandResultValueData::HitTest(hit)))
+fn hit_value(outcome: Result<UIHitTestResult, UICommandError>) -> Result<UICommandResultValue, UICommandError> {
+    outcome.map(|hit| UICommandResultValue::new(UICommandResultValueData::HitTest(hit)))
 }

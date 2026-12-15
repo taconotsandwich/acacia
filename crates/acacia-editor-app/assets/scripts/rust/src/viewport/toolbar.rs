@@ -3,8 +3,8 @@ use acacia_editor::{
     state::{BuiltinTool, EditorPanelSnapshot},
 };
 use acacia_editor_host::{editor_services::EditorServices, session_thread::SessionHandle};
-use acacia_ui_api::{UiActionId, UiActionPayloadData, UiDocumentInstanceId};
-use acacia_ui_script::{UiActionEvent, UiPresentationCommands};
+use acacia_ui_api::{UIActionId, UIActionPayloadData, UIDocumentInstanceId};
+use acacia_ui_script::{UIActionEvent, UIPresentationCommands};
 
 const VIEWS: [&str; 2] = ["3d", "2d"];
 
@@ -19,19 +19,19 @@ pub(super) fn tool(services: &EditorServices, id: &str) -> Result<(), crate::act
 
 /// Run a World View tool pill button. The pill shows the view the host
 /// reports, so a view it refuses leaves the pill as it was.
-pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), crate::actions::ShellActionError>> {
+pub fn handle(event: &UIActionEvent, session: &SessionHandle) -> Option<Result<(), crate::actions::ShellActionError>> {
     use crate::actions::ShellActionError;
-    let Some(UiActionPayloadData::Command(command)) = event.payload() else {
+    let Some(UIActionPayloadData::Command(command)) = event.payload() else {
         return None;
     };
     let action = command.action;
-    if action == UiActionId::from_name("--frame-selected") {
+    if action == UIActionId::from_name("--frame-selected") {
         return crate::authoring::execute("frame-selected", session);
     }
     let named = |prefix: &str, names: &[&str]| {
         names
             .iter()
-            .position(|name| action == UiActionId::from_name(&format!("--{prefix}{name}")))
+            .position(|name| action == UIActionId::from_name(&format!("--{prefix}{name}")))
             .map(|index| index as i32)
     };
     let picked = if event.authored_id() == "declared-tool" {
@@ -39,12 +39,12 @@ pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(
     } else {
         BuiltinTool::ALL
             .into_iter()
-            .find(|tool| action == UiActionId::from_name(&format!("--viewport-tool-{}", tool.id())))
+            .find(|tool| action == UIActionId::from_name(&format!("--viewport-tool-{}", tool.id())))
             .map(|tool| tool.id().to_owned())
     };
     let view_index = named("viewport-view-", &VIEWS);
-    let navigation = action == UiActionId::from_name("--viewport-navigation");
-    let camera_effects = action == UiActionId::from_name("--viewport-camera-effects");
+    let navigation = action == UIActionId::from_name("--viewport-navigation");
+    let camera_effects = action == UIActionId::from_name("--viewport-camera-effects");
     if picked.is_none() && view_index.is_none() && !navigation && !camera_effects {
         return None;
     }
@@ -75,8 +75,8 @@ pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(
 /// Publish the tool pill: the active tool, and the view mode and navigation
 /// overlay `view` the host last reported.
 pub fn publish(
-    commands: &mut UiPresentationCommands,
-    document: UiDocumentInstanceId,
+    commands: &mut UIPresentationCommands,
+    document: UIDocumentInstanceId,
     snapshot: &EditorPanelSnapshot,
     view: (i32, bool),
     follows_game_camera_effects: bool,

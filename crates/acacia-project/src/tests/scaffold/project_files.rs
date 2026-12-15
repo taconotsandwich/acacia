@@ -228,7 +228,7 @@ fn a_scaffolded_audio_project_builds_bus_constants_from_its_settings() {
         "Music => new(1u)",
         "Sfx => new(2u)",
         "Voice => new(3u)",
-        "Ui => new(4u)",
+        "UI => new(4u)",
     ] {
         assert!(constants.contains(constant), "{constant} in {constants}");
     }

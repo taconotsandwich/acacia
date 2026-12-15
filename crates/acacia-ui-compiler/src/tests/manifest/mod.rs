@@ -2,16 +2,16 @@ use std::fs;
 use std::path::PathBuf;
 
 use acacia_api_desc::DescriptorKey;
-use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringFragment, UiAuthoringMergeError};
+use acacia_ui_api::{UIAuthoringEntryKind, UIAuthoringFragment, UIAuthoringMergeError};
 use acacia_ui_core::authoring::CORE_AUTHORING_OWNER;
 use acacia_ui_style::STYLE_AUTHORING_OWNER;
 
 use super::{AUTHORING_MANIFEST_PATH, assemble_authoring_manifest};
 
-fn package(owner: &str, element: &str) -> UiAuthoringFragment {
+fn package(owner: &str, element: &str) -> UIAuthoringFragment {
     let key = DescriptorKey::new(owner).expect("the owner key is valid");
-    UiAuthoringFragment::new(key, 1)
-        .package_entry(UiAuthoringEntryKind::Element, element, "package_suite")
+    UIAuthoringFragment::new(key, 1)
+        .package_entry(UIAuthoringEntryKind::Element, element, "package_suite")
         .expect("the element name is a descriptor name")
 }
 
@@ -25,8 +25,8 @@ fn the_engine_always_contributes_its_own_surface() {
         .collect();
 
     assert_eq!(owners, [CORE_AUTHORING_OWNER, STYLE_AUTHORING_OWNER]);
-    assert!(manifest.entry(UiAuthoringEntryKind::Element, "div").is_some());
-    assert!(manifest.entry(UiAuthoringEntryKind::Property, "color").is_some());
+    assert!(manifest.entry(UIAuthoringEntryKind::Element, "div").is_some());
+    assert!(manifest.entry(UIAuthoringEntryKind::Property, "color").is_some());
 }
 
 #[test]
@@ -34,9 +34,9 @@ fn a_selected_package_adds_its_entries_and_changes_the_digest() {
     let engine = assemble_authoring_manifest(&[]).expect("the engine's fragments merge");
     let with_video = assemble_authoring_manifest(&[package("acacia-video", "video")]).expect("video merges");
 
-    assert!(engine.entry(UiAuthoringEntryKind::Element, "video").is_none());
+    assert!(engine.entry(UIAuthoringEntryKind::Element, "video").is_none());
     let entry = with_video
-        .entry(UiAuthoringEntryKind::Element, "video")
+        .entry(UIAuthoringEntryKind::Element, "video")
         .expect("the package declares the element");
     assert_eq!(entry.key().as_str(), "acacia-video.element.video");
     assert_ne!(engine.digest(), with_video.digest());
@@ -49,8 +49,8 @@ fn two_packages_cannot_claim_the_same_element() {
 
     assert!(matches!(
         error,
-        UiAuthoringMergeError::DuplicateSurface {
-            kind: UiAuthoringEntryKind::Element,
+        UIAuthoringMergeError::DuplicateSurface {
+            kind: UIAuthoringEntryKind::Element,
             ref name,
             ..
         } if name == "video"
@@ -63,7 +63,7 @@ fn a_package_cannot_shadow_a_core_element() {
 
     assert!(matches!(
         error,
-        UiAuthoringMergeError::DuplicateSurface { ref name, .. } if name == "div"
+        UIAuthoringMergeError::DuplicateSurface { ref name, .. } if name == "div"
     ));
 }
 

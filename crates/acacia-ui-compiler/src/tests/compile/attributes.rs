@@ -1,20 +1,20 @@
 //! Which attributes an element may carry, and the event sets `acacia-on` and
 //! `acacia-on-stop` compile to.
 
-use acacia_ui_api::{UiEventId, UiEventPhase, UiEventSet};
-use acacia_ui_core::compiled::{CompiledElement, CompiledUiDocument};
+use acacia_ui_api::{UIEventId, UIEventPhase, UIEventSet};
+use acacia_ui_core::compiled::{CompiledElement, CompiledUIDocument};
 
 use super::{body_children, compile, document, kinds};
-use crate::diagnostic::UiCompileErrorKind;
+use crate::diagnostic::UICompileErrorKind;
 
 /// The first element under the body.
-fn first(document: &CompiledUiDocument) -> &CompiledElement {
+fn first(document: &CompiledUIDocument) -> &CompiledElement {
     document
         .element(body_children(document)[0])
         .expect("the body's first child is an element")
 }
 
-fn attribute_names(document: &CompiledUiDocument) -> Vec<&str> {
+fn attribute_names(document: &CompiledUIDocument) -> Vec<&str> {
     first(document)
         .attributes
         .iter()
@@ -30,10 +30,10 @@ fn an_attribute_no_selected_package_declares_is_refused() {
     assert_eq!(
         kinds(&errors),
         [
-            UiCompileErrorKind::UnknownAttribute {
+            UICompileErrorKind::UnknownAttribute {
                 name: "aria-bogus".into()
             },
-            UiCompileErrorKind::UnknownAttribute { name: "titel".into() },
+            UICompileErrorKind::UnknownAttribute { name: "titel".into() },
         ]
     );
     assert_eq!(errors.errors()[0].kind.rejected_value(), Some("aria-bogus"));
@@ -79,8 +79,8 @@ fn author_data_is_kept_for_the_stylesheet() {
         ] // legacy-rejected-in-test
     );
     assert!(compiled.local_ids().is_empty());
-    assert_eq!(first(&compiled).on_events, UiEventSet::EMPTY);
-    assert_eq!(first(&compiled).stop_events, UiEventSet::EMPTY);
+    assert_eq!(first(&compiled).on_events, UIEventSet::EMPTY);
+    assert_eq!(first(&compiled).stop_events, UIEventSet::EMPTY);
 }
 
 #[test]
@@ -94,7 +94,7 @@ fn a_misspelled_engine_attribute_is_refused() {
     let refused: Vec<_> = kinds(&errors)
         .into_iter()
         .map(|kind| match kind {
-            UiCompileErrorKind::UnknownAttribute { name } => name,
+            UICompileErrorKind::UnknownAttribute { name } => name,
             other => panic!("unexpected {other:?}"),
         })
         .collect();
@@ -116,11 +116,11 @@ fn acacia_on_compiles_to_the_set_of_events_an_element_hears() {
     let element = first(&compiled);
     assert_eq!(
         element.on_events,
-        UiEventSet::of(UiEventId::Click, UiEventPhase::End)
-            | UiEventSet::of(UiEventId::DragOver, UiEventPhase::End)
-            | UiEventSet::of(UiEventId::Transition, UiEventPhase::Start)
+        UIEventSet::of(UIEventId::Click, UIEventPhase::End)
+            | UIEventSet::of(UIEventId::DragOver, UIEventPhase::End)
+            | UIEventSet::of(UIEventId::Transition, UIEventPhase::Start)
     );
-    assert_eq!(element.stop_events, UiEventSet::EMPTY);
+    assert_eq!(element.stop_events, UIEventSet::EMPTY);
     assert!(
         attribute_names(&compiled).is_empty(),
         "the set is the attribute; nothing reparses it at runtime"
@@ -136,14 +136,14 @@ fn acacia_on_stop_compiles_to_the_set_of_events_that_end_here() {
     .expect("every name is an event");
 
     let element = first(&compiled);
-    assert_eq!(element.on_events, UiEventSet::of(UiEventId::Change, UiEventPhase::End));
+    assert_eq!(element.on_events, UIEventSet::of(UIEventId::Change, UIEventPhase::End));
     assert_eq!(
         element.stop_events,
-        UiEventSet::of(UiEventId::Scroll, UiEventPhase::Update)
-            | UiEventSet::of(UiEventId::Pan, UiEventPhase::Start)
-            | UiEventSet::of(UiEventId::Pan, UiEventPhase::Update)
-            | UiEventSet::of(UiEventId::Pan, UiEventPhase::End)
-            | UiEventSet::of(UiEventId::Pan, UiEventPhase::Cancel)
+        UIEventSet::of(UIEventId::Scroll, UIEventPhase::Update)
+            | UIEventSet::of(UIEventId::Pan, UIEventPhase::Start)
+            | UIEventSet::of(UIEventId::Pan, UIEventPhase::Update)
+            | UIEventSet::of(UIEventId::Pan, UIEventPhase::End)
+            | UIEventSet::of(UIEventId::Pan, UIEventPhase::Cancel)
     );
 }
 
@@ -156,22 +156,22 @@ fn capture_attributes_compile_listener_and_stop_masks() {
     ))
     .expect("capture attributes compile the published web event names");
     let element = first(&compiled);
-    let mut captured = UiEventSet::of(UiEventId::Press, UiEventPhase::Cancel)
-        | UiEventSet::of(UiEventId::DragOver, UiEventPhase::Update);
+    let mut captured = UIEventSet::of(UIEventId::Press, UIEventPhase::Cancel)
+        | UIEventSet::of(UIEventId::DragOver, UIEventPhase::Update);
     for event in [
-        UiEventId::FocusIn,
-        UiEventId::FocusOut,
-        UiEventId::Input,
-        UiEventId::DoubleClick,
-        UiEventId::ContextMenu,
-        UiEventId::Wheel,
+        UIEventId::FocusIn,
+        UIEventId::FocusOut,
+        UIEventId::Input,
+        UIEventId::DoubleClick,
+        UIEventId::ContextMenu,
+        UIEventId::Wheel,
     ] {
-        captured |= UiEventSet::of(event, UiEventPhase::End);
+        captured |= UIEventSet::of(event, UIEventPhase::End);
     }
     assert_eq!(element.capture_events, captured);
     assert_eq!(
         element.capture_stop_events,
-        UiEventSet::of(UiEventId::Focus, UiEventPhase::End)
+        UIEventSet::of(UIEventId::Focus, UIEventPhase::End)
     );
 }
 
@@ -185,11 +185,11 @@ fn capture_attributes_reject_unknown_and_empty_event_lists() {
     assert_eq!(
         kinds(&errors),
         [
-            UiCompileErrorKind::UnknownEvent {
+            UICompileErrorKind::UnknownEvent {
                 attribute: "acacia-on-capture".into(),
                 value: "no-event".into(),
             },
-            UiCompileErrorKind::EmptyEventList {
+            UICompileErrorKind::EmptyEventList {
                 attribute: "acacia-on-stop-capture".into(),
             },
         ]
@@ -203,7 +203,7 @@ fn an_element_that_names_no_event_carries_empty_sets() {
     let element = first(&compiled);
     assert_eq!(
         (element.on_events, element.stop_events),
-        (UiEventSet::EMPTY, UiEventSet::EMPTY)
+        (UIEventSet::EMPTY, UIEventSet::EMPTY)
     );
 }
 
@@ -218,15 +218,15 @@ fn a_name_no_published_event_spells_is_refused() {
     assert_eq!(
         kinds(&errors),
         [
-            UiCompileErrorKind::UnknownEvent {
+            UICompileErrorKind::UnknownEvent {
                 attribute: "acacia-on".into(),
                 value: "drag-over".into()
             },
-            UiCompileErrorKind::UnknownEvent {
+            UICompileErrorKind::UnknownEvent {
                 attribute: "acacia-on".into(),
                 value: "load".into()
             },
-            UiCompileErrorKind::UnknownEvent {
+            UICompileErrorKind::UnknownEvent {
                 attribute: "acacia-on-stop".into(),
                 value: "Click".into()
             },
@@ -240,14 +240,14 @@ fn event_lists_split_on_ascii_whitespace_only() {
         compile(&document("", r#"<div acacia-on="change&#12;scroll"></div>"#)).expect("both names are events");
     assert_eq!(
         first(&compiled).on_events,
-        UiEventSet::of(UiEventId::Change, UiEventPhase::End) | UiEventSet::of(UiEventId::Scroll, UiEventPhase::Update)
+        UIEventSet::of(UIEventId::Change, UIEventPhase::End) | UIEventSet::of(UIEventId::Scroll, UIEventPhase::Update)
     );
 
     let errors = compile(&document("", r#"<div acacia-on="change&nbsp;scroll"></div>"#))
         .expect_err("U+00A0 belongs to the name, as in any set of space-separated tokens");
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::UnknownEvent {
+        [UICompileErrorKind::UnknownEvent {
             attribute: "acacia-on".into(),
             value: "change\u{a0}scroll".into()
         }]
@@ -260,7 +260,7 @@ fn an_empty_event_list_is_refused() {
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::EmptyEventList {
+        [UICompileErrorKind::EmptyEventList {
             attribute: "acacia-on-stop".into()
         }]
     );
@@ -281,7 +281,7 @@ fn a_component_body_compiles_its_event_sets_at_every_use() {
 
     assert_eq!(
         first(&compiled).on_events,
-        UiEventSet::of(UiEventId::Click, UiEventPhase::End)
+        UIEventSet::of(UIEventId::Click, UIEventPhase::End)
     );
 }
 
@@ -301,13 +301,13 @@ fn audio_cue_attributes_are_refused() {
     assert_eq!(
         kinds(&errors),
         [
-            UiCompileErrorKind::UnknownAttribute {
+            UICompileErrorKind::UnknownAttribute {
                 name: "audio-cue-click".into()
             },
-            UiCompileErrorKind::UnknownAttribute {
+            UICompileErrorKind::UnknownAttribute {
                 name: "-acacia-audio-cue-click".into()
             },
-            UiCompileErrorKind::UnknownAttribute {
+            UICompileErrorKind::UnknownAttribute {
                 name: "audio-cue-volume".into()
             },
         ]
@@ -354,7 +354,7 @@ fn an_engine_attribute_the_web_names_otherwise_is_refused() {
             .expect_err("the engine reads no attribute by this name");
         assert_eq!(
             kinds(&errors),
-            [UiCompileErrorKind::UnknownAttribute { name: name.into() }],
+            [UICompileErrorKind::UnknownAttribute { name: name.into() }],
             "{name}"
         );
     }

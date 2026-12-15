@@ -8,19 +8,19 @@ use acacia_ui_draw::ui_paint_system;
 
 use acacia_ecs::World;
 
-use acacia_ui_api::{UiActionPayloadData, UiEventId, UiEventPhase, UiPropertyId};
+use acacia_ui_api::{UIActionPayloadData, UIEventId, UIEventPhase, UIPropertyId};
 
-use acacia_ui_mount::UiActionQueueExt;
+use acacia_ui_mount::UIActionQueueExt;
 
 use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode};
 
-use acacia_ui_mount::mounted::UiDocumentStore;
+use acacia_ui_mount::mounted::UIDocumentStore;
 
 use acacia_ui_layout::DirtyFlags;
 
 use {
-    acacia_ui_paint::UiDrawList, acacia_ui_paint::UiOverlayDrawList, acacia_ui_paint::UiScreenCameraDrawList,
-    acacia_ui_paint::UiWorldSpaceDrawList,
+    acacia_ui_paint::UIDrawList, acacia_ui_paint::UIOverlayDrawList, acacia_ui_paint::UIScreenCameraDrawList,
+    acacia_ui_paint::UIWorldSpaceDrawList,
 };
 
 use acacia_ui_text::{FontSystem, GlyphAtlas};
@@ -28,7 +28,7 @@ use acacia_ui_text::{FontSystem, GlyphAtlas};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
 use acacia_ui_draw::test_support::*;
-use acacia_ui_mount::popup::UiPopupAnchor;
+use acacia_ui_mount::popup::UIPopupAnchor;
 use acacia_ui_mount::systems::*;
 use acacia_ui_mount::test_support::systems::*;
 
@@ -67,7 +67,7 @@ include!("masks.rs");
 #[test]
 fn world_space_ray_pointer_hits_and_clicks_through_input_port() {
     use acacia_ecs::WorldTransform3D;
-    use acacia_ui_api::UiPointerType;
+    use acacia_ui_api::UIPointerType;
     use acacia_window::{PointerId, WindowInputFrames};
 
     let doc = r#"<html><head><style>
@@ -81,7 +81,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
     let placement = world.spawn();
     world.add_component(placement, WorldTransform3D::identity());
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         state.world_placement = Some(placement);
         state.world_size = [2.0, 1.0];
@@ -108,10 +108,10 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
         .current_frame_ui_actions()
         .into_iter()
         .find_map(|r| match (r.event.what(), r.event.payload.data().ok()?) {
-            ((UiEventId::Click, UiEventPhase::End), UiActionPayloadData::Pointer(facts)) => {
+            ((UIEventId::Click, UIEventPhase::End), UIActionPayloadData::Pointer(facts)) => {
                 Some((r.node, facts.pointer_type))
             }
             _ => None,
         });
-    assert_eq!(clicked, Some((hit, UiPointerType::Ray)));
+    assert_eq!(clicked, Some((hit, UIPointerType::Ray)));
 }

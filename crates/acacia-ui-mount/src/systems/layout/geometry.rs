@@ -3,7 +3,7 @@ use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::Transform;
 use std::collections::{BTreeSet, HashSet};
 
-use crate::mounted::MountedUiInstance;
+use crate::mounted::MountedUIInstance;
 use crate::systems::coordinates::{ChildSpace, placed_coordinates};
 
 #[derive(Default)]
@@ -57,7 +57,7 @@ fn rect_key(rect: Rect) -> [u32; 4] {
     [rect.x, rect.y, rect.width, rect.height].map(f32::to_bits)
 }
 
-pub fn begin(state: &mut MountedUiInstance) {
+pub fn begin(state: &mut MountedUIInstance) {
     let mut cursor = 0u32;
     while let Some(index) = state.next_live_index(cursor) {
         cursor = index + 1;
@@ -71,7 +71,7 @@ pub fn begin(state: &mut MountedUiInstance) {
     }
 }
 
-fn depth(state: &MountedUiInstance, mut node: u32) -> usize {
+fn depth(state: &MountedUIInstance, mut node: u32) -> usize {
     let mut depth = 0;
     while let Some(parent) = state.view().parent(node) {
         depth += 1;
@@ -82,7 +82,7 @@ fn depth(state: &MountedUiInstance, mut node: u32) -> usize {
 
 /// Settle placement dependencies against current geometry. The frame's final
 /// call follows fixed-point layout; unchanged child spaces end propagation.
-pub fn settle(state: &mut MountedUiInstance) {
+pub fn settle(state: &mut MountedUIInstance) {
     for node in state.layout_tree.take_layout_changes() {
         let dom_index = state.layout_tree.node_data(node).dom_index;
         if state.is_live(dom_index) {
@@ -241,11 +241,11 @@ pub fn settle(state: &mut MountedUiInstance) {
     }
 }
 
-fn depth_of(state: &MountedUiInstance, node: u32) -> usize {
+fn depth_of(state: &MountedUIInstance, node: u32) -> usize {
     depth(state, node)
 }
 
-fn enqueue_sticky_descendants(state: &MountedUiInstance, scroller: u32, pending: &mut BTreeSet<(usize, u32)>) {
+fn enqueue_sticky_descendants(state: &MountedUIInstance, scroller: u32, pending: &mut BTreeSet<(usize, u32)>) {
     let mut stack = state.view().children(scroller).to_vec();
     while let Some(desc) = stack.pop() {
         let style = state.style(desc);

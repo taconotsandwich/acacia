@@ -1,5 +1,5 @@
-use acacia_ui_api::{UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiPopupReason};
-use acacia_ui_script::{UiActionEvent, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot};
+use acacia_ui_api::{UIActionPayloadData, UIDocumentInstanceId, UIElementId, UIEventId, UIEventPhase, UIPopupReason};
+use acacia_ui_script::{UIActionEvent, UICollectionRows, UIPresentationCommands, UIPresentationSnapshot};
 use acacia_window::{WindowKeyPress, WindowMenu, WindowMenuEntry};
 
 use crate::{collection_elements::CollectionElements, elements::Elements, presentation};
@@ -58,7 +58,7 @@ pub struct MenuFrame<'a> {
     /// Whether a pointer moved in the window this frame.
     pub moved: bool,
     /// The element holding focus in the document.
-    pub focused: Option<UiElementId>,
+    pub focused: Option<UIElementId>,
 }
 
 /// The authored menu bar, run as Slint's `MenuBarImpl` and `PopupMenuImpl`.
@@ -72,8 +72,8 @@ pub struct Menus {
     /// The title a press showed, so the click it completes shows nothing.
     pressed: Option<&'static str>,
     /// What held focus when the menu opened, given focus back once it closes.
-    restore: Option<UiElementId>,
-    focused: Option<UiElementId>,
+    restore: Option<UIElementId>,
+    focused: Option<UIElementId>,
     model: Vec<WindowMenu>,
     /// The submenu rows, which a submenu opened from the keyboard opens
     /// against.
@@ -82,7 +82,7 @@ pub struct Menus {
     /// it shows no hover.
     quiet: bool,
     /// The popups up on the document, tooltips aside.
-    popups: Vec<UiElementId>,
+    popups: Vec<UIElementId>,
     /// A popup closed on this frame's Escape.
     escaped: bool,
     now: f64,
@@ -99,7 +99,7 @@ pub struct Menus {
 }
 
 impl Menus {
-    pub fn is_bar_trigger(event: &UiActionEvent) -> bool {
+    pub fn is_bar_trigger(event: &UIActionEvent) -> bool {
         model::popups().any(|group| event.authored_id().strip_suffix("-open") == Some(group))
             || event.authored_id() == "project-switcher"
     }
@@ -112,7 +112,7 @@ impl Menus {
         &mut self,
         canvas: acacia_core::Entity,
         after_sequence: u64,
-        events: &[UiActionEvent],
+        events: &[UIActionEvent],
         elements: &Elements,
     ) {
         let mut open = self.is_open();
@@ -120,15 +120,15 @@ impl Menus {
             if event.canvas != canvas || event.sequence() <= after_sequence {
                 continue;
             }
-            if !open && event.what() == (UiEventId::Press, UiEventPhase::Start) {
+            if !open && event.what() == (UIEventId::Press, UIEventPhase::Start) {
                 self.dismissed_click_away = false;
             }
             if open
-                && event.what() == (UiEventId::Popup, UiEventPhase::End)
+                && event.what() == (UIEventId::Popup, UIEventPhase::End)
                 && matches!(
                     event.payload(),
-                    Some(UiActionPayloadData::Popup(closed))
-                        if closed.reason == UiPopupReason::ClickAway
+                    Some(UIActionPayloadData::Popup(closed))
+                        if closed.reason == UIPopupReason::ClickAway
                             && self.levels.iter().any(|item| elements.get(item.group) == Some(closed.popup))
                 )
             {
@@ -138,15 +138,15 @@ impl Menus {
         }
     }
 
-    pub fn finish_events(&mut self, canvas: acacia_core::Entity, after_sequence: u64, events: &[UiActionEvent]) {
+    pub fn finish_events(&mut self, canvas: acacia_core::Entity, after_sequence: u64, events: &[UIActionEvent]) {
         if !self.is_open()
             && events.iter().any(|event| {
                 event.canvas == canvas
                     && event.sequence() > after_sequence
                     && matches!(
                         event.what(),
-                        (UiEventId::Press, UiEventPhase::End | UiEventPhase::Cancel)
-                            | (UiEventId::Click, UiEventPhase::End)
+                        (UIEventId::Press, UIEventPhase::End | UIEventPhase::Cancel)
+                            | (UIEventId::Click, UIEventPhase::End)
                     )
             })
         {
@@ -159,9 +159,9 @@ impl Menus {
     /// Slint's popups do.
     pub fn observe(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         elements: &Elements,
-        commands: &mut UiPresentationCommands,
+        commands: &mut UIPresentationCommands,
         now: f64,
     ) -> bool {
         self.now = now;
@@ -169,19 +169,19 @@ impl Menus {
             return true;
         }
         match event.payload() {
-            Some(UiActionPayloadData::Popup(opened)) if event.what() == (UiEventId::Popup, UiEventPhase::Start) => {
-                if !matches!(opened.reason, UiPopupReason::Hover | UiPopupReason::Focus)
+            Some(UIActionPayloadData::Popup(opened)) if event.what() == (UIEventId::Popup, UIEventPhase::Start) => {
+                if !matches!(opened.reason, UIPopupReason::Hover | UIPopupReason::Focus)
                     && !self.popups.contains(&opened.popup)
                 {
                     self.popups.push(opened.popup);
                 }
                 false
             }
-            Some(UiActionPayloadData::Popup(closed)) if event.what() == (UiEventId::Popup, UiEventPhase::End) => {
+            Some(UIActionPayloadData::Popup(closed)) if event.what() == (UIEventId::Popup, UIEventPhase::End) => {
                 self.popups.retain(|popup| *popup != closed.popup);
                 // The Escape that closes the component picker goes on to the
                 // editor scope and clears the selection, as in Slint.
-                self.escaped |= closed.reason == UiPopupReason::Escape
+                self.escaped |= closed.reason == UIPopupReason::Escape
                     && elements.get("component-picker-popup") != Some(closed.popup);
                 let Some(level) = self
                     .levels
@@ -206,15 +206,15 @@ impl Menus {
     /// Runs a press, hover or click on a menu title or row.
     pub fn handle(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         elements: &Elements,
-        commands: &mut UiPresentationCommands,
+        commands: &mut UIPresentationCommands,
         text_focused: bool,
         now: f64,
     ) -> bool {
         self.now = now;
         let kind = event.what();
-        if kind == (UiEventId::Press, UiEventPhase::Start) {
+        if kind == (UIEventId::Press, UIEventPhase::Start) {
             self.pressed = None;
         }
         let bar_group = model::popups().find(|group| event.authored_id().strip_suffix("-open") == Some(*group));
@@ -222,36 +222,36 @@ impl Menus {
         if let Some(group) = bar_group.or(switcher) {
             let show = match kind {
                 // Slint's `MenuBarItem` shows its menu as the press lands.
-                (UiEventId::Press, UiEventPhase::Start) => {
+                (UIEventId::Press, UIEventPhase::Start) => {
                     self.pressed = Some(group);
                     true
                 }
                 // Moving along the bar while a bar menu is up shows the menu
                 // under the pointer instead.
-                (UiEventId::Hover, UiEventPhase::Start) if bar_group.is_some() => {
+                (UIEventId::Hover, UIEventPhase::Start) if bar_group.is_some() => {
                     self.levels.first().is_some_and(|open| {
                         open.group != group
                             && open.group != "project-switcher-menu"
                             && context::root(open.group).is_none()
                     })
                 }
-                (UiEventId::Command, UiEventPhase::End) => self.pressed.take() != Some(group),
+                (UIEventId::Command, UIEventPhase::End) => self.pressed.take() != Some(group),
                 _ => false,
             };
             if show {
                 self.show(group, event.source(), event.window(), elements, commands, text_focused);
             }
-            return show || kind == (UiEventId::Command, UiEventPhase::End);
+            return show || kind == (UIEventId::Command, UIEventPhase::End);
         }
         let Some((level, index)) = self.row_of(event, elements) else {
             return false;
         };
         let group = self.levels[level].group;
         match kind {
-            (UiEventId::Hover, UiEventPhase::Start) | (UiEventId::Hover, UiEventPhase::Update) => {
+            (UIEventId::Hover, UIEventPhase::Start) | (UIEventId::Hover, UIEventPhase::Update) => {
                 self.hovered = Some((group, index));
             }
-            (UiEventId::Hover, UiEventPhase::End) if self.hovered == Some((group, index)) => {
+            (UIEventId::Hover, UIEventPhase::End) if self.hovered == Some((group, index)) => {
                 self.hovered = None;
             }
             _ => {}
@@ -260,7 +260,7 @@ impl Menus {
         match kind {
             // A row the pointer moves on becomes current and starts the
             // submenu timer, unless the timer already runs.
-            (UiEventId::Hover, UiEventPhase::Start) | (UiEventId::Hover, UiEventPhase::Update) if row.is_some() => {
+            (UIEventId::Hover, UIEventPhase::Start) | (UIEventId::Hover, UIEventPhase::Update) if row.is_some() => {
                 let open = &mut self.levels[level];
                 if open.current == Some(index) {
                     return false;
@@ -270,18 +270,18 @@ impl Menus {
                 self.focus = level;
                 true
             }
-            (UiEventId::Hover, UiEventPhase::End) if row.is_some() && self.levels[level].current == Some(index) => {
+            (UIEventId::Hover, UIEventPhase::End) if row.is_some() && self.levels[level].current == Some(index) => {
                 self.levels[level].current = None;
                 true
             }
             // A submenu opens as its row is pressed.
-            (UiEventId::Press, UiEventPhase::Start) => {
+            (UIEventId::Press, UIEventPhase::Start) => {
                 if let Some(Row::Menu(child)) = row {
                     self.activate(level, Row::Menu(child), Some(event.source()), elements, commands);
                 }
                 true
             }
-            (UiEventId::Command, UiEventPhase::End) => {
+            (UIEventId::Command, UIEventPhase::End) => {
                 if let Some(row) = row {
                     self.activate(level, row, Some(event.source()), elements, commands);
                 }
@@ -293,7 +293,7 @@ impl Menus {
 
     /// Runs the open menu's keys and its submenu timers, and notes what holds
     /// focus while no menu is open.
-    pub fn frame(&mut self, frame: MenuFrame, elements: &Elements, commands: &mut UiPresentationCommands) -> bool {
+    pub fn frame(&mut self, frame: MenuFrame, elements: &Elements, commands: &mut UIPresentationCommands) -> bool {
         let mut changed = false;
         if self.quiet && frame.moved {
             self.quiet = false;
@@ -341,10 +341,10 @@ impl Menus {
     fn show(
         &mut self,
         group: &'static str,
-        title: UiElementId,
+        title: UIElementId,
         window: u64,
         elements: &Elements,
-        commands: &mut UiPresentationCommands,
+        commands: &mut UIPresentationCommands,
         text_focused: bool,
     ) {
         if self.levels.is_empty() {
@@ -372,9 +372,9 @@ impl Menus {
         &mut self,
         level: usize,
         group: &'static str,
-        anchor: Option<UiElementId>,
+        anchor: Option<UIElementId>,
         elements: &Elements,
-        commands: &mut UiPresentationCommands,
+        commands: &mut UIPresentationCommands,
     ) {
         self.close_from(level, elements, commands);
         self.levels.push(Level::new(group, self.now));
@@ -391,7 +391,7 @@ impl Menus {
 
     /// Asks for the rows of `group`'s submenus, which a submenu opened from
     /// the keyboard opens against.
-    fn request_anchors(&mut self, commands: &mut UiPresentationCommands, popup: UiElementId, group: &'static str) {
+    fn request_anchors(&mut self, commands: &mut UIPresentationCommands, popup: UIElementId, group: &'static str) {
         let entries = lookup(&self.model, &self.context, group).map_or(&[][..], |menu| &menu.entries);
         for entry in entries {
             if let WindowMenuEntry::Menu(child) = entry {
@@ -415,9 +415,9 @@ impl Menus {
         &mut self,
         level: usize,
         child: &'static str,
-        anchor: Option<UiElementId>,
+        anchor: Option<UIElementId>,
         elements: &Elements,
-        commands: &mut UiPresentationCommands,
+        commands: &mut UIPresentationCommands,
     ) {
         if self.levels.get(level + 1).is_some_and(|open| open.group == child) {
             return;
@@ -435,9 +435,9 @@ impl Menus {
         &mut self,
         level: usize,
         row: Row,
-        anchor: Option<UiElementId>,
+        anchor: Option<UIElementId>,
         elements: &Elements,
-        commands: &mut UiPresentationCommands,
+        commands: &mut UIPresentationCommands,
     ) {
         self.levels[level].since = None;
         match row {
@@ -454,7 +454,7 @@ impl Menus {
     }
 
     /// Closes the popups from `level` on; closing one closes what it opened.
-    fn close_from(&mut self, level: usize, elements: &Elements, commands: &mut UiPresentationCommands) {
+    fn close_from(&mut self, level: usize, elements: &Elements, commands: &mut UIPresentationCommands) {
         if let Some(popup) = self.levels.get(level).and_then(|open| elements.get(open.group)) {
             commands.close_popup(popup);
         }
@@ -475,7 +475,7 @@ impl Menus {
 
     /// Forgets the closed menu and gives focus back, as Slint's
     /// `close_popup_impl` restores `focus_item_in_parent`.
-    fn finish(&mut self, commands: &mut UiPresentationCommands) {
+    fn finish(&mut self, commands: &mut UIPresentationCommands) {
         self.levels.clear();
         self.focus = 0;
         self.quiet = true;
@@ -494,7 +494,7 @@ impl Menus {
     }
 
     /// The open level and the row a menu item's event comes from.
-    fn row_of(&self, event: &UiActionEvent, elements: &Elements) -> Option<(usize, usize)> {
+    fn row_of(&self, event: &UIActionEvent, elements: &Elements) -> Option<(usize, usize)> {
         if event.authored_id() != "menu-command" {
             return None;
         }
@@ -520,7 +520,7 @@ impl Menus {
             .and_then(|open| open.current)
     }
 
-    pub fn poll(&mut self, snapshot: &UiPresentationSnapshot) -> Vec<UiElementId> {
+    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<UIElementId> {
         self.anchors.poll(snapshot)
     }
 
@@ -571,13 +571,13 @@ impl Menus {
     #[allow(clippy::too_many_arguments)]
     pub fn publish(
         &mut self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         menus: &[WindowMenu],
         switcher: &WindowMenu,
         menu_bar: bool,
         text_focused: bool,
-        rows: &mut UiCollectionRows,
+        rows: &mut UICollectionRows,
     ) {
         self.model = menus.to_vec();
         self.model.push(switcher.clone());

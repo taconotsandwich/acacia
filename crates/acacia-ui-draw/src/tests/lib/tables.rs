@@ -6,7 +6,7 @@
 
 /// Every fill of `color` the frame painted, as `[x, y, width, height]`.
 fn fills_of(world: &World, color: [f32; 4]) -> Vec<[f32; 4]> {
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     list.rect_instances
         .iter()
         .filter(|rect| rect.border_widths == [0.0; 4] && rect.color == color)
@@ -47,7 +47,7 @@ td { width: 20px; height: 10px; padding: 0; border: 2px solid rgba(0, 255, 0, 1)
     let (mut world, _entity) = input_canvas(markup, 200, 200);
     ui_paint_system(&mut world);
 
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     assert!(
         list.rect_instances.iter().all(|rect| rect.border_widths == [0.0; 4]),
         "collapsed borders paint as segments, not rings"
@@ -78,7 +78,7 @@ td { width: 20px; height: 10px; padding: 0; border: 2px dashed rgba(0, 255, 0, 1
     let (mut world, _entity) = input_canvas(markup, 200, 200);
     ui_paint_system(&mut world);
 
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     let styled: Vec<_> = list
         .rect_instances
         .iter()
@@ -95,12 +95,12 @@ td { width: 20px; height: 10px; padding: 0; border: 2px dashed rgba(0, 255, 0, 1
         .find(|(rect, _)| rect.color == TABLE_BLUE)
         .expect("the 6px double border wins the line between the cells");
     assert_eq!(double.0.border_widths, [0.0, 0.0, 0.0, 6.0]);
-    assert_eq!(double.1.styles[3], acacia_ui_paint::UiBorderStyle::Double);
+    assert_eq!(double.1.styles[3], acacia_ui_paint::UIBorderStyle::Double);
     let dashed = styled
         .iter()
         .find(|(rect, _)| rect.color == TABLE_GREEN && rect.border_widths[0] > 0.0)
         .expect("a dashed horizontal segment");
-    assert_eq!(dashed.1.styles[0], acacia_ui_paint::UiBorderStyle::Dashed);
+    assert_eq!(dashed.1.styles[0], acacia_ui_paint::UIBorderStyle::Dashed);
 }
 
 /// A cell paints segments other boxes' borders won, so a new colour on the
@@ -120,7 +120,7 @@ tr.blue { border-color: rgba(0, 0, 255, 1); }
 
     let row = node_index(&world, entity, "#row");
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(entity)
         .unwrap()
         .live_node_mut(row)
@@ -149,7 +149,7 @@ td {
     ui_paint_system(&mut world);
 
     assert_eq!(fills_of(&world, TABLE_RED).len(), 1, "only the cell with content paints its background");
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     let rings = list
         .rect_instances
         .iter()
@@ -174,7 +174,7 @@ td { width: 20px; height: 10px; padding: 0; }
     let (mut world, _entity) = input_canvas(markup, 200, 200);
     ui_paint_system(&mut world);
 
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     let order = |color: [f32; 4]| {
         list.rect_instances
             .iter()

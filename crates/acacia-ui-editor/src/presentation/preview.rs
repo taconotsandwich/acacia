@@ -1,6 +1,6 @@
 use crate::authoring_source::{is_css_stylesheet_asset, is_ui_document_asset, read_css_asset_source};
 use acacia_editor::package::{AssetPreviewProvider, AssetSourcePreviewProvider};
-use acacia_editor::presentation::preview::UiDocumentPreviewMode;
+use acacia_editor::presentation::preview::UIDocumentPreviewMode;
 use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
 const PREVIEW: AssetPreviewProvider = AssetPreviewProvider {
     package: "acacia-ui",
@@ -64,13 +64,13 @@ fn truncate_source_preview(mut source: String) -> String {
     source
 }
 
-fn ui_preview_mode_message(mode: UiDocumentPreviewMode) -> String {
+fn ui_preview_mode_message(mode: UIDocumentPreviewMode) -> String {
     match mode {
-        UiDocumentPreviewMode::Overlay => "Screen-space overlay preview using the asset preview surface.".to_string(),
-        UiDocumentPreviewMode::Camera2D => "Screen-space camera preview using a synthetic Camera2D target.".to_string(),
-        UiDocumentPreviewMode::World2D => "World-space preview using a synthetic 2D placement node.".to_string(),
-        UiDocumentPreviewMode::Document => {
-            "Preview using the matching authored UiCanvas target when available.".to_string()
+        UIDocumentPreviewMode::Overlay => "Screen-space overlay preview using the asset preview surface.".to_string(),
+        UIDocumentPreviewMode::Camera2D => "Screen-space camera preview using a synthetic Camera2D target.".to_string(),
+        UIDocumentPreviewMode::World2D => "World-space preview using a synthetic 2D placement node.".to_string(),
+        UIDocumentPreviewMode::Document => {
+            "Preview using the matching authored UICanvas target when available.".to_string()
         }
     }
 }
@@ -82,7 +82,7 @@ pub(crate) const UI_PREVIEW_REFERENCE_HEIGHT: u32 = 448;
 
 #[cfg(any(feature = "shell", feature = "world-view"))]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct UiDocumentCanvasPreviewSettings {
+pub(crate) struct UIDocumentCanvasPreviewSettings {
     pub reference_resolution: [f32; 2],
     pub match_width_or_height: f32,
     pub pixels_per_unit: f32,
@@ -92,7 +92,7 @@ pub(crate) struct UiDocumentCanvasPreviewSettings {
 }
 
 #[cfg(any(feature = "shell", feature = "world-view"))]
-impl Default for UiDocumentCanvasPreviewSettings {
+impl Default for UIDocumentCanvasPreviewSettings {
     fn default() -> Self {
         Self {
             reference_resolution: [UI_PREVIEW_REFERENCE_WIDTH as f32, UI_PREVIEW_REFERENCE_HEIGHT as f32],
@@ -109,11 +109,11 @@ impl Default for UiDocumentCanvasPreviewSettings {
 pub(crate) fn ui_document_canvas_preview_settings(
     snapshot: &EditorPanelSnapshot,
     asset_id: &str,
-) -> UiDocumentCanvasPreviewSettings {
+) -> UIDocumentCanvasPreviewSettings {
     snapshot
         .nodes
         .iter()
-        .filter_map(|node| node.components.get("UiCanvas").and_then(acacia_binary::Value::as_table))
+        .filter_map(|node| node.components.get("UICanvas").and_then(acacia_binary::Value::as_table))
         .find_map(|canvas| {
             (canvas.get("Document").and_then(acacia_binary::Value::as_str) == Some(asset_id))
                 .then(|| ui_document_canvas_preview_settings_from_table(canvas))
@@ -122,8 +122,8 @@ pub(crate) fn ui_document_canvas_preview_settings(
 }
 
 #[cfg(any(feature = "shell", feature = "world-view"))]
-fn ui_document_canvas_preview_settings_from_table(canvas: &acacia_binary::Table) -> UiDocumentCanvasPreviewSettings {
-    let mut settings = UiDocumentCanvasPreviewSettings::default();
+fn ui_document_canvas_preview_settings_from_table(canvas: &acacia_binary::Table) -> UIDocumentCanvasPreviewSettings {
+    let mut settings = UIDocumentCanvasPreviewSettings::default();
     if let Some(resolution) = canvas
         .get("ReferenceResolution")
         .and_then(acacia_binary::Value::as_array)

@@ -2,16 +2,16 @@ use super::*;
 
 fn set_level(app: &mut App, canvas: acacia_core::Entity, id: &str, shown: bool) {
     let toggle = source(app, canvas, id);
-    use acacia_ui_mount::UiActionQueueExt;
+    use acacia_ui_mount::UIActionQueueExt;
     let stream = app.world.resource_mut::<acacia_events::EngineEventQueue>();
     stream.begin_frame();
     assert!(stream.push_ui_action(
         canvas,
         toggle,
         0,
-        UiEventKey::change(UiPropertyId::VALUE),
-        acacia_ui_api::UiActionModifiers::EMPTY,
-        UiActionPayload::new(UiActionPayloadData::Value(UiValue::boolean(shown)))
+        UIEventKey::change(UIPropertyId::VALUE),
+        acacia_ui_api::UIActionModifiers::EMPTY,
+        UIActionPayload::new(UIActionPayloadData::Value(UIValue::boolean(shown)))
     ));
     run_until_idle(app);
     run_until_idle(app);

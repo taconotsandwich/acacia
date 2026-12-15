@@ -40,12 +40,12 @@ fn ui_layer_handles_round_trip_through_from_map_get_and_into_iter() {
     let mut graph = RenderGraph::new(16, 16);
     let result = graph.import_texture("result", acacia_gpu::GpuTextureId::PLACEHOLDER);
     let backdrop = graph.import_texture("backdrop", acacia_gpu::GpuTextureId::PLACEHOLDER);
-    let mut tree = crate::UiLayerTree::new();
-    let layer = tree.open(UiLayerId::ROOT, 0, 0.0);
+    let mut tree = crate::UILayerTree::new();
+    let layer = tree.open(UILayerId::ROOT, 0, 0.0);
 
-    let handles = UiLayerHandles::from_map(HashMap::from([(layer, (result, Some(backdrop)))]));
+    let handles = UILayerHandles::from_map(HashMap::from([(layer, (result, Some(backdrop)))]));
     assert_eq!(handles.get(layer), Some((result, Some(backdrop))));
-    assert_eq!(handles.get(UiLayerId::ROOT), None);
+    assert_eq!(handles.get(UILayerId::ROOT), None);
 
     let collected: HashMap<_, _> = handles.into_iter().collect();
     assert_eq!(collected.len(), 1);

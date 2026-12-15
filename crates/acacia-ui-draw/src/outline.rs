@@ -24,7 +24,7 @@ pub(super) fn push_outline(
     layout: &acacia_core::Rect,
     opacity: f32,
     corner_radii: [[f32; 2]; 4],
-    out: &mut Vec<UiRectInstance>,
+    out: &mut Vec<UIRectInstance>,
 ) {
     let thickness = style.outline_width;
     if !style.outline_style.draws() || thickness <= 0.0 {
@@ -63,7 +63,7 @@ pub(super) fn push_outline(
     let pattern = match style.outline_style {
         OutlineStyle::None => return,
         OutlineStyle::Solid => {
-            out.push(UiRectInstance::border_ring(origin, size, rgba, radii, [thickness; 4]));
+            out.push(UIRectInstance::border_ring(origin, size, rgba, radii, [thickness; 4]));
             return;
         }
         OutlineStyle::Dotted => Pattern { mark: 1, period: 2 },
@@ -81,7 +81,7 @@ pub(super) fn push_outline(
 /// step is stretched to whatever divides the contour evenly, so the pattern
 /// closes on itself instead of leaving a short mark where it began.
 fn push_marks(
-    out: &mut Vec<UiRectInstance>,
+    out: &mut Vec<UIRectInstance>,
     origin: [f32; 2],
     size: [f32; 2],
     radii: [f32; 4],
@@ -96,7 +96,7 @@ fn push_marks(
         // A ring thicker than the box it rings has no middle to walk, and a
         // pattern would have nothing to break up: it is a filled area either
         // way, so it is drawn as one.
-        out.push(UiRectInstance::border_ring(origin, size, rgba, radii, [thickness; 4]));
+        out.push(UIRectInstance::border_ring(origin, size, rgba, radii, [thickness; 4]));
         return;
     }
     let segments = contour(
@@ -113,7 +113,7 @@ fn push_marks(
             continue;
         }
         let [x, y] = point_at(&segments, (index as f32 + 0.5) * step);
-        out.push(UiRectInstance::solid(
+        out.push(UIRectInstance::solid(
             [x - half, y - half],
             [thickness, thickness],
             rgba,

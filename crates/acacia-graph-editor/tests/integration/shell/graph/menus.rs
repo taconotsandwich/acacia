@@ -6,7 +6,7 @@ use acacia_window::{WindowInputFrames, WindowMenus};
 
 fn node_point(app: &App, entity: acacia_core::Entity) -> [f32; 2] {
     let node = item(app, entity, "graph-items", &format!("node:{SOURCE}"), "graph-node");
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), node).unwrap();
     [rect.x + 40.0, rect.y + 12.0]
 }
@@ -25,7 +25,7 @@ pub(super) fn open_context(app: &mut App, point: [f32; 2]) {
 pub(super) fn context_command(app: &mut App, entity: acacia_core::Entity, key: &str) {
     let command = item(app, entity, "graph-context", key, "menu-command");
     let point = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let rect = acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), command).unwrap();
         [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
     };
@@ -247,7 +247,7 @@ fn graph_double_click_and_space_open_the_palette_and_escape_restores_canvas_focu
     let (_temp, mut app, thread, entity, source) = project_fixture();
     let before = std::fs::read(&source).unwrap();
     let point = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(
             &app.world,
@@ -258,7 +258,7 @@ fn graph_double_click_and_space_open_the_palette_and_escape_restores_canvas_focu
         [rect.x + rect.width.get() - 30.0, rect.y + 35.0]
     };
     let open = |app: &App| {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         document.view().is_open_popup(
             document
@@ -271,7 +271,7 @@ fn graph_double_click_and_space_open_the_palette_and_escape_restores_canvas_focu
     assert!(open(&app));
     assert_eq!(
         app.world
-            .resource::<acacia_ui_script::UiPresentationSnapshot>()
+            .resource::<acacia_ui_script::UIPresentationSnapshot>()
             .documents()
             .iter()
             .find(|doc| doc.canvas == entity)
@@ -279,7 +279,7 @@ fn graph_double_click_and_space_open_the_palette_and_escape_restores_canvas_focu
             .focused
             .get(),
         app.world
-            .resource::<UiDocumentStore>()
+            .resource::<UIDocumentStore>()
             .get(entity)
             .unwrap()
             .element_handle("graph-create-filter")
@@ -363,10 +363,10 @@ fn a_held_down_steps_the_create_highlight_once_per_press() {
 }
 
 fn toasts(app: &App, entity: acacia_core::Entity) -> usize {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     acacia_ui_mount::presentation_collection(
         store.get(entity).unwrap(),
-        acacia_ui_api::UiCollectionId::from_name("notifications"),
+        acacia_ui_api::UICollectionId::from_name("notifications"),
     )
     .map_or(0, |rows| rows.len())
 }
@@ -449,7 +449,7 @@ fn graph_enum_menu_edits_the_chosen_value_and_preserves_source_history() {
         "graph-property-enum",
     );
     let point = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let rect = acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), field).unwrap();
         [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
     };
@@ -471,7 +471,7 @@ fn graph_enum_menu_edits_the_chosen_value_and_preserves_source_history() {
     let second = item(&app, entity, "graph-enum-popup", "test.mode.b", "graph-enum-option");
     let focused = |app: &App| {
         app.world
-            .resource::<acacia_ui_script::UiPresentationSnapshot>()
+            .resource::<acacia_ui_script::UIPresentationSnapshot>()
             .documents()
             .iter()
             .find(|doc| doc.canvas == entity)
@@ -530,7 +530,7 @@ fn graph_context_menu_paste_subtracts_negative_pan_when_mapping_to_surface() {
     );
     run_until_idle(&mut app);
     let target = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(
             &app.world,

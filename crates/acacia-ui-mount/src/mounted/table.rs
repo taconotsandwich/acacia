@@ -1,9 +1,9 @@
-use super::{MountedUiInstance, UiCollectionRecord};
-use crate::presentation::UiBindingValue;
-use acacia_ui_api::UiCollectionFieldId;
+use super::{MountedUIInstance, UICollectionRecord};
+use crate::presentation::UIBindingValue;
+use acacia_ui_api::UICollectionFieldId;
 use std::cmp::Ordering;
 
-pub fn order(records: &[UiCollectionRecord], sort: Option<(UiCollectionFieldId, bool)>) -> Vec<(usize, u32)> {
+pub fn order(records: &[UICollectionRecord], sort: Option<(UICollectionFieldId, bool)>) -> Vec<(usize, u32)> {
     let mut indices: Vec<_> = (0..records.len()).map(|index| (index, 0)).collect();
     if let Some((field, ascending)) = sort {
         indices.sort_by(|&(left, _), &(right, _)| {
@@ -14,19 +14,19 @@ pub fn order(records: &[UiCollectionRecord], sort: Option<(UiCollectionFieldId, 
     indices
 }
 
-fn compare(left: Option<&UiBindingValue>, right: Option<&UiBindingValue>) -> Ordering {
+fn compare(left: Option<&UIBindingValue>, right: Option<&UIBindingValue>) -> Ordering {
     use acacia_value::Value;
     match (left, right) {
-        (Some(UiBindingValue::Value(Value::String(left))), Some(UiBindingValue::Value(Value::String(right)))) => {
+        (Some(UIBindingValue::Value(Value::String(left))), Some(UIBindingValue::Value(Value::String(right)))) => {
             left.cmp(right)
         }
-        (Some(UiBindingValue::Value(Value::Float(left))), Some(UiBindingValue::Value(Value::Float(right)))) => {
+        (Some(UIBindingValue::Value(Value::Float(left))), Some(UIBindingValue::Value(Value::Float(right)))) => {
             left.total_cmp(right)
         }
-        (Some(UiBindingValue::Value(Value::Int(left))), Some(UiBindingValue::Value(Value::Int(right)))) => {
+        (Some(UIBindingValue::Value(Value::Int(left))), Some(UIBindingValue::Value(Value::Int(right)))) => {
             left.cmp(right)
         }
-        (Some(UiBindingValue::Value(Value::Bool(left))), Some(UiBindingValue::Value(Value::Bool(right)))) => {
+        (Some(UIBindingValue::Value(Value::Bool(left))), Some(UIBindingValue::Value(Value::Bool(right)))) => {
             left.cmp(right)
         }
         (None, Some(_)) => Ordering::Less,
@@ -35,7 +35,7 @@ fn compare(left: Option<&UiBindingValue>, right: Option<&UiBindingValue>) -> Ord
     }
 }
 
-impl MountedUiInstance {
+impl MountedUIInstance {
     pub fn table_column(&self, mut target: u32) -> Option<(usize, usize)> {
         loop {
             for (table, definition) in self.tables.iter().enumerate() {

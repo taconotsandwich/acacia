@@ -1,6 +1,6 @@
 use acacia_gpu::GpuDevice;
 use acacia_rhi::TextureFormat;
-use acacia_ui_paint::{UiDrawList, UiOverlayDrawList};
+use acacia_ui_paint::{UIDrawList, UIOverlayDrawList};
 
 use super::{CanvasMode, SIZE, assert_pixel, gallery, pixel, render_configured};
 
@@ -10,8 +10,8 @@ fn shadow(gpu: &GpuDevice, declaration: &str, radius: u32, effect: &str) -> Vec<
          width: 24px; height: 24px; border-radius: {radius}px; box-shadow: {declaration}; {effect} }}"
     );
     let mut authored = gallery::authored(&css, "<div id=\"shadow\"></div>", false, SIZE);
-    let list = authored.remove_resource::<UiDrawList>().unwrap();
-    let entries = authored.remove_resource::<UiOverlayDrawList>().unwrap();
+    let list = authored.remove_resource::<UIDrawList>().unwrap();
+    let entries = authored.remove_resource::<UIOverlayDrawList>().unwrap();
     render_configured(gpu, list, TextureFormat::Rgba8Unorm, CanvasMode::Overlay, |world| {
         world.insert_resource(entries);
     })

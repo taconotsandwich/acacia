@@ -30,7 +30,7 @@ fn renderer_project_assets() -> Vec<(&'static str, &'static str, &'static str)> 
         (
             UI_OVERLAY_FEATURE_ID,
             "rendering/feature_ui_overlay.acaciadata",
-            "AcaciaUiOverlayFeature",
+            "AcaciaUIOverlayFeature",
         ),
         (
             COMPOSITE_FEATURE_ID,
@@ -119,7 +119,7 @@ enabled = [{packages}]
     write_settings_file(
         project_dir,
         "assets/rendering/feature_ui_overlay.acaciadata",
-        "type = \"AcaciaUiOverlayFeature\"\norder = 30\n",
+        "type = \"AcaciaUIOverlayFeature\"\norder = 30\n",
     );
     write_settings_file(
         project_dir,

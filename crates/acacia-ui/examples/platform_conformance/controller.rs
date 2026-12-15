@@ -5,8 +5,8 @@ use acacia_input::{
     provider::{ControlInfo, DeviceInfo, MockProvider},
 };
 use {
-    acacia_ui_api::{UiEventId, UiEventPhase, UiFocusDirection},
-    acacia_ui_mount::{UiActionSink, UiDocumentStore, move_presentation_focus},
+    acacia_ui_api::{UIEventId, UIEventPhase, UIFocusDirection},
+    acacia_ui_mount::{UIActionSink, UIDocumentStore, move_presentation_focus},
 };
 
 use super::fixture::Fixture;
@@ -74,7 +74,7 @@ fn mapped_navigation(fixture: &mut Fixture) {
             .actions()
             .iter()
             .filter(
-                |record| record.event.what() == (UiEventId::Focus, UiEventPhase::Start) && record.event.source == first
+                |record| record.event.what() == (UIEventId::Focus, UIEventPhase::Start) && record.event.source == first
             )
             .count(),
         1
@@ -89,7 +89,7 @@ fn mapped_navigation(fixture: &mut Fixture) {
         !fixture
             .actions()
             .iter()
-            .any(|record| record.event.what() == (UiEventId::Focus, UiEventPhase::Start))
+            .any(|record| record.event.what() == (UIEventId::Focus, UIEventPhase::Start))
     );
     assert_eq!(poll_and_route(fixture, Some(false)), Some(ActionPhase::Canceled));
     assert_eq!(
@@ -100,7 +100,7 @@ fn mapped_navigation(fixture: &mut Fixture) {
         !fixture
             .actions()
             .iter()
-            .any(|record| record.event.what() == (UiEventId::Focus, UiEventPhase::Start))
+            .any(|record| record.event.what() == (UIEventId::Focus, UIEventPhase::Start))
     );
     fixture
         .app
@@ -145,14 +145,14 @@ fn poll_and_route(fixture: &mut Fixture, pressed: Option<bool>) -> Option<Action
             .world
             .remove_resource::<acacia_events::EngineEventQueue>()
             .unwrap();
-        let mut sink = UiActionSink::new(&mut queue);
+        let mut sink = UIActionSink::new(&mut queue);
         let state = fixture
             .app
             .world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(fixture.secondary)
             .unwrap();
-        let moved = move_presentation_focus(state, Some(&mut sink), fixture.secondary, UiFocusDirection::Up);
+        let moved = move_presentation_focus(state, Some(&mut sink), fixture.secondary, UIFocusDirection::Up);
         assert_eq!(moved, Some(state.element_handle("first").unwrap()));
         fixture.app.world.insert_resource(queue);
     }

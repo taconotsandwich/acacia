@@ -2,8 +2,8 @@
 //! side/corner orders built from them.
 
 crate::abi_enum! {
-    /// Unit a [`UiLengthPercentage`] is expressed in.
-    pub enum UiLengthPercentageUnit {
+    /// Unit a [`UILengthPercentage`] is expressed in.
+    pub enum UILengthPercentageUnit {
         /// Logical pixels.
         Px = 0,
         /// Percentage of the resolved reference length.
@@ -25,15 +25,15 @@ crate::abi_enum! {
 
 crate::abi_record! {
     /// A finite length or percentage in one explicit unit.
-    pub struct UiLengthPercentage {
+    pub struct UILengthPercentage {
         /// Magnitude in `unit`.
         pub value: f32,
         /// Unit the magnitude is expressed in.
-        pub unit: UiLengthPercentageUnit,
+        pub unit: UILengthPercentageUnit,
     }
 }
 
-impl UiLengthPercentage {
+impl UILengthPercentage {
     /// Zero logical pixels.
     pub const ZERO: Self = Self::px(0.0);
 
@@ -41,7 +41,7 @@ impl UiLengthPercentage {
     pub const fn px(value: f32) -> Self {
         Self {
             value,
-            unit: UiLengthPercentageUnit::Px,
+            unit: UILengthPercentageUnit::Px,
         }
     }
 
@@ -49,7 +49,7 @@ impl UiLengthPercentage {
     pub const fn percent(value: f32) -> Self {
         Self {
             value,
-            unit: UiLengthPercentageUnit::Percent,
+            unit: UILengthPercentageUnit::Percent,
         }
     }
 
@@ -58,13 +58,13 @@ impl UiLengthPercentage {
     /// Relative CSS units (`em`, `rem`, viewport units) return `None` until layout resolves them.
     pub const fn to_value_length(self) -> Option<acacia_value::Length> {
         match self.unit {
-            UiLengthPercentageUnit::Px => Some(acacia_value::Length::px(self.value)),
-            UiLengthPercentageUnit::Percent => Some(acacia_value::Length::percent(self.value)),
+            UILengthPercentageUnit::Px => Some(acacia_value::Length::px(self.value)),
+            UILengthPercentageUnit::Percent => Some(acacia_value::Length::percent(self.value)),
             _ => None,
         }
     }
 
-    /// Construct a [`UiLengthPercentage`] from `acacia-value`'s canonical [`Length`](acacia_value::Length).
+    /// Construct a [`UILengthPercentage`] from `acacia-value`'s canonical [`Length`](acacia_value::Length).
     pub const fn from_value_length(length: acacia_value::Length) -> Self {
         match length.unit {
             acacia_value::LengthUnit::Px => Self::px(length.value),
@@ -75,13 +75,13 @@ impl UiLengthPercentage {
 
 crate::abi_record! {
     /// A finite angle in radians.
-    pub struct UiAngle {
+    pub struct UIAngle {
         /// Angle in radians.
         pub radians: f32,
     }
 }
 
-impl UiAngle {
+impl UIAngle {
     /// The zero angle.
     pub const ZERO: Self = Self { radians: 0.0 };
 
@@ -93,13 +93,13 @@ impl UiAngle {
 
 crate::abi_record! {
     /// A finite duration in seconds.
-    pub struct UiDuration {
+    pub struct UIDuration {
         /// Duration in seconds.
         pub seconds: f32,
     }
 }
 
-impl UiDuration {
+impl UIDuration {
     /// The zero duration.
     pub const ZERO: Self = Self { seconds: 0.0 };
 
@@ -111,71 +111,71 @@ impl UiDuration {
 
 crate::abi_record! {
     /// A two-axis position expressed in lengths or percentages.
-    pub struct UiPosition2 {
+    pub struct UIPosition2 {
         /// Horizontal component.
-        pub x: UiLengthPercentage,
+        pub x: UILengthPercentage,
         /// Vertical component.
-        pub y: UiLengthPercentage,
+        pub y: UILengthPercentage,
     }
 }
 
-impl UiPosition2 {
+impl UIPosition2 {
     /// The origin.
     pub const ZERO: Self = Self {
-        x: UiLengthPercentage::ZERO,
-        y: UiLengthPercentage::ZERO,
+        x: UILengthPercentage::ZERO,
+        y: UILengthPercentage::ZERO,
     };
 
     /// A position from its two components.
-    pub const fn new(x: UiLengthPercentage, y: UiLengthPercentage) -> Self {
+    pub const fn new(x: UILengthPercentage, y: UILengthPercentage) -> Self {
         Self { x, y }
     }
 }
 
 crate::abi_record! {
     /// The four physical sides, in fixed top/right/bottom/left order.
-    pub struct UiEdgeSizes {
+    pub struct UIEdgeSizes {
         /// Top side.
-        pub top: UiLengthPercentage,
+        pub top: UILengthPercentage,
         /// Right side.
-        pub right: UiLengthPercentage,
+        pub right: UILengthPercentage,
         /// Bottom side.
-        pub bottom: UiLengthPercentage,
+        pub bottom: UILengthPercentage,
         /// Left side.
-        pub left: UiLengthPercentage,
+        pub left: UILengthPercentage,
     }
 }
 
-impl UiEdgeSizes {
+impl UIEdgeSizes {
     /// All four sides at zero.
     pub const ZERO: Self = Self {
-        top: UiLengthPercentage::ZERO,
-        right: UiLengthPercentage::ZERO,
-        bottom: UiLengthPercentage::ZERO,
-        left: UiLengthPercentage::ZERO,
+        top: UILengthPercentage::ZERO,
+        right: UILengthPercentage::ZERO,
+        bottom: UILengthPercentage::ZERO,
+        left: UILengthPercentage::ZERO,
     };
 }
 
 crate::abi_record! {
     /// The four physical corners, in fixed clockwise order from top left.
-    pub struct UiCornerRadii {
+    pub struct UICornerRadii {
         /// Top left radius.
-        pub top_left: UiPosition2,
+        pub top_left: UIPosition2,
         /// Top right radius.
-        pub top_right: UiPosition2,
+        pub top_right: UIPosition2,
         /// Bottom right radius.
-        pub bottom_right: UiPosition2,
+        pub bottom_right: UIPosition2,
         /// Bottom left radius.
-        pub bottom_left: UiPosition2,
+        pub bottom_left: UIPosition2,
     }
 }
 
-impl UiCornerRadii {
+impl UICornerRadii {
     /// All four corners at zero.
     pub const ZERO: Self = Self {
-        top_left: UiPosition2::ZERO,
-        top_right: UiPosition2::ZERO,
-        bottom_right: UiPosition2::ZERO,
-        bottom_left: UiPosition2::ZERO,
+        top_left: UIPosition2::ZERO,
+        top_right: UIPosition2::ZERO,
+        bottom_right: UIPosition2::ZERO,
+        bottom_left: UIPosition2::ZERO,
     };
 }

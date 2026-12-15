@@ -3,7 +3,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use acacia_core::{Aabb2D, AssetId, Entity, GizmoPivotMode, GizmoTool, NodePose3D, TransformSpace};
-use acacia_editor::play::{PlayUiCanvasSnapshot, frame_ring::FrameRing};
+use acacia_editor::play::{PlayUICanvasSnapshot, frame_ring::FrameRing};
 use acacia_editor::session::FrameSlotExporter;
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_node::{NodeData, NodeFile};
@@ -238,7 +238,7 @@ impl WorldView for TestWorldView {
     fn apply_runtime_snapshot(
         &mut self,
         _live: &[NodeData],
-        _ui_snapshots: &[PlayUiCanvasSnapshot],
+        _ui_snapshots: &[PlayUICanvasSnapshot],
     ) -> Result<(), crate::world_view::WorldViewError> {
         Ok(())
     }

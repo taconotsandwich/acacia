@@ -2,7 +2,7 @@
 //! at the top of the inspector for the selected project.
 
 use acacia_launcher::presentation::notices::{self, Notice};
-use acacia_ui_script::UiCollectionRow;
+use acacia_ui_script::UICollectionRow;
 
 use super::View;
 use super::projects::display_path;
@@ -48,12 +48,12 @@ pub(crate) fn for_selection(state: &LauncherState) -> Vec<(String, Notice)> {
         .collect()
 }
 
-fn rows(notices: Vec<(String, Notice)>) -> Vec<UiCollectionRow> {
+fn rows(notices: Vec<(String, Notice)>) -> Vec<UICollectionRow> {
     notices
         .into_iter()
         .map(|(key, notice)| {
             let action = notice.action.as_ref().map_or("", |action| action.label());
-            UiCollectionRow::new(key)
+            UICollectionRow::new(key)
                 .text("tone", format!("banner-{}", notice.tone.name()))
                 .text("text", notice.text)
                 .text("action", action)

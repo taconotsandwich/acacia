@@ -5,8 +5,8 @@ use acacia_editor_ui::{
     presentation::{flag, text},
 };
 use acacia_tweening_editor::session::{TweenControls as _, TweenPreviewing};
-use acacia_ui_api::{UiDocumentInstanceId, UiEventId, UiEventPhase};
-use acacia_ui_script::{UiActionEvent, UiPresentationCommands};
+use acacia_ui_api::{UIDocumentInstanceId, UIEventId, UIEventPhase};
+use acacia_ui_script::{UIActionEvent, UIPresentationCommands};
 
 const KINDS: [&str; 9] = [
     "Float",
@@ -62,8 +62,8 @@ impl TweenControls {
 
     pub(super) fn publish(
         &mut self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
     ) {
         let view = snapshot.timeline_panel.as_ref().filter(|view| view.is_tween);
@@ -90,11 +90,11 @@ impl TweenControls {
 
     pub(super) fn handle(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), ShellActionError>> {
         let id = event.authored_id().strip_prefix("timeline-tween-")?;
-        if id == "stop" && event.what() == (UiEventId::Command, UiEventPhase::End) {
+        if id == "stop" && event.what() == (UIEventId::Command, UIEventPhase::End) {
             self.previewing = false;
             return Some(stop(session));
         }
@@ -109,7 +109,7 @@ impl TweenControls {
             )));
         };
         if matches!(id, "offset" | "time") {
-            if event.what() == (UiEventId::Input, UiEventPhase::End) {
+            if event.what() == (UIEventId::Input, UIEventPhase::End) {
                 let value = event.text()?.to_owned();
                 if id == "offset" {
                     self.offset = value;
@@ -117,12 +117,12 @@ impl TweenControls {
                     self.time = value;
                 }
             }
-            if id == "time" && event.what() == (UiEventId::Submit, UiEventPhase::End) {
+            if id == "time" && event.what() == (UIEventId::Submit, UIEventPhase::End) {
                 return Some(self.preview(session));
             }
             return Some(Ok(()));
         }
-        if event.what() != (UiEventId::Command, UiEventPhase::End) {
+        if event.what() != (UIEventId::Command, UIEventPhase::End) {
             return None;
         }
         if id == "kind" {

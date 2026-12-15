@@ -18,7 +18,7 @@ use acacia_ui_text::PreparedText;
 use acacia_ui_text::direction::bidi_controls;
 use unicode_bidi::{BidiClass, BidiInfo, Level, bidi_class};
 
-use crate::mounted::MountedUiInstance;
+use crate::mounted::MountedUIInstance;
 use crate::systems::geometry::stacking::BoxKey;
 
 use super::edges::{box_style, item_style};
@@ -51,7 +51,7 @@ impl BidiText {
     /// when every level is even and every inline box runs left to right,
     /// which lays the text out in source order with each box's start on
     /// its left.
-    pub(super) fn resolve(state: &MountedUiInstance, root: u32, items: &[InlineItem]) -> Option<Self> {
+    pub(super) fn resolve(state: &MountedUIInstance, root: u32, items: &[InlineItem]) -> Option<Self> {
         let root_style = state.style(root);
         let mut paragraph = Paragraph {
             state,
@@ -194,7 +194,7 @@ impl BidiText {
 
 /// The paragraph text of a context as it is written out.
 struct Paragraph<'a> {
-    state: &'a MountedUiInstance,
+    state: &'a MountedUIInstance,
     text: String,
     /// The override the root wraps all of its content in, if it is one.
     root: Option<(&'static str, &'static str)>,

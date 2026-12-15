@@ -6,7 +6,7 @@ format_version = 0
 id = "24000000-0000-0000-0000-000000000002"
 name = "Video"
 dimension = "general"
-[node.components.UiCanvas]
+[node.components.UICanvas]
 Document = "$DOCUMENT_ID"
 RenderMode = "ScreenSpaceOverlay"
 ScaleMode = "ConstantPixelSize"

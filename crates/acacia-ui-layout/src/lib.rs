@@ -17,7 +17,7 @@ pub use table::{
     TableGeometry, TableRole, TableSpans, table_box,
 };
 pub use tree::inline::{AtomicLayout, InlineContext, InlineLayoutDelegate, InlineOutput, InlineWidth};
-pub use tree::{LayoutError, LayoutTree, UiNodeData};
+pub use tree::{LayoutError, LayoutTree, UINodeData};
 
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]

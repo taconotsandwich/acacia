@@ -1,14 +1,14 @@
 use super::*;
-use acacia_ui_api::{UiAngle, UiRadialGradientShape};
+use acacia_ui_api::{UIAngle, UIRadialGradientShape};
 
 use crate::gradient::{GradientColorSpace, GradientGeometry};
 use crate::instance::{
-    UI_GRADIENT_CONIC, UI_GRADIENT_LINEAR, UI_GRADIENT_RADIAL, UiGradientDrawInstance, UiGradientGpuInstance,
-    UiGradientStopGpu,
+    UI_GRADIENT_CONIC, UI_GRADIENT_LINEAR, UI_GRADIENT_RADIAL, UIGradientDrawInstance, UIGradientGpuInstance,
+    UIGradientStopGpu,
 };
 
-fn draw_instance(geometry: GradientGeometry, stop_start: u32, stop_count: u32) -> UiGradientDrawInstance {
-    UiGradientDrawInstance {
+fn draw_instance(geometry: GradientGeometry, stop_start: u32, stop_count: u32) -> UIGradientDrawInstance {
+    UIGradientDrawInstance {
         position: [10.0, 20.0],
         size: [100.0, 60.0],
         corner_radii: [4.0, 5.0, 6.0, 7.0],
@@ -25,20 +25,20 @@ fn draw_instance(geometry: GradientGeometry, stop_start: u32, stop_count: u32) -
 /// the WGSL storage buffer layouts without implicit padding.
 #[test]
 fn gradient_gpu_structs_match_shader_storage_layouts() {
-    assert_eq!(std::mem::size_of::<UiGradientGpuInstance>(), 96);
-    assert_eq!(std::mem::size_of::<UiGradientStopGpu>(), 32);
-    assert_eq!(std::mem::offset_of!(UiGradientStopGpu, color), 0);
-    assert_eq!(std::mem::offset_of!(UiGradientStopGpu, offset), 16);
-    assert_eq!(std::mem::offset_of!(UiGradientGpuInstance, stop_start), 68);
-    assert_eq!(std::mem::offset_of!(UiGradientGpuInstance, stop_count), 72);
-    assert_eq!(std::mem::offset_of!(UiGradientGpuInstance, repeating), 76);
-    assert_eq!(std::mem::offset_of!(UiGradientGpuInstance, color_space), 80);
+    assert_eq!(std::mem::size_of::<UIGradientGpuInstance>(), 96);
+    assert_eq!(std::mem::size_of::<UIGradientStopGpu>(), 32);
+    assert_eq!(std::mem::offset_of!(UIGradientStopGpu, color), 0);
+    assert_eq!(std::mem::offset_of!(UIGradientStopGpu, offset), 16);
+    assert_eq!(std::mem::offset_of!(UIGradientGpuInstance, stop_start), 68);
+    assert_eq!(std::mem::offset_of!(UIGradientGpuInstance, stop_count), 72);
+    assert_eq!(std::mem::offset_of!(UIGradientGpuInstance, repeating), 76);
+    assert_eq!(std::mem::offset_of!(UIGradientGpuInstance, color_space), 80);
 }
 
 #[test]
 fn a_gradient_reaches_the_gpu_with_its_line_and_stop_range() {
     let mut out = Vec::new();
-    let mut inst = draw_instance(GradientGeometry::Linear { angle: UiAngle::ZERO }, 7, 3);
+    let mut inst = draw_instance(GradientGeometry::Linear { angle: UIAngle::ZERO }, 7, 3);
     inst.repeating = true;
     inst.color_space = GradientColorSpace::Oklab;
     gradient_gpu_instances_into(&[inst], &mut out);
@@ -65,7 +65,7 @@ fn a_radial_gradient_is_the_same_instance_read_differently() {
     gradient_gpu_instances_into(
         &[draw_instance(
             GradientGeometry::Radial {
-                shape: UiRadialGradientShape::Circle,
+                shape: UIRadialGradientShape::Circle,
                 center: [0.5, 0.5],
             },
             3,
@@ -86,7 +86,7 @@ fn a_conic_gradient_is_read_around_its_centre() {
     gradient_gpu_instances_into(
         &[draw_instance(
             GradientGeometry::Conic {
-                from: UiAngle::ZERO,
+                from: UIAngle::ZERO,
                 center: [0.25, 0.5],
             },
             2,
@@ -106,7 +106,7 @@ fn a_conic_gradient_is_read_around_its_centre() {
 fn a_frame_without_gradients_clears_the_scratch() {
     let mut out = Vec::new();
     gradient_gpu_instances_into(
-        &[draw_instance(GradientGeometry::Linear { angle: UiAngle::ZERO }, 0, 2)],
+        &[draw_instance(GradientGeometry::Linear { angle: UIAngle::ZERO }, 0, 2)],
         &mut out,
     );
     assert_eq!(out.len(), 1);

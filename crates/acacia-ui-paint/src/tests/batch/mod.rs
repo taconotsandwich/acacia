@@ -1,9 +1,9 @@
 use super::*;
-use acacia_ui_api::UiImageSampler;
+use acacia_ui_api::UIImageSampler;
 
 #[test]
 fn new_draw_list_is_empty() {
-    let list = UiDrawList::new();
+    let list = UIDrawList::new();
     assert!(list.batches.is_empty());
     assert!(list.rect_instances.is_empty());
     assert!(list.text_instances.is_empty());
@@ -14,19 +14,19 @@ fn new_draw_list_is_empty() {
 
 #[test]
 fn clear_resets_draw_list() {
-    let mut list = UiDrawList::new();
-    list.batches.push(UiBatch {
+    let mut list = UIDrawList::new();
+    list.batches.push(UIBatch {
         kind: BatchKind::Rect,
         instance_start: 0,
         instance_count: 1,
         clip: ClipId::ROOT,
         image_source: None,
-        image_sampler: UiImageSampler::default(),
+        image_sampler: UIImageSampler::default(),
         transform: None,
         view_slot: 0,
     });
     list.rect_instances
-        .push(UiRectInstance::solid([0.0, 0.0], [10.0, 10.0], [1.0; 4]));
+        .push(UIRectInstance::solid([0.0, 0.0], [10.0, 10.0], [1.0; 4]));
     list.gradient_instances.push(gradient_quad(0, 2));
     list.clear();
     assert!(list.batches.is_empty());
@@ -35,14 +35,14 @@ fn clear_resets_draw_list() {
     assert!(list.gradient_stops.is_empty());
 }
 
-fn gradient_quad(stop_start: u32, stop_count: u32) -> crate::instance::UiGradientDrawInstance {
-    crate::instance::UiGradientDrawInstance {
+fn gradient_quad(stop_start: u32, stop_count: u32) -> crate::instance::UIGradientDrawInstance {
+    crate::instance::UIGradientDrawInstance {
         position: [0.0, 0.0],
         size: [10.0, 10.0],
         corner_radii: [0.0; 4],
         color: [1.0; 4],
         geometry: crate::gradient::GradientGeometry::Linear {
-            angle: acacia_ui_api::UiAngle::ZERO,
+            angle: acacia_ui_api::UIAngle::ZERO,
         },
         stop_start,
         stop_count,
@@ -55,7 +55,7 @@ fn gradient_quad(stop_start: u32, stop_count: u32) -> crate::instance::UiGradien
 #[test]
 fn a_gradient_quad_names_its_stops_in_the_draw_list() {
     use crate::gradient::{GradientStop, NormalizedGradient};
-    use crate::instance::UiGradientStopGpu;
+    use crate::instance::UIGradientStopGpu;
 
     let stops = [
         GradientStop {
@@ -68,14 +68,14 @@ fn a_gradient_quad_names_its_stops_in_the_draw_list() {
         },
     ];
     let geometry = crate::gradient::GradientGeometry::Linear {
-        angle: acacia_ui_api::UiAngle::ZERO,
+        angle: acacia_ui_api::UIAngle::ZERO,
     };
     let gradient = NormalizedGradient::normalize(geometry, &stops).expect("two stops normalize");
 
-    let mut list = UiDrawList::new();
+    let mut list = UIDrawList::new();
     let stop_start = list.gradient_stops.len() as u32;
     list.gradient_stops
-        .extend(gradient.stops().iter().copied().map(UiGradientStopGpu::from));
+        .extend(gradient.stops().iter().copied().map(UIGradientStopGpu::from));
     list.gradient_instances
         .push(gradient_quad(stop_start, gradient.stops().len() as u32));
 

@@ -1,52 +1,52 @@
-//! The named `UiOption<T>` specializations.
+//! The named `UIOption<T>` specializations.
 //!
 //! Optionality is a layout, not an annotation: every optional ABI field names
 //! one of these records. An absent option carries a zero `present` flag and
 //! zeroed value bytes, and decoding rejects anything else.
 
-use crate::action::UiActionReadError;
-use crate::command::UiCommandError;
-use crate::geometry::UiElementRect;
-use crate::ids::UiElementId;
-use crate::style::UiLengthPercentage;
-use crate::value::{UiCollectionKey, UiValue};
+use crate::action::UIActionReadError;
+use crate::command::UICommandError;
+use crate::geometry::UIElementRect;
+use crate::ids::UIElementId;
+use crate::style::UILengthPercentage;
+use crate::value::{UICollectionKey, UIValue};
 
 crate::abi_option! {
     /// An optional signed 64-bit integer.
-    pub struct UiOptionI64(i64);
+    pub struct UIOptionI64(i64);
 }
 
 crate::abi_option! {
     /// An optional mounted element identity.
-    pub struct UiOptionElementId(UiElementId);
+    pub struct UIOptionElementId(UIElementId);
 }
 
 crate::abi_option! {
     /// An optional element box.
-    pub struct UiOptionElementRect(UiElementRect);
+    pub struct UIOptionElementRect(UIElementRect);
 }
 
 crate::abi_option! {
     /// An optional collection key.
-    pub struct UiOptionCollectionKey(UiCollectionKey);
+    pub struct UIOptionCollectionKey(UICollectionKey);
 }
 
 crate::abi_option! {
     /// An optional length or percentage.
-    pub struct UiOptionLengthPercentage(UiLengthPercentage);
+    pub struct UIOptionLengthPercentage(UILengthPercentage);
 }
 
 crate::abi_option! {
     /// An optional runtime value.
-    pub struct UiOptionValue(UiValue);
+    pub struct UIOptionValue(UIValue);
 }
 
 crate::abi_option! {
     /// An optional command failure.
-    pub struct UiOptionCommandError(UiCommandError);
+    pub struct UIOptionCommandError(UICommandError);
 }
 
 crate::abi_option! {
     /// An optional action-stream read failure.
-    pub struct UiOptionActionReadError(UiActionReadError);
+    pub struct UIOptionActionReadError(UIActionReadError);
 }

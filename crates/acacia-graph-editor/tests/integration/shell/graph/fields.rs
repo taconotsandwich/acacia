@@ -48,7 +48,7 @@ fn asset_id(thread: &SessionThread) -> String {
     thread.handle().read().snapshot.selected_asset_id.clone()
 }
 
-pub(super) fn center(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UiElementId) -> [f32; 2] {
+pub(super) fn center(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UIElementId) -> [f32; 2] {
     let bounds = rect(app, entity, element);
     [bounds[0] + bounds[2] / 2.0, bounds[1] + bounds[3] / 2.0]
 }
@@ -62,7 +62,7 @@ pub(super) fn control(app: &App, entity: acacia_core::Entity, row: &str, id: &st
 }
 
 pub(super) fn is_open(app: &App, entity: acacia_core::Entity) -> bool {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document.view().is_open_popup(
         document
@@ -80,9 +80,9 @@ pub(super) fn open_filtered_picker(app: &mut App, entity: acacia_core::Entity, r
     click_at(app, point);
     assert!(is_open(app, entity), "picker did not open on {row:?}");
     let source = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
-        acacia_ui_mount::UiActionSource::new(
+        acacia_ui_mount::UIActionSource::new(
             document,
             document
                 .resolve(document.element_handle("picker-filter").unwrap())
@@ -108,7 +108,7 @@ fn reference_label(app: &App, entity: acacia_core::Entity, row: &str) -> String 
         &format!("{ROW}:{row}"),
         "graph-property-reference",
     );
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     acacia_ui_mount::presentation_text(store.get(entity).unwrap(), element).unwrap()
 }
 
@@ -118,14 +118,14 @@ fn shown_sequence(app: &App, entity: acacia_core::Entity) -> Vec<String> {
 }
 
 fn shown_list(app: &App, entity: acacia_core::Entity, list: &str) -> Vec<String> {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let view = document.element_handle("graph-items").unwrap();
     (0..)
         .map_while(|index| {
             document.collection_item_handle(
                 view,
-                &acacia_ui_mount::UiSelectionKey::Text(format!("{ROW}:{list}\n{index}")),
+                &acacia_ui_mount::UISelectionKey::Text(format!("{ROW}:{list}\n{index}")),
                 "graph-property-value",
             )
         })

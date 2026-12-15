@@ -1,4 +1,4 @@
-use crate::session::{CssEditing, UiEditing};
+use crate::session::{CssEditing, UIEditing};
 use acacia_editor::package::{
     AssetInspectorProvider, AssetInspectorRows, AssetStructureAction, AssetStructureEditingProvider,
     AssetStructureProvider, InspectorActionProvider, InspectorEditProvider, NewAssetProvider, NewAssetTemplateProvider,
@@ -119,7 +119,7 @@ fn edit_field(
 const NEW_DOCUMENT: NewAssetProvider = NewAssetProvider {
     package: PACKAGE,
     kind: "ui-document",
-    create: <EditorSession as UiEditing>::create_ui_document,
+    create: <EditorSession as UIEditing>::create_ui_document,
     create_route: Some(crate::host::create_route),
 };
 const NEW_TEMPLATE: NewAssetTemplateProvider = NewAssetTemplateProvider {
@@ -132,8 +132,8 @@ const NEW_TEMPLATE: NewAssetTemplateProvider = NewAssetTemplateProvider {
 const STRUCTURE_EDITS: AssetStructureEditingProvider = AssetStructureEditingProvider {
     package: PACKAGE,
     kind: "UI Document",
-    move_element: <EditorSession as UiEditing>::move_ui_element,
-    rename_element: <EditorSession as UiEditing>::rename_ui_element_id,
+    move_element: <EditorSession as UIEditing>::move_ui_element,
+    rename_element: <EditorSession as UIEditing>::rename_ui_element_id,
     edit: |session, asset, action| match action {
         AssetStructureAction::Insert { parent, template } => {
             session.insert_ui_document_template(asset, parent, template).0

@@ -3,7 +3,7 @@
 
 /// The atlas key of every glyph of `node`, which names the bitmap the glyph is
 /// rasterized into and so says which face it was set in.
-pub fn raster_keys(state: &MountedUiInstance, node: u32) -> Vec<acacia_ui_text::GlyphKey> {
+pub fn raster_keys(state: &MountedUIInstance, node: u32) -> Vec<acacia_ui_text::GlyphKey> {
     state
         .shaped_text
         .get(&node)
@@ -30,7 +30,7 @@ pub fn keys_under(css: &str) -> Vec<acacia_ui_text::GlyphKey> {
     );
     let (world, entity) = input_canvas(&html, 640, 320);
     let element = node_index(&world, entity, "#t");
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store
         .get(entity)
         .expect("the canvas should hold a document");

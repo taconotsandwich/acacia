@@ -11,7 +11,7 @@ use acacia_window::{WindowId, WindowState, Windows};
 /// inside it.
 ///
 /// Every box is stated in pixels so zero-area boxes are requested explicitly.
-fn visibility_canvas(extra_css: &str) -> (acacia_ui_mount::MountedUiInstance, usize, usize) {
+fn visibility_canvas(extra_css: &str) -> (acacia_ui_mount::MountedUIInstance, usize, usize) {
     let markup = format!(
         "<style>html, body {{ margin: 0; padding: 0; }} html {{ width: 960px; height: 540px; }} \
          #panel {{ width: 200px; height: 100px; }} video {{ width: 100px; height: 50px; }} {extra_css}</style>\
@@ -42,7 +42,7 @@ fn visibility_canvas(extra_css: &str) -> (acacia_ui_mount::MountedUiInstance, us
 /// without fonts. The canvas arrives with a taffy tree and no computed layout
 /// at all, which is what the policy's own unlaid-document rule is about, so
 /// laying it out is opt-in here.
-fn lay_out(canvas: acacia_ui_mount::MountedUiInstance) -> acacia_ui_mount::MountedUiInstance {
+fn lay_out(canvas: acacia_ui_mount::MountedUIInstance) -> acacia_ui_mount::MountedUIInstance {
     let mut world = World::new();
     world.insert_resource(WindowState {
         width: 960,
@@ -50,17 +50,17 @@ fn lay_out(canvas: acacia_ui_mount::MountedUiInstance) -> acacia_ui_mount::Mount
         ..WindowState::default()
     });
     world.insert_resource(acacia_ui_text::FontSystem::new());
-    world.insert_resource(UiDocumentStore::new());
+    world.insert_resource(UIDocumentStore::new());
     let entity = world.spawn();
-    world.resource_mut::<UiDocumentStore>().insert(entity, canvas);
+    world.resource_mut::<UIDocumentStore>().insert(entity, canvas);
     acacia_ui_mount::systems::layout::ui_layout_system(&mut world);
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .remove(entity)
         .expect("laid-out canvas")
 }
 
-fn is_visible(canvas: &acacia_ui_mount::MountedUiInstance, index: usize) -> bool {
+fn is_visible(canvas: &acacia_ui_mount::MountedUIInstance, index: usize) -> bool {
     canvas
         .picture_is_visible(canvas.identify(index as u32), None)
         .expect("live element")
@@ -258,7 +258,7 @@ fn settle(world: &mut World, condition: impl Fn(&World) -> bool) {
 
 /// Say whether the `<video>` element is drawn, the way the cascade would.
 fn hide_video(world: &mut World, entity: acacia_core::Entity, hidden: bool) {
-    let store = world.resource_mut::<UiDocumentStore>();
+    let store = world.resource_mut::<UIDocumentStore>();
     let canvas = store.get_mut(entity).expect("canvas");
     let index = video_index(canvas);
     canvas.live_node_mut(index).expect("live video").set_visible(!hidden);

@@ -28,7 +28,7 @@ Package: `acacia-video`. Zone: runtime.
 | `audio_route`, `audio_stream`, `audio_settings` | The mixer voice and Opus soundtrack worker (`audio`); per-surface `VideoAudioSettings` |
 | `instance`, `control`, `snapshot`, `presentation`, `filesystem` | `VideoState`, `VideoSurfaceId`, `VideoSurfaceToken`; the typed `VideoSurface` control; `VideoSnapshot`; `VideoPresentation`; `FilesystemSources`, `VideoFilesystemSettings` |
 | `events`, `error` | `VideoEvent`, `VideoEventQueue`, `flush_video_events`; `PlaybackError`, `VideoErrorCategory`, `VideoPresentationError` |
-| `ui`, `authoring` | `VideoUiExtension` and `video_ui_bind_pump` (`ui`); `video_authoring_fragment` |
+| `ui`, `authoring` | `VideoUIExtension` and `video_ui_bind_pump` (`ui`); `video_authoring_fragment` |
 | `contract`, `workloads` | The media contract, docs only; benchmark workloads (`benchmarks`, tests) |
 
 ## Key types
@@ -44,7 +44,7 @@ Package: `acacia-video`. Zone: runtime.
 
 1. `VideoClip::from_bytes` strips the artifact envelope and reads
    `VideoMetadata` through `Av1Backend` directly (`open_canonical`).
-2. Each frame acacia-ui runs `VideoUiExtension` over the `<video>`
+2. Each frame acacia-ui runs `VideoUIExtension` over the `<video>`
    elements: apply markup changes, resolve `src` (catalog first, then a
    path `FilesystemSources` approves), open a `PlaybackSession` into
    `VideoState` and `tick` it, which moves the clock (the mixer's sample
@@ -52,7 +52,7 @@ Package: `acacia-video`. Zone: runtime.
 3. `StreamState::for_clip` reserves a `DecodeLease`, then
    `VideoClip::open_decoder` asks `default_registry`; the decoder runs on
    a worker thread behind bounded channels.
-4. `video_ui_bind_pump` (in `UiDynamicFramePumps`) hands changed planar or
+4. `video_ui_bind_pump` (in `UIDynamicFramePumps`) hands changed planar or
    GPU NV12 frames to acacia-ui-paint, which converts them in
    `shaders/ui/ui_image.wgsl` (`PLANAR_YUV` / `NV12_YUV`). `flush_video_events`
    copies events into `Events<VideoEvent>` and the `EngineEventQueue`.
@@ -144,7 +144,7 @@ only tests call `install_backends`, so playback decodes with rav1d.
 
 ## Entry points
 
-- `VideoPlugin`, which registers `VideoUiExtension`, `video_ui_bind_pump`
+- `VideoPlugin`, which registers `VideoUIExtension`, `video_ui_bind_pump`
   and the `video-playback` shutdown hook; `install_backends`.
 - Examples `release-workload`, `audio-sync-device`, `resource-soak`,
   `decoder-shutdown`, `clip-allocations`.

@@ -22,16 +22,16 @@ const ROWS: &str = concat!(
 );
 
 /// The property value one served read carries.
-fn served_property(world: &World, command: UiCommandId) -> UiPropertyValueData {
+fn served_property(world: &World, command: UICommandId) -> UIPropertyValueData {
     match served(world, command) {
-        UiCommandResultValueData::Property(value) => value.data().expect("a value decodes"),
+        UICommandResultValueData::Property(value) => value.data().expect("a value decodes"),
         other => panic!("expected a property value, got {other:?}"),
     }
 }
 
 /// The text `element` holds on `canvas`, read straight from the mount.
-fn mounted_text(world: &World, canvas: Entity, element: UiElementId) -> String {
-    let store = world.resource::<acacia_ui_mount::mounted::UiDocumentStore>();
+fn mounted_text(world: &World, canvas: Entity, element: UIElementId) -> String {
+    let store = world.resource::<acacia_ui_mount::mounted::UIDocumentStore>();
     let state = store.get(canvas).expect("the canvas is mounted");
     acacia_ui_mount::presentation_text(state, element)
         .expect("the element holds text")
@@ -39,12 +39,12 @@ fn mounted_text(world: &World, canvas: Entity, element: UiElementId) -> String {
 }
 
 /// One row keyed `key` whose label reads `label`.
-fn row(commands: &mut UiPresentationCommands, key: i64, label: &str) -> UiCollectionRecord {
+fn row(commands: &mut UIPresentationCommands, key: i64, label: &str) -> UICollectionRecord {
     let value = commands.text_value(label);
     commands.record(
-        UiCollectionKey::integer(key),
-        &[UiCollectionFieldValue {
-            field: UiCollectionFieldId::from_name("label"),
+        UICollectionKey::integer(key),
+        &[UICollectionFieldValue {
+            field: UICollectionFieldId::from_name("label"),
             value,
         }],
     )
@@ -60,7 +60,7 @@ fn a_date_input_reads_and_takes_its_value_as_a_number_and_clearing_it_empties_it
     const DAY: f64 = 86_400_000.0;
 
     let held = |world: &World| {
-        let store = world.resource::<acacia_ui_mount::mounted::UiDocumentStore>();
+        let store = world.resource::<acacia_ui_mount::mounted::UIDocumentStore>();
         let state = store.get(canvas).expect("the canvas is mounted");
         let node = acacia_ui_mount::presentation::element_of(state, day).expect("the input is mounted");
         acacia_ui_mount::systems::controls::picker::value(state.view(), node).to_owned()
@@ -72,8 +72,8 @@ fn a_date_input_reads_and_takes_its_value_as_a_number_and_clearing_it_empties_it
         )
     });
     frame(&mut world);
-    assert_eq!(served_property(&world, read), UiPropertyValueData::Number(2.0 * DAY));
-    assert_eq!(served(&world, write), UiCommandResultValueData::None);
+    assert_eq!(served_property(&world, read), UIPropertyValueData::Number(2.0 * DAY));
+    assert_eq!(served(&world, write), UICommandResultValueData::None);
     assert_eq!(held(&world), "1970-01-05", "a date is the day its number falls in");
 
     let (emptied, cleared, range, plain, unwritable) = queue(&mut world, |commands| {
@@ -86,16 +86,16 @@ fn a_date_input_reads_and_takes_its_value_as_a_number_and_clearing_it_empties_it
         )
     });
     frame(&mut world);
-    assert_eq!(served(&world, emptied), UiCommandResultValueData::None);
+    assert_eq!(served(&world, emptied), UICommandResultValueData::None);
     assert_eq!(held(&world), "");
     assert_eq!(
         served(&world, cleared),
-        UiCommandResultValueData::None,
+        UICommandResultValueData::None,
         "an empty date holds no number"
     );
-    assert_eq!(served_property(&world, range), UiPropertyValueData::Number(20.0));
-    assert_eq!(refused(&world, plain), UiCommandError::WrongValueKind);
-    assert_eq!(refused(&world, unwritable), UiCommandError::PropertyNotWritable);
+    assert_eq!(served_property(&world, range), UIPropertyValueData::Number(20.0));
+    assert_eq!(refused(&world, plain), UICommandError::WrongValueKind);
+    assert_eq!(refused(&world, unwritable), UICommandError::PropertyNotWritable);
 }
 
 #[test]
@@ -108,11 +108,11 @@ fn a_write_is_applied_before_the_read_behind_it_and_both_are_answered() {
     });
     frame(&mut world);
 
-    assert_eq!(served(&world, write), UiCommandResultValueData::None);
+    assert_eq!(served(&world, write), UICommandResultValueData::None);
     assert_eq!(served_text(&world, read), "new");
     assert_eq!(mounted_text(&world, canvas, caption), "new");
     assert!(
-        world.resource::<UiPresentationCommands>().is_empty(),
+        world.resource::<UIPresentationCommands>().is_empty(),
         "the command pass takes what it applies"
     );
 }
@@ -132,22 +132,22 @@ fn a_text_selection_is_written_read_and_typed_over() {
     });
     frame(&mut world);
 
-    assert_eq!(served(&world, selected), UiCommandResultValueData::None);
+    assert_eq!(served(&world, selected), UICommandResultValueData::None);
     let range = |start, end| {
-        UiPropertyValueData::Range(UiRange {
+        UIPropertyValueData::Range(UIRange {
             start,
             end,
-            class: UiStringRef::EMPTY,
+            class: UIStringRef::EMPTY,
         })
     };
     assert_eq!(served_property(&world, read), range(1, 5));
-    assert_eq!(served(&world, replaced), UiCommandResultValueData::None);
+    assert_eq!(served(&world, replaced), UICommandResultValueData::None);
     assert_eq!(
         served_property(&world, caret),
         range(2, 2),
         "the caret follows the text put in"
     );
-    let store = world.resource::<acacia_ui_mount::mounted::UiDocumentStore>();
+    let store = world.resource::<acacia_ui_mount::mounted::UIDocumentStore>();
     let state = store.get(canvas).expect("the canvas is mounted");
     let node = state.resolve(field).expect("the handle is live");
     assert_eq!(state.direct_text_content(node).as_deref(), Some("ly"));
@@ -166,9 +166,9 @@ fn text_ranges_are_written_through_their_typed_command() {
     });
     frame(&mut world);
 
-    assert_eq!(served(&world, written), UiCommandResultValueData::None);
-    assert_eq!(refused(&world, unknown), UiCommandError::WrongValueKind);
-    let store = world.resource::<acacia_ui_mount::mounted::UiDocumentStore>();
+    assert_eq!(served(&world, written), UICommandResultValueData::None);
+    assert_eq!(refused(&world, unknown), UICommandError::WrongValueKind);
+    let store = world.resource::<acacia_ui_mount::mounted::UIDocumentStore>();
     let state = store.get(canvas).expect("the canvas is mounted");
     let node = state.resolve(field).expect("the handle is live");
     let view = state.view();
@@ -197,10 +197,10 @@ fn a_selected_index_is_read_as_an_integer_and_cleared_to_no_value() {
     });
     frame(&mut world);
 
-    assert_eq!(served(&world, write), UiCommandResultValueData::None);
-    assert_eq!(served_property(&world, read), UiPropertyValueData::Integer(1));
-    assert_eq!(served(&world, clear), UiCommandResultValueData::None);
-    assert_eq!(served(&world, cleared), UiCommandResultValueData::None);
+    assert_eq!(served(&world, write), UICommandResultValueData::None);
+    assert_eq!(served_property(&world, read), UIPropertyValueData::Integer(1));
+    assert_eq!(served(&world, clear), UICommandResultValueData::None);
+    assert_eq!(served(&world, cleared), UICommandResultValueData::None);
 }
 
 #[test]
@@ -214,15 +214,15 @@ fn a_window_command_reaches_only_the_canvases_of_its_window() {
             commands.focus(go),
             commands.clear_focus(WINDOW),
             commands.clear_focus(elsewhere),
-            commands.move_focus(elsewhere, UiFocusDirection::Next),
+            commands.move_focus(elsewhere, UIFocusDirection::Next),
         )
     });
     frame(&mut world);
 
-    assert_eq!(served(&world, focused), UiCommandResultValueData::None);
-    assert_eq!(served(&world, cleared), UiCommandResultValueData::None);
-    assert_eq!(refused(&world, unmounted_clear), UiCommandError::UnknownElement);
-    assert_eq!(refused(&world, unmounted_move), UiCommandError::UnknownElement);
+    assert_eq!(served(&world, focused), UICommandResultValueData::None);
+    assert_eq!(served(&world, cleared), UICommandResultValueData::None);
+    assert_eq!(refused(&world, unmounted_clear), UICommandError::UnknownElement);
+    assert_eq!(refused(&world, unmounted_move), UICommandError::UnknownElement);
     assert_eq!(snapshot(&world).documents()[0].focused.get(), None);
 }
 
@@ -232,7 +232,7 @@ fn a_document_and_its_elements_are_found_by_instance_and_authored_id() {
     let mounted = instance(&world, canvas);
     let caption = element(&world, canvas, "caption");
     let bits = (u64::from(canvas.generation()) << 32) | u64::from(canvas.index());
-    let absent = UiDocumentInstanceId::new(mounted.value().wrapping_add(1));
+    let absent = UIDocumentInstanceId::new(mounted.value().wrapping_add(1));
 
     let (document, found, missing, other) = queue(&mut world, |commands| {
         (
@@ -246,19 +246,19 @@ fn a_document_and_its_elements_are_found_by_instance_and_authored_id() {
 
     assert_eq!(
         served(&world, document),
-        UiCommandResultValueData::DocumentInstance(mounted)
+        UICommandResultValueData::DocumentInstance(mounted)
     );
-    assert_eq!(served(&world, found), UiCommandResultValueData::Element(caption));
-    assert_eq!(refused(&world, missing), UiCommandError::UnknownElement);
-    assert_eq!(refused(&world, other), UiCommandError::UnknownElement);
+    assert_eq!(served(&world, found), UICommandResultValueData::Element(caption));
+    assert_eq!(refused(&world, missing), UICommandError::UnknownElement);
+    assert_eq!(refused(&world, other), UICommandError::UnknownElement);
 }
 
 #[test]
 fn a_collection_is_written_through_the_mount_that_declares_it() {
     let (mut world, canvas) = world(ROWS);
     let mounted = instance(&world, canvas);
-    let rows = UiCollectionId::from_name("rows");
-    let undeclared = UiCollectionId::from_name("columns");
+    let rows = UICollectionId::from_name("rows");
+    let undeclared = UICollectionId::from_name("columns");
 
     let (replaced, diffed, count, unknown) = queue(&mut world, |commands| {
         let records = [row(commands, 1, "first"), row(commands, 2, "second")];
@@ -266,8 +266,8 @@ fn a_collection_is_written_through_the_mount_that_declares_it() {
         let diffed = commands.apply_collection_diff(
             mounted,
             rows,
-            &[UiCollectionChange::new(UiCollectionChangeData::Remove(
-                UiCollectionKey::integer(1),
+            &[UICollectionChange::new(UICollectionChangeData::Remove(
+                UICollectionKey::integer(1),
             ))],
         );
         (
@@ -279,13 +279,13 @@ fn a_collection_is_written_through_the_mount_that_declares_it() {
     });
     frame(&mut world);
 
-    assert_eq!(served(&world, replaced), UiCommandResultValueData::None);
-    assert_eq!(served(&world, diffed), UiCommandResultValueData::None);
-    let UiCommandResultValueData::Value(count) = served(&world, count) else {
+    assert_eq!(served(&world, replaced), UICommandResultValueData::None);
+    assert_eq!(served(&world, diffed), UICommandResultValueData::None);
+    let UICommandResultValueData::Value(count) = served(&world, count) else {
         panic!("a count is a value");
     };
-    assert_eq!(count.data(), Ok(UiValueData::Integer(1)));
-    assert_eq!(refused(&world, unknown), UiCommandError::UnknownElement);
+    assert_eq!(count.data(), Ok(UIValueData::Integer(1)));
+    assert_eq!(refused(&world, unknown), UICommandError::UnknownElement);
 }
 
 /// A host with a panel to mount a page at, and a menu written inside the
@@ -313,23 +313,23 @@ const MOUNT_PAGE: &str = concat!(
 fn mount_at(world: &mut World, page: Entity, host: Entity, at: &str) {
     let element = element(world, host, at);
     let state = world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(page)
         .expect("the page is mounted");
     state.mount = Some(acacia_ui_mount::systems::mount::CanvasMount::new(
-        acacia_ui_mount::UiCanvasMount { host, element },
+        acacia_ui_mount::UICanvasMount { host, element },
     ));
     acacia_ui_mount::systems::canvas_sync::mark_canvas_layout_dirty(state);
 }
 
 /// What a hit test queued for `at` on the primary window answers after a
 /// frame: the element, and the point measured from its box.
-fn hit_at(world: &mut World, at: [f32; 2]) -> (Option<UiElementId>, [f32; 2]) {
+fn hit_at(world: &mut World, at: [f32; 2]) -> (Option<UIElementId>, [f32; 2]) {
     let command = queue(world, |commands| {
         commands.hit_test_window(PRIMARY_WINDOW_ID.0, at[0], at[1])
     });
     frame(world);
-    let UiCommandResultValueData::HitTest(hit) = served(world, command) else {
+    let UICommandResultValueData::HitTest(hit) = served(world, command) else {
         panic!("a hit test answers a hit");
     };
     (hit.element.get(), [hit.local_x, hit.local_y])
@@ -348,23 +348,23 @@ fn hit_test_window_answers_for_a_mounted_canvas_and_a_host_popup_over_it() {
     assert_eq!(hit_at(&mut world, [50.0, 50.0]), (Some(target), [30.0, 10.0]));
 
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(host).expect("the host is mounted");
         let anchor = state.dom().query_selector("#anchor").expect("authored");
         let menu = state.dom().query_selector("#menu").expect("authored");
-        let below = acacia_ui_api::UiPopupPlacement {
-            side: acacia_ui_api::UiPopupSide::Bottom,
-            alignment: acacia_ui_api::UiPopupAlignment::Start,
-            offset: acacia_ui_api::UiLengthPercentage {
+        let below = acacia_ui_api::UIPopupPlacement {
+            side: acacia_ui_api::UIPopupSide::Bottom,
+            alignment: acacia_ui_api::UIPopupAlignment::Start,
+            offset: acacia_ui_api::UILengthPercentage {
                 value: 0.0,
-                unit: acacia_ui_api::UiLengthPercentageUnit::Px,
+                unit: acacia_ui_api::UILengthPercentageUnit::Px,
             },
         };
         assert!(state.open_popup(
             menu,
-            acacia_ui_mount::UiPopupAnchor::Element(anchor),
+            acacia_ui_mount::UIPopupAnchor::Element(anchor),
             below,
-            acacia_ui_mount::UiPopupBehavior::default(),
+            acacia_ui_mount::UIPopupBehavior::default(),
         ));
     }
     frame(&mut world);
@@ -397,7 +397,7 @@ fn a_window_focus_command_reaches_a_mounted_canvas_before_its_host() {
     mount_at(&mut world, page, host, "panel");
     frame(&mut world);
     let front = element(&world, page, "front");
-    let focused = |world: &World| -> [Option<UiElementId>; 2] {
+    let focused = |world: &World| -> [Option<UIElementId>; 2] {
         [host, page].map(|canvas| {
             let documents = snapshot(world);
             let document = documents.documents().iter().find(|document| document.canvas == canvas);
@@ -405,11 +405,11 @@ fn a_window_focus_command_reaches_a_mounted_canvas_before_its_host() {
         })
     };
 
-    let moved = queue(&mut world, |commands| commands.move_focus(WINDOW, UiFocusDirection::Next));
+    let moved = queue(&mut world, |commands| commands.move_focus(WINDOW, UIFocusDirection::Next));
     frame(&mut world);
     assert_eq!(
         served(&world, moved),
-        UiCommandResultValueData::Element(front),
+        UICommandResultValueData::Element(front),
         "focus moves on the page, which the window meets before its host"
     );
     assert_eq!(
@@ -420,7 +420,7 @@ fn a_window_focus_command_reaches_a_mounted_canvas_before_its_host() {
 
     let cleared = queue(&mut world, |commands| commands.clear_focus(WINDOW));
     frame(&mut world);
-    assert_eq!(served(&world, cleared), UiCommandResultValueData::None);
+    assert_eq!(served(&world, cleared), UICommandResultValueData::None);
     assert_eq!(
         focused(&world),
         [None, None],
@@ -430,47 +430,47 @@ fn a_window_focus_command_reaches_a_mounted_canvas_before_its_host() {
 
 #[test]
 fn the_command_pass_can_register_and_remove_a_listener() {
-    use acacia_ui_api::{UiListenerHostKind, UiListenerOptions};
+    use acacia_ui_api::{UIListenerHostKind, UIListenerOptions};
     use acacia_ui_mount::action_events::has_listener;
 
     let (mut world, canvas) = world(CONTROLS);
     let go = element(&world, canvas, "go");
-    let event = UiEventId::Click.at(UiEventPhase::End);
+    let event = UIEventId::Click.at(UIEventPhase::End);
     let attached = |world: &World| {
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
         has_listener(state, state.resolve(go).unwrap(), event)
     };
     let added = queue(&mut world, |commands| commands.add_event_listener(
         go, event.id, event.phase,
-        UiListenerOptions { capture: false.into(), passive: false.into(), once: false.into() },
-        UiListenerHostKind::Rust,
+        UIListenerOptions { capture: false.into(), passive: false.into(), once: false.into() },
+        UIListenerHostKind::Rust,
     ));
     frame(&mut world);
-    let UiCommandResultValueData::Listener(listener) = served(&world, added) else {
-        panic!("AddEventListener must answer with the engine-minted UiListenerId");
+    let UICommandResultValueData::Listener(listener) = served(&world, added) else {
+        panic!("AddEventListener must answer with the engine-minted UIListenerId");
     };
     assert_ne!(listener.value(), 0);
     assert!(attached(&world));
 
-    let removed = queue(&mut world, |commands| commands.remove_event_listener(go, UiListenerHostKind::Rust, listener));
+    let removed = queue(&mut world, |commands| commands.remove_event_listener(go, UIListenerHostKind::Rust, listener));
     frame(&mut world);
-    assert!(matches!(served(&world, removed), UiCommandResultValueData::Boolean(value) if value.get()));
+    assert!(matches!(served(&world, removed), UICommandResultValueData::Boolean(value) if value.get()));
     assert!(!attached(&world));
 
     let removed_again = queue(&mut world, |commands| {
-        commands.remove_event_listener(go, UiListenerHostKind::Rust, listener)
+        commands.remove_event_listener(go, UIListenerHostKind::Rust, listener)
     });
     frame(&mut world);
     assert!(matches!(
         served(&world, removed_again),
-        UiCommandResultValueData::Boolean(value) if !value.get()
+        UICommandResultValueData::Boolean(value) if !value.get()
     ));
 }
 
 #[test]
 fn canvas_ownership_helpers_distinguish_canvases_elements_and_hosts() {
-    use acacia_ui_api::{UiListenerHostKind, UiListenerOptions};
+    use acacia_ui_api::{UIListenerHostKind, UIListenerOptions};
 
     let (mut world, first) = world(CONTROLS);
     let second = add_canvas(&mut world, CONTROLS, PRIMARY_WINDOW_ID, 1);
@@ -486,46 +486,46 @@ fn canvas_ownership_helpers_distinguish_canvases_elements_and_hosts() {
     let added = queue(&mut world, |commands| {
         commands.add_event_listener(
             go_first,
-            UiEventId::Click,
-            UiEventPhase::End,
-            UiListenerOptions {
+            UIEventId::Click,
+            UIEventPhase::End,
+            UIListenerOptions {
                 capture: false.into(),
                 passive: false.into(),
                 once: false.into(),
             },
-            UiListenerHostKind::Rust,
+            UIListenerHostKind::Rust,
         )
     });
     frame(&mut world);
-    let UiCommandResultValueData::Listener(listener) = served(&world, added) else {
-        panic!("AddEventListener must answer with UiListenerId");
+    let UICommandResultValueData::Listener(listener) = served(&world, added) else {
+        panic!("AddEventListener must answer with UIListenerId");
     };
     assert!(crate::canvas_owns_listener(
         &world,
         first,
         go_first,
-        UiListenerHostKind::Rust,
+        UIListenerHostKind::Rust,
         listener
     ));
     assert!(!crate::canvas_owns_listener(
         &world,
         second,
         go_first,
-        UiListenerHostKind::Rust,
+        UIListenerHostKind::Rust,
         listener
     ));
     assert!(!crate::canvas_owns_listener(
         &world,
         first,
         go_second,
-        UiListenerHostKind::Rust,
+        UIListenerHostKind::Rust,
         listener
     ));
     assert!(!crate::canvas_owns_listener(
         &world,
         first,
         go_first,
-        UiListenerHostKind::Managed,
+        UIListenerHostKind::Managed,
         listener
     ));
 }

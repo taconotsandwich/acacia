@@ -4,13 +4,13 @@
 // to read, and that the mask covers what the subtree drew rather than the box
 // that asked for it.
 
-use acacia_ui_paint::{UiEffect, UiImageSource, UiMaskMode, UiMaskSource};
+use acacia_ui_paint::{UIEffect, UIImageSource, UIMaskMode, UIMaskSource};
 
 #[test]
 fn an_unmasked_box_is_not_isolated() {
     let doc = MASKED_DOC.replace("mask-image: url(\"cutout.png\");", "");
     let (world, _) = layered_canvas(&doc, &[]);
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
 
     assert!(
         draw_list.layers.is_empty(),
@@ -23,7 +23,7 @@ fn an_unmasked_box_is_not_isolated() {
 #[test]
 fn a_masked_subtree_becomes_a_layer_that_names_the_mask() {
     let (world, entity) = layered_canvas(MASKED_DOC, &[]);
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
 
     assert_eq!(draw_list.layers.len(), 2, "the root and the masked box");
     let layer = draw_list
@@ -40,10 +40,10 @@ fn a_masked_subtree_becomes_a_layer_that_names_the_mask() {
     );
 
     let (source, mode) = only_mask(&draw_list);
-    assert_eq!(source, UiMaskSource::Image(UiImageSource::Asset("cutout.png".to_string())));
+    assert_eq!(source, UIMaskSource::Image(UIImageSource::Asset("cutout.png".to_string())));
     assert_eq!(
         mode,
-        UiMaskMode::Alpha,
+        UIMaskMode::Alpha,
         "`match-source` is answered by what the source is, and every mask this \
          engine can name is a raster image"
     );
@@ -56,9 +56,9 @@ fn a_luminance_mask_is_recorded_as_one() {
         "mask-image: url(\"cutout.png\"); mask-mode: luminance;",
     );
     let (world, _) = layered_canvas(&doc, &[]);
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
 
-    assert_eq!(only_mask(&draw_list).1, UiMaskMode::Luminance);
+    assert_eq!(only_mask(&draw_list).1, UIMaskMode::Luminance);
 }
 
 /// What the mask has to cover is what the subtree drew. The child here hangs
@@ -67,7 +67,7 @@ fn a_luminance_mask_is_recorded_as_one() {
 #[test]
 fn the_mask_covers_the_subtree_rather_than_the_box_that_asked_for_it() {
     let (world, _) = layered_canvas(MASKED_DOC, &[]);
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
     let layer = draw_list
         .layers
         .resolve_order()
@@ -89,12 +89,12 @@ fn the_mask_covers_the_subtree_rather_than_the_box_that_asked_for_it() {
 #[test]
 fn a_masked_box_the_compositor_is_also_carrying_is_isolated_once() {
     let (world, _) = layered_canvas(MASKED_DOC, &[("#outer", 0.5)]);
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
 
     assert_eq!(draw_list.layers.len(), 2, "the root and the masked box");
     assert_eq!(
         only_mask(&draw_list).0,
-        UiMaskSource::Image(UiImageSource::Asset("cutout.png".to_string())),
+        UIMaskSource::Image(UIImageSource::Asset("cutout.png".to_string())),
     );
 }
 
@@ -103,9 +103,9 @@ fn a_masked_box_the_compositor_is_also_carrying_is_isolated_once() {
 #[test]
 fn a_gradient_mask_is_recorded_as_an_image_of_the_box() {
     let (world, _) = layered_canvas(&quarter_fill_doc("0deg"), &[]);
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
 
-    assert_eq!(only_mask(&draw_list).1, UiMaskMode::Alpha);
+    assert_eq!(only_mask(&draw_list).1, UIMaskMode::Alpha);
     assert_eq!(filled_quarters(&draw_list), ["top right"]);
 }
 
@@ -144,7 +144,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
 </style></head><body><div id="box"></div><div id="unclipped"></div></body></html>"#;
 
     let (world, _) = layered_canvas(doc, &[]);
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
     let layers: Vec<_> = draw_list.layers.chains().collect();
     assert_eq!(layers.len(), 2);
 
@@ -155,12 +155,12 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
     assert_eq!(
         placement.layout.repeat,
         [
-            acacia_ui_api::UiBackgroundRepeatStyle::NoRepeat,
-            acacia_ui_api::UiBackgroundRepeatStyle::NoRepeat,
+            acacia_ui_api::UIBackgroundRepeatStyle::NoRepeat,
+            acacia_ui_api::UIBackgroundRepeatStyle::NoRepeat,
         ]
     );
     match box_chain {
-        [UiEffect::Mask { source: UiMaskSource::Gradient(mask), .. }] => {
+        [UIEffect::Mask { source: UIMaskSource::Gradient(mask), .. }] => {
             assert_eq!(mask.size, [20.0, 10.0]);
         }
         other => panic!("expected gradient mask, got {other:?}"),

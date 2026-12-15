@@ -208,7 +208,7 @@ fn corner_overlap_scales_both_axes_without_capping_individual_corners() {
         super::constrain_corner_radii([[f32::MAX; 2]; 4], 100.0, 50.0),
         [[25.0; 2]; 4]
     );
-    let mask = super::UiClipMaskUniform::of(&shape, 0).unwrap();
+    let mask = super::UIClipMaskUniform::of(&shape, 0).unwrap();
     assert_eq!(mask.radii_x, [80.0, 0.0, 0.0, 0.0]);
     assert_eq!(mask.radii_y, [10.0, 0.0, 0.0, 0.0]);
     assert_eq!(
@@ -371,7 +371,7 @@ fn transformed_clips_preserve_curves_under_rotation_and_collapse_back_to_scissor
     assert!(rotated.contains([13.5, 0.0]));
     assert!(!rotated.contains([9.0, 9.0]));
 
-    let mask = super::UiClipMaskUniform::of(&rotated, 0).expect("rotated rect needs stencil mask");
+    let mask = super::UIClipMaskUniform::of(&rotated, 0).expect("rotated rect needs stencil mask");
     assert_eq!(mask.params[0], 0);
     assert_eq!(mask.shape_rect, [-10.0, -10.0, 20.0, 20.0]);
     assert!(mask.rect[2] > 28.0 && mask.rect[3] > 28.0);

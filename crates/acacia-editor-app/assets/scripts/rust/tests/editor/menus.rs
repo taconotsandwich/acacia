@@ -1,15 +1,15 @@
 use super::*;
-use acacia_ui_mount::UiSelectionKey;
+use acacia_ui_mount::UISelectionKey;
 use acacia_window::WindowMenus;
 
 pub(super) fn point(app: &App, entity: acacia_core::Entity, popup: &str, item: Option<&str>) -> [f32; 2] {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let element = document.element_handle(popup).unwrap();
     let element = item
         .map(|key| {
             document
-                .collection_item_handle(element, &UiSelectionKey::Text(key.into()), "menu-command")
+                .collection_item_handle(element, &UISelectionKey::Text(key.into()), "menu-command")
                 .unwrap()
         })
         .unwrap_or(element);
@@ -36,7 +36,7 @@ fn file_menu_opens_and_exit_uses_the_native_document_workflow() {
         )]
     ));
     drop(platform);
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let popup = document.resolve(document.element_handle("menu-file").unwrap()).unwrap();
     assert!(!document.view().is_open_popup(popup));
@@ -75,7 +75,7 @@ fn quick_click(leave: bool) {
         .resource_mut::<acacia_window::WindowInputFrames>()
         .begin_frame();
     run_until_idle(&mut app);
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let popup = document.resolve(document.element_handle("menu-file").unwrap()).unwrap();
     assert!(document.view().is_open_popup(popup), "leave {leave}");
@@ -100,7 +100,7 @@ fn leaving_the_window_keeps_the_menu_open() {
     });
     app.update();
     run_until_idle(&mut app);
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let popup = document.resolve(document.element_handle("menu-file").unwrap()).unwrap();
     assert!(document.view().is_open_popup(popup));
@@ -116,7 +116,7 @@ fn a_submenu_opens_beside_its_row_and_closes_with_its_owner() {
     let source = point(&app, entity, "menu-file", Some("submenu:menu-world"));
     click_at(&mut app, source);
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let popup = document.element_handle("menu-world").unwrap();
         assert!(document.view().is_open_popup(document.resolve(popup).unwrap()));
@@ -126,7 +126,7 @@ fn a_submenu_opens_beside_its_row_and_closes_with_its_owner() {
     // Below the File menu and beside its World submenu: away from both.
     click_at(&mut app, [1100.0, 600.0]);
     {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         for name in ["menu-file", "menu-world"] {
             assert!(
@@ -205,7 +205,7 @@ fn a_floating_panel_window_shows_no_menu_bar_but_keeps_its_menus() {
 
     let (mut app, thread, entity) = fixture();
     let menu_bar_shown = |app: &App| {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let button = document.element_handle("menu-file-open").unwrap();
         acacia_ui_mount::presentation_element_rect(&app.world, document, button)
@@ -224,7 +224,7 @@ fn a_floating_panel_window_shows_no_menu_bar_but_keeps_its_menus() {
             ..Default::default()
         },
     );
-    app.world.get_component_mut::<UiCanvas>(entity).unwrap().target_window = window;
+    app.world.get_component_mut::<UICanvas>(entity).unwrap().target_window = window;
     let mut frame = app.world.resource_mut::<EditorDock>().frames.remove(&0).unwrap();
     frame.owner = DockWindow::Floating("inspector".into());
     frame

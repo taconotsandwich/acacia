@@ -216,7 +216,7 @@ name = "HUD Canvas"
 order = 2
 dimension = "general"
 
-[node.components.UiCanvas]
+[node.components.UICanvas]
 Document = "{HUD_ID}"
 RenderMode = "ScreenSpaceOverlay"
 ScaleMode = "ConstantPixelSize"
@@ -296,7 +296,7 @@ fn fixture_assets() -> Vec<ImportedAsset> {
         },
         ImportedAsset {
             id: id(HUD_ID),
-            type_name: acacia_ui_core::CompiledUiDocument::TYPE_NAME,
+            type_name: acacia_ui_core::CompiledUIDocument::TYPE_NAME,
             bytes: compiled_ui_document(HUD_MARKUP),
         },
     ]

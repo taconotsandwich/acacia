@@ -1,4 +1,4 @@
-use acacia_ui_api::UiScrollAlignment;
+use acacia_ui_api::UIScrollAlignment;
 
 // -----------------------------------------------------------------------
 // Scroll into view.
@@ -35,7 +35,7 @@ pub fn published_scrolls(stream: &acacia_events::EngineEventQueue) -> Vec<(u32, 
         .iter()
         .map(
             |record| match (record.event.what(), record.event.payload.data()) {
-                ((UiEventId::Scroll, UiEventPhase::Update), Ok(UiActionPayloadData::Scroll(scroll))) => {
+                ((UIEventId::Scroll, UIEventPhase::Update), Ok(UIActionPayloadData::Scroll(scroll))) => {
                     (record.node, [scroll.delta_x, scroll.delta_y])
                 }
                 other => panic!("showing an element publishes scrolls only, got {other:?}"),
@@ -50,12 +50,12 @@ pub fn show_element(
     world: &mut World,
     entity: acacia_core::Entity,
     authored_id: &str,
-    block: UiScrollAlignment,
-    inline: UiScrollAlignment,
+    block: UIScrollAlignment,
+    inline: UIScrollAlignment,
 ) -> (bool, Vec<(u32, [f32; 2])>) {
     let mut queue = acacia_events::EngineEventQueue::new();
-    let mut stream = crate::action_events::UiActionSink::new(&mut queue);
-    let store = world.resource_mut::<UiDocumentStore>();
+    let mut stream = crate::action_events::UIActionSink::new(&mut queue);
+    let store = world.resource_mut::<UIDocumentStore>();
     let state = store.get_mut(entity).expect("the canvas is mounted");
     let element = state
         .element_handle(authored_id)

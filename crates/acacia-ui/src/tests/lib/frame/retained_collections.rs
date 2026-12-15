@@ -25,7 +25,7 @@ fn retained_collections_pointer_dispatch_uses_current_generations_in_the_streami
     assert_ne!(fresh, old);
     assert_eq!(
         canvas(&world, entity).resolve(old),
-        Err(acacia_ui_mount::UiHandleRefusal::Stale)
+        Err(acacia_ui_mount::UIHandleRefusal::Stale)
     );
     assert!(canvas(&world, entity).resolve(kept).is_ok());
     let fresh_node = canvas(&world, entity).resolve(fresh).unwrap();

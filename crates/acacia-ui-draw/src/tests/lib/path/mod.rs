@@ -1,5 +1,5 @@
 use super::*;
-use acacia_ui_api::UiFillRule;
+use acacia_ui_api::UIFillRule;
 
 #[test]
 fn cubic_stroke_keeps_endpoints_color_width_and_round_caps() {
@@ -52,7 +52,7 @@ fn interpolated_offsets_vanish_along_every_edge_of_a_sharp_shape() {
 
 /// The length of the offset from the interpolated center, and the
 /// interpolated radius, in every triangle that holds `[x, y]`.
-fn interpolated(vertices: &[UiPathVertex], [x, y]: [f32; 2]) -> Vec<(f32, f32)> {
+fn interpolated(vertices: &[UIPathVertex], [x, y]: [f32; 2]) -> Vec<(f32, f32)> {
     let cross = |a: [f32; 2], b: [f32; 2], c: [f32; 2]| (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
     vertices
         .as_chunks::<3>()
@@ -97,7 +97,7 @@ fn invalid_or_invisible_paths_cannot_reach_gpu() {
 /// one local unit wide, summed over every triangle that holds it, so a point
 /// covered twice reads as more than one. The point is nudged off the edges
 /// triangles share, where it would be counted once for each side.
-fn fill_coverage(vertices: &[UiPathVertex], [x, y]: [f32; 2]) -> f32 {
+fn fill_coverage(vertices: &[UIPathVertex], [x, y]: [f32; 2]) -> f32 {
     interpolated(vertices, [x + 1e-3, y + 2e-3])
         .into_iter()
         .map(|(offset, radius)| (0.5 - (offset - radius)).clamp(0.0, 1.0))
@@ -106,7 +106,7 @@ fn fill_coverage(vertices: &[UiPathVertex], [x, y]: [f32; 2]) -> f32 {
 
 /// Coverage at a point the nudge moves at most its own length nearer to or
 /// further from the edge.
-fn assert_coverage(vertices: &[UiPathVertex], point: [f32; 2], expected: f32) {
+fn assert_coverage(vertices: &[UIPathVertex], point: [f32; 2], expected: f32) {
     let coverage = fill_coverage(vertices, point);
     assert!(
         (coverage - expected).abs() < 3e-3,
@@ -120,7 +120,7 @@ fn assert_coverage(vertices: &[UiPathVertex], point: [f32; 2], expected: f32) {
 fn a_filled_square_covers_its_inside_once_and_softens_its_edge_outward() {
     let color = [0.2, 0.4, 0.6, 0.5];
     let square = "M 0 0 H 40 V 20 H 0 Z";
-    let vertices = fill_path(square, UiFillRule::NonZero, [10.0, 20.0], color).unwrap();
+    let vertices = fill_path(square, UIFillRule::NonZero, [10.0, 20.0], color).unwrap();
     assert_eq!(vertices.len() % 3, 0);
     assert!(vertices.iter().all(|vertex| vertex.color == color));
     for point in [[11.0, 21.0], [30.0, 30.0], [49.0, 39.0], [10.5, 30.0]] {
@@ -138,7 +138,7 @@ fn a_filled_square_covers_its_inside_once_and_softens_its_edge_outward() {
 #[test]
 fn a_convex_corner_is_softened_round() {
     let square = "M 0 0 H 40 V 20 H 0 Z";
-    let vertices = fill_path(square, UiFillRule::NonZero, [0.0; 2], [1.0; 4]).unwrap();
+    let vertices = fill_path(square, UIFillRule::NonZero, [0.0; 2], [1.0; 4]).unwrap();
     // A quarter pixel from the corner, a third of the way round it: off the
     // edges' own fringes and off the line the rounding is split along.
     let (sin, cos) = 30f32.to_radians().sin_cos();
@@ -150,8 +150,8 @@ fn a_convex_corner_is_softened_round() {
 #[test]
 fn the_fill_rule_decides_whether_a_ring_has_a_hole() {
     let ring = "M 0 0 H 30 V 30 H 0 Z M 10 10 H 20 V 20 H 10 Z";
-    let nonzero = fill_path(ring, UiFillRule::NonZero, [0.0; 2], [1.0; 4]).unwrap();
-    let evenodd = fill_path(ring, UiFillRule::EvenOdd, [0.0; 2], [1.0; 4]).unwrap();
+    let nonzero = fill_path(ring, UIFillRule::NonZero, [0.0; 2], [1.0; 4]).unwrap();
+    let evenodd = fill_path(ring, UIFillRule::EvenOdd, [0.0; 2], [1.0; 4]).unwrap();
     assert_eq!(fill_coverage(&nonzero, [15.0, 15.0]), 1.0);
     assert_eq!(fill_coverage(&nonzero, [10.25, 15.0]), 1.0);
     assert_eq!(fill_coverage(&evenodd, [15.0, 15.0]), 0.0);
@@ -164,20 +164,20 @@ fn the_fill_rule_decides_whether_a_ring_has_a_hole() {
 #[test]
 fn curves_and_open_subpaths_fill_and_nothing_fills_for_nothing() {
     let circle = "M 0 10 A 10 10 0 1 1 20 10 A 10 10 0 1 1 0 10";
-    let circle = fill_path(circle, UiFillRule::NonZero, [0.0; 2], [1.0; 4]).unwrap();
+    let circle = fill_path(circle, UIFillRule::NonZero, [0.0; 2], [1.0; 4]).unwrap();
     assert_eq!(fill_coverage(&circle, [10.0, 10.0]), 1.0);
     assert_eq!(fill_coverage(&circle, [10.0, 0.5]), 1.0);
     assert_eq!(fill_coverage(&circle, [1.0, 1.0]), 0.0, "outside the arc");
-    let open = fill_path("M 0 0 L 20 0 L 20 20", UiFillRule::NonZero, [0.0; 2], [1.0; 4]).unwrap();
+    let open = fill_path("M 0 0 L 20 0 L 20 20", UIFillRule::NonZero, [0.0; 2], [1.0; 4]).unwrap();
     assert_eq!(fill_coverage(&open, [15.0, 5.0]), 1.0, "closed back to the start");
-    let clear = fill_path("M 0 0 H 4 V 4 Z", UiFillRule::NonZero, [0.0; 2], [0.0; 4]);
+    let clear = fill_path("M 0 0 H 4 V 4 Z", UIFillRule::NonZero, [0.0; 2], [0.0; 4]);
     assert!(clear.unwrap().is_empty());
     assert!(
-        fill_path("  ", UiFillRule::NonZero, [0.0; 2], [1.0; 4])
+        fill_path("  ", UIFillRule::NonZero, [0.0; 2], [1.0; 4])
             .unwrap()
             .is_empty()
     );
-    let huge = fill_path("M 0 0 L 1e99 0 L 0 1 Z", UiFillRule::NonZero, [0.0; 2], [1.0; 4]);
+    let huge = fill_path("M 0 0 L 1e99 0 L 0 1 Z", UIFillRule::NonZero, [0.0; 2], [1.0; 4]);
     assert!(huge.is_err());
 }
 
@@ -186,8 +186,8 @@ fn curves_and_open_subpaths_fill_and_nothing_fills_for_nothing() {
 /// is softened round like every other.
 #[test]
 fn a_subpath_that_returns_to_its_start_fills_like_one_that_closes_there() {
-    let returning = fill_path("M 0 0 H 40 V 20 H 0 L 0 0 Z", UiFillRule::NonZero, [0.0; 2], [1.0; 4]).unwrap();
-    let closing = fill_path("M 0 0 H 40 V 20 H 0 Z", UiFillRule::NonZero, [0.0; 2], [1.0; 4]).unwrap();
+    let returning = fill_path("M 0 0 H 40 V 20 H 0 L 0 0 Z", UIFillRule::NonZero, [0.0; 2], [1.0; 4]).unwrap();
+    let closing = fill_path("M 0 0 H 40 V 20 H 0 Z", UIFillRule::NonZero, [0.0; 2], [1.0; 4]).unwrap();
     // A quarter pixel off the start corner, a third of the way round it.
     let (sin, cos) = 30f32.to_radians().sin_cos();
     assert_coverage(&returning, [-0.25 * sin, -0.25 * cos], 0.25);

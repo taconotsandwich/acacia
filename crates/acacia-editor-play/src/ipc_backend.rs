@@ -39,7 +39,7 @@ use crate::frame_handles::FrameHandleSender;
 use crate::ipc::{Request, Response};
 use crate::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayError, PlayInput, PlayInputState, PlayModeBackend, PlayProgress,
-    PlayRunMode, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget,
+    PlayRunMode, PlayStepResult, PlayUICanvasSnapshot, PlayViewport, PlayWorldDiff, PlayWorldQuery, PresentTarget,
     RenderedFrame, ScriptReloadResult, SharedFrameSlots,
 };
 
@@ -261,10 +261,10 @@ impl PlayModeBackend for IpcPlayBackend {
         }
     }
 
-    fn ui_canvas_snapshots(&self) -> Result<Vec<PlayUiCanvasSnapshot>, PlayError> {
-        match self.call(Request::UiCanvasSnapshots)? {
-            Response::UiCanvasSnapshots(result) => result,
-            other => Err(mismatch("UiCanvasSnapshots", &other)),
+    fn ui_canvas_snapshots(&self) -> Result<Vec<PlayUICanvasSnapshot>, PlayError> {
+        match self.call(Request::UICanvasSnapshots)? {
+            Response::UICanvasSnapshots(result) => result,
+            other => Err(mismatch("UICanvasSnapshots", &other)),
         }
     }
 
@@ -496,7 +496,7 @@ fn variant_name(response: &Response) -> &'static str {
         Response::Ack(_) => "Ack",
         Response::Step(_) => "Step",
         Response::Snapshot(_) => "Snapshot",
-        Response::UiCanvasSnapshots(_) => "UiCanvasSnapshots",
+        Response::UICanvasSnapshots(_) => "UICanvasSnapshots",
         Response::WorldDiff(_) => "WorldDiff",
         Response::NodeIds(_) => "NodeIds",
         Response::CameraStatus(_) => "CameraStatus",

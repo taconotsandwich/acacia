@@ -2,7 +2,7 @@ mod ui {
     use acacia_editor::presentation::asset_structure::AssetStructurePanel;
     use acacia_editor::presentation::inspector::InspectorPanel;
     use acacia_editor::presentation::preview::AssetPreviewSelection;
-    use acacia_editor::presentation::preview::{UiDocumentPreviewMode, asset_preview_context};
+    use acacia_editor::presentation::preview::{UIDocumentPreviewMode, asset_preview_context};
     use acacia_editor::session::EditorSession;
     use acacia_editor::state::{AssetEntry, EditorState};
 
@@ -40,7 +40,7 @@ mod ui {
         let before = session.presentation().clone();
         assert!(!session.select_asset_structure_row("missing").is_success());
         assert_eq!(session.presentation(), &before);
-        session.presentation_mut().ui_preview_mode = UiDocumentPreviewMode::Camera2D;
+        session.presentation_mut().ui_preview_mode = UIDocumentPreviewMode::Camera2D;
         let snapshot = session.snapshot();
         let structure = AssetStructurePanel::from_snapshot(&snapshot);
         assert_eq!(structure.selected_id, "button");
@@ -62,7 +62,7 @@ mod ui {
         assert!(has_preview);
         let selection = AssetPreviewSelection::from_snapshot(&snapshot);
         assert_eq!(selection.element_id, "button");
-        assert_eq!(selection.ui_mode, UiDocumentPreviewMode::Camera2D);
+        assert_eq!(selection.ui_mode, UIDocumentPreviewMode::Camera2D);
         let another_structure = AssetStructurePanel::from_snapshot(&snapshot);
         assert_eq!(InspectorPanel::from_snapshot(&snapshot, &another_structure), inspector);
         assert_eq!(another_structure, structure);

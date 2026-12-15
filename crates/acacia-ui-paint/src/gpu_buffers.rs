@@ -3,15 +3,15 @@ use std::sync::Mutex;
 
 use acacia_ecs::Resource;
 use acacia_image::Texture;
-use acacia_ui_api::UiImageSampler;
+use acacia_ui_api::UIImageSampler;
 
-use crate::clip::{ClipTree, UiClipMaskUniform};
-use crate::dynamic_source::UiDynamicSourceId;
+use crate::clip::{ClipTree, UIClipMaskUniform};
+use crate::dynamic_source::UIDynamicSourceId;
 use crate::instance::{
-    UiCompositeUniform, UiGradientGpuInstance, UiGradientStopGpu, UiImageGpuInstance, UiImageSource, UiRectGpuInstance,
-    UiShadowGpuInstance, UiTextGpuInstance,
+    UICompositeUniform, UIGradientGpuInstance, UIGradientStopGpu, UIImageGpuInstance, UIImageSource, UIRectGpuInstance,
+    UIShadowGpuInstance, UITextGpuInstance,
 };
-use crate::pipeline::UiPipelineRes;
+use crate::pipeline::UIPipelineRes;
 
 mod allocation;
 mod dynamic;
@@ -21,20 +21,20 @@ mod path;
 mod planar;
 mod uploads;
 
-pub use frame::UiFrameBuffers;
+pub use frame::UIFrameBuffers;
 pub(crate) use planar::YuvSourceKind;
 
-const TEXT_INSTANCE_SIZE: usize = std::mem::size_of::<UiTextGpuInstance>();
-const SHADOW_INSTANCE_SIZE: usize = std::mem::size_of::<UiShadowGpuInstance>();
-const IMAGE_INSTANCE_SIZE: usize = std::mem::size_of::<UiImageGpuInstance>();
-const GRADIENT_INSTANCE_SIZE: usize = std::mem::size_of::<UiGradientGpuInstance>();
-const GRADIENT_STOP_SIZE: usize = std::mem::size_of::<UiGradientStopGpu>();
+const TEXT_INSTANCE_SIZE: usize = std::mem::size_of::<UITextGpuInstance>();
+const SHADOW_INSTANCE_SIZE: usize = std::mem::size_of::<UIShadowGpuInstance>();
+const IMAGE_INSTANCE_SIZE: usize = std::mem::size_of::<UIImageGpuInstance>();
+const GRADIENT_INSTANCE_SIZE: usize = std::mem::size_of::<UIGradientGpuInstance>();
+const GRADIENT_STOP_SIZE: usize = std::mem::size_of::<UIGradientStopGpu>();
 /// Rect instances carry per-corner radii, per-side border widths, per-side
-/// colours and border styles, matching `UiRectInstance` in `ui_rect.wgsl`.
-const RECT_INSTANCE_SIZE: usize = std::mem::size_of::<UiRectGpuInstance>();
+/// colours and border styles, matching `UIRectInstance` in `ui_rect.wgsl`.
+const RECT_INSTANCE_SIZE: usize = std::mem::size_of::<UIRectGpuInstance>();
 const VIEW_MATRIX_SIZE: u64 = 64;
-const COMPOSITE_UNIFORM_SIZE: u64 = std::mem::size_of::<UiCompositeUniform>() as u64;
-const CLIP_MASK_UNIFORM_SIZE: u64 = std::mem::size_of::<UiClipMaskUniform>() as u64;
+const COMPOSITE_UNIFORM_SIZE: u64 = std::mem::size_of::<UICompositeUniform>() as u64;
+const CLIP_MASK_UNIFORM_SIZE: u64 = std::mem::size_of::<UIClipMaskUniform>() as u64;
 
 pub(crate) fn orthographic_2d(width: f32, height: f32) -> [f32; 16] {
     [
@@ -124,7 +124,7 @@ fn upload_if_changed(
 /// zero.
 ///
 /// There is one bind group per sampler policy over the *same* texture and view,
-/// indexed by [`UiImageSampler::index`]. Two elements that sample one image
+/// indexed by [`UIImageSampler::index`]. Two elements that sample one image
 /// differently therefore share its single upload; nothing about the pixels, the
 /// residency or a dynamic source's revision depends on how they are filtered.
 pub struct ImageTextureEntry {
@@ -144,10 +144,10 @@ pub(crate) struct SampledTexture {
     generation: u64,
 }
 
-pub struct UiGpuBuffers {
+pub struct UIGpuBuffers {
     /// What every frame writes anew, in a copy for each frame the GPU may still
     /// be drawing when the next one is written.
-    frames: acacia_gpu::FrameSlots<UiFrameBuffers>,
+    frames: acacia_gpu::FrameSlots<UIFrameBuffers>,
 
     pub atlas_texture: Option<acacia_gpu::api::Texture>,
     pub atlas_view: Option<acacia_gpu::api::TextureView>,
@@ -160,9 +160,9 @@ pub struct UiGpuBuffers {
     /// owns its own texture, so several images are presented in the same frame;
     /// a dynamic source's texture is reallocated only when its dimensions
     /// change, and a catalog image's is never reallocated at all.
-    sources: HashMap<UiImageSource, ImageTextureEntry>,
+    sources: HashMap<UIImageSource, ImageTextureEntry>,
 
-    /// The layout the atlas and image groups were created from. `UiPipelines`
+    /// The layout the atlas and image groups were created from. `UIPipelines`
     /// is rebuilt whenever the formats the UI draws into change, and a bind
     /// group only works with the layout it was created from, so every group is
     /// rebuilt when its layout is replaced.
@@ -174,7 +174,7 @@ pub struct UiGpuBuffers {
 }
 
 #[derive(Default)]
-struct UiUploadCache {
+struct UIUploadCache {
     view_matrices: HashMap<usize, [u32; 16]>,
     rect_bytes: Vec<u8>,
     text_bytes: Vec<u8>,
@@ -185,7 +185,7 @@ struct UiUploadCache {
     clip_mask_bytes: Vec<u8>,
 }
 
-impl UiUploadCache {
+impl UIUploadCache {
     fn clear(&mut self) {
         self.view_matrices.clear();
         self.rect_bytes.clear();
@@ -198,9 +198,9 @@ impl UiUploadCache {
     }
 }
 
-impl Resource for UiGpuBuffers {}
+impl Resource for UIGpuBuffers {}
 
-impl Default for UiGpuBuffers {
+impl Default for UIGpuBuffers {
     fn default() -> Self {
         Self::new()
     }

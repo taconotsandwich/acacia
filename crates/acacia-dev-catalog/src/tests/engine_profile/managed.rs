@@ -46,7 +46,7 @@ fn sources() -> ManagedSourceCatalog {
                 excluded_directories: Vec::new(),
                 groups: vec![
                     group(&[], &["CommonEditorTests.cs"]),
-                    group(&[&["acacia-ui"]], &["UiEditorTests.cs"]),
+                    group(&[&["acacia-ui"]], &["UIEditorTests.cs"]),
                 ],
             },
         ],
@@ -77,7 +77,7 @@ fn reach_reads_the_groups_that_own_a_path() {
         packages(&["acacia-editor"])
     );
     assert_eq!(
-        at("dotnet/Acacia/Editor/Tests/UiEditorTests.cs"),
+        at("dotnet/Acacia/Editor/Tests/UIEditorTests.cs"),
         packages(&["acacia-editor", "acacia-ui"])
     );
     assert_eq!(at("dotnet/Acacia/Engine/Tests/Unmapped.cs"), Reach::Full);

@@ -4,27 +4,27 @@ use acacia_loader::{AssetEvent, Handle};
 use acacia_node::{NodeComponentRegistry, NodePlugin};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::{
-    UiDrawList, UiGpuBuffers, UiOverlayDrawList, UiScreenCameraAuthoringPreview,
-    UiScreenCameraDrawList, UiWorldSpaceDrawList,
+    UIDrawList, UIGpuBuffers, UIOverlayDrawList, UIScreenCameraAuthoringPreview,
+    UIScreenCameraDrawList, UIWorldSpaceDrawList,
 };
 use acacia_ui_style::{MediaEnvironment, StyleContext, StyleResolver, parse_stylesheet};
 use acacia_ui_text::{FontSystem, GlyphAtlas};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
-use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas};
-use acacia_ui_mount::canvas_state::UiFontAssets;
+use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
+use acacia_ui_mount::canvas_state::UIFontAssets;
 use acacia_ui_mount::geometry_cache::NodeGeometry;
-use acacia_ui_mount::mounted::UiDocumentStore;
-use crate::plugin::UiPlugin;
+use acacia_ui_mount::mounted::UIDocumentStore;
+use crate::plugin::UIPlugin;
 use {
-    acacia_ui_mount::systems::canvas_sync::UiCanvasBuildConfig,
+    acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig,
     acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc,
     acacia_ui_mount::systems::canvas_sync::ui_canvas_sync_system,
     acacia_ui_mount::systems::layout::ui_layout_system,
     acacia_ui_mount::systems::style::ui_style_resolution_system,
     acacia_ui_draw::ui_paint_system,
 };
-use acacia_ui_core::{CompiledUiDocument, CompiledUiDocumentLoader};
+use acacia_ui_core::{CompiledUIDocument, CompiledUIDocumentLoader};
 
 #[test]
 fn document_exposes_ids_classes_and_text() {
@@ -87,7 +87,7 @@ fn mixed_content_stays_in_source_order() {
 
 #[test]
 fn structural_selectors_ignore_text_nodes_but_empty_observes_them() {
-    let state = acacia_ui_mount::mounted::MountedUiInstance::new(
+    let state = acacia_ui_mount::mounted::MountedUIInstance::new(
         std::sync::Arc::new(acacia_ui_mount::test_support::document(
             r#"<div id="mixed">before<span id="only"></span>after</div><div id="text-only">content</div>"#,
         )),
@@ -128,7 +128,7 @@ fn structural_selectors_ignore_text_nodes_but_empty_observes_them() {
 
 #[test]
 fn empty_selector_respects_runtime_text_slots() {
-    let mut state = acacia_ui_mount::mounted::MountedUiInstance::new(
+    let mut state = acacia_ui_mount::mounted::MountedUIInstance::new(
         std::sync::Arc::new(acacia_ui_mount::test_support::document(
             r#"<html><body><div id="slot"></div></body></html>"#,
         )),
@@ -137,7 +137,7 @@ fn empty_selector_respects_runtime_text_slots() {
     let slot = state.dom().query_selector("#slot").expect("slot element");
     let sheet = parse_stylesheet("#slot:empty { opacity: 0.25; }").expect("valid stylesheet");
 
-    let resolve_slot = |state: &acacia_ui_mount::MountedUiInstance| {
+    let resolve_slot = |state: &acacia_ui_mount::MountedUIInstance| {
         StyleResolver::resolve(
             &state.view(),
             slot,
@@ -200,7 +200,7 @@ fn css_extraction_from_style_tag() {
     let bytes = acacia_ui_mount::test_support::compiled_bytes(
         r#"<html><head><style>.x { color: red; }</style></head><body><div class="x">test</div></body></html>"#,
     );
-    let loader = CompiledUiDocumentLoader;
+    let loader = CompiledUIDocumentLoader;
     let mut ctx = LoadContext::new(AssetId::new());
     let doc = loader.load(&bytes, &mut ctx).unwrap();
     assert!(
@@ -217,7 +217,7 @@ fn css_extraction_from_style_tag() {
 fn document_loader_accepts_only_html_extension() {
     use acacia_loader::loader::AssetLoader;
 
-    let loader = CompiledUiDocumentLoader;
+    let loader = CompiledUIDocumentLoader;
 
     assert_eq!(loader.extensions(), &["html"]);
 }
@@ -225,15 +225,15 @@ fn document_loader_accepts_only_html_extension() {
 #[test]
 fn plugin_registers_resources() {
     let mut app = App::new();
-    app.add_plugin(UiPlugin);
+    app.add_plugin(UIPlugin);
 
     assert!(
-        app.world.get_resource::<UiDocumentStore>().is_some(),
-        "UiDocumentStore should be registered"
+        app.world.get_resource::<UIDocumentStore>().is_some(),
+        "UIDocumentStore should be registered"
     );
     assert!(
-        app.world.get_resource::<UiDrawList>().is_some(),
-        "UiDrawList should be registered"
+        app.world.get_resource::<UIDrawList>().is_some(),
+        "UIDrawList should be registered"
     );
     assert!(
         app.world.get_resource::<FontSystem>().is_some(),
@@ -244,12 +244,12 @@ fn plugin_registers_resources() {
         "GlyphAtlas should be registered"
     );
     assert!(
-        app.world.get_resource::<UiFontAssets>().is_some(),
-        "UiFontAssets should be registered"
+        app.world.get_resource::<UIFontAssets>().is_some(),
+        "UIFontAssets should be registered"
     );
     assert!(
-        app.world.get_resource::<UiGpuBuffers>().is_some(),
-        "UiGpuBuffers should be registered"
+        app.world.get_resource::<UIGpuBuffers>().is_some(),
+        "UIGpuBuffers should be registered"
     );
 }
 
@@ -259,25 +259,25 @@ fn plugin_registers_ui_document_loader() {
     use acacia_core::AssetState;
 
     let mut app = App::new();
-    app.add_plugin(UiPlugin);
+    app.add_plugin(UIPlugin);
 
     let server = app
         .world
         .get_resource::<AssetServer>()
-        .expect("AssetServer should be inserted by UiPlugin");
+        .expect("AssetServer should be inserted by UIPlugin");
 
     let bytes = acacia_ui_mount::test_support::compiled_bytes(r#"<html><body><div id="a">hi</div></body></html>"#);
     let id = AssetId::new();
-    let handle = server.load_from_bytes::<CompiledUiDocument>(id, &bytes);
+    let handle = server.load_from_bytes::<CompiledUIDocument>(id, &bytes);
 
     assert_eq!(
         handle.state(),
         AssetState::Loaded,
-        "CompiledUiDocumentLoader should hydrate compiled document bytes synchronously"
+        "CompiledUIDocumentLoader should hydrate compiled document bytes synchronously"
     );
     let doc = handle
         .get()
-        .expect("CompiledUiDocument should be available");
+        .expect("CompiledUIDocument should be available");
     assert!(
         acacia_ui_mount::test_support::fixture_dom(&doc)
             .query_selector("#a")

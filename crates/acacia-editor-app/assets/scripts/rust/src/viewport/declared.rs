@@ -1,6 +1,6 @@
 use acacia_editor::state::{EditorPanelSnapshot, ToolIcon};
-use acacia_ui_api::{UiDocumentInstanceId, UiElementId};
-use acacia_ui_script::{UiCollectionRow, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot};
+use acacia_ui_api::{UIDocumentInstanceId, UIElementId};
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UIPresentationCommands, UIPresentationSnapshot};
 
 use crate::{
     collection_elements::CollectionElements,
@@ -15,18 +15,18 @@ pub(crate) struct DeclaredTools {
 }
 
 impl DeclaredTools {
-    pub fn poll(&mut self, snapshot: &UiPresentationSnapshot) -> Vec<UiElementId> {
+    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<UIElementId> {
         self.items.poll(snapshot)
     }
 
     #[allow(clippy::too_many_arguments)]
     pub fn publish(
         &mut self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
         view: i32,
-        rows: &mut UiCollectionRows,
+        rows: &mut UICollectionRows,
         elements: &Elements,
     ) {
         let dimension = snapshot.tool_dimension(view);
@@ -44,7 +44,7 @@ impl DeclaredTools {
             tools
                 .iter()
                 .map(|tool| {
-                    UiCollectionRow::new(tool.id.as_str())
+                    UICollectionRow::new(tool.id.as_str())
                         .text("label", &tool.display_name)
                         .text(
                             "builtin-icon",
@@ -101,7 +101,7 @@ impl DeclaredTools {
     pub fn thumbnails(
         &self,
         canvas: acacia_core::Entity,
-        snapshot: &UiPresentationSnapshot,
+        snapshot: &UIPresentationSnapshot,
         elements: &Elements,
         project: &str,
     ) -> Vec<ThumbnailTarget> {

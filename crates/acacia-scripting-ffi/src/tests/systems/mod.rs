@@ -216,7 +216,7 @@ fn mock_dispatch_controls(view: &PacketView<'_>) -> WireResult<()> {
             | ScriptDispatchControl::EntityDestroyed
             | ScriptDispatchControl::InvokeMethod
             | ScriptDispatchControl::InputFixedStep
-            | ScriptDispatchControl::DispatchUiEvent
+            | ScriptDispatchControl::DispatchUIEvent
             | ScriptDispatchControl::InputProviders => {}
             ScriptDispatchControl::BindAttachment => {
                 view.records::<DispatchAttachmentEntry>(

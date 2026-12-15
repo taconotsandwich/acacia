@@ -31,8 +31,8 @@ fn managed_component_kinds_are_package_guarded() {
 
             [[managed_components]]
             id = 20
-            name = "UiCanvas"
-            csharp_type = "UiCanvas"
+            name = "UICanvas"
+            csharp_type = "UICanvas"
             csharp_bases = ["Component"]
 
             [[managed_components]]
@@ -105,7 +105,7 @@ fn managed_component_kinds_are_package_guarded() {
             "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH\n        RegisterNativeKind<Cloth>(ManagedComponentKind.Cloth);\n#endif"
         ));
     assert!(content.contains(
-            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI\n        RegisterNativeKind<UiCanvas>(ManagedComponentKind.UiCanvas);\n#endif"
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI\n        RegisterNativeKind<UICanvas>(ManagedComponentKind.UICanvas);\n#endif"
         ));
     assert!(content.contains("RegisterNativeKind<Transform3D>(ManagedComponentKind.Transform3D);"));
     assert!(content.contains(

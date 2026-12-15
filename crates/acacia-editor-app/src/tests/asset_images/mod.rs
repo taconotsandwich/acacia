@@ -15,8 +15,8 @@ use acacia_editor_host::session_thread::{SessionHandle, SessionThread};
 use acacia_editor_ui::thumbnails::{EditorThumbnails, ThumbnailTarget};
 use acacia_loader::Handle;
 use acacia_rendering_editor::viewport::ViewportRenderer;
-use acacia_ui_mount::{MountedUiInstance, UiCanvas, UiDocumentStore};
-use acacia_ui_paint::UiDynamicImageSources;
+use acacia_ui_mount::{MountedUIInstance, UICanvas, UIDocumentStore};
+use acacia_ui_paint::UIDynamicImageSources;
 use acacia_window::PRIMARY_WINDOW_ID;
 
 use super::{ThumbnailFrames, tick};
@@ -59,11 +59,11 @@ fn tiles_world(handle: SessionHandle) -> (World, Entity) {
     let document = acacia_ui_compiler::compile_ui_document("tests/tiles.html", TILES, &manifest)
         .unwrap_or_else(|errors| panic!("test markup must compile:\n{errors}"));
     let mut world = World::new();
-    world.register_component::<UiCanvas>("UiCanvas");
+    world.register_component::<UICanvas>("UICanvas");
     let canvas = world.spawn();
     world.add_component(
         canvas,
-        UiCanvas {
+        UICanvas {
             document: Handle::new(AssetId::new()),
             mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
             scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
@@ -82,20 +82,20 @@ fn tiles_world(handle: SessionHandle) -> (World, Entity) {
             clock: None,
         },
     );
-    let mut store = UiDocumentStore::new();
-    store.insert(canvas, MountedUiInstance::new(Arc::new(document), None));
+    let mut store = UIDocumentStore::new();
+    store.insert(canvas, MountedUIInstance::new(Arc::new(document), None));
     world.insert_resource(store);
     world.insert_resource(handle);
     world.insert_resource(FrameDemand::default());
     world.insert_resource(EditorThumbnails::default());
-    world.insert_resource(UiDynamicImageSources::default());
+    world.insert_resource(UIDynamicImageSources::default());
     world.insert_resource(ThumbnailFrames::default());
     (world, canvas)
 }
 
 /// The tile named `name`, showing `asset` of `project`.
 fn tile(world: &World, canvas: Entity, name: &str, project: &str, asset: &str) -> ThumbnailTarget {
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let document = store.get(canvas).unwrap();
     ThumbnailTarget {
         canvas,

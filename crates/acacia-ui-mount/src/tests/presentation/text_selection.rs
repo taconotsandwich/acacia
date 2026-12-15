@@ -4,14 +4,14 @@
 
 /// A field holding "aéb", a read-only one, a number field, and an element
 /// that is not a field.
-fn selection_state() -> MountedUiInstance {
+fn selection_state() -> MountedUIInstance {
     mounted(
         r#"<html><body><input id="f" type="text" value="aéb"></input><input id="ro" type="text" value="aéb" readonly></input><input id="digits" type="number" value="12"></input><div id="plain">aéb</div></body></html>"#,
     )
 }
 
 /// The text-selection changes waiting to be published, as their fields.
-fn pending_selection_fields(state: &MountedUiInstance) -> Vec<u32> {
+fn pending_selection_fields(state: &MountedUIInstance) -> Vec<u32> {
     state
         .pending_text_selections
         .iter()
@@ -57,21 +57,21 @@ fn a_text_selection_off_the_value_or_on_no_field_is_refused() {
     let plain = handle(&state, "plain");
     assert_eq!(
         set_presentation_text_selection(&mut state, field, 0, 5),
-        Err(UiCommandError::WrongValueKind)
+        Err(UICommandError::WrongValueKind)
     );
     assert_eq!(
         set_presentation_text_selection(&mut state, field, 2, 0),
-        Err(UiCommandError::WrongValueKind),
+        Err(UICommandError::WrongValueKind),
         "byte 2 is inside the é"
     );
     assert_eq!(presentation_text_selection(&state, field), Ok((0, 0)));
     assert_eq!(
         set_presentation_text_selection(&mut state, plain, 0, 1),
-        Err(UiCommandError::PropertyNotWritable)
+        Err(UICommandError::PropertyNotWritable)
     );
     assert_eq!(
         presentation_text_selection(&state, plain),
-        Err(UiCommandError::WrongValueKind)
+        Err(UICommandError::WrongValueKind)
     );
 }
 
@@ -101,7 +101,7 @@ fn replacing_the_selection_types_over_it_and_publishes_the_text() {
     assert_eq!(
         try_presentation_replace_selection(
             &mut state,
-            Some(&mut crate::action_events::UiActionSink::new(&mut queue)),
+            Some(&mut crate::action_events::UIActionSink::new(&mut queue)),
             canvas,
             field,
             "ee",
@@ -118,8 +118,8 @@ fn replacing_the_selection_types_over_it_and_publishes_the_text() {
     assert_eq!(
         edits,
         [(
-            (UiEventId::Input, UiEventPhase::End),
-            Some(acacia_ui_api::UiPropertyId::TEXT)
+            (UIEventId::Input, UIEventPhase::End),
+            Some(acacia_ui_api::UIPropertyId::TEXT)
         )]
     );
     assert!(
@@ -157,7 +157,7 @@ fn replacing_the_selection_keeps_the_field_rules() {
     assert_eq!(presentation_text(&state, digits).unwrap(), "312");
     assert_eq!(
         try_presentation_replace_selection(&mut state, None, canvas, plain, "x"),
-        Err(UiCommandError::PropertyNotWritable)
+        Err(UICommandError::PropertyNotWritable)
     );
 }
 

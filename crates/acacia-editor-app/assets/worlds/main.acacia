@@ -8,7 +8,7 @@ id = "f9eb1d6e-9eea-450d-aaca-799497720dfe"
 name = "Editor"
 dimension = "general"
 
-[node.components.UiCanvas]
+[node.components.UICanvas]
 Document = "7075a67a-d608-4b40-8978-314b9e710cdd"
 RenderMode = "ScreenSpaceOverlay"
 ScaleMode = "ConstantPixelSize"

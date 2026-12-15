@@ -15,7 +15,7 @@ pub fn shape_overflowing(text_overflow: &str, text: &str) -> (ShapedText, Shaped
         text_overflow, text
     );
     let (world, entity) = input_canvas(&html, 640, 320);
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
     let shape_of = |selector: &str| {
         let element = node_index(&world, entity, selector);

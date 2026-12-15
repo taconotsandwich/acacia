@@ -1,9 +1,9 @@
 use super::*;
-use acacia_ui_api::UiImageSampler;
+use acacia_ui_api::UIImageSampler;
 
-use crate::batch::UiBatch;
+use crate::batch::UIBatch;
 use crate::clip::ClipId;
-use crate::instance::{UiImageDrawInstance, UiImagePlacement, UiTextInstance};
+use crate::instance::{UIImageDrawInstance, UIImagePlacement, UITextInstance};
 
 mod background;
 mod fit;
@@ -31,42 +31,42 @@ fn tilted() -> [f32; 16] {
     matrix
 }
 
-fn image_batch(source: &str, instance_start: u32, instance_count: u32) -> UiBatch {
-    UiBatch {
+fn image_batch(source: &str, instance_start: u32, instance_count: u32) -> UIBatch {
+    UIBatch {
         kind: BatchKind::Image,
         instance_start,
         instance_count,
         clip: ClipId::ROOT,
-        image_source: Some(UiImageSource::Asset(source.to_string())),
-        image_sampler: UiImageSampler::default(),
+        image_source: Some(UIImageSource::Asset(source.to_string())),
+        image_sampler: UIImageSampler::default(),
         transform: None,
         view_slot: 0,
     }
 }
 
-fn quad(x: f32) -> UiImageDrawInstance {
-    UiImageDrawInstance {
-        instance: UiTextInstance {
+fn quad(x: f32) -> UIImageDrawInstance {
+    UIImageDrawInstance {
+        instance: UITextInstance {
             position: [x, 0.0],
             size: [16.0, 16.0],
             uv_min: [0.0, 0.0],
             uv_max: [1.0, 1.0],
             color: [1.0, 1.0, 1.0, 1.0],
         },
-        placement: UiImagePlacement::Authored,
+        placement: UIImagePlacement::Authored,
     }
 }
 
 #[test]
 fn sprite_image_uvs_rewrite_matching_image_batches() {
-    let mut draw_list = UiDrawList::new();
+    let mut draw_list = UIDrawList::new();
     draw_list.image_instances = vec![quad(0.0), quad(16.0), quad(32.0)];
     draw_list.batches = vec![image_batch("hero", 0, 2), image_batch("background", 2, 1)];
 
     let mut sprite_uvs = HashMap::new();
     sprite_uvs.insert(
-        UiImageSource::Asset("hero".to_string()),
-        ResolvedUiImage {
+        UIImageSource::Asset("hero".to_string()),
+        ResolvedUIImage {
             uv_min: [0.25, 0.5],
             uv_max: [0.5, 0.75],
             size_px: [64.0, 64.0],
@@ -85,18 +85,18 @@ fn sprite_image_uvs_rewrite_matching_image_batches() {
 
 #[test]
 fn a_dynamic_batch_keeps_the_quad_it_was_painted_with() {
-    let mut draw_list = UiDrawList::new();
+    let mut draw_list = UIDrawList::new();
     draw_list.image_instances = vec![quad(0.0)];
-    draw_list.batches = vec![UiBatch {
+    draw_list.batches = vec![UIBatch {
         kind: BatchKind::Image,
         instance_start: 0,
         instance_count: 1,
         clip: ClipId::ROOT,
-        image_source: Some(UiImageSource::Dynamic(crate::UiDynamicSourceId::new(
+        image_source: Some(UIImageSource::Dynamic(crate::UIDynamicSourceId::new(
             acacia_window::WindowId(1),
-            acacia_ui_api::UiElementId::new(4, 1),
+            acacia_ui_api::UIElementId::new(4, 1),
         ))),
-        image_sampler: UiImageSampler::default(),
+        image_sampler: UIImageSampler::default(),
         transform: None,
         view_slot: 0,
     }];
@@ -109,7 +109,7 @@ fn a_dynamic_batch_keeps_the_quad_it_was_painted_with() {
 
 #[test]
 fn image_corner_radii_upload_into_gpu_instances() {
-    let mut draw_list = UiDrawList::new();
+    let mut draw_list = UIDrawList::new();
     draw_list.image_instances = vec![quad(0.0)];
     draw_list
         .image_corner_radii
@@ -124,26 +124,26 @@ fn image_corner_radii_upload_into_gpu_instances() {
 
 #[test]
 fn ui_image_sources_reuses_seen_scratch() {
-    let mut draw_list = UiDrawList::new();
+    let mut draw_list = UIDrawList::new();
     draw_list.batches = vec![
         image_batch("hero", 0, 1),
         image_batch("hero", 1, 1),
         image_batch("ignored", 2, 0),
-        UiBatch {
+        UIBatch {
             kind: BatchKind::Rect,
             instance_start: 0,
             instance_count: 1,
             clip: ClipId::ROOT,
-            image_source: Some(UiImageSource::Asset("not-image".to_string())),
-            image_sampler: UiImageSampler::default(),
+            image_source: Some(UIImageSource::Asset("not-image".to_string())),
+            image_sampler: UIImageSampler::default(),
             transform: None,
             view_slot: 0,
         },
         image_batch("background", 3, 1),
     ];
     let expected = vec![
-        UiImageSource::Asset("hero".to_string()),
-        UiImageSource::Asset("background".to_string()),
+        UIImageSource::Asset("hero".to_string()),
+        UIImageSource::Asset("background".to_string()),
     ];
     let mut sources = Vec::new();
     let mut seen = HashSet::new();
@@ -168,17 +168,17 @@ fn ui_image_sources_reuses_seen_scratch() {
 /// size and every fit falls back to stretching.
 #[test]
 fn a_dynamic_source_is_collected_so_its_size_can_be_measured() {
-    let mut draw_list = UiDrawList::new();
-    draw_list.batches = vec![UiBatch {
+    let mut draw_list = UIDrawList::new();
+    draw_list.batches = vec![UIBatch {
         kind: BatchKind::Image,
         instance_start: 0,
         instance_count: 1,
         clip: ClipId::ROOT,
-        image_source: Some(UiImageSource::Dynamic(crate::UiDynamicSourceId::new(
+        image_source: Some(UIImageSource::Dynamic(crate::UIDynamicSourceId::new(
             acacia_window::WindowId(1),
-            acacia_ui_api::UiElementId::new(4, 1),
+            acacia_ui_api::UIElementId::new(4, 1),
         ))),
-        image_sampler: UiImageSampler::default(),
+        image_sampler: UIImageSampler::default(),
         transform: None,
         view_slot: 0,
     }];
@@ -197,19 +197,19 @@ fn a_dynamic_source_is_collected_so_its_size_can_be_measured() {
 /// here with the rest.
 #[test]
 fn a_mask_names_an_image_the_frame_still_has_to_resolve() {
-    let mut draw_list = UiDrawList::new();
-    let layer = draw_list.layers.open(crate::UiLayerId::ROOT, 0, 0.0);
+    let mut draw_list = UIDrawList::new();
+    let layer = draw_list.layers.open(crate::UILayerId::ROOT, 0, 0.0);
     draw_list.layers.set_chain(
         layer,
-        vec![crate::UiEffect::Mask {
-            source: crate::UiMaskSource::Image(UiImageSource::Asset("cutout".to_string())),
-            mode: crate::UiMaskMode::Alpha,
+        vec![crate::UIEffect::Mask {
+            source: crate::UIMaskSource::Image(UIImageSource::Asset("cutout".to_string())),
+            mode: crate::UIMaskMode::Alpha,
         }],
     );
     let mut sources = Vec::new();
     let mut seen = HashSet::new();
     ui_image_sources_into(&draw_list, &mut sources, &mut seen);
-    assert_eq!(sources, vec![UiImageSource::Asset("cutout".to_string())]);
+    assert_eq!(sources, vec![UIImageSource::Asset("cutout".to_string())]);
 }
 
 /// One key is one image however it is used. A mask that names what a batch
@@ -217,28 +217,28 @@ fn a_mask_names_an_image_the_frame_still_has_to_resolve() {
 /// with its own artwork costs no second copy of it.
 #[test]
 fn an_image_used_as_both_a_mask_and_a_picture_is_collected_once() {
-    let mut draw_list = UiDrawList::new();
+    let mut draw_list = UIDrawList::new();
     draw_list.batches = vec![image_batch("hero", 0, 1)];
-    let layer = draw_list.layers.open(crate::UiLayerId::ROOT, 1, 0.0);
+    let layer = draw_list.layers.open(crate::UILayerId::ROOT, 1, 0.0);
     draw_list.layers.set_chain(
         layer,
-        vec![crate::UiEffect::Mask {
-            source: crate::UiMaskSource::Image(UiImageSource::Asset("hero".to_string())),
-            mode: crate::UiMaskMode::Luminance,
+        vec![crate::UIEffect::Mask {
+            source: crate::UIMaskSource::Image(UIImageSource::Asset("hero".to_string())),
+            mode: crate::UIMaskMode::Luminance,
         }],
     );
     let mut sources = Vec::new();
     let mut seen = HashSet::new();
     ui_image_sources_into(&draw_list, &mut sources, &mut seen);
-    assert_eq!(sources, vec![UiImageSource::Asset("hero".to_string())]);
+    assert_eq!(sources, vec![UIImageSource::Asset("hero".to_string())]);
 }
 
 #[test]
 fn the_view_matrix_count_covers_the_highest_index_any_list_uses() {
     let mut world = World::new();
-    let mut overlay = UiOverlayDrawList::new();
+    let mut overlay = UIOverlayDrawList::new();
     overlay.entries.push(entry_with_view(0));
-    let mut world_space = UiWorldSpaceDrawList::new();
+    let mut world_space = UIWorldSpaceDrawList::new();
     world_space.entries.push(entry_with_view(3));
     world.insert_resource(overlay);
     world.insert_resource(world_space);
@@ -252,17 +252,17 @@ fn the_view_matrix_count_covers_the_highest_index_any_list_uses() {
 #[test]
 fn an_isolated_layer_is_given_slots_above_every_canvas() {
     let mut world = World::new();
-    let mut overlay = UiOverlayDrawList::new();
+    let mut overlay = UIOverlayDrawList::new();
     let mut entry = entry_with_view(0);
     entry.batch_count = 4;
     entry.view_count = 2;
     overlay.entries.push(entry);
-    let mut world_space = UiWorldSpaceDrawList::new();
+    let mut world_space = UIWorldSpaceDrawList::new();
     world_space.entries.push(entry_with_view(3));
 
-    let mut draw_list = UiDrawList::new();
+    let mut draw_list = UIDrawList::new();
     draw_list.batches = (0..4).map(|_| image_batch("hero", 0, 1)).collect();
-    let layer = draw_list.layers.open(crate::UiLayerId::ROOT, 1, 0.0);
+    let layer = draw_list.layers.open(crate::UILayerId::ROOT, 1, 0.0);
     draw_list.layers.grow(layer, [0.0, 0.0, 20.0, 20.0]);
     draw_list.layers.close(layer, 3);
 
@@ -283,9 +283,9 @@ fn an_isolated_layer_is_given_slots_above_every_canvas() {
 #[test]
 fn every_screen_canvas_is_drawn_through_a_view_of_its_own_size() {
     let mut world = World::new();
-    let mut overlay = UiOverlayDrawList::new();
+    let mut overlay = UIOverlayDrawList::new();
     overlay.entries.push(entry_with_view(0));
-    overlay.entries.push(UiCanvasDrawEntry {
+    overlay.entries.push(UICanvasDrawEntry {
         layout_size: [1024.0, 640.0],
         ..entry_with_view(2)
     });
@@ -306,7 +306,7 @@ fn every_screen_canvas_is_drawn_through_a_view_of_its_own_size() {
 #[test]
 fn a_world_space_canvas_asks_for_no_screen_view() {
     let mut world = World::new();
-    let mut world_space = UiWorldSpaceDrawList::new();
+    let mut world_space = UIWorldSpaceDrawList::new();
     world_space.entries.push(entry_with_view(1));
     world.insert_resource(world_space);
 
@@ -318,11 +318,11 @@ fn a_world_space_canvas_asks_for_no_screen_view() {
 #[test]
 fn a_ui_drawn_into_a_missing_frame_target_leaves_the_other_formats_to_upload() {
     let mut world = World::new();
-    world.insert_resource(pipeline_of(Box::new(crate::UiOverlayFeature)));
+    world.insert_resource(pipeline_of(Box::new(crate::UIOverlayFeature)));
     let mut renderers = acacia_render::CameraRenderers::default();
     renderers.insert_kind(
         acacia_render::CameraSourceKind::Camera2D,
-        pipeline_of(Box::new(crate::UiOverlayTargetFeature::new(
+        pipeline_of(Box::new(crate::UIOverlayTargetFeature::new(
             acacia_render::FRAME_TARGET_GRAPH_OUTPUT,
         ))),
     );
@@ -335,7 +335,7 @@ fn a_ui_drawn_into_a_missing_frame_target_leaves_the_other_formats_to_upload() {
 #[test]
 fn a_ui_drawn_only_into_a_missing_frame_target_has_nothing_to_upload() {
     let mut world = World::new();
-    world.insert_resource(pipeline_of(Box::new(crate::UiOverlayTargetFeature::new(
+    world.insert_resource(pipeline_of(Box::new(crate::UIOverlayTargetFeature::new(
         acacia_render::FRAME_TARGET_GRAPH_OUTPUT,
     ))));
 
@@ -349,8 +349,8 @@ fn pipeline_of(feature: Box<dyn acacia_render::RenderFeature>) -> acacia_render:
     pipeline
 }
 
-fn entry_with_view(view_index: u32) -> UiCanvasDrawEntry {
-    UiCanvasDrawEntry {
+fn entry_with_view(view_index: u32) -> UICanvasDrawEntry {
+    UICanvasDrawEntry {
         entity: acacia_core::Entity::new(0, 1),
         target_window: acacia_window::PRIMARY_WINDOW_ID,
         sort_layer: 1,

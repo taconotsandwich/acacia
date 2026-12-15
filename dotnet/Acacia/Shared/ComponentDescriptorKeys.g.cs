@@ -83,7 +83,7 @@ namespace Acacia.Shared
             "AudioListener3D" => "acacia.audio.AudioListener3D",
             "AudioSource2D" => "acacia.audio.AudioSource2D",
             "AudioListener2D" => "acacia.audio.AudioListener2D",
-            "UiCanvas" => "acacia.ui.Canvas",
+            "UICanvas" => "acacia.ui.Canvas",
             "NavMeshAgent3D" => "acacia.navigation3d.NavMeshAgent3D",
             "NavMeshSurface3D" => "acacia.navigation3d.NavMeshSurface3D",
             "NavMeshObstacle3D" => "acacia.navigation3d.NavMeshObstacle3D",

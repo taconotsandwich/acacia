@@ -62,7 +62,7 @@ public readonly record struct GizmoGroup(ushort Value)
     public static readonly GizmoGroup Animation = new(6);
     public static readonly GizmoGroup Cameras = new(7);
     public static readonly GizmoGroup Particles = new(8);
-    public static readonly GizmoGroup Ui = new(9);
+    public static readonly GizmoGroup UI = new(9);
     public static readonly GizmoGroup Gameplay = new(10);
     public static readonly GizmoGroup EditorHandles = new(11);
     public const ushort UserStart = 100;

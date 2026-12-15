@@ -162,7 +162,7 @@ pub enum PositionSide {
     Left,
 }
 
-impl From<PositionSide> for acacia_ui_api::UiPopupSide {
+impl From<PositionSide> for acacia_ui_api::UIPopupSide {
     fn from(side: PositionSide) -> Self {
         match side {
             PositionSide::Top => Self::Top,
@@ -181,7 +181,7 @@ pub enum PositionAlignment {
     End,
 }
 
-impl From<PositionAlignment> for acacia_ui_api::UiPopupAlignment {
+impl From<PositionAlignment> for acacia_ui_api::UIPopupAlignment {
     fn from(alignment: PositionAlignment) -> Self {
         match alignment {
             PositionAlignment::Start => Self::Start,

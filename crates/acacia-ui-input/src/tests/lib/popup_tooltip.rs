@@ -122,7 +122,7 @@ fn a_tooltip_takes_no_press() {
     settle(&mut world);
     report_pointer(&mut world, PRIMARY_WINDOW_ID, [40.0, 30.0], &[]);
     assert_eq!(
-        addressed(&world, (UiEventId::Click, UiEventPhase::End)),
+        addressed(&world, (UIEventId::Click, UIEventPhase::End)),
         vec![(canvas, control)]
     );
     settle(&mut world);
@@ -206,7 +206,7 @@ fn a_title_opens_a_hint_above_the_element_it_is_written_on() {
     let (mut world, canvas) = world_with_page(TITLE_PAGE);
     let owner = node_index(&world, canvas, "#save");
     let hint = world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(canvas)
         .and_then(|state| state.tooltip_node(owner))
         .expect("a title owns a hint");
@@ -214,7 +214,7 @@ fn a_title_opens_a_hint_above_the_element_it_is_written_on() {
     rest(&mut world, [120.0, 90.0]);
     assert!(up(&world, canvas, hint), "open once the pointer rests on the element");
     {
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
         let bubble = acacia_ui_mount::systems::coordinates::absolute_layout_rect(
             state.view(),
@@ -243,7 +243,7 @@ fn a_title_hint_opens_only_after_the_default_delay_and_closes_on_leave() {
     let (mut world, canvas) = world_with_page(&page);
     let owner = node_index(&world, canvas, "#save");
     let hint = world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(canvas)
         .and_then(|state| state.tooltip_node(owner))
         .expect("a title owns a hint");

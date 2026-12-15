@@ -3,7 +3,7 @@ use acacia_ui_style::{ComputedStyle, LengthPercentage, LengthPercentageAuto};
 use acacia_ui_text::ShapedText;
 use std::collections::HashMap;
 
-use crate::mounted::MountedUiInstance;
+use crate::mounted::MountedUIInstance;
 use crate::systems::geometry::stacking::BoxKey;
 
 pub(super) fn resolve_dimension(value: LengthPercentageAuto, basis: f32) -> Option<f32> {
@@ -80,7 +80,7 @@ fn union(left: Rect, right: Rect) -> Rect {
 }
 
 pub(super) fn inline_parent_origin(
-    state: &MountedUiInstance,
+    state: &MountedUIInstance,
     root: u32,
     node: u32,
     global_boxes: &HashMap<u32, Rect>,

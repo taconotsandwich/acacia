@@ -11,21 +11,21 @@ pub(crate) mod template;
 
 pub use elements::is_authoring_identity;
 
-use acacia_ui_api::UiAuthoringManifest;
+use acacia_ui_api::UIAuthoringManifest;
 use acacia_ui_core::compiled::{
     CompiledBinding, CompiledBindingSlot, CompiledCollectionField, CompiledCollectionView, CompiledComponentInstance,
     CompiledFontFace, CompiledInstanceId, CompiledItemBinding, CompiledItemTemplate, CompiledKeyframes,
     CompiledLocalId, CompiledNode, CompiledNodeId, CompiledPackageElement, CompiledPackageRequirement, CompiledSource,
     CompiledSourceLocation, CompiledStringId, CompiledStringsBuilder, CompiledStyleRule, CompiledStylesheetLink,
-    CompiledTextSlot, CompiledUiDocument, CompiledUiDocumentParts,
+    CompiledTextSlot, CompiledUIDocument, CompiledUIDocumentParts,
 };
 
 use crate::compile::component::{ComponentDefinitions, collect_definitions};
 use crate::compile::slot::SlotFill;
 use crate::compile::template::{ItemTemplateDefinitions, collect_item_templates};
 
-use crate::diagnostic::{UiCompileError, UiCompileErrorKind, UiCompileErrors};
-use crate::source::{UiSourceDocument, UiSourceRange, parse_ui_source};
+use crate::diagnostic::{UICompileError, UICompileErrorKind, UICompileErrors};
+use crate::source::{UISourceDocument, UISourceRange, parse_ui_source};
 
 /// Compile the document authored at `document` into compiled bytes.
 ///
@@ -36,8 +36,8 @@ use crate::source::{UiSourceDocument, UiSourceRange, parse_ui_source};
 pub fn compile_ui_document(
     document: &str,
     markup: &str,
-    manifest: &UiAuthoringManifest,
-) -> Result<CompiledUiDocument, UiCompileErrors> {
+    manifest: &UIAuthoringManifest,
+) -> Result<CompiledUIDocument, UICompileErrors> {
     compile_ui_source(document, &parse_ui_source(markup), manifest)
 }
 
@@ -49,9 +49,9 @@ pub fn compile_ui_document(
 /// rather than parsing the same markup again for each answer.
 pub fn compile_ui_source(
     document: &str,
-    source: &UiSourceDocument,
-    manifest: &UiAuthoringManifest,
-) -> Result<CompiledUiDocument, UiCompileErrors> {
+    source: &UISourceDocument,
+    manifest: &UIAuthoringManifest,
+) -> Result<CompiledUIDocument, UICompileErrors> {
     let mut pending = Vec::new();
     let components = collect_definitions(source, &mut pending);
     let templates = collect_item_templates(source, &mut pending);
@@ -75,7 +75,7 @@ pub fn compile_ui_source(
             {
                 builder.error(
                     source.range(index).unwrap_or_default(),
-                    UiCompileErrorKind::InvalidSourceImport {
+                    UICompileErrorKind::InvalidSourceImport {
                         reason: "load linked component files before compiling this document".into(),
                     },
                 );
@@ -97,11 +97,11 @@ pub fn compile_ui_source(
 
 /// The tables one document is compiled into.
 pub(crate) struct DocumentBuilder<'a> {
-    pub(crate) manifest: &'a UiAuthoringManifest,
+    pub(crate) manifest: &'a UIAuthoringManifest,
     pub(crate) document: String,
     pub(crate) strings: CompiledStringsBuilder,
     pub(crate) nodes: Vec<CompiledNode>,
-    pub(crate) source_ranges: Vec<UiSourceRange>,
+    pub(crate) source_ranges: Vec<UISourceRange>,
     pub(crate) documents: Vec<String>,
     pub(crate) instances: Vec<CompiledComponentInstance>,
     pub(crate) components: ComponentDefinitions,
@@ -137,9 +137,9 @@ pub(crate) struct DocumentBuilder<'a> {
     pub(crate) keyframes: Vec<CompiledKeyframes>,
     pub(crate) font_faces: Vec<CompiledFontFace>,
     pub(crate) links: Vec<CompiledStylesheetLink>,
-    pub(crate) errors: Vec<UiCompileError>,
+    pub(crate) errors: Vec<UICompileError>,
     /// Problems found before compiling, waiting to be reported in order.
-    pub(crate) pending: Vec<(UiSourceRange, UiCompileErrorKind)>,
+    pub(crate) pending: Vec<(UISourceRange, UICompileErrorKind)>,
 }
 
 /// The component expansion whose body is being compiled.
@@ -168,7 +168,7 @@ pub(crate) struct Expansion {
 }
 
 impl<'a> DocumentBuilder<'a> {
-    pub(crate) fn new(document: &str, manifest: &'a UiAuthoringManifest) -> Self {
+    pub(crate) fn new(document: &str, manifest: &'a UIAuthoringManifest) -> Self {
         Self {
             manifest,
             document: document.to_owned(),
@@ -208,8 +208,8 @@ impl<'a> DocumentBuilder<'a> {
     /// A component body is compiled once per use site, so one mistake in it is
     /// found again at every use. The author wrote it once and reads it once:
     /// the same problem over the same source is the same problem.
-    pub(crate) fn error(&mut self, range: UiSourceRange, kind: UiCompileErrorKind) {
-        let error = UiCompileError::over(range, kind).in_document(&self.documents[range.document as usize]);
+    pub(crate) fn error(&mut self, range: UISourceRange, kind: UICompileErrorKind) {
+        let error = UICompileError::over(range, kind).in_document(&self.documents[range.document as usize]);
         if self.errors.contains(&error) {
             return;
         }
@@ -230,10 +230,10 @@ impl<'a> DocumentBuilder<'a> {
     }
 
     /// The compiled document, or everything wrong with it.
-    fn finish(mut self, root: Option<CompiledNodeId>) -> Result<CompiledUiDocument, UiCompileErrors> {
+    fn finish(mut self, root: Option<CompiledNodeId>) -> Result<CompiledUIDocument, UICompileErrors> {
         let name = self.document.clone();
         let Some(root) = root.filter(|_| self.errors.is_empty()) else {
-            return Err(UiCompileErrors::new(name, self.errors));
+            return Err(UICompileErrors::new(name, self.errors));
         };
         let document = self.strings.intern(&name);
         let locations = self
@@ -244,7 +244,7 @@ impl<'a> DocumentBuilder<'a> {
                 line: range.start,
             })
             .collect();
-        let parts = CompiledUiDocumentParts {
+        let parts = CompiledUIDocumentParts {
             nodes: self.nodes,
             instances: self.instances,
             root,
@@ -267,10 +267,10 @@ impl<'a> DocumentBuilder<'a> {
             source: CompiledSource { document, locations },
             strings: self.strings.finish(),
         };
-        CompiledUiDocument::new(parts).map_err(|error| {
-            UiCompileErrors::new(
+        CompiledUIDocument::new(parts).map_err(|error| {
+            UICompileErrors::new(
                 name,
-                vec![UiCompileError::at(0, UiCompileErrorKind::InvalidDocument(error))],
+                vec![UICompileError::at(0, UICompileErrorKind::InvalidDocument(error))],
             )
         })
     }

@@ -110,7 +110,7 @@ fn push_quad(geo: &mut NodeGeometry, origin: LineOrigin, glyph: &ShapedGlyph, qu
     if quad.sdf_px_range > 0.0 {
         geo.text_sdf_ranges.insert(index, quad.sdf_px_range);
     }
-    geo.text.push(UiTextInstance {
+    geo.text.push(UITextInstance {
         position: [origin.x + glyph.x + quad.offset[0], origin.y + glyph.y + quad.offset[1]],
         size: quad.size,
         uv_min: quad.uv_min,

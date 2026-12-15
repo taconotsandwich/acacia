@@ -9,8 +9,8 @@ use acacia_editor_host::session_thread::SessionHandle;
 use acacia_graph_editor::session::GraphEditing;
 #[cfg(feature = "graph")]
 use acacia_graph_editor::snapshot::GraphSnapshot;
-use acacia_ui_api::{UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase};
-use acacia_ui_script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands};
+use acacia_ui_api::{UIDocumentInstanceId, UIElementId, UIEventId, UIEventPhase};
+use acacia_ui_script::{UIActionEvent, UICollectionRow, UICollectionRows, UIPresentationCommands};
 
 use acacia_editor_ui::presentation::{flag, text};
 
@@ -20,7 +20,7 @@ use acacia_editor_ui::presentation::{flag, text};
 pub(super) struct Drafts {
     /// What each field started from and holds now.
     held: HashMap<String, (String, String)>,
-    replacements: Vec<(UiElementId, String)>,
+    replacements: Vec<(UIElementId, String)>,
 }
 
 impl Drafts {
@@ -28,7 +28,7 @@ impl Drafts {
     /// when a changed text is committed.
     pub(super) fn follow(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         session: &SessionHandle,
         current: impl Fn(&EditorPanelSnapshot) -> Option<String>,
         commit: impl FnOnce(&mut EditorSession, String) -> EditorCommandResult + Send + 'static,
@@ -37,14 +37,14 @@ impl Drafts {
         let mut result = Ok(());
         let mut back_to_row = false;
         match event.what() {
-            (UiEventId::Focus, UiEventPhase::Start) => {
+            (UIEventId::Focus, UIEventPhase::Start) => {
                 let value = event.text()?.to_owned();
                 self.held.insert(key, (value.clone(), value));
             }
-            (UiEventId::Input, UiEventPhase::End) => {
+            (UIEventId::Input, UIEventPhase::End) => {
                 self.held.entry(key).or_default().1 = event.text()?.to_owned();
             }
-            (UiEventId::Submit, UiEventPhase::End) | (UiEventId::Focus, UiEventPhase::End) => {
+            (UIEventId::Submit, UIEventPhase::End) | (UIEventId::Focus, UIEventPhase::End) => {
                 if let Some((_, draft)) = self.held.remove(&key).filter(|(original, draft)| draft != original) {
                     let done = session.command(move |session| commit(session, draft))?;
                     session.with_services(|services| services.render().request_asset_preview(3));
@@ -52,11 +52,11 @@ impl Drafts {
                     back_to_row = result.is_err();
                 }
             }
-            (UiEventId::Submit, UiEventPhase::Cancel) => {
+            (UIEventId::Submit, UIEventPhase::Cancel) => {
                 self.held.remove(&key);
                 back_to_row = true;
             }
-            (UiEventId::Mount, UiEventPhase::End) => {
+            (UIEventId::Mount, UIEventPhase::End) => {
                 self.held.remove(&key);
             }
             _ => {}
@@ -67,7 +67,7 @@ impl Drafts {
         Some(result)
     }
 
-    pub(super) fn publish(&mut self, commands: &mut UiPresentationCommands) {
+    pub(super) fn publish(&mut self, commands: &mut UIPresentationCommands) {
         for (element, value) in self.replacements.drain(..) {
             commands.declare_access(element);
             commands.set_text(element, &value);
@@ -84,10 +84,10 @@ pub(super) struct PoseLayers {
 impl PoseLayers {
     pub(super) fn publish(
         &mut self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
-        collections: &mut UiCollectionRows,
+        collections: &mut UICollectionRows,
     ) {
         self.weights.publish(commands);
         let stack = snapshot
@@ -119,7 +119,7 @@ impl PoseLayers {
             .map(|(index, row)| {
                 let moves = row.kind != PoseLayerKind::Base;
                 let beneath = stack.get(index + 1).map(|below| below.kind);
-                UiCollectionRow::new(row.node.to_string())
+                UICollectionRow::new(row.node.to_string())
                     .text("label", layer_label(row))
                     .flag("can-up", moves && index > 0)
                     .flag(
@@ -140,7 +140,7 @@ impl PoseLayers {
 
     pub(super) fn handle(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         let id = event.authored_id().to_string();
@@ -160,7 +160,7 @@ impl PoseLayers {
                 move |session, value| session.set_pose_mask_weight(bone, &value),
             );
         }
-        if event.what() != (UiEventId::Command, UiEventPhase::End) {
+        if event.what() != (UIEventId::Command, UIEventPhase::End) {
             return None;
         }
         let result = session.command(move |session| command(session, &id, &row))?;
@@ -215,11 +215,11 @@ fn layer_label(row: &PoseLayerRow) -> String {
     }
 }
 
-fn bone_rows(mask: &PoseMaskView) -> Vec<UiCollectionRow> {
+fn bone_rows(mask: &PoseMaskView) -> Vec<UICollectionRow> {
     mask.bones
         .iter()
         .map(|bone| {
-            UiCollectionRow::new(bone.index.to_string())
+            UICollectionRow::new(bone.index.to_string())
                 .text("label", format!("{}{}", "\u{a0}\u{a0}".repeat(bone.depth), bone.name))
                 .text("weight", bone.weight.to_string())
                 .text("class", if bone.selected { "selected" } else { "" })

@@ -2,10 +2,10 @@
 //! the report, in the web's sign and the report's own unit.
 
 use super::*;
-use acacia_ui_api::{UiActionWheel, UiWheelDeltaMode};
+use acacia_ui_api::{UIActionWheel, UIWheelDeltaMode};
 use acacia_window::{WindowInputFrames, WindowWheel, WindowWheelPhase, WindowWheelUnit};
 
-const WHEEL: (UiEventId, UiEventPhase) = (UiEventId::Wheel, UiEventPhase::End);
+const WHEEL: (UIEventId, UIEventPhase) = (UIEventId::Wheel, UIEventPhase::End);
 
 const DOC: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
@@ -39,20 +39,20 @@ fn pixels(delta: [f32; 2]) -> WindowWheel {
 }
 
 /// This frame's `wheel`s: where each went and what it said.
-fn wheels(world: &World) -> Vec<(u32, UiActionWheel)> {
+fn wheels(world: &World) -> Vec<(u32, UIActionWheel)> {
     world
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()
         .iter()
         .filter(|record| record.event.what() == WHEEL)
         .map(|record| match record.event.payload.data() {
-            Ok(UiActionPayloadData::Wheel(wheel)) => (record.node, wheel),
+            Ok(UIActionPayloadData::Wheel(wheel)) => (record.node, wheel),
             other => panic!("wheel carries a wheel, got {other:?}"),
         })
         .collect()
 }
 
-fn deltas(world: &World) -> Vec<(u32, [f32; 2], UiWheelDeltaMode)> {
+fn deltas(world: &World) -> Vec<(u32, [f32; 2], UIWheelDeltaMode)> {
     wheels(world)
         .into_iter()
         .map(|(node, wheel)| (node, [wheel.delta_x, wheel.delta_y], wheel.delta_mode))
@@ -69,7 +69,7 @@ fn a_wheel_reaches_what_it_turned_over_before_the_box_scrolls() {
     turn(&mut world, ON_TALL, &[], pixels([0.0, -20.0]));
     assert_eq!(
         deltas(&world),
-        [(tall, [0.0, 20.0], UiWheelDeltaMode::Pixel)],
+        [(tall, [0.0, 20.0], UIWheelDeltaMode::Pixel)],
         "a wheel that scrolls down reports a positive deltaY"
     );
     let (_, wheel) = wheels(&world)[0];
@@ -79,7 +79,7 @@ fn a_wheel_reaches_what_it_turned_over_before_the_box_scrolls() {
     let reported = kinds.iter().position(|kind| *kind == WHEEL).unwrap();
     let scrolled = kinds
         .iter()
-        .position(|kind| *kind == (UiEventId::Scroll, UiEventPhase::Update))
+        .position(|kind| *kind == (UIEventId::Scroll, UIEventPhase::Update))
         .unwrap();
     assert!(reported < scrolled, "{kinds:?}");
 }
@@ -94,7 +94,7 @@ fn a_wheel_over_nothing_that_scrolls_still_reports_in_its_own_unit() {
         delta: [1.0, -1.0],
     };
     turn(&mut world, ON_FLAT, &[], notch);
-    assert_eq!(deltas(&world), [(flat, [-1.0, 1.0], UiWheelDeltaMode::Line)]);
+    assert_eq!(deltas(&world), [(flat, [-1.0, 1.0], UIWheelDeltaMode::Line)]);
     assert!(frame_scrolls(&world).is_empty());
 }
 
@@ -121,5 +121,5 @@ fn shift_turns_the_wheel_across_everywhere_but_macos() {
     } else {
         [20.0, 0.0]
     };
-    assert_eq!(deltas(&world), [(flat, across, UiWheelDeltaMode::Pixel)]);
+    assert_eq!(deltas(&world), [(flat, across, UIWheelDeltaMode::Pixel)]);
 }

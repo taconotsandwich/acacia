@@ -5,19 +5,19 @@ use acacia_loader::{
     Handle,
     loader::{AssetLoader, LoadContext},
 };
-use acacia_ui_mount::UiActionQueueExt;
+use acacia_ui_mount::UIActionQueueExt;
 use acacia_window::{
     PRIMARY_WINDOW_ID, WindowAccessibility, WindowAccessibilityNodeId, WindowAccessibilityRequest,
     WindowAccessibilityUpdate, WindowCommand, WindowCommands, WindowEvent, WindowEventKind, WindowId,
     WindowInputFrames, WindowState, Windows,
 };
 use {
-    acacia_ui::UiPlugin,
-    acacia_ui_api::UiElementId,
-    acacia_ui_core::{CompiledUiDocument, CompiledUiDocumentLoader},
+    acacia_ui::UIPlugin,
+    acacia_ui_api::UIElementId,
+    acacia_ui_core::{CompiledUIDocument, CompiledUIDocumentLoader},
     acacia_ui_mount::{
-        CanvasScaleMode, CanvasScreenMatchMode, MountedUiInstance, RenderMode, UiActionRecord, UiCanvas,
-        UiDocumentStore,
+        CanvasScaleMode, CanvasScreenMatchMode, MountedUIInstance, RenderMode, UIActionRecord, UICanvas,
+        UIDocumentStore,
     },
 };
 
@@ -39,7 +39,7 @@ pub struct Fixture {
     pub primary: Entity,
     pub secondary: Entity,
     pub scale: f32,
-    document: Handle<CompiledUiDocument>,
+    document: Handle<CompiledUIDocument>,
 }
 
 impl Fixture {
@@ -48,7 +48,7 @@ impl Fixture {
         let compiled = acacia_ui_compiler::compile_ui_document("conformance/platform.html", MARKUP, &manifest).unwrap();
         let bytes = compiled.to_bytes();
         let asset_id = AssetId::new();
-        let loaded = CompiledUiDocumentLoader
+        let loaded = CompiledUIDocumentLoader
             .load(&bytes, &mut LoadContext::new(asset_id))
             .unwrap();
         assert_eq!(loaded.bytes(), bytes.as_slice());
@@ -74,7 +74,7 @@ impl Fixture {
         app.add_resource(windows);
         app.add_resource(WindowCommands::default());
         app.add_plugin(acacia_input::InputPlugin);
-        app.add_plugin(UiPlugin);
+        app.add_plugin(UIPlugin);
         let primary = app.world.spawn();
         let secondary = app.world.spawn();
         app.world
@@ -91,18 +91,18 @@ impl Fixture {
             (PRIMARY_WINDOW_ID, WindowEventKind::Focused(true)),
             (SECONDARY, WindowEventKind::Focused(true)),
         ]);
-        assert!(fixture.app.world.resource::<UiDocumentStore>().contains(primary));
-        assert!(fixture.app.world.resource::<UiDocumentStore>().contains(secondary));
+        assert!(fixture.app.world.resource::<UIDocumentStore>().contains(primary));
+        assert!(fixture.app.world.resource::<UIDocumentStore>().contains(secondary));
         fixture
     }
 
-    pub fn state(&self) -> Borrow<'_, MountedUiInstance> {
-        Borrow::map(self.app.world.resource::<UiDocumentStore>(), |store| {
+    pub fn state(&self) -> Borrow<'_, MountedUIInstance> {
+        Borrow::map(self.app.world.resource::<UIDocumentStore>(), |store| {
             store.get(self.secondary).unwrap()
         })
     }
 
-    pub fn handle(&self, name: &str) -> UiElementId {
+    pub fn handle(&self, name: &str) -> UIElementId {
         self.state().element_handle(name).unwrap()
     }
 
@@ -114,7 +114,7 @@ impl Fixture {
     }
 
     pub fn assert_primary_untouched(&self) {
-        let store = self.app.world.resource::<UiDocumentStore>();
+        let store = self.app.world.resource::<UIDocumentStore>();
         let primary = store.get(self.primary).unwrap();
         assert!(primary.focused_node.is_none());
         assert_eq!(
@@ -163,7 +163,7 @@ impl Fixture {
 
     pub fn accessibility_id(&self, name: &str) -> WindowAccessibilityNodeId {
         let handle = self.handle(name);
-        let store = self.app.world.resource::<UiDocumentStore>();
+        let store = self.app.world.resource::<UIDocumentStore>();
         acacia_ui_mount::systems::accessibility::accessibility_node_id(&store, handle).unwrap()
     }
 
@@ -191,7 +191,7 @@ impl Fixture {
         ]
     }
 
-    pub fn actions(&self) -> Vec<UiActionRecord> {
+    pub fn actions(&self) -> Vec<UIActionRecord> {
         self.app
             .world
             .resource::<acacia_events::EngineEventQueue>()
@@ -210,8 +210,8 @@ impl Fixture {
     }
 }
 
-fn canvas(document: Handle<CompiledUiDocument>, target_window: WindowId) -> UiCanvas {
-    UiCanvas {
+fn canvas(document: Handle<CompiledUIDocument>, target_window: WindowId) -> UICanvas {
+    UICanvas {
         document,
         target_window,
         mode: RenderMode::ScreenSpaceOverlay,

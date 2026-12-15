@@ -7,7 +7,7 @@ fn project_target(
     thread: &SessionThread,
     entity: acacia_core::Entity,
     key: &str,
-) -> acacia_ui_api::UiElementId {
+) -> acacia_ui_api::UIElementId {
     let image = item(app, entity, "hierarchy", key, "hierarchy-icon-image");
     let container = item(app, entity, "hierarchy", key, "hierarchy-icon");
     let snapshot = thread.handle().read().snapshot;
@@ -33,13 +33,13 @@ fn project_target(
 fn scroll(app: &mut App, entity: acacia_core::Entity, offset: f32) {
     let view = app
         .world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(entity)
         .unwrap()
         .element_handle("hierarchy")
         .unwrap();
     app.world
-        .resource_mut::<acacia_ui_script::UiPresentationCommands>()
+        .resource_mut::<acacia_ui_script::UIPresentationCommands>()
         .set_scroll_offset(view, [0.0, offset]);
     for _ in 0..8 {
         app.update();
@@ -88,7 +88,7 @@ fn hierarchy_draws_project_icons_at_the_row_icon_size() {
                     && target.project == snapshot.project_path
             })
     );
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, container).unwrap();
     assert_eq!([rect.width.get(), rect.height.get()], [12.0, 12.0]);
@@ -137,7 +137,7 @@ fn hierarchy_refreshes_project_icon_handles_after_virtual_scrolling() {
     project_target(&app, &thread, entity, &ids[60]);
     assert!(
         app.world
-            .resource::<UiDocumentStore>()
+            .resource::<UIDocumentStore>()
             .get(entity)
             .unwrap()
             .resolve(original)

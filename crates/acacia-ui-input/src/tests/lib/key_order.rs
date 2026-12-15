@@ -68,7 +68,7 @@ fn a_shortcut_and_a_tab_beside_typing_act_once_each() {
     );
     assert_eq!(
         commands(&world),
-        vec![(entity, save, acacia_ui_api::UiActionId::from_name("--save"))],
+        vec![(entity, save, acacia_ui_api::UIActionId::from_name("--save"))],
         "the chord pressed between letters should still ask for its command, once"
     );
     assert_eq!(field_text(&world, entity, first), "ab");

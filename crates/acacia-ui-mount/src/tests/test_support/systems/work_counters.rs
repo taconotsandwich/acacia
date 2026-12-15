@@ -19,7 +19,7 @@ pub fn settle(world: &mut World) {
 
 pub fn restyle_all(world: &mut World, entity: acacia_core::Entity) {
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(entity)
         .unwrap()
         .mark_all_dirty(DirtyFlags::STYLE_DIRTY);

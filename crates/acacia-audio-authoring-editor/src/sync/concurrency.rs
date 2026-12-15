@@ -5,8 +5,8 @@
 use std::collections::BTreeMap;
 
 use acacia_audio::{AudioConfig, AudioEvent, Instrument, StealingMode};
-use acacia_editor_rs::ui::presentation::UiActionEvent;
-use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
+use acacia_editor_rs::ui::presentation::UIActionEvent;
+use acacia_editor_rs::ui::{UIEventId, UIEventPhase};
 
 use acacia_audio_mixer_editor::mixer::event_group_problems;
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
@@ -230,7 +230,7 @@ impl AudioPanel for ConcurrencyPanel {
         self.show(host)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UIActionEvent<'_>) -> Result<(), PanelError> {
         let id = action.authored_id()?;
         if let Some(text) = action_text(&action)? {
             match id {
@@ -242,7 +242,7 @@ impl AudioPanel for ConcurrencyPanel {
             }
             return Ok(());
         }
-        if action.event.what() != (UiEventId::Click, UiEventPhase::End) || id != SET {
+        if action.event.what() != (UIEventId::Click, UIEventPhase::End) || id != SET {
             return Ok(());
         }
         host.document.clear_diagnostics();

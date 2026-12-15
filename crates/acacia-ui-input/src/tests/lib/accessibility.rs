@@ -29,11 +29,11 @@ fn read_only_bindings_update_platform_state_and_refuse_accessibility_edits() {
     );
     for locked in [true, false] {
         {
-            let store = world.resource_mut::<UiDocumentStore>();
+            let store = world.resource_mut::<UIDocumentStore>();
             acacia_ui_mount::set_presentation_binding(
                 store.get_mut(entity).unwrap(),
-                acacia_ui_api::UiBindingId::from_name("locked"),
-                acacia_ui_mount::UiBindingValue::boolean(locked),
+                acacia_ui_api::UIBindingId::from_name("locked"),
+                acacia_ui_mount::UIBindingValue::boolean(locked),
             )
             .unwrap();
         }
@@ -137,14 +137,14 @@ fn what_the_platform_asks_is_what_an_ordinary_interaction_does() {
     assert_eq!(
         published,
         vec![
-            ((UiEventId::Focus, UiEventPhase::Start), None),
-            ((UiEventId::FocusIn, UiEventPhase::End), None),
-            ((UiEventId::Click, UiEventPhase::End), None),
-            ((UiEventId::Command, UiEventPhase::End), None),
-            ((UiEventId::Input, UiEventPhase::End), Some(UiPropertyId::VALUE)),
-            ((UiEventId::Change, UiEventPhase::End), Some(UiPropertyId::VALUE)),
-            ((UiEventId::Input, UiEventPhase::End), Some(UiPropertyId::TEXT)),
-            ((UiEventId::Change, UiEventPhase::End), Some(UiPropertyId::TEXT)),
+            ((UIEventId::Focus, UIEventPhase::Start), None),
+            ((UIEventId::FocusIn, UIEventPhase::End), None),
+            ((UIEventId::Click, UIEventPhase::End), None),
+            ((UIEventId::Command, UIEventPhase::End), None),
+            ((UIEventId::Input, UIEventPhase::End), Some(UIPropertyId::VALUE)),
+            ((UIEventId::Change, UIEventPhase::End), Some(UIPropertyId::VALUE)),
+            ((UIEventId::Input, UIEventPhase::End), Some(UIPropertyId::TEXT)),
+            ((UIEventId::Change, UIEventPhase::End), Some(UIPropertyId::TEXT)),
         ]
     );
 }
@@ -182,8 +182,8 @@ fn a_value_the_platform_sets_reaches_a_number_field_and_no_control_without_one()
     assert_eq!(
         published,
         vec![
-            (count, (UiEventId::Input, UiEventPhase::End), Some(UiPropertyId::VALUE)),
-            (count, (UiEventId::Change, UiEventPhase::End), Some(UiPropertyId::VALUE)),
+            (count, (UIEventId::Input, UIEventPhase::End), Some(UIPropertyId::VALUE)),
+            (count, (UIEventId::Change, UIEventPhase::End), Some(UIPropertyId::VALUE)),
         ],
         "the number field publishes its input and change, and a toggle holds no number to set"
     );
@@ -253,19 +253,19 @@ fn action_on_recycled_collection_row_reaches_it_and_stale_id_is_refused() {
         "<acacia-list-view id=\"list\" acacia-items=\"items\" acacia-item-template=\"row\"></acacia-list-view>",
         "</body></html>",
     );
-    let collection = acacia_ui_api::UiCollectionId::from_name("items");
-    let label = acacia_ui_api::UiCollectionFieldId::from_name("label");
-    let key = |id: i64| acacia_ui_mount::UiSelectionKey::Integer(id);
+    let collection = acacia_ui_api::UICollectionId::from_name("items");
+    let label = acacia_ui_api::UICollectionFieldId::from_name("label");
+    let key = |id: i64| acacia_ui_mount::UISelectionKey::Integer(id);
     let make = |id: i64, text: &str| {
-        acacia_ui_mount::UiCollectionRecord::new(
+        acacia_ui_mount::UICollectionRecord::new(
             key(id),
-            vec![(label, acacia_ui_mount::UiBindingValue::text(text.to_owned()))],
+            vec![(label, acacia_ui_mount::UIBindingValue::text(text.to_owned()))],
         )
     };
 
     let (mut world, entity) = accessible_canvas(markup, 300, 200, 1.0);
     acacia_ui_mount::replace_presentation_collection(
-        world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap(),
+        world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap(),
         collection,
         vec![make(1, "First"), make(2, "Second")],
     )
@@ -281,7 +281,7 @@ fn action_on_recycled_collection_row_reaches_it_and_stale_id_is_refused() {
     // Release row 2 into the pool, then recycle its slot for row 3 so row 3
     // carries an item generation distinct from the document generation.
     acacia_ui_mount::replace_presentation_collection(
-        world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap(),
+        world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap(),
         collection,
         vec![make(1, "First")],
     )
@@ -289,7 +289,7 @@ fn action_on_recycled_collection_row_reaches_it_and_stale_id_is_refused() {
     publish(&mut world).expect("shrink publish");
 
     acacia_ui_mount::replace_presentation_collection(
-        world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap(),
+        world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap(),
         collection,
         vec![make(1, "First"), make(3, "Third")],
     )
@@ -325,7 +325,7 @@ fn action_on_recycled_collection_row_reaches_it_and_stale_id_is_refused() {
         .ui_actions()
         .iter()
         .filter(|record| record.event.sequence >= cursor)
-        .filter(|record| record.event.what() == (UiEventId::Command, UiEventPhase::End))
+        .filter(|record| record.event.what() == (UIEventId::Command, UIEventPhase::End))
         .map(|record| record.event.source)
         .collect();
     assert_eq!(fired, vec![recycled_third]);
@@ -383,7 +383,7 @@ fn set_text_selection_and_replace_selected_text_use_keyboard_edit_path() {
         .collect();
     assert_eq!(
         sel_events,
-        vec![((UiEventId::Change, UiEventPhase::End), Some(UiPropertyId::TEXT_SELECTION))]
+        vec![((UIEventId::Change, UIEventPhase::End), Some(UIPropertyId::TEXT_SELECTION))]
     );
 
     // Replace "world" with "rust" (also verifying single-line strips newlines
@@ -407,13 +407,13 @@ fn set_text_selection_and_replace_selected_text_use_keyboard_edit_path() {
         .collect();
     assert_eq!(
         edit_events,
-        vec![((UiEventId::Input, UiEventPhase::End), Some(UiPropertyId::TEXT))]
+        vec![((UIEventId::Input, UIEventPhase::End), Some(UIPropertyId::TEXT))]
     );
 
     // Undo steps back through the same history recorded by keyboard edits.
     let field_node = node_index(&world, entity, "#field");
     let undone = acacia_ui_mount::systems::controls::field_edit::edit(
-        world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap(),
+        world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap(),
         field_node,
         acacia_ui_text::TextFieldOp::History(acacia_ui_text::HistoryStep::Back),
     );
@@ -552,8 +552,8 @@ fn set_text_selection_and_replace_selected_text_use_keyboard_edit_path() {
     assert_eq!(
         num_events,
         vec![
-            ((UiEventId::Input, UiEventPhase::End), Some(UiPropertyId::TEXT)),
-            ((UiEventId::Input, UiEventPhase::End), Some(UiPropertyId::VALUE)),
+            ((UIEventId::Input, UIEventPhase::End), Some(UIPropertyId::TEXT)),
+            ((UIEventId::Input, UIEventPhase::End), Some(UIPropertyId::VALUE)),
         ]
     );
 
@@ -586,8 +586,8 @@ fn set_text_selection_and_replace_selected_text_use_keyboard_edit_path() {
 
 #[test]
 fn an_already_published_background_control_cannot_be_invoked_after_modal_promotion() {
-    use acacia_ui_api::{UiLengthPercentage, UiPopupAlignment, UiPopupPlacement, UiPopupSide};
-    use acacia_ui_mount::popup::{UiPopupAnchor, UiPopupBehavior};
+    use acacia_ui_api::{UILengthPercentage, UIPopupAlignment, UIPopupPlacement, UIPopupSide};
+    use acacia_ui_mount::popup::{UIPopupAnchor, UIPopupBehavior};
 
     let (mut world, entity) = accessible_canvas(
         r#"<input id="background" type="checkbox"><dialog id="dialog"></dialog>"#,
@@ -597,24 +597,24 @@ fn an_already_published_background_control_cannot_be_invoked_after_modal_promoti
     );
     let dialog = node_index(&world, entity, "#dialog");
     let open = |world: &mut World, behavior| {
-        world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap().open_popup(
+        world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap().open_popup(
             dialog,
-            UiPopupAnchor::Point([0.0, 0.0]),
-            UiPopupPlacement {
-                side: UiPopupSide::Bottom,
-                alignment: UiPopupAlignment::Start,
-                offset: UiLengthPercentage::ZERO,
+            UIPopupAnchor::Point([0.0, 0.0]),
+            UIPopupPlacement {
+                side: UIPopupSide::Bottom,
+                alignment: UIPopupAlignment::Start,
+                offset: UILengthPercentage::ZERO,
             },
             behavior,
         );
     };
-    open(&mut world, UiPopupBehavior::menu());
+    open(&mut world, UIPopupBehavior::menu());
     publish(&mut world).unwrap();
     let id = platform_id(&world, entity, "background");
 
-    open(&mut world, UiPopupBehavior::modal());
+    open(&mut world, UIPopupBehavior::modal());
     ask(&mut world, id, WindowAccessibilityRequest::Invoke);
-    world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap().close_popup(dialog);
+    world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap().close_popup(dialog);
     assert!(publish(&mut world).unwrap().changed.iter().all(|node| node.id != id));
 
     ask(&mut world, id, WindowAccessibilityRequest::Invoke);
@@ -628,7 +628,7 @@ fn an_already_published_control_cannot_be_invoked_once_it_turns_inert() {
     let toggle = node_index(&world, entity, "#toggle");
     let set_inert = |world: &mut World, value: &str| {
         world
-            .resource_mut::<UiDocumentStore>()
+            .resource_mut::<UIDocumentStore>()
             .get_mut(entity)
             .unwrap()
             .live_node_mut(toggle)

@@ -19,7 +19,7 @@ use acacia_node::{COMPONENT_METADATA_TABLE, NodeData};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::PlayUiCanvasSnapshot;
+use crate::PlayUICanvasSnapshot;
 
 /// What of the running world the editor shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
@@ -50,12 +50,12 @@ pub struct PlayWorldDiff {
     /// The nodes that left the world.
     pub removed: Vec<Uuid>,
     /// The UI canvases, when they were asked for and changed.
-    pub ui_canvases: Option<Vec<PlayUiCanvasSnapshot>>,
+    pub ui_canvases: Option<Vec<PlayUICanvasSnapshot>>,
 }
 
 impl PlayWorldDiff {
     /// The whole world, for a session that keeps no record of what it sent.
-    pub fn whole(query: PlayWorldQuery, nodes: Vec<NodeData>, ui_canvases: Option<Vec<PlayUiCanvasSnapshot>>) -> Self {
+    pub fn whole(query: PlayWorldQuery, nodes: Vec<NodeData>, ui_canvases: Option<Vec<PlayUICanvasSnapshot>>) -> Self {
         Self {
             revision: query.since + 1,
             reset: true,
@@ -76,7 +76,7 @@ impl PlayWorldDiff {
 pub struct PlayWorldTracker {
     revision: u64,
     sent: BTreeMap<Uuid, NodeData>,
-    ui_canvases: Option<Vec<PlayUiCanvasSnapshot>>,
+    ui_canvases: Option<Vec<PlayUICanvasSnapshot>>,
 }
 
 impl PlayWorldTracker {
@@ -86,7 +86,7 @@ impl PlayWorldTracker {
         &mut self,
         query: PlayWorldQuery,
         nodes: Vec<NodeData>,
-        ui_canvases: Option<Vec<PlayUiCanvasSnapshot>>,
+        ui_canvases: Option<Vec<PlayUICanvasSnapshot>>,
     ) -> PlayWorldDiff {
         let reset = query.since == 0 || query.since != self.revision;
         if reset {
@@ -138,7 +138,7 @@ pub struct PlayWorldMirror {
     revision: u64,
     nodes: Arc<Vec<NodeData>>,
     index: HashMap<Uuid, usize>,
-    ui_canvases: Arc<Vec<PlayUiCanvasSnapshot>>,
+    ui_canvases: Arc<Vec<PlayUICanvasSnapshot>>,
 }
 
 impl PlayWorldMirror {
@@ -151,7 +151,7 @@ impl PlayWorldMirror {
         &self.nodes
     }
 
-    pub fn ui_canvases(&self) -> &Arc<Vec<PlayUiCanvasSnapshot>> {
+    pub fn ui_canvases(&self) -> &Arc<Vec<PlayUICanvasSnapshot>> {
         &self.ui_canvases
     }
 

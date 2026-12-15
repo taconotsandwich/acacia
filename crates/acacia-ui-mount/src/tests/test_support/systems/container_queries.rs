@@ -26,7 +26,7 @@ pub fn card_canvas(card_width: u32) -> (World, acacia_core::Entity) {
 pub fn laid_out_width(world: &World, entity: acacia_core::Entity, selector: &str) -> f32 {
     let node = node_index(world, entity, selector);
     world
-        .get_resource::<UiDocumentStore>()
+        .get_resource::<UIDocumentStore>()
         .unwrap()
         .get(entity)
         .unwrap()

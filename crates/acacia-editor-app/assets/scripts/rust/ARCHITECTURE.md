@@ -10,8 +10,8 @@ Package: `acacia-editor`. Zone: tooling.
 ## Responsibilities
 
 - Polls the shell document's elements and each panel's own elements from
-  the `UiPresentationSnapshot`, and writes their contents through
-  `UiPresentationCommands`.
+  the `UIPresentationSnapshot`, and writes their contents through
+  `UIPresentationCommands`.
 - Lays out the dock: reflows each window's tree to its bounds, handles tab
   drags and floating windows through `EditorDock`. Tabs mark the focused
   panel and whether Play runs.

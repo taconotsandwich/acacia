@@ -11,7 +11,7 @@ mod state_name;
 use crate::property::Direction;
 use crate::pseudo::PseudoState;
 use crate::specified::Declaration;
-use acacia_ui_api::UiStateId;
+use acacia_ui_api::UIStateId;
 pub use atoms::{AcaciaSelector, AtomIdent, AtomNs, AttrValue};
 pub use authored::{PseudoClass, PseudoElement, SelectorParser};
 pub(crate) use canonical::SelectorKey;
@@ -151,7 +151,7 @@ pub trait DomAccess {
     /// author wrote, which is the same identifier the surface that set the
     /// state was given. Defaults to `false` for a tree that carries no
     /// runtime state.
-    fn has_custom_state(&self, _idx: u32, _state: UiStateId) -> bool {
+    fn has_custom_state(&self, _idx: u32, _state: UIStateId) -> bool {
         false
     }
 

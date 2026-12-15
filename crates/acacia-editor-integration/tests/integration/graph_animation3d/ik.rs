@@ -3,7 +3,7 @@
 
 use acacia_animation3d_editor::ik_authoring::IkPanelView;
 use acacia_editor_ui::dock::EditorDock;
-use acacia_ui_api::UiElementId;
+use acacia_ui_api::UIElementId;
 
 use crate::rig;
 
@@ -58,18 +58,18 @@ fn leaf_of(app: &App, panel: &str) -> usize {
         .unwrap()
 }
 
-fn find(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &str) -> Option<UiElementId> {
-    let store = app.world.resource::<UiDocumentStore>();
+fn find(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &str) -> Option<UIElementId> {
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document.collection_item_handle(
         document.element_handle(view).unwrap(),
-        &acacia_ui_mount::UiSelectionKey::Text(key.into()),
+        &acacia_ui_mount::UISelectionKey::Text(key.into()),
         local,
     )
 }
 
-fn shown(app: &App, entity: acacia_core::Entity, element: UiElementId) -> bool {
-    let store = app.world.resource::<UiDocumentStore>();
+fn shown(app: &App, entity: acacia_core::Entity, element: UIElementId) -> bool {
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     acacia_ui_mount::presentation_element_rect(&app.world, document, element)
         .is_ok_and(|rect| rect.width.get() > 0.0 && rect.height.get() > 0.0)
@@ -84,13 +84,13 @@ fn issues(app: &App, entity: acacia_core::Entity) -> Vec<String> {
 }
 
 /// A control of the Graph panel's row for the skeleton setting.
-fn skeleton_row(app: &App, entity: acacia_core::Entity, thread: &SessionThread, local: &str) -> UiElementId {
+fn skeleton_row(app: &App, entity: acacia_core::Entity, thread: &SessionThread, local: &str) -> UIElementId {
     let key = property_key(document(thread).id, Keys::PROPERTY_SKELETON);
     find(app, entity, "graph-settings", &key, local).unwrap_or_else(|| panic!("no {local} in the settings row"))
 }
 
 /// Press `element` and let the pointer go away from it.
-fn press(app: &mut App, entity: acacia_core::Entity, element: UiElementId) {
+fn press(app: &mut App, entity: acacia_core::Entity, element: UIElementId) {
     let at = center(app, entity, element);
     click_at(app, at);
     pointer_frame(app, [0.0, 0.0], false);

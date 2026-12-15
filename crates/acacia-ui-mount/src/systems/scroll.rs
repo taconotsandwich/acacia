@@ -26,7 +26,7 @@ use acacia_ui_layout::{DirtyFlags, LayoutTree};
 use acacia_ui_style::{Overflow, OverflowAxes, Overscroll};
 
 use crate::canvas_state::InlineLayoutState;
-use crate::mounted::{MountedDom, MountedUiInstance};
+use crate::mounted::{MountedDom, MountedUIInstance};
 
 pub mod anchor;
 pub mod bar;
@@ -57,7 +57,7 @@ pub struct ScrollView<'a> {
     pub inline_layout: &'a InlineLayoutState,
 }
 
-impl MountedUiInstance {
+impl MountedUIInstance {
     /// This instance, in the shape every answer about scrolling is read from.
     pub fn scroll_view(&self) -> ScrollView<'_> {
         ScrollView {
@@ -68,20 +68,20 @@ impl MountedUiInstance {
     }
 }
 
-pub(crate) fn invalidate_extents(state: &mut MountedUiInstance) {
+pub(crate) fn invalidate_extents(state: &mut MountedUIInstance) {
     state.for_each_live_node_mut(|mut node| {
         node.state_mut().scroll_extent.take();
     });
 }
 
-pub(super) fn is_html_root(state: &MountedUiInstance) -> bool {
+pub(super) fn is_html_root(state: &MountedUIInstance) -> bool {
     state
         .view()
         .live_node(state.root())
         .is_some_and(|node| node.node().tag == "html")
 }
 
-pub(super) fn html_body_child(state: &MountedUiInstance, root: u32) -> Option<u32> {
+pub(super) fn html_body_child(state: &MountedUIInstance, root: u32) -> Option<u32> {
     let view = state.view();
     view.element_children(root)
         .find(|&child| view.node(child).tag == "body")
@@ -97,7 +97,7 @@ fn viewport_overflow_axis(value: Overflow) -> Overflow {
 /// Raw `overflow` candidate propagated to the viewport alongside the `<body>`
 /// node whose effective overflow must be reset or restored, when the document
 /// has an `<html>` root.
-pub(crate) fn viewport_raw_overflow(state: &MountedUiInstance) -> Option<(OverflowAxes, Option<(u32, OverflowAxes)>)> {
+pub(crate) fn viewport_raw_overflow(state: &MountedUIInstance) -> Option<(OverflowAxes, Option<(u32, OverflowAxes)>)> {
     if !is_html_root(state) {
         return None;
     }
@@ -131,7 +131,7 @@ pub(crate) fn viewport_raw_overflow(state: &MountedUiInstance) -> Option<(Overfl
 }
 
 fn apply_effective_overflow(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     node: u32,
     target: OverflowAxes,
     sync_taffy: bool,
@@ -174,7 +174,7 @@ fn apply_effective_overflow(
 /// has `overflow: visible` on both axes) to the viewport (`root`), resetting
 /// `<body>`'s effective `overflow` to `visible` when it propagated.
 pub(crate) fn propagate_viewport_overflow(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     prev_viewport_raw: Option<OverflowAxes>,
     prev_root_overflow: Option<OverflowAxes>,
     clipping_changed: &mut bool,
@@ -213,7 +213,7 @@ pub(crate) fn propagate_viewport_overflow(
 
 /// Update root viewport `overflow: visible -> auto` after layout measures whether
 /// content overflows the canvas viewport `[canvas_w, canvas_h]`.
-pub(crate) fn sync_root_viewport_overflow(state: &mut MountedUiInstance, canvas_w: f32, canvas_h: f32) {
+pub(crate) fn sync_root_viewport_overflow(state: &mut MountedUIInstance, canvas_w: f32, canvas_h: f32) {
     // Embedded sub-canvases live inside a host element rather than a browser
     // viewport: unless authored with `overflow`, they must let unconsumed wheel
     // input chain up to the host box holding their element.
@@ -329,7 +329,7 @@ pub fn area(view: ScrollView<'_>, node: u32) -> Option<ScrollArea> {
 /// What is reported is the movement that happened rather than the one that was
 /// asked for, so a box with five pixels left in it reports five however far
 /// the wheel was turned.
-pub fn scroll_to(state: &mut MountedUiInstance, node: u32, offset: [f32; 2]) -> Option<[f32; 2]> {
+pub fn scroll_to(state: &mut MountedUIInstance, node: u32, offset: [f32; 2]) -> Option<[f32; 2]> {
     let area = area(state.scroll_view(), node)?;
     let wanted = area.clamped(offset);
     if wanted == area.offset {
@@ -370,7 +370,7 @@ pub(crate) enum ScrollAdvance {
 /// scroll target on `node`, starting a smooth glide when `scroll-behavior: smooth`
 /// is set or jumping immediately otherwise.
 pub(crate) fn navigate_scroll(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     node: u32,
     offset: [f32; 2],
     intent: snap::SnapIntent,
@@ -391,7 +391,7 @@ pub(crate) fn navigate_scroll(
 /// Navigate `node` to `offset` with `scroll-snap` and `scroll-behavior` applied,
 /// returning only synchronous movement deltas (smooth scrolls advance via frame ticks).
 pub(crate) fn navigate_to(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     node: u32,
     offset: [f32; 2],
     intent: snap::SnapIntent,
@@ -409,7 +409,7 @@ pub(crate) fn navigate_to(
 /// contact dragged it.
 /// Carrying the content down brings what is above it into view, so the offset
 /// moves against the travel.
-pub fn travel(state: &mut MountedUiInstance, from: u32, travel: [f32; 2]) -> Vec<(u32, [f32; 2])> {
+pub fn travel(state: &mut MountedUIInstance, from: u32, travel: [f32; 2]) -> Vec<(u32, [f32; 2])> {
     carry(state, from, [-travel[0], -travel[1]])
 }
 
@@ -421,7 +421,7 @@ pub fn travel(state: &mut MountedUiInstance, from: u32, travel: [f32; 2]) -> Vec
 /// stay with focus navigation, which is what moves through a list the engine
 /// draws; keeping focus on screen is a scroll into view rather than a scroll
 /// of its own.
-pub fn step(state: &mut MountedUiInstance, from: u32, op: StepOp) -> Option<(u32, [f32; 2])> {
+pub fn step(state: &mut MountedUIInstance, from: u32, op: StepOp) -> Option<(u32, [f32; 2])> {
     let towards = match op {
         StepOp::PageIncrement | StepOp::Home => -1.0,
         StepOp::PageDecrement | StepOp::End => 1.0,
@@ -447,7 +447,7 @@ pub fn step(state: &mut MountedUiInstance, from: u32, op: StepOp) -> Option<(u32
 /// The two axes are routed apart, because a box that scrolls one of them takes
 /// only that one, so a movement can land on two boxes at once. What each box
 /// took is reported once, whichever axes it took.
-fn carry(state: &mut MountedUiInstance, from: u32, delta: [f32; 2]) -> Vec<(u32, [f32; 2])> {
+fn carry(state: &mut MountedUIInstance, from: u32, delta: [f32; 2]) -> Vec<(u32, [f32; 2])> {
     let mut taken: Vec<(u32, [f32; 2])> = Vec::new();
     for axis in AXES {
         if delta[axis] == 0.0 {

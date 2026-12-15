@@ -25,8 +25,8 @@ use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use serde_json::{Value, json};
 use std::{cell::RefCell, rc::Rc};
 use {
-    acacia_ui_api::UiElementRect,
-    acacia_ui_mount::{UiDocumentStore, UiSelectionKey},
+    acacia_ui_api::UIElementRect,
+    acacia_ui_mount::{UIDocumentStore, UISelectionKey},
 };
 
 const PALETTE: &str = "acacia.tilemap3d.palette";
@@ -186,21 +186,21 @@ fn brush(thread: &SessionThread) -> Value {
     serde_json::to_value(response.value.unwrap()).unwrap()
 }
 
-fn row(app: &App, tile: i64) -> Option<UiElementRect> {
-    let store = app.world.resource::<UiDocumentStore>();
+fn row(app: &App, tile: i64) -> Option<UIElementRect> {
+    let store = app.world.resource::<UIDocumentStore>();
     let (_, document) = store
         .iter()
         .find(|(_, document)| document.element_handle(BODY).is_some())
         .unwrap();
     let view = document.element_handle("tiles").unwrap();
-    let button = document.collection_item_handle(view, &UiSelectionKey::Integer(tile), "tile")?;
+    let button = document.collection_item_handle(view, &UISelectionKey::Integer(tile), "tile")?;
     Some(acacia_ui_mount::presentation_element_rect(&app.world, document, button).unwrap())
 }
 
-fn center(rect: UiElementRect) -> [f32; 2] {
+fn center(rect: UIElementRect) -> [f32; 2] {
     [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
 }
-fn inside(inner: UiElementRect, outer: UiElementRect) -> bool {
+fn inside(inner: UIElementRect, outer: UIElementRect) -> bool {
     inner.width.get() > 0.0
         && inner.height.get() > 0.0
         && inner.x >= outer.x - 0.1
@@ -250,7 +250,7 @@ fn mounted_palette_fits_and_edits_the_brush_at_the_minimum_window_size() {
         assert!(inside(rect, panel), "{control} {rect:?} escapes actual panel {panel:?}");
     }
     let world = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         acacia_ui_mount::presentation_element_rect(
             &app.world,
@@ -351,7 +351,7 @@ fn mounted_palette_fits_and_edits_the_brush_at_the_minimum_window_size() {
         .unwrap();
     carry_declarations(&mut app, &thread);
     assert!(
-        app.world.resource::<UiDocumentStore>().get(old_canvas).is_none(),
+        app.world.resource::<UIDocumentStore>().get(old_canvas).is_none(),
         "retiring the overlay must unmount its old document"
     );
     assert!(
@@ -402,11 +402,11 @@ fn carry_declarations(app: &mut App, thread: &SessionThread) {
     run_until_idle(app);
 }
 
-fn panel_for(app: &App, entity: acacia_core::Entity, overlay: &str) -> (bool, UiElementRect) {
-    let store = app.world.resource::<UiDocumentStore>();
+fn panel_for(app: &App, entity: acacia_core::Entity, overlay: &str) -> (bool, UIElementRect) {
+    let store = app.world.resource::<UIDocumentStore>();
     let shell = store.get(entity).unwrap();
     let view = shell.element_handle("viewport-overlays").unwrap();
-    let key = UiSelectionKey::Text(overlay.into());
+    let key = UISelectionKey::Text(overlay.into());
     let item = shell
         .collection_item_handle(view, &key, "viewport-overlay")
         .expect("the overlay has a panel in the viewport");
@@ -419,8 +419,8 @@ fn panel_for(app: &App, entity: acacia_core::Entity, overlay: &str) -> (bool, Ui
     )
 }
 
-fn content_rect(app: &App, root: &str, element: &str) -> (acacia_core::Entity, UiElementRect) {
-    let store = app.world.resource::<UiDocumentStore>();
+fn content_rect(app: &App, root: &str, element: &str) -> (acacia_core::Entity, UIElementRect) {
+    let store = app.world.resource::<UIDocumentStore>();
     let (canvas, document) = store
         .iter()
         .find(|(_, document)| document.element_handle(root).is_some())

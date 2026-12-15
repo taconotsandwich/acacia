@@ -1,7 +1,7 @@
 //! The Game Syncs window over a project's documents in the running editor.
 
 use super::*;
-use acacia_ui_api::{UiElementId, UiScrollAlignment};
+use acacia_ui_api::{UIElementId, UIScrollAlignment};
 use acacia_ui_mount::{presentation_element_rect, presentation_hit_test_window, try_presentation_scroll_into_view};
 
 const STATE_GROUP_PATH: &str = "assets/audio/combat.acaciadata";
@@ -431,11 +431,11 @@ fn a_long_list_scrolls_and_its_last_row_can_be_reached() {
     let editor = &mut manager.editor;
     let canvas = editor.canvas(LIST).unwrap();
     let handle = |editor: &Documents, id: &str| {
-        let store = editor.app.world.resource::<UiDocumentStore>();
+        let store = editor.app.world.resource::<UIDocumentStore>();
         store.get(canvas).unwrap().element_handle(id).unwrap()
     };
-    let rect = |editor: &Documents, element: UiElementId| {
-        let store = editor.app.world.resource::<UiDocumentStore>();
+    let rect = |editor: &Documents, element: UIElementId| {
+        let store = editor.app.world.resource::<UIDocumentStore>();
         presentation_element_rect(&editor.app.world, store.get(canvas).unwrap(), element).unwrap()
     };
     let (lists, list) = (handle(editor, LISTS), handle(editor, LIST));
@@ -450,14 +450,14 @@ fn a_long_list_scrolls_and_its_last_row_can_be_reached() {
     );
 
     let moved = {
-        let store = editor.app.world.resource_mut::<UiDocumentStore>();
+        let store = editor.app.world.resource_mut::<UIDocumentStore>();
         try_presentation_scroll_into_view(
             store.get_mut(canvas).unwrap(),
             None,
             canvas,
             list,
-            UiScrollAlignment::End,
-            UiScrollAlignment::Nearest,
+            UIScrollAlignment::End,
+            UIScrollAlignment::Nearest,
         )
         .unwrap()
     };
@@ -468,7 +468,7 @@ fn a_long_list_scrolls_and_its_last_row_can_be_reached() {
     let shown = rect(editor, list);
     let last_row = [shown.x + shown.width.get() / 2.0, shown.y + shown.height.get() - 4.0];
     let hit = {
-        let store = editor.app.world.resource::<UiDocumentStore>();
+        let store = editor.app.world.resource::<UIDocumentStore>();
         let window = store.get(canvas).unwrap().target_window;
         presentation_hit_test_window(&editor.app.world, &store, window, last_row).unwrap()
     };

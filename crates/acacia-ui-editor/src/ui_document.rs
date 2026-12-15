@@ -8,11 +8,11 @@
 //! still compiles against the assembled authoring manifest, so an edit can
 //! never leave a document the project cannot import.
 
-pub use acacia_ui_compiler::{LOCAL_ID_ATTRIBUTE, UiSourceDocument};
+pub use acacia_ui_compiler::{LOCAL_ID_ATTRIBUTE, UISourceDocument};
 use std::path::Path;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UiDocumentOutlineRow {
+pub struct UIDocumentOutlineRow {
     pub id: String,
     pub tag: String,
     pub label: String,
@@ -42,28 +42,28 @@ pub(crate) use authoring::compile;
 pub use authoring::{authoring_manifest, check, describe, ui_source};
 pub use authoring_ids::add_missing_authoring_ids;
 pub use controls::{
-    UiAuthoringControl, UiControlSubject, UiElementControl, UiPackageElementControl, UiSlotControl,
+    UIAuthoringControl, UIControlSubject, UIElementControl, UIPackageElementControl, UISlotControl,
     ui_element_controls, ui_element_slots, ui_package_element_controls, ui_style_property_control,
 };
 pub use outline::outline_rows;
 #[cfg(feature = "host")]
 pub(crate) use style::in_cascade_order;
 pub use style::{
-    UiEmbeddedStyleBlock, UiResolvedStyleProperty, UiStyleAnimation, UiStyleCondition, UiStyleConditionKind,
-    UiStyleFacts, UiStyleSourceKind, UiStylesheetDeclaration, UiStylesheetRule, UiStylesheetSource,
+    UIEmbeddedStyleBlock, UIResolvedStyleProperty, UIStyleAnimation, UIStyleCondition, UIStyleConditionKind,
+    UIStyleFacts, UIStyleSourceKind, UIStylesheetDeclaration, UIStylesheetRule, UIStylesheetSource,
     css_selector_for_element, edit_stylesheet_field, embedded_style_blocks, insert_embedded_style_block,
     resolve_element_style_properties, set_inline_style_property, set_stylesheet_property, stylesheet_rules,
     ui_style_facts,
 };
 pub use templates::{
-    UiElementTemplateDescriptor, UiElementTemplateRegistry, insert_ui_element_template,
+    UIElementTemplateDescriptor, UIElementTemplateRegistry, insert_ui_element_template,
     insert_ui_element_template_with_registry,
 };
 
 #[derive(Debug, thiserror::Error)]
-pub enum UiDocumentError {
+pub enum UIDocumentError {
     #[error("{0}")]
-    Compile(acacia_ui_compiler::UiCompileErrors),
+    Compile(acacia_ui_compiler::UICompileErrors),
     #[error("the authoring manifest does not assemble: {0}")]
     Manifest(String),
     #[error("UI HTML document must contain a body element")]
@@ -96,7 +96,7 @@ pub enum UiDocumentError {
     Splice(html_spans::HtmlSpanError),
 }
 
-impl From<html_spans::HtmlSpanError> for UiDocumentError {
+impl From<html_spans::HtmlSpanError> for UIDocumentError {
     fn from(err: html_spans::HtmlSpanError) -> Self {
         match err {
             // Keep the module's own "does not exist" wording for a missing
@@ -108,7 +108,7 @@ impl From<html_spans::HtmlSpanError> for UiDocumentError {
 }
 
 /// The element children of `index`, in source order.
-pub(crate) fn element_children(source: &UiSourceDocument, index: u32) -> impl Iterator<Item = u32> + '_ {
+pub(crate) fn element_children(source: &UISourceDocument, index: u32) -> impl Iterator<Item = u32> + '_ {
     source
         .node(index)
         .map(|node| node.children.clone())
@@ -118,14 +118,14 @@ pub(crate) fn element_children(source: &UiSourceDocument, index: u32) -> impl It
 }
 
 /// The element's authoring identity, when it has one.
-pub(crate) fn local_id(source: &UiSourceDocument, index: u32) -> Option<&str> {
+pub(crate) fn local_id(source: &UISourceDocument, index: u32) -> Option<&str> {
     source
         .attribute(index, LOCAL_ID_ATTRIBUTE)
         .filter(|value| !value.is_empty())
 }
 
 /// The element `element_id` names, searched from the document element.
-pub(crate) fn element_with_local_id(source: &UiSourceDocument, element_id: &str) -> Option<u32> {
+pub(crate) fn element_with_local_id(source: &UISourceDocument, element_id: &str) -> Option<u32> {
     (0..source.nodes().len() as u32).find(|index| local_id(source, *index) == Some(element_id))
 }
 
@@ -140,7 +140,7 @@ pub fn edit_ui_element_field(
     element_id: &str,
     field: &str,
     value: &str,
-) -> Result<String, UiDocumentError> {
+) -> Result<String, UIDocumentError> {
     let edited = match field {
         "text" => html_spans::set_text(path, markup, element_id, value)?,
         "class" => set_or_clear_attribute(path, markup, element_id, "class", value)?,
@@ -148,11 +148,11 @@ pub fn edit_ui_element_field(
         attr if attr.starts_with("attr:") => {
             let name = &attr["attr:".len()..];
             if !is_editable_attr_name(name) {
-                return Err(UiDocumentError::UnsupportedField(field.to_string()));
+                return Err(UIDocumentError::UnsupportedField(field.to_string()));
             }
             set_or_clear_attribute(path, markup, element_id, name, value)?
         }
-        _ => return Err(UiDocumentError::UnsupportedField(field.to_string())),
+        _ => return Err(UIDocumentError::UnsupportedField(field.to_string())),
     };
     Ok(edited)
 }
@@ -165,12 +165,12 @@ pub fn move_ui_element(
     element_id: &str,
     target_id: &str,
     position: html_spans::InsertPosition,
-) -> Result<String, UiDocumentError> {
+) -> Result<String, UIDocumentError> {
     Ok(html_spans::move_element(path, markup, element_id, target_id, position)?)
 }
 
 /// Delete an element (and its subtree) by byte-surgical splice.
-pub fn delete_ui_element(path: Option<&Path>, markup: &str, element_id: &str) -> Result<String, UiDocumentError> {
+pub fn delete_ui_element(path: Option<&Path>, markup: &str, element_id: &str) -> Result<String, UIDocumentError> {
     Ok(html_spans::delete_element(path, markup, element_id)?)
 }
 
@@ -181,7 +181,7 @@ pub fn duplicate_ui_element(
     path: Option<&Path>,
     markup: &str,
     element_id: &str,
-) -> Result<(String, String), UiDocumentError> {
+) -> Result<(String, String), UIDocumentError> {
     Ok(html_spans::duplicate_element(path, markup, element_id)?)
 }
 
@@ -193,7 +193,7 @@ pub fn rename_ui_element_html_id(
     markup: &str,
     element_id: &str,
     new_html_id: &str,
-) -> Result<String, UiDocumentError> {
+) -> Result<String, UIDocumentError> {
     Ok(set_or_clear_attribute(path, markup, element_id, "id", new_html_id)?)
 }
 

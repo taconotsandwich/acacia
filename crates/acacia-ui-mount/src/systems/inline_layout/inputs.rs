@@ -1,5 +1,5 @@
 use crate::canvas_state::InlineLayoutState;
-use crate::mounted::MountedUiInstance;
+use crate::mounted::MountedUIInstance;
 use acacia_ui_style::ComputedStyle;
 
 impl InlineLayoutState {
@@ -27,7 +27,7 @@ impl InlineLayoutState {
     }
 }
 
-pub(super) fn refresh_order(state: &mut MountedUiInstance) {
+pub(super) fn refresh_order(state: &mut MountedUIInstance) {
     if state.inline_layout.pending_order.is_empty() {
         return;
     }
@@ -60,7 +60,7 @@ pub(super) fn refresh_order(state: &mut MountedUiInstance) {
     state.inline_layout.order = roots;
 }
 
-pub(crate) fn style_changed(state: &mut MountedUiInstance, node: u32, old: &ComputedStyle) {
+pub(crate) fn style_changed(state: &mut MountedUIInstance, node: u32, old: &ComputedStyle) {
     let new = state.style(node);
     let text_changed = old.font_family != new.font_family
         || old.font_size != new.font_size
@@ -110,7 +110,7 @@ pub(crate) fn style_changed(state: &mut MountedUiInstance, node: u32, old: &Comp
     }
 }
 
-pub(super) fn nearest_layout_ancestor(state: &MountedUiInstance, mut node: u32) -> Option<u32> {
+pub(super) fn nearest_layout_ancestor(state: &MountedUIInstance, mut node: u32) -> Option<u32> {
     while let Some(parent) = state.view().parent(node) {
         if state.style(parent).display != acacia_ui_style::Display::Contents {
             return Some(parent);

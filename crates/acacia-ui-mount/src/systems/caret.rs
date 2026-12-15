@@ -10,7 +10,7 @@
 
 use acacia_ui_layout::DirtyFlags;
 
-use crate::mounted::MountedUiInstance;
+use crate::mounted::MountedUIInstance;
 
 /// How long the caret stays shown, and then hidden, in seconds.
 const HALF_CYCLE: f64 = 0.5;
@@ -51,7 +51,7 @@ impl CaretBlink {
 /// Step `state`'s caret to `now`, in a window that has focus when
 /// `window_focused` says so, and say how many seconds remain until it next
 /// changes, if it is blinking at all.
-pub fn step(state: &mut MountedUiInstance, window_focused: bool, now: f64) -> Option<f64> {
+pub fn step(state: &mut MountedUIInstance, window_focused: bool, now: f64) -> Option<f64> {
     let watched = state
         .focused_node
         .filter(|&node| crate::systems::controls::is_text_input(state.view(), node))

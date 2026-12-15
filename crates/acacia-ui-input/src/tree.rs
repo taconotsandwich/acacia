@@ -1,12 +1,12 @@
-use acacia_ui_api::UiFocusDirection;
-use acacia_ui_mount::MountedUiInstance;
+use acacia_ui_api::UIFocusDirection;
+use acacia_ui_mount::MountedUIInstance;
 
 pub(super) enum Navigation {
     Focus(Option<u32>),
     Expanded(u32, bool),
 }
 
-pub(super) fn disclosure(state: &MountedUiInstance, target: u32, point: [f32; 2]) -> Option<u32> {
+pub(super) fn disclosure(state: &MountedUIInstance, target: u32, point: [f32; 2]) -> Option<u32> {
     let (view, _) = state.tree_item(target)?;
     let element = state.collection_views[view].element;
     let root = super::collection::projected_row_root(state.view(), element, target)?;
@@ -30,7 +30,7 @@ pub(super) fn disclosure(state: &MountedUiInstance, target: u32, point: [f32; 2]
     Some(root)
 }
 
-pub(super) fn invoke(state: &mut MountedUiInstance, root: u32) -> Option<bool> {
+pub(super) fn invoke(state: &mut MountedUIInstance, root: u32) -> Option<bool> {
     let (view, _) = state.tree_item(root)?;
     let (expanded, key) = {
         let live = state.view().live_node(root)?;
@@ -45,8 +45,8 @@ pub(super) fn invoke(state: &mut MountedUiInstance, root: u32) -> Option<bool> {
 }
 
 /// Tree left/right keys expand a branch or move between child and parent.
-pub(super) fn navigate(state: &mut MountedUiInstance, direction: UiFocusDirection) -> Option<Navigation> {
-    if !matches!(direction, UiFocusDirection::Left | UiFocusDirection::Right) {
+pub(super) fn navigate(state: &mut MountedUIInstance, direction: UIFocusDirection) -> Option<Navigation> {
+    if !matches!(direction, UIFocusDirection::Left | UIFocusDirection::Right) {
         return None;
     }
     let focused = state.focused_node?;
@@ -70,13 +70,13 @@ pub(super) fn navigate(state: &mut MountedUiInstance, direction: UiFocusDirectio
         .iter()
         .find(|record| record.key == key)
         .and_then(|record| record.parent.clone());
-    if (direction == UiFocusDirection::Right && !expanded && child.is_some())
-        || (direction == UiFocusDirection::Left && expanded)
+    if (direction == UIFocusDirection::Right && !expanded && child.is_some())
+        || (direction == UIFocusDirection::Left && expanded)
     {
         let _ = acacia_ui_mount::set_presentation_tree_expanded(state, state.identify(element), &key, !expanded);
         return Some(Navigation::Expanded(root, !expanded));
     }
-    let target = if direction == UiFocusDirection::Right {
+    let target = if direction == UIFocusDirection::Right {
         child
     } else {
         parent

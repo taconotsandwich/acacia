@@ -107,7 +107,7 @@ fn all_close(actual: &[[f32; 2]], expected: &[[f32; 2]]) -> bool {
 /// the fill it is painted in, each list in reading order across then down.
 fn button_centres(world: &World) -> Vec<([f32; 4], Vec<[f32; 2]>)> {
     let mut found: Vec<([f32; 4], Vec<[f32; 2]>)> = Vec::new();
-    for vertex in &world.resource::<UiDrawList>().path_vertices {
+    for vertex in &world.resource::<UIDrawList>().path_vertices {
         if vertex.position != vertex.center {
             continue;
         }
@@ -148,7 +148,7 @@ fn down_centres(size: [f32; 2]) -> Vec<[f32; 2]> {
 
 /// Put the box at `y` along its axis, as anything that scrolls it would.
 fn scroll_viewport_to(world: &mut World, entity: acacia_core::Entity, y: f32) {
-    let store = world.resource_mut::<UiDocumentStore>();
+    let store = world.resource_mut::<UIDocumentStore>();
     let state = store.get_mut(entity).expect("the canvas is mounted");
     let node = state
         .find_authored_node("viewport")
@@ -478,7 +478,7 @@ fn a_bar_that_writes_no_buttons_press_or_easing_is_the_bar_it_was() {
     );
     assert_eq!(painted_in(&world, STYLED_THUMB), vec![([90.0, 5.0, 6.0, 20.0], 3.0)]);
     assert!(
-        world.resource::<UiDrawList>().path_vertices.is_empty(),
+        world.resource::<UIDrawList>().path_vertices.is_empty(),
         "and draws no buttons"
     );
 

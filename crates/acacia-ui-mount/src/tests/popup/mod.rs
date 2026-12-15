@@ -13,31 +13,31 @@
 
 use std::sync::Arc;
 
-use acacia_ui_api::{UiLengthPercentage, UiLengthPercentageUnit, UiPopupAlignment};
+use acacia_ui_api::{UILengthPercentage, UILengthPercentageUnit, UIPopupAlignment};
 
-use crate::popup::UiPopupBehavior;
+use crate::popup::UIPopupBehavior;
 
 use super::*;
 
 /// A length in pixels.
-fn px(value: f32) -> UiLengthPercentage {
-    UiLengthPercentage {
+fn px(value: f32) -> UILengthPercentage {
+    UILengthPercentage {
         value,
-        unit: UiLengthPercentageUnit::Px,
+        unit: UILengthPercentageUnit::Px,
     }
 }
 
 /// A length as a percentage.
-fn percent(value: f32) -> UiLengthPercentage {
-    UiLengthPercentage {
+fn percent(value: f32) -> UILengthPercentage {
+    UILengthPercentage {
         value,
-        unit: UiLengthPercentageUnit::Percent,
+        unit: UILengthPercentageUnit::Percent,
     }
 }
 
 /// Open on `side`, lined up by `alignment`, hard against the anchor.
-fn placement(side: UiPopupSide, alignment: UiPopupAlignment) -> UiPopupPlacement {
-    UiPopupPlacement {
+fn placement(side: UIPopupSide, alignment: UIPopupAlignment) -> UIPopupPlacement {
+    UIPopupPlacement {
         side,
         alignment,
         offset: px(0.0),
@@ -45,18 +45,18 @@ fn placement(side: UiPopupSide, alignment: UiPopupAlignment) -> UiPopupPlacement
 }
 
 /// [`placement`] with a gap between the anchor and the popup.
-fn spaced(side: UiPopupSide, offset: UiLengthPercentage) -> UiPopupPlacement {
-    UiPopupPlacement {
+fn spaced(side: UIPopupSide, offset: UILengthPercentage) -> UIPopupPlacement {
+    UIPopupPlacement {
         side,
-        alignment: UiPopupAlignment::Start,
+        alignment: UIPopupAlignment::Start,
         offset,
     }
 }
 
 /// A popup that owns nothing and dismisses on nothing, which is what the
 /// layer's own behaviour is measured against.
-fn plain() -> UiPopupBehavior {
-    UiPopupBehavior::default()
+fn plain() -> UIPopupBehavior {
+    UIPopupBehavior::default()
 }
 
 include!("placement.rs");

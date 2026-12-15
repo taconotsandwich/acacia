@@ -4,13 +4,13 @@
 
 /// A field holding "aéb" under a sheet with one class a range may take and
 /// one it may not, next to an element that is not a field.
-fn ranged_state() -> MountedUiInstance {
+fn ranged_state() -> MountedUIInstance {
     mounted(
         r#"<html><head><style>.kw { color: #00ff00; font-weight: 700; } .pad { color: #00ff00; padding: 2px; }</style></head><body><input id="f" type="text" value="aéb"></input><div id="plain">aéb</div></body></html>"#,
     )
 }
 
-fn stored_ranges(state: &MountedUiInstance, element: UiElementId) -> Vec<(usize, usize)> {
+fn stored_ranges(state: &MountedUIInstance, element: UIElementId) -> Vec<(usize, usize)> {
     let node = element_of(state, element).unwrap();
     state
         .view()
@@ -85,7 +85,7 @@ fn a_text_range_list_with_anything_wrong_is_refused_whole() {
     for ranges in refused {
         assert_eq!(
             set_presentation_text_ranges(&mut state, field, ranges),
-            Err(UiCommandError::WrongValueKind),
+            Err(UICommandError::WrongValueKind),
             "{ranges:?}"
         );
         assert_eq!(stored_ranges(&state, field), [(0, 1)], "{ranges:?}");
@@ -105,6 +105,6 @@ fn text_ranges_are_not_writable_off_a_text_field() {
     let plain = handle(&state, "plain");
     assert_eq!(
         set_presentation_text_ranges(&mut state, plain, &[(0..1, "kw")]),
-        Err(UiCommandError::PropertyNotWritable)
+        Err(UICommandError::PropertyNotWritable)
     );
 }

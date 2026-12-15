@@ -12,9 +12,9 @@ use acacia_editor_host::managed_editor::{
     presentation::EditorDeclarationSnapshot,
 };
 use acacia_editor_ui::authoring::EditorAuthoring;
-use acacia_ui_paint::{BatchKind, UiDrawList, UiOverlayDrawList};
+use acacia_ui_paint::{BatchKind, UIDrawList, UIOverlayDrawList};
 use acacia_window::{WindowMenuEntry, WindowMenus};
-use {acacia_ui_api::UiElementRect, acacia_ui_mount::UiSelectionKey};
+use {acacia_ui_api::UIElementRect, acacia_ui_mount::UISelectionKey};
 
 const STATS: &str = "fixture.stats";
 const STATS_DOCUMENT: &str = "assets/editor/Stats.html";
@@ -117,15 +117,15 @@ fn change(
 }
 
 /// Whether the shell shows the overlay's panel, and where its content box is.
-fn panel(app: &App, entity: acacia_core::Entity) -> (bool, UiElementRect) {
+fn panel(app: &App, entity: acacia_core::Entity) -> (bool, UIElementRect) {
     panel_for(app, entity, STATS)
 }
 
-fn panel_for(app: &App, entity: acacia_core::Entity, overlay: &str) -> (bool, UiElementRect) {
-    let store = app.world.resource::<UiDocumentStore>();
+fn panel_for(app: &App, entity: acacia_core::Entity, overlay: &str) -> (bool, UIElementRect) {
+    let store = app.world.resource::<UIDocumentStore>();
     let shell = store.get(entity).unwrap();
     let view = shell.element_handle("viewport-overlays").unwrap();
-    let key = UiSelectionKey::Text(overlay.into());
+    let key = UISelectionKey::Text(overlay.into());
     let item = shell
         .collection_item_handle(view, &key, "viewport-overlay")
         .expect("the overlay has a panel in the viewport");
@@ -148,8 +148,8 @@ fn content_point(app: &App, element: &str) -> (acacia_core::Entity, [f32; 2]) {
     )
 }
 
-fn content_rect(app: &App, root: &str, element: &str) -> (acacia_core::Entity, UiElementRect) {
-    let store = app.world.resource::<UiDocumentStore>();
+fn content_rect(app: &App, root: &str, element: &str) -> (acacia_core::Entity, UIElementRect) {
+    let store = app.world.resource::<UIDocumentStore>();
     let (canvas, document) = store
         .iter()
         .find(|(_, document)| document.element_handle(root).is_some())
@@ -161,7 +161,7 @@ fn content_rect(app: &App, root: &str, element: &str) -> (acacia_core::Entity, U
 }
 
 fn status(app: &App, canvas: acacia_core::Entity) -> String {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(canvas).unwrap();
     acacia_ui_mount::presentation_text(document, document.element_handle("stats-status").unwrap()).unwrap()
 }
@@ -230,7 +230,7 @@ fn overlay_behavior(rust: bool) {
         "the panel content lies in its box: {apply:?} in {content:?}"
     );
     let world = {
-        let store = app.world.resource::<UiDocumentStore>();
+        let store = app.world.resource::<UIDocumentStore>();
         let shell = store.get(entity).unwrap();
         acacia_ui_mount::presentation_element_rect(&app.world, shell, shell.element_handle("world-input").unwrap())
             .unwrap()
@@ -318,8 +318,8 @@ struct Fill {
 }
 
 fn fills(app: &App, color: [f32; 4]) -> Vec<Fill> {
-    let list = app.world.resource::<UiDrawList>();
-    let list: &UiDrawList = &list;
+    let list = app.world.resource::<UIDrawList>();
+    let list: &UIDrawList = &list;
     list.batches
         .iter()
         .enumerate()
@@ -373,7 +373,7 @@ fn overlay_paint(rust: bool) {
     assert_eq!(drawn.len(), 1, "the content is drawn once: {drawn:?}");
     let fill = &drawn[0];
     let shell = {
-        let list = app.world.resource::<UiOverlayDrawList>();
+        let list = app.world.resource::<UIOverlayDrawList>();
         let entry = list
             .entries
             .iter()

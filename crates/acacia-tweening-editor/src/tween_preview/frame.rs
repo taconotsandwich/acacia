@@ -143,7 +143,7 @@ impl FrameOverride for TweenFramePreview {
 fn refresh_derived(world: &mut World) {
     world.propagate_transforms_3d();
     world.propagate_transforms_2d();
-    if world.get_resource::<acacia_ui_mount::UiDocumentStore>().is_some() {
+    if world.get_resource::<acacia_ui_mount::UIDocumentStore>().is_some() {
         acacia_ui_mount::systems::style::ui_style_resolution_system(world);
         acacia_ui_mount::systems::layout::ui_layout_system(world);
         acacia_ui_mount::systems::text::ui_text_shaping_system(world);

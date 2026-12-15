@@ -24,19 +24,19 @@ fn open_list(world: &mut World, host: acacia_core::Entity) -> (acacia_core::Enti
     let panel = element(world, host, "panel");
     let child = world.spawn();
     world.add_component(child, overlay(loaded(OPENER_DOC), OTHER_WINDOW));
-    world.add_component(child, UiCanvasMount { host, element: panel });
+    world.add_component(child, UICanvasMount { host, element: panel });
     settle(world);
     let opener = node_index(world, child, "#opener");
     let list = node_index(world, child, "#list");
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(child)
         .expect("the child is mounted")
         .open_popup(
             list,
-            UiPopupAnchor::Element(opener),
+            UIPopupAnchor::Element(opener),
             BELOW,
-            acacia_ui_mount::UiPopupBehavior::default(),
+            acacia_ui_mount::UIPopupBehavior::default(),
         );
     settle(world);
     (child, list)

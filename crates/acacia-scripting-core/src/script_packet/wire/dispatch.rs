@@ -261,7 +261,7 @@ impl DispatchControlRecord {
                 "frame and event-pump controls require an empty entry list",
             ));
         }
-        if self.control == ScriptDispatchControl::DispatchUiEvent && self.entry_count != 1 {
+        if self.control == ScriptDispatchControl::DispatchUIEvent && self.entry_count != 1 {
             return Err(WireError::InvalidSemantics("UI dispatch carries one payload"));
         }
         if !empty_control && self.entry_count == 0 {

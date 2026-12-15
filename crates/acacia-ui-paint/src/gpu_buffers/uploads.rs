@@ -1,5 +1,5 @@
 use super::*;
-impl UiGpuBuffers {
+impl UIGpuBuffers {
     pub fn view_dynamic_offset(&self, index: usize) -> u32 {
         (index as u64 * u64::from(self.frame().view_stride)) as u32
     }
@@ -19,7 +19,7 @@ impl UiGpuBuffers {
         &self,
         pass: &mut acacia_gpu::api::RenderPass<'_>,
         index: usize,
-        uniform: &UiCompositeUniform,
+        uniform: &UICompositeUniform,
     ) {
         let Some(buffer) = &self.frame().composite_buffer else {
             return;
@@ -40,7 +40,7 @@ impl UiGpuBuffers {
     pub fn composite_bind_group(
         &self,
         gpu: &acacia_gpu::GpuDevice,
-        pipeline_res: &UiPipelineRes,
+        pipeline_res: &UIPipelineRes,
         index: usize,
         view: &acacia_gpu::api::TextureView,
         mask: Option<&acacia_gpu::api::TextureView>,
@@ -102,7 +102,7 @@ impl UiGpuBuffers {
         let mut masks = Vec::new();
         let mut points: Vec<[f32; 2]> = Vec::new();
         for (slot, shape) in clips.mask_shapes() {
-            if let Some(mask) = UiClipMaskUniform::of(shape, points.len() as u32) {
+            if let Some(mask) = UIClipMaskUniform::of(shape, points.len() as u32) {
                 masks.push((slot, mask));
                 if let Some(outline) = shape.polygon_points() {
                     points.extend_from_slice(outline);
@@ -218,8 +218,8 @@ impl UiGpuBuffers {
         &self,
         gpu: &acacia_gpu::GpuDevice,
         instances: &[T],
-        slot: impl FnOnce(&UiFrameBuffers) -> &frame::StorageInstanceSlot,
-        cache_bytes: impl FnOnce(&mut UiUploadCache) -> &mut Vec<u8>,
+        slot: impl FnOnce(&UIFrameBuffers) -> &frame::StorageInstanceSlot,
+        cache_bytes: impl FnOnce(&mut UIUploadCache) -> &mut Vec<u8>,
     ) -> Result<(), acacia_gpu::GpuError> {
         let frame = self.frame();
         let Some(buf) = &slot(frame).buffer else {
@@ -235,7 +235,7 @@ impl UiGpuBuffers {
     pub fn upload_rect_instances(
         &self,
         gpu: &acacia_gpu::GpuDevice,
-        instances: &[UiRectGpuInstance],
+        instances: &[UIRectGpuInstance],
     ) -> Result<(), acacia_gpu::GpuError> {
         self.upload_storage_instances(gpu, instances, |f| &f.rect, |c| &mut c.rect_bytes)
     }
@@ -243,7 +243,7 @@ impl UiGpuBuffers {
     pub fn upload_shadow_instances(
         &self,
         gpu: &acacia_gpu::GpuDevice,
-        instances: &[UiShadowGpuInstance],
+        instances: &[UIShadowGpuInstance],
     ) -> Result<(), acacia_gpu::GpuError> {
         self.upload_storage_instances(gpu, instances, |f| &f.shadow, |c| &mut c.shadow_bytes)
     }
@@ -251,7 +251,7 @@ impl UiGpuBuffers {
     pub fn upload_text_instances(
         &self,
         gpu: &acacia_gpu::GpuDevice,
-        instances: &[UiTextGpuInstance],
+        instances: &[UITextGpuInstance],
     ) -> Result<(), acacia_gpu::GpuError> {
         self.upload_storage_instances(gpu, instances, |f| &f.text, |c| &mut c.text_bytes)
     }
@@ -259,7 +259,7 @@ impl UiGpuBuffers {
     pub fn upload_image_instances(
         &self,
         gpu: &acacia_gpu::GpuDevice,
-        instances: &[UiImageGpuInstance],
+        instances: &[UIImageGpuInstance],
     ) -> Result<(), acacia_gpu::GpuError> {
         self.upload_storage_instances(gpu, instances, |f| &f.image, |c| &mut c.image_bytes)
     }
@@ -267,7 +267,7 @@ impl UiGpuBuffers {
     pub fn upload_gradient_instances(
         &self,
         gpu: &acacia_gpu::GpuDevice,
-        instances: &[UiGradientGpuInstance],
+        instances: &[UIGradientGpuInstance],
     ) -> Result<(), acacia_gpu::GpuError> {
         self.upload_storage_instances(gpu, instances, |f| &f.gradient, |c| &mut c.gradient_bytes)
     }
@@ -275,7 +275,7 @@ impl UiGpuBuffers {
     pub fn upload_gradient_stops(
         &self,
         gpu: &acacia_gpu::GpuDevice,
-        stops: &[UiGradientStopGpu],
+        stops: &[UIGradientStopGpu],
     ) -> Result<(), acacia_gpu::GpuError> {
         let frame = self.frame();
         let Some(buf) = &frame.gradient_stops_buffer else {

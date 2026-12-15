@@ -8,7 +8,7 @@ use acacia_test::native::{self, ScriptTest, TestContext, TestStep};
 use acacia_test::{
     ProjectTestWorker, TestFailure, TestOptions, TestResult, TestSessionRequest, TestSessionResponse, acacia_test,
 };
-use acacia_ui_mount::{UiDocumentStore, presentation_checked};
+use acacia_ui_mount::{UIDocumentStore, presentation_checked};
 
 #[acacia_test]
 #[derive(Default)]
@@ -81,12 +81,12 @@ input { position: absolute; left: 8px; top: 8px; width: 32px; height: 32px; }
     .unwrap();
     {
         let app = backend.play_session_mut().unwrap().app_mut();
-        app.add_plugin(acacia_ui::UiPlugin);
+        app.add_plugin(acacia_ui::UIPlugin);
         let canvas = app.world.lookup_by_id(node).unwrap();
         let mounted = acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc(
             &document,
             None,
-            acacia_ui_mount::systems::canvas_sync::UiCanvasBuildConfig {
+            acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig {
                 mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
                 scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
                 target_window: acacia_window::PRIMARY_WINDOW_ID,
@@ -104,7 +104,7 @@ input { position: absolute; left: 8px; top: 8px; width: 32px; height: 32px; }
                 clock: acacia_ui_mount::ClockId::REAL,
             },
         );
-        app.world.resource_mut::<UiDocumentStore>().insert(canvas, mounted);
+        app.world.resource_mut::<UIDocumentStore>().insert(canvas, mounted);
         app.world.insert_resource(acacia_window::WindowInputFrames::default());
         acacia_ui_mount::systems::ui_frame_context_system(&mut app.world);
         acacia_ui_mount::systems::style::ui_style_resolution_system(&mut app.world);
@@ -114,15 +114,15 @@ input { position: absolute; left: 8px; top: 8px; width: 32px; height: 32px; }
         acacia_test_host::Host::execute_ui(
             backend,
             &aliases,
-            &acacia_test::UiTestTarget::fixture("TestRoot", "choice"),
+            &acacia_test::UITestTarget::fixture("TestRoot", "choice"),
             action,
         )
     };
-    perform(&mut backend, acacia_test::UiTestAction::ExpectChecked { value: false }).unwrap();
-    let failure = perform(&mut backend, acacia_test::UiTestAction::ExpectChecked { value: true }).unwrap_err();
+    perform(&mut backend, acacia_test::UITestAction::ExpectChecked { value: false }).unwrap();
+    let failure = perform(&mut backend, acacia_test::UITestAction::ExpectChecked { value: true }).unwrap_err();
     assert_eq!(failure.expected.as_deref(), Some(&serde_json::json!(true)));
     assert_eq!(failure.actual.as_deref(), Some(&serde_json::json!(false)));
-    perform(&mut backend, acacia_test::UiTestAction::Click).unwrap();
+    perform(&mut backend, acacia_test::UITestAction::Click).unwrap();
     {
         let play = backend.play_session_mut().unwrap();
         crate::play::apply_pending_input(play).unwrap();
@@ -133,17 +133,17 @@ input { position: absolute; left: 8px; top: 8px; width: 32px; height: 32px; }
         acacia_input::sync_world_ui_context_and_cursor(play.world_mut());
         acacia_window::sync_input_cursor_commands(play.world_mut());
         let canvas = play.world().lookup_by_id(node).unwrap();
-        let store = play.world().resource::<UiDocumentStore>();
+        let store = play.world().resource::<UIDocumentStore>();
         let mounted = store.get(canvas).unwrap();
         assert!(presentation_checked(mounted, mounted.element_handle("choice").unwrap()).unwrap());
     }
-    perform(&mut backend, acacia_test::UiTestAction::ExpectChecked { value: true }).unwrap();
+    perform(&mut backend, acacia_test::UITestAction::ExpectChecked { value: true }).unwrap();
     assert!(
         acacia_test_host::Host::execute_ui(
             &mut backend,
             &aliases,
-            &acacia_test::UiTestTarget::fixture("TestRoot", "missing"),
-            acacia_test::UiTestAction::Click
+            &acacia_test::UITestTarget::fixture("TestRoot", "missing"),
+            acacia_test::UITestAction::Click
         )
         .is_err()
     );

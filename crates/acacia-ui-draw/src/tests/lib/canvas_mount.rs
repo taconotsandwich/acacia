@@ -5,8 +5,8 @@
 use super::*;
 use acacia_core::AssetId;
 use acacia_loader::Handle;
-use acacia_ui_core::CompiledUiDocument;
-use acacia_ui_mount::canvas::{RenderMode, UiCanvas, UiCanvasMount};
+use acacia_ui_core::CompiledUIDocument;
+use acacia_ui_mount::canvas::{RenderMode, UICanvas, UICanvasMount};
 
 /// A host with one bordered, padded panel.
 const HOST_DOC: &str = r#"<html><head><style>
@@ -23,15 +23,15 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 
 const FILL: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
 
-fn loaded(markup: &str) -> Handle<CompiledUiDocument> {
-    let handle = Handle::<CompiledUiDocument>::new(AssetId::new());
+fn loaded(markup: &str) -> Handle<CompiledUIDocument> {
+    let handle = Handle::<CompiledUIDocument>::new(AssetId::new());
     assert!(handle.set_loading());
     assert!(handle.set_loaded(acacia_ui_mount::test_support::document(markup)));
     handle
 }
 
-fn overlay(markup: &str) -> UiCanvas {
-    UiCanvas {
+fn overlay(markup: &str) -> UICanvas {
+    UICanvas {
         document: loaded(markup),
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
@@ -71,7 +71,7 @@ fn frame(world: &mut World) {
 
 /// The batches `canvas`'s overlay entry draws.
 fn entry_batches(world: &World, canvas: acacia_core::Entity) -> std::ops::Range<usize> {
-    let list = world.resource::<UiOverlayDrawList>();
+    let list = world.resource::<UIOverlayDrawList>();
     let entry = list
         .entries
         .iter()
@@ -82,7 +82,7 @@ fn entry_batches(world: &World, canvas: acacia_core::Entity) -> std::ops::Range<
 
 /// The index of every rect batch that draws a solid fill of `color`.
 fn batches_filling(world: &World, color: [f32; 4]) -> Vec<usize> {
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     list.batches
         .iter()
         .enumerate()
@@ -104,16 +104,16 @@ fn batches_filling(world: &World, color: [f32; 4]) -> Vec<usize> {
 #[test]
 fn a_mounted_canvas_is_drawn_only_by_the_host_it_names() {
     let mut world = World::new();
-    world.register_component::<UiCanvas>("UiCanvas");
-    world.register_component::<UiCanvasMount>("UiCanvasMount");
+    world.register_component::<UICanvas>("UICanvas");
+    world.register_component::<UICanvasMount>("UICanvasMount");
     world.insert_resource(acacia_window::Windows::from_primary(window()));
     world.insert_resource(window());
-    world.insert_resource(UiFrameContext::default());
-    world.insert_resource(UiDocumentStore::new());
-    world.insert_resource(UiDrawList::new());
-    world.insert_resource(UiOverlayDrawList::new());
-    world.insert_resource(UiScreenCameraDrawList::new());
-    world.insert_resource(UiWorldSpaceDrawList::new());
+    world.insert_resource(UIFrameContext::default());
+    world.insert_resource(UIDocumentStore::new());
+    world.insert_resource(UIDrawList::new());
+    world.insert_resource(UIOverlayDrawList::new());
+    world.insert_resource(UIScreenCameraDrawList::new());
+    world.insert_resource(UIWorldSpaceDrawList::new());
     let first = world.spawn();
     world.add_component(first, overlay(HOST_DOC));
     let second = world.spawn();
@@ -121,7 +121,7 @@ fn a_mounted_canvas_is_drawn_only_by_the_host_it_names() {
     frame(&mut world);
 
     let panel = world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(first)
         .and_then(|state| state.element_handle("panel"))
         .expect("the host holds the panel");
@@ -129,7 +129,7 @@ fn a_mounted_canvas_is_drawn_only_by_the_host_it_names() {
     world.add_component(child, overlay(CHILD_DOC));
     world.add_component(
         child,
-        UiCanvasMount {
+        UICanvasMount {
             host: first,
             element: panel,
         },
@@ -151,32 +151,32 @@ fn a_mounted_canvas_is_drawn_only_by_the_host_it_names() {
 #[test]
 fn mounted_canvases_receive_distinct_document_and_popup_layers() {
     let mut world = World::new();
-    world.register_component::<UiCanvas>("UiCanvas");
-    world.register_component::<UiCanvasMount>("UiCanvasMount");
+    world.register_component::<UICanvas>("UICanvas");
+    world.register_component::<UICanvasMount>("UICanvasMount");
     world.insert_resource(acacia_window::Windows::from_primary(window()));
     world.insert_resource(window());
-    world.insert_resource(UiFrameContext::default());
-    world.insert_resource(UiDocumentStore::new());
-    world.insert_resource(UiDrawList::new());
-    world.insert_resource(UiOverlayDrawList::new());
-    world.insert_resource(UiScreenCameraDrawList::new());
-    world.insert_resource(UiWorldSpaceDrawList::new());
+    world.insert_resource(UIFrameContext::default());
+    world.insert_resource(UIDocumentStore::new());
+    world.insert_resource(UIDrawList::new());
+    world.insert_resource(UIOverlayDrawList::new());
+    world.insert_resource(UIScreenCameraDrawList::new());
+    world.insert_resource(UIWorldSpaceDrawList::new());
     let host = world.spawn();
     world.add_component(host, overlay(HOST_DOC));
     frame(&mut world);
 
     let panel = world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(host)
         .and_then(|state| state.element_handle("panel"))
         .expect("the host holds the panel");
     let child = world.spawn();
     world.add_component(child, overlay(CHILD_DOC));
-    world.add_component(child, UiCanvasMount { host, element: panel });
+    world.add_component(child, UICanvasMount { host, element: panel });
     frame(&mut world);
 
     let layers = world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(child)
         .and_then(|state| state.mount)
         .and_then(|mount| mount.layers)

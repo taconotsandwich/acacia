@@ -11,7 +11,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 
 /// How wide the HUD is laid out on the canvas.
 fn hud_width(app: &App, canvas: Entity) -> f32 {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let state = store.get(canvas).expect("the canvas mounted");
     let hud = state.dom().query_selector("#hud").expect("the document has a HUD");
     state.layout_rect(hud).expect("the HUD is laid out").width
@@ -26,7 +26,7 @@ fn a_frame_drawn_without_an_update_lays_canvases_out_for_the_resized_window() {
         scale_factor: 1.0,
         ..WindowState::default()
     });
-    app.add_plugin(UiPlugin);
+    app.add_plugin(UIPlugin);
     let canvas = app.world.spawn();
     app.world
         .add_component(canvas, overlay_canvas(loaded_ui_document(HUD_DOC)));
@@ -43,7 +43,7 @@ fn a_frame_drawn_without_an_update_lays_canvases_out_for_the_resized_window() {
 
     let laid_out_for = app
         .world
-        .resource::<UiDocumentStore>()
+        .resource::<UIDocumentStore>()
         .get(canvas)
         .expect("the canvas mounted")
         .last_layout_size;

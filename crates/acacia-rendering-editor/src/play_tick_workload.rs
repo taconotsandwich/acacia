@@ -15,7 +15,7 @@ use acacia_editor::play::frame_ring::{FrameRing, FrameStorage};
 use acacia_editor::play::{FrameDescriptor, PlayError, SharedFrameSlots};
 use acacia_editor::{
     dock::controller::DockState,
-    play::{PlayModeBackend, PlayStepResult, PlayUiCanvasSnapshot, PlayViewport, PresentTarget, RenderedFrame},
+    play::{PlayModeBackend, PlayStepResult, PlayUICanvasSnapshot, PlayViewport, PresentTarget, RenderedFrame},
     session::EditorSession,
 };
 use acacia_gpu::GpuDevice;
@@ -262,7 +262,7 @@ impl PlayModeBackend for PresentingBackend {
         Ok(self.live.as_ref().unwrap_or(world).clone())
     }
 
-    fn ui_canvas_snapshots(&self) -> Result<Vec<PlayUiCanvasSnapshot>, PlayError> {
+    fn ui_canvas_snapshots(&self) -> Result<Vec<PlayUICanvasSnapshot>, PlayError> {
         self.canvas_reads.fetch_add(1, Ordering::SeqCst);
         Ok(Vec::new())
     }

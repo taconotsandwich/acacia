@@ -11,27 +11,27 @@ use acacia_value::Value;
 
 /// Loaded shader and optional instance backing a custom UI material source.
 #[derive(Clone, Debug)]
-pub struct LoadedUiMaterial {
+pub struct LoadedUIMaterial {
     pub shader: Arc<MaterialShader>,
     pub instance: Option<Arc<MaterialInstance>>,
 }
 
 /// Resolve a custom UI material from an authored URL/key string or UUID string.
-pub fn load_by_key(assets: &AssetServer, key: &str) -> Option<LoadedUiMaterial> {
+pub fn load_by_key(assets: &AssetServer, key: &str) -> Option<LoadedUIMaterial> {
     if key.is_empty() || key.eq_ignore_ascii_case("none") || key.starts_with('$') {
         return None;
     }
     if let Ok(handle) = assets.load_key::<MaterialInstance>(key) {
         let instance = handle.get()?;
         let shader = assets.load::<MaterialShader>(instance.shader.id()).get()?;
-        return Some(LoadedUiMaterial {
+        return Some(LoadedUIMaterial {
             shader,
             instance: Some(instance),
         });
     }
     if let Ok(handle) = assets.load_key::<MaterialShader>(key) {
         let shader = handle.get()?;
-        return Some(LoadedUiMaterial { shader, instance: None });
+        return Some(LoadedUIMaterial { shader, instance: None });
     }
     let raw_id = key
         .split_once(':')
@@ -41,40 +41,40 @@ pub fn load_by_key(assets: &AssetServer, key: &str) -> Option<LoadedUiMaterial> 
 }
 
 /// Resolve a custom UI material from its canonical [`AssetId`].
-pub fn load_by_id(assets: &AssetServer, id: AssetId) -> Option<LoadedUiMaterial> {
+pub fn load_by_id(assets: &AssetServer, id: AssetId) -> Option<LoadedUIMaterial> {
     if id == AssetId::NIL {
         return None;
     }
     if let Some(handle) = assets.get_handle::<MaterialInstance>(id) {
         let instance = handle.get()?;
         let shader = assets.load::<MaterialShader>(instance.shader.id()).get()?;
-        return Some(LoadedUiMaterial {
+        return Some(LoadedUIMaterial {
             shader,
             instance: Some(instance),
         });
     }
     if let Some(handle) = assets.get_handle::<MaterialShader>(id) {
         let shader = handle.get()?;
-        return Some(LoadedUiMaterial { shader, instance: None });
+        return Some(LoadedUIMaterial { shader, instance: None });
     }
     let entry = assets.iter_entries().into_iter().find(|entry| entry.asset_id == id)?;
     if entry.type_name == MaterialInstance::TYPE_NAME {
         let instance = assets.load::<MaterialInstance>(id).get()?;
         let shader = assets.load::<MaterialShader>(instance.shader.id()).get()?;
-        Some(LoadedUiMaterial {
+        Some(LoadedUIMaterial {
             shader,
             instance: Some(instance),
         })
     } else if entry.type_name == MaterialShader::TYPE_NAME {
         let shader = assets.load::<MaterialShader>(id).get()?;
-        Some(LoadedUiMaterial { shader, instance: None })
+        Some(LoadedUIMaterial { shader, instance: None })
     } else {
         None
     }
 }
 
 /// Read the effective default or instance value of `property` from `loaded`.
-pub fn property_value(loaded: &LoadedUiMaterial, property: &str) -> Option<(MaterialPropertyKind, Value)> {
+pub fn property_value(loaded: &LoadedUIMaterial, property: &str) -> Option<(MaterialPropertyKind, Value)> {
     let prop: &MaterialProperty = loaded.shader.properties.iter().find(|p| p.name == property)?;
     if let Some(instance) = &loaded.instance {
         if prop.kind == MaterialPropertyKind::Texture {
@@ -109,7 +109,7 @@ pub(super) fn resolve_texture_key(assets: &AssetServer, key: &str) -> Option<Ass
 }
 
 mod gpu;
-pub use gpu::{UiMaterialGpuCache, UiMaterialPassError, draw_ui_material_pass, prepare_ui_materials};
+pub use gpu::{UIMaterialGpuCache, UIMaterialPassError, draw_ui_material_pass, prepare_ui_materials};
 
 #[cfg(test)]
 #[path = "../tests/material/mod.rs"]

@@ -1,9 +1,9 @@
 use acacia_core::Entity;
 use acacia_editor::dock::controller::DockWindow;
 use acacia_editor_host::{input_focus::InputContext, session_thread::SessionHandle};
-use acacia_script_rs::{ScriptCtx, ui::UiListener};
-use acacia_ui_api::{UiElementId, UiEventId, UiEventPhase, UiListenerOptions};
-use acacia_ui_script::{UiActionEvent, UiEvent, UiPresentationSnapshot};
+use acacia_script_rs::{ScriptCtx, ui::UIListener};
+use acacia_ui_api::{UIElementId, UIEventId, UIEventPhase, UIListenerOptions};
+use acacia_ui_script::{UIActionEvent, UIEvent, UIPresentationSnapshot};
 
 use crate::{EditorShell, elements::Elements};
 
@@ -16,13 +16,13 @@ mod pointer;
 mod text_input;
 pub(crate) mod toolbar;
 
-pub(crate) fn listen_for_game_keys(ctx: &mut ScriptCtx<'_>, canvas: Entity, element: UiElementId) {
-    let listener = UiListener::method(ctx, prevent_game_key_default);
+pub(crate) fn listen_for_game_keys(ctx: &mut ScriptCtx<'_>, canvas: Entity, element: UIElementId) {
+    let listener = UIListener::method(ctx, prevent_game_key_default);
     let _ = ctx.ui_presentation(canvas).add_event_listener(
         element,
-        UiEventId::Key,
-        UiEventPhase::Start,
-        UiListenerOptions {
+        UIEventId::Key,
+        UIEventPhase::Start,
+        UIListenerOptions {
             capture: false.into(),
             passive: false.into(),
             once: false.into(),
@@ -31,7 +31,7 @@ pub(crate) fn listen_for_game_keys(ctx: &mut ScriptCtx<'_>, canvas: Entity, elem
     );
 }
 
-fn prevent_game_key_default(_: &mut EditorShell, event: &mut UiEvent<'_>, ctx: &mut ScriptCtx<'_>) {
+fn prevent_game_key_default(_: &mut EditorShell, event: &mut UIEvent<'_>, ctx: &mut ScriptCtx<'_>) {
     // Keep editor navigation from taking focus before the Game View routes
     // the physical key to the game.
     if ctx
@@ -68,7 +68,7 @@ impl View {
 #[derive(Clone)]
 struct Focus {
     view: View,
-    element: UiElementId,
+    element: UIElementId,
     window: u64,
     owner: DockWindow,
     claim: String,
@@ -77,7 +77,7 @@ struct Focus {
 #[derive(Clone, Default)]
 pub(crate) struct Viewport {
     focus: Option<Focus>,
-    hovered: Option<(View, u64, UiElementId)>,
+    hovered: Option<(View, u64, UIElementId)>,
     cursor: cursor::GameCursor,
     world_keys: std::collections::BTreeSet<String>,
     pub game: game_view::GameView,
@@ -95,7 +95,7 @@ impl Viewport {
         self.hovered = None;
     }
 
-    fn focus(&mut self, view: View, event: &UiActionEvent, owner: DockWindow, session: &SessionHandle) {
+    fn focus(&mut self, view: View, event: &UIActionEvent, owner: DockWindow, session: &SessionHandle) {
         if self.focus.as_ref().is_some_and(|focus| focus.element == event.source()) {
             return;
         }
@@ -123,9 +123,9 @@ impl Viewport {
 
     pub fn handle(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         owner: Option<&DockWindow>,
-        snapshot: &UiPresentationSnapshot,
+        snapshot: &UIPresentationSnapshot,
         elements: &Elements,
         session: &SessionHandle,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
@@ -133,16 +133,16 @@ impl Viewport {
         // Only another element taking focus ends the claim: a press on
         // something that takes no focus, such as the tool pill or a
         // hierarchy row, leaves the World View its keys, as in Slint.
-        if matches!(event.what(), (UiEventId::Focus, UiEventPhase::Start))
+        if matches!(event.what(), (UIEventId::Focus, UIEventPhase::Start))
             && self.focus.as_ref().is_some_and(|focus| focus.element != event.source())
         {
             self.release(session);
         }
         if matches!(
             event.what(),
-            (UiEventId::Focus, UiEventPhase::End)
-                | (UiEventId::Mount, UiEventPhase::End)
-                | (UiEventId::Press, UiEventPhase::Cancel)
+            (UIEventId::Focus, UIEventPhase::End)
+                | (UIEventId::Mount, UIEventPhase::End)
+                | (UIEventId::Press, UIEventPhase::Cancel)
         ) && self.focus.as_ref().is_some_and(|focus| focus.element == event.source())
         {
             self.release(session);
@@ -156,13 +156,13 @@ impl Viewport {
             return Some(Ok(()));
         }
         match event.what() {
-            (UiEventId::Hover, UiEventPhase::Start) => self.hovered = Some((view, event.window(), event.source())),
-            (UiEventId::Hover, UiEventPhase::End) => {
+            (UIEventId::Hover, UIEventPhase::Start) => self.hovered = Some((view, event.window(), event.source())),
+            (UIEventId::Hover, UIEventPhase::End) => {
                 if self.hovered.is_some_and(|(_, _, source)| source == event.source()) {
                     self.hovered = None;
                 }
             }
-            (UiEventId::Focus, UiEventPhase::Start) | (UiEventId::Press, UiEventPhase::Start) => {
+            (UIEventId::Focus, UIEventPhase::Start) | (UIEventId::Press, UIEventPhase::Start) => {
                 self.focus(view, event, owner?.clone(), session);
                 self.hovered = Some((view, event.window(), event.source()));
             }

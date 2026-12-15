@@ -10,7 +10,7 @@
 use acacia_core::Rect;
 use acacia_ui_style::PseudoElement;
 
-use crate::mounted::MountedUiInstance;
+use crate::mounted::MountedUIInstance;
 
 use super::format::FormattedContext;
 use super::geometry::{inline_parent_origin, translate_shape};
@@ -26,7 +26,7 @@ fn placement(layout: Rect) -> [u32; 3] {
     [layout.x, layout.y, layout.width].map(f32::to_bits)
 }
 
-pub(super) fn is_current(state: &MountedUiInstance, root: u32, run_index: usize, revision: u64, layout: Rect) -> bool {
+pub(super) fn is_current(state: &MountedUIInstance, root: u32, run_index: usize, revision: u64, layout: Rect) -> bool {
     state
         .inline_layout
         .installed
@@ -35,7 +35,7 @@ pub(super) fn is_current(state: &MountedUiInstance, root: u32, run_index: usize,
 }
 
 /// Take everything `root`'s contexts installed back out of the document.
-pub(super) fn discard_context(state: &mut MountedUiInstance, root: u32) {
+pub(super) fn discard_context(state: &mut MountedUIInstance, root: u32) {
     let keys: Vec<_> = state
         .inline_layout
         .installed
@@ -48,7 +48,7 @@ pub(super) fn discard_context(state: &mut MountedUiInstance, root: u32) {
     }
 }
 
-fn discard_context_run(state: &mut MountedUiInstance, root: u32, run_index: usize) {
+fn discard_context_run(state: &mut MountedUIInstance, root: u32, run_index: usize) {
     let Some(installed) = state.inline_layout.installed.remove(&(root, run_index)) else {
         return;
     };
@@ -74,7 +74,7 @@ fn discard_context_run(state: &mut MountedUiInstance, root: u32, run_index: usiz
 }
 
 pub(super) fn install_context(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     root: u32,
     run_index: usize,
     revision: u64,

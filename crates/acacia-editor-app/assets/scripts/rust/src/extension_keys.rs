@@ -5,8 +5,8 @@
 use acacia_editor::dock::controller::DockLeaf;
 use acacia_editor_host::managed_editor::presentation::ShortcutEntry;
 use acacia_script_rs::ScriptCtx;
-use acacia_ui_api::UiElementId;
-use acacia_ui_script::UiPresentationSnapshot;
+use acacia_ui_api::UIElementId;
+use acacia_ui_script::UIPresentationSnapshot;
 use acacia_window::{WindowId, WindowInputFrames, WindowKeyPress, WindowMenu, WindowMenuEntry, WindowMenus, Windows};
 
 use crate::{
@@ -25,7 +25,7 @@ pub(crate) struct PanelFocus {
     /// The window, while it holds native keyboard focus.
     window: Option<WindowId>,
     /// The retained control holding UI focus, and the panel containing it.
-    control: Option<UiElementId>,
+    control: Option<UIElementId>,
     panel: Option<String>,
     /// Where the last press in a panel landed since keyboard focus moved, in
     /// the dock's coordinates. The panel showing there now has focus, so
@@ -105,7 +105,7 @@ impl EditorShell {
             }
             let dock = cx.resource::<EditorDock>()?;
             let frame = dock.frames.get(&window.0)?;
-            let snapshot = cx.resource::<UiPresentationSnapshot>()?;
+            let snapshot = cx.resource::<UIPresentationSnapshot>()?;
             let control = snapshot
                 .documents()
                 .iter()

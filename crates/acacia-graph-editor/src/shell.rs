@@ -2,8 +2,8 @@ use crate::frame::GraphSessionHandle;
 use crate::graph_surface::{GraphPanel, GraphView};
 use crate::snapshot::GraphSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::UiElementId;
-use acacia_ui_script::UiPresentationSnapshot;
+use acacia_ui_api::UIElementId;
+use acacia_ui_script::UIPresentationSnapshot;
 
 use acacia_editor_ui::{
     actions::ShellActionError,
@@ -27,7 +27,7 @@ mod sliders;
 
 #[derive(Clone, Default)]
 pub struct Graph {
-    document: Option<(acacia_ui_api::UiDocumentInstanceId, u32)>,
+    document: Option<(acacia_ui_api::UIDocumentInstanceId, u32)>,
     items: CollectionElements,
     panel: Option<GraphPanel>,
     view: GraphView,
@@ -80,7 +80,7 @@ impl Graph {
         self.menus.cancel(session);
     }
 
-    pub fn poll(&mut self, snapshot: &UiPresentationSnapshot) -> Vec<UiElementId> {
+    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<UIElementId> {
         self.items.poll(snapshot)
     }
 
@@ -94,7 +94,7 @@ impl Graph {
 
     pub fn observe(
         &mut self,
-        snapshot: &UiPresentationSnapshot,
+        snapshot: &UIPresentationSnapshot,
         frames: &acacia_window::WindowInputFrames,
         elements: &Elements,
         session: &SessionHandle,
@@ -210,13 +210,13 @@ impl ShellPanel for Graph {
         "graph"
     }
 
-    fn poll(&mut self, snapshot: &UiPresentationSnapshot) -> Vec<UiElementId> {
+    fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<UIElementId> {
         Graph::poll(self, snapshot)
     }
 
     fn observe(
         &mut self,
-        snapshot: &UiPresentationSnapshot,
+        snapshot: &UIPresentationSnapshot,
         frames: &acacia_window::WindowInputFrames,
         elements: &Elements,
         _visible: bool,
@@ -226,7 +226,7 @@ impl ShellPanel for Graph {
         Graph::observe(self, snapshot, frames, elements, session, now).then_some(Ok(()))
     }
 
-    fn observe_event(&mut self, event: &acacia_ui_script::UiActionEvent) -> bool {
+    fn observe_event(&mut self, event: &acacia_ui_script::UIActionEvent) -> bool {
         Graph::observe_event(self, event)
     }
 
@@ -236,17 +236,17 @@ impl ShellPanel for Graph {
 
     fn reference_field(
         &self,
-        event: &acacia_ui_script::UiActionEvent,
+        event: &acacia_ui_script::UIActionEvent,
         _session: &SessionHandle,
-    ) -> Option<(ReferenceField, UiElementId)> {
+    ) -> Option<(ReferenceField, UIElementId)> {
         Graph::reference_field(self, event)
     }
 
     fn handle_early(
         &mut self,
-        event: &acacia_ui_script::UiActionEvent,
+        event: &acacia_ui_script::UIActionEvent,
         owner: Option<&acacia_editor::dock::controller::DockWindow>,
-        snapshot: &UiPresentationSnapshot,
+        snapshot: &UIPresentationSnapshot,
         elements: &Elements,
         session: &SessionHandle,
         now: f64,
@@ -258,7 +258,7 @@ impl ShellPanel for Graph {
         &mut self,
         frames: &acacia_window::WindowInputFrames,
         windows: Option<&acacia_window::Windows>,
-        snapshot: &UiPresentationSnapshot,
+        snapshot: &UIPresentationSnapshot,
         session: &SessionHandle,
     ) -> Option<Result<(), ShellActionError>> {
         Graph::keyboard(self, frames, windows, snapshot, session)
@@ -266,7 +266,7 @@ impl ShellPanel for Graph {
 
     fn command(
         &mut self,
-        action: acacia_ui_api::UiActionId,
+        action: acacia_ui_api::UIActionId,
         session: &SessionHandle,
     ) -> Option<Result<(), ShellActionError>> {
         Graph::command(self, action, session)
@@ -313,12 +313,12 @@ impl ShellPanel for Graph {
 
     fn publish(
         &mut self,
-        commands: &mut acacia_ui_script::UiPresentationCommands,
-        document: acacia_ui_api::UiDocumentInstanceId,
+        commands: &mut acacia_ui_script::UIPresentationCommands,
+        document: acacia_ui_api::UIDocumentInstanceId,
         generation: u32,
         snapshot: &acacia_editor::state::EditorPanelSnapshot,
         elements: &Elements,
-        collections: &mut acacia_ui_script::UiCollectionRows,
+        collections: &mut acacia_ui_script::UICollectionRows,
     ) {
         Graph::publish(
             self,

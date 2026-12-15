@@ -8,9 +8,9 @@ use acacia_render::{RenderTargetSettings, ScreenSize};
 use acacia_rhi::TextureFormat;
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use acacia_shader_aot::build_shader_library;
-use acacia_ui_paint::batch::{BatchKind, UiBatch, UiCanvasDrawEntry};
+use acacia_ui_paint::batch::{BatchKind, UIBatch, UICanvasDrawEntry};
 use acacia_ui_paint::clip::ClipId;
-use acacia_ui_paint::{UiDrawList, UiEffect, UiGpuBuffers, UiLayerId, UiRectInstance};
+use acacia_ui_paint::{UIDrawList, UIEffect, UIGpuBuffers, UILayerId, UIRectInstance};
 
 pub const SIZE: u32 = 64;
 mod atlas_growth;
@@ -67,11 +67,11 @@ fn shaders(gpu: &GpuDevice) -> Arc<ShaderLibrary> {
     }))
 }
 
-pub fn scene(effects: &[Vec<UiEffect>]) -> UiDrawList {
-    let mut list = UiDrawList::new();
+pub fn scene(effects: &[Vec<UIEffect>]) -> UIDrawList {
+    let mut list = UIDrawList::new();
     list.rect_instances
-        .push(UiRectInstance::solid([16.0, 16.0], [24.0, 24.0], [1.0, 0.0, 0.0, 1.0]));
-    list.batches.push(UiBatch {
+        .push(UIRectInstance::solid([16.0, 16.0], [24.0, 24.0], [1.0, 0.0, 0.0, 1.0]));
+    list.batches.push(UIBatch {
         kind: BatchKind::Rect,
         instance_start: 0,
         instance_count: 1,
@@ -81,7 +81,7 @@ pub fn scene(effects: &[Vec<UiEffect>]) -> UiDrawList {
         transform: None,
         view_slot: 0,
     });
-    let mut parent = UiLayerId::ROOT;
+    let mut parent = UILayerId::ROOT;
     let mut layers = Vec::new();
     for effect in effects {
         let layer = list.layers.open(parent, 0, 6.0);
@@ -89,7 +89,7 @@ pub fn scene(effects: &[Vec<UiEffect>]) -> UiDrawList {
         layers.push(layer);
         parent = layer;
     }
-    if parent != UiLayerId::ROOT {
+    if parent != UILayerId::ROOT {
         list.layers.grow(parent, [16.0, 16.0, 24.0, 24.0]);
     }
     for layer in layers.into_iter().rev() {
@@ -98,17 +98,17 @@ pub fn scene(effects: &[Vec<UiEffect>]) -> UiDrawList {
     list
 }
 
-pub fn render(gpu: &GpuDevice, list: UiDrawList, format: TextureFormat) -> Vec<u8> {
+pub fn render(gpu: &GpuDevice, list: UIDrawList, format: TextureFormat) -> Vec<u8> {
     render_in(gpu, list, format, CanvasMode::Overlay)
 }
 
-pub fn render_in(gpu: &GpuDevice, list: UiDrawList, format: TextureFormat, mode: CanvasMode) -> Vec<u8> {
+pub fn render_in(gpu: &GpuDevice, list: UIDrawList, format: TextureFormat, mode: CanvasMode) -> Vec<u8> {
     render_configured(gpu, list, format, mode, |_| {})
 }
 
 fn render_configured(
     gpu: &GpuDevice,
-    list: UiDrawList,
+    list: UIDrawList,
     format: TextureFormat,
     mode: CanvasMode,
     configure: impl FnOnce(&mut World),
@@ -119,7 +119,7 @@ fn render_configured(
 
 fn configured_world(
     gpu: &GpuDevice,
-    list: UiDrawList,
+    list: UIDrawList,
     format: TextureFormat,
     mode: CanvasMode,
     configure: impl FnOnce(&mut World),
@@ -136,10 +136,10 @@ fn configured_world(
         height: SIZE,
     });
     world.insert_resource(acacia_ui_text::GlyphAtlas::new());
-    world.insert_resource(UiGpuBuffers::new());
+    world.insert_resource(UIGpuBuffers::new());
     let feature = modes::prepare(
         &mut world,
-        UiCanvasDrawEntry {
+        UICanvasDrawEntry {
             entity: acacia_core::Entity::new(0, 1),
             target_window: acacia_window::PRIMARY_WINDOW_ID,
             sort_layer: 1,
@@ -162,9 +162,9 @@ fn configured_world(
     world.insert_resource(list);
     configure(&mut world);
     acacia_ui_paint::ui_gpu_upload_system(&mut world);
-    assert!(world.get_resource::<acacia_ui_paint::UiPipelines>().is_some());
-    if !world.resource::<UiDrawList>().batches.is_empty() {
-        assert!(world.resource::<UiGpuBuffers>().frame().view_buffer.is_some());
+    assert!(world.get_resource::<acacia_ui_paint::UIPipelines>().is_some());
+    if !world.resource::<UIDrawList>().batches.is_empty() {
+        assert!(world.resource::<UIGpuBuffers>().frame().view_buffer.is_some());
     }
     (world, feature)
 }

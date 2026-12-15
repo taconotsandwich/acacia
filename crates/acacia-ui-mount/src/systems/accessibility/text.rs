@@ -6,7 +6,7 @@
 //! selection mapped onto those runs.
 
 use acacia_core::Rect;
-use acacia_ui_api::UiElementId;
+use acacia_ui_api::UIElementId;
 use acacia_ui_style::{Direction, Transform};
 use acacia_ui_text::{ShapedLine, TextAffinity, TextFieldState, TextSelection, clamp_grapheme_boundary};
 use acacia_window::{
@@ -15,7 +15,7 @@ use acacia_window::{
     WindowAccessibilityTextSelection, WindowAccessibilityValue,
 };
 
-use crate::mounted::MountedUiInstance;
+use crate::mounted::MountedUIInstance;
 use crate::systems::controls::{self, field_scroll, field_variant};
 
 use super::{AccessibilityNodeIds, PublishedTextRun};
@@ -40,8 +40,8 @@ struct BuiltRun {
 /// `control` (which must be a text input or textarea).
 #[allow(clippy::too_many_arguments)]
 pub(super) fn build_field_text_runs(
-    state: &MountedUiInstance,
-    owner: UiElementId,
+    state: &MountedUIInstance,
+    owner: UIElementId,
     control: u32,
     node_bounds: [f32; 4],
     origin: [f32; 2],

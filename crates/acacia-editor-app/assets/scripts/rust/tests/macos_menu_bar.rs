@@ -11,7 +11,7 @@ extern crate acacia_editor_ui;
 mod support;
 
 use acacia_app::App;
-use acacia_ui_mount::UiDocumentStore;
+use acacia_ui_mount::UIDocumentStore;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowEvent, WindowEventKind, WindowInputFrames, WindowMenus, Windows};
 use support::{fixture, run_until_idle};
 
@@ -56,7 +56,7 @@ fn command_chord(app: &mut App, key: &str) {
 }
 
 fn palette_open(app: &App, entity: acacia_core::Entity) -> bool {
-    let store = app.world.resource::<UiDocumentStore>();
+    let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let dialog = document
         .resolve(document.element_handle("command-palette-dialog").unwrap())

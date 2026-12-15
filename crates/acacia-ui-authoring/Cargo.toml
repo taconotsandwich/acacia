@@ -5,7 +5,7 @@ edition = "2024"
 license = "MPL-2.0"
 publish = false
 
-# Package crates register their authoring fragments through `UiAuthoringRegistry`
+# Package crates register their authoring fragments through `UIAuthoringRegistry`
 # (and `register_ui_authoring_fragment`) at their importer / editor / tooling
 # composition roots so building UI authoring selects no package crate directly.
 [features]

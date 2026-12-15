@@ -2,7 +2,7 @@ use acacia_gpu::{GpuDevice, GpuError, api};
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 use std::collections::BTreeSet;
 
-pub struct UiYuvPipelines {
+pub struct UIYuvPipelines {
     pub layout: api::BindGroupLayout,
     plain: api::RenderPipeline,
     depth: api::RenderPipeline,
@@ -53,22 +53,22 @@ pub(super) fn source_layout(
     gpu.create_bind_group_layout(&acacia_rhi::BindGroupLayoutDescriptor::new(entries).with_label(label))
 }
 
-pub(super) struct UiYuvPipelineInputs {
+pub(super) struct UIYuvPipelineInputs {
     pub layout: api::BindGroupLayout,
     pub variant_define: &'static str,
     pub labels: [&'static str; 4],
 }
 
-impl UiYuvPipelines {
+impl UIYuvPipelines {
     pub(super) fn new(
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
         view: &api::BindGroupLayout,
         target: acacia_rhi::TextureFormat,
         depth: acacia_rhi::TextureFormat,
-        inputs: UiYuvPipelineInputs,
+        inputs: UIYuvPipelineInputs,
     ) -> Result<Self, ShaderError> {
-        let UiYuvPipelineInputs {
+        let UIYuvPipelineInputs {
             layout,
             variant_define,
             labels,

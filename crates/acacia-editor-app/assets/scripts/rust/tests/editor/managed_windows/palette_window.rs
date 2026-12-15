@@ -1,6 +1,6 @@
 use acacia_editor_rs::{
     EditorGui, EditorWindow, EditorWindows, WindowHandle, editor_window,
-    ui::{UiEventId, UiEventPhase},
+    ui::{UIEventId, UIEventPhase},
 };
 
 #[derive(Default)]
@@ -36,7 +36,7 @@ impl EditorWindow for Palette {
         self.gui = Some(gui.clone());
         gui.load("assets/editor/Palette.html")?;
         gui.on_action("palette-apply", |window, gui, action| {
-            if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
+            if action.event.what() == (UIEventId::Click, UIEventPhase::End) {
                 window.applied += 1;
                 let presentation = gui.presentation()?.ok_or("The editor UI canvas is not mounted")?;
                 let status = presentation
@@ -52,7 +52,7 @@ impl EditorWindow for Palette {
             Ok(())
         })?;
         gui.on_action("palette-new", |_, _, action| {
-            if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
+            if action.event.what() == (UIEventId::Click, UIEventPhase::End) {
                 EditorWindows::open_new::<Palette>()?;
             }
             Ok(())

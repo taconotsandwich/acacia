@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 /// Mount a document holding one control, so the readers can be asked what that
 /// control says. The control is the root's only child, at index 1.
-pub fn mounted(tag: &str, attributes: &[(&str, &str)]) -> MountedUiInstance {
+pub fn mounted(tag: &str, attributes: &[(&str, &str)]) -> MountedUIInstance {
     let mut dom = DomTree::new();
     let control = dom.add_node(dom.root, tag);
     for (name, value) in attributes {
@@ -12,7 +12,7 @@ pub fn mounted(tag: &str, attributes: &[(&str, &str)]) -> MountedUiInstance {
             .attributes
             .push(((*name).to_owned(), (*value).to_owned()));
     }
-    MountedUiInstance::new(Arc::new(crate::test_support::from_dom(dom, Vec::new())), None)
+    MountedUIInstance::new(Arc::new(crate::test_support::from_dom(dom, Vec::new())), None)
 }
 
 /// The index every `mounted` document gives its control.

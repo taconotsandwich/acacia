@@ -10,17 +10,17 @@ use acacia_window::{CurrentRenderWindow, PRIMARY_WINDOW_ID};
 use glam::{Mat4, Vec4};
 
 use crate::batch::{
-    BatchKind, UiBatch, UiCanvasDrawEntry, UiDrawList, UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList,
+    BatchKind, UIBatch, UICanvasDrawEntry, UIDrawList, UIOverlayDrawList, UIScreenCameraDrawList, UIWorldSpaceDrawList,
 };
-use crate::gpu_buffers::{UiGpuBuffers, orthographic_2d, screen_rect_orthographic_2d};
-use crate::instance::UiCompositeUniform;
+use crate::gpu_buffers::{UIGpuBuffers, orthographic_2d, screen_rect_orthographic_2d};
+use crate::instance::UICompositeUniform;
 use crate::layer::{
-    UiEffectPass, UiLayerComposite, UiLayerId, UiLayerPlan, UiLayerStep, ui_canvas_steps, ui_layer_plan, ui_layer_steps,
+    UIEffectPass, UILayerComposite, UILayerId, UILayerPlan, UILayerStep, ui_canvas_steps, ui_layer_plan, ui_layer_steps,
 };
-use crate::pipeline::{UiPipelineRes, UiPipelines};
+use crate::pipeline::{UIPipelineRes, UIPipelines};
 use crate::upload::ui_frame_layer_plans;
 mod stencil;
-use stencil::{UiStencilCut, batch_pipeline};
+use stencil::{UIStencilCut, batch_pipeline};
 
 /// Editor authoring mode for screen-space UI.
 ///
@@ -28,13 +28,13 @@ use stencil::{UiStencilCut, batch_pipeline};
 /// into authored game/camera preview rects. Runtime render paths keep exact
 /// target behavior.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct UiScreenCameraAuthoringTarget {
+pub struct UIScreenCameraAuthoringTarget {
     pub rect: [i32; 4],
     pub target_size: [u32; 2],
     pub target_scale_factor: f32,
 }
 
-impl UiScreenCameraAuthoringTarget {
+impl UIScreenCameraAuthoringTarget {
     pub fn new(rect: [i32; 4], target_size: [u32; 2], target_scale_factor: f32) -> Self {
         Self {
             rect,
@@ -53,12 +53,12 @@ impl UiScreenCameraAuthoringTarget {
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct UiScreenCameraAuthoringPreview {
-    pub main_target: Option<UiScreenCameraAuthoringTarget>,
-    pub camera_targets: HashMap<acacia_core::Entity, UiScreenCameraAuthoringTarget>,
+pub struct UIScreenCameraAuthoringPreview {
+    pub main_target: Option<UIScreenCameraAuthoringTarget>,
+    pub camera_targets: HashMap<acacia_core::Entity, UIScreenCameraAuthoringTarget>,
 }
 
-impl UiScreenCameraAuthoringPreview {
+impl UIScreenCameraAuthoringPreview {
     pub fn is_active(&self) -> bool {
         self.main_target.is_some() || !self.camera_targets.is_empty()
     }
@@ -75,48 +75,48 @@ impl UiScreenCameraAuthoringPreview {
         target_size: [u32; 2],
         target_scale_factor: f32,
     ) {
-        let target = UiScreenCameraAuthoringTarget::new(rect, target_size, target_scale_factor);
+        let target = UIScreenCameraAuthoringTarget::new(rect, target_size, target_scale_factor);
         self.main_target = Some(target);
         self.camera_targets.insert(entity, target);
     }
 
-    pub fn target_for(&self, target_camera: Option<acacia_core::Entity>) -> Option<UiScreenCameraAuthoringTarget> {
+    pub fn target_for(&self, target_camera: Option<acacia_core::Entity>) -> Option<UIScreenCameraAuthoringTarget> {
         target_camera
             .and_then(|entity| self.camera_targets.get(&entity).copied())
             .or(self.main_target)
     }
 }
 
-impl Resource for UiScreenCameraAuthoringPreview {}
+impl Resource for UIScreenCameraAuthoringPreview {}
 
 mod backdrop;
 mod layer;
 pub(crate) mod render;
 mod scissor;
 
-use layer::{CompositeTarget, UiLayerCompositeInput, add_ui_layer_passes, composite_ui_layer, declare_layer_reads};
+use layer::{CompositeTarget, UILayerCompositeInput, add_ui_layer_passes, composite_ui_layer, declare_layer_reads};
 use render::{
-    UiBatchRenderInput, UiEntryRenderInput, current_render_window, entry_targets_render_window,
+    UIBatchRenderInput, UIEntryRenderInput, current_render_window, entry_targets_render_window,
     projected_canvas_is_stable, record_transform_views, render_target_size, render_ui_batches, render_ui_entries,
     screen_camera_entry_targets_current_camera, world_canvas_matrix,
 };
 
 /// Screen-space UI, drawn once per frame, in the output its render system
 /// plans, so it draws over the cameras that render before it.
-pub struct UiOverlayFeature;
+pub struct UIOverlayFeature;
 
-/// [`UiOverlayFeature`] into `target` rather than the LDR target.
-pub struct UiOverlayTargetFeature {
+/// [`UIOverlayFeature`] into `target` rather than the LDR target.
+pub struct UIOverlayTargetFeature {
     target: &'static str,
 }
 
-impl UiOverlayTargetFeature {
+impl UIOverlayTargetFeature {
     pub fn new(target: &'static str) -> Self {
         Self { target }
     }
 }
 
-impl RenderFeature for UiOverlayFeature {
+impl RenderFeature for UIOverlayFeature {
     fn in_capture(&self) -> bool {
         false
     }
@@ -150,7 +150,7 @@ impl RenderFeature for UiOverlayFeature {
     }
 }
 
-impl RenderFeature for UiOverlayTargetFeature {
+impl RenderFeature for UIOverlayTargetFeature {
     fn in_capture(&self) -> bool {
         false
     }
@@ -223,10 +223,10 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
     // composites it -- never one without the other.
     let plans = Arc::new(ui_frame_layer_plans(world));
     let entries = world
-        .get_resource::<UiOverlayDrawList>()
+        .get_resource::<UIOverlayDrawList>()
         .map(|list| list.entries.clone())
         .unwrap_or_default();
-    let Some(draw_list) = world.get_resource::<UiDrawList>() else {
+    let Some(draw_list) = world.get_resource::<UIDrawList>() else {
         return;
     };
     // Each window's graph is built on its own, with only the canvases it shows.
@@ -246,7 +246,7 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
                 target,
                 plans
                     .iter()
-                    .filter(|plan| plan.parent == UiLayerId::ROOT && plan.canvas == canvas),
+                    .filter(|plan| plan.parent == UILayerId::ROOT && plan.canvas == canvas),
             );
             let target_id = b.write_color(target, format);
             b.write_depth(&format!("ui_stencil_{target}"), crate::pipeline::UI_STENCIL_FORMAT);
@@ -255,19 +255,19 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
                 store: acacia_rhi::StoreOp::Discard,
             });
             b.set_execute_with_world(move |ctx, world, res| {
-                let Some(pipelines) = world.get_resource::<UiPipelines>() else {
+                let Some(pipelines) = world.get_resource::<UIPipelines>() else {
                     return;
                 };
                 let Some(pipeline_res) = pipelines.for_format(format) else {
                     return;
                 };
-                let Some(draw_list) = world.get_resource::<UiDrawList>() else {
+                let Some(draw_list) = world.get_resource::<UIDrawList>() else {
                     return;
                 };
-                let Some(overlay_list) = world.get_resource::<UiOverlayDrawList>() else {
+                let Some(overlay_list) = world.get_resource::<UIOverlayDrawList>() else {
                     return;
                 };
-                let Some(gpu_buffers) = world.get_resource::<UiGpuBuffers>() else {
+                let Some(gpu_buffers) = world.get_resource::<UIGpuBuffers>() else {
                     return;
                 };
                 if overlay_list.entries.is_empty() {
@@ -280,7 +280,7 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
                 render_ui_entries(
                     ctx.pass(),
                     &overlay_list.entries,
-                    UiEntryRenderInput {
+                    UIEntryRenderInput {
                         draw_list: &draw_list,
                         pipeline_res,
                         gpu_buffers: &gpu_buffers,
@@ -296,7 +296,7 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
                             pass,
                             res,
                             layer,
-                            UiLayerCompositeInput {
+                            UILayerCompositeInput {
                                 pipeline_res,
                                 gpu_buffers: &gpu_buffers,
                                 clips: &draw_list.clips,
@@ -319,10 +319,10 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
 }
 
 mod screen_camera;
-pub use layer::UiLayerHandles;
-pub use screen_camera::{UiScreenCameraFeature, UiScreenCameraTargetFeature};
+pub use layer::UILayerHandles;
+pub use screen_camera::{UIScreenCameraFeature, UIScreenCameraTargetFeature};
 mod world;
-pub use world::{PreparedWorldUi, UiWorldSpaceFeature, draw_world_ui_entry, prepare_world_ui_passes};
+pub use world::{PreparedWorldUI, UIWorldSpaceFeature, draw_world_ui_entry, prepare_world_ui_passes};
 
 #[cfg(test)]
 #[path = "tests/feature/mod.rs"]

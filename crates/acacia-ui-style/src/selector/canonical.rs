@@ -1,4 +1,4 @@
-use acacia_ui_api::UiStateId;
+use acacia_ui_api::UIStateId;
 use serde::{Deserialize, Deserializer, Serialize};
 
 use super::{PseudoClass, PseudoElement};
@@ -331,7 +331,7 @@ impl CanonicalSelector {
         self.pseudo
     }
 
-    pub(crate) fn collect_custom_states(&self, states: &mut Vec<UiStateId>) {
+    pub(crate) fn collect_custom_states(&self, states: &mut Vec<UIStateId>) {
         for simple in self.simple_selectors() {
             match simple {
                 Simple::State(PseudoClass::State(state)) if !states.contains(state) => states.push(*state),

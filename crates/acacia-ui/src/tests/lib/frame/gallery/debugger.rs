@@ -1,19 +1,19 @@
 use crate::inspection::{
-    UI_INSPECTION_DOMAIN, UiInspectionProvider, UiInspectionQuery, UiStyleInspectionMode, decode_ui_canvas,
+    UI_INSPECTION_DOMAIN, UIInspectionProvider, UIInspectionQuery, UIStyleInspectionMode, decode_ui_canvas,
     encode_ui_query,
 };
-use crate::plugin::UiPlugin;
+use crate::plugin::UIPlugin;
 use acacia_app::{App, FrameExecution};
 use acacia_core::AssetId;
 use acacia_input::InputPlugin;
 use acacia_inspection::InspectionProvider;
 use acacia_loader::Handle;
-use acacia_ui_core::CompiledUiDocument;
-use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas, UiDocumentStore};
+use acacia_ui_core::CompiledUIDocument;
+use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UIDocumentStore};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowInputFrames, WindowState};
 
-fn gallery_document(markup: &str) -> Handle<CompiledUiDocument> {
-    let handle = Handle::<CompiledUiDocument>::new(AssetId::new());
+fn gallery_document(markup: &str) -> Handle<CompiledUIDocument> {
+    let handle = Handle::<CompiledUIDocument>::new(AssetId::new());
     assert!(handle.set_loading());
     assert!(handle.set_loaded(acacia_ui_mount::test_support::document(markup)));
     handle
@@ -29,8 +29,8 @@ fn live_debugger_gallery_exposes_layout_flags_geometry_and_computed_styles() {
         ..WindowState::default()
     });
     app.add_plugin(InputPlugin);
-    app.add_plugin(UiPlugin);
-    UiInspectionProvider.prepare(&mut app);
+    app.add_plugin(UIPlugin);
+    UIInspectionProvider.prepare(&mut app);
 
     let markup = r#"
         <html><head><style>
@@ -73,7 +73,7 @@ fn live_debugger_gallery_exposes_layout_flags_geometry_and_computed_styles() {
     let canvas_uuid = app.world.assign_id(canvas);
     app.world.add_component(
         canvas,
-        UiCanvas {
+        UICanvas {
             document: gallery_document(markup),
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ScaleWithScreenSize,
@@ -93,7 +93,7 @@ fn live_debugger_gallery_exposes_layout_flags_geometry_and_computed_styles() {
         },
     );
     app.run_frame(FrameExecution::UpdateOnly);
-    if let Some(instance) = app.world.resource_mut::<UiDocumentStore>().get_mut(canvas) {
+    if let Some(instance) = app.world.resource_mut::<UIDocumentStore>().get_mut(canvas) {
         instance.document_key = Some("gallery/debugger.html".to_string());
     }
 
@@ -105,17 +105,17 @@ fn live_debugger_gallery_exposes_layout_flags_geometry_and_computed_styles() {
     }
     app.run_frame(FrameExecution::UpdateOnly);
 
-    assert_eq!(UiInspectionProvider.domain(), UI_INSPECTION_DOMAIN);
-    let query = encode_ui_query(&UiInspectionQuery {
+    assert_eq!(UIInspectionProvider.domain(), UI_INSPECTION_DOMAIN);
+    let query = encode_ui_query(&UIInspectionQuery {
         canvas_entity: Some(canvas_uuid),
         selected_node: None,
         selected_element_id: Some("gallery-primary".into()),
-        style_mode: UiStyleInspectionMode::NonInitial,
+        style_mode: UIStyleInspectionMode::NonInitial,
         style_property_filter: None,
         include_hidden: true,
     })
     .unwrap();
-    let records = UiInspectionProvider.capture(&app.world, &query).unwrap();
+    let records = UIInspectionProvider.capture(&app.world, &query).unwrap();
     assert_eq!(records.len(), 1);
     let inspected = decode_ui_canvas(&records[0].payload).unwrap();
     assert_eq!(inspected.document_path.as_deref(), Some("gallery/debugger.html"));

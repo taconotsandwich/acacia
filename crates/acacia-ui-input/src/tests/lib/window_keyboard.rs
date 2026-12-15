@@ -1,5 +1,5 @@
 use super::*;
-use acacia_ui_mount::UiActionQueueExt;
+use acacia_ui_mount::UIActionQueueExt;
 use acacia_window::{WindowEvent, WindowEventKind, WindowTextEvent};
 
 fn begin(world: &mut World) {
@@ -69,7 +69,7 @@ fn keyboard_text_and_composition_are_owned_by_the_reporting_window() {
             .resource::<acacia_events::EngineEventQueue>()
             .current_frame_ui_actions()
             .iter()
-            .filter(|record| record.event.edited() == Some(UiPropertyId::TEXT))
+            .filter(|record| record.event.edited() == Some(UIPropertyId::TEXT))
             .map(|record| record.canvas)
             .collect::<Vec<_>>(),
         [secondary]
@@ -94,23 +94,23 @@ fn keyboard_modifiers_and_shortcuts_do_not_cross_windows() {
     let frame_actions = actions.current_frame_ui_actions();
     let primary_focus = frame_actions
         .iter()
-        .find(|record| record.canvas == primary && record.event.what() == (UiEventId::Focus, UiEventPhase::Start))
+        .find(|record| record.canvas == primary && record.event.what() == (UIEventId::Focus, UIEventPhase::Start))
         .unwrap();
     let secondary_focus = frame_actions
         .iter()
-        .find(|record| record.canvas == secondary && record.event.what() == (UiEventId::Focus, UiEventPhase::Start))
+        .find(|record| record.canvas == secondary && record.event.what() == (UIEventId::Focus, UIEventPhase::Start))
         .unwrap();
     assert!(
         primary_focus
             .event
             .modifiers
-            .contains(acacia_ui_api::UiActionModifiers::SHIFT)
+            .contains(acacia_ui_api::UIActionModifiers::SHIFT)
     );
     assert!(
         !secondary_focus
             .event
             .modifiers
-            .contains(acacia_ui_api::UiActionModifiers::SHIFT)
+            .contains(acacia_ui_api::UIActionModifiers::SHIFT)
     );
     drop(actions);
 
@@ -123,7 +123,7 @@ fn keyboard_modifiers_and_shortcuts_do_not_cross_windows() {
             .resource::<acacia_events::EngineEventQueue>()
             .current_frame_ui_actions()
             .iter()
-            .filter(|record| record.event.what() == (UiEventId::Command, UiEventPhase::End))
+            .filter(|record| record.event.what() == (UIEventId::Command, UIEventPhase::End))
             .map(|record| record.canvas)
             .collect::<Vec<_>>(),
         [secondary]
@@ -168,7 +168,7 @@ fn window_focus_loss_discards_only_its_composition_without_committing() {
             .resource::<acacia_events::EngineEventQueue>()
             .current_frame_ui_actions()
             .iter()
-            .all(|record| record.event.changed() != Some(UiPropertyId::TEXT))
+            .all(|record| record.event.changed() != Some(UIPropertyId::TEXT))
     );
 }
 

@@ -1,15 +1,15 @@
 use super::{CanvasMode, SIZE, assert_pixel, configured_world, render_configured, render_prepared};
 use acacia_ecs::World;
 use acacia_ui_mount::{
-    UiDocumentStore,
+    UIDocumentStore,
     canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode},
 };
 use acacia_ui_paint::*;
 use acacia_ui_text::GlyphAtlas;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 use {
-    acacia_ui_draw::ui_paint_system, acacia_ui_mount::systems::UiFrameContext,
-    acacia_ui_mount::systems::canvas_sync::UiCanvasBuildConfig,
+    acacia_ui_draw::ui_paint_system, acacia_ui_mount::systems::UIFrameContext,
+    acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig,
     acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc,
     acacia_ui_mount::systems::layout::ui_layout_system, acacia_ui_mount::systems::style::ui_style_resolution_system,
     acacia_ui_mount::systems::text::ui_text_shaping_system, acacia_ui_mount::systems::ui_frame_context_system,
@@ -20,7 +20,7 @@ const RED: [u8; 32] = [
     255, 0, 0, 255,
 ];
 
-fn resolve(context: &mut UiImageResolveContext<'_>) -> Option<ResolvedUiImage> {
+fn resolve(context: &mut UIImageResolveContext<'_>) -> Option<ResolvedUIImage> {
     let data = match context.key() {
         "fixture.png" => RED.to_vec(),
         "mask.png" => [255, 255, 255, 128].repeat(8),
@@ -37,33 +37,33 @@ fn resolve(context: &mut UiImageResolveContext<'_>) -> Option<ResolvedUiImage> {
         data,
         mips: Vec::new(),
     }));
-    Some(ResolvedUiImage {
+    Some(ResolvedUIImage {
         uv_min: [0.0; 2],
         uv_max: [1.0; 2],
         size_px: [4.0, 2.0],
     })
 }
 
-fn pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
-    for (source, _) in world.resource::<UiDynamicImageSources>().iter() {
+fn pump(world: &World, sink: &mut UIDynamicFrameSink<'_>) {
+    for (source, _) in world.resource::<UIDynamicImageSources>().iter() {
         sink.submit(
             source,
-            UiDynamicFrame {
+            UIDynamicFrame {
                 width: 4,
                 height: 2,
                 revision: 1,
-                payload: acacia_ui_paint::UiDynamicFramePayload::Rgba8(&RED),
+                payload: acacia_ui_paint::UIDynamicFramePayload::Rgba8(&RED),
             },
         )
         .unwrap();
         let changed = [0, 255, 0, 255].repeat(8);
         sink.submit(
             source,
-            UiDynamicFrame {
+            UIDynamicFrame {
                 width: 4,
                 height: 2,
                 revision: 1,
-                payload: acacia_ui_paint::UiDynamicFramePayload::Rgba8(&changed),
+                payload: acacia_ui_paint::UIDynamicFramePayload::Rgba8(&changed),
             },
         )
         .unwrap();
@@ -85,7 +85,7 @@ html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
     let mut state = build_canvas_state_from_doc(
         &compiled,
         None,
-        UiCanvasBuildConfig {
+        UICanvasBuildConfig {
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,
@@ -108,7 +108,7 @@ html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
         state
             .resolve_live_node_mut(handle)
             .unwrap()
-            .set_dynamic_image(Some(UiDynamicSourceId::new(PRIMARY_WINDOW_ID, handle)));
+            .set_dynamic_image(Some(UIDynamicSourceId::new(PRIMARY_WINDOW_ID, handle)));
     }
     let mut world = World::new();
     world.insert_resource(WindowState {
@@ -117,16 +117,16 @@ html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
         scale_factor: 1.0,
         ..Default::default()
     });
-    world.insert_resource(UiFrameContext::default());
-    world.insert_resource(UiDocumentStore::new());
+    world.insert_resource(UIFrameContext::default());
+    world.insert_resource(UIDocumentStore::new());
     world.insert_resource(acacia_ui_text::FontSystem::new());
     world.insert_resource(GlyphAtlas::new());
-    world.insert_resource(UiDrawList::new());
-    world.insert_resource(UiOverlayDrawList::new());
-    world.insert_resource(UiScreenCameraDrawList::new());
-    world.insert_resource(UiWorldSpaceDrawList::new());
+    world.insert_resource(UIDrawList::new());
+    world.insert_resource(UIOverlayDrawList::new());
+    world.insert_resource(UIScreenCameraDrawList::new());
+    world.insert_resource(UIWorldSpaceDrawList::new());
     let entity = world.spawn();
-    world.resource_mut::<UiDocumentStore>().insert(entity, state);
+    world.resource_mut::<UIDocumentStore>().insert(entity, state);
     settle(&mut world);
     world
 }
@@ -140,12 +140,12 @@ fn settle(world: &mut World) {
 }
 
 pub(super) fn draw(gpu: &acacia_gpu::GpuDevice, world: &mut World) -> Vec<u8> {
-    let list = world.remove_resource::<UiDrawList>().unwrap();
-    let entries = world.remove_resource::<UiOverlayDrawList>().unwrap();
-    let mut sources = UiDynamicImageSources::new();
+    let list = world.remove_resource::<UIDrawList>().unwrap();
+    let entries = world.remove_resource::<UIOverlayDrawList>().unwrap();
+    let mut sources = UIDynamicImageSources::new();
     for batch in &list.batches {
-        if let Some(UiImageSource::Dynamic(source)) = batch.image_source {
-            sources.register(source, UiDynamicSourceFormat::Rgba8);
+        if let Some(UIImageSource::Dynamic(source)) = batch.image_source {
+            sources.register(source, UIDynamicSourceFormat::Rgba8);
         }
     }
     // Text samples the glyphs paint placed in the fixture's atlas, so the frame
@@ -156,18 +156,18 @@ pub(super) fn draw(gpu: &acacia_gpu::GpuDevice, world: &mut World) -> Vec<u8> {
         world.insert_resource(entries);
         world.insert_resource(atlas);
         world.insert_resource(acacia_loader::AssetServer::new());
-        let mut resolvers = UiImageResolvers::new();
+        let mut resolvers = UIImageResolvers::new();
         resolvers.register(resolve);
         world.insert_resource(resolvers);
         world.insert_resource(sources);
-        let mut pumps = UiDynamicFramePumps::new();
+        let mut pumps = UIDynamicFramePumps::new();
         pumps.register(pump);
         world.insert_resource(pumps);
     });
     let pixels = render_prepared(gpu, &frame, feature.as_ref(), format, mode, [SIZE; 2]);
     world.insert_resource(frame.remove_resource::<GlyphAtlas>().unwrap());
-    world.insert_resource(UiDrawList::new());
-    world.insert_resource(UiOverlayDrawList::new());
+    world.insert_resource(UIDrawList::new());
+    world.insert_resource(UIOverlayDrawList::new());
     pixels
 }
 
@@ -255,26 +255,26 @@ fn authored_image_pixels_follow_responsive_container_changes() {
     }
 }
 
-fn lifecycle_pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
-    for (source, _) in world.resource::<UiDynamicImageSources>().iter() {
+fn lifecycle_pump(world: &World, sink: &mut UIDynamicFrameSink<'_>) {
+    for (source, _) in world.resource::<UIDynamicImageSources>().iter() {
         sink.submit(
             source,
-            UiDynamicFrame {
+            UIDynamicFrame {
                 width: 4,
                 height: 2,
                 revision: 1,
-                payload: acacia_ui_paint::UiDynamicFramePayload::Rgba8(&RED),
+                payload: acacia_ui_paint::UIDynamicFramePayload::Rgba8(&RED),
             },
         )
         .unwrap();
         let green = [0, 255, 0, 255].repeat(8);
         sink.submit(
             source,
-            UiDynamicFrame {
+            UIDynamicFrame {
                 width: 4,
                 height: 2,
                 revision: 1,
-                payload: acacia_ui_paint::UiDynamicFramePayload::Rgba8(&green),
+                payload: acacia_ui_paint::UIDynamicFramePayload::Rgba8(&green),
             },
         )
         .unwrap();
@@ -288,11 +288,11 @@ fn lifecycle_pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
         assert!(matches!(
             sink.submit(
                 source,
-                UiDynamicFrame {
+                UIDynamicFrame {
                     width,
                     height: 1,
                     revision: 2,
-                    payload: acacia_ui_paint::UiDynamicFramePayload::Rgba8(&oversized)
+                    payload: acacia_ui_paint::UIDynamicFramePayload::Rgba8(&oversized)
                 }
             ),
             Err(UiDynamicSourceRefusal::Gpu(_))
@@ -300,11 +300,11 @@ fn lifecycle_pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
         assert_eq!(sink.uploaded_revision(source), Some(1));
         sink.submit(
             source,
-            UiDynamicFrame {
+            UIDynamicFrame {
                 width: 2,
                 height: 2,
                 revision: 2,
-                payload: acacia_ui_paint::UiDynamicFramePayload::Rgba8(&green[..16]),
+                payload: acacia_ui_paint::UIDynamicFramePayload::Rgba8(&green[..16]),
             },
         )
         .unwrap();
@@ -318,13 +318,13 @@ fn dynamic_image_gpu_lifecycle_rejects_oversized_frames_and_retires_recycled_han
         return;
     };
     let mut fixture = authored("#image { mask-image: url(mask.png); }", "", true, SIZE);
-    let list = fixture.remove_resource::<UiDrawList>().unwrap();
-    let entries = fixture.remove_resource::<UiOverlayDrawList>().unwrap();
+    let list = fixture.remove_resource::<UIDrawList>().unwrap();
+    let entries = fixture.remove_resource::<UIOverlayDrawList>().unwrap();
     let source = list
         .batches
         .iter()
         .find_map(|batch| match batch.image_source {
-            Some(UiImageSource::Dynamic(source)) => Some(source),
+            Some(UIImageSource::Dynamic(source)) => Some(source),
             _ => None,
         })
         .unwrap();
@@ -336,46 +336,46 @@ fn dynamic_image_gpu_lifecycle_rejects_oversized_frames_and_retires_recycled_han
         |world| {
             world.insert_resource(entries);
             world.insert_resource(acacia_loader::AssetServer::new());
-            let mut resolvers = UiImageResolvers::new();
+            let mut resolvers = UIImageResolvers::new();
             resolvers.register(resolve);
             world.insert_resource(resolvers);
-            let mut sources = UiDynamicImageSources::new();
-            sources.register(source, UiDynamicSourceFormat::Rgba8);
+            let mut sources = UIDynamicImageSources::new();
+            sources.register(source, UIDynamicSourceFormat::Rgba8);
             world.insert_resource(sources);
-            let mut pumps = UiDynamicFramePumps::new();
+            let mut pumps = UIDynamicFramePumps::new();
             pumps.register(lifecycle_pump);
             world.insert_resource(pumps);
             ui_gpu_upload_system(world);
-            assert_eq!(world.resource::<UiGpuBuffers>().dynamic_revision(source), Some(2));
-            assert_eq!(world.resource::<UiGpuBuffers>().dynamic_source_count(), 1);
+            assert_eq!(world.resource::<UIGpuBuffers>().dynamic_revision(source), Some(2));
+            assert_eq!(world.resource::<UIGpuBuffers>().dynamic_source_count(), 1);
             assert!(
                 world
-                    .resource::<UiGpuBuffers>()
-                    .has_image_source(&UiImageSource::Asset("mask.png".into()))
+                    .resource::<UIGpuBuffers>()
+                    .has_image_source(&UIImageSource::Asset("mask.png".into()))
             );
-            world.resource_mut::<UiDynamicImageSources>().unregister(source);
+            world.resource_mut::<UIDynamicImageSources>().unregister(source);
             ui_gpu_upload_system(world);
-            assert_eq!(world.resource::<UiGpuBuffers>().dynamic_source_count(), 0);
-            assert!(!world.resource::<UiGpuBuffers>().has_dynamic_source(source));
+            assert_eq!(world.resource::<UIGpuBuffers>().dynamic_source_count(), 0);
+            assert!(!world.resource::<UIGpuBuffers>().has_dynamic_source(source));
             assert!(
                 world
-                    .resource::<UiGpuBuffers>()
-                    .has_image_source(&UiImageSource::Asset("mask.png".into()))
+                    .resource::<UIGpuBuffers>()
+                    .has_image_source(&UIImageSource::Asset("mask.png".into()))
             );
             let mut replacement = source;
             replacement.element.generation += 1;
             world
-                .resource_mut::<UiDynamicImageSources>()
-                .register(replacement, UiDynamicSourceFormat::Rgba8);
-            for batch in &mut world.resource_mut::<UiDrawList>().batches {
-                if batch.image_source == Some(UiImageSource::Dynamic(source)) {
-                    batch.image_source = Some(UiImageSource::Dynamic(replacement));
+                .resource_mut::<UIDynamicImageSources>()
+                .register(replacement, UIDynamicSourceFormat::Rgba8);
+            for batch in &mut world.resource_mut::<UIDrawList>().batches {
+                if batch.image_source == Some(UIImageSource::Dynamic(source)) {
+                    batch.image_source = Some(UIImageSource::Dynamic(replacement));
                 }
             }
             ui_gpu_upload_system(world);
-            assert_eq!(world.resource::<UiGpuBuffers>().dynamic_source_count(), 1);
-            assert_eq!(world.resource::<UiGpuBuffers>().dynamic_revision(source), None);
-            assert_eq!(world.resource::<UiGpuBuffers>().dynamic_revision(replacement), Some(2));
+            assert_eq!(world.resource::<UIGpuBuffers>().dynamic_source_count(), 1);
+            assert_eq!(world.resource::<UIGpuBuffers>().dynamic_revision(source), None);
+            assert_eq!(world.resource::<UIGpuBuffers>().dynamic_revision(replacement), Some(2));
         },
     );
     assert_pixel(&pixels, [24, 24], [0, 128, 0, 255], 2);
@@ -505,9 +505,9 @@ fn a_script_draw_list_paints_its_shapes_and_text_where_it_placed_them() {
     };
     let css = "#image { display: none; } canvas { display: block; position: absolute; left: 0; top: 0; width: 64px; height: 64px; }";
     let mut world = authored(css, r#"<canvas id="draw"></canvas>"#, false, SIZE);
-    let shape = |kind, bounds, fill: [f32; 4], data: &str| acacia_ui_mount::UiDrawItem {
+    let shape = |kind, bounds, fill: [f32; 4], data: &str| acacia_ui_mount::UIDrawItem {
         kind,
-        fill_rule: acacia_ui_api::UiFillRule::NonZero,
+        fill_rule: acacia_ui_api::UIFillRule::NonZero,
         bounds,
         fill: acacia_core::Color::new(fill[0], fill[1], fill[2], fill[3]),
         stroke: acacia_core::Color::new(1.0, 0.0, 0.0, 1.0),
@@ -516,25 +516,25 @@ fn a_script_draw_list_paints_its_shapes_and_text_where_it_placed_them() {
         data: data.into(),
     };
     let items = vec![
-        acacia_ui_mount::UiDrawItem {
+        acacia_ui_mount::UIDrawItem {
             stroke_width: 2.0,
             ..shape(
-                acacia_ui_api::UiDrawKind::Rect,
+                acacia_ui_api::UIDrawKind::Rect,
                 [8.0, 8.0, 24.0, 24.0],
                 [0.0, 1.0, 0.0, 1.0],
                 "",
             )
         },
         shape(
-            acacia_ui_api::UiDrawKind::Path,
+            acacia_ui_api::UIDrawKind::Path,
             [40.0, 8.0, 0.0, 0.0],
             [0.0, 0.0, 1.0, 1.0],
             "M 0 0 H 16 V 16 H 0 Z",
         ),
-        shape(acacia_ui_api::UiDrawKind::Text, [8.0, 40.0, 0.0, 0.0], [1.0; 4], "W"),
+        shape(acacia_ui_api::UIDrawKind::Text, [8.0, 40.0, 0.0, 0.0], [1.0; 4], "W"),
     ];
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let (_, state) = store.iter_mut().next().unwrap();
         let element = state.element_handle("draw").unwrap();
         assert_eq!(
@@ -569,12 +569,12 @@ fn a_vector_image_fills_its_outlines_fitted_and_cut_to_its_box() {
     // and centres it, so only its middle band lands in the box, hole and all.
     let css = "#image { display: none; } #icon { position: absolute; left: 8px; top: 8px; width: 48px; height: 24px; object-fit: cover; }";
     let mut world = authored(css, r#"<img id="icon" src="assets/icon.svg">"#, false, SIZE);
-    let shape = |path: &str, even_odd, color: [f32; 4]| acacia_ui_core::UiVectorShape {
+    let shape = |path: &str, even_odd, color: [f32; 4]| acacia_ui_core::UIVectorShape {
         path: path.into(),
         even_odd,
         color: acacia_core::Color::new(color[0], color[1], color[2], color[3]),
     };
-    let drawing = acacia_ui_core::UiVectorImage {
+    let drawing = acacia_ui_core::UIVectorImage {
         size: [16.0, 16.0],
         shapes: vec![
             shape("M 0 0 H 16 V 4 H 0 Z", false, [0.0, 0.0, 1.0, 1.0]),
@@ -588,13 +588,13 @@ fn a_vector_image_fills_its_outlines_fitted_and_cut_to_its_box() {
     };
     let id = acacia_core::AssetId::new();
     let mut server = acacia_loader::AssetServer::new();
-    server.register_loader(acacia_ui_core::UiVectorImageLoader);
+    server.register_loader(acacia_ui_core::UIVectorImageLoader);
     let mut catalog = acacia_loader::DevelopmentCatalog::new();
-    let type_name = <acacia_ui_core::UiVectorImage as acacia_core::Asset>::TYPE_NAME;
+    let type_name = <acacia_ui_core::UIVectorImage as acacia_core::Asset>::TYPE_NAME;
     catalog.register(id, type_name, "caches/builds/icon.bin", Some("assets/icon.svg"));
     server.add_catalog(catalog);
     let bytes = drawing.to_bytes().unwrap();
-    let _held = server.load_from_bytes::<acacia_ui_core::UiVectorImage>(id, &bytes);
+    let _held = server.load_from_bytes::<acacia_ui_core::UIVectorImage>(id, &bytes);
     world.insert_resource(server);
     settle(&mut world);
     let pixels = draw(&gpu, &mut world);

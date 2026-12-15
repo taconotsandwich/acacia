@@ -19,9 +19,9 @@
 //! goes through, so a box refuses, clamps and reports a movement here exactly
 //! as it does there.
 
-use acacia_ui_api::UiScrollAlignment;
+use acacia_ui_api::UIScrollAlignment;
 
-use crate::mounted::MountedUiInstance;
+use crate::mounted::MountedUIInstance;
 
 use super::snap::{SnapIntent, resolved_snapport, snap_area_rect};
 use super::{AXES, ScrollAdvance, ScrollArea, area, navigate_scroll, rect_within};
@@ -30,10 +30,10 @@ use super::{AXES, ScrollAdvance, ScrollArea, area, navigate_scroll, rect_within}
 /// report the pixels each one took immediately plus whether any scroll changed
 /// (including starting a smooth scroll).
 pub(crate) fn into_view(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     node: u32,
-    block: UiScrollAlignment,
-    inline: UiScrollAlignment,
+    block: UIScrollAlignment,
+    inline: UIScrollAlignment,
 ) -> (Vec<(u32, [f32; 2])>, bool) {
     // The inline axis runs across the page and the block axis down it, which is
     // the order every pair here is written in.
@@ -83,19 +83,19 @@ pub(crate) fn into_view(
 
 /// The offset `area` must hold along `axis` for the snap-area run `[start, length]`
 /// of its content to sit where `alignment` asks inside the container's `snapport`.
-fn align(area: &ScrollArea, axis: usize, snapport: [f32; 2], run: [f32; 2], alignment: UiScrollAlignment) -> f32 {
+fn align(area: &ScrollArea, axis: usize, snapport: [f32; 2], run: [f32; 2], alignment: UIScrollAlignment) -> f32 {
     let [port_start, port_len] = snapport;
     let [start, length] = run;
     let offset = area.offset[axis];
     match alignment {
-        UiScrollAlignment::Start => start - port_start,
-        UiScrollAlignment::Center => start - port_start + (length - port_len) / 2.0,
-        UiScrollAlignment::End => start + length - (port_start + port_len),
+        UIScrollAlignment::Start => start - port_start,
+        UIScrollAlignment::Center => start - port_start + (length - port_len) / 2.0,
+        UIScrollAlignment::End => start + length - (port_start + port_len),
         // As little as it takes: to the near edge when the run is before the
         // snapport, to the far edge when it is after it, and nowhere when it is
         // already inside. A run longer than the snapport comes to rest against
         // the start edge.
-        UiScrollAlignment::Nearest => {
+        UIScrollAlignment::Nearest => {
             if start < offset + port_start {
                 start - port_start
             } else if start + length > offset + port_start + port_len {

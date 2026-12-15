@@ -9,76 +9,76 @@
 
 use acacia_core::Entity;
 use acacia_ui_api::{
-    UiCollectionChange as WireChange, UiCollectionChangeData, UiCollectionFieldId, UiCollectionFieldValue,
-    UiCollectionId, UiCollectionRecord as WireRecord, UiCommandError, UiCommandResultValue, UiSliceRef,
+    UICollectionChange as WireChange, UICollectionChangeData, UICollectionFieldId, UICollectionFieldValue,
+    UICollectionId, UICollectionRecord as WireRecord, UICommandError, UICommandResultValue, UISliceRef,
 };
 
 use super::arena::arena_slice;
 use super::value::{binding_value, selection_key};
-use acacia_ui_mount::mounted::{UiCollectionChange, UiCollectionRecord, UiDocumentStore};
+use acacia_ui_mount::mounted::{UICollectionChange, UICollectionRecord, UIDocumentStore};
 use acacia_ui_mount::presentation::{
-    UiBindingValue, apply_presentation_collection_diff, replace_presentation_collection,
+    UIBindingValue, apply_presentation_collection_diff, replace_presentation_collection,
 };
 
 /// Replace everything one collection holds.
 pub(super) fn replace_collection(
-    store: &mut UiDocumentStore,
-    document_instance: acacia_ui_api::UiDocumentInstanceId,
-    collection: UiCollectionId,
-    records: UiSliceRef<WireRecord>,
+    store: &mut UIDocumentStore,
+    document_instance: acacia_ui_api::UIDocumentInstanceId,
+    collection: UICollectionId,
+    records: UISliceRef<WireRecord>,
     arena: &[u8],
-) -> Result<UiCommandResultValue, UiCommandError> {
+) -> Result<UICommandResultValue, UICommandError> {
     let canvas = collection_owner(store, document_instance, collection)?;
     let records = decode_records(records, arena)?;
-    let state = store.get_mut(canvas).ok_or(UiCommandError::UnknownElement)?;
-    replace_presentation_collection(state, collection, records).map(|_| UiCommandResultValue::none())
+    let state = store.get_mut(canvas).ok_or(UICommandError::UnknownElement)?;
+    replace_presentation_collection(state, collection, records).map(|_| UICommandResultValue::none())
 }
 
 /// Apply an ordered diff to one collection.
 pub(super) fn apply_collection_diff(
-    store: &mut UiDocumentStore,
-    document_instance: acacia_ui_api::UiDocumentInstanceId,
-    collection: UiCollectionId,
-    changes: UiSliceRef<WireChange>,
+    store: &mut UIDocumentStore,
+    document_instance: acacia_ui_api::UIDocumentInstanceId,
+    collection: UICollectionId,
+    changes: UISliceRef<WireChange>,
     arena: &[u8],
-) -> Result<UiCommandResultValue, UiCommandError> {
+) -> Result<UICommandResultValue, UICommandError> {
     let canvas = collection_owner(store, document_instance, collection)?;
-    let changes = arena_slice(arena, changes).ok_or(UiCommandError::TransactionRejected)?;
-    let changes: Vec<UiCollectionChange> = changes
+    let changes = arena_slice(arena, changes).ok_or(UICommandError::TransactionRejected)?;
+    let changes: Vec<UICollectionChange> = changes
         .into_iter()
         .map(|change| decode_change(change, arena))
         .collect::<Result<_, _>>()
-        .map_err(|_| UiCommandError::TransactionRejected)?;
-    let state = store.get_mut(canvas).ok_or(UiCommandError::UnknownElement)?;
-    apply_presentation_collection_diff(state, collection, &changes).map(|_| UiCommandResultValue::none())
+        .map_err(|_| UICommandError::TransactionRejected)?;
+    let state = store.get_mut(canvas).ok_or(UICommandError::UnknownElement)?;
+    apply_presentation_collection_diff(state, collection, &changes).map(|_| UICommandResultValue::none())
 }
 
 /// The canvas whose mount projects `collection`.
 fn collection_owner(
-    store: &UiDocumentStore,
-    document_instance: acacia_ui_api::UiDocumentInstanceId,
-    collection: UiCollectionId,
-) -> Result<Entity, UiCommandError> {
+    store: &UIDocumentStore,
+    document_instance: acacia_ui_api::UIDocumentInstanceId,
+    collection: UICollectionId,
+) -> Result<Entity, UICommandError> {
     store
         .iter()
         .find(|(_, state)| state.document_instance() == document_instance && state.declares_collection(collection))
         .map(|(&canvas, _)| canvas)
-        .ok_or(UiCommandError::UnknownElement)
+        .ok_or(UICommandError::UnknownElement)
 }
 
 /// The mounted records a wire record list names.
-fn decode_records(records: UiSliceRef<WireRecord>, arena: &[u8]) -> Result<Vec<UiCollectionRecord>, UiCommandError> {
+fn decode_records(records: UISliceRef<WireRecord>, arena: &[u8]) -> Result<Vec<UICollectionRecord>, UICommandError> {
     arena_slice(arena, records)
-        .ok_or(UiCommandError::TransactionRejected)?
+        .ok_or(UICommandError::TransactionRejected)?
         .into_iter()
         .map(|record| decode_record(record, arena))
         .collect::<Result<_, _>>()
-        .map_err(|_| UiCommandError::TransactionRejected)
+        .map_err(|_| UICommandError::TransactionRejected)
 }
 
 /// The mounted record `record` names.
-fn decode_record(record: WireRecord, arena: &[u8]) -> Result<UiCollectionRecord, UiCommandError> {
-    Ok(UiCollectionRecord {
+fn decode_record(record: WireRecord, arena: &[u8]) -> Result<UICollectionRecord, UICommandError> {
+    Ok(UICollectionRecord {
         key: selection_key(record.key, arena)?,
         parent: record.parent.get().map(|key| selection_key(key, arena)).transpose()?,
         fields: decode_fields(record.fields, arena)?,
@@ -87,14 +87,14 @@ fn decode_record(record: WireRecord, arena: &[u8]) -> Result<UiCollectionRecord,
 
 /// The mounted field values a wire field list names.
 fn decode_fields(
-    fields: UiSliceRef<UiCollectionFieldValue>,
+    fields: UISliceRef<UICollectionFieldValue>,
     arena: &[u8],
-) -> Result<Vec<(UiCollectionFieldId, UiBindingValue)>, UiCommandError> {
-    let fields = arena_slice(arena, fields).ok_or(UiCommandError::WrongValueKind)?;
+) -> Result<Vec<(UICollectionFieldId, UIBindingValue)>, UICommandError> {
+    let fields = arena_slice(arena, fields).ok_or(UICommandError::WrongValueKind)?;
     let mut decoded = Vec::with_capacity(fields.len());
     for field in fields {
         if decoded.iter().any(|(known, _)| *known == field.field) {
-            return Err(UiCommandError::WrongValueKind);
+            return Err(UICommandError::WrongValueKind);
         }
         decoded.push((field.field, binding_value(field.value, arena)?));
     }
@@ -102,10 +102,10 @@ fn decode_fields(
 }
 
 /// The mounted change `change` names.
-fn decode_change(change: WireChange, arena: &[u8]) -> Result<UiCollectionChange, UiCommandError> {
-    let data = change.data().map_err(|_| UiCommandError::WrongValueKind)?;
+fn decode_change(change: WireChange, arena: &[u8]) -> Result<UICollectionChange, UICommandError> {
+    let data = change.data().map_err(|_| UICommandError::WrongValueKind)?;
     Ok(match data {
-        UiCollectionChangeData::Insert(insert) => UiCollectionChange::Insert {
+        UICollectionChangeData::Insert(insert) => UICollectionChange::Insert {
             after: insert
                 .after_key
                 .get()
@@ -113,17 +113,17 @@ fn decode_change(change: WireChange, arena: &[u8]) -> Result<UiCollectionChange,
                 .transpose()?,
             record: decode_record(insert.record, arena)?,
         },
-        UiCollectionChangeData::Update(update) => UiCollectionChange::Update {
+        UICollectionChangeData::Update(update) => UICollectionChange::Update {
             key: selection_key(update.key, arena)?,
             fields: decode_fields(update.fields, arena)?,
         },
-        UiCollectionChangeData::Move(moved) => UiCollectionChange::Move {
+        UICollectionChangeData::Move(moved) => UICollectionChange::Move {
             key: selection_key(moved.key, arena)?,
             after: moved.after_key.get().map(|key| selection_key(key, arena)).transpose()?,
         },
-        UiCollectionChangeData::Remove(key) => UiCollectionChange::Remove {
+        UICollectionChangeData::Remove(key) => UICollectionChange::Remove {
             key: selection_key(key, arena)?,
         },
-        UiCollectionChangeData::Clear => UiCollectionChange::Clear,
+        UICollectionChangeData::Clear => UICollectionChange::Clear,
     })
 }

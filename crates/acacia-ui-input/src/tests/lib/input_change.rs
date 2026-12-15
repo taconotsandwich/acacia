@@ -3,7 +3,7 @@
 
 use super::*;
 
-fn frame_events(world: &World) -> Vec<(u32, (UiEventId, UiEventPhase), Option<UiPropertyId>)> {
+fn frame_events(world: &World) -> Vec<(u32, (UIEventId, UIEventPhase), Option<UIPropertyId>)> {
     world
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()
@@ -31,7 +31,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 200px; display: flex; 
     assert!(
         frame_events(&world)
             .iter()
-            .all(|&(_, what, _)| what != (UiEventId::Change, UiEventPhase::End)),
+            .all(|&(_, what, _)| what != (UIEventId::Change, UIEventPhase::End)),
         "blurring an untouched text field must not emit change"
     );
 
@@ -43,13 +43,13 @@ html, body { margin: 0; padding: 0; width: 200px; height: 200px; display: flex; 
     type_frame(&mut world, [20.0, 14.0], "!");
     let typed = frame_events(&world);
     assert!(
-        typed.contains(&(a, (UiEventId::Input, UiEventPhase::End), Some(UiPropertyId::TEXT))),
+        typed.contains(&(a, (UIEventId::Input, UIEventPhase::End), Some(UIPropertyId::TEXT))),
         "typing must emit Input(TEXT): {typed:?}"
     );
     assert!(
         typed
             .iter()
-            .all(|&(_, what, _)| what != (UiEventId::Change, UiEventPhase::End)),
+            .all(|&(_, what, _)| what != (UIEventId::Change, UIEventPhase::End)),
         "typing must not emit Change(TEXT): {typed:?}"
     );
 
@@ -58,14 +58,14 @@ html, body { margin: 0; padding: 0; width: 200px; height: 200px; display: flex; 
     key_frame(&mut world, [20.0, 14.0], &["Enter"]);
     let submitted: Vec<_> = frame_events(&world)
         .into_iter()
-        .filter(|&(node, what, _)| node == a && matches!(what.0, UiEventId::Change | UiEventId::Submit))
+        .filter(|&(node, what, _)| node == a && matches!(what.0, UIEventId::Change | UIEventId::Submit))
         .map(|(_, what, prop)| (what, prop))
         .collect();
     assert_eq!(
         submitted,
         [
-            ((UiEventId::Change, UiEventPhase::End), Some(UiPropertyId::TEXT)),
-            ((UiEventId::Submit, UiEventPhase::End), None),
+            ((UIEventId::Change, UIEventPhase::End), Some(UIPropertyId::TEXT)),
+            ((UIEventId::Submit, UIEventPhase::End), None),
         ]
     );
 
@@ -80,7 +80,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 200px; display: flex; 
             (node == a || node == b)
                 && matches!(
                     what.0,
-                    UiEventId::Change | UiEventId::Focus | UiEventId::FocusIn | UiEventId::FocusOut
+                    UIEventId::Change | UIEventId::Focus | UIEventId::FocusIn | UIEventId::FocusOut
                 )
         })
         .map(|(node, what, _)| (node, what))
@@ -88,11 +88,11 @@ html, body { margin: 0; padding: 0; width: 200px; height: 200px; display: flex; 
     assert_eq!(
         blurred,
         [
-            (a, (UiEventId::Change, UiEventPhase::End)),
-            (a, (UiEventId::Focus, UiEventPhase::End)),
-            (a, (UiEventId::FocusOut, UiEventPhase::End)),
-            (b, (UiEventId::Focus, UiEventPhase::Start)),
-            (b, (UiEventId::FocusIn, UiEventPhase::End)),
+            (a, (UIEventId::Change, UIEventPhase::End)),
+            (a, (UIEventId::Focus, UIEventPhase::End)),
+            (a, (UIEventId::FocusOut, UIEventPhase::End)),
+            (b, (UIEventId::Focus, UIEventPhase::Start)),
+            (b, (UIEventId::FocusIn, UIEventPhase::End)),
         ]
     );
 }
@@ -118,7 +118,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 200px; display: flex; 
     assert_eq!(canvas(&world, entity).focused_node, Some(b));
     assert_eq!(canvas(&world, entity).direct_text_content(a).as_deref(), Some("seed!"));
     assert!(
-        frame_events(&world).contains(&(a, (UiEventId::Change, UiEventPhase::End), Some(UiPropertyId::TEXT))),
+        frame_events(&world).contains(&(a, (UIEventId::Change, UIEventPhase::End), Some(UIPropertyId::TEXT))),
         "the blur reports the typed value"
     );
 }
@@ -137,24 +137,24 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
     pointer_frame(&mut world, [80.0, 12.0], &["LeftButton"]);
     let during_press = frame_events(&world);
     assert!(
-        during_press.contains(&(slider, (UiEventId::Input, UiEventPhase::End), Some(UiPropertyId::VALUE))),
+        during_press.contains(&(slider, (UIEventId::Input, UIEventPhase::End), Some(UIPropertyId::VALUE))),
         "slider press must emit Input(VALUE): {during_press:?}"
     );
     assert!(
         during_press
             .iter()
-            .all(|&(_, what, _)| what != (UiEventId::Change, UiEventPhase::End)),
+            .all(|&(_, what, _)| what != (UIEventId::Change, UIEventPhase::End)),
         "slider press must not emit Change(VALUE) before release: {during_press:?}"
     );
 
     world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
     pointer_frame(&mut world, [120.0, 12.0], &["LeftButton"]);
     let during_drag = frame_events(&world);
-    assert!(during_drag.contains(&(slider, (UiEventId::Input, UiEventPhase::End), Some(UiPropertyId::VALUE))));
+    assert!(during_drag.contains(&(slider, (UIEventId::Input, UIEventPhase::End), Some(UIPropertyId::VALUE))));
     assert!(
         during_drag
             .iter()
-            .all(|&(_, what, _)| what != (UiEventId::Change, UiEventPhase::End))
+            .all(|&(_, what, _)| what != (UIEventId::Change, UIEventPhase::End))
     );
 
     // Release -> Change(VALUE) once.
@@ -164,8 +164,8 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
     assert!(
         on_release.contains(&(
             slider,
-            (UiEventId::Change, UiEventPhase::End),
-            Some(UiPropertyId::VALUE)
+            (UIEventId::Change, UIEventPhase::End),
+            Some(UIPropertyId::VALUE)
         )),
         "slider release must commit Change(VALUE): {on_release:?}"
     );
@@ -181,7 +181,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; display: flex; 
     pointer_frame(&mut world, [80.0, 12.0], &["LeftButton"]);
     pointer_frame(&mut world, [120.0, 12.0], &["LeftButton"]);
     let handle = canvas(&world, entity).element_handle("s").unwrap();
-    let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
+    let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
     assert_eq!(
         acacia_ui_mount::set_presentation_enabled(state, handle, false),
         Ok(true)
@@ -197,14 +197,14 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; display: flex; 
     assert!(
         events
             .iter()
-            .all(|&(_, what, _)| what != (UiEventId::Change, UiEventPhase::End)),
+            .all(|&(_, what, _)| what != (UIEventId::Change, UIEventPhase::End)),
         "a drag its slider was disabled during commits nothing: {events:?}"
     );
     let button = node_index(&world, entity, "#b");
     assert!(
         events
             .iter()
-            .any(|&(node, what, _)| node == button && what == (UiEventId::Click, UiEventPhase::End)),
+            .any(|&(node, what, _)| node == button && what == (UIEventId::Click, UIEventPhase::End)),
         "the button still takes its click: {events:?}"
     );
 }
@@ -223,14 +223,14 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
     pointer_frame(&mut world, [12.0, 12.0], &[]);
     let edits: Vec<_> = frame_events(&world)
         .into_iter()
-        .filter(|&(node, what, _)| node == chk && matches!(what.0, UiEventId::Input | UiEventId::Change))
+        .filter(|&(node, what, _)| node == chk && matches!(what.0, UIEventId::Input | UIEventId::Change))
         .map(|(_, what, prop)| (what, prop))
         .collect();
     assert_eq!(
         edits,
         [
-            ((UiEventId::Input, UiEventPhase::End), Some(UiPropertyId::VALUE)),
-            ((UiEventId::Change, UiEventPhase::End), Some(UiPropertyId::VALUE)),
+            ((UIEventId::Input, UIEventPhase::End), Some(UIPropertyId::VALUE)),
+            ((UIEventId::Change, UIEventPhase::End), Some(UIPropertyId::VALUE)),
         ]
     );
 }
@@ -254,24 +254,24 @@ select { width: 100px; height: 20px; }
         .ui_actions()
         .iter()
         .filter(|record| record.event.sequence >= cursor && record.node == select)
-        .filter(|record| matches!(record.event.event, UiEventId::Input | UiEventId::Change))
+        .filter(|record| matches!(record.event.event, UIEventId::Input | UIEventId::Change))
         .map(|record| (record.event.what(), record.event.edited()))
         .collect();
     assert_eq!(
         edits,
         [
             (
-                (UiEventId::Input, UiEventPhase::End),
-                Some(UiPropertyId::SELECTED_INDEX)
+                (UIEventId::Input, UIEventPhase::End),
+                Some(UIPropertyId::SELECTED_INDEX)
             ),
-            ((UiEventId::Input, UiEventPhase::End), Some(UiPropertyId::SELECTED_KEYS)),
+            ((UIEventId::Input, UIEventPhase::End), Some(UIPropertyId::SELECTED_KEYS)),
             (
-                (UiEventId::Change, UiEventPhase::End),
-                Some(UiPropertyId::SELECTED_INDEX)
+                (UIEventId::Change, UIEventPhase::End),
+                Some(UIPropertyId::SELECTED_INDEX)
             ),
             (
-                (UiEventId::Change, UiEventPhase::End),
-                Some(UiPropertyId::SELECTED_KEYS)
+                (UIEventId::Change, UIEventPhase::End),
+                Some(UIPropertyId::SELECTED_KEYS)
             ),
         ]
     );
@@ -292,16 +292,16 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
     key_frame(&mut world, [20.0, 14.0], &["ArrowUp"]);
     let edits: Vec<_> = frame_events(&world)
         .into_iter()
-        .filter(|&(node, what, _)| node == n && matches!(what.0, UiEventId::Input | UiEventId::Change))
+        .filter(|&(node, what, _)| node == n && matches!(what.0, UIEventId::Input | UIEventId::Change))
         .map(|(_, what, prop)| (what, prop))
         .collect();
     assert_eq!(
         edits,
         [
-            ((UiEventId::Input, UiEventPhase::End), Some(UiPropertyId::TEXT)),
-            ((UiEventId::Input, UiEventPhase::End), Some(UiPropertyId::VALUE)),
-            ((UiEventId::Change, UiEventPhase::End), Some(UiPropertyId::TEXT)),
-            ((UiEventId::Change, UiEventPhase::End), Some(UiPropertyId::VALUE)),
+            ((UIEventId::Input, UIEventPhase::End), Some(UIPropertyId::TEXT)),
+            ((UIEventId::Input, UIEventPhase::End), Some(UIPropertyId::VALUE)),
+            ((UIEventId::Change, UIEventPhase::End), Some(UIPropertyId::TEXT)),
+            ((UIEventId::Change, UIEventPhase::End), Some(UIPropertyId::VALUE)),
         ]
     );
 }
@@ -321,14 +321,14 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
     key_frame(&mut world, [20.0, 14.0], &["Escape"]);
     let edits: Vec<_> = frame_events(&world)
         .into_iter()
-        .filter(|&(node, what, _)| node == s && matches!(what.0, UiEventId::Input | UiEventId::Change))
+        .filter(|&(node, what, _)| node == s && matches!(what.0, UIEventId::Input | UIEventId::Change))
         .map(|(_, what, prop)| (what, prop))
         .collect();
     assert_eq!(
         edits,
         [
-            ((UiEventId::Input, UiEventPhase::End), Some(UiPropertyId::TEXT)),
-            ((UiEventId::Change, UiEventPhase::End), Some(UiPropertyId::TEXT)),
+            ((UIEventId::Input, UIEventPhase::End), Some(UIPropertyId::TEXT)),
+            ((UIEventId::Change, UIEventPhase::End), Some(UIPropertyId::TEXT)),
         ]
     );
 }
@@ -343,7 +343,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 200px; display: flex; 
     pointer_frame(&mut world, [20.0, 14.0], &["LeftButton"]);
     pointer_frame(&mut world, [20.0, 14.0], &[]);
     let handle = canvas(&world, entity).element_handle("a").unwrap();
-    let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
+    let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
     assert_eq!(
         acacia_ui_mount::set_presentation_text(state, handle, "script"),
         Ok(true)
@@ -354,7 +354,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 200px; display: flex; 
     assert!(
         frame_events(&world)
             .iter()
-            .all(|&(_, what, _)| what != (UiEventId::Change, UiEventPhase::End)),
+            .all(|&(_, what, _)| what != (UIEventId::Change, UIEventPhase::End)),
         "a value the script wrote is the committed value, so leaving the field changes nothing"
     );
 }
@@ -372,14 +372,14 @@ acacia-split-view { width: 200px; height: 80px; }
     ));
     let split = node_index(&world, entity, "#split");
     let x = 97.0 + controls::split::THICKNESS / 2.0;
-    let input = (UiEventId::Input, UiEventPhase::End);
+    let input = (UIEventId::Input, UIEventPhase::End);
 
     report_pointer(&mut world, PRIMARY_WINDOW_ID, [x, 40.0], &["LeftButton"]);
     report_pointer(&mut world, PRIMARY_WINDOW_ID, [x + 10.0, 40.0], &["LeftButton"]);
     assert_eq!(addressed(&world, input), [(entity, split)]);
-    assert!(addressed_change(&world, UiPropertyId::VALUE).is_empty());
+    assert!(addressed_change(&world, UIPropertyId::VALUE).is_empty());
 
     report_pointer(&mut world, PRIMARY_WINDOW_ID, [x + 10.0, 40.0], &[]);
     assert!(addressed(&world, input).is_empty());
-    assert_eq!(addressed_change(&world, UiPropertyId::VALUE), [(entity, split)]);
+    assert_eq!(addressed_change(&world, UIPropertyId::VALUE), [(entity, split)]);
 }

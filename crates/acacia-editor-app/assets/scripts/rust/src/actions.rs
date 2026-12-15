@@ -1,5 +1,5 @@
 use acacia_editor_protocol::{EditorHostRequest, routes::api};
-use acacia_ui_api::UiActionId;
+use acacia_ui_api::UIActionId;
 
 #[derive(Debug)]
 pub enum ShellActionError {
@@ -76,19 +76,19 @@ pub fn result(result: acacia_editor::session::EditorCommandResult) -> Result<(),
     }
 }
 
-pub fn request(action: UiActionId) -> Option<EditorHostRequest> {
+pub fn request(action: UIActionId) -> Option<EditorHostRequest> {
     [
         ("--save", api::EDITOR_APPLICATION_SAVE_CURRENT_WORLD),
         ("--undo", api::UNDO_EDITOR_UNDO_UNDO),
         ("--redo", api::UNDO_EDITOR_UNDO_REDO),
     ]
     .into_iter()
-    .find(|(name, _)| action == UiActionId::from_name(name))
+    .find(|(name, _)| action == UIActionId::from_name(name))
     .map(|(_, api)| EditorHostRequest::new(api))
 }
 
 pub fn execute(
-    action: UiActionId,
+    action: UIActionId,
     session: &acacia_editor_host::session_thread::SessionHandle,
 ) -> Option<Result<(), ShellActionError>> {
     if let Some(request) = request(action) {
@@ -98,7 +98,7 @@ pub fn execute(
             Some(error) => Err(ShellActionError::RouteRejected(error.message)),
         });
     }
-    if action == UiActionId::from_name("--clear-recent") {
+    if action == UIActionId::from_name("--clear-recent") {
         return Some(
             session
                 .with_session(|session| {
@@ -110,7 +110,7 @@ pub fn execute(
                 .unwrap_or(Err(ShellActionError::ServicesUnavailable)),
         );
     }
-    if action == UiActionId::from_name("--project-settings") {
+    if action == UIActionId::from_name("--project-settings") {
         return Some(
             session
                 .command(|session| session.select_project_settings())
@@ -118,8 +118,8 @@ pub fn execute(
                 .unwrap_or(Err(ShellActionError::ServicesUnavailable)),
         );
     }
-    let duplicate = action == UiActionId::from_name("--duplicate");
-    if !duplicate && action != UiActionId::from_name("--delete") {
+    let duplicate = action == UIActionId::from_name("--duplicate");
+    if !duplicate && action != UIActionId::from_name("--delete") {
         return None;
     }
     Some(

@@ -3,12 +3,12 @@ use acacia_ui_style::Display;
 
 use super::collection::{PooledCopy, ProjectedItem};
 use super::interaction::DragState;
-use super::{MountedNode, MountedUiInstance};
-use crate::popup::UiPopupAnchor;
-use crate::systems::UiFocusModality;
+use super::{MountedNode, MountedUIInstance};
+use crate::popup::UIPopupAnchor;
+use crate::systems::UIFocusModality;
 use crate::systems::focus::{FocusHandoff, hand_focus};
 
-impl MountedUiInstance {
+impl MountedUIInstance {
     /// Close popups and end in-flight interactions owned by `[root .. root + length)`
     /// and any tooltip hints or default summaries belonging to those nodes while
     /// their old identities still resolve.
@@ -29,7 +29,7 @@ impl MountedUiInstance {
             .filter(|popup| {
                 holds(popup.node)
                     || popup.owner.is_some_and(holds)
-                    || matches!(popup.anchor, UiPopupAnchor::Element(node) if holds(node))
+                    || matches!(popup.anchor, UIPopupAnchor::Element(node) if holds(node))
             })
             .map(|popup| popup.node)
             .collect();
@@ -48,7 +48,7 @@ impl MountedUiInstance {
             let modality = self.focus_modality;
             // The scope that took focus is going away with the item, so it
             // hands focus back the way closing it would.
-            hand_focus(self, restore, UiFocusModality::Programmatic, FocusHandoff::HANDED_BACK);
+            hand_focus(self, restore, UIFocusModality::Programmatic, FocusHandoff::HANDED_BACK);
             if restore.is_none() {
                 self.logical_focus = logical;
                 self.focus_modality = modality;

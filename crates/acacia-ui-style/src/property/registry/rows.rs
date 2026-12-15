@@ -2,7 +2,7 @@
 //!
 //! A row states each fact about a longhand once, in the shortest form that
 //! says it, and these macros are what turn that shorthand into the fields of
-//! a [`super::UiPropertyDescriptor`]. They are here rather than beside the
+//! a [`super::UIPropertyDescriptor`]. They are here rather than beside the
 //! table so the table file holds rows and nothing else, and they are declared
 //! before it so every group can use them.
 
@@ -11,7 +11,7 @@
 /// publishes.
 macro_rules! keywords {
     ($wrap:path { $($css:literal => $value:expr),+ $(,)? }) => {
-        $crate::property::registry::UiGrammar {
+        $crate::property::registry::UIGrammar {
             parse: |input| {
                 let ident = input.expect_ident().map_err(|_| ())?;
                 $(
@@ -25,7 +25,7 @@ macro_rules! keywords {
         }
     };
     ({ $($css:literal => $value:expr),+ $(,)? }) => {
-        $crate::property::registry::UiGrammar {
+        $crate::property::registry::UIGrammar {
             parse: |input| {
                 let ident = input.expect_ident().map_err(|_| ())?;
                 $(
@@ -48,13 +48,13 @@ macro_rules! keywords {
 /// edits as a choice instead of free text.
 macro_rules! grammar {
     ($parse:path => $wrap:path) => {
-        $crate::property::registry::UiGrammar {
+        $crate::property::registry::UIGrammar {
             parse: |input| $parse(input).map($wrap),
             keywords: &[],
         }
     };
     ($parse:path => $wrap:path, values [$($css:literal),+ $(,)?]) => {
-        $crate::property::registry::UiGrammar {
+        $crate::property::registry::UIGrammar {
             parse: |input| $parse(input).map($wrap),
             keywords: &[$($css),+],
         }
@@ -64,7 +64,7 @@ macro_rules! grammar {
 /// A grammar whose declaration stores a pixel count rather than a length.
 macro_rules! pixels {
     ($parse:path => $wrap:path, at least $_least:expr) => {
-        $crate::property::registry::UiGrammar {
+        $crate::property::registry::UIGrammar {
             parse: |input| $parse(input).map($wrap),
             keywords: &[],
         }
@@ -74,7 +74,7 @@ macro_rules! pixels {
 /// A grammar whose declaration stores a finite non-negative gain number.
 macro_rules! non_negative_number {
     ($parse:path => $wrap:path) => {
-        $crate::property::registry::UiGrammar {
+        $crate::property::registry::UIGrammar {
             parse: |input| $parse(input).map($wrap),
             keywords: &[],
         }
@@ -179,16 +179,16 @@ macro_rules! animation_fn {
                 fn(&$crate::computed::ComputedStyle) -> Option<::acacia_value::Value>,
                 fn(&mut $crate::computed::ComputedStyle, &::acacia_value::Value),
             ) = $custom;
-            $crate::property::registry::UiAnimation {
-                kind: $crate::property::registry::UiInterpolation::$kind,
+            $crate::property::registry::UIAnimation {
+                kind: $crate::property::registry::UIInterpolation::$kind,
                 read,
                 write,
             }
         })
     };
     ([$($field:ident).+] $kind:ident) => {
-        Some($crate::property::registry::UiAnimation {
-            kind: $crate::property::registry::UiInterpolation::$kind,
+        Some($crate::property::registry::UIAnimation {
+            kind: $crate::property::registry::UIInterpolation::$kind,
             read: |style: &$crate::computed::ComputedStyle| {
                 $crate::animation::Animatable::to_animatable(&style.$($field).+)
             },
@@ -211,7 +211,7 @@ macro_rules! animation_fn {
 ///     grammar <grammar>,
 ///     initial "<initial value>",
 ///     [inherit yes,] [animate <kind>,] [apply <fn>,] [changed <fn>,] [read <fn>,]
-///     kinds [<UiPropertyValueKind>...], editor <control>, damage <flags>;
+///     kinds [<UIPropertyValueKind>...], editor <control>, damage <flags>;
 /// ```
 ///
 /// The field the row names is what inheritance copies, what interpolation
@@ -266,16 +266,16 @@ macro_rules! properties {
             damage $($damage:ident)|+ ;
     )*) => {
         /// Every canonical longhand, ordered by identifier.
-        pub(crate) static DESCRIPTORS: &[UiPropertyDescriptor] = &[
-            $(UiPropertyDescriptor {
-                id: ::acacia_ui_api::UiPropertyId::new($id),
+        pub(crate) static DESCRIPTORS: &[UIPropertyDescriptor] = &[
+            $(UIPropertyDescriptor {
+                id: ::acacia_ui_api::UIPropertyId::new($id),
                 name: $css,
                 grammar: $grammar,
                 initial: $initial,
-                kinds: &[$(::acacia_ui_api::UiPropertyValueKind::$kind),*],
+                kinds: &[$(::acacia_ui_api::UIPropertyValueKind::$kind),*],
                 editor: $editor,
-                damage: $crate::property::registry::UiDamage::from_bits_truncate(
-                    $($crate::property::registry::UiDamage::$damage.bits())|+
+                damage: $crate::property::registry::UIDamage::from_bits_truncate(
+                    $($crate::property::registry::UIDamage::$damage.bits())|+
                 ),
                 inherit: inherit_fn!([$($field).+] $($inherit)?),
                 animation: animation_fn!([$($field).+] $($animate $($anim_custom)?)?),
@@ -291,9 +291,9 @@ macro_rules! properties {
             ///
             /// Every parsed declaration is a longhand, so every declaration
             /// has an identifier.
-            pub fn id(&self) -> ::acacia_ui_api::UiPropertyId {
+            pub fn id(&self) -> ::acacia_ui_api::UIPropertyId {
                 match self {
-                    $(Self::$variant { .. } => ::acacia_ui_api::UiPropertyId::new($id),)*
+                    $(Self::$variant { .. } => ::acacia_ui_api::UIPropertyId::new($id),)*
                 }
             }
         }

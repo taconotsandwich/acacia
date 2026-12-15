@@ -270,7 +270,7 @@ public sealed partial class EditorApiSurfaceTests
         var state = new NodeViewportState();
 
         Assert.True(options.ShowGrid);
-        Assert.True(options.ShowUiBounds);
+        Assert.True(options.ShowUIBounds);
         Assert.True(options.ShowCameraFrames);
         Assert.True(options.ShowSelectionOutlines);
         Assert.True(state.VisibleInViewport);

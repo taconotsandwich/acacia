@@ -238,7 +238,7 @@ internal static partial class ScriptPacketWire
                 throw new InvalidDataException("Entity-destroyed dispatch control is not canonical.");
             return;
         }
-        if (record.Kind == ScriptDispatchControlKind.DispatchUiEvent)
+        if (record.Kind == ScriptDispatchControlKind.DispatchUIEvent)
         {
             if (record.EntriesOffset == 0 || record.EntryCount != 1 || record.ContextEntityBits != 0)
                 throw new InvalidDataException("UI event dispatch carries one payload.");

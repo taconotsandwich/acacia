@@ -28,7 +28,7 @@ fn documents_compile_and_icons_copy_under_their_package_path() {
     assert_eq!(prepared, ["icons/tool.png", "ui/nested/empty.html", "ui/panel.html"]);
     for path in ["ui/nested/empty.html", "ui/panel.html"] {
         let bytes = std::fs::read(out.path().join(path)).unwrap();
-        acacia_ui_compiler::CompiledUiDocument::from_bytes(&bytes).unwrap();
+        acacia_ui_compiler::CompiledUIDocument::from_bytes(&bytes).unwrap();
     }
     assert_eq!(std::fs::read(out.path().join("icons/tool.png")).unwrap(), b"png bytes");
     assert!(!out.path().join("ui/notes.txt").exists());
@@ -109,7 +109,7 @@ fn package_documents_can_reference_shared_theme_tokens() {
     let prepared = prepare_assets("fixture-package", root.path(), out.path()).unwrap();
     assert_eq!(prepared, ["ui/themed.html"]);
     let bytes = std::fs::read(out.path().join("ui/themed.html")).unwrap();
-    acacia_ui_compiler::CompiledUiDocument::from_bytes(&bytes).unwrap();
+    acacia_ui_compiler::CompiledUIDocument::from_bytes(&bytes).unwrap();
 }
 
 #[test]
@@ -130,7 +130,7 @@ fn prepared_package_document_inherits_shared_audio_picker_tokens() {
     let prepared = prepare_assets("fixture-package", root.path(), out.path()).unwrap();
     assert_eq!(prepared, ["ui/audio.html"]);
     let bytes = std::fs::read(out.path().join("ui/audio.html")).unwrap();
-    let compiled = acacia_ui_compiler::CompiledUiDocument::from_bytes(&bytes).unwrap();
+    let compiled = acacia_ui_compiler::CompiledUIDocument::from_bytes(&bytes).unwrap();
     assert!(!compiled.rules().is_empty());
 
     let styled = with_package_base_styles(html);

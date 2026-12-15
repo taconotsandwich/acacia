@@ -212,14 +212,14 @@ fn registry_lists_every_declared_type_exactly_once() {
     }
     assert_eq!(listed.len(), entries.len());
 
-    // Primitives are widths, not declarations, and UiSliceRef is generic over
+    // Primitives are widths, not declarations, and UISliceRef is generic over
     // its element type; everything else in the registry comes from one of the
     // declaration macros.
     let expected: BTreeSet<String> = entries
         .iter()
         .filter(|entry| !matches!(entry.shape, AbiShape::Primitive { .. }))
         .map(|entry| entry.name.to_owned())
-        .filter(|name| name != "UiSliceRef")
+        .filter(|name| name != "UISliceRef")
         .collect();
 
     let declared = declared_in_source();
@@ -261,16 +261,16 @@ fn arena_bound_types_are_marked_and_inline_ones_are_not() {
     let entries = types();
     let resolved = lifetimes(&entries);
 
-    assert_eq!(resolved.get("UiStringRef"), Some(&AbiLifetime::Arena));
-    assert_eq!(resolved.get("UiSliceRef"), Some(&AbiLifetime::Arena));
-    // Reached through a UiStringRef field.
-    assert_eq!(resolved.get("UiCollectionKey"), Some(&AbiLifetime::Arena));
+    assert_eq!(resolved.get("UIStringRef"), Some(&AbiLifetime::Arena));
+    assert_eq!(resolved.get("UISliceRef"), Some(&AbiLifetime::Arena));
+    // Reached through a UIStringRef field.
+    assert_eq!(resolved.get("UICollectionKey"), Some(&AbiLifetime::Arena));
     // Reached through a union payload.
-    assert_eq!(resolved.get("UiValue"), Some(&AbiLifetime::Arena));
+    assert_eq!(resolved.get("UIValue"), Some(&AbiLifetime::Arena));
     // Pure inline records, identities, and discriminants.
-    assert_eq!(resolved.get("UiElementId"), Some(&AbiLifetime::Inline));
-    assert_eq!(resolved.get("UiElementRect"), Some(&AbiLifetime::Inline));
-    assert_eq!(resolved.get("UiEventId"), Some(&AbiLifetime::Inline));
+    assert_eq!(resolved.get("UIElementId"), Some(&AbiLifetime::Inline));
+    assert_eq!(resolved.get("UIElementRect"), Some(&AbiLifetime::Inline));
+    assert_eq!(resolved.get("UIEventId"), Some(&AbiLifetime::Inline));
     assert_eq!(resolved.get("u32"), Some(&AbiLifetime::Inline));
 }
 
@@ -279,18 +279,18 @@ fn union_entries_describe_their_discriminant_and_payloads() {
     let manifest = emit();
     let header = manifest
         .lines()
-        .find(|line| line.starts_with("union UiValue "))
-        .expect("the manifest describes UiValue");
-    assert!(header.contains(" discriminant=UiValueKind "), "{header}");
+        .find(|line| line.starts_with("union UIValue "))
+        .expect("the manifest describes UIValue");
+    assert!(header.contains(" discriminant=UIValueKind "), "{header}");
     assert!(header.contains(" payload_offset="), "{header}");
     assert!(header.contains(" payload_size="), "{header}");
 
-    let variants = block(&manifest, "union UiValue ");
+    let variants = block(&manifest, "union UIValue ");
     assert!(!variants.is_empty());
     assert!(variants.iter().all(|line| line.starts_with("  variant ")));
     assert!(
         variants.iter().any(|line| line.contains(" payload=")),
-        "at least one UiValue variant carries a payload"
+        "at least one UIValue variant carries a payload"
     );
 }
 
@@ -298,7 +298,7 @@ fn union_entries_describe_their_discriminant_and_payloads() {
 fn record_fields_carry_offsets_widths_and_element_types() {
     let manifest = emit();
 
-    let fields = block(&manifest, "record UiElementRect ");
+    let fields = block(&manifest, "record UIElementRect ");
     assert!(fields.iter().all(|line| line.starts_with("  field ")));
     assert!(fields.iter().all(|line| line.contains(" offset=")));
     assert!(fields.iter().all(|line| line.contains(" size=")));
@@ -306,7 +306,7 @@ fn record_fields_carry_offsets_widths_and_element_types() {
 
     let list_fields: Vec<&str> = manifest
         .lines()
-        .filter(|line| line.starts_with("  field ") && line.contains(": UiSliceRef "))
+        .filter(|line| line.starts_with("  field ") && line.contains(": UISliceRef "))
         .collect();
     assert!(!list_fields.is_empty(), "the ABI has at least one list field");
     for line in list_fields {
@@ -316,7 +316,7 @@ fn record_fields_carry_offsets_widths_and_element_types() {
 
     let list_variants: Vec<&str> = manifest
         .lines()
-        .filter(|line| line.starts_with("  variant ") && line.contains(" payload=UiSliceRef"))
+        .filter(|line| line.starts_with("  variant ") && line.contains(" payload=UISliceRef"))
         .collect();
     assert!(
         !list_variants.is_empty(),

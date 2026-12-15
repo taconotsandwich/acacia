@@ -3,7 +3,7 @@
 //! runtime reads.
 
 use acacia_audio::AudioEvent;
-use acacia_editor_rs::ui::presentation::UiActionEvent;
+use acacia_editor_rs::ui::presentation::UIActionEvent;
 
 use crate::event::instrument_kind;
 use acacia_audio_session_editor::audio_panel;
@@ -71,7 +71,7 @@ impl AudioPanel for TransitionPanel {
         show_note(host, &event)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UIActionEvent<'_>) -> Result<(), PanelError> {
         let Some(text) = action_text(&action)? else {
             return Ok(());
         };

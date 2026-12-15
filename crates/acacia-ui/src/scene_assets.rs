@@ -4,7 +4,7 @@ use acacia_loader::AssetServer;
 use acacia_node::NodeFile;
 use cssparser::{Parser, Token};
 
-use acacia_ui_core::{CascadingStyleSheets, CompiledUiDocument};
+use acacia_ui_core::{CascadingStyleSheets, CompiledUIDocument};
 
 /// Dependency metadata only: loading and activation belong to the node barrier.
 pub(crate) fn collect(
@@ -17,7 +17,7 @@ pub(crate) fn collect(
         return Vec::new();
     };
     let collect_audio_cues = world
-        .get_resource::<acacia_ui_api::audio_cue::UiAudioCuePlayer>()
+        .get_resource::<acacia_ui_api::audio_cue::UIAudioCuePlayer>()
         .is_some_and(|player| player.has_port());
     let mut references = Vec::new();
     let mut uses_fonts = scene.nodes.iter().any(|node| {
@@ -32,7 +32,7 @@ pub(crate) fn collect(
     });
     for &id in ids {
         if let Some(document) = server
-            .get_handle::<CompiledUiDocument>(id)
+            .get_handle::<CompiledUIDocument>(id)
             .and_then(|handle| handle.get())
         {
             uses_fonts = true;

@@ -2,7 +2,7 @@ use acacia_inspection::{InspectionReply, InspectionRequest, InspectionUnavailabl
 
 use crate::{
     LiveNodeEdit, NavBakeParams, NavBakeReport, PlayCursor, PlayError, PlayInput, PlayInputDiff, PlayInputQuery,
-    PlayInputState, PlayProgress, PlayRunMode, PlayStepResult, PlayTextInput, PlayUiCanvasSnapshot, PlayViewport,
+    PlayInputState, PlayProgress, PlayRunMode, PlayStepResult, PlayTextInput, PlayUICanvasSnapshot, PlayViewport,
     PlayWorldDiff, PlayWorldQuery, PresentTarget, RenderedFrame, ScriptReloadResult, SharedFrameSlots,
 };
 use acacia_node::{NodeData, NodeFile};
@@ -36,7 +36,7 @@ pub trait PlayModeBackend: std::fmt::Debug {
     /// read component values the simulation produced. Errors if not active.
     fn snapshot(&self) -> Result<NodeFile, PlayError>;
 
-    fn ui_canvas_snapshots(&self) -> Result<Vec<PlayUiCanvasSnapshot>, PlayError> {
+    fn ui_canvas_snapshots(&self) -> Result<Vec<PlayUICanvasSnapshot>, PlayError> {
         Ok(Vec::new())
     }
 

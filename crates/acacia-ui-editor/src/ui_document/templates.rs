@@ -2,10 +2,10 @@ use std::collections::{BTreeMap, HashSet};
 use std::ops::Range;
 use std::path::Path;
 
-use acacia_ui_compiler::UiSourceDocument;
+use acacia_ui_compiler::UISourceDocument;
 
 use super::{
-    LOCAL_ID_ATTRIBUTE, UiDocumentError, element_with_local_id, embedded_style_blocks, html_spans,
+    LOCAL_ID_ATTRIBUTE, UIDocumentError, element_with_local_id, embedded_style_blocks, html_spans,
     insert_embedded_style_block, local_id, ui_source,
 };
 
@@ -16,7 +16,7 @@ use super::{
 /// `id` and `acacia-id` attributes so every HTML/custom element remains
 /// editable through the generic inspector.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct UiElementTemplateDescriptor {
+pub struct UIElementTemplateDescriptor {
     key: String,
     tag: String,
     attributes: Vec<(String, String)>,
@@ -26,8 +26,8 @@ pub struct UiElementTemplateDescriptor {
     css: String,
 }
 
-impl UiElementTemplateDescriptor {
-    pub fn new(key: impl Into<String>, tag: impl Into<String>) -> Result<Self, UiDocumentError> {
+impl UIElementTemplateDescriptor {
+    pub fn new(key: impl Into<String>, tag: impl Into<String>) -> Result<Self, UIDocumentError> {
         let key = key.into();
         let tag = tag.into();
         validate_template_name(&key)?;
@@ -43,7 +43,7 @@ impl UiElementTemplateDescriptor {
         })
     }
 
-    pub fn with_id_base(mut self, id_base: impl Into<String>) -> Result<Self, UiDocumentError> {
+    pub fn with_id_base(mut self, id_base: impl Into<String>) -> Result<Self, UIDocumentError> {
         let id_base = id_base.into();
         validate_template_name(&id_base)?;
         self.id_base = id_base;
@@ -101,17 +101,17 @@ impl UiElementTemplateDescriptor {
     /// Resolve a built-in descriptor or create a generic descriptor whose key
     /// is the literal element tag. This preserves the former convenience API
     /// while removing its fixed-element ceiling.
-    pub fn from_key(key: &str) -> Result<Self, UiDocumentError> {
-        UiElementTemplateRegistry::with_builtins().resolve_or_generic(key)
+    pub fn from_key(key: &str) -> Result<Self, UIDocumentError> {
+        UIElementTemplateRegistry::with_builtins().resolve_or_generic(key)
     }
 }
 
 #[derive(Clone, Debug, Default)]
-pub struct UiElementTemplateRegistry {
-    descriptors: BTreeMap<String, UiElementTemplateDescriptor>,
+pub struct UIElementTemplateRegistry {
+    descriptors: BTreeMap<String, UIElementTemplateDescriptor>,
 }
 
-impl UiElementTemplateRegistry {
+impl UIElementTemplateRegistry {
     pub fn new() -> Self {
         Self::default()
     }
@@ -126,27 +126,27 @@ impl UiElementTemplateRegistry {
         registry
     }
 
-    pub fn register(&mut self, descriptor: UiElementTemplateDescriptor) -> Result<(), UiDocumentError> {
+    pub fn register(&mut self, descriptor: UIElementTemplateDescriptor) -> Result<(), UIDocumentError> {
         if self.descriptors.contains_key(descriptor.key()) {
-            return Err(UiDocumentError::TemplateConflict(descriptor.key().to_owned()));
+            return Err(UIDocumentError::TemplateConflict(descriptor.key().to_owned()));
         }
         self.descriptors.insert(descriptor.key().to_owned(), descriptor);
         Ok(())
     }
 
-    pub fn get(&self, key: &str) -> Option<&UiElementTemplateDescriptor> {
+    pub fn get(&self, key: &str) -> Option<&UIElementTemplateDescriptor> {
         self.descriptors.get(key)
     }
 
-    pub fn descriptors(&self) -> impl ExactSizeIterator<Item = &UiElementTemplateDescriptor> {
+    pub fn descriptors(&self) -> impl ExactSizeIterator<Item = &UIElementTemplateDescriptor> {
         self.descriptors.values()
     }
 
-    pub fn resolve_or_generic(&self, key: &str) -> Result<UiElementTemplateDescriptor, UiDocumentError> {
+    pub fn resolve_or_generic(&self, key: &str) -> Result<UIElementTemplateDescriptor, UIDocumentError> {
         self.get(key)
             .cloned()
             .map(Ok)
-            .unwrap_or_else(|| UiElementTemplateDescriptor::new(key, key))
+            .unwrap_or_else(|| UIElementTemplateDescriptor::new(key, key))
     }
 }
 
@@ -160,9 +160,9 @@ impl UiElementTemplateRegistry {
 /// outside it; a 20px toggle with a 1px border would draw 22px. Saying
 /// `border-box` once per rule keeps these numbers literal without asking the
 /// cascade to disagree with CSS.
-fn builtin_descriptors() -> Vec<UiElementTemplateDescriptor> {
+fn builtin_descriptors() -> Vec<UIElementTemplateDescriptor> {
     let descriptor = |key: &str, tag: &str, class_name: &str, text: &str, css: &str| {
-        UiElementTemplateDescriptor::new(key, tag)
+        UIElementTemplateDescriptor::new(key, tag)
             .expect("static UI element descriptor names are valid")
             .with_class(class_name)
             .with_text(text)
@@ -230,7 +230,7 @@ fn builtin_descriptors() -> Vec<UiElementTemplateDescriptor> {
     ]
 }
 
-fn validate_template_name(name: &str) -> Result<(), UiDocumentError> {
+fn validate_template_name(name: &str) -> Result<(), UIDocumentError> {
     let mut characters = name.chars();
     let valid_start = characters
         .next()
@@ -238,7 +238,7 @@ fn validate_template_name(name: &str) -> Result<(), UiDocumentError> {
     let valid_rest =
         characters.all(|character| character.is_ascii_alphanumeric() || matches!(character, '-' | '_' | ':'));
     if !valid_start || !valid_rest {
-        return Err(UiDocumentError::InvalidTemplateName(name.to_owned()));
+        return Err(UIDocumentError::InvalidTemplateName(name.to_owned()));
     }
     Ok(())
 }
@@ -248,13 +248,13 @@ pub fn insert_ui_element_template(
     markup: &str,
     parent_element_id: &str,
     template_key: &str,
-) -> Result<(String, String), UiDocumentError> {
+) -> Result<(String, String), UIDocumentError> {
     insert_ui_element_template_with_registry(
         path,
         markup,
         parent_element_id,
         template_key,
-        &UiElementTemplateRegistry::with_builtins(),
+        &UIElementTemplateRegistry::with_builtins(),
     )
 }
 
@@ -263,15 +263,15 @@ pub fn insert_ui_element_template_with_registry(
     markup: &str,
     parent_element_id: &str,
     template_key: &str,
-    registry: &UiElementTemplateRegistry,
-) -> Result<(String, String), UiDocumentError> {
+    registry: &UIElementTemplateRegistry,
+) -> Result<(String, String), UIDocumentError> {
     let template = registry.resolve_or_generic(template_key)?;
     let source = ui_source(markup);
     let new_id = next_template_element_id(&source, template.id_base());
 
     let parent_element_id = parent_element_id.trim();
     if !parent_element_id.is_empty() && element_with_local_id(&source, parent_element_id).is_none() {
-        return Err(UiDocumentError::MissingElement(parent_element_id.to_string()));
+        return Err(UIDocumentError::MissingElement(parent_element_id.to_string()));
     }
 
     // 1. Add the template's authoring CSS to the embedded `<style>` block by a
@@ -297,7 +297,7 @@ pub fn insert_ui_element_template_with_registry(
     Ok((inserted, new_id))
 }
 
-fn next_template_element_id(source: &UiSourceDocument, base: &str) -> String {
+fn next_template_element_id(source: &UISourceDocument, base: &str) -> String {
     let ids = (0..source.nodes().len() as u32)
         .filter_map(|index| local_id(source, index))
         .collect::<HashSet<_>>();
@@ -315,7 +315,7 @@ fn next_template_element_id(source: &UiSourceDocument, base: &str) -> String {
 
 /// The markup one insertion adds: the template's tag carrying its identity, its
 /// author-facing `id`, its class, and its text.
-fn template_markup(template: &UiElementTemplateDescriptor, id: &str) -> String {
+fn template_markup(template: &UIElementTemplateDescriptor, id: &str) -> String {
     let tag = template.tag();
     let mut markup = format!("<{tag} {LOCAL_ID_ATTRIBUTE}=\"{id}\" id=\"{id}\"");
     if !template.class_name().is_empty() {
@@ -346,7 +346,7 @@ fn escape_text(value: &str) -> String {
 /// block by a surgical splice. The rule is idempotent — if any embedded block
 /// already carries the template class, the markup is returned unchanged — and a
 /// document without a `<style>` block gets one created next to its `<head>`.
-fn ensure_template_styles(markup: &str, template: &UiElementTemplateDescriptor) -> Result<String, UiDocumentError> {
+fn ensure_template_styles(markup: &str, template: &UIElementTemplateDescriptor) -> Result<String, UIDocumentError> {
     let rule = template.css().trim();
     if rule.is_empty() {
         return Ok(markup.to_string());

@@ -35,66 +35,66 @@ primitive [f32; 4] size=16 align=4 constraint=finite lifetime=inline
 
 primitive [u8; 16] size=16 align=1 lifetime=inline
 
-reference UiStringRef size=8 align=4 lifetime=arena
+reference UIStringRef size=8 align=4 lifetime=arena
   field offset: u32 offset=0 size=4 align=4 lifetime=inline
   field byte_len: u32 offset=4 size=4 align=4 lifetime=inline
 
-reference UiSliceRef size=8 align=4 lifetime=arena
+reference UISliceRef size=8 align=4 lifetime=arena
   field offset: u32 offset=0 size=4 align=4 lifetime=inline
   field count: u32 offset=4 size=4 align=4 lifetime=inline
 
-id UiPropertyId size=4 align=4 repr=u32 lifetime=inline
+id UIPropertyId size=4 align=4 repr=u32 lifetime=inline
 
-id UiKeywordId size=4 align=4 repr=u32 lifetime=inline
+id UIKeywordId size=4 align=4 repr=u32 lifetime=inline
 
-id UiActionId size=4 align=4 repr=u32 lifetime=inline
+id UIActionId size=4 align=4 repr=u32 lifetime=inline
 
-id UiStateId size=4 align=4 repr=u32 lifetime=inline
+id UIStateId size=4 align=4 repr=u32 lifetime=inline
 
-id UiBindingId size=4 align=4 repr=u32 lifetime=inline
+id UIBindingId size=4 align=4 repr=u32 lifetime=inline
 
-id UiCollectionId size=4 align=4 repr=u32 lifetime=inline
+id UICollectionId size=4 align=4 repr=u32 lifetime=inline
 
-id UiCollectionFieldId size=4 align=4 repr=u32 lifetime=inline
+id UICollectionFieldId size=4 align=4 repr=u32 lifetime=inline
 
-id UiDocumentInstanceId size=8 align=8 repr=u64 lifetime=inline
+id UIDocumentInstanceId size=8 align=8 repr=u64 lifetime=inline
 
-id UiPointerId size=8 align=8 repr=u64 lifetime=inline
+id UIPointerId size=8 align=8 repr=u64 lifetime=inline
 
-id UiCommandId size=8 align=8 repr=u64 lifetime=inline
+id UICommandId size=8 align=8 repr=u64 lifetime=inline
 
-id UiActionCursor size=8 align=8 repr=u64 lifetime=inline
+id UIActionCursor size=8 align=8 repr=u64 lifetime=inline
 
-record UiElementId size=16 align=8 lifetime=inline
+record UIElementId size=16 align=8 lifetime=inline
   field slot: u64 offset=0 size=8 align=8 lifetime=inline
   field generation: u32 offset=8 size=4 align=4 lifetime=inline
   field reserved: u32 offset=12 size=4 align=4 constraint=reserved lifetime=inline
 
-record UiElementRect size=24 align=8 lifetime=inline
+record UIElementRect size=24 align=8 lifetime=inline
   field window: u64 offset=0 size=8 align=8 lifetime=inline
   field x: f32 offset=8 size=4 align=4 constraint=finite lifetime=inline
   field y: f32 offset=12 size=4 align=4 constraint=finite lifetime=inline
   field width: f32 offset=16 size=4 align=4 constraint=non_negative lifetime=inline
   field height: f32 offset=20 size=4 align=4 constraint=non_negative lifetime=inline
 
-record UiHitTestResult size=48 align=8 lifetime=inline
+record UIHitTestResult size=48 align=8 lifetime=inline
   field window: u64 offset=0 size=8 align=8 lifetime=inline
-  field element: UiOptionElementId offset=8 size=24 align=8 lifetime=inline
+  field element: UIOptionElementId offset=8 size=24 align=8 lifetime=inline
   field window_x: f32 offset=32 size=4 align=4 constraint=finite lifetime=inline
   field window_y: f32 offset=36 size=4 align=4 constraint=finite lifetime=inline
   field local_x: f32 offset=40 size=4 align=4 constraint=finite lifetime=inline
   field local_y: f32 offset=44 size=4 align=4 constraint=finite lifetime=inline
 
-enum UiCollectionKeyKind size=4 align=4 repr=u32 lifetime=inline
+enum UICollectionKeyKind size=4 align=4 repr=u32 lifetime=inline
   variant Integer = 0
   variant Text = 1
 
-record UiCollectionKey size=24 align=8 lifetime=arena
-  field kind: UiCollectionKeyKind offset=0 size=4 align=4 lifetime=inline
+record UICollectionKey size=24 align=8 lifetime=arena
+  field kind: UICollectionKeyKind offset=0 size=4 align=4 lifetime=inline
   field integer: i64 offset=8 size=8 align=8 lifetime=inline
-  field text: UiStringRef offset=16 size=8 align=4 lifetime=arena
+  field text: UIStringRef offset=16 size=8 align=4 lifetime=arena
 
-enum UiValueKind size=4 align=4 repr=u32 lifetime=inline
+enum UIValueKind size=4 align=4 repr=u32 lifetime=inline
   variant None = 0
   variant Boolean = 1
   variant Integer = 2
@@ -108,27 +108,27 @@ enum UiValueKind size=4 align=4 repr=u32 lifetime=inline
   variant Vec3 = 10
   variant Vec4 = 11
 
-union UiValue size=32 align=8 discriminant=UiValueKind payload_offset=8 payload_size=24 lifetime=arena
+union UIValue size=32 align=8 discriminant=UIValueKind payload_offset=8 payload_size=24 lifetime=arena
   variant None = 0
   variant Boolean = 1 payload=u8
   variant Integer = 2 payload=i64
   variant Number = 3 payload=f64
-  variant Text = 4 payload=UiStringRef
+  variant Text = 4 payload=UIStringRef
   variant Color = 5 payload=[f32; 4]
   variant AssetId = 6 payload=[u8; 16]
-  variant CollectionKey = 7 payload=UiCollectionKey
-  variant CollectionKeys = 8 payload=UiSliceRef element=UiCollectionKey
+  variant CollectionKey = 7 payload=UICollectionKey
+  variant CollectionKeys = 8 payload=UISliceRef element=UICollectionKey
   variant Vec2 = 9 payload=[f32; 2]
   variant Vec3 = 10 payload=[f32; 3]
   variant Vec4 = 11 payload=[f32; 4]
 
-enum UiPointerType size=4 align=4 repr=u32 lifetime=inline
+enum UIPointerType size=4 align=4 repr=u32 lifetime=inline
   variant Mouse = 0
   variant Touch = 1
   variant Pen = 2
   variant Ray = 3
 
-enum UiPointerButton size=4 align=4 repr=u32 lifetime=inline
+enum UIPointerButton size=4 align=4 repr=u32 lifetime=inline
   variant None = 0
   variant Primary = 1
   variant Secondary = 2
@@ -136,20 +136,20 @@ enum UiPointerButton size=4 align=4 repr=u32 lifetime=inline
   variant Back = 4
   variant Forward = 5
 
-mask UiPointerButtons size=4 align=4 repr=u32 lifetime=inline
+mask UIPointerButtons size=4 align=4 repr=u32 lifetime=inline
   bit PRIMARY = 0x00000001
   bit SECONDARY = 0x00000002
   bit AUXILIARY = 0x00000004
   bit BACK = 0x00000008
   bit FORWARD = 0x00000010
 
-mask UiActionModifiers size=4 align=4 repr=u32 lifetime=inline
+mask UIActionModifiers size=4 align=4 repr=u32 lifetime=inline
   bit SHIFT = 0x00000001
   bit CONTROL = 0x00000002
   bit ALT = 0x00000004
   bit META = 0x00000008
 
-enum UiCursorIcon size=4 align=4 repr=u32 lifetime=inline
+enum UICursorIcon size=4 align=4 repr=u32 lifetime=inline
   variant Default = 0
   variant Pointer = 1
   variant Text = 2
@@ -169,16 +169,16 @@ enum UiCursorIcon size=4 align=4 repr=u32 lifetime=inline
   variant RowResize = 16
   variant Hidden = 17
 
-enum UiWheelDeltaMode size=4 align=4 repr=u32 lifetime=inline
+enum UIWheelDeltaMode size=4 align=4 repr=u32 lifetime=inline
   variant Pixel = 0
   variant Line = 1
   variant Page = 2
 
-record UiPointerFacts size=48 align=8 lifetime=inline
-  field pointer: UiPointerId offset=0 size=8 align=8 lifetime=inline
-  field pointer_type: UiPointerType offset=8 size=4 align=4 lifetime=inline
-  field button: UiPointerButton offset=12 size=4 align=4 lifetime=inline
-  field buttons: UiPointerButtons offset=16 size=4 align=4 lifetime=inline
+record UIPointerFacts size=48 align=8 lifetime=inline
+  field pointer: UIPointerId offset=0 size=8 align=8 lifetime=inline
+  field pointer_type: UIPointerType offset=8 size=4 align=4 lifetime=inline
+  field button: UIPointerButton offset=12 size=4 align=4 lifetime=inline
+  field buttons: UIPointerButtons offset=16 size=4 align=4 lifetime=inline
   field window_x: f32 offset=20 size=4 align=4 constraint=finite lifetime=inline
   field window_y: f32 offset=24 size=4 align=4 constraint=finite lifetime=inline
   field delta_x: f32 offset=28 size=4 align=4 constraint=finite lifetime=inline
@@ -186,7 +186,7 @@ record UiPointerFacts size=48 align=8 lifetime=inline
   field pressure: f32 offset=36 size=4 align=4 constraint=unit_interval lifetime=inline
   field click_count: u32 offset=40 size=4 align=4 lifetime=inline
 
-enum UiFocusDirection size=4 align=4 repr=u32 lifetime=inline
+enum UIFocusDirection size=4 align=4 repr=u32 lifetime=inline
   variant Next = 0
   variant Previous = 1
   variant Left = 2
@@ -194,34 +194,34 @@ enum UiFocusDirection size=4 align=4 repr=u32 lifetime=inline
   variant Up = 4
   variant Down = 5
 
-enum UiScrollAlignment size=4 align=4 repr=u32 lifetime=inline
+enum UIScrollAlignment size=4 align=4 repr=u32 lifetime=inline
   variant Start = 0
   variant Center = 1
   variant End = 2
   variant Nearest = 3
 
-enum UiSelectionMode size=4 align=4 repr=u32 lifetime=inline
+enum UISelectionMode size=4 align=4 repr=u32 lifetime=inline
   variant None = 0
   variant Single = 1
   variant Multiple = 2
 
-enum UiPopupSide size=4 align=4 repr=u32 lifetime=inline
+enum UIPopupSide size=4 align=4 repr=u32 lifetime=inline
   variant Top = 0
   variant Right = 1
   variant Bottom = 2
   variant Left = 3
 
-enum UiPopupAlignment size=4 align=4 repr=u32 lifetime=inline
+enum UIPopupAlignment size=4 align=4 repr=u32 lifetime=inline
   variant Start = 0
   variant Center = 1
   variant End = 2
 
-record UiPopupPlacement size=16 align=4 lifetime=inline
-  field side: UiPopupSide offset=0 size=4 align=4 lifetime=inline
-  field alignment: UiPopupAlignment offset=4 size=4 align=4 lifetime=inline
-  field offset: UiLengthPercentage offset=8 size=8 align=4 lifetime=inline
+record UIPopupPlacement size=16 align=4 lifetime=inline
+  field side: UIPopupSide offset=0 size=4 align=4 lifetime=inline
+  field alignment: UIPopupAlignment offset=4 size=4 align=4 lifetime=inline
+  field offset: UILengthPercentage offset=8 size=8 align=4 lifetime=inline
 
-enum UiPopupReason size=4 align=4 repr=u32 lifetime=inline
+enum UIPopupReason size=4 align=4 repr=u32 lifetime=inline
   variant Programmatic = 0
   variant Invoke = 1
   variant ContextPointer = 2
@@ -235,7 +235,7 @@ enum UiPopupReason size=4 align=4 repr=u32 lifetime=inline
   variant OwnerUnmounted = 10
   variant Replaced = 11
 
-enum UiLengthPercentageUnit size=4 align=4 repr=u32 lifetime=inline
+enum UILengthPercentageUnit size=4 align=4 repr=u32 lifetime=inline
   variant Px = 0
   variant Percent = 1
   variant Em = 2
@@ -245,126 +245,126 @@ enum UiLengthPercentageUnit size=4 align=4 repr=u32 lifetime=inline
   variant Vmin = 6
   variant Vmax = 7
 
-record UiLengthPercentage size=8 align=4 lifetime=inline
+record UILengthPercentage size=8 align=4 lifetime=inline
   field value: f32 offset=0 size=4 align=4 constraint=finite lifetime=inline
-  field unit: UiLengthPercentageUnit offset=4 size=4 align=4 lifetime=inline
+  field unit: UILengthPercentageUnit offset=4 size=4 align=4 lifetime=inline
 
-record UiAngle size=4 align=4 lifetime=inline
+record UIAngle size=4 align=4 lifetime=inline
   field radians: f32 offset=0 size=4 align=4 constraint=finite lifetime=inline
 
-record UiDuration size=4 align=4 lifetime=inline
+record UIDuration size=4 align=4 lifetime=inline
   field seconds: f32 offset=0 size=4 align=4 constraint=finite lifetime=inline
 
-record UiPosition2 size=16 align=4 lifetime=inline
-  field x: UiLengthPercentage offset=0 size=8 align=4 lifetime=inline
-  field y: UiLengthPercentage offset=8 size=8 align=4 lifetime=inline
+record UIPosition2 size=16 align=4 lifetime=inline
+  field x: UILengthPercentage offset=0 size=8 align=4 lifetime=inline
+  field y: UILengthPercentage offset=8 size=8 align=4 lifetime=inline
 
-record UiEdgeSizes size=32 align=4 lifetime=inline
-  field top: UiLengthPercentage offset=0 size=8 align=4 lifetime=inline
-  field right: UiLengthPercentage offset=8 size=8 align=4 lifetime=inline
-  field bottom: UiLengthPercentage offset=16 size=8 align=4 lifetime=inline
-  field left: UiLengthPercentage offset=24 size=8 align=4 lifetime=inline
+record UIEdgeSizes size=32 align=4 lifetime=inline
+  field top: UILengthPercentage offset=0 size=8 align=4 lifetime=inline
+  field right: UILengthPercentage offset=8 size=8 align=4 lifetime=inline
+  field bottom: UILengthPercentage offset=16 size=8 align=4 lifetime=inline
+  field left: UILengthPercentage offset=24 size=8 align=4 lifetime=inline
 
-record UiCornerRadii size=64 align=4 lifetime=inline
-  field top_left: UiPosition2 offset=0 size=16 align=4 lifetime=inline
-  field top_right: UiPosition2 offset=16 size=16 align=4 lifetime=inline
-  field bottom_right: UiPosition2 offset=32 size=16 align=4 lifetime=inline
-  field bottom_left: UiPosition2 offset=48 size=16 align=4 lifetime=inline
+record UICornerRadii size=64 align=4 lifetime=inline
+  field top_left: UIPosition2 offset=0 size=16 align=4 lifetime=inline
+  field top_right: UIPosition2 offset=16 size=16 align=4 lifetime=inline
+  field bottom_right: UIPosition2 offset=32 size=16 align=4 lifetime=inline
+  field bottom_left: UIPosition2 offset=48 size=16 align=4 lifetime=inline
 
-record UiShadow size=52 align=4 lifetime=inline
-  field offset_x: UiLengthPercentage offset=0 size=8 align=4 lifetime=inline
-  field offset_y: UiLengthPercentage offset=8 size=8 align=4 lifetime=inline
-  field blur: UiLengthPercentage offset=16 size=8 align=4 lifetime=inline
-  field spread: UiLengthPercentage offset=24 size=8 align=4 lifetime=inline
+record UIShadow size=52 align=4 lifetime=inline
+  field offset_x: UILengthPercentage offset=0 size=8 align=4 lifetime=inline
+  field offset_y: UILengthPercentage offset=8 size=8 align=4 lifetime=inline
+  field blur: UILengthPercentage offset=16 size=8 align=4 lifetime=inline
+  field spread: UILengthPercentage offset=24 size=8 align=4 lifetime=inline
   field color: [f32; 4] offset=32 size=16 align=4 constraint=finite lifetime=inline
   field inset: u32 offset=48 size=4 align=4 constraint=boolean lifetime=inline
 
-enum UiRadialGradientShape size=4 align=4 repr=u32 lifetime=inline
+enum UIRadialGradientShape size=4 align=4 repr=u32 lifetime=inline
   variant Circle = 0
   variant Ellipse = 1
 
-record UiGradientRadial size=20 align=4 lifetime=inline
-  field shape: UiRadialGradientShape offset=0 size=4 align=4 lifetime=inline
-  field position: UiPosition2 offset=4 size=16 align=4 lifetime=inline
+record UIGradientRadial size=20 align=4 lifetime=inline
+  field shape: UIRadialGradientShape offset=0 size=4 align=4 lifetime=inline
+  field position: UIPosition2 offset=4 size=16 align=4 lifetime=inline
 
-record UiGradientConic size=20 align=4 lifetime=inline
-  field from: UiAngle offset=0 size=4 align=4 lifetime=inline
-  field position: UiPosition2 offset=4 size=16 align=4 lifetime=inline
+record UIGradientConic size=20 align=4 lifetime=inline
+  field from: UIAngle offset=0 size=4 align=4 lifetime=inline
+  field position: UIPosition2 offset=4 size=16 align=4 lifetime=inline
 
-enum UiGradientKind size=4 align=4 repr=u32 lifetime=inline
+enum UIGradientKind size=4 align=4 repr=u32 lifetime=inline
   variant Linear = 0
   variant Radial = 1
   variant Conic = 2
 
-union UiGradientGeometry size=24 align=4 discriminant=UiGradientKind payload_offset=4 payload_size=20 lifetime=inline
-  variant Linear = 0 payload=UiAngle
-  variant Radial = 1 payload=UiGradientRadial
-  variant Conic = 2 payload=UiGradientConic
+union UIGradientGeometry size=24 align=4 discriminant=UIGradientKind payload_offset=4 payload_size=20 lifetime=inline
+  variant Linear = 0 payload=UIAngle
+  variant Radial = 1 payload=UIGradientRadial
+  variant Conic = 2 payload=UIGradientConic
 
-record UiGradientStop size=32 align=4 lifetime=inline
+record UIGradientStop size=32 align=4 lifetime=inline
   field color: [f32; 4] offset=0 size=16 align=4 constraint=finite lifetime=inline
-  field position: UiOptionLengthPercentage offset=16 size=16 align=4 lifetime=inline
+  field position: UIOptionLengthPercentage offset=16 size=16 align=4 lifetime=inline
 
-record UiGradient size=32 align=4 lifetime=arena
-  field geometry: UiGradientGeometry offset=0 size=24 align=4 lifetime=inline
-  field stops: UiSliceRef element=UiGradientStop offset=24 size=8 align=4 lifetime=arena
+record UIGradient size=32 align=4 lifetime=arena
+  field geometry: UIGradientGeometry offset=0 size=24 align=4 lifetime=inline
+  field stops: UISliceRef element=UIGradientStop offset=24 size=8 align=4 lifetime=arena
 
-enum UiFillRule size=4 align=4 repr=u32 lifetime=inline
+enum UIFillRule size=4 align=4 repr=u32 lifetime=inline
   variant NonZero = 0
   variant EvenOdd = 1
 
-record UiClipInset size=96 align=4 lifetime=inline
-  field edges: UiEdgeSizes offset=0 size=32 align=4 lifetime=inline
-  field radii: UiCornerRadii offset=32 size=64 align=4 lifetime=inline
+record UIClipInset size=96 align=4 lifetime=inline
+  field edges: UIEdgeSizes offset=0 size=32 align=4 lifetime=inline
+  field radii: UICornerRadii offset=32 size=64 align=4 lifetime=inline
 
-record UiClipCircle size=24 align=4 lifetime=inline
-  field radius: UiLengthPercentage offset=0 size=8 align=4 lifetime=inline
-  field position: UiPosition2 offset=8 size=16 align=4 lifetime=inline
+record UIClipCircle size=24 align=4 lifetime=inline
+  field radius: UILengthPercentage offset=0 size=8 align=4 lifetime=inline
+  field position: UIPosition2 offset=8 size=16 align=4 lifetime=inline
 
-record UiClipEllipse size=32 align=4 lifetime=inline
-  field radii: UiPosition2 offset=0 size=16 align=4 lifetime=inline
-  field position: UiPosition2 offset=16 size=16 align=4 lifetime=inline
+record UIClipEllipse size=32 align=4 lifetime=inline
+  field radii: UIPosition2 offset=0 size=16 align=4 lifetime=inline
+  field position: UIPosition2 offset=16 size=16 align=4 lifetime=inline
 
-record UiClipPolygon size=12 align=4 lifetime=arena
-  field points: UiSliceRef element=UiPosition2 offset=0 size=8 align=4 lifetime=arena
-  field fill_rule: UiFillRule offset=8 size=4 align=4 lifetime=inline
+record UIClipPolygon size=12 align=4 lifetime=arena
+  field points: UISliceRef element=UIPosition2 offset=0 size=8 align=4 lifetime=arena
+  field fill_rule: UIFillRule offset=8 size=4 align=4 lifetime=inline
 
-enum UiClipPathKind size=4 align=4 repr=u32 lifetime=inline
+enum UIClipPathKind size=4 align=4 repr=u32 lifetime=inline
   variant None = 0
   variant Inset = 1
   variant Circle = 2
   variant Ellipse = 3
   variant Polygon = 4
 
-union UiClipPath size=100 align=4 discriminant=UiClipPathKind payload_offset=4 payload_size=96 lifetime=arena
+union UIClipPath size=100 align=4 discriminant=UIClipPathKind payload_offset=4 payload_size=96 lifetime=arena
   variant None = 0
-  variant Inset = 1 payload=UiClipInset
-  variant Circle = 2 payload=UiClipCircle
-  variant Ellipse = 3 payload=UiClipEllipse
-  variant Polygon = 4 payload=UiClipPolygon
+  variant Inset = 1 payload=UIClipInset
+  variant Circle = 2 payload=UIClipCircle
+  variant Ellipse = 3 payload=UIClipEllipse
+  variant Polygon = 4 payload=UIClipPolygon
 
-record UiTransformScale size=8 align=4 lifetime=inline
+record UITransformScale size=8 align=4 lifetime=inline
   field x: f32 offset=0 size=4 align=4 constraint=finite lifetime=inline
   field y: f32 offset=4 size=4 align=4 constraint=finite lifetime=inline
 
-record UiTransformScale3d size=12 align=4 lifetime=inline
+record UITransformScale3d size=12 align=4 lifetime=inline
   field x: f32 offset=0 size=4 align=4 constraint=finite lifetime=inline
   field y: f32 offset=4 size=4 align=4 constraint=finite lifetime=inline
   field z: f32 offset=8 size=4 align=4 constraint=finite lifetime=inline
 
-record UiTransformRotation3d size=16 align=4 lifetime=inline
+record UITransformRotation3d size=16 align=4 lifetime=inline
   field x: f32 offset=0 size=4 align=4 constraint=finite lifetime=inline
   field y: f32 offset=4 size=4 align=4 constraint=finite lifetime=inline
   field z: f32 offset=8 size=4 align=4 constraint=finite lifetime=inline
   field radians: f32 offset=12 size=4 align=4 constraint=finite lifetime=inline
 
-record UiTransformMatrix3d size=64 align=4 lifetime=inline
+record UITransformMatrix3d size=64 align=4 lifetime=inline
   field column0: [f32; 4] offset=0 size=16 align=4 constraint=finite lifetime=inline
   field column1: [f32; 4] offset=16 size=16 align=4 constraint=finite lifetime=inline
   field column2: [f32; 4] offset=32 size=16 align=4 constraint=finite lifetime=inline
   field column3: [f32; 4] offset=48 size=16 align=4 constraint=finite lifetime=inline
 
-enum UiTransformOpKind size=4 align=4 repr=u32 lifetime=inline
+enum UITransformOpKind size=4 align=4 repr=u32 lifetime=inline
   variant Translate = 0
   variant Scale = 1
   variant Rotate = 2
@@ -374,27 +374,27 @@ enum UiTransformOpKind size=4 align=4 repr=u32 lifetime=inline
   variant Perspective = 6
   variant Matrix3d = 7
 
-union UiTransformOp size=68 align=4 discriminant=UiTransformOpKind payload_offset=4 payload_size=64 lifetime=inline
-  variant Translate = 0 payload=UiPosition2
-  variant Scale = 1 payload=UiTransformScale
+union UITransformOp size=68 align=4 discriminant=UITransformOpKind payload_offset=4 payload_size=64 lifetime=inline
+  variant Translate = 0 payload=UIPosition2
+  variant Scale = 1 payload=UITransformScale
   variant Rotate = 2 payload=f32
   variant TranslateZ = 3 payload=f32
-  variant Scale3d = 4 payload=UiTransformScale3d
-  variant Rotate3d = 5 payload=UiTransformRotation3d
+  variant Scale3d = 4 payload=UITransformScale3d
+  variant Rotate3d = 5 payload=UITransformRotation3d
   variant Perspective = 6 payload=f32
-  variant Matrix3d = 7 payload=UiTransformMatrix3d
+  variant Matrix3d = 7 payload=UITransformMatrix3d
 
-record UiTransformList size=8 align=4 lifetime=arena
-  field operations: UiSliceRef element=UiTransformOp offset=0 size=8 align=4 lifetime=arena
+record UITransformList size=8 align=4 lifetime=arena
+  field operations: UISliceRef element=UITransformOp offset=0 size=8 align=4 lifetime=arena
 
-record UiDropShadow size=44 align=4 lifetime=inline
-  field offset_x: UiLengthPercentage offset=0 size=8 align=4 lifetime=inline
-  field offset_y: UiLengthPercentage offset=8 size=8 align=4 lifetime=inline
-  field blur: UiLengthPercentage offset=16 size=8 align=4 lifetime=inline
+record UIDropShadow size=44 align=4 lifetime=inline
+  field offset_x: UILengthPercentage offset=0 size=8 align=4 lifetime=inline
+  field offset_y: UILengthPercentage offset=8 size=8 align=4 lifetime=inline
+  field blur: UILengthPercentage offset=16 size=8 align=4 lifetime=inline
   field color: [f32; 4] offset=24 size=16 align=4 constraint=finite lifetime=inline
   field current_color: u32 offset=40 size=4 align=4 constraint=boolean lifetime=inline
 
-enum UiFilterItemKind size=4 align=4 repr=u32 lifetime=inline
+enum UIFilterItemKind size=4 align=4 repr=u32 lifetime=inline
   variant Blur = 0
   variant Brightness = 1
   variant Contrast = 2
@@ -406,39 +406,39 @@ enum UiFilterItemKind size=4 align=4 repr=u32 lifetime=inline
   variant Invert = 8
   variant HueRotate = 9
 
-union UiFilterItem size=48 align=4 discriminant=UiFilterItemKind payload_offset=4 payload_size=44 lifetime=inline
-  variant Blur = 0 payload=UiLengthPercentage
+union UIFilterItem size=48 align=4 discriminant=UIFilterItemKind payload_offset=4 payload_size=44 lifetime=inline
+  variant Blur = 0 payload=UILengthPercentage
   variant Brightness = 1 payload=f32
   variant Contrast = 2 payload=f32
   variant Grayscale = 3 payload=f32
   variant Opacity = 4 payload=f32
   variant Saturate = 5 payload=f32
-  variant DropShadow = 6 payload=UiDropShadow
+  variant DropShadow = 6 payload=UIDropShadow
   variant Sepia = 7 payload=f32
   variant Invert = 8 payload=f32
   variant HueRotate = 9 payload=f32
 
-record UiFilterList size=8 align=4 lifetime=arena
-  field items: UiSliceRef element=UiFilterItem offset=0 size=8 align=4 lifetime=arena
+record UIFilterList size=8 align=4 lifetime=arena
+  field items: UISliceRef element=UIFilterItem offset=0 size=8 align=4 lifetime=arena
 
-record UiEase size=20 align=4 lifetime=inline
+record UIEase size=20 align=4 lifetime=inline
   field tag: u32 offset=0 size=4 align=4 lifetime=inline
   field a: u32 offset=4 size=4 align=4 lifetime=inline
   field b: u32 offset=8 size=4 align=4 lifetime=inline
   field c: u32 offset=12 size=4 align=4 lifetime=inline
   field d: u32 offset=16 size=4 align=4 lifetime=inline
 
-enum UiTrackRepeatKind size=4 align=4 repr=u32 lifetime=inline
+enum UITrackRepeatKind size=4 align=4 repr=u32 lifetime=inline
   variant Count = 0
   variant AutoFill = 1
   variant AutoFit = 2
 
-union UiTrackRepeat size=8 align=4 discriminant=UiTrackRepeatKind payload_offset=4 payload_size=4 lifetime=inline
+union UITrackRepeat size=8 align=4 discriminant=UITrackRepeatKind payload_offset=4 payload_size=4 lifetime=inline
   variant Count = 0 payload=u32
   variant AutoFill = 1
   variant AutoFit = 2
 
-enum UiTrackKind size=4 align=4 repr=u32 lifetime=inline
+enum UITrackKind size=4 align=4 repr=u32 lifetime=inline
   variant Auto = 0
   variant MinContent = 1
   variant MaxContent = 2
@@ -448,20 +448,20 @@ enum UiTrackKind size=4 align=4 repr=u32 lifetime=inline
   variant FitContent = 6
   variant Repeat = 7
 
-record UiTrack size=32 align=4 lifetime=inline
-  field kind: UiTrackKind offset=0 size=4 align=4 lifetime=inline
-  field value: UiLengthPercentage offset=4 size=8 align=4 lifetime=inline
+record UITrack size=32 align=4 lifetime=inline
+  field kind: UITrackKind offset=0 size=4 align=4 lifetime=inline
+  field value: UILengthPercentage offset=4 size=8 align=4 lifetime=inline
   field scalar: f32 offset=12 size=4 align=4 constraint=finite lifetime=inline
   field first_child: u32 offset=16 size=4 align=4 lifetime=inline
   field child_count: u32 offset=20 size=4 align=4 lifetime=inline
-  field repeat: UiTrackRepeat offset=24 size=8 align=4 lifetime=inline
+  field repeat: UITrackRepeat offset=24 size=8 align=4 lifetime=inline
 
-record UiRange size=16 align=4 lifetime=arena
+record UIRange size=16 align=4 lifetime=arena
   field start: u32 offset=0 size=4 align=4 lifetime=inline
   field end: u32 offset=4 size=4 align=4 lifetime=inline
-  field class: UiStringRef offset=8 size=8 align=4 lifetime=arena
+  field class: UIStringRef offset=8 size=8 align=4 lifetime=arena
 
-enum UiPropertyValueKind size=4 align=4 repr=u32 lifetime=inline
+enum UIPropertyValueKind size=4 align=4 repr=u32 lifetime=inline
   variant Keyword = 0
   variant Boolean = 1
   variant Integer = 2
@@ -491,158 +491,158 @@ enum UiPropertyValueKind size=4 align=4 repr=u32 lifetime=inline
   variant Vec3 = 26
   variant Vec4 = 27
 
-union UiPropertyValue size=112 align=8 discriminant=UiPropertyValueKind payload_offset=8 payload_size=104 lifetime=arena
-  variant Keyword = 0 payload=UiKeywordId
+union UIPropertyValue size=112 align=8 discriminant=UIPropertyValueKind payload_offset=8 payload_size=104 lifetime=arena
+  variant Keyword = 0 payload=UIKeywordId
   variant Boolean = 1 payload=u32
   variant Integer = 2 payload=i64
   variant Number = 3 payload=f64
-  variant LengthPercentage = 4 payload=UiLengthPercentage
-  variant Angle = 5 payload=UiAngle
-  variant Duration = 6 payload=UiDuration
+  variant LengthPercentage = 4 payload=UILengthPercentage
+  variant Angle = 5 payload=UIAngle
+  variant Duration = 6 payload=UIDuration
   variant Color = 7 payload=[f32; 4]
   variant AssetId = 8 payload=[u8; 16]
-  variant String = 9 payload=UiStringRef
-  variant Position2 = 10 payload=UiPosition2
-  variant TrackList = 11 payload=UiSliceRef element=UiTrack
-  variant TransformList = 12 payload=UiTransformList
-  variant ShadowList = 13 payload=UiSliceRef element=UiShadow
-  variant Gradient = 14 payload=UiGradient
-  variant ClipPath = 15 payload=UiClipPath
-  variant FilterList = 16 payload=UiFilterList
-  variant TimingFunctionList = 17 payload=UiSliceRef element=UiEase
-  variant PropertyIdList = 18 payload=UiSliceRef element=UiPropertyId
-  variant AnimationNameList = 19 payload=UiSliceRef element=UiStringRef
-  variant CollectionKey = 20 payload=UiCollectionKey
-  variant CollectionKeyList = 21 payload=UiSliceRef element=UiCollectionKey
-  variant Rect = 22 payload=UiElementRect
-  variant Range = 23 payload=UiRange
-  variant RangeList = 24 payload=UiSliceRef element=UiRange
+  variant String = 9 payload=UIStringRef
+  variant Position2 = 10 payload=UIPosition2
+  variant TrackList = 11 payload=UISliceRef element=UITrack
+  variant TransformList = 12 payload=UITransformList
+  variant ShadowList = 13 payload=UISliceRef element=UIShadow
+  variant Gradient = 14 payload=UIGradient
+  variant ClipPath = 15 payload=UIClipPath
+  variant FilterList = 16 payload=UIFilterList
+  variant TimingFunctionList = 17 payload=UISliceRef element=UIEase
+  variant PropertyIdList = 18 payload=UISliceRef element=UIPropertyId
+  variant AnimationNameList = 19 payload=UISliceRef element=UIStringRef
+  variant CollectionKey = 20 payload=UICollectionKey
+  variant CollectionKeyList = 21 payload=UISliceRef element=UICollectionKey
+  variant Rect = 22 payload=UIElementRect
+  variant Range = 23 payload=UIRange
+  variant RangeList = 24 payload=UISliceRef element=UIRange
   variant Vec2 = 25 payload=[f32; 2]
   variant Vec3 = 26 payload=[f32; 3]
   variant Vec4 = 27 payload=[f32; 4]
 
-record UiOptionI64 size=16 align=8 lifetime=inline
+record UIOptionI64 size=16 align=8 lifetime=inline
   field present: u32 offset=0 size=4 align=4 constraint=boolean lifetime=inline
   field reserved: u32 offset=4 size=4 align=4 constraint=reserved lifetime=inline
   field value: i64 offset=8 size=8 align=8 lifetime=inline
 
-record UiOptionElementId size=24 align=8 lifetime=inline
+record UIOptionElementId size=24 align=8 lifetime=inline
   field present: u32 offset=0 size=4 align=4 constraint=boolean lifetime=inline
   field reserved: u32 offset=4 size=4 align=4 constraint=reserved lifetime=inline
-  field value: UiElementId offset=8 size=16 align=8 lifetime=inline
+  field value: UIElementId offset=8 size=16 align=8 lifetime=inline
 
-record UiOptionElementRect size=32 align=8 lifetime=inline
+record UIOptionElementRect size=32 align=8 lifetime=inline
   field present: u32 offset=0 size=4 align=4 constraint=boolean lifetime=inline
   field reserved: u32 offset=4 size=4 align=4 constraint=reserved lifetime=inline
-  field value: UiElementRect offset=8 size=24 align=8 lifetime=inline
+  field value: UIElementRect offset=8 size=24 align=8 lifetime=inline
 
-record UiOptionCollectionKey size=32 align=8 lifetime=arena
+record UIOptionCollectionKey size=32 align=8 lifetime=arena
   field present: u32 offset=0 size=4 align=4 constraint=boolean lifetime=inline
   field reserved: u32 offset=4 size=4 align=4 constraint=reserved lifetime=inline
-  field value: UiCollectionKey offset=8 size=24 align=8 lifetime=arena
+  field value: UICollectionKey offset=8 size=24 align=8 lifetime=arena
 
-record UiOptionLengthPercentage size=16 align=4 lifetime=inline
+record UIOptionLengthPercentage size=16 align=4 lifetime=inline
   field present: u32 offset=0 size=4 align=4 constraint=boolean lifetime=inline
   field reserved: u32 offset=4 size=4 align=4 constraint=reserved lifetime=inline
-  field value: UiLengthPercentage offset=8 size=8 align=4 lifetime=inline
+  field value: UILengthPercentage offset=8 size=8 align=4 lifetime=inline
 
-record UiOptionValue size=40 align=8 lifetime=arena
+record UIOptionValue size=40 align=8 lifetime=arena
   field present: u32 offset=0 size=4 align=4 constraint=boolean lifetime=inline
   field reserved: u32 offset=4 size=4 align=4 constraint=reserved lifetime=inline
-  field value: UiValue offset=8 size=32 align=8 lifetime=arena
+  field value: UIValue offset=8 size=32 align=8 lifetime=arena
 
-record UiOptionCommandError size=12 align=4 lifetime=inline
+record UIOptionCommandError size=12 align=4 lifetime=inline
   field present: u32 offset=0 size=4 align=4 constraint=boolean lifetime=inline
   field reserved: u32 offset=4 size=4 align=4 constraint=reserved lifetime=inline
-  field value: UiCommandError offset=8 size=4 align=4 lifetime=inline
+  field value: UICommandError offset=8 size=4 align=4 lifetime=inline
 
-record UiOptionActionReadError size=32 align=8 lifetime=inline
+record UIOptionActionReadError size=32 align=8 lifetime=inline
   field present: u32 offset=0 size=4 align=4 constraint=boolean lifetime=inline
   field reserved: u32 offset=4 size=4 align=4 constraint=reserved lifetime=inline
-  field value: UiActionReadError offset=8 size=24 align=8 lifetime=inline
+  field value: UIActionReadError offset=8 size=24 align=8 lifetime=inline
 
-record UiBindingUpdate size=40 align=8 lifetime=arena
-  field binding: UiBindingId offset=0 size=4 align=4 lifetime=inline
-  field value: UiValue offset=8 size=32 align=8 lifetime=arena
+record UIBindingUpdate size=40 align=8 lifetime=arena
+  field binding: UIBindingId offset=0 size=4 align=4 lifetime=inline
+  field value: UIValue offset=8 size=32 align=8 lifetime=arena
 
-record UiBindingReadback size=40 align=8 lifetime=arena
-  field binding: UiBindingId offset=0 size=4 align=4 lifetime=inline
-  field value: UiValue offset=8 size=32 align=8 lifetime=arena
+record UIBindingReadback size=40 align=8 lifetime=arena
+  field binding: UIBindingId offset=0 size=4 align=4 lifetime=inline
+  field value: UIValue offset=8 size=32 align=8 lifetime=arena
 
-record UiCustomStateEntry size=8 align=4 lifetime=inline
-  field state: UiStateId offset=0 size=4 align=4 lifetime=inline
+record UICustomStateEntry size=8 align=4 lifetime=inline
+  field state: UIStateId offset=0 size=4 align=4 lifetime=inline
   field enabled: u32 offset=4 size=4 align=4 constraint=boolean lifetime=inline
 
-record UiCollectionFieldValue size=40 align=8 lifetime=arena
-  field field: UiCollectionFieldId offset=0 size=4 align=4 lifetime=inline
-  field value: UiValue offset=8 size=32 align=8 lifetime=arena
+record UICollectionFieldValue size=40 align=8 lifetime=arena
+  field field: UICollectionFieldId offset=0 size=4 align=4 lifetime=inline
+  field value: UIValue offset=8 size=32 align=8 lifetime=arena
 
-record UiCollectionRecord size=64 align=8 lifetime=arena
-  field key: UiCollectionKey offset=0 size=24 align=8 lifetime=arena
-  field parent: UiOptionCollectionKey offset=24 size=32 align=8 lifetime=arena
-  field fields: UiSliceRef element=UiCollectionFieldValue offset=56 size=8 align=4 lifetime=arena
+record UICollectionRecord size=64 align=8 lifetime=arena
+  field key: UICollectionKey offset=0 size=24 align=8 lifetime=arena
+  field parent: UIOptionCollectionKey offset=24 size=32 align=8 lifetime=arena
+  field fields: UISliceRef element=UICollectionFieldValue offset=56 size=8 align=4 lifetime=arena
 
-record UiCollectionInsert size=96 align=8 lifetime=arena
-  field after_key: UiOptionCollectionKey offset=0 size=32 align=8 lifetime=arena
-  field record: UiCollectionRecord offset=32 size=64 align=8 lifetime=arena
+record UICollectionInsert size=96 align=8 lifetime=arena
+  field after_key: UIOptionCollectionKey offset=0 size=32 align=8 lifetime=arena
+  field record: UICollectionRecord offset=32 size=64 align=8 lifetime=arena
 
-record UiCollectionUpdate size=32 align=8 lifetime=arena
-  field key: UiCollectionKey offset=0 size=24 align=8 lifetime=arena
-  field fields: UiSliceRef element=UiCollectionFieldValue offset=24 size=8 align=4 lifetime=arena
+record UICollectionUpdate size=32 align=8 lifetime=arena
+  field key: UICollectionKey offset=0 size=24 align=8 lifetime=arena
+  field fields: UISliceRef element=UICollectionFieldValue offset=24 size=8 align=4 lifetime=arena
 
-record UiCollectionMove size=56 align=8 lifetime=arena
-  field key: UiCollectionKey offset=0 size=24 align=8 lifetime=arena
-  field after_key: UiOptionCollectionKey offset=24 size=32 align=8 lifetime=arena
+record UICollectionMove size=56 align=8 lifetime=arena
+  field key: UICollectionKey offset=0 size=24 align=8 lifetime=arena
+  field after_key: UIOptionCollectionKey offset=24 size=32 align=8 lifetime=arena
 
-enum UiCollectionChangeKind size=4 align=4 repr=u32 lifetime=inline
+enum UICollectionChangeKind size=4 align=4 repr=u32 lifetime=inline
   variant Insert = 0
   variant Update = 1
   variant Move = 2
   variant Remove = 3
   variant Clear = 4
 
-union UiCollectionChange size=104 align=8 discriminant=UiCollectionChangeKind payload_offset=8 payload_size=96 lifetime=arena
-  variant Insert = 0 payload=UiCollectionInsert
-  variant Update = 1 payload=UiCollectionUpdate
-  variant Move = 2 payload=UiCollectionMove
-  variant Remove = 3 payload=UiCollectionKey
+union UICollectionChange size=104 align=8 discriminant=UICollectionChangeKind payload_offset=8 payload_size=96 lifetime=arena
+  variant Insert = 0 payload=UICollectionInsert
+  variant Update = 1 payload=UICollectionUpdate
+  variant Move = 2 payload=UICollectionMove
+  variant Remove = 3 payload=UICollectionKey
   variant Clear = 4
 
-record UiActionMount size=4 align=4 lifetime=inline
+record UIActionMount size=4 align=4 lifetime=inline
   field mounted_generation: u32 offset=0 size=4 align=4 lifetime=inline
 
-record UiActionScroll size=8 align=4 lifetime=inline
+record UIActionScroll size=8 align=4 lifetime=inline
   field delta_x: f32 offset=0 size=4 align=4 constraint=finite lifetime=inline
   field delta_y: f32 offset=4 size=4 align=4 constraint=finite lifetime=inline
 
-record UiActionPinch size=16 align=4 lifetime=inline
+record UIActionPinch size=16 align=4 lifetime=inline
   field center_x: f32 offset=0 size=4 align=4 constraint=finite lifetime=inline
   field center_y: f32 offset=4 size=4 align=4 constraint=finite lifetime=inline
   field scale: f32 offset=8 size=4 align=4 constraint=finite lifetime=inline
   field rotation_radians: f32 offset=12 size=4 align=4 constraint=finite lifetime=inline
 
-record UiActionCommand size=48 align=8 lifetime=arena
-  field action: UiActionId offset=0 size=4 align=4 lifetime=inline
-  field argument: UiOptionValue offset=8 size=40 align=8 lifetime=arena
+record UIActionCommand size=48 align=8 lifetime=arena
+  field action: UIActionId offset=0 size=4 align=4 lifetime=inline
+  field argument: UIOptionValue offset=8 size=40 align=8 lifetime=arena
 
-record UiActionDrag size=120 align=8 lifetime=arena
-  field source: UiElementId offset=0 size=16 align=8 lifetime=inline
-  field target: UiOptionElementId offset=16 size=24 align=8 lifetime=inline
-  field facts: UiPointerFacts offset=40 size=48 align=8 lifetime=inline
-  field value: UiValue offset=88 size=32 align=8 lifetime=arena
+record UIActionDrag size=120 align=8 lifetime=arena
+  field source: UIElementId offset=0 size=16 align=8 lifetime=inline
+  field target: UIOptionElementId offset=16 size=24 align=8 lifetime=inline
+  field facts: UIPointerFacts offset=40 size=48 align=8 lifetime=inline
+  field value: UIValue offset=88 size=32 align=8 lifetime=arena
 
-record UiActionPopup size=24 align=8 lifetime=inline
-  field popup: UiElementId offset=0 size=16 align=8 lifetime=inline
-  field reason: UiPopupReason offset=16 size=4 align=4 lifetime=inline
+record UIActionPopup size=24 align=8 lifetime=inline
+  field popup: UIElementId offset=0 size=16 align=8 lifetime=inline
+  field reason: UIPopupReason offset=16 size=4 align=4 lifetime=inline
 
-record UiActionWheel size=64 align=8 lifetime=inline
-  field facts: UiPointerFacts offset=0 size=48 align=8 lifetime=inline
+record UIActionWheel size=64 align=8 lifetime=inline
+  field facts: UIPointerFacts offset=0 size=48 align=8 lifetime=inline
   field delta_x: f32 offset=48 size=4 align=4 constraint=finite lifetime=inline
   field delta_y: f32 offset=52 size=4 align=4 constraint=finite lifetime=inline
-  field delta_mode: UiWheelDeltaMode offset=56 size=4 align=4 lifetime=inline
+  field delta_mode: UIWheelDeltaMode offset=56 size=4 align=4 lifetime=inline
   field reserved: u32 offset=60 size=4 align=4 constraint=reserved lifetime=inline
 
-enum UiActionPayloadKind size=4 align=4 repr=u32 lifetime=inline
+enum UIActionPayloadKind size=4 align=4 repr=u32 lifetime=inline
   variant None = 0
   variant Mount = 1
   variant Pointer = 2
@@ -655,20 +655,20 @@ enum UiActionPayloadKind size=4 align=4 repr=u32 lifetime=inline
   variant Popup = 9
   variant Wheel = 10
 
-union UiActionPayload size=128 align=8 discriminant=UiActionPayloadKind payload_offset=8 payload_size=120 lifetime=arena
+union UIActionPayload size=128 align=8 discriminant=UIActionPayloadKind payload_offset=8 payload_size=120 lifetime=arena
   variant None = 0
-  variant Mount = 1 payload=UiActionMount
-  variant Pointer = 2 payload=UiPointerFacts
-  variant Scroll = 3 payload=UiActionScroll
-  variant Pinch = 4 payload=UiActionPinch
-  variant Focus = 5 payload=UiOptionElementId
-  variant Value = 6 payload=UiValue
-  variant Command = 7 payload=UiActionCommand
-  variant Drag = 8 payload=UiActionDrag
-  variant Popup = 9 payload=UiActionPopup
-  variant Wheel = 10 payload=UiActionWheel
+  variant Mount = 1 payload=UIActionMount
+  variant Pointer = 2 payload=UIPointerFacts
+  variant Scroll = 3 payload=UIActionScroll
+  variant Pinch = 4 payload=UIActionPinch
+  variant Focus = 5 payload=UIOptionElementId
+  variant Value = 6 payload=UIValue
+  variant Command = 7 payload=UIActionCommand
+  variant Drag = 8 payload=UIActionDrag
+  variant Popup = 9 payload=UIActionPopup
+  variant Wheel = 10 payload=UIActionWheel
 
-enum UiEventId size=4 align=4 repr=u32 lifetime=inline
+enum UIEventId size=4 align=4 repr=u32 lifetime=inline
   variant Mount = 0
   variant Hover = 1
   variant Press = 2
@@ -696,236 +696,236 @@ enum UiEventId size=4 align=4 repr=u32 lifetime=inline
   variant FocusOut = 24
   variant Reset = 25
 
-enum UiEventPhase size=4 align=4 repr=u32 lifetime=inline
+enum UIEventPhase size=4 align=4 repr=u32 lifetime=inline
   variant Start = 0
   variant Update = 1
   variant End = 2
   variant Cancel = 3
 
-enum UiDispatchPhase size=4 align=4 repr=u32 lifetime=inline
+enum UIDispatchPhase size=4 align=4 repr=u32 lifetime=inline
   variant Capture = 0
   variant Target = 1
   variant Bubble = 2
 
-record UiActionEvent size=272 align=8 lifetime=arena
+record UIActionEvent size=272 align=8 lifetime=arena
   field frame: u64 offset=0 size=8 align=8 lifetime=inline
   field sequence: u64 offset=8 size=8 align=8 lifetime=inline
   field window: u64 offset=16 size=8 align=8 lifetime=inline
-  field source: UiElementId offset=24 size=16 align=8 lifetime=inline
-  field origin: UiElementId offset=40 size=16 align=8 lifetime=inline
-  field event: UiEventId offset=56 size=4 align=4 lifetime=inline
-  field phase: UiEventPhase offset=60 size=4 align=4 lifetime=inline
+  field source: UIElementId offset=24 size=16 align=8 lifetime=inline
+  field origin: UIElementId offset=40 size=16 align=8 lifetime=inline
+  field event: UIEventId offset=56 size=4 align=4 lifetime=inline
+  field phase: UIEventPhase offset=60 size=4 align=4 lifetime=inline
   field subject: u32 offset=64 size=4 align=4 lifetime=inline
-  field modifiers: UiActionModifiers offset=68 size=4 align=4 lifetime=inline
-  field payload: UiActionPayload offset=72 size=128 align=8 lifetime=arena
-  field authored_id: UiStringRef offset=200 size=8 align=4 lifetime=arena
-  field collection_view: UiOptionElementId offset=208 size=24 align=8 lifetime=inline
-  field collection_key: UiOptionCollectionKey offset=232 size=32 align=8 lifetime=arena
-  field dispatch_phase: UiDispatchPhase offset=264 size=4 align=4 lifetime=inline
+  field modifiers: UIActionModifiers offset=68 size=4 align=4 lifetime=inline
+  field payload: UIActionPayload offset=72 size=128 align=8 lifetime=arena
+  field authored_id: UIStringRef offset=200 size=8 align=4 lifetime=arena
+  field collection_view: UIOptionElementId offset=208 size=24 align=8 lifetime=inline
+  field collection_key: UIOptionCollectionKey offset=232 size=32 align=8 lifetime=arena
+  field dispatch_phase: UIDispatchPhase offset=264 size=4 align=4 lifetime=inline
   field reserved: u32 offset=268 size=4 align=4 constraint=reserved lifetime=inline
 
-record UiActionCursorOverrun size=16 align=8 lifetime=inline
-  field oldest_available: UiActionCursor offset=0 size=8 align=8 lifetime=inline
+record UIActionCursorOverrun size=16 align=8 lifetime=inline
+  field oldest_available: UIActionCursor offset=0 size=8 align=8 lifetime=inline
   field oldest_frame: u64 offset=8 size=8 align=8 lifetime=inline
 
-enum UiActionReadErrorKind size=4 align=4 repr=u32 lifetime=inline
+enum UIActionReadErrorKind size=4 align=4 repr=u32 lifetime=inline
   variant InvalidCursor = 0
   variant CursorOverrun = 1
 
-union UiActionReadError size=24 align=8 discriminant=UiActionReadErrorKind payload_offset=8 payload_size=16 lifetime=inline
+union UIActionReadError size=24 align=8 discriminant=UIActionReadErrorKind payload_offset=8 payload_size=16 lifetime=inline
   variant InvalidCursor = 0
-  variant CursorOverrun = 1 payload=UiActionCursorOverrun
+  variant CursorOverrun = 1 payload=UIActionCursorOverrun
 
-record UiActionBatch size=56 align=8 lifetime=arena
-  field first_cursor: UiActionCursor offset=0 size=8 align=8 lifetime=inline
-  field next_cursor: UiActionCursor offset=8 size=8 align=8 lifetime=inline
-  field error: UiOptionActionReadError offset=16 size=32 align=8 lifetime=inline
-  field events: UiSliceRef element=UiActionEvent offset=48 size=8 align=4 lifetime=arena
+record UIActionBatch size=56 align=8 lifetime=arena
+  field first_cursor: UIActionCursor offset=0 size=8 align=8 lifetime=inline
+  field next_cursor: UIActionCursor offset=8 size=8 align=8 lifetime=inline
+  field error: UIOptionActionReadError offset=16 size=32 align=8 lifetime=inline
+  field events: UISliceRef element=UIActionEvent offset=48 size=8 align=4 lifetime=arena
 
-record UiCommandCanvas size=16 align=8 lifetime=inline
-  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
+record UICommandCanvas size=16 align=8 lifetime=inline
+  field command: UICommandId offset=0 size=8 align=8 lifetime=inline
   field canvas: u64 offset=8 size=8 align=8 lifetime=inline
 
-record UiCommandFindElement size=24 align=8 lifetime=arena
-  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
-  field document_instance: UiDocumentInstanceId offset=8 size=8 align=8 lifetime=inline
-  field authored_id: UiStringRef offset=16 size=8 align=4 lifetime=arena
+record UICommandFindElement size=24 align=8 lifetime=arena
+  field command: UICommandId offset=0 size=8 align=8 lifetime=inline
+  field document_instance: UIDocumentInstanceId offset=8 size=8 align=8 lifetime=inline
+  field authored_id: UIStringRef offset=16 size=8 align=4 lifetime=arena
 
-record UiCommandFindItem size=56 align=8 lifetime=arena
-  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
-  field view: UiElementId offset=8 size=16 align=8 lifetime=inline
-  field key: UiCollectionKey offset=24 size=24 align=8 lifetime=arena
-  field authored_id: UiStringRef offset=48 size=8 align=4 lifetime=arena
+record UICommandFindItem size=56 align=8 lifetime=arena
+  field command: UICommandId offset=0 size=8 align=8 lifetime=inline
+  field view: UIElementId offset=8 size=16 align=8 lifetime=inline
+  field key: UICollectionKey offset=24 size=24 align=8 lifetime=arena
+  field authored_id: UIStringRef offset=48 size=8 align=4 lifetime=arena
 
-record UiCommandCollection size=24 align=8 lifetime=inline
-  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
-  field document_instance: UiDocumentInstanceId offset=8 size=8 align=8 lifetime=inline
-  field collection: UiCollectionId offset=16 size=4 align=4 lifetime=inline
+record UICommandCollection size=24 align=8 lifetime=inline
+  field command: UICommandId offset=0 size=8 align=8 lifetime=inline
+  field document_instance: UIDocumentInstanceId offset=8 size=8 align=8 lifetime=inline
+  field collection: UICollectionId offset=16 size=4 align=4 lifetime=inline
 
-record UiCommandStateName size=16 align=8 lifetime=arena
-  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
-  field name: UiStringRef offset=8 size=8 align=4 lifetime=arena
+record UICommandStateName size=16 align=8 lifetime=arena
+  field command: UICommandId offset=0 size=8 align=8 lifetime=inline
+  field name: UIStringRef offset=8 size=8 align=4 lifetime=arena
 
-record UiCommandTarget size=24 align=8 lifetime=inline
-  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
-  field element: UiElementId offset=8 size=16 align=8 lifetime=inline
+record UICommandTarget size=24 align=8 lifetime=inline
+  field command: UICommandId offset=0 size=8 align=8 lifetime=inline
+  field element: UIElementId offset=8 size=16 align=8 lifetime=inline
 
-record UiCommandTargetState size=32 align=8 lifetime=inline
-  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
-  field element: UiElementId offset=8 size=16 align=8 lifetime=inline
-  field state: UiStateId offset=24 size=4 align=4 lifetime=inline
+record UICommandTargetState size=32 align=8 lifetime=inline
+  field command: UICommandId offset=0 size=8 align=8 lifetime=inline
+  field element: UIElementId offset=8 size=16 align=8 lifetime=inline
+  field state: UIStateId offset=24 size=4 align=4 lifetime=inline
 
-record UiCommandTargetStateFlag size=32 align=8 lifetime=inline
-  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
-  field element: UiElementId offset=8 size=16 align=8 lifetime=inline
-  field state: UiStateId offset=24 size=4 align=4 lifetime=inline
+record UICommandTargetStateFlag size=32 align=8 lifetime=inline
+  field command: UICommandId offset=0 size=8 align=8 lifetime=inline
+  field element: UIElementId offset=8 size=16 align=8 lifetime=inline
+  field state: UIStateId offset=24 size=4 align=4 lifetime=inline
   field enabled: u32 offset=28 size=4 align=4 constraint=boolean lifetime=inline
 
-record UiCommandTargetClass size=40 align=8 lifetime=arena
-  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
-  field element: UiElementId offset=8 size=16 align=8 lifetime=inline
-  field class: UiStringRef offset=24 size=8 align=4 lifetime=arena
+record UICommandTargetClass size=40 align=8 lifetime=arena
+  field command: UICommandId offset=0 size=8 align=8 lifetime=inline
+  field element: UIElementId offset=8 size=16 align=8 lifetime=inline
+  field class: UIStringRef offset=24 size=8 align=4 lifetime=arena
   field enabled: u32 offset=32 size=4 align=4 constraint=boolean lifetime=inline
 
-record UiCommandTargetValue size=144 align=8 lifetime=arena
-  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
-  field element: UiElementId offset=8 size=16 align=8 lifetime=inline
-  field property: UiPropertyId offset=24 size=4 align=4 lifetime=inline
-  field value: UiPropertyValue offset=32 size=112 align=8 lifetime=arena
+record UICommandTargetValue size=144 align=8 lifetime=arena
+  field command: UICommandId offset=0 size=8 align=8 lifetime=inline
+  field element: UIElementId offset=8 size=16 align=8 lifetime=inline
+  field property: UIPropertyId offset=24 size=4 align=4 lifetime=inline
+  field value: UIPropertyValue offset=32 size=112 align=8 lifetime=arena
 
-record UiCommandTargetProperty size=32 align=8 lifetime=inline
-  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
-  field element: UiElementId offset=8 size=16 align=8 lifetime=inline
-  field property: UiPropertyId offset=24 size=4 align=4 lifetime=inline
+record UICommandTargetProperty size=32 align=8 lifetime=inline
+  field command: UICommandId offset=0 size=8 align=8 lifetime=inline
+  field element: UIElementId offset=8 size=16 align=8 lifetime=inline
+  field property: UIPropertyId offset=24 size=4 align=4 lifetime=inline
 
-record UiCommandWindow size=16 align=8 lifetime=inline
-  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
+record UICommandWindow size=16 align=8 lifetime=inline
+  field command: UICommandId offset=0 size=8 align=8 lifetime=inline
   field window: u64 offset=8 size=8 align=8 lifetime=inline
 
-record UiCommandWindowDirection size=24 align=8 lifetime=inline
-  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
+record UICommandWindowDirection size=24 align=8 lifetime=inline
+  field command: UICommandId offset=0 size=8 align=8 lifetime=inline
   field window: u64 offset=8 size=8 align=8 lifetime=inline
-  field direction: UiFocusDirection offset=16 size=4 align=4 lifetime=inline
+  field direction: UIFocusDirection offset=16 size=4 align=4 lifetime=inline
 
-record UiCommandTargetScroll size=32 align=8 lifetime=inline
-  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
-  field element: UiElementId offset=8 size=16 align=8 lifetime=inline
-  field block: UiScrollAlignment offset=24 size=4 align=4 lifetime=inline
-  field inline: UiScrollAlignment offset=28 size=4 align=4 lifetime=inline
+record UICommandTargetScroll size=32 align=8 lifetime=inline
+  field command: UICommandId offset=0 size=8 align=8 lifetime=inline
+  field element: UIElementId offset=8 size=16 align=8 lifetime=inline
+  field block: UIScrollAlignment offset=24 size=4 align=4 lifetime=inline
+  field inline: UIScrollAlignment offset=28 size=4 align=4 lifetime=inline
 
-record UiCommandPopupAnchor size=48 align=8 lifetime=inline
-  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
-  field popup: UiElementId offset=8 size=16 align=8 lifetime=inline
-  field anchor: UiOptionElementId offset=24 size=24 align=8 lifetime=inline
+record UICommandPopupAnchor size=48 align=8 lifetime=inline
+  field command: UICommandId offset=0 size=8 align=8 lifetime=inline
+  field popup: UIElementId offset=8 size=16 align=8 lifetime=inline
+  field anchor: UIOptionElementId offset=24 size=24 align=8 lifetime=inline
 
-record UiCommandBindingValue size=56 align=8 lifetime=arena
-  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
-  field document_instance: UiDocumentInstanceId offset=8 size=8 align=8 lifetime=inline
-  field binding: UiBindingId offset=16 size=4 align=4 lifetime=inline
-  field value: UiValue offset=24 size=32 align=8 lifetime=arena
+record UICommandBindingValue size=56 align=8 lifetime=arena
+  field command: UICommandId offset=0 size=8 align=8 lifetime=inline
+  field document_instance: UIDocumentInstanceId offset=8 size=8 align=8 lifetime=inline
+  field binding: UIBindingId offset=16 size=4 align=4 lifetime=inline
+  field value: UIValue offset=24 size=32 align=8 lifetime=arena
 
-record UiCommandBinding size=24 align=8 lifetime=inline
-  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
-  field document_instance: UiDocumentInstanceId offset=8 size=8 align=8 lifetime=inline
-  field binding: UiBindingId offset=16 size=4 align=4 lifetime=inline
+record UICommandBinding size=24 align=8 lifetime=inline
+  field command: UICommandId offset=0 size=8 align=8 lifetime=inline
+  field document_instance: UIDocumentInstanceId offset=8 size=8 align=8 lifetime=inline
+  field binding: UIBindingId offset=16 size=4 align=4 lifetime=inline
 
-record UiCommandBindingUpdates size=24 align=8 lifetime=arena
-  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
-  field document_instance: UiDocumentInstanceId offset=8 size=8 align=8 lifetime=inline
-  field updates: UiSliceRef element=UiBindingUpdate offset=16 size=8 align=4 lifetime=arena
+record UICommandBindingUpdates size=24 align=8 lifetime=arena
+  field command: UICommandId offset=0 size=8 align=8 lifetime=inline
+  field document_instance: UIDocumentInstanceId offset=8 size=8 align=8 lifetime=inline
+  field updates: UISliceRef element=UIBindingUpdate offset=16 size=8 align=4 lifetime=arena
 
-record UiCommandCollectionRecords size=32 align=8 lifetime=arena
-  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
-  field document_instance: UiDocumentInstanceId offset=8 size=8 align=8 lifetime=inline
-  field collection: UiCollectionId offset=16 size=4 align=4 lifetime=inline
-  field records: UiSliceRef element=UiCollectionRecord offset=20 size=8 align=4 lifetime=arena
+record UICommandCollectionRecords size=32 align=8 lifetime=arena
+  field command: UICommandId offset=0 size=8 align=8 lifetime=inline
+  field document_instance: UIDocumentInstanceId offset=8 size=8 align=8 lifetime=inline
+  field collection: UICollectionId offset=16 size=4 align=4 lifetime=inline
+  field records: UISliceRef element=UICollectionRecord offset=20 size=8 align=4 lifetime=arena
 
-record UiCommandCollectionChanges size=32 align=8 lifetime=arena
-  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
-  field document_instance: UiDocumentInstanceId offset=8 size=8 align=8 lifetime=inline
-  field collection: UiCollectionId offset=16 size=4 align=4 lifetime=inline
-  field changes: UiSliceRef element=UiCollectionChange offset=20 size=8 align=4 lifetime=arena
+record UICommandCollectionChanges size=32 align=8 lifetime=arena
+  field command: UICommandId offset=0 size=8 align=8 lifetime=inline
+  field document_instance: UIDocumentInstanceId offset=8 size=8 align=8 lifetime=inline
+  field collection: UICollectionId offset=16 size=4 align=4 lifetime=inline
+  field changes: UISliceRef element=UICollectionChange offset=20 size=8 align=4 lifetime=arena
 
-record UiCommandHitTest size=24 align=8 lifetime=inline
-  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
+record UICommandHitTest size=24 align=8 lifetime=inline
+  field command: UICommandId offset=0 size=8 align=8 lifetime=inline
   field window: u64 offset=8 size=8 align=8 lifetime=inline
   field window_x: f32 offset=16 size=4 align=4 constraint=finite lifetime=inline
   field window_y: f32 offset=20 size=4 align=4 constraint=finite lifetime=inline
 
-record UiCommandCollectionFocus size=56 align=8 lifetime=arena
-  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
-  field element: UiElementId offset=8 size=16 align=8 lifetime=inline
-  field key: UiCollectionKey offset=24 size=24 align=8 lifetime=arena
-  field local_id: UiStringRef offset=48 size=8 align=4 lifetime=arena
+record UICommandCollectionFocus size=56 align=8 lifetime=arena
+  field command: UICommandId offset=0 size=8 align=8 lifetime=inline
+  field element: UIElementId offset=8 size=16 align=8 lifetime=inline
+  field key: UICollectionKey offset=24 size=24 align=8 lifetime=arena
+  field local_id: UIStringRef offset=48 size=8 align=4 lifetime=arena
 
-record UiCommandTreeKey size=48 align=8 lifetime=arena
-  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
-  field element: UiElementId offset=8 size=16 align=8 lifetime=inline
-  field key: UiCollectionKey offset=24 size=24 align=8 lifetime=arena
+record UICommandTreeKey size=48 align=8 lifetime=arena
+  field command: UICommandId offset=0 size=8 align=8 lifetime=inline
+  field element: UIElementId offset=8 size=16 align=8 lifetime=inline
+  field key: UICollectionKey offset=24 size=24 align=8 lifetime=arena
 
-record UiCommandTreeKeyFlag size=56 align=8 lifetime=arena
-  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
-  field element: UiElementId offset=8 size=16 align=8 lifetime=inline
-  field key: UiCollectionKey offset=24 size=24 align=8 lifetime=arena
+record UICommandTreeKeyFlag size=56 align=8 lifetime=arena
+  field command: UICommandId offset=0 size=8 align=8 lifetime=inline
+  field element: UIElementId offset=8 size=16 align=8 lifetime=inline
+  field key: UICollectionKey offset=24 size=24 align=8 lifetime=arena
   field expanded: u32 offset=48 size=4 align=4 constraint=boolean lifetime=inline
 
-enum UiDrawKind size=4 align=4 repr=u32 lifetime=inline
+enum UIDrawKind size=4 align=4 repr=u32 lifetime=inline
   variant Path = 0
   variant Rect = 1
   variant Text = 2
 
-record UiDrawRecord size=72 align=4 lifetime=arena
-  field kind: UiDrawKind offset=0 size=4 align=4 lifetime=inline
-  field fill_rule: UiFillRule offset=4 size=4 align=4 lifetime=inline
+record UIDrawRecord size=72 align=4 lifetime=arena
+  field kind: UIDrawKind offset=0 size=4 align=4 lifetime=inline
+  field fill_rule: UIFillRule offset=4 size=4 align=4 lifetime=inline
   field bounds: [f32; 4] offset=8 size=16 align=4 constraint=finite lifetime=inline
   field fill: [f32; 4] offset=24 size=16 align=4 constraint=finite lifetime=inline
   field stroke: [f32; 4] offset=40 size=16 align=4 constraint=finite lifetime=inline
   field stroke_width: f32 offset=56 size=4 align=4 constraint=finite lifetime=inline
   field font_size: f32 offset=60 size=4 align=4 constraint=finite lifetime=inline
-  field data: UiStringRef offset=64 size=8 align=4 lifetime=arena
+  field data: UIStringRef offset=64 size=8 align=4 lifetime=arena
 
-record UiCommandDrawList size=32 align=8 lifetime=arena
-  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
-  field element: UiElementId offset=8 size=16 align=8 lifetime=inline
-  field records: UiSliceRef element=UiDrawRecord offset=24 size=8 align=4 lifetime=arena
+record UICommandDrawList size=32 align=8 lifetime=arena
+  field command: UICommandId offset=0 size=8 align=8 lifetime=inline
+  field element: UIElementId offset=8 size=16 align=8 lifetime=inline
+  field records: UISliceRef element=UIDrawRecord offset=24 size=8 align=4 lifetime=arena
 
-record UiCommandTargetText size=32 align=8 lifetime=arena
-  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
-  field element: UiElementId offset=8 size=16 align=8 lifetime=inline
-  field text: UiStringRef offset=24 size=8 align=4 lifetime=arena
+record UICommandTargetText size=32 align=8 lifetime=arena
+  field command: UICommandId offset=0 size=8 align=8 lifetime=inline
+  field element: UIElementId offset=8 size=16 align=8 lifetime=inline
+  field text: UIStringRef offset=24 size=8 align=4 lifetime=arena
 
-record UiCommandFindAll size=24 align=8 lifetime=arena
-  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
-  field document_instance: UiDocumentInstanceId offset=8 size=8 align=8 lifetime=inline
-  field selector: UiStringRef offset=16 size=8 align=4 lifetime=arena
+record UICommandFindAll size=24 align=8 lifetime=arena
+  field command: UICommandId offset=0 size=8 align=8 lifetime=inline
+  field document_instance: UIDocumentInstanceId offset=8 size=8 align=8 lifetime=inline
+  field selector: UIStringRef offset=16 size=8 align=4 lifetime=arena
 
-record UiCommandListener size=56 align=8 lifetime=inline
-  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
-  field element: UiElementId offset=8 size=16 align=8 lifetime=inline
-  field listener: UiListenerId offset=24 size=8 align=8 lifetime=inline
-  field event: UiEventId offset=32 size=4 align=4 lifetime=inline
-  field phase: UiEventPhase offset=36 size=4 align=4 lifetime=inline
-  field host: UiListenerHostKind offset=40 size=4 align=4 lifetime=inline
-  field options: UiListenerOptions offset=44 size=12 align=4 lifetime=inline
+record UICommandListener size=56 align=8 lifetime=inline
+  field command: UICommandId offset=0 size=8 align=8 lifetime=inline
+  field element: UIElementId offset=8 size=16 align=8 lifetime=inline
+  field listener: UIListenerId offset=24 size=8 align=8 lifetime=inline
+  field event: UIEventId offset=32 size=4 align=4 lifetime=inline
+  field phase: UIEventPhase offset=36 size=4 align=4 lifetime=inline
+  field host: UIListenerHostKind offset=40 size=4 align=4 lifetime=inline
+  field options: UIListenerOptions offset=44 size=12 align=4 lifetime=inline
 
-record UiCommandListenerId size=40 align=8 lifetime=inline
-  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
-  field element: UiElementId offset=8 size=16 align=8 lifetime=inline
-  field listener: UiListenerId offset=24 size=8 align=8 lifetime=inline
-  field host: UiListenerHostKind offset=32 size=4 align=4 lifetime=inline
+record UICommandListenerId size=40 align=8 lifetime=inline
+  field command: UICommandId offset=0 size=8 align=8 lifetime=inline
+  field element: UIElementId offset=8 size=16 align=8 lifetime=inline
+  field listener: UIListenerId offset=24 size=8 align=8 lifetime=inline
+  field host: UIListenerHostKind offset=32 size=4 align=4 lifetime=inline
 
-record UiListenerOptions size=12 align=4 lifetime=inline
+record UIListenerOptions size=12 align=4 lifetime=inline
   field capture: u32 offset=0 size=4 align=4 constraint=boolean lifetime=inline
   field passive: u32 offset=4 size=4 align=4 constraint=boolean lifetime=inline
   field once: u32 offset=8 size=4 align=4 constraint=boolean lifetime=inline
 
-enum UiListenerHostKind size=4 align=4 repr=u32 lifetime=inline
+enum UIListenerHostKind size=4 align=4 repr=u32 lifetime=inline
   variant Rust = 0
   variant Managed = 1
 
-id UiListenerId size=8 align=8 repr=u64 lifetime=inline
+id UIListenerId size=8 align=8 repr=u64 lifetime=inline
 
-enum UiPresentationCommandKind size=4 align=4 repr=u32 lifetime=inline
+enum UIPresentationCommandKind size=4 align=4 repr=u32 lifetime=inline
   variant ReadControlProperty = 0
   variant WriteControlProperty = 1
   variant ClearControlProperty = 2
@@ -959,41 +959,41 @@ enum UiPresentationCommandKind size=4 align=4 repr=u32 lifetime=inline
   variant AddEventListener = 34
   variant RemoveEventListener = 35
 
-union UiPresentationCommand size=152 align=8 discriminant=UiPresentationCommandKind payload_offset=8 payload_size=144 lifetime=arena
-  variant ReadControlProperty = 0 payload=UiCommandTargetProperty
-  variant WriteControlProperty = 1 payload=UiCommandTargetValue
-  variant ClearControlProperty = 2 payload=UiCommandTargetProperty
-  variant TryGetState = 3 payload=UiCommandTargetState
-  variant TrySetState = 4 payload=UiCommandTargetStateFlag
-  variant TrySetClass = 5 payload=UiCommandTargetClass
-  variant TryFocus = 6 payload=UiCommandTarget
-  variant ClearFocus = 7 payload=UiCommandWindow
-  variant MoveFocus = 8 payload=UiCommandWindowDirection
-  variant TryScrollIntoView = 9 payload=UiCommandTargetScroll
-  variant TryOpenPopup = 10 payload=UiCommandPopupAnchor
-  variant TryClosePopup = 11 payload=UiCommandTarget
-  variant TrySetBinding = 12 payload=UiCommandBindingValue
-  variant TryGetBinding = 13 payload=UiCommandBinding
-  variant ApplyBindings = 14 payload=UiCommandBindingUpdates
-  variant ReplaceCollection = 15 payload=UiCommandCollectionRecords
-  variant ApplyCollectionDiff = 16 payload=UiCommandCollectionChanges
-  variant HitTestWindow = 17 payload=UiCommandHitTest
-  variant TryGetDocumentInstance = 18 payload=UiCommandCanvas
-  variant TryFindElement = 19 payload=UiCommandFindElement
-  variant TryFindCollectionItem = 20 payload=UiCommandFindItem
-  variant TryGetCollectionCount = 21 payload=UiCommandCollection
-  variant ResolveState = 22 payload=UiCommandStateName
-  variant TryGetTreeExpanded = 23 payload=UiCommandTreeKey
-  variant TrySetTreeExpanded = 24 payload=UiCommandTreeKeyFlag
-  variant TryFocusCollectionItem = 25 payload=UiCommandCollectionFocus
-  variant ReplaceDrawList = 26 payload=UiCommandDrawList
-  variant TryReplaceSelection = 27 payload=UiCommandTargetText
-  variant FindAll = 28 payload=UiCommandFindAll
-  variant TryOpenModal = 32 payload=UiCommandPopupAnchor
-  variant AddEventListener = 34 payload=UiCommandListener
-  variant RemoveEventListener = 35 payload=UiCommandListenerId
+union UIPresentationCommand size=152 align=8 discriminant=UIPresentationCommandKind payload_offset=8 payload_size=144 lifetime=arena
+  variant ReadControlProperty = 0 payload=UICommandTargetProperty
+  variant WriteControlProperty = 1 payload=UICommandTargetValue
+  variant ClearControlProperty = 2 payload=UICommandTargetProperty
+  variant TryGetState = 3 payload=UICommandTargetState
+  variant TrySetState = 4 payload=UICommandTargetStateFlag
+  variant TrySetClass = 5 payload=UICommandTargetClass
+  variant TryFocus = 6 payload=UICommandTarget
+  variant ClearFocus = 7 payload=UICommandWindow
+  variant MoveFocus = 8 payload=UICommandWindowDirection
+  variant TryScrollIntoView = 9 payload=UICommandTargetScroll
+  variant TryOpenPopup = 10 payload=UICommandPopupAnchor
+  variant TryClosePopup = 11 payload=UICommandTarget
+  variant TrySetBinding = 12 payload=UICommandBindingValue
+  variant TryGetBinding = 13 payload=UICommandBinding
+  variant ApplyBindings = 14 payload=UICommandBindingUpdates
+  variant ReplaceCollection = 15 payload=UICommandCollectionRecords
+  variant ApplyCollectionDiff = 16 payload=UICommandCollectionChanges
+  variant HitTestWindow = 17 payload=UICommandHitTest
+  variant TryGetDocumentInstance = 18 payload=UICommandCanvas
+  variant TryFindElement = 19 payload=UICommandFindElement
+  variant TryFindCollectionItem = 20 payload=UICommandFindItem
+  variant TryGetCollectionCount = 21 payload=UICommandCollection
+  variant ResolveState = 22 payload=UICommandStateName
+  variant TryGetTreeExpanded = 23 payload=UICommandTreeKey
+  variant TrySetTreeExpanded = 24 payload=UICommandTreeKeyFlag
+  variant TryFocusCollectionItem = 25 payload=UICommandCollectionFocus
+  variant ReplaceDrawList = 26 payload=UICommandDrawList
+  variant TryReplaceSelection = 27 payload=UICommandTargetText
+  variant FindAll = 28 payload=UICommandFindAll
+  variant TryOpenModal = 32 payload=UICommandPopupAnchor
+  variant AddEventListener = 34 payload=UICommandListener
+  variant RemoveEventListener = 35 payload=UICommandListenerId
 
-enum UiCommandError size=4 align=4 repr=u32 lifetime=inline
+enum UICommandError size=4 align=4 repr=u32 lifetime=inline
   variant UnknownElement = 0
   variant StaleGeneration = 1
   variant WrongValueKind = 2
@@ -1003,7 +1003,7 @@ enum UiCommandError size=4 align=4 repr=u32 lifetime=inline
   variant UnknownProperty = 6
   variant PropertyNotReadable = 7
 
-enum UiCommandResultValueKind size=4 align=4 repr=u32 lifetime=inline
+enum UICommandResultValueKind size=4 align=4 repr=u32 lifetime=inline
   variant None = 0
   variant Value = 1
   variant Element = 2
@@ -1016,64 +1016,64 @@ enum UiCommandResultValueKind size=4 align=4 repr=u32 lifetime=inline
   variant Elements = 9
   variant Listener = 10
 
-union UiCommandResultValue size=120 align=8 discriminant=UiCommandResultValueKind payload_offset=8 payload_size=112 lifetime=arena
+union UICommandResultValue size=120 align=8 discriminant=UICommandResultValueKind payload_offset=8 payload_size=112 lifetime=arena
   variant None = 0
-  variant Value = 1 payload=UiValue
-  variant Element = 2 payload=UiElementId
+  variant Value = 1 payload=UIValue
+  variant Element = 2 payload=UIElementId
   variant Boolean = 3 payload=u32
-  variant Binding = 4 payload=UiBindingReadback
-  variant HitTest = 5 payload=UiHitTestResult
-  variant State = 6 payload=UiStateId
-  variant DocumentInstance = 7 payload=UiDocumentInstanceId
-  variant Property = 8 payload=UiPropertyValue
-  variant Elements = 9 payload=UiSliceRef element=UiElementId
-  variant Listener = 10 payload=UiListenerId
+  variant Binding = 4 payload=UIBindingReadback
+  variant HitTest = 5 payload=UIHitTestResult
+  variant State = 6 payload=UIStateId
+  variant DocumentInstance = 7 payload=UIDocumentInstanceId
+  variant Property = 8 payload=UIPropertyValue
+  variant Elements = 9 payload=UISliceRef element=UIElementId
+  variant Listener = 10 payload=UIListenerId
 
-record UiCommandResult size=144 align=8 lifetime=arena
-  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
-  field error: UiOptionCommandError offset=8 size=12 align=4 lifetime=inline
-  field value: UiCommandResultValue offset=24 size=120 align=8 lifetime=arena
+record UICommandResult size=144 align=8 lifetime=arena
+  field command: UICommandId offset=0 size=8 align=8 lifetime=inline
+  field error: UIOptionCommandError offset=8 size=12 align=4 lifetime=inline
+  field value: UICommandResultValue offset=24 size=120 align=8 lifetime=arena
 
-record UiPresentationCommands size=16 align=8 lifetime=arena
+record UIPresentationCommands size=16 align=8 lifetime=arena
   field producing_frame: u64 offset=0 size=8 align=8 lifetime=inline
-  field commands: UiSliceRef element=UiPresentationCommand offset=8 size=8 align=4 lifetime=arena
+  field commands: UISliceRef element=UIPresentationCommand offset=8 size=8 align=4 lifetime=arena
 
-record UiDirectResult size=8 align=4 lifetime=arena
-  field results: UiSliceRef element=UiCommandResult offset=0 size=8 align=4 lifetime=arena
+record UIDirectResult size=8 align=4 lifetime=arena
+  field results: UISliceRef element=UICommandResult offset=0 size=8 align=4 lifetime=arena
 
-record UiElementSnapshot size=152 align=8 lifetime=arena
-  field element: UiElementId offset=0 size=16 align=8 lifetime=inline
+record UIElementSnapshot size=152 align=8 lifetime=arena
+  field element: UIElementId offset=0 size=16 align=8 lifetime=inline
   field mounted_generation: u32 offset=16 size=4 align=4 lifetime=inline
   field enabled: u32 offset=20 size=4 align=4 constraint=boolean lifetime=inline
   field visible: u32 offset=24 size=4 align=4 constraint=boolean lifetime=inline
   field focus_within: u32 offset=28 size=4 align=4 constraint=boolean lifetime=inline
-  field value: UiValue offset=32 size=32 align=8 lifetime=arena
-  field selected_index: UiOptionI64 offset=64 size=16 align=8 lifetime=inline
-  field selected_keys: UiSliceRef element=UiCollectionKey offset=80 size=8 align=4 lifetime=arena
-  field custom_states: UiSliceRef element=UiCustomStateEntry offset=88 size=8 align=4 lifetime=arena
-  field bindings: UiSliceRef element=UiBindingReadback offset=96 size=8 align=4 lifetime=arena
-  field rect: UiOptionElementRect offset=104 size=32 align=8 lifetime=inline
+  field value: UIValue offset=32 size=32 align=8 lifetime=arena
+  field selected_index: UIOptionI64 offset=64 size=16 align=8 lifetime=inline
+  field selected_keys: UISliceRef element=UICollectionKey offset=80 size=8 align=4 lifetime=arena
+  field custom_states: UISliceRef element=UICustomStateEntry offset=88 size=8 align=4 lifetime=arena
+  field bindings: UISliceRef element=UIBindingReadback offset=96 size=8 align=4 lifetime=arena
+  field rect: UIOptionElementRect offset=104 size=32 align=8 lifetime=inline
   field scroll_x: f32 offset=136 size=4 align=4 constraint=finite lifetime=inline
   field scroll_y: f32 offset=140 size=4 align=4 constraint=finite lifetime=inline
   field scroll_extent_x: f32 offset=144 size=4 align=4 constraint=non_negative lifetime=inline
   field scroll_extent_y: f32 offset=148 size=4 align=4 constraint=non_negative lifetime=inline
 
-record UiPresentationSnapshot size=56 align=8 lifetime=arena
+record UIPresentationSnapshot size=56 align=8 lifetime=arena
   field frame: u64 offset=0 size=8 align=8 lifetime=inline
-  field document_instance: UiDocumentInstanceId offset=8 size=8 align=8 lifetime=inline
-  field focused: UiOptionElementId offset=16 size=24 align=8 lifetime=inline
-  field elements: UiSliceRef element=UiElementSnapshot offset=40 size=8 align=4 lifetime=arena
-  field command_results: UiSliceRef element=UiCommandResult offset=48 size=8 align=4 lifetime=arena
+  field document_instance: UIDocumentInstanceId offset=8 size=8 align=8 lifetime=inline
+  field focused: UIOptionElementId offset=16 size=24 align=8 lifetime=inline
+  field elements: UISliceRef element=UIElementSnapshot offset=40 size=8 align=4 lifetime=arena
+  field command_results: UISliceRef element=UICommandResult offset=48 size=8 align=4 lifetime=arena
 
-enum UiMessageRootKind size=4 align=4 repr=u32 lifetime=inline
+enum UIMessageRootKind size=4 align=4 repr=u32 lifetime=inline
   variant PresentationCommands = 0
   variant PresentationSnapshot = 1
   variant ActionBatch = 2
   variant DirectResult = 3
 
-record UiAbiMessageHeader size=32 align=4 lifetime=inline
+record UIAbiMessageHeader size=32 align=4 lifetime=inline
   field schema_version: u32 offset=0 size=4 align=4 lifetime=inline
-  field root_kind: UiMessageRootKind offset=4 size=4 align=4 lifetime=inline
+  field root_kind: UIMessageRootKind offset=4 size=4 align=4 lifetime=inline
   field total_byte_len: u32 offset=8 size=4 align=4 lifetime=inline
   field root_offset: u32 offset=12 size=4 align=4 lifetime=inline
   field root_byte_len: u32 offset=16 size=4 align=4 lifetime=inline

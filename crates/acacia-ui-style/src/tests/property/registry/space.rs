@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use acacia_ui_api::{STATE_PROPERTIES, UiPropertyAccess, UiPropertyId, UiPropertyValueKind, UiStateProperty};
+use acacia_ui_api::{STATE_PROPERTIES, UIPropertyAccess, UIPropertyId, UIPropertyValueKind, UIStateProperty};
 
 use super::*;
 
@@ -83,15 +83,15 @@ fn no_name_or_identifier_is_carried_by_two_properties() {
 fn style_longhands_and_element_state_are_found_in_their_own_tables() {
     let width = descriptor_by_name("width").unwrap();
     assert_eq!(descriptor(width.id()).unwrap().name(), "width");
-    assert!(UiStateProperty::find(width.id()).is_none());
+    assert!(UIStateProperty::find(width.id()).is_none());
 
-    let text = UiStateProperty::find(UiPropertyId::TEXT).unwrap();
+    let text = UIStateProperty::find(UIPropertyId::TEXT).unwrap();
     assert_eq!(text.name, "text");
-    assert_eq!(text.kinds, [UiPropertyValueKind::String]);
-    assert!(descriptor(UiPropertyId::TEXT).is_none());
+    assert_eq!(text.kinds, [UIPropertyValueKind::String]);
+    assert!(descriptor(UIPropertyId::TEXT).is_none());
 
-    assert!(descriptor(UiPropertyId::new(999)).is_none());
-    assert!(UiStateProperty::find(UiPropertyId::new(999)).is_none());
+    assert!(descriptor(UIPropertyId::new(999)).is_none());
+    assert!(UIStateProperty::find(UIPropertyId::new(999)).is_none());
     assert!(descriptor_by_name("margin").is_none(), "a shorthand");
 }
 
@@ -99,40 +99,40 @@ fn style_longhands_and_element_state_are_found_in_their_own_tables() {
 fn a_longhand_allows_only_animation_from_outside_the_cascade() {
     for row in longhands() {
         let access = row.access();
-        assert!(!access.allows(UiPropertyAccess::READ), "{}", row.name());
-        assert!(!access.allows(UiPropertyAccess::WRITE), "{}", row.name());
-        assert!(!access.allows(UiPropertyAccess::CLEAR), "{}", row.name());
+        assert!(!access.allows(UIPropertyAccess::READ), "{}", row.name());
+        assert!(!access.allows(UIPropertyAccess::WRITE), "{}", row.name());
+        assert!(!access.allows(UIPropertyAccess::CLEAR), "{}", row.name());
         assert_eq!(
-            access.allows(UiPropertyAccess::ANIMATE),
-            row.interpolation() != UiInterpolation::Discrete,
+            access.allows(UIPropertyAccess::ANIMATE),
+            row.interpolation() != UIInterpolation::Discrete,
             "{}",
             row.name()
         );
-        assert!(!access.allows(UiPropertyAccess::BIND), "{}", row.name());
+        assert!(!access.allows(UIPropertyAccess::BIND), "{}", row.name());
     }
 }
 
 #[test]
 fn element_state_says_what_may_be_done_with_it() {
-    let access = |id| UiStateProperty::find(id).unwrap().access;
-    let all = UiPropertyAccess::READ
-        .with(UiPropertyAccess::WRITE)
-        .with(UiPropertyAccess::BIND);
-    assert_eq!(access(UiPropertyId::TEXT), all);
-    assert_eq!(access(UiPropertyId::RECT), UiPropertyAccess::READ);
-    assert!(!access(UiPropertyId::RECT).allows(UiPropertyAccess::WRITE));
-    assert!(!access(UiPropertyId::EXPANDED).allows(UiPropertyAccess::READ));
+    let access = |id| UIStateProperty::find(id).unwrap().access;
+    let all = UIPropertyAccess::READ
+        .with(UIPropertyAccess::WRITE)
+        .with(UIPropertyAccess::BIND);
+    assert_eq!(access(UIPropertyId::TEXT), all);
+    assert_eq!(access(UIPropertyId::RECT), UIPropertyAccess::READ);
+    assert!(!access(UIPropertyId::RECT).allows(UIPropertyAccess::WRITE));
+    assert!(!access(UIPropertyId::EXPANDED).allows(UIPropertyAccess::READ));
     // Only state that can hold nothing can be emptied.
-    assert!(!access(UiPropertyId::TEXT).allows(UiPropertyAccess::CLEAR));
+    assert!(!access(UIPropertyId::TEXT).allows(UIPropertyAccess::CLEAR));
     for selection in [
-        UiPropertyId::SELECTED_INDEX,
-        UiPropertyId::SELECTED_KEY,
-        UiPropertyId::SELECTED_KEYS,
+        UIPropertyId::SELECTED_INDEX,
+        UIPropertyId::SELECTED_KEY,
+        UIPropertyId::SELECTED_KEYS,
     ] {
-        assert!(access(selection).allows(UiPropertyAccess::CLEAR));
+        assert!(access(selection).allows(UIPropertyAccess::CLEAR));
     }
     for row in STATE_PROPERTIES {
-        assert!(!row.access.allows(UiPropertyAccess::ANIMATE), "{}", row.name);
-        assert_ne!(row.access, UiPropertyAccess::NONE, "{}", row.name);
+        assert!(!row.access.allows(UIPropertyAccess::ANIMATE), "{}", row.name);
+        assert_ne!(row.access, UIPropertyAccess::NONE, "{}", row.name);
     }
 }

@@ -1,23 +1,23 @@
 use super::*;
-use acacia_ui_api::UiDrawKind;
+use acacia_ui_api::UIDrawKind;
 use acacia_ui_mount::test_support::systems::draw_list::{DOC, LIME, RED, WHITE, item, replace};
-use acacia_ui_mount::{UiDrawItem, presentation_draw_list};
+use acacia_ui_mount::{UIDrawItem, presentation_draw_list};
 
 /// Shapes paint in the order the script handed them over, from the element's
 /// own top left, and text is set in the atlas and painted over them.
 pub fn a_draw_list_paints_its_shapes_in_order_and_its_text_over_them() {
     let (mut world, entity) = input_canvas(DOC, 200, 200);
     let items = vec![
-        UiDrawItem {
+        UIDrawItem {
             stroke_width: 2.0,
-            ..item(UiDrawKind::Rect, [5.0, 5.0, 20.0, 20.0], LIME, "")
+            ..item(UIDrawKind::Rect, [5.0, 5.0, 20.0, 20.0], LIME, "")
         },
-        item(UiDrawKind::Path, [40.0, 0.0, 0.0, 0.0], RED, "M 0 0 H 10 V 10 Z"),
-        item(UiDrawKind::Text, [0.0, 60.0, 0.0, 0.0], WHITE, "Hi"),
+        item(UIDrawKind::Path, [40.0, 0.0, 0.0, 0.0], RED, "M 0 0 H 10 V 10 Z"),
+        item(UIDrawKind::Text, [0.0, 60.0, 0.0, 0.0], WHITE, "Hi"),
     ];
     assert_eq!(replace(&mut world, entity, "draw", items), Ok(true));
     ui_paint_system(&mut world);
-    let list = world.resource::<UiDrawList>();
+    let list = world.resource::<UIDrawList>();
     let rgba = |c: acacia_core::Color| [c.r, c.g, c.b, c.a];
     let colors: Vec<[f32; 4]> = list.path_vertices.iter().map(|v| v.color).collect();
     let first_red = colors.iter().position(|c| *c == rgba(RED)).unwrap();
@@ -46,11 +46,11 @@ pub fn a_draw_list_paints_its_shapes_in_order_and_its_text_over_them() {
 /// element's font changes.
 pub fn draw_list_text_follows_the_element_font() {
     let (mut world, entity) = input_canvas(DOC, 200, 200);
-    let items = vec![item(UiDrawKind::Text, [0.0; 4], WHITE, "Hi")];
+    let items = vec![item(UIDrawKind::Text, [0.0; 4], WHITE, "Hi")];
     assert_eq!(replace(&mut world, entity, "draw", items), Ok(true));
     ui_paint_system(&mut world);
     let weight = |world: &acacia_ecs::World| {
-        let store = world.resource::<UiDocumentStore>();
+        let store = world.resource::<UIDocumentStore>();
         let state = store.get(entity).unwrap();
         let node = state.dom().query_selector("#draw").unwrap();
         let view = state.view();
@@ -59,7 +59,7 @@ pub fn draw_list_text_follows_the_element_font() {
     };
     assert_eq!(weight(&world), 400);
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         let element = state.element_handle("draw").unwrap();
         assert_eq!(
@@ -70,22 +70,22 @@ pub fn draw_list_text_follows_the_element_font() {
     ui_style_resolution_system(&mut world);
     ui_paint_system(&mut world);
     assert_eq!(weight(&world), 700);
-    assert!(!world.resource::<UiDrawList>().text_instances.is_empty());
+    assert!(!world.resource::<UIDrawList>().text_instances.is_empty());
 }
 
 /// An empty list draws nothing, and handing over the list the element already
 /// holds changes nothing.
 pub fn an_empty_list_clears_what_the_element_drew() {
     let (mut world, entity) = input_canvas(DOC, 200, 200);
-    let items = vec![item(UiDrawKind::Rect, [0.0, 0.0, 10.0, 10.0], LIME, "")];
+    let items = vec![item(UIDrawKind::Rect, [0.0, 0.0, 10.0, 10.0], LIME, "")];
     assert_eq!(replace(&mut world, entity, "draw", items.clone()), Ok(true));
     assert_eq!(replace(&mut world, entity, "draw", items), Ok(false));
     ui_paint_system(&mut world);
-    assert!(!world.resource::<UiDrawList>().path_vertices.is_empty());
+    assert!(!world.resource::<UIDrawList>().path_vertices.is_empty());
     assert_eq!(replace(&mut world, entity, "draw", Vec::new()), Ok(true));
     ui_paint_system(&mut world);
-    assert!(world.resource::<UiDrawList>().path_vertices.is_empty());
-    let store = world.resource::<UiDocumentStore>();
+    assert!(world.resource::<UIDrawList>().path_vertices.is_empty());
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
     let element = state.element_handle("draw").unwrap();
     assert_eq!(presentation_draw_list(state, element), Ok(Vec::new()));
@@ -94,11 +94,11 @@ pub fn an_empty_list_clears_what_the_element_drew() {
 /// Text items with a positive bounds width wrap across lines at that width.
 pub fn draw_list_text_wraps_within_positive_bounds_width() {
     let (mut world, entity) = input_canvas(DOC, 200, 200);
-    let items = vec![item(UiDrawKind::Text, [0.0, 0.0, 24.0, 0.0], WHITE, "alpha beta gamma")];
+    let items = vec![item(UIDrawKind::Text, [0.0, 0.0, 24.0, 0.0], WHITE, "alpha beta gamma")];
     assert_eq!(replace(&mut world, entity, "draw", items), Ok(true));
     ui_paint_system(&mut world);
 
-    let store = world.resource::<UiDocumentStore>();
+    let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
     let node = state.dom().query_selector("#draw").unwrap();
     let list = state

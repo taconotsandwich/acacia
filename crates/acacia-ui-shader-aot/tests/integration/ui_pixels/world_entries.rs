@@ -4,14 +4,14 @@ use acacia_ecs::{World, WorldTransform2D};
 use acacia_gpu::GpuDevice;
 use acacia_rhi::TextureFormat;
 use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode};
-use acacia_ui_paint::{UiDrawList, UiWorldSpaceDrawList};
+use acacia_ui_paint::{UIDrawList, UIWorldSpaceDrawList};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 use {
-    acacia_ui::UiPlugin,
-    acacia_ui_mount::{TextRenderer, UiDocumentStore},
+    acacia_ui::UIPlugin,
+    acacia_ui_mount::{TextRenderer, UIDocumentStore},
 };
 use {
-    acacia_ui_draw::ui_paint_system, acacia_ui_mount::systems::canvas_sync::UiCanvasBuildConfig,
+    acacia_ui_draw::ui_paint_system, acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig,
     acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc,
     acacia_ui_mount::systems::layout::ui_layout_system, acacia_ui_mount::systems::style::ui_style_resolution_system,
     acacia_ui_mount::systems::text::ui_text_shaping_system, acacia_ui_mount::systems::ui_frame_context_system,
@@ -20,7 +20,7 @@ use {
 fn draw(gpu: &GpuDevice, shared_entity: bool, empty_canvas: bool, text_first: bool) -> Vec<u8> {
     render_configured(
         gpu,
-        UiDrawList::new(),
+        UIDrawList::new(),
         TextureFormat::Rgba8Unorm,
         CanvasMode::World {
             projection: glam::Mat4::IDENTITY,
@@ -30,7 +30,7 @@ fn draw(gpu: &GpuDevice, shared_entity: bool, empty_canvas: bool, text_first: bo
         |world| {
             let mut app = acacia_app::App::new();
             app.world = std::mem::replace(world, World::new());
-            UiPlugin.build(&mut app);
+            UIPlugin.build(&mut app);
             app.world.insert_resource(WindowState {
                 width: SIZE,
                 height: SIZE,
@@ -74,7 +74,7 @@ div {{ position: absolute; left: 8px; top: 8px; width: 48px; height: 48px; {effe
             let state = build_canvas_state_from_doc(
                 &compiled,
                 None,
-                UiCanvasBuildConfig {
+                UICanvasBuildConfig {
                     mode: RenderMode::WorldSpace,
                     scale_mode: CanvasScaleMode::ConstantPixelSize,
                     target_window: PRIMARY_WINDOW_ID,
@@ -92,22 +92,22 @@ div {{ position: absolute; left: 8px; top: 8px; width: 48px; height: 48px; {effe
                     clock: acacia_core::ClockId::GAME,
                 },
             );
-            app.world.resource_mut::<UiDocumentStore>().insert(canvas, state);
+            app.world.resource_mut::<UIDocumentStore>().insert(canvas, state);
             ui_frame_context_system(&mut app.world);
             ui_style_resolution_system(&mut app.world);
             ui_layout_system(&mut app.world);
             ui_text_shaping_system(&mut app.world);
             ui_paint_system(&mut app.world);
-            let entries = app.world.resource::<UiWorldSpaceDrawList>();
+            let entries = app.world.resource::<UIWorldSpaceDrawList>();
             assert_eq!(entries.entries.len(), 2);
             if empty_canvas {
                 let canvas_entry = entries.entries.iter().find(|entry| entry.sort_order == 0).unwrap();
                 assert_eq!(canvas_entry.batch_count, 0, "the fixture must have an empty layer span");
-                let list = app.world.resource::<UiDrawList>();
+                let list = app.world.resource::<UIDrawList>();
                 let canvases: Vec<_> = entries
                     .entries
                     .iter()
-                    .map(|entry| (entry.clone(), acacia_ui_paint::UiPixelGrid::CANVAS))
+                    .map(|entry| (entry.clone(), acacia_ui_paint::UIPixelGrid::CANVAS))
                     .collect();
                 let plans = acacia_ui_paint::layer::ui_layer_plans(&list, &canvases, 2, 8192);
                 assert!(!plans.is_empty());
@@ -178,7 +178,7 @@ div {{ width: 100%; height: 100%; background-color: {color}; }}
     let render_order = |red_layer: &str, red_order: i16, blue_layer: &str, blue_order: i16| -> Vec<u8> {
         render_configured(
             &gpu,
-            UiDrawList::new(),
+            UIDrawList::new(),
             TextureFormat::Rgba8Unorm,
             CanvasMode::World {
                 projection: glam::Mat4::IDENTITY,
@@ -190,7 +190,7 @@ div {{ width: 100%; height: 100%; background-color: {color}; }}
                 app.world = std::mem::replace(world, World::new());
                 let layers = acacia_render::SortLayers(vec!["Background".into(), "Gameplay".into(), "Overlay".into()]);
                 app.world.insert_resource(layers.clone());
-                UiPlugin.build(&mut app);
+                UIPlugin.build(&mut app);
                 app.world.insert_resource(WindowState {
                     width: SIZE,
                     height: SIZE,
@@ -198,14 +198,14 @@ div {{ width: 100%; height: 100%; background-color: {color}; }}
                     ..Default::default()
                 });
                 let mut spawn_world_canvas =
-                    |doc: &acacia_ui_core::CompiledUiDocument, layer_name: &str, order: i16| {
+                    |doc: &acacia_ui_core::CompiledUIDocument, layer_name: &str, order: i16| {
                         let e = app.world.spawn();
                         app.world.add_component(e, WorldTransform2D::identity());
                         let sort_layer = layers.lookup_or_warn(layer_name);
                         let state = build_canvas_state_from_doc(
                             doc,
                             None,
-                            UiCanvasBuildConfig {
+                            UICanvasBuildConfig {
                                 mode: RenderMode::WorldSpace,
                                 scale_mode: CanvasScaleMode::ConstantPixelSize,
                                 target_window: PRIMARY_WINDOW_ID,
@@ -223,7 +223,7 @@ div {{ width: 100%; height: 100%; background-color: {color}; }}
                                 clock: acacia_core::ClockId::GAME,
                             },
                         );
-                        app.world.resource_mut::<UiDocumentStore>().insert(e, state);
+                        app.world.resource_mut::<UIDocumentStore>().insert(e, state);
                     };
                 // Spawn blue first so ties would keep blue beneath red unless layer/order flips it.
                 spawn_world_canvas(&blue_doc, blue_layer, blue_order);

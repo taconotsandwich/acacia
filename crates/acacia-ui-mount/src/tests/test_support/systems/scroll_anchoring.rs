@@ -29,7 +29,7 @@ pub fn restyle_class(
     present: bool,
 ) {
     {
-        let store = world.resource_mut::<UiDocumentStore>();
+        let store = world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(entity).expect("the canvas is mounted");
         let node = state
             .find_authored_node(authored_id)

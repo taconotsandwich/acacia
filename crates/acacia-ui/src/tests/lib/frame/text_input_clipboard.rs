@@ -19,7 +19,7 @@ fn seeded_field(doc: &str, value: &str) -> (World, acacia_core::Entity, u32) {
     let (mut world, entity) = input_canvas(doc, 300, 100);
     let input = node_index(&world, entity, "#f");
     world
-        .resource_mut::<UiDocumentStore>()
+        .resource_mut::<UIDocumentStore>()
         .get_mut(entity)
         .expect("the canvas is mounted")
         .live_node_mut(input)
@@ -96,7 +96,7 @@ fn text_changes(world: &World, cursor: u64) -> usize {
         .ui_actions()
         .iter()
         .filter(|record| record.event.sequence >= cursor)
-        .filter(|record| record.event.edited() == Some(UiPropertyId::TEXT))
+        .filter(|record| record.event.edited() == Some(UIPropertyId::TEXT))
         .count()
 }
 
@@ -296,11 +296,11 @@ fn read_only_binding_preserves_copy_and_applies_to_pending_paste() {
     let bind = |world: &mut World, locked| {
         acacia_ui_mount::set_presentation_binding(
             world
-                .resource_mut::<UiDocumentStore>()
+                .resource_mut::<UIDocumentStore>()
                 .get_mut(entity)
                 .unwrap(),
-            acacia_ui_api::UiBindingId::from_name("locked"),
-            acacia_ui_mount::UiBindingValue::boolean(locked),
+            acacia_ui_api::UIBindingId::from_name("locked"),
+            acacia_ui_mount::UIBindingValue::boolean(locked),
         )
         .unwrap();
     };
@@ -332,11 +332,11 @@ fn inputmode_hints_a_keyboard_without_filtering_typing_or_paste() {
         if attribute.starts_with("acacia-bind") {
             acacia_ui_mount::set_presentation_binding(
                 world
-                    .resource_mut::<UiDocumentStore>()
+                    .resource_mut::<UIDocumentStore>()
                     .get_mut(entity)
                     .unwrap(),
-                acacia_ui_api::UiBindingId::from_name("digits"),
-                acacia_ui_mount::UiBindingValue::text("numeric".to_owned()),
+                acacia_ui_api::UIBindingId::from_name("digits"),
+                acacia_ui_mount::UIBindingValue::text("numeric".to_owned()),
             )
             .unwrap();
         }

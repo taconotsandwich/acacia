@@ -28,7 +28,7 @@ fn caret_x(world: &World, entity: acacia_core::Entity, node: u32) -> f32 {
 /// colour, anywhere on the canvas.
 fn painted_muted_glyphs(world: &World) -> usize {
     world
-        .resource::<UiDrawList>()
+        .resource::<UIDrawList>()
         .text_instances
         .iter()
         .filter(|glyph| is_muted(glyph))

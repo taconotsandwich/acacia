@@ -6,12 +6,12 @@
 //! element's box, so replacing one costs a repaint and no relayout.
 
 use acacia_core::Color;
-use acacia_ui_api::{UiCommandError, UiDrawKind, UiElementId, UiFillRule};
+use acacia_ui_api::{UICommandError, UIDrawKind, UIElementId, UIFillRule};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::LineHeight;
 use acacia_ui_text::ShapedText;
 
-use crate::MountedUiInstance;
+use crate::MountedUIInstance;
 
 /// The element a script draws into.
 pub const DRAW_ELEMENT: &str = "canvas";
@@ -19,11 +19,11 @@ pub const DRAW_ELEMENT: &str = "canvas";
 /// One item a script draws, in the element's own pixels from the top left of
 /// its border box. Colours are straight-alpha sRGB, as a style colour is.
 #[derive(Clone, Debug, PartialEq)]
-pub struct UiDrawItem {
+pub struct UIDrawItem {
     /// What the item paints.
-    pub kind: UiDrawKind,
+    pub kind: UIDrawKind,
     /// How a path decides its inside.
-    pub fill_rule: UiFillRule,
+    pub fill_rule: UIFillRule,
     /// Left, top, width and height: a path is offset by the left and top, a
     /// rectangle fills all four, and text starts at the left and top and wraps
     /// at a positive width.
@@ -40,7 +40,7 @@ pub struct UiDrawItem {
     pub data: String,
 }
 
-impl UiDrawItem {
+impl UIDrawItem {
     /// Whether paint can draw this item: its numbers are finite, its stroke is
     /// not negative, and text has a size to be set in. Path data is read when
     /// the item is painted, as an authored `d` is.
@@ -61,14 +61,14 @@ impl UiDrawItem {
             .all(|value| value.is_finite())
             && self.stroke_width.is_finite()
             && self.stroke_width >= 0.0;
-        finite && (self.kind != UiDrawKind::Text || self.font_size.is_finite() && self.font_size > 0.0)
+        finite && (self.kind != UIDrawKind::Text || self.font_size.is_finite() && self.font_size > 0.0)
     }
 }
 
 /// A draw list as its element holds it.
 #[derive(Clone, Debug)]
 pub struct DrawList {
-    pub items: Vec<UiDrawItem>,
+    pub items: Vec<UIDrawItem>,
     /// The text items as paint last set them, or `None` until it has.
     pub shapes: Option<DrawShapes>,
 }
@@ -96,15 +96,15 @@ pub struct DrawShapes {
 /// Only a `<canvas>` element holds a draw list, and a list paint could not
 /// draw is refused whole rather than drawn in part.
 pub fn replace_presentation_draw_list(
-    state: &mut MountedUiInstance,
-    element: UiElementId,
-    items: Vec<UiDrawItem>,
-) -> Result<bool, UiCommandError> {
+    state: &mut MountedUIInstance,
+    element: UIElementId,
+    items: Vec<UIDrawItem>,
+) -> Result<bool, UICommandError> {
     let node = super::element_of(state, element)?;
-    if state.view().node(node).tag != DRAW_ELEMENT || !items.iter().all(UiDrawItem::drawable) {
-        return Err(UiCommandError::WrongValueKind);
+    if state.view().node(node).tag != DRAW_ELEMENT || !items.iter().all(UIDrawItem::drawable) {
+        return Err(UICommandError::WrongValueKind);
     }
-    let mut live = state.live_node_mut(node).ok_or(crate::UiHandleRefusal::Stale)?;
+    let mut live = state.live_node_mut(node).ok_or(crate::UIHandleRefusal::Stale)?;
     let slot = &mut live.state_mut().draw_list;
     let current = slot.as_deref().map_or(&[][..], |list| list.items.as_slice());
     if current == items.as_slice() {
@@ -117,12 +117,12 @@ pub fn replace_presentation_draw_list(
 
 /// What `element` draws, in the order it was handed over.
 pub fn presentation_draw_list(
-    state: &MountedUiInstance,
-    element: UiElementId,
-) -> Result<Vec<UiDrawItem>, UiCommandError> {
+    state: &MountedUIInstance,
+    element: UIElementId,
+) -> Result<Vec<UIDrawItem>, UICommandError> {
     let node = super::element_of(state, element)?;
     let view = state.view();
-    let live = view.live_node(node).ok_or(crate::UiHandleRefusal::Stale)?;
+    let live = view.live_node(node).ok_or(crate::UIHandleRefusal::Stale)?;
     Ok(live
         .state()
         .draw_list

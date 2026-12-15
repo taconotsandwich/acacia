@@ -1,13 +1,13 @@
 use super::*;
-use acacia_ui_api::UiBindingId;
-use acacia_ui_mount::UiBindingValue;
+use acacia_ui_api::UIBindingId;
+use acacia_ui_mount::UIBindingValue;
 
 pub fn key_claims_are_reported_without_stopping_ui_navigation() {
     let (mut world, canvas) = navigation_world(PAGE);
-    world.insert_resource(UiInputPort::default());
+    world.insert_resource(UIInputPort::default());
     let target = node_index(&world, canvas, "#target");
     let element = self::canvas(&world, canvas).identify(target);
-    let store = world.resource_mut::<UiDocumentStore>();
+    let store = world.resource_mut::<UIDocumentStore>();
     acacia_ui_mount::try_presentation_focus(store.get_mut(canvas).unwrap(), None, canvas, element).unwrap();
     assert_eq!(report(&mut world), (true, Vec::new()));
 
@@ -17,7 +17,7 @@ pub fn key_claims_are_reported_without_stopping_ui_navigation() {
 
 fn report(world: &mut World) -> (bool, Vec<String>) {
     crate::publish_ui_context_claims(world);
-    let port = world.resource::<UiInputPort>();
+    let port = world.resource::<UIInputPort>();
     let report = port
         .reports
         .iter()
@@ -29,18 +29,18 @@ fn report(world: &mut World) -> (bool, Vec<String>) {
 pub fn bound_key_claims_update_the_gameplay_report() {
     let html = PAGE.replace("acacia-key-claims=\"*\"", "acacia-bind-key-claims=\"claim\"");
     let (mut world, canvas) = navigation_world(&html);
-    world.insert_resource(UiInputPort::default());
+    world.insert_resource(UIInputPort::default());
     let target = node_index(&world, canvas, "#target");
     for keys in ["*", "", "ArrowLeft", ""] {
         {
-            let store = world.resource_mut::<UiDocumentStore>();
+            let store = world.resource_mut::<UIDocumentStore>();
             let state = store.get_mut(canvas).unwrap();
             let element = state.identify(target);
             acacia_ui_mount::try_presentation_focus(state, None, canvas, element).unwrap();
             acacia_ui_mount::set_presentation_binding(
                 state,
-                UiBindingId::from_name("claim"),
-                UiBindingValue::text(keys.to_owned()),
+                UIBindingId::from_name("claim"),
+                UIBindingValue::text(keys.to_owned()),
             )
             .unwrap();
         }

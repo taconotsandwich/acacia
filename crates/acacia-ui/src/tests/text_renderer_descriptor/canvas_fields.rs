@@ -2,21 +2,21 @@ use acacia_app::App;
 use acacia_binary::Value;
 use acacia_core::{AssetId, Entity};
 use acacia_node::{NodeComponentRegistry, NodePlugin};
-use acacia_ui_core::CompiledUiDocument;
-use acacia_ui_mount::{RenderMode, UiCanvas};
+use acacia_ui_core::CompiledUIDocument;
+use acacia_ui_mount::{RenderMode, UICanvas};
 use acacia_window::{WindowId, WindowState, Windows};
 
 fn canvas_app() -> (App, NodeComponentRegistry) {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
-    app.add_plugin(crate::UiPlugin);
+    app.add_plugin(crate::UIPlugin);
     let registry = app.world.remove_resource::<NodeComponentRegistry>().unwrap();
     (app, registry)
 }
 
 /// Decodes the descriptor's default canvas with `fields` written over it.
 fn decode(app: &mut App, registry: &NodeComponentRegistry, fields: &[(&str, Value)]) -> Result<Entity, String> {
-    let descriptor = registry.get_by_name("UiCanvas").unwrap();
+    let descriptor = registry.get_by_name("UICanvas").unwrap();
     let mut value = descriptor.default_fn.as_ref().unwrap()().unwrap();
     let table = value.as_table_mut().unwrap();
     for (name, field) in fields {
@@ -45,7 +45,7 @@ fn a_canvas_size_needs_two_finite_values_greater_than_zero() {
     for field in ["ReferenceResolution", "WorldSize"] {
         let entity = decode(&mut app, &registry, &[(field, pair(0.25, 0.5))]).unwrap();
         let decoded = {
-            let canvas = app.world.get_component::<UiCanvas>(entity).unwrap();
+            let canvas = app.world.get_component::<UICanvas>(entity).unwrap();
             match field {
                 "ReferenceResolution" => canvas.reference_resolution,
                 _ => canvas.world_size,
@@ -76,7 +76,7 @@ fn match_width_or_height_is_a_finite_weight_from_zero_to_one() {
     let (mut app, registry) = canvas_app();
     for weight in [0.0, 1.0] {
         let entity = decode(&mut app, &registry, &[("MatchWidthOrHeight", Value::Float(weight))]).unwrap();
-        let canvas = app.world.get_component::<UiCanvas>(entity).unwrap();
+        let canvas = app.world.get_component::<UICanvas>(entity).unwrap();
         assert_eq!(f64::from(canvas.match_width_or_height), weight);
     }
     for weight in [-0.1, 1.1, f64::NAN, f64::INFINITY] {
@@ -93,7 +93,7 @@ fn pixels_per_unit_is_finite_and_greater_than_zero() {
     let (mut app, registry) = canvas_app();
     let entity = decode(&mut app, &registry, &[("PixelsPerUnit", Value::Float(0.5))]).unwrap();
     assert_eq!(
-        app.world.get_component::<UiCanvas>(entity).unwrap().pixels_per_unit,
+        app.world.get_component::<UICanvas>(entity).unwrap().pixels_per_unit,
         0.5
     );
     for ppu in [0.0, -1.0, f64::NAN, f64::INFINITY] {
@@ -116,7 +116,7 @@ fn a_target_window_must_be_a_window_the_world_has() {
     app.add_resource(windows);
     let entity = decode(&mut app, &registry, &[("TargetWindow", Value::Integer(7))]).unwrap();
     assert_eq!(
-        app.world.get_component::<UiCanvas>(entity).unwrap().target_window,
+        app.world.get_component::<UICanvas>(entity).unwrap().target_window,
         WindowId(7)
     );
     let error = refusal(&mut app, &registry, &[("TargetWindow", Value::Integer(8))]);
@@ -183,7 +183,7 @@ fn an_entity_reference_must_resolve_to_a_node_and_blank_means_none() {
         ],
     )
     .unwrap();
-    let canvas = app.world.get_component::<UiCanvas>(entity).unwrap();
+    let canvas = app.world.get_component::<UICanvas>(entity).unwrap();
     assert_eq!(canvas.mode, RenderMode::ScreenSpaceOverlay);
     assert_eq!(canvas.target_camera, None);
     assert_eq!(canvas.world_placement, None);
@@ -196,7 +196,7 @@ fn a_canvas_document_is_the_asset_server_handle_for_its_id() {
     let loaded = app
         .world
         .resource::<acacia_loader::AssetServer>()
-        .load_from_bytes::<CompiledUiDocument>(
+        .load_from_bytes::<CompiledUIDocument>(
             document,
             &acacia_ui_mount::test_support::compiled_bytes("<html><body><div>hi</div></body></html>"),
         );
@@ -208,7 +208,7 @@ fn a_canvas_document_is_the_asset_server_handle_for_its_id() {
     )
     .unwrap();
     {
-        let canvas = app.world.get_component::<UiCanvas>(entity).unwrap();
+        let canvas = app.world.get_component::<UICanvas>(entity).unwrap();
         assert_eq!(canvas.document.id(), document);
         assert!(canvas.document.get().is_some(), "the canvas holds the loaded document");
     }
@@ -216,14 +216,14 @@ fn a_canvas_document_is_the_asset_server_handle_for_its_id() {
     let unknown = AssetId::new();
     let entity = decode(&mut app, &registry, &[("Document", Value::String(unknown.to_string()))]).unwrap();
     {
-        let canvas = app.world.get_component::<UiCanvas>(entity).unwrap();
+        let canvas = app.world.get_component::<UICanvas>(entity).unwrap();
         assert_eq!(canvas.document.id(), unknown);
         assert!(canvas.document.get().is_none());
     }
 
     let entity = decode(&mut app, &registry, &[("Document", Value::String(String::new()))]).unwrap();
     assert_eq!(
-        app.world.get_component::<UiCanvas>(entity).unwrap().document.id(),
+        app.world.get_component::<UICanvas>(entity).unwrap().document.id(),
         AssetId::NIL
     );
 }

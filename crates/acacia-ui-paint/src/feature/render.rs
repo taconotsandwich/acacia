@@ -1,12 +1,12 @@
 use super::scissor::*;
 use super::*;
 
-pub(super) struct UiBatchRenderInput<'a> {
+pub(super) struct UIBatchRenderInput<'a> {
     /// The clips the batches name. A batch says which clip it was painted
     /// under; the rectangle it scissors to is read from here.
     pub(super) clips: &'a crate::clip::ClipTree,
-    pub(super) pipeline_res: &'a UiPipelineRes,
-    pub(super) gpu_buffers: &'a UiGpuBuffers,
+    pub(super) pipeline_res: &'a UIPipelineRes,
+    pub(super) gpu_buffers: &'a UIGpuBuffers,
     /// The first view matrix of the canvas these batches belong to. A batch
     /// samples the one its own view slot names, counted from here.
     pub(super) view_base: usize,
@@ -27,10 +27,10 @@ pub(super) struct UiBatchRenderInput<'a> {
     pub(super) clip_scale: [f32; 2],
 }
 
-pub(super) struct UiEntryRenderInput<'a> {
-    pub(super) draw_list: &'a UiDrawList,
-    pub(super) pipeline_res: &'a UiPipelineRes,
-    pub(super) gpu_buffers: &'a UiGpuBuffers,
+pub(super) struct UIEntryRenderInput<'a> {
+    pub(super) draw_list: &'a UIDrawList,
+    pub(super) pipeline_res: &'a UIPipelineRes,
+    pub(super) gpu_buffers: &'a UIGpuBuffers,
     pub(super) target_size: Option<(u32, u32)>,
     pub(super) depth_attachment: bool,
     /// Whether this pass, and the layer passes under it, carry a stencil.
@@ -38,16 +38,16 @@ pub(super) struct UiEntryRenderInput<'a> {
     /// The isolated layers that were given a surface of their own. A layer
     /// listed here is composited where its batches sat; one that is not is
     /// drawn in place.
-    pub(super) plans: &'a [UiLayerPlan],
+    pub(super) plans: &'a [UILayerPlan],
 }
 
 /// Render all UI batches into the current render pass.
 pub(super) fn render_ui_batches(
     pass: &mut acacia_gpu::api::RenderPass<'_>,
-    batches: &[UiBatch],
-    input: UiBatchRenderInput<'_>,
+    batches: &[UIBatch],
+    input: UIBatchRenderInput<'_>,
 ) {
-    let UiBatchRenderInput {
+    let UIBatchRenderInput {
         clips,
         pipeline_res,
         gpu_buffers,
@@ -66,7 +66,7 @@ pub(super) fn render_ui_batches(
     // drawn through the canvas's own view rather than any batch's transformed
     // one -- the same space the scissors below are computed in.
     let mask_view_offset = gpu_buffers.view_dynamic_offset(view_base);
-    let mut cut = UiStencilCut::new(stencil, clip_stop);
+    let mut cut = UIStencilCut::new(stencil, clip_stop);
     for batch in batches {
         if batch.instance_count == 0 {
             continue;
@@ -227,13 +227,13 @@ pub(super) fn render_ui_batches(
 
 pub(super) fn render_ui_entries(
     pass: &mut acacia_gpu::api::RenderPass<'_>,
-    entries: &[UiCanvasDrawEntry],
-    input: UiEntryRenderInput<'_>,
-    include_entry: impl Fn(&UiCanvasDrawEntry) -> bool,
-    depth_test: impl Fn(&UiCanvasDrawEntry) -> bool,
-    mut composite: impl FnMut(&mut acacia_gpu::api::RenderPass<'_>, UiLayerId, &[f32; 16], bool, usize, [u32; 4]),
+    entries: &[UICanvasDrawEntry],
+    input: UIEntryRenderInput<'_>,
+    include_entry: impl Fn(&UICanvasDrawEntry) -> bool,
+    depth_test: impl Fn(&UICanvasDrawEntry) -> bool,
+    mut composite: impl FnMut(&mut acacia_gpu::api::RenderPass<'_>, UILayerId, &[f32; 16], bool, usize, [u32; 4]),
 ) {
-    let UiEntryRenderInput {
+    let UIEntryRenderInput {
         draw_list,
         pipeline_res,
         gpu_buffers,
@@ -267,10 +267,10 @@ pub(super) fn render_ui_entries(
         record_transform_views(pass, gpu_buffers, &draw_list.batches[start..end], view_index, &base);
         for step in ui_canvas_steps(&draw_list.layers, plans, start..end, entry.id()) {
             match step {
-                UiLayerStep::Batches(range) => render_ui_batches(
+                UILayerStep::Batches(range) => render_ui_batches(
                     pass,
                     &draw_list.batches[range],
-                    UiBatchRenderInput {
+                    UIBatchRenderInput {
                         clips: &draw_list.clips,
                         pipeline_res,
                         gpu_buffers,
@@ -294,7 +294,7 @@ pub(super) fn render_ui_entries(
                         }),
                     },
                 ),
-                UiLayerStep::Composite(layer) => {
+                UILayerStep::Composite(layer) => {
                     // Restore the canvas extent before applying the layer boundary clip.
                     let canvas = match entry.screen_rect {
                         Some(rect) => clamp_screen_rect_to_render_target(rect, render_target),
@@ -321,7 +321,7 @@ pub(super) fn render_ui_entries(
 /// This is the matrix the upload pass already put in the entry's view slot,
 /// worked out again rather than read back, because a transformed batch has to
 /// be composed on top of exactly the same one.
-pub(super) fn entry_base_view_matrix(entry: &UiCanvasDrawEntry, target_size: Option<(u32, u32)>) -> [f32; 16] {
+pub(super) fn entry_base_view_matrix(entry: &UICanvasDrawEntry, target_size: Option<(u32, u32)>) -> [f32; 16] {
     match (entry.screen_rect, target_size) {
         (Some(rect), Some((width, height))) => screen_rect_orthographic_2d(rect, width, height, entry.layout_size),
         _ => orthographic_2d(entry.layout_size[0].max(1.0), entry.layout_size[1].max(1.0)),
@@ -342,8 +342,8 @@ fn view_matrix_through(base: &[f32; 16], transform: [f32; 16]) -> [f32; 16] {
 /// yet -- and writing the same slot twice in one pass is what that avoids.
 pub(super) fn record_transform_views(
     pass: &mut acacia_gpu::api::RenderPass<'_>,
-    gpu_buffers: &UiGpuBuffers,
-    batches: &[UiBatch],
+    gpu_buffers: &UIGpuBuffers,
+    batches: &[UIBatch],
     view_base: usize,
     base: &[f32; 16],
 ) {
@@ -386,12 +386,12 @@ pub(super) fn current_render_window(world: &World) -> acacia_window::WindowId {
         .unwrap_or(PRIMARY_WINDOW_ID)
 }
 
-pub(super) fn entry_targets_render_window(entry: &UiCanvasDrawEntry, render_window: acacia_window::WindowId) -> bool {
+pub(super) fn entry_targets_render_window(entry: &UICanvasDrawEntry, render_window: acacia_window::WindowId) -> bool {
     entry.target_window == render_window
 }
 
 pub(super) fn screen_camera_entry_targets_current_camera(
-    entry: &UiCanvasDrawEntry,
+    entry: &UICanvasDrawEntry,
     current_camera: Option<&CurrentRenderCamera>,
     current_view: Option<&CurrentRenderView>,
     authoring_preview: bool,
@@ -404,7 +404,7 @@ pub(super) fn screen_camera_entry_targets_current_camera(
         || (authoring_preview && (entry.screen_rect.is_some() || current_camera.is_some_and(|camera| camera.is_main)))
 }
 
-fn local_from_canvas_pixels(entry: &UiCanvasDrawEntry) -> Mat4 {
+fn local_from_canvas_pixels(entry: &UICanvasDrawEntry) -> Mat4 {
     let pixels_per_unit = entry.pixels_per_unit.max(0.0001);
     let world_width = entry.world_size[0].max(0.0001);
     let world_height = entry.world_size[1].max(0.0001);
@@ -428,7 +428,7 @@ fn local_from_canvas_pixels(entry: &UiCanvasDrawEntry) -> Mat4 {
     ])
 }
 
-pub(crate) fn world_canvas_matrix(entry: &UiCanvasDrawEntry, world: &World, view: &CurrentRenderView) -> Option<Mat4> {
+pub(crate) fn world_canvas_matrix(entry: &UICanvasDrawEntry, world: &World, view: &CurrentRenderView) -> Option<Mat4> {
     let canvas_world = crate::renderer::ui_canvas_world_transform(
         world,
         entry.world_placement?,
@@ -438,7 +438,7 @@ pub(crate) fn world_canvas_matrix(entry: &UiCanvasDrawEntry, world: &World, view
     Some(view.view_projection * canvas_world * local_from_canvas_pixels(entry))
 }
 
-pub(super) fn projected_canvas_is_stable(entry: &UiCanvasDrawEntry, matrix: Mat4, view: &CurrentRenderView) -> bool {
+pub(super) fn projected_canvas_is_stable(entry: &UICanvasDrawEntry, matrix: Mat4, view: &CurrentRenderView) -> bool {
     if view.space != RenderViewSpace::World3D {
         return true;
     }

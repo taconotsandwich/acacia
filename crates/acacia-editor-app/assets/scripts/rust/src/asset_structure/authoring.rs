@@ -1,7 +1,7 @@
 use acacia_editor::{presentation::asset_structure::AssetStructurePanel, state::EditorPanelSnapshot};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UiEventId, UiEventPhase};
-use acacia_ui_script::UiActionEvent;
+use acacia_ui_api::{UIEventId, UIEventPhase};
+use acacia_ui_script::UIActionEvent;
 
 use crate::{actions, elements::Elements};
 
@@ -22,7 +22,7 @@ impl Authoring {
     /// runs as the editor's menus do.
     pub fn handle(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         session: &SessionHandle,
         elements: &Elements,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
@@ -32,7 +32,7 @@ impl Authoring {
                 .collection_view
                 .get()
                 .is_some_and(|view| Some(view) == elements.get("asset-structure")))
-            && event.what() == (UiEventId::ContextMenu, UiEventPhase::End)
+            && event.what() == (UIEventId::ContextMenu, UIEventPhase::End)
         {
             self.target = None;
             let snapshot = session.read().snapshot;

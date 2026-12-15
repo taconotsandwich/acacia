@@ -118,7 +118,7 @@ const _: () = {
 };
 
 #[cfg(feature = "ui")]
-pub use ui::{VideoUiExtension, video_ui_bind_pump};
+pub use ui::{VideoUIExtension, video_ui_bind_pump};
 
 #[cfg(all(
     test,

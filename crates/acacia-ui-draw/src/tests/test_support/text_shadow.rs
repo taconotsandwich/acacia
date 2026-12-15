@@ -3,10 +3,10 @@ use super::*;
 /// in a layer of their own composited through that effect, and are drawn once.
 pub fn a_blurred_shadow_is_the_drop_shadow_of_a_layer_holding_the_glyphs() {
     let world = shadowed_canvas("Ag", "text-shadow: 2px 3px 8px #00ff00;");
-    let draw_list = world.resource::<UiDrawList>();
+    let draw_list = world.resource::<UIDrawList>();
     assert_eq!(
         only_chain(&draw_list),
-        vec![UiEffect::DropShadow {
+        vec![UIEffect::DropShadow {
             offset: [2.0, 3.0],
             deviation: 4.0,
             color: GREEN,
@@ -63,11 +63,11 @@ pub(crate) fn shadowed_canvas(text: &str, css: &str) -> World {
 /// `color: transparent` still casts its full shadow.
 pub fn a_transparent_blurred_shadow_casts_through_a_shadow_only_layer() {
     let transparent = shadowed_canvas("Ag", "color: transparent; text-shadow: 2px 3px 8px #00ff00;");
-    let draw_list = transparent.resource::<UiDrawList>();
+    let draw_list = transparent.resource::<UIDrawList>();
     let chains: Vec<_> = draw_list.layers.chains().collect();
     assert_eq!(chains.len(), 1);
     let (layer, chain) = chains[0];
-    assert_eq!(chain, [UiEffect::Blur(4.0)]);
+    assert_eq!(chain, [UIEffect::Blur(4.0)]);
     let batch_count: u32 = draw_list.batches[draw_list.layers.batches(layer)]
         .iter()
         .map(|batch| batch.instance_count)
@@ -80,15 +80,15 @@ pub fn a_transparent_blurred_shadow_casts_through_a_shadow_only_layer() {
         "Ag",
         "color: rgba(255, 0, 0, 0.5); text-shadow: 2px 3px 8px rgba(0, 255, 0, 0.5);",
     );
-    let draw_list = translucent.resource::<UiDrawList>();
+    let draw_list = translucent.resource::<UIDrawList>();
     let chains: Vec<_> = draw_list.layers.chains().collect();
     assert_eq!(chains.len(), 1);
     let (layer, chain) = chains[0];
     assert_eq!(
         chain,
         [
-            UiEffect::Blur(4.0),
-            UiEffect::ColorMatrix(acacia_ui_paint::UiColorMatrix::opacity(0.5)),
+            UIEffect::Blur(4.0),
+            UIEffect::ColorMatrix(acacia_ui_paint::UIColorMatrix::opacity(0.5)),
         ]
     );
     let batch_count: u32 = draw_list.batches[draw_list.layers.batches(layer)]
@@ -101,13 +101,13 @@ pub fn a_transparent_blurred_shadow_casts_through_a_shadow_only_layer() {
     assert!((draw_list.text_instances[2].color[3] - 0.5).abs() < 1e-5);
 }
 
-pub(crate) fn painted_glyphs(world: &World) -> Vec<acacia_ui_paint::UiTextInstance> {
-    world.resource::<UiDrawList>().text_instances.clone()
+pub(crate) fn painted_glyphs(world: &World) -> Vec<acacia_ui_paint::UITextInstance> {
+    world.resource::<UIDrawList>().text_instances.clone()
 }
 
 pub(crate) fn assert_cast(
-    shadow: &acacia_ui_paint::UiTextInstance,
-    cast: &acacia_ui_paint::UiTextInstance,
+    shadow: &acacia_ui_paint::UITextInstance,
+    cast: &acacia_ui_paint::UITextInstance,
     (dx, dy): (f32, f32),
 ) {
     let moved = [

@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use acacia_node::NodeData;
 
-use crate::play::{PlayModeBackend, PlayRunMode, PlaySessionState, PlayUiCanvasSnapshot, PlayViewport};
+use crate::play::{PlayModeBackend, PlayRunMode, PlaySessionState, PlayUICanvasSnapshot, PlayViewport};
 
 mod commands;
 mod domain;
@@ -29,7 +29,7 @@ pub struct PlayFrame {
     /// that drew this generation has nothing new to draw.
     pub generation: u64,
     pub live: Arc<Vec<NodeData>>,
-    pub ui_canvases: Arc<Vec<PlayUiCanvasSnapshot>>,
+    pub ui_canvases: Arc<Vec<PlayUICanvasSnapshot>>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

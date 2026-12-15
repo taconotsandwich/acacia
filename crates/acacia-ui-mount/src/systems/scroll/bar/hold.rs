@@ -4,10 +4,10 @@
 //! the capture book binds pointers to elements. What it took hold of decides
 //! what the pointer does from then on, wherever it travels, until it lets go.
 
-use acacia_ui_api::{UiPointerButton, UiPointerId};
+use acacia_ui_api::{UIPointerButton, UIPointerId};
 use acacia_ui_style::{PseudoElement, PseudoState, ScrollbarTrackPress};
 
-use crate::mounted::MountedUiInstance;
+use crate::mounted::MountedUIInstance;
 use crate::systems::coordinates::absolute_node_coordinates;
 use crate::systems::scroll::snap::SnapIntent;
 use crate::systems::scroll::{LINE, area, navigate_to, scroll_to, wheel};
@@ -35,7 +35,7 @@ enum Hold {
 /// The bar a pointer is holding, and what it took hold of.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ScrollbarGrab {
-    pub pointer: UiPointerId,
+    pub pointer: UIPointerId,
     pub node: u32,
     pub axis: usize,
     hold: Hold,
@@ -62,9 +62,9 @@ impl ScrollbarGrab {
 /// moved the box by. A hold it starts is left on the canvas, which is where a
 /// bar's pointer is remembered.
 pub fn press(
-    state: &mut MountedUiInstance,
-    pointer: UiPointerId,
-    button: UiPointerButton,
+    state: &mut MountedUIInstance,
+    pointer: UIPointerId,
+    button: UIPointerButton,
     hit: BarHit,
     point: [f32; 2],
 ) -> Option<(u32, [f32; 2])> {
@@ -73,7 +73,7 @@ pub fn press(
     let point = coordinates.transform.inverse()?.apply(point);
     let axis = hit.axis;
     let area = area(view, hit.node)?;
-    let primary = button == UiPointerButton::Primary;
+    let primary = button == UIPointerButton::Primary;
     let track_style = view.dom.parts.get(hit.node, PseudoElement::ScrollbarTrack);
     let drags = track_style
         .unwrap_or_else(|| view.dom.style(hit.node))
@@ -108,7 +108,7 @@ pub fn press(
 /// Put the held box where the pointer holding its bar now has it, and report
 /// the pixels it moved by.
 pub fn drag(
-    state: &mut MountedUiInstance,
+    state: &mut MountedUIInstance,
     grab: ScrollbarGrab,
     point: [f32; 2],
     moved: bool,
@@ -167,7 +167,7 @@ pub fn drag(
 /// Act on the pointer holding `grab` letting go over `hit`, and report the
 /// pixels it moved the box by: a button let go of over itself was clicked, and
 /// moves the box one step toward its end of the bar.
-pub fn release(state: &mut MountedUiInstance, grab: ScrollbarGrab, hit: BarHit) -> Option<(u32, [f32; 2])> {
+pub fn release(state: &mut MountedUIInstance, grab: ScrollbarGrab, hit: BarHit) -> Option<(u32, [f32; 2])> {
     let Hold::Button(end) = grab.hold else {
         return None;
     };

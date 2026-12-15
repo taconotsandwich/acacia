@@ -9,7 +9,7 @@ public class ManagedScriptDispatchBenchmarks
     private DispatchFixture _small = null!;
     private DispatchFixture _large = null!;
     private DispatchFixture _ui = null!;
-    private UiListenerId _listener;
+    private UIListenerId _listener;
 
     [GlobalSetup]
     public void Setup()
@@ -19,10 +19,10 @@ public class ManagedScriptDispatchBenchmarks
         ScriptOwnerCache.EvictAll();
         _small = DispatchFixture.Create(1_024, sampleSeed);
         _large = DispatchFixture.Create(8_192, sampleSeed);
-        _listener = new UiListenerId(1);
-        UiPresentation.RegisterListenerForTests(_listener, static evt => evt.PreventDefault());
-        _ui = DispatchFixture.CreateUi(_listener);
-        if (_ui.DispatchUi() != 1)
+        _listener = new UIListenerId(1);
+        UIPresentation.RegisterListenerForTests(_listener, static evt => evt.PreventDefault());
+        _ui = DispatchFixture.CreateUI(_listener);
+        if (_ui.DispatchUI() != 1)
             throw new InvalidOperationException("The benchmark listener must cancel its click.");
     }
 
@@ -32,7 +32,7 @@ public class ManagedScriptDispatchBenchmarks
         _small.Dispose();
         _large.Dispose();
         _ui.Dispose();
-        UiPresentation.TryGetListener(_listener, once: true, out _);
+        UIPresentation.TryGetListener(_listener, once: true, out _);
         ScriptOwnerCache.EvictAll();
     }
 
@@ -43,7 +43,7 @@ public class ManagedScriptDispatchBenchmarks
     public uint DispatchManagedUpdate8192() => _large.Dispatch();
 
     [Benchmark(Description = "scripting-cs.ui-dispatch.single")]
-    public uint DispatchSingleUiEvent() => _ui.DispatchUi();
+    public uint DispatchSingleUIEvent() => _ui.DispatchUI();
 
     private sealed class DispatchFixture
     {
@@ -109,28 +109,28 @@ public class ManagedScriptDispatchBenchmarks
             return new DispatchFixture(request, packet, handles);
         }
 
-        internal static DispatchFixture CreateUi(UiListenerId listener)
+        internal static DispatchFixture CreateUI(UIListenerId listener)
         {
             const int entries = ScriptPacketWire.HeaderSize + ScriptPacketWire.DispatchControlSize;
-            const int length = 24 + UiAbi.UiActionEvent.Size;
+            const int length = 24 + UIAbi.UIActionEvent.Size;
             int used = entries + 8 + ScriptPacketWire.Align8(length);
             var request = new byte[used];
             ScriptPacketWire.WriteHeader(request, new ScriptPacketHeader(
                 ScriptPacketOpcode.DispatchControl, ScriptPacketFlags.None, ScriptPacketStatus.Ok,
                 (uint)used, 0, 1, ScriptPacketWire.HeaderSize, entries, (uint)(used - entries), 1, 0, 1));
             ScriptPacketWire.WriteDispatchControl(request.AsSpan(ScriptPacketWire.HeaderSize),
-                new ScriptDispatchControlRecord(ScriptDispatchControlKind.DispatchUiEvent, entries, 1, 1, 0));
+                new ScriptDispatchControlRecord(ScriptDispatchControlKind.DispatchUIEvent, entries, 1, 1, 0));
             var body = request.AsSpan(entries);
             BinaryPrimitives.WriteUInt32LittleEndian(body, length);
             BinaryPrimitives.WriteUInt32LittleEndian(body[12..], 1);
             BinaryPrimitives.WriteUInt64LittleEndian(body[16..], listener.Value);
             var action = body[32..];
-            BinaryPrimitives.WriteUInt32LittleEndian(action[UiAbi.UiActionEvent.@event..], (uint)UiEventId.Click);
-            BinaryPrimitives.WriteUInt32LittleEndian(action[UiAbi.UiActionEvent.phase..], (uint)UiEventPhase.End);
-            BinaryPrimitives.WriteUInt32LittleEndian(action[UiAbi.UiActionEvent.dispatch_phase..],
-                (uint)UiDispatchPhase.Target);
-            BinaryPrimitives.WriteUInt32LittleEndian(action[UiAbi.UiActionEvent.payload..],
-                (uint)UiActionPayloadKind.Pointer);
+            BinaryPrimitives.WriteUInt32LittleEndian(action[UIAbi.UIActionEvent.@event..], (uint)UIEventId.Click);
+            BinaryPrimitives.WriteUInt32LittleEndian(action[UIAbi.UIActionEvent.phase..], (uint)UIEventPhase.End);
+            BinaryPrimitives.WriteUInt32LittleEndian(action[UIAbi.UIActionEvent.dispatch_phase..],
+                (uint)UIDispatchPhase.Target);
+            BinaryPrimitives.WriteUInt32LittleEndian(action[UIAbi.UIActionEvent.payload..],
+                (uint)UIActionPayloadKind.Pointer);
             return new DispatchFixture(request, new byte[used], []);
         }
 
@@ -143,7 +143,7 @@ public class ManagedScriptDispatchBenchmarks
                     checked((uint)_packet.Length));
         }
 
-        internal uint DispatchUi()
+        internal uint DispatchUI()
         {
             if (Dispatch() != (uint)ScriptPacketStatus.Ok)
                 throw new InvalidOperationException("UI dispatch failed.");
