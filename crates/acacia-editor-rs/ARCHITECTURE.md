@@ -38,6 +38,7 @@ Package: none. Zone: tooling.
 | `host` | `LoadedEditorImage`, `EditorHostCallback` |
 | `agentic`, `assets`, `build`, `context`, `lighting`, `persistence` | Agentic tools, `AssetPostprocessor`, `BuildProcessor` and `BuildPipeline`, `EditorContext` and events, `EditorLighting`, `OptionsSection`/`SaveBrowserEntry`/`OptionsProjectSettings`/`SaveBrowser` |
 | `package_assets`, `graph_schemas` | Embedded package assets; graph schemas behind `graph` |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -120,3 +121,4 @@ Package: none. Zone: tooling.
   as `editor_window`, `editor_tool` and `component_editor`.
 - `export_editor_plugin!` in an editor image crate.
 - `LoadedEditorImage::load` in the host.
+- `script`: opt-in script surface re-exporting editor extension traits, registries, GUI and handle types.

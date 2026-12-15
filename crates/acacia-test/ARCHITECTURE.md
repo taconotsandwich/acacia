@@ -33,6 +33,7 @@ Package: none. Zone: tooling.
 | `result`, `observation`, `recording` | `TestResult`, `TestStatus`, `FailureKind`, `TestFailure`, `TestLog`, `TestEvent`; `Observation`; `InputRecording`, `InputRecordingError` |
 | `snapshot`, `image`, `aliases` | Snapshot comparison (`SnapshotToleranceError`), image tolerance (`ImageToleranceError`), fixture aliases |
 | `native` | The `native` SDK: `ScriptTest`, `TestStep`, `TEST_REGISTRATIONS` and `discover`; `context`, `driver`, `events`, `expect`, `faults`, `input`, `metadata` and `ui` |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -110,3 +111,4 @@ active case is thread-local: one native test per engine thread.
 
 - `native::discover`, `begin`, `snapshot`, `drain_commands`, `cancel`,
   `clear`, `install_editor_host`: the hooks a test host calls.
+- `script`: opt-in script surface re-exporting test descriptors, context, expectations, probes and test attributes.
