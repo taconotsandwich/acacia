@@ -16,8 +16,8 @@ pub use components::{
 };
 pub use events::{CollisionEvent3D, ContactPoint3D, JointBrokenEvent3D, TriggerEvent3D};
 pub use node_descriptors::{
-    register_character_controller_descriptor, register_collider_descriptor, register_collider_props_descriptor,
-    register_rigidbody_descriptor,
+    register_character_controller_descriptor_3d, register_collider_descriptor_3d,
+    register_collider_props_descriptor_3d, register_rigidbody_descriptor_3d,
 };
 pub use queries::{PhysicsHit3D, PhysicsOverlap3D, PhysicsQueryFilter3D, QueryShape3D, QueryTriggerMode3D};
 pub use resources::{

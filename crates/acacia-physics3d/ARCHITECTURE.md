@@ -27,7 +27,7 @@ Package: `acacia-physics3d`. Zone: runtime.
 | `queries` | `PhysicsQueryFilter3D`, `QueryTriggerMode3D`, `QueryShape3D`, `PhysicsHit3D`, `PhysicsOverlap3D` |
 | `resources` | `PhysicsWorld3D`, `PhysicsConfig3D`, `ForceBuffer3D`, `PhysicsParentTransformCache3D`, `PhysicsDebugConfig` and `DebugDrawBuffer`, `register_physics_3d_inspection` |
 | `systems` | cleanup, sync, step, joints, writeback, publish, character, debug draw |
-| `node_descriptors` | `register_rigidbody_descriptor`, `register_collider_descriptor`, `register_collider_props_descriptor`, `register_character_controller_descriptor` |
+| `node_descriptors` | `register_rigidbody_descriptor_3d`, `register_collider_descriptor_3d`, `register_collider_props_descriptor_3d`, `register_character_controller_descriptor_3d` |
 
 ## Key types
 

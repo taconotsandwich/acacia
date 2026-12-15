@@ -3,10 +3,10 @@ use super::*;
 #[test]
 fn physics_descriptors_use_physics3d_keys() {
     let mut registry = NodeComponentRegistry::new();
-    register_collider_descriptor(&mut registry);
-    register_collider_props_descriptor(&mut registry);
-    register_rigidbody_descriptor(&mut registry);
-    register_character_controller_descriptor(&mut registry);
+    register_collider_descriptor_3d(&mut registry);
+    register_collider_props_descriptor_3d(&mut registry);
+    register_rigidbody_descriptor_3d(&mut registry);
+    register_character_controller_descriptor_3d(&mut registry);
 
     for key in [
         "acacia.physics3d.Collider3D",
