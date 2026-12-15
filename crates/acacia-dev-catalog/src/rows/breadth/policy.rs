@@ -62,11 +62,13 @@ pub(super) struct Catalog {
     pub(super) defaults: Vec<DefaultPolicy>,
 }
 
-pub(super) fn load(root: &Path) -> Result<Catalog, String> {
+pub(super) fn load(root: &Path) -> Result<Catalog, crate::rows::RowsError> {
     let path = root.join(POLICY_PATH);
-    let source =
-        std::fs::read_to_string(&path).map_err(|error| format!("read breadth policy {}: {error}", path.display()))?;
-    parse(Box::leak(source.into_boxed_str()))
+    let source = std::fs::read_to_string(&path).map_err(|source| crate::rows::RowsError::ReadBreadthPolicy {
+        path: path.clone(),
+        source,
+    })?;
+    parse(Box::leak(source.into_boxed_str())).map_err(crate::rows::RowsError::BreadthPolicy)
 }
 
 pub(super) fn parse(source: &'static str) -> Result<Catalog, String> {

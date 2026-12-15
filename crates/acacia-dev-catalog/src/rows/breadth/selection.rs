@@ -33,12 +33,13 @@ fn split(
     let RowKind::Libtest(libtest) = &row.kind else {
         return Err("only libtest rows can partition their tests".to_owned());
     };
-    let selection = command_selection(&row.args)?;
+    let selection = command_selection(&row.args).map_err(|error| error.to_string())?;
     if !selection.cargo.targets.is_empty() || !selection.filters.is_empty() || !selection.skips.is_empty() {
         return Err(format!("{}: cannot partition a prefiltered breadth command", row.id));
     }
     let package = libtest.suites[0].package;
-    let enabled = enabled_features(package, &inventory.packages[package], &selection.cargo)?;
+    let enabled = enabled_features(package, &inventory.packages[package], &selection.cargo)
+        .map_err(|error| error.to_string())?;
     let end = row.args.iter().position(|arg| *arg == "--").unwrap_or(row.args.len());
     let mut suites = libtest.suites.clone();
     // Keep the original step ID for its library suite.

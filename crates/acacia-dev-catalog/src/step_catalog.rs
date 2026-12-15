@@ -5,7 +5,7 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
-    sync::{Mutex, OnceLock, PoisonError},
+    sync::{Mutex, PoisonError},
 };
 
 use acacia_engine_packages::ResolvedEnginePackages;
@@ -25,6 +25,8 @@ mod build_group;
 mod cargo_test;
 #[path = "step_catalog/dump.rs"]
 mod dump;
+#[path = "step_catalog/error.rs"]
+mod error;
 #[path = "step_catalog/fixture_env.rs"]
 mod fixture_env;
 #[path = "step_catalog/guard.rs"]
@@ -35,6 +37,7 @@ mod omissions;
 pub use build_group::{StepGroup, build_groups, print_build_groups};
 pub use cargo_test::{CargoTest, cargo_tests};
 pub use dump::recipe_lines;
+pub use error::StepCatalogError;
 pub use guard::validate as validate_cargo_test_targets;
 pub use omissions::target_matches;
 
@@ -192,28 +195,36 @@ impl CatalogStep {
     }
 }
 
-type CachedCatalog = (PathBuf, Option<String>, Result<Vec<CatalogStep>, String>);
+type CachedCatalogKey = (PathBuf, Option<String>);
 
-static CATALOG: OnceLock<CachedCatalog> = OnceLock::new();
+static CATALOG: Mutex<BTreeMap<CachedCatalogKey, Vec<CatalogStep>>> = Mutex::new(BTreeMap::new());
 
 /// The steps of the justfile at `root`, in recipe order with each rows recipe
 /// expanded in place.
-pub fn catalog_steps(root: &Path) -> Result<Vec<CatalogStep>, String> {
+pub fn catalog_steps(root: &Path) -> Result<Vec<CatalogStep>, StepCatalogError> {
     let profile_env = std::env::var(crate::engine_profile::ACACIA_ENGINE_PROFILE).ok();
-    let (cached_root, cached_profile, steps) =
-        CATALOG.get_or_init(|| (root.to_path_buf(), profile_env.clone(), load(root)));
-    if cached_root == root && *cached_profile == profile_env {
-        steps.clone()
-    } else {
-        load(root)
+    let key = (root.to_path_buf(), profile_env);
+    if let Some(steps) = CATALOG
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get(&key)
+        .cloned()
+    {
+        return Ok(steps);
     }
+    let steps = load(root)?;
+    CATALOG
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .insert(key, steps.clone());
+    Ok(steps)
 }
 
 pub fn live_catalog_steps() -> Vec<CatalogStep> {
     catalog_steps(&acacia_dev_support::workspace_root().unwrap()).unwrap()
 }
 
-fn load(root: &Path) -> Result<Vec<CatalogStep>, String> {
+fn load(root: &Path) -> Result<Vec<CatalogStep>, StepCatalogError> {
     let profile = crate::engine_profile::active_profile()?;
     parse(root, &dump::read(root)?, &fixture_env::load()?, profile.as_ref())
 }
@@ -221,20 +232,28 @@ fn load(root: &Path) -> Result<Vec<CatalogStep>, String> {
 /// The steps of each root as their recipes write them. A parse runs `just`
 /// and reads the workspace's cargo metadata, and a test reads the catalog
 /// many times.
-static FULL_CATALOGS: Mutex<BTreeMap<PathBuf, Result<Vec<CatalogStep>, String>>> = Mutex::new(BTreeMap::new());
+static FULL_CATALOGS: Mutex<BTreeMap<PathBuf, Vec<CatalogStep>>> = Mutex::new(BTreeMap::new());
 
 /// The steps `catalog_steps` gives under the full engine profile, whatever
 /// profile this process runs under: each step as its recipe writes it.
-pub fn full_catalog_steps(root: &Path) -> Result<Vec<CatalogStep>, String> {
+pub fn full_catalog_steps(root: &Path) -> Result<Vec<CatalogStep>, StepCatalogError> {
+    if let Some(steps) = FULL_CATALOGS
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get(root)
+        .cloned()
+    {
+        return Ok(steps);
+    }
+    let steps = parse(root, &dump::read(root)?, &fixture_env::load()?, None)?;
     FULL_CATALOGS
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
-        .entry(root.to_path_buf())
-        .or_insert_with(|| parse(root, &dump::read(root)?, &fixture_env::load()?, None))
-        .clone()
+        .insert(root.to_path_buf(), steps.clone());
+    Ok(steps)
 }
 
-pub fn named_steps(root: &Path) -> Result<Vec<CatalogStep>, String> {
+pub fn named_steps(root: &Path) -> Result<Vec<CatalogStep>, StepCatalogError> {
     parse_steps(root, &dump::read(root)?, false, &fixture_env::load()?, None)
 }
 
@@ -246,7 +265,7 @@ fn parse(
     dump: &dump::Dump,
     fixtures: &fixture_env::Definitions,
     profile: Option<&ResolvedEnginePackages>,
-) -> Result<Vec<CatalogStep>, String> {
+) -> Result<Vec<CatalogStep>, StepCatalogError> {
     parse_steps(root, dump, true, fixtures, profile)
 }
 
@@ -256,13 +275,18 @@ fn parse_steps(
     expand_rows: bool,
     fixtures: &fixture_env::Definitions,
     profile: Option<&ResolvedEnginePackages>,
-) -> Result<Vec<CatalogStep>, String> {
-    let module = dump.verify_module()?;
+) -> Result<Vec<CatalogStep>, StepCatalogError> {
+    let module = dump.verify_module().map_err(StepCatalogError::InvalidRecipe)?;
     let ids = module
         .recipes
         .iter()
-        .map(|(name, recipe)| Ok((name.as_str(), dump::attributes(name, recipe)?)))
-        .collect::<Result<Vec<_>, String>>()?;
+        .map(|(name, recipe)| {
+            Ok((
+                name.as_str(),
+                dump::attributes(name, recipe).map_err(StepCatalogError::InvalidRecipe)?,
+            ))
+        })
+        .collect::<Result<Vec<_>, StepCatalogError>>()?;
     let step_ids = ids
         .iter()
         .filter_map(|(name, attributes)| Some((*name, attributes.metadata.get("id")?.as_str())))
@@ -273,9 +297,11 @@ fn parse_steps(
     for (name, attributes) in &ids {
         let recipe = &module.recipes[*name];
         if attributes.metadata.contains_key("id") {
-            steps.push(recipe_step(name, recipe, attributes, &step_ids, fixtures)?);
+            steps.push(
+                recipe_step(name, recipe, attributes, &step_ids, fixtures).map_err(StepCatalogError::InvalidRecipe)?,
+            );
         } else if let Some(source) = attributes.metadata.get("groups") {
-            groups_recipe(name, recipe, attributes, source)?;
+            groups_recipe(name, recipe, attributes, source).map_err(StepCatalogError::InvalidRecipe)?;
             groups_recipes.push(*name);
         } else if let Some(family) = attributes.metadata.get("rows").filter(|_| expand_rows) {
             let family = rows_family(name, recipe, attributes, family)?;
@@ -285,10 +311,8 @@ fn parse_steps(
             let inventory = inventory.as_ref().expect("the inventory was just loaded");
             for row in family.rows(root, inventory)? {
                 let mut step = row_step(&row);
-                step.needs.extend(
-                    acacia_dev_support::step_needs::parse(attributes.metadata.get("needs"))
-                        .map_err(|error| error.to_string())?,
-                );
+                step.needs
+                    .extend(acacia_dev_support::step_needs::parse(attributes.metadata.get("needs"))?);
                 step.needs.sort();
                 step.needs.dedup();
                 steps.push(step);
@@ -296,15 +320,15 @@ fn parse_steps(
         }
     }
     if let [_, second, ..] = groups_recipes.as_slice() {
-        return Err(format!(
-            "recipe `verify::{second}`: the catalog has one groups recipe, `verify::{}`",
-            groups_recipes[0]
-        ));
+        return Err(StepCatalogError::MultipleGroupsRecipes {
+            second: (*second).to_owned(),
+            first: groups_recipes[0].to_owned(),
+        });
     }
     let mut seen = BTreeSet::new();
     for step in &steps {
         if !seen.insert(step.id.as_str()) {
-            return Err(format!("step id `{}` is declared twice", step.id));
+            return Err(StepCatalogError::DuplicateStepId { id: step.id.clone() });
         }
     }
     for step in &steps {
@@ -313,7 +337,10 @@ fn parse_steps(
             .iter()
             .find(|dependency| !seen.contains(dependency.as_str()))
         {
-            return Err(format!("step `{}` waits for `{missing}`, which is not a step", step.id));
+            return Err(StepCatalogError::UnknownDependency {
+                step_id: step.id.clone(),
+                dependency: missing.clone(),
+            });
         }
     }
     if let Some(profile) = profile
@@ -472,17 +499,22 @@ fn rows_family(
     recipe: &dump::Recipe,
     attributes: &dump::Attributes,
     family: &str,
-) -> Result<&'static rows::Family, String> {
+) -> Result<&'static rows::Family, StepCatalogError> {
     let what = format!("recipe `verify::{name}`");
-    recipe.check_plain(&what)?;
+    recipe.check_plain(&what).map_err(StepCatalogError::InvalidRecipe)?;
     if let Some(key) = attributes.metadata.keys().find(|key| *key != "rows" && *key != "needs") {
-        return Err(format!("{what}: a rows recipe has only `rows` metadata, not `{key}`"));
+        return Err(StepCatalogError::InvalidRecipe(format!(
+            "{what}: a rows recipe has only `rows` metadata, not `{key}`"
+        )));
     }
-    acacia_dev_support::step_needs::parse(attributes.metadata.get("needs")).map_err(|error| error.to_string())?;
-    let family = rows::family(family).ok_or_else(|| format!("{what}: `{family}` is not a rows family"))?;
+    acacia_dev_support::step_needs::parse(attributes.metadata.get("needs"))?;
+    let family = rows::family(family)
+        .ok_or_else(|| StepCatalogError::InvalidRecipe(format!("{what}: `{family}` is not a rows family")))?;
     let expected = format!("@cargo run --quiet -p acacia-dev-catalog --locked -- {}", family.name);
-    if recipe.lines(&what)? != [expected.as_str()] {
-        return Err(format!("{what}: a rows recipe runs only `{expected}`"));
+    if recipe.lines(&what).map_err(StepCatalogError::InvalidRecipe)? != [expected.as_str()] {
+        return Err(StepCatalogError::InvalidRecipe(format!(
+            "{what}: a rows recipe runs only `{expected}`"
+        )));
     }
     Ok(family)
 }

@@ -30,10 +30,13 @@ pub(super) fn label(rows: &mut [Row], cfgs: &BTreeMap<String, String>, named: &[
             RowKind::FeatureCheck { .. } => continue,
         };
         let needs_browser = row.needs().contains(&"chrome-for-testing");
-        let packages = command_selection(&row.args)?.cargo.packages;
+        let packages = command_selection(&row.args)
+            .map_err(|error| error.to_string())?
+            .cargo
+            .packages;
         let mut windows = true;
         for package in &packages {
-            windows &= supports_windows(package)?;
+            windows &= supports_windows(package).map_err(|error| error.to_string())?;
         }
         let mut after_host_step = false;
         for id in row.waits {

@@ -7,8 +7,10 @@ use acacia_dev_support::{cargo_target::CargoTestTarget, workspace_artifacts::res
 use crate::cargo_inventory::CargoInventory;
 
 mod breadth;
+mod error;
 mod feature_coverage;
 
+pub use error::RowsError;
 #[cfg(test)]
 pub use self::breadth::{BUILD_IMPORT_WORKER_FIXTURE, breadth_packages};
 #[cfg(test)]
@@ -106,7 +108,7 @@ pub struct Suite {
 /// metadata expands to them, and its groups are the tiers of its rows.
 pub struct Family {
     pub name: &'static str,
-    generate: fn(&Path, &CargoInventory) -> Result<Vec<Row>, String>,
+    generate: fn(&Path, &CargoInventory) -> Result<Vec<Row>, RowsError>,
 }
 
 static FAMILIES: [Family; 2] = [
@@ -125,12 +127,12 @@ pub fn family(name: &str) -> Option<&'static Family> {
 }
 
 impl Family {
-    pub fn rows(&self, root: &Path, inventory: &CargoInventory) -> Result<Vec<Row>, String> {
+    pub fn rows(&self, root: &Path, inventory: &CargoInventory) -> Result<Vec<Row>, RowsError> {
         (self.generate)(root, inventory)
     }
 }
 
-fn feature_rows(_root: &Path, inventory: &CargoInventory) -> Result<Vec<Row>, String> {
+fn feature_rows(_root: &Path, inventory: &CargoInventory) -> Result<Vec<Row>, RowsError> {
     let jobs = std::env::var_os("ACACIA_CHECK_JOBS");
     feature_coverage_rows(inventory, jobs.as_deref())
 }
@@ -306,12 +308,12 @@ struct RowLine<'a> {
     profile_reason: Option<String>,
 }
 
-pub fn rows(args: Vec<String>) -> Result<(), String> {
+pub fn rows(args: Vec<String>) -> Result<(), RowsError> {
     let [name] = args.as_slice() else {
-        return Err(USAGE.to_owned());
+        return Err(RowsError::Usage);
     };
-    let family = family(name).ok_or_else(|| USAGE.to_owned())?;
-    let root = acacia_dev_support::workspace_root().map_err(|error| error.to_string())?;
+    let family = family(name).ok_or(RowsError::Usage)?;
+    let root = acacia_dev_support::workspace_root()?;
     let inventory = CargoInventory::workspace(&root)?;
     let profile = if family.name == "breadth" {
         crate::engine_profile::active_profile()?
@@ -326,7 +328,7 @@ pub fn rows(args: Vec<String>) -> Result<(), String> {
 }
 
 #[cfg(test)]
-fn json_line(root: &Path, row: &Row) -> Result<String, String> {
+fn json_line(root: &Path, row: &Row) -> Result<String, RowsError> {
     json_line_for_profile(root, row, None)
 }
 
@@ -334,17 +336,18 @@ fn json_line_for_profile(
     root: &Path,
     row: &Row,
     profile: Option<(&CargoInventory, &acacia_engine_packages::ResolvedEnginePackages)>,
-) -> Result<String, String> {
+) -> Result<String, RowsError> {
     let mut env = row
         .env
         .iter()
         .map(|&(key, value)| (key, value.to_owned()))
         .collect::<BTreeMap<_, _>>();
     for &(key, relative_path) in &row.workspace_env {
-        let path = resolve_workspace_path(root, relative_path).map_err(|error| error.to_string())?;
-        let path = path
-            .to_str()
-            .ok_or_else(|| format!("{key} path is not UTF-8: {}", path.display()))?;
+        let path = resolve_workspace_path(root, relative_path)?;
+        let path = path.to_str().ok_or_else(|| RowsError::NonUtf8EnvPath {
+            key,
+            path: path.clone(),
+        })?;
         env.insert(key, path.to_owned());
     }
     let mut command = row.command().into_iter().map(str::to_owned).collect::<Vec<_>>();
@@ -378,7 +381,10 @@ fn json_line_for_profile(
         after: row.waits,
         profile_reason,
     };
-    serde_json::to_string(&line).map_err(|error| format!("serialize step `{}`: {error}", row.id))
+    serde_json::to_string(&line).map_err(|source| RowsError::SerializeStep {
+        step_id: row.id,
+        source,
+    })
 }
 
 /// Whether `value` is a step id: a lowercase ASCII letter, then lowercase

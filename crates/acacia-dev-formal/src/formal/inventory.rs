@@ -27,8 +27,8 @@ pub(crate) fn live_completeness_inventory() -> Result<CompletenessInventory, Str
 }
 
 pub(super) fn live_completeness_inventory_at_root(root: &std::path::Path) -> Result<CompletenessInventory, String> {
-    let inventory = CargoInventory::workspace(root)?;
-    let steps = full_catalog_steps(root)?;
+    let inventory = CargoInventory::workspace(root).map_err(|error| error.to_string())?;
+    let steps = full_catalog_steps(root).map_err(|error| error.to_string())?;
     let catalog = catalog_from_records(catalog_evidence_records(&steps)?)?;
     let catalog_digest = catalog
         .digest()
@@ -43,7 +43,7 @@ fn build_inventory(
     catalog_digest: &EvidenceDigest,
     steps: &[CatalogStep],
 ) -> Result<CompletenessInventory, String> {
-    validate_cargo_test_targets(targets, steps)?;
+    validate_cargo_test_targets(targets, steps).map_err(|error| error.to_string())?;
     let tests = cargo_tests(targets, steps).map_err(|errors| errors.join("\n"))?;
     let active = active_targets(targets);
     let subjects = workspace_subjects(&active)?;

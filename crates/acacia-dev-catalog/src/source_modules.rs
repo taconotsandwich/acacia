@@ -1,12 +1,44 @@
 use std::collections::BTreeSet;
+use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use acacia_dev_support::WorkspaceMetadataError;
 use acacia_module_files::{
     DeclaredModule, ModuleContext, aliases_include, hidden_wiring, included_file, is_ident, is_include,
     macro_attributes,
 };
 use syn::ext::IdentExt;
+
+#[derive(Debug)]
+pub enum SourceModulesError {
+    WorkspaceMetadata(WorkspaceMetadataError),
+    TargetOutsideWorkspace { path: PathBuf },
+}
+
+impl fmt::Display for SourceModulesError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::WorkspaceMetadata(error) => error.fmt(f),
+            Self::TargetOutsideWorkspace { path } => write!(f, "{} is outside the workspace", path.display()),
+        }
+    }
+}
+
+impl std::error::Error for SourceModulesError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::WorkspaceMetadata(error) => Some(error),
+            Self::TargetOutsideWorkspace { .. } => None,
+        }
+    }
+}
+
+impl From<WorkspaceMetadataError> for SourceModulesError {
+    fn from(error: WorkspaceMetadataError) -> Self {
+        Self::WorkspaceMetadata(error)
+    }
+}
 
 // One `include!` literal (spliced) or `#[path]` literal, resolved in the
 // module context rustc resolves it in.
@@ -67,14 +99,14 @@ impl ModuleTree {
 }
 
 /// The module tree of every workspace member target, read from `root`.
-pub fn workspace_tree(root: &Path) -> Result<ModuleTree, String> {
+pub fn workspace_tree(root: &Path) -> Result<ModuleTree, SourceModulesError> {
     let roots = workspace_roots(root)?;
     Ok(walk(&roots, |path| std::fs::read_to_string(root.join(path)).ok()))
 }
 
 // Every workspace member target's crate root, relative to `root`.
-pub fn workspace_roots(root: &Path) -> Result<Vec<PathBuf>, String> {
-    let metadata = acacia_dev_support::workspace_metadata(root).map_err(|error| error.to_string())?;
+pub fn workspace_roots(root: &Path) -> Result<Vec<PathBuf>, SourceModulesError> {
+    let metadata = acacia_dev_support::workspace_metadata(root)?;
     metadata
         .packages
         .iter()
@@ -86,7 +118,9 @@ pub fn workspace_roots(root: &Path) -> Result<Vec<PathBuf>, String> {
                 .as_std_path()
                 .strip_prefix(root)
                 .map(Path::to_path_buf)
-                .map_err(|_| format!("{} is outside the workspace", target.src_path))
+                .map_err(|_| SourceModulesError::TargetOutsideWorkspace {
+                    path: target.src_path.as_std_path().to_path_buf(),
+                })
         })
         .collect()
 }

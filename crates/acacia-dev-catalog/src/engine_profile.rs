@@ -19,11 +19,14 @@ use serde::Serialize;
 
 use crate::covering;
 
+#[path = "engine_profile/error.rs"]
+mod error;
 #[path = "engine_profile/managed.rs"]
 mod managed;
 #[path = "engine_profile/rewrite.rs"]
 mod rewrite;
 
+pub use error::EngineProfileError;
 pub use rewrite::{RewriteOutcome, apply_to_steps, rewrite_row_command, rewrite_step, split_lint_command};
 
 /// Environment variable exported by `run-steps` carrying the enabled engine
@@ -83,38 +86,38 @@ pub fn is_full_profile(packages: &ResolvedEnginePackages) -> bool {
 
 /// Parses a comma-separated list of enabled engine package ids (as carried in
 /// [`ACACIA_ENGINE_PROFILE`]) into a [`ResolvedEnginePackages`].
-pub fn parse_enabled_profile(raw: &str) -> Result<ResolvedEnginePackages, String> {
+pub fn parse_enabled_profile(raw: &str) -> Result<ResolvedEnginePackages, EngineProfileError> {
     let mut seen = BTreeSet::new();
     let mut optional = Vec::new();
     for part in raw.split(',') {
         let id = part.trim();
         if id.is_empty() {
-            return Err(format!("{ACACIA_ENGINE_PROFILE} contains an empty package id"));
+            return Err(EngineProfileError::EmptyPackageId);
         }
         if package_spec(id).is_none() {
-            return Err(format!("{ACACIA_ENGINE_PROFILE}: unknown engine package `{id}`"));
+            return Err(EngineProfileError::UnknownPackage { id: id.to_owned() });
         }
         if !seen.insert(id) {
-            return Err(format!("{ACACIA_ENGINE_PROFILE}: duplicate engine package `{id}`"));
+            return Err(EngineProfileError::DuplicatePackage { id: id.to_owned() });
         }
         if id != REQUIRED_ENGINE_PACKAGE {
             optional.push(id);
         }
     }
     if seen.is_empty() {
-        return Err(format!("{ACACIA_ENGINE_PROFILE} must list at least one package"));
+        return Err(EngineProfileError::EmptyProfile);
     }
-    resolve_editor_engine_packages(optional).map_err(|error| format!("{ACACIA_ENGINE_PROFILE}: {error}"))
+    resolve_editor_engine_packages(optional).map_err(EngineProfileError::ResolveEnvPackages)
 }
 
 /// Reads [`ACACIA_ENGINE_PROFILE`] from the process environment, returning
 /// `None` when unset or blank.
-pub fn active_profile() -> Result<Option<ResolvedEnginePackages>, String> {
+pub fn active_profile() -> Result<Option<ResolvedEnginePackages>, EngineProfileError> {
     match std::env::var(ACACIA_ENGINE_PROFILE) {
         Ok(value) if value.trim().is_empty() => Ok(None),
         Ok(value) => parse_enabled_profile(&value).map(Some),
         Err(std::env::VarError::NotPresent) => Ok(None),
-        Err(error) => Err(format!("read {ACACIA_ENGINE_PROFILE}: {error}")),
+        Err(error) => Err(EngineProfileError::ReadEnv(error)),
     }
 }
 
@@ -142,8 +145,8 @@ pub fn packages_enabled_on_host(
 }
 
 /// Builds an [`EngineProfilePlan`] from an explicit `--engine-profile` selector.
-pub fn resolve_given_profile(root: &Path, selector: &str) -> Result<EngineProfilePlan, String> {
-    let plan = resolve_editor_build_plan(&editor_build_profile_root(root), selector).map_err(|error| error.to_string())?;
+pub fn resolve_given_profile(root: &Path, selector: &str) -> Result<EngineProfilePlan, EngineProfileError> {
+    let plan = resolve_editor_build_plan(&editor_build_profile_root(root), selector)?;
     let label = if plan.source == "profile" {
         plan.mode
     } else {
@@ -158,9 +161,9 @@ pub fn derive_profile_from_paths(
     root: &Path,
     metadata: &Metadata,
     paths: &[String],
-) -> Result<EngineProfilePlan, String> {
+) -> Result<EngineProfilePlan, EngineProfileError> {
     if paths.is_empty() {
-        let full = resolve_bundled_editor_build_profile("full").map_err(|error| error.to_string())?;
+        let full = resolve_bundled_editor_build_profile("full")?;
         return Ok(build_plan(root, "derived", "full".to_owned(), &full.packages));
     }
     let members = covering::members(root, metadata)?;
@@ -195,7 +198,7 @@ pub fn derive_profile_from_paths(
     match managed_reach(root, &members, paths)? {
         managed::Reach::Packages(packages) => roots.extend(packages),
         managed::Reach::Full => {
-            let full = resolve_bundled_editor_build_profile("full").map_err(|error| error.to_string())?;
+            let full = resolve_bundled_editor_build_profile("full")?;
             return Ok(build_plan(root, "derived", "full".to_owned(), &full.packages));
         }
     }
@@ -214,7 +217,7 @@ pub fn derive_profile_from_paths(
         .into_iter()
         .filter(|id| *id != REQUIRED_ENGINE_PACKAGE)
         .collect::<Vec<_>>();
-    let resolved = resolve_editor_engine_packages(optional).map_err(|error| error.to_string())?;
+    let resolved = resolve_editor_engine_packages(optional).map_err(EngineProfileError::ResolvePackages)?;
     let label = if is_full_profile(&resolved) {
         "full".to_owned()
     } else if resolved.requested().is_empty() {
@@ -227,7 +230,11 @@ pub fn derive_profile_from_paths(
 
 /// What the C# files among `paths` reach together: the paths a C# project
 /// outside the workspace holds.
-fn managed_reach(root: &Path, members: &[(PathBuf, String)], paths: &[String]) -> Result<managed::Reach, String> {
+fn managed_reach(
+    root: &Path,
+    members: &[(PathBuf, String)],
+    paths: &[String],
+) -> Result<managed::Reach, EngineProfileError> {
     let mut packages = BTreeSet::new();
     let outside = paths
         .iter()
@@ -237,7 +244,7 @@ fn managed_reach(root: &Path, members: &[(PathBuf, String)], paths: &[String]) -
         return Ok(managed::Reach::Packages(packages));
     }
     let projects = covering::managed::projects(root, members)?;
-    let sources = ManagedSourceCatalog::load(root).map_err(|error| error.to_string())?;
+    let sources = ManagedSourceCatalog::load(root)?;
     for path in outside {
         if covering::managed::holders(&projects, path).is_empty() {
             continue;
@@ -336,7 +343,7 @@ fn skip_ascii_whitespace(bytes: &[u8], mut at: usize) -> usize {
 
 /// Changed paths relative to `root` against `base` (merge base with `base`,
 /// plus uncommitted edits and untracked files), matching `covering.sh`.
-pub fn git_changed_paths(root: &Path, base: &str) -> Result<Vec<String>, String> {
+pub fn git_changed_paths(root: &Path, base: &str) -> Result<Vec<String>, EngineProfileError> {
     let base_ref = resolve_git_base(root, base)?;
     let mut paths = BTreeSet::new();
     for args in [
@@ -350,7 +357,7 @@ pub fn git_changed_paths(root: &Path, base: &str) -> Result<Vec<String>, String>
                 continue;
             }
             let path = std::str::from_utf8(entry)
-                .map_err(|error| format!("git changed path is not UTF-8: {error}"))?
+                .map_err(EngineProfileError::NonUtf8GitPath)?
                 .to_owned();
             paths.insert(path);
         }
@@ -358,14 +365,17 @@ pub fn git_changed_paths(root: &Path, base: &str) -> Result<Vec<String>, String>
     Ok(paths.into_iter().collect())
 }
 
-fn resolve_git_base(root: &Path, base: &str) -> Result<String, String> {
+fn resolve_git_base(root: &Path, base: &str) -> Result<String, EngineProfileError> {
     if git_ref_exists(root, base) {
         return Ok(format!("{base}...HEAD"));
     }
     if base == "main" && git_ref_exists(root, "origin/main") {
         return Ok("origin/main...HEAD".to_owned());
     }
-    Err(format!("git ref `{base}` was not found in {}", root.display()))
+    Err(EngineProfileError::GitRefNotFound {
+        reference: base.to_owned(),
+        root: root.to_path_buf(),
+    })
 }
 
 fn git_ref_exists(root: &Path, reference: &str) -> bool {
@@ -376,18 +386,21 @@ fn git_ref_exists(root: &Path, reference: &str) -> bool {
     run_captured_command(&mut command, VERIFIER_HELPER_TIMEOUT).is_ok_and(|output| output.status.success())
 }
 
-fn run_git(root: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
+fn run_git(root: &Path, args: &[&str]) -> Result<Vec<u8>, EngineProfileError> {
     let mut command = Command::new("git");
     command.current_dir(root).args(args);
-    let output = run_captured_command(&mut command, VERIFIER_HELPER_TIMEOUT)
-        .map_err(|error| format!("git {}: {error}", args.join(" ")))?;
+    let output = run_captured_command(&mut command, VERIFIER_HELPER_TIMEOUT).map_err(|source| {
+        EngineProfileError::RunGit {
+            args: args.join(" "),
+            source,
+        }
+    })?;
     if !output.status.success() {
-        return Err(format!(
-            "git {} failed with {}: {}",
-            args.join(" "),
-            output.status,
-            String::from_utf8_lossy(&output.stderr).trim()
-        ));
+        return Err(EngineProfileError::GitFailed {
+            args: args.join(" "),
+            status: output.status,
+            stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+        });
     }
     Ok(output.stdout)
 }
@@ -434,23 +447,23 @@ fn fnv1a_64(bytes: &[u8]) -> u64 {
 /// `acacia-dev-catalog engine-profile <selector> <covering-json>`: resolves an
 /// explicit selector or derives the profile from `<covering-json>` (or git
 /// changes against `main` when empty) and prints the JSON plan.
-pub fn print_engine_profile(selector: &str, covering_json: &str) -> Result<(), String> {
-    let root = acacia_dev_support::workspace_root().map_err(|error| error.to_string())?;
+pub fn print_engine_profile(selector: &str, covering_json: &str) -> Result<(), EngineProfileError> {
+    let root = acacia_dev_support::workspace_root()?;
     let selector = selector.trim();
     let plan = if !selector.is_empty() {
         resolve_given_profile(&root, selector)?
     } else {
-        let covering_paths = serde_json::from_str::<Vec<String>>(covering_json)
-            .map_err(|error| format!("engine-profile covering paths must be a JSON array: {error}"))?;
+        let covering_paths =
+            serde_json::from_str::<Vec<String>>(covering_json).map_err(EngineProfileError::ParseCoveringPaths)?;
         let paths = if !covering_paths.is_empty() {
             covering_paths
         } else {
             git_changed_paths(&root, "main")?
         };
-        let metadata = acacia_dev_support::workspace_metadata(&root).map_err(|error| error.to_string())?;
+        let metadata = acacia_dev_support::workspace_metadata(&root)?;
         derive_profile_from_paths(&root, &metadata, &paths)?
     };
-    let json = serde_json::to_string(&plan).map_err(|error| format!("serialize engine profile: {error}"))?;
+    let json = serde_json::to_string(&plan).map_err(EngineProfileError::SerializePlan)?;
     println!("{json}");
     Ok(())
 }

@@ -107,7 +107,7 @@ fn workspace_units(root: &Path, files: &[&Path]) -> Result<Vec<Arc<source::Unit>
 
 impl Workspace {
     pub(super) fn load(root: &Path) -> Result<Workspace, String> {
-        let packages = CargoInventory::workspace_members(root)?;
+        let packages = CargoInventory::workspace_members(root).map_err(|error| error.to_string())?;
         let locked = locked_packages(root)?;
         let incoming = packages
             .iter()

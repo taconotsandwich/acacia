@@ -13,6 +13,7 @@ fn live_inventory() -> CargoInventory {
 fn guard_error(inventory: &CargoInventory, command: &[&str]) -> String {
     validate(inventory, &[catalog_step("fixture.step", Some("libtest"), command)])
         .expect_err("the guard rejects the step")
+        .to_string()
 }
 
 /// Packages with no features, each with one target named after it.

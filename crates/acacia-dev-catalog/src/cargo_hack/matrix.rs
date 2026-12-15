@@ -1,4 +1,24 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fmt,
+};
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum CargoHackMatrixError {
+    UnclassifiedPackage { package: String },
+}
+
+impl fmt::Display for CargoHackMatrixError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::UnclassifiedPackage { package } => {
+                write!(f, "feature coverage has no platform classification for {package}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for CargoHackMatrixError {}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Target {
@@ -31,7 +51,7 @@ pub struct Check {
     pub mode: &'static str,
 }
 
-pub fn package_checks(package: &Package<'_>) -> Result<Vec<Check>, String> {
+pub fn package_checks(package: &Package<'_>) -> Result<Vec<Check>, CargoHackMatrixError> {
     let mut checks = Vec::new();
     let windows = super::platforms::supports_windows(package.name)?;
     for target in [Target::Linux, Target::Macos, Target::Windows]

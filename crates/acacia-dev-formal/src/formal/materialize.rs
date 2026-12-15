@@ -38,7 +38,8 @@ fn encode_live_artifacts(root: &Path) -> Result<(String, String), String> {
     let inventory = live_completeness_inventory_at_root(root)?
         .encode_json()
         .map_err(|error| format!("encode live completeness inventory: {error}"))?;
-    let records = catalog_evidence_records(&full_catalog_steps(root)?)?;
+    let steps = full_catalog_steps(root).map_err(|error| error.to_string())?;
+    let records = catalog_evidence_records(&steps)?;
     let catalog = catalog_from_records(records)?
         .encode_json()
         .map_err(|error| format!("encode live formal catalog: {error}"))?;

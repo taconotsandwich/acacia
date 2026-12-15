@@ -66,22 +66,21 @@ pub(super) struct Attributes {
     pub(super) metadata: BTreeMap<String, String>,
 }
 
-pub(super) fn read(root: &Path) -> Result<Dump, String> {
+pub(super) fn read(root: &Path) -> Result<Dump, super::StepCatalogError> {
     let mut command = Command::new("just");
     command
         .arg("--justfile")
         .arg(root.join("justfile"))
         .args(["--dump", "--dump-format", "json"]);
     let output = run_captured_command(&mut command, VERIFIER_HELPER_TIMEOUT)
-        .map_err(|error| format!("read the just verifier catalog: {error}"))?;
+        .map_err(super::StepCatalogError::RunJustDump)?;
     if !output.status.success() {
-        return Err(format!(
-            "read the just verifier catalog: just --dump failed with {}: {}",
-            output.status,
-            String::from_utf8_lossy(&output.stderr).trim()
-        ));
+        return Err(super::StepCatalogError::JustDumpFailed {
+            status: output.status,
+            stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+        });
     }
-    serde_json::from_slice(&output.stdout).map_err(|error| format!("read the just verifier catalog: {error}"))
+    serde_json::from_slice(&output.stdout).map_err(super::StepCatalogError::ParseJustDump)
 }
 
 impl Dump {

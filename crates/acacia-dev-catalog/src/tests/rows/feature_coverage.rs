@@ -74,7 +74,7 @@ fn invalid_lane_counts_name_the_environment_variable() {
     ] {
         let error = feature_coverage_rows(&CargoInventory::default(), Some(OsStr::new(value))).unwrap_err();
         assert!(
-            error.contains("ACACIA_CHECK_JOBS must be a positive integer"),
+            error.to_string().contains("ACACIA_CHECK_JOBS must be a positive integer"),
             "{value:?}: {error}"
         );
     }

@@ -63,7 +63,7 @@ fn load_verify(verify: Value) -> Result<Vec<CatalogStep>, String> {
             "target/fixture-worker".to_owned(),
         )]),
     )]);
-    parse(Path::new("/nonexistent"), &dump, &fixtures, None)
+    parse(Path::new("/nonexistent"), &dump, &fixtures, None).map_err(|error| error.to_string())
 }
 
 fn load_recipes(recipes: Value) -> Result<Vec<CatalogStep>, String> {
@@ -396,7 +396,7 @@ fn the_catalog_rejects_recipes_the_step_runner_does_not_run() {
         None,
     )
     .unwrap_err();
-    assert!(error.contains("no `verify` module"), "{error}");
+    assert!(error.to_string().contains("no `verify` module"), "{error}");
 }
 
 /// A narrow profile rescopes a scoped host's step against the workspace's

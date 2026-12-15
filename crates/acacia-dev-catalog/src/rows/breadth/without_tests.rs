@@ -7,7 +7,7 @@ use cargo_metadata::Metadata;
 
 use crate::{
     cargo_inventory::{MacroLibraries, first_test, is_library_kind},
-    rows::{Row, RowKind},
+    rows::{Row, RowKind, RowsError},
 };
 
 /// Rows printed without a runner kind, so the step runner's zero-test guard
@@ -39,12 +39,14 @@ pub const ROWS_WITHOUT_TESTS: &[&str] = &[
 /// a target it runs holds a test, so the guard judges that row again. Any
 /// other listed row is a target row whose tests named steps own, which the
 /// ownership partition checks.
-pub(super) fn validate(root: &Path, rows: &[Row]) -> Result<(), String> {
-    let metadata = acacia_dev_support::workspace_metadata(root).map_err(|error| error.to_string())?;
+pub(super) fn validate(root: &Path, rows: &[Row]) -> Result<(), RowsError> {
+    let metadata = acacia_dev_support::workspace_metadata(root)?;
     let libraries = MacroLibraries::from_metadata(&metadata);
     refuse_stale(ROWS_WITHOUT_TESTS, rows, |package, target| {
-        first_test(source(&metadata, package, target)?, &libraries)
+        let path = source(&metadata, package, target)?;
+        first_test(path, &libraries).map_err(|error| error.to_string())
     })
+    .map_err(RowsError::BreadthPolicy)
 }
 
 /// Every stale entry of `listed` among `rows`, in one error. `first_test`

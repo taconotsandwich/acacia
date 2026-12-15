@@ -128,13 +128,14 @@ impl RowGroup {
     }
 }
 
-pub fn breadth_rows(root: &Path, inventory: &CargoInventory) -> Result<Vec<Row>, String> {
+pub fn breadth_rows(root: &Path, inventory: &CargoInventory) -> Result<Vec<Row>, super::RowsError> {
     let catalog = policy::load(root)?;
     let packages = breadth_packages(inventory)?;
     let named = crate::step_catalog::named_steps(root)?;
     let tree = crate::source_modules::workspace_tree(root)?;
     let mut rows = generate_rows(inventory, &catalog, &packages)?;
-    labels::label(&mut rows, &crate::platform_cfgs::platform_cfgs(root, &tree)?, &named)?;
+    labels::label(&mut rows, &crate::platform_cfgs::platform_cfgs(root, &tree)?, &named)
+        .map_err(super::RowsError::BreadthPolicy)?;
     let rows = ownership::partition(root, inventory, &tree, &named, rows)?;
     without_tests::validate(root, &rows)?;
     Ok(rows)
@@ -144,62 +145,65 @@ fn generate_rows(
     inventory: &CargoInventory,
     catalog: &Catalog,
     breadth_packages: &BTreeSet<String>,
-) -> Result<Vec<Row>, String> {
+) -> Result<Vec<Row>, super::RowsError> {
     validate_policy(inventory, catalog, breadth_packages)?;
     let mut rows = Vec::new();
     for entry in &catalog.explicit {
-        push_declared_rows(&mut rows, entry, false)?;
+        push_declared_rows(&mut rows, entry, false).map_err(super::RowsError::BreadthPolicy)?;
     }
     for entry in &catalog.variants {
-        push_wide_rows(inventory, &mut rows, entry)?;
+        push_wide_rows(inventory, &mut rows, entry).map_err(super::RowsError::BreadthPolicy)?;
     }
-    push_default_rows(inventory, catalog, breadth_packages, &mut rows)?;
+    push_default_rows(inventory, catalog, breadth_packages, &mut rows).map_err(super::RowsError::BreadthPolicy)?;
     rows.sort_by(compare_rows);
-    validate_step_groups(&rows)?;
-    build_rows(&rows)
+    validate_step_groups(&rows).map_err(super::RowsError::BreadthPolicy)?;
+    build_rows(&rows).map_err(super::RowsError::BreadthPolicy)
 }
 
 fn validate_policy(
     inventory: &CargoInventory,
     catalog: &Catalog,
     breadth_packages: &BTreeSet<String>,
-) -> Result<(), String> {
+) -> Result<(), super::RowsError> {
     let mut step_ids = BTreeSet::new();
     for entry in catalog.explicit.iter().chain(&catalog.variants) {
         let package = inventory.packages.get(entry.package).ok_or_else(|| {
-            format!(
+            super::RowsError::BreadthPolicy(format!(
                 "breadth policy step `{}` names package `{}` absent from Cargo metadata",
                 entry.step_id, entry.package
-            )
+            ))
         })?;
-        validate_step_prefix(entry, breadth_packages)?;
-        validate_fixture(entry.package, entry.fixture)?;
+        validate_step_prefix(entry, breadth_packages).map_err(super::RowsError::BreadthPolicy)?;
+        validate_fixture(entry.package, entry.fixture).map_err(super::RowsError::BreadthPolicy)?;
         validate_command(entry.package, package, &entry.args)?;
         if !step_ids.insert(entry.step_id) {
-            return Err(format!("breadth policy has duplicate step ID `{}`", entry.step_id));
+            return Err(super::RowsError::BreadthPolicy(format!(
+                "breadth policy has duplicate step ID `{}`",
+                entry.step_id
+            )));
         }
     }
     let mut default_packages = BTreeSet::new();
     for entry in &catalog.defaults {
         let package = inventory.packages.get(entry.package).ok_or_else(|| {
-            format!(
+            super::RowsError::BreadthPolicy(format!(
                 "breadth default policy names package `{}` absent from Cargo metadata",
                 entry.package
-            )
+            ))
         })?;
         if !breadth_packages.contains(entry.package) {
-            return Err(format!(
+            return Err(super::RowsError::BreadthPolicy(format!(
                 "breadth default policy package `{}` is a named-step or excluded package, not a breadth package",
                 entry.package
-            ));
+            )));
         }
         if !default_packages.insert(entry.package) {
-            return Err(format!(
+            return Err(super::RowsError::BreadthPolicy(format!(
                 "breadth policy has duplicate default row for `{}`",
                 entry.package
-            ));
+            )));
         }
-        validate_fixture(entry.package, entry.fixture)?;
+        validate_fixture(entry.package, entry.fixture).map_err(super::RowsError::BreadthPolicy)?;
         if let Some(args) = &entry.args {
             validate_command(entry.package, package, args)?;
         }
@@ -224,10 +228,17 @@ fn validate_step_prefix(entry: &StepPolicy, breadth_packages: &BTreeSet<String>)
     Ok(())
 }
 
-fn validate_command(package_name: &str, package: &InventoryPackage, args: &[&str]) -> Result<(), String> {
-    let selection = command_selection(args).map_err(|error| format!("breadth policy for `{package_name}`: {error}"))?;
-    enabled_features(package_name, package, &selection.cargo)
-        .map_err(|error| format!("breadth policy for `{package_name}`: {error}"))?;
+fn validate_command(package_name: &str, package: &InventoryPackage, args: &[&str]) -> Result<(), super::RowsError> {
+    let selection = command_selection(args).map_err(|source| super::RowsError::BreadthPolicySelection {
+        package: package_name.to_owned(),
+        source,
+    })?;
+    enabled_features(package_name, package, &selection.cargo).map_err(|source| {
+        super::RowsError::BreadthPolicySelection {
+            package: package_name.to_owned(),
+            source,
+        }
+    })?;
     Ok(())
 }
 
@@ -390,7 +401,7 @@ fn wide_targets(package_name: &str, package: &InventoryPackage, args: &[&str]) -
             "breadth wide policy for `{package_name}` must select the whole package"
         ));
     }
-    let enabled = enabled_features(package_name, package, &selection.cargo)?;
+    let enabled = enabled_features(package_name, package, &selection.cargo).map_err(|error| error.to_string())?;
     let mut targets = Vec::new();
     for target in &package.targets {
         if !target.tested_by_default || !target.feature_configuration_matches(&enabled) {

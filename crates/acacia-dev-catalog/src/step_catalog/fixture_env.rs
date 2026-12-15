@@ -4,9 +4,9 @@ use super::EnvValue;
 
 pub(super) type Definitions = BTreeMap<String, BTreeMap<String, String>>;
 
-pub(super) fn load() -> Result<Definitions, String> {
+pub(super) fn load() -> Result<Definitions, super::StepCatalogError> {
     serde_json::from_str(include_str!("../../../../.config/just/fixture-env.json"))
-        .map_err(|error| format!("shared fixture environment: {error}"))
+        .map_err(super::StepCatalogError::ParseFixtureEnv)
 }
 
 pub(super) fn resolve(

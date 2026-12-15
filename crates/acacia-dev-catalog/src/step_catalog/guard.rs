@@ -15,7 +15,7 @@ use super::{
     omissions::{CoverageTarget, target_matches, validate_deferred_target_ledger},
 };
 
-pub fn validate(inventory: &CargoInventory, steps: &[CatalogStep]) -> Result<(), String> {
+pub fn validate(inventory: &CargoInventory, steps: &[CatalogStep]) -> Result<(), super::StepCatalogError> {
     let errors = match cargo_tests(inventory, steps) {
         Ok(tests) => {
             let errors = validate_deferred_target_ledger(inventory, &covered_targets(inventory, &tests));
@@ -36,10 +36,7 @@ pub fn validate(inventory: &CargoInventory, steps: &[CatalogStep]) -> Result<(),
     if errors.is_empty() {
         Ok(())
     } else {
-        Err(format!(
-            "Cargo test target inventory mismatches:\n{}",
-            errors.join("\n")
-        ))
+        Err(super::StepCatalogError::GuardMismatch(errors))
     }
 }
 
@@ -109,7 +106,8 @@ fn package_coverage(
     steps: &[CatalogStep],
     tests: &BTreeMap<&str, CargoTest>,
 ) -> Result<(), String> {
-    let (breadth, named) = coverage_partition(inventory, NAMED_STEP_PACKAGES, EXCLUDED_PACKAGES)?;
+    let (breadth, named) =
+        coverage_partition(inventory, NAMED_STEP_PACKAGES, EXCLUDED_PACKAGES).map_err(|error| error.to_string())?;
     validate_named_step_execution(&named, &named_step_packages(tests))?;
     validate_breadth_steps(&breadth, &breadth_steps(steps, tests))
 }
@@ -122,14 +120,16 @@ pub(super) fn breadth_steps<'a>(steps: &'a [CatalogStep], tests: &BTreeMap<&str,
         .map(|step| BreadthStep {
             id: &step.id,
             libtest: tests.get(step.id.as_str()).is_some_and(|test| !test.custom),
-            packages: command_selection(&step.args()).map(|selection| {
-                selection
-                    .cargo
-                    .packages
-                    .iter()
-                    .map(|package| (*package).to_owned())
-                    .collect()
-            }),
+            packages: command_selection(&step.args())
+                .map(|selection| {
+                    selection
+                        .cargo
+                        .packages
+                        .iter()
+                        .map(|package| (*package).to_owned())
+                        .collect()
+                })
+                .map_err(|error| error.to_string()),
         })
         .collect()
 }

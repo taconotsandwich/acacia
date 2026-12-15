@@ -1,12 +1,54 @@
-#[cfg(test)]
-use std::path::PathBuf;
-use std::{collections::BTreeSet, path::Path};
+use std::{
+    collections::BTreeSet,
+    fmt, io,
+    path::{Path, PathBuf},
+};
+
+use acacia_dev_support::WorkspaceMetadataError;
 
 use crate::{
     cargo_inventory::{CargoInventory, ModuleTest},
     cargo_selection::ExecutingTarget,
     source_modules::ModuleTree,
 };
+
+#[derive(Debug)]
+pub enum GpuSourcesError {
+    WorkspaceMetadata(WorkspaceMetadataError),
+    MissingRoot { root: PathBuf },
+    MissingTarget { target: String },
+    ReadSource { path: PathBuf, source: io::Error },
+    ParseSource { path: PathBuf, source: syn::Error },
+}
+
+impl fmt::Display for GpuSourcesError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::WorkspaceMetadata(error) => error.fmt(f),
+            Self::MissingRoot { root } => write!(f, "GPU source root {} is absent from Cargo metadata", root.display()),
+            Self::MissingTarget { target } => write!(f, "GPU source target {target} is absent from the inventory"),
+            Self::ReadSource { path, source } => write!(f, "read {}: {source}", path.display()),
+            Self::ParseSource { path, source } => write!(f, "parse {}: {source}", path.display()),
+        }
+    }
+}
+
+impl std::error::Error for GpuSourcesError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::WorkspaceMetadata(error) => Some(error),
+            Self::ReadSource { source, .. } => Some(source),
+            Self::ParseSource { source, .. } => Some(source),
+            Self::MissingRoot { .. } | Self::MissingTarget { .. } => None,
+        }
+    }
+}
+
+impl From<WorkspaceMetadataError> for GpuSourcesError {
+    fn from(error: WorkspaceMetadataError) -> Self {
+        Self::WorkspaceMetadata(error)
+    }
+}
 
 #[path = "tests/gpu_inventory/data.rs"]
 mod data;
@@ -53,8 +95,8 @@ pub struct SourceTest {
 /// The registered sources' named tests, using the same source placements,
 /// target identities and feature gates as the single-owner guard, given the
 /// workspace module tree.
-pub fn tests(root: &Path, inventory: &CargoInventory, tree: &ModuleTree) -> Result<Vec<SourceTest>, String> {
-    let metadata = acacia_dev_support::workspace_metadata(root).map_err(|error| error.to_string())?;
+pub fn tests(root: &Path, inventory: &CargoInventory, tree: &ModuleTree) -> Result<Vec<SourceTest>, GpuSourcesError> {
+    let metadata = acacia_dev_support::workspace_metadata(root)?;
     let sources = GPU_PROBE_TEST_SOURCE_INVENTORY
         .iter()
         .map(Path::new)
@@ -70,11 +112,8 @@ pub fn tests(root: &Path, inventory: &CargoInventory, tree: &ModuleTree) -> Resu
             .iter()
             .flat_map(|package| package.targets.iter().map(move |target| (package, target)))
             .find(|(_, target)| target.src_path.as_std_path() == root.join(&placement.root))
-            .ok_or_else(|| {
-                format!(
-                    "GPU source root {} is absent from Cargo metadata",
-                    placement.root.display()
-                )
+            .ok_or_else(|| GpuSourcesError::MissingRoot {
+                root: placement.root.clone(),
             })?;
         let package = package.name.to_string();
         let kind = target
@@ -89,7 +128,9 @@ pub fn tests(root: &Path, inventory: &CargoInventory, tree: &ModuleTree) -> Resu
             .targets
             .iter()
             .find(|built| built.name == target.name && built.target_kind == kind)
-            .ok_or_else(|| format!("GPU source target {} is absent from the inventory", target.name))?;
+            .ok_or_else(|| GpuSourcesError::MissingTarget {
+                target: target.name.clone(),
+            })?;
         let Some(executing) = crate::cargo_selection::target_identity(built) else {
             continue;
         };
@@ -125,9 +166,15 @@ pub fn tests(root: &Path, inventory: &CargoInventory, tree: &ModuleTree) -> Resu
 
 /// The `#[test]` functions of a file, by their path within it, and whether
 /// each is ignored.
-fn gpu_source_tests(path: &std::path::Path) -> Result<Vec<(Vec<String>, bool)>, String> {
-    let source = std::fs::read_to_string(path).map_err(|error| format!("read {}: {error}", path.display()))?;
-    let syntax = syn::parse_file(&source).map_err(|error| format!("parse {}: {error}", path.display()))?;
+fn gpu_source_tests(path: &std::path::Path) -> Result<Vec<(Vec<String>, bool)>, GpuSourcesError> {
+    let source = std::fs::read_to_string(path).map_err(|source| GpuSourcesError::ReadSource {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    let syntax = syn::parse_file(&source).map_err(|source| GpuSourcesError::ParseSource {
+        path: path.to_path_buf(),
+        source,
+    })?;
     let mut visitor = GpuSourceTestVisitor::default();
     syn::visit::Visit::visit_file(&mut visitor, &syntax);
     Ok(visitor.tests)

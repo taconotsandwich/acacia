@@ -257,7 +257,7 @@ impl Reader<'_> {
     /// `cargo build`: every bin of each package it selects for the default,
     /// `--bins` and the test targets, which need them; one by `--bin`.
     fn build_bins(&self, line: &[&str], call: &Call<'_>, effects: &mut Effects) -> Result<(), String> {
-        let selection = cargo_command_selection(CargoSelectionCommand::Build, line)?;
+        let selection = cargo_command_selection(CargoSelectionCommand::Build, line).map_err(|error| error.to_string())?;
         let cargo = &selection.cargo;
         let mut every = cargo.targets.is_empty();
         let mut named = BTreeSet::new();
@@ -337,7 +337,8 @@ impl Reader<'_> {
             custom_harness_command_selection(line)
         } else {
             command_selection(line)
-        }?;
+        }
+        .map_err(|error| error.to_string())?;
         let cargo = &selection.cargo;
         let Some(folder) = folder(cargo, call.env) else {
             return Ok(());
@@ -422,7 +423,8 @@ impl Reader<'_> {
         let split = line.iter().position(|word| *word == "--").unwrap_or(line.len());
         let mut build = line[..split].to_vec();
         build[0] = "build";
-        let selection = cargo_command_selection(CargoSelectionCommand::Build, &build)?;
+        let selection =
+            cargo_command_selection(CargoSelectionCommand::Build, &build).map_err(|error| error.to_string())?;
         let cargo = &selection.cargo;
         let packages = self.packages(cargo)?;
         let [package] = packages.as_slice() else {
@@ -500,7 +502,7 @@ impl Reader<'_> {
                     .filter_map(|(at, word)| (at >= split || word != "--no-report").then_some(word.as_str())),
             )
             .collect::<Vec<_>>();
-        let selection = command_selection(&line)?;
+        let selection = command_selection(&line).map_err(|error| error.to_string())?;
         let cargo = &selection.cargo;
         let packages = self.packages(cargo)?;
         let Some(folder) = profile_folder(Some(&folder), cargo.target, profile(cargo), call.env) else {
@@ -509,7 +511,7 @@ impl Reader<'_> {
         let place = Place { folder, under: false };
         for package in &packages {
             let inventory = &self.inventory.packages[package];
-            let enabled = enabled_features(package, inventory, cargo)?;
+            let enabled = enabled_features(package, inventory, cargo).map_err(|error| error.to_string())?;
             let targets = if cargo.targets.is_empty() {
                 default_executing_targets(inventory, &enabled, false)
             } else {

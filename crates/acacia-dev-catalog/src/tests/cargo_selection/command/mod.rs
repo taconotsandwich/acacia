@@ -250,7 +250,7 @@ fn duplicate_filters_and_a_second_testname_fail_closed() {
             "libtest command contains multiple positional filters `first` and `second`",
         ),
     ] {
-        assert_eq!(command_selection(args).unwrap_err(), expected, "{args:?}");
+        assert_eq!(command_selection(args).unwrap_err().to_string(), expected, "{args:?}");
     }
 }
 

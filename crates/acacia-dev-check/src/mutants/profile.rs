@@ -83,16 +83,16 @@ impl EngineProfile {
 /// mutates, the same way run-steps derives its default.
 pub(super) fn resolve(root: &Path, given: Option<&str>, scope: Scope<'_>) -> Result<EngineProfile, String> {
     let plan = match given {
-        Some(selector) => resolve_given_profile(root, selector)?,
+        Some(selector) => resolve_given_profile(root, selector).map_err(|error| error.to_string())?,
         None => {
             let metadata = acacia_dev_support::workspace_metadata(root).map_err(|error| error.to_string())?;
             let paths = match scope {
-                Scope::Diff { base } => git_changed_paths(root, base)?,
+                Scope::Diff { base } => git_changed_paths(root, base).map_err(|error| error.to_string())?,
                 Scope::Package(package) => package_paths(root, &metadata, package)?,
                 Scope::Files(files) => files.iter().map(|file| (*file).to_owned()).collect(),
                 Scope::Everything => Vec::new(),
             };
-            derive_profile_from_paths(root, &metadata, &paths)?
+            derive_profile_from_paths(root, &metadata, &paths).map_err(|error| error.to_string())?
         }
     };
     Ok(EngineProfile::from_plan(plan, given))
@@ -117,7 +117,7 @@ pub(super) fn selector_from_plan(plan: &EngineProfilePlan, given: Option<&str>) 
 /// Every file of `package` that git tracks or does not ignore, relative to
 /// `root`, leaving out the files of members nested in its folder.
 pub(super) fn package_paths(root: &Path, metadata: &Metadata, package: &str) -> Result<Vec<String>, String> {
-    let members = covering::members(root, metadata)?;
+    let members = covering::members(root, metadata).map_err(|error| error.to_string())?;
     let folder = members
         .iter()
         .find(|(_, name)| name == package)

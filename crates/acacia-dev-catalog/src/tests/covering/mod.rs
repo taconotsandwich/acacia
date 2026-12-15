@@ -164,50 +164,52 @@ fn a_step_reaches_the_packages_its_cargo_command_selects() {
         reach_of(
             "named.two",
             &["cargo", "test", "-p", "acacia-ui", "--package", "acacia-core"]
-        ),
-        Ok(members_of(&["acacia-core", "acacia-ui"], true))
+        )
+        .unwrap(),
+        members_of(&["acacia-core", "acacia-ui"], true)
     );
     assert_eq!(
-        reach_of("named.run", &["cargo", "run", "-p", "acacia-tool", "--", "--tests"]),
-        Ok(members_of(&["acacia-tool"], false))
+        reach_of("named.run", &["cargo", "run", "-p", "acacia-tool", "--", "--tests"]).unwrap(),
+        members_of(&["acacia-tool"], false)
     );
     assert_eq!(
-        reach_of("named.build-tests", &["cargo", "build", "-p", "acacia-tool", "--tests"]),
-        Ok(members_of(&["acacia-tool"], true))
+        reach_of("named.build-tests", &["cargo", "build", "-p", "acacia-tool", "--tests"]).unwrap(),
+        members_of(&["acacia-tool"], true)
     );
     assert_eq!(
-        reach_of("named.all", &["cargo", "test", "--workspace"]),
-        Ok(Reach::Workspace)
+        reach_of("named.all", &["cargo", "test", "--workspace"]).unwrap(),
+        Reach::Workspace
     );
-    assert_eq!(reach_of("named.bare", &["cargo", "clippy"]), Ok(Reach::Workspace));
+    assert_eq!(reach_of("named.bare", &["cargo", "clippy"]).unwrap(), Reach::Workspace);
     assert_eq!(
         reach_of(
             "feature-coverage.acacia-ui.wasm32-unknown-unknown.each",
             &["cargo", "hack", "check"]
-        ),
-        Ok(members_of(&["acacia-ui"], false))
+        )
+        .unwrap(),
+        members_of(&["acacia-ui"], false)
     );
     assert_eq!(
-        reach_of("coreclr.engine-build", &["dotnet", "build"]),
-        Ok(members_of(&[], false))
+        reach_of("coreclr.engine-build", &["dotnet", "build"]).unwrap(),
+        members_of(&[], false)
     );
     let error = reach_of("named.manifest", &["cargo", "test", "--manifest-path", "x/Cargo.toml"]).unwrap_err();
     assert!(
-        error.starts_with("step `named.manifest`: read its cargo command: "),
+        matches!(error, CoveringError::StepManifestPathWithoutPackage { ref step_id } if step_id == "named.manifest"),
         "{error}"
     );
 }
 
 #[test]
 fn a_just_prove_step_reaches_the_code_of_the_runner_prove_builds() {
-    let reach_of = |command: &[&str]| reach(&catalog_step("named.just", None, command));
+    let reach_of = |command: &[&str]| reach(&catalog_step("named.just", None, command)).unwrap();
     assert_eq!(
         reach_of(&["just", "prove", "mutants", "render"]),
-        Ok(members_of(&["acacia-dev-check"], false))
+        members_of(&["acacia-dev-check"], false)
     );
     // Other recipes and other programs naming `prove` reach no member.
-    assert_eq!(reach_of(&["just", "lint", "fmt"]), Ok(members_of(&[], false)));
-    assert_eq!(reach_of(&["dotnet", "prove"]), Ok(members_of(&[], false)));
+    assert_eq!(reach_of(&["just", "lint", "fmt"]), members_of(&[], false));
+    assert_eq!(reach_of(&["dotnet", "prove"]), members_of(&[], false));
 }
 
 #[test]
@@ -381,7 +383,10 @@ fn a_step_whose_cargo_command_cannot_be_read_fails_the_selection() {
         &["crates/acacia-ui/src/lib.rs".to_owned()],
     )
     .unwrap_err();
-    assert!(error.starts_with("step `named.manifest`: "), "{error}");
+    assert!(
+        matches!(error, CoveringError::StepManifestPathWithoutPackage { ref step_id } if step_id == "named.manifest"),
+        "{error}"
+    );
 }
 
 #[test]

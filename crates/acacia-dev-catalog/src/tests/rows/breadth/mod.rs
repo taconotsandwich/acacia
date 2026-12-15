@@ -227,6 +227,7 @@ fn policy_validation_rejects_stale_packages_and_features() {
     assert!(
         generate_rows(&inventory, &stale_package, &breadth)
             .unwrap_err()
+            .to_string()
             .contains("absent from Cargo metadata")
     );
 
@@ -237,6 +238,7 @@ fn policy_validation_rejects_stale_packages_and_features() {
     assert!(
         generate_rows(&inventory, &stale_feature, &breadth)
             .unwrap_err()
+            .to_string()
             .contains("unknown feature")
     );
 }
@@ -252,12 +254,12 @@ fn policy_validation_rejects_non_breadth_packages() {
         "explicit\tbreadth.acacia-named.extra\textra\tacacia-named\ttest|-p|acacia-named|--lib\tlib\t600\tnone\tnone\n",
     ))
     .unwrap();
-    let error = generate_rows(&inventory, &explicit, &breadth).unwrap_err();
+    let error = generate_rows(&inventory, &explicit, &breadth).unwrap_err().to_string();
     assert!(error.contains("acacia-named"), "{error}");
     assert!(error.contains("named-step or excluded"), "{error}");
 
     let default = policy::parse(policy_fixture("default\t-\t-\tacacia-named\t-\t-\t300\tnone\tnone\n")).unwrap();
-    let error = generate_rows(&inventory, &default, &breadth).unwrap_err();
+    let error = generate_rows(&inventory, &default, &breadth).unwrap_err().to_string();
     assert!(error.contains("acacia-named"), "{error}");
     assert!(error.contains("named-step or excluded"), "{error}");
 }

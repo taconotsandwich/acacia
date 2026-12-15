@@ -1,7 +1,9 @@
+use super::matrix::CargoHackMatrixError;
+
 // Host authoring, import, packaging and developer tools support macOS/Linux.
 // Runtime libraries, their macros and runtime probes retain Windows coverage.
 // Keep this exhaustive: a new workspace member needs an explicit support choice.
-pub(crate) fn supports_windows(package: &str) -> Result<bool, String> {
+pub(crate) fn supports_windows(package: &str) -> Result<bool, CargoHackMatrixError> {
     match package {
         "acacia-api-manifest"
         | "acacia-animation-inspection"
@@ -311,6 +313,8 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-winit"
         | "acacia-world-hydrate"
         | "acacia-zone" => Ok(true),
-        _ => Err(format!("feature coverage has no platform classification for {package}")),
+        _ => Err(CargoHackMatrixError::UnclassifiedPackage {
+            package: package.to_owned(),
+        }),
     }
 }
