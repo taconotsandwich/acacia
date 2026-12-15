@@ -12,7 +12,7 @@ use super::zone_validation::{
     PackedZoneProfile, build_zone_registry, validate_zone_profile_dependencies, validate_zone_profile_payload,
 };
 use crate::build::BuildContext;
-use crate::error::BuildError as CliError;
+use crate::error::{BuildError as CliError, ContentGroupBuildError};
 use crate::platform::BuildProfile;
 
 #[cfg(feature = "acacia-input")]
@@ -38,9 +38,11 @@ pub(super) fn parse_compression(
         "lz4" => Ok(PackCompression::Lz4),
         "none" => Ok(PackCompression::None),
         "zstd" => Ok(PackCompression::Zstd),
-        other => Err(CliError::Other(format!(
-            "content group '{group_name}' has invalid compression '{other}'; expected 'lz4', 'zstd', 'none', or empty for the default"
-        ))),
+        other => Err(ContentGroupBuildError::InvalidCompression {
+            group: group_name.to_owned(),
+            compression: other.to_owned(),
+        }
+        .into()),
     }
 }
 
@@ -109,11 +111,11 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), CliErro
     // author can act on.
     for group_name in &sorted_group_names {
         if group_name.ends_with(STORED_GROUP_SUFFIX) {
-            return Err(CliError::Other(format!(
-                "content group '{group_name}' ends with '{STORED_GROUP_SUFFIX}', which is reserved: \
-a group that compresses writes the assets it cannot shrink -- video containers -- to a sibling of \
-that name. Rename the group"
-            )));
+            return Err(ContentGroupBuildError::ReservedGroupSuffix {
+                group: (*group_name).clone(),
+                suffix: STORED_GROUP_SUFFIX,
+            }
+            .into());
         }
     }
 
@@ -150,16 +152,19 @@ that name. Rename the group"
                 continue;
             }
             let Some(imported) = output_index.read(*asset_id)? else {
-                return Err(CliError::Other(format!(
-                    "content group '{group_name}' references asset {asset_id} but the import manifest has no output for target '{}'",
-                    import_target.cache_key()
-                )));
+                return Err(ContentGroupBuildError::MissingImportOutput {
+                    group: (*group_name).clone(),
+                    asset_id: *asset_id,
+                    target: import_target.cache_key().to_owned(),
+                }
+                .into());
             };
-            let entry = registry.lookup(*asset_id).ok_or_else(|| {
-                CliError::Other(format!(
-                    "content group '{group_name}' references asset {asset_id} but the project import store registry has no matching entry"
-                ))
-            })?;
+            let entry = registry
+                .lookup(*asset_id)
+                .ok_or_else(|| ContentGroupBuildError::MissingRegistryEntry {
+                    group: (*group_name).clone(),
+                    asset_id: *asset_id,
+                })?;
             let type_name = entry.type_name().to_owned();
             validate_ui_payload(entry.path(), &type_name, &imported)?;
             let key = entry.key();
@@ -253,7 +258,7 @@ that name. Rename the group"
         entries: all_entries,
         groups: all_groups,
     })
-    .map_err(|e| CliError::Other(format!("failed to serialize catalog staging: {e}")))?;
+    .map_err(ContentGroupBuildError::SerializeCatalogStaging)?;
     std::fs::write(catalog_staging.join("staging.toml"), entries_toml)?;
 
     eprintln!("  content group packing complete");
@@ -275,12 +280,13 @@ fn ensure_dependencies_are_packed(entries: &[CatalogEntry], target_cache_key: &s
                 continue;
             }
             let key = entry.keys.first().map(String::as_str).unwrap_or("<no catalog key>");
-            return Err(CliError::Other(format!(
-                "asset {} ('{key}') depends on asset {dependency}, but {dependency} was not packed into any content group. \
-A dependency may live in a different group, but it must be in the catalog: check that {dependency} is still listed in the project asset registry, \
-that it imported successfully for target '{target_cache_key}', and that it is not a build-only asset excluded from packing",
-                entry.asset_id
-            )));
+            return Err(ContentGroupBuildError::UnpackedDependency {
+                asset_id: entry.asset_id,
+                key: key.to_owned(),
+                dependency: *dependency,
+                target: target_cache_key.to_owned(),
+            }
+            .into());
         }
     }
     Ok(())
@@ -304,33 +310,44 @@ fn staged_node_data(
     if type_name != NODE_TYPE_NAME {
         return Ok(data);
     }
-    let node_file = acacia_node::binary::read::read_binary(&data)
-        .map_err(|e| CliError::Other(format!("failed to read imported node {asset_path}: {e}")))?;
+    let node_file =
+        acacia_node::binary::read::read_binary(&data).map_err(|source| ContentGroupBuildError::ReadImportedNode {
+            asset_path: asset_path.to_owned(),
+            source,
+        })?;
     let (canonical, issues) = acacia_node::canonicalize_node_components(&node_file, &components.registry);
     if !issues.is_empty() {
-        return Err(CliError::Other(format!(
-            "failed to canonicalize components in {asset_path}: {}",
-            issues.join("; ")
-        )));
+        return Err(ContentGroupBuildError::CanonicalizeImportedNode {
+            asset_path: asset_path.to_owned(),
+            issues,
+        }
+        .into());
     }
     let package_issues =
         components.validate_enabled_packages(&canonical, |package| ctx.engine_packages.contains(package));
     if !package_issues.is_empty() {
-        return Err(CliError::Other(format!(
-            "unpackable components in {asset_path}: {}",
-            package_issues.join("; ")
-        )));
+        return Err(ContentGroupBuildError::UnpackableImportedNode {
+            asset_path: asset_path.to_owned(),
+            issues: package_issues,
+        }
+        .into());
     }
     let decode_issues =
         super::node_validation::validate_canonical_components(components, &canonical, Some(&ctx.project_dir));
     if !decode_issues.is_empty() {
-        return Err(CliError::Other(format!(
-            "invalid component data in {asset_path}: {}",
-            decode_issues.join("; ")
-        )));
+        return Err(ContentGroupBuildError::InvalidImportedNodeComponents {
+            asset_path: asset_path.to_owned(),
+            issues: decode_issues,
+        }
+        .into());
     }
-    acacia_node::binary::write::write_binary(&canonical)
-        .map_err(|e| CliError::Other(format!("failed to pack imported node {asset_path}: {e}")))
+    acacia_node::binary::write::write_binary(&canonical).map_err(|source| {
+        ContentGroupBuildError::PackImportedNode {
+            asset_path: asset_path.to_owned(),
+            source,
+        }
+        .into()
+    })
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -351,13 +368,14 @@ pub(super) fn step_generate_catalog(ctx: &BuildContext) -> Result<(), CliError> 
     }
 
     let staging_content = std::fs::read_to_string(&staging_path)?;
-    let staging: CatalogStaging = toml::from_str(&staging_content)
-        .map_err(|e| CliError::Other(format!("failed to parse catalog staging: {e}")))?;
+    let staging: CatalogStaging =
+        toml::from_str(&staging_content).map_err(ContentGroupBuildError::ParseCatalogStaging)?;
     if staging.schema != CATALOG_STAGING_SCHEMA {
-        return Err(CliError::Other(format!(
-            "catalog staging: unsupported version {}; expected {CATALOG_STAGING_SCHEMA}",
-            staging.schema
-        )));
+        return Err(ContentGroupBuildError::UnsupportedCatalogStagingSchema {
+            actual: staging.schema,
+            expected: CATALOG_STAGING_SCHEMA,
+        }
+        .into());
     }
 
     let catalog_bytes = BinaryCatalog::encode(&staging.entries, &staging.groups)?;
@@ -375,19 +393,24 @@ pub(super) fn step_generate_catalog(ctx: &BuildContext) -> Result<(), CliError> 
 
 pub(super) fn content_compression_cargo_features(ctx: &BuildContext) -> Result<Vec<String>, CliError> {
     let path = ctx.build_dir.join("data/catalog.bin");
-    let bytes = std::fs::read(&path)
-        .map_err(|error| CliError::Other(format!("read packed content catalog {}: {error}", path.display())))?;
-    let catalog = BinaryCatalog::from_bytes(&bytes)
-        .map_err(|error| CliError::Other(format!("decode packed content catalog {}: {error}", path.display())))?;
+    let bytes = std::fs::read(&path).map_err(|source| ContentGroupBuildError::ReadPackedCatalog {
+        path: path.clone(),
+        source,
+    })?;
+    let catalog = BinaryCatalog::from_bytes(&bytes).map_err(|source| ContentGroupBuildError::DecodePackedCatalog {
+        path: path.clone(),
+        source,
+    })?;
     let mut lz4 = false;
     let mut zstd = false;
     for entry in catalog.all_entries() {
-        let group = catalog.group_descriptor(entry.content_group).ok_or_else(|| {
-            CliError::Other(format!(
-                "packed asset {} references missing content group {}",
-                entry.asset_id, entry.content_group.0,
-            ))
-        })?;
+        let group =
+            catalog
+                .group_descriptor(entry.content_group)
+                .ok_or(ContentGroupBuildError::PackedAssetMissingGroup {
+                    asset_id: entry.asset_id,
+                    group_id: entry.content_group.0,
+                })?;
         match group.compression {
             PackCompression::None => {}
             PackCompression::Lz4 => lz4 = true,

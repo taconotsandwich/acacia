@@ -165,12 +165,13 @@ fn validate_project_panic(
         return Ok(());
     }
     let profile = context.runtime_cargo_profile();
-    let panic = acacia_project::cargo_workspace::profile_value(&context.project_dir, profile, "panic")
-        .map_err(|error| CliError::Other(error.to_string()))?;
+    let panic = acacia_project::cargo_workspace::profile_value(&context.project_dir, profile, "panic")?;
     if panic.as_ref().and_then(toml::Value::as_str) != Some("abort") {
-        return Err(CliError::Other(format!(
-            "host profile '{host_profile_name}' requires panic = \"abort\" in [profile.{profile}] of the project's Cargo.toml"
-        )));
+        return Err(crate::error::HostBuildError::NoStdPanicMustAbort {
+            host_profile: host_profile_name.to_owned(),
+            cargo_profile: profile,
+        }
+        .into());
     }
     Ok(())
 }
@@ -187,10 +188,7 @@ where
         return Err(web_worklet_build_config_error(None));
     }
     if release.optimize_for_size && !release.build_std {
-        return Err(CliError::Other(
-            "`optimize_for_size = true` requires `build_std = true`; enable `build_std` or disable standard-library size optimization"
-                .to_string(),
-        ));
+        return Err(crate::error::HostBuildError::OptimizeForSizeRequiresBuildStd.into());
     }
     if !release.build_std {
         return Ok(());
@@ -200,19 +198,17 @@ where
         Err(error @ CliError::Process(_)) => Err(error),
         Ok(true) => Ok(()),
         Ok(false) if audio_web_worklet => Err(web_worklet_build_config_error(None)),
-        Err(error) if audio_web_worklet => Err(web_worklet_build_config_error(Some(&error))),
+        Err(error) if audio_web_worklet => Err(web_worklet_build_config_error(Some(error))),
         Ok(false) => Err(build_std_toolchain_error(release, None)),
-        Err(error) => Err(build_std_toolchain_error(release, Some(&error))),
+        Err(error) => Err(build_std_toolchain_error(release, Some(error))),
     }
 }
 
-fn web_worklet_build_config_error(probe_error: Option<&CliError>) -> CliError {
-    let probe_detail = probe_error
-        .map(|error| format!(" The `rustc -Z help` probe failed to run: {error}."))
-        .unwrap_or_default();
-    CliError::Other(format!(
-        "`audio_web_worklet = true` requires a nightly Rust toolchain with rust-src. Web audio selects `build_std = true` automatically and defaults to `toolchain = \"nightly\"`; a `[build.release]` toolchain override must also support unstable flags. Install the toolchain and its sources with `rustup toolchain install nightly --component rust-src`.{probe_detail}"
-    ))
+fn web_worklet_build_config_error(probe_error: Option<CliError>) -> CliError {
+    crate::error::HostBuildError::WebWorkletNightlyRequired {
+        probe_error: probe_error.map(Box::new),
+    }
+    .into()
 }
 
 fn rustc_accepts_unstable_flags(context: &super::BuildContext, toolchain: Option<&str>) -> Result<bool, CliError> {
@@ -226,18 +222,12 @@ fn rustc_accepts_unstable_flags(context: &super::BuildContext, toolchain: Option
         .map(|output| output.status.success())
 }
 
-fn build_std_toolchain_error(release: &BuildReleaseSection, probe_error: Option<&CliError>) -> CliError {
-    let selected_toolchain = release
-        .toolchain
-        .as_deref()
-        .map(|toolchain| format!("configured toolchain `{toolchain}`"))
-        .unwrap_or_else(|| "inherited repository toolchain".to_string());
-    let probe_detail = probe_error
-        .map(|error| format!(" The `rustc -Z help` probe failed to run: {error}."))
-        .unwrap_or_default();
-    CliError::Other(format!(
-        "`build_std = true` requires the {selected_toolchain} to accept `-Z` flags.{probe_detail} Install a nightly toolchain with `rustup toolchain install nightly` and its standard-library sources with `rustup component add rust-src --toolchain nightly`, then set `toolchain = \"nightly\"` in `[build.release]` to point this build at it"
-    ))
+fn build_std_toolchain_error(release: &BuildReleaseSection, probe_error: Option<CliError>) -> CliError {
+    crate::error::HostBuildError::BuildStdRequiresUnstableRustc {
+        toolchain: release.toolchain.clone(),
+        probe_error: probe_error.map(Box::new),
+    }
+    .into()
 }
 
 #[cfg(test)]

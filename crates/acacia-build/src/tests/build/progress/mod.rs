@@ -35,7 +35,7 @@ fn failed_stage_is_named_and_does_not_advance_progress() {
 
         let error = progress
             .run(BuildStage::ImportAssets, || {
-                Err::<(), _>(CliError::Other("fixture failure".to_string()))
+                Err::<(), _>(CliError::Io(std::io::Error::other("fixture failure")))
             })
             .unwrap_err();
         progress.run(BuildStage::ImportAssets, || Ok(())).unwrap();

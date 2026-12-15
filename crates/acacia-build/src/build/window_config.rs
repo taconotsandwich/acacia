@@ -14,9 +14,7 @@ pub(super) fn validate_window_build_config(
         TargetPlatform::Linux | TargetPlatform::SteamOS | TargetPlatform::Fedora | TargetPlatform::Ubuntu
     );
     if linux && windowed && !features.linux_x11 && !features.linux_wayland {
-        return Err(CliError::Other(
-            "Linux window builds require build.features.linux_x11 or build.features.linux_wayland".to_string(),
-        ));
+        return Err(crate::error::HostBuildError::LinuxWindowBackendRequired.into());
     }
     Ok(())
 }

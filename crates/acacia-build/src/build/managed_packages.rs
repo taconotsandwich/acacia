@@ -4,11 +4,11 @@ use super::{BuildContext, CliError};
 
 pub(super) fn ensure_web_has_no_package_script_exports(ctx: &BuildContext) -> Result<(), CliError> {
     for (name, dir) in &ctx.package_dirs {
-        let manifest = acacia_pkg::manifest::PackageManifest::load(dir).map_err(|e| CliError::Other(e.to_string()))?;
+        let manifest = acacia_pkg::manifest::PackageManifest::load(dir)?;
         if !manifest.exports.scripts.is_empty() {
-            return Err(CliError::Other(format!(
-                "web target does not support package script exports yet: package '{name}'"
-            )));
+            return Err(
+                crate::error::ManagedBuildError::WebPackageScriptExportsUnsupported { package: name.clone() }.into(),
+            );
         }
     }
 
@@ -16,8 +16,7 @@ pub(super) fn ensure_web_has_no_package_script_exports(ctx: &BuildContext) -> Re
 }
 
 pub(super) fn resolve_package_script_projects(ctx: &BuildContext) -> Result<Vec<PathBuf>, CliError> {
-    let projects = acacia_pkg::csharp::resolve_package_script_projects(&ctx.package_dirs)
-        .map_err(|error| CliError::Other(error.to_string()))?;
+    let projects = acacia_pkg::csharp::resolve_package_script_projects(&ctx.package_dirs)?;
     for project in &projects {
         eprintln!(
             "  package '{name}': including {} scripts from {} in the entry assembly graph",

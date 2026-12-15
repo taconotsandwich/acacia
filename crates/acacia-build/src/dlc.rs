@@ -65,8 +65,11 @@ fn load_catalog(path: &Path) -> Result<Box<dyn Catalog>, BuildError> {
     match ext {
         "toml" => {
             let content = std::fs::read_to_string(path)?;
-            let catalog = TomlCatalog::from_toml(&content)
-                .map_err(|e| BuildError::Other(format!("failed to parse catalog {}: {e}", path.display())))?;
+            let catalog =
+                TomlCatalog::from_toml(&content).map_err(|source| crate::error::AssetBuildError::ParseTomlCatalog {
+                    path: path.to_path_buf(),
+                    source,
+                })?;
             Ok(Box::new(catalog))
         }
         "bin" => {
@@ -74,10 +77,10 @@ fn load_catalog(path: &Path) -> Result<Box<dyn Catalog>, BuildError> {
             let catalog = BinaryCatalog::from_bytes(&bytes)?;
             Ok(Box::new(catalog))
         }
-        _ => Err(BuildError::Other(format!(
-            "unsupported catalog format for {}: expected .toml or .bin",
-            path.display()
-        ))),
+        _ => Err(crate::error::AssetBuildError::UnsupportedCatalogFormat {
+            path: path.to_path_buf(),
+        }
+        .into()),
     }
 }
 

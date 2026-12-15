@@ -160,10 +160,7 @@ fn graph_to_lockfile(graph: &acacia_pkg::resolved::ResolvedGraph) -> Lockfile {
 }
 
 fn pkg_err(error: PkgError) -> CliError {
-    match error {
-        PkgError::Process(error) => CliError::Process(error),
-        error => CliError::Other(error.to_string()),
-    }
+    CliError::from(error)
 }
 
 #[cfg(test)]

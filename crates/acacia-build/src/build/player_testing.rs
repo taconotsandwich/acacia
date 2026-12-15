@@ -40,16 +40,14 @@ pub fn build_packaged_project_tests(
         options,
     } = selection;
     if target == TargetPlatform::Bare {
-        return Err(CliError::Other(format!(
-            "packaged Player test entry is not available for {}",
-            target.as_str()
-        )));
+        return Err(crate::error::HostBuildError::PlayerTestEntryUnavailable {
+            target: target.as_str(),
+        }
+        .into());
     }
     let mut context = BuildContext::new_with_host(project, profile, target, options.host.as_deref())?;
     if context.host_kind().is_no_std() {
-        return Err(CliError::Other(
-            "Player tests require a standard-library application host".into(),
-        ));
+        return Err(crate::error::HostBuildError::PlayerTestsRequireStdHost.into());
     }
     context.test_host = Some(TestBuildHost::Player);
     context.process_cancellation = Some(Arc::clone(canceled));
@@ -108,10 +106,7 @@ pub fn build_packaged_project_tests(
         _ => bundle.join(&product).join(&product),
     };
     if !executable.is_file() {
-        return Err(CliError::Other(format!(
-            "Player test build did not produce {}",
-            executable.display()
-        )));
+        return Err(crate::error::HostBuildError::MissingPlayerTestExecutable { path: executable }.into());
     }
     Ok(TestPlayerBuild {
         product_path: if target == TargetPlatform::MacOS {

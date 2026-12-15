@@ -74,11 +74,11 @@ pub(super) fn validate_compiled_build_packages<'a>(
         env!("ACACIA_COMPILED_ENGINE_PACKAGES"),
         requested,
     ) {
-        return Err(CliError::Other(format!(
-            "engine package `{}` requires build tool features `{}`, which are not compiled into this build tool",
-            missing.package,
-            missing.features.join(", ")
-        )));
+        return Err(crate::error::AssetBuildError::UncompiledEnginePackage {
+            package: missing.package.to_owned(),
+            features: missing.features.iter().copied().map(str::to_owned).collect(),
+        }
+        .into());
     }
     Ok(())
 }

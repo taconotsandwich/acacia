@@ -38,21 +38,26 @@ impl ParticleEffects {
     /// for the emitter check. `path` names the asset in diagnostics.
     #[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
     pub(super) fn decode(&mut self, id: AssetId, path: String, imported: &[u8]) -> Result<(), CliError> {
-        let decode_error = |error: &dyn std::fmt::Display| {
-            CliError::Other(format!(
-                "particle effect '{path}' ({id}) failed to decode imported binary output: {error}"
-            ))
-        };
-        let value = acacia_binary::binary_value::decode(imported).map_err(|error| decode_error(&error))?;
-        let effect = acacia_vfx::decode_effect(value).map_err(|error| decode_error(&error))?;
+        let value = acacia_binary::binary_value::decode(imported).map_err(|source| {
+            crate::error::ContentGroupBuildError::DecodeParticleBinary {
+                path: path.clone(),
+                asset_id: id,
+                source,
+            }
+        })?;
+        let effect = acacia_vfx::decode_effect(value).map_err(|source| {
+            crate::error::ContentGroupBuildError::DecodeParticleEffect {
+                path: path.clone(),
+                asset_id: id,
+                source,
+            }
+        })?;
         self.insert(id, path, effect)
     }
 
     #[cfg(not(any(feature = "acacia-particles2d", feature = "acacia-particles3d")))]
     pub(super) fn decode(&mut self, id: AssetId, path: String, _imported: &[u8]) -> Result<(), CliError> {
-        Err(CliError::Other(format!(
-            "particle effect '{path}' ({id}) needs the acacia-particles2d or acacia-particles3d engine package, which this build does not compile"
-        )))
+        Err(crate::error::ContentGroupBuildError::ParticlesPackageNotCompiled { path, asset_id: id }.into())
     }
 
     /// Check one decoded effect on its own and keep it for the emitter
@@ -64,10 +69,12 @@ impl ParticleEffects {
             .map(ToString::to_string)
             .collect();
         if !errors.is_empty() {
-            return Err(CliError::Other(format!(
-                "particle effect '{path}' ({id}) is invalid:\n  - {}",
-                errors.join("\n  - ")
-            )));
+            return Err(crate::error::ContentGroupBuildError::InvalidParticleEffect {
+                path,
+                asset_id: id,
+                errors,
+            }
+            .into());
         }
         self.effects.insert(id, (path, effect));
         Ok(())
@@ -228,10 +235,7 @@ pub(super) fn validate_particle_emitters(
     if problems.is_empty() {
         return Ok(());
     }
-    Err(CliError::Other(format!(
-        "particle systems are invalid:\n  - {}",
-        problems.join("\n  - ")
-    )))
+    Err(crate::error::ContentGroupBuildError::InvalidParticleSystems { problems }.into())
 }
 
 #[cfg(all(test, any(feature = "acacia-particles2d", feature = "acacia-particles3d")))]

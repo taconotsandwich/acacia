@@ -4,30 +4,39 @@ use std::path::{Component, Path, PathBuf};
 use acacia_asset::{AssetRegistry, ImportTarget, ProjectImportStore};
 use acacia_core::AssetId;
 
-use crate::error::BuildError as CliError;
+use crate::error::{BuildError as CliError, ContentGroupBuildError};
 
 pub(super) fn validate_ui_payload(path: &str, type_name: &str, bytes: &[u8]) -> Result<(), CliError> {
     if type_name == "acacia.uicore.compileduidocument" {
-        compiled_ui_stylesheet_links("UI document", path, bytes, |error| {
-            CliError::Other(format!(
-                "UI document '{path}' is incompatible with this runtime: {error}. Rebuild acacia-import-worker with this engine checkout and import the project again."
-            ))
-        })?;
+        compiled_ui_stylesheet_links("UI document", path, bytes, UiDecodeKind::Document)?;
     }
     Ok(())
 }
 
+#[derive(Clone, Copy)]
+enum UiDecodeKind {
+    Document,
+    GraphView,
+}
+
 /// Decode a compiled UI document and return the stylesheets it links.
-/// `decode_error` reports bytes that do not decode.
 #[cfg(feature = "acacia-ui")]
 fn compiled_ui_stylesheet_links(
-    _kind: &str,
-    _path: &str,
+    _kind: &'static str,
+    path: &str,
     bytes: &[u8],
-    decode_error: impl FnOnce(String) -> CliError,
+    decode_kind: UiDecodeKind,
 ) -> Result<Vec<String>, CliError> {
-    let compiled =
-        acacia_ui_core::CompiledUiDocument::from_bytes(bytes).map_err(|error| decode_error(error.to_string()))?;
+    let compiled = acacia_ui_core::CompiledUiDocument::from_bytes(bytes).map_err(|source| match decode_kind {
+        UiDecodeKind::Document => ContentGroupBuildError::IncompatibleUiDocument {
+            path: path.to_owned(),
+            source,
+        },
+        UiDecodeKind::GraphView => ContentGroupBuildError::InvalidGraphViewDocument {
+            path: path.to_owned(),
+            source,
+        },
+    })?;
     Ok(compiled
         .stylesheet_links()
         .iter()
@@ -40,14 +49,16 @@ fn compiled_ui_stylesheet_links(
 /// asset in diagnostics.
 #[cfg(not(feature = "acacia-ui"))]
 fn compiled_ui_stylesheet_links(
-    kind: &str,
+    kind: &'static str,
     path: &str,
     _bytes: &[u8],
-    _decode_error: impl FnOnce(String) -> CliError,
+    _decode_kind: UiDecodeKind,
 ) -> Result<Vec<String>, CliError> {
-    Err(CliError::Other(format!(
-        "{kind} '{path}' needs the acacia-ui engine package, which this build does not compile"
-    )))
+    Err(ContentGroupBuildError::UiPackageNotCompiled {
+        kind,
+        path: path.to_owned(),
+    }
+    .into())
 }
 
 /// Return every asset a player build leaves out: the assets in editor
@@ -83,19 +94,15 @@ pub(super) fn editor_only_graph_view_asset_ids(
         }
         excluded.insert(entry.id());
 
-        let compiled = output_index.read(entry.id())?.ok_or_else(|| {
-            CliError::Other(format!(
-                "Graph view '{}' has no recorded import output for target '{}'",
-                entry.path(),
-                output_index.target.cache_key()
-            ))
-        })?;
-        let stylesheet_links = compiled_ui_stylesheet_links("Graph view", entry.path(), &compiled, |error| {
-            CliError::Other(format!(
-                "Graph view '{}' is not a compiled UI document: {error}",
-                entry.path()
-            ))
-        })?;
+        let compiled =
+            output_index
+                .read(entry.id())?
+                .ok_or_else(|| ContentGroupBuildError::GraphViewMissingOutput {
+                    path: entry.path().to_owned(),
+                    target: output_index.target.cache_key().to_owned(),
+                })?;
+        let stylesheet_links =
+            compiled_ui_stylesheet_links("Graph view", entry.path(), &compiled, UiDecodeKind::GraphView)?;
         let source_path = entry
             .path()
             .split_once('#')
@@ -104,16 +111,18 @@ pub(super) fn editor_only_graph_view_asset_ids(
         let source_dir = Path::new(source_path).parent().unwrap_or(Path::new(""));
         for href in &stylesheet_links {
             if href.contains("://") || Path::new(href).is_absolute() {
-                return Err(CliError::Other(format!(
-                    "Graph view '{}' links non-project stylesheet '{href}'",
-                    entry.path()
-                )));
+                return Err(ContentGroupBuildError::GraphViewNonProjectStylesheet {
+                    path: entry.path().to_owned(),
+                    href: href.clone(),
+                }
+                .into());
             }
             let Some(linked_path) = normalize_project_path(&source_dir.join(href)) else {
-                return Err(CliError::Other(format!(
-                    "Graph view '{}' links stylesheet outside the project: '{href}'",
-                    entry.path()
-                )));
+                return Err(ContentGroupBuildError::GraphViewStylesheetOutsideProject {
+                    path: entry.path().to_owned(),
+                    href: href.clone(),
+                }
+                .into());
             };
             let linked_path = linked_path.to_string_lossy().replace('\\', "/");
             if Path::new(&linked_path)
@@ -121,10 +130,11 @@ pub(super) fn editor_only_graph_view_asset_ids(
                 .and_then(|extension| extension.to_str())
                 != Some("css")
             {
-                return Err(CliError::Other(format!(
-                    "Graph view '{}' stylesheet '{href}' must resolve to .css",
-                    entry.path()
-                )));
+                return Err(ContentGroupBuildError::GraphViewStylesheetNotCss {
+                    path: entry.path().to_owned(),
+                    href: href.clone(),
+                }
+                .into());
             }
             if let Some(linked) = registry
                 .lookup_by_path(&linked_path)
@@ -170,26 +180,25 @@ pub(super) struct ImportOutputIndex {
 impl ImportOutputIndex {
     pub(super) fn load(project_root: &Path, target: &ImportTarget) -> Result<Self, CliError> {
         let store = ProjectImportStore::open(project_root).map_err(super::import_lifetime::import_store_error)?;
-        let manifest = store.manifest(target).ok_or_else(|| {
-            CliError::Other(format!(
-                "failed to load import target '{}': missing",
-                target.cache_key()
-            ))
-        })?;
+        let manifest = store
+            .manifest(target)
+            .ok_or_else(|| ContentGroupBuildError::MissingImportTarget {
+                target: target.cache_key().to_owned(),
+            })?;
         for record in manifest.all_records() {
             let source_key = record.action.primary().source_key();
-            if !store.record_outputs_are_valid(record).map_err(|error| {
-                CliError::Other(format!(
-                    "failed to validate import outputs for '{}' in target '{}': {error}",
-                    source_key,
-                    target.cache_key()
-                ))
+            if !store.record_outputs_are_valid(record).map_err(|source| {
+                ContentGroupBuildError::ValidateImportOutputs {
+                    source_key: source_key.to_owned(),
+                    target: target.cache_key().to_owned(),
+                    source,
+                }
             })? {
-                return Err(CliError::Other(format!(
-                    "import outputs for '{}' in target '{}' failed immutable object validation",
-                    source_key,
-                    target.cache_key()
-                )));
+                return Err(ContentGroupBuildError::InvalidImportOutputs {
+                    source_key: source_key.to_owned(),
+                    target: target.cache_key().to_owned(),
+                }
+                .into());
             }
         }
         Ok(Self {
@@ -209,7 +218,7 @@ impl ImportOutputIndex {
     pub(super) fn read(&self, asset_id: AssetId) -> Result<Option<Vec<u8>>, CliError> {
         self.store
             .read_output(&self.target, asset_id)
-            .map_err(|error| CliError::Other(format!("failed to read import output: {error}")))
+            .map_err(|source| ContentGroupBuildError::ReadImportOutput(source).into())
     }
 
     pub(super) fn is_build_only(&self, asset_id: AssetId) -> bool {

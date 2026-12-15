@@ -100,7 +100,12 @@ pub(super) fn validate_generated_host_graph(ctx: &BuildContext, host_manifest_pa
 const HOST_GRAPH: &str = "generated host graph";
 
 fn cargo_path(path: &Path) -> Result<&Utf8Path, CliError> {
-    Utf8Path::from_path(path).ok_or_else(|| CliError::Other(format!("Cargo path is not UTF-8: {path:?}")))
+    Utf8Path::from_path(path).ok_or_else(|| {
+        crate::error::HostBuildError::NonUtf8CargoPath {
+            path: path.to_path_buf(),
+        }
+        .into()
+    })
 }
 
 fn cargo_metadata_command(
@@ -122,8 +127,7 @@ fn cargo_metadata_command(
 
 fn cargo_command(engine_root: &Path) -> Result<Command, CliError> {
     let mut command = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
-    acacia_engine_identity::toolchain::configure(&mut command, engine_root)
-        .map_err(|e| CliError::Other(e.to_string()))?;
+    acacia_engine_identity::toolchain::configure(&mut command, engine_root)?;
     Ok(command)
 }
 
@@ -135,11 +139,11 @@ fn host_graph_from_cargo_tree(
     let mut command = tree_command(&super::workspace_root(), manifest_path, target_triple)?;
     let output = ctx.run_command(&mut command, "resolve dependency graph with cargo tree")?;
     if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(CliError::Other(format!(
-            "failed to resolve {HOST_GRAPH} with cargo tree:\n{}",
-            stderr.trim()
-        )));
+        return Err(crate::error::HostBuildError::CargoTreeNonZeroExit {
+            status: output.status,
+            stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+        }
+        .into());
     }
     parse_host_graph(&String::from_utf8_lossy(&output.stdout))
 }
@@ -147,16 +151,19 @@ fn host_graph_from_cargo_tree(
 fn run_cargo_metadata(ctx: &BuildContext, command: &mut Command, description: &str) -> Result<Metadata, CliError> {
     let output = ctx.run_command(command, description)?;
     if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(CliError::Other(format!(
-            "failed to resolve {description} with cargo metadata:\n{}",
-            stderr.trim()
-        )));
+        return Err(crate::error::HostBuildError::CargoMetadataNonZeroExit {
+            description: description.to_owned(),
+            status: output.status,
+            stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+        }
+        .into());
     }
-    serde_json::from_slice(&output.stdout).map_err(|error| {
-        CliError::Other(format!(
-            "cargo metadata returned invalid JSON for {description}: {error}"
-        ))
+    serde_json::from_slice(&output.stdout).map_err(|source| {
+        crate::error::HostBuildError::InvalidCargoMetadataJson {
+            description: description.to_owned(),
+            source,
+        }
+        .into()
     })
 }
 
@@ -177,9 +184,11 @@ fn package_id(metadata: &Metadata, manifest_path: &Utf8Path, package_name: &str)
         })
         .map(|package| package.id.clone())
         .ok_or_else(|| {
-            CliError::Other(format!(
-                "cargo metadata did not resolve package '{package_name}' from {manifest_path}"
-            ))
+            crate::error::HostBuildError::UnresolvedCargoPackage {
+                package: package_name.to_owned(),
+                manifest_path: manifest_path.to_string(),
+            }
+            .into()
         })
 }
 
@@ -187,7 +196,7 @@ fn resolve(metadata: &Metadata) -> Result<&Resolve, CliError> {
     metadata
         .resolve
         .as_ref()
-        .ok_or_else(|| CliError::Other("cargo metadata returned no resolve graph".to_string()))
+        .ok_or_else(|| crate::error::HostBuildError::MissingCargoResolveGraph.into())
 }
 
 #[derive(Debug, Default, Eq, PartialEq)]
@@ -204,12 +213,12 @@ fn resolved_packages(metadata: &Metadata) -> Result<BTreeMap<String, BTreeSet<St
         .collect::<HashMap<_, _>>();
     let mut packages = BTreeMap::<String, BTreeSet<String>>::new();
     for node in &resolve(metadata)?.nodes {
-        let package_name = package_names.get(&node.id).ok_or_else(|| {
-            CliError::Other(format!(
-                "cargo metadata resolve graph has unknown package '{}'",
-                node.id
-            ))
-        })?;
+        let package_name =
+            package_names
+                .get(&node.id)
+                .ok_or_else(|| crate::error::HostBuildError::UnknownResolvePackage {
+                    package_id: node.id.to_string(),
+                })?;
         packages
             .entry(package_name.clone())
             .or_default()
@@ -227,19 +236,16 @@ fn parse_host_graph(output: &str) -> Result<HostGraph, CliError> {
         let line = raw_line.strip_suffix(" (*)").unwrap_or(raw_line);
         let (package_spec, feature_list) = line
             .split_once('\t')
-            .ok_or_else(|| CliError::Other(format!("cargo tree returned malformed {HOST_GRAPH} line {}", index + 1)))?;
+            .ok_or(crate::error::HostBuildError::MalformedCargoTreeLine { line: index + 1 })?;
         let mut spec_parts = package_spec.split_whitespace();
         let package_name = spec_parts
             .next()
-            .ok_or_else(|| CliError::Other(format!("cargo tree returned malformed {HOST_GRAPH} line {}", index + 1)))?;
+            .ok_or(crate::error::HostBuildError::MalformedCargoTreeLine { line: index + 1 })?;
         let version = spec_parts
             .next()
-            .ok_or_else(|| CliError::Other(format!("cargo tree returned malformed {HOST_GRAPH} line {}", index + 1)))?;
+            .ok_or(crate::error::HostBuildError::MalformedCargoTreeLine { line: index + 1 })?;
         if version.strip_prefix('v').is_none_or(str::is_empty) {
-            return Err(CliError::Other(format!(
-                "cargo tree returned malformed {HOST_GRAPH} line {}",
-                index + 1
-            )));
+            return Err(crate::error::HostBuildError::MalformedCargoTreeLine { line: index + 1 }.into());
         }
 
         graph.packages.entry(package_name.to_string()).or_default().extend(
@@ -267,7 +273,7 @@ fn validate_host_graph(graph: &HostGraph, policy: &GeneratedHostPolicy) -> Resul
                 TargetPlatform::MacOS | TargetPlatform::Linux | TargetPlatform::Windows
             ))
     {
-        return Err(CliError::Other("tool projects require a desktop std host".to_owned()));
+        return Err(crate::error::HostBuildError::ToolRequiresDesktopStdHost.into());
     }
     if host_kind.is_no_std() {
         validate_no_std_graph(graph, target)?;
@@ -403,9 +409,11 @@ fn host_graph_error(profile: BuildProfile, forbidden: &str) -> Result<(), CliErr
         BuildProfile::Dev => "dev",
         BuildProfile::Release => "release",
     };
-    Err(CliError::Other(format!(
-        "{HOST_GRAPH} for a {profile} build contains forbidden runtime widening: {forbidden}"
-    )))
+    Err(crate::error::HostBuildError::ForbiddenRuntimeWidening {
+        profile,
+        forbidden: forbidden.to_owned(),
+    }
+    .into())
 }
 
 fn no_std_graph_error(finding: &str) -> Result<(), CliError> {

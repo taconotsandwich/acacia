@@ -323,15 +323,15 @@ fn build_project_outcome(
         bundle_size: None,
     };
     if role == ImportRole::Editor {
-        return empty_err(CliError::Other(
-            "editor import role cannot produce a player build".to_string(),
-        ));
+        return empty_err(crate::error::HostBuildError::EditorRoleCannotBuildPlayer.into());
     }
     if role == ImportRole::Server && !target.supports_server_build() {
-        return empty_err(CliError::Other(format!(
-            "target '{}' does not support dedicated server builds",
-            target.package_token()
-        )));
+        return empty_err(
+            crate::error::HostBuildError::ServerBuildUnsupported {
+                target: target.package_token(),
+            }
+            .into(),
+        );
     }
 
     if let Err(err) = import_lifetime::check_import_store_available(project_dir) {
@@ -367,19 +367,13 @@ fn build_context_outcome(mut ctx: BuildContext, options: BuildOptions) -> BuildE
     };
     for (key, features) in &options.native_plugin_features {
         let Some(plugin) = ctx.manifest.native_plugins.get_mut(key) else {
-            return fail(CliError::Other(format!(
-                "native plugin feature selection names undeclared plugin '{key}'"
-            )));
+            return fail(crate::error::HostBuildError::UndeclaredNativePluginFeature { key: key.clone() }.into());
         };
         if plugin.importers {
-            return fail(CliError::Other(format!(
-                "plugin '{key}' provides importers; select its features in acacia.toml so asset imports and runtime builds use the same graph"
-            )));
+            return fail(crate::error::HostBuildError::ImporterPluginFeatureOverride { key: key.clone() }.into());
         }
         let NativePluginSource::Crate { features: selected, .. } = &mut plugin.source else {
-            return fail(CliError::Other(format!(
-                "plugin '{key}' ships a built library, which has no features to select"
-            )));
+            return fail(crate::error::HostBuildError::LibraryPluginHasNoFeatures { key: key.clone() }.into());
         };
         *selected = features.clone();
     }
@@ -412,7 +406,7 @@ fn build_context_outcome(mut ctx: BuildContext, options: BuildOptions) -> BuildE
     // its existing behavior of being ignored where inapplicable.
     if let Some(mode) = managed_mode {
         if let Err(err) = validate_managed_mode_override(ctx.target, ctx.profile, mode) {
-            return fail(CliError::Other(err.to_string()));
+            return fail(err.into());
         }
         ctx.managed_mode_override = Some(mode);
     }

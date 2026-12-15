@@ -38,7 +38,7 @@ Package: none. Zone: tooling.
 | `runtime_stage`, `wasm`, `bundle_step`, `web_bundle`, `size_report`, `progress` | `step_link`: copies runtime, scripts and data into the build's `linked` directory; `wasm-bindgen` for Web; dispatch to a bundler, the Web bundle, the optional size report, stage timings |
 | `bundle` | `bundle_macos` (with signing), `bundle_windows`, `bundle_linux`, `bundle_android`, `bundle_ios`, `bundle_bare`, `assemble_mobile_application` |
 | `platform`, `player_testing` | `TargetPlatform`, `BuildProfile`, `ManagedHostMode`, `ResolvedBuildTarget`, managed host resolution; `build_packaged_project_tests`, a project-tests player |
-| `dlc`, `error`, `env_overrides` | `validate_dlc`; `BuildError`; `EnvOverrides` |
+| `dlc`, `error`, `env_overrides` | `validate_dlc`; `BuildError` and its per-area typed error modules (`assets`, `content_groups`, `host`, `managed`, `mobile`, `shaders`, `web`, `zones`); `EnvOverrides` |
 
 ## Key types
 

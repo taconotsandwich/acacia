@@ -13,7 +13,7 @@ use glam::{Vec2, Vec3, Vec4};
 use serde::Deserialize;
 
 use super::BuildContext;
-use crate::error::BuildError as CliError;
+use crate::error::{BuildError as CliError, ZoneBuildError};
 use crate::platform::TargetPlatform;
 
 const MANAGED_OWNER: &str = "managed:gameplay";
@@ -79,10 +79,9 @@ pub(super) fn validate_zone_profile_payload(
     if type_name != ZoneProfile::TYPE_NAME {
         return Ok(None);
     }
-    let profile = ZoneProfile::decode(bytes, registry).map_err(|err| {
-        CliError::Other(format!(
-            "zone profile '{path}' is invalid for this build's enabled zone schemas: {err}"
-        ))
+    let profile = ZoneProfile::decode(bytes, registry).map_err(|source| ZoneBuildError::DecodeProfile {
+        path: path.to_owned(),
+        source,
     })?;
     Ok(Some(PackedZoneProfile {
         path: path.to_owned(),
@@ -97,8 +96,7 @@ fn project_audio_bus_names(ctx: &BuildContext) -> Result<HashSet<String>, CliErr
     if !config_path.is_file() {
         return Ok(HashSet::from(["Master".to_owned()]));
     }
-    let buses = acacia_bindgen::audio_bus_gen::load_audio_bus_config(&config_path)
-        .map_err(|err| CliError::Other(err.to_string()))?;
+    let buses = acacia_bindgen::audio_bus_gen::load_audio_bus_config(&config_path)?;
     Ok(buses.into_iter().map(|entry| entry.name).collect())
 }
 
@@ -132,18 +130,27 @@ pub(super) fn validate_zone_profile_dependencies(
             }
             let binding = registry
                 .bind(&schema.type_name)
-                .map_err(|err| CliError::Other(format!("zone schema '{}': {err}", schema.type_name)))?;
+                .map_err(|source| ZoneBuildError::BindSchema {
+                    type_name: schema.type_name.clone(),
+                    source,
+                })?;
             let Some(block) = entry
                 .profile
                 .get(&binding)
-                .map_err(|err| CliError::Other(format!("zone profile '{}': {err}", entry.path)))?
+                .map_err(|source| ZoneBuildError::ReadProfileField {
+                    path: entry.path.clone(),
+                    source,
+                })?
             else {
                 continue;
             };
             for field in asset_fields {
                 let value = block
                     .get(&field.name)
-                    .map_err(|err| CliError::Other(format!("zone profile '{}': {err}", entry.path)))?;
+                    .map_err(|source| ZoneBuildError::ReadProfileField {
+                        path: entry.path.clone(),
+                        source,
+                    })?;
                 let ZoneFieldValue::AssetReference(target_id) = value.value else {
                     continue;
                 };
@@ -152,33 +159,44 @@ pub(super) fn validate_zone_profile_dependencies(
                 }
                 let expected = field.asset_type.as_deref().unwrap_or("");
                 let Some(actual) = packed_asset_types.get(&target_id) else {
-                    return Err(CliError::Other(format!(
-                        "zone profile '{}' field '{}.{}' references asset {target_id}, which was not packed into any \
-                         content group or is editor-only",
-                        entry.path, schema.type_name, field.name
-                    )));
+                    return Err(ZoneBuildError::UnpackedAssetReference {
+                        path: entry.path.clone(),
+                        type_name: schema.type_name.clone(),
+                        field: field.name.clone(),
+                        asset_id: target_id,
+                    }
+                    .into());
                 };
                 if actual != expected {
-                    return Err(CliError::Other(format!(
-                        "zone profile '{}' field '{}.{}' requires asset type '{expected}', but asset {target_id} \
-                         has type '{actual}'",
-                        entry.path, schema.type_name, field.name
-                    )));
+                    return Err(ZoneBuildError::AssetTypeMismatch {
+                        path: entry.path.clone(),
+                        type_name: schema.type_name.clone(),
+                        field: field.name.clone(),
+                        expected: expected.to_owned(),
+                        asset_id: target_id,
+                        actual: actual.clone(),
+                    }
+                    .into());
                 }
             }
             for field in bus_fields {
                 let value = block
                     .get(&field.name)
-                    .map_err(|err| CliError::Other(format!("zone profile '{}': {err}", entry.path)))?;
+                    .map_err(|source| ZoneBuildError::ReadProfileField {
+                        path: entry.path.clone(),
+                        source,
+                    })?;
                 let ZoneFieldValue::NameReference(bus_name) = value.value else {
                     continue;
                 };
                 let trimmed = bus_name.trim();
                 if trimmed.is_empty() {
-                    return Err(CliError::Other(format!(
-                        "zone profile '{}' field '{}.{}' requires a non-empty audio bus name",
-                        entry.path, schema.type_name, field.name
-                    )));
+                    return Err(ZoneBuildError::EmptyAudioBusName {
+                        path: entry.path.clone(),
+                        type_name: schema.type_name.clone(),
+                        field: field.name.clone(),
+                    }
+                    .into());
                 }
                 let valid_buses = match &audio_bus_names {
                     Some(names) => names,
@@ -188,10 +206,13 @@ pub(super) fn validate_zone_profile_dependencies(
                     }
                 };
                 if !valid_buses.contains(trimmed) {
-                    return Err(CliError::Other(format!(
-                        "zone profile '{}' field '{}.{}' references unknown audio bus '{trimmed}'",
-                        entry.path, schema.type_name, field.name
-                    )));
+                    return Err(ZoneBuildError::UnknownAudioBus {
+                        path: entry.path.clone(),
+                        type_name: schema.type_name.clone(),
+                        field: field.name.clone(),
+                        bus: trimmed.to_owned(),
+                    }
+                    .into());
                 }
             }
         }
@@ -199,8 +220,12 @@ pub(super) fn validate_zone_profile_dependencies(
     Ok(())
 }
 
-fn zone_err(context: &str, err: acacia_zone::ZoneError) -> CliError {
-    CliError::Other(format!("{context}: {err}"))
+fn zone_err(context: &str, source: acacia_zone::ZoneError) -> CliError {
+    ZoneBuildError::RegisterSchema {
+        context: context.to_owned(),
+        source,
+    }
+    .into()
 }
 
 fn register_engine_schemas(registry: &ZoneOverrideRegistry, ctx: &BuildContext) -> Result<(), CliError> {
@@ -310,24 +335,22 @@ fn register_managed_schemas(registry: &ZoneOverrideRegistry, ctx: &BuildContext)
             candidate
         }
     };
-    let text = std::fs::read_to_string(&path).map_err(|error| {
-        CliError::Other(format!(
-            "failed to read managed zone schema manifest {}: {error}",
-            path.display()
-        ))
+    let text = std::fs::read_to_string(&path).map_err(|source| ZoneBuildError::ReadManagedSchemaManifest {
+        path: path.clone(),
+        source,
     })?;
-    let manifest: ManagedManifest = serde_json::from_str(&text).map_err(|error| {
-        CliError::Other(format!(
-            "invalid managed zone schema manifest {}: {error}",
-            path.display()
-        ))
-    })?;
+    let manifest: ManagedManifest =
+        serde_json::from_str(&text).map_err(|source| ZoneBuildError::ParseManagedSchemaManifest {
+            path: path.clone(),
+            source,
+        })?;
     if manifest.schema_version != MANAGED_ZONE_MANIFEST_SCHEMA {
-        return Err(CliError::Other(format!(
-            "managed zone schema manifest {} has unsupported schemaVersion {}; expected {MANAGED_ZONE_MANIFEST_SCHEMA}",
-            path.display(),
-            manifest.schema_version
-        )));
+        return Err(ZoneBuildError::UnsupportedManagedSchemaVersion {
+            path: path.clone(),
+            actual: manifest.schema_version,
+            expected: MANAGED_ZONE_MANIFEST_SCHEMA,
+        }
+        .into());
     }
     if manifest.schemas.is_empty() {
         return Ok(());
@@ -369,21 +392,20 @@ fn build_managed_schema(path: &Path, entry: ManagedSchema) -> Result<ZoneSchema,
             field.asset_type,
             field.name_scope,
         )
-        .map_err(|err| {
-            CliError::Other(format!(
-                "invalid managed zone schema '{}' in {}: {err}",
-                entry.type_name,
-                path.display()
-            ))
+        .map_err(|source| ZoneBuildError::InvalidManagedSchema {
+            type_name: entry.type_name.clone(),
+            path: path.to_path_buf(),
+            source,
         })?;
         fields.push(built);
     }
-    ZoneSchema::new(entry.type_name.clone(), entry.resolve_mode, fields).map_err(|err| {
-        CliError::Other(format!(
-            "invalid managed zone schema '{}' in {}: {err}",
-            entry.type_name,
-            path.display()
-        ))
+    ZoneSchema::new(entry.type_name.clone(), entry.resolve_mode, fields).map_err(|source| {
+        ZoneBuildError::InvalidManagedSchema {
+            type_name: entry.type_name,
+            path: path.to_path_buf(),
+            source,
+        }
+        .into()
     })
 }
 

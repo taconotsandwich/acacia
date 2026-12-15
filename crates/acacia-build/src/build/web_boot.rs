@@ -45,10 +45,10 @@ pub(super) fn write_dotnet_boot_config(
     }
 
     if !has_native_wasm || !has_native_js || !has_runtime_js {
-        return Err(CliError::Other(format!(
-            "browser-wasm publish output in {} is missing one or more required .NET runtime assets",
-            output_dir.display()
-        )));
+        return Err(crate::error::WebBuildError::BrowserWasmMissingDotnetAssets {
+            dir: output_dir.to_path_buf(),
+        }
+        .into());
     }
 
     assemblies.sort();

@@ -1,3 +1,21 @@
+pub mod assets;
+pub mod content_groups;
+pub mod host;
+pub mod managed;
+pub mod mobile;
+pub mod shaders;
+pub mod web;
+pub mod zones;
+
+pub use assets::{AssetBuildError, StaleOutputDecodeError};
+pub use content_groups::ContentGroupBuildError;
+pub use host::HostBuildError;
+pub use managed::ManagedBuildError;
+pub use mobile::MobileBundleError;
+pub use shaders::{CompiledShaderFailure, ShaderBuildError};
+pub use web::{WasmInspectError, WebBuildError};
+pub use zones::ZoneBuildError;
+
 use crate::platform::PlatformError;
 
 #[derive(Debug, thiserror::Error)]
@@ -10,6 +28,7 @@ pub enum BuildError {
 
     #[error(transparent)]
     DotnetSdk(acacia_scripting_build::DotnetSdkError),
+
     #[error(transparent)]
     Manifest(#[from] acacia_project::manifest::ManifestError),
 
@@ -47,12 +66,14 @@ pub enum BuildError {
     BareHostPending,
 
     #[error(
-        "target 'bare' requires a [build.host.<name>] profile with target = \"<bare triple>\" (for example \"aarch64-unknown-none\"), selected with --host or [build.host] default"
+        "target 'bare' requires a [build.host.<name>] profile with target = \"<bare triple>\" \
+         (for example \"aarch64-unknown-none\"), selected with --host or [build.host] default"
     )]
     BareProfileRequired,
 
     #[error(
-        "[build.host.{profile}].target \"{triple}\" is not a bare-metal triple (expected an OS component of \"none\", like \"aarch64-unknown-none\")"
+        "[build.host.{profile}].target \"{triple}\" is not a bare-metal triple \
+         (expected an OS component of \"none\", like \"aarch64-unknown-none\")"
     )]
     NonBareMetalTriple { profile: String, triple: String },
 
@@ -60,7 +81,8 @@ pub enum BuildError {
     BareRequiresNoStdProfile,
 
     #[error(
-        "host profile '{profile}' is no-std and supports the macos, linux and bare targets; '{target}' needs a std host"
+        "host profile '{profile}' is no-std and supports the macos, linux and bare targets; \
+         '{target}' needs a std host"
     )]
     NoStdTargetRequiresStd { profile: String, target: String },
 
@@ -86,7 +108,93 @@ pub enum BuildError {
     EngineSource(#[source] Box<acacia_project::native_plugins::EngineSourceError>),
 
     #[error("{0}")]
-    Other(String),
+    PlayImage(#[source] Box<acacia_project::native_plugins::play_image::PlayImageBuildError>),
+
+    #[error("{0}")]
+    NativePlugin(#[source] Box<acacia_project::native_plugins::NativePluginError>),
+
+    #[error("{0}")]
+    NativeBuild(#[source] Box<acacia_project::native_build::NativeBuildError>),
+
+    #[cfg(feature = "acacia-rendering")]
+    #[error("{0}")]
+    ShaderLibrary(#[source] Box<acacia_shader_aot::ShaderLibraryBuildError>),
+
+    #[cfg(feature = "acacia-rendering")]
+    #[error("{0}")]
+    ProjectRenderer(#[source] Box<acacia_render::config::ProjectRendererCompileError>),
+
+    #[cfg(feature = "acacia-persistence")]
+    #[error("{0}")]
+    Persistence(#[from] acacia_storage::PersistenceError),
+
+    #[error("{0}")]
+    Capture(#[source] Box<acacia_engine_identity::capture::CaptureError>),
+
+    #[error(transparent)]
+    EngineToolchain(#[from] acacia_engine_identity::toolchain::ToolchainError),
+
+    #[error(transparent)]
+    CargoWorkspace(#[from] acacia_project::cargo_workspace::ProjectWorkspaceError),
+
+    #[error(transparent)]
+    HostProfileSelect(#[from] acacia_project::manifest::HostProfileSelectError),
+
+    #[error("{0}")]
+    Project(#[source] Box<acacia_project::scaffold::ProjectError>),
+
+    #[error(transparent)]
+    EntryProject(#[from] acacia_project::scaffold::EntryProjectError),
+
+    #[error("{0}")]
+    Pkg(#[source] Box<acacia_pkg::error::PkgError>),
+
+    #[error(transparent)]
+    AudioBusConfig(#[from] acacia_bindgen::audio_bus_gen::AudioBusGenError),
+
+    #[error("failed to load Acacia API model: {0}")]
+    ApiModel(#[source] Box<acacia_bindgen::LoadError>),
+
+    #[error(transparent)]
+    ScriptReferenceField(#[from] acacia_script_rs::ScriptReferenceFieldError),
+
+    #[error("{0}")]
+    Assets(#[source] Box<AssetBuildError>),
+
+    #[error("{0}")]
+    ContentGroups(#[source] Box<ContentGroupBuildError>),
+
+    #[error("{0}")]
+    Zones(#[source] Box<ZoneBuildError>),
+
+    #[error("{0}")]
+    Shaders(#[source] Box<ShaderBuildError>),
+
+    #[error("{0}")]
+    Managed(#[source] Box<ManagedBuildError>),
+
+    #[error("{0}")]
+    Host(#[source] Box<HostBuildError>),
+
+    #[error("{0}")]
+    Web(#[source] Box<WebBuildError>),
+
+    #[error("{0}")]
+    Mobile(#[source] Box<MobileBundleError>),
+
+    #[error("{primary}; importer shutdown: {cleanup}")]
+    ImportShutdown {
+        #[source]
+        primary: Box<BuildError>,
+        cleanup: Box<BuildError>,
+    },
+
+    #[error("{source}\n\n{note}")]
+    EngineCheckoutNote {
+        #[source]
+        source: Box<BuildError>,
+        note: String,
+    },
 }
 
 impl From<acacia_scripting_build::DotnetSdkError> for BuildError {
@@ -128,7 +236,7 @@ impl From<acacia_project::native_plugins::play_image::PlayImageBuildError> for B
         match error {
             PlayImageBuildError::Process(error) => Self::Process(error),
             PlayImageBuildError::EngineSource(error) => Self::EngineSource(error),
-            other => Self::Other(other.to_string()),
+            other => Self::PlayImage(Box::new(other)),
         }
     }
 }
@@ -137,7 +245,7 @@ impl From<acacia_project::native_plugins::NativePluginError> for BuildError {
     fn from(error: acacia_project::native_plugins::NativePluginError) -> Self {
         match error {
             acacia_project::native_plugins::NativePluginError::Process(error) => Self::Process(error),
-            other => Self::Other(other.to_string()),
+            other => Self::NativePlugin(Box::new(other)),
         }
     }
 }
@@ -146,7 +254,7 @@ impl From<acacia_project::native_build::NativeBuildError> for BuildError {
     fn from(error: acacia_project::native_build::NativeBuildError) -> Self {
         match error {
             acacia_project::native_build::NativeBuildError::Process(error) => Self::Process(error),
-            other => Self::Other(other.to_string()),
+            other => Self::NativeBuild(Box::new(other)),
         }
     }
 }
@@ -165,7 +273,89 @@ impl From<acacia_shader_aot::ShaderLibraryBuildError> for BuildError {
     fn from(error: acacia_shader_aot::ShaderLibraryBuildError) -> Self {
         match error {
             acacia_shader_aot::ShaderLibraryBuildError::Process(error) => Self::Process(error),
-            error => Self::Other(error.to_string()),
+            other => Self::ShaderLibrary(Box::new(other)),
         }
+    }
+}
+
+#[cfg(feature = "acacia-rendering")]
+impl From<acacia_render::config::ProjectRendererCompileError> for BuildError {
+    fn from(error: acacia_render::config::ProjectRendererCompileError) -> Self {
+        Self::ProjectRenderer(Box::new(error))
+    }
+}
+
+impl From<acacia_engine_identity::capture::CaptureError> for BuildError {
+    fn from(error: acacia_engine_identity::capture::CaptureError) -> Self {
+        Self::Capture(Box::new(error))
+    }
+}
+
+impl From<acacia_project::scaffold::ProjectError> for BuildError {
+    fn from(error: acacia_project::scaffold::ProjectError) -> Self {
+        Self::Project(Box::new(error))
+    }
+}
+
+impl From<acacia_pkg::error::PkgError> for BuildError {
+    fn from(error: acacia_pkg::error::PkgError) -> Self {
+        match error {
+            acacia_pkg::error::PkgError::Process(error) => Self::Process(error),
+            other => Self::Pkg(Box::new(other)),
+        }
+    }
+}
+
+impl From<acacia_bindgen::LoadError> for BuildError {
+    fn from(error: acacia_bindgen::LoadError) -> Self {
+        Self::ApiModel(Box::new(error))
+    }
+}
+
+impl From<AssetBuildError> for BuildError {
+    fn from(error: AssetBuildError) -> Self {
+        Self::Assets(Box::new(error))
+    }
+}
+
+impl From<ContentGroupBuildError> for BuildError {
+    fn from(error: ContentGroupBuildError) -> Self {
+        Self::ContentGroups(Box::new(error))
+    }
+}
+
+impl From<ZoneBuildError> for BuildError {
+    fn from(error: ZoneBuildError) -> Self {
+        Self::Zones(Box::new(error))
+    }
+}
+
+impl From<ShaderBuildError> for BuildError {
+    fn from(error: ShaderBuildError) -> Self {
+        Self::Shaders(Box::new(error))
+    }
+}
+
+impl From<ManagedBuildError> for BuildError {
+    fn from(error: ManagedBuildError) -> Self {
+        Self::Managed(Box::new(error))
+    }
+}
+
+impl From<HostBuildError> for BuildError {
+    fn from(error: HostBuildError) -> Self {
+        Self::Host(Box::new(error))
+    }
+}
+
+impl From<WebBuildError> for BuildError {
+    fn from(error: WebBuildError) -> Self {
+        Self::Web(Box::new(error))
+    }
+}
+
+impl From<MobileBundleError> for BuildError {
+    fn from(error: MobileBundleError) -> Self {
+        Self::Mobile(Box::new(error))
     }
 }

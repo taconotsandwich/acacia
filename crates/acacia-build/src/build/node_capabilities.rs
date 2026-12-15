@@ -67,12 +67,10 @@ pub(super) fn node_reference_cargo_feature(
     packed: &PackedNodeCapabilities,
 ) -> Result<Option<String>, CliError> {
     if let (Some(false), Some(world)) = (declared, packed.references()) {
-        return Err(CliError::Other(format!(
-            "[build.features] node_references = false, but '{}' packs serialized \
-             reference tables; remove the setting to let the build derive it, or \
-             clear the references from the world",
-            world.display()
-        )));
+        return Err(crate::error::AssetBuildError::NodeReferencesDisabledButPresent {
+            world: world.to_path_buf(),
+        }
+        .into());
     }
     let enabled = declared.unwrap_or_else(|| packed.references().is_some());
     Ok(enabled.then(|| "node-references".to_string()))

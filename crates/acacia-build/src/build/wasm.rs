@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use crate::error::BuildError as CliError;
+use crate::error::{BuildError as CliError, WasmInspectError, WebBuildError};
 
 use super::{BuildContext, BuildProfile, workspace_root};
 
@@ -32,39 +32,40 @@ pub(super) fn run_wasm_bindgen(ctx: &BuildContext, wasm_path: &Path, out_dir: &P
         return require_web_entry_export(&out_dir.join("acacia_runtime_bg.wasm"));
     }
 
-    Err(CliError::Other(format!(
-        "{} failed:\n{}",
-        bindgen.display(),
-        String::from_utf8_lossy(&output.stderr)
-    )))
+    Err(WebBuildError::WasmBindgenNonZeroExit {
+        binary: bindgen,
+        status: output.status,
+        stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+    }
+    .into())
 }
 
 fn require_web_entry_export(wasm_path: &Path) -> Result<(), CliError> {
-    let bytes = std::fs::read(wasm_path)
-        .map_err(|error| CliError::Other(format!("failed to read web artifact {}: {error}", wasm_path.display())))?;
-    let exports = wasm_function_exports(&bytes).map_err(|error| {
-        CliError::Other(format!(
-            "failed to inspect web artifact {}: {error}",
-            wasm_path.display()
-        ))
+    let bytes = std::fs::read(wasm_path).map_err(|source| WebBuildError::ReadWebArtifact {
+        path: wasm_path.to_path_buf(),
+        source,
+    })?;
+    let exports = wasm_function_exports(&bytes).map_err(|source| WebBuildError::InspectWebArtifact {
+        path: wasm_path.to_path_buf(),
+        source,
     })?;
     if exports.iter().any(|export| export == REQUIRED_WEB_ENTRY_EXPORT) {
         return Ok(());
     }
-    Err(CliError::Other(format!(
-        "web artifact {} does not export `{REQUIRED_WEB_ENTRY_EXPORT}`; \
-         include `acacia-window` in the project dependencies so the browser runtime entry point is linked",
-        wasm_path.display()
-    )))
+    Err(WebBuildError::MissingWebEntryExport {
+        path: wasm_path.to_path_buf(),
+        export: REQUIRED_WEB_ENTRY_EXPORT,
+    }
+    .into())
 }
 
-fn wasm_function_exports(bytes: &[u8]) -> Result<Vec<String>, String> {
+fn wasm_function_exports(bytes: &[u8]) -> Result<Vec<String>, WasmInspectError> {
     let mut reader = WasmReader::new(bytes);
     if reader.take(4)? != b"\0asm" {
-        return Err("invalid WebAssembly magic".to_owned());
+        return Err(WasmInspectError::InvalidMagic);
     }
     if reader.take(4)? != [1, 0, 0, 0] {
-        return Err("unsupported WebAssembly version".to_owned());
+        return Err(WasmInspectError::UnsupportedVersion);
     }
 
     let mut exports = Vec::new();
@@ -77,26 +78,25 @@ fn wasm_function_exports(bytes: &[u8]) -> Result<Vec<String>, String> {
             continue;
         }
         if saw_export_section {
-            return Err("duplicate WebAssembly export section".to_owned());
+            return Err(WasmInspectError::DuplicateExportSection);
         }
         saw_export_section = true;
         let mut section = WasmReader::new(section_bytes);
         let export_count = section.var_u32()? as usize;
         for _ in 0..export_count {
             let name_len = section.var_u32()? as usize;
-            let name = std::str::from_utf8(section.take(name_len)?)
-                .map_err(|_| "WebAssembly export name is not UTF-8".to_owned())?;
+            let name = std::str::from_utf8(section.take(name_len)?).map_err(WasmInspectError::NonUtf8ExportName)?;
             let kind = section.byte()?;
             section.var_u32()?;
             if kind == 0 {
                 if exports.iter().any(|existing| existing == name) {
-                    return Err(format!("duplicate WebAssembly function export `{name}`"));
+                    return Err(WasmInspectError::DuplicateFunctionExport { name: name.to_owned() });
                 }
                 exports.push(name.to_owned());
             }
         }
         if !section.is_empty() {
-            return Err("WebAssembly export section has trailing bytes".to_owned());
+            return Err(WasmInspectError::ExportSectionTrailingBytes);
         }
     }
     Ok(exports)
@@ -115,36 +115,36 @@ impl<'a> WasmReader<'a> {
         self.remaining.is_empty()
     }
 
-    fn byte(&mut self) -> Result<u8, String> {
+    fn byte(&mut self) -> Result<u8, WasmInspectError> {
         let Some((&byte, remaining)) = self.remaining.split_first() else {
-            return Err("truncated WebAssembly binary".to_owned());
+            return Err(WasmInspectError::TruncatedBinary);
         };
         self.remaining = remaining;
         Ok(byte)
     }
 
-    fn take(&mut self, len: usize) -> Result<&'a [u8], String> {
+    fn take(&mut self, len: usize) -> Result<&'a [u8], WasmInspectError> {
         if self.remaining.len() < len {
-            return Err("truncated WebAssembly binary".to_owned());
+            return Err(WasmInspectError::TruncatedBinary);
         }
         let (value, remaining) = self.remaining.split_at(len);
         self.remaining = remaining;
         Ok(value)
     }
 
-    fn var_u32(&mut self) -> Result<u32, String> {
+    fn var_u32(&mut self) -> Result<u32, WasmInspectError> {
         let mut value = 0_u32;
         for byte_index in 0..5 {
             let byte = self.byte()?;
             if byte_index == 4 && byte & 0xf0 != 0 {
-                return Err("WebAssembly varuint32 overflows".to_owned());
+                return Err(WasmInspectError::VarU32Overflow);
             }
             value |= u32::from(byte & 0x7f) << (byte_index * 7);
             if byte & 0x80 == 0 {
                 return Ok(value);
             }
         }
-        Err("WebAssembly varuint32 is too long".to_owned())
+        Err(WasmInspectError::VarU32TooLong)
     }
 }
 
@@ -169,19 +169,21 @@ fn resolve_wasm_bindgen_cli(ctx: &BuildContext) -> Result<PathBuf, CliError> {
     let mut command = install_command(&workspace_root(), &root, &version)?;
     let output = ctx.run_command(&mut command, "install wasm-bindgen-cli")?;
     if !output.status.success() {
-        return Err(CliError::Other(format!(
-            "cargo install wasm-bindgen-cli {version} failed ({}): {}",
-            output.status,
-            String::from_utf8_lossy(&output.stderr)
-        )));
+        return Err(WebBuildError::InstallWasmBindgenNonZeroExit {
+            version,
+            status: output.status,
+            stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+        }
+        .into());
     }
     if wasm_bindgen_binary_matches(ctx, &binary, &version)? {
         Ok(binary)
     } else {
-        Err(CliError::Other(format!(
-            "installed wasm-bindgen-cli at {} does not report version {version}",
-            binary.display()
-        )))
+        Err(WebBuildError::WasmBindgenVersionMismatch {
+            binary,
+            expected: version,
+        }
+        .into())
     }
 }
 
@@ -247,23 +249,20 @@ struct CargoLockPackage {
 
 fn locked_wasm_bindgen_version() -> Result<String, CliError> {
     let lock_path = workspace_root().join("Cargo.lock");
-    let lock_text = std::fs::read_to_string(&lock_path).map_err(|err| {
-        CliError::Other(format!(
-            "failed to read workspace Cargo.lock at {}: {err}",
-            lock_path.display()
-        ))
+    let lock_text = std::fs::read_to_string(&lock_path).map_err(|source| WebBuildError::ReadWorkspaceCargoLock {
+        path: lock_path,
+        source,
     })?;
     locked_wasm_bindgen_version_from_str(&lock_text)
 }
 
 pub(super) fn locked_wasm_bindgen_version_from_str(lock_text: &str) -> Result<String, CliError> {
-    let lock: CargoLockFile = toml::from_str(lock_text)
-        .map_err(|err| CliError::Other(format!("failed to parse workspace Cargo.lock: {err}")))?;
+    let lock: CargoLockFile = toml::from_str(lock_text).map_err(WebBuildError::ParseWorkspaceCargoLock)?;
     lock.package
         .into_iter()
         .find(|package| package.name == "wasm-bindgen")
         .map(|package| package.version)
-        .ok_or_else(|| CliError::Other("workspace Cargo.lock has no wasm-bindgen package".into()))
+        .ok_or_else(|| WebBuildError::MissingWasmBindgenInCargoLock.into())
 }
 
 #[cfg(test)]
@@ -281,8 +280,7 @@ fn install_command(engine_root: &Path, root: &Path, version: &str) -> Result<std
         .arg(root)
         .arg("--locked");
     super::cargo_jobs::apply_cargo_build_settings(&mut command);
-    acacia_engine_identity::toolchain::configure(&mut command, engine_root)
-        .map_err(|e| CliError::Other(e.to_string()))?;
+    acacia_engine_identity::toolchain::configure(&mut command, engine_root)?;
     Ok(command)
 }
 

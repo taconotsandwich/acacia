@@ -71,8 +71,7 @@ pub(super) fn write_runtime_build_receipt(
     subcommand: &str,
     cargo_features: Option<&str>,
 ) -> Result<(), CliError> {
-    acacia_engine_identity::capture::require_unchanged(&workspace_root(), &ctx.engine_identity)
-        .map_err(|e| CliError::Other(e.to_string()))?;
+    acacia_engine_identity::capture::require_unchanged(&workspace_root(), &ctx.engine_identity)?;
     let build_dir = &ctx.build_dir;
     let receipt = RuntimeBuildReceipt {
         engine_identity: ctx.engine_identity.clone(),
@@ -86,8 +85,8 @@ pub(super) fn write_runtime_build_receipt(
         default_features: false,
         cargo_features: cargo_features.map(str::to_string),
     };
-    let encoded = toml::to_string_pretty(&receipt)
-        .map_err(|error| CliError::Other(format!("serialize runtime build receipt: {error}")))?;
+    let encoded =
+        toml::to_string_pretty(&receipt).map_err(crate::error::HostBuildError::SerializeRuntimeBuildReceipt)?;
     std::fs::create_dir_all(build_dir)?;
     std::fs::write(build_dir.join(RUNTIME_BUILD_RECEIPT), encoded)?;
     Ok(())
@@ -124,10 +123,7 @@ pub(super) fn snapshot_host_runtime_artifact(
     let filename = super::runtime_stage::runtime_artifact_name(target)?;
     let source = cargo_artifact_dir.join(filename);
     if !source.is_file() {
-        return Err(CliError::Other(format!(
-            "host runtime artifact not found at {}",
-            source.display()
-        )));
+        return Err(crate::error::HostBuildError::MissingHostRuntimeArtifact { path: source }.into());
     }
 
     std::fs::create_dir_all(snapshot_dir)?;

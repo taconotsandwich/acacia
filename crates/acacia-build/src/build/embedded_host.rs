@@ -152,8 +152,7 @@ pub(super) fn generate_checked_host(
         plugins,
         host_dir,
         &features,
-        &acacia_project::cargo_workspace::profiles_toml(&ctx.project_dir)
-            .map_err(|error| CliError::Other(error.to_string()))?,
+        &acacia_project::cargo_workspace::profiles_toml(&ctx.project_dir)?,
         ctx.is_server(),
         ctx.target,
         ctx.manifest.project.kind,
@@ -212,13 +211,15 @@ fn compile_checked_host(
     let output = ctx.run_command(&mut command, "embedded host cargo build")?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
+        let note = duplicate_export_note(&stderr, plugins);
         return Err(explain_host_error(
             plugins,
-            CliError::Other(format!(
-                "embedded host cargo build failed ({}): {stderr}{}",
-                output.status,
-                duplicate_export_note(&stderr, plugins),
-            )),
+            crate::error::HostBuildError::EmbeddedHostCargoBuildNonZeroExit {
+                status: output.status,
+                stderr: stderr.into_owned(),
+                note,
+            }
+            .into(),
         ));
     }
 
@@ -533,8 +534,7 @@ fn host_command(
 ) -> Result<std::process::Command, CliError> {
     let target_triple = ctx.rust_target();
     let mut command = std::process::Command::new("cargo");
-    acacia_engine_identity::capture::configure(&mut command, &ctx.engine_identity)
-        .map_err(|e| CliError::Other(e.to_string()))?;
+    acacia_engine_identity::capture::configure(&mut command, &ctx.engine_identity)?;
     command
         .arg(runtime_cargo_subcommand(ctx.target)?)
         .arg("--locked")
@@ -571,8 +571,7 @@ fn host_command(
         super::release_paths::apply(&ctx.project_dir, &ctx.resolved_target.triple, &mut command);
     }
 
-    acacia_engine_identity::toolchain::configure(&mut command, engine_root)
-        .map_err(|e| CliError::Other(e.to_string()))?;
+    acacia_engine_identity::toolchain::configure(&mut command, engine_root)?;
     Ok(command)
 }
 

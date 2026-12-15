@@ -104,19 +104,20 @@ pub(super) fn no_std_host_cargo_features(
         }
 
         let enabled_by = if packages.requested().iter().any(|requested| requested == package) {
-            String::new()
+            Vec::new()
         } else {
-            let roots = packages
+            packages
                 .requested_roots_for(package)
                 .into_iter()
-                .map(|root| format!("'{root}'"))
-                .collect::<Vec<_>>()
-                .join(", ");
-            format!(" (enabled by {roots} in [engine.packages])")
+                .map(str::to_owned)
+                .collect()
         };
-        return Err(CliError::Other(format!(
-            "host profile '{host_profile_name}' is no-std and cannot link engine package '{package}'{enabled_by}; no_std hosts ship nodes, settings and Rust scripts only"
-        )));
+        return Err(crate::error::HostBuildError::NoStdUnsupportedEnginePackage {
+            host_profile: host_profile_name.to_owned(),
+            package: package.clone(),
+            enabled_by,
+        }
+        .into());
     }
 
     Ok(features.into_iter().collect())
@@ -124,10 +125,9 @@ pub(super) fn no_std_host_cargo_features(
 
 pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, CliError> {
     let shape = NoStdHostShape::for_target(ctx.target).ok_or_else(|| {
-        CliError::Other(format!(
-            "no no_std host renderer exists for '{}'",
-            ctx.target.package_token()
-        ))
+        crate::error::HostBuildError::NoStdHostRendererUnavailable {
+            target: ctx.target.package_token(),
+        }
     })?;
     let (profile_name, profile) = ctx
         .host_selection
@@ -144,8 +144,7 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Cli
         plugins: ctx.host_plugins.clone(),
         acacia_boot_dir: workspace_root().join("crates/acacia-boot"),
         triple: triple.clone(),
-        profiles: acacia_project::cargo_workspace::profiles_toml(&ctx.project_dir)
-            .map_err(|error| CliError::Other(error.to_string()))?,
+        profiles: acacia_project::cargo_workspace::profiles_toml(&ctx.project_dir)?,
         heap_bytes: profile.heap_bytes_or_default(),
         features,
     };
@@ -196,9 +195,9 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Cli
     )?;
     let status = command
         .status()
-        .map_err(|error| CliError::Other(format!("failed to run no_std host cargo build: {error}")))?;
+        .map_err(crate::error::HostBuildError::SpawnNoStdHostCargoBuild)?;
     if !status.success() {
-        let error = CliError::Other(format!("no_std host cargo build failed ({status})"));
+        let error = crate::error::HostBuildError::NoStdHostCargoBuildNonZeroExit { status }.into();
         return Err(match spec.plugins.first() {
             Some(plugin) => super::native_plugins::explain_engine_checkout(&plugin.crate_dir, error),
             None => error,
@@ -255,10 +254,7 @@ fn snapshot_bare_host_artifacts(cargo_artifact_dir: &Path, snapshot_dir: &Path) 
     for artifact in artifacts {
         let source = cargo_artifact_dir.join(artifact);
         if !source.is_file() {
-            return Err(CliError::Other(format!(
-                "bare host artifact not found at {}",
-                source.display()
-            )));
+            return Err(crate::error::HostBuildError::MissingBareHostArtifact { path: source }.into());
         }
     }
     std::fs::create_dir_all(snapshot_dir)?;
@@ -283,8 +279,7 @@ fn host_command(
 ) -> Result<std::process::Command, CliError> {
     let triple = ctx.rust_target();
     let mut command = std::process::Command::new("cargo");
-    acacia_engine_identity::capture::configure(&mut command, &ctx.engine_identity)
-        .map_err(|e| CliError::Other(e.to_string()))?;
+    acacia_engine_identity::capture::configure(&mut command, &ctx.engine_identity)?;
     command
         .arg("build")
         .arg("--locked")
@@ -316,8 +311,7 @@ fn host_command(
         super::release_paths::apply(&ctx.project_dir, &ctx.resolved_target.triple, &mut command);
     }
 
-    acacia_engine_identity::toolchain::configure(&mut command, engine_root)
-        .map_err(|e| CliError::Other(e.to_string()))?;
+    acacia_engine_identity::toolchain::configure(&mut command, engine_root)?;
     Ok(command)
 }
 

@@ -47,10 +47,10 @@ pub(super) fn step_link(
                     eprintln!("  staged bare host artifacts: {}", output_dir.display());
                 }
                 None => {
-                    return Err(CliError::Other(format!(
-                        "no no_std host staging exists for '{}'",
-                        ctx.target.package_token()
-                    )));
+                    return Err(crate::error::HostBuildError::NoStdHostStagingUnavailable {
+                        target: ctx.target.package_token(),
+                    }
+                    .into());
                 }
             }
 
@@ -129,10 +129,7 @@ fn stage_bare_host(runtime_dir: &Path, staging_dir: &Path) -> Result<(), CliErro
     for artifact in ["libacacia_host.a", "acacia-runtime-linkcheck"] {
         let source = runtime_dir.join(artifact);
         if !source.is_file() {
-            return Err(CliError::Other(format!(
-                "bare host artifact not found at {}",
-                source.display()
-            )));
+            return Err(crate::error::HostBuildError::MissingBareHostArtifact { path: source }.into());
         }
         std::fs::copy(source, staging_dir.join(artifact))?;
     }
@@ -140,10 +137,7 @@ fn stage_bare_host(runtime_dir: &Path, staging_dir: &Path) -> Result<(), CliErro
 
     let header = workspace_root().join("crates/acacia-boot/include/acacia_host.h");
     if !header.is_file() {
-        return Err(CliError::Other(format!(
-            "bare host C header not found at {}",
-            header.display()
-        )));
+        return Err(crate::error::HostBuildError::MissingBareHostHeader { path: header }.into());
     }
     std::fs::copy(header, staging_dir.join("acacia_host.h"))?;
     Ok(())
@@ -155,12 +149,11 @@ fn replace_linked_dir(
 ) -> Result<(), CliError> {
     static NEXT_STAGING_ID: AtomicU64 = AtomicU64::new(0);
 
-    let parent = destination.parent().ok_or_else(|| {
-        CliError::Other(format!(
-            "linked output has no parent directory: {}",
-            destination.display()
-        ))
-    })?;
+    let parent = destination
+        .parent()
+        .ok_or_else(|| crate::error::HostBuildError::LinkedOutputMissingParent {
+            path: destination.to_path_buf(),
+        })?;
     std::fs::create_dir_all(parent)?;
     let id = NEXT_STAGING_ID.fetch_add(1, Ordering::Relaxed);
     let unique = format!("{}-{id}", std::process::id());
@@ -179,10 +172,12 @@ fn replace_linked_dir(
         return Err(error.into());
     }
     if let Err(error) = std::fs::rename(&staging, destination) {
-        if had_previous && let Err(restore_error) = std::fs::rename(&backup, destination) {
-            return Err(CliError::Other(format!(
-                "failed to install linked output ({error}) and restore the previous output: {restore_error}"
-            )));
+        if had_previous && let Err(restore) = std::fs::rename(&backup, destination) {
+            return Err(crate::error::HostBuildError::InstallAndRestoreLinkedOutput {
+                install: error,
+                restore,
+            }
+            .into());
         }
         let _ = std::fs::remove_dir_all(&staging);
         return Err(error.into());
@@ -214,10 +209,12 @@ fn find_runtime_wasm_artifact(runtime_dir: &Path) -> Result<PathBuf, CliError> {
         let depth = path.components().count();
         (depth, path.clone())
     });
-    candidates
-        .into_iter()
-        .next()
-        .ok_or_else(|| CliError::Other(format!("wasm runtime artifact not found in {}", runtime_dir.display())))
+    candidates.into_iter().next().ok_or_else(|| {
+        crate::error::HostBuildError::MissingWasmRuntimeArtifact {
+            dir: runtime_dir.to_path_buf(),
+        }
+        .into()
+    })
 }
 
 pub(super) fn runtime_artifact_name(target: TargetPlatform) -> Result<&'static str, CliError> {
@@ -263,11 +260,11 @@ fn find_runtime_artifact(target: TargetPlatform, runtime_dir: &Path) -> Result<P
         (depth, p.clone())
     });
     candidates.into_iter().next().ok_or_else(|| {
-        CliError::Other(format!(
-            "runtime artifact for {} not found in {}",
-            target.as_str(),
-            runtime_dir.display()
-        ))
+        crate::error::HostBuildError::MissingRuntimeArtifact {
+            target: target.as_str(),
+            dir: runtime_dir.to_path_buf(),
+        }
+        .into()
     })
 }
 
@@ -290,10 +287,11 @@ pub(super) fn prune_non_runtime_script_artifacts(
     }
     let runtime_metadata_present = RUNTIME_METADATA_ARTIFACTS.map(|artifact| scripts_dir.join(artifact).is_file());
     if runtime_metadata_present[0] != runtime_metadata_present[1] {
-        return Err(CliError::Other(format!(
-            "runtime script metadata must stage {} and {} together",
-            RUNTIME_METADATA_ARTIFACTS[0], RUNTIME_METADATA_ARTIFACTS[1]
-        )));
+        return Err(crate::error::HostBuildError::IncompleteRuntimeScriptMetadata {
+            first: RUNTIME_METADATA_ARTIFACTS[0],
+            second: RUNTIME_METADATA_ARTIFACTS[1],
+        }
+        .into());
     }
     for artifact in BUILD_METADATA_ARTIFACTS {
         let path = scripts_dir.join(artifact);
@@ -327,10 +325,10 @@ pub(super) fn prune_non_runtime_script_artifacts(
 
 fn make_executable(path: &Path) -> Result<(), CliError> {
     if !std::fs::metadata(path)?.is_file() {
-        return Err(CliError::Other(format!(
-            "runtime executable is not a regular file: {}",
-            path.display()
-        )));
+        return Err(crate::error::HostBuildError::RuntimeExecutableNotRegularFile {
+            path: path.to_path_buf(),
+        }
+        .into());
     }
     #[cfg(unix)]
     {

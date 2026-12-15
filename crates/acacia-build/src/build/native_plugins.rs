@@ -44,9 +44,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
         return Ok(());
     }
     if ctx.target == TargetPlatform::Web {
-        return Err(CliError::Other(
-            "web target does not support native plugin libraries".to_string(),
-        ));
+        return Err(crate::error::HostBuildError::WebNativePluginsUnsupported.into());
     }
 
     let release = ctx.profile == BuildProfile::Release;
@@ -69,10 +67,10 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
         && !ctx.host_kind().is_no_std()
         && !release_host_builds_for(ctx.target, ctx.is_server())
     {
-        return Err(CliError::Other(format!(
-            "release native plugins require the native desktop host target; '{}' cannot use the embedded host cargo graph",
-            ctx.target.package_token()
-        )));
+        return Err(crate::error::HostBuildError::ReleaseNativePluginsRequireDesktopHost {
+            target: ctx.target.package_token(),
+        }
+        .into());
     }
 
     let plugins_out = ctx.build_dir.join("data").join("plugins");
@@ -174,10 +172,11 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
         }
 
         if !plugin.declares_cdylib() {
-            return Err(CliError::Other(format!(
-                "native plugin '{key}': {} [lib].crate-type must include 'cdylib' for a dev/editor build",
-                crate_dir.join("Cargo.toml").display()
-            )));
+            return Err(crate::error::HostBuildError::NativePluginMissingCdylib {
+                key: key.clone(),
+                manifest: crate_dir.join("Cargo.toml"),
+            }
+            .into());
         }
 
         let target_directory =
@@ -196,11 +195,12 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
         let mut command = plugin_command(ctx, &workspace_root(), &plugin, &target_triple)?;
         let output = ctx.run_command(&mut command, &format!("build native plugin '{key}'"))?;
         if !output.status.success() {
-            return Err(CliError::Other(format!(
-                "native plugin '{key}' failed to build ({}): {}",
-                output.status,
-                String::from_utf8_lossy(&output.stderr)
-            )));
+            return Err(crate::error::HostBuildError::NativePluginBuildNonZeroExit {
+                key: key.clone(),
+                status: output.status,
+                stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+            }
+            .into());
         }
 
         let src = native_plugin_dylib_output_path(
@@ -212,7 +212,10 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
         )?;
         let filename = dylib_filename_for_target(library_name, ctx.target)?;
         let relative = stage_native_plugin_artifact(src.as_std_path(), &ctx.build_dir.join("data"), key, &filename)
-            .map_err(|error| CliError::Other(format!("native plugin '{key}': {error}")))?;
+            .map_err(|source| crate::error::HostBuildError::StageNativePlugin {
+                key: key.clone(),
+                source: Box::new(source),
+            })?;
         eprintln!("  built native plugin '{key}' -> {relative}");
         outputs.insert(key.clone(), relative);
         drop(artifact_lock);
@@ -224,7 +227,10 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
         let key = &plugin.key;
         let filename = plugin.path.file_name().unwrap_or_default().to_string_lossy();
         let relative = stage_native_plugin_artifact(&plugin.path, &ctx.build_dir.join("data"), key, &filename)
-            .map_err(|error| CliError::Other(format!("native plugin '{key}': {error}")))?;
+            .map_err(|source| crate::error::HostBuildError::StageNativePlugin {
+                key: key.clone(),
+                source: Box::new(source),
+            })?;
         eprintln!("  staged native plugin library '{key}' -> {relative}");
         outputs.insert(key.clone(), relative);
     }
@@ -252,9 +258,11 @@ fn prebuilt_plugins(ctx: &BuildContext, target_triple: &str) -> Result<Vec<Prebu
         .map(|(key, _)| key)
         .min();
     if linked && let Some(key) = library {
-        return Err(CliError::Other(format!(
-            "native plugin '{key}' ships a built library, which {target_triple} cannot load: plugins for it are linked into the player"
-        )));
+        return Err(crate::error::HostBuildError::LinkedTargetRejectsPrebuiltPlugin {
+            key: key.clone(),
+            target_triple: target_triple.to_owned(),
+        }
+        .into());
     }
     prebuilt_native_plugins(&ctx.project_dir, &ctx.manifest, target_triple, |_| true).map_err(CliError::from)
 }
@@ -266,20 +274,22 @@ pub(super) fn validate_rust_script_product(
     script_host_count: usize,
 ) -> Result<(), CliError> {
     if enabled && target == TargetPlatform::Web {
-        return Err(CliError::Other(
-            "Rust scripting products are not supported on web because they require one native plugin host".to_string(),
-        ));
+        return Err(crate::error::HostBuildError::WebRustScriptingUnsupported.into());
     }
     let graph = if server { "server" } else { "client" };
     if enabled && script_host_count == 0 {
-        return Err(CliError::Other(format!(
-            "Rust scripting requires at least one script-bearing native plugin, but the resolved {graph} graph contains {script_host_count}"
-        )));
+        return Err(crate::error::HostBuildError::RustScriptingRequiresScriptPlugin {
+            graph,
+            count: script_host_count,
+        }
+        .into());
     }
     if !enabled && script_host_count != 0 {
-        return Err(CliError::Other(format!(
-            "the resolved {graph} graph contains {script_host_count} script-bearing native plugin(s), but the 'acacia-script-rs' engine package is not enabled"
-        )));
+        return Err(crate::error::HostBuildError::ScriptPluginsRequireEnginePackage {
+            graph,
+            count: script_host_count,
+        }
+        .into());
     }
     Ok(())
 }
@@ -315,10 +325,12 @@ fn merge_script_reference_fields(
     plugin_name: &str,
     fields: &ScriptReferenceFieldRegistry,
 ) -> Result<(), CliError> {
-    destination.merge(fields).map_err(|error| {
-        CliError::Other(format!(
-            "native Rust-script plugin '{plugin_name}' conflicts with another selected script host: {error}"
-        ))
+    destination.merge(fields).map_err(|source| {
+        crate::error::HostBuildError::NativePluginScriptMetadataConflict {
+            plugin: plugin_name.to_owned(),
+            source,
+        }
+        .into()
     })
 }
 
@@ -343,20 +355,18 @@ pub(super) fn acquire_native_plugin_build_lock(
 
 pub(super) fn snapshot_native_plugin_artifact(source: &Path, destination: &Path) -> Result<PathBuf, CliError> {
     if !source.is_file() {
-        return Err(CliError::Other(format!(
-            "native plugin artifact not found at {}",
-            source.display()
-        )));
+        return Err(crate::error::HostBuildError::MissingNativePluginArtifact {
+            path: source.to_path_buf(),
+        }
+        .into());
     }
     if let Some(parent) = destination.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    std::fs::copy(source, destination).map_err(|error| {
-        CliError::Other(format!(
-            "failed to snapshot native plugin artifact {} -> {}: {error}",
-            source.display(),
-            destination.display()
-        ))
+    std::fs::copy(source, destination).map_err(|err| crate::error::HostBuildError::SnapshotNativePluginArtifact {
+        source_path: source.to_path_buf(),
+        destination: destination.to_path_buf(),
+        source: err,
     })?;
     Ok(destination.to_path_buf())
 }
@@ -403,9 +413,7 @@ pub(super) fn dylib_filename_for_target(crate_name: &str, target: TargetPlatform
         | TargetPlatform::Ubuntu
         | TargetPlatform::Android => format!("lib{lib_name}.so"),
         TargetPlatform::Web => {
-            return Err(CliError::Other(
-                "web target does not build native plugin dylibs".to_string(),
-            ));
+            return Err(crate::error::HostBuildError::WebNativePluginDylibUnsupported.into());
         }
         TargetPlatform::Bare => return Err(CliError::BareHostPending),
     })
@@ -427,7 +435,10 @@ pub(super) fn explain_engine_checkout(plugin_crate_dir: &Path, error: CliError) 
         return error;
     }
     match engine_checkout_mismatch_note(plugin_crate_dir) {
-        Some(note) => CliError::Other(format!("{error}\n\n{note}")),
+        Some(note) => CliError::EngineCheckoutNote {
+            source: Box::new(error),
+            note,
+        },
         None => error,
     }
 }
@@ -527,8 +538,7 @@ fn plugin_command(
     super::cargo_jobs::apply_cargo_build_settings(&mut command);
     plugin.configure_build(&mut command, ctx.is_server());
     configure_runtime_build_env(ctx.target, target_triple, &mut command)?;
-    acacia_engine_identity::toolchain::configure(&mut command, engine_root)
-        .map_err(|e| CliError::Other(e.to_string()))?;
+    acacia_engine_identity::toolchain::configure(&mut command, engine_root)?;
     Ok(command)
 }
 

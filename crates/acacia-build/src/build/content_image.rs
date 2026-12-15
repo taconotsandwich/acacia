@@ -85,12 +85,12 @@ fn collect_files(
         if path.extension().and_then(|value| value.to_str()) != Some(extension) {
             continue;
         }
-        let relative = path.strip_prefix(data_dir).map_err(|error| {
-            BuildError::Other(format!(
-                "content image entry {} is outside {}: {error}",
-                path.display(),
-                data_dir.display()
-            ))
+        let relative = path.strip_prefix(data_dir).map_err(|source| {
+            crate::error::AssetBuildError::ContentImageEntryOutsideDataDir {
+                path: path.clone(),
+                data_dir: data_dir.to_path_buf(),
+                source,
+            }
         })?;
         entries.push(ContentEntry {
             path: image_path(relative)?,
@@ -101,8 +101,10 @@ fn collect_files(
 }
 
 fn image_path(path: &Path) -> Result<String, BuildError> {
-    let path = Utf8Path::from_path(path)
-        .ok_or_else(|| BuildError::Other(format!("content image entry path is not UTF-8: {path:?}")))?;
+    let path =
+        Utf8Path::from_path(path).ok_or_else(|| crate::error::AssetBuildError::NonUtf8ContentImageEntryPath {
+            path: path.to_path_buf(),
+        })?;
     Ok(path.as_str().replace('\\', "/"))
 }
 

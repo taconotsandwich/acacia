@@ -121,10 +121,11 @@ fn build_test_api_assembly(
     }
     let sdk_dll = sdk_output.join(format!("Acacia.{name}.dll"));
     if !sdk_dll.is_file() {
-        return Err(CliError::Other(format!(
-            "managed test API build did not produce {}",
-            sdk_dll.display()
-        )));
+        return Err(crate::error::ManagedBuildError::MissingBuildOutput {
+            label: "managed test API",
+            path: sdk_dll,
+        }
+        .into());
     }
     Ok(sdk_dll)
 }

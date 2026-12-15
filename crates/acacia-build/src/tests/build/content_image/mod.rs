@@ -129,7 +129,12 @@ fn image_keys_reject_non_utf8() {
 
     let path = Path::new(std::ffi::OsStr::from_bytes(b"worlds/bad-\xff.bin"));
     let error = image_path(path).unwrap_err();
-    assert!(matches!(error, BuildError::Other(message) if message.contains("not UTF-8")));
+    assert!(matches!(
+        &error,
+        BuildError::Assets(asset)
+            if matches!(asset.as_ref(), crate::error::AssetBuildError::NonUtf8ContentImageEntryPath { .. })
+    ));
+    assert!(error.to_string().contains("not UTF-8"));
 }
 
 // Apple filesystems reject these fixture names before collection can run.
@@ -152,7 +157,12 @@ fn content_image_rejects_non_utf8_keys_before_replacing_output() {
         std::fs::write(&out, b"previous image").unwrap();
 
         let error = write_content_image(&data_dir, &out).unwrap_err();
-        assert!(matches!(error, BuildError::Other(message) if message.contains("not UTF-8")));
+        assert!(matches!(
+            &error,
+            BuildError::Assets(asset)
+                if matches!(asset.as_ref(), crate::error::AssetBuildError::NonUtf8ContentImageEntryPath { .. })
+        ));
+        assert!(error.to_string().contains("not UTF-8"));
         assert_eq!(std::fs::read(out).unwrap(), b"previous image");
     }
 }

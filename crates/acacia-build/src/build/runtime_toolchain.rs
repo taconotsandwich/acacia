@@ -159,11 +159,8 @@ fn resolve_linux_cross_tool(tool: &str) -> Result<PathBuf, CliError> {
         return Ok(path);
     }
 
-    let names = linux_cross_tool_names(tool);
-    Err(CliError::Other(format!(
-        "Linux cross-build requires a GNU x86_64 toolchain: neither `{}` nor `{}` was found. On macOS, install it with `brew tap messense/macos-cross-toolchains` followed by `brew install messense/macos-cross-toolchains/x86_64-unknown-linux-gnu`.",
-        names[0], names[1]
-    )))
+    let [primary, fallback] = linux_cross_tool_names(tool);
+    Err(crate::error::HostBuildError::MissingLinuxCrossTool { primary, fallback }.into())
 }
 
 /// Search `dirs` in order, trying both GNU prefixes inside each directory
@@ -189,29 +186,21 @@ fn linux_cross_tool_names(tool: &str) -> [String; 2] {
 /// for Android runtime and native builds.
 pub(super) fn resolve_android_native_toolchain()
 -> Result<acacia_project::native_build::AndroidNativeToolchain, CliError> {
-    let ndk = resolve_android_ndk().ok_or_else(|| {
-        CliError::Other(
-            "Android build requires the Android NDK. Set ANDROID_NDK_HOME, or install an NDK into the Android SDK (ANDROID_HOME, the default SDK directory, or the SDK whose adb is on PATH).".to_string(),
-        )
-    })?;
+    let ndk = resolve_android_ndk().ok_or(crate::error::HostBuildError::MissingAndroidNdk)?;
     resolve_android_native_toolchain_from_ndk(ndk)
 }
 
 pub(super) fn resolve_android_native_toolchain_from_ndk(
     ndk: PathBuf,
 ) -> Result<acacia_project::native_build::AndroidNativeToolchain, CliError> {
-    let bin_dir = android_prebuilt_bin_dir(&ndk).ok_or_else(|| {
-        CliError::Other(format!(
-            "Android NDK at {} does not contain an LLVM prebuilt toolchain",
-            ndk.display()
-        ))
-    })?;
+    let bin_dir = android_prebuilt_bin_dir(&ndk)
+        .ok_or_else(|| crate::error::HostBuildError::AndroidNdkMissingLlvmToolchain { ndk: ndk.clone() })?;
     let clang = bin_dir.join(format!("aarch64-linux-android{ANDROID_MIN_OS_VERSION}-clang"));
     let clangxx = bin_dir.join(format!("aarch64-linux-android{ANDROID_MIN_OS_VERSION}-clang++"));
     let ar = bin_dir.join("llvm-ar");
     for tool in [&clang, &clangxx, &ar] {
         if !tool.exists() {
-            return Err(CliError::Other(format!("Android NDK is missing {}", tool.display())));
+            return Err(crate::error::HostBuildError::AndroidNdkMissingTool { path: tool.clone() }.into());
         }
     }
     Ok(acacia_project::native_build::AndroidNativeToolchain {
@@ -268,17 +257,9 @@ pub(super) fn nativeaot_toolchain_path_prepends(target: TargetPlatform) -> Resul
         return Ok(Vec::new());
     }
 
-    let ndk = resolve_android_ndk().ok_or_else(|| {
-        CliError::Other(
-            "Android build requires the Android NDK. Set ANDROID_NDK_HOME, or install an NDK into the Android SDK (ANDROID_HOME, the default SDK directory, or the SDK whose adb is on PATH).".to_string(),
-        )
-    })?;
-    let bin_dir = android_prebuilt_bin_dir(&ndk).ok_or_else(|| {
-        CliError::Other(format!(
-            "Android NDK at {} does not contain an LLVM prebuilt toolchain",
-            ndk.display()
-        ))
-    })?;
+    let ndk = resolve_android_ndk().ok_or(crate::error::HostBuildError::MissingAndroidNdk)?;
+    let bin_dir =
+        android_prebuilt_bin_dir(&ndk).ok_or(crate::error::HostBuildError::AndroidNdkMissingLlvmToolchain { ndk })?;
     Ok(vec![bin_dir])
 }
 

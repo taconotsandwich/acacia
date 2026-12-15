@@ -22,7 +22,9 @@ use super::content_group_assets::{ImportOutputIndex, editor_only_asset_ids};
 #[cfg(feature = "acacia-rendering")]
 use super::import_lifetime::import_store_error;
 use super::particle_validation::ParticleEffects;
-use crate::error::BuildError as CliError;
+#[cfg(feature = "acacia-rendering")]
+use crate::error::CompiledShaderFailure;
+use crate::error::{BuildError as CliError, ContentGroupBuildError, ShaderBuildError};
 
 /// Registry type name the shader importer stamps on build-input `.wgsl` assets.
 pub(super) const SHADER_TYPE_NAME: &str = "acacia.shader.shader";
@@ -53,8 +55,7 @@ pub(super) fn step_validate_engine_shaders() -> Result<(), CliError> {
     eprintln!("validating engine shader corpus...");
     let mut registry = acacia_shader_groups::ShaderRegistry::default();
     crate::package_shaders::register(&mut registry);
-    let report =
-        acacia_shader_aot::validate_registries(&registry.registries).map_err(|e| CliError::Other(e.to_string()))?;
+    let report = acacia_shader_aot::validate_registries(&registry.registries).map_err(ShaderBuildError::from)?;
     eprintln!("  engine shader corpus ok: {report}");
     Ok(())
 }
@@ -103,12 +104,10 @@ pub(super) fn step_build_shader_library(ctx: &BuildContext) -> Result<ShaderBuil
 }
 
 fn missing_stage2_compilation_error(target: &ImportTarget) -> CliError {
-    CliError::Other(format!(
-        "import target '{}' has no matching Stage 2 shader and material compilation; \
-         import the project for '{}' before building",
-        target.cache_key(),
-        target.cache_key(),
-    ))
+    ShaderBuildError::MissingStage2Compilation {
+        target: target.cache_key().to_owned(),
+    }
+    .into()
 }
 
 #[cfg(feature = "acacia-rendering")]
@@ -162,12 +161,10 @@ fn bake_shader_library(
         &should_cancel,
     )
     .map_err(CliError::from)?;
-    library
-        .merge_from(&project_library)
-        .map_err(|error| CliError::Other(error.to_string()))?;
+    library.merge_from(&project_library).map_err(ShaderBuildError::from)?;
 
     let variant_count = library.len();
-    let encoded = library.encode().map_err(|error| CliError::Other(error.to_string()))?;
+    let encoded = library.encode().map_err(ShaderBuildError::from)?;
     std::fs::create_dir_all(&ctx.build_dir)?;
     let path = ctx.build_dir.join("shaders.acsl");
     if std::fs::read(&path).ok().as_deref() != Some(encoded.as_slice()) {
@@ -187,12 +184,11 @@ fn load_stage2_project_library(
     excluded: &HashSet<AssetId>,
     allow_compute: bool,
 ) -> Result<acacia_shader::ShaderLibrary, CliError> {
-    let manifest = store.manifest(target).ok_or_else(|| {
-        CliError::Other(format!(
-            "failed to load import target '{}': missing",
-            target.cache_key()
-        ))
-    })?;
+    let manifest = store
+        .manifest(target)
+        .ok_or_else(|| ContentGroupBuildError::MissingImportTarget {
+            target: target.cache_key().to_owned(),
+        })?;
     let mut failures: Vec<(&str, &str, AssetId)> = Vec::new();
     for compiled in manifest.compiled_outputs() {
         if excluded.contains(&compiled.asset_id) {
@@ -207,7 +203,15 @@ fn load_stage2_project_library(
     }
     if !failures.is_empty() {
         failures.sort_by(|left, right| left.0.cmp(right.0).then_with(|| left.2.value().cmp(&right.2.value())));
-        return Err(CliError::Other(format_compiled_failures(&failures)));
+        let failures = failures
+            .into_iter()
+            .map(|(path, message, asset_id)| CompiledShaderFailure {
+                path: path.to_owned(),
+                message: message.to_owned(),
+                asset_id,
+            })
+            .collect();
+        return Err(ShaderBuildError::CompiledOutputsFailed { failures }.into());
     }
     if !allow_compute {
         for compiled in manifest.compiled_outputs() {
@@ -220,67 +224,36 @@ fn load_stage2_project_library(
             let bytes = store
                 .read_output(target, compiled.asset_id)
                 .map_err(import_store_error)?
-                .ok_or_else(|| {
-                    CliError::Other(format!(
-                        "compiled shader output {} is missing from import store",
-                        compiled.asset_id
-                    ))
+                .ok_or(ShaderBuildError::MissingCompiledShaderOutput {
+                    asset_id: compiled.asset_id,
                 })?;
-            let shader = acacia_shader::Shader::decode(&bytes).map_err(|error| {
-                CliError::Other(format!(
-                    "compiled shader output {} failed to decode: {error}",
-                    compiled.asset_id
-                ))
-            })?;
+            let shader =
+                acacia_shader::Shader::decode(&bytes).map_err(|source| ShaderBuildError::DecodeCompiledShader {
+                    asset_id: compiled.asset_id,
+                    source,
+                })?;
             if shader.compute().is_some() {
                 let path = store
                     .registry()
                     .lookup(compiled.asset_id)
                     .map(|entry| entry.key().path_without_scheme())
                     .unwrap_or("<unknown>");
-                return Err(CliError::Other(format!(
-                    "project shader '{}' ('{path}') contains compute entry points \
-                     but the project does not enable the 'acacia-compute' engine package",
-                    shader.key().shader
-                )));
+                return Err(ShaderBuildError::ComputeRequiresPackage {
+                    shader: shader.key().shader.clone(),
+                    path: path.to_owned(),
+                }
+                .into());
             }
         }
     }
     let bytes = store
         .read_shader_library(target)
         .map_err(import_store_error)?
-        .ok_or_else(|| {
-            CliError::Other(format!(
-                "import target '{}' has no compiled project shader library",
-                target.cache_key()
-            ))
+        .ok_or_else(|| ShaderBuildError::MissingProjectShaderLibrary {
+            target: target.cache_key().to_owned(),
         })?;
     acacia_shader::ShaderLibrary::decode(&bytes)
-        .map_err(|error| CliError::Other(format!("failed to decode compiled project shader library: {error}")))
-}
-
-#[cfg(feature = "acacia-rendering")]
-fn format_compiled_failures(failures: &[(&str, &str, AssetId)]) -> String {
-    if failures.len() == 1 {
-        let (source_path, message, _) = failures[0];
-        if message.contains(source_path) {
-            return format!("shader library build failed: {message}");
-        }
-        return format!("shader library build failed: {source_path}: {message}");
-    }
-    let mut output = format!(
-        "project shader and material compilation failed ({} errors):",
-        failures.len()
-    );
-    for &(source_path, message, _) in failures {
-        use std::fmt::Write as _;
-        if message.contains(source_path) {
-            let _ = write!(&mut output, "\n  - {message}");
-        } else {
-            let _ = write!(&mut output, "\n  - {source_path}: {message}");
-        }
-    }
-    output
+        .map_err(|source| ShaderBuildError::DecodeProjectShaderLibrary(source).into())
 }
 
 fn verify_build_only_project_materials(
@@ -288,12 +261,13 @@ fn verify_build_only_project_materials(
     output_index: &ImportOutputIndex,
     excluded: &HashSet<AssetId>,
 ) -> Result<(), CliError> {
-    let manifest = output_index.store().manifest(target).ok_or_else(|| {
-        CliError::Other(format!(
-            "failed to load import target '{}': missing",
-            target.cache_key()
-        ))
-    })?;
+    let manifest =
+        output_index
+            .store()
+            .manifest(target)
+            .ok_or_else(|| ContentGroupBuildError::MissingImportTarget {
+                target: target.cache_key().to_owned(),
+            })?;
     for entry in output_index.registry().all_entries() {
         if excluded.contains(&entry.id()) || !is_project_material_type(entry.type_name()) {
             continue;

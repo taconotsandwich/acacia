@@ -373,7 +373,7 @@ fn a_plugin_anchored_to_this_checkout_earns_no_engine_checkout_note() {
             ("acacia-script-rs", &engine.join("acacia-script-rs")),
         ],
     );
-    let error = CliError::Other("cargo said no".to_string());
+    let error = CliError::Io(std::io::Error::other("cargo said no"));
     assert_eq!(
         native_plugins::explain_engine_checkout(dir.path(), error).to_string(),
         "cargo said no"
@@ -397,7 +397,11 @@ fn a_plugin_anchored_to_another_checkout_names_both_checkouts() {
 
     let raw = "failed to resolve native plugin 'game-scripts' dependency graph with cargo metadata:\n\
                error: package collision in the lockfile";
-    let explained = native_plugins::explain_engine_checkout(&plugin, CliError::Other(raw.to_string())).to_string();
+    let explained = native_plugins::explain_engine_checkout(
+        &plugin,
+        CliError::Io(std::io::Error::other(raw)),
+    )
+    .to_string();
 
     // Cargo's own text is kept - it is what a user searches for - and the cause
     // is added under it, naming both checkouts.
@@ -426,7 +430,7 @@ fn a_path_dependency_that_is_not_an_engine_crate_is_ignored() {
             ("quest-pathfinding", &vendored),
         ],
     );
-    let error = CliError::Other("cargo said no".to_string());
+    let error = CliError::Io(std::io::Error::other("cargo said no"));
     assert_eq!(
         native_plugins::explain_engine_checkout(&plugin, error).to_string(),
         "cargo said no"

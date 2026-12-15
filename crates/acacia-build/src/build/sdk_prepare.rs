@@ -127,10 +127,7 @@ fn prepare_assemblies(
         if let Some(resolved) = resolve_prebuilt_assemblies(&dir, options.editor, options.test_assembly) {
             return Ok(resolved);
         }
-        return Err(CliError::Other(format!(
-            "installed bundle is missing Acacia.Engine.dll in {}",
-            dir.display()
-        )));
+        return Err(crate::error::ManagedBuildError::BundleMissingEngineDll { dir }.into());
     }
 
     build_workspace_assemblies(options, package_defines)
@@ -158,9 +155,7 @@ fn build_workspace_assemblies(
     let workspace = workspace_root();
     let engine_project = workspace.join("dotnet/Acacia/Engine/Acacia.Engine.csproj");
     if !engine_project.is_file() {
-        return Err(CliError::Other(
-            "Acacia.Engine.dll not found; install Acacia or set ACACIA_ENGINE_DIR".to_string(),
-        ));
+        return Err(crate::error::ManagedBuildError::EngineDllNotFound.into());
     }
 
     let control = DotnetSdkControl::default();
@@ -186,10 +181,11 @@ fn build_workspace_assemblies(
         .join(configuration)
         .join("net10.0/Acacia.Engine.dll");
     if !engine_dll.is_file() {
-        return Err(CliError::Other(format!(
-            "Acacia.Engine build did not produce {}",
-            engine_dll.display()
-        )));
+        return Err(crate::error::ManagedBuildError::MissingBuildOutput {
+            label: "Acacia.Engine",
+            path: engine_dll,
+        }
+        .into());
     }
 
     let editor_dll = if options.editor {
@@ -200,10 +196,11 @@ fn build_workspace_assemblies(
             .join(configuration)
             .join("net10.0/Acacia.Editor.dll");
         if !dll.is_file() {
-            return Err(CliError::Other(format!(
-                "Acacia.Editor build did not produce {}",
-                dll.display()
-            )));
+            return Err(crate::error::ManagedBuildError::MissingBuildOutput {
+                label: "Acacia.Editor",
+                path: dll,
+            }
+            .into());
         }
         Some(dll)
     } else {
@@ -229,10 +226,11 @@ fn build_workspace_assemblies(
             .join(configuration)
             .join("net10.0/Acacia.Testing.dll");
         if !dll.is_file() {
-            return Err(CliError::Other(format!(
-                "Acacia.Testing build did not produce {}",
-                dll.display()
-            )));
+            return Err(crate::error::ManagedBuildError::MissingBuildOutput {
+                label: "Acacia.Testing",
+                path: dll,
+            }
+            .into());
         }
         Some(dll)
     } else {
