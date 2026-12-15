@@ -2,10 +2,19 @@ use super::{PendingPlayBuilds, PlayBuildCheck, check_play_builds};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
+#[derive(Debug, thiserror::Error)]
+pub enum PlayBuildGateError {
+    #[error(transparent)]
+    Spawn(#[from] std::io::Error),
+
+    #[error(transparent)]
+    WorkerDisconnected(#[from] std::sync::mpsc::RecvError),
+}
+
 pub enum PlayBuildPoll {
     Pending,
     Cancelled,
-    Ready(Result<PlayBuildCheck, String>),
+    Ready(Result<PlayBuildCheck, PlayBuildGateError>),
 }
 
 #[derive(Default)]
@@ -15,7 +24,7 @@ pub struct PlayBuildGate {
 }
 
 impl PlayBuildGate {
-    pub fn begin(&mut self, project: &Path) -> Result<bool, String> {
+    pub fn begin(&mut self, project: &Path) -> Result<bool, PlayBuildGateError> {
         if self.checking.as_ref().is_some_and(|(path, _)| path == project)
             || self.pending.as_ref().is_some_and(|(path, _)| path == project)
         {
@@ -28,8 +37,7 @@ impl PlayBuildGate {
             .name("play-build-check".into())
             .spawn(move || {
                 let _ = sender.send(check_play_builds(&root));
-            })
-            .map_err(|error| error.to_string())?;
+            })?;
         self.checking = Some((project.to_owned(), receiver));
         Ok(true)
     }
@@ -44,7 +52,8 @@ impl PlayBuildGate {
         }
         let result = match receiver.try_recv() {
             Err(TryRecvError::Empty) => return PlayBuildPoll::Pending,
-            result => result.map_err(|error| error.to_string()),
+            Err(TryRecvError::Disconnected) => Err(PlayBuildGateError::WorkerDisconnected(std::sync::mpsc::RecvError)),
+            Ok(check) => Ok(check),
         };
         self.checking = None;
         if let Ok(check) = &result {

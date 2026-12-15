@@ -7,6 +7,7 @@ use std::collections::HashSet;
 use crate::world_view::light_handles::LightEdit;
 use crate::world_view::{OrientationHit, ViewAxis};
 mod actions;
+pub use actions::ViewportViewModeError;
 mod interaction;
 pub use interaction::{ViewportPointer, frame_selection};
 mod play;

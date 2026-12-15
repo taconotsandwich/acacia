@@ -58,7 +58,10 @@ impl SyncInput {
                 Err(error) => services
                     .session()
                     .borrow_mut()
-                    .push_console_entry(acacia_editor::state::ConsoleEntry::error(error, "editor windows")),
+                    .push_console_entry(acacia_editor::state::ConsoleEntry::error(
+                        error.to_string(),
+                        "editor windows",
+                    )),
             }
             save = true;
         }
@@ -86,7 +89,10 @@ impl SyncInput {
                             services
                                 .session()
                                 .borrow_mut()
-                                .push_console_entry(acacia_editor::state::ConsoleEntry::error(error, "editor windows"));
+                                .push_console_entry(acacia_editor::state::ConsoleEntry::error(
+                                    error.to_string(),
+                                    "editor windows",
+                                ));
                             continue;
                         }
                     }

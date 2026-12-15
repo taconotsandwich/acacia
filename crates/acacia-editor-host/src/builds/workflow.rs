@@ -142,7 +142,7 @@ impl BuildUpdate {
     pub fn complete_script_builds(
         &mut self,
         session: &RefCell<EditorSession>,
-        stop_play: impl FnOnce() -> Result<EditorCommandResult, String>,
+        stop_play: impl FnOnce() -> Result<EditorCommandResult, crate::play_runtime::ExitPlayError>,
     ) {
         let Some(pending) = self.pending_script.take() else {
             return;

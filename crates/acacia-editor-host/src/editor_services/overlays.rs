@@ -195,7 +195,7 @@ impl EditorServices {
     /// Show or hide overlay `id` in every viewport, and keep the choice for
     /// the project. A choice that could not be saved still holds; the error
     /// says why it was not kept.
-    pub fn set_overlay_displayed(&self, id: &str, displayed: bool) -> Result<(), String> {
+    pub fn set_overlay_displayed(&self, id: &str, displayed: bool) -> Result<(), super::ExtensionServiceError> {
         if !self
             .managed_editor
             .borrow()
@@ -203,7 +203,7 @@ impl EditorServices {
             .iter()
             .any(|overlay| overlay.id == id)
         {
-            return Err(format!("Editor overlay '{id}' is not registered in this session."));
+            return Err(super::ExtensionServiceError::OverlayNotRegistered { id: id.to_owned() });
         }
         let choices = {
             let mut overlays = self.viewport_overlays.borrow_mut();
@@ -216,7 +216,7 @@ impl EditorServices {
         ) else {
             return Ok(());
         };
-        display::save(&paths, &root, &choices).map_err(|error| format!("The overlay choice was not saved: {error}"))
+        display::save(&paths, &root, &choices).map_err(super::ExtensionServiceError::SaveOverlayChoices)
     }
 
     fn report_overlay_error(&self, error: String) {

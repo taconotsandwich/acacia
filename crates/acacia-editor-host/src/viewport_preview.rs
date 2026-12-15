@@ -6,10 +6,31 @@ use acacia_editor::session::EditorSession;
 use acacia_editor::state::{AssetEntry, EditorPanelSnapshot, EditorStateError};
 use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings};
 
-use crate::world_view::WorldView;
+use crate::world_view::{WorldView, WorldViewError};
 use acacia_editor::authoring_source::is_image_path;
 
-use crate::viewport_preview_key::ViewportPreviewKey;
+use crate::viewport_preview_key::{ViewportPreviewKey, ViewportSourceStampError};
+
+#[derive(Debug, thiserror::Error)]
+pub enum ViewportPreviewError {
+    #[error("viewport world serialize failed: {0}")]
+    SerializeWorld(#[from] EditorStateError),
+
+    #[error("Asset {asset_id} is not a Node asset source.")]
+    NotNodeAssetSource { asset_id: String },
+
+    #[error(transparent)]
+    ReadNodeAsset(#[from] acacia_editor::authoring_source::NodeAssetReadError),
+
+    #[error(transparent)]
+    SourceStamp(#[from] ViewportSourceStampError),
+
+    #[error(transparent)]
+    WorldView(#[from] WorldViewError),
+
+    #[error("{0}")]
+    PackagePreview(String),
+}
 
 struct ViewportPreviewWorld {
     key: ViewportPreviewKey,
@@ -25,7 +46,7 @@ pub fn sync_authoring_viewport_preview(
     session: &EditorSession,
     renderer: &mut dyn WorldView,
     active_key: &mut Option<ViewportPreviewKey>,
-) -> Result<bool, String> {
+) -> Result<bool, ViewportPreviewError> {
     let snapshot = session.snapshot();
     let preview = match session.to_node_file() {
         Ok(world) => ViewportPreviewWorld {
@@ -34,7 +55,7 @@ pub fn sync_authoring_viewport_preview(
             selection: crate::world_view::view_selection(&snapshot),
         },
         Err(EditorStateError::NoWorldDocument) => empty_viewport_preview_world("world"),
-        Err(err) => return Err(format!("viewport world serialize failed: {err}")),
+        Err(err) => return Err(ViewportPreviewError::SerializeWorld(err)),
     };
     renderer.set_selection(&preview.selection);
     if preview_content_matches(active_key.as_ref(), &preview.key) {
@@ -54,7 +75,7 @@ pub fn sync_asset_preview(
     session: &EditorSession,
     renderer: &mut dyn WorldView,
     active_key: &mut Option<ViewportPreviewKey>,
-) -> Result<bool, String> {
+) -> Result<bool, ViewportPreviewError> {
     let snapshot = session.snapshot();
     if let Some(changed) = sync_package_preview(selection, &snapshot, renderer, active_key)? {
         return Ok(changed);
@@ -134,7 +155,7 @@ fn sync_package_preview(
     snapshot: &EditorPanelSnapshot,
     renderer: &mut dyn WorldView,
     active_key: &mut Option<ViewportPreviewKey>,
-) -> Result<Option<bool>, String> {
+) -> Result<Option<bool>, ViewportPreviewError> {
     use acacia_editor::package::{PackageViewportPreview, PreviewSurface};
 
     // Markers draw on the 3D view; a package's own world draws on any view.
@@ -212,7 +233,7 @@ fn sync_package_preview(
             renderer.set_selection(&[]);
             *active_key = Some(key);
         }
-        PackageViewportPreview::Failed(message) => return Err(message),
+        PackageViewportPreview::Failed(message) => return Err(ViewportPreviewError::PackagePreview(message)),
     }
     Ok(Some(true))
 }

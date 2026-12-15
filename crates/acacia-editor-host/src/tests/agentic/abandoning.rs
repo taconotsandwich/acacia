@@ -138,7 +138,7 @@ fn a_stubborn_handler_does_not_hold_up_stopping_the_session_thread() {
     let owner = SessionThread::spawn_services(|| {
         let (services, _stub) = stubborn_services();
         run_stubborn(&services);
-        Rc::try_unwrap(services).map_err(|_| "Fixture retained the services".into())
+        Rc::try_unwrap(services).map_err(|_| "Fixture retained the services")
     })
     .unwrap();
     owner.stop().unwrap();

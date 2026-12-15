@@ -373,11 +373,16 @@ impl SessionThread {
     }
 
     /// Construct and drop all frontend-neutral services on the same thread.
-    pub fn spawn_services<F>(constructor: F) -> Result<Self, SessionThreadError>
+    pub fn spawn_services<F, E>(constructor: F) -> Result<Self, SessionThreadError>
     where
-        F: FnOnce() -> Result<EditorServices, String> + Send + 'static,
+        F: FnOnce() -> Result<EditorServices, E> + Send + 'static,
+        E: std::fmt::Display,
     {
-        Self::spawn_state(move || constructor().map(SessionState::live))
+        Self::spawn_state(move || {
+            constructor()
+                .map(SessionState::live)
+                .map_err(|error| error.to_string())
+        })
     }
 
     fn spawn_state<F>(constructor: F) -> Result<Self, SessionThreadError>

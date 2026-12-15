@@ -53,7 +53,10 @@ pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(
                 if let Some(picked) = picked {
                     tool(services, &picked)
                 } else if let Some(index) = view_index {
-                    services.set_viewport_view_mode(index).map(|_| ())
+                    services
+                        .set_viewport_view_mode(index)
+                        .map(|_| ())
+                        .map_err(|error| error.to_string())
                 } else if navigation {
                     let visible = services.render().viewport_view_state().1;
                     services.set_navigation_overlay_visible(!visible);

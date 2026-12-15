@@ -17,7 +17,7 @@ use acacia_editor_host::viewport_contract::{
 };
 use acacia_editor_host::world_view::extensions::{WorldViewPointer, WorldViewPointerOutcome};
 use acacia_editor_host::world_view::light_handles::LightEdit;
-use acacia_editor_host::world_view::{FrameOverride, OrientationHit, ViewAxis, WorldView};
+use acacia_editor_host::world_view::{FrameOverride, OrientationHit, ViewAxis, WorldView, WorldViewError};
 use acacia_editor_protocol::viewport::{SnapSettings, ToolShape, ToolView};
 use acacia_gizmos::GizmoSnapSpec;
 
@@ -50,7 +50,7 @@ impl WorldView for ViewportRenderer {
     fn apply_renderer_configuration(
         &mut self,
         configuration: &dyn acacia_editor_host::world_view::WorldViewConfiguration,
-    ) -> Result<Vec<String>, String> {
+    ) -> Result<Vec<String>, WorldViewError> {
         drive_world_view!(self, {
             let dropped = configuration.apply(&mut self.app.world)?;
             self.invalidate_convergence();
@@ -61,15 +61,19 @@ impl WorldView for ViewportRenderer {
         &mut self,
         live: &[NodeData],
         ui_snapshots: &[PlayUiCanvasSnapshot],
-    ) -> Result<(), String> {
+    ) -> Result<(), WorldViewError> {
         drive_world_view!(self, {
-            ViewportRenderer::apply_runtime_snapshot(self, live, ui_snapshots).map_err(|error| error.to_string())
+            ViewportRenderer::apply_runtime_snapshot(self, live, ui_snapshots).map_err(WorldViewError::renderer)
         })
     }
 
-    fn capture_frame(&mut self, surface: ViewportSurfaceKind, timeout: std::time::Duration) -> Result<Vec<u8>, String> {
+    fn capture_frame(
+        &mut self,
+        surface: ViewportSurfaceKind,
+        timeout: std::time::Duration,
+    ) -> Result<Vec<u8>, WorldViewError> {
         drive_world_view!(self, {
-            ViewportRenderer::capture_frame(self, surface, timeout).map_err(|error| error.to_string())
+            ViewportRenderer::capture_frame(self, surface, timeout).map_err(WorldViewError::renderer)
         })
     }
 
@@ -203,17 +207,17 @@ impl WorldView for ViewportRenderer {
         ViewportRenderer::ray_at(self, x, y)
     }
 
-    fn read_presented_frame(&self) -> Result<(Vec<u8>, u32, u32), String> {
-        ViewportRenderer::read_presented_frame(self).map_err(|error| error.to_string())
+    fn read_presented_frame(&self) -> Result<(Vec<u8>, u32, u32), WorldViewError> {
+        ViewportRenderer::read_presented_frame(self).map_err(WorldViewError::renderer)
     }
 
     fn refresh_imported_assets(
         &mut self,
         changed: &[AssetId],
         removed: &[AssetId],
-    ) -> Result<ImportedAssetRefresh, String> {
+    ) -> Result<ImportedAssetRefresh, WorldViewError> {
         drive_world_view!(self, {
-            ViewportRenderer::refresh_imported_assets(self, changed, removed).map_err(|error| error.to_string())
+            ViewportRenderer::refresh_imported_assets(self, changed, removed).map_err(WorldViewError::renderer)
         })
     }
 
@@ -221,15 +225,15 @@ impl WorldView for ViewportRenderer {
         ViewportRenderer::take_failed_loads(self)
     }
 
-    fn reload_runtime_world(&mut self, world: &NodeFile) -> Result<(), String> {
+    fn reload_runtime_world(&mut self, world: &NodeFile) -> Result<(), WorldViewError> {
         drive_world_view!(self, {
-            ViewportRenderer::reload_runtime_world(self, world).map_err(|error| error.to_string())
+            ViewportRenderer::reload_runtime_world(self, world).map_err(WorldViewError::renderer)
         })
     }
 
-    fn reload_world(&mut self, world: &NodeFile) -> Result<(), String> {
+    fn reload_world(&mut self, world: &NodeFile) -> Result<(), WorldViewError> {
         drive_world_view!(self, {
-            ViewportRenderer::reload_world(self, world).map_err(|error| error.to_string())
+            ViewportRenderer::reload_world(self, world).map_err(WorldViewError::renderer)
         })
     }
 

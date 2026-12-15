@@ -33,7 +33,7 @@ impl Bakes {
                     .recv()
                     .unwrap_or_else(|_| Err("The test ended.".into()))
             }));
-            Rc::try_unwrap(services).map_err(|_| "Fixture retained the services".into())
+            Rc::try_unwrap(services).map_err(|_| "Fixture retained the services")
         })
         .unwrap();
         owner

@@ -36,7 +36,7 @@ pub enum RuntimeSnapshotIssue {
         field: &'static str,
         index: usize,
     },
-    UiRestore(String),
+    UiRestore(Box<acacia_editor_host::world_view::WorldViewError>),
 }
 
 impl fmt::Display for RuntimeSnapshotIssue {
@@ -65,17 +65,24 @@ impl fmt::Display for RuntimeSnapshotIssue {
             Self::NonFiniteTransformField { id, name, field, index } => {
                 write!(f, "runtime node {id} ({name}) transform {field}[{index}] must be finite")
             }
-            Self::UiRestore(message) => write!(f, "{message}"),
+            Self::UiRestore(source) => write!(f, "{source}"),
         }
     }
 }
 
-impl std::error::Error for RuntimeSnapshotIssue {}
+impl std::error::Error for RuntimeSnapshotIssue {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::UiRestore(source) => Some(source.as_ref()),
+            _ => None,
+        }
+    }
+}
 
 /// Failure operating the editor World View renderer.
 #[derive(Debug)]
 pub enum ViewportError {
-    RendererStage(String),
+    RendererStage(Box<acacia_editor_host::world_view::WorldViewError>),
     ApplyAuthoredPipeline(Box<acacia_render::config::RenderConfigError>),
     RenderFailed(String),
     FrameUnavailable,
@@ -96,7 +103,7 @@ pub enum ViewportError {
     ReadImportOutput(String),
     MissingComponentRegistry,
     MissingProjectRoot,
-    Canonicalize(String),
+    Canonicalize(Box<acacia_editor_host::world_view::WorldViewError>),
     WorldLoad(Box<acacia_node::NodeError>),
     CyclicHierarchy,
     InvalidNodeName {
@@ -128,10 +135,9 @@ pub enum ViewportError {
 impl fmt::Display for ViewportError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::RendererStage(message) | Self::RenderFailed(message) => {
-                write!(f, "{message}")
-            }
+            Self::RendererStage(source) => write!(f, "{source}"),
             Self::ApplyAuthoredPipeline(source) => write!(f, "{source}"),
+            Self::RenderFailed(message) => write!(f, "{message}"),
             Self::FrameUnavailable => write!(f, "viewport frame could not render"),
             Self::DeviceLost => write!(f, "viewport GPU device was lost"),
             Self::DeviceLostDuringCapture => write!(f, "viewport GPU device was lost during capture"),
@@ -168,7 +174,7 @@ impl fmt::Display for ViewportError {
             Self::ReadImportOutput(detail) => write!(f, "failed to read target import output: {detail}"),
             Self::MissingComponentRegistry => write!(f, "node component registry is not registered"),
             Self::MissingProjectRoot => write!(f, "project root is required to load node instances"),
-            Self::Canonicalize(detail) => write!(f, "{detail}"),
+            Self::Canonicalize(source) => write!(f, "{source}"),
             Self::WorldLoad(source) => write!(f, "world load failed: {source}"),
             Self::CyclicHierarchy => write!(f, "world load failed: cyclic or unreachable hierarchy detected"),
             Self::InvalidNodeName { id, reason } => write!(f, "world load failed: node {id}: {reason}"),
@@ -208,6 +214,7 @@ impl std::error::Error for ViewportError {
             Self::OpenImportStore(source) | Self::SyncProjectImports(source) | Self::PrepareWorld(source) => {
                 Some(source.as_ref())
             }
+            Self::RendererStage(source) | Self::Canonicalize(source) => Some(source.as_ref()),
             Self::WorldLoad(source) => Some(source.as_ref()),
             _ => None,
         }

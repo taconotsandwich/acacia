@@ -163,7 +163,13 @@ fn configure_viewport_project_assets_sets_project_root_even_when_import_store_is
 
     let error = configure_viewport_project_assets(&mut renderer, project.path())
         .expect_err("corrupt import store must still return a mount error");
-    assert!(error.contains("failed to mount viewport project imports"), "{error}");
+    assert!(
+        matches!(
+            error,
+            acacia_editor_host::viewport_startup::ViewportStartupError::MountProjectImports(_)
+        ),
+        "{error}"
+    );
 
     // The project root was still set, so reloading an instanced world fails on
     // the corrupt store rather than reporting a missing project root.

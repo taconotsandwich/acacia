@@ -21,18 +21,24 @@ pub fn viewport_content_ready(stats: &ViewportDebugStats) -> bool {
     !expects_2d_content || stats.prepared_viewable_atlases > 0 || stats.prepared_tile_viewable_atlases > 0
 }
 
+#[derive(Debug, thiserror::Error)]
+pub enum FrameEncodeError {
+    #[error("pixel buffer size does not match the frame dimensions")]
+    BufferSizeMismatch,
+
+    #[error(transparent)]
+    Image(#[from] image::ImageError),
+}
+
 /// Encode a tightly packed RGBA8 buffer as PNG bytes in memory.
-pub fn encode_png(rgba: &[u8], width: u32, height: u32) -> Result<Vec<u8>, String> {
-    let buffer = image::RgbaImage::from_raw(width, height, rgba.to_vec())
-        .ok_or_else(|| "pixel buffer size does not match the frame dimensions".to_string())?;
+pub fn encode_png(rgba: &[u8], width: u32, height: u32) -> Result<Vec<u8>, FrameEncodeError> {
+    let buffer = image::RgbaImage::from_raw(width, height, rgba.to_vec()).ok_or(FrameEncodeError::BufferSizeMismatch)?;
     let mut png = std::io::Cursor::new(Vec::new());
-    image::DynamicImage::ImageRgba8(buffer)
-        .write_to(&mut png, image::ImageFormat::Png)
-        .map_err(|err| err.to_string())?;
+    image::DynamicImage::ImageRgba8(buffer).write_to(&mut png, image::ImageFormat::Png)?;
     Ok(png.into_inner())
 }
 
-pub fn encode_frame(rgba: &[u8], width: u32, height: u32) -> Result<serde_json::Value, String> {
+pub fn encode_frame(rgba: &[u8], width: u32, height: u32) -> Result<serde_json::Value, FrameEncodeError> {
     use base64::Engine as _;
     let png = encode_png(rgba, width, height)?;
     let (non_blank, mean_luma) = acacia_editor::play::summarize_rgba8(rgba);

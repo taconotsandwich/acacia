@@ -25,7 +25,7 @@ impl Project {
         let root = temp.path().to_owned();
         let owner = SessionThread::spawn_services(move || {
             let (session, _) = EditorSession::open_project(&root, None).map_err(|e| e.to_string())?;
-            EditorServices::headless(session)
+            EditorServices::headless(session).map_err(|e| e.to_string())
         })
         .unwrap();
         owner

@@ -89,8 +89,8 @@ pub enum TweenPreviewShowError {
     Bindings(#[from] TweenPreviewBindingError),
     #[error(transparent)]
     Tween(#[from] TweenError),
-    #[error("{0}")]
-    RenderPreview(String),
+    #[error(transparent)]
+    RenderPreview(#[from] acacia_editor_host::render_coordinator::RenderCoordinatorError),
 }
 
 /// Show `clip` at `seconds` in the scene and game views, its targets
@@ -108,7 +108,8 @@ pub fn preview(
     }
     render
         .preview_frame(session, &mut |view| {
-            show(view, clip, bindings, seconds).map_err(|error| error.to_string())
+            show(view, clip, bindings, seconds)
+                .map_err(acacia_editor_host::render_coordinator::RenderCoordinatorError::frame_override)
         })
         .map_err(TweenPreviewShowError::RenderPreview)
 }

@@ -1,5 +1,7 @@
 use acacia_editor_protocol::EditorHostRequest;
-use acacia_editor_protocol::routes::{LiveArguments, RouteBinding, RouteSpec, route_spec, validate_live_arguments};
+use acacia_editor_protocol::routes::{
+    LiveArguments, RouteArgumentError, RouteBinding, RouteSpec, route_spec, validate_live_arguments,
+};
 
 pub enum ControlRoute {
     Live(LiveArguments),
@@ -7,15 +9,15 @@ pub enum ControlRoute {
     Missing,
 }
 
-pub fn resolve_control_route(request: &EditorHostRequest) -> Result<ControlRoute, String> {
+pub fn resolve_control_route(request: &EditorHostRequest) -> Result<ControlRoute, RouteArgumentError> {
     let Some(spec) = route_spec(&request.api) else {
         return Ok(ControlRoute::Missing);
     };
     match spec.binding {
         RouteBinding::Host(_) => Ok(ControlRoute::Host(spec)),
-        RouteBinding::Live(_) | RouteBinding::Override { .. } => validate_live_arguments(spec, &request.arguments)
-            .map(ControlRoute::Live)
-            .map_err(|error| error.to_string()),
+        RouteBinding::Live(_) | RouteBinding::Override { .. } => {
+            validate_live_arguments(spec, &request.arguments).map(ControlRoute::Live)
+        }
         RouteBinding::Agentic(_) => Ok(ControlRoute::Missing),
     }
 }

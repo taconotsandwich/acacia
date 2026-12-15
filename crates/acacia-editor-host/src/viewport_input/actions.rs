@@ -9,17 +9,25 @@ use acacia_editor::project_capabilities::{
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::ConsoleEntry;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum ViewportViewModeError {
+    #[error("Viewport view mode failed: project packages do not enable acacia-rendering.")]
+    RenderingDisabled,
+
+    #[error("Viewport view mode failed: unknown mode {0}")]
+    UnknownMode(i32),
+}
+
 impl EditorServices {
-    pub fn set_viewport_view_mode(&self, index: i32) -> Result<ViewportViewMode, String> {
+    pub fn set_viewport_view_mode(&self, index: i32) -> Result<ViewportViewMode, ViewportViewModeError> {
         let enabled = self
             .project_root()
             .and_then(|root| render_authoring_capabilities_for_project(&root).ok())
             .is_some_and(|capabilities| capabilities.0);
         if !enabled {
-            return Err("Viewport view mode failed: project packages do not enable acacia-rendering.".into());
+            return Err(ViewportViewModeError::RenderingDisabled);
         }
-        let mode = ViewportViewMode::from_index(index)
-            .ok_or_else(|| format!("Viewport view mode failed: unknown mode {index}"))?;
+        let mode = ViewportViewMode::from_index(index).ok_or(ViewportViewModeError::UnknownMode(index))?;
         self.render().set_viewport_view_mode(mode);
         self.render().request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
         self.save_scene_view_mode(mode);

@@ -2,8 +2,8 @@
 //! the tileset built from a model, and the surfaces the package's editor code
 //! adds when a project enables it.
 
-use acacia_editor_host::render_coordinator::NO_WORLD_VIEW;
 use acacia_editor_host::test_support::world_view::{TestWorldView, authoring_app};
+use acacia_editor_host::world_view::WorldViewError;
 use acacia_editor_host::world_view::factory::WorldViewFactory;
 
 // The crate under test registers its routes, World View stages and picking
@@ -15,7 +15,7 @@ extern crate acacia_tilemap_editor;
 const TEST_WORLD_VIEW: WorldViewFactory = WorldViewFactory {
     package: "acacia-editor",
     headless: |width, height| Box::new(TestWorldView::new(width, height)),
-    offscreen: || Err(NO_WORLD_VIEW.into()),
+    offscreen: || Err(WorldViewError::Unavailable),
     app: model_app,
     compile_renderer: |_| Ok(None),
 };

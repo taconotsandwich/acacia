@@ -51,7 +51,7 @@ public static class LiveLifecycleHooks {{
         // Preparation must not run editor code before the services exist.
         assert!(!project_path.join("lifecycle.txt").exists());
         std::rc::Rc::try_unwrap(crate::editor_services::fixture::services_for_session(prepared.session))
-            .map_err(|_| "unexpected fixture service owner".into())
+            .map_err(|_| "unexpected fixture service owner".to_owned())
     })
     .unwrap();
     let handle = thread.handle();

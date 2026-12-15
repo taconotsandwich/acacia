@@ -391,7 +391,7 @@ pub(crate) fn apply_renderer_configuration(
         .map(|stage| {
             (stage.prepare)(world, config)
                 .map(|pipeline| (stage, pipeline))
-                .map_err(ViewportError::RendererStage)
+                .map_err(|error| ViewportError::RendererStage(Box::new(error)))
         })
         .collect::<Result<Vec<_>, ViewportError>>()?;
     let dropped = apply_authored_pipeline(world, config)

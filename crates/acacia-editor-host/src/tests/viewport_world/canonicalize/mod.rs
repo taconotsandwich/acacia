@@ -222,7 +222,11 @@ fn an_imported_fragment_instance_that_does_not_decode_fails_and_names_its_object
     );
 
     let error = expanded.expect_err("an instance that does not decode fails the expansion");
-    assert!(error.starts_with("node instance expansion failed: "), "{error}");
+    assert!(
+        matches!(error, crate::world_view::WorldViewError::NodeInstanceExpansion(_)),
+        "{error}"
+    );
+    assert!(error.to_string().starts_with("node instance expansion failed: "), "{error}");
     assert_eq!(failed_loads.len(), 1, "{failed_loads:?}");
     assert_eq!(
         (failed_loads[0].asset_id, &failed_loads[0].object_sha256),

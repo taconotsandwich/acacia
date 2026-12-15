@@ -84,7 +84,7 @@ impl ViewportRenderer {
                     .as_deref()
                     .ok_or(ViewportError::MissingProjectRoot)?;
                 canonicalize_project_node_file(node_file, &registry, false, project_root, &mut failed_loads)
-                    .map_err(ViewportError::Canonicalize)
+                    .map_err(|error| ViewportError::Canonicalize(Box::new(error)))
             } else {
                 Ok(canonicalize_node_file(node_file, &registry, false))
             }
@@ -207,7 +207,7 @@ impl ViewportRenderer {
                 &mut self.skipped_runtime_nodes,
                 snapshots,
             ) {
-                errors.push(RuntimeSnapshotIssue::UiRestore(error));
+                errors.push(RuntimeSnapshotIssue::UiRestore(Box::new(error)));
             }
         }
         reported(errors)

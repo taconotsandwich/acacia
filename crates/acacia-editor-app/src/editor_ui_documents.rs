@@ -346,7 +346,7 @@ fn load_package_document(
     path: &str,
     previous: Option<(acacia_core::AssetId, u64)>,
 ) -> Result<Option<(acacia_core::AssetId, EditorUiDocument)>, String> {
-    let bytes = services.package_asset(path)?;
+    let bytes = services.package_asset(path).map_err(|error| error.to_string())?;
     let id = acacia_core::AssetId::from_stable_name(path);
     if previous.is_some_and(|(old_id, _)| old_id == id) {
         return Ok(None);

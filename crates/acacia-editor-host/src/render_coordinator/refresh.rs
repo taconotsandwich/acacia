@@ -41,7 +41,7 @@ impl RenderCoordinator {
         let mut hints = hints.to_vec();
         if world_changed && let Err(error) = self.reflect_authoring(session) {
             eprintln!("acacia-editor: {error}");
-            session.push_console_entry(ConsoleEntry::error(error, "editor"));
+            session.push_console_entry(ConsoleEntry::error(error.to_string(), "editor"));
             if !hints.contains(&EditorRefreshHint::Console) {
                 hints.push(EditorRefreshHint::Console);
             }

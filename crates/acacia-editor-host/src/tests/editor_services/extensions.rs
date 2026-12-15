@@ -30,15 +30,20 @@ fn rust_metadata_never_reaches_the_managed_command_executor() {
         .install_extensions(loaded("rust.command", ExtensionProvider::Rust))
         .unwrap();
     let error = services.execute_extension_command("rust.command").unwrap_err();
-    assert!(error.contains("no executable Rust command handler"), "{error}");
-    let snapshot = crate::managed_editor::presentation::EditorDeclarationSnapshot::from_services(&services);
-    assert_eq!(snapshot.menus[0].unavailable.as_deref(), Some(error.as_str()));
     assert!(
-        services
-            .execute_extension_command("missing")
-            .unwrap_err()
-            .contains("not registered")
+        matches!(
+            error,
+            crate::editor_services::ExtensionServiceError::MissingRustCommandHandler { .. }
+        ),
+        "{error}"
     );
+    assert!(error.to_string().contains("no executable Rust command handler"), "{error}");
+    let snapshot = crate::managed_editor::presentation::EditorDeclarationSnapshot::from_services(&services);
+    assert_eq!(snapshot.menus[0].unavailable.as_deref(), Some(error.to_string().as_str()));
+    assert!(matches!(
+        services.execute_extension_command("missing"),
+        Err(crate::editor_services::ExtensionServiceError::CommandNotRegistered { .. })
+    ));
 }
 
 #[test]
@@ -62,12 +67,10 @@ fn replacement_removes_previous_routes_and_conflicting_ids_are_rejected() {
     services
         .install_extensions(LoadedEditorDeclarations::default())
         .unwrap();
-    assert!(
-        services
-            .execute_extension_command("shared")
-            .unwrap_err()
-            .contains("not registered")
-    );
+    assert!(matches!(
+        services.execute_extension_command("shared"),
+        Err(crate::editor_services::ExtensionServiceError::CommandNotRegistered { .. })
+    ));
     assert!(
         crate::managed_editor::presentation::EditorDeclarationSnapshot::from_services(&services)
             .menus

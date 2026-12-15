@@ -70,42 +70,51 @@ impl Recorder {
 }
 
 impl EditorCode for Recorder {
-    fn run_hooks(&self, hook: PlayModeHook) -> Result<(), String> {
+    fn run_hooks(&self, hook: PlayModeHook) -> Result<(), crate::editor_events::EditorCodeError> {
         let mode = self.session.borrow().play_session_state().editor_mode_name();
         self.heard.borrow_mut().push(format!("hook {} in {mode}", hook.name()));
         if self.fail {
-            return Err("the hook threw".into());
+            return Err(crate::editor_events::EditorCodeError::Other("the hook threw".into()));
         }
         Ok(())
     }
 
-    fn raise(&self, event: &EditorEvent) -> Result<(), String> {
+    fn raise(&self, event: &EditorEvent) -> Result<(), crate::editor_events::EditorCodeError> {
         self.heard.borrow_mut().push(event.to_json());
         if self.fail {
-            return Err("the session is gone".into());
+            return Err(crate::editor_events::EditorCodeError::Other(
+                "the session is gone".into(),
+            ));
         }
         Ok(())
     }
 
-    fn disabled_commands(&self) -> Result<Vec<String>, String> {
+    fn disabled_commands(&self) -> Result<Vec<String>, crate::editor_events::EditorCodeError> {
         self.menu_reads.set(self.menu_reads.get() + 1);
         if self.fail {
-            return Err("a validator threw".into());
+            return Err(crate::editor_events::EditorCodeError::Other(
+                "a validator threw".into(),
+            ));
         }
         Ok(self.disabled.borrow().clone())
     }
 
-    fn run_build_processors(&self, stage: &BuildStage) -> Result<Vec<String>, String> {
+    fn run_build_processors(&self, stage: &BuildStage) -> Result<Vec<String>, crate::editor_events::EditorCodeError> {
         let mut heard: serde_json::Value = serde_json::from_str(&stage.to_json()).unwrap();
         heard["jobs"] = self.jobs();
         self.heard.borrow_mut().push(heard.to_string());
         if self.fail {
-            return Err("the session is gone".into());
+            return Err(crate::editor_events::EditorCodeError::Other(
+                "the session is gone".into(),
+            ));
         }
         Ok(self.build_failures.borrow().clone())
     }
 
-    fn run_asset_postprocessors(&self, changes: &ImportedAssetChanges) -> Result<Vec<String>, String> {
+    fn run_asset_postprocessors(
+        &self,
+        changes: &ImportedAssetChanges,
+    ) -> Result<Vec<String>, crate::editor_events::EditorCodeError> {
         let heard = serde_json::json!({
             "stage": "postprocessAllAssets",
             "changes": asset_changes_json(changes),
@@ -113,7 +122,9 @@ impl EditorCode for Recorder {
         });
         self.heard.borrow_mut().push(heard.to_string());
         if self.fail {
-            return Err("the session is gone".into());
+            return Err(crate::editor_events::EditorCodeError::Other(
+                "the session is gone".into(),
+            ));
         }
         Ok(self.asset_failures.borrow().clone())
     }

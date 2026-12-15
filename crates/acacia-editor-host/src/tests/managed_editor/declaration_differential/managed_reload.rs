@@ -213,12 +213,10 @@ fn managed_same_path_rebuild_replaces_declarations_and_command_implementation() 
             ExtensionProvider::CoreClr,
         ))
         .unwrap();
-    assert!(
-        services
-            .execute_extension_command("fixture.reload.keep")
-            .unwrap_err()
-            .contains("not registered")
-    );
+    assert!(matches!(
+        services.execute_extension_command("fixture.reload.keep"),
+        Err(crate::editor_services::ExtensionServiceError::CommandNotRegistered { .. })
+    ));
     // Only generations that started stop; the rejected candidate never ran.
     assert_eq!(
         std::fs::read_to_string(marker.with_extension("disabled")).unwrap(),

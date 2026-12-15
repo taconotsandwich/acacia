@@ -65,7 +65,8 @@ pub fn create(
         dock,
         world_views,
         logs,
-    })?
+    })
+    .map_err(|error| error.to_string())?
     // The editor crates of the packages this editor links run in its process.
     .with_linked_editors(Rc::new(acacia_editor_rs::LinkedEditorSession::default()));
     // The play child opens no devices, so the editor reads the pads for it.

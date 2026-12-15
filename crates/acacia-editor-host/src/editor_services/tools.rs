@@ -125,7 +125,12 @@ impl EditorServices {
     }
 
     fn extension_tool_provider(&self, id: &str) -> Result<ExtensionProvider, String> {
-        match self.extension_invocations.borrow().tool(id)? {
+        match self
+            .extension_invocations
+            .borrow()
+            .tool(id)
+            .map_err(|error| error.to_string())?
+        {
             ExtensionProvider::CoreClr => Ok(ExtensionProvider::CoreClr),
             provider => {
                 if self.rust_editor(provider).is_some()

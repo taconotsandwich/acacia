@@ -23,6 +23,6 @@ pub fn apply_world_view_stages<'a>(app: &mut App, stages: impl IntoIterator<Item
 /// shared pipeline takes it, and `finish` applies what it prepared after.
 pub struct WorldViewRendererStage {
     pub package: &'static str,
-    pub prepare: fn(&World, &PipelineConfig) -> Result<Option<RenderPipeline>, String>,
+    pub prepare: fn(&World, &PipelineConfig) -> Result<Option<RenderPipeline>, super::WorldViewError>,
     pub finish: fn(&mut World, &PipelineConfig, Option<RenderPipeline>),
 }

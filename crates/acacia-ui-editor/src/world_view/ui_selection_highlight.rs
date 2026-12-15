@@ -62,7 +62,7 @@ impl WorldViewExtension for UiSelectionHighlight {
         entity_to_node: &std::collections::HashMap<acacia_core::Entity, String>,
         skipped: &mut std::collections::HashSet<uuid::Uuid>,
         snapshots: &[acacia_editor::play::PlayUiCanvasSnapshot],
-    ) -> Result<(), String> {
+    ) -> Result<(), acacia_editor_host::world_view::WorldViewError> {
         super::world_loading::apply_runtime_ui_snapshots(world, entity_to_node, skipped, snapshots)
     }
 }

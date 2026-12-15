@@ -150,7 +150,7 @@ fn a_failed_save_keeps_the_window_dirty_and_does_not_run_on_closed() {
     assert!(services.request_extension_window_close("dirty").unwrap());
     let prompt = services.take_window_close_prompts().pop().unwrap();
     let error = services.complete_window_close(&prompt, SaveDecision::Save).unwrap_err();
-    assert!(error.contains("save failed"));
+    assert!(error.to_string().contains("save failed"));
     assert_eq!(drain(&fixture), "save\n");
     assert!(services.extension_window_content("dirty").is_some());
     assert!(services.request_extension_window_close("dirty").unwrap());

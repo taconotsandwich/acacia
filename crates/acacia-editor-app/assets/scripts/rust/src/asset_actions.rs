@@ -165,7 +165,11 @@ fn open_in_extension_window(session: &SessionHandle) -> Result<bool, String> {
     };
     // No services means no extension windows, so the asset opens as a file.
     session
-        .with_services(move |services| services.open_asset_in_extension_window(&asset))
+        .with_services(move |services| {
+            services
+                .open_asset_in_extension_window(&asset)
+                .map_err(|error| error.to_string())
+        })
         .unwrap_or(Ok(false))
 }
 

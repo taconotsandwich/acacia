@@ -31,20 +31,29 @@ impl ExtensionProvider {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum ExtensionLookupError {
+    #[error("Editor extension '{id}' has more than one declaration; its provider is ambiguous.")]
+    Ambiguous { id: String },
+
+    #[error("Editor {kind} '{id}' is not registered in this session.")]
+    NotRegistered { kind: &'static str, id: String },
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ExtensionInvocations {
     coreclr: bool,
-    commands: BTreeMap<String, Result<ExtensionProvider, String>>,
-    windows: BTreeMap<String, Result<ExtensionProvider, String>>,
+    commands: BTreeMap<String, Result<ExtensionProvider, ExtensionLookupError>>,
+    windows: BTreeMap<String, Result<ExtensionProvider, ExtensionLookupError>>,
     /// The provider of each gizmo drawer, in the document's drawer order.
     gizmos: Vec<ExtensionProvider>,
-    tools: BTreeMap<String, Result<ExtensionProvider, String>>,
-    component_editors: BTreeMap<String, Result<ExtensionProvider, String>>,
-    overlays: BTreeMap<String, Result<ExtensionProvider, String>>,
-    settings_pages: BTreeMap<String, Result<ExtensionProvider, String>>,
-    field_drawers: BTreeMap<String, Result<ExtensionProvider, String>>,
-    graph_schemas: BTreeMap<String, Result<ExtensionProvider, String>>,
-    asset_preview_providers: BTreeMap<String, Result<ExtensionProvider, String>>,
+    tools: BTreeMap<String, Result<ExtensionProvider, ExtensionLookupError>>,
+    component_editors: BTreeMap<String, Result<ExtensionProvider, ExtensionLookupError>>,
+    overlays: BTreeMap<String, Result<ExtensionProvider, ExtensionLookupError>>,
+    settings_pages: BTreeMap<String, Result<ExtensionProvider, ExtensionLookupError>>,
+    field_drawers: BTreeMap<String, Result<ExtensionProvider, ExtensionLookupError>>,
+    graph_schemas: BTreeMap<String, Result<ExtensionProvider, ExtensionLookupError>>,
+    asset_preview_providers: BTreeMap<String, Result<ExtensionProvider, ExtensionLookupError>>,
 }
 
 /// Producer ownership belongs to the loaded session, not the declaration artifact.
@@ -195,11 +204,11 @@ impl ExtensionInvocations {
     pub fn uses_coreclr(&self) -> bool {
         self.coreclr
     }
-    pub fn command(&self, id: &str) -> Result<ExtensionProvider, String> {
+    pub fn command(&self, id: &str) -> Result<ExtensionProvider, ExtensionLookupError> {
         resolve(&self.commands, id, "command")
     }
 
-    pub fn window(&self, id: &str) -> Result<ExtensionProvider, String> {
+    pub fn window(&self, id: &str) -> Result<ExtensionProvider, ExtensionLookupError> {
         resolve(&self.windows, id, "window")
     }
 
@@ -208,25 +217,25 @@ impl ExtensionInvocations {
         &self.gizmos
     }
 
-    pub fn tool(&self, id: &str) -> Result<ExtensionProvider, String> {
+    pub fn tool(&self, id: &str) -> Result<ExtensionProvider, ExtensionLookupError> {
         resolve(&self.tools, id, "tool")
     }
 
-    pub fn component_editor(&self, component_type: &str) -> Result<ExtensionProvider, String> {
+    pub fn component_editor(&self, component_type: &str) -> Result<ExtensionProvider, ExtensionLookupError> {
         resolve(&self.component_editors, component_type, "component editor")
     }
-    pub fn field_drawer(&self, attribute: &str) -> Result<ExtensionProvider, String> {
+    pub fn field_drawer(&self, attribute: &str) -> Result<ExtensionProvider, ExtensionLookupError> {
         resolve(&self.field_drawers, attribute, "field drawer")
     }
 
-    pub fn overlay(&self, id: &str) -> Result<ExtensionProvider, String> {
+    pub fn overlay(&self, id: &str) -> Result<ExtensionProvider, ExtensionLookupError> {
         resolve(&self.overlays, id, "overlay")
     }
-    pub fn settings_page(&self, path: &str) -> Result<ExtensionProvider, String> {
+    pub fn settings_page(&self, path: &str) -> Result<ExtensionProvider, ExtensionLookupError> {
         resolve(&self.settings_pages, path, "settings page")
     }
 
-    pub fn asset_preview_provider(&self, id: &str) -> Result<ExtensionProvider, String> {
+    pub fn asset_preview_provider(&self, id: &str) -> Result<ExtensionProvider, ExtensionLookupError> {
         resolve(&self.asset_preview_providers, id, "asset preview provider")
     }
     pub(crate) fn register_overlays(
@@ -280,7 +289,7 @@ impl ExtensionInvocations {
     }
 }
 
-fn runs(provider: &Result<ExtensionProvider, String>, executable: &[ExtensionProvider]) -> bool {
+fn runs(provider: &Result<ExtensionProvider, ExtensionLookupError>, executable: &[ExtensionProvider]) -> bool {
     match provider {
         Ok(ExtensionProvider::CoreClr) => true,
         Ok(provider) => executable.contains(provider),
@@ -289,31 +298,31 @@ fn runs(provider: &Result<ExtensionProvider, String>, executable: &[ExtensionPro
 }
 
 fn insert(
-    routes: &mut BTreeMap<String, Result<ExtensionProvider, String>>,
+    routes: &mut BTreeMap<String, Result<ExtensionProvider, ExtensionLookupError>>,
     id: &str,
-    provider: Result<ExtensionProvider, String>,
+    provider: Result<ExtensionProvider, ExtensionLookupError>,
 ) {
     match routes.entry(id.to_owned()) {
         std::collections::btree_map::Entry::Vacant(entry) => {
             entry.insert(provider);
         }
         std::collections::btree_map::Entry::Occupied(mut entry) => {
-            let _ = entry.insert(Err(format!(
-                "Editor extension '{id}' has more than one declaration; its provider is ambiguous."
-            )));
+            let _ = entry.insert(Err(ExtensionLookupError::Ambiguous { id: id.to_owned() }));
         }
     }
 }
 
 fn resolve(
-    routes: &BTreeMap<String, Result<ExtensionProvider, String>>,
+    routes: &BTreeMap<String, Result<ExtensionProvider, ExtensionLookupError>>,
     id: &str,
-    kind: &str,
-) -> Result<ExtensionProvider, String> {
-    routes
-        .get(id)
-        .cloned()
-        .unwrap_or_else(|| Err(format!("Editor {kind} '{id}' is not registered in this session.")))
+    kind: &'static str,
+) -> Result<ExtensionProvider, ExtensionLookupError> {
+    routes.get(id).cloned().unwrap_or_else(|| {
+        Err(ExtensionLookupError::NotRegistered {
+            kind,
+            id: id.to_owned(),
+        })
+    })
 }
 
 #[cfg(test)]

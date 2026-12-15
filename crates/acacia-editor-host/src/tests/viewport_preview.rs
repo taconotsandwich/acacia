@@ -8,15 +8,9 @@ fn missing_world_document_loads_an_empty_preview_then_stays_idle() {
     let mut renderer = TestWorldView::new(64, 64);
     let mut active_key = None;
 
-    assert_eq!(
-        sync_authoring_viewport_preview(&session, &mut renderer, &mut active_key),
-        Ok(true)
-    );
+    assert!(sync_authoring_viewport_preview(&session, &mut renderer, &mut active_key).unwrap());
     assert_eq!(active_key, Some(ViewportPreviewKey::Empty { context: "world" }));
-    assert_eq!(
-        sync_authoring_viewport_preview(&session, &mut renderer, &mut active_key),
-        Ok(false)
-    );
+    assert!(!sync_authoring_viewport_preview(&session, &mut renderer, &mut active_key).unwrap());
 }
 
 #[test]

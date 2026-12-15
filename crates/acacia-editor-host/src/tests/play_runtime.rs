@@ -77,7 +77,12 @@ fn viewport() -> PlayViewport {
 #[test]
 fn renderer_seed_failure_cleans_up_the_running_backend() {
     let mut session = session(Backend::default());
-    let error = enter_play(&mut session, viewport(), |_| Err("seed failed".into())).unwrap_err();
+    let error = enter_play(&mut session, viewport(), |_| {
+        Err(crate::render_coordinator::RenderCoordinatorError::WorldView(
+            crate::world_view::WorldViewError::renderer(std::io::Error::other("seed failed")),
+        ))
+    })
+    .unwrap_err();
     assert_eq!(error.to_string(), "seed failed");
     assert!(!session.play_backend_active());
     assert!(session.play_session_state().can_enter());
@@ -102,8 +107,17 @@ fn restore_failure_keeps_the_backend_stopped_and_clears_scrub() {
     let mut session = session(Backend::default());
     enter_play(&mut session, viewport(), |_| Ok(())).unwrap();
     let scrub = std::cell::Cell::new(true);
-    let error = exit_play(&mut session, || scrub.set(false), |_| Err("restore failed".into())).unwrap_err();
-    assert_eq!(error, "restore failed");
+    let error = exit_play(
+        &mut session,
+        || scrub.set(false),
+        |_| {
+            Err(crate::render_coordinator::RenderCoordinatorError::WorldView(
+                crate::world_view::WorldViewError::renderer(std::io::Error::other("restore failed")),
+            ))
+        },
+    )
+    .unwrap_err();
+    assert_eq!(error.to_string(), "restore failed");
     assert!(!scrub.get());
     assert!(!session.play_backend_active());
     assert!(session.play_session_state().can_enter());

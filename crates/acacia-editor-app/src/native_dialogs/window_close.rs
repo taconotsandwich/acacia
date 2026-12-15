@@ -28,11 +28,14 @@ pub(super) fn decide(world: &mut World, session: &SessionHandle, prompt: WindowC
     let closed = session.with_services(
         move |services| match services.complete_window_close(&prompt, decision) {
             Ok(()) => true,
-            Err(message) => {
+            Err(error) => {
                 services
                     .session()
                     .borrow_mut()
-                    .push_console_entry(acacia_editor::state::ConsoleEntry::error(message, "editor windows"));
+                    .push_console_entry(acacia_editor::state::ConsoleEntry::error(
+                        error.to_string(),
+                        "editor windows",
+                    ));
                 false
             }
         },

@@ -98,36 +98,63 @@ pub struct ValidatedNewProject {
     pub name: String,
 }
 
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+pub enum NewProjectValidationError {
+    #[error("Enter a project name.")]
+    EmptyName,
+
+    #[error(transparent)]
+    InvalidName(#[from] acacia_project::manifest::InvalidProjectName),
+
+    #[error("Choose a location for the project.")]
+    EmptyLocation,
+
+    #[error("Location does not exist:\n{}", path.display())]
+    LocationNotFound { path: PathBuf },
+
+    #[error("Location is not a folder:\n{}", path.display())]
+    LocationNotDirectory { path: PathBuf },
+
+    #[error("A file or folder named '{name}' already exists here.")]
+    AlreadyExists { name: String },
+}
+
 /// Validate a New Project request without touching the filesystem beyond the
 /// existence checks. Returns the resolved target directory on success, or a
-/// human-readable error string (shown inline in the dialog) on failure.
+/// structured validation error on failure.
 ///
 /// Rules, in order:
 /// 1. The trimmed name follows the shared project-name convention.
 /// 2. A parent location is chosen, exists, and is a directory.
 /// 3. The target `parent/name` does not already exist.
-pub fn validate_new_project(name: &str, parent_location: &str) -> Result<ValidatedNewProject, String> {
+pub fn validate_new_project(name: &str, parent_location: &str) -> Result<ValidatedNewProject, NewProjectValidationError> {
     let trimmed = name.trim();
     if trimmed.is_empty() {
-        return Err("Enter a project name.".to_string());
+        return Err(NewProjectValidationError::EmptyName);
     }
-    acacia_project::manifest::validate_project_name(trimmed).map_err(|err| err.to_string())?;
+    acacia_project::manifest::validate_project_name(trimmed)?;
 
     let parent_trimmed = parent_location.trim();
     if parent_trimmed.is_empty() {
-        return Err("Choose a location for the project.".to_string());
+        return Err(NewProjectValidationError::EmptyLocation);
     }
     let parent = Path::new(parent_trimmed);
     if !parent.exists() {
-        return Err(format!("Location does not exist:\n{}", parent.display()));
+        return Err(NewProjectValidationError::LocationNotFound {
+            path: parent.to_path_buf(),
+        });
     }
     if !parent.is_dir() {
-        return Err(format!("Location is not a folder:\n{}", parent.display()));
+        return Err(NewProjectValidationError::LocationNotDirectory {
+            path: parent.to_path_buf(),
+        });
     }
 
     let project_dir = parent.join(trimmed);
     if project_dir.exists() {
-        return Err(format!("A file or folder named '{trimmed}' already exists here."));
+        return Err(NewProjectValidationError::AlreadyExists {
+            name: trimmed.to_string(),
+        });
     }
 
     Ok(ValidatedNewProject {

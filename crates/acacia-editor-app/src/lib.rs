@@ -96,7 +96,8 @@ fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), 
     thread
         .handle()
         .with_services(move |services| services.initialize_extensions(false, &|event| extensions_startup.report(event)))
-        .ok_or("Editor session stopped during extension startup")??;
+        .ok_or("Editor session stopped during extension startup")?
+        .map_err(|error| error.to_string())?;
     startup.step(StartupStep::Window);
     // The editor draws only when something changed; the session thread says
     // when that was.

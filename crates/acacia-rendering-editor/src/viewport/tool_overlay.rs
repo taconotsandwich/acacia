@@ -264,7 +264,7 @@ fn read_tool_mesh(
     let bytes = read_imported_output(store, id).ok()??;
     let (positions, indices) = view?
         .decode_mesh(&bytes, id)
-        .inspect_err(|message| store.report_undecodable(id, message.as_str()))
+        .inspect_err(|error| store.report_undecodable(id, error.to_string()))
         .ok()?;
     Some(ToolMesh { positions, indices })
 }

@@ -131,7 +131,7 @@ impl EditorServices {
         let response = match response {
             Ok(response) => response,
             Err(error) => {
-                self.tool_failed(&id, "OnPointer", &error);
+                self.tool_failed(&id, "OnPointer", &error.to_string());
                 return true;
             }
         };
@@ -171,7 +171,7 @@ impl EditorServices {
                 true
             }
             Err(error) => {
-                self.tool_failed(&id, "OnKey", &error);
+                self.tool_failed(&id, "OnKey", &error.to_string());
                 true
             }
         }

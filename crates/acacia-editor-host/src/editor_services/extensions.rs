@@ -83,7 +83,11 @@ impl EditorServices {
 
     /// Activate plugins only after their live host exists, without holding a
     /// session borrow across callbacks into user code.
-    pub fn initialize_extensions(self: &Rc<Self>, strict: bool, progress: StartupProgress) -> Result<(), String> {
+    pub fn initialize_extensions(
+        self: &Rc<Self>,
+        strict: bool,
+        progress: StartupProgress,
+    ) -> Result<(), super::ExtensionServiceError> {
         let _host = self.extension_scope();
         let phase = |done, label: &str| {
             progress(StartupEvent::Item {
@@ -111,7 +115,7 @@ impl EditorServices {
         });
         let declarations = match loaded {
             Ok(declarations) => declarations,
-            Err(error) if strict => return Err(error.to_string()),
+            Err(error) if strict => return Err(error.into()),
             Err(error) => {
                 self.session.borrow_mut().push_console_entry(ConsoleEntry::error(
                     format!("Project editor extensions are unavailable: {error}. Rebuild the project's scripts or plugins to load its editor extensions."),
@@ -137,10 +141,12 @@ impl EditorServices {
         progress(layout_step());
         // The managed startup has restored its extra instances. Register all
         // their panel ids before the saved layout validates its panel set.
-        self.refresh_managed_windows()?;
+        self.refresh_managed_windows()
+            .map_err(super::ExtensionServiceError::Window)?;
         crate::startup::initialize_dock(&mut self.session.borrow_mut(), &mut self.dock.borrow_mut());
         // A missing layout still reopens the saved instances in their homes.
-        self.refresh_managed_windows()?;
+        self.refresh_managed_windows()
+            .map_err(super::ExtensionServiceError::Window)?;
         Ok(())
     }
 
@@ -176,7 +182,7 @@ impl EditorServices {
             &|| self.replace_native_plugins(),
         )?;
         self.install_extensions(declarations)
-            .map_err(ManagedEditorLoadError::Project)?;
+            .map_err(|error| ManagedEditorLoadError::Project(error.to_string()))?;
         Ok(Some(manifest))
     }
 
@@ -194,21 +200,25 @@ impl EditorServices {
         self.pending_extension_reload.borrow_mut().take()
     }
 
-    pub fn install_extensions(&self, mut loaded: LoadedEditorDeclarations) -> Result<(), String> {
+    pub fn install_extensions(
+        &self,
+        mut loaded: LoadedEditorDeclarations,
+    ) -> Result<(), super::ExtensionServiceError> {
         if self.agentic_pumping.get() || self.agentic_jobs.borrow().handlers_pending() {
-            return Err("Agentic invocations must settle before replacing extensions".into());
+            return Err(super::ExtensionServiceError::AgenticPending);
         }
         self.add_native_commands(&mut loaded);
-        let rust_image = self.prepare_rust_editor(loaded.rust_image.as_ref(), &loaded.document)?;
-        self.retire_rust_editor_for_reload()
-            .map_err(|error| error.to_string())?;
+        let rust_image = self
+            .prepare_rust_editor(loaded.rust_image.as_ref(), &loaded.document)
+            .map_err(|error| super::ExtensionServiceError::Rust(crate::managed_editor::RustEditorCallError::Call(error)))?;
+        self.retire_rust_editor_for_reload()?;
         self.session
             .borrow_mut()
             .close_operation_scopes(0, "the editor extension code reloaded");
         let rust = self.installed_rust_editors(rust_image.as_ref(), &loaded.linked_plugins);
         let result = apply_startup_component_editors(&mut self.session.borrow_mut(), &loaded, &rust);
         if !result.is_success() {
-            return Err(result.message);
+            return Err(super::ExtensionServiceError::ComponentEditors(result.message));
         }
         let declarations = loaded.document;
         apply_startup_settings_pages(&mut self.session.borrow_mut(), &declarations);
@@ -284,7 +294,7 @@ impl EditorServices {
         self.report_rust_result(Ok(serde_json::json!(failures)));
     }
 
-    pub fn extension_command_availability(&self, id: &str) -> Result<(), String> {
+    pub fn extension_command_availability(&self, id: &str) -> Result<(), super::ExtensionServiceError> {
         if !self
             .managed_editor
             .borrow()
@@ -292,20 +302,20 @@ impl EditorServices {
             .iter()
             .any(|command| command.id == id)
         {
-            return Err(format!("Editor command '{id}' is not registered in this session."));
+            return Err(super::ExtensionServiceError::CommandNotRegistered { id: id.to_owned() });
         }
         match self.extension_invocations.borrow().command(id)? {
             ExtensionProvider::CoreClr => Ok(()),
-            ExtensionProvider::Native => self.native_command_available(id),
+            ExtensionProvider::Native => self
+                .native_command_available(id)
+                .map_err(super::ExtensionServiceError::NativePlugin),
             provider => {
                 if let Some(editor) = self.rust_editor(provider)
                     && editor.call("hasCommand", id.into())?.as_bool() == Some(true)
                 {
                     return Ok(());
                 }
-                Err(format!(
-                    "Editor command '{id}' has Rust metadata but no executable Rust command handler."
-                ))
+                Err(super::ExtensionServiceError::MissingRustCommandHandler { id: id.to_owned() })
             }
         }
     }
@@ -316,26 +326,31 @@ impl EditorServices {
         self.editor_events.command_enabled(id)
     }
 
-    pub fn execute_extension_command(self: &Rc<Self>, id: &str) -> Result<(), String> {
+    pub fn execute_extension_command(self: &Rc<Self>, id: &str) -> Result<(), super::ExtensionServiceError> {
         self.extension_command_availability(id)?;
         if !self.extension_command_enabled(id) {
-            return Err(format!(
-                "Editor command '{id}' is disabled: its validator says it cannot run now."
-            ));
+            return Err(super::ExtensionServiceError::CommandDisabled { id: id.to_owned() });
         }
         let result = {
             let _host = self.extension_scope();
             let provider = self.extension_invocations.borrow().command(id)?;
             match provider {
-                ExtensionProvider::CoreClr => {
-                    crate::managed_editor::execute_command(id).map_err(|error| error.to_string())
-                }
-                ExtensionProvider::Native => self.run_native_command(id),
-                provider => self.call_rust_editor(provider, "command", id.into()).map(|_| ()),
+                ExtensionProvider::CoreClr => crate::managed_editor::execute_command(id).map_err(Into::into),
+                ExtensionProvider::Native => self
+                    .run_native_command(id)
+                    .map_err(super::ExtensionServiceError::NativePlugin),
+                provider => self
+                    .call_rust_editor(provider, "command", id.into())
+                    .map(|_| ())
+                    .map_err(|error| {
+                        super::ExtensionServiceError::Rust(crate::managed_editor::RustEditorCallError::Call(error))
+                    }),
             }
         };
         self.editor_events.invalidate_menu_state();
-        let windows = self.refresh_managed_windows();
+        let windows = self
+            .refresh_managed_windows()
+            .map_err(super::ExtensionServiceError::Window);
         result.and(windows)
     }
 

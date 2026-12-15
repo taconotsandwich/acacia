@@ -67,7 +67,14 @@ fn menu_item_disabled_by_validator_and_refreshed_on_selection_change() {
         .with_services(|services| services.execute_extension_command("menu:Fixture/Bake"))
         .unwrap()
         .unwrap_err();
-    assert!(error.contains("is disabled"), "{error}");
+    assert!(
+        matches!(
+            error,
+            crate::editor_services::ExtensionServiceError::CommandDisabled { .. }
+        ),
+        "{error}"
+    );
+    assert!(error.to_string().contains("is disabled"), "{error}");
     assert!(!marker.exists(), "a disabled command does not run");
 
     thread.stop().unwrap();

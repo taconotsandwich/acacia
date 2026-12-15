@@ -23,7 +23,8 @@ impl ExtensionPreviews<'_> {
             .services
             .extension_invocations
             .borrow()
-            .asset_preview_provider(provider)?;
+            .asset_preview_provider(provider)
+            .map_err(|error| error.to_string())?;
         if route == ExtensionProvider::CoreClr {
             return call_managed(operation, arguments);
         }

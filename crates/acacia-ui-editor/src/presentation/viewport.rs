@@ -73,7 +73,7 @@ fn ui_document_preview<'a>(
         .ok_or_else(|| format!("UIDocument source '{source}' was not found."))?;
     let canvas_settings = ui_document_canvas_preview_settings(snapshot, asset.id.as_str());
     let render_size = preview_render_size(canvas_settings);
-    let source_stamp = viewport_source_stamp(&source_file)?;
+    let source_stamp = viewport_source_stamp(&source_file).map_err(|error| error.to_string())?;
     Ok(PackageViewportPreview::World {
         world: "ui-document",
         content: format!(

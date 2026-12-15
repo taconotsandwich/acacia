@@ -38,14 +38,20 @@ impl PresentationEndpoint for EditorPresentation {
         self.0.presents(canvas)
     }
 
-    fn execute(&self, message: &[u8]) -> Result<Vec<u8>, String> {
-        self.0.execute(message).map_err(|error| error.to_string())
+    fn execute(&self, message: &[u8]) -> Result<Vec<u8>, acacia_editor_host::presentation::PresentationError> {
+        self.0
+            .execute(message)
+            .map_err(acacia_editor_host::presentation::PresentationError::endpoint)
     }
 
-    fn read_actions(&self, cursor: u64, canvas: Entity) -> Result<Vec<u8>, String> {
+    fn read_actions(
+        &self,
+        cursor: u64,
+        canvas: Entity,
+    ) -> Result<Vec<u8>, acacia_editor_host::presentation::PresentationError> {
         self.0
             .read_actions(acacia_ui_api::UiActionCursor::new(cursor), Some(canvas))
-            .map_err(|error| error.to_string())
+            .map_err(acacia_editor_host::presentation::PresentationError::endpoint)
     }
 }
 

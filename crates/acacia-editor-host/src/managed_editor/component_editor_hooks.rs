@@ -59,7 +59,7 @@ impl ComponentEditorHooks for ExtensionComponentEditors {
                         ComponentEditorHookError::Failed("The Rust component editor code is unavailable".into())
                     })?
                     .call("componentHook", value)
-                    .map_err(ComponentEditorHookError::Failed)?;
+                    .map_err(|error| ComponentEditorHookError::Source(Box::new(error)))?;
                 super::component_editors::parse_reply(&reply.to_string()).map_err(ComponentEditorHookError::Failed)
             }
         }

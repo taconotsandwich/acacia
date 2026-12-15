@@ -43,15 +43,17 @@ impl EditorServices {
     }
 
     /// Keep the dock placement while a managed window answers a user close.
-    pub fn request_extension_window_close(self: &Rc<Self>, id: &str) -> Result<bool, String> {
+    pub fn request_extension_window_close(self: &Rc<Self>, id: &str) -> Result<bool, super::ExtensionServiceError> {
         self.sync_extension_windows();
         if self.extension_window_content(id).is_none() {
             return Ok(false);
         }
         self.extension_window_provider(id)?;
         let _scope = self.extension_scope();
-        self.window_operation(id, "close")?;
-        self.refresh_managed_windows()?;
+        self.window_operation(id, "close")
+            .map_err(super::ExtensionServiceError::Window)?;
+        self.refresh_managed_windows()
+            .map_err(super::ExtensionServiceError::Window)?;
         Ok(true)
     }
 
@@ -61,7 +63,7 @@ impl EditorServices {
         self: &Rc<Self>,
         prompt: &WindowClosePrompt,
         decision: crate::document_workflow::SaveDecision,
-    ) -> Result<(), String> {
+    ) -> Result<(), super::ExtensionServiceError> {
         if !self
             .extension_window_content(&prompt.id)
             .is_some_and(|window| window.instance == prompt.instance)
@@ -69,8 +71,12 @@ impl EditorServices {
             return Ok(());
         }
         let _scope = self.extension_scope();
-        let result = self.complete_provider_window_close(prompt, decision);
-        let refreshed = self.refresh_managed_windows();
+        let result = self
+            .complete_provider_window_close(prompt, decision)
+            .map_err(super::ExtensionServiceError::Window);
+        let refreshed = self
+            .refresh_managed_windows()
+            .map_err(super::ExtensionServiceError::Window);
         result.and(refreshed)
     }
 
@@ -79,23 +85,27 @@ impl EditorServices {
     pub fn open_asset_in_extension_window(
         self: &Rc<Self>,
         asset: &acacia_editor::state::AssetEntry,
-    ) -> Result<bool, String> {
+    ) -> Result<bool, super::ExtensionServiceError> {
         let Some(id) = self.window_opening_asset(asset) else {
             return Ok(false);
         };
         if !self.dock.borrow_mut().open_or_select_panel(&id) {
-            return Err(format!("Editor window '{id}' has no dock panel."));
+            return Err(super::ExtensionServiceError::WindowNoDockPanel { id });
         }
         self.sync_extension_windows();
         if let Some(error) = self.extension_window_error(&id) {
-            return Err(error);
+            return Err(super::ExtensionServiceError::Window(error));
         }
         if self.extension_window_content(&id).is_none() {
-            return Err(format!("Editor window '{id}' closed as it opened."));
+            return Err(super::ExtensionServiceError::WindowClosedOnOpen { id });
         }
         let _scope = self.extension_scope();
-        let result = self.provider_window_asset_opened(&id, &asset.id, &asset.path);
-        let refreshed = self.refresh_managed_windows();
+        let result = self
+            .provider_window_asset_opened(&id, &asset.id, &asset.path)
+            .map_err(super::ExtensionServiceError::Window);
+        let refreshed = self
+            .refresh_managed_windows()
+            .map_err(super::ExtensionServiceError::Window);
         result.and(refreshed).map(|()| true)
     }
 
@@ -141,12 +151,13 @@ impl EditorServices {
         }
     }
 
-    pub fn package_asset(&self, path: &str) -> Result<Vec<u8>, String> {
+    pub fn package_asset(&self, path: &str) -> Result<Vec<u8>, super::ExtensionServiceError> {
         self.linked_editor
             .as_ref()
-            .ok_or("This editor runs no package editors")?
+            .ok_or(super::ExtensionServiceError::NoPackageEditors)?
             .package_asset(&self.linked_plugins.borrow(), path)
             .map(Vec::from)
+            .map_err(super::ExtensionServiceError::PackageAsset)
     }
 
     /// What the open extension window `id` presents, as of the last time the
@@ -162,7 +173,7 @@ impl EditorServices {
             .get(id)
             .and_then(|result| result.as_ref().err())
             .cloned()
-            .or_else(|| self.extension_window_provider(id).err())
+            .or_else(|| self.extension_window_provider(id).err().map(|error| error.to_string()))
     }
 
     pub(crate) fn extension_window_ids(&self) -> Vec<String> {
@@ -183,7 +194,7 @@ impl EditorServices {
         ids
     }
 
-    fn extension_window_provider(&self, id: &str) -> Result<ExtensionProvider, String> {
+    fn extension_window_provider(&self, id: &str) -> Result<ExtensionProvider, super::ExtensionServiceError> {
         let declaration_id = self
             .extension_window_content(id)
             .map(|content| content.declaration_id)
@@ -196,9 +207,9 @@ impl EditorServices {
             .iter()
             .any(|window| window.id == declaration_id)
         {
-            return Err(format!("Editor window '{id}' is not registered in this session."));
+            return Err(super::ExtensionServiceError::WindowNotRegistered { id: id.to_owned() });
         }
-        self.extension_invocations.borrow().window(&declaration_id)
+        Ok(self.extension_invocations.borrow().window(&declaration_id)?)
     }
 
     /// Whether every mounted extension panel's window was opened, or failed to
@@ -228,12 +239,14 @@ impl EditorServices {
         self: &Rc<Self>,
         previous: Option<&str>,
         current: Option<&str>,
-    ) -> Result<(), String> {
+    ) -> Result<(), super::ExtensionServiceError> {
         self.sync_extension_windows();
         let current = current.filter(|id| self.extension_window_provider(id).is_ok());
         let _scope = self.extension_scope();
-        self.focus_provider_windows(previous, current)?;
+        self.focus_provider_windows(previous, current)
+            .map_err(super::ExtensionServiceError::Window)?;
         self.refresh_managed_windows()
+            .map_err(super::ExtensionServiceError::Window)
     }
 
     /// Reconcile mounts, not tab visibility: moving a panel keeps its instance alive.
@@ -269,11 +282,14 @@ impl EditorServices {
             if self.extension_windows.borrow().attempted.contains_key(&id) {
                 continue;
             }
-            let result = self.extension_window_provider(&id).and_then(|_| {
-                invoked = true;
-                let _scope = self.extension_scope();
-                self.window_operation(&id, "open")
-            });
+            let result = self
+                .extension_window_provider(&id)
+                .map_err(|error| error.to_string())
+                .and_then(|_| {
+                    invoked = true;
+                    let _scope = self.extension_scope();
+                    self.window_operation(&id, "open")
+                });
             if let Err(error) = &result {
                 self.report_window_error(format!("Editor window '{id}' could not open: {error}"));
             } else {

@@ -21,10 +21,12 @@ pub(super) fn install(services: &crate::editor_services::EditorServices, assembl
     let document = CoreClrDeclarationProducer
         .startup_declarations(Some(assembly), None, &[], &|_| Ok(()))
         .map_err(|error| error.to_string())?;
-    services.install_extensions(LoadedEditorDeclarations::from_provider(
-        document,
-        ExtensionProvider::CoreClr,
-    ))
+    services
+        .install_extensions(LoadedEditorDeclarations::from_provider(
+            document,
+            ExtensionProvider::CoreClr,
+        ))
+        .map_err(|error| error.to_string())
 }
 
 pub(super) fn literal(path: &Path) -> String {

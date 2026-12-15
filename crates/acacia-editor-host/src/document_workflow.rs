@@ -121,7 +121,7 @@ impl DocumentWorkflow {
         };
         let result = match world_open_argument(Path::new(session.project_path()), path) {
             Ok(relative) => session.open_world(&relative),
-            Err(message) => rejected(session, message),
+            Err(error) => rejected(session, error.to_string()),
         };
         DocumentUpdate {
             commands: vec![result],
@@ -164,9 +164,16 @@ impl DocumentWorkflow {
     }
 }
 
-pub fn world_open_argument(project_root: &Path, picked: &Path) -> Result<String, String> {
-    project_relative_path(project_root, picked)
-        .ok_or_else(|| format!("Open world failed: {} is outside the project.", picked.display()))
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+pub enum WorldOpenPathError {
+    #[error("Open world failed: {} is outside the project.", picked.display())]
+    OutsideProject { picked: std::path::PathBuf },
+}
+
+pub fn world_open_argument(project_root: &Path, picked: &Path) -> Result<String, WorldOpenPathError> {
+    project_relative_path(project_root, picked).ok_or_else(|| WorldOpenPathError::OutsideProject {
+        picked: picked.to_path_buf(),
+    })
 }
 
 fn rejected(session: &mut EditorSession, message: String) -> EditorCommandResult {

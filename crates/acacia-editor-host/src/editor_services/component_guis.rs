@@ -28,6 +28,7 @@ impl EditorServices {
             Some(field) => invocations.field_drawer(&field.attribute),
             None => invocations.component_editor(&section.component_type),
         }
+        .map_err(|error| error.to_string())
     }
 
     /// Whether the component editors built GUIs for exactly the sections the

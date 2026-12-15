@@ -2,17 +2,32 @@ use acacia_editor::play::ScriptReloadResult;
 use acacia_editor::project::BuildOutcome;
 use acacia_editor::session::{
     EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorRefreshHint, EditorSession,
-    ScriptChangePolicy, ScriptReloadState,
+    ScriptChangePolicy, ScriptReloadState, SessionPlayError,
 };
 use acacia_editor::state::ConsoleEntry;
 use std::cell::RefCell;
 use std::path::Path;
 
+#[derive(Debug, thiserror::Error)]
+pub enum ScriptReloadError {
+    #[error("script reload is locked")]
+    Locked,
+
+    #[error("no play session is active")]
+    NoActivePlaySession,
+
+    #[error("the active play session has no loaded managed scripts")]
+    NoLoadedManagedScripts,
+
+    #[error(transparent)]
+    Session(#[from] SessionPlayError),
+}
+
 pub fn apply_script_build(
     session: &RefCell<EditorSession>,
     outcome: BuildOutcome,
     native_changed: bool,
-    stop_play: impl FnOnce() -> Result<EditorCommandResult, String>,
+    stop_play: impl FnOnce() -> Result<EditorCommandResult, crate::play_runtime::ExitPlayError>,
 ) -> EditorCommandResult {
     let mut state = session.borrow_mut();
     let mut build_result = state.apply_script_build_result(Ok(outcome));
@@ -107,19 +122,19 @@ pub fn apply_script_build(
     }
 }
 
-pub fn reload_play_scripts(session: &mut EditorSession) -> Result<ScriptReloadResult, String> {
+pub fn reload_play_scripts(session: &mut EditorSession) -> Result<ScriptReloadResult, ScriptReloadError> {
     if session.script_reload_locked() {
         session.set_script_reload_state(ScriptReloadState::ReloadPending);
-        return Err("script reload is locked".to_string());
+        return Err(ScriptReloadError::Locked);
     }
     let play_status = session.play_status();
     if !play_status.backend_active {
         session.set_script_reload_state(ScriptReloadState::Idle);
-        return Err("no play session is active".to_string());
+        return Err(ScriptReloadError::NoActivePlaySession);
     }
     if !play_status.scripts_loaded {
         session.set_script_reload_state(ScriptReloadState::Idle);
-        return Err("the active play session has no loaded managed scripts".to_string());
+        return Err(ScriptReloadError::NoLoadedManagedScripts);
     }
 
     session.set_script_reload_state(ScriptReloadState::Reloading);
@@ -133,10 +148,9 @@ pub fn reload_play_scripts(session: &mut EditorSession) -> Result<ScriptReloadRe
             Ok(result)
         }
         Err(err) => {
-            let message = err.to_string();
             session.set_script_reload_state(ScriptReloadState::ReloadFailed);
-            session.push_console_entry(ConsoleEntry::error(message.clone(), "script reload failed"));
-            Err(message)
+            session.push_console_entry(ConsoleEntry::error(err.to_string(), "script reload failed"));
+            Err(ScriptReloadError::Session(err))
         }
     }
 }

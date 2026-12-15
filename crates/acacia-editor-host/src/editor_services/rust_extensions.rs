@@ -48,7 +48,7 @@ impl EditorServices {
             ExtensionProvider::Linked => "No package editor session is running",
             _ => "No Rust editor image is loaded",
         })?;
-        editor.call(operation, arguments)
+        editor.call(operation, arguments).map_err(|error| error.to_string())
     }
 
     /// What the package editors the open project runs declare, for the next
@@ -208,7 +208,7 @@ impl EditorServices {
                         self.report_rust_result(Ok(state["failures"].clone()));
                         self.persist_rust_window_state(provider, &state);
                     }
-                    Err(error) => self.report_rust_result(Err(error)),
+                    Err(error) => self.report_rust_result(Err(error.to_string())),
                 }
             }
             let stopped = match &editor {
@@ -249,7 +249,9 @@ impl EditorServices {
     }
 
     pub(super) fn report_rust_result(&self, result: Result<Value, String>) {
-        let failures = strings(result).unwrap_or_else(|error| vec![error]);
+        let failures = result
+            .and_then(|value| serde_json::from_value::<Vec<String>>(value).map_err(|error| error.to_string()))
+            .unwrap_or_else(|error| vec![error]);
         for failure in failures {
             self.session
                 .borrow_mut()
@@ -307,15 +309,18 @@ fn linked_plugins(
     (active, missing)
 }
 
-fn strings(value: Result<Value, String>) -> Result<Vec<String>, String> {
-    serde_json::from_value(value?).map_err(|error| error.to_string())
+fn strings(value: Result<Value, crate::managed_editor::RustEditorCallError>) -> Result<Vec<String>, crate::editor_events::EditorCodeError> {
+    Ok(serde_json::from_value(value?)?)
 }
 
 impl ExtensionEditorCode {
     fn rust(&self, operation: &str, arguments: &Value, stop_on_failure: bool) -> Vec<String> {
         let mut failures = Vec::new();
         for editor in &self.rust {
-            failures.extend(strings(editor.call(operation, arguments.clone())).unwrap_or_else(|error| vec![error]));
+            failures.extend(
+                strings(editor.call(operation, arguments.clone()))
+                    .unwrap_or_else(|error| vec![error.to_string()]),
+            );
             if stop_on_failure && !failures.is_empty() {
                 break;
             }
@@ -325,14 +330,14 @@ impl ExtensionEditorCode {
 
     fn collect(
         &self,
-        managed: impl FnOnce() -> Result<Vec<String>, String>,
+        managed: impl FnOnce() -> Result<Vec<String>, crate::editor_events::EditorCodeError>,
         operation: &str,
         arguments: Value,
         stop_on_failure: bool,
-    ) -> Result<Vec<String>, String> {
+    ) -> Result<Vec<String>, crate::editor_events::EditorCodeError> {
         let mut values = Vec::new();
         if self.coreclr {
-            values.extend(managed().unwrap_or_else(|error| vec![error]));
+            values.extend(managed().unwrap_or_else(|error| vec![error.to_string()]));
         }
 
         if stop_on_failure && !values.is_empty() {
@@ -344,7 +349,7 @@ impl ExtensionEditorCode {
 }
 
 impl EditorCode for ExtensionEditorCode {
-    fn run_hooks(&self, hook: PlayModeHook) -> Result<(), String> {
+    fn run_hooks(&self, hook: PlayModeHook) -> Result<(), crate::editor_events::EditorCodeError> {
         let failures = self.collect(
             || {
                 crate::editor_events::ManagedEditorCode
@@ -355,10 +360,10 @@ impl EditorCode for ExtensionEditorCode {
             hook.name().into(),
             false,
         )?;
-        acacia_editor_protocol::join_failures(failures).map_err(|error| error.to_string())
+        Ok(acacia_editor_protocol::join_failures(failures)?)
     }
 
-    fn raise(&self, event: &EditorEvent) -> Result<(), String> {
+    fn raise(&self, event: &EditorEvent) -> Result<(), crate::editor_events::EditorCodeError> {
         self.native.raise(event);
         let failures = self.collect(
             || {
@@ -367,13 +372,13 @@ impl EditorCode for ExtensionEditorCode {
                     .map(|()| Vec::new())
             },
             "event",
-            serde_json::from_str(&event.to_json()).map_err(|error| error.to_string())?,
+            serde_json::from_str(&event.to_json())?,
             false,
         )?;
-        acacia_editor_protocol::join_failures(failures).map_err(|error| error.to_string())
+        Ok(acacia_editor_protocol::join_failures(failures)?)
     }
 
-    fn disabled_commands(&self) -> Result<Vec<String>, String> {
+    fn disabled_commands(&self) -> Result<Vec<String>, crate::editor_events::EditorCodeError> {
         let mut disabled = Vec::new();
         if self.coreclr {
             disabled.extend(crate::editor_events::ManagedEditorCode.disabled_commands()?);
@@ -397,16 +402,19 @@ impl EditorCode for ExtensionEditorCode {
         Ok(disabled)
     }
 
-    fn run_build_processors(&self, stage: &BuildStage) -> Result<Vec<String>, String> {
+    fn run_build_processors(&self, stage: &BuildStage) -> Result<Vec<String>, crate::editor_events::EditorCodeError> {
         self.collect(
             || crate::editor_events::ManagedEditorCode.run_build_processors(stage),
             "buildProcessors",
-            serde_json::from_str(&stage.to_json()).map_err(|error| error.to_string())?,
+            serde_json::from_str(&stage.to_json())?,
             matches!(stage, BuildStage::Preprocess(_)),
         )
     }
 
-    fn run_asset_postprocessors(&self, changes: &ImportedAssetChanges) -> Result<Vec<String>, String> {
+    fn run_asset_postprocessors(
+        &self,
+        changes: &ImportedAssetChanges,
+    ) -> Result<Vec<String>, crate::editor_events::EditorCodeError> {
         self.collect(
             || crate::editor_events::ManagedEditorCode.run_asset_postprocessors(changes),
             "assetPostprocessors",

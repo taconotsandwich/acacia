@@ -168,18 +168,23 @@ impl TestWorldView {
         }
     }
 
-    fn keep_world(&mut self, world: &NodeFile) -> Result<(), String> {
+    fn keep_world(&mut self, world: &NodeFile) -> Result<(), crate::world_view::WorldViewError> {
         self.reload_count.set(self.reload_count.get() + 1);
         let mut app = authoring_app();
         let canonical = if world.nodes.iter().any(|node| node.instance.is_some()) {
-            let project_root = self
-                .project_root
-                .as_deref()
-                .ok_or("project root is required to load node instances")?;
+            let project_root = self.project_root.as_deref().ok_or_else(|| {
+                crate::world_view::WorldViewError::renderer(std::io::Error::other(
+                    "project root is required to load node instances",
+                ))
+            })?;
             let registry = app
                 .world
                 .get_resource::<acacia_node::NodeComponentRegistry>()
-                .ok_or("node component registry is not registered")?;
+                .ok_or_else(|| {
+                    crate::world_view::WorldViewError::renderer(std::io::Error::other(
+                        "node component registry is not registered",
+                    ))
+                })?;
             let mut failed_loads = Vec::new();
             let (canonical, _) = crate::world_view::canonicalize::canonicalize_project_node_file(
                 world,
@@ -193,7 +198,7 @@ impl TestWorldView {
             world.clone()
         };
         let loaded = acacia_node::load_node_file_into_world_with_sources(&mut app.world, &canonical)
-            .map_err(|error| error.to_string())?;
+            .map_err(crate::world_view::WorldViewError::renderer)?;
         self.entity_to_node = loaded
             .source_entities
             .into_iter()
@@ -226,7 +231,7 @@ impl WorldView for TestWorldView {
     fn apply_renderer_configuration(
         &mut self,
         _configuration: &dyn WorldViewConfiguration,
-    ) -> Result<Vec<String>, String> {
+    ) -> Result<Vec<String>, crate::world_view::WorldViewError> {
         Ok(Vec::new())
     }
 
@@ -234,7 +239,7 @@ impl WorldView for TestWorldView {
         &mut self,
         _live: &[NodeData],
         _ui_snapshots: &[PlayUiCanvasSnapshot],
-    ) -> Result<(), String> {
+    ) -> Result<(), crate::world_view::WorldViewError> {
         Ok(())
     }
 
@@ -242,9 +247,9 @@ impl WorldView for TestWorldView {
         &mut self,
         _surface: ViewportSurfaceKind,
         _timeout: std::time::Duration,
-    ) -> Result<Vec<u8>, String> {
+    ) -> Result<Vec<u8>, crate::world_view::WorldViewError> {
         if !self.available {
-            return Err(crate::render_coordinator::NO_WORLD_VIEW.into());
+            return Err(crate::world_view::WorldViewError::Unavailable);
         }
         Ok([0, 0, 0, 255].repeat(self.width as usize * self.height as usize))
     }
@@ -383,7 +388,7 @@ impl WorldView for TestWorldView {
         self.pointer_ray.map_or(([0.0; 3], [0.0; 3]), |ray| ray(x, y))
     }
 
-    fn read_presented_frame(&self) -> Result<(Vec<u8>, u32, u32), String> {
+    fn read_presented_frame(&self) -> Result<(Vec<u8>, u32, u32), crate::world_view::WorldViewError> {
         Ok((
             [0, 0, 0, 255].repeat(self.width as usize * self.height as usize),
             self.width,
@@ -395,11 +400,11 @@ impl WorldView for TestWorldView {
         &mut self,
         _changed: &[AssetId],
         _removed: &[AssetId],
-    ) -> Result<ImportedAssetRefresh, String> {
+    ) -> Result<ImportedAssetRefresh, crate::world_view::WorldViewError> {
         Ok(ImportedAssetRefresh::default())
     }
 
-    fn reload_runtime_world(&mut self, world: &NodeFile) -> Result<(), String> {
+    fn reload_runtime_world(&mut self, world: &NodeFile) -> Result<(), crate::world_view::WorldViewError> {
         self.reload_world(world)
     }
 
@@ -410,7 +415,7 @@ impl WorldView for TestWorldView {
         )
     }
 
-    fn reload_world(&mut self, world: &NodeFile) -> Result<(), String> {
+    fn reload_world(&mut self, world: &NodeFile) -> Result<(), crate::world_view::WorldViewError> {
         self.keep_world(world)
     }
 
@@ -642,7 +647,7 @@ impl WorldView for TestWorldView {
 const TEST_WORLD_VIEW: crate::world_view::factory::WorldViewFactory = crate::world_view::factory::WorldViewFactory {
     package: "acacia-editor",
     headless: |width, height| Box::new(TestWorldView::new(width, height)),
-    offscreen: || Err(crate::render_coordinator::NO_WORLD_VIEW.into()),
+    offscreen: || Err(crate::world_view::WorldViewError::Unavailable),
     app: authoring_app,
     compile_renderer: |_| Ok(None),
 };

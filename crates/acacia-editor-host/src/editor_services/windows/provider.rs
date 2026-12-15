@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 
 impl EditorServices {
     pub(super) fn window_operation(&self, id: &str, operation: &str) -> Result<(), String> {
-        match self.extension_window_provider(id)? {
+        match self.extension_window_provider(id).map_err(|error| error.to_string())? {
             ExtensionProvider::CoreClr => match operation {
                 "open" => managed_editor::open_window(id),
                 "close" => managed_editor::close_window(id),
@@ -29,7 +29,7 @@ impl EditorServices {
         }
     }
     pub(super) fn provider_window_asset_opened(&self, id: &str, asset: &str, path: &str) -> Result<(), String> {
-        match self.extension_window_provider(id)? {
+        match self.extension_window_provider(id).map_err(|error| error.to_string())? {
             ExtensionProvider::CoreClr => {
                 managed_editor::window_asset_opened(id, asset, path).map_err(|error| error.to_string())
             }
@@ -47,7 +47,10 @@ impl EditorServices {
         prompt: &WindowClosePrompt,
         decision: crate::document_workflow::SaveDecision,
     ) -> Result<(), String> {
-        match self.extension_window_provider(&prompt.id)? {
+        match self
+            .extension_window_provider(&prompt.id)
+            .map_err(|error| error.to_string())?
+        {
             ExtensionProvider::CoreClr => {
                 managed_editor::complete_window_close(prompt, decision).map_err(|error| error.to_string())
             }
@@ -77,7 +80,7 @@ impl EditorServices {
     }
     pub(super) fn focus_provider_windows(&self, previous: Option<&str>, current: Option<&str>) -> Result<(), String> {
         for provider in self.extension_providers() {
-            let owns = |id: &&str| self.extension_window_provider(id) == Ok(provider);
+            let owns = |id: &&str| self.extension_window_provider(id).ok() == Some(provider);
             let previous = previous.filter(owns);
             let current = current.filter(owns);
             match provider {
@@ -99,7 +102,7 @@ impl EditorServices {
         for provider in self.extension_providers() {
             let ids: Vec<_> = ids
                 .iter()
-                .filter(|id| self.extension_window_provider(id) == Ok(provider))
+                .filter(|id| self.extension_window_provider(id).ok() == Some(provider))
                 .cloned()
                 .collect();
             match provider {
@@ -124,8 +127,9 @@ impl EditorServices {
                 .iter()
                 .filter(|(id, _)| {
                     self.extension_window_provider(id)
-                        .or_else(|_| self.extension_component_gui_provider(id))
-                        == Ok(provider)
+                        .ok()
+                        .or_else(|| self.extension_component_gui_provider(id).ok())
+                        == Some(provider)
                 })
                 .map(|(id, canvas)| (id.clone(), *canvas))
                 .collect();
@@ -175,7 +179,10 @@ impl EditorServices {
             };
             invocations.register_windows(&snapshot.registered, provider)?;
             for (id, content) in snapshot.open {
-                if invocations.window(&content.declaration_id)? != provider
+                if invocations
+                    .window(&content.declaration_id)
+                    .map_err(|error| error.to_string())?
+                    != provider
                     || invocations.window(&id).is_ok_and(|owner| owner != provider)
                 {
                     return Err(format!("Editor window '{id}' is owned by another provider"));

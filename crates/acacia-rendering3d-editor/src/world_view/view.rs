@@ -185,10 +185,14 @@ impl WorldView3d for Editor3dView {
         preview_markers::spawn(world, markers)
     }
 
-    fn decode_mesh(&self, bytes: &[u8], id: AssetId) -> Result<(Vec<Vec3>, Vec<u32>), String> {
+    fn decode_mesh(
+        &self,
+        bytes: &[u8],
+        id: AssetId,
+    ) -> Result<(Vec<Vec3>, Vec<u32>), acacia_editor_host::world_view::WorldViewError> {
         let mesh = acacia_mesh::MeshLoader
             .load(bytes, &mut LoadContext::new(id))
-            .map_err(|error| error.to_string())?;
+            .map_err(acacia_editor_host::world_view::WorldViewError::renderer)?;
         Ok((mesh.positions.into_iter().map(Vec3::from).collect(), mesh.indices))
     }
 

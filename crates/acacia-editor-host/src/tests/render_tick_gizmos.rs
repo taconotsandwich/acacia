@@ -86,7 +86,11 @@ struct Recording {
 }
 
 impl GizmoDrawing for Recording {
-    fn draw(&mut self, _provider: ExtensionProvider, batch: &GizmoBatch) -> Result<GizmoBatchResult, String> {
+    fn draw(
+        &mut self,
+        _provider: ExtensionProvider,
+        batch: &GizmoBatch,
+    ) -> Result<GizmoBatchResult, crate::render_coordinator::gizmos::GizmoDrawError> {
         self.batches.borrow_mut().push(batch.clone());
         Ok(GizmoBatchResult {
             shapes: vec![GizmoShape::Line {

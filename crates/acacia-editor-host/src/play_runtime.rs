@@ -1,6 +1,19 @@
 use acacia_editor::play::{PlayError, PlayViewport};
-use acacia_editor::session::{EditorCommandResult, EditorSession};
+use acacia_editor::session::{EditorCommandResult, EditorSession, SessionPlayError};
+use acacia_editor::state::EditorStateError;
 use acacia_node::NodeFile;
+
+#[derive(Debug, thiserror::Error)]
+pub enum ExitPlayError {
+    #[error(transparent)]
+    Session(#[from] SessionPlayError),
+
+    #[error("exit-play world restore failed: {0}")]
+    SerializeWorld(#[from] EditorStateError),
+
+    #[error(transparent)]
+    RestoreWorld(#[from] crate::render_coordinator::RenderCoordinatorError),
+}
 
 /// A failed play action: the backend's own error kept as the variant it was
 /// raised as, beside the cleanup failure a failed enter can leave behind.
@@ -36,12 +49,18 @@ impl std::fmt::Display for PlayActionError {
     }
 }
 
+impl std::error::Error for PlayActionError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&self.error)
+    }
+}
+
 /// Start the backend and seed its renderer as one transaction. A failed seed
 /// follows the same cleanup path as a failed backend lifecycle callback.
 pub fn enter_play(
     session: &mut EditorSession,
     viewport: PlayViewport,
-    seed: impl FnOnce(&NodeFile) -> Result<(), String>,
+    seed: impl FnOnce(&NodeFile) -> Result<(), crate::render_coordinator::RenderCoordinatorError>,
 ) -> Result<EditorCommandResult, PlayActionError> {
     if !session.play_session_state().can_enter() {
         return session.enter_play_mode().map_err(PlayActionError::from);
@@ -54,7 +73,7 @@ pub fn enter_play(
         let world = session
             .to_node_file()
             .map_err(|error| PlayError::backend(format!("play serialize failed: {error}")))?;
-        seed(&world).map_err(PlayError::backend)?;
+        seed(&world).map_err(|error| PlayError::backend(error.to_string()))?;
         Ok(command)
     })();
     result.map_err(|error| PlayActionError {
@@ -67,16 +86,14 @@ pub fn enter_play(
 pub fn exit_play(
     session: &mut EditorSession,
     clear_scrub: impl FnOnce(),
-    restore: impl FnOnce(&NodeFile) -> Result<(), String>,
-) -> Result<EditorCommandResult, String> {
+    restore: impl FnOnce(&NodeFile) -> Result<(), crate::render_coordinator::RenderCoordinatorError>,
+) -> Result<EditorCommandResult, ExitPlayError> {
     if !session.play_session_state().can_stop() {
-        return session.exit_play_mode().map_err(|error| error.to_string());
+        return session.exit_play_mode().map_err(ExitPlayError::from);
     }
-    let command = session.exit_play_mode().map_err(|error| error.to_string())?;
+    let command = session.exit_play_mode()?;
     clear_scrub();
-    let world = session
-        .to_node_file()
-        .map_err(|error| format!("exit-play world restore failed: {error}"))?;
+    let world = session.to_node_file()?;
     restore(&world)?;
     Ok(command)
 }

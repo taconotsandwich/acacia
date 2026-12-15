@@ -1,7 +1,7 @@
 use acacia_editor::session::EditorSession;
 
 use super::VIEWPORT_SETTLE_FRAME_REQUESTS;
-use super::{RenderCoordinator, ViewportPreviewKey, request_frames};
+use super::{RenderCoordinator, RenderCoordinatorError, ViewportPreviewKey, request_frames};
 use crate::world_view::WorldView;
 
 impl RenderCoordinator {
@@ -11,15 +11,15 @@ impl RenderCoordinator {
     pub fn preview_frame(
         &self,
         session: &EditorSession,
-        show: &mut dyn FnMut(&mut dyn WorldView) -> Result<(), String>,
-    ) -> Result<(), String> {
+        show: &mut dyn FnMut(&mut dyn WorldView) -> Result<(), RenderCoordinatorError>,
+    ) -> Result<(), RenderCoordinatorError> {
         let mut state = self.state_mut();
         let state = &mut *state;
-        let views = state.views.as_mut().ok_or(super::NO_WORLD_VIEW)?;
+        let views = state.views.as_mut().ok_or(RenderCoordinatorError::Unavailable)?;
         request_frames(&mut state.viewport_requests, VIEWPORT_SETTLE_FRAME_REQUESTS);
         request_frames(&mut state.game_view_requests, VIEWPORT_SETTLE_FRAME_REQUESTS);
         if !state.frame_preview_active {
-            let world = session.to_node_file().map_err(|error| error.to_string())?;
+            let world = session.to_node_file()?;
             views.viewport.reload_world(&world)?;
             views.game_view.reload_runtime_world(&world)?;
             state.active_viewport_preview = Some(ViewportPreviewKey::World);

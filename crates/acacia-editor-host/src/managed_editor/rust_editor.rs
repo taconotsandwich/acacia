@@ -8,6 +8,18 @@ use serde_json::Value;
 
 use super::ExtensionProvider;
 
+#[derive(Debug, thiserror::Error)]
+pub enum RustEditorCallError {
+    #[error("Rust editor hooks must run on their session thread")]
+    WrongThread,
+
+    #[error("The Rust editor code has unloaded")]
+    Unloaded,
+
+    #[error("{0}")]
+    Call(String),
+}
+
 /// The Rust code behind one Rust extension provider: the project's editor
 /// image, or the package editors linked into the editor.
 #[derive(Clone)]
@@ -30,10 +42,14 @@ impl RustEditor {
     }
 
     /// Performs one operation of a running session.
-    pub fn call(&self, operation: &str, arguments: Value) -> Result<Value, String> {
+    pub fn call(&self, operation: &str, arguments: Value) -> Result<Value, RustEditorCallError> {
         match self {
-            Self::Image(image) => image.call(operation, arguments, None),
-            Self::Linked(linked) => linked.call(operation, &arguments),
+            Self::Image(image) => image
+                .call(operation, arguments, None)
+                .map_err(RustEditorCallError::Call),
+            Self::Linked(linked) => linked
+                .call(operation, &arguments)
+                .map_err(RustEditorCallError::Call),
         }
     }
 
@@ -84,13 +100,13 @@ impl BoundRustEditor {
         }
     }
 
-    pub fn call(&self, operation: &str, arguments: Value) -> Result<Value, String> {
+    pub fn call(&self, operation: &str, arguments: Value) -> Result<Value, RustEditorCallError> {
         if self.owner != std::thread::current().id() {
-            return Err("Rust editor hooks must run on their session thread".into());
+            return Err(RustEditorCallError::WrongThread);
         }
         let editor = BOUND
             .with(|bound| bound.borrow().get(&self.token).and_then(WeakRustEditor::upgrade))
-            .ok_or("The Rust editor code has unloaded")?;
+            .ok_or(RustEditorCallError::Unloaded)?;
         let _detached = super::live_host::DetachedHostScope::enter();
         editor.call(operation, arguments)
     }

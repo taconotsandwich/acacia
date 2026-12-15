@@ -50,10 +50,13 @@ impl EditorWorkflow {
         let play = services.play_presentation();
         let surface = game_view_surface_metrics(metrics.game_view, metrics.world, play.game_view_size());
         match name {
-            "play" => play.begin_build_check().map(|_| ()),
+            "play" => play.begin_build_check().map(|_| ()).map_err(|error| error.to_string()),
             "pause" => play.toggle_pause().map(|_| ()).map_err(|error| error.to_string()),
             "stop" => play.exit().map(|_| ()).map_err(|error| error.to_string()),
-            "step" => play.step(surface, 1).and_then(crate::actions::result),
+            "step" => play
+                .step(surface, 1)
+                .map_err(|error| error.to_string())
+                .and_then(crate::actions::result),
             "bake-reflections" | "bake-lighting" => {
                 use acacia_editor_protocol::routes::LightingBakeAction;
                 let action = if name == "bake-reflections" {
@@ -62,7 +65,10 @@ impl EditorWorkflow {
                     let profile = services.session().borrow().presentation().lighting_profile.clone();
                     LightingBakeAction::Scene { profile }
                 };
-                services.start_lighting_bake(action).map(|_| ())
+                services
+                    .start_lighting_bake(action)
+                    .map(|_| ())
+                    .map_err(|error| error.to_string())
             }
             "show-texel-density" => {
                 let mut session = services.session().borrow_mut();

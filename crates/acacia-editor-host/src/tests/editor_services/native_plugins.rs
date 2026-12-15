@@ -343,6 +343,7 @@ fn a_plugin_registers_during_load_and_calls_the_editor_from_its_command() {
         services
             .execute_extension_command("fixture.native.ping")
             .unwrap_err()
+            .to_string()
             .contains("has unloaded")
     );
 }

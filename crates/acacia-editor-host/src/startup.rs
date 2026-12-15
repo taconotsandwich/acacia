@@ -4,8 +4,17 @@ use acacia_editor::{host::EditorHost, recent::LauncherService, session::EditorSe
 use acacia_editor_protocol::startup::{StartupEvent, StartupProgress, StartupStep};
 use acacia_paths::AcaciaPaths;
 
-use crate::project_init::{empty_editor, open_project_with_progress};
-use crate::project_packages::validate_startup_editor_package_support;
+use crate::project_init::{ProjectOpenError, empty_editor, open_project_with_progress};
+use crate::project_packages::{ProjectPackagesError, validate_startup_editor_package_support};
+
+#[derive(Debug, thiserror::Error)]
+pub enum EditorStartupError {
+    #[error(transparent)]
+    Packages(#[from] ProjectPackagesError),
+
+    #[error(transparent)]
+    Open(#[from] ProjectOpenError),
+}
 
 pub mod paths;
 pub mod renderers;
@@ -33,7 +42,7 @@ pub fn prepare_editor(
     strict: bool,
     user_paths: Option<&AcaciaPaths>,
     progress: StartupProgress<'_>,
-) -> Result<PreparedEditor, Box<dyn std::error::Error>> {
+) -> Result<PreparedEditor, EditorStartupError> {
     let launcher = user_paths
         .map(|paths| LauncherService::with_recents_path(paths.editor_recents_file()))
         .unwrap_or_default();
@@ -61,12 +70,12 @@ fn prepare_project(
     project: &Path,
     launcher: LauncherService,
     progress: StartupProgress<'_>,
-) -> Result<PreparedEditor, Box<dyn std::error::Error>> {
+) -> Result<PreparedEditor, EditorStartupError> {
     progress(StartupEvent::Step {
         step: StartupStep::Packages,
         detail: String::new(),
     });
-    validate_startup_editor_package_support(project).map_err(std::io::Error::other)?;
+    validate_startup_editor_package_support(project)?;
     let (host, session) = open_project_with_progress(project, progress)?;
     let mut session = session.with_launcher(launcher);
     let project_path = session.project_path().to_owned();

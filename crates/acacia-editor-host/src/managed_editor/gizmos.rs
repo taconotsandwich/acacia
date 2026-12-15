@@ -48,20 +48,25 @@ impl EditorGizmoDrawing {
 }
 
 impl GizmoDrawing for EditorGizmoDrawing {
-    fn draw(&mut self, provider: ExtensionProvider, batch: &GizmoBatch) -> Result<GizmoBatchResult, String> {
+    fn draw(
+        &mut self,
+        provider: ExtensionProvider,
+        batch: &GizmoBatch,
+    ) -> Result<GizmoBatchResult, crate::render_coordinator::gizmos::GizmoDrawError> {
+        use crate::render_coordinator::gizmos::GizmoDrawError;
         match provider {
-            ExtensionProvider::CoreClr => self.run(batch).map_err(|error| error.to_string()),
+            ExtensionProvider::CoreClr => Ok(self.run(batch)?),
             provider => {
                 let editor = self
                     .rust
                     .iter()
                     .find(|editor| editor.provider() == provider)
-                    .ok_or("No executable Rust editor code draws these gizmos")?;
-                let request = serde_json::to_value(batch).map_err(|error| error.to_string())?;
+                    .ok_or(GizmoDrawError::NoRustProvider)?;
+                let request = serde_json::to_value(batch)?;
                 // Both providers draw from authored data while the frame owns
                 // the session. Editor services cannot be reentered here.
                 let _detached = super::live_host::HostScope::detach();
-                serde_json::from_value(editor.call("gizmos", request)?).map_err(|error| error.to_string())
+                Ok(serde_json::from_value(editor.call("gizmos", request)?)?)
             }
         }
     }

@@ -24,7 +24,7 @@ impl PlayPresentation {
         match self.poll_build_check() {
             PlayBuildPoll::Pending => Ok(PlayBuildProgress::Waiting),
             PlayBuildPoll::Cancelled => Ok(PlayBuildProgress::Idle),
-            PlayBuildPoll::Ready(Err(error)) => Err(PlayError::backend(error).into()),
+            PlayBuildPoll::Ready(Err(error)) => Err(PlayError::backend(error.to_string()).into()),
             PlayBuildPoll::Ready(Ok(check)) => {
                 if let Some(progress) = self.settle_checked_build(check.pending())? {
                     return Ok(progress);
@@ -118,7 +118,8 @@ impl PlayPresentation {
             EditorJobStatus::Succeeded if pending.any() => {
                 // The check may have measured the old image before the build settled.
                 self.build_gate.borrow_mut().cancel();
-                self.begin_build_check().map_err(PlayError::backend)?;
+                self.begin_build_check()
+                    .map_err(|error| PlayError::backend(error.to_string()))?;
                 if self.checked_build.get() == CheckedBuild::Idle {
                     // Keep the rescan cancellable after its build has finished.
                     self.checked_build.set(CheckedBuild::Refreshing);

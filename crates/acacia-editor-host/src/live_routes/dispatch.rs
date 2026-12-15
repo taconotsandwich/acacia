@@ -71,7 +71,7 @@ pub fn dispatch_request(
         Ok(ControlRoute::Live(arguments)) => dispatch_live(services, metrics, arguments, &mut dock_changed),
         Ok(ControlRoute::Host(spec)) => dispatch_host(host, services, metrics, spec, request),
         Ok(ControlRoute::Missing) => EditorHost::missing_route(&request.api),
-        Err(error) => EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, error),
+        Err(error) => EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, error.to_string()),
     }))
     .unwrap_or_else(|_| EditorHostResponse::error(EditorHostErrorKind::State, "live editor request panicked"));
     RequestOutcome { response, dock_changed }

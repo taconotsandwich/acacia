@@ -181,7 +181,7 @@ fn socket_edits_share_unsaved_live_state_and_keep_headless_state_separate() {
             state.new_world("assets/worlds/main.acacia");
             let services = EditorServices::headless(EditorSession::from_state(state))?;
             services.agentic_board.set_headless(headless);
-            Ok(services)
+            Ok::<_, crate::editor_services::EditorServicesInitError>(services)
         })
         .unwrap()
     }
@@ -521,7 +521,7 @@ fn a_retiring_invocation_cannot_edit_a_replacement_project() {
 #[test]
 fn async_work_advances_without_frames_or_an_outstanding_client_request() {
     let owner = crate::session_thread::SessionThread::spawn_services(|| {
-        Rc::try_unwrap(fixture()).map_err(|_| "Fixture retained the services".into())
+        Rc::try_unwrap(fixture()).map_err(|_| "Fixture retained the services")
     })
     .unwrap();
     let handle = owner.handle();

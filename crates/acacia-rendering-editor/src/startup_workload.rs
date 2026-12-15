@@ -19,9 +19,9 @@ pub struct FirstFrame {
 #[derive(Debug)]
 pub enum StartupWorkloadError {
     GpuUnavailable,
-    PrepareEditor(Box<dyn std::error::Error>),
+    PrepareEditor(Box<acacia_editor_host::startup::EditorStartupError>),
     StartupFailed(String),
-    Capture(String),
+    Capture(Box<acacia_editor_host::world_view::WorldViewError>),
 }
 
 impl std::fmt::Display for StartupWorkloadError {
@@ -29,7 +29,8 @@ impl std::fmt::Display for StartupWorkloadError {
         match self {
             Self::GpuUnavailable => write!(f, "the editor startup GPU is unavailable"),
             Self::PrepareEditor(source) => write!(f, "{source}"),
-            Self::StartupFailed(message) | Self::Capture(message) => write!(f, "{message}"),
+            Self::StartupFailed(message) => write!(f, "{message}"),
+            Self::Capture(source) => write!(f, "{source}"),
         }
     }
 }
@@ -38,7 +39,8 @@ impl std::error::Error for StartupWorkloadError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::PrepareEditor(source) => Some(source.as_ref()),
-            Self::GpuUnavailable | Self::StartupFailed(_) | Self::Capture(_) => None,
+            Self::Capture(source) => Some(source.as_ref()),
+            Self::GpuUnavailable | Self::StartupFailed(_) => None,
         }
     }
 }
@@ -54,7 +56,8 @@ pub fn reach_first_frame(
     #[cfg(feature = "benchmarks")]
     let adapter_identity = format!("{:?}", gpu.adapter_info());
     let paths = acacia_paths::AcaciaPaths::from_root(state);
-    let prepared = prepare_editor(project, true, None, &|_| {}).map_err(StartupWorkloadError::PrepareEditor)?;
+    let prepared = prepare_editor(project, true, None, &|_| {})
+        .map_err(|error| StartupWorkloadError::PrepareEditor(Box::new(error)))?;
     if let Some(failure) = prepared.failure {
         return Err(StartupWorkloadError::StartupFailed(failure));
     }
@@ -74,7 +77,7 @@ pub fn reach_first_frame(
             ViewportSurfaceKind::EditorWorld,
             acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT,
         )
-        .map_err(StartupWorkloadError::Capture)?;
+        .map_err(|error| StartupWorkloadError::Capture(Box::new(error)))?;
     assert!(!pixels.is_empty());
     observed(StartupPhase::FirstFrame);
     Ok(FirstFrame {

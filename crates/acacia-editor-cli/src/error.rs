@@ -12,6 +12,9 @@ pub enum EditorCliError {
     #[error(transparent)]
     Replay(#[from] acacia_editor::protocol::SessionReplayError),
 
+    #[error(transparent)]
+    Extensions(#[from] acacia_editor_host::editor_services::ExtensionServiceError),
+
     #[error("{0}")]
     Other(String),
 }

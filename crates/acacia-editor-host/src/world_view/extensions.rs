@@ -291,7 +291,7 @@ pub trait WorldViewExtension {
         _entity_to_node: &HashMap<Entity, String>,
         _skipped: &mut HashSet<uuid::Uuid>,
         _snapshots: &[PlayUiCanvasSnapshot],
-    ) -> Result<(), String> {
+    ) -> Result<(), super::WorldViewError> {
         Ok(())
     }
     fn debug_stats(&self, _world: &World, _status: WorldViewAssetStatus, _stats: &mut ViewportDebugStats) {}
