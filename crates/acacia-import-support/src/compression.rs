@@ -166,6 +166,27 @@ fn resize_straight_linear_rgba(linear: &[f32], in_w: u32, in_h: u32, out_w: u32,
     out
 }
 
+/// Why compressing a mip level or baking an ATEX texture failed.
+#[derive(Debug, thiserror::Error)]
+pub enum TextureBakeError {
+    #[error("texture mip dimensions must be non-zero")]
+    ZeroDimensions,
+    #[error("rgba mip data length must be {expected} bytes, got {actual}")]
+    InvalidRgbaLength { expected: usize, actual: usize },
+    #[error("spawn texture compression worker: {0}")]
+    SpawnWorker(#[source] std::io::Error),
+    #[error("texture compression worker panicked")]
+    WorkerPanicked,
+    #[error(transparent)]
+    Compress(#[from] ctt::Error),
+    #[error("texture compression returned encoded container output")]
+    UnexpectedContainerOutput,
+    #[error("texture compression returned no layers")]
+    MissingLayers,
+    #[error("texture compression returned no mip levels")]
+    MissingMipLevels,
+}
+
 /// Compress a single mip level of RGBA8 data according to the import target.
 ///
 /// Returns the compressed data and the format identifier for the ATEX header.
@@ -182,16 +203,16 @@ pub fn compress_mip(
     height: u32,
     format: TextureFormatOverride,
     input_space: acacia_core::TextureColorSpace,
-) -> Result<CompressedMip, String> {
+) -> Result<CompressedMip, TextureBakeError> {
     if width == 0 || height == 0 {
-        return Err("texture mip dimensions must be non-zero".to_string());
+        return Err(TextureBakeError::ZeroDimensions);
     }
     let expected_len = width as usize * height as usize * 4;
     if rgba_data.len() != expected_len {
-        return Err(format!(
-            "rgba mip data length must be {expected_len} bytes, got {}",
-            rgba_data.len()
-        ));
+        return Err(TextureBakeError::InvalidRgbaLength {
+            expected: expected_len,
+            actual: rgba_data.len(),
+        });
     }
 
     let Some((format_id, gpu_format)) = target_format(format) else {
@@ -212,9 +233,9 @@ pub fn compress_mip(
     thread::Builder::new()
         .name("acacia-texture-compression".to_string())
         .spawn(move || compress_mip_on_worker(rgba_data, width, height, gpu_format, format_id, color_space))
-        .map_err(|err| err.to_string())?
+        .map_err(TextureBakeError::SpawnWorker)?
         .join()
-        .map_err(|_| "texture compression worker panicked".to_string())?
+        .map_err(|_| TextureBakeError::WorkerPanicked)?
 }
 
 /// Pad an RGBA8 buffer so its width and height are multiples of 4 (the block
@@ -263,7 +284,7 @@ fn compress_mip_on_worker(
     gpu_format: Format,
     format_id: u32,
     input_space: ColorSpace,
-) -> Result<CompressedMip, String> {
+) -> Result<CompressedMip, TextureBakeError> {
     // BC7/BC1/ASTC/ETC2 encode in 4x4 blocks. When width or height isn't a
     // multiple of 4, the underlying block encoder still emits ceil(w/4) *
     // ceil(h/4) blocks, but reads a full 4x4 pixel tile for each — including
@@ -319,19 +340,13 @@ fn compress_mip_on_worker(
             output_color_space: Some(input_space),
             ..Default::default()
         },
-    )
-    .map_err(|err| err.to_string())?;
+    )?;
 
     let PipelineOutput::Raw(mut image) = output else {
-        return Err("texture compression returned encoded container output".to_string());
+        return Err(TextureBakeError::UnexpectedContainerOutput);
     };
-    let mut layer = image
-        .surfaces
-        .pop()
-        .ok_or_else(|| "texture compression returned no layers".to_string())?;
-    let surface = layer
-        .pop()
-        .ok_or_else(|| "texture compression returned no mip levels".to_string())?;
+    let mut layer = image.surfaces.pop().ok_or(TextureBakeError::MissingLayers)?;
+    let surface = layer.pop().ok_or(TextureBakeError::MissingMipLevels)?;
 
     Ok(CompressedMip {
         data: surface.data,
@@ -429,7 +444,7 @@ pub fn bake_atex_texture(
     mut width: u32,
     mut height: u32,
     options: AtexBakeOptions,
-) -> Result<BakedTexture, String> {
+) -> Result<BakedTexture, TextureBakeError> {
     let AtexBakeOptions {
         max_size,
         generate_mips,

@@ -22,8 +22,8 @@ Package: none. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `compression` (`texture`) | `bake_atex_texture` and `AtexBakeOptions`, `compress_mip` through `ctt`, sRGB and linear conversion, premultiplication, resampling, `baked_extent`, `storable_texture_format`, `resolve_texture_format`, `target_texture_format`, the `FORMAT_*` ids |
-| `sprite_slicing` (`sprite`) | `slice_sprites` for each `SpriteMode`; `SpriteEmission` and the polygon `EmittedMesh` triangulated with `earcutr` |
+| `compression` (`texture`) | `bake_atex_texture`, `AtexBakeOptions`, `TextureBakeError`, `compress_mip` through `ctt`, sRGB and linear conversion, premultiplication, resampling, `baked_extent`, `storable_texture_format`, `resolve_texture_format`, `target_texture_format`, the `FORMAT_*` ids |
+| `sprite_slicing` (`sprite`) | `slice_sprites`, `SpriteSliceError` for each `SpriteMode`; `SpriteEmission` and the polygon `EmittedMesh` triangulated with `earcutr` |
 | `sprite_emit` (`sprite`) | `emit_sprite_outputs` and `emit_sprite_outputs_with_prefix`, `encode_stored`, `cache_path_for_subasset`, `sprite_fragment`, `StoredSpriteCommon` |
 | `sprite_settings` | `SpriteSettings`, `TextureSettings`, `TextureCompression` and the slicing setting records |
 | `terrain_settings` | `TerrainImageSettings`, `validate_terrain_image_settings`, `MAX_RESOLUTION`, `MAX_GRID_AXIS` |

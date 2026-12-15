@@ -1,13 +1,17 @@
 use super::*;
-use acacia_import_core::worker_request_hooks::{WorkerRequestHook, WorkerRequestHooks};
+use acacia_import_core::worker_request_hooks::{WorkerRequestCleanupError, WorkerRequestHook, WorkerRequestHooks};
 
 fn short_timeout(_request: &ImportExecuteRequest) -> Option<Duration> {
     Some(Duration::from_millis(100))
 }
 
-fn cleanup_request(request: &ImportExecuteRequest) -> Result<(), String> {
-    std::fs::remove_file(std::path::Path::new(request.source_path()).with_extension("partial"))
-        .map_err(|error| format!("remove fixture partial output: {error}"))
+fn cleanup_request(request: &ImportExecuteRequest) -> Result<(), WorkerRequestCleanupError> {
+    std::fs::remove_file(std::path::Path::new(request.source_path()).with_extension("partial")).map_err(|source| {
+        WorkerRequestCleanupError::Io {
+            action: "remove fixture partial output",
+            source,
+        }
+    })
 }
 
 fn hooked_supervisor() -> WorkerSupervisor {

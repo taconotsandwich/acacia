@@ -169,7 +169,7 @@ fn emit_texture(
             input_space: settings.color_space,
         },
     )
-    .map_err(AssetRegistryError::Import)?;
+    .map_err(|error| AssetRegistryError::Import(error.to_string()))?;
     write_output(
         ctx,
         ids.texture_id,

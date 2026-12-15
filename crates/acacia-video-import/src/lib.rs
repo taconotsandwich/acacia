@@ -6,7 +6,7 @@ pub mod video_limits;
 pub mod video_work;
 
 use acacia_import_core::ImporterRegistry;
-use acacia_import_core::worker_request_hooks::{WorkerRequestHook, WorkerRequestHooks};
+use acacia_import_core::worker_request_hooks::{WorkerRequestCleanupError, WorkerRequestHook, WorkerRequestHooks};
 
 pub use video_importer::VideoImporter;
 
@@ -23,6 +23,9 @@ pub fn register_worker_request_hooks(hooks: &mut WorkerRequestHooks) {
     ));
 }
 
-fn cleanup_request(request: &acacia_asset::ImportExecuteRequest) -> Result<(), String> {
-    video_work::cleanup(request).map_err(|error| format!("remove partial video import: {error}"))
+fn cleanup_request(request: &acacia_asset::ImportExecuteRequest) -> Result<(), WorkerRequestCleanupError> {
+    video_work::cleanup(request).map_err(|source| WorkerRequestCleanupError::Io {
+        action: "remove partial video import",
+        source,
+    })
 }

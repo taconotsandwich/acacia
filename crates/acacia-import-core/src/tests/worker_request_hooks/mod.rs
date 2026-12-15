@@ -14,8 +14,10 @@ fn short_timeout(_: &acacia_asset::ImportExecuteRequest) -> Option<Duration> {
     Some(Duration::from_secs(2))
 }
 
-fn cleanup_failure(_: &acacia_asset::ImportExecuteRequest) -> Result<(), String> {
-    Err("remove partial test import".into())
+fn cleanup_failure(_: &acacia_asset::ImportExecuteRequest) -> Result<(), WorkerRequestCleanupError> {
+    Err(WorkerRequestCleanupError::Failed {
+        reason: "remove partial test import".into(),
+    })
 }
 
 #[test]
@@ -35,9 +37,10 @@ fn registered_hooks_limit_execute_timeout_and_clean_up_only_their_importer() {
         hooks.timeout("other", &request, Duration::from_secs(5)),
         Duration::from_secs(5)
     );
-    assert_eq!(
-        hooks.cleanup("test", &request),
-        Err("remove partial test import".into())
-    );
-    assert_eq!(hooks.cleanup("other", &request), Ok(()));
+    let error = hooks.cleanup("test", &request).unwrap_err();
+    assert!(matches!(
+        &error,
+        WorkerRequestCleanupError::Failed { reason } if reason == "remove partial test import"
+    ));
+    assert!(hooks.cleanup("other", &request).is_ok());
 }

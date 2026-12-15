@@ -86,14 +86,14 @@ impl WorkerSupervisor {
                     && let Err(detail) = self.hooks.cleanup(importer_id, &request)
                 {
                     error.cleanup_complete = false;
-                    error.stderr.extend_from_slice(detail.as_bytes());
+                    error.stderr.extend_from_slice(detail.to_string().as_bytes());
                 }
                 Err(failure::unavailable(target, importer_id, &request, &error).with_process(error))
             }
             Err(InvocationError::RequestCanceled(mut error)) => {
                 if let Err(detail) = process
                     .terminate_and_wait()
-                    .and_then(|()| self.hooks.cleanup(importer_id, &request))
+                    .and_then(|()| self.hooks.cleanup(importer_id, &request).map_err(|e| e.to_string()))
                 {
                     error.cleanup_complete = false;
                     error.stderr.extend_from_slice(detail.as_bytes());
@@ -111,7 +111,7 @@ impl WorkerSupervisor {
             Err(InvocationError::Transport(error)) => {
                 if let Err(detail) = process
                     .terminate_and_wait()
-                    .and_then(|()| self.hooks.cleanup(importer_id, &request))
+                    .and_then(|()| self.hooks.cleanup(importer_id, &request).map_err(|e| e.to_string()))
                 {
                     let cleanup =
                         acacia_process_supervisor::ProcessRunError::cleanup_failure(&error.to_string(), &detail);

@@ -1,18 +1,49 @@
+use std::fmt;
 use std::time::Duration;
 
 use acacia_asset::{ImportExecuteRequest, ImporterRequest};
 
+/// Why a worker request hook failed to clean up partial import outputs.
+#[derive(Debug)]
+pub enum WorkerRequestCleanupError {
+    Io {
+        action: &'static str,
+        source: std::io::Error,
+    },
+    Failed {
+        reason: String,
+    },
+}
+
+impl fmt::Display for WorkerRequestCleanupError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Io { action, source } => write!(formatter, "{action}: {source}"),
+            Self::Failed { reason } => formatter.write_str(reason),
+        }
+    }
+}
+
+impl std::error::Error for WorkerRequestCleanupError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Io { source, .. } => Some(source),
+            Self::Failed { .. } => None,
+        }
+    }
+}
+
 pub struct WorkerRequestHook {
     importer_id: &'static str,
     timeout: fn(&ImportExecuteRequest) -> Option<Duration>,
-    cleanup: fn(&ImportExecuteRequest) -> Result<(), String>,
+    cleanup: fn(&ImportExecuteRequest) -> Result<(), WorkerRequestCleanupError>,
 }
 
 impl WorkerRequestHook {
     pub const fn new(
         importer_id: &'static str,
         timeout: fn(&ImportExecuteRequest) -> Option<Duration>,
-        cleanup: fn(&ImportExecuteRequest) -> Result<(), String>,
+        cleanup: fn(&ImportExecuteRequest) -> Result<(), WorkerRequestCleanupError>,
     ) -> Self {
         Self {
             importer_id,
@@ -51,7 +82,7 @@ impl WorkerRequestHooks {
             .map_or(fallback, |timeout| fallback.min(timeout))
     }
 
-    pub fn cleanup(&self, importer_id: &str, request: &ImporterRequest) -> Result<(), String> {
+    pub fn cleanup(&self, importer_id: &str, request: &ImporterRequest) -> Result<(), WorkerRequestCleanupError> {
         let ImporterRequest::Execute(request) = request else {
             return Ok(());
         };
