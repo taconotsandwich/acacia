@@ -813,8 +813,3 @@ tempfile.workspace = true
 
 [lints]
 workspace = true
-
-[[test]]
-name = "persistence_interop"
-path = "tests/persistence_interop/main.rs"
-required-features = ["acacia-persistence", "scripting-rs"]

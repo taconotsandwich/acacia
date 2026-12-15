@@ -10,8 +10,8 @@ use acacia_runtime::script_persistence_seam;
 use acacia_script_rs::{PersistenceError, PersistenceSeam, SaveMetadata, ScriptCtx, ScriptSeams};
 use acacia_tree::TreeObject;
 
-use crate::golden::{GoldenOptions, GoldenSave, golden_options, golden_save, shared_quest_name};
-use crate::{Store, fixture};
+use super::golden::{GoldenOptions, GoldenSave, golden_options, golden_save, shared_quest_name};
+use super::{Store, fixture};
 
 /// Run `body` inside a script context over `world` whose seams reach `persistence`.
 fn in_script<R>(world: &World, persistence: PersistenceSeam, body: impl FnOnce(&ScriptCtx<'_>) -> R) -> R {

@@ -9,7 +9,7 @@ use acacia_ecs::World;
 use acacia_runtime::{register_script_persistence_seam, script_persistence_seam};
 use acacia_script_rs::{PersistenceError, ScriptSeams};
 
-use crate::{Store, fixture};
+use super::{Store, fixture};
 
 fn metadata(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
     pairs

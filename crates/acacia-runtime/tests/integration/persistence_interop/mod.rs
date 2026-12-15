@@ -3,8 +3,6 @@
 //! `PersistenceRegistry` resources, read against the slot and options files
 //! under `testdata/serialization/`.
 
-#![forbid(unsafe_code)]
-
 mod golden;
 mod scripts;
 mod seam;
