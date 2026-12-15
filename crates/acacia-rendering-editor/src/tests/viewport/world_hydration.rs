@@ -14,7 +14,7 @@ struct PrepareCounter(usize);
 
 impl Resource for PrepareCounter {}
 
-fn count_prepare(world: &mut World) -> Result<(), String> {
+fn count_prepare(world: &mut World) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     world.resource_mut::<PrepareCounter>().0 += 1;
     Ok(())
 }

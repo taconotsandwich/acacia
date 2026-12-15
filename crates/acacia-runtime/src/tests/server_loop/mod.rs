@@ -251,7 +251,7 @@ fn process_runner_runs_shutdown_hooks_after_requested_stop() {
 #[test]
 fn process_runner_reports_shutdown_failure_after_successful_run() {
     let mut app = App::new();
-    app.add_shutdown_hook("test-failure", |_| Err("shutdown rejected".to_string()));
+    app.add_shutdown_hook("test-failure", |_| Err("shutdown rejected".into()));
 
     let error = with_shutdown(app, |_| Ok(())).unwrap_err();
 
@@ -262,7 +262,7 @@ fn process_runner_reports_shutdown_failure_after_successful_run() {
 #[test]
 fn process_runner_combines_run_and_shutdown_failures() {
     let mut app = App::new();
-    app.add_shutdown_hook("test-failure", |_| Err("shutdown rejected".to_string()));
+    app.add_shutdown_hook("test-failure", |_| Err("shutdown rejected".into()));
 
     let error = with_shutdown::<()>(app, |_| Err(ServerLoopError::FixedUpdateDisabled)).unwrap_err();
 

@@ -18,7 +18,7 @@ fn app_with_shutdown_failure(counter: Arc<AtomicUsize>) -> App {
     let mut app = App::new();
     app.add_shutdown_hook("offscreen-test-failure", move |_| {
         counter.fetch_add(1, Ordering::SeqCst);
-        Err("injected offscreen shutdown failure".to_string())
+        Err("injected offscreen shutdown failure".into())
     });
     app
 }

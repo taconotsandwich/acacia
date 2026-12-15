@@ -187,9 +187,9 @@ impl crate::EditorShell {
                     .resource::<crate::platform::EditorPlatform>()
                     .is_some_and(|platform| platform.dialog_open || platform.new_project.open);
             let result = if blocked && matches!(result.result, Ok(Some(_))) {
-                Err("The editor state changed; the menu action was discarded.".into())
+                Err("The editor state changed; the menu action was discarded.".to_string())
             } else {
-                result.result
+                result.result.map_err(|error| error.to_string())
             };
             let outcome = match result {
                 Ok(Some(command)) if active.popup == "project-switcher-menu" => {

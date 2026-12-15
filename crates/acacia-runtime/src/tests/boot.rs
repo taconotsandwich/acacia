@@ -80,7 +80,7 @@ fn failed_preparation_cleans_up_registered_services() {
     let result = build_app(AppBoot::at(directory.path()).prepare(|app, _| {
         app.add_shutdown_hook("application-service", move |_| {
             cleanup.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-            Err("cleanup failed".to_owned())
+            Err("cleanup failed".into())
         });
         Err("service setup failed".to_owned())
     }));

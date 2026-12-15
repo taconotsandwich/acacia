@@ -1,10 +1,11 @@
-use alloc::{string::String, vec::Vec};
+use alloc::{boxed::Box, vec::Vec};
+use core::error::Error as CoreError;
 
 use acacia_ecs::{Resource, World};
 
 use crate::NodeError;
 
-type ScenePreparer = fn(&mut World) -> Result<(), String>;
+type ScenePreparer = fn(&mut World) -> Result<(), Box<dyn CoreError + Send + Sync>>;
 
 #[derive(Default)]
 pub struct ScenePreparers {
@@ -14,7 +15,7 @@ pub struct ScenePreparers {
 impl Resource for ScenePreparers {}
 
 impl ScenePreparers {
-    pub fn register(world: &mut World, callback: fn(&mut World) -> Result<(), String>) {
+    pub fn register(world: &mut World, callback: fn(&mut World) -> Result<(), Box<dyn CoreError + Send + Sync>>) {
         if world.get_resource::<Self>().is_none() {
             world.insert_resource(Self::default());
         }

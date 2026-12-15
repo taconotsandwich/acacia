@@ -107,7 +107,7 @@ fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), 
     app.add_resource(thread);
     app.add_shutdown_hook("editor session", |world| {
         if let Some(thread) = world.remove_resource::<SessionThread>() {
-            thread.stop().map_err(|error| error.to_string())?;
+            thread.stop()?;
         }
         Ok(())
     });
