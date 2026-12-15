@@ -30,8 +30,8 @@ fn transition_and_animation_events_reach_engine_event_queue_respecting_listeners
     let box_node = h.node("#box");
     let outer_node = h.node("#outer");
     let spin_node = h.node("#spin");
-    let opacity_subj = opacity_id().get();
-    let fade_subj = UIActionId::from_name("fade").get();
+    let opacity_subj = opacity_id().value();
+    let fade_subj = UIActionId::from_name("fade").value();
 
     // 1. Delayed transition emits Start on transitionrun (mount) and End at 1.5s;
     //    stop-propagation blocks #outer from hearing #box.
@@ -322,8 +322,8 @@ fn delay_interruption_emits_transition_cancel_and_animation_iteration_emits_upda
     let frac_node = h.node("#frac");
     let single_node = h.node("#single");
     let neg_node = h.node("#neg");
-    let op_subj = opacity_id().get();
-    let pulse_subj = UIActionId::from_name("pulse").get();
+    let op_subj = opacity_id().value();
+    let pulse_subj = UIActionId::from_name("pulse").value();
 
     // Delayed transition fires Start on mount (transitionrun) and Cancel when interrupted before delay expires.
     h.set_class("#tr", "dim", true);
