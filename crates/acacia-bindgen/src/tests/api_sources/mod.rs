@@ -221,16 +221,19 @@ fn duplicate_descriptor_stem_across_sources_is_rejected() {
     write(&second, "alpha.toml", ALPHA_TOML);
 
     let error = compose(&[first.clone(), second.clone()]).unwrap_err();
+    let expected_first = first.join("alpha.toml").display().to_string();
+    let expected_second = second.join("alpha.toml").display().to_string();
 
-    let message = error.to_string();
     assert!(
-        matches!(&error, LoadError::DuplicateDescriptor { stem, .. } if stem == "alpha"),
-        "unexpected error: {message}"
-    );
-    assert!(
-        message.contains(&first.join("alpha.toml").display().to_string())
-            && message.contains(&second.join("alpha.toml").display().to_string()),
-        "duplicate descriptor error must name both sources: {message}"
+        matches!(
+            &error,
+            LoadError::DuplicateDescriptor {
+                stem,
+                first: found_first,
+                second: found_second,
+            } if stem == "alpha" && found_first == &expected_first && found_second == &expected_second
+        ),
+        "duplicate descriptor error must name both sources: {error}"
     );
 
     fs::remove_dir_all(&first).unwrap();
@@ -246,16 +249,21 @@ fn duplicate_function_across_sources_names_both_sources() {
     write(&domain, "domain_alpha.toml", ALPHA_TOML);
 
     let error = ApiModel::load_sources(&[core.clone(), domain.clone()]).unwrap_err();
+    let expected_first = core.join("alpha.toml").display().to_string();
+    let expected_second = domain.join("domain_alpha.toml").display().to_string();
 
-    let message = error.to_string();
     assert!(
-        matches!(&error, LoadError::DuplicateFunction { name, .. } if name == "acacia_alpha_read"),
-        "unexpected error: {message}"
-    );
-    assert!(
-        message.contains(&core.join("alpha.toml").display().to_string())
-            && message.contains(&domain.join("domain_alpha.toml").display().to_string()),
-        "duplicate symbol error must name both sources: {message}"
+        matches!(
+            &error,
+            LoadError::DuplicateFunction {
+                name,
+                first: found_first,
+                second: found_second,
+            } if name == "acacia_alpha_read"
+                && found_first == &expected_first
+                && found_second == &expected_second
+        ),
+        "duplicate symbol error must name both sources: {error}"
     );
 
     fs::remove_dir_all(&core).unwrap();
@@ -268,9 +276,14 @@ fn missing_source_dir_names_the_path() {
     let _ = fs::remove_dir_all(&missing);
 
     let error = compose(std::slice::from_ref(&missing)).unwrap_err();
+    let expected = missing.display().to_string();
 
     assert!(
-        error.to_string().contains(&missing.display().to_string()),
+        matches!(
+            &error,
+            LoadError::Io { path, source }
+                if path == &expected && source.kind() == std::io::ErrorKind::NotFound
+        ),
         "unreadable source must name its directory: {error}"
     );
 }
