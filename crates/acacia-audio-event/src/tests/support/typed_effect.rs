@@ -1,6 +1,6 @@
 use acacia_audio_effects::{
-    dsp::AudioEffectKind, dsp::AudioEffectParameterInfo, dsp::AudioEffectParameterValue, dsp::DspEffect,
-    dsp::DspSidechain,
+    effects::AudioEffectKind, effects::AudioEffectParameterInfo, effects::AudioEffectParameterValue,
+    effects::AudioEffectProcessor, effects::AudioEffectSidechain,
 };
 
 pub struct TypedEffect {
@@ -29,14 +29,14 @@ impl TypedEffect {
     }
 }
 
-impl DspEffect for TypedEffect {
+impl AudioEffectProcessor for TypedEffect {
     fn process(
         &mut self,
         buffer: &mut [f32],
         frames: usize,
         channels: usize,
         _: u32,
-        _sidechain: Option<DspSidechain<'_>>,
+        _sidechain: Option<AudioEffectSidechain<'_>>,
     ) {
         let AudioEffectParameterValue::Integer(steps) = self.values[1] else {
             unreachable!()

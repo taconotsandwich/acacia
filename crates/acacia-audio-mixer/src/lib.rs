@@ -5,7 +5,7 @@ pub mod backend;
 pub mod command;
 pub mod components;
 pub mod config;
-pub mod dsp;
+pub mod effects;
 pub mod event;
 pub mod graph_runtime;
 pub mod mixer;

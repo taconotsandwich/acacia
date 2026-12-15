@@ -1,7 +1,7 @@
 # acacia-audio-dsp
 
 The host side of native audio processors: it turns a plugin's
-`acacia-audio-plugin-api` descriptor into an engine `DspEffect` or
+`acacia-audio-plugin-api` descriptor into an engine `AudioEffectProcessor` or
 `HrtfSpatializer` that the mixer can run on the render thread.
 
 Package: `acacia-audio`. Zone: runtime.
@@ -21,19 +21,19 @@ Package: `acacia-audio`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `processor` | `NativeDspFactory`, its `NativeDsp` effect and `NativeDspFactoryInternal` |
+| `processor` | `NativeEffectFactory`, its `NativeEffect` processor and `NativeEffectFactoryInternal` |
 | `src/processor/native.rs` | `Registration` (callbacks, fault and instance counters, the context lease) and `Instance` (one foreign instance, its format and fault flag) |
-| `src/processor/parameters.rs` | Parameter descriptor checks, storage sizing, defaults and conversion to `FfiAudioProcessorValue` |
+| `src/processor/parameters.rs` | Parameter descriptor checks, storage sizing, defaults and conversion to `FfiAudioEffectParameterValueView` |
 | `src/processor/spatializer.rs` | `NativeSpatializerFactory`, its stereo `HrtfSpatializer` and `NativeSpatializerFactoryInternal` |
 
 ## Key types
 
-- `NativeDspFactory`: an owned, cloneable factory. `create` builds one
-  `DspEffect` for a fixed block size, channel count and sample rate;
+- `NativeEffectFactory`: an owned, cloneable factory. `create` builds one
+  `AudioEffectProcessor` for a fixed block size, channel count and sample rate;
   `fault_count` and `live_instances` report health.
 - `NativeSpatializerFactory`: the same for spatializers; `create` makes a
   one-frame stereo renderer driven by `set_direction`.
-- `NativeDspFactoryInternal` and `NativeSpatializerFactoryInternal`:
+- `NativeEffectFactoryInternal` and `NativeSpatializerFactoryInternal`:
   `with_owner` keeps a loaded library alive through an owner `Arc`, and
   `in_use` tells the mixer whether a plugin can be unloaded.
 
@@ -45,7 +45,7 @@ the ABI version, struct size, required callbacks and parameter count,
 reserves storage, then copies metadata. `create` reserves the instance's
 storage, calls the foreign `create` off the render thread, applies the
 default parameters and queries latency and tail. On the render thread
-`NativeDsp` forwards `process`, `reset` and `set_param`; the last
+`NativeEffect` forwards `process`, `reset` and `set_param`; the last
 `Registration` lease calls `release_context` after the final instance is
 destroyed.
 
@@ -68,7 +68,7 @@ destroyed.
 ## Dependencies
 
 - `acacia-audio-plugin-api` (the ABI), `acacia-audio-core` (`AudioError`,
-  `AudioMemory`), `acacia-audio-effects` (`DspEffect`,
+  `AudioMemory`), `acacia-audio-effects` (`AudioEffectProcessor`,
   `AudioEffectParameterInfo`, `validate_processor_name`),
   `acacia-audio-spatial` (`HrtfSpatializer`).
 - Dependents: `acacia-audio-mixer`, `acacia-audio-mixer-control`,
@@ -88,6 +88,6 @@ destroyed.
 
 ## Entry points
 
-- `NativeDspFactory::from_descriptor` and
+- `NativeEffectFactory::from_descriptor` and
   `NativeSpatializerFactory::from_descriptor` for callers that hold a
   descriptor; `with_owner` for `acacia-audio-mixer`'s plugin loader.

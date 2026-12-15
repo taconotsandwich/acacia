@@ -249,7 +249,7 @@ impl RecordedPreparedCommand {
                 target.validate_points(points)?;
                 if let acacia_audio_clock::ClockAutomationTarget::EffectParameter { effect, index } = target
                     && (effect.slot >= acacia_audio_effects::MAX_EFFECTS
-                        || *index >= acacia_audio_effects::dsp::MAX_DSP_PARAMETERS)
+                        || *index >= acacia_audio_effects::effects::MAX_AUDIO_EFFECT_PARAMETERS)
                 {
                     return Err(super::replay::invalid("automation effect parameter is out of range"));
                 }

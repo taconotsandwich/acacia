@@ -1,7 +1,7 @@
 use acacia_benchmark_support::audio_processor_fixture::*;
 mod spatializer;
-use crate::NativeDspFactoryInternal;
-use crate::processor::NativeDspFactory;
+use crate::NativeEffectFactoryInternal;
+use crate::processor::NativeEffectFactory;
 use acacia_audio_effects::AudioEffectParameterValue;
 use acacia_audio_plugin_api as sdk;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
@@ -13,7 +13,7 @@ fn native_parameters_are_copied_typed_and_realtime_bounded() {
     let factory = factory(&counts, |name, descriptor| {
         // SAFETY: the shared fixture owns valid SDK descriptors and callbacks.
         unsafe {
-            crate::processor::NativeDspFactory::from_descriptor(
+            crate::processor::NativeEffectFactory::from_descriptor(
                 name,
                 descriptor,
                 &acacia_audio_core::AudioMemory::default(),
@@ -64,7 +64,7 @@ fn callback_errors_silence_until_reset_and_leave_parameter_mirrors_unchanged() {
     let factory = factory(&counts, |name, descriptor| {
         // SAFETY: the shared fixture owns valid SDK descriptors and callbacks.
         unsafe {
-            crate::processor::NativeDspFactory::from_descriptor(
+            crate::processor::NativeEffectFactory::from_descriptor(
                 name,
                 descriptor,
                 &acacia_audio_core::AudioMemory::default(),
@@ -118,27 +118,27 @@ fn invalid_registration_keeps_context_and_failed_creation_releases_its_instance(
     descriptor.processor.abi_version += 1;
     let memory = acacia_audio_core::AudioMemory::default();
     // SAFETY: the descriptor and its parameters outlive the call.
-    assert!(unsafe { NativeDspFactory::from_descriptor("test", &descriptor, &memory) }.is_err());
+    assert!(unsafe { NativeEffectFactory::from_descriptor("test", &descriptor, &memory) }.is_err());
     descriptor.processor.abi_version = sdk::AUDIO_PROCESSOR_ABI_VERSION;
     descriptor.processor.struct_size -= 1;
     // SAFETY: the descriptor and its parameters outlive the call.
-    assert!(unsafe { NativeDspFactory::from_descriptor("test", &descriptor, &memory) }.is_err());
+    assert!(unsafe { NativeEffectFactory::from_descriptor("test", &descriptor, &memory) }.is_err());
     descriptor.processor.struct_size += 1;
     let create = descriptor.processor.create.take();
     // SAFETY: the descriptor and its parameters outlive the call.
-    assert!(unsafe { NativeDspFactory::from_descriptor("test", &descriptor, &memory) }.is_err());
+    assert!(unsafe { NativeEffectFactory::from_descriptor("test", &descriptor, &memory) }.is_err());
     descriptor.processor.create = create;
     descriptor.parameter_count = 65;
     // SAFETY: the descriptor and its parameters outlive the call.
-    assert!(unsafe { NativeDspFactory::from_descriptor("test", &descriptor, &memory) }.is_err());
+    assert!(unsafe { NativeEffectFactory::from_descriptor("test", &descriptor, &memory) }.is_err());
     descriptor.parameter_count = 4;
     descriptor.parameters = std::ptr::null();
     // SAFETY: the descriptor and its parameters outlive the call.
-    assert!(unsafe { NativeDspFactory::from_descriptor("test", &descriptor, &memory) }.is_err());
+    assert!(unsafe { NativeEffectFactory::from_descriptor("test", &descriptor, &memory) }.is_err());
     descriptor.parameters = parameters.as_ptr();
     parameters[1].info.shape = 99;
     // SAFETY: the descriptor and its parameters outlive the call.
-    assert!(unsafe { NativeDspFactory::from_descriptor("test", &descriptor, &memory) }.is_err());
+    assert!(unsafe { NativeEffectFactory::from_descriptor("test", &descriptor, &memory) }.is_err());
     assert_eq!(counts.released.load(Ordering::Relaxed), 0);
     assert_eq!(counts.created.load(Ordering::Relaxed), 0);
     // SAFETY: every registration was rejected, so the context is still ours.
@@ -146,7 +146,7 @@ fn invalid_registration_keeps_context_and_failed_creation_releases_its_instance(
     let factory = factory(&counts, |name, descriptor| {
         // SAFETY: the shared fixture owns valid SDK descriptors and callbacks.
         unsafe {
-            crate::processor::NativeDspFactory::from_descriptor(
+            crate::processor::NativeEffectFactory::from_descriptor(
                 name,
                 descriptor,
                 &acacia_audio_core::AudioMemory::default(),
@@ -187,7 +187,7 @@ fn a_factory_can_create_independent_instances_on_different_threads() {
     let factory = factory(&counts, |name, descriptor| {
         // SAFETY: the shared fixture owns valid SDK descriptors and callbacks.
         unsafe {
-            crate::processor::NativeDspFactory::from_descriptor(
+            crate::processor::NativeEffectFactory::from_descriptor(
                 name,
                 descriptor,
                 &acacia_audio_core::AudioMemory::default(),
@@ -224,7 +224,7 @@ fn creation_refuses_an_empty_or_oversized_format_before_calling_the_plugin() {
     let factory = factory(&counts, |name, descriptor| {
         // SAFETY: the shared fixture owns valid SDK descriptors and callbacks.
         unsafe {
-            crate::processor::NativeDspFactory::from_descriptor(
+            crate::processor::NativeEffectFactory::from_descriptor(
                 name,
                 descriptor,
                 &acacia_audio_core::AudioMemory::default(),
@@ -249,7 +249,7 @@ fn a_factory_is_in_use_while_an_instance_or_an_unowned_clone_lives() {
     let factory = factory(&counts, |name, descriptor| {
         // SAFETY: the shared fixture owns valid SDK descriptors and callbacks.
         unsafe {
-            crate::processor::NativeDspFactory::from_descriptor(
+            crate::processor::NativeEffectFactory::from_descriptor(
                 name,
                 descriptor,
                 &acacia_audio_core::AudioMemory::default(),

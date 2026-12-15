@@ -58,7 +58,7 @@ fn resolve_target(target: In<'_, FfiAudioAutomationTarget>) -> Result<ClockAutom
         5 | 6 => {
             if target.generation == 0
                 || target.slot as usize >= acacia_audio_effects::MAX_EFFECTS
-                || target.index as usize >= acacia_audio_effects::dsp::MAX_DSP_PARAMETERS
+                || target.index as usize >= acacia_audio_effects::effects::MAX_AUDIO_EFFECT_PARAMETERS
                 || target.destination != 0
                 || target.tap != 0
             {

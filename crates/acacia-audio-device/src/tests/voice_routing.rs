@@ -3,7 +3,7 @@ use acacia_audio_clock::Fade;
 use acacia_audio_clock::SendTap;
 
 use acacia_audio_core::{AudioError, BusId, clip::AudioClip};
-use acacia_audio_effects::dsp::AudioEffectConfig;
+use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioConfig, config::BusConfig, state::options::AudioPlayOptions,
 };

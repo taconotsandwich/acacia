@@ -2,7 +2,7 @@ use crate::AudioState;
 use acacia_audio_clock::SendTap;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::{BusId, VoiceId, clip::AudioClip};
-use acacia_audio_effects::{dsp::AudioEffectConfig, dsp::AudioEffectKind};
+use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectKind};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
@@ -157,7 +157,7 @@ fn gate_hold_survives_callback_boundaries_with_modulated_parameters() {
             vec![Modulator::effect_parameter(
                 0,
                 AudioEffectKind::Gate,
-                acacia_audio_effects::dsp::Gate::HOLD_MS,
+                acacia_audio_effects::effects::Gate::HOLD_MS,
                 20.0,
                 constant(1.0),
             )],
@@ -252,7 +252,7 @@ fn delay_modulation_preserves_the_echo_and_extends_an_active_tail_on_edit() {
                 Modulator::effect_parameter(
                     0,
                     AudioEffectKind::Delay,
-                    acacia_audio_effects::dsp::Delay::TIME_MS,
+                    acacia_audio_effects::effects::Delay::TIME_MS,
                     amount,
                     constant(1.0),
                 )
@@ -296,7 +296,9 @@ fn effect_modulation_clamps_large_offsets_and_rejects_invalid_targets() {
         vec![AudioEffectConfig::Gain { gain_db: 0.0 }],
         vec![gain(f32::MAX, constant(16.0)), gain(f32::MAX, constant(16.0))],
     );
-    assert!((h.sample() - 0.1 * db(acacia_audio_effects::dsp::Gain::PARAMS[0].float_bounds().unwrap().1)).abs() < 1e-5);
+    assert!(
+        (h.sample() - 0.1 * db(acacia_audio_effects::effects::Gain::PARAMS[0].float_bounds().unwrap().1)).abs() < 1e-5
+    );
     for (slot, kind, index, amount) in [
         (8, AudioEffectKind::Gain, 0, 1.0),
         (0, AudioEffectKind::Gain, 1, 1.0),
@@ -305,13 +307,13 @@ fn effect_modulation_clamps_large_offsets_and_rejects_invalid_targets() {
         (
             0,
             AudioEffectKind::Limiter,
-            acacia_audio_effects::dsp::Limiter::LOOKAHEAD_MS,
+            acacia_audio_effects::effects::Limiter::LOOKAHEAD_MS,
             1.0,
         ),
         (
             0,
             AudioEffectKind::MultibandDynamics,
-            acacia_audio_effects::dsp::MultibandDynamics::LOOKAHEAD_MS,
+            acacia_audio_effects::effects::MultibandDynamics::LOOKAHEAD_MS,
             1.0,
         ),
     ] {

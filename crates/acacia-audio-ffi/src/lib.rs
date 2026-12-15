@@ -257,8 +257,9 @@ pub use device::processors::{
     acacia_audio_plugin_get_processor_count, acacia_audio_plugin_load, acacia_audio_plugin_unload,
     acacia_audio_processor_find, acacia_audio_processor_get_at, acacia_audio_processor_get_count,
     acacia_audio_processor_get_info, acacia_audio_processor_get_name, acacia_audio_processor_get_param_data_default,
-    acacia_audio_processor_get_param_info, acacia_audio_processor_get_param_name, acacia_audio_processor_register_dsp,
-    acacia_audio_processor_register_spatializer, acacia_audio_processor_unregister, acacia_audio_voice_add_processor,
+    acacia_audio_processor_get_param_info, acacia_audio_processor_get_param_name,
+    acacia_audio_processor_register_effect, acacia_audio_processor_register_spatializer,
+    acacia_audio_processor_unregister, acacia_audio_voice_add_processor,
 };
 pub use device::recording::{
     acacia_audio_input_start_recording, acacia_audio_mixer_start_recording, acacia_audio_recording_finish,

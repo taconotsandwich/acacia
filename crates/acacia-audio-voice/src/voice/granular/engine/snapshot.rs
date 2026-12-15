@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_effects::DspSnapshotError;
+use acacia_audio_effects::AudioProcessorSnapshotError;
 #[derive(Serialize, Deserialize)]
 struct State<G> {
     options: GranularOptions,
@@ -34,17 +34,17 @@ impl Granulator {
         }
     }
 
-    pub fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
+    pub fn snapshot_size(&self) -> Result<usize, AudioProcessorSnapshotError> {
         postcard::experimental::serialized_size(&(*b"GRAN", self.snapshot()))
-            .map_err(|_| DspSnapshotError::InvalidState)
+            .map_err(|_| AudioProcessorSnapshotError::InvalidState)
     }
 
-    pub fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
-        acacia_audio_effects::dsp::snapshot::write_value((*b"GRAN", self.snapshot()), output)
+    pub fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, AudioProcessorSnapshotError> {
+        acacia_audio_effects::effects::snapshot::write_value((*b"GRAN", self.snapshot()), output)
     }
 
-    pub fn load_snapshot(&mut self, bytes: &[u8]) -> Result<(), DspSnapshotError> {
-        let mut reader = acacia_audio_effects::dsp::snapshot::Reader::with_header(*b"GRAN", bytes)?;
+    pub fn load_snapshot(&mut self, bytes: &[u8]) -> Result<(), AudioProcessorSnapshotError> {
+        let mut reader = acacia_audio_effects::effects::snapshot::Reader::with_header(*b"GRAN", bytes)?;
         let state = State {
             options: reader.read()?,
             channels: reader.read()?,
@@ -79,7 +79,7 @@ impl Granulator {
             || !(0.0..=1001.0).contains(&state.spawn_phase)
             || state.noise == 0
         {
-            return Err(DspSnapshotError::InvalidState);
+            return Err(AudioProcessorSnapshotError::InvalidState);
         }
         state.grains.copy_to(&mut self.grains);
         self.position = state.position;

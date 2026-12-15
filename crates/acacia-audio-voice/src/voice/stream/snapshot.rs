@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_effects::DspSnapshotError;
+use acacia_audio_effects::AudioProcessorSnapshotError;
 use serde::{Deserialize, Serialize};
 #[derive(Serialize, Deserialize)]
 struct State<D> {
@@ -16,12 +16,13 @@ struct State<D> {
 pub struct BorrowedStreamSnapshot<'a>(State<&'a [f32]>);
 
 impl BorrowedStreamSnapshot<'_> {
-    pub fn size(&self) -> Result<usize, DspSnapshotError> {
-        postcard::experimental::serialized_size(&(*b"STRM", &self.0)).map_err(|_| DspSnapshotError::InvalidState)
+    pub fn size(&self) -> Result<usize, AudioProcessorSnapshotError> {
+        postcard::experimental::serialized_size(&(*b"STRM", &self.0))
+            .map_err(|_| AudioProcessorSnapshotError::InvalidState)
     }
 
-    pub fn write(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
-        acacia_audio_effects::dsp::snapshot::write_value((*b"STRM", &self.0), output)
+    pub fn write(&self, output: &mut dyn std::io::Write) -> Result<usize, AudioProcessorSnapshotError> {
+        acacia_audio_effects::effects::snapshot::write_value((*b"STRM", &self.0), output)
     }
 }
 
@@ -40,9 +41,9 @@ impl StreamingVoiceSource {
         })
     }
 
-    pub fn load_snapshot(&mut self, bytes: &[u8]) -> Result<(), DspSnapshotError> {
+    pub fn load_snapshot(&mut self, bytes: &[u8]) -> Result<(), AudioProcessorSnapshotError> {
         let ((magic, saved), remaining): (([u8; 4], State<Vec<f32>>), _) =
-            postcard::take_from_bytes(bytes).map_err(|_| DspSnapshotError::InvalidState)?;
+            postcard::take_from_bytes(bytes).map_err(|_| AudioProcessorSnapshotError::InvalidState)?;
         if magic != *b"STRM"
             || !remaining.is_empty()
             || !self.trace.as_ref().is_some_and(|trace| trace.replaying())
@@ -54,7 +55,7 @@ impl StreamingVoiceSource {
             || !saved.decoded.len().is_multiple_of(usize::from(self.ring.channels))
             || !(0.0..1.0).contains(&saved.underrun_phase)
         {
-            return Err(DspSnapshotError::InvalidState);
+            return Err(AudioProcessorSnapshotError::InvalidState);
         }
         self.decoded[..saved.decoded.len()].copy_from_slice(&saved.decoded);
         self.generation = saved.generation;

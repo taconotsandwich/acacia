@@ -63,7 +63,7 @@ pub struct TimePitchProcessor {
 
 impl TimePitchProcessor {
     pub fn new(channels: usize, sample_rate: u32, window: usize, memory: &AudioMemory) -> Result<Self, AudioError> {
-        assert!((1..=crate::dsp::MAX_CHANNELS).contains(&channels));
+        assert!((1..=crate::effects::MAX_CHANNELS).contains(&channels));
         assert!(matches!(window, 512 | 2048 | 4096));
         let hop = window / 32;
         let sample_rate = sample_rate.max(1);

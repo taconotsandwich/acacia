@@ -3,7 +3,7 @@ use super::*;
 use crate::RecordedAnalysisDefinition;
 use crate::snapshot;
 use crate::snapshot::WindowState;
-use acacia_audio_effects::DspSnapshotError;
+use acacia_audio_effects::AudioProcessorSnapshotError;
 
 use serde::{Deserialize, Serialize};
 #[derive(Serialize, Deserialize)]
@@ -36,19 +36,19 @@ impl ConstantQAnalyzer {
         }
     }
 
-    pub(super) fn saved_size(&self) -> Result<usize, DspSnapshotError> {
+    pub(super) fn saved_size(&self) -> Result<usize, AudioProcessorSnapshotError> {
         snapshot::size(self.name(), self.snapshot())
     }
-    pub(super) fn write_saved(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
+    pub(super) fn write_saved(&self, output: &mut dyn std::io::Write) -> Result<usize, AudioProcessorSnapshotError> {
         snapshot::write(self.name(), self.snapshot(), output)
     }
-    pub(super) fn restore_saved(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
+    pub(super) fn restore_saved(&mut self, input: &[u8]) -> Result<(), AudioProcessorSnapshotError> {
         let state: State = snapshot::read(self.name(), input)?;
         if state.options != *self.options()
             || state.sample_rate != self.shared.sample_rate
             || !state.window.valid(self.ring.len(), self.magnitudes.len(), self.hop)
         {
-            return Err(DspSnapshotError::InvalidState);
+            return Err(AudioProcessorSnapshotError::InvalidState);
         }
         let window = state.window;
         self.ring.copy_from_slice(&window.ring);

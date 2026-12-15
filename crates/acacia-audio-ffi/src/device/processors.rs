@@ -86,10 +86,10 @@ unsafe fn processor_name<'a>(name: *const u8, name_len: i32) -> Result<&'a str, 
 /// no-unwind contract.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_audio_processor_register_dsp(
+pub unsafe extern "C" fn acacia_audio_processor_register_effect(
     name: *const u8,
     name_len: i32,
-    descriptor: In<'_, sdk::FfiAudioDspDescriptor>,
+    descriptor: In<'_, sdk::FfiAudioEffectDescriptor>,
     out: Out<'_, u64>,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
@@ -110,7 +110,7 @@ pub unsafe extern "C" fn acacia_audio_processor_register_dsp(
         let result = change(|registry, audio| {
             // SAFETY: the caller passes a descriptor obeying the SDK contract, as
             // this export's contract states.
-            unsafe { registry.register_dsp(name, descriptor, &audio.memory()) }.map(|id| id.0)
+            unsafe { registry.register_effect(name, descriptor, &audio.memory()) }.map(|id| id.0)
         });
         value::write(out, result)
     })
@@ -174,11 +174,11 @@ fn info(id: AudioProcessorId, processor: &AudioProcessor) -> FfiAudioProcessorIn
         faults: processor.fault_count(),
         live_instances: processor.live_instances() as u64,
         kind: match processor.kind() {
-            AudioProcessorKind::Dsp => 0,
+            AudioProcessorKind::Effect => 0,
             AudioProcessorKind::Spatializer => 1,
         },
         parameter_count: match processor {
-            AudioProcessor::Dsp(factory) => factory.parameters().len() as u32,
+            AudioProcessor::Effect(factory) => factory.parameters().len() as u32,
             AudioProcessor::Spatializer(_) => 0,
         },
     }
@@ -272,7 +272,7 @@ pub extern "C" fn acacia_audio_bus_add_processor(bus: u32, id: u64, out: Out<'_,
             let factory = processors
                 .lock()
                 .get(AudioProcessorId(id))
-                .and_then(AudioProcessor::dsp)
+                .and_then(AudioProcessor::effect)
                 .cloned();
             let mut mixer = resources.borrow_mut::<AudioMixer>()?;
             Some(
@@ -307,7 +307,7 @@ pub extern "C" fn acacia_audio_voice_add_processor(
             let factory = processors
                 .lock()
                 .get(AudioProcessorId(id))
-                .and_then(AudioProcessor::dsp)
+                .and_then(AudioProcessor::effect)
                 .cloned();
             Some(
                 audio

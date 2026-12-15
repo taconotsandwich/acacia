@@ -5,7 +5,7 @@ use crate::ffi_types::{FfiAudioCpuCost, FfiAudioEffectHandle};
 use crate::value;
 use acacia_audio_clock::AudioEffect;
 use acacia_audio_core::{AudioError, BusId, VoiceId};
-use acacia_audio_effects::{dsp::AudioEffectConfig, dsp::AudioEffectKind};
+use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectKind};
 use acacia_ffi_abi::{self as abi, Out};
 use acacia_scripting_core::StatusCode;
 

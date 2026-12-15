@@ -3,7 +3,7 @@ use crate::{AudioPcmRead, AudioPcmReadInternal};
 use acacia_audio_clock::DspClock;
 use acacia_audio_core::memory::{AudioMemoryInternal, MemoryReservation};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
-use acacia_audio_effects::DspSnapshotError;
+use acacia_audio_effects::AudioProcessorSnapshotError;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -87,7 +87,7 @@ impl PcmWriter {
         self.write_stamped_observed(block, timestamp, |_, accepted| accepted);
     }
 
-    pub(crate) fn pcm_checkpoint(&self) -> Result<PcmWriterCheckpoint, DspSnapshotError> {
+    pub(crate) fn pcm_checkpoint(&self) -> Result<PcmWriterCheckpoint, AudioProcessorSnapshotError> {
         Ok(PcmWriterCheckpoint {
             channels: self.channels,
             device_frames: self.device_frames,
@@ -100,7 +100,10 @@ impl PcmWriter {
         })
     }
 
-    pub(crate) fn restore_pcm_checkpoint(&mut self, state: PcmWriterCheckpoint) -> Result<(), DspSnapshotError> {
+    pub(crate) fn restore_pcm_checkpoint(
+        &mut self,
+        state: PcmWriterCheckpoint,
+    ) -> Result<(), AudioProcessorSnapshotError> {
         if self.channels != state.channels
             || state.captured > state.device_frames
             || (state.captured == 0) != state.last_source_frame.is_none()
@@ -109,7 +112,7 @@ impl PcmWriter {
             || self.producer.slots() != self.producer.buffer().capacity()
             || self.blocks.slots() != self.blocks.buffer().capacity()
         {
-            return Err(DspSnapshotError::InvalidState);
+            return Err(AudioProcessorSnapshotError::InvalidState);
         }
         self.device_frames = state.device_frames;
         self.captured = state.captured;

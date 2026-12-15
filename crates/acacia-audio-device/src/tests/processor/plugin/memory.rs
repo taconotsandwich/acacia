@@ -12,7 +12,7 @@ fn plugin_registry_budget_failure_publishes_no_partial_factories_and_keeps_exist
     let descriptor = descriptor(&counts, &parameters);
     let mut registry = AudioProcessorRegistry::default();
     // SAFETY: the fixture descriptor and its callbacks follow the SDK contract.
-    let existing = unsafe { registry.register_dsp("existing", &descriptor, &memory) }.unwrap();
+    let existing = unsafe { registry.register_effect("existing", &descriptor, &memory) }.unwrap();
     let baseline = memory.usage(None).reserved_bytes;
     memory.set_limit(None, baseline).unwrap();
     assert!(matches!(

@@ -63,7 +63,7 @@ pub unsafe extern "C" fn acacia_audio_source_graph_prepare(
                     &memory,
                     processors
                         .as_ref()
-                        .map(|processors| processors as &dyn acacia_audio_source_graph::DspLookup),
+                        .map(|processors| processors as &dyn acacia_audio_source_graph::AudioEffectLookup),
                     sample_rate,
                     SourceGraphOptions {
                         tail_seconds,

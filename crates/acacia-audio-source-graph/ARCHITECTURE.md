@@ -36,7 +36,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `playback`, `assets` | `SourceGraph`, `SourceGraphOptions`; clip resolution and `SourceGraphLoader` for `.acaciadata` definitions |
 | `runtime` | `GraphRenderer`; `prepare` (the immutable `Program`), `render`, `delay`, `clip`, `controls` (`GraphControl`), `replacement`, `replacement_control`, `recording`, `snapshot` |
 | `capture`, `replacement` | `GraphInputSender`, `GraphInputCapture`, `GraphInputReceipt`, `RecordedGraphInput`, `ReplayGraphInputs`; `GraphReplacementState` |
-| `composition`, `preset`, `impulse_response` | `GraphComposition`, `GraphPreset`; `PresetParameters`, `DspLookup`; impulse-response effect preparation |
+| `composition`, `preset`, `impulse_response` | `GraphComposition`, `GraphPreset`; `PresetParameters`, `AudioEffectLookup`; impulse-response effect preparation |
 | `wind`, `modal` | `WindOptions` (band-passed noise that follows a speed pin); `ModalOptions`, `ModalMode`, `ModalMaterial`, `MAX_MODAL_MODES` |
 | `authoring` | `AudioGraphCompiler`, `lower`, `schema` (nodes, palette), `keys` (`graph-authoring`) |
 

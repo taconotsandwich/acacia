@@ -22,7 +22,7 @@ impl<'a> SavedSample<BorrowedSampleBits<'a>> {
 }
 
 impl SavedSample {
-    pub(in crate::runtime) fn prepare(self, expected: &Sample) -> Result<Sample, DspSnapshotError> {
+    pub(in crate::runtime) fn prepare(self, expected: &Sample) -> Result<Sample, AudioProcessorSnapshotError> {
         Ok(match (self, expected) {
             (Self::Audio(values), Sample::Audio(_)) if values.len() == acacia_audio_core::MAX_AUDIO_CHANNELS => {
                 Sample::Audio(std::array::from_fn(|index| f32::from_bits(values[index])))
@@ -31,7 +31,7 @@ impl SavedSample {
             (Self::Integer(value), Sample::Integer(_)) => Sample::Integer(value),
             (Self::Boolean(value), Sample::Boolean(_)) => Sample::Boolean(value),
             (Self::Trigger(value), Sample::Trigger(_)) => Sample::Trigger(value),
-            _ => return Err(DspSnapshotError::InvalidState),
+            _ => return Err(AudioProcessorSnapshotError::InvalidState),
         })
     }
 }

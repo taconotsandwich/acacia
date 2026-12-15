@@ -1,6 +1,6 @@
 use super::*;
 use crate::AudioCommand;
-use crate::dsp::chain::EffectChainInternal;
+use crate::effects::chain::EffectChainInternal;
 use acacia_audio_effects::PreparedAudioEffectParameterValueInternal;
 use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
 

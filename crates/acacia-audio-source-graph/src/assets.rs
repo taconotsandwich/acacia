@@ -1,5 +1,5 @@
 use super::definition::{SourceGraphDefinition, SourceGraphNodeKind};
-use crate::DspLookup;
+use crate::AudioEffectLookup;
 use acacia_audio_clock::ports::ControlHost;
 use acacia_audio_core::GraphErrorInternal;
 use std::sync::Arc;
@@ -74,7 +74,7 @@ impl<H: ControlHost> SourceGraphDefinition<H> {
     /// asset server or in-memory clips; absent/not-yet-loaded assets are errors.
     pub fn validate_assets(
         &self,
-        processors: Option<&dyn DspLookup>,
+        processors: Option<&dyn AudioEffectLookup>,
         sample_rate: u32,
         resolve: impl FnMut(&str) -> Option<Arc<AudioClip>>,
     ) -> Result<GraphLayout, GraphError> {

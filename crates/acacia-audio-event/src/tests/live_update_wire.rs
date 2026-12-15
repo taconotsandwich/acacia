@@ -8,7 +8,7 @@ use acacia_audio_core::AudioEventId;
 use acacia_audio_device::{
     AudioMixer, AudioState, source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind,
 };
-use acacia_audio_effects::{dsp::AudioEffectConfig, dsp::AudioEffectParameterValue};
+use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectParameterValue};
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_source_graph::{GraphPin, SourceGraphOptions};
 

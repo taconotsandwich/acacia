@@ -7,7 +7,7 @@ use acacia_audio_analysis::{
     SpectrumOptions, SpectrumSnapshot, SpectrumWindow,
 };
 use acacia_audio_core::SpeakerLayout;
-use acacia_audio_effects::dsp::DspSnapshotError;
+use acacia_audio_effects::effects::AudioProcessorSnapshotError;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
 pub(crate) fn save(analyzer: &dyn AudioAnalyzer) -> Vec<u8> {
@@ -37,14 +37,17 @@ fn reject_corrupt(analyzer: &mut dyn AudioAnalyzer) {
     let mut wrong_kind = bytes.clone();
     wrong_kind[1] ^= 0x20;
     for bad in [&[][..], &bytes[..bytes.len() - 1], &trailing, &wrong_kind] {
-        assert_eq!(analyzer.restore_snapshot(bad), Err(DspSnapshotError::InvalidState));
+        assert_eq!(
+            analyzer.restore_snapshot(bad),
+            Err(AudioProcessorSnapshotError::InvalidState)
+        );
         assert_eq!(save(analyzer), bytes);
     }
     let mut short = vec![0; bytes.len() - 1];
     let operations = measure_memory_operations(|| {
         assert_eq!(
             analyzer.write_snapshot(&mut short.as_mut_slice()),
-            Err(DspSnapshotError::WriteFailed)
+            Err(AudioProcessorSnapshotError::WriteFailed)
         );
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
@@ -86,7 +89,10 @@ fn analyzer_snapshots_preserve_envelope_history_publication_and_pending_resets()
                 None,
             )
             .unwrap();
-            assert_eq!(wrong.restore_snapshot(&bytes), Err(DspSnapshotError::InvalidState));
+            assert_eq!(
+                wrong.restore_snapshot(&bytes),
+                Err(AudioProcessorSnapshotError::InvalidState)
+            );
         }
     }
 }
@@ -134,7 +140,10 @@ fn analyzer_snapshots_preserve_loudness_windows_histograms_filters_and_true_peak
             reject_corrupt(&mut restored);
             let mut wrong =
                 LoudnessAnalyzer::new(rate, &SpeakerLayout::discrete((channels + 1) as u16).unwrap(), None).unwrap();
-            assert_eq!(wrong.restore_snapshot(&bytes), Err(DspSnapshotError::InvalidState));
+            assert_eq!(
+                wrong.restore_snapshot(&bytes),
+                Err(AudioProcessorSnapshotError::InvalidState)
+            );
         }
     }
 }
@@ -183,7 +192,10 @@ fn analyzer_snapshots_preserve_spectrum_windows_phases_and_partial_hops() {
                 None,
             )
             .unwrap();
-            assert_eq!(wrong.restore_snapshot(&bytes), Err(DspSnapshotError::InvalidState));
+            assert_eq!(
+                wrong.restore_snapshot(&bytes),
+                Err(AudioProcessorSnapshotError::InvalidState)
+            );
         }
     }
 }
@@ -230,7 +242,10 @@ fn analyzer_snapshots_preserve_constant_q_windows_phases_and_partial_hops() {
             None,
         )
         .unwrap();
-        assert_eq!(wrong.restore_snapshot(&bytes), Err(DspSnapshotError::InvalidState));
+        assert_eq!(
+            wrong.restore_snapshot(&bytes),
+            Err(AudioProcessorSnapshotError::InvalidState)
+        );
     }
 }
 
@@ -283,7 +298,10 @@ fn analyzer_snapshots_preserve_onset_windows_candidates_and_pending_resets() {
             None,
         )
         .unwrap();
-        assert_eq!(wrong.restore_snapshot(&bytes), Err(DspSnapshotError::InvalidState));
+        assert_eq!(
+            wrong.restore_snapshot(&bytes),
+            Err(AudioProcessorSnapshotError::InvalidState)
+        );
     }
 }
 
@@ -323,7 +341,10 @@ fn analyzer_snapshots_preserve_pcm_tap_timing_and_reject_mismatched_writers() {
     )
     .unwrap();
     let before = save(&wrong);
-    assert_eq!(wrong.restore_snapshot(&bytes), Err(DspSnapshotError::InvalidState));
+    assert_eq!(
+        wrong.restore_snapshot(&bytes),
+        Err(AudioProcessorSnapshotError::InvalidState)
+    );
     assert_eq!(save(&wrong), before);
 }
 
@@ -360,7 +381,10 @@ fn analyzer_snapshots_preserve_recording_controls_and_reject_live_destination_bu
         }
     );
     let before = save(&restored);
-    assert_eq!(restored.restore_snapshot(&bytes), Err(DspSnapshotError::InvalidState));
+    assert_eq!(
+        restored.restore_snapshot(&bytes),
+        Err(AudioProcessorSnapshotError::InvalidState)
+    );
     assert_eq!(save(&restored), before);
     reject_corrupt(&mut restored);
 }

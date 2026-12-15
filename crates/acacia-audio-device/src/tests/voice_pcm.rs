@@ -4,7 +4,7 @@ use acacia_audio_core::{
     BusId, VoiceId, channels::Speaker, channels::SpeakerLayout, clip::AudioClip, clip::AudioClipData,
 };
 
-use acacia_audio_effects::dsp::AudioEffectConfig;
+use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_pcm::AudioPcmOptions;
 use acacia_audio_pcm::recording::AudioRecordingOptions;

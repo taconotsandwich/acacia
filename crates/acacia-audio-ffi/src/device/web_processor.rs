@@ -261,7 +261,11 @@ unsafe extern "C" fn tail_frames(instance: *mut u8, output: *mut u64) -> u8 {
     acacia_ffi_abi::guard(|| token(instance).map_or(0, |id| frames(id, true, output as usize)))
 }
 
-unsafe extern "C" fn set_parameter(instance: *mut u8, index: u32, value: *const sdk::FfiAudioProcessorValue) -> u8 {
+unsafe extern "C" fn set_parameter(
+    instance: *mut u8,
+    index: u32,
+    value: *const sdk::FfiAudioEffectParameterValueView,
+) -> u8 {
     acacia_ffi_abi::guard(|| token(instance).map_or(0, |id| parameter(id, index, value as usize)))
 }
 

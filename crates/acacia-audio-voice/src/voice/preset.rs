@@ -1,6 +1,6 @@
 use crate::voice::routing::VoiceSend;
 use acacia_audio_core::AudioError;
-use acacia_audio_effects::dsp::{MAX_DSP_DATA_BYTES, MAX_DSP_PARAMETERS};
+use acacia_audio_effects::effects::{MAX_AUDIO_EFFECT_DATA_BYTES, MAX_AUDIO_EFFECT_PARAMETERS};
 use acacia_audio_effects::{
     AudioEffectConfig, AudioEffectConfigInternal, AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterValue,
     validate_processor_name,
@@ -58,18 +58,18 @@ impl From<AudioEffectConfig> for EffectPreset {
 
 impl EffectPreset {
     pub fn validate(&self) -> Result<(), AudioError> {
-        if self.parameters.len() > MAX_DSP_PARAMETERS {
+        if self.parameters.len() > MAX_AUDIO_EFFECT_PARAMETERS {
             return Err(invalid("at most 64 parameter edits are supported"));
         }
         for (index, value) in &self.parameters {
-            if *index >= MAX_DSP_PARAMETERS {
+            if *index >= MAX_AUDIO_EFFECT_PARAMETERS {
                 return Err(invalid("parameter index must be below 64"));
             }
             match value {
                 AudioEffectParameterValue::Float(value) if !value.is_finite() => {
                     return Err(invalid("float parameters must be finite"));
                 }
-                AudioEffectParameterValue::Data(value) if value.len() > MAX_DSP_DATA_BYTES => {
+                AudioEffectParameterValue::Data(value) if value.len() > MAX_AUDIO_EFFECT_DATA_BYTES => {
                     return Err(invalid("parameter data exceeds the supported byte limit"));
                 }
                 _ => {}

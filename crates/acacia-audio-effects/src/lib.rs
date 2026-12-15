@@ -2,19 +2,19 @@
 //! Games use the `acacia-audio` facade.
 
 pub mod cost;
-pub mod dsp;
+pub mod effects;
 pub mod time_pitch;
 
 mod curve;
 
 pub use cost::CpuCost;
 pub use curve::CurveShape;
-pub use dsp::config::parameters::AudioEffectConfigInternal;
-pub use dsp::parameter::prepared::PreparedAudioEffectParameterValueInternal;
-pub use dsp::sidechain::DspSidechainInternal;
-pub use dsp::{
+pub use effects::config::parameters::AudioEffectConfigInternal;
+pub use effects::parameter::prepared::PreparedAudioEffectParameterValueInternal;
+pub use effects::sidechain::AudioEffectSidechainInternal;
+pub use effects::{
     AudioEffectConfig, AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterShape, AudioEffectParameterValue,
-    DspEffect, DspSidechain, DspSnapshotError, PreparedAudioEffectParameterValue,
+    AudioEffectProcessor, AudioEffectSidechain, AudioProcessorSnapshotError, PreparedAudioEffectParameterValue,
 };
 
 pub const MAX_EFFECTS: usize = 8;

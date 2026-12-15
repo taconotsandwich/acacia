@@ -5,7 +5,7 @@ use acacia_audio_clock::SendTap;
 
 use acacia_audio_clock::{AutomationPoint, ClockAutomationTarget};
 use acacia_audio_core::{AudioError, BusId, clip::AudioClip};
-use acacia_audio_effects::{dsp::AudioEffectConfig, dsp::AudioEffectKind};
+use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectKind};
 use acacia_audio_mixer::config::VcaConfig;
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioConfig, config::BusConfig, event::snapshot::SnapshotData,

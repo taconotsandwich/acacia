@@ -82,7 +82,7 @@ pub(super) struct Instance {
 }
 
 // SAFETY: a native instance may move to the render thread after construction.
-// The callback contract requires this; access is serial through its DspEffect.
+// The callback contract requires this; access is serial through its AudioEffectProcessor.
 unsafe impl Send for Instance {}
 
 impl Instance {
@@ -196,7 +196,7 @@ impl Instance {
         frames.min(usize::MAX as u64) as usize
     }
 
-    pub fn set_param(&mut self, index: usize, value: &sdk::FfiAudioProcessorValue) -> bool {
+    pub fn set_param(&mut self, index: usize, value: &sdk::FfiAudioEffectParameterValueView) -> bool {
         let Some(set) = self.registration.callbacks.set_param else {
             return false;
         };

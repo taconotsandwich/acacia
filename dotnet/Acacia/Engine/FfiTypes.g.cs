@@ -277,7 +277,7 @@ internal struct FfiAudioAutomationTarget
 internal struct FfiAudioEffectParameter
 {
     public uint Index;
-    public FfiAudioProcessorValue Value;
+    public FfiAudioEffectParameterValueView Value;
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -1215,7 +1215,7 @@ internal struct FfiAudioProcessorFormat
 }
 
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiAudioProcessorValue
+internal struct FfiAudioEffectParameterValueView
 {
     public uint Kind;
     public float FloatValue;
@@ -1252,7 +1252,7 @@ internal struct FfiAudioProcessorDescriptor
 }
 
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiAudioDspDescriptor
+internal struct FfiAudioEffectDescriptor
 {
     public FfiAudioProcessorDescriptor Processor;
     public IntPtr Parameters;
@@ -1292,7 +1292,7 @@ internal struct FfiAudioPluginProcessor
 {
     public IntPtr Name;
     public uint NameLen;
-    public IntPtr CreateDsp;
+    public IntPtr CreateEffect;
     public IntPtr CreateSpatializer;
 }
 

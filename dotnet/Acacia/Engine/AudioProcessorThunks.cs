@@ -10,7 +10,7 @@ internal static unsafe class AudioProcessorThunks
 
     private sealed record Instance(IAudioProcessor Processor, AudioProcessorFormat Format);
 
-    internal static FfiAudioProcessorDescriptor Descriptor(IntPtr context, bool dsp) => new()
+    internal static FfiAudioProcessorDescriptor Descriptor(IntPtr context, bool effect) => new()
     {
         AbiVersion = ProcessorAbiVersion,
         StructSize = (uint)sizeof(FfiAudioProcessorDescriptor),
@@ -21,7 +21,7 @@ internal static unsafe class AudioProcessorThunks
         Reset = (IntPtr)(delegate* unmanaged[Cdecl]<IntPtr, byte>)&Reset,
         LatencyFrames = (IntPtr)(delegate* unmanaged[Cdecl]<IntPtr, ulong*, byte>)&Latency,
         TailFrames = (IntPtr)(delegate* unmanaged[Cdecl]<IntPtr, ulong*, byte>)&Tail,
-        SetParam = dsp ? (IntPtr)(delegate* unmanaged[Cdecl]<IntPtr, uint, FfiAudioProcessorValue*, byte>)&SetParameter : IntPtr.Zero,
+        SetParam = effect ? (IntPtr)(delegate* unmanaged[Cdecl]<IntPtr, uint, FfiAudioEffectParameterValueView*, byte>)&SetParameter : IntPtr.Zero,
         ReleaseContext = (IntPtr)(delegate* unmanaged[Cdecl]<IntPtr, void>)&Release,
     };
 
@@ -96,12 +96,13 @@ internal static unsafe class AudioProcessorThunks
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static byte SetParameter(IntPtr pointer, uint index, FfiAudioProcessorValue* value)
+    private static byte SetParameter(IntPtr pointer, uint index, FfiAudioEffectParameterValueView* value)
     {
         try
         {
             if (value == null) return 0;
-            ((IAudioDsp)Get(pointer).Processor).SetParameter(checked((int)index), new AudioProcessorValue(in *value));
+            var processor = (IAudioEffectProcessor)Get(pointer).Processor;
+            processor.SetParameter(checked((int)index), new AudioEffectParameterValueView(in *value));
             return 1;
         }
         catch { return 0; }

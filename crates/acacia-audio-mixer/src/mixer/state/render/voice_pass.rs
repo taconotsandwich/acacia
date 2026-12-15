@@ -405,7 +405,7 @@ fn process_voice(
     if spatial_state.is_some() {
         voice.effects.process(
             &mut scratch.channel_matched,
-            crate::dsp::chain::ProcessBlock {
+            crate::effects::chain::ProcessBlock {
                 frames: shape.frames,
                 channels: shape.channels,
                 sample_rate: shape.sample_rate,

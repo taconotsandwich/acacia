@@ -10,8 +10,8 @@ use std::f64::consts::TAU;
 use super::*;
 use acacia_audio_core::AudioMemory;
 use acacia_audio_device::{source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind};
-use acacia_audio_effects::dsp::AudioEffectKind;
-use acacia_audio_effects::{dsp::AudioEffectConfig, dsp::DynamicsBandConfig};
+use acacia_audio_effects::effects::AudioEffectKind;
+use acacia_audio_effects::{effects::AudioEffectConfig, effects::DynamicsBandConfig};
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_source_graph::{
     GraphPin, GraphSignal, GraphValue, ModalMode, ModalOptions, SourceGraph, SourceGraphOptions, WindOptions,

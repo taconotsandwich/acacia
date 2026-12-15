@@ -7,7 +7,7 @@ use crate::device::processors::acacia_audio_processor_get_at;
 use crate::device::processors::acacia_audio_processor_get_count;
 use crate::device::processors::acacia_audio_processor_get_info;
 use crate::device::processors::acacia_audio_processor_get_name;
-use crate::device::processors::acacia_audio_processor_register_dsp;
+use crate::device::processors::acacia_audio_processor_register_effect;
 use crate::device::processors::acacia_audio_processor_register_spatializer;
 use crate::device::processors::acacia_audio_processor_unregister;
 use crate::device::processors::acacia_audio_voice_add_processor;
@@ -59,10 +59,10 @@ fn info(id: u64) -> FfiAudioProcessorInfo {
     info
 }
 
-fn register_dsp(name: &[u8], descriptor: &sdk::FfiAudioDspDescriptor, out: Out<'_, u64>) -> StatusCode {
+fn register_effect(name: &[u8], descriptor: &sdk::FfiAudioEffectDescriptor, out: Out<'_, u64>) -> StatusCode {
     // SAFETY: `name` holds `name.len()` readable bytes, and the fixture
     // descriptor and its callbacks follow the SDK contract.
-    unsafe { acacia_audio_processor_register_dsp(name.as_ptr(), name.len() as i32, Some(descriptor), out) }
+    unsafe { acacia_audio_processor_register_effect(name.as_ptr(), name.len() as i32, Some(descriptor), out) }
 }
 
 fn register_spatializer(name: &[u8], descriptor: &sdk::FfiAudioSpatializerDescriptor, out: Out<'_, u64>) -> StatusCode {
@@ -108,13 +108,13 @@ fn registration_ffi_copies_metadata_and_rejects_without_transferring_context() {
     enter_world(&mut world, |_| {
         let mut id = 999;
         assert_eq!(
-            register_dsp(b"gain", &descriptor, Out::null()),
+            register_effect(b"gain", &descriptor, Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(acacia_audio_processor_get_count(), 0);
         descriptor.processor.abi_version += 1;
         assert_eq!(
-            register_dsp(b"gain", &descriptor, Out::from(&mut id)),
+            register_effect(b"gain", &descriptor, Out::from(&mut id)),
             StatusCode::InvalidArgument
         );
         assert_eq!(id, 999);
@@ -122,7 +122,7 @@ fn registration_ffi_copies_metadata_and_rejects_without_transferring_context() {
         let retained = memory.usage(None).reserved_bytes;
         memory.set_limit(None, retained).unwrap();
         assert_eq!(
-            register_dsp(b"gain", &descriptor, Out::from(&mut id)),
+            register_effect(b"gain", &descriptor, Out::from(&mut id)),
             StatusCode::PoolFull
         );
         assert_eq!(id, 999);
@@ -130,10 +130,13 @@ fn registration_ffi_copies_metadata_and_rejects_without_transferring_context() {
         assert_eq!(counts.released.load(Ordering::Relaxed), 0);
         assert_eq!(memory.usage(None).reserved_bytes, retained);
         memory.set_limit(None, u64::MAX).unwrap();
-        assert_eq!(register_dsp(b"gain", &descriptor, Out::from(&mut id)), StatusCode::Ok);
+        assert_eq!(
+            register_effect(b"gain", &descriptor, Out::from(&mut id)),
+            StatusCode::Ok
+        );
         let mut duplicate = 999;
         assert_eq!(
-            register_dsp(b"gain", &descriptor, Out::from(&mut duplicate)),
+            register_effect(b"gain", &descriptor, Out::from(&mut duplicate)),
             StatusCode::InvalidArgument
         );
         assert_eq!(duplicate, 999);
@@ -241,7 +244,10 @@ fn registered_processors_render_on_bus_and_voice_after_unregister_and_release_of
         let descriptor = descriptor(&counts, &parameters);
         enter_world(&mut world, |_| {
             let mut id = 0;
-            assert_eq!(register_dsp(b"gain", &descriptor, Out::from(&mut id)), StatusCode::Ok);
+            assert_eq!(
+                register_effect(b"gain", &descriptor, Out::from(&mut id)),
+                StatusCode::Ok
+            );
             let mut handle = FfiAudioEffectHandle {
                 generation: 999,
                 target_id: 999,
@@ -352,7 +358,10 @@ fn unregister_releases_foreign_context_after_resource_guards_are_gone() {
     descriptor.processor.release_context = Some(release);
     enter_world(&mut world, |_| {
         let mut id = 0;
-        assert_eq!(register_dsp(b"probe", &descriptor, Out::from(&mut id)), StatusCode::Ok);
+        assert_eq!(
+            register_effect(b"probe", &descriptor, Out::from(&mut id)),
+            StatusCode::Ok
+        );
         assert_eq!(acacia_audio_processor_unregister(id), StatusCode::Ok);
     })
     .expect("no world is bound");

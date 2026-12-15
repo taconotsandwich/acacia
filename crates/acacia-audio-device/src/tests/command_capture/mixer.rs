@@ -11,7 +11,7 @@ use acacia_audio_clock::AutomationPoint;
 use acacia_audio_clock::SendTap;
 use acacia_audio_core::RenderLimits;
 use acacia_audio_core::channels::SpeakerLayout;
-use acacia_audio_effects::dsp::AudioEffectConfig;
+use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::config::BusConfig;
 use acacia_audio_mixer::config::VcaConfig;

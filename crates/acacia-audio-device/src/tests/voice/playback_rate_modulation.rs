@@ -1,7 +1,7 @@
 use crate::AudioState;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::{VoiceId, clip::AudioClip};
-use acacia_audio_effects::dsp::AudioEffectConfig;
+use acacia_audio_effects::effects::AudioEffectConfig;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{

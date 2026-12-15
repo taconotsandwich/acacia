@@ -1,11 +1,11 @@
-use crate::ffi_types::{FfiAudioEffectPreset, FfiAudioPreset, FfiAudioProcessorValue};
+use crate::ffi_types::{FfiAudioEffectParameterValueView, FfiAudioEffectPreset, FfiAudioPreset};
 use crate::ffi_types::{FfiAudioModulator, FfiAudioVoiceSend};
 use acacia_audio_clock::SendTap;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
-use acacia_audio_effects::dsp::{MAX_DSP_DATA_BYTES, MAX_DSP_PARAMETERS};
-use acacia_audio_effects::{dsp::AudioEffectConfig, dsp::AudioEffectKind, dsp::AudioEffectParameterValue};
+use acacia_audio_effects::effects::{MAX_AUDIO_EFFECT_DATA_BYTES, MAX_AUDIO_EFFECT_PARAMETERS};
+use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectKind, effects::AudioEffectParameterValue};
 use acacia_audio_voice::{
     voice::preset::AudioPreset, voice::preset::EffectDefinition, voice::preset::EffectPreset, voice::routing::VoiceSend,
 };
@@ -37,7 +37,7 @@ unsafe fn text<'a>(data: *const u8, count: u32, max: u32) -> Result<&'a str, Aud
 /// # Safety
 ///
 /// A data value's bytes satisfy the contract of [`slice`] for `'a`.
-unsafe fn parameter(value: &FfiAudioProcessorValue) -> Result<AudioEffectParameterValue<'_>, AudioError> {
+unsafe fn parameter(value: &FfiAudioEffectParameterValueView) -> Result<AudioEffectParameterValue<'_>, AudioError> {
     match value.kind {
         0 if value.float_value.is_finite() => Ok(AudioEffectParameterValue::Float(value.float_value)),
         1 => Ok(AudioEffectParameterValue::Integer(value.int_value)),
@@ -45,7 +45,7 @@ unsafe fn parameter(value: &FfiAudioProcessorValue) -> Result<AudioEffectParamet
         3 => {
             // SAFETY: the caller's contract covers the nested data bytes.
             Ok(AudioEffectParameterValue::Data(Cow::Borrowed(unsafe {
-                slice(value.data, value.data_len, MAX_DSP_DATA_BYTES as u32)?
+                slice(value.data, value.data_len, MAX_AUDIO_EFFECT_DATA_BYTES as u32)?
             })))
         }
         _ => Err(invalid("invalid preset parameter type or value")),
@@ -82,12 +82,18 @@ unsafe fn validate_effect(effect: &FfiAudioEffectPreset) -> Result<usize, AudioE
         return Err(invalid("only convolution effects accept an impulse key"));
     }
     // SAFETY: the caller's contract covers the parameter records.
-    let parameters = unsafe { slice(effect.parameters, effect.parameter_count, MAX_DSP_PARAMETERS as u32)? };
+    let parameters = unsafe {
+        slice(
+            effect.parameters,
+            effect.parameter_count,
+            MAX_AUDIO_EFFECT_PARAMETERS as u32,
+        )?
+    };
     let mut bytes =
         name.len() + impulse.len() + parameters.len() * size_of::<(usize, AudioEffectParameterValue<'static>)>();
     for value in parameters {
         let index = value.index as usize;
-        if index >= MAX_DSP_PARAMETERS {
+        if index >= MAX_AUDIO_EFFECT_PARAMETERS {
             return Err(invalid("parameter index exceeds the supported range"));
         }
         // SAFETY: the caller's contract covers each data payload.
@@ -213,7 +219,13 @@ unsafe fn copy_effect(effect: &FfiAudioEffectPreset) -> Result<EffectPreset, Aud
         EffectDefinition::BuiltIn(config)
     };
     // SAFETY: the caller's contract covers the parameter records.
-    let raw_parameters = unsafe { slice(effect.parameters, effect.parameter_count, MAX_DSP_PARAMETERS as u32)? };
+    let raw_parameters = unsafe {
+        slice(
+            effect.parameters,
+            effect.parameter_count,
+            MAX_AUDIO_EFFECT_PARAMETERS as u32,
+        )?
+    };
     let mut parameters = Vec::with_capacity(raw_parameters.len());
     for value in raw_parameters {
         parameters.push((

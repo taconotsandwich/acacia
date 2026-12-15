@@ -30,17 +30,17 @@ pub trait AudioAnalyzer: Send + 'static {
     fn recording_mut(&mut self) -> Option<&mut dyn acacia_audio_capture_api::AnalyzerRecordingState> {
         None
     }
-    fn snapshot_size(&self) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
-        Err(acacia_audio_effects::DspSnapshotError::Unsupported)
+    fn snapshot_size(&self) -> Result<usize, acacia_audio_effects::AudioProcessorSnapshotError> {
+        Err(acacia_audio_effects::AudioProcessorSnapshotError::Unsupported)
     }
     fn write_snapshot(
         &self,
         _output: &mut dyn std::io::Write,
-    ) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
-        Err(acacia_audio_effects::DspSnapshotError::Unsupported)
+    ) -> Result<usize, acacia_audio_effects::AudioProcessorSnapshotError> {
+        Err(acacia_audio_effects::AudioProcessorSnapshotError::Unsupported)
     }
-    fn restore_snapshot(&mut self, _input: &[u8]) -> Result<(), acacia_audio_effects::DspSnapshotError> {
-        Err(acacia_audio_effects::DspSnapshotError::Unsupported)
+    fn restore_snapshot(&mut self, _input: &[u8]) -> Result<(), acacia_audio_effects::AudioProcessorSnapshotError> {
+        Err(acacia_audio_effects::AudioProcessorSnapshotError::Unsupported)
     }
 }
 

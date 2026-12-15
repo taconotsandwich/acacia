@@ -43,12 +43,12 @@ impl<H: ControlHost> AudioProcessors<H> {
         Ok(slot.get().expect("processor registry initialized"))
     }
 
-    pub fn dsp(&self, name: &str) -> Result<acacia_audio_dsp::processor::NativeDspFactory, AudioError> {
+    pub fn effect(&self, name: &str) -> Result<acacia_audio_dsp::processor::NativeEffectFactory, AudioError> {
         let registry = self.lock();
         let id = registry
             .find(name)
             .ok_or_else(|| acacia_audio_dsp::processor::invalid("unknown or unregistered processor"))?;
-        registry.get(id)?.dsp().cloned()
+        registry.get(id)?.effect().cloned()
     }
 
     /// Hold this guard only on the control thread, outside processor callbacks.
@@ -67,8 +67,8 @@ impl<H: ControlHost> AudioProcessorsInternal for AudioProcessors<H> {
     }
 }
 
-impl<H: ControlHost> acacia_audio_source_graph::DspLookup for AudioProcessors<H> {
-    fn dsp(&self, name: &str) -> Result<acacia_audio_dsp::processor::NativeDspFactory, AudioError> {
-        self.dsp(name)
+impl<H: ControlHost> acacia_audio_source_graph::AudioEffectLookup for AudioProcessors<H> {
+    fn effect(&self, name: &str) -> Result<acacia_audio_dsp::processor::NativeEffectFactory, AudioError> {
+        self.effect(name)
     }
 }

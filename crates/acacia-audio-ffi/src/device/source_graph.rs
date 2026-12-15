@@ -120,7 +120,7 @@ pub unsafe extern "C" fn acacia_audio_source_graph_validate(
             let processors = processors();
             let lookup = processors
                 .as_ref()
-                .map(|processors| processors as &dyn acacia_audio_source_graph::DspLookup);
+                .map(|processors| processors as &dyn acacia_audio_source_graph::AudioEffectLookup);
             let layout = if sample_rate == 0 {
                 definition.validate(lookup)
             } else {

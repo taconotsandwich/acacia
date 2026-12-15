@@ -180,7 +180,7 @@ fn effect_modulation_lifetime_impulse_reloads_preserve_handle_and_control_signal
             Modulator::effect_parameter(
                 0,
                 AudioEffectKind::ConvolutionReverb,
-                acacia_audio_effects::dsp::ConvolutionReverb::GAIN_DB,
+                acacia_audio_effects::effects::ConvolutionReverb::GAIN_DB,
                 6.0,
                 constant(1.0),
             ),

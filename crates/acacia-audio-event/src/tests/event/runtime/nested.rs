@@ -4,7 +4,7 @@ use acacia_audio_clock::SendTap;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::BusId;
 use acacia_audio_device::AudioNotice;
-use acacia_audio_effects::dsp::AudioEffectConfig;
+use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::StealingMode;

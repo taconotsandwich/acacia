@@ -89,7 +89,7 @@ fn pin_counts<H: ControlHost>(kind: &SourceGraphNodeKind<H>) -> (u64, u64) {
                     config.kind().params().len() as u64
                 }
                 acacia_audio_voice::voice::preset::EffectDefinition::Registered { .. } => {
-                    acacia_audio_effects::dsp::MAX_DSP_PARAMETERS as u64
+                    acacia_audio_effects::effects::MAX_AUDIO_EFFECT_PARAMETERS as u64
                 }
             }
         }

@@ -1,5 +1,5 @@
 use super::modulation::{MAX_MODULATORS, ModulationTarget, ModulatorState};
-use acacia_audio_effects::dsp::AudioEffectKind;
+use acacia_audio_effects::effects::AudioEffectKind;
 pub type Modulators = [Option<ModulatorState>; MAX_MODULATORS];
 
 pub fn retire_effect<T>(

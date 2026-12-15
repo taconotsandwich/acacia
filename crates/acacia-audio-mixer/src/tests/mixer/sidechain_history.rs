@@ -1,8 +1,8 @@
 use crate::mixer::sidechain::SidechainHistory;
 use acacia_audio_capture_api::RecordedSidechainHistory;
 use acacia_audio_core::{AudioError, AudioMemory};
-use acacia_audio_effects::DspSidechainInternal;
-use acacia_audio_effects::dsp::DspSidechain;
+use acacia_audio_effects::AudioEffectSidechainInternal;
+use acacia_audio_effects::effects::AudioEffectSidechain;
 
 #[test]
 fn detector_history_keeps_channel_polarity_and_a_fixed_clock_delay() {
@@ -69,15 +69,15 @@ fn detector_history_replay_validates_pcm_shape_and_preserves_the_clock() {
 
 #[test]
 fn borrowed_detector_input_rejects_invalid_frames_and_bounds_reads() {
-    assert!(DspSidechain::new(&[1.0], 0).is_err());
-    assert!(DspSidechain::new(&[1.0], 2).is_err());
-    assert!(DspSidechain::new(&[], acacia_audio_core::MAX_AUDIO_CHANNELS + 1).is_err());
+    assert!(AudioEffectSidechain::new(&[1.0], 0).is_err());
+    assert!(AudioEffectSidechain::new(&[1.0], 2).is_err());
+    assert!(AudioEffectSidechain::new(&[], acacia_audio_core::MAX_AUDIO_CHANNELS + 1).is_err());
     let samples = [0.5, -0.5, 0.25, -0.25];
-    let input = DspSidechain::new(&samples, 2).unwrap();
+    let input = AudioEffectSidechain::new(&samples, 2).unwrap();
     assert_eq!(input.frame(1), Some([0.25, -0.25].as_slice()));
     assert!(input.frame(2).is_none());
     assert!(input.at(usize::MAX).frame(1).is_none());
-    assert!(DspSidechain::new(&[], 2).unwrap().frame(0).is_none());
+    assert!(AudioEffectSidechain::new(&[], 2).unwrap().frame(0).is_none());
 }
 
 #[test]

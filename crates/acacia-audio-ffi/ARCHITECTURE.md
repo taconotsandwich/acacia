@@ -31,7 +31,7 @@ Package: `acacia-audio`. Zone: runtime.
 |---|---|
 | `src/lib.rs` | Re-exports of every entry point; `register`; `FFI_ERROR_BOOL`; `DOMAIN_FFI_EXPORTS` |
 | `device` | Device-state entry points, one module per area: `playback`, `voice`, `clip`, `mixer`, `effects`, `routing`, `preset`, `modulation`, `automation`, `spatial`, `listeners`, `geometry`, `rooms`, `banks`, `memory`, `status`, `clock`, `schedule`, `transport`, `output`, `devices`, `backends`, `input`, `pcm`, `recording`, `capture`, `analysis` and others |
-| `device::processors` | Script DSP and spatializer processors, their `parameters`, native `plugins`; `web` (wasm32) through `src/device/web_processor.js` |
+| `device::processors` | Script effect and spatializer processors, their `parameters`, native `plugins`; `web` (wasm32) through `src/device/web_processor.js` |
 | `device::offline`, `device::command_capture` | Offline analysis jobs; command capture, logs, replay and its readings |
 | `device::midi` | MIDI access, devices, files, banks, the sampler and the scheduler |
 | `events` | Event-runtime entry points: `event`, `clock`, `inspection`, `modulator_control`, `notices`, `snapshots`, `output`, `source` (dimension features) |

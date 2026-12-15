@@ -1,4 +1,4 @@
-use acacia_audio_effects::{dsp::DspEffect, dsp::AudioEffectKind, dsp::AudioEffectParameterInfo};
+use acacia_audio_effects::{effects::AudioEffectProcessor, effects::AudioEffectKind, effects::AudioEffectParameterInfo};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use wasm_bindgen::prelude::*;
 
@@ -36,14 +36,14 @@ extern "C" {
     fn acceptance_now() -> f64;
 }
 
-impl DspEffect for DeadlineProbe {
+impl AudioEffectProcessor for DeadlineProbe {
     fn process(
         &mut self,
         _: &mut [f32],
         _: usize,
         _: usize,
         _: u32,
-        _sidechain: Option<acacia_audio::DspSidechain<'_>>,
+        _sidechain: Option<acacia_audio::AudioEffectSidechain<'_>>,
     ) {
         if let Some(delayed) = self.pending_delay.take() {
             if delayed {
@@ -64,10 +64,10 @@ impl DspEffect for DeadlineProbe {
     fn tail_samples(&self) -> usize {
         0
     }
-    fn set_param(&mut self, _: usize, _: acacia_audio_effects::dsp::AudioEffectParameterValue<'_>) -> bool {
+    fn set_param(&mut self, _: usize, _: acacia_audio_effects::effects::AudioEffectParameterValue<'_>) -> bool {
         false
     }
-    fn param(&self, _: usize) -> Option<acacia_audio_effects::dsp::AudioEffectParameterValue<'_>> {
+    fn param(&self, _: usize) -> Option<acacia_audio_effects::effects::AudioEffectParameterValue<'_>> {
         None
     }
     fn params(&self) -> &'static [AudioEffectParameterInfo] {

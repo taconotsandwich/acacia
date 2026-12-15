@@ -20,7 +20,10 @@ fn analyzer_snapshot_rejects_invalid_window_cursors_buffers_and_publications() {
         }
         let mut broken = Vec::new();
         snapshot::write(analyzer.name(), state, &mut broken).unwrap();
-        assert_eq!(analyzer.restore_saved(&broken), Err(DspSnapshotError::InvalidState));
+        assert_eq!(
+            analyzer.restore_saved(&broken),
+            Err(AudioProcessorSnapshotError::InvalidState)
+        );
         let mut unchanged = Vec::new();
         analyzer.write_saved(&mut unchanged).unwrap();
         assert_eq!(unchanged, original);
@@ -38,7 +41,10 @@ fn analyzer_snapshot_rejects_a_tap_prepared_at_another_rate() {
     let mut analyzer = SpectrumAnalyzer::new(&options, 44100, None).unwrap();
     let mut before = Vec::new();
     analyzer.write_saved(&mut before).unwrap();
-    assert_eq!(analyzer.restore_saved(&bytes), Err(DspSnapshotError::InvalidState));
+    assert_eq!(
+        analyzer.restore_saved(&bytes),
+        Err(AudioProcessorSnapshotError::InvalidState)
+    );
     let mut after = Vec::new();
     analyzer.write_saved(&mut after).unwrap();
     assert_eq!(after, before);

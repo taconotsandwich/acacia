@@ -1,5 +1,5 @@
 use acacia_audio::{AudioCommand, AudioConfig, AudioEffectKind, AudioMixer, AudioState};
-use acacia_audio_effects::dsp::MultibandDynamics;
+use acacia_audio_effects::effects::MultibandDynamics;
 use acacia_audio_ffi::ffi_types::FfiAudioEffectHandle;
 use acacia_audio_ffi::*;
 use acacia_ecs::World;

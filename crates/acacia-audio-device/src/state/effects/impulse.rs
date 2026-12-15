@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_core::AudioClip;
-use acacia_audio_mixer::dsp::chain::impulse_response::prepare_impulse_clip;
-use acacia_audio_mixer::dsp::chain::parameters::PreparedEffectInternal;
+use acacia_audio_mixer::effects::chain::impulse_response::prepare_impulse_clip;
+use acacia_audio_mixer::effects::chain::parameters::PreparedEffectInternal;
 use acacia_audio_mixer_control::control::EffectLoadState;
 use acacia_audio_mixer_control::control::impulse_response::{PendingImpulse, next_pending};
 use acacia_loader::Handle;
@@ -86,8 +86,8 @@ impl AudioState {
     fn submit_voice_impulse(
         &self,
         handle: AudioEffect,
-        mut effect: acacia_audio_mixer::dsp::chain::PreparedEffect,
-    ) -> Result<(), acacia_audio_mixer::dsp::chain::PreparedEffect> {
+        mut effect: acacia_audio_mixer::effects::chain::PreparedEffect,
+    ) -> Result<(), acacia_audio_mixer::effects::chain::PreparedEffect> {
         let EffectTarget::Voice(voice) = handle.target else {
             return Err(effect);
         };
@@ -107,7 +107,7 @@ impl AudioState {
             .try_send(AudioCommand::SetVoiceEffect {
                 voice_id: voice,
                 slot: handle.slot,
-                effect: Some(acacia_audio_mixer::dsp::chain::PreparedEffect::reload(effect)),
+                effect: Some(acacia_audio_mixer::effects::chain::PreparedEffect::reload(effect)),
                 bypass: control.bypass,
             })
             .map_err(|command| match command {

@@ -1,8 +1,8 @@
 use super::*;
-use acacia_audio_effects::DspSnapshotError;
+use acacia_audio_effects::AudioProcessorSnapshotError;
 
-use acacia_audio_effects::dsp::snapshot::Reader;
-use acacia_audio_effects::dsp::snapshot::Sequence;
+use acacia_audio_effects::effects::snapshot::Reader;
+use acacia_audio_effects::effects::snapshot::Sequence;
 
 use serde::{Deserialize, Serialize, Serializer, ser::SerializeSeq};
 #[derive(Serialize, Deserialize)]
@@ -31,9 +31,9 @@ impl Serialize for Histories<'_> {
 pub(super) fn validate<'a>(
     reader: &mut Reader<'a>,
     preparation: CompensationPreparation,
-) -> Result<&'a [u8], DspSnapshotError> {
+) -> Result<&'a [u8], AudioProcessorSnapshotError> {
     if reader.read::<usize>()? != preparation.buses {
-        return Err(DspSnapshotError::InvalidState);
+        return Err(AudioProcessorSnapshotError::InvalidState);
     }
     let start = reader.remaining();
     for _ in 0..preparation.buses {
@@ -45,7 +45,7 @@ pub(super) fn validate<'a>(
 fn read<'a>(
     reader: &mut Reader<'a>,
     preparation: CompensationPreparation,
-) -> Result<Option<History<Sequence<'a, f32>>>, DspSnapshotError> {
+) -> Result<Option<History<Sequence<'a, f32>>>, AudioProcessorSnapshotError> {
     if !reader.read::<bool>()? {
         return Ok(None);
     }
@@ -55,14 +55,14 @@ fn read<'a>(
         || timeline.range.end - timeline.range.start > frames as u64
         || timeline.latency > preparation.frames as usize
     {
-        return Err(DspSnapshotError::InvalidState);
+        return Err(AudioProcessorSnapshotError::InvalidState);
     }
     let samples = reader.samples(frames * preparation.channels)?;
     Ok(Some(History { timeline, samples }))
 }
 
 impl LatencyCompensation {
-    pub(super) fn restore_histories(&mut self, bytes: &[u8]) -> Result<(), DspSnapshotError> {
+    pub(super) fn restore_histories(&mut self, bytes: &[u8]) -> Result<(), AudioProcessorSnapshotError> {
         let preparation = self.preparation();
         let stride = self.history_stride();
         let start = self.lines.len() * self.stride;

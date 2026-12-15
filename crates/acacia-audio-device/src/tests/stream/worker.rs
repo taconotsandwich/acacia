@@ -4,7 +4,7 @@ use acacia_audio_codec::stream::source::StreamSource;
 use acacia_audio_core::AudioCodec;
 #[cfg(feature = "wav")]
 use acacia_audio_core::AudioError;
-use acacia_audio_effects::dsp::DspEffect;
+use acacia_audio_effects::effects::AudioEffectProcessor;
 use acacia_audio_io::runtime_control::AudioRuntimeControl;
 use acacia_audio_mixer::mixer::reclaim::{Reclaim, reclaim_channel};
 use acacia_audio_voice::stream::diagnostics::AudioDiagnostics;
@@ -34,34 +34,34 @@ impl Drop for DropNotice {
     }
 }
 
-impl DspEffect for DropNotice {
+impl AudioEffectProcessor for DropNotice {
     fn process(
         &mut self,
         _: &mut [f32],
         _: usize,
         _: usize,
         _: u32,
-        _sidechain: Option<acacia_audio_effects::dsp::DspSidechain<'_>>,
+        _sidechain: Option<acacia_audio_effects::effects::AudioEffectSidechain<'_>>,
     ) {
     }
     fn reset(&mut self) {}
     fn tail_samples(&self) -> usize {
         0
     }
-    fn set_param(&mut self, _: usize, _: acacia_audio_effects::dsp::AudioEffectParameterValue<'_>) -> bool {
+    fn set_param(&mut self, _: usize, _: acacia_audio_effects::effects::AudioEffectParameterValue<'_>) -> bool {
         false
     }
-    fn param(&self, _: usize) -> Option<acacia_audio_effects::dsp::AudioEffectParameterValue<'_>> {
+    fn param(&self, _: usize) -> Option<acacia_audio_effects::effects::AudioEffectParameterValue<'_>> {
         None
     }
-    fn params(&self) -> &'static [acacia_audio_effects::dsp::AudioEffectParameterInfo] {
+    fn params(&self) -> &'static [acacia_audio_effects::effects::AudioEffectParameterInfo] {
         &[]
     }
     fn name(&self) -> &'static str {
         "drop notice"
     }
-    fn kind(&self) -> acacia_audio_effects::dsp::AudioEffectKind {
-        acacia_audio_effects::dsp::AudioEffectKind::Gain
+    fn kind(&self) -> acacia_audio_effects::effects::AudioEffectKind {
+        acacia_audio_effects::effects::AudioEffectKind::Gain
     }
 }
 
@@ -83,7 +83,7 @@ fn runtime_reuses_worker_and_reclaims_between_play_generations() {
     let first_generation = control.begin_generation();
     reclaim_tx
         .push(Reclaim::Effect(
-            acacia_audio_mixer::dsp::chain::PreparedEffect::new(
+            acacia_audio_mixer::effects::chain::PreparedEffect::new(
                 Box::new(DropNotice(notice_tx.clone())),
                 &acacia_audio_core::AudioMemory::default(),
             )
@@ -98,7 +98,7 @@ fn runtime_reuses_worker_and_reclaims_between_play_generations() {
 
     reclaim_tx
         .push(Reclaim::Effect(
-            acacia_audio_mixer::dsp::chain::PreparedEffect::new(
+            acacia_audio_mixer::effects::chain::PreparedEffect::new(
                 Box::new(DropNotice(notice_tx.clone())),
                 &acacia_audio_core::AudioMemory::default(),
             )
@@ -121,7 +121,7 @@ fn runtime_reuses_worker_and_reclaims_between_play_generations() {
     assert!(Arc::ptr_eq(&weak.upgrade().unwrap(), &next));
     reclaim_tx
         .push(Reclaim::Effect(
-            acacia_audio_mixer::dsp::chain::PreparedEffect::new(
+            acacia_audio_mixer::effects::chain::PreparedEffect::new(
                 Box::new(DropNotice(notice_tx)),
                 &acacia_audio_core::AudioMemory::default(),
             )

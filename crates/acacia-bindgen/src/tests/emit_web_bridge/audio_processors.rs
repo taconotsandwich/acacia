@@ -5,7 +5,7 @@ fn managed_audio_registration_copies_metadata_without_foreign_function_indices()
     let mut foreign = model
         .functions
         .iter()
-        .find(|func| func.name == "acacia_audio_processor_register_dsp")
+        .find(|func| func.name == "acacia_audio_processor_register_effect")
         .unwrap()
         .clone();
     foreign.name = "foreign_processor_register".into();

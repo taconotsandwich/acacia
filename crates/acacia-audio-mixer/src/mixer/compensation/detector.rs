@@ -1,7 +1,7 @@
 use super::*;
-use acacia_audio_effects::DspSidechainInternal;
+use acacia_audio_effects::AudioEffectSidechainInternal;
 use acacia_audio_effects::MAX_EFFECTS;
-use acacia_audio_effects::dsp::DspSidechain;
+use acacia_audio_effects::effects::AudioEffectSidechain;
 #[derive(Debug, Default, Clone, serde::Serialize, serde::Deserialize)]
 pub(super) struct KeyHistory {
     pub range: std::ops::Range<u64>,
@@ -86,7 +86,7 @@ impl ChainCompensation<'_> {
         );
     }
 
-    pub(crate) fn input(&self, slot: usize) -> Option<DspSidechain<'_>> {
+    pub(crate) fn input(&self, slot: usize) -> Option<AudioEffectSidechain<'_>> {
         let compensation = &self.compensation;
         let timing = &compensation.timings[self.chain];
         let key = timing.keys[slot]?;
@@ -95,7 +95,7 @@ impl ChainCompensation<'_> {
         let history = &compensation.key_history[key];
         let latency = (compensation.meter.budget as usize).saturating_sub(compensation.downstream[key]);
         Some(
-            DspSidechain::history(
+            AudioEffectSidechain::history(
                 &compensation.memory[offset..offset + stride],
                 compensation.channels,
                 if history.latency == latency {

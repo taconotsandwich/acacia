@@ -31,7 +31,7 @@ fn registered(audio: &AudioState) -> (AudioProcessorId, Arc<test_fixture::Counte
             .processors()
             .unwrap()
             .lock()
-            .register_dsp("event gain", &descriptor, &audio.memory())
+            .register_effect("event gain", &descriptor, &audio.memory())
     }
     .unwrap();
     (id, counters)

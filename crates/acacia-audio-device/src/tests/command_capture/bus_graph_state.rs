@@ -7,8 +7,8 @@ use acacia_audio_clock::AutomationCurve;
 use acacia_audio_clock::AutomationPoint;
 use acacia_audio_clock::SendTap;
 use acacia_audio_core::RenderLimits;
-use acacia_audio_effects::dsp::AudioEffectConfig;
-use acacia_audio_effects::dsp::AudioEffectKind;
+use acacia_audio_effects::effects::AudioEffectConfig;
+use acacia_audio_effects::effects::AudioEffectKind;
 use acacia_audio_mixer::config::{AudioConfig, BusConfig, BusSend, SidechainDuck};
 use acacia_audio_mixer::mixer::topology::GraphRoutingInternal;
 use acacia_audio_mixer::mixer::{

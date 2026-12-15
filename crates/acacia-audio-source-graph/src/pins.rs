@@ -1,5 +1,5 @@
 use super::definition::SourceGraphNodeKind;
-use crate::{DspLookup, EffectPresetDefinitionInternal};
+use crate::{AudioEffectLookup, EffectPresetDefinitionInternal};
 use acacia_audio_clock::ports::ControlHost;
 
 use super::GraphSignal;
@@ -22,7 +22,7 @@ fn pin(name: impl Into<String>, signal: GraphSignal, required: bool) -> GraphNod
 impl<H: ControlHost> SourceGraphNodeKind<H> {
     pub fn input_pins(
         &self,
-        processors: Option<&dyn DspLookup>,
+        processors: Option<&dyn AudioEffectLookup>,
     ) -> Result<Vec<GraphNodePin>, acacia_audio_core::AudioError> {
         let schema = match self {
             Self::Effect { effect, .. } => Some(effect.resolve_parameters(processors)?),

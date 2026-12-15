@@ -3,7 +3,7 @@ use acacia_audio_clock::Fade;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_clock::{AutomationPoint, ClockAutomationTarget};
 use acacia_audio_core::{AudioError, BusId, clip::AudioClip};
-use acacia_audio_effects::{dsp::AudioEffectConfig, dsp::AudioEffectKind};
+use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectKind};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
@@ -182,7 +182,7 @@ fn effect_value(h: &Harness) -> f32 {
 
 #[test]
 fn snapshots_drive_and_restore_the_last_multiband_parameter() {
-    use acacia_audio_effects::dsp::MultibandDynamics;
+    use acacia_audio_effects::effects::MultibandDynamics;
     let mut h = Harness::new(32);
     let config = AudioEffectConfig::for_kind(AudioEffectKind::MultibandDynamics).unwrap();
     let handle = h.mixer.add_effect(BusId(0), &config).unwrap();

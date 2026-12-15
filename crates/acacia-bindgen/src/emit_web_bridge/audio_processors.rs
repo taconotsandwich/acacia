@@ -8,7 +8,7 @@ use super::types::{fixed_type_align, fixed_type_size, web_field_offsets};
 
 pub(super) fn emit_audio_processor_spec(model: &ApiModel, func: &FunctionDesc, out: &mut String) -> bool {
     let (kind, descriptor) = match func.name.as_str() {
-        "acacia_audio_processor_register_dsp" => ("dsp", "AudioDspDescriptor"),
+        "acacia_audio_processor_register_effect" => ("effect", "AudioEffectDescriptor"),
         "acacia_audio_processor_register_spatializer" => ("spatializer", "AudioSpatializerDescriptor"),
         _ => return false,
     };
@@ -27,7 +27,7 @@ pub(super) fn emit_audio_processor_spec(model: &ApiModel, func: &FunctionDesc, o
     let Some(size) = fixed_type_size(model, descriptor) else {
         return false;
     };
-    if kind == "dsp" {
+    if kind == "effect" {
         let (Some(parameters), Some(count), Some(parameter_size), Some(parameter_fields)) = (
             offset("parameters"),
             offset("parameter_count"),
@@ -49,7 +49,7 @@ pub(super) fn emit_audio_processor_spec(model: &ApiModel, func: &FunctionDesc, o
         let align = fixed_type_align(model, "AudioProcessorParameter");
         let _ = writeln!(
             out,
-            "    audioProcessor: {{ kind: \"dsp\", size: {size}, common: {common}, parameters: {parameters}, count: {count}, parameterSize: {parameter_size}, parameterAlign: {align}, nameLength: {name_len}, dataLength: {data_len}, borrows: {borrows} }},"
+            "    audioProcessor: {{ kind: \"effect\", size: {size}, common: {common}, parameters: {parameters}, count: {count}, parameterSize: {parameter_size}, parameterAlign: {align}, nameLength: {name_len}, dataLength: {data_len}, borrows: {borrows} }},"
         );
     } else {
         let Some(direction) = offset("set_direction") else {

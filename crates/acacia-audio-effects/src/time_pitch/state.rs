@@ -1,6 +1,6 @@
 use super::vocoder::state::VocoderState;
 use super::*;
-use crate::dsp::DspSnapshotError;
+use crate::effects::AudioProcessorSnapshotError;
 use serde::{Deserialize, Serialize, Serializer, ser::SerializeSeq};
 
 mod reader;

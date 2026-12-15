@@ -1150,7 +1150,7 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_processor_get_param_name();
         #[cfg(feature = "acacia-audio")]
-        fn acacia_audio_processor_register_dsp();
+        fn acacia_audio_processor_register_effect();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_processor_register_spatializer();
         #[cfg(feature = "acacia-audio")]
@@ -4996,7 +4996,7 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_processor_get_param_name as *const () as usize);
     #[cfg(feature = "acacia-audio")]
-    black_box(acacia_audio_processor_register_dsp as *const () as usize);
+    black_box(acacia_audio_processor_register_effect as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_processor_register_spatializer as *const () as usize);
     #[cfg(feature = "acacia-audio")]

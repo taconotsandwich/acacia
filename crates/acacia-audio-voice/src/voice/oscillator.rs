@@ -86,28 +86,28 @@ impl Oscillator {
         }
     }
 
-    pub fn snapshot_size(&self) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
+    pub fn snapshot_size(&self) -> Result<usize, acacia_audio_effects::AudioProcessorSnapshotError> {
         postcard::experimental::serialized_size(&(*b"OSCL", self.snapshot()))
-            .map_err(|_| acacia_audio_effects::DspSnapshotError::InvalidState)
+            .map_err(|_| acacia_audio_effects::AudioProcessorSnapshotError::InvalidState)
     }
 
     pub fn write_snapshot(
         &self,
         output: &mut dyn std::io::Write,
-    ) -> Result<usize, acacia_audio_effects::DspSnapshotError> {
-        acacia_audio_effects::dsp::snapshot::write_value((*b"OSCL", self.snapshot()), output)
+    ) -> Result<usize, acacia_audio_effects::AudioProcessorSnapshotError> {
+        acacia_audio_effects::effects::snapshot::write_value((*b"OSCL", self.snapshot()), output)
     }
 
-    pub fn load_snapshot(&mut self, bytes: &[u8]) -> Result<(), acacia_audio_effects::DspSnapshotError> {
-        let ((magic, saved), remaining): (([u8; 4], Snapshot), _) =
-            postcard::take_from_bytes(bytes).map_err(|_| acacia_audio_effects::DspSnapshotError::InvalidState)?;
+    pub fn load_snapshot(&mut self, bytes: &[u8]) -> Result<(), acacia_audio_effects::AudioProcessorSnapshotError> {
+        let ((magic, saved), remaining): (([u8; 4], Snapshot), _) = postcard::take_from_bytes(bytes)
+            .map_err(|_| acacia_audio_effects::AudioProcessorSnapshotError::InvalidState)?;
         if magic != *b"OSCL"
             || !remaining.is_empty()
             || saved.options != self.options
             || Self::validate_phase(saved.phase).is_err()
             || saved.noise == 0
         {
-            return Err(acacia_audio_effects::DspSnapshotError::InvalidState);
+            return Err(acacia_audio_effects::AudioProcessorSnapshotError::InvalidState);
         }
         self.phase = saved.phase;
         self.noise = saved.noise;

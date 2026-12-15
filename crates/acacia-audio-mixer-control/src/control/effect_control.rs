@@ -2,9 +2,10 @@ use acacia_audio_clock::clock::automation::AutomationTrack;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, arc_storage_bytes};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
-use acacia_audio_effects::dsp::PreparedAudioEffectParameterValue;
-use acacia_audio_effects::dsp::{
-    AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterShape, AudioEffectParameterValue, DspEffect,
+use acacia_audio_effects::effects::PreparedAudioEffectParameterValue;
+use acacia_audio_effects::effects::{
+    AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterShape, AudioEffectParameterValue,
+    AudioEffectProcessor,
 };
 use std::borrow::Cow;
 use std::ops::Deref;
@@ -75,9 +76,9 @@ impl EffectControl {
         self.sidechain = key;
     }
 
-    pub(crate) fn from_effect(effect: &dyn DspEffect, memory: &AudioMemory) -> Result<Self, AudioError> {
+    pub(crate) fn from_effect(effect: &dyn AudioEffectProcessor, memory: &AudioMemory) -> Result<Self, AudioError> {
         let descriptors = effect.params();
-        if descriptors.len() > acacia_audio_effects::dsp::MAX_DSP_PARAMETERS {
+        if descriptors.len() > acacia_audio_effects::effects::MAX_AUDIO_EFFECT_PARAMETERS {
             return Err(invalid("effect", "too many effect parameters"));
         }
         for parameter in descriptors {
@@ -137,9 +138,9 @@ impl EffectControl {
             .get(index)
             .and_then(AudioEffectParameterInfo::float_bounds)
             .ok_or_else(|| invalid("automation", "requires a float effect parameter"))?;
-        if (self.kind == AudioEffectKind::Limiter && index == acacia_audio_effects::dsp::Limiter::LOOKAHEAD_MS)
+        if (self.kind == AudioEffectKind::Limiter && index == acacia_audio_effects::effects::Limiter::LOOKAHEAD_MS)
             || (self.kind == AudioEffectKind::MultibandDynamics
-                && index == acacia_audio_effects::dsp::MultibandDynamics::LOOKAHEAD_MS)
+                && index == acacia_audio_effects::effects::MultibandDynamics::LOOKAHEAD_MS)
         {
             return Err(invalid(
                 "automation",
@@ -179,7 +180,7 @@ pub trait EffectControlInternal: Sized {
         value: AudioEffectParameterValue<'a>,
     ) -> Result<AudioEffectParameterValue<'a>, AudioError>;
 
-    fn from_effect(effect: &dyn DspEffect, memory: &AudioMemory) -> Result<Self, AudioError>;
+    fn from_effect(effect: &dyn AudioEffectProcessor, memory: &AudioMemory) -> Result<Self, AudioError>;
 
     fn update_sidechain(&mut self, key: Option<acacia_audio_core::BusId>, delay: usize);
 
@@ -208,7 +209,7 @@ impl EffectControlInternal for EffectControl {
             .clamp(value)
     }
 
-    fn from_effect(effect: &dyn DspEffect, memory: &AudioMemory) -> Result<Self, AudioError> {
+    fn from_effect(effect: &dyn AudioEffectProcessor, memory: &AudioMemory) -> Result<Self, AudioError> {
         EffectControl::from_effect(effect, memory)
     }
 

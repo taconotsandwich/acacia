@@ -736,10 +736,10 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioProcessorFormat, max_frames) == 0);
     assert!(std::mem::offset_of!(FfiAudioProcessorFormat, channels) == 4);
     assert!(std::mem::offset_of!(FfiAudioProcessorFormat, sample_rate) == 8);
-    assert!(std::mem::offset_of!(FfiAudioProcessorValue, kind) == 0);
-    assert!(std::mem::offset_of!(FfiAudioProcessorValue, float_value) == 4);
-    assert!(std::mem::offset_of!(FfiAudioProcessorValue, int_value) == 8);
-    assert!(std::mem::offset_of!(FfiAudioProcessorValue, bool_value) == 12);
+    assert!(std::mem::offset_of!(FfiAudioEffectParameterValueView, kind) == 0);
+    assert!(std::mem::offset_of!(FfiAudioEffectParameterValueView, float_value) == 4);
+    assert!(std::mem::offset_of!(FfiAudioEffectParameterValueView, int_value) == 8);
+    assert!(std::mem::offset_of!(FfiAudioEffectParameterValueView, bool_value) == 12);
     assert!(std::mem::offset_of!(FfiAudioProcessorParameter, info) == 0);
     assert!(std::mem::offset_of!(FfiAudioProcessorDescriptor, abi_version) == 0);
     assert!(std::mem::offset_of!(FfiAudioProcessorDescriptor, struct_size) == 4);

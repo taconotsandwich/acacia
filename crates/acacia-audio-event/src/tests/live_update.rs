@@ -2,7 +2,7 @@ use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_clock::{Fade, FadeShape};
 use acacia_audio_core::{AudioError, AudioEventId, BusId, VoiceId};
 use acacia_audio_device::{AudioMixer, AudioState};
-use acacia_audio_effects::dsp::AudioEffectParameterValue;
+use acacia_audio_effects::effects::AudioEffectParameterValue;
 use acacia_audio_event_model::{AudioEvent, Instrument, StealingMode, Timeline};
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::event::parameter::{ParameterDefinition, ParameterFlags, ParameterKind};

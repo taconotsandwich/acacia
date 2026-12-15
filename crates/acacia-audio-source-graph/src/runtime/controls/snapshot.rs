@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_effects::DspSnapshotError;
+use acacia_audio_effects::AudioProcessorSnapshotError;
 
 use crate::runtime::snapshot::values::SavedSample;
 
@@ -30,9 +30,9 @@ impl Serialize for Events<'_> {
 }
 
 impl PendingControls {
-    pub(in crate::runtime) fn snapshot(&self) -> Result<(u64, u64, Events<'_>), DspSnapshotError> {
+    pub(in crate::runtime) fn snapshot(&self) -> Result<(u64, u64, Events<'_>), AudioProcessorSnapshotError> {
         if self.replay.is_some() || (!self.capture_prepared && self.consumer.slots() != 0) {
-            return Err(DspSnapshotError::Unsupported);
+            return Err(AudioProcessorSnapshotError::Unsupported);
         }
         // Capture admission serializes with the producer. Inputs arriving after
         // prepare_capture are recorded separately; this vector is now stable.
@@ -45,13 +45,13 @@ impl PendingControls {
         order: u64,
         saved: Vec<SavedEvent>,
         inputs: &[Sample],
-    ) -> Result<(), DspSnapshotError> {
+    ) -> Result<(), AudioProcessorSnapshotError> {
         if !self.is_empty()
             || saved.len() > self.capacity
             || tick == u64::MAX
             || order.checked_add(saved.len() as u64).is_none()
         {
-            return Err(DspSnapshotError::InvalidState);
+            return Err(AudioProcessorSnapshotError::InvalidState);
         }
         if let Some(replay) = &mut self.replay {
             replay.restore_position(tick, order)?;
@@ -60,17 +60,19 @@ impl PendingControls {
         let mut previous = None;
         for event in saved {
             if event.id == 0 || !identities.insert(event.id) || previous.is_some_and(|at| event.at < at) {
-                return Err(DspSnapshotError::InvalidState);
+                return Err(AudioProcessorSnapshotError::InvalidState);
             }
             previous = Some(event.at);
-            let expected = inputs.get(event.index).ok_or(DspSnapshotError::InvalidState)?;
+            let expected = inputs
+                .get(event.index)
+                .ok_or(AudioProcessorSnapshotError::InvalidState)?;
             let value = event.value.prepare(expected)?;
             let control = match value {
                 Sample::Float(value) if value.is_finite() => Some(GraphValue::Float(value)),
                 Sample::Integer(value) => Some(GraphValue::Integer(value)),
                 Sample::Boolean(value) => Some(GraphValue::Boolean(value)),
                 Sample::Trigger(true) => None,
-                _ => return Err(DspSnapshotError::InvalidState),
+                _ => return Err(AudioProcessorSnapshotError::InvalidState),
             };
             if let Some(replay) = &self.replay
                 && replay.contains_pending(event.id, event.at, event.index, control, tick)?

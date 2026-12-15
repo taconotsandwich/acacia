@@ -1,9 +1,9 @@
 use super::super::mapping::SourceMapState;
 use super::*;
 
-use acacia_audio_effects::dsp::snapshot::Sequence;
+use acacia_audio_effects::effects::snapshot::Sequence;
 
-use acacia_audio_effects::DspSnapshotError;
+use acacia_audio_effects::AudioProcessorSnapshotError;
 use acacia_audio_effects::time_pitch::TimePitchState;
 use serde::{Deserialize, Serialize};
 
@@ -51,20 +51,21 @@ impl PreparedTimeStretch {
         }
     }
 
-    pub fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
-        postcard::experimental::serialized_size(&self.snapshot_state()).map_err(|_| DspSnapshotError::InvalidState)
+    pub fn snapshot_size(&self) -> Result<usize, AudioProcessorSnapshotError> {
+        postcard::experimental::serialized_size(&self.snapshot_state())
+            .map_err(|_| AudioProcessorSnapshotError::InvalidState)
     }
 
-    pub fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
-        acacia_audio_effects::dsp::snapshot::write_value(self.snapshot_state(), output)
+    pub fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, AudioProcessorSnapshotError> {
+        acacia_audio_effects::effects::snapshot::write_value(self.snapshot_state(), output)
     }
 
     pub fn needs_snapshot(&self) -> bool {
         self.input_frames != 0 || self.read_frame != 0 || self.emitted_position != 0.0 || self.ended
     }
 
-    pub fn restore_snapshot(&mut self, bytes: &[u8]) -> Result<(), DspSnapshotError> {
-        let mut reader = acacia_audio_effects::dsp::snapshot::Reader::from_bytes(bytes);
+    pub fn restore_snapshot(&mut self, bytes: &[u8]) -> Result<(), AudioProcessorSnapshotError> {
+        let mut reader = acacia_audio_effects::effects::snapshot::Reader::from_bytes(bytes);
         let options = reader.read()?;
         let channels = reader.read()?;
         let sample_rate = reader.read()?;
@@ -97,7 +98,7 @@ impl PreparedTimeStretch {
             next_position,
         };
         if !self.valid_state(&saved) || (input_frames > 0 && saved.mapping.last_frame() != Some(last_input)) {
-            return Err(DspSnapshotError::InvalidState);
+            return Err(AudioProcessorSnapshotError::InvalidState);
         }
         self.options = saved.options;
         self.read_frame = saved.read_frame;

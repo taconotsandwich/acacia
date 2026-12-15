@@ -1,7 +1,7 @@
 use super::*;
 use crate::modal::ModeState;
 use acacia_audio_capture_api::BorrowedSampleBits;
-use acacia_audio_effects::{DspEffect, DspSnapshotError};
+use acacia_audio_effects::{AudioEffectProcessor, AudioProcessorSnapshotError};
 use acacia_audio_voice::voice::granular::engine::GranulatorInternal;
 use std::io::Write;
 
@@ -11,35 +11,39 @@ pub(super) struct BorrowedNodeSnapshot<'a> {
 }
 
 enum NodeSnapshotSource<'a> {
-    Effect(&'a dyn DspEffect),
+    Effect(&'a dyn AudioEffectProcessor),
     Oscillator(&'a acacia_audio_voice::voice::oscillator::Oscillator),
     Granular(&'a acacia_audio_voice::voice::granular::Granulator),
     Clip(&'a dyn super::super::clip::GraphClip),
 }
 
 impl<'a> BorrowedNodeSnapshot<'a> {
-    fn new(effect: &'a dyn DspEffect) -> Result<Self, DspSnapshotError> {
+    fn new(effect: &'a dyn AudioEffectProcessor) -> Result<Self, AudioProcessorSnapshotError> {
         Ok(Self {
             source: NodeSnapshotSource::Effect(effect),
             size: effect.snapshot_size()?,
         })
     }
 
-    fn oscillator(oscillator: &'a acacia_audio_voice::voice::oscillator::Oscillator) -> Result<Self, DspSnapshotError> {
+    fn oscillator(
+        oscillator: &'a acacia_audio_voice::voice::oscillator::Oscillator,
+    ) -> Result<Self, AudioProcessorSnapshotError> {
         Ok(Self {
             source: NodeSnapshotSource::Oscillator(oscillator),
             size: oscillator.snapshot_size()?,
         })
     }
 
-    fn granular(granular: &'a acacia_audio_voice::voice::granular::Granulator) -> Result<Self, DspSnapshotError> {
+    fn granular(
+        granular: &'a acacia_audio_voice::voice::granular::Granulator,
+    ) -> Result<Self, AudioProcessorSnapshotError> {
         Ok(Self {
             source: NodeSnapshotSource::Granular(granular),
             size: granular.snapshot_size()?,
         })
     }
 
-    fn graph_clip(clip: &'a dyn super::super::clip::GraphClip) -> Result<Self, DspSnapshotError> {
+    fn graph_clip(clip: &'a dyn super::super::clip::GraphClip) -> Result<Self, AudioProcessorSnapshotError> {
         Ok(Self {
             source: NodeSnapshotSource::Clip(clip),
             size: clip.snapshot_size()?,
@@ -50,7 +54,7 @@ impl<'a> BorrowedNodeSnapshot<'a> {
         self.size
     }
 
-    pub(super) fn write(&self, output: &mut dyn Write) -> Result<usize, DspSnapshotError> {
+    pub(super) fn write(&self, output: &mut dyn Write) -> Result<usize, AudioProcessorSnapshotError> {
         match self.source {
             NodeSnapshotSource::Effect(effect) => effect.write_snapshot(output),
             NodeSnapshotSource::Oscillator(oscillator) => oscillator.write_snapshot(output),
@@ -89,7 +93,7 @@ pub(super) enum SavedNode<A = Vec<u32>, M = Vec<ModeState>> {
 }
 
 impl<'a> SavedNode<BorrowedSampleBits<'a>, &'a [ModeState]> {
-    fn capture(node: &'a NodeState) -> Result<Self, DspSnapshotError> {
+    fn capture(node: &'a NodeState) -> Result<Self, AudioProcessorSnapshotError> {
         Ok(match node {
             NodeState::Oscillator { source, .. } => Self::Oscillator {
                 options: source.options(),
@@ -107,7 +111,7 @@ impl<'a> SavedNode<BorrowedSampleBits<'a>, &'a [ModeState]> {
             NodeState::Clip(clip) => Self::Clip(BorrowedNodeSnapshot::graph_clip(clip.as_ref())?.byte_len()),
             // Delay history already contains sample bits; its borrowed view
             // serializes those words directly through the node wrapper below.
-            NodeState::Delay(_) => return Err(DspSnapshotError::Unsupported),
+            NodeState::Delay(_) => return Err(AudioProcessorSnapshotError::Unsupported),
             NodeState::OnStart(value) => Self::OnStart(*value),
             NodeState::Interval { phase, .. } => Self::Interval(*phase),
             NodeState::SampleHold { value, .. } => Self::SampleHold(values::SavedSample::capture(value)),
@@ -138,7 +142,7 @@ impl Serialize for Nodes<'_> {
 }
 
 impl SavedNode {
-    pub(super) fn restore(self, node: &mut NodeState, bytes: &mut &[u8]) -> Result<(), DspSnapshotError> {
+    pub(super) fn restore(self, node: &mut NodeState, bytes: &mut &[u8]) -> Result<(), AudioProcessorSnapshotError> {
         match (self, node) {
             (
                 Self::Oscillator { options, history },
@@ -152,7 +156,7 @@ impl SavedNode {
                     || options.waveform != original.waveform
                     || options.noise_seed != original.noise_seed
                 {
-                    return Err(DspSnapshotError::InvalidState);
+                    return Err(AudioProcessorSnapshotError::InvalidState);
                 }
                 source.set_options(options);
                 source.load_snapshot(take(bytes, history)?)?;
@@ -172,7 +176,7 @@ impl SavedNode {
                 expected.grain_pitch = options.grain_pitch;
                 expected.grains_per_second = options.grains_per_second;
                 if options != expected || options.validate().is_err() {
-                    return Err(DspSnapshotError::InvalidState);
+                    return Err(AudioProcessorSnapshotError::InvalidState);
                 }
                 source.set_options(options);
                 source.load_snapshot(take(bytes, history)?)?;
@@ -212,13 +216,13 @@ impl SavedNode {
                 | NodeState::TriggerMerge
                 | NodeState::TriggerGate,
             ) => {}
-            _ => return Err(DspSnapshotError::InvalidState),
+            _ => return Err(AudioProcessorSnapshotError::InvalidState),
         }
         Ok(())
     }
 }
 
-pub(super) fn history(node: &NodeState) -> Result<Option<BorrowedNodeSnapshot<'_>>, DspSnapshotError> {
+pub(super) fn history(node: &NodeState) -> Result<Option<BorrowedNodeSnapshot<'_>>, AudioProcessorSnapshotError> {
     match node {
         NodeState::Oscillator { source, .. } => BorrowedNodeSnapshot::oscillator(source).map(Some),
         NodeState::Granular { source, .. } => BorrowedNodeSnapshot::granular(source).map(Some),
@@ -228,8 +232,10 @@ pub(super) fn history(node: &NodeState) -> Result<Option<BorrowedNodeSnapshot<'_
     }
 }
 
-fn take<'a>(bytes: &mut &'a [u8], length: usize) -> Result<&'a [u8], DspSnapshotError> {
-    let (state, remaining) = bytes.split_at_checked(length).ok_or(DspSnapshotError::InvalidState)?;
+fn take<'a>(bytes: &mut &'a [u8], length: usize) -> Result<&'a [u8], AudioProcessorSnapshotError> {
+    let (state, remaining) = bytes
+        .split_at_checked(length)
+        .ok_or(AudioProcessorSnapshotError::InvalidState)?;
     *bytes = remaining;
     Ok(state)
 }

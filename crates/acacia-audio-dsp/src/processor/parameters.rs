@@ -2,7 +2,7 @@ use super::invalid;
 use acacia_audio_core::AudioError;
 use acacia_audio_effects::{
     AudioEffectParameterInfo, AudioEffectParameterShape, AudioEffectParameterValue,
-    dsp::{MAX_DSP_DATA_BYTES, MAX_DSP_PARAMETERS},
+    effects::{MAX_AUDIO_EFFECT_DATA_BYTES, MAX_AUDIO_EFFECT_PARAMETERS},
 };
 use acacia_audio_plugin_api as sdk;
 use std::borrow::Cow;
@@ -11,8 +11,8 @@ use std::borrow::Cow;
 ///
 /// # Safety
 /// `parameters` must be readable for `parameter_count` entries.
-unsafe fn input(descriptor: &sdk::FfiAudioDspDescriptor) -> Result<&[sdk::FfiAudioProcessorParameter], AudioError> {
-    if descriptor.parameter_count as usize > MAX_DSP_PARAMETERS {
+unsafe fn input(descriptor: &sdk::FfiAudioEffectDescriptor) -> Result<&[sdk::FfiAudioProcessorParameter], AudioError> {
+    if descriptor.parameter_count as usize > MAX_AUDIO_EFFECT_PARAMETERS {
         return Err(invalid("too many processor parameters"));
     }
     if descriptor.parameter_count == 0 {
@@ -30,7 +30,7 @@ unsafe fn input(descriptor: &sdk::FfiAudioDspDescriptor) -> Result<&[sdk::FfiAud
 ///
 /// # Safety
 /// As for `descriptors`.
-pub(super) unsafe fn storage_bytes(descriptor: &sdk::FfiAudioDspDescriptor) -> Result<usize, AudioError> {
+pub(super) unsafe fn storage_bytes(descriptor: &sdk::FfiAudioEffectDescriptor) -> Result<usize, AudioError> {
     // SAFETY: the caller keeps the entries readable, as this function's
     // contract states.
     let input = unsafe { input(descriptor)? };
@@ -39,7 +39,7 @@ pub(super) unsafe fn storage_bytes(descriptor: &sdk::FfiAudioDspDescriptor) -> R
         // SAFETY: the caller keeps each name readable for its length.
         storage += unsafe { bytes(parameter.name, parameter.name_len, 256)? }.len();
         if parameter.info.shape == 3 {
-            if parameter.info.data_max_bytes as usize > MAX_DSP_DATA_BYTES {
+            if parameter.info.data_max_bytes as usize > MAX_AUDIO_EFFECT_DATA_BYTES {
                 return Err(invalid("invalid processor data capacity"));
             }
             // SAFETY: the caller keeps each data default readable for its length.
@@ -62,7 +62,7 @@ pub(super) unsafe fn storage_bytes(descriptor: &sdk::FfiAudioDspDescriptor) -> R
 /// `parameters` must be readable for `parameter_count` entries, and each
 /// entry's name and data default for their lengths.
 pub(super) unsafe fn descriptors(
-    descriptor: &sdk::FfiAudioDspDescriptor,
+    descriptor: &sdk::FfiAudioEffectDescriptor,
 ) -> Result<Box<[AudioEffectParameterInfo]>, AudioError> {
     // SAFETY: the caller keeps the entries readable, as this function's
     // contract states.
@@ -90,7 +90,7 @@ pub(super) unsafe fn descriptors(
             2 if info.bool_default <= 1 => AudioEffectParameterShape::Boolean {
                 default: info.bool_default == 1,
             },
-            3 if info.data_max_bytes as usize <= MAX_DSP_DATA_BYTES => {
+            3 if info.data_max_bytes as usize <= MAX_AUDIO_EFFECT_DATA_BYTES => {
                 // SAFETY: the caller keeps each data default readable for its length.
                 let data = unsafe {
                     bytes(
@@ -166,8 +166,8 @@ pub(super) fn copy_value(destination: &mut AudioEffectParameterValue<'static>, v
     }
 }
 
-pub(super) fn to_ffi(value: &AudioEffectParameterValue<'_>) -> sdk::FfiAudioProcessorValue {
-    let mut result = sdk::FfiAudioProcessorValue {
+pub(super) fn to_ffi(value: &AudioEffectParameterValue<'_>) -> sdk::FfiAudioEffectParameterValueView {
+    let mut result = sdk::FfiAudioEffectParameterValueView {
         kind: 0,
         float_value: 0.0,
         int_value: 0,

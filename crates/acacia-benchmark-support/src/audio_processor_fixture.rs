@@ -110,7 +110,11 @@ unsafe extern "C" fn reset(instance: *mut u8) -> u8 {
     }
 }
 
-unsafe extern "C" fn set_param(instance: *mut u8, index: u32, value: *const sdk::FfiAudioProcessorValue) -> u8 {
+unsafe extern "C" fn set_param(
+    instance: *mut u8,
+    index: u32,
+    value: *const sdk::FfiAudioEffectParameterValueView,
+) -> u8 {
     // SAFETY: the host passes a live instance, accessed serially.
     let processor = unsafe { &mut *instance.cast::<Processor>() };
     // SAFETY: the host passes a live value for this call.
@@ -167,8 +171,8 @@ unsafe extern "C" fn latency(instance: *mut u8, frames: *mut u64) -> u8 {
 pub fn descriptor(
     counters: &Arc<Counters>,
     parameters: &[sdk::FfiAudioProcessorParameter],
-) -> sdk::FfiAudioDspDescriptor {
-    sdk::FfiAudioDspDescriptor {
+) -> sdk::FfiAudioEffectDescriptor {
+    sdk::FfiAudioEffectDescriptor {
         processor: sdk::FfiAudioProcessorDescriptor {
             context: Box::into_raw(Box::new(Context(counters.clone()))).cast(),
             create: Some(create),
@@ -212,7 +216,7 @@ pub fn parameters() -> Vec<sdk::FfiAudioProcessorParameter> {
 
 pub fn factory<T, E: std::fmt::Debug>(
     counters: &Arc<Counters>,
-    construct: impl FnOnce(&str, &sdk::FfiAudioDspDescriptor) -> Result<T, E>,
+    construct: impl FnOnce(&str, &sdk::FfiAudioEffectDescriptor) -> Result<T, E>,
 ) -> T {
     let parameters = parameters();
     construct("test", &descriptor(counters, &parameters)).unwrap()

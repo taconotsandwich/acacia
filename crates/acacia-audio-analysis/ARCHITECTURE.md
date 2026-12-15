@@ -78,7 +78,7 @@ reclaimed off the callback by the mixer.
 
 - `acacia-audio-core` (memory, clips, layouts), `acacia-audio-codec`
   (streaming decode for offline analysis), `acacia-audio-effects`
-  (`DspSnapshotError`), `acacia-audio-capture-api`
+  (`AudioProcessorSnapshotError`), `acacia-audio-capture-api`
   (`AnalyzerRecording`); `realfft`, `crossbeam-channel`, `postcard`,
   `serde`.
 - Dependents: `acacia-audio-pcm`, `acacia-audio-mixer`,

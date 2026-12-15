@@ -7,8 +7,8 @@ public static class AudioProcessors
     /// <summary>The factory runs on the control thread and must return a fresh instance.
     /// Registrations live until explicit unregister or world shutdown; live instances
     /// keep callbacks rooted until native reclamation finishes.</summary>
-    public static AudioProcessor RegisterDsp(string name, ReadOnlySpan<AudioEffectParameterInfo> parameters,
-        Func<AudioProcessorFormat, IAudioDsp> factory)
+    public static AudioProcessor RegisterEffect(string name, ReadOnlySpan<AudioEffectParameterInfo> parameters,
+        Func<AudioProcessorFormat, IAudioEffectProcessor> factory)
     {
         ArgumentNullException.ThrowIfNull(factory);
         return Register(name, parameters, factory, true);
@@ -35,8 +35,8 @@ public static class AudioProcessors
             {
                 if (dsp)
                 {
-                    var descriptor = new FfiAudioDspDescriptor { Processor = common, Parameters = table.Pointer, ParameterCount = table.Count };
-                    status = NativeMethods.acacia_audio_processor_register_dsp((IntPtr)text, bytes.Length, (IntPtr)(&descriptor), (IntPtr)(&id));
+                    var descriptor = new FfiAudioEffectDescriptor { Processor = common, Parameters = table.Pointer, ParameterCount = table.Count };
+                    status = NativeMethods.acacia_audio_processor_register_effect((IntPtr)text, bytes.Length, (IntPtr)(&descriptor), (IntPtr)(&id));
                 }
                 else
                 {

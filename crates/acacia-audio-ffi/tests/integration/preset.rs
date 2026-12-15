@@ -13,7 +13,7 @@ fn ffi_playback_installs_preset_in_one_command_and_rejects_invalid_replacements(
     let (mut world, rx) = audio_world();
     let parameter = FfiAudioEffectParameter {
         index: 0,
-        value: acacia_audio_ffi::ffi_types::FfiAudioProcessorValue {
+        value: acacia_audio_ffi::ffi_types::FfiAudioEffectParameterValueView {
             kind: 0,
             float_value: -6.0,
             int_value: 0,

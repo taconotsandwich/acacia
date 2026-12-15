@@ -1,6 +1,6 @@
 # acacia-audio-effects
 
-The bus effects: the `DspEffect` trait every effect implements, the
+The bus effects: the `AudioEffectProcessor` trait every effect implements, the
 built-in effects, their parameter tables and serializable configs, the
 tempo and pitch processor, and the render-thread cost meters.
 
@@ -8,7 +8,7 @@ Package: `acacia-audio`. Zone: runtime.
 
 ## Responsibilities
 
-- Owns `DspEffect` and the built-in effects: RBJ biquads, `Eq`, gain and
+- Owns `AudioEffectProcessor` and the built-in effects: RBJ biquads, `Eq`, gain and
   pan, delays and modulated delays, dynamics, `MultibandDynamics`,
   `Reverb`, `ConvolutionReverb`, `PitchShift`, `Harmonizer`, `Normalize`,
   distortion, bitcrusher, phaser and tremolo.
@@ -26,31 +26,31 @@ Package: `acacia-audio`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `dsp` | `DspEffect`, `AudioEffectKind`, `MAX_CHANNELS` and shared helpers (`clamp_param`, `flush_non_finite`, `smoothing_coefficient`) |
-| `dsp::biquad`, `dsp::eq`, `dsp::gain_pan` | `Filter<M>` over one transposed direct form II core with `LowPass`, `HighPass`, `BandPass`, `Notch`, `LowShelf`, `HighShelf`, `Peaking`; `Eq`; `Gain`, `Pan` |
-| `dsp::delay`, `dsp::modulated_delay`, `dsp::phaser`, `dsp::tremolo` | `Delay`; `Chorus` and `Flanger`; `Phaser`; `Tremolo` |
-| `dsp::dynamics`, `dsp::multiband`, `dsp::normalize` | `Compressor`, `Gate`, `Limiter`; `MultibandDynamics` with Linkwitz-Riley crossovers, lookahead and an optional fourth band (`src/dsp/multiband/top.rs`); `Normalize` |
-| `dsp::reverb`, `dsp::convolution`, `dsp::impulse_response` | Eight-line feedback delay network `Reverb`; partitioned overlap-save `ConvolutionReverb` and `prepare_impulse_response` (`convolution`) |
-| `dsp::pitch_shift`, `dsp::harmonizer`, `dsp::distortion`, `dsp::bitcrusher` | Spectral `PitchShift`, `Harmonizer`, `Distortion`, `Bitcrusher` |
-| `dsp::parameter` | `AudioEffectParameterInfo`, `AudioEffectParameterShape`, `AudioEffectParameterValue`, `validate_effect`; `src/dsp/parameter/prepared.rs` holds `PreparedAudioEffectParameterValue` |
-| `dsp::config` | `AudioEffectConfig`, its defaults, `for_kind`, `build` and `build_with_ir` |
-| `dsp::snapshot`, `dsp::sidechain`, `dsp::tail`, `dsp::owned` | Processor snapshots over `postcard`; `DspSidechain`; `DspParamRange`; the private `OwnedEffect` wrapper that holds an effect's memory reservation |
+| `effects` | `AudioEffectProcessor`, `AudioEffectKind`, `MAX_CHANNELS` and shared helpers (`clamp_param`, `flush_non_finite`, `smoothing_coefficient`) |
+| `effects::biquad`, `effects::eq`, `effects::gain_pan` | `Filter<M>` over one transposed direct form II core with `LowPass`, `HighPass`, `BandPass`, `Notch`, `LowShelf`, `HighShelf`, `Peaking`; `Eq`; `Gain`, `Pan` |
+| `effects::delay`, `effects::modulated_delay`, `effects::phaser`, `effects::tremolo` | `Delay`; `Chorus` and `Flanger`; `Phaser`; `Tremolo` |
+| `effects::dynamics`, `effects::multiband`, `effects::normalize` | `Compressor`, `Gate`, `Limiter`; `MultibandDynamics` with Linkwitz-Riley crossovers, lookahead and an optional fourth band (`src/effects/multiband/top.rs`); `Normalize` |
+| `effects::reverb`, `effects::convolution`, `effects::impulse_response` | Eight-line feedback delay network `Reverb`; partitioned overlap-save `ConvolutionReverb` and `prepare_impulse_response` (`convolution`) |
+| `effects::pitch_shift`, `effects::harmonizer`, `effects::distortion`, `effects::bitcrusher` | Spectral `PitchShift`, `Harmonizer`, `Distortion`, `Bitcrusher` |
+| `effects::parameter` | `AudioEffectParameterInfo`, `AudioEffectParameterShape`, `AudioEffectParameterValue`, `validate_effect`; `src/effects/parameter/prepared.rs` holds `PreparedAudioEffectParameterValue` |
+| `effects::config` | `AudioEffectConfig`, its defaults, `for_kind`, `build` and `build_with_ir` |
+| `effects::snapshot`, `effects::sidechain`, `effects::tail`, `effects::owned` | Processor snapshots over `postcard`; `AudioEffectSidechain`; `AudioEffectParameterRange`; the private `OwnedEffect` wrapper that holds an effect's memory reservation |
 | `time_pitch` | `TimePitchProcessor`, `TimePitchState`, `Segment`, `SourcePosition`; `src/time_pitch/vocoder.rs` is the STFT core |
 | `cost` | `CpuCost`, `Stopwatch`, `CostGroup`, `CostMeter`, `EffectMeter`; `cost::testing` is a controlled clock (`test-support`) |
 | `curve` | `CurveShape`, the automation and crossfade curve |
 
 ## Key types
 
-- `DspEffect`: in-place processing of interleaved audio plus parameter
+- `AudioEffectProcessor`: in-place processing of interleaved audio plus parameter
   access by index, tail and latency reporting, optional sidechain routing
   and optional snapshots (`snapshot_size`, `write_snapshot`,
   `restore_snapshot`).
 - `AudioEffectConfig`: one variant per kind except `Custom`; omitted numeric
-  fields take the table default. `build` returns a `Box<dyn DspEffect>`
+  fields take the table default. `build` returns a `Box<dyn AudioEffectProcessor>`
   with every parameter applied.
 - `AudioEffectParameterInfo`: a named float, integer, boolean or data
   parameter with bounds and a default. `AudioEffectKind::params` returns
-  the built-in table; `MAX_DSP_PARAMETERS` and `MAX_DSP_DATA_BYTES` bound
+  the built-in table; `MAX_AUDIO_EFFECT_PARAMETERS` and `MAX_AUDIO_EFFECT_DATA_BYTES` bound
   custom ones.
 - `PreparedAudioEffectParameterValue`: a parameter update admitted against
   `AudioMemory` on the control thread; data values share one reserved
@@ -120,7 +120,7 @@ mixer how long to keep a bus alive and how much to compensate.
 
 ## Testing
 
-- Unit tests in `src/tests/`: `src/tests/dsp/` per effect, memory and
+- Unit tests in `src/tests/`: `src/tests/effects/` per effect, memory and
   allocation checks through the test global allocator, snapshot round trips
   and the snapshot `Reader`, config defaults for every kind, `proptest` for
   convolution, `band_growth` against pinned `.pcm` and `.snapshot`

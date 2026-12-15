@@ -8,7 +8,8 @@ use acacia_audio_device::{
     AudioBankAsset, AudioMixer, AudioState, source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind,
 };
 use acacia_audio_effects::{
-    dsp::AudioEffectConfig, dsp::AudioEffectKind, dsp::AudioEffectParameterShape, dsp::AudioEffectParameterValue,
+    effects::AudioEffectConfig, effects::AudioEffectKind, effects::AudioEffectParameterShape,
+    effects::AudioEffectParameterValue,
 };
 use acacia_audio_event_model::{AudioEvent, Instrument, StealingMode, Timeline};
 use acacia_audio_mixer::{

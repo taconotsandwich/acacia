@@ -6,7 +6,7 @@ use std::f64::consts::PI;
 use serde::{Deserialize, Serialize};
 
 use acacia_audio_core::Waveform;
-use acacia_audio_effects::DspSnapshotError;
+use acacia_audio_effects::AudioProcessorSnapshotError;
 
 const SMOOTHING_SECONDS: f64 = 0.02;
 const GUST_HZ: f64 = 2.0;
@@ -176,14 +176,14 @@ impl Wind {
     pub fn state(&self) -> WindState {
         self.state
     }
-    pub fn restore(&mut self, state: WindState) -> Result<(), DspSnapshotError> {
+    pub fn restore(&mut self, state: WindState) -> Result<(), AudioProcessorSnapshotError> {
         let values = [state.gust, state.speed, state.intensity, state.band, state.low];
         if state.noise == 0
             || values.iter().any(|value| !value.is_finite())
             || !(0.0..=1.0).contains(&state.speed)
             || !(0.0..=1.0).contains(&state.intensity)
         {
-            return Err(DspSnapshotError::InvalidState);
+            return Err(AudioProcessorSnapshotError::InvalidState);
         }
         self.state = state;
         Ok(())

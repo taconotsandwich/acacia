@@ -147,7 +147,7 @@ macro_rules! walk_asset_references {
                     .filter_map(|effect| match & $($mutable)? effect.effect {
                         #[cfg(feature = "convolution")]
                         acacia_audio_voice::voice::preset::EffectDefinition::BuiltIn(
-                            acacia_audio_effects::dsp::AudioEffectConfig::ConvolutionReverb { ir, .. },
+                            acacia_audio_effects::effects::AudioEffectConfig::ConvolutionReverb { ir, .. },
                         ) => Some($reference(ir)),
                         _ => None,
                     })
@@ -252,13 +252,13 @@ impl AudioEvent {
             nested_field(&format!("modulators[{index}]"), modulator.validate())?;
             if let acacia_audio_voice::voice::modulation::ModulationTarget::EffectParameter {
                 slot,
-                kind: acacia_audio_effects::dsp::AudioEffectKind::Custom,
+                kind: acacia_audio_effects::effects::AudioEffectKind::Custom,
                 ..
             } = modulator.target
                 && self
                     .effects
                     .get(slot)
-                    .is_none_or(|effect| effect.effect.kind() != acacia_audio_effects::dsp::AudioEffectKind::Custom)
+                    .is_none_or(|effect| effect.effect.kind() != acacia_audio_effects::effects::AudioEffectKind::Custom)
             {
                 return Err(AudioError::InvalidEvent(format!(
                     "modulators[{index}]: custom modulation requires a registered effect in its target slot"

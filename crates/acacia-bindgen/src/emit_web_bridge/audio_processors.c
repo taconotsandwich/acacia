@@ -5,7 +5,7 @@ typedef void (*acacia_web_destroy_fn)(uint8_t *);
 typedef uint8_t (*acacia_web_process_fn)(uint8_t *, float *, uint32_t);
 typedef uint8_t (*acacia_web_reset_fn)(uint8_t *);
 typedef uint8_t (*acacia_web_frames_fn)(uint8_t *, uint64_t *);
-typedef uint8_t (*acacia_web_parameter_fn)(uint8_t *, uint32_t, const acacia_audio_processor_value_t *);
+typedef uint8_t (*acacia_web_parameter_fn)(uint8_t *, uint32_t, const acacia_audio_effect_parameter_value_view_t *);
 typedef uint8_t (*acacia_web_direction_fn)(uint8_t *, float, float);
 
 typedef struct {
@@ -19,7 +19,7 @@ typedef struct {
     uint8_t *state;
     uint32_t max_frames;
     uint32_t channels;
-    acacia_audio_processor_value_t value;
+    acacia_audio_effect_parameter_value_view_t value;
 } acacia_web_processor_instance;
 
 EM_JS(void, acacia_web_audio_copy_to_managed, (uintptr_t destination, uintptr_t source, uint32_t bytes), {
@@ -136,7 +136,7 @@ EMSCRIPTEN_KEEPALIVE uint8_t acacia_web_processor_parameter(
     acacia_web_processor_instance *instance, uint32_t index, uintptr_t rust_value)
 {
     if (!instance || rust_value == 0 || !instance->context->callbacks.set_param) return 0;
-    acacia_audio_processor_value_t *value = &instance->value;
+    acacia_audio_effect_parameter_value_view_t *value = &instance->value;
     acacia_web_audio_copy_to_managed((uintptr_t)value, rust_value, sizeof(*value));
     if (value->kind > 3) return 0;
     if (value->kind == 3) {

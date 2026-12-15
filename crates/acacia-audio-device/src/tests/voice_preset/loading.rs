@@ -2,7 +2,7 @@ use crate::*;
 use acacia_audio_clock::AudioEffect;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioError, VoiceId, channels::SpeakerLayout, clip::AudioClip};
-use acacia_audio_effects::dsp::AudioEffectConfig;
+use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_mixer_control::control::EffectLoadState;
 use acacia_audio_voice::voice::preset::AudioPreset;

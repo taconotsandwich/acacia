@@ -31,12 +31,12 @@ fn effect_modulators_refuse_lookahead_and_out_of_range_parameters_only() {
         (
             0,
             AudioEffectKind::Custom,
-            acacia_audio_effects::dsp::MultibandDynamics::LOOKAHEAD_MS,
+            acacia_audio_effects::effects::MultibandDynamics::LOOKAHEAD_MS,
         ),
         (
             acacia_audio_effects::MAX_EFFECTS - 1,
             AudioEffectKind::Custom,
-            acacia_audio_effects::dsp::MAX_DSP_PARAMETERS - 1,
+            acacia_audio_effects::effects::MAX_AUDIO_EFFECT_PARAMETERS - 1,
         ),
     ] {
         assert!(effect(slot, kind, index, -2.0).is_ok(), "{kind:?} {slot} {index}");
@@ -45,13 +45,13 @@ fn effect_modulators_refuse_lookahead_and_out_of_range_parameters_only() {
         (
             0,
             AudioEffectKind::MultibandDynamics,
-            acacia_audio_effects::dsp::MultibandDynamics::LOOKAHEAD_MS,
+            acacia_audio_effects::effects::MultibandDynamics::LOOKAHEAD_MS,
             1.0,
         ),
         (
             0,
             AudioEffectKind::Limiter,
-            acacia_audio_effects::dsp::Limiter::LOOKAHEAD_MS,
+            acacia_audio_effects::effects::Limiter::LOOKAHEAD_MS,
             1.0,
         ),
         (acacia_audio_effects::MAX_EFFECTS, AudioEffectKind::Limiter, 0, 1.0),
@@ -59,7 +59,7 @@ fn effect_modulators_refuse_lookahead_and_out_of_range_parameters_only() {
         (
             0,
             AudioEffectKind::Custom,
-            acacia_audio_effects::dsp::MAX_DSP_PARAMETERS,
+            acacia_audio_effects::effects::MAX_AUDIO_EFFECT_PARAMETERS,
             1.0,
         ),
         (

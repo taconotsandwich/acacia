@@ -4,7 +4,7 @@ use crate::state::TrackedVoice;
 use acacia_audio_core::{AudioClip, AudioError, AudioMemory, VoiceId};
 use acacia_audio_effects::MAX_EFFECTS;
 use acacia_audio_mixer::config::AudioConfigInternal;
-use acacia_audio_mixer::dsp::chain::EffectOrder;
+use acacia_audio_mixer::effects::chain::EffectOrder;
 use acacia_audio_mixer_control::control::EffectLoadState;
 use acacia_audio_mixer_control::preset::assets::{PendingAssets, PendingPresetLoad};
 use acacia_audio_voice::voice::preset::AudioPreset;

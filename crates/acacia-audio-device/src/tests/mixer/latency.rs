@@ -2,7 +2,7 @@ use crate::*;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal;
 
 use acacia_audio_core::{BusId, clip::AudioClip};
-use acacia_audio_effects::dsp::AudioEffectConfig;
+use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 
 fn limiter(frames: f32) -> AudioEffectConfig {

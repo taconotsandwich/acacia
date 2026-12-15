@@ -9,7 +9,7 @@ use acacia_audio_clock::{AudioEffect, EffectTarget, Quantization};
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::{AudioError, BusId, VcaId, VoiceId};
 use acacia_audio_device::{AudioMixer, AudioState};
-use acacia_audio_effects::{dsp::AudioEffectConfig, dsp::AudioEffectParameterValue};
+use acacia_audio_effects::{effects::AudioEffectConfig, effects::AudioEffectParameterValue};
 use acacia_audio_source_graph::GraphValue;
 
 mod delivery;
@@ -258,7 +258,7 @@ impl AudioLiveEdit {
                     &context.audio.memory(),
                     context
                         .processors
-                        .map(|processors| processors as &dyn acacia_audio_source_graph::DspLookup),
+                        .map(|processors| processors as &dyn acacia_audio_source_graph::AudioEffectLookup),
                     context.audio.clock_handle().sample_rate(),
                     *options,
                     |key| {

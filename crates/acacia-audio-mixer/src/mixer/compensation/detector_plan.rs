@@ -1,5 +1,5 @@
 use super::*;
-use crate::dsp::chain::EffectChain;
+use crate::effects::chain::EffectChain;
 use acacia_audio_effects::MAX_EFFECTS;
 #[derive(Debug, Clone, Copy, Default)]
 pub(super) struct ChainTiming {
@@ -9,7 +9,7 @@ pub(super) struct ChainTiming {
     pub latency: usize,
 }
 
-fn processors(chain: &EffectChain) -> impl Iterator<Item = (usize, &dyn acacia_audio_effects::DspEffect)> {
+fn processors(chain: &EffectChain) -> impl Iterator<Item = (usize, &dyn acacia_audio_effects::AudioEffectProcessor)> {
     chain.order.slots().iter().filter_map(|&slot| {
         chain.slots[slot]
             .as_ref()

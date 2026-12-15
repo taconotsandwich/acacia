@@ -4,7 +4,8 @@ use acacia_audio_core::{VoiceId, clip::AudioClip};
 
 use crate::AudioState;
 use acacia_audio_effects::{
-    dsp::AudioEffectKind, dsp::AudioEffectParameterInfo, dsp::AudioEffectParameterValue, dsp::DspEffect,
+    effects::AudioEffectKind, effects::AudioEffectParameterInfo, effects::AudioEffectParameterValue,
+    effects::AudioEffectProcessor,
 };
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
@@ -146,14 +147,14 @@ fn virtual_clip_markers_loop_pause_and_stop_follow_the_render_clock() {
 }
 
 struct CountBlocks(Arc<AtomicUsize>);
-impl DspEffect for CountBlocks {
+impl AudioEffectProcessor for CountBlocks {
     fn process(
         &mut self,
         _: &mut [f32],
         _: usize,
         _: usize,
         _: u32,
-        _sidechain: Option<acacia_audio_effects::dsp::DspSidechain<'_>>,
+        _sidechain: Option<acacia_audio_effects::effects::AudioEffectSidechain<'_>>,
     ) {
         self.0.fetch_add(1, Ordering::Relaxed);
     }

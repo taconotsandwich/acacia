@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public enum AudioProcessorKind { Dsp, Spatializer }
+public enum AudioProcessorKind { Effect, Spatializer }
 public readonly record struct AudioProcessorStatus(AudioProcessorKind Kind, ulong FaultCount, ulong LiveInstances, int ParameterCount);
 
 /// <summary>A registered factory. Unregister prevents future use; existing effects

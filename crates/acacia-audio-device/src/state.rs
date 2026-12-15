@@ -79,7 +79,7 @@ pub struct TrackedVoice {
     pub(crate) monitor: acacia_audio_voice::voice::monitor::VoiceMonitor,
     pub(crate) sends:
         [Option<acacia_audio_voice::voice::routing::VoiceSend>; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
-    pub(crate) effect_order: acacia_audio_mixer::dsp::chain::EffectOrder,
+    pub(crate) effect_order: acacia_audio_mixer::effects::chain::EffectOrder,
     pub(crate) effects: [Option<acacia_audio_mixer_control::control::EffectControl>; acacia_audio_effects::MAX_EFFECTS],
     /// The clip behind the voice; a live stream has none.
     pub(crate) clip: Option<acacia_audio_core::AudioClip>,

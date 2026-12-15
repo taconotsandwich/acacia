@@ -2,7 +2,7 @@ use crate::AudioState;
 use crate::source_graph::SourceGraphDefinition;
 use crate::source_graph::SourceGraphNodeKind;
 use acacia_audio_core::AudioMemory;
-use acacia_audio_effects::dsp::AudioEffectParameterValue;
+use acacia_audio_effects::effects::AudioEffectParameterValue;
 use acacia_audio_source_graph::GraphSignal;
 use acacia_audio_source_graph::GraphValue;
 use acacia_audio_voice::{voice::preset::EffectDefinition, voice::preset::EffectPreset};
@@ -30,7 +30,7 @@ fn registered() -> (
     let id = unsafe {
         processors
             .lock()
-            .register_dsp("graph gain", &descriptor, &audio.memory())
+            .register_effect("graph gain", &descriptor, &audio.memory())
     }
     .unwrap();
     (audio, processors, id, counts)

@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::fixture::MixerFixture;
-use acacia_audio_effects::dsp::AudioEffectConfig;
+use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::config::BusConfig;
 use acacia_audio_source_graph::MixerHost;
 use acacia_core::AssetId;

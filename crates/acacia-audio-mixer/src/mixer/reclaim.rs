@@ -78,10 +78,10 @@ pub enum Reclaim {
     AutomationCurve(acacia_audio_clock::AutomationCurve),
     SnapshotMix(super::snapshot_ramp::SnapshotMix),
     VoicePreset {
-        effects: crate::dsp::chain::EffectChain,
+        effects: crate::effects::chain::EffectChain,
         send_automation: [acacia_audio_clock::AutomationCurve; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
     },
-    Effect(crate::dsp::chain::PreparedEffect),
+    Effect(crate::effects::chain::PreparedEffect),
     Analyzer(Box<dyn acacia_audio_analysis::AudioAnalyzer>),
     Graph(Box<crate::mixer::graph::BusGraph>),
     SourceGraph(Box<acacia_audio_source_graph::runtime::replacement::GraphReplacement>),

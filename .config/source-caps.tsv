@@ -9,7 +9,7 @@
 .config/just/ci/fixture.sh	-	4
 .config/just/ci/inputs.sh	-	8
 .config/just/ci/output.sh	-	2
-bindings/output/ffi_acacia_audio_plugin_api.rs	-	1
+bindings/output/ffi_acacia_audio_plugin_api.rs	-	2
 bindings/output/managed_component_enablement.rs	-	1
 bindings/output/pbr_parameters.rs	-	10
 bindings/output/pbr_slots.rs	-	1
@@ -76,7 +76,7 @@ crates/acacia-audio-device/src/tests/mixer/state/streaming.rs	-	1
 crates/acacia-audio-device/src/tests/source_graph_wind.rs	-	1
 crates/acacia-audio-device/src/tests/voice/monitor/marker_boundaries.rs	-	1
 crates/acacia-audio-device/src/tests/voice_preset/loading.rs	-	1
-crates/acacia-audio-effects/src/tests/dsp/harmonizer.rs	-	2
+crates/acacia-audio-effects/src/tests/effects/harmonizer.rs	-	2
 crates/acacia-audio-event-model/src/child_options.rs	-	1
 crates/acacia-audio-event-model/src/reference.rs	-	1
 crates/acacia-audio-event/src/tests/event/reference.rs	-	1

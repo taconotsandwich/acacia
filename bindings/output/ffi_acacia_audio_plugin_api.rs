@@ -24,7 +24,7 @@ pub struct FfiAudioProcessorFormat {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAudioProcessorValue {
+pub struct FfiAudioEffectParameterValueView {
     pub kind: u32,
     pub float_value: f32,
     pub int_value: i32,
@@ -61,7 +61,7 @@ pub struct FfiAudioProcessorDescriptor {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
-pub struct FfiAudioDspDescriptor {
+pub struct FfiAudioEffectDescriptor {
     pub processor: FfiAudioProcessorDescriptor,
     pub parameters: *const FfiAudioProcessorParameter,
     pub parameter_count: u32,
@@ -84,7 +84,7 @@ pub type FfiAudioProcessorReset = Option<unsafe extern "C" fn(*mut u8) -> u8>;
 
 pub type FfiAudioProcessorFrames = Option<unsafe extern "C" fn(*mut u8, *mut u64) -> u8>;
 
-pub type FfiAudioProcessorSetParam = Option<unsafe extern "C" fn(*mut u8, u32, *const FfiAudioProcessorValue) -> u8>;
+pub type FfiAudioProcessorSetParam = Option<unsafe extern "C" fn(*mut u8, u32, *const FfiAudioEffectParameterValueView) -> u8>;
 
 pub type FfiAudioSpatializerDirection = Option<unsafe extern "C" fn(*mut u8, f32, f32) -> u8>;
 
@@ -104,10 +104,10 @@ pub struct FfiAudioPluginDescriptor {
 pub struct FfiAudioPluginProcessor {
     pub name: *const u8,
     pub name_len: u32,
-    pub create_dsp: FfiAudioPluginCreateDsp,
+    pub create_effect: FfiAudioPluginCreateEffect,
     pub create_spatializer: FfiAudioPluginCreateSpatializer,
 }
 
-pub type FfiAudioPluginCreateDsp = Option<unsafe extern "C" fn(*mut FfiAudioDspDescriptor) -> u8>;
+pub type FfiAudioPluginCreateEffect = Option<unsafe extern "C" fn(*mut FfiAudioEffectDescriptor) -> u8>;
 
 pub type FfiAudioPluginCreateSpatializer = Option<unsafe extern "C" fn(*mut FfiAudioSpatializerDescriptor) -> u8>;

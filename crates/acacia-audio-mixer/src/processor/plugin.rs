@@ -3,7 +3,7 @@ use super::AudioProcessorId;
 use super::registry::AudioProcessorRegistry;
 use acacia_audio_clock::ports::{ControlHost, SpatializerHost};
 use acacia_audio_core::AudioError;
-use acacia_audio_dsp::NativeDspFactoryInternal;
+use acacia_audio_dsp::NativeEffectFactoryInternal;
 use acacia_audio_dsp::NativeSpatializerFactoryInternal;
 use acacia_audio_dsp::processor::invalid;
 use std::path::{Path, PathBuf};
@@ -103,7 +103,7 @@ impl<H: ControlHost> AudioProcessorRegistryInternal for AudioProcessorRegistry<H
         for (processor_id, processor) in &plugin.processors {
             let registered = usize::from(self.entries.iter().any(|(current, _)| current == processor_id));
             let busy = match processor {
-                AudioProcessor::Dsp(factory) => factory.in_use(1 + registered),
+                AudioProcessor::Effect(factory) => factory.in_use(1 + registered),
                 AudioProcessor::Spatializer(factory) => factory
                     .in_use(1 + registered + usize::from(audio.has_native_spatializer(*processor_id, factory.name()))),
             };

@@ -1,7 +1,7 @@
 use super::*;
-use acacia_audio_effects::DspSnapshotError;
+use acacia_audio_effects::AudioProcessorSnapshotError;
 
-use acacia_audio_effects::dsp::snapshot::Sequence;
+use acacia_audio_effects::effects::snapshot::Sequence;
 
 use serde::{Deserialize, Serialize, Serializer, ser::SerializeSeq};
 #[derive(Serialize, Deserialize)]
@@ -39,13 +39,13 @@ impl SourceMap {
 
     pub(in crate::voice::time_stretch) fn read_snapshot<'a>(
         &self,
-        reader: &mut acacia_audio_effects::dsp::snapshot::Reader<'a>,
+        reader: &mut acacia_audio_effects::effects::snapshot::Reader<'a>,
         input_frames: u64,
-    ) -> Result<SourceMapState<Sequence<'a, SourceFrame>>, DspSnapshotError> {
+    ) -> Result<SourceMapState<Sequence<'a, SourceFrame>>, AudioProcessorSnapshotError> {
         let count = input_frames.min(self.frames.len() as u64);
         let first = reader.read()?;
         if first != input_frames - count {
-            return Err(DspSnapshotError::InvalidState);
+            return Err(AudioProcessorSnapshotError::InvalidState);
         }
         let frames = reader.sequence(count as usize, |_, frame: SourceFrame| frame.valid_snapshot())?;
         Ok(SourceMapState { first, frames })

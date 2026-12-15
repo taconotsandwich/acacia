@@ -22,7 +22,7 @@ fn foreign_effects_use_snapshots_bypass_and_deferred_reclamation() {
         let factory = fixture::factory(&counters, |name, descriptor| {
             // SAFETY: the shared fixture owns valid SDK descriptors and callbacks.
             unsafe {
-                acacia_audio_dsp::processor::NativeDspFactory::from_descriptor(
+                acacia_audio_dsp::processor::NativeEffectFactory::from_descriptor(
                     name,
                     descriptor,
                     &acacia_audio_core::AudioMemory::default(),
@@ -73,7 +73,7 @@ fn native_creation_errors_do_not_install_bus_or_voice_slots() {
     let factory = fixture::factory(&counts, |name, descriptor| {
         // SAFETY: the shared fixture owns valid SDK descriptors and callbacks.
         unsafe {
-            acacia_audio_dsp::processor::NativeDspFactory::from_descriptor(
+            acacia_audio_dsp::processor::NativeEffectFactory::from_descriptor(
                 name,
                 descriptor,
                 &acacia_audio_core::AudioMemory::default(),

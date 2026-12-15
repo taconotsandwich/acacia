@@ -47,7 +47,7 @@ fn measured_snapshot_validates_custom_dataset_and_state_before_mutating() {
         let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
             assert_eq!(
                 original.restore_snapshot(&invalid),
-                Err(DspSnapshotError::InvalidState),
+                Err(AudioProcessorSnapshotError::InvalidState),
                 "fault {fault}"
             );
         });
@@ -56,11 +56,11 @@ fn measured_snapshot_validates_custom_dataset_and_state_before_mutating() {
     }
     assert_eq!(
         MeasuredHrtf::new(dataset(0.8)).unwrap().restore_snapshot(&bytes),
-        Err(DspSnapshotError::InvalidState)
+        Err(AudioProcessorSnapshotError::InvalidState)
     );
     assert_eq!(
         PanningSpatializer::default().restore_snapshot(&bytes),
-        Err(DspSnapshotError::InvalidState)
+        Err(AudioProcessorSnapshotError::InvalidState)
     );
     let mut restored = MeasuredHrtf::new(dataset(0.7)).unwrap();
     restored.set_direction(-0.8, 0.6);
@@ -96,7 +96,10 @@ fn measured_snapshot_rejects_rate_changes_wrong_kind_and_trailing_or_truncated_d
         save(&PanningSpatializer::default()).as_slice(),
     ] {
         let operations = acacia_benchmark_support::counting_alloc::measure_memory_operations(|| {
-            assert_eq!(original.restore_snapshot(invalid), Err(DspSnapshotError::InvalidState));
+            assert_eq!(
+                original.restore_snapshot(invalid),
+                Err(AudioProcessorSnapshotError::InvalidState)
+            );
         });
         assert_eq!((operations.allocations, operations.deallocations), (0, 0));
         assert_eq!(save(original.as_ref()), bytes);
@@ -104,6 +107,9 @@ fn measured_snapshot_rejects_rate_changes_wrong_kind_and_trailing_or_truncated_d
     let mut other =
         MeasuredHrtf::new(HrtfDataset::kemar(44100, &acacia_audio_core::AudioMemory::default()).unwrap()).unwrap();
     let before = save(other.as_ref());
-    assert_eq!(other.restore_snapshot(&bytes), Err(DspSnapshotError::InvalidState));
+    assert_eq!(
+        other.restore_snapshot(&bytes),
+        Err(AudioProcessorSnapshotError::InvalidState)
+    );
     assert_eq!(save(other.as_ref()), before);
 }

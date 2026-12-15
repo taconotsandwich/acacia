@@ -1,6 +1,6 @@
 use super::panning::constant_power_pan;
 use acacia_audio_core::memory::AudioMemoryInternal;
-use acacia_audio_effects::DspSnapshotError;
+use acacia_audio_effects::AudioProcessorSnapshotError;
 use serde::{Deserialize, Serialize};
 mod snapshot;
 
@@ -22,14 +22,14 @@ pub trait HrtfSpatializer: Send + 'static {
     fn latency_frames(&self) -> usize {
         0
     }
-    fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
-        Err(DspSnapshotError::Unsupported)
+    fn snapshot_size(&self) -> Result<usize, AudioProcessorSnapshotError> {
+        Err(AudioProcessorSnapshotError::Unsupported)
     }
-    fn write_snapshot(&self, _output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
-        Err(DspSnapshotError::Unsupported)
+    fn write_snapshot(&self, _output: &mut dyn std::io::Write) -> Result<usize, AudioProcessorSnapshotError> {
+        Err(AudioProcessorSnapshotError::Unsupported)
     }
-    fn restore_snapshot(&mut self, _input: &[u8]) -> Result<(), DspSnapshotError> {
-        Err(DspSnapshotError::Unsupported)
+    fn restore_snapshot(&mut self, _input: &[u8]) -> Result<(), AudioProcessorSnapshotError> {
+        Err(AudioProcessorSnapshotError::Unsupported)
     }
 }
 
@@ -72,16 +72,16 @@ impl HrtfSpatializer for PanningSpatializer {
     fn tail_frames(&self) -> usize {
         0
     }
-    fn snapshot_size(&self) -> Result<usize, DspSnapshotError> {
+    fn snapshot_size(&self) -> Result<usize, AudioProcessorSnapshotError> {
         snapshot::size(Spatializer::Panning, self.gains)
     }
-    fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, DspSnapshotError> {
+    fn write_snapshot(&self, output: &mut dyn std::io::Write) -> Result<usize, AudioProcessorSnapshotError> {
         snapshot::write(Spatializer::Panning, self.gains, output)
     }
-    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), DspSnapshotError> {
+    fn restore_snapshot(&mut self, input: &[u8]) -> Result<(), AudioProcessorSnapshotError> {
         let gains: [f32; 2] = snapshot::read(Spatializer::Panning, input)?;
         if gains.iter().any(|gain| !(0.0..=1.0).contains(gain)) {
-            return Err(DspSnapshotError::InvalidState);
+            return Err(AudioProcessorSnapshotError::InvalidState);
         }
         self.gains = gains;
         Ok(())

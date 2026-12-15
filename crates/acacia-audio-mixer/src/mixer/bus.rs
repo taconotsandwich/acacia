@@ -1,5 +1,5 @@
 use super::graph::meter::BusMeter;
-use crate::dsp::chain::EffectChain;
+use crate::effects::chain::EffectChain;
 use crate::mixer::graph::meter::BusMeterInternal;
 use acacia_audio_analysis::{AnalyzerSlots, empty_slots};
 
