@@ -10,7 +10,7 @@ use serde::Deserialize;
 use crate::{catalog, package_spec};
 
 use super::{crate_ownership_map, package_dependency_closure};
-use crate::feature_sync::EnginePackageContextReport;
+use crate::feature_sync::{EnginePackageContextReport, FeatureSyncError};
 
 #[derive(Clone, Debug, Default)]
 struct ResolvedFeatureInventory {
@@ -54,7 +54,9 @@ struct CargoDependencyKind {
     kind: Option<String>,
 }
 
-pub(crate) fn managed_server_headlessness_contract_report(root: &Path) -> Result<EnginePackageContextReport, String> {
+pub(crate) fn managed_server_headlessness_contract_report(
+    root: &Path,
+) -> Result<EnginePackageContextReport, FeatureSyncError> {
     let owners = crate_ownership_map();
     let scripting_features = server_features_for_package("acacia-script-cs");
     let mut cache = BTreeMap::<Vec<String>, ResolvedFeatureInventory>::new();
@@ -110,7 +112,7 @@ fn resolved_runtime_inventory_cached(
     root: &Path,
     features: &BTreeSet<String>,
     cache: &mut BTreeMap<Vec<String>, ResolvedFeatureInventory>,
-) -> Result<ResolvedFeatureInventory, String> {
+) -> Result<ResolvedFeatureInventory, FeatureSyncError> {
     let key = features.iter().cloned().collect::<Vec<_>>();
     if let Some(inventory) = cache.get(&key) {
         return Ok(inventory.clone());
@@ -121,7 +123,7 @@ fn resolved_runtime_inventory_cached(
     Ok(inventory)
 }
 
-fn resolved_runtime_inventory(root: &Path, features: &[String]) -> Result<ResolvedFeatureInventory, String> {
+fn resolved_runtime_inventory(root: &Path, features: &[String]) -> Result<ResolvedFeatureInventory, FeatureSyncError> {
     let runtime_manifest = root.join("crates/acacia-runtime/Cargo.toml");
     let qualified_features = features
         .iter()
@@ -141,24 +143,23 @@ fn resolved_runtime_inventory(root: &Path, features: &[String]) -> Result<Resolv
         .arg("--features")
         .arg(qualified_features)
         .output()
-        .map_err(|error| format!("resolve managed server Cargo metadata: {error}"))?;
+        .map_err(|source| FeatureSyncError::CargoMetadataSpawn { source })?;
     if !output.status.success() {
-        return Err(format!(
-            "resolve managed server Cargo metadata for features [{}]: {}",
-            features.join(","),
-            String::from_utf8_lossy(&output.stderr).trim()
-        ));
+        return Err(FeatureSyncError::CargoMetadataFailed {
+            features: features.to_vec(),
+            stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+        });
     }
 
     let metadata = serde_json::from_slice::<CargoMetadata>(&output.stdout)
-        .map_err(|error| format!("parse managed server Cargo metadata: {error}"))?;
+        .map_err(|source| FeatureSyncError::CargoMetadataParse { source })?;
     resolved_normal_inventory(&runtime_manifest, metadata)
 }
 
 fn resolved_normal_inventory(
     runtime_manifest: &Path,
     metadata: CargoMetadata,
-) -> Result<ResolvedFeatureInventory, String> {
+) -> Result<ResolvedFeatureInventory, FeatureSyncError> {
     let expected_manifest = runtime_manifest
         .canonicalize()
         .unwrap_or_else(|_| runtime_manifest.to_path_buf());
@@ -174,10 +175,10 @@ fn resolved_normal_inventory(
                     == expected_manifest
         })
         .map(|package| package.id.clone())
-        .ok_or_else(|| "managed server Cargo metadata omitted acacia-runtime".to_string())?;
+        .ok_or(FeatureSyncError::CargoMetadataMissingRuntime)?;
     let resolve = metadata
         .resolve
-        .ok_or_else(|| "managed server Cargo metadata omitted its resolve graph".to_string())?;
+        .ok_or(FeatureSyncError::CargoMetadataMissingResolve)?;
     let packages = metadata
         .packages
         .into_iter()
@@ -198,10 +199,10 @@ fn resolved_normal_inventory(
         }
         let package_name = packages
             .get(&package_id)
-            .ok_or_else(|| format!("managed server Cargo metadata omitted package {package_id}"))?;
+            .ok_or_else(|| FeatureSyncError::CargoMetadataMissingPackage { id: package_id.clone() })?;
         let node = nodes
             .get(&package_id)
-            .ok_or_else(|| format!("managed server Cargo metadata omitted resolve node {package_id}"))?;
+            .ok_or_else(|| FeatureSyncError::CargoMetadataMissingNode { id: package_id.clone() })?;
         inventory.packages.insert(package_name.clone());
         inventory
             .features

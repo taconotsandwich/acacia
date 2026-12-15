@@ -51,20 +51,22 @@ fn invalid_ownership_cannot_be_generated() {
     let mut catalog = fixture();
     catalog.projects[0].groups[1].files = vec!["Navigation/Common.cs".into()];
     let text = encode(&catalog);
-    assert!(
-        ManagedSourceCatalog::parse(&text)
-            .unwrap_err()
-            .contains("conflicting source ownership")
-    );
+    assert!(matches!(
+        ManagedSourceCatalog::parse(&text),
+        Err(ManagedSourceError::ConflictingSourceOwnership { .. })
+    ));
     catalog.projects[0].groups[1].files = vec!["../Outside.cs".into()];
-    assert!(ManagedSourceCatalog::parse(&encode(&catalog)).is_err());
+    assert!(matches!(
+        ManagedSourceCatalog::parse(&encode(&catalog)),
+        Err(ManagedSourceError::InvalidManagedSource { .. })
+    ));
     catalog.projects[0].groups[1].files = vec!["../Shared/XxHash64.cs".into()];
     let mut without_tests = catalog.clone();
     without_tests.projects.pop();
-    assert_eq!(
-        ManagedSourceCatalog::parse(&encode(&without_tests)).unwrap_err(),
-        "managed source catalog must cover every managed project"
-    );
+    assert!(matches!(
+        ManagedSourceCatalog::parse(&encode(&without_tests)),
+        Err(ManagedSourceError::IncompleteProjectCoverage)
+    ));
     let parsed = ManagedSourceCatalog::parse(&encode(&catalog)).unwrap();
     let props = parsed.projects[0].generated_props();
     assert!(props.contains("<Compile Include=\"../Shared/XxHash64.cs\" Link=\"Shared/XxHash64.cs\" />"));

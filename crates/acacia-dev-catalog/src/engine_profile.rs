@@ -143,7 +143,7 @@ pub fn packages_enabled_on_host(
 
 /// Builds an [`EngineProfilePlan`] from an explicit `--engine-profile` selector.
 pub fn resolve_given_profile(root: &Path, selector: &str) -> Result<EngineProfilePlan, String> {
-    let plan = resolve_editor_build_plan(&editor_build_profile_root(root), selector)?;
+    let plan = resolve_editor_build_plan(&editor_build_profile_root(root), selector).map_err(|error| error.to_string())?;
     let label = if plan.source == "profile" {
         plan.mode
     } else {
@@ -237,7 +237,7 @@ fn managed_reach(root: &Path, members: &[(PathBuf, String)], paths: &[String]) -
         return Ok(managed::Reach::Packages(packages));
     }
     let projects = covering::managed::projects(root, members)?;
-    let sources = ManagedSourceCatalog::load(root)?;
+    let sources = ManagedSourceCatalog::load(root).map_err(|error| error.to_string())?;
     for path in outside {
         if covering::managed::holders(&projects, path).is_empty() {
             continue;

@@ -20,7 +20,7 @@ pub use catalog::{
     BundleArtifact, EnginePackageDomain, EnginePackageKind, EnginePackageSpec, catalog, catalog_hash, package_spec,
 };
 pub use compiled::{UncompiledPackage, emit_compiled_packages, first_uncompiled_package};
-pub use editor_build_plan::{EditorBuildPlan, resolve_editor_build_plan};
+pub use editor_build_plan::{EditorBuildPlan, EditorBuildPlanError, resolve_editor_build_plan};
 pub use features::{
     CargoFeatureContext, GeneratedCargoFeature, bundle_artifacts_for_packages, cargo_feature_context_for_crate,
     cargo_feature_entries_for_package, cargo_features_for_package, cargo_features_for_packages,

@@ -28,7 +28,7 @@ pub(crate) fn engine_package_report(args: Vec<String>) -> Result<(), String> {
         return Ok(());
     }
     let root = workspace_root()?;
-    let reports = engine_package_contract_report(&root)?;
+    let reports = engine_package_contract_report(&root).map_err(|error| error.to_string())?;
     let ok = reports.iter().all(|report| report.mismatches.is_empty());
 
     if options.json {
@@ -91,7 +91,8 @@ pub(crate) fn engine_package_sync(args: Vec<String>) -> Result<(), String> {
     }
 
     let root = workspace_root()?;
-    let reports = acacia_engine_packages::feature_sync::engine_package_sync_reports(&root, options.write)?;
+    let reports = acacia_engine_packages::feature_sync::engine_package_sync_reports(&root, options.write)
+        .map_err(|error| error.to_string())?;
     let ok = reports.iter().all(|report| report.mismatches.is_empty());
 
     if options.json {
@@ -179,7 +180,7 @@ pub(crate) fn editor_build_plan(args: Vec<String>) -> Result<(), String> {
 
     let root = workspace_root()?;
     let profile_root = editor_build_profile_root(&root);
-    let plan = resolve_editor_build_plan(&profile_root, &options.engine_profile)?;
+    let plan = resolve_editor_build_plan(&profile_root, &options.engine_profile).map_err(|error| error.to_string())?;
     let cargo_features = editor_cargo_features_for_packages(&plan.packages);
     let editor_cli_cargo_features = cargo_features_for_packages(CargoFeatureContext::EditorCli, &plan.packages);
     let play_child_cargo_features = cargo_features_for_packages(CargoFeatureContext::PlayChild, &plan.packages);

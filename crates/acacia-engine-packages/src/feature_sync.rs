@@ -3,14 +3,73 @@ mod contracts;
 
 use std::{
     collections::BTreeSet,
+    io,
     path::{Path, PathBuf},
 };
 
 use toml_edit::{Array, DocumentMut, Item, Value as TomlEditValue};
 
-use crate::{CargoFeatureContext, generated_cargo_features_for_context, generated_default_cargo_features_for_context};
+use crate::{
+    CargoFeatureContext, EditorBuildProfileError, cargo_workspace::CargoWorkspaceError,
+    generated_cargo_features_for_context, generated_default_cargo_features_for_context,
+    managed_sources::ManagedSourceError,
+};
 
-pub use crate::editor_build_plan::{EditorBuildPlan, resolve_editor_build_plan};
+pub use crate::editor_build_plan::{EditorBuildPlan, EditorBuildPlanError, resolve_editor_build_plan};
+
+#[derive(Debug, thiserror::Error)]
+pub enum FeatureSyncError {
+    #[error("read {}: {source}", path.display())]
+    Read {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+    #[error("write {}: {source}", path.display())]
+    Write {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+    #[error("parse {}: {source}", path.display())]
+    EditToml {
+        path: PathBuf,
+        #[source]
+        source: toml_edit::TomlError,
+    },
+    #[error("{} [features] is not a table", path.display())]
+    FeaturesNotTable { path: PathBuf },
+    #[error(transparent)]
+    Workspace(#[from] CargoWorkspaceError),
+    #[error(transparent)]
+    ManagedSources(#[from] ManagedSourceError),
+    #[error(transparent)]
+    BuildPlan(#[from] EditorBuildPlanError),
+    #[error(transparent)]
+    Profile(#[from] EditorBuildProfileError),
+    #[error("{} is not a workspace member", path.display())]
+    MemberManifestNotFound { path: PathBuf },
+    #[error("resolve managed server Cargo metadata: {source}")]
+    CargoMetadataSpawn {
+        #[source]
+        source: io::Error,
+    },
+    #[error("resolve managed server Cargo metadata for features [{}]: {stderr}", features.join(","))]
+    CargoMetadataFailed { features: Vec<String>, stderr: String },
+    #[error("parse managed server Cargo metadata: {source}")]
+    CargoMetadataParse {
+        #[source]
+        source: serde_json::Error,
+    },
+    #[error("managed server Cargo metadata omitted acacia-runtime")]
+    CargoMetadataMissingRuntime,
+    #[error("managed server Cargo metadata omitted its resolve graph")]
+    CargoMetadataMissingResolve,
+    #[error("managed server Cargo metadata omitted package {id}")]
+    CargoMetadataMissingPackage { id: String },
+    #[error("managed server Cargo metadata omitted resolve node {id}")]
+    CargoMetadataMissingNode { id: String },
+}
 
 use cargo_manifest::read_cargo_features_from_text;
 use contracts::{
@@ -116,17 +175,15 @@ pub const ENGINE_PACKAGE_FEATURE_CONTEXTS: &[EnginePackageFeatureContext] = &[
     },
 ];
 
-pub fn engine_package_contract_report(root: &Path) -> Result<Vec<EnginePackageContextReport>, String> {
+pub fn engine_package_contract_report(root: &Path) -> Result<Vec<EnginePackageContextReport>, FeatureSyncError> {
     let mut reports = engine_package_sync_reports(root, false)?
         .into_iter()
-        .map(|report| {
-            Ok(EnginePackageContextReport {
-                name: report.name,
-                manifest: report.manifest,
-                mismatches: report.mismatches,
-            })
+        .map(|report| EnginePackageContextReport {
+            name: report.name,
+            manifest: report.manifest,
+            mismatches: report.mismatches,
         })
-        .collect::<Result<Vec<_>, String>>()?;
+        .collect::<Vec<_>>();
     reports.push(editor_build_profile_contract_report(root)?);
     reports.push(managed_define_contract_report(root)?);
     reports.push(cargo_dependency_entry_contract_report(root)?);
@@ -137,7 +194,7 @@ pub fn engine_package_contract_report(root: &Path) -> Result<Vec<EnginePackageCo
     Ok(reports)
 }
 
-pub fn engine_package_sync_reports(root: &Path, write: bool) -> Result<Vec<EnginePackageSyncReport>, String> {
+pub fn engine_package_sync_reports(root: &Path, write: bool) -> Result<Vec<EnginePackageSyncReport>, FeatureSyncError> {
     let mut reports = ENGINE_PACKAGE_FEATURE_CONTEXTS
         .iter()
         .map(|context| engine_package_sync_report(root, *context, write))
@@ -152,14 +209,20 @@ fn engine_package_sync_report(
     root: &Path,
     context: EnginePackageFeatureContext,
     write: bool,
-) -> Result<EnginePackageSyncReport, String> {
+) -> Result<EnginePackageSyncReport, FeatureSyncError> {
     let manifest = root.join(context.manifest);
-    let mut text = std::fs::read_to_string(&manifest).map_err(|err| format!("read {}: {err}", manifest.display()))?;
+    let mut text = std::fs::read_to_string(&manifest).map_err(|source| FeatureSyncError::Read {
+        path: manifest.clone(),
+        source,
+    })?;
     let mut updated = false;
     if write {
         updated = write_generated_cargo_features(&manifest, &text, context.context)?;
         if updated {
-            text = std::fs::read_to_string(&manifest).map_err(|err| format!("read {}: {err}", manifest.display()))?;
+            text = std::fs::read_to_string(&manifest).map_err(|source| FeatureSyncError::Read {
+                path: manifest.clone(),
+                source,
+            })?;
         }
     }
 
@@ -243,10 +306,17 @@ fn duplicate_entries(entries: &[String]) -> Vec<String> {
     duplicates.into_iter().collect()
 }
 
-fn write_generated_cargo_features(manifest: &Path, text: &str, context: CargoFeatureContext) -> Result<bool, String> {
+fn write_generated_cargo_features(
+    manifest: &Path,
+    text: &str,
+    context: CargoFeatureContext,
+) -> Result<bool, FeatureSyncError> {
     let updated = generated_manifest_text(manifest, text, context)?;
     if updated != text {
-        std::fs::write(manifest, updated).map_err(|err| format!("write {}: {err}", manifest.display()))?;
+        std::fs::write(manifest, updated).map_err(|source| FeatureSyncError::Write {
+            path: manifest.to_path_buf(),
+            source,
+        })?;
         Ok(true)
     } else {
         Ok(false)
@@ -255,16 +325,25 @@ fn write_generated_cargo_features(manifest: &Path, text: &str, context: CargoFea
 
 /// `text` with its generated features rewritten from the catalog, and the rest
 /// of the manifest as it was.
-fn generated_manifest_text(manifest: &Path, text: &str, context: CargoFeatureContext) -> Result<String, String> {
+fn generated_manifest_text(
+    manifest: &Path,
+    text: &str,
+    context: CargoFeatureContext,
+) -> Result<String, FeatureSyncError> {
     let mut document = text
         .parse::<DocumentMut>()
-        .map_err(|err| format!("parse {}: {err}", manifest.display()))?;
+        .map_err(|source| FeatureSyncError::EditToml {
+            path: manifest.to_path_buf(),
+            source,
+        })?;
     if !document["features"].is_table() {
         document["features"] = Item::Table(Default::default());
     }
     let features = document["features"]
         .as_table_mut()
-        .ok_or_else(|| format!("{} [features] is not a table", manifest.display()))?;
+        .ok_or_else(|| FeatureSyncError::FeaturesNotTable {
+            path: manifest.to_path_buf(),
+        })?;
     if let Some(default_features) = generated_default_cargo_features_for_context(context) {
         set_feature(features, "default", &default_features);
     }

@@ -110,7 +110,7 @@ fn resolve_bundle_selector(profile_root: &Path, selector: &str) -> Result<Resolv
         || selector.contains('/')
         || selector.contains(',')
     {
-        let plan = resolve_editor_build_plan(profile_root, selector)?;
+        let plan = resolve_editor_build_plan(profile_root, selector).map_err(|error| error.to_string())?;
         let source = if plan.source == "profile" {
             BuildSelectorSource::Profile
         } else {

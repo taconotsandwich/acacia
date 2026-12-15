@@ -50,7 +50,7 @@ pub(super) fn validate_activated_crate_dependencies_match_catalog(
     root: &Path,
     package_ids: &BTreeSet<&'static str>,
     mismatches: &mut Vec<String>,
-) -> Result<(), String> {
+) -> Result<(), CargoWorkspaceError> {
     let mut findings = BTreeSet::<String>::new();
     let owners = crate_ownership_map();
     for context in ENGINE_PACKAGE_FEATURE_CONTEXTS {
@@ -160,16 +160,23 @@ pub(super) fn validate_activated_crate_dependencies_match_catalog(
     Ok(())
 }
 
-fn target_crate_name(path: &Path) -> Result<String, String> {
-    let text = std::fs::read_to_string(path).map_err(|error| format!("read {}: {error}", path.display()))?;
-    let manifest =
-        toml::from_str::<toml::Value>(&text).map_err(|error| format!("parse {}: {error}", path.display()))?;
+fn target_crate_name(path: &Path) -> Result<String, CargoWorkspaceError> {
+    let text = std::fs::read_to_string(path).map_err(|source| CargoWorkspaceError::ReadManifest {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    let manifest = toml::from_str::<toml::Value>(&text).map_err(|source| CargoWorkspaceError::ParseManifest {
+        path: path.to_path_buf(),
+        source,
+    })?;
     manifest
         .get("package")
         .and_then(|package| package.get("name"))
         .and_then(toml::Value::as_str)
         .map(str::to_owned)
-        .ok_or_else(|| format!("{} has no package name", path.display()))
+        .ok_or_else(|| CargoWorkspaceError::MissingPackageName {
+            path: path.to_path_buf(),
+        })
 }
 
 fn incremental_feature_dependencies(
@@ -226,7 +233,7 @@ pub(in crate::feature_sync) fn activated_engine_dependencies(
 fn edge_feature_dependencies(
     manifest: &CargoManifestInfo,
     package_ids: &BTreeSet<&'static str>,
-) -> Result<BTreeSet<String>, String> {
+) -> Result<BTreeSet<String>, CargoWorkspaceError> {
     let mut targets = BTreeMap::new();
     for info in manifest.dependencies.values().filter(|info| !info.optional) {
         if let Some(path) = &info.path {

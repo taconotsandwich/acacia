@@ -3,7 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use crate::cargo_workspace::CargoWorkspace;
+use crate::cargo_workspace::{CargoWorkspace, CargoWorkspaceError};
 use crate::features::{features_of, package_requires_for_context};
 use crate::{
     CargoFeatureContext, EDITOR_CORE_PACKAGE, EnginePackageKind, EnginePackageSpec, catalog, catalog_hash,
@@ -15,9 +15,11 @@ use super::cargo_manifest::{
     CargoDependencyInfo, CargoManifestInfo, read_cargo_manifest_info, read_cargo_manifest_info_optional_features,
     read_cargo_workspace_members, read_target_feature_names,
 };
-use super::{ENGINE_PACKAGE_FEATURE_CONTEXTS, EnginePackageContextReport, resolve_editor_build_plan};
+use super::{ENGINE_PACKAGE_FEATURE_CONTEXTS, EnginePackageContextReport, FeatureSyncError, resolve_editor_build_plan};
 
-pub(super) fn cargo_dependency_entry_contract_report(root: &Path) -> Result<EnginePackageContextReport, String> {
+pub(super) fn cargo_dependency_entry_contract_report(
+    root: &Path,
+) -> Result<EnginePackageContextReport, FeatureSyncError> {
     let mut mismatches = Vec::new();
     let mut target_feature_cache = BTreeMap::<PathBuf, BTreeSet<String>>::new();
 
@@ -59,7 +61,7 @@ fn validate_generated_feature_entry(
     entry: &str,
     target_feature_cache: &mut BTreeMap<PathBuf, BTreeSet<String>>,
     mismatches: &mut Vec<String>,
-) -> Result<(), String> {
+) -> Result<(), CargoWorkspaceError> {
     if let Some(dep) = entry.strip_prefix("dep:") {
         match manifest
             .dependencies
@@ -128,7 +130,9 @@ fn validate_generated_feature_entry(
     Ok(())
 }
 
-pub(super) fn engine_dependency_model_contract_report(root: &Path) -> Result<EnginePackageContextReport, String> {
+pub(super) fn engine_dependency_model_contract_report(
+    root: &Path,
+) -> Result<EnginePackageContextReport, FeatureSyncError> {
     let mut mismatches = Vec::new();
     let package_ids = catalog().iter().map(|spec| spec.id).collect::<BTreeSet<_>>();
 
@@ -181,7 +185,7 @@ fn validate_source_crate_dependencies_match_catalog(
     root: &Path,
     package_ids: &BTreeSet<&'static str>,
     mismatches: &mut Vec<String>,
-) -> Result<(), String> {
+) -> Result<(), CargoWorkspaceError> {
     let owners = crate_ownership_map();
     for spec in catalog() {
         let manifest_path = root.join("crates").join(spec.id).join("Cargo.toml");
@@ -269,7 +273,7 @@ fn package_dependency_closure_with(
 /// that need it.
 pub(super) fn crate_ownership_dependency_closure_contract_report(
     root: &Path,
-) -> Result<EnginePackageContextReport, String> {
+) -> Result<EnginePackageContextReport, FeatureSyncError> {
     let owners = crate_ownership_map();
     let mut mismatches = Vec::new();
     let workspace = CargoWorkspace::read(root)?;
@@ -281,7 +285,9 @@ pub(super) fn crate_ownership_dependency_closure_contract_report(
     let member = |manifest: &Path| {
         workspace
             .member_at(manifest)
-            .ok_or_else(|| format!("{} is not a workspace member", manifest.display()))
+            .ok_or_else(|| FeatureSyncError::MemberManifestNotFound {
+                path: manifest.to_path_buf(),
+            })
     };
     let hosts = ENGINE_PACKAGE_FEATURE_CONTEXTS
         .iter()
@@ -317,9 +323,12 @@ pub(super) fn crate_ownership_dependency_closure_contract_report(
 }
 
 /// The manifests of the root `Cargo.toml`'s `[workspace] members`.
-fn workspace_member_manifests(root: &Path) -> Result<Vec<PathBuf>, String> {
+fn workspace_member_manifests(root: &Path) -> Result<Vec<PathBuf>, CargoWorkspaceError> {
     let path = root.join("Cargo.toml");
-    let text = std::fs::read_to_string(&path).map_err(|err| format!("read {}: {err}", path.display()))?;
+    let text = std::fs::read_to_string(&path).map_err(|source| CargoWorkspaceError::ReadManifest {
+        path: path.clone(),
+        source,
+    })?;
     Ok(read_cargo_workspace_members(&path, &text)?
         .into_iter()
         .map(|member| root.join(member).join("Cargo.toml"))

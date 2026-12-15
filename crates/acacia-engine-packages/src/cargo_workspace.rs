@@ -7,6 +7,7 @@
 
 use std::{
     collections::{BTreeMap, BTreeSet},
+    io,
     path::{Component, Path, PathBuf},
 };
 
@@ -14,6 +15,71 @@ use crate::feature_sync::cargo_manifest::{
     CargoDependencyInfo, CargoManifestInfo, read_cargo_manifest_info_from_text, read_cargo_package_name,
     read_cargo_workspace_members,
 };
+
+#[derive(Debug, thiserror::Error)]
+pub enum CargoWorkspaceError {
+    #[error("read {}: {source}", path.display())]
+    ReadManifest {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+    #[error("parse {}: {source}", path.display())]
+    ParseManifest {
+        path: PathBuf,
+        #[source]
+        source: toml::de::Error,
+    },
+    #[error("{} names no package", path.display())]
+    MissingPackageName { path: PathBuf },
+    #[error("{} has no [workspace]", path.display())]
+    MissingWorkspaceTable { path: PathBuf },
+    #[error(
+        "workspace dependency {dependency} in {} has a local path, which members would inherit unseen",
+        path.display()
+    )]
+    WorkspaceDependencyPath { dependency: String, path: PathBuf },
+    #[error("{} lists no workspace members", path.display())]
+    MissingWorkspaceMembers { path: PathBuf },
+    #[error("workspace member {member} in {} is not one folder", path.display())]
+    InvalidWorkspaceMember { member: String, path: PathBuf },
+    #[error("dependency {dependency} in {} has unsupported TOML value {value}", path.display())]
+    UnsupportedDependencyValue {
+        dependency: String,
+        path: PathBuf,
+        value: String,
+    },
+    #[error(
+        "dependency {dependency} in {} uses multiple local paths: {} and {}",
+        path.display(),
+        first.display(),
+        second.display()
+    )]
+    ConflictingDependencyPaths {
+        dependency: String,
+        path: PathBuf,
+        first: PathBuf,
+        second: PathBuf,
+    },
+    #[error("{} has no [features] table", path.display())]
+    MissingFeaturesTable { path: PathBuf },
+    #[error("feature {feature} in {} is not an array", path.display())]
+    FeatureNotArray { feature: String, path: PathBuf },
+    #[error("feature {feature} in {} has a non-string entry", path.display())]
+    FeatureEntryNotString { feature: String, path: PathBuf },
+    #[error("two workspace members are named {name}")]
+    DuplicateMember { name: String },
+    #[error("{name} is not a workspace member")]
+    UnknownMember { name: String },
+    #[error("{crate_name} has no dependency {dependency}")]
+    MissingDependency { crate_name: String, dependency: String },
+    #[error("{crate_name} has no feature {feature}")]
+    MissingFeature { crate_name: String, feature: String },
+    #[error("no selected crate has feature {feature}")]
+    NoSelectedCrateWithFeature { feature: String },
+    #[error("no selected crate has dependency {dependency}")]
+    NoSelectedCrateWithDependency { dependency: String },
+}
 
 /// The features a command asks of the crates it selects: Cargo's
 /// `--features`, `--no-default-features` and `--all-features`.
@@ -48,18 +114,23 @@ pub struct CargoWorkspace {
 
 impl CargoWorkspace {
     /// The workspace whose root manifest is in `root`.
-    pub fn read(root: &Path) -> Result<Self, String> {
-        Self::read_with(root, |path| {
-            std::fs::read_to_string(path).map_err(|err| format!("read {}: {err}", path.display()))
-        })
+    pub fn read(root: &Path) -> Result<Self, CargoWorkspaceError> {
+        Self::read_with(root, |path| std::fs::read_to_string(path))
     }
 
     /// The workspace in `root`, each manifest's text from `read`: the members
     /// the root manifest lists and, as Cargo adds them, every crate inside
     /// `root` a member reaches by a `path` edge.
-    pub fn read_with(root: &Path, mut read: impl FnMut(&Path) -> Result<String, String>) -> Result<Self, String> {
+    pub fn read_with(
+        root: &Path,
+        mut read: impl FnMut(&Path) -> io::Result<String>,
+    ) -> Result<Self, CargoWorkspaceError> {
         let root_manifest = root.join("Cargo.toml");
-        let mut pending = read_cargo_workspace_members(&root_manifest, &read(&root_manifest)?)?
+        let root_text = read(&root_manifest).map_err(|source| CargoWorkspaceError::ReadManifest {
+            path: root_manifest.clone(),
+            source,
+        })?;
+        let mut pending = read_cargo_workspace_members(&root_manifest, &root_text)?
             .into_iter()
             .map(|folder| root.join(folder).join("Cargo.toml"))
             .collect::<Vec<_>>();
@@ -72,7 +143,10 @@ impl CargoWorkspace {
             if manifests.contains_key(&path) {
                 continue;
             }
-            let text = read(&path)?;
+            let text = read(&path).map_err(|source| CargoWorkspaceError::ReadManifest {
+                path: path.clone(),
+                source,
+            })?;
             let name = read_cargo_package_name(&path, &text)?;
             let info = read_cargo_manifest_info_from_text(&path, &text)?;
             pending.extend(
@@ -83,7 +157,7 @@ impl CargoWorkspace {
                     .filter(|path| normalized(path).starts_with(&inside)),
             );
             if members.insert(name.clone(), info).is_some() {
-                return Err(format!("two workspace members are named {name}"));
+                return Err(CargoWorkspaceError::DuplicateMember { name });
             }
             manifests.insert(path, name);
         }
@@ -94,7 +168,7 @@ impl CargoWorkspace {
     /// under `crates/`, each with the rest of its manifest after `[package]`,
     /// and `extra` follows the root manifest's member list.
     #[cfg(test)]
-    pub(crate) fn fixture(extra: &str, members: &[(&str, &str)]) -> Result<Self, String> {
+    pub(crate) fn fixture(extra: &str, members: &[(&str, &str)]) -> Result<Self, CargoWorkspaceError> {
         let root = Path::new("/fixture");
         let listed = members
             .iter()
@@ -112,7 +186,10 @@ impl CargoWorkspace {
             );
         }
         Self::read_with(root, |path| {
-            files.get(path).cloned().ok_or_else(|| format!("no {}", path.display()))
+            files
+                .get(path)
+                .cloned()
+                .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, format!("no {}", path.display())))
         })
     }
 
@@ -138,7 +215,7 @@ impl CargoWorkspace {
         selected: &[&str],
         selection: &FeatureSelection,
         dev_dependencies: bool,
-    ) -> Result<BTreeMap<String, BTreeSet<String>>, String> {
+    ) -> Result<BTreeMap<String, BTreeSet<String>>, CargoWorkspaceError> {
         self.resolve(selected, selection, true, dev_dependencies, |_| false)
     }
 
@@ -152,7 +229,7 @@ impl CargoWorkspace {
         selected: &[&str],
         selection: &FeatureSelection,
         withheld: fn(&str) -> bool,
-    ) -> Result<BTreeMap<String, BTreeSet<String>>, String> {
+    ) -> Result<BTreeMap<String, BTreeSet<String>>, CargoWorkspaceError> {
         self.resolve(selected, selection, false, false, withheld)
     }
 
@@ -163,13 +240,15 @@ impl CargoWorkspace {
         build_dependencies: bool,
         dev_dependencies: bool,
         withheld: fn(&str) -> bool,
-    ) -> Result<BTreeMap<String, BTreeSet<String>>, String> {
+    ) -> Result<BTreeMap<String, BTreeSet<String>>, CargoWorkspaceError> {
         let mut selected_members = Vec::new();
         for name in selected {
             let (name, _) = self
                 .members
                 .get_key_value(*name)
-                .ok_or_else(|| format!("{name} is not a workspace member"))?;
+                .ok_or_else(|| CargoWorkspaceError::UnknownMember {
+                    name: (*name).to_owned(),
+                })?;
             selected_members.push(name.as_str());
         }
         let mut resolution = Resolution {
@@ -297,7 +376,7 @@ impl<'a> Resolution<'a> {
         tables
     }
 
-    fn compile(&mut self, name: &'a str) -> Result<(), String> {
+    fn compile(&mut self, name: &'a str) -> Result<(), CargoWorkspaceError> {
         if self.features.contains_key(name) {
             return Ok(());
         }
@@ -320,7 +399,7 @@ impl<'a> Resolution<'a> {
         table: Table,
         key: &str,
         dependency: &'a CargoDependencyInfo,
-    ) -> Result<(), String> {
+    ) -> Result<(), CargoWorkspaceError> {
         if !self.linked.insert((name, table, key.to_owned())) {
             return Ok(());
         }
@@ -342,7 +421,7 @@ impl<'a> Resolution<'a> {
     }
 
     /// Turns the dependency `key` of `name` on in every table that builds.
-    fn activate(&mut self, name: &'a str, key: &str) -> Result<(), String> {
+    fn activate(&mut self, name: &'a str, key: &str) -> Result<(), CargoWorkspaceError> {
         let mut found = false;
         for (table, dependencies) in self.tables(name) {
             if let Some(dependency) = dependencies.get(key) {
@@ -354,17 +433,23 @@ impl<'a> Resolution<'a> {
         if found || manifest.build_dependencies.contains_key(key) || manifest.dev_dependencies.contains_key(key) {
             Ok(())
         } else {
-            Err(format!("{name} has no dependency {key}"))
+            Err(CargoWorkspaceError::MissingDependency {
+                crate_name: name.to_owned(),
+                dependency: key.to_owned(),
+            })
         }
     }
 
-    fn feature(&mut self, name: &'a str, feature: &str) -> Result<(), String> {
+    fn feature(&mut self, name: &'a str, feature: &str) -> Result<(), CargoWorkspaceError> {
         let manifest = &self.workspace.members[name];
         if !has_feature(manifest, feature) {
             return if feature == "default" {
                 Ok(())
             } else {
-                Err(format!("{name} has no feature {feature}"))
+                Err(CargoWorkspaceError::MissingFeature {
+                    crate_name: name.to_owned(),
+                    feature: feature.to_owned(),
+                })
             };
         }
         if (self.withheld)(feature) {
@@ -390,7 +475,7 @@ impl<'a> Resolution<'a> {
 
     /// One entry of a feature's list or of an edge's `features`, read in
     /// `name`.
-    fn value(&mut self, name: &'a str, value: &str) -> Result<(), String> {
+    fn value(&mut self, name: &'a str, value: &str) -> Result<(), CargoWorkspaceError> {
         if let Some(key) = value.strip_prefix("dep:") {
             return self.activate(name, key);
         }
@@ -418,7 +503,7 @@ impl<'a> Resolution<'a> {
 
     /// Turns `feature` on in the crate the dependency `key` of `name`
     /// reaches.
-    fn forward(&mut self, name: &'a str, key: &str, feature: &str) -> Result<(), String> {
+    fn forward(&mut self, name: &'a str, key: &str, feature: &str) -> Result<(), CargoWorkspaceError> {
         let mut targets = BTreeSet::new();
         for (table, dependencies) in self.tables(name) {
             if let Some(dependency) = dependencies.get(key)
@@ -435,7 +520,7 @@ impl<'a> Resolution<'a> {
     }
 
     /// One `--features` entry, applied to the selected crates it names.
-    fn request(&mut self, selected: &[&'a str], requested: &str) -> Result<(), String> {
+    fn request(&mut self, selected: &[&'a str], requested: &str) -> Result<(), CargoWorkspaceError> {
         let Some((scope, feature)) = requested.split_once('/') else {
             let having = selected
                 .iter()
@@ -443,7 +528,9 @@ impl<'a> Resolution<'a> {
                 .filter(|name| has_feature(&self.workspace.members[*name], requested))
                 .collect::<Vec<_>>();
             if having.is_empty() {
-                return Err(format!("no selected crate has feature {requested}"));
+                return Err(CargoWorkspaceError::NoSelectedCrateWithFeature {
+                    feature: requested.to_owned(),
+                });
             }
             for name in having {
                 self.feature(name, requested)?;
@@ -469,7 +556,9 @@ impl<'a> Resolution<'a> {
             })
             .collect::<Vec<_>>();
         if having.is_empty() {
-            return Err(format!("no selected crate has dependency {key}"));
+            return Err(CargoWorkspaceError::NoSelectedCrateWithDependency {
+                dependency: key.to_owned(),
+            });
         }
         for name in having {
             self.value(name, requested)?;

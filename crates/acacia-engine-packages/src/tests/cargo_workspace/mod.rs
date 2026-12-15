@@ -2,11 +2,11 @@ use super::*;
 
 /// The workspace of `members`, each a folder under `crates/` and the rest
 /// of its manifest after `[package]`, in a root that is not on disk.
-fn workspace(members: &[(&str, &str)]) -> Result<CargoWorkspace, String> {
+fn workspace(members: &[(&str, &str)]) -> Result<CargoWorkspace, CargoWorkspaceError> {
     workspace_with_root("", members)
 }
 
-fn workspace_with_root(extra: &str, members: &[(&str, &str)]) -> Result<CargoWorkspace, String> {
+fn workspace_with_root(extra: &str, members: &[(&str, &str)]) -> Result<CargoWorkspace, CargoWorkspaceError> {
     CargoWorkspace::fixture(extra, members)
 }
 
@@ -278,31 +278,32 @@ deep = []
         assert_eq!(
             workspace
                 .compiled_crates(&["a"], &selection(true, false, &features), false)
-                .unwrap_err(),
+                .unwrap_err()
+                .to_string(),
             error
         );
     }
-    assert_eq!(
-        workspace
-            .compiled_crates(&["z"], &FeatureSelection::default(), false)
-            .unwrap_err(),
-        "z is not a workspace member"
-    );
+    assert!(matches!(
+        workspace.compiled_crates(&["z"], &FeatureSelection::default(), false),
+        Err(CargoWorkspaceError::UnknownMember { ref name }) if name == "z"
+    ));
 }
 
 #[test]
 fn the_root_manifest_lists_its_members_one_by_one() {
-    assert!(
+    assert!(matches!(
         workspace_with_root(
             "[workspace.dependencies]\nshared = { path = \"crates/shared\" }\n",
             &[("shared", "")]
-        )
-        .unwrap_err()
-        .contains("workspace dependency shared")
-    );
+        ),
+        Err(CargoWorkspaceError::WorkspaceDependencyPath { ref dependency, .. }) if dependency == "shared"
+    ));
     let root = Path::new("/fixture");
     let globbed = CargoWorkspace::read_with(root, |_| Ok("[workspace]\nmembers = [\"crates/*\"]\n".to_owned()));
-    assert!(globbed.unwrap_err().contains("is not one folder"));
+    assert!(matches!(
+        globbed,
+        Err(CargoWorkspaceError::InvalidWorkspaceMember { .. })
+    ));
 }
 
 #[test]
@@ -342,7 +343,7 @@ widgets = { path = "../../widgets" }
         files
             .get(path)
             .map(|text| (*text).to_owned())
-            .ok_or_else(|| format!("no {}", path.display()))
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, format!("no {}", path.display())))
     })
     .unwrap();
 

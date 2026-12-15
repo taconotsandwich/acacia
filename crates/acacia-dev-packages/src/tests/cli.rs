@@ -192,7 +192,7 @@ fn editor_build_plan_rejects_unknown_selection() {
 
     let err = resolve_editor_build_plan(&profile_root, "does-not-exist").unwrap_err();
 
-    assert!(err.contains("was not found"));
+    assert!(err.to_string().contains("was not found"));
 }
 
 #[test]

@@ -38,7 +38,7 @@ impl<'a> FeatureLeaks<'a> {
         crate_name: &str,
         table: &str,
         dependencies: &BTreeMap<String, CargoDependencyInfo>,
-    ) -> Result<Vec<String>, String> {
+    ) -> Result<Vec<String>, CargoWorkspaceError> {
         let reach = crate_ownership_reach(crate_name, self.owners);
         let mut mismatches = Vec::new();
         for info in dependencies.values() {
@@ -74,7 +74,10 @@ impl<'a> FeatureLeaks<'a> {
 
     /// `crate_name`'s own default features, when they turn on packages
     /// beyond its reach.
-    pub(in crate::feature_sync) fn own_default_mismatches(&mut self, crate_name: &str) -> Result<Vec<String>, String> {
+    pub(in crate::feature_sync) fn own_default_mismatches(
+        &mut self,
+        crate_name: &str,
+    ) -> Result<Vec<String>, CargoWorkspaceError> {
         let reach = crate_ownership_reach(crate_name, self.owners);
         let leaked = self.leaked(crate_name, true, &[], &reach)?;
         if leaked.is_empty() {
@@ -94,7 +97,7 @@ impl<'a> FeatureLeaks<'a> {
         default_features: bool,
         features: &[String],
         reach: &BTreeSet<&'static str>,
-    ) -> Result<BTreeMap<&'static str, BTreeSet<String>>, String> {
+    ) -> Result<BTreeMap<&'static str, BTreeSet<String>>, CargoWorkspaceError> {
         let bare = self.compiled(crate_name, false, &[])?;
         let selected = self.compiled(crate_name, default_features, features)?;
         let mut leaked = BTreeMap::<&'static str, BTreeSet<String>>::new();
@@ -117,7 +120,7 @@ impl<'a> FeatureLeaks<'a> {
         crate_name: &str,
         default_features: bool,
         features: &[String],
-    ) -> Result<BTreeSet<String>, String> {
+    ) -> Result<BTreeSet<String>, CargoWorkspaceError> {
         let key = (crate_name.to_owned(), default_features, features.to_vec());
         if let Some(compiled) = self.compiled.get(&key) {
             return Ok(compiled.clone());
