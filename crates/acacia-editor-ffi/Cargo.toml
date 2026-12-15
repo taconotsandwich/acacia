@@ -5,6 +5,9 @@ edition = "2024"
 license = "MPL-2.0"
 publish = false
 
+[features]
+import-worker-fixtures = ["acacia-editor/import-worker-fixtures"]
+
 [dependencies]
 acacia-editor = { path = "../acacia-editor", default-features = false }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }

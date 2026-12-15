@@ -69,7 +69,9 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Features
 
-- None.
+- `import-worker-fixtures`: forwards `acacia-editor/import-worker-fixtures`
+  so test builds of `acacia-editor-cdylib` can drive the fixture import
+  worker.
 
 ## Testing
 

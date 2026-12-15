@@ -249,7 +249,7 @@ fn build_target(
                 .current_dir(root)
                 .args(["publish", project, "--configuration", "Release", "--output"])
                 .arg(&destination)
-                .args(["-p:AcaciaSkipNativeBuild=true", "-p:SkipCargoBuildForTests=true"])
+                .arg("-p:AcaciaSkipNativeBuild=true")
                 .arg(managed_output_root_argument(root, &target.id))
                 .status()
                 .map_err(|e| format!("{}: program dotnet: {e}", target.id))?;
