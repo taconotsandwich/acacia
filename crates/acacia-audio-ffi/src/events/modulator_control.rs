@@ -1,8 +1,8 @@
 use crate::conversions::modulator::encode;
 use crate::conversions::modulator::resolve;
 use crate::ffi_types::{FfiAudioModulator, FfiAudioModulatorHandle};
+use acacia_ffi_abi::{In, Out};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{In, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource, write_resource};
 
@@ -41,7 +41,7 @@ pub extern "C" fn acacia_audio_voice_set_modulator(
     modulator: In<'_, FfiAudioModulator>,
     out: Out<'_, FfiAudioModulatorHandle>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,
@@ -66,7 +66,7 @@ pub extern "C" fn acacia_audio_voice_get_modulator(
     slot: u32,
     out: Out<'_, FfiAudioModulatorHandle>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         value::write(
             out,
             read(|audio| audio.modulator_handle(VoiceId(voice), slot as usize)).map(encode),
@@ -85,7 +85,7 @@ pub extern "C" fn acacia_audio_bus_set_modulator(
     modulator: In<'_, FfiAudioModulator>,
     out: Out<'_, FfiAudioModulatorHandle>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,
@@ -110,7 +110,7 @@ pub extern "C" fn acacia_audio_bus_get_modulator(
     slot: u32,
     out: Out<'_, FfiAudioModulatorHandle>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         value::write(
             out,
             crate::device::mixer::read(|mixer| mixer.modulator_handle(BusId(bus), slot as usize)).map(encode),
@@ -125,7 +125,7 @@ pub extern "C" fn acacia_audio_modulator_get(
     handle: In<'_, FfiAudioModulatorHandle>,
     out: Out<'_, FfiAudioModulator>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let handle = match resolve(handle) {
             Ok(handle) => handle,
             Err(error) => return error,
@@ -144,7 +144,7 @@ pub extern "C" fn acacia_audio_modulator_get(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_modulator_remove(handle: In<'_, FfiAudioModulatorHandle>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let handle = match resolve(handle) {
             Ok(handle) => handle,
             Err(error) => return error,
@@ -195,7 +195,7 @@ fn control(handle: In<'_, FfiAudioModulatorHandle>, release: bool) -> StatusCode
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_modulator_restart(handle: In<'_, FfiAudioModulatorHandle>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| control(handle, false))
+    acacia_ffi_abi::guard(|| control(handle, false))
 }
 
 /// Release AHDSR from its current level. Other kinds reject release. Preserves
@@ -203,5 +203,5 @@ pub extern "C" fn acacia_audio_modulator_restart(handle: In<'_, FfiAudioModulato
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_modulator_release(handle: In<'_, FfiAudioModulatorHandle>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| control(handle, true))
+    acacia_ffi_abi::guard(|| control(handle, true))
 }

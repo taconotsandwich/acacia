@@ -24,7 +24,7 @@ pub extern "C" fn acacia_audio_midi_file_playback_create(
     time: u64,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,
@@ -44,7 +44,7 @@ pub extern "C" fn acacia_audio_midi_file_playback_create(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_file_playback_timeline(id: u64, out: Out<'_, u64>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,
@@ -61,7 +61,7 @@ pub extern "C" fn acacia_audio_midi_file_playback_status(
     id: u64,
     out: Out<'_, FfiMidiFilePlaybackStatus>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let result = playback(id, |player| {
             player.status().map(playback_status).map_err(status_from_audio_error)
         });
@@ -72,7 +72,7 @@ pub extern "C" fn acacia_audio_midi_file_playback_status(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_file_playback_seek(id: u64, frame: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         playback(id, |player| player.seek(frame).map_err(status_from_audio_error))
             .err()
             .unwrap_or(StatusCode::Ok)
@@ -82,7 +82,7 @@ pub extern "C" fn acacia_audio_midi_file_playback_seek(id: u64, frame: u64) -> S
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_file_playback_pause(id: u64, paused: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if paused > 1 {
             return value::invalid("MIDI paused flag must be zero or one");
         }
@@ -97,7 +97,7 @@ pub extern "C" fn acacia_audio_midi_file_playback_pause(id: u64, paused: u8) -> 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_file_playback_loop(id: u64, looping: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if looping > 1 {
             return value::invalid("MIDI looping flag must be zero or one");
         }
@@ -112,7 +112,7 @@ pub extern "C" fn acacia_audio_midi_file_playback_loop(id: u64, looping: u8) -> 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_file_playback_stop(id: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         playback(id, |player| {
             player.stop();
             Ok(())
@@ -127,7 +127,7 @@ pub extern "C" fn acacia_audio_midi_file_playback_stop(id: u64) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_file_playback_peek(id: u64, info: Out<'_, FfiMidiFileDispatchInfo>) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if info.is_null() {
             report("info", ArgError::Null { len: None });
             return -1;
@@ -161,7 +161,7 @@ pub unsafe extern "C" fn acacia_audio_midi_file_playback_read(
     capacity: i32,
     info: Out<'_, FfiMidiFileDispatchInfo>,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `out` as null with zero capacity or writable
         // for `capacity` bytes, as this export's contract states.
         let Ok(out) = (unsafe { destination(out, capacity) }) else {

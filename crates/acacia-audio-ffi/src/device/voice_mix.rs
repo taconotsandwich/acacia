@@ -1,6 +1,6 @@
 use crate::ffi_types::FfiAudioMixMatrix;
+use acacia_ffi_abi::{self as abi, ArgError, In, Out};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, ArgError, In, Out};
 use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::ffi::access::read_resource;
 
@@ -21,7 +21,7 @@ pub unsafe extern "C" fn acacia_audio_voice_set_mix_matrix(
     voice: u32,
     matrix: In<'_, FfiAudioMixMatrix>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes the matrix gains as this export's contract
         // states.
         let matrix = match unsafe { crate::conversions::channels::resolve_matrix(matrix) } {
@@ -41,7 +41,7 @@ pub extern "C" fn acacia_audio_voice_get_mix_matrix_info(
     outputs: Out<'_, u16>,
     present: Out<'_, u8>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if inputs.is_null() {
             return report("inputs", ArgError::Null { len: None });
         }
@@ -82,7 +82,7 @@ pub unsafe extern "C" fn acacia_audio_voice_get_mix_matrix_gains(
     gains: *mut f32,
     count: u32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller's contract makes `gains` `count` writable floats
         // that nothing else touches during this call.
         let slots = match unsafe { abi::out_slice(gains, count) } {

@@ -3,15 +3,15 @@ use crate::ffi_types::FfiAudioMusicTriggerStatus;
 use crate::value;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_event::event::TriggerStatus;
+use acacia_ffi_abi::{self as abi, Out};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, Out};
 
 /// # Safety
 /// `trigger` must be null or point to `len` readable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_music_post_trigger(event: u32, trigger: *const u8, len: i32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `trigger` as null or readable for `len` bytes,
         // as this export's contract states.
         let trigger = match value::name("trigger", unsafe { abi::utf8(trigger, len) }) {
@@ -41,7 +41,7 @@ pub unsafe extern "C" fn acacia_audio_music_get_trigger_status(
     len: i32,
     out: Out<'_, FfiAudioMusicTriggerStatus>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `trigger` as null or readable for `len` bytes,
         // as this export's contract states.
         let trigger = match value::name("trigger", unsafe { abi::utf8(trigger, len) }) {
@@ -67,7 +67,7 @@ pub unsafe extern "C" fn acacia_audio_music_get_trigger_error(
     out: *mut u8,
     capacity: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `trigger` as null or readable for `len` bytes,
         // as this export's contract states.
         let Ok(trigger) = value::name("trigger", unsafe { abi::utf8(trigger, len) }) else {

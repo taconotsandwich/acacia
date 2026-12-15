@@ -1,5 +1,5 @@
+use acacia_ffi_abi::{self as abi, ArgError, Out, SyncHandleTable};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, ArgError, Out, SyncHandleTable};
 use acacia_scripting_core::error_buffer::report;
 
 use super::status_from_audio_error;
@@ -124,7 +124,7 @@ fn message_bytes(data: Result<&[u8], ArgError>) -> Result<&[u8], StatusCode> {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_midi_message_validate(data: *const u8, length: i32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller promises `data` holds `length` readable bytes.
         let data = unsafe { abi::slice(data, length) };
         message_bytes(data)
@@ -138,7 +138,7 @@ pub unsafe extern "C" fn acacia_audio_midi_message_validate(data: *const u8, len
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_release(id: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if HANDLES.remove(id).is_some() {
             StatusCode::Ok
         } else {

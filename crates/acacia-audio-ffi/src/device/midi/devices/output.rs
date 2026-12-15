@@ -16,7 +16,7 @@ pub unsafe extern "C" fn acacia_audio_midi_output_open(
     max_bytes: u32,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,
@@ -48,7 +48,7 @@ pub fn output<T>(id: u64, f: impl FnOnce(&MidiOutput) -> Result<T, StatusCode>) 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_output_status(id: u64, out: Out<'_, FfiMidiOutputStatus>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,
@@ -84,7 +84,7 @@ pub unsafe extern "C" fn acacia_audio_midi_output_schedule(
     length: i32,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,
@@ -117,7 +117,7 @@ pub unsafe extern "C" fn acacia_audio_midi_output_send(
     length: i32,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,
@@ -140,7 +140,7 @@ pub unsafe extern "C" fn acacia_audio_midi_output_send(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_output_cancel(id: u64, schedule: u64) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         output(id, |output| {
             Ok(u8::from(output.cancel(MidiScheduleId::from_raw(schedule))))
         })
@@ -151,5 +151,5 @@ pub extern "C" fn acacia_audio_midi_output_cancel(id: u64, schedule: u64) -> u8 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_output_clear(id: u64) -> i32 {
-    acacia_scripting_core::abi::guard(|| output(id, |output| Ok(output.clear() as i32)).unwrap_or(-1))
+    acacia_ffi_abi::guard(|| output(id, |output| Ok(output.clear() as i32)).unwrap_or(-1))
 }

@@ -1,8 +1,8 @@
 use super::*;
 use crate::conversions::IntoFfi;
 use crate::ffi_types::{FfiAudioMixMatrix, FfiAudioSpeakerLayout};
+use acacia_ffi_abi::Out;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 
 #[test]

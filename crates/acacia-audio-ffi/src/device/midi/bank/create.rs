@@ -27,7 +27,7 @@ pub unsafe extern "C" fn acacia_audio_midi_bank_create(
     limits: In<'_, FfiMidiBankOptions>,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,

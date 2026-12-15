@@ -4,9 +4,9 @@ use acacia_audio_core::BusId;
 use acacia_audio_core::VoiceId;
 use acacia_audio_voice::voice::modulation::ModulatorHandle;
 use acacia_audio_voice::voice::modulation::ModulatorOwner;
+use acacia_ffi_abi::{self as abi, In};
 use acacia_scripting_core::{
     StatusCode,
-    abi::{self, In},
     error_buffer::{report, set_last_error},
 };
 fn invalid(message: &str) -> StatusCode {

@@ -2,8 +2,8 @@
 use std::cell::RefCell;
 
 use crate::ffi_types::FfiAudioConstantQSnapshot;
+use acacia_ffi_abi::{self as abi, Out};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, Out};
 use acacia_scripting_core::error_buffer::report;
 
 use super::FFI_ERROR_BOOL;
@@ -33,7 +33,7 @@ pub extern "C" fn acacia_audio_mixer_start_constant_q(
     hop_size: u32,
     window: u8,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         #[cfg(feature = "analysis")]
         {
             let window = match super::analysis::window(window) {
@@ -60,7 +60,7 @@ pub extern "C" fn acacia_audio_mixer_start_constant_q(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_stop_constant_q(bus: u32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         #[cfg(feature = "analysis")]
         {
             mixer::mutate(|mixer| mixer.stop_constant_q(acacia_audio_core::BusId(bus)))
@@ -76,7 +76,7 @@ pub extern "C" fn acacia_audio_mixer_stop_constant_q(bus: u32) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_is_constant_q_running(bus: u32) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         #[cfg(feature = "analysis")]
         {
             mixer::read(|mixer| Ok(u8::from(mixer.constant_q_running(acacia_audio_core::BusId(bus)))))
@@ -107,7 +107,7 @@ pub unsafe extern "C" fn acacia_audio_mixer_read_constant_q(
     phases: *mut f32,
     capacity: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let Ok(out) = value::output(out) else {
             return -1;
         };

@@ -1,8 +1,8 @@
 use crate::ffi_types::{
     FfiAudioCaptureStatus, FfiAudioPcmFormat, FfiAudioPcmRead, FfiAudioPcmStatus, FfiAudioRecordingStatus,
 };
+use acacia_ffi_abi::{self as abi, ArgError, IdOut, Out};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, ArgError, IdOut, Out};
 use acacia_scripting_core::error_buffer::report;
 
 use super::{replay::with_replay, value};
@@ -15,7 +15,7 @@ pub extern "C" fn acacia_audio_command_replay_get_pcm_format(
     analyzer: u64,
     out: Out<'_, FfiAudioPcmFormat>,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         value::write_optional(
             out,
             with_replay(id, |replay| {
@@ -36,7 +36,7 @@ pub extern "C" fn acacia_audio_command_replay_get_pcm_status(
     analyzer: u64,
     out: Out<'_, FfiAudioPcmStatus>,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         value::write_optional(
             out,
             with_replay(id, |replay| {
@@ -63,7 +63,7 @@ pub unsafe extern "C" fn acacia_audio_command_replay_read_pcm(
     sample_count: u32,
     out: Out<'_, FfiAudioPcmRead>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,
@@ -87,7 +87,7 @@ pub extern "C" fn acacia_audio_command_replay_get_recording_status(
     analyzer: u64,
     out: Out<'_, FfiAudioRecordingStatus>,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         value::write_optional(
             out,
             with_replay(id, |replay| {
@@ -110,7 +110,7 @@ pub extern "C" fn acacia_audio_command_replay_take_recording(
     out_handle: Out<'_, u64>,
     out_status: Out<'_, FfiAudioRecordingStatus>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_id.is_null() {
             return report("out_id", ArgError::Null { len: None });
         }
@@ -146,7 +146,7 @@ pub unsafe extern "C" fn acacia_audio_command_replay_export_capture(
     length: i32,
     out: Out<'_, FfiAudioCaptureStatus>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,

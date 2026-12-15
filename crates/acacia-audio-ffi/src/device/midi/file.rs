@@ -78,7 +78,7 @@ pub unsafe extern "C" fn acacia_audio_midi_file_parse(
     max_tracks: u16,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,
@@ -108,7 +108,7 @@ pub unsafe extern "C" fn acacia_audio_midi_file_parse(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_file_info(id: u64, out: Out<'_, FfiMidiFileInfo>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| value::write(out, file(id, |file| Ok(file_info(file)))))
+    acacia_ffi_abi::guard(|| value::write(out, file(id, |file| Ok(file_info(file)))))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -118,7 +118,7 @@ pub extern "C" fn acacia_audio_midi_file_track_info(
     track: u16,
     out: Out<'_, FfiMidiFileTrackInfo>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let result = file(id, |file| {
             let track = file
                 .tracks()
@@ -148,7 +148,7 @@ pub unsafe extern "C" fn acacia_audio_midi_file_event(
     capacity: i32,
     info: Out<'_, FfiMidiFileEventInfo>,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `out` as null with zero capacity or writable
         // for `capacity` bytes, as this export's contract states.
         let Ok(out) = (unsafe { destination(out, capacity) }) else {
@@ -181,7 +181,7 @@ pub extern "C" fn acacia_audio_midi_file_timeline_create(
     sample_rate: u32,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,
@@ -196,7 +196,7 @@ pub extern "C" fn acacia_audio_midi_file_timeline_create(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_file_timeline_info(id: u64, out: Out<'_, FfiMidiFileTimelineInfo>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| value::write(out, timeline(id, |timeline| Ok(timeline_info(timeline)))))
+    acacia_ffi_abi::guard(|| value::write(out, timeline(id, |timeline| Ok(timeline_info(timeline)))))
 }
 
 /// Return required payload bytes or -1. A short destination receives only info.
@@ -212,7 +212,7 @@ pub unsafe extern "C" fn acacia_audio_midi_file_timeline_event(
     capacity: i32,
     info: Out<'_, FfiMidiFileTimedInfo>,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `out` as null with zero capacity or writable
         // for `capacity` bytes, as this export's contract states.
         let Ok(out) = (unsafe { destination(out, capacity) }) else {

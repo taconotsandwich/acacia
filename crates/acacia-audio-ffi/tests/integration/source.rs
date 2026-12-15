@@ -11,7 +11,7 @@ use acacia_audio_ffi::{
     acacia_audio_source3d_stop_all,
 };
 use acacia_ecs::{WorldTransform2D, WorldTransform3D};
-use acacia_scripting_core::abi::Out;
+use acacia_ffi_abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 use glam::{Vec2, Vec3};

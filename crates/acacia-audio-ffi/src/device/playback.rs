@@ -5,8 +5,8 @@ use crate::ffi_types::{
 use acacia_audio_core::{AudioClip, AudioError, VoiceId};
 use acacia_audio_device::AudioState;
 use acacia_audio_mixer::{schema::output::AmbisonicOrder, state::options::AudioPlayOptions};
+use acacia_ffi_abi::{ArgError, In, Out};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{ArgError, In, Out};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 
@@ -99,7 +99,7 @@ pub unsafe extern "C" fn acacia_audio_play(
     curve_len: u32,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let playback = Playback {
             options,
             spatializer_ptr,
@@ -152,7 +152,7 @@ pub unsafe extern "C" fn acacia_audio_play_soundfield(
     curve_len: u32,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let playback = Playback {
             options,
             spatializer_ptr,
@@ -180,7 +180,7 @@ pub unsafe extern "C" fn acacia_audio_play_soundfield(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_rotate_soundfield(voice: u32, order: u8, x: f32, y: f32, z: f32, w: f32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         super::voice::with_audio_state_mut(|audio| {
             audio.rotate_soundfield(VoiceId(voice), AmbisonicOrder(order), glam::Quat::from_xyzw(x, y, z, w))
         })

@@ -10,8 +10,8 @@ use acacia_events::{
     ArenaReader, DRAIN_FLAG_ADVANCE_CURSOR, EngineEventQueue, EventBlock, EventId, FfiEngineEvent,
     FfiEngineEventBatchInfo,
 };
+use acacia_ffi_abi::Out;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::events::acacia_events_drain;
 use acacia_scripting_core::ffi::world_ptr::enter_world;

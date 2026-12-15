@@ -3,8 +3,8 @@ use super::*;
 #[test]
 fn input_open_rejects_unknown_and_released_memory_without_writing_a_session() {
     use crate::device::{input::acacia_audio_input_open, memory::acacia_audio_memory_release};
+    use acacia_ffi_abi::Out;
     use acacia_scripting_core::StatusCode;
-    use acacia_scripting_core::abi::Out;
     let memory = InputMemoryHandle::new();
     let handle = memory.0;
     assert_eq!(acacia_audio_memory_release(handle), StatusCode::Ok);
@@ -41,8 +41,8 @@ fn input_open_rejects_unknown_and_released_memory_without_writing_a_session() {
 fn memory_and_midi_handles_reject_double_release_and_stale_generations() {
     use crate::device::memory::{acacia_audio_memory_create, acacia_audio_memory_release};
     use crate::device::midi::{acacia_audio_midi_decoder_create, acacia_audio_midi_release};
+    use acacia_ffi_abi::Out;
     use acacia_scripting_core::StatusCode;
-    use acacia_scripting_core::abi::Out;
 
     let mut first = 0_u64;
     assert_eq!(acacia_audio_memory_create(Out::from(&mut first)), StatusCode::Ok);

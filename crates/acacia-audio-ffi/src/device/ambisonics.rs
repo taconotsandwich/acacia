@@ -1,6 +1,6 @@
 use crate::ffi_types::{FfiAudioAmbisonicOptions, FfiAudioSpeakerLayout};
+use acacia_ffi_abi::{self as abi, ArgError, In, Out};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, ArgError, In, Out};
 use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::ffi::access::read_resource;
 
@@ -48,7 +48,7 @@ pub unsafe extern "C" fn acacia_audio_ambisonic_encoding_matrix(
     gains: *mut f32,
     count: u32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let matrix =
             AmbisonicFormat::from_id(format).and_then(|format| format.encoding_matrix(glam::Vec3::new(x, y, z)));
         // SAFETY: the caller's contract covers `gains`.
@@ -69,7 +69,7 @@ pub unsafe extern "C" fn acacia_audio_ambisonic_conversion_matrix(
     gains: *mut f32,
     count: u32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let matrix = AmbisonicFormat::from_id(source).and_then(|source| {
             AmbisonicFormat::from_id(destination).map(|destination| source.conversion_matrix(destination))
         });
@@ -94,7 +94,7 @@ pub unsafe extern "C" fn acacia_audio_ambisonic_rotation_matrix(
     gains: *mut f32,
     count: u32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let matrix = AmbisonicFormat::from_id(format)
             .and_then(|format| format.rotation_matrix(glam::Quat::from_xyzw(x, y, z, w)));
         // SAFETY: the caller's contract covers `gains`.
@@ -115,7 +115,7 @@ pub unsafe extern "C" fn acacia_audio_ambisonic_decoding_matrix(
     gains: *mut f32,
     count: u32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let layout = match channels::layout("layout", layout) {
             Ok(layout) => layout,
             Err(status) => return status,
@@ -156,7 +156,7 @@ pub extern "C" fn acacia_audio_voice_get_ambisonic_options(
     options: Out<'_, FfiAudioAmbisonicOptions>,
     present: Out<'_, u8>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if options.is_null() {
             return report("options", ArgError::Null { len: None });
         }
@@ -188,7 +188,7 @@ pub extern "C" fn acacia_audio_voice_get_ambisonic_options(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_ambisonic_rotation(voice: u32, x: f32, y: f32, z: f32, w: f32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         super::voice::with_audio_state_mut(|audio| {
             audio.set_ambisonic_rotation(VoiceId(voice), glam::Quat::from_xyzw(x, y, z, w))
         })

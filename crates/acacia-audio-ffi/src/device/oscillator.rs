@@ -3,8 +3,8 @@ use crate::ffi_types::{
     FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint, FfiAudioConcurrencyOptions, FfiAudioMixMatrix,
     FfiAudioOscillatorOptions,
 };
+use acacia_ffi_abi::{self as abi, ArgError, In, Out};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, ArgError, In, Out};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::read_resource_optional;
 
@@ -56,7 +56,7 @@ pub unsafe extern "C" fn acacia_audio_play_oscillator(
     curve_len: u32,
     out: Out<'_, u32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let oscillator = match resolve(oscillator) {
             Ok(options) => options,
             Err(status) => return status,
@@ -105,7 +105,7 @@ pub extern "C" fn acacia_audio_voice_set_oscillator(
     voice: u32,
     options: In<'_, FfiAudioOscillatorOptions>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| match resolve(options) {
+    acacia_ffi_abi::guard(|| match resolve(options) {
         Ok(options) => super::voice::with_audio_state_mut(|audio| audio.set_oscillator(VoiceId(voice), options)),
         Err(error) => error,
     })
@@ -114,7 +114,7 @@ pub extern "C" fn acacia_audio_voice_set_oscillator(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_reset_oscillator_phase(voice: u32, phase: f64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         super::voice::with_audio_state_mut(|audio| audio.reset_oscillator_phase(VoiceId(voice), phase))
     })
 }
@@ -122,7 +122,7 @@ pub extern "C" fn acacia_audio_voice_reset_oscillator_phase(voice: u32, phase: f
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_oscillator(voice: u32, out: Out<'_, FfiAudioOscillatorOptions>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,

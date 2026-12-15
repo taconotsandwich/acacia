@@ -9,7 +9,7 @@ use acacia_audio_effects::{dsp::AudioEffectConfig, dsp::AudioEffectKind, dsp::Au
 use acacia_audio_voice::{
     voice::preset::AudioPreset, voice::preset::EffectDefinition, voice::preset::EffectPreset, voice::routing::VoiceSend,
 };
-use acacia_scripting_core::abi;
+use acacia_ffi_abi as abi;
 use std::borrow::Cow;
 
 /// Borrows one of a preset's nested arrays, refusing more than `max` values.

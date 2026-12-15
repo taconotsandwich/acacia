@@ -13,7 +13,7 @@ use super::support::{kept, mixer_world};
 fn bus_cost_reads_valid_buses_without_writing_on_failure() {
     use acacia_audio_ffi::acacia_audio_mixer_get_bus_cost;
     use acacia_audio_ffi::ffi_types::FfiAudioBusCpuCost;
-    use acacia_scripting_core::abi::Out;
+    use acacia_ffi_abi::Out;
     let (mut world, _rx) = mixer_world();
     let zero = FfiAudioBusCpuCost {
         exclusive_avg_micros: 0,
@@ -136,7 +136,7 @@ fn disconnected_queue_returns_pool_full() {
 fn latency_compensation_round_trips_status_and_rejects_invalid_memory_requests() {
     use acacia_audio_ffi::ffi_types::FfiAudioLatencyCompensationStatus;
     use acacia_audio_ffi::{acacia_audio_mixer_get_latency_compensation, acacia_audio_mixer_set_latency_compensation};
-    use acacia_scripting_core::abi::Out;
+    use acacia_ffi_abi::Out;
     let (mut world, rx) = mixer_world();
     let untouched = FfiAudioLatencyCompensationStatus {
         state: 99,

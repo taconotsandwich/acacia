@@ -1,5 +1,5 @@
+use acacia_ffi_abi::{self as abi, ArgError, Out, SyncHandleTable};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, ArgError, Out, SyncHandleTable};
 use acacia_scripting_core::error_buffer::report;
 
 use super::{Registry, entry_storage, get, insert, release, status_from_audio_error, value};
@@ -21,7 +21,7 @@ pub unsafe extern "C" fn acacia_audio_command_log_import(
     length: u64,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,
@@ -50,9 +50,7 @@ pub unsafe extern "C" fn acacia_audio_command_log_import(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_command_log_size(handle: u64, out: Out<'_, u64>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
-        value::write(out, get(&LOGS, handle).map(|bytes| bytes.as_slice().len() as u64))
-    })
+    acacia_ffi_abi::guard(|| value::write(out, get(&LOGS, handle).map(|bytes| bytes.as_slice().len() as u64)))
 }
 
 /// Reads up to capacity bytes from an immutable owned log. Offset equal to the
@@ -69,7 +67,7 @@ pub unsafe extern "C" fn acacia_audio_command_log_read(
     capacity: u32,
     read: Out<'_, u32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `out` as writable for `capacity` bytes, as
         // this export's contract states.
         let out = match unsafe { abi::out_slice(out, capacity) } {
@@ -93,5 +91,5 @@ pub unsafe extern "C" fn acacia_audio_command_log_read(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_command_log_release(handle: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| release(&LOGS, handle))
+    acacia_ffi_abi::guard(|| release(&LOGS, handle))
 }

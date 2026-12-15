@@ -6,7 +6,7 @@ use crate::ffi_types::{FfiMidiDecodeResult, FfiMidiDecoderStatus};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_decoder_create(max_message_bytes: u32, out: Out<'_, u64>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,
@@ -41,7 +41,7 @@ pub unsafe extern "C" fn acacia_audio_midi_decoder_read(
     capacity: i32,
     result: Out<'_, FfiMidiDecodeResult>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller promises `data` holds `length` readable bytes.
         let data = match unsafe { abi::slice(data, length) } {
             Ok(data) => data,
@@ -88,7 +88,7 @@ pub unsafe extern "C" fn acacia_audio_midi_decoder_read(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_decoder_status(id: u64, out: Out<'_, FfiMidiDecoderStatus>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let status = change(id, |entry| {
             let Entry::Decoder { decoder, .. } = entry else {
                 return Err(value::invalid("MIDI handle is not a decoder"));
@@ -108,7 +108,7 @@ pub extern "C" fn acacia_audio_midi_decoder_status(id: u64, out: Out<'_, FfiMidi
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_decoder_reset(id: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         change(id, |entry| {
             let Entry::Decoder { decoder, .. } = entry else {
                 return Err(value::invalid("MIDI handle is not a decoder"));

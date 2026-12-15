@@ -1,8 +1,8 @@
 use crate::ffi_types::{
     FfiAudioAmbisonicOptions, FfiAudioConcurrencyOptions, FfiAudioPcmStreamOptions, FfiAudioPcmStreamStatus,
 };
+use acacia_ffi_abi::{self as abi, ArgError, In, Out};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, ArgError, In, Out};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::write_resource_optional;
 
@@ -45,7 +45,7 @@ pub unsafe extern "C" fn acacia_audio_pcm_stream_open(
     out: Out<'_, u64>,
     voice: Out<'_, u32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let options = match abi::required(options) {
             Ok(options) => options,
             Err(err) => return report("options", err),
@@ -109,7 +109,7 @@ pub unsafe extern "C" fn acacia_audio_pcm_stream_write(
     len: i32,
     written: Out<'_, u32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let written = match value::output(written) {
             Ok(written) => written,
             Err(status) => return status,
@@ -130,7 +130,7 @@ pub unsafe extern "C" fn acacia_audio_pcm_stream_write(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_pcm_stream_get_status(id: u64, out: Out<'_, FfiAudioPcmStreamStatus>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,
@@ -164,7 +164,7 @@ pub extern "C" fn acacia_audio_pcm_stream_try_resize_buffer(
     capacity_frames: u32,
     resized: Out<'_, u8>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let resized = match value::output(resized) {
             Ok(resized) => resized,
             Err(status) => return status,
@@ -181,7 +181,7 @@ pub extern "C" fn acacia_audio_pcm_stream_try_resize_buffer(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_pcm_stream_flush(id: u64, generation: Out<'_, u64>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let generation = match value::output(generation) {
             Ok(generation) => generation,
             Err(status) => return status,
@@ -193,7 +193,7 @@ pub extern "C" fn acacia_audio_pcm_stream_flush(id: u64, generation: Out<'_, u64
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_pcm_stream_finish(id: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         change(id, |stream| {
             stream.finish();
             Ok(())
@@ -206,7 +206,7 @@ pub extern "C" fn acacia_audio_pcm_stream_finish(id: u64) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_pcm_stream_release(id: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         write_resource_optional::<ManagedSubscriptions, _>(|registry| {
             if registry.streams.remove(&id).is_some() {
                 StatusCode::Ok

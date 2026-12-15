@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{self, ArgError, Out, SyncHandleTable};
+use acacia_ffi_abi::{self as abi, ArgError, Out, SyncHandleTable};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::{
     StatusCode,
@@ -30,7 +30,7 @@ fn retain_bytes(bytes: Vec<u8>) -> Result<u64, StatusCode> {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_inspection_capture(out: Out<'_, u64>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -58,7 +58,7 @@ pub unsafe extern "C" fn acacia_audio_inspection_command(
     length: u32,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -86,7 +86,7 @@ pub unsafe extern "C" fn acacia_audio_inspection_command(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_inspection_read(handle: u64, out: *mut u8, capacity: u32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `out` as null or writable for `capacity`
         // bytes, as this export's contract states.
         let out = match unsafe { abi::query_out_slice(out, capacity) } {
@@ -107,7 +107,7 @@ pub unsafe extern "C" fn acacia_audio_inspection_read(handle: u64, out: *mut u8,
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_inspection_release(handle: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if SNAPSHOTS.remove(handle).is_some() {
             StatusCode::Ok
         } else {

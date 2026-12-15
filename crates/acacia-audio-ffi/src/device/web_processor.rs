@@ -5,7 +5,7 @@ use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory, memory::MemoryReservation};
 use acacia_audio_dsp::processor::invalid;
 use acacia_audio_plugin_api as sdk;
-use acacia_scripting_core::abi::HandleTable;
+use acacia_ffi_abi::HandleTable;
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen(module = "/src/device/web_processor.js")]
@@ -179,7 +179,7 @@ unsafe extern "C" fn create_instance(
     format: *const sdk::FfiAudioProcessorFormat,
     output: *mut *mut u8,
 ) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let Some((managed_ctx, capacity, memory)) = CONTEXTS
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -223,13 +223,13 @@ unsafe extern "C" fn create_instance(
 }
 
 unsafe extern "C" fn release_context(context: *mut u8) {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let _ = CONTEXTS.lock().unwrap_or_else(PoisonError::into_inner).remove(context);
     });
 }
 
 unsafe extern "C" fn destroy_instance(instance: *mut u8) {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let _ = INSTANCES
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -246,25 +246,25 @@ fn token(instance: *mut u8) -> Option<u32> {
 }
 
 unsafe extern "C" fn process_instance(instance: *mut u8, samples: *mut f32, count: u32) -> u8 {
-    acacia_scripting_core::abi::guard(|| token(instance).map_or(0, |id| process(id, samples as usize, count)))
+    acacia_ffi_abi::guard(|| token(instance).map_or(0, |id| process(id, samples as usize, count)))
 }
 
 unsafe extern "C" fn reset_instance(instance: *mut u8) -> u8 {
-    acacia_scripting_core::abi::guard(|| token(instance).map_or(0, reset))
+    acacia_ffi_abi::guard(|| token(instance).map_or(0, reset))
 }
 
 unsafe extern "C" fn latency_frames(instance: *mut u8, output: *mut u64) -> u8 {
-    acacia_scripting_core::abi::guard(|| token(instance).map_or(0, |id| frames(id, false, output as usize)))
+    acacia_ffi_abi::guard(|| token(instance).map_or(0, |id| frames(id, false, output as usize)))
 }
 
 unsafe extern "C" fn tail_frames(instance: *mut u8, output: *mut u64) -> u8 {
-    acacia_scripting_core::abi::guard(|| token(instance).map_or(0, |id| frames(id, true, output as usize)))
+    acacia_ffi_abi::guard(|| token(instance).map_or(0, |id| frames(id, true, output as usize)))
 }
 
 unsafe extern "C" fn set_parameter(instance: *mut u8, index: u32, value: *const sdk::FfiAudioProcessorValue) -> u8 {
-    acacia_scripting_core::abi::guard(|| token(instance).map_or(0, |id| parameter(id, index, value as usize)))
+    acacia_ffi_abi::guard(|| token(instance).map_or(0, |id| parameter(id, index, value as usize)))
 }
 
 pub(crate) unsafe extern "C" fn set_direction(instance: *mut u8, azimuth: f32, elevation: f32) -> u8 {
-    acacia_scripting_core::abi::guard(|| token(instance).map_or(0, |id| direction(id, azimuth, elevation)))
+    acacia_ffi_abi::guard(|| token(instance).map_or(0, |id| direction(id, azimuth, elevation)))
 }

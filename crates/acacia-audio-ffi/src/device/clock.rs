@@ -3,8 +3,8 @@ use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::{DspClock, Quantization};
 
 use crate::ffi_types::FfiAudioQuantization;
+use acacia_ffi_abi::{self as abi, ArgError, Out};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, ArgError, Out};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::{read_resource, read_resource_optional, write_resource};
 
@@ -52,21 +52,21 @@ fn read<T>(operation: impl FnOnce(&BeatClock) -> T) -> Result<T, StatusCode> {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_get_bpm() -> f64 {
-    acacia_scripting_core::abi::guard(|| read(BeatClock::bpm).unwrap_or(f64::NAN))
+    acacia_ffi_abi::guard(|| read(BeatClock::bpm).unwrap_or(f64::NAN))
 }
 
 /// Musical ticks per quarter note, or 0 when no beat clock is bound.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_get_ticks_per_quarter_note() -> u16 {
-    acacia_scripting_core::abi::guard(|| read(BeatClock::ticks_per_quarter_note).unwrap_or(0))
+    acacia_ffi_abi::guard(|| read(BeatClock::ticks_per_quarter_note).unwrap_or(0))
 }
 
 /// Sets the nonzero musical tick resolution used by NextTick quantization.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_set_ticks_per_quarter_note(ticks: u16) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if ticks == 0 {
             return crate::value::invalid("tick resolution must be nonzero");
         }
@@ -81,7 +81,7 @@ pub extern "C" fn acacia_audio_clock_set_ticks_per_quarter_note(ticks: u16) -> S
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_set_bpm(bpm: f64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if !bpm.is_finite() || bpm <= 0.0 {
             return crate::value::invalid("BPM must be positive and finite");
         }
@@ -105,7 +105,7 @@ pub extern "C" fn acacia_audio_clock_set_bpm(bpm: f64) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_get_signature() -> u16 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         read(|clock| {
             let (numerator, denominator) = clock.signature();
             u16::from(numerator) | (u16::from(denominator) << 8)
@@ -117,7 +117,7 @@ pub extern "C" fn acacia_audio_clock_get_signature() -> u16 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_set_signature(numerator: u8, denominator: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if numerator == 0 || denominator == 0 {
             return crate::value::invalid("time signature components must be nonzero");
         }
@@ -134,13 +134,13 @@ pub extern "C" fn acacia_audio_clock_set_signature(numerator: u8, denominator: u
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_get_beat() -> f64 {
-    acacia_scripting_core::abi::guard(|| read(BeatClock::beat).unwrap_or(f64::NAN))
+    acacia_ffi_abi::guard(|| read(BeatClock::beat).unwrap_or(f64::NAN))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_get_bar() -> u32 {
-    acacia_scripting_core::abi::guard(|| read(BeatClock::bar).unwrap_or(0))
+    acacia_ffi_abi::guard(|| read(BeatClock::bar).unwrap_or(0))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -151,7 +151,7 @@ pub extern "C" fn acacia_audio_clock_quantize(
     sample: Out<'_, u64>,
     seconds: Out<'_, f64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if sample.is_null() {
             return report("sample", ArgError::Null { len: None });
         }
@@ -190,7 +190,7 @@ fn change(operation: impl FnOnce(&mut BeatClock)) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_subscribe_subdivision(kind: u8, multiple: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let value = match quantization(kind, multiple) {
             Ok(Quantization::Immediate) => {
                 return crate::value::invalid("subdivision requires a musical grid");
@@ -205,7 +205,7 @@ pub extern "C" fn acacia_audio_clock_subscribe_subdivision(kind: u8, multiple: u
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_unsubscribe_subdivision(kind: u8, multiple: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let value = match quantization(kind, multiple) {
             Ok(value) => value,
             Err(status) => return status,
@@ -220,7 +220,7 @@ pub extern "C" fn acacia_audio_clock_unsubscribe_subdivision(kind: u8, multiple:
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_clock_get_subdivisions(out: *mut FfiAudioQuantization, capacity: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `out` as null or writable for `capacity`
         // elements, as this export's contract states.
         let out = match unsafe { abi::query_out_slice(out, capacity) } {
@@ -254,11 +254,11 @@ fn read_dsp<T>(operation: impl FnOnce(&DspClock) -> T) -> Result<T, StatusCode> 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_get_output_latency_frames(out: Out<'_, u64>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| crate::value::write(out, read_dsp(DspClock::output_latency_frames)))
+    acacia_ffi_abi::guard(|| crate::value::write(out, read_dsp(DspClock::output_latency_frames)))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_get_output_latency_seconds() -> f64 {
-    acacia_scripting_core::abi::guard(|| read_dsp(DspClock::output_latency_seconds).unwrap_or(f64::NAN))
+    acacia_ffi_abi::guard(|| read_dsp(DspClock::output_latency_seconds).unwrap_or(f64::NAN))
 }

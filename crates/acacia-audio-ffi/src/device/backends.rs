@@ -1,5 +1,5 @@
 use crate::ffi_types::FfiAudioBackendInfo;
-use acacia_scripting_core::abi;
+use acacia_ffi_abi as abi;
 use acacia_scripting_core::error_buffer::report;
 
 /// Return the required entry count. Write the complete snapshot only when capacity
@@ -10,7 +10,7 @@ use acacia_scripting_core::error_buffer::report;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_backends_list(out: *mut FfiAudioBackendInfo, capacity: u32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let count = acacia_audio_mixer::backend::AudioBackend::ALL.len();
         // SAFETY: the caller passes `out` as null or writable for `capacity`
         // entries, as this export's contract states.

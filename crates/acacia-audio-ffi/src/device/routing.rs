@@ -3,8 +3,8 @@ use crate::ffi_types::FfiAudioSidechain;
 use acacia_audio_clock::SendTap;
 use acacia_audio_core::{AudioError, BusId};
 use acacia_audio_mixer_control::control::Sidechain;
+use acacia_ffi_abi::{In, required};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{In, required};
 use acacia_scripting_core::error_buffer::report;
 
 pub fn tap(value: u8) -> Result<SendTap, AudioError> {
@@ -21,7 +21,7 @@ pub fn tap(value: u8) -> Result<SendTap, AudioError> {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_send(voice: u32, target: u32, level: f32, pre_fader: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         super::voice::with_audio_state_mut(|state| {
             state.set_send(acacia_audio_core::VoiceId(voice), BusId(target), level, tap(pre_fader)?)
         })
@@ -31,7 +31,7 @@ pub extern "C" fn acacia_audio_voice_set_send(voice: u32, target: u32, level: f3
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_send(voice: u32, target: u32, pre_fader: u8) -> f32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let result =
             acacia_scripting_core::ffi::access::read_resource_optional::<acacia_audio_device::AudioState, _>(|state| {
                 state.send_level(acacia_audio_core::VoiceId(voice), BusId(target), tap(pre_fader)?)
@@ -53,7 +53,7 @@ pub extern "C" fn acacia_audio_voice_get_send(voice: u32, target: u32, pre_fader
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_remove_send(voice: u32, target: u32, pre_fader: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         super::voice::with_audio_state_mut(|state| {
             state.remove_send(acacia_audio_core::VoiceId(voice), BusId(target), tap(pre_fader)?)
         })
@@ -63,7 +63,7 @@ pub extern "C" fn acacia_audio_voice_remove_send(voice: u32, target: u32, pre_fa
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bus_set_send(source: u32, target: u32, level: f32, pre_fader: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         mixer::mutate(|mixer| mixer.set_send(BusId(source), BusId(target), level, tap(pre_fader)?))
     })
 }
@@ -71,7 +71,7 @@ pub extern "C" fn acacia_audio_bus_set_send(source: u32, target: u32, level: f32
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bus_get_send(source: u32, target: u32, pre_fader: u8) -> f32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         mixer::read(|mixer| {
             let tap = tap(pre_fader)?;
             for id in [source, target] {
@@ -88,9 +88,7 @@ pub extern "C" fn acacia_audio_bus_get_send(source: u32, target: u32, pre_fader:
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bus_remove_send(source: u32, target: u32, pre_fader: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
-        mixer::mutate(|mixer| mixer.remove_send(BusId(source), BusId(target), tap(pre_fader)?))
-    })
+    acacia_ffi_abi::guard(|| mixer::mutate(|mixer| mixer.remove_send(BusId(source), BusId(target), tap(pre_fader)?)))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -100,7 +98,7 @@ pub extern "C" fn acacia_audio_bus_set_sidechain(
     key: u32,
     settings: In<'_, FfiAudioSidechain>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let settings = match required(settings) {
             Ok(settings) => *settings,
             Err(err) => return report("settings", err),
@@ -123,26 +121,23 @@ pub extern "C" fn acacia_audio_bus_set_sidechain(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bus_clear_sidechain(bus: u32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| mixer::mutate(|mixer| mixer.clear_sidechain(BusId(bus))))
+    acacia_ffi_abi::guard(|| mixer::mutate(|mixer| mixer.clear_sidechain(BusId(bus))))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_reverb_level(voice: u32, level: f32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         super::voice::with_audio_state_mut(|audio| audio.set_reverb_level(acacia_audio_core::VoiceId(voice), level))
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_voice_get_reverb_level(
-    voice: u32,
-    level: acacia_scripting_core::abi::Out<'_, f32>,
-) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+pub extern "C" fn acacia_audio_voice_get_reverb_level(voice: u32, level: acacia_ffi_abi::Out<'_, f32>) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
         if level.is_null() {
-            return report("level", acacia_scripting_core::abi::ArgError::Null { len: None });
+            return report("level", acacia_ffi_abi::ArgError::Null { len: None });
         }
         crate::value::write(
             level,

@@ -10,9 +10,9 @@ pub use readings::{
 use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::ffi_types::{FfiAudioClipAnalysisOptions, FfiAudioClipAnalysisProgress};
+use acacia_ffi_abi::SyncHandleTable;
+use acacia_ffi_abi::{self as abi, In, Out};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::SyncHandleTable;
-use acacia_scripting_core::abi::{self, In, Out};
 use acacia_scripting_core::error_buffer::report;
 
 use super::status_from_audio_error;
@@ -57,7 +57,7 @@ pub extern "C" fn acacia_audio_analysis_create(
     options: In<'_, FfiAudioClipAnalysisOptions>,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let options = match abi::required(options) {
             Ok(options) => options,
             Err(err) => return report("options", err),
@@ -98,7 +98,7 @@ pub extern "C" fn acacia_audio_analysis_step(
     max_frames: u32,
     out: Out<'_, FfiAudioClipAnalysisProgress>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,
@@ -113,7 +113,7 @@ pub extern "C" fn acacia_audio_analysis_get_progress(
     id: u64,
     out: Out<'_, FfiAudioClipAnalysisProgress>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| value::write(out, with_job(id, |job| Ok(progress(job.progress())))))
+    acacia_ffi_abi::guard(|| value::write(out, with_job(id, |job| Ok(progress(job.progress())))))
 }
 
 /// Returns UTF-8 byte count; short buffers are not written. Negative means error.
@@ -123,7 +123,7 @@ pub extern "C" fn acacia_audio_analysis_get_progress(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_analysis_get_error(id: u64, out: *mut u8, capacity: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `out` as null or writable for `capacity`
         // bytes, as this export's contract states.
         let out = unsafe { abi::query_out_slice(out, capacity) };
@@ -134,7 +134,7 @@ pub unsafe extern "C" fn acacia_audio_analysis_get_error(id: u64, out: *mut u8, 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_analysis_release(id: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if JOBS.remove(id).is_some() {
             StatusCode::Ok
         } else {

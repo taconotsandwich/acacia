@@ -6,8 +6,8 @@ use crate::value;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_mixer::event::concurrency::ConcurrencySettings;
+use acacia_ffi_abi::{self as abi, In, Out};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, In, Out};
 use acacia_scripting_core::error_buffer::report;
 
 fn change(operation: impl FnOnce(&mut acacia_audio_device::AudioState) -> Result<(), AudioError>) -> StatusCode {
@@ -29,7 +29,7 @@ pub unsafe extern "C" fn acacia_audio_concurrency_configure(
     len: i32,
     settings: In<'_, FfiAudioConcurrencySettings>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let settings = match abi::required(settings) {
             Ok(settings) => *settings,
             Err(err) => return report("settings", err),
@@ -59,7 +59,7 @@ pub unsafe extern "C" fn acacia_audio_concurrency_get(
     len: i32,
     out: Out<'_, FfiAudioConcurrencySettings>,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `name` as null or readable for `len` bytes,
         // as this export's contract states.
         let name = match value::name("name", unsafe { abi::utf8(name, len) }) {
@@ -78,7 +78,7 @@ pub unsafe extern "C" fn acacia_audio_concurrency_get(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_concurrency_remove(name: *const u8, len: i32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `name` as null or readable for `len` bytes,
         // as this export's contract states.
         let name = match value::name("name", unsafe { abi::utf8(name, len) }) {
@@ -92,14 +92,12 @@ pub unsafe extern "C" fn acacia_audio_concurrency_remove(name: *const u8, len: i
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_set_concurrency_owner(id: u32, owner: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| mutate(|events| events.set_concurrency_owner(AudioEventId(id), owner)))
+    acacia_ffi_abi::guard(|| mutate(|events| events.set_concurrency_owner(AudioEventId(id), owner)))
 }
 
 /// Writes the event's concurrency owner to `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_concurrency_owner(id: u32, out: Out<'_, u64>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
-        value::write(out, read(|events| Ok(instance(events, id)?.concurrency_owner())))
-    })
+    acacia_ffi_abi::guard(|| value::write(out, read(|events| Ok(instance(events, id)?.concurrency_owner()))))
 }

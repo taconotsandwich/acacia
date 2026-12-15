@@ -8,7 +8,7 @@ use acacia_audio_mixer::processor::plugin::AudioProcessorRegistryInternal;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_plugin_load(path: *const u8, path_len: i32, out: Out<'_, u64>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,
@@ -31,7 +31,7 @@ pub unsafe extern "C" fn acacia_audio_plugin_load(path: *const u8, path_len: i32
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_plugin_unload(id: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         change(|registry, audio| registry.take_plugin(audio, AudioPluginId(id)))
             .map(drop)
             .err()
@@ -42,14 +42,14 @@ pub extern "C" fn acacia_audio_plugin_unload(id: u64) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_plugin_get_count() -> i32 {
-    acacia_scripting_core::abi::guard(|| read(|registry| Ok(registry.plugins().len() as i32)).unwrap_or(-1))
+    acacia_ffi_abi::guard(|| read(|registry| Ok(registry.plugins().len() as i32)).unwrap_or(-1))
 }
 
 /// Failed queries leave `out` untouched.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_plugin_get_at(index: u32, out: Out<'_, u64>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let result = read(|registry| {
             registry
                 .plugins()
@@ -71,7 +71,7 @@ pub extern "C" fn acacia_audio_plugin_get_at(index: u32, out: Out<'_, u64>) -> S
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_plugin_get_name(id: u64, out: *mut u8, capacity: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         read(|registry| {
             let plugin = registry.plugin(AudioPluginId(id))?;
             // SAFETY: the caller passes `out` as null or writable for `capacity`
@@ -90,7 +90,7 @@ pub unsafe extern "C" fn acacia_audio_plugin_get_name(id: u64, out: *mut u8, cap
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_plugin_get_path(id: u64, out: *mut u8, capacity: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         read(|registry| {
             let path = registry
                 .plugin(AudioPluginId(id))?
@@ -112,7 +112,7 @@ pub unsafe extern "C" fn acacia_audio_plugin_get_path(id: u64, out: *mut u8, cap
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_plugin_get_processor_count(id: u64) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         read(|registry| {
             registry
                 .plugin(AudioPluginId(id))
@@ -127,7 +127,7 @@ pub extern "C" fn acacia_audio_plugin_get_processor_count(id: u64) -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_plugin_get_processor_at(id: u64, index: u32, out: Out<'_, u64>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let result = read(|registry| {
             registry
                 .plugin(AudioPluginId(id))?

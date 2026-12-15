@@ -13,7 +13,7 @@ pub extern "C" fn acacia_audio_reflect_set_settings(
     max_distance: f32,
     level_db: f32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_audio_state_mut(|state| {
             state.set_reflection_settings(AudioReflectSettings {
                 enabled: enabled != 0,

@@ -2,8 +2,8 @@ use acacia_audio::*;
 use acacia_audio_ffi::ffi_types::{FfiAudioAutomationPoint, FfiAudioAutomationTarget};
 use acacia_audio_ffi::*;
 use acacia_ecs::world::World;
+use acacia_ffi_abi::Out;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 /// Schedule one point on `target`, writing the new handle to `out_id`.

@@ -15,7 +15,7 @@ pub unsafe extern "C" fn acacia_audio_midi_input_open(
     max_message_bytes: u32,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,
@@ -45,7 +45,7 @@ pub unsafe extern "C" fn acacia_audio_midi_input_open(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_input_status(id: u64, out: Out<'_, FfiMidiInputStatus>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,
@@ -78,7 +78,7 @@ pub extern "C" fn acacia_audio_midi_input_status(id: u64, out: Out<'_, FfiMidiIn
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_input_next_bytes(id: u64) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         device(id, |device| {
             let Device::Input(input, _) = device else {
                 return Err(value::invalid("MIDI device is not an input"));
@@ -103,7 +103,7 @@ pub unsafe extern "C" fn acacia_audio_midi_input_read(
     capacity: i32,
     info: Out<'_, FfiMidiInputInfo>,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if info.is_null() {
             report("info", ArgError::Null { len: None });
             return -1;

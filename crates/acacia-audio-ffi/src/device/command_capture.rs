@@ -31,7 +31,7 @@ pub use replay::{
 use std::sync::Arc;
 
 use crate::ffi_types::FfiAudioCommandCaptureOptions;
-use acacia_scripting_core::abi::{self, In, Out, SyncHandleTable};
+use acacia_ffi_abi::{self as abi, In, Out, SyncHandleTable};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::{StatusCode, ffi::access::read_resource};
 
@@ -99,7 +99,7 @@ pub extern "C" fn acacia_audio_command_capture_start(
     options: In<'_, FfiAudioCommandCaptureOptions>,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let options = match abi::required(options) {
             Ok(options) => options,
             Err(err) => return report("options", err),
@@ -130,7 +130,7 @@ pub extern "C" fn acacia_audio_command_capture_start(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_command_capture_stop(handle: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| match get(&CAPTURES, handle) {
+    acacia_ffi_abi::guard(|| match get(&CAPTURES, handle) {
         Ok(capture) => {
             capture.stop();
             StatusCode::Ok
@@ -143,7 +143,7 @@ pub extern "C" fn acacia_audio_command_capture_stop(handle: u64) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_command_capture_snapshot(handle: u64, out: Out<'_, u64>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,
@@ -164,7 +164,7 @@ pub extern "C" fn acacia_audio_command_capture_snapshot(handle: u64, out: Out<'_
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_command_capture_release(handle: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         match get(&CAPTURES, handle) {
             Ok(capture) => capture.stop(),
             Err(status) => return status,

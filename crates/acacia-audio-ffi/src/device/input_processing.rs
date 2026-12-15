@@ -1,6 +1,6 @@
 use crate::ffi_types::{FfiAudioInputProcessingCapabilities, FfiAudioInputProcessingStatus};
+use acacia_ffi_abi::Out;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::Out;
 
 use super::{input, status_from_audio_error};
 use crate::value;
@@ -29,7 +29,7 @@ pub(super) fn options(echo: u8, noise: u8, gain: u8) -> Result<AudioInputProcess
 pub extern "C" fn acacia_audio_input_get_processing_capabilities(
     out: Out<'_, FfiAudioInputProcessingCapabilities>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let result = AudioInput::processing_capabilities()
             .map(|value| FfiAudioInputProcessingCapabilities {
                 echo_cancellation: u8::from(value.echo_cancellation),
@@ -48,7 +48,7 @@ pub extern "C" fn acacia_audio_input_get_processing_status(
     session: u64,
     out: Out<'_, FfiAudioInputProcessingStatus>,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let result = input::read(session, |input| {
             input.processing_status().map(|value| FfiAudioInputProcessingStatus {
                 echo_cancellation: value.echo_cancellation as u8,

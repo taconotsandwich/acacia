@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
 use acacia_core::AssetId;
+use acacia_ffi_abi::{self as abi, ArgError, IdOut, Out};
 use acacia_loader::handle::{Handle, UntypedHandle};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, ArgError, IdOut, Out};
 use acacia_scripting_core::assets::{alloc_asset_handle, loaded_asset};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 
@@ -26,7 +26,7 @@ pub unsafe extern "C" fn acacia_audio_clip_buffered(
     out_id: IdOut<'_>,
     out_handle: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_id.is_null() {
             return report("out_id", ArgError::Null { len: None });
         }
@@ -69,7 +69,7 @@ pub extern "C" fn acacia_audio_clip_generated(
     out_id: IdOut<'_>,
     out_handle: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_id.is_null() {
             return report("out_id", ArgError::Null { len: None });
         }

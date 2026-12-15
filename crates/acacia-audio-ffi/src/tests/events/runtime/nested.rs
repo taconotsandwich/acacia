@@ -43,8 +43,8 @@ fn begin(h: &mut Harness, definition: AudioEvent) -> AudioEventId {
 #[test]
 fn nested_ffi_ownership_and_final_markers_survive_child_cleanup() {
     use acacia_events::{ArenaReader, EventId};
+    use acacia_ffi_abi::Out;
     use acacia_scripting_core::StatusCode;
-    use acacia_scripting_core::abi::Out;
     use acacia_scripting_core::ffi::world_ptr::enter_world;
     let mut h = Harness::new(8);
     h.clip("tone", 48);

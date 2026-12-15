@@ -65,8 +65,8 @@ fn typed_event_ffi_copies_data_and_preserves_destinations_on_rejection() {
 /// Drives the typed event exports inside the bound world.
 fn typed_event_ffi(id: u32) {
     use crate::ffi_types::FfiAudioEffectParameterInfo;
+    use acacia_ffi_abi::Out;
     use acacia_scripting_core::StatusCode;
-    use acacia_scripting_core::abi::Out;
     assert_eq!(acacia_audio_event_get_effect_param_count(id, 0), 4);
     assert_eq!(acacia_audio_event_get_effect_param_count(id, 8), -1);
     let mut descriptor = std::mem::MaybeUninit::<FfiAudioEffectParameterInfo>::uninit();

@@ -1,6 +1,6 @@
 use crate::ffi_types::FfiAudioBusCpuCost;
+use acacia_ffi_abi::Out;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::Out;
 
 use acacia_audio_core::{AudioError, BusId};
 
@@ -8,7 +8,7 @@ use acacia_audio_core::{AudioError, BusId};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_get_bus_cost(bus: u32, out: Out<'_, FfiAudioBusCpuCost>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let result = super::mixer::read(|mixer| {
             let cost = mixer
                 .bus(BusId(bus))
@@ -33,7 +33,7 @@ pub extern "C" fn acacia_audio_mixer_get_bus_cost(bus: u32, out: Out<'_, FfiAudi
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_reset_costs() -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         super::mixer::read(|mixer| {
             mixer.reset_costs();
             Ok(())
@@ -46,7 +46,7 @@ pub extern "C" fn acacia_audio_mixer_reset_costs() -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_reset_bus_cost(bus: u32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         super::mixer::read(|mixer| {
             mixer
                 .bus(BusId(bus))

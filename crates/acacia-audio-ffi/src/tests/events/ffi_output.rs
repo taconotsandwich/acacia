@@ -9,8 +9,8 @@ use acacia_loader::AssetLoaderPlugin;
 use crate::ffi_types::{FfiAudioOutputFormat, FfiAudioPcmFormat, FfiAudioSpeakerLayout};
 use acacia_ecs::Phase;
 use acacia_ecs::world::World;
+use acacia_ffi_abi::Out;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 use crate::device::output::{

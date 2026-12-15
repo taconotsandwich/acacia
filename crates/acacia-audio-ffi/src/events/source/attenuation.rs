@@ -6,7 +6,7 @@ use acacia_audio_mixer::components::AudioSourceComponent;
 use acacia_audio_spatial::{
     spatial::PreparedAttenuation, spatial::attenuation::Attenuation, spatial::attenuation::AttenuationModel,
 };
-use acacia_scripting_core::abi;
+use acacia_ffi_abi as abi;
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::{FfiEntity, StatusCode, script_commands};
@@ -169,7 +169,7 @@ pub unsafe extern "C" fn acacia_audio_source2d_get_attenuation_curve(
     out: *mut FfiAudioAttenuationPoint,
     capacity: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `out` as null or writable for `capacity`
         // points, as this export's contract states.
         unsafe { read_curve::<super::core::AudioSource2DDomain>(entity, out, capacity) }
@@ -192,7 +192,7 @@ pub unsafe extern "C" fn acacia_audio_source2d_set_attenuation(
     curve_ptr: *const FfiAudioAttenuationPoint,
     curve_len: u32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `curve_ptr` as `curve_len` readable points,
         // or a zero length, as this export's contract states.
         let curve = match unsafe { crate::device::attenuation::curve(curve_ptr, curve_len) } {
@@ -217,7 +217,7 @@ pub unsafe extern "C" fn acacia_audio_source3d_get_attenuation_curve(
     out: *mut FfiAudioAttenuationPoint,
     capacity: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `out` as null or writable for `capacity`
         // points, as this export's contract states.
         unsafe { read_curve::<super::core::AudioSource3DDomain>(entity, out, capacity) }
@@ -240,7 +240,7 @@ pub unsafe extern "C" fn acacia_audio_source3d_set_attenuation(
     curve_ptr: *const FfiAudioAttenuationPoint,
     curve_len: u32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `curve_ptr` as `curve_len` readable points,
         // or a zero length, as this export's contract states.
         let curve = match unsafe { crate::device::attenuation::curve(curve_ptr, curve_len) } {

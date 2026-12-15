@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use acacia_scripting_core::abi;
+use acacia_ffi_abi as abi;
 use acacia_scripting_core::error_buffer::report;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -90,7 +90,7 @@ pub unsafe extern "C" fn acacia_audio_source_graph_compose(
     out: *mut u8,
     capacity: u32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller upholds this export's contract, which is
         // `transform`'s.
         unsafe {
@@ -125,7 +125,7 @@ pub unsafe extern "C" fn acacia_audio_source_graph_preset(
     out: *mut u8,
     capacity: u32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller upholds this export's contract, which is
         // `transform`'s.
         unsafe {

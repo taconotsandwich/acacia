@@ -6,8 +6,8 @@ use acacia_audio_voice::{
     voice::modulation::LfoWaveform, voice::modulation::ModulationCombination, voice::modulation::ModulationTarget,
     voice::modulation::Modulator, voice::modulation::ModulatorSource,
 };
+use acacia_ffi_abi::In;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::In;
 
 /// The modulator a script passed; null or kind zero clears the slot.
 pub fn resolve_optional(modulator: In<'_, FfiAudioModulator>) -> Result<Option<Modulator>, StatusCode> {
@@ -219,7 +219,7 @@ fn empty() -> FfiAudioModulator {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_modulation_latency_frames() -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         acacia_scripting_core::ffi::access::read_resource::<AudioState, _>(AudioState::modulation_latency_frames)
             .map_or_else(
                 |_| {

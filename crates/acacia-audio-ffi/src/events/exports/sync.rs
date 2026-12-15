@@ -3,15 +3,15 @@ use crate::value;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_event::AudioOwnerId;
+use acacia_ffi_abi::{self as abi, Out};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, Out};
 
 /// Registers a game object and writes its id to `out`. Fails once the owner
 /// budget is reached. A null `out` is refused without registering one.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_sync_register_owner(out: Out<'_, u64>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,
@@ -23,29 +23,25 @@ pub extern "C" fn acacia_audio_sync_register_owner(out: Out<'_, u64>) -> StatusC
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_sync_release_owner(owner: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| mutate(|events| events.release_audio_owner(AudioOwnerId(owner))))
+    acacia_ffi_abi::guard(|| mutate(|events| events.release_audio_owner(AudioOwnerId(owner))))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_sync_owner_live(owner: u64) -> bool {
-    acacia_scripting_core::abi::guard(|| {
-        read(|events| Ok(events.audio_owner_live(AudioOwnerId(owner)))).unwrap_or(false)
-    })
+    acacia_ffi_abi::guard(|| read(|events| Ok(events.audio_owner_live(AudioOwnerId(owner)))).unwrap_or(false))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_sync_set_owner_budget(budget: u32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| mutate(|events| events.set_audio_owner_budget(budget as usize)))
+    acacia_ffi_abi::guard(|| mutate(|events| events.set_audio_owner_budget(budget as usize)))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_sync_set_event_owner(event: u32, owner: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
-        mutate(|events| events.set_audio_owner(AudioEventId(event), AudioOwnerId(owner)))
-    })
+    acacia_ffi_abi::guard(|| mutate(|events| events.set_audio_owner(AudioEventId(event), AudioOwnerId(owner))))
 }
 
 /// # Safety
@@ -58,7 +54,7 @@ pub unsafe extern "C" fn acacia_audio_sync_set_owner_parameter(
     len: i32,
     value: f32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `name` as null or readable for `len` bytes,
         // as this export's contract states.
         let name = match value::name("name", unsafe { abi::utf8(name, len) }) {
@@ -74,7 +70,7 @@ pub unsafe extern "C" fn acacia_audio_sync_set_owner_parameter(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_sync_get_owner_parameter(owner: u64, name: *const u8, len: i32) -> f32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `name` as null or readable for `len` bytes,
         // as this export's contract states.
         let name = match value::name("name", unsafe { abi::utf8(name, len) }) {
@@ -95,7 +91,7 @@ pub unsafe extern "C" fn acacia_audio_sync_get_owner_parameter(owner: u64, name:
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_sync_clear_owner_parameter(owner: u64, name: *const u8, len: i32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `name` as null or readable for `len` bytes,
         // as this export's contract states.
         let name = match value::name("name", unsafe { abi::utf8(name, len) }) {
@@ -113,7 +109,7 @@ pub unsafe extern "C" fn acacia_audio_sync_clear_owner_parameter(owner: u64, nam
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_sync_register_state_group(document: *const u8, len: i32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `document` as null or readable for `len`
         // bytes, as this export's contract states.
         let document = match value::name("document", unsafe { abi::utf8(document, len) }) {
@@ -132,7 +128,7 @@ pub unsafe extern "C" fn acacia_audio_sync_register_state_group(document: *const
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_sync_unregister_state_group(group: *const u8, len: i32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `group` as null or readable for `len` bytes,
         // as this export's contract states.
         let group = match value::name("group", unsafe { abi::utf8(group, len) }) {
@@ -154,7 +150,7 @@ pub unsafe extern "C" fn acacia_audio_sync_set_state(
     state: *const u8,
     state_len: i32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `group` as null or readable for `group_len`
         // bytes, as this export's contract states.
         let group = match value::name("group", unsafe { abi::utf8(group, group_len) }) {
@@ -179,7 +175,7 @@ pub unsafe extern "C" fn acacia_audio_sync_set_state(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_sync_get_state(group: *const u8, len: i32, out: *mut u8, capacity: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `group` as null or readable for `len` bytes,
         // as this export's contract states.
         let Ok(group) = value::name("group", unsafe { abi::utf8(group, len) }) else {
@@ -212,7 +208,7 @@ pub unsafe extern "C" fn acacia_audio_sync_get_state_error(
     out: *mut u8,
     capacity: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `group` as null or readable for `len` bytes,
         // as this export's contract states.
         let Ok(group) = value::name("group", unsafe { abi::utf8(group, len) }) else {
@@ -239,7 +235,7 @@ pub unsafe extern "C" fn acacia_audio_sync_get_state_error(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_sync_set_bus_bindings(document: *const u8, len: i32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `document` as null or readable for `len`
         // bytes, as this export's contract states.
         let document = match value::name("document", unsafe { abi::utf8(document, len) }) {
@@ -258,7 +254,7 @@ pub unsafe extern "C" fn acacia_audio_sync_set_bus_bindings(document: *const u8,
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_sync_get_bus_binding_error(index: u32, out: *mut u8, capacity: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         read(|events| {
             let error = events
                 .audio_bus_binding_error(index as usize)
@@ -277,7 +273,7 @@ pub unsafe extern "C" fn acacia_audio_sync_get_bus_binding_error(index: u32, out
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_sync_get_bus_meter_error(index: u32, out: *mut u8, capacity: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         read(|events| {
             let error = events
                 .audio_bus_meter_error(index as usize)

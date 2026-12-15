@@ -2,7 +2,7 @@ use crate::ffi_types::{
     FfiAudioConstantQSnapshot, FfiAudioEnvelopeSnapshot, FfiAudioLoudnessSnapshot, FfiAudioOnsetEvent,
     FfiAudioOnsetSnapshot, FfiAudioSpectrumSnapshot,
 };
-use acacia_scripting_core::abi::{self, Out};
+use acacia_ffi_abi::{self as abi, Out};
 
 use super::super::{analysis::ffi_loudness, analysis_read as read};
 use super::{replay::with_replay, value};
@@ -15,7 +15,7 @@ pub extern "C" fn acacia_audio_command_replay_get_loudness(
     analyzer: u64,
     out: Out<'_, FfiAudioLoudnessSnapshot>,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         value::write_optional(
             out,
             with_replay(id, |replay| Ok(replay.loudness(analyzer).map(ffi_loudness))),
@@ -31,7 +31,7 @@ pub extern "C" fn acacia_audio_command_replay_get_envelope(
     analyzer: u64,
     out: Out<'_, FfiAudioEnvelopeSnapshot>,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         value::write_optional(
             out,
             with_replay(id, |replay| Ok(replay.envelope(analyzer).map(read::envelope))),
@@ -47,7 +47,7 @@ pub extern "C" fn acacia_audio_command_replay_get_onset(
     analyzer: u64,
     out: Out<'_, FfiAudioOnsetSnapshot>,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let Ok(out) = value::output(out) else {
             return -1;
         };
@@ -75,7 +75,7 @@ pub extern "C" fn acacia_audio_command_replay_poll_onset(
     analyzer: u64,
     out: Out<'_, FfiAudioOnsetEvent>,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let Ok(out) = value::output(out) else {
             return -1;
         };
@@ -108,7 +108,7 @@ pub unsafe extern "C" fn acacia_audio_command_replay_read_loudness_histogram(
     counts: *mut u64,
     capacity: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `counts` as null or writable for `capacity`
         // values, as this export's contract states.
         let counts = unsafe { abi::out_slice(counts, capacity) };
@@ -134,7 +134,7 @@ pub unsafe extern "C" fn acacia_audio_command_replay_read_spectrum(
     phases: *mut f32,
     capacity: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `magnitudes` as null or writable for
         // `capacity` floats, as this export's contract states.
         let magnitudes = unsafe { abi::out_slice(magnitudes, capacity) };
@@ -175,7 +175,7 @@ pub unsafe extern "C" fn acacia_audio_command_replay_read_constant_q(
     phases: *mut f32,
     capacity: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `magnitudes` as null or writable for
         // `capacity` floats, as this export's contract states.
         let magnitudes = unsafe { abi::out_slice(magnitudes, capacity) };

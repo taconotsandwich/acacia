@@ -8,10 +8,10 @@ struct AudioTransport {
 impl acacia_ecs::Resource for AudioTransport {}
 
 /// Replace the audio state with a headless transport and return voice ID + 1.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_tween_audio_voice() -> u64 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         write_world(|world| {
             let (sender, receiver) = crossbeam_channel::bounded(4096);
             let mut state = AudioState::new(sender, &AudioConfig::default());

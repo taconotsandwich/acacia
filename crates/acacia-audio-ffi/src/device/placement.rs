@@ -2,7 +2,7 @@ use crate::ffi_types::FfiAudioPlacement;
 use crate::value;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_audio_mixer::state::options::AudioPlacement;
-use acacia_scripting_core::abi::{self, In};
+use acacia_ffi_abi::{self as abi, In};
 use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
@@ -143,7 +143,7 @@ pub(crate) fn resolve_optional(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_placement(voice_id: u32, placement: In<'_, FfiAudioPlacement>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let placement = match abi::required(placement) {
             Ok(placement) => *placement,
             Err(err) => return report("placement", err),

@@ -2,7 +2,7 @@ use acacia_audio::{AudioCommand, AudioState, VoiceId};
 use acacia_audio_ffi::ffi_types::FfiAudioOscillatorOptions;
 use acacia_audio_ffi::*;
 use acacia_ecs::{WorldTransform2D, WorldTransform3D};
-use acacia_scripting_core::abi::{In, Out};
+use acacia_ffi_abi::{In, Out};
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiEntity, StatusCode};

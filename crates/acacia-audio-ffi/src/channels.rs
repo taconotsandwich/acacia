@@ -3,8 +3,8 @@ use crate::conversions::channels::layout;
 use crate::ffi_types::{FfiAudioMixMatrix, FfiAudioSpeakerLayout};
 use crate::value::{invalid, status_from_audio_error};
 use acacia_audio_core::{ChannelMixMatrix, ChannelMixMatrixInternal, MAX_AUDIO_CHANNELS, SpeakerLayout};
+use acacia_ffi_abi::{self as abi, ArgError, In, Out};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, ArgError, In, Out};
 use acacia_scripting_core::error_buffer::report;
 
 /// Whether `ptr` with `len` samples shares storage with `other`.
@@ -22,7 +22,7 @@ fn overlaps(ptr: *const f32, len: u32, other: &[f32]) -> bool {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_layout_validate(input: In<'_, FfiAudioSpeakerLayout>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| match layout("input", input) {
+    acacia_ffi_abi::guard(|| match layout("input", input) {
         Ok(_) => StatusCode::Ok,
         Err(status) => status,
     })
@@ -36,7 +36,7 @@ pub extern "C" fn acacia_audio_layout_from_wave_mask(
     channels: u16,
     output: Out<'_, FfiAudioSpeakerLayout>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if output.is_null() {
             return report("output", ArgError::Null { len: None });
         }
@@ -58,7 +58,7 @@ pub extern "C" fn acacia_audio_layout_get_wave_mask(
     mask: Out<'_, u32>,
     present: Out<'_, u8>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let layout = match layout("input", input) {
             Ok(layout) => layout,
             Err(status) => return status,
@@ -87,7 +87,7 @@ pub unsafe extern "C" fn acacia_audio_mix_matrix_default(
     gains: *mut f32,
     capacity: u32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let input = match layout("input", input) {
             Ok(layout) => layout,
             Err(status) => return status,
@@ -125,7 +125,7 @@ pub unsafe extern "C" fn acacia_audio_mix_matrix_process(
     output: *mut f32,
     output_samples: u32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let matrix = match abi::required(matrix) {
             Ok(matrix) => *matrix,
             Err(err) => return report("matrix", err),

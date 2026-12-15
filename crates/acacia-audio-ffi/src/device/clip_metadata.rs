@@ -1,7 +1,7 @@
 use crate::conversions::IntoFfi;
 use crate::ffi_types::{FfiAudioCue, FfiAudioSampleLoop, FfiAudioSpeakerLayout};
+use acacia_ffi_abi::{self as abi, ArgError, IdOut, In, Out};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, ArgError, IdOut, In, Out};
 use acacia_scripting_core::error_buffer::report;
 
 use super::{clip::resolve_audio_clip_handle, status_from_audio_error};
@@ -16,7 +16,7 @@ pub extern "C" fn acacia_audio_clip_get_ambisonic_format(
     format: Out<'_, u8>,
     present: Out<'_, u8>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if format.is_null() {
             return report("format", ArgError::Null { len: None });
         }
@@ -46,7 +46,7 @@ pub extern "C" fn acacia_audio_clip_with_ambisonic_format(
     out_id: IdOut<'_>,
     out_handle: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_id.is_null() {
             return report("out_id", ArgError::Null { len: None });
         }
@@ -79,7 +79,7 @@ pub extern "C" fn acacia_audio_clip_with_ambisonic_format(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clip_get_speaker_layout(handle: u64, out: Out<'_, FfiAudioSpeakerLayout>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let result = resolve_audio_clip_handle(handle).and_then(|clip| {
             clip.speaker_layout()
                 .map(|layout| IntoFfi::into_ffi(&layout))
@@ -99,7 +99,7 @@ pub extern "C" fn acacia_audio_clip_with_speaker_layout(
     out_id: IdOut<'_>,
     out_handle: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_id.is_null() {
             return report("out_id", ArgError::Null { len: None });
         }
@@ -127,14 +127,14 @@ pub extern "C" fn acacia_audio_clip_with_speaker_layout(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clip_get_cue_count(handle: u64) -> i32 {
-    acacia_scripting_core::abi::guard(|| count(handle, false))
+    acacia_ffi_abi::guard(|| count(handle, false))
 }
 
 /// Number of sampler loops, or -1 on invalid handle or an unrepresentable count.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clip_get_loop_count(handle: u64) -> i32 {
-    acacia_scripting_core::abi::guard(|| count(handle, true))
+    acacia_ffi_abi::guard(|| count(handle, true))
 }
 
 fn count(handle: u64, loops: bool) -> i32 {
@@ -156,7 +156,7 @@ fn count(handle: u64, loops: bool) -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clip_get_cue(handle: u64, index: u32, out: Out<'_, FfiAudioCue>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let result = resolve_audio_clip_handle(handle).and_then(|clip| {
             let cue = clip
                 .metadata
@@ -188,7 +188,7 @@ pub unsafe extern "C" fn acacia_audio_clip_get_cue_text(
     out: *mut u8,
     capacity: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let Ok(clip) = resolve_audio_clip_handle(handle) else {
             return -1;
         };
@@ -215,7 +215,7 @@ pub unsafe extern "C" fn acacia_audio_clip_get_cue_text(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clip_get_loop(handle: u64, index: u32, out: Out<'_, FfiAudioSampleLoop>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let result = resolve_audio_clip_handle(handle).and_then(|clip| {
             let sample_loop = clip
                 .metadata

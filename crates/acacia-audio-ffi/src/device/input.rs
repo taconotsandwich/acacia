@@ -9,8 +9,8 @@ use crate::ffi_types::{
     FfiAudioInputPosition, FfiAudioPcmRead,
 };
 use acacia_ecs::Resource;
+use acacia_ffi_abi::{self as abi, ArgError, In, Out};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, ArgError, In, Out};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource_optional, write_world};
 
@@ -91,15 +91,13 @@ fn copy_input_text(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_get_permission() -> u8 {
-    acacia_scripting_core::abi::guard(|| {
-        read_manager(|input| permission_code(input.permission())).unwrap_or(FFI_ERROR_BOOL)
-    })
+    acacia_ffi_abi::guard(|| read_manager(|input| permission_code(input.permission())).unwrap_or(FFI_ERROR_BOOL))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_request_permission() -> StatusCode {
-    acacia_scripting_core::abi::guard(|| command(change_manager(AudioInput::request_permission)))
+    acacia_ffi_abi::guard(|| command(change_manager(AudioInput::request_permission)))
 }
 
 /// Open `device`, or the host default when `device_len` is 0, start
@@ -125,7 +123,7 @@ pub unsafe extern "C" fn acacia_audio_input_open(
     automatic_gain_control: u8,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,
@@ -171,7 +169,7 @@ pub unsafe extern "C" fn acacia_audio_input_open(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_stop(session: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         command(change(session, |input| {
             input.stop();
             Ok(())
@@ -182,17 +180,13 @@ pub extern "C" fn acacia_audio_input_stop(session: u64) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_is_capturing(session: u64) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
-        read(session, |input| u8::from(input.is_capturing())).unwrap_or(FFI_ERROR_BOOL)
-    })
+    acacia_ffi_abi::guard(|| read(session, |input| u8::from(input.is_capturing())).unwrap_or(FFI_ERROR_BOOL))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_is_suspended(session: u64) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
-        read(session, |input| u8::from(input.is_suspended())).unwrap_or(FFI_ERROR_BOOL)
-    })
+    acacia_ffi_abi::guard(|| read(session, |input| u8::from(input.is_suspended())).unwrap_or(FFI_ERROR_BOOL))
 }
 
 /// Returns 1 with `out` written while capturing, 0 when idle, and -1 when
@@ -200,7 +194,7 @@ pub extern "C" fn acacia_audio_input_is_suspended(session: u64) -> u8 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_get_format(session: u64, out: Out<'_, FfiAudioInputFormat>) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let format = read(session, |input| {
             input.format().map(|format| FfiAudioInputFormat {
                 buffering: format.buffering.into_ffi(),
@@ -223,7 +217,7 @@ pub extern "C" fn acacia_audio_input_get_format(session: u64, out: Out<'_, FfiAu
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_input_get_device_id(session: u64, out: *mut u8, capacity: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `out` as null or writable for `capacity`
         // bytes, as this export's contract states.
         let out = unsafe { abi::query_out_slice(out, capacity) };
@@ -242,7 +236,7 @@ pub unsafe extern "C" fn acacia_audio_input_get_device_id(session: u64, out: *mu
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_input_get_device_name(session: u64, out: *mut u8, capacity: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `out` as null or writable for `capacity`
         // bytes, as this export's contract states.
         let out = unsafe { abi::query_out_slice(out, capacity) };
@@ -259,7 +253,7 @@ pub unsafe extern "C" fn acacia_audio_input_get_device_name(session: u64, out: *
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_available_frames(session: u64) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         read(session, |input| {
             i32::try_from(input.available_frames()).unwrap_or(i32::MAX)
         })
@@ -281,7 +275,7 @@ pub unsafe extern "C" fn acacia_audio_input_read(
     len: i32,
     info: Out<'_, FfiAudioPcmRead>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if info.is_null() {
             return report("info", ArgError::Null { len: None });
         }
@@ -299,7 +293,7 @@ pub unsafe extern "C" fn acacia_audio_input_read(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_get_position(session: u64, out: Out<'_, FfiAudioInputPosition>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let position = read(session, |input| {
             let position = input.position();
             FfiAudioInputPosition {
@@ -318,7 +312,7 @@ pub extern "C" fn acacia_audio_input_get_diagnostics(
     session: u64,
     out: Out<'_, FfiAudioInputDiagnostics>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let diagnostics = read(session, |input| {
             let diagnostics = input.diagnostics();
             FfiAudioInputDiagnostics {
@@ -340,7 +334,7 @@ pub extern "C" fn acacia_audio_input_get_diagnostics(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_input_get_error(session: u64, out: *mut u8, capacity: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `out` as null or writable for `capacity`
         // bytes, as this export's contract states.
         let out = unsafe { abi::query_out_slice(out, capacity) };
@@ -370,7 +364,7 @@ pub unsafe extern "C" fn acacia_audio_input_monitor(
     concurrency: In<'_, FfiAudioConcurrencyOptions>,
     out: Out<'_, u32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,
@@ -414,7 +408,7 @@ pub unsafe extern "C" fn acacia_audio_input_monitor(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_stop_monitor(session: u64, fade_ms: u32, fade_shape: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let fade = match resolve_fade(fade_ms as f32 / 1_000.0, fade_shape) {
             Ok(fade) => fade,
             Err(error) => return status_from_audio_error(error),
@@ -432,7 +426,7 @@ pub extern "C" fn acacia_audio_input_stop_monitor(session: u64, fade_ms: u32, fa
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_get_monitor_voice(session: u64, out: Out<'_, u32>) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let voice = read(session, |input| input.monitor_voice().map(|voice| voice.0));
         value::write_optional(out, voice)
     })
@@ -441,7 +435,7 @@ pub extern "C" fn acacia_audio_input_get_monitor_voice(session: u64, out: Out<'_
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_release(session: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         command(change_manager(|input| {
             input.release_managed(AudioInputSessionId(session))
         }))
@@ -451,7 +445,7 @@ pub extern "C" fn acacia_audio_input_release(session: u64) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_close_all() -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         command(change_manager(|input| {
             input.close_all();
             Ok(())
@@ -467,7 +461,7 @@ pub extern "C" fn acacia_audio_input_close_all() -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_input_get_permission_error(out: *mut u8, capacity: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `out` as null or writable for `capacity`
         // bytes, as this export's contract states.
         let out = unsafe { abi::query_out_slice(out, capacity) };
@@ -479,7 +473,7 @@ pub unsafe extern "C" fn acacia_audio_input_get_permission_error(out: *mut u8, c
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_get_monitor_drift(session: u64, out: Out<'_, FfiAudioInputDriftStatus>) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let status = read(session, |input| {
             input.monitor_drift().map(|status| FfiAudioInputDriftStatus {
                 correction_ppm: status.correction_ppm,

@@ -35,7 +35,7 @@ pub extern "C" fn acacia_audio_voice_add_effect(
     kind: u8,
     out: Out<'_, FfiAudioEffectHandle>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,
@@ -55,7 +55,7 @@ pub extern "C" fn acacia_audio_voice_get_effect(
     slot: u32,
     out: Out<'_, FfiAudioEffectHandle>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let result = read(|state| {
             state
                 .effect_handle(VoiceId(voice), slot as usize)
@@ -69,7 +69,5 @@ pub extern "C" fn acacia_audio_voice_get_effect(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_effect_count(voice: u32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
-        read(|state| state.effect_count(VoiceId(voice)).map(|count| count as i32)).unwrap_or(-1)
-    })
+    acacia_ffi_abi::guard(|| read(|state| state.effect_count(VoiceId(voice)).map(|count| count as i32)).unwrap_or(-1))
 }

@@ -7,9 +7,9 @@ use acacia_audio_ffi::ffi_types::{
     FfiMidiSampleOptions,
 };
 use acacia_audio_ffi::*;
+use acacia_ffi_abi::Out;
 use acacia_scripting_core::{
     StatusCode,
-    abi::Out,
     assets::{loaded_asset, release_asset_handle},
 };
 

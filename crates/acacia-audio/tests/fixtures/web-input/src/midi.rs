@@ -5,9 +5,10 @@ use acacia_audio_ffi::ffi_types::{
     FfiMidiOutputStatus, FfiMidiQueueStatus,
 };
 use acacia_audio_ffi::*;
+use acacia_ffi_abi::Out;
 use acacia_loader::plugin::AssetLoaderPlugin;
 use acacia_scripting_core::{
-    abi::Out, error_buffer::peek_last_error, ffi::world_ptr::enter_world, StatusCode,
+    error_buffer::peek_last_error, ffi::world_ptr::enter_world, StatusCode,
 };
 use wasm_bindgen::prelude::*;
 

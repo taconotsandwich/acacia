@@ -1,5 +1,5 @@
+use acacia_ffi_abi::{ArgError, Out};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::report;
 
 use super::{instance, mutate, read};
@@ -15,7 +15,7 @@ pub extern "C" fn acacia_audio_event_set_time_stretch(
     transpose_semitones: f32,
     quality: u8,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         mutate(|events| {
             events.set_time_stretch(
                 AudioEventId(id),
@@ -37,7 +37,7 @@ pub extern "C" fn acacia_audio_event_get_time_stretch(
     transpose_semitones: Out<'_, f32>,
     quality: Out<'_, u8>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if tempo.is_null() {
             return report("tempo", ArgError::Null { len: None });
         }
@@ -62,11 +62,11 @@ pub extern "C" fn acacia_audio_event_get_time_stretch(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_set_tempo(id: u32, tempo: f32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| mutate(|events| events.set_tempo(AudioEventId(id), tempo)))
+    acacia_ffi_abi::guard(|| mutate(|events| events.set_tempo(AudioEventId(id), tempo)))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_set_transpose_semitones(id: u32, semitones: f32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| mutate(|events| events.set_transpose_semitones(AudioEventId(id), semitones)))
+    acacia_ffi_abi::guard(|| mutate(|events| events.set_transpose_semitones(AudioEventId(id), semitones)))
 }

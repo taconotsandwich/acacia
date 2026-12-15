@@ -1,6 +1,6 @@
 use crate::ffi_types::{FfiAudioPcmFormat, FfiAudioPcmRead, FfiAudioPcmStatus};
+use acacia_ffi_abi::{self as abi, Out};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, Out};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::{write_resource_optional, write_world};
 
@@ -54,7 +54,7 @@ pub(super) fn encode_read(read: AudioPcmRead) -> FfiAudioPcmRead {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_subscribe_pcm(bus: u32, capacity_frames: u32, out: Out<'_, u64>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         subscribe_to::<AudioMixer>(out, |mixer| {
             mixer.subscribe_pcm(BusId(bus), AudioPcmOptions { capacity_frames })
         })
@@ -64,7 +64,7 @@ pub extern "C" fn acacia_audio_mixer_subscribe_pcm(bus: u32, capacity_frames: u3
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_subscribe_pcm(voice: u32, capacity_frames: u32, out: Out<'_, u64>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         subscribe_to::<acacia_audio_device::AudioState>(out, |state| {
             state.subscribe_pcm(acacia_audio_core::VoiceId(voice), AudioPcmOptions { capacity_frames })
         })
@@ -78,7 +78,7 @@ pub extern "C" fn acacia_audio_input_subscribe_pcm(
     capacity_frames: u32,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         subscribe_to::<acacia_audio_io::AudioInput>(out, |input| {
             input
                 .managed_session(acacia_audio_io::AudioInputSessionId(session))?
@@ -125,7 +125,7 @@ pub unsafe extern "C" fn acacia_audio_pcm_read(
     len: i32,
     out: Out<'_, FfiAudioPcmRead>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,
@@ -144,7 +144,7 @@ pub unsafe extern "C" fn acacia_audio_pcm_read(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_pcm_get_format(id: u64, out: Out<'_, FfiAudioPcmFormat>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let result = change(id, |subscription| {
             let format = subscription.format();
             Ok(FfiAudioPcmFormat {
@@ -159,7 +159,7 @@ pub extern "C" fn acacia_audio_pcm_get_format(id: u64, out: Out<'_, FfiAudioPcmF
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_pcm_get_status(id: u64, out: Out<'_, FfiAudioPcmStatus>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let result = change(id, |subscription| {
             let status = subscription.status();
             Ok(FfiAudioPcmStatus {
@@ -175,7 +175,7 @@ pub extern "C" fn acacia_audio_pcm_get_status(id: u64, out: Out<'_, FfiAudioPcmS
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_pcm_stop(id: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         change(id, |subscription| {
             subscription.stop();
             Ok(())
@@ -188,7 +188,7 @@ pub extern "C" fn acacia_audio_pcm_stop(id: u64) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_pcm_release(id: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         write_resource_optional::<ManagedSubscriptions, _>(|registry| {
             if registry.entries.remove(&id).is_some() {
                 StatusCode::Ok

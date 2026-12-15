@@ -4,8 +4,8 @@ use crate::ffi_types::{
     FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint, FfiAudioConcurrencyOptions, FfiAudioGranularOptions,
     FfiAudioGranularStatus, FfiAudioMixMatrix,
 };
+use acacia_ffi_abi::{self as abi, ArgError, In, Out};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, ArgError, In, Out};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::read_resource_optional;
 
@@ -88,7 +88,7 @@ pub unsafe extern "C" fn acacia_audio_play_granular(
     curve_len: u32,
     out: Out<'_, u32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let granular = match resolve("granular", granular) {
             Ok(options) => options,
             Err(status) => return status,
@@ -139,7 +139,7 @@ pub unsafe extern "C" fn acacia_audio_play_granular(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_granular(voice: u32, options: In<'_, FfiAudioGranularOptions>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| match resolve("options", options) {
+    acacia_ffi_abi::guard(|| match resolve("options", options) {
         Ok(options) => super::voice::with_audio_state_mut(|audio| audio.set_granular(VoiceId(voice), options)),
         Err(error) => error,
     })
@@ -159,15 +159,13 @@ fn read<T>(f: impl FnOnce(&AudioState) -> Result<T, acacia_audio_core::AudioErro
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_granular(voice: u32, out: Out<'_, FfiAudioGranularOptions>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
-        value::write(out, read(|audio| audio.granular(VoiceId(voice))).map(IntoFfi::into_ffi))
-    })
+    acacia_ffi_abi::guard(|| value::write(out, read(|audio| audio.granular(VoiceId(voice))).map(IntoFfi::into_ffi)))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_seek_granular(voice: u32, seconds: f64, interpolation_seconds: f32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         super::voice::with_audio_state_mut(|audio| audio.seek_granular(VoiceId(voice), seconds, interpolation_seconds))
     })
 }
@@ -180,7 +178,7 @@ pub extern "C" fn acacia_audio_voice_get_granular_status(
     voice: u32,
     out: Out<'_, FfiAudioGranularStatus>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let result = read(|audio| audio.granular_monitor(VoiceId(voice))).map(|monitor| {
             let status = monitor.read();
             FfiAudioGranularStatus {

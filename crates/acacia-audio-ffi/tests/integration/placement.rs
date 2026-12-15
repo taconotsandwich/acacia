@@ -9,8 +9,8 @@ use acacia_audio_ffi::{
     acacia_audio_voice_set_placement,
 };
 use acacia_ecs::{WorldTransform2D, WorldTransform3D};
+use acacia_ffi_abi::Out;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use glam::Vec3;

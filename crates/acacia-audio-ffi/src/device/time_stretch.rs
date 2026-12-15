@@ -1,5 +1,5 @@
+use acacia_ffi_abi::{ArgError, Out};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::ffi::access::read_resource;
 
@@ -21,7 +21,7 @@ pub extern "C" fn acacia_audio_voice_set_time_stretch(
     transpose_semitones: f32,
     quality: u8,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_audio_state_mut(|state| {
             state.set_time_stretch(
                 VoiceId(voice_id),
@@ -43,7 +43,7 @@ pub extern "C" fn acacia_audio_voice_get_time_stretch(
     transpose_semitones: Out<'_, f32>,
     quality: Out<'_, u8>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if tempo.is_null() {
             return report("tempo", ArgError::Null { len: None });
         }
@@ -70,21 +70,19 @@ pub extern "C" fn acacia_audio_voice_get_time_stretch(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_tempo(voice_id: u32, tempo: f32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| with_audio_state_mut(|state| state.set_tempo(VoiceId(voice_id), tempo)))
+    acacia_ffi_abi::guard(|| with_audio_state_mut(|state| state.set_tempo(VoiceId(voice_id), tempo)))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_transpose_semitones(voice_id: u32, semitones: f32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
-        with_audio_state_mut(|state| state.set_transpose_semitones(VoiceId(voice_id), semitones))
-    })
+    acacia_ffi_abi::guard(|| with_audio_state_mut(|state| state.set_transpose_semitones(VoiceId(voice_id), semitones)))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_time_stretch_lookahead(voice_id: u32, out_frames: Out<'_, u32>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         value::write(
             out_frames,
             read_resource::<AudioState, _>(|state| state.time_stretch_lookahead_frames(VoiceId(voice_id)))

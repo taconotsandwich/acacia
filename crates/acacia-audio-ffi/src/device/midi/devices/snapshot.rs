@@ -14,7 +14,7 @@ pub extern "C" fn acacia_audio_midi_access_snapshot(
     out: Out<'_, FfiMidiAccessStatus>,
     snapshot: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,
@@ -53,7 +53,7 @@ pub extern "C" fn acacia_audio_midi_access_snapshot(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_midi_access_error(snapshot: u64, out: *mut u8, capacity: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `out` as null or writable for `capacity`
         // bytes, as this export's contract states.
         let out = unsafe { abi::query_out_slice(out, capacity) };
@@ -70,7 +70,7 @@ pub unsafe extern "C" fn acacia_audio_midi_access_error(snapshot: u64, out: *mut
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_request_access(sysex: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if sysex > 1 {
             return value::invalid("MIDI SysEx access must be zero or one");
         }
@@ -88,7 +88,7 @@ pub extern "C" fn acacia_audio_midi_ports_snapshot(
     out: Out<'_, u64>,
     count: Out<'_, u32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,
@@ -133,7 +133,7 @@ pub unsafe extern "C" fn acacia_audio_midi_port_text(
     out: *mut u8,
     capacity: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `out` as null or writable for `capacity`
         // bytes, as this export's contract states.
         let out = unsafe { abi::query_out_slice(out, capacity) };
