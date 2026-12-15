@@ -121,23 +121,6 @@ acacia_scripting_core::domain_ffi_exports! {
 #[path = "tests/ui/mod.rs"]
 mod tests;
 
-#[cfg(feature = "test-support")]
-pub mod test_support {
-    pub use acacia_events::EngineEventQueue;
-    pub use acacia_ui::UiPlugin;
-    pub use acacia_ui_api::{
-        UiActionModifiers, UiActionPayload, UiActionPayloadData, UiCollectionId, UiElementId, UiEventId, UiEventPhase,
-        UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType, UiUnitScalar,
-    };
-    pub use acacia_ui_compiler::{assemble_authoring_manifest, compile_ui_document};
-    pub use acacia_ui_core::{CompiledUiDocument, CompiledUiDocumentLoader};
-    pub use acacia_ui_mount::{
-        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiActionQueueExt, UiActionSink, UiActionSource, UiCanvas,
-        UiDocumentStore, UiSelectionKey, presentation_collection, presentation_element_rect, presentation_text,
-    };
-    pub use acacia_ui_script;
-}
-
 pub mod ffi_types {
     include!("ffi_types_ui.rs");
 }

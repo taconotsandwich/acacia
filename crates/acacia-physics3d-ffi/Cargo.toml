@@ -7,7 +7,6 @@ publish = false
 
 [features]
 default = []
-test-support = []
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
@@ -21,7 +20,15 @@ glam.workspace = true
 
 [dev-dependencies]
 acacia-app = { path = "../acacia-app", features = ["dimension-3d"] }
+acacia-node = { path = "../acacia-node" }
 acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier" }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+acacia-script-cs = { path = "../acacia-script-cs", features = ["test-harness", "dimension-3d"] }
+acacia-scripting-build = { path = "../acacia-scripting-build" }
+
+[[test]]
+name = "rigidbody_lookup"
 
 [lints]
 workspace = true

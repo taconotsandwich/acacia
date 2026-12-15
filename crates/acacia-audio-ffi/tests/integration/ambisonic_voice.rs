@@ -49,13 +49,11 @@ fn options(voice: u32, copied: &mut FfiAudioAmbisonicOptions, present: &mut u8) 
     acacia_audio_voice_get_ambisonic_options(voice, Out::from(copied), Out::from(present))
 }
 
-#[cfg(feature = "test-support")]
 #[test]
 fn ambisonic_source_ffi_composes_entity_rotation_with_live_voice_offsets() {
     use acacia_audio::{AmbisonicFormat, AudioConfig, AudioSource2D, AudioSource3D, AudioState};
     use acacia_audio_mixer::mixer::state::MixerEngine;
     use acacia_ecs::{WorldTransform2D, WorldTransform3D};
-    use acacia_scripting_core::FfiVec3;
     use glam::{Quat, Vec3};
     for dimension in [2, 3] {
         let (mut world, rx) = super::support::source_world();

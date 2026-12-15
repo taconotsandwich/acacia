@@ -198,7 +198,6 @@ fn source_graph_ffi_accepts_streamed_assets_and_retriggers_without_source_files(
         return;
     }
     let command = rx.recv().unwrap();
-    #[cfg(feature = "test-support")]
     {
         let mut mixer = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&config);
         mixer.apply_command(command).unwrap();
@@ -207,8 +206,6 @@ fn source_graph_ffi_accepts_streamed_assets_and_retriggers_without_source_files(
         assert_eq!(&output[..3], &[0.0; 3]);
         assert!(output[3..].iter().all(|sample| (*sample - 0.25).abs() < 1e-6));
     }
-    #[cfg(not(feature = "test-support"))]
-    drop(command);
 }
 
 #[test]
@@ -346,7 +343,6 @@ fn graph_program_ffi_owns_assets_and_checks_control_types_and_capacity() {
             );
         }
         let start = rx.recv().unwrap();
-        #[cfg(feature = "test-support")]
         {
             let mut mixer = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&config);
             mixer.apply_command(start).unwrap();
@@ -358,8 +354,6 @@ fn graph_program_ffi_owns_assets_and_checks_control_types_and_capacity() {
             let triggered = unsafe { acacia_audio_graph_trigger(voice, b"play".as_ptr(), 4, 33) };
             assert_eq!(triggered, StatusCode::Ok);
         }
-        #[cfg(not(feature = "test-support"))]
-        drop(start);
         assert_eq!(kept(99, |out| play(graph, out)), (StatusCode::InvalidArgument, 99));
     });
 }

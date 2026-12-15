@@ -348,8 +348,3 @@ mod raw_only_tests;
 #[cfg(test)]
 #[path = "tests/ffi_types.rs"]
 mod ffi_type_tests;
-
-#[cfg(feature = "test-support")]
-pub mod test_support {
-    pub use acacia_input::{InputPlugin, InputResource};
-}

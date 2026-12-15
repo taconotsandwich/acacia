@@ -30,7 +30,7 @@
 //! sub-rectangle to the GPU on the next tick. C# editor code in
 //! `dotnet/Acacia/Engine/Terrain3D/TerrainEditor.cs` calls these via
 //! `NativeMethodsTerrain.cs`. They are compiled only when this crate's
-//! `authoring` feature is on, which acacia-script-cs selects through its
+//! `authoring` feature is on, which acacia-runtime selects through its
 //! `internal-terrain-authoring` feature for the editor runtime and a shipped
 //! game build does not.
 //!
@@ -133,14 +133,6 @@ acacia_scripting_core::domain_ffi_exports! {
 #[cfg(test)]
 #[path = "tests/component_probe.rs"]
 mod component_probe_tests;
-
-#[cfg(feature = "test-support")]
-pub mod test_support {
-    pub use acacia_terrain::{
-        HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainStreamingSource, TerrainTile, TerrainTileData,
-        TileState,
-    };
-}
 
 pub mod ffi_types {
     include!("ffi_types_terrain3d.rs");

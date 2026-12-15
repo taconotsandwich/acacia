@@ -1,21 +1,31 @@
-use super::*;
+#![cfg(not(target_arch = "wasm32"))]
+
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+
 use acacia_app::App;
 use acacia_core::{AssetId, Entity};
+use acacia_events::EngineEventQueue;
+use acacia_input::InputPlugin;
 use acacia_loader::{
     Handle,
     loader::{AssetLoader, LoadContext},
 };
-use acacia_ui_ffi::test_support::acacia_ui_script;
-use acacia_ui_ffi::test_support::{
-    CanvasScaleMode, CanvasScreenMatchMode, CompiledUiDocument, CompiledUiDocumentLoader, EngineEventQueue, RenderMode,
-    UiActionModifiers, UiActionPayload, UiActionPayloadData, UiActionQueueExt, UiActionSource, UiCanvas,
-    UiCollectionId, UiDocumentStore, UiElementId, UiEventId, UiEventPhase, UiPlugin, UiPointerButton, UiPointerButtons,
-    UiPointerFacts, UiPointerId, UiPointerType, UiSelectionKey, UiUnitScalar, assemble_authoring_manifest,
-    compile_ui_document, presentation_collection, presentation_element_rect, presentation_text,
+use acacia_script_cs::test_harness::CoreClrTestHost;
+use acacia_scripting_build::script_test_assembly::{ScriptTestAssemblyPaths, build_script_test_assembly};
+use acacia_scripting_core::ffi::world_ptr::enter_world;
+use acacia_ui::UiPlugin;
+use acacia_ui_api::{
+    UiActionModifiers, UiActionPayload, UiActionPayloadData, UiCollectionId, UiElementId, UiEventId, UiEventPhase,
+    UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType, UiUnitScalar,
 };
-use acacia_window_ffi::test_support::{
-    PRIMARY_WINDOW_ID, WindowCommands, WindowId, WindowInputFrames, WindowState, Windows,
+use acacia_ui_compiler::{assemble_authoring_manifest, compile_ui_document};
+use acacia_ui_core::{CompiledUiDocument, CompiledUiDocumentLoader};
+use acacia_ui_mount::{
+    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiActionQueueExt, UiActionSource, UiCanvas, UiDocumentStore,
+    UiSelectionKey, presentation_collection, presentation_element_rect, presentation_text,
 };
+use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowId, WindowInputFrames, WindowState, Windows};
 
 const SECONDARY: WindowId = WindowId(27);
 const MARKUP: &str = r#"<html><head><style>
@@ -33,38 +43,19 @@ button { width: 160px; height: 20px; }
 <acacia-list-view id="view" acacia-items="rows" acacia-item-template="row"></acacia-list-view>
 </body></html>"#;
 
-pub(super) fn retain_exports() {
-    use acacia_ui_ffi as ui;
-    std::hint::black_box(
-        ui::acacia_ui_presentation_execute
-            as unsafe extern "C" fn(
-                *const u8,
-                i32,
-                acacia_ffi_abi::Out<'_, *mut u8>,
-                acacia_ffi_abi::Out<'_, i32>,
-            ) -> acacia_script_cs::StatusCode,
-    );
-    std::hint::black_box(
-        ui::acacia_ui_presentation_result_release as extern "C" fn(*mut u8, i32) -> acacia_script_cs::StatusCode,
-    );
-    std::hint::black_box(
-        acacia_script_cs::ffi::events::acacia_events_drain
-            as unsafe extern "C" fn(
-                u32,
-                u64,
-                u64,
-                u32,
-                *mut acacia_events::FfiEngineEvent,
-                i32,
-                *mut u8,
-                i32,
-                acacia_ffi_abi::Out<'_, acacia_events::FfiEngineEventBatchInfo>,
-            ) -> acacia_script_cs::StatusCode,
-    );
-    std::hint::black_box(
-        ui::acacia_ui_presentation_canvas_alive
-            as extern "C" fn(acacia_script_cs::types::FfiEntity) -> acacia_script_cs::types::FfiBool,
-    );
+fn staged() -> &'static ScriptTestAssemblyPaths {
+    static PATHS: OnceLock<ScriptTestAssemblyPaths> = OnceLock::new();
+    PATHS.get_or_init(|| {
+        acacia_ui_ffi::register();
+        let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        build_script_test_assembly(&workspace).expect("stage ScriptTestAssembly")
+    })
+}
+
+fn host() -> (&'static CoreClrTestHost, PathBuf) {
+    let paths = staged();
+    let host = CoreClrTestHost::shared(&paths.runtime_config).expect("CoreCLR host init should succeed");
+    (host, paths.assembly_dll.clone())
 }
 
 fn mount(app: &mut App, document: Handle<CompiledUiDocument>, window: WindowId) -> Entity {
@@ -107,7 +98,7 @@ fn app_with_two_mounts() -> (App, [Entity; 2]) {
     assert!(handle.set_loaded(document));
 
     let mut app = App::new();
-    app.add_plugin(acacia_input_ffi::test_support::InputPlugin);
+    app.add_plugin(InputPlugin);
     app.add_plugin(UiPlugin);
     let primary = WindowState {
         width: 320,
@@ -183,12 +174,12 @@ fn assert_native_state(app: &App, canvases: [Entity; 2], stage: u32) {
 
 #[test]
 fn managed_presentation_mutates_compiled_mounts_and_reports_recycled_handles() {
-    let (assembly_dll, _) = build_and_get_paths();
-    let _serial = serial();
+    let (host, assembly_dll) = host();
+    let _serial = host.serial();
     // SAFETY: `Step` is an `[UnmanagedCallersOnly]` method with exactly this
     // signature and the shared runtime stays loaded.
     let step: unsafe extern "C" fn(u32, u64, u64) -> i32 = unsafe {
-        shared_host().runtime().get_function_pointer(
+        host.runtime().get_function_pointer(
             &assembly_dll,
             "ScriptTestAssembly.UiPresentationProbe, ScriptTestAssembly",
             "Step",
@@ -199,7 +190,7 @@ fn managed_presentation_mutates_compiled_mounts_and_reports_recycled_handles() {
     let bits = canvases.map(|entity| ((entity.generation() as u64) << 32) | entity.index() as u64);
     for stage in 0..4 {
         {
-            acacia_script_cs::ffi::world_ptr::enter_world(&mut app.world, |_| {
+            enter_world(&mut app.world, |_| {
                 assert_eq!(
                     // SAFETY: `step` is `UiPresentationProbe.Step`, resolved above with its exact
                     // native signature from the static shared runtime. All three arguments are
@@ -261,12 +252,12 @@ fn managed_presentation_on_a_thread_without_the_world_reaches_it_through_a_proxy
     use acacia_ui_script::{
         UiPresentationForward, UiPresentationForwarder, UiPresentationProxy, apply_presentation_messages,
     };
-    let (assembly_dll, _) = build_and_get_paths();
-    let _serial = serial();
+    let (host, assembly_dll) = host();
+    let _serial = host.serial();
     // SAFETY: `Step` is an `[UnmanagedCallersOnly]` method with exactly this
     // signature and the shared runtime stays loaded.
     let step: unsafe extern "C" fn(u32, u64, u64) -> i32 = unsafe {
-        shared_host().runtime().get_function_pointer(
+        host.runtime().get_function_pointer(
             &assembly_dll,
             "ScriptTestAssembly.UiPresentationProxyProbe, ScriptTestAssembly",
             "Step",

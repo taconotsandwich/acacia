@@ -1,30 +1,13 @@
 #[test]
 fn tilemap_managed_server_features_are_data_only() {
-    let tilemap = package_spec("acacia-tilemap").unwrap();
-    assert!(!tilemap.managed_feature_inherits_requires);
-
     assert_eq!(
         cargo_feature_entries(ACACIA_RUNTIME_CARGO_TOML, "internal-server-tilemap"),
         [
             "dep:acacia-tilemap",
             "acacia-tilemap/tilemap2d",
             "dimension-2d",
-            "acacia-script-cs?/acacia-tilemap",
+            "dep:acacia-tilemap-ffi",
         ]
-    );
-    assert_eq!(
-        cargo_feature_entries(ACACIA_SCRIPTING_CARGO_TOML, "acacia-tilemap"),
-        ["dimension-2d", "dep:acacia-tilemap-ffi"]
-    );
-
-    let scripting_manifest = toml::from_str::<toml::Value>(ACACIA_SCRIPTING_CARGO_TOML).unwrap();
-    assert!(
-        scripting_manifest
-            .get("dependencies")
-            .and_then(toml::Value::as_table)
-            .and_then(|dependencies| dependencies.get("acacia-tilemap"))
-            .is_none(),
-        "acacia-script-cs must reach tilemap only via acacia-tilemap-ffi"
     );
 
     for manifest in [
@@ -50,6 +33,7 @@ fn tilemap_managed_server_features_are_data_only() {
     let client_tilemap = cargo_feature_entries(ACACIA_RUNTIME_CARGO_TOML, "acacia-tilemap");
     assert!(client_tilemap.iter().any(|i| i == "acacia-rendering2d"));
     assert!(client_tilemap.iter().any(|i| i == "acacia-tilemap/render"));
+    assert!(client_tilemap.iter().any(|i| i == "dep:acacia-tilemap-ffi"));
 }
 
 #[test]
@@ -58,7 +42,6 @@ fn tilemap3d_package_requires_rendering3d_and_weakly_enables_physics3d() {
 
     let tilemap3d = package_spec("acacia-tilemap3d").unwrap();
     assert_eq!(tilemap3d.requires, ["acacia-rendering3d"]);
-    assert!(!tilemap3d.managed_feature_inherits_requires);
     assert_eq!(
         server_runtime_cargo_features_for_package("acacia-tilemap3d"),
         ["internal-server-tilemap3d"]

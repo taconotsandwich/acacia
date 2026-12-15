@@ -56,22 +56,17 @@ pub mod ffi {
 pub mod ffi_inspection;
 // --- Hosting (stays in this crate, feature-gated) ---
 pub mod hosting;
+#[cfg(all(not(target_arch = "wasm32"), feature = "test-harness"))]
+pub mod test_harness;
 
-pub mod package_ffi;
-
-pub(crate) fn register_feature_packages() {
-    #[cfg(feature = "acacia-graph")]
-    {
-        struct GraphPackage;
-        acacia_scripting_core::requested_assets::register::<GraphPackage>(&["acacia.graphview.graphview"]);
-    }
-}
+#[cfg(all(test, not(target_arch = "wasm32"), feature = "test-harness"))]
+#[path = "tests/test_harness.rs"]
+mod test_harness_tests;
 
 pub struct ScriptingPlugin;
 
 impl acacia_app::plugin::Plugin for ScriptingPlugin {
     fn build(&self, app: &mut acacia_app::App) {
-        package_ffi::register();
         acacia_inspection::register_provider(
             &mut app.world,
             acacia_inspection::InspectionProviderFactory(ffi_inspection::ffi_metrics_inspection_provider),

@@ -7,12 +7,6 @@ fn catalog_hash_includes_server_runtime_features() {
     changed.server_runtime_features = &["different-server-feature"];
 
     assert_ne!(catalog_hash_for(&[original], ""), catalog_hash_for(&[changed], ""));
-
-    let original = *package_spec("acacia-tilemap").unwrap();
-    let mut changed = original;
-    changed.managed_feature_inherits_requires = !original.managed_feature_inherits_requires;
-
-    assert_ne!(catalog_hash_for(&[original], ""), catalog_hash_for(&[changed], ""));
 }
 
 /// A catalog-independent spec: the facade hash contracts below prove the
@@ -26,7 +20,6 @@ fn facade_probe_spec() -> EnginePackageSpec {
         kind: EnginePackageKind::Optional,
         domain: EnginePackageDomain::Feature,
         requires: &[],
-        managed_feature_inherits_requires: true,
         crates: &[],
         editor_crates: &[],
         editor_runtime_crates: &[],
@@ -34,7 +27,6 @@ fn facade_probe_spec() -> EnginePackageSpec {
         runtime_features: &[],
         server_runtime_features: &[],
         import_features: &[],
-        scripting_features: &[],
         editor_features: &[],
         editor_manifest_features: &[],
         editor_runtime_features: &[],
@@ -42,7 +34,6 @@ fn facade_probe_spec() -> EnginePackageSpec {
         facade_features: &[],
         runtime_feature_entries: &[],
         import_feature_entries: &[],
-        scripting_feature_entries: &[],
         editor_manifest_feature_entries: &[],
         editor_runtime_feature_entries: &[],
         editor_cli_feature_entries: &[],

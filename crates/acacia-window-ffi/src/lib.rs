@@ -208,8 +208,3 @@ acacia_scripting_core::domain_ffi_exports! {
 pub mod ffi_types {
     include!("ffi_types_window.rs");
 }
-
-#[cfg(feature = "test-support")]
-pub mod test_support {
-    pub use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowId, WindowInputFrames, WindowState, Windows};
-}

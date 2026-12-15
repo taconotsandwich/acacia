@@ -36,6 +36,7 @@ fn managed_reference_lifecycle_survives_clone_reload_and_node_round_trip() {
     let file = managed_reference_node_file(&field_map);
 
     let mut app = acacia_app::App::new();
+    crate::package_ffi::register();
     app.add_plugin(acacia_script_cs::ScriptingPlugin);
     app.world.insert_resource(field_map);
     let registry = acacia_node::NodeComponentRegistry::new();
@@ -223,6 +224,7 @@ fn managed_two_frame_self_destroy_lifecycle_fires_exact_sequence_and_tears_down(
     let mut app = acacia_app::App::new();
     app.add_plugins(acacia_app::MinimalPlugins);
     app.add_plugin(acacia_node::NodePlugin);
+    crate::package_ffi::register();
     app.add_plugin(acacia_script_cs::ScriptingPlugin);
     crate::install_pending_script_attach_pass(&mut app);
     app.add_resource(acacia_ecs::FixedTimestep::with_fixed_delta(1.0 / 60.0));

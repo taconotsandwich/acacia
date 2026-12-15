@@ -51,13 +51,12 @@ Package: `acacia-terrain3d`. Zone: runtime.
 
 - `acacia-terrain` (`terrain3d`), `acacia-ffi-abi`,
   `acacia-scripting-core`, `acacia-scripting-ffi`, `acacia-ecs`,
-  `acacia-loader`, `acacia-core`. Dependent: `acacia-script-cs`.
+  `acacia-loader`, `acacia-core`. Dependent: `acacia-runtime`.
 
 ## Features
 
-- `authoring`: the brush exports; `acacia-script-cs` turns it on through
-  `internal-terrain-authoring`. `test-support`: the `test_support`
-  re-exports of `acacia-terrain` types.
+- `authoring`: the brush exports; `acacia-runtime` turns it on through
+  `internal-terrain-authoring`.
 
 ## Testing
 
@@ -65,13 +64,15 @@ Package: `acacia-terrain3d`. Zone: runtime.
   scan is textual) `include!`s one file per area: sampling, editor, tiles,
   settings, arguments. `domain_table_registers_every_no_mangle_export`
   holds invariant 1.
+- `tests/terrain_scripting/` drives the terrain sampling, physics,
+  settings and streaming-source exports from C# via
+  `acacia-script-cs::test_harness` and `ScriptTestAssembly`.
 - Steps: `breadth.acacia-terrain3d-ffi` (with `authoring`),
-  `fast.bindgen-consistency`; `breadth.acacia-script-cs.terrain` drives
-  the exports from C#.
+  `fast.bindgen-consistency`.
 
 ## Entry points
 
 - The C exports, kept linked by `acacia-runtime` through
   `bindings/output/ffi_retain.rs`.
-- `register` installs the component probe; `acacia-script-cs` calls it
-  from `crates/acacia-script-cs/src/package_ffi.rs`.
+- `register` installs the component probe; `acacia-runtime` calls it
+  from `crates/acacia-runtime/src/package_ffi.rs`.

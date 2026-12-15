@@ -46,18 +46,6 @@ fn script_layout_fingerprint(world: &World, type_id: ScriptTypeId) -> u64 {
         .layout_fingerprint
 }
 
-fn insert_script_field_metadata(world: &mut World, field_map: FieldMapResource) {
-    let mut reference_fields = ScriptReferenceFieldRegistry::new();
-    acacia_script_fields::field_map::reflection::replace_script_reference_fields(
-        &mut reference_fields,
-        None,
-        &field_map,
-    )
-    .expect("woven field metadata must define an unambiguous reference contract");
-    world.insert_resource(field_map);
-    world.insert_resource(reference_fields);
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct ScriptStorageSnapshot {
     blob: Vec<u8>,

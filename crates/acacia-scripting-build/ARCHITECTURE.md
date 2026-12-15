@@ -22,12 +22,15 @@ Package: none. Zone: tooling.
 - Owns `Acacia.Sdk` local package source resolution, workspace packing
   and content-addressed private `DOTNET_CLI_HOME` NuGet configuration
   (`acacia_sdk`, `DotnetSdk::with_acacia_sdk_source`).
+- Owns `ScriptTestAssembly` staging and Weaver metadata extraction
+  (`script_test_assembly`) under the workspace's `WHOLE_ENGINE` lock.
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
 | `acacia_sdk` | `ACACIA_SDK_PACKAGE_ID`, `ACACIA_SDK_SOURCE_ENV`, `acacia_sdk_nupkg_name`, `resolve_acacia_sdk_source`, `ensure_acacia_sdk_source`, `pack_workspace_acacia_sdk`, content-addressed private NuGet config for `Acacia.Sdk` |
+| `script_test_assembly` | `ScriptTestAssemblyPaths`, `ScriptTestAssemblyError`, `script_test_assembly_paths`, `build_script_test_assembly`, `emit_script_test_metadata` |
 | `src/dotnet_sdk.rs` | `DotnetSdk`, `DotnetSdkError`, `ensure_pinned_dotnet_sdk`, `pinned_dotnet_version`, `pinned_global_json`; the child environment; atomic metadata writes |
 | `src/dotnet_sdk/manifest.rs` | Parses and checks `dotnet-sdk.toml` against `global.json`; host detection |
 | `src/dotnet_sdk/install.rs` | Cache identity, install lock, completion marker, hostfxr lookup, version probe |

@@ -2,8 +2,7 @@
 
 The C# scripting host: starts .NET through hostfxr (CoreCLR) or binds a
 NativeAOT build, resolves the managed entry points of `Acacia.Engine`, and
-gathers the core and package scripting C ABI into the one crate the
-runtime links.
+gathers the core scripting C ABI into the crate the runtime links.
 
 Package: `acacia-core`. Zone: runtime.
 
@@ -16,8 +15,6 @@ Package: `acacia-core`. Zone: runtime.
   reload, project and assembly lifecycle, input handlers and FFI metrics.
 - Re-exports `acacia-scripting-core` and `acacia-scripting-ffi`, merging
   their exports into one `ffi` module.
-- Links the package FFI crates its package features select, and
-  registers them before the scripting plugin builds.
 - Publishes managed FFI call counters on `acacia.scripting.ffi`. Owns no
   dispatch or scheduling; `acacia-scripting-ffi` does.
 
@@ -26,7 +23,6 @@ Package: `acacia-core`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | Re-exports, the merged `ffi` module and the `ScriptingPlugin` wrapper |
-| `package_ffi` | Generated `register`, which calls each linked package FFI crate's `register` |
 | `src/hosting/hostfxr.rs`, `src/hosting/runtime.rs` | hostfxr discovery and loading; `CoreClrRuntime`, `ScriptingError`, self-contained detection |
 | `src/hosting/bridge.rs`, `src/hosting/bridge/` | `CoreClrHost` and one resolver per managed bridge (`InputHandlerInspectionError`); `managed_types` names the managed types |
 | `src/hosting/nativeaot.rs`, `src/hosting/nativeaot/` | `NativeAotRuntime`, loaded with `dlopen` or bound to the static archive on iOS |
@@ -34,6 +30,7 @@ Package: `acacia-core`. Zone: runtime.
 | `src/hosting/reload.rs` | `ReloadCallbacks`, `ManagedReloadError`, `full_reload` and `patch_reload` |
 | `src/hosting/managed_fn.rs` | The sealed `ManagedFn` trait and `resolve` |
 | `ffi_inspection` | `FfiMetricsInspectionProvider`, `FfiMetricsError`, and its query, command and snapshot types |
+| `test_harness` | Feature-gated (`test-harness`) `CoreClrTestHost`, core FFI export retention, and fixture-world script helpers for package tests |
 
 ## Key types
 
@@ -55,9 +52,10 @@ runtime, self-contained or framework-dependent as the
 `NativeEntry`, `ScriptBridge` and `DataBridge` into a `ScriptDispatcher`
 and a `DataDispatcher`; `init_managed_runtime` does both steps. NativeAOT:
 `initialize` checks the handshake, passes the staged field map path to the
-managed init and returns the same two dispatchers. `acacia-runtime` then
-adds `ScriptingPlugin`, which runs `package_ffi` registration and builds
-the `acacia-scripting-ffi` plugin, and calls
+managed init and returns the same two dispatchers. `acacia-runtime`
+registers its enabled package FFI crates and adds `ScriptingPlugin`,
+which registers the FFI metrics inspection provider and builds
+the `acacia-scripting-ffi` plugin, then calls
 `reconcile_managed_lifecycle_graph` after each load or reload. A full
 reload snapshots script state, swaps the assembly, re-resolves the bridge
 pointers with `re_resolve_callbacks`, and restores the state.
@@ -85,10 +83,7 @@ pointers with `re_resolve_callbacks`, and restores the state.
    instead of applying a metadata update.
 6. On iOS, NativeAOT binds the statically linked archive, since `dlopen`
    of an app-private library is unavailable there.
-7. `src/package_ffi.rs` and the package features are generated from
-   `crates/acacia-engine-packages/catalog/packages.toml` by
-   `just packages sync --write`.
-8. On Linux, `build.rs` exports `acacia_*` from test binaries for `DllImport`.
+7. On Linux, `build.rs` exports `acacia_*` from test binaries for `DllImport`.
    NativeAOT test hosts keep their managed imports through
    `bindings/output/ffi_retain.rs`, with `acacia-core` for core exports.
 
@@ -97,47 +92,36 @@ pointers with `re_resolve_callbacks`, and restores the state.
 - `acacia-ffi-abi`, `acacia-scripting-core`, `acacia-scripting-ffi`,
   `acacia-script-fields`, `acacia-script-time`, `acacia-app`, `acacia-ecs`,
   `acacia-inspection`; `acacia-dylib` and `libloading` under `dotnet`;
-  optional package FFI crates and `acacia-net`.
-- `edge-feature-purity` follows the optional edges the package features
-  switch on: none may turn on an authoring or editor feature below.
+  `acacia-core` and `xxhash-rust` under `test-harness`.
 - Dependents: `acacia-runtime`, `acacia-editor-host`,
-  `acacia-editor-runtime` and `acacia-import`.
+  `acacia-editor-runtime`, `acacia-import`, and package `-ffi` crates
+  (as a dev-dependency with `test-harness`).
 
 ## Features
 
 - `dotnet`: turns on every `hosting` module (not on wasm32).
-- Package features (`acacia-*`, `scripting`, `scripting-rs`), generated
-  as above: each links its package FFI crates into `package_ffi`. Among
-  them, `acacia-networking` also turns on `acacia-net` `script-bridge`.
+- `test-harness`: enables `dotnet`, `acacia-script-fields/managed`,
+  `acacia-core`, `xxhash-rust`, and `pub mod test_harness` for package
+  `-ffi` CoreCLR runtime tests.
 - `authoring` and `profiler` forward to `acacia-scripting-ffi`. Dimension
-  features forward to the FFI crates, and `input-maps` to `acacia-input-ffi`.
-- `internal-terrain-authoring`: the terrain authoring exports, reached
-  through `acacia-runtime` from the editor.
-- `audio-wav`, `audio-convolution`, `audio-analysis`: forward to
-  `acacia-audio-ffi`.
-- `test-fixtures`: exports the managed engine test suite calls;
-  `test-support`: what this crate's own tests and benches need.
+  features forward to `acacia-scripting-ffi`.
 
 ## Testing
 
 - `tests/dotnet_hosting.rs` builds `tests/fixtures/TestAssembly` with the
   pinned SDK and hosts it.
-- `tests/script_lifecycle.rs` runs C# scripts from
+- `tests/script_lifecycle.rs` (requires `test-harness`) runs core C# scripts from
   `tests/fixtures/ScriptTestAssembly` and
-  `tests/fixtures/ScriptPackageAssembly`; its package modules, such as
-  `network` and `terrain`, need their package feature and `test-support`.
-  The UI probe registers and removes a live listener.
-- `tests/integration/main.rs`: pure Rust `ffi_safety` with a layout snapshot, `nativeaot_hosting`, `parity`; `src/tests/` covers hosting
-  and inspection units; the `audio_processors` bench needs `acacia-audio`.
-- Steps: `breadth.acacia-script-cs` and its `audio-processors`,
-  `nativeaot`, `nativeaot-parity`, `terrain`, `ui-presentation` rows;
-  `coreclr.hot-reload-state`, `coreclr.managed-abi-handshake`, the
-  `behavior.scheduling.script-lifecycle` and three
-  `behavior.native-managed.*` steps, `net.clr-node-spawn`,
-  `net.clr-node-reparent`, `net.clr-node-clone`,
-  `net.clr-asset-replication`, `net.managed-reparent-2d`,
-  `formal.reachability.benchmark-workloads`. Many run one test by exact
-  name, so renaming the test breaks the step.
+  `tests/fixtures/ScriptPackageAssembly`. Package-specific CoreCLR tests
+  live in each owning package crate and link `test_harness`.
+- `tests/integration/main.rs`: pure Rust `ffi_safety` with a layout
+  snapshot, `nativeaot_hosting`, `parity`; `src/tests/` covers hosting,
+  test harness, and inspection units.
+- Steps: `breadth.acacia-script-cs` and its `nativeaot` and
+  `nativeaot-parity` rows; `coreclr.hot-reload-state`,
+  `coreclr.managed-abi-handshake`, `net.clr-node-spawn`,
+  `net.clr-node-reparent`, `net.clr-node-clone`, `net.managed-reparent-2d`.
+  Many run one test by exact name, so renaming the test breaks the step.
 
 ## Entry points
 
@@ -146,5 +130,4 @@ pointers with `re_resolve_callbacks`, and restores the state.
 - `CoreClrHost`, for `acacia-runtime`, `acacia-editor-host` and
   `acacia-import`; `NativeAotRuntime` and the reload functions, for
   `acacia-runtime`.
-- `package_ffi` `register` and `acacia_ffi_main_program_marker`, kept
-  linked by `acacia-runtime`.
+- `acacia_ffi_main_program_marker`, kept linked by `acacia-runtime`.

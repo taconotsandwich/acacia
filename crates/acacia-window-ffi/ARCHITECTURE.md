@@ -42,11 +42,7 @@ Package: `acacia-window`. Zone: runtime.
 
 - `acacia-window`, `acacia-ffi-abi`, `acacia-scripting-core`,
   `acacia-ecs`, `acacia-app`, `acacia-core`. Dependents:
-  `acacia-script-cs`, and `acacia-input-ffi` with its `window` feature.
-
-## Features
-
-- `test-support`: `test_support` re-exports for `acacia-script-cs`.
+  `acacia-runtime`, and `acacia-input-ffi` with its `window` feature.
 
 ## Testing
 
@@ -57,4 +53,4 @@ Package: `acacia-window`. Zone: runtime.
 
 - The C exports, called from `dotnet/Acacia/Engine/Window.cs` and kept
   linked by `acacia-runtime` through `bindings/output/ffi_retain.rs`;
-  `register`, called from `crates/acacia-script-cs/src/package_ffi.rs`.
+  `register`, called from `crates/acacia-runtime/src/package_ffi.rs`.

@@ -7,7 +7,6 @@ use crate::{BundleArtifact, EnginePackageKind, EnginePackageSpec, catalog, packa
 pub enum CargoFeatureContext {
     Runtime,
     Import,
-    Scripting,
     EditorManifest,
     /// acacia-editor-cli: its package features forward to the component
     /// manifest, the importer, and the editor shader library its headless
@@ -66,7 +65,6 @@ pub fn cargo_feature_context_for_crate(crate_name: &str) -> Option<CargoFeatureC
     match crate_name {
         "acacia-runtime" => Some(CargoFeatureContext::Runtime),
         "acacia-import" => Some(CargoFeatureContext::Import),
-        "acacia-script-cs" => Some(CargoFeatureContext::Scripting),
         "acacia-editor-manifest" => Some(CargoFeatureContext::EditorManifest),
         "acacia-editor-cli" => Some(CargoFeatureContext::EditorCli),
         "acacia-play-child" => Some(CargoFeatureContext::PlayChild),
@@ -87,7 +85,6 @@ pub(crate) fn features_of(context: CargoFeatureContext, spec: &'static EnginePac
     match context {
         CargoFeatureContext::Runtime => spec.runtime_features,
         CargoFeatureContext::Import => spec.import_features,
-        CargoFeatureContext::Scripting => spec.scripting_features,
         CargoFeatureContext::EditorManifest => spec.editor_manifest_features,
         CargoFeatureContext::EditorCli => spec.editor_features,
         CargoFeatureContext::PlayChild => spec.editor_runtime_features,
@@ -112,7 +109,6 @@ fn feature_entries_of(context: CargoFeatureContext, spec: &EnginePackageSpec) ->
     match context {
         CargoFeatureContext::Runtime => spec.runtime_feature_entries,
         CargoFeatureContext::Import => spec.import_feature_entries,
-        CargoFeatureContext::Scripting => spec.scripting_feature_entries,
         CargoFeatureContext::EditorManifest => spec.editor_manifest_feature_entries,
         CargoFeatureContext::EditorCli => spec.editor_cli_feature_entries,
         CargoFeatureContext::PlayChild => spec.editor_runtime_feature_entries,
@@ -162,7 +158,7 @@ pub fn generated_default_cargo_features_for_context(context: CargoFeatureContext
                 )
                 .collect(),
         ),
-        CargoFeatureContext::Runtime | CargoFeatureContext::Scripting | CargoFeatureContext::Facade => None,
+        CargoFeatureContext::Runtime | CargoFeatureContext::Facade => None,
     }
 }
 
@@ -496,12 +492,9 @@ pub fn editor_plugins_for_packages<'a>(packages: impl IntoIterator<Item = &'a st
 
 pub(crate) fn package_requires_for_context(
     spec: &EnginePackageSpec,
-    context: CargoFeatureContext,
+    _context: CargoFeatureContext,
 ) -> &'static [&'static str] {
-    match context {
-        CargoFeatureContext::Scripting if !spec.managed_feature_inherits_requires => &[],
-        _ => spec.requires,
-    }
+    spec.requires
 }
 
 fn dedupe_preserving_order(values: Vec<String>) -> Vec<String> {

@@ -20,14 +20,14 @@ path = "src/main.rs"
 [features]
 acacia-navigation = [
     "acacia-core",
-    "acacia-script-cs?/acacia-navigation",
+    "dep:acacia-navigation-ffi",
 ]
 acacia-terrain2d = [
     "acacia-rendering2d",
     "dep:acacia-terrain-runtime",
     "acacia-terrain-runtime/terrain2d",
     "acacia-terrain-runtime/render-2d",
-    "acacia-script-cs?/acacia-terrain2d",
+    "dep:acacia-terrain2d-ffi",
 ]
 profiler = [
     "acacia-app/profiler",
@@ -49,7 +49,15 @@ profiler-tracy = ["acacia-app/profiler-tracy", "acacia-render?/profiler-tracy"]
 profiler-tracy-gpu = ["profiler-tracy", "acacia-app/profiler-tracy-gpu", "acacia-render?/profiler-tracy-gpu"]
 project-tests = []
 # Fixture exports the managed engine test suite calls. Off in shipped builds.
-test-fixtures = ["acacia-script-cs?/test-fixtures"]
+test-fixtures = [
+    "acacia-script-cs?/authoring",
+    "acacia-tween-ffi?/test-fixtures",
+    "acacia-ui-ffi?/test-fixtures",
+    "acacia-audio-ffi?/test-fixtures",
+    "acacia-rendering3d-ffi?/test-fixtures",
+    "acacia-animation3d-ffi?/test-fixtures",
+    "acacia-navigation3d-ffi?/test-fixtures",
+]
 # The test surfaces of whichever packages are on: renderer configs written back
 # out, standalone mixers, and UI documents compiled from markup. Windowed tests
 # select Linux backends through weak forwards, like the window host's defaults.
@@ -182,7 +190,7 @@ gamepad = ["acacia-input?/gilrs"]
 # is unaffected, while the serde deserializer tree that decodes an input
 # config asset leaves the binary. Managed input uses the same switch for
 # action-only exports. Editor input authoring requests its own map support.
-input-maps = ["acacia-input?/action-maps", "acacia-script-cs?/input-maps"]
+input-maps = ["acacia-input?/action-maps", "acacia-input-ffi?/input-maps"]
 # Lock-free asset handle payload slots. Strong forward: every runtime-graph
 # edge to acacia-loader disables its defaults, so this entry is the single
 # switch. Off, the payload slot becomes the `parking_lot` `RwLock` cell the
@@ -203,15 +211,15 @@ concurrent-registry = ["acacia-loader/concurrent-registry"]
 # with an error naming the feature; `AudioCodec` itself is unconditional,
 # so importing and packing that codec is unaffected either way.
 audio-vorbis = ["acacia-audio?/vorbis"]
-audio-wav = ["acacia-audio?/wav", "acacia-script-cs?/audio-wav"]
+audio-wav = ["acacia-audio?/wav", "acacia-audio-ffi?/wav"]
 audio-flac = ["acacia-audio?/flac"]
 audio-mp3 = ["acacia-audio?/mp3"]
 audio-opus = ["acacia-audio?/opus"]
 audio-qoa = ["acacia-audio?/qoa"]
-audio-convolution = ["acacia-audio?/convolution", "acacia-script-cs?/audio-convolution"]
+audio-convolution = ["acacia-audio?/convolution", "acacia-audio-ffi?/convolution"]
 # Spectrum taps on buses. The FFT crate is shared with the convolution
 # reverb, so turning both knobs off is what removes it from a build.
-audio-analysis = ["acacia-audio?/analysis", "acacia-script-cs?/audio-analysis"]
+audio-analysis = ["acacia-audio?/analysis", "acacia-audio-ffi?/analysis"]
 audio-hrtf = ["acacia-audio?/hrtf"]
 # Rapier's threaded 3D pipeline (`[build.features].physics3d_parallel`). Weak
 # forward, acacia-physics3d-rapier is only in graphs with 3D physics. Not part
@@ -279,7 +287,7 @@ server = [
     "acacia-render3d?/server",
 ]
 web = []
-acacia-core = ["acacia-script-cs?/acacia-core"]
+acacia-core = []
 platform-accessibility = ["acacia-winit?/accessibility"]
 linux-x11 = ["acacia-winit?/x11"]
 linux-wayland = ["acacia-winit?/wayland"]
@@ -288,7 +296,7 @@ internal-window = ["dep:acacia-window", "dep:acacia-winit"]
 acacia-input = [
     "acacia-core",
     "dep:acacia-input",
-    "acacia-script-cs?/acacia-input",
+    "dep:acacia-input-ffi",
 ]
 dimension-2d = [
     "acacia-app/dimension-2d",
@@ -296,12 +304,16 @@ dimension-2d = [
     "acacia-node/dimension-2d",
     "acacia-gizmos?/dimension-2d",
     "acacia-audio?/dimension-2d",
+    "acacia-audio-ffi?/dimension-2d",
     "acacia-net?/dimension-2d",
+    "acacia-rendering-ffi?/dimension-2d",
     "acacia-script-cs?/dimension-2d",
     "acacia-script-rs?/dimension-2d",
     "acacia-scripting-core?/dimension-2d", "acacia-script-fields?/dimension-2d",
     "acacia-tween?/dimension-2d",
+    "acacia-tween-ffi?/dimension-2d",
     "acacia-ui?/dimension-2d",
+    "acacia-ui-ffi?/dimension-2d",
     "dep:acacia-zone",
     "acacia-zone?/dimension-2d",
 ]
@@ -311,12 +323,16 @@ dimension-3d = [
     "acacia-node/dimension-3d",
     "acacia-gizmos?/dimension-3d",
     "acacia-audio?/dimension-3d",
+    "acacia-audio-ffi?/dimension-3d",
     "acacia-net?/dimension-3d",
+    "acacia-rendering-ffi?/dimension-3d",
     "acacia-script-cs?/dimension-3d",
     "acacia-script-rs?/dimension-3d",
     "acacia-scripting-core?/dimension-3d", "acacia-script-fields?/dimension-3d",
     "acacia-tween?/dimension-3d",
+    "acacia-tween-ffi?/dimension-3d",
     "acacia-ui?/dimension-3d",
+    "acacia-ui-ffi?/dimension-3d",
     "dep:acacia-zone",
     "acacia-zone?/dimension-3d",
 ]
@@ -327,36 +343,36 @@ internal-server-tilemap = [
     "dep:acacia-tilemap",
     "acacia-tilemap/tilemap2d",
     "dimension-2d",
-    "acacia-script-cs?/acacia-tilemap",
+    "dep:acacia-tilemap-ffi",
 ]
 internal-server-tilemap3d = [
     "dep:acacia-tilemap",
     "acacia-tilemap/tilemap3d",
     "dimension-3d",
-    "acacia-script-cs?/acacia-tilemap3d",
+    "dep:acacia-tilemap3d-ffi",
 ]
 internal-server-terrain2d = [
     "dep:acacia-terrain-runtime",
     "acacia-terrain-runtime/terrain2d",
     "dimension-2d",
-    "acacia-script-cs?/acacia-terrain2d",
+    "dep:acacia-terrain2d-ffi",
 ]
 internal-server-terrain3d = [
     "dep:acacia-terrain-runtime",
     "acacia-terrain-runtime/terrain3d",
     "dimension-3d",
-    "acacia-script-cs?/acacia-terrain3d",
+    "dep:acacia-terrain3d-ffi",
 ]
 internal-server-cloth = [
     "dep:acacia-cloth-runtime",
     "acacia-cloth-runtime/runtime",
     "dimension-3d",
-    "acacia-script-cs?/acacia-cloth",
+    "dep:acacia-cloth-ffi",
 ]
 acacia-http-server = [
     "acacia-core",
     "dep:acacia-http-server",
-    "acacia-script-cs?/acacia-http-server",
+    "dep:acacia-http-server-ffi",
 ]
 acacia-ui = [
     "acacia-input",
@@ -370,9 +386,10 @@ acacia-ui = [
     "dep:acacia-ui-compiler",
     "dep:acacia-ui-paint",
     "acacia-render2d?/ui-integration",
-    "acacia-script-cs?/acacia-ui",
+    "dep:acacia-ui-ffi",
     "acacia-script-rs?/ui",
     "acacia-tween?/ui",
+    "acacia-tween-ffi?/ui",
     "acacia-vfx?/ui",
 ]
 internal-physics = []
@@ -380,26 +397,30 @@ acacia-physics2d = [
     "acacia-core",
     "acacia-physics",
     "acacia-audio?/physics-2d",
+    "acacia-audio-ffi?/physics-2d",
     "dep:acacia-physics2d",
     "dep:acacia-physics2d-rapier",
+    "dep:acacia-physics2d-ffi",
     "internal-physics",
     "dimension-2d",
-    "acacia-script-cs?/acacia-physics2d",
     "acacia-tilemap?/physics-2d",
     "acacia-terrain-runtime?/physics-2d",
     "acacia-particles2d?/physics-2d",
     "acacia-navigation2d?/physics-2d",
+    "acacia-navigation2d-ffi?/physics-2d",
 ]
 acacia-physics3d = [
     "acacia-core",
     "acacia-physics",
     "acacia-audio?/physics-3d",
+    "acacia-audio-ffi?/physics-3d",
     "dep:acacia-physics3d",
     "dep:acacia-physics3d-rapier",
+    "dep:acacia-physics3d-ffi",
     "internal-physics",
     "dimension-3d",
     "acacia-animation3d?/physics",
-    "acacia-script-cs?/acacia-physics3d",
+    "acacia-animation3d-ffi?/physics3d",
     "acacia-particles3d?/physics-3d",
     "acacia-terrain-runtime?/physics-3d",
     "acacia-water?/physics-3d",
@@ -409,85 +430,85 @@ acacia-audio = [
     "acacia-core",
     "dep:acacia-audio",
     "dep:acacia-audio-mixer",
-    "acacia-script-cs?/acacia-audio",
+    "dep:acacia-audio-ffi",
     "acacia-tween?/audio",
+    "acacia-tween-ffi?/audio",
 ]
 acacia-animation3d = [
     "acacia-core",
     "dep:acacia-animation3d",
     "acacia-animation3d/runtime",
-    "acacia-script-cs?/acacia-animation3d",
+    "dep:acacia-animation3d-ffi",
 ]
 acacia-cameras = [
     "acacia-core",
     "acacia-tweening",
-    "acacia-script-cs?/acacia-cameras",
 ]
 acacia-timeline = [
     "acacia-animation3d",
     "acacia-audio",
     "acacia-tweening",
-    "acacia-script-cs?/acacia-timeline",
 ]
 acacia-navigation2d = [
     "acacia-navigation",
     "dep:acacia-navigation2d",
     "dimension-2d",
-    "acacia-script-cs?/acacia-navigation2d",
+    "dep:acacia-navigation2d-ffi",
     "acacia-tilemap?/navigation-2d",
 ]
 acacia-navigation3d = [
     "acacia-navigation",
     "dep:acacia-navigation3d",
     "dimension-3d",
-    "acacia-script-cs?/acacia-navigation3d",
+    "dep:acacia-navigation3d-ffi",
     "acacia-tilemap?/navigation-3d",
 ]
 internal-terrain-authoring = [
     "acacia-terrain3d",
     "acacia-terrain-runtime/authoring",
-    "acacia-script-cs?/internal-terrain-authoring",
+    "acacia-terrain3d-ffi/authoring",
 ]
 internal-particles = ["dep:acacia-vfx", "acacia-rendering"]
 acacia-particles2d = [
     "acacia-rendering2d",
     "internal-particles",
-    "acacia-script-cs?/acacia-particles2d",
     "dep:acacia-particles2d",
+    "dep:acacia-particles2d-ffi",
 ]
 acacia-particles3d = [
     "acacia-rendering3d",
     "internal-particles",
-    "acacia-script-cs?/acacia-particles3d",
     "dep:acacia-particles3d",
+    "dep:acacia-particles3d-ffi",
 ]
 acacia-video = [
     "acacia-ui",
     "acacia-audio",
     "dep:acacia-video",
     "dep:acacia-video-vulkan",
-    "acacia-script-cs?/acacia-video",
+    "dep:acacia-video-ffi",
 ]
 acacia-behavior = [
     "acacia-core",
     "dep:acacia-behavior",
-    "acacia-script-cs?/acacia-behavior",
+    "dep:acacia-behavior-ffi",
 ]
 acacia-collections = [
     "acacia-core",
-    "acacia-script-cs?/acacia-collections",
+    "dep:acacia-collections-ffi",
 ]
 acacia-cloth = [
     "acacia-rendering3d",
     "acacia-physics3d",
     "dep:acacia-cloth-runtime",
     "acacia-cloth-runtime/runtime-render",
-    "acacia-script-cs?/acacia-cloth",
+    "dep:acacia-cloth-ffi",
 ]
 acacia-window = [
     "acacia-rendering",
     "internal-window",
-    "acacia-script-cs?/acacia-window",
+    "dep:acacia-window-ffi",
+    "acacia-input-ffi?/window",
 ]
 scripting-rs = [
     "acacia-core",
@@ -505,24 +526,22 @@ scripting-rs = [
 acacia-graph = [
     "acacia-ui",
     "dep:acacia-graph-view-ui",
-    "acacia-script-cs?/acacia-graph",
 ]
 acacia-tilemap = [
     "acacia-rendering2d",
     "dep:acacia-tilemap",
     "acacia-tilemap/render",
-    "acacia-script-cs?/acacia-tilemap",
+    "dep:acacia-tilemap-ffi",
 ]
 acacia-compute = [
     "acacia-rendering",
     "acacia-gpu/compute",
     "acacia-shader/compute",
-    "acacia-script-cs?/acacia-compute",
+    "dep:acacia-compute-ffi",
 ]
 acacia-post = [
     "acacia-rendering",
     "dep:acacia-post",
-    "acacia-script-cs?/acacia-post",
 ]
 acacia-rendering = [
     "acacia-core",
@@ -533,14 +552,16 @@ acacia-rendering = [
     "dep:acacia-gizmos",
     "dep:acacia-rhi",
     "dep:acacia-shader",
-    "acacia-script-cs?/acacia-rendering",
+    "dep:acacia-rendering-ffi",
+    "dep:acacia-gizmos-ffi",
 ]
 acacia-rendering2d = [
     "acacia-rendering",
     "dep:acacia-render2d",
     "dimension-2d",
-    "acacia-script-cs?/acacia-rendering2d",
+    "dep:acacia-rendering2d-ffi",
     "acacia-tween?/camera-2d",
+    "acacia-tween-ffi?/camera-2d",
 ]
 acacia-rendering3d = [
     "acacia-rendering",
@@ -552,66 +573,65 @@ acacia-rendering3d = [
     "dep:acacia-render3d",
     "dimension-3d",
     "acacia-animation3d?/runtime-render",
-    "acacia-script-cs?/acacia-rendering3d",
+    "dep:acacia-rendering3d-ffi",
+    "acacia-animation3d-ffi?/rendering3d",
     "acacia-tween?/camera-3d",
     "acacia-tween?/material",
+    "acacia-tween-ffi?/camera-3d",
+    "acacia-tween-ffi?/material",
 ]
 acacia-lighting2d = [
     "acacia-rendering2d",
     "dep:acacia-light2d",
     "acacia-render2d/lighting-2d",
-    "acacia-script-cs?/acacia-lighting2d",
+    "dep:acacia-lighting2d-ffi",
 ]
 acacia-terrain3d = [
     "acacia-rendering3d",
     "dep:acacia-terrain-runtime",
     "acacia-terrain-runtime/render-3d",
-    "acacia-script-cs?/acacia-terrain3d",
+    "dep:acacia-terrain3d-ffi",
 ]
 acacia-tweening = [
     "acacia-core",
     "dep:acacia-tween",
-    "acacia-script-cs?/acacia-tweening",
+    "dep:acacia-tween-ffi",
 ]
 acacia-networking = [
     "acacia-core",
     "dep:acacia-net",
     "acacia-net/script-replication",
     "acacia-net/interest",
-    "acacia-script-cs?/acacia-networking",
 ]
 acacia-persistence = [
     "acacia-core",
     "dep:acacia-storage",
-    "acacia-script-cs?/acacia-persistence",
+    "dep:acacia-persistence-ffi",
 ]
 acacia-animation2d = [
     "acacia-rendering2d",
     "dep:acacia-animation2d",
-    "acacia-script-cs?/acacia-animation2d",
+    "dep:acacia-animation2d-ffi",
 ]
 acacia-environment3d = [
     "acacia-rendering3d",
     "dep:acacia-environment",
     "acacia-environment/runtime-render",
-    "acacia-script-cs?/acacia-environment3d",
+    "dep:acacia-environment3d-ffi",
 ]
 acacia-water = [
     "acacia-rendering3d",
     "dep:acacia-water",
     "acacia-water/runtime-render",
-    "acacia-script-cs?/acacia-water",
+    "dep:acacia-water-ffi",
 ]
 acacia-tilemap3d = [
     "acacia-rendering3d",
     "dep:acacia-tilemap",
     "acacia-tilemap?/render-3d",
-    "acacia-script-cs?/acacia-tilemap3d",
+    "dep:acacia-tilemap3d-ffi",
 ]
-acacia-physics = [
-    "acacia-core",
-    "acacia-script-cs?/acacia-physics",
-]
+acacia-physics = ["acacia-core"]
 
 [dependencies]
 acacia-console = { path = "../acacia-console", optional = true, features = ["tracing-layer"] }
@@ -693,6 +713,38 @@ acacia-water = { path = "../acacia-water", default-features = false, optional = 
 acacia-window = { path = "../acacia-window", optional = true }
 acacia-winit = { path = "../acacia-winit", default-features = false, optional = true }
 acacia-zone = { path = "../acacia-zone", default-features = false, optional = true }
+acacia-animation2d-ffi = { path = "../acacia-animation2d-ffi", default-features = false, optional = true }
+acacia-animation3d-ffi = { path = "../acacia-animation3d-ffi", default-features = false, optional = true }
+acacia-audio-ffi = { path = "../acacia-audio-ffi", default-features = false, optional = true }
+acacia-behavior-ffi = { path = "../acacia-behavior-ffi", default-features = false, optional = true }
+acacia-cloth-ffi = { path = "../acacia-cloth-ffi", default-features = false, optional = true }
+acacia-collections-ffi = { path = "../acacia-collections-ffi", default-features = false, optional = true }
+acacia-compute-ffi = { path = "../acacia-compute-ffi", default-features = false, optional = true }
+acacia-environment3d-ffi = { path = "../acacia-environment3d-ffi", default-features = false, optional = true }
+acacia-gizmos-ffi = { path = "../acacia-gizmos-ffi", default-features = false, optional = true }
+acacia-http-server-ffi = { path = "../acacia-http-server-ffi", optional = true }
+acacia-input-ffi = { path = "../acacia-input-ffi", optional = true }
+acacia-lighting2d-ffi = { path = "../acacia-lighting2d-ffi", default-features = false, optional = true }
+acacia-navigation-ffi = { path = "../acacia-navigation-ffi", default-features = false, optional = true }
+acacia-navigation2d-ffi = { path = "../acacia-navigation2d-ffi", default-features = false, optional = true }
+acacia-navigation3d-ffi = { path = "../acacia-navigation3d-ffi", default-features = false, optional = true }
+acacia-particles2d-ffi = { path = "../acacia-particles2d-ffi", default-features = false, optional = true }
+acacia-particles3d-ffi = { path = "../acacia-particles3d-ffi", default-features = false, optional = true }
+acacia-persistence-ffi = { path = "../acacia-persistence-ffi", optional = true }
+acacia-physics2d-ffi = { path = "../acacia-physics2d-ffi", default-features = false, optional = true }
+acacia-physics3d-ffi = { path = "../acacia-physics3d-ffi", default-features = false, optional = true }
+acacia-rendering-ffi = { path = "../acacia-rendering-ffi", default-features = false, optional = true }
+acacia-rendering2d-ffi = { path = "../acacia-rendering2d-ffi", default-features = false, optional = true }
+acacia-rendering3d-ffi = { path = "../acacia-rendering3d-ffi", default-features = false, optional = true }
+acacia-terrain2d-ffi = { path = "../acacia-terrain2d-ffi", default-features = false, optional = true }
+acacia-terrain3d-ffi = { path = "../acacia-terrain3d-ffi", default-features = false, optional = true }
+acacia-tilemap-ffi = { path = "../acacia-tilemap-ffi", default-features = false, optional = true }
+acacia-tilemap3d-ffi = { path = "../acacia-tilemap3d-ffi", default-features = false, optional = true }
+acacia-tween-ffi = { path = "../acacia-tween-ffi", default-features = false, optional = true }
+acacia-ui-ffi = { path = "../acacia-ui-ffi", default-features = false, optional = true }
+acacia-video-ffi = { path = "../acacia-video-ffi", default-features = false, optional = true }
+acacia-water-ffi = { path = "../acacia-water-ffi", default-features = false, optional = true }
+acacia-window-ffi = { path = "../acacia-window-ffi", default-features = false, optional = true }
 
 [target.'cfg(target_os = "android")'.dependencies]
 android-activity = { version = "=0.6.1", default-features = false, features = ["native-activity"] }

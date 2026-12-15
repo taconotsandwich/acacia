@@ -2,18 +2,16 @@
 //! they must be the loaded `TerrainData` values the physics sync applies to
 //! every tile collider, not defaults of the managed wrapper.
 
-use super::super::{build_and_get_paths, setup_world_with_fixture_dispatcher, shared_host};
-use super::{ProbeExports, spawn_terrain_root, terrain_data};
-use acacia_terrain3d_ffi::test_support::{StreamingConfig, Terrain3D, TerrainData};
+use super::{ProbeExports, setup_world, spawn_terrain_root, terrain_data};
+use acacia_terrain::{StreamingConfig, Terrain3D, TerrainData};
 use glam::{UVec2, Vec2};
 
 const READ: i32 = 1;
 
 #[test]
 fn script_reads_its_terrains_collider_material_from_the_terrain_data() {
-    let (assembly_dll, _) = build_and_get_paths();
-    let (_serial, mut world) = setup_world_with_fixture_dispatcher(&assembly_dll);
-    let probe = ProbeExports::resolve(shared_host().runtime(), &assembly_dll, "TerrainPhysicsProbe");
+    let (_serial, host, assembly_dll, mut world) = setup_world();
+    let probe = ProbeExports::resolve(host.runtime(), &assembly_dll, "TerrainPhysicsProbe");
     // Values unlike the managed defaults (1, 0, all layers, all layers) and
     // exact as `f32`, so the probe can report the masks in its float buffer.
     let data = TerrainData {

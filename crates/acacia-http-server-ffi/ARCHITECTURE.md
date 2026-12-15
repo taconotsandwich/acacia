@@ -42,7 +42,7 @@ Package: `acacia-http-server`. Zone: runtime.
 
 - `acacia-http-server` (`script-bridge`), `acacia-ffi-abi`,
   `acacia-scripting-core`, `acacia-scripting-ffi`, `acacia-app`,
-  `acacia-ecs`. Dependents: `acacia-script-cs` (feature
+  `acacia-ecs`. Dependents: `acacia-runtime` (feature
   `acacia-http-server`), `acacia-http-server-cdylib`.
 
 ## Testing
@@ -55,6 +55,6 @@ Package: `acacia-http-server`. Zone: runtime.
 
 ## Entry points
 
-- `register`, called from `crates/acacia-script-cs/src/package_ffi.rs`.
+- `register`, called from `crates/acacia-runtime/src/package_ffi.rs`.
 - The `acacia_http_server_*` exports in `api/http_server.toml`, kept
   linked by `acacia-runtime` through `bindings/output/ffi_retain.rs`.

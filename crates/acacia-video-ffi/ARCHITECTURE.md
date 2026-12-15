@@ -51,7 +51,7 @@ Package: `acacia-video`. Zone: runtime.
 
 - `acacia-video` without default features, `acacia-ffi-abi`,
   `acacia-scripting-core`.
-- Dependent: `acacia-script-cs`, through its `acacia-video` feature.
+- Dependent: `acacia-runtime`, through its `acacia-video` feature.
 
 ## Testing
 
@@ -66,5 +66,5 @@ Package: `acacia-video`. Zone: runtime.
 - The C exports, kept linked by `acacia-runtime` through
   `bindings/output/ffi_retain.rs`; C# calls them from
   `dotnet/Acacia/Engine/Video/VideoPlayback.cs`.
-- `register` retains the export table; `acacia-script-cs` calls it from
-  `crates/acacia-script-cs/src/package_ffi.rs`.
+- `register` retains the export table; `acacia-runtime` calls it from
+  `crates/acacia-runtime/src/package_ffi.rs`.

@@ -42,6 +42,7 @@ fn managed_reference_with_woven_collections_round_trips_through_its_tree_codec()
 
     let mut app = acacia_app::App::new();
     app.add_plugins(acacia_app::MinimalPlugins);
+    crate::package_ffi::register();
     app.add_plugin(acacia_script_cs::ScriptingPlugin);
     app.world.insert_resource(field_map);
     let registry = acacia_node::NodeComponentRegistry::new();

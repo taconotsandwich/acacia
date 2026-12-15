@@ -14,6 +14,9 @@ const SEPARATE_BINARIES: &[(&str, &str)] = &[
     ("acacia-audio", "pipewire_runtime"),
     ("acacia-audio", "pulseaudio_driver"),
     ("acacia-audio", "pulseaudio_runtime"),
+    // CoreCLR libtest hosts: each starts the runtime once per process.
+    ("acacia-audio-ffi", "managed_audio_processors"),
+    ("acacia-behavior-ffi", "script_lifecycle"),
     // Linux x86_64 only; net_impairment re-executes itself with `--exact`
     // inside a user and network namespace.
     ("acacia-cli", "backend_conformance"),
@@ -29,10 +32,13 @@ const SEPARATE_BINARIES: &[(&str, &str)] = &[
     // builds once.
     ("acacia-editor-runtime", "presenter_linked"),
     // Blocks managed-play service starts for the whole process.
+    ("acacia-net", "clr_replication"),
     ("acacia-net", "managed_play_admission"),
     // Native RPC fixtures pin crate-root script names and their linked
     // method registry through CARGO_CRATE_NAME (Player, RpcOnly, Motion).
     ("acacia-net", "native_script_rpc"),
+    // CoreCLR libtest hosts: each starts the runtime once per process.
+    ("acacia-physics3d-ffi", "rigidbody_lookup"),
     // Each starts CoreCLR once per process with its own runtimeconfig.
     ("acacia-script-cs", "dotnet_hosting"),
     ("acacia-script-cs", "script_lifecycle"),
@@ -41,6 +47,8 @@ const SEPARATE_BINARIES: &[(&str, &str)] = &[
     ("acacia-script-rs", "behavior_plugin"),
     ("acacia-script-rs", "data_only"),
     ("acacia-script-rs", "plugin"),
+    // CoreCLR libtest hosts: each starts the runtime once per process.
+    ("acacia-terrain3d-ffi", "terrain_scripting"),
     // Each counting global allocator must observe only its own test binary.
     ("acacia-tween", "admission_storage"),
     ("acacia-tween", "allocations"),
@@ -52,6 +60,8 @@ const SEPARATE_BINARIES: &[(&str, &str)] = &[
     ("acacia-tween", "scale"),
     ("acacia-tween", "ui_image_targets"),
     ("acacia-tween", "ui_targets"),
+    // CoreCLR libtest host: starts the runtime once per process.
+    ("acacia-ui-ffi", "ui_presentation"),
     // The backend registry is built once per process, and the two need
     // opposite install orders.
     ("acacia-video", "installed_backends"),

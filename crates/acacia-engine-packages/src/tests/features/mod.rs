@@ -112,7 +112,6 @@ fn crate_names_map_to_their_cargo_feature_context() {
     for (crate_name, expected) in [
         ("acacia-runtime", CargoFeatureContext::Runtime),
         ("acacia-import", CargoFeatureContext::Import),
-        ("acacia-script-cs", CargoFeatureContext::Scripting),
         ("acacia-editor-manifest", CargoFeatureContext::EditorManifest),
         ("acacia-editor-cli", CargoFeatureContext::EditorCli),
         ("acacia-play-child", CargoFeatureContext::PlayChild),

@@ -4,6 +4,7 @@ mod dotnet_sdk;
 pub mod macos;
 pub mod manifest;
 pub mod nativeaot;
+pub mod script_test_assembly;
 
 pub use acacia_sdk::{
     ACACIA_SDK_PACKAGE_ID, ACACIA_SDK_SOURCE_ENV, acacia_sdk_nupkg_name, ensure_acacia_sdk_source,

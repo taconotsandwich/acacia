@@ -4,7 +4,7 @@ The audio domain's C ABI: the entry points the managed scripting side
 calls to drive playback, voices, buses, listeners, sources, events,
 banks, MIDI, capture, analysis and inspection, and the export registry
 that keeps them in the program image. Scripts reach it through
-`acacia-script-cs`; Rust games use `acacia-audio`.
+`acacia-runtime`; Rust games use `acacia-audio`.
 
 Package: `acacia-audio`. Zone: runtime.
 
@@ -40,7 +40,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `ffi_types` | The generated `src/ffi_types_audio.rs` and its parts |
 | `exports` | The per-area export lists, chained into one `domain_ffi_exports` table |
 | `component_probe`, `loaded_asset` | Component existence checks for audio components; the loaded `AudioClipInfo` query |
-| `tween_test_fixtures`, `test_support` | Managed-suite fixtures (`test-fixtures`); facade re-exports for `acacia-script-cs` tests (`test-support`) |
+| `tween_test_fixtures` | Managed-suite fixtures (`test-fixtures`) |
 
 ## Key types
 
@@ -57,8 +57,8 @@ Package: `acacia-audio`. Zone: runtime.
 
 ## Flow
 
-`acacia-script-cs` calls `register` from
-`crates/acacia-script-cs/src/package_ffi.rs` when its `acacia-audio`
+`acacia-runtime` calls `register` from
+`crates/acacia-runtime/src/package_ffi.rs` when its `acacia-audio`
 feature links this crate. A managed call enters an entry point, which
 checks its arguments, reaches the world through the scripting access
 helpers (`read_world`, `write_world`, `read_resource`,
@@ -105,7 +105,7 @@ or `invalid`, which set the last error and return the status.
   `acacia-ffi-abi`, `acacia-loader`, `acacia-scripting-core` (`managed`),
   `acacia-scripting-ffi`; `wasm-bindgen`, `wasm-bindgen-futures` and
   `web-sys` (wasm32-unknown-unknown); `glam`, `serde`, `serde_json`.
-- Dependents: `acacia-script-cs` (its `acacia-audio` feature) and the
+- Dependents: `acacia-runtime` (its `acacia-audio` feature) and the
   `crates/acacia-audio/tests/fixtures/web-input` fixture.
 
 ## Features
@@ -114,13 +114,11 @@ or `invalid`, which set the last error and return the status.
   capture-api and midi-io crates.
 - `wav`, `convolution`, `analysis`: forwarded to the audio crates;
   turned on by `audio-wav`, `audio-convolution` and `audio-analysis` of
-  `acacia-script-cs`. `vorbis`: forwarded to the codec and event crates.
+  `acacia-runtime`. `vorbis`: forwarded to the codec and event crates.
 - `dimension-2d`, `dimension-3d`: the listener and source entry points;
   `physics-2d`, `physics-3d`: event geometry rays, with their dimension.
 - `test-fixtures`: `acacia_test_tween_audio_voice` for the managed
-  suite. `test-support`: re-exports `acacia_audio` and
-  `acacia_audio_mixer`. Both are turned on by the matching
-  `acacia-script-cs` features.
+  suite; turned on by the matching `acacia-runtime` feature.
 
 ## Testing
 
@@ -134,13 +132,14 @@ or `invalid`, which set the last error and return the status.
   an exported item is missing from the table. The inspection registry
   and its 16-result bound are one per process, so every test that
   retains inspection results holds `support::hold_inspection_registry`.
+- `tests/managed_audio_processors.rs`, `benches/audio_processors.rs` and
+  `examples/managed_audio.rs` host CoreCLR via `acacia-script-cs::test_harness`.
 - Steps: `breadth.acacia-audio-ffi.full`,
   `breadth.acacia-audio-ffi.convolution`,
   `breadth.acacia-audio-ffi.surface`, `quality.audio-parameters`,
-  `isolation.audio-ffi-lint`, `fast.bindgen-consistency`; the managed
-  side runs `breadth.acacia-script-cs.audio-processors`.
+  `isolation.audio-ffi-lint`, `fast.bindgen-consistency`.
 
 ## Entry points
 
-- `register`, called by `acacia-script-cs`.
+- `register`, called by `acacia-runtime`.
 - The C entry points, called by the managed audio bindings.

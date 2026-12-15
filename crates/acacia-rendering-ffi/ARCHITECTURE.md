@@ -65,7 +65,7 @@ Package: `acacia-rendering`. Zone: runtime.
 - `acacia-render`, `acacia-gpu`, `acacia-rhi`, `acacia-image`,
   `acacia-vfx`, `acacia-zone`, `acacia-ffi-abi`, `acacia-scripting-core`,
   `acacia-scripting-ffi`, `acacia-ecs`.
-- Dependents: `acacia-script-cs`, the rendering 2D and 3D, particles 2D
+- Dependents: `acacia-runtime`, the rendering 2D and 3D, particles 2D
   and 3D and compute `-ffi` crates and `acacia-ui`.
 
 ## Features
@@ -90,5 +90,5 @@ Package: `acacia-rendering`. Zone: runtime.
 
 - The C exports, kept linked by `acacia-runtime` through
   `bindings/output/ffi_retain.rs`.
-- `register`, called from `crates/acacia-script-cs/src/package_ffi.rs`
+- `register`, called from `crates/acacia-runtime/src/package_ffi.rs`
   under the `acacia-rendering` feature.

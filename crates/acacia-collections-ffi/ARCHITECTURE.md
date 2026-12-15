@@ -15,7 +15,7 @@ Package: `acacia-collections`. Zone: runtime.
   `u64` handle; the managed side reinterprets its `unmanaged` values as
   `u64` slots.
 - Lists its exports with `domain_ffi_exports!`; `register` retains them,
-  and `acacia-script-cs` calls it from its `acacia-collections` feature.
+  and `acacia-runtime` calls it from its `acacia-collections` feature.
 
 ## Layout
 
@@ -46,7 +46,7 @@ Package: `acacia-collections`. Zone: runtime.
 - Workspace: `acacia-collections`, `acacia-core`, `acacia-ffi-abi`
   (arguments, handle tables, panic guard), `acacia-scripting-core`
   (`std`, `managed`) for last error and world frames. External: `glam`.
-- Dependents: `acacia-script-cs`, behind its `acacia-collections` feature.
+- Dependents: `acacia-runtime`, behind its `acacia-collections` feature.
 
 ## Testing
 

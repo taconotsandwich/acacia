@@ -65,7 +65,7 @@ fn enabled_setter_defers_reentrant_controls_and_preserves_hierarchy_enable_token
     let type_id = managed_script_type_id(type_name);
     let callback_mask = CallbackMask(CallbackMask::CB_UPDATE | CallbackMask::CB_ON_DISABLE);
     register_script_type(&mut world, type_id, type_name, callback_mask);
-    add_script_slot(
+    attach_script_slot(
         &mut world,
         entity,
         type_id,
@@ -214,7 +214,7 @@ fn managed_product_scale_empty_and_field_transform_callbacks() {
         assert_ne!(handle, 0);
         handles.values.push(handle);
         let entity = world.spawn();
-        add_script_slot(
+        attach_script_slot(
             &mut world,
             entity,
             empty_type_id,

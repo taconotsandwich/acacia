@@ -41,7 +41,7 @@ Package: `acacia-physics2d`. Zone: runtime.
 
 - `acacia-physics2d`, `acacia-physics-core`, `acacia-ffi-abi`,
   `acacia-scripting-core`, `acacia-scripting-ffi`, `acacia-ecs`,
-  `acacia-core`. Dependent: `acacia-script-cs`.
+  `acacia-core`. Dependent: `acacia-runtime`.
 
 ## Testing
 
@@ -57,4 +57,4 @@ Package: `acacia-physics2d`. Zone: runtime.
   `bindings/output/ffi_retain.rs`; `crates/acacia-bindgen/src/api_sources.rs`
   lists `api/` as the `physics2d` source.
 - `register` installs the component probe;
-  `crates/acacia-script-cs/src/package_ffi.rs` calls it.
+  `crates/acacia-runtime/src/package_ffi.rs` calls it.

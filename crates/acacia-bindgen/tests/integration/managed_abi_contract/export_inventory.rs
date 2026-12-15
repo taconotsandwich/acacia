@@ -325,11 +325,11 @@ fn directly_retained_exports(root: &Path, errors: &mut Vec<String>) -> BTreeSet<
         ),
         (
             None,
-            "retain_ffi_symbol(acacia_script_cs::package_ffi::register as *const () as usize);",
+            "retain_ffi_symbol(crate::package_ffi::register as *const () as usize);",
         ),
         (
             Some("acacia_test_package_ffi_register"),
-            "retain_ffi_symbol(acacia_script_cs::package_ffi::acacia_test_package_ffi_register as *const () as usize);",
+            "retain_ffi_symbol(crate::package_ffi::acacia_test_package_ffi_register as *const () as usize);",
         ),
     ];
     let mut symbols = BTreeSet::new();

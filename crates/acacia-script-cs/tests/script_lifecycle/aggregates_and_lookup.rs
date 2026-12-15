@@ -341,19 +341,12 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
     }
 }
 
-#[cfg(all(feature = "acacia-physics3d", feature = "test-support"))]
-use acacia_physics3d_ffi::test_support::Rigidbody3D;
-
-/// Without the physics package the physics crate is not linked, and the world
-/// still holds a native component under the rigidbody's name that scripts must
-/// not resolve. It has braces so the test builds it with `default()` like the
-/// real component.
-#[cfg(not(feature = "acacia-physics3d"))]
+/// When no physics probe is registered, a world that holds a local component
+/// under the rigidbody's name must not resolve as a managed `Rigidbody`.
 #[derive(Clone, Copy, Default, acacia_ecs::Component)]
 #[component(enableable)]
 struct Rigidbody3D {}
 
-#[cfg(any(not(feature = "acacia-physics3d"), feature = "test-support"))]
 #[test]
 fn end_to_end_component_lookup_is_unified_for_scripts_and_native_components() {
     let (assembly_dll, _) = build_and_get_paths();
@@ -419,7 +412,7 @@ fn end_to_end_component_lookup_is_unified_for_scripts_and_native_components() {
         .resource_mut::<ScriptTypeMap>()
         .set_execution_order(probe_type, 10);
 
-    add_script_slot(
+    attach_script_slot(
         &mut world,
         entity,
         target_type,
@@ -428,7 +421,7 @@ fn end_to_end_component_lookup_is_unified_for_scripts_and_native_components() {
         false,
         true,
     );
-    add_script_slot(
+    attach_script_slot(
         &mut world,
         entity,
         probe_type,
@@ -441,16 +434,10 @@ fn end_to_end_component_lookup_is_unified_for_scripts_and_native_components() {
     script_update(&mut world, 0.016);
 
     let flags = get_flags_fn();
-    let expected_component_flags = 0b0010_1111
-        | if cfg!(feature = "acacia-physics3d") {
-            0b0100_0000
-        } else {
-            0
-        };
     assert_eq!(
         flags & 0b0110_1111,
-        expected_component_flags,
-        "LookupProbe must resolve sibling scripts, and native Rigidbody only when acacia-physics3d is enabled; flags={flags:#010b}"
+        0b0010_1111,
+        "LookupProbe must resolve sibling scripts and not an unregistered native component; flags={flags:#010b}"
     );
     assert_eq!(
         flags & 0b0001_0000,
@@ -505,7 +492,7 @@ fn player_mover_60_frames() {
     // loader would.
     let tid = managed_script_type_id("ScriptTestAssembly.PlayerMover");
     register_script_type(&mut world, tid, "PlayerMover", CallbackMask::ALL);
-    add_script_slot(
+    attach_script_slot(
         &mut world,
         entity,
         tid,
@@ -514,7 +501,7 @@ fn player_mover_60_frames() {
         false,
         true,
     );
-    add_script_field_blob(&mut world, entity, tid, &speed.to_le_bytes(), 4);
+    attach_script_field_blob(&mut world, entity, tid, &speed.to_le_bytes(), 4);
 
     for _ in 0..frames {
         script_update(&mut world, delta_time);

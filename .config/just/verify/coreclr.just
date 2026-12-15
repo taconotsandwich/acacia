@@ -39,13 +39,13 @@ coreclr-mixed-scripted-play: coreclr-engine-build coreclr-fixture-import-worker
 [private, group("coreclr")]
 [metadata("id=coreclr.hot-reload-state", "timeout=600", "host=dev-only-host", "resource=dotnet-output", "kind=libtest", "needs=dotnet")]
 coreclr-hot-reload-state:
-    cargo test -p acacia-script-cs --features dotnet,dimension-3d --test script_lifecycle hot_reload_preserves_state_and_applies_new_speed --locked -- --exact
+    cargo test -p acacia-script-cs --features test-harness,dimension-3d --test script_lifecycle hot_reload_preserves_state_and_applies_new_speed --locked -- --exact
 
 # CoreCLR managed ABI handshake
 [private, group("coreclr")]
 [metadata("id=coreclr.managed-abi-handshake", "timeout=600", "host=dev-only-host", "resource=dotnet-output", "kind=libtest", "needs=dotnet")]
 coreclr-managed-abi-handshake:
-    cargo test -p acacia-script-cs --features dotnet --test script_lifecycle built_editor_engine_reports_the_editor_managed_abi_handshake --locked -- --exact
+    cargo test -p acacia-script-cs --features test-harness --test script_lifecycle built_editor_engine_reports_the_editor_managed_abi_handshake --locked -- --exact
 
 # managed static discovery, gameplay conformance, and shipping exclusion
 [private, group("test-framework")]

@@ -7,7 +7,6 @@ publish = false
 
 [features]
 default = []
-test-support = []
 
 [dependencies]
 acacia-ffi-abi = { path = "../acacia-ffi-abi" }
@@ -17,6 +16,15 @@ acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = fa
 acacia-behavior = { path = "../acacia-behavior" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+acacia-script-cs = { path = "../acacia-script-cs", features = ["test-harness"] }
+acacia-script-time = { path = "../acacia-script-time" }
+acacia-scripting-build = { path = "../acacia-scripting-build" }
+
+[[test]]
+name = "script_lifecycle"
+path = "tests/script_lifecycle/main.rs"
 
 [lints]
 workspace = true

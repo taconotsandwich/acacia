@@ -170,6 +170,20 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-audio-event benchmark `time_stretch` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
     },
     ExclusionRow {
+        package: "acacia-audio-ffi",
+        target: "audio_processors",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: "acacia-audio-ffi benchmark `audio_processors` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
+    },
+    ExclusionRow {
+        package: "acacia-audio-ffi",
+        target: "managed-audio",
+        target_kind: "example",
+        target_class: "example",
+        rationale: "acacia-audio-ffi example `managed-audio` is excluded from libtest correctness evidence because the benchmark registry owns its managed audio callback timing measurements; Cargo test does not execute this example main and its measurement output has no qualifying libtest identity ledger.",
+    },
+    ExclusionRow {
         package: "acacia-audio-mixer",
         target: "constant_q",
         target_kind: "bench",
@@ -387,20 +401,6 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         target_kind: "bench",
         target_class: "benchmark",
         rationale: "acacia-render3d benchmark `frame_preparation` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
-    },
-    ExclusionRow {
-        package: "acacia-script-cs",
-        target: "audio_processors",
-        target_kind: "bench",
-        target_class: "benchmark",
-        rationale: "acacia-script-cs benchmark `audio_processors` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
-    },
-    ExclusionRow {
-        package: "acacia-script-cs",
-        target: "managed-audio",
-        target_kind: "example",
-        target_class: "example",
-        rationale: "acacia-script-cs example `managed-audio` is excluded from libtest correctness evidence because the benchmark registry owns its managed audio callback timing measurements; Cargo test does not execute this example main and its measurement output has no qualifying libtest identity ledger.",
     },
     ExclusionRow {
         package: "acacia-scripting-core",

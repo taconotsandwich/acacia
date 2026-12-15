@@ -1,62 +1,34 @@
 #[test]
-fn catalog_runtime_features_are_declared_and_forwarded_to_scripting() {
+fn catalog_runtime_features_are_declared_and_link_package_ffi() {
     let runtime_manifest_features = cargo_feature_names(ACACIA_RUNTIME_CARGO_TOML);
-    let scripting_features = cargo_feature_names(ACACIA_SCRIPTING_CARGO_TOML);
 
     for feature in catalog_runtime_features() {
-        // `scripting` (C#) and `scripting-rs` (native Rust) are the two scripting
-        // *host enabler* features: each activates its own optional host dependency
-        // (`acacia-script-cs` with `dotnet`, `acacia-script-rs`) rather than
-        // weak-forwarding a per-domain feature into an already-present C# host.
-        // Both are exempt from the forward-shape assertions that every C# *domain*
-        // feature must satisfy.
-        if feature == "scripting" || feature == "scripting-rs" {
-            assert!(
-                runtime_manifest_features.contains(feature),
-                "acacia-runtime must declare the {feature} host feature"
-            );
-            continue;
-        }
         assert!(
             runtime_manifest_features.contains(feature),
             "acacia-runtime must declare catalog runtime feature {feature}"
         );
-        assert!(
-            scripting_features.contains(feature),
-            "acacia-script-cs must declare catalog runtime feature {feature}"
-        );
+        if feature == "scripting" || feature == "scripting-rs" {
+            continue;
+        }
 
-        // Domain features weak-forward into acacia-script-cs so the C# host is
-        // only touched when it is already enabled; stripping the host (opting
-        // the acacia-script-cs package out) then leaves these forwards dormant.
         let runtime_entries = cargo_feature_entries(ACACIA_RUNTIME_CARGO_TOML, feature);
-        assert!(
-            runtime_entries
-                .iter()
-                .any(|entry| entry == &format!("acacia-script-cs?/{feature}")),
-            "acacia-runtime feature {feature} must weakly forward to acacia-script-cs"
-        );
-
-        let scripting_entries = cargo_feature_entries(ACACIA_SCRIPTING_CARGO_TOML, feature);
-        let spec = catalog().iter().find(|spec| spec.scripting_features.contains(&feature))
-            .expect("a scripting feature belongs to a catalog package");
-        // Every scripting build links the scripting FFI itself; a package's
-        // own FFI crates are linked by its scripting feature.
+        let spec = catalog()
+            .iter()
+            .find(|spec| spec.runtime_features.contains(&feature))
+            .expect("a runtime feature belongs to a catalog package");
         for ffi_crate in spec
             .crates
             .iter()
-            .filter(|name| name.ends_with("-ffi") && **name != "acacia-scripting-ffi")
+            .filter(|name| name.ends_with("-ffi") && **name != "acacia-scripting-ffi" && **name != "acacia-editor-ffi")
         {
             let entry = format!("dep:{ffi_crate}");
             assert!(
-                spec.scripting_feature_entries.iter().any(|actual| *actual == entry),
-                "acacia-script-cs feature {feature} must link its package's {ffi_crate}"
+                spec.runtime_feature_entries.iter().any(|actual| *actual == entry),
+                "acacia-runtime feature {feature} must link its package's {ffi_crate}"
             );
-        }
-        for entry in spec.scripting_feature_entries {
             assert!(
-                scripting_entries.iter().any(|actual| actual == entry),
-                "acacia-script-cs feature {feature} must link its catalog provider {entry}"
+                runtime_entries.iter().any(|actual| actual == &entry),
+                "acacia-runtime feature {feature} must link its package's {ffi_crate}"
             );
         }
     }
@@ -265,11 +237,6 @@ fn generated_package_features_match_committed_cargo_manifests() {
             CargoFeatureContext::Import,
             ACACIA_IMPORT_CARGO_TOML,
             "acacia-import",
-        ),
-        (
-            CargoFeatureContext::Scripting,
-            ACACIA_SCRIPTING_CARGO_TOML,
-            "acacia-script-cs",
         ),
         (
             CargoFeatureContext::EditorManifest,

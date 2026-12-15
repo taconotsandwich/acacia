@@ -35,20 +35,21 @@ Package: `acacia-physics3d`. Zone: runtime.
 
 - `acacia-physics3d`, `acacia-physics-core`, `acacia-ffi-abi`,
   `acacia-scripting-core`, `acacia-scripting-ffi`, `acacia-ecs`,
-  `acacia-core`. Dependent: `acacia-script-cs`.
+  `acacia-core`. Dependent: `acacia-runtime`.
 
 ## Testing
 
 - `tests/integration/`, a module per domain; `live_rigidbody`, `plugin_joint` and
   `physics_query` run on Rapier, and
   `domain_table_registers_every_no_mangle_export` holds invariant 1.
-- Steps: `breadth.acacia-physics3d-ffi`, `isolation.physics3d-ffi-build`,
-  `fast.bindgen-consistency`.
+- `tests/rigidbody_lookup.rs` hosts CoreCLR via `acacia-script-cs::test_harness`
+  to verify managed lookup resolves the registered native `Rigidbody3D`.
+- Steps: `breadth.acacia-physics3d-ffi`,
+  `isolation.physics3d-ffi-build`, `fast.bindgen-consistency`.
 
 ## Entry points
 
 - The C exports, kept linked by `acacia-runtime` through
   `bindings/output/ffi_retain.rs`.
-- `register` installs the component probe; `acacia-script-cs` calls it
-  from `crates/acacia-script-cs/src/package_ffi.rs`, and its tests turn
-  on `test-support`.
+- `register` installs the component probe; `acacia-runtime` calls it
+  from `crates/acacia-runtime/src/package_ffi.rs`.

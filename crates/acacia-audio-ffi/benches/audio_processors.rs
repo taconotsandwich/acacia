@@ -1,3 +1,5 @@
+#![cfg(not(target_arch = "wasm32"))]
+
 use std::{
     path::Path,
     time::{Duration, Instant},
@@ -51,9 +53,8 @@ fn probe(
 
 fn retain_exports() {
     acacia_audio_ffi::retain_domain_ffi_exports();
-    std::hint::black_box(acacia_script_cs::acacia_ffi_main_program_marker as extern "C" fn() -> u32);
-    std::hint::black_box(acacia_script_cs::acacia_error_get_last as unsafe extern "C" fn(*mut u8, i32) -> i32);
-    std::hint::black_box(acacia_script_cs::acacia_error_clear as extern "C" fn());
+    acacia_audio_ffi::register();
+    acacia_script_cs::test_harness::retain_core_ffi_exports();
 }
 
 fn execute(destination: &Path, kind: &str) {

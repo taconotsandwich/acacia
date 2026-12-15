@@ -40,7 +40,7 @@ Package: `acacia-animation2d`. Zone: runtime.
 
 - `acacia-animation2d` (`render`), `acacia-ffi-abi`, `acacia-scripting-core`,
   `acacia-scripting-ffi`, `acacia-ecs`, `acacia-loader`, `acacia-core`.
-  Dependents: `acacia-script-cs`, `acacia-animation3d-ffi` (`test-fixtures`).
+  Dependents: `acacia-runtime`, `acacia-animation3d-ffi` (`test-fixtures`).
 
 ## Testing
 
@@ -56,5 +56,5 @@ Package: `acacia-animation2d`. Zone: runtime.
 
 - The C exports declared in `crates/acacia-bindgen/api/animator2d.toml`,
   kept linked by `acacia-runtime` through `bindings/output/ffi_retain.rs`.
-- `register`, called by `acacia-script-cs` from
-  `crates/acacia-script-cs/src/package_ffi.rs`.
+- `register`, called by `acacia-runtime` from
+  `crates/acacia-runtime/src/package_ffi.rs`.

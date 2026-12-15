@@ -1,6 +1,6 @@
-//! Generates `crates/acacia-script-cs/src/package_ffi.rs` from the package
+//! Generates `crates/acacia-runtime/src/package_ffi.rs` from the package
 //! catalog so runtime package FFI registration stays synchronized with
-//! `acacia-script-cs`'s optional `-ffi` feature dependencies.
+//! `acacia-runtime`'s optional `-ffi` feature dependencies.
 
 use std::path::Path;
 
@@ -9,10 +9,10 @@ use crate::{
     feature_sync::{EnginePackageSyncReport, FeatureSyncError},
 };
 
-/// Generated registration module inside `acacia-script-cs`.
-pub const PACKAGE_FFI_LINKS_PATH: &str = "crates/acacia-script-cs/src/package_ffi.rs";
+/// Generated registration module inside `acacia-runtime`.
+pub const PACKAGE_FFI_LINKS_PATH: &str = "crates/acacia-runtime/src/package_ffi.rs";
 
-/// Renders the deterministic source of `crates/acacia-script-cs/src/package_ffi.rs`.
+/// Renders the deterministic source of `crates/acacia-runtime/src/package_ffi.rs`.
 pub fn package_ffi_links_source() -> String {
     package_ffi_links_for(catalog())
 }
@@ -23,19 +23,47 @@ fn package_ffi_links_for(specs: &[EnginePackageSpec]) -> String {
          pub fn register() {\n",
     );
     for spec in specs {
-        let mut crates = spec
-            .scripting_feature_entries
+        let mut features = spec
+            .runtime_features
             .iter()
-            .filter_map(|entry| entry.strip_prefix("dep:"))
-            .filter(|name| *name == "acacia-net" || (name.starts_with("acacia-") && name.ends_with("-ffi")))
+            .chain(spec.server_runtime_features.iter())
+            .copied()
+            .collect::<Vec<_>>();
+        features.sort_unstable();
+        features.dedup();
+        if features.is_empty() {
+            continue;
+        }
+        let mut crates = spec
+            .crates
+            .iter()
+            .copied()
+            .filter(|name| {
+                *name == "acacia-net"
+                    || (name.starts_with("acacia-")
+                        && name.ends_with("-ffi")
+                        && *name != "acacia-scripting-ffi"
+                        && *name != "acacia-editor-ffi")
+            })
             .collect::<Vec<_>>();
         if crates.is_empty() {
             continue;
         }
         crates.sort_unstable();
         crates.dedup();
+        let cfg_guard = match features.as_slice() {
+            [feature] => format!("    #[cfg(feature = \"{feature}\")]\n"),
+            many => {
+                let clauses = many
+                    .iter()
+                    .map(|feature| format!("feature = \"{feature}\""))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                format!("    #[cfg(any({clauses}))]\n")
+            }
+        };
         for crate_name in crates {
-            source.push_str(&format!("    #[cfg(feature = \"{}\")]\n", spec.id));
+            source.push_str(&cfg_guard);
             if crate_name == "acacia-net" {
                 source.push_str("    acacia_net::ffi::register();\n");
             } else {
@@ -44,10 +72,14 @@ fn package_ffi_links_for(specs: &[EnginePackageSpec]) -> String {
         }
     }
     source.push_str(
-        "    crate::register_feature_packages();\n\
+        "    #[cfg(feature = \"acacia-graph\")]\n    \
+         {\n        \
+         struct GraphPackage;\n        \
+         acacia_scripting_core::requested_assets::register::<GraphPackage>(&[\"acacia.graphview.graphview\"]);\n    \
+         }\n\
          }\n\n\
          /// Run the package FFI registration an engine host runs when it builds\n\
-         /// [`crate::ScriptingPlugin`]. The managed engine tests load the runtime\n\
+         /// its scripting stack. The managed engine tests load the runtime\n\
          /// library without building an app, so they call this once on load.\n\
          #[cfg(feature = \"test-fixtures\")]\n\
          #[cfg_attr(all(windows, target_env = \"msvc\"), acacia_ffi_abi::native_export)]\n\

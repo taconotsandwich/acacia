@@ -52,7 +52,7 @@ Package: `acacia-tilemap`. Zone: runtime.
   `PixelsPerUnit`), `acacia-ffi-abi`, `acacia-scripting-core`,
   `acacia-scripting-ffi`, `acacia-ecs`, `acacia-core`, `acacia-loader`,
   `acacia-binary`, `glam`.
-- Dependent: `acacia-script-cs`.
+- Dependent: `acacia-runtime`.
 
 ## Testing
 
@@ -67,5 +67,5 @@ Package: `acacia-tilemap`. Zone: runtime.
 
 - The C exports, kept linked by `acacia-runtime` through
   `bindings/output/ffi_retain.rs`.
-- `register` installs the component probe; `acacia-script-cs` calls it
-  from `crates/acacia-script-cs/src/package_ffi.rs`.
+- `register` installs the component probe; `acacia-runtime` calls it
+  from `crates/acacia-runtime/src/package_ffi.rs`.

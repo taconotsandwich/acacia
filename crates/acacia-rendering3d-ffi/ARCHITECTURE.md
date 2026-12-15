@@ -44,7 +44,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
   `acacia-line`, `acacia-render`, `acacia-rendering-ffi`, `acacia-ffi-abi`,
   `acacia-scripting-core`, `acacia-scripting-ffi` and the GPU, loader and
   ECS crates.
-- Dependent: `acacia-script-cs`.
+- Dependent: `acacia-runtime`.
 
 ## Testing
 
@@ -56,5 +56,5 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 - The C exports, kept linked by `acacia-runtime` through
   `bindings/output/ffi_retain.rs`.
-- `register`, called from `crates/acacia-script-cs/src/package_ffi.rs`;
+- `register`, called from `crates/acacia-runtime/src/package_ffi.rs`;
   that crate forwards `test-fixtures` here.

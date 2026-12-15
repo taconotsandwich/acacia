@@ -42,7 +42,7 @@ Package: `acacia-compute`. Zone: runtime.
 
 - `acacia-gpu` and `acacia-shader` (`compute`), `acacia-rhi`,
   `acacia-rendering-ffi`, `acacia-ffi-abi`, `acacia-scripting-core`,
-  `acacia-ecs`. Dependents: `acacia-script-cs`.
+  `acacia-ecs`. Dependents: `acacia-runtime`.
 
 ## Testing
 
@@ -58,4 +58,4 @@ Package: `acacia-compute`. Zone: runtime.
 - The C exports, kept linked through `bindings/output/ffi_retain.rs`
   and wrapped in C# under `dotnet/Acacia/Engine/Rendering`.
 - `register` calls `retain_domain_ffi_exports`;
-  `crates/acacia-script-cs/src/package_ffi.rs` calls it.
+  `crates/acacia-runtime/src/package_ffi.rs` calls it.

@@ -44,7 +44,7 @@ Package: `acacia-navigation`. Zone: runtime.
 - `acacia-navigation`, `acacia-ffi-abi`, `acacia-scripting-core`,
   `acacia-ecs`, `acacia-core`.
 - Dependents: `acacia-navigation2d-ffi`, `acacia-navigation3d-ffi`,
-  `acacia-script-cs`.
+  `acacia-runtime`.
 
 ## Testing
 
@@ -57,4 +57,4 @@ Package: `acacia-navigation`. Zone: runtime.
 - The C exports, described in `crates/acacia-bindgen/api/navigation.toml`
   and `crates/acacia-bindgen/api/navigation_debug.toml`, and kept linked
   by `bindings/output/ffi_retain.rs`.
-- `register`, called from `crates/acacia-script-cs/src/package_ffi.rs`.
+- `register`, called from `crates/acacia-runtime/src/package_ffi.rs`.

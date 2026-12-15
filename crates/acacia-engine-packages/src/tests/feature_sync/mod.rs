@@ -186,19 +186,12 @@ fn engine_dependency_model_checks_forwarded_features_on_package_id_crates() {
     assert_eq!(activated, BTreeSet::from(["acacia-render".to_string()]));
 
     let owners = crate_ownership_map();
-    let mut tilemap_managed = package_dependency_closure_for_context("acacia-tilemap", CargoFeatureContext::Scripting);
-    tilemap_managed.insert("acacia-tilemap");
+    let mut render2d_runtime =
+        package_dependency_closure_for_context("acacia-rendering2d", CargoFeatureContext::Runtime);
+    render2d_runtime.insert("acacia-rendering2d");
     assert!(
-        !engine_dependency_reachable("acacia-render", &tilemap_managed, &owners),
-        "Tilemap's managed-requires opt-out must keep its former ffi -> render leak observable"
-    );
-
-    let mut render2d_managed =
-        package_dependency_closure_for_context("acacia-rendering2d", CargoFeatureContext::Scripting);
-    render2d_managed.insert("acacia-rendering2d");
-    assert!(
-        engine_dependency_reachable("acacia-render", &render2d_managed, &owners),
-        "render2d inherits its client render requirement in the managed context"
+        engine_dependency_reachable("acacia-render", &render2d_runtime, &owners),
+        "render2d inherits its client render requirement in the runtime context"
     );
 }
 
@@ -441,7 +434,6 @@ fn ui_package_uses_window_not_strong_render2d_boundary() {
 
     for (context, entries) in [
         ("runtime", ui.runtime_feature_entries),
-        ("scripting", ui.scripting_feature_entries),
         ("play-child", ui.editor_runtime_feature_entries),
         ("editor-app", ui.editor_app_feature_entries),
     ] {

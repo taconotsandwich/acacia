@@ -1,9 +1,6 @@
 use super::*;
-#[path = "entity_ref.rs"]
 mod entity_ref;
-#[path = "interpolation.rs"]
 mod interpolation;
-#[path = "orders.rs"]
 mod orders;
 use acacia_app::App;
 use acacia_ecs::WorldAccess;

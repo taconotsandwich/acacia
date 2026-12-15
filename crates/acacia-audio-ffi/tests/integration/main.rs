@@ -50,7 +50,6 @@ mod source;
 mod source_attenuation;
 mod source_graph;
 mod source_graph_composition;
-#[cfg(feature = "test-support")]
 mod source_graph_replacement;
 mod spatial;
 mod spatializer;

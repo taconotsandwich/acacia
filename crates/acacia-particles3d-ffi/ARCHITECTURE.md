@@ -40,7 +40,7 @@ Package: `acacia-particles3d`. Zone: runtime.
 
 - `acacia-particles3d`, `acacia-rendering-ffi`, `acacia-ffi-abi`,
   `acacia-scripting-core`, `acacia-scripting-ffi`, `acacia-ecs`,
-  `acacia-core`. Dependent: `acacia-script-cs`.
+  `acacia-core`. Dependent: `acacia-runtime`.
 
 ## Testing
 
@@ -56,4 +56,4 @@ Package: `acacia-particles3d`. Zone: runtime.
 - The C exports, kept linked by `acacia-runtime` through
   `bindings/output/ffi_retain.rs`.
 - `register` installs the component probe and retains the export table;
-  `crates/acacia-script-cs/src/package_ffi.rs` calls it.
+  `crates/acacia-runtime/src/package_ffi.rs` calls it.

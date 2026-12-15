@@ -43,7 +43,7 @@ Package: `acacia-water`. Zone: runtime.
 
 - `acacia-water` (`runtime`), `acacia-ffi-abi`, `acacia-scripting-core`,
   `acacia-scripting-ffi`, `acacia-ecs`, `acacia-core`, `glam`. Dependent:
-  `acacia-script-cs`.
+  `acacia-runtime`.
 
 ## Testing
 
@@ -57,4 +57,4 @@ Package: `acacia-water`. Zone: runtime.
 
 - The C exports, kept linked through `bindings/output/ffi_retain.rs`.
 - `register` installs the component probe;
-  `crates/acacia-script-cs/src/package_ffi.rs` calls it.
+  `crates/acacia-runtime/src/package_ffi.rs` calls it.

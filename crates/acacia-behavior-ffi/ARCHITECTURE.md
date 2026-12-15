@@ -47,16 +47,23 @@ Package: `acacia-behavior`. Zone: runtime.
 
 - `acacia-behavior`, `acacia-ffi-abi`, `acacia-scripting-core`,
   `acacia-scripting-ffi`, `acacia-script-fields`, `acacia-ecs`,
-  `acacia-core`. Dependent: `acacia-script-cs`.
+  `acacia-core`. Dependent: `acacia-runtime`.
 
 ## Testing
 
 - `src/tests/behavior/`: wire conversion, the `ACBS` layout, owner
   cleanup, and the `clock`, `detach` and `lifecycle` modules.
+- `tests/script_lifecycle/`: CoreCLR-hosted `AgentBrain` lifecycle and
+  parallel-region tests using `acacia-script-cs::test_harness` and
+  `ScriptTestAssembly`.
 - Steps: `breadth.acacia-behavior-ffi`; `behavior.scheduling.native-abi`,
+  `behavior.scheduling.script-lifecycle`,
   `behavior.native-managed.owner-cleanup`,
-  `behavior.native-managed.abi-contract` and
-  `behavior.native-managed.task-exit` run its tests by exact name.
+  `behavior.native-managed.abi-contract`,
+  `behavior.native-managed.task-exit`,
+  `behavior.native-managed.matching-results`,
+  `behavior.native-managed.failing-callbacks`, and
+  `behavior.native-managed.parallel-regions` run its tests by exact name.
 
 ## Entry points
 
@@ -64,5 +71,4 @@ Package: `acacia-behavior`. Zone: runtime.
   `dotnet/Acacia/Engine/Behavior/BehaviorRunner.Native.cs` and kept
   linked by `acacia-runtime` through `bindings/output/ffi_retain.rs`.
 - `register` (detach hook, export table), called from
-  `crates/acacia-script-cs/src/package_ffi.rs`; `test_support` with
-  `test-support`, for the `acacia-script-cs` tests.
+  `crates/acacia-runtime/src/package_ffi.rs`.
