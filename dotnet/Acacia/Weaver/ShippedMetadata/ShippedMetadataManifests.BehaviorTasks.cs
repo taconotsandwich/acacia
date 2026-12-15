@@ -16,7 +16,7 @@ public static partial class ShippedMetadataCompiler
 
     private static readonly HashSet<string> BehaviorTaskFieldKinds = new(StringComparer.Ordinal)
     {
-        "bool", "int", "float", "string", "enum", "assetRef", "identifier",
+        "bool", "int", "float", "string", "choice", "assetRef", "identifier",
     };
 
     private static readonly HashSet<string> BehaviorLeafKinds = new(StringComparer.Ordinal)

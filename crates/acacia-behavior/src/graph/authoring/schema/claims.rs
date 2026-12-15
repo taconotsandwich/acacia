@@ -102,7 +102,7 @@ fn holds(task: &BehaviorTaskType, node: &GraphNode, claim: &BehaviorTaskClaim) -
     let Some(field) = task.field(field) else {
         return true;
     };
-    let BehaviorTaskFieldKind::Enum { enum_type, .. } = &field.kind else {
+    let BehaviorTaskFieldKind::Choice { enum_type, .. } = &field.kind else {
         return true;
     };
     matches!(

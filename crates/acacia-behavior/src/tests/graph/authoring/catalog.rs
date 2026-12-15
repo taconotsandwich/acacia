@@ -95,7 +95,7 @@ fn a_field_the_runtime_could_not_take_breaks_the_manifest() {
             "default",
         ),
         (
-            r#"{"name":"A","kind":"enum","enumType":"E","values":["X"],"required":false,"default":"Y"}"#,
+            r#"{"name":"A","kind":"choice","enumType":"E","values":["X"],"required":false,"default":"Y"}"#,
             "default",
         ),
         (
@@ -104,7 +104,10 @@ fn a_field_the_runtime_could_not_take_breaks_the_manifest() {
         ),
         (r#"{"name":"A","kind":"curve","required":true}"#, "unknown kind"),
         (r#"{"name":"A","kind":"assetRef","required":true}"#, "asset type"),
-        (r#"{"name":"A","kind":"enum","values":[],"required":true}"#, "enum type"),
+        (
+            r#"{"name":"A","kind":"choice","values":[],"required":true}"#,
+            "enum type",
+        ),
         (r#"{"name":"é","kind":"bool","required":true}"#, "property"),
     ] {
         let reason = broken_reason(&current_manifest(&task_with_field(field)));
@@ -141,7 +144,7 @@ fn an_asset_field_expects_the_catalog_key_the_manifest_names() {
 fn a_field_declares_where_its_choices_come_from_and_what_it_claims() {
     let catalog = load_current_manifest(&task_with_fields(
         r#"{"name":"Source","kind":"assetRef","assetType":"t","required":false},
-        {"name":"Mode","kind":"enum","enumType":"M","values":["A","B"],"required":false},
+        {"name":"Mode","kind":"choice","enumType":"M","values":["A","B"],"required":false},
         {"name":"Name","kind":"string","required":false,
          "choices":{"domain":"d","source":"names","from":["Source"],
                     "filter":"kind","filterFrom":"Mode"},
@@ -176,7 +179,7 @@ fn a_field_declares_where_its_choices_come_from_and_what_it_claims() {
 #[test]
 fn a_choice_or_claim_naming_what_its_task_lacks_breaks_the_manifest() {
     let asset = r#"{"name":"Source","kind":"assetRef","assetType":"t","required":false},
-        {"name":"Mode","kind":"enum","enumType":"M","values":["A"],"required":false},"#;
+        {"name":"Mode","kind":"choice","enumType":"M","values":["A"],"required":false},"#;
     for (declared, expected) in [
         (r#""choices":{"domain":"d","source":"s","from":[]}"#, "no field"),
         (

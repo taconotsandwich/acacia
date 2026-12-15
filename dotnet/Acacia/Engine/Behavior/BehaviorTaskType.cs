@@ -65,7 +65,7 @@ public sealed class BehaviorTaskField
         ArgumentNullException.ThrowIfNull(members);
         return new(
             name,
-            BehaviorTaskValueKind.Enum,
+            BehaviorTaskValueKind.Choice,
             required,
             defaultValue is null ? null : BehaviorTaskValue.Choice(defaultValue),
             enumMembers: members);
@@ -104,7 +104,7 @@ public sealed class BehaviorTaskField
                 leaf,
                 $"expects {Kind} but the graph carries {value.Kind}."));
         }
-        else if (Kind == BehaviorTaskValueKind.Enum && Array.IndexOf(_enumMembers!, value.AsText) < 0)
+        else if (Kind == BehaviorTaskValueKind.Choice && Array.IndexOf(_enumMembers!, value.AsText) < 0)
         {
             problems.Add(Problem(
                 BehaviorBindingProblemKind.IncompatibleValue,

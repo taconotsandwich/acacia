@@ -17,8 +17,8 @@ public enum BehaviorTaskValueKind : byte
     /// <summary>A <see cref="string"/>.</summary>
     String = 4,
 
-    /// <summary>An enum value, held as its member name so reordering the enum keeps authored graphs valid.</summary>
-    Enum = 5,
+    /// <summary>A choice (enum) value, held as its member name so reordering keeps authored graphs valid.</summary>
+    Choice = 5,
 
     /// <summary>An asset reference, held as its identifier.</summary>
     AssetRef = 6,
@@ -78,11 +78,11 @@ public readonly struct BehaviorTaskValue : IEquatable<BehaviorTaskValue>
         return new(BehaviorTaskValueKind.String, text: value);
     }
 
-    /// <summary>Creates a <see cref="BehaviorTaskValueKind.Enum"/> value from a member name.</summary>
+    /// <summary>Creates a <see cref="BehaviorTaskValueKind.Choice"/> value from a member name.</summary>
     public static BehaviorTaskValue Choice(string member)
     {
         BehaviorGuards.RequireName(member, nameof(member));
-        return new(BehaviorTaskValueKind.Enum, text: member);
+        return new(BehaviorTaskValueKind.Choice, text: member);
     }
 
     /// <summary>Creates a <see cref="BehaviorTaskValueKind.AssetRef"/> value.</summary>
@@ -257,7 +257,7 @@ public sealed class BehaviorTaskConfig : IEquatable<BehaviorTaskConfig>
                 return BehaviorTaskValue.Float(reader.ReadSingle());
             case BehaviorTaskValueKind.String:
                 return BehaviorTaskValue.String(ReadText(reader));
-            case BehaviorTaskValueKind.Enum:
+            case BehaviorTaskValueKind.Choice:
                 return BehaviorTaskValue.Choice(ReadText(reader));
             case BehaviorTaskValueKind.AssetRef:
                 byte[] asset = reader.ReadBytes(16);
@@ -316,7 +316,7 @@ public sealed class BehaviorTaskConfig : IEquatable<BehaviorTaskConfig>
                 writer.Write(value.AsFloat);
                 break;
             case BehaviorTaskValueKind.String:
-            case BehaviorTaskValueKind.Enum:
+            case BehaviorTaskValueKind.Choice:
                 WriteText(writer, value.AsText);
                 break;
             case BehaviorTaskValueKind.AssetRef:

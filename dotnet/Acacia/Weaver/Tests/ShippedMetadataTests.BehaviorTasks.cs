@@ -19,7 +19,7 @@ public sealed partial class ShippedMetadataTests
             new JsonObject
             {
                 ["name"] = "Mode",
-                ["kind"] = "enum",
+                ["kind"] = "choice",
                 ["enumType"] = "Game.Mode",
                 ["values"] = new JsonArray("A", "B"),
                 ["required"] = false,

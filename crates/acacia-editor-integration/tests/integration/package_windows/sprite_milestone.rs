@@ -59,10 +59,10 @@ const MANIFEST: &str = r#"{
        "identifierType": "Acacia.Engine.Animation.PlaybackKey",
        "required": false, "default": 0},
       {"name": "Speed", "kind": "float", "required": false, "default": 1.0},
-      {"name": "Replacement", "kind": "enum",
+      {"name": "Replacement", "kind": "choice",
        "enumType": "Acacia.Engine.Animation2D.SpriteReplacement",
        "values": ["Interrupt", "Reject"], "required": false, "default": "Interrupt"},
-      {"name": "Completion", "kind": "enum",
+      {"name": "Completion", "kind": "choice",
        "enumType": "Acacia.Engine.Animation.AnimationTaskCompletion",
        "values": ["WhenFinished", "WhenStarted"], "required": false, "default": "WhenFinished"}
     ]
