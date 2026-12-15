@@ -97,7 +97,7 @@ fn destroy_retries_without_shutdown_during_shared_world_borrow() {
     assert!(STANDALONE_SESSIONS.with(|sessions| sessions.borrow().is_none()));
     assert_eq!(ACTIVE_STANDALONE_SESSION_COUNT.load(Ordering::SeqCst), 0);
     assert!(with_world(|_| ()).is_none());
-    acacia_scripting_core::error_buffer::acacia_clear_error();
+    acacia_scripting_core::error_buffer::acacia_error_clear();
 }
 
 #[test]
@@ -298,7 +298,7 @@ fn retained_session_count_mismatch_poisons_future_admission() {
     stop_and_destroy_all_standalone_sessions(Duration::from_secs(1))
         .expect("repaired test state must tear down cleanly");
     reset_standalone_test_state();
-    acacia_scripting_core::error_buffer::acacia_clear_error();
+    acacia_scripting_core::error_buffer::acacia_error_clear();
 }
 
 #[test]
@@ -313,7 +313,7 @@ fn active_session_count_overflow_poison_blocks_future_admission() {
     assert_accounting_poison_blocks_admission();
 
     reset_standalone_test_state();
-    acacia_scripting_core::error_buffer::acacia_clear_error();
+    acacia_scripting_core::error_buffer::acacia_error_clear();
 }
 
 #[test]
@@ -329,5 +329,5 @@ fn active_session_count_underflow_poison_blocks_future_admission() {
     assert_accounting_poison_blocks_admission();
 
     reset_standalone_test_state();
-    acacia_scripting_core::error_buffer::acacia_clear_error();
+    acacia_scripting_core::error_buffer::acacia_error_clear();
 }

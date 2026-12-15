@@ -441,8 +441,8 @@ internal static class TiledNavMeshFfiAvailability
         "acacia_tiled_nav_tick_streaming",
         "acacia_tiled_nav_bake_test_grid_tile",
         "acacia_tiled_nav_free_test_bytes",
-        "acacia_get_last_error",
-        "acacia_clear_error");
+        "acacia_error_get_last",
+        "acacia_error_clear");
 
     public static bool BuilderIsAvailable => NativeFfiFixture.IsAvailable(
         "navmesh.builder",
@@ -463,8 +463,8 @@ internal static class TiledNavMeshFfiAvailability
         "acacia_tiled_nav_load_tile_from_bytes",
         "acacia_tiled_nav_destroy",
         "acacia_tiled_nav_find_path",
-        "acacia_get_last_error",
-        "acacia_clear_error");
+        "acacia_error_get_last",
+        "acacia_error_clear");
 
     /// <summary>
     /// Produce ATIL-encoded bytes for a 10x10 walkable grid tile at the given

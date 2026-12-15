@@ -268,5 +268,5 @@ fn authenticated_socket_address_length_is_capped_before_slice_creation() {
     assert_eq!(status, StatusCode::InvalidArgument as u32);
     assert!(read_error().contains("256-byte cap"));
     assert_eq!(validator_lease, 0);
-    acacia_clear_error();
+    acacia_error_clear();
 }

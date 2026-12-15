@@ -48,7 +48,7 @@ pub fn report(arg: &'static str, err: ArgError) -> StatusCode {
 /// Read the current thread-local error message as a clone, leaving the buffer intact.
 /// Returns an empty string if none has been set. For in-process Rust callers that want to
 /// log the detail a failed FFI call recorded with [`set_last_error`] (the FFI string
-/// accessor [`acacia_get_last_error`] is awkward to call from within the runtime).
+/// accessor [`acacia_error_get_last`] is awkward to call from within the runtime).
 pub fn peek_last_error() -> String {
     with_last_error(|e| e.borrow().clone())
 }
@@ -69,7 +69,7 @@ pub fn peek_last_error() -> String {
 #[cfg(feature = "managed")]
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_get_last_error(buf: *mut u8, buf_len: i32) -> i32 {
+pub unsafe extern "C" fn acacia_error_get_last(buf: *mut u8, buf_len: i32) -> i32 {
     // SAFETY: C# passes `buf` as `buf_len` writable bytes, or null to query the size.
     // A rejected pair writes nothing and is not reported: reporting it would
     // replace the message being read.
@@ -89,7 +89,7 @@ pub unsafe extern "C" fn acacia_get_last_error(buf: *mut u8, buf_len: i32) -> i3
 #[cfg(feature = "managed")]
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_clear_error() {
+pub extern "C" fn acacia_error_clear() {
     with_last_error(|e| {
         e.borrow_mut().clear();
     });

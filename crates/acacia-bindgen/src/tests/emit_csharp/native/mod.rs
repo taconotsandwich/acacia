@@ -146,7 +146,7 @@ fn target_library_entry_point_and_nuint_are_emitted() {
 
             [[functions]]
             name = "acacia_net_get_last_error"
-            entry_point = "acacia_get_last_error"
+            entry_point = "acacia_error_get_last"
             library = "acacia_net_world"
             targets = "all"
             package = "acacia-networking"
@@ -177,7 +177,7 @@ fn target_library_entry_point_and_nuint_are_emitted() {
     let files = emit_csharp_native_methods(&model);
     let (_, content) = &files[0];
 
-    assert!(content.contains("[LibraryImport(WorldNetLibName, EntryPoint = \"acacia_get_last_error\")]"));
+    assert!(content.contains("[LibraryImport(WorldNetLibName, EntryPoint = \"acacia_error_get_last\")]"));
     assert!(content.contains("internal static int acacia_net_get_last_error(nuint len)"));
     assert!(!content.contains(concat!(
         "#if !ACACIA_BROWSER\n",

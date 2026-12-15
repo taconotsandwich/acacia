@@ -134,7 +134,7 @@ pub extern "C" fn acacia_audio_recording_stop(id: u64) -> StatusCode {
 }
 
 /// Consume this take and publish an owned audio asset. Null outputs leave
-/// the recording intact. Release the resulting asset with `acacia_handle_release`.
+/// the recording intact. Release the resulting asset with `acacia_asset_handle_release`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_recording_finish(

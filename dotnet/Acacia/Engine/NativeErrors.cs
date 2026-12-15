@@ -25,11 +25,11 @@ internal static class NativeErrors
     }
 
     internal static unsafe string? TakeLastError() =>
-        TakeLastError(&NativeMethods.acacia_get_last_error, &NativeMethods.acacia_clear_error);
+        TakeLastError(&NativeMethods.acacia_error_get_last, &NativeMethods.acacia_error_clear);
 
     /// <summary>
     /// Read and clear a native library's last error; null when none is set.
-    /// <paramref name="read"/> follows <c>acacia_get_last_error</c>: it returns the
+    /// <paramref name="read"/> follows <c>acacia_error_get_last</c>: it returns the
     /// message size including its NUL terminator (1 when no error is set) and writes
     /// nothing when the buffer is smaller than that.
     /// </summary>

@@ -142,7 +142,7 @@ public static partial class ScriptRuntime
         {
             fixed (byte* ptr = bytes)
             {
-                var status = NativeMethods.acacia_field_map_load(
+                var status = NativeMethods.acacia_script_field_map_load(
                     (IntPtr)ptr,
                     bytes.Length);
                 if (status == StatusCode.Ok) Zones.ZoneDeclarations.Complete(committedByHost: true);

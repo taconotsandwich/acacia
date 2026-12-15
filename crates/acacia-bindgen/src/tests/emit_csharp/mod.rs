@@ -55,7 +55,7 @@ fn test_model() -> ApiModel {
             ]
 
             [[functions]]
-            name = "acacia_get_last_error"
+            name = "acacia_error_get_last"
             returns = "i32"
             params = [
                 { name = "buf", type = "*mut u8" },

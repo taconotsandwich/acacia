@@ -131,26 +131,26 @@ fn invalid_query_2d_values_set_last_error_and_return_empty() {
         entity: 0,
     };
 
-    acacia_scripting_core::error_buffer::acacia_clear_error();
+    acacia_scripting_core::error_buffer::acacia_error_clear();
     let mut invalid_query = query_2d();
     invalid_query.trigger_mode = 255;
     let result = acacia_physics_2d_raycast(0, zero, dir, 1.0, invalid_query, Out::from(&mut hit));
     assert_eq!(result, FfiBool::FALSE);
     assert!(peek_last_error().contains("invalid QueryTriggerMode2D"));
 
-    acacia_scripting_core::error_buffer::acacia_clear_error();
+    acacia_scripting_core::error_buffer::acacia_error_clear();
     invalid_query = query_2d();
     invalid_query.trigger_mode = 3;
     let result = acacia_physics_2d_raycast(0, zero, dir, 1.0, invalid_query, Out::from(&mut hit));
     assert_eq!(result, FfiBool::FALSE);
     assert!(peek_last_error().contains("not supported"));
 
-    acacia_scripting_core::error_buffer::acacia_clear_error();
+    acacia_scripting_core::error_buffer::acacia_error_clear();
     let result = acacia_physics_2d_shapecast_circle(0, zero, 0.0, 0.0, dir, 1.0, query_2d(), Out::from(&mut hit));
     assert_eq!(result, FfiBool::FALSE);
     assert!(peek_last_error().contains("circlecast radius"));
 
-    acacia_scripting_core::error_buffer::acacia_clear_error();
+    acacia_scripting_core::error_buffer::acacia_error_clear();
     // SAFETY: a zero-length buffer is never written.
     let count = unsafe {
         acacia_physics_2d_overlap_box(

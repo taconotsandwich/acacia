@@ -108,8 +108,8 @@ public class AssetRefTests
         if (!NativeFfiFixture.IsAvailable(
                 "assets.resident-count",
                 "acacia_asset_resident_count",
-                "acacia_get_last_error",
-                "acacia_clear_error"))
+                "acacia_error_get_last",
+                "acacia_error_clear"))
             return; // Fresh checkout without a built runtime: nothing to probe.
 
         Assert.Throws<InvalidOperationException>(() => Assets.ResidentCount<MeshAsset>());

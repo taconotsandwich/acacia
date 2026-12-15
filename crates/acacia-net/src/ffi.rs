@@ -8,7 +8,7 @@
 //! - Return values: `u32` status codes (`acacia_scripting_core::StatusCode`),
 //!   not `i32`. The engine has settled on `u32` and we match.
 //! - Call-level error text: thread-local, set via `set_last_error`, read with
-//!   `acacia_get_last_error`. Lifecycle-event detail is instead embedded in
+//!   `acacia_error_get_last`. Lifecycle-event detail is instead embedded in
 //!   every bounded event record so bursts retain independent context.
 //! - World access: FFI functions reach the world the engine bound through
 //!   `acacia_scripting_core::ffi::world_ptr` and look up `NetworkSession` as a

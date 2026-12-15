@@ -2354,68 +2354,68 @@ internal static partial class NativeMethods
     }
 
     /// <summary>Get the loading state of an asset handle.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_handle_state")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_handle_state")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_handle_state_native(ulong handle);
+    private static partial byte acacia_asset_handle_state_native(ulong handle);
 
-    internal static byte acacia_handle_state(ulong handle)
+    internal static byte acacia_asset_handle_state(ulong handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_handle_state_native(handle);
+            return acacia_asset_handle_state_native(handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_handle_state_native(handle);
+            return acacia_asset_handle_state_native(handle);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_handle_state", __ffiStart);
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_asset_handle_state", __ffiStart);
         }
     }
 
     /// <summary>Get the loading progress of a group handle (0.0 to 1.0).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_handle_progress")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_handle_progress")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial float acacia_handle_progress_native(ulong handle);
+    private static partial float acacia_asset_handle_progress_native(ulong handle);
 
-    internal static float acacia_handle_progress(ulong handle)
+    internal static float acacia_asset_handle_progress(ulong handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_handle_progress_native(handle);
+            return acacia_asset_handle_progress_native(handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_handle_progress_native(handle);
+            return acacia_asset_handle_progress_native(handle);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_handle_progress", __ffiStart);
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_asset_handle_progress", __ffiStart);
         }
     }
 
     /// <summary>Get the loading error message for an asset handle.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_handle_error")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_handle_error")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_handle_error_native(ulong handle, IntPtr out_ptr, int out_len);
+    private static partial int acacia_asset_handle_error_native(ulong handle, IntPtr out_ptr, int out_len);
 
-    internal static int acacia_handle_error(ulong handle, IntPtr out_ptr, int out_len)
+    internal static int acacia_asset_handle_error(ulong handle, IntPtr out_ptr, int out_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_handle_error_native(handle, out_ptr, out_len);
+            return acacia_asset_handle_error_native(handle, out_ptr, out_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_handle_error_native(handle, out_ptr, out_len);
+            return acacia_asset_handle_error_native(handle, out_ptr, out_len);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_handle_error", __ffiStart);
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_asset_handle_error", __ffiStart);
         }
     }
 
@@ -3086,244 +3086,244 @@ internal static partial class NativeMethods
 
 #endif
     /// <summary>Release an asset handle, decrementing its reference count.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_handle_release")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_handle_release")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_handle_release_native(ulong handle);
+    private static partial StatusCode acacia_asset_handle_release_native(ulong handle);
 
-    internal static StatusCode acacia_handle_release(ulong handle)
+    internal static StatusCode acacia_asset_handle_release(ulong handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_handle_release_native(handle);
+            return acacia_asset_handle_release_native(handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_handle_release_native(handle);
+            return acacia_asset_handle_release_native(handle);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_handle_release", __ffiStart);
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_asset_handle_release", __ffiStart);
         }
     }
 
     /// <summary>Add a reference to an asset handle.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_handle_add_ref")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_handle_add_ref")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_handle_add_ref_native(ulong handle);
+    private static partial StatusCode acacia_asset_handle_add_ref_native(ulong handle);
 
-    internal static StatusCode acacia_handle_add_ref(ulong handle)
+    internal static StatusCode acacia_asset_handle_add_ref(ulong handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_handle_add_ref_native(handle);
+            return acacia_asset_handle_add_ref_native(handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_handle_add_ref_native(handle);
+            return acacia_asset_handle_add_ref_native(handle);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_handle_add_ref", __ffiStart);
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_asset_handle_add_ref", __ffiStart);
         }
     }
 
     /// <summary>Check if all assets in a group are loaded. Returns 1 if complete.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_group_is_complete")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_group_is_complete")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_group_is_complete_native(ulong handle);
+    private static partial int acacia_asset_group_is_complete_native(ulong handle);
 
-    internal static int acacia_group_is_complete(ulong handle)
+    internal static int acacia_asset_group_is_complete(ulong handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_group_is_complete_native(handle);
+            return acacia_asset_group_is_complete_native(handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_group_is_complete_native(handle);
+            return acacia_asset_group_is_complete_native(handle);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_group_is_complete", __ffiStart);
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_asset_group_is_complete", __ffiStart);
         }
     }
 
     /// <summary>Check if any asset in a group has failed. Returns 1 if failed.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_group_has_failed")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_group_has_failed")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_group_has_failed_native(ulong handle);
+    private static partial int acacia_asset_group_has_failed_native(ulong handle);
 
-    internal static int acacia_group_has_failed(ulong handle)
+    internal static int acacia_asset_group_has_failed(ulong handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_group_has_failed_native(handle);
+            return acacia_asset_group_has_failed_native(handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_group_has_failed_native(handle);
+            return acacia_asset_group_has_failed_native(handle);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_group_has_failed", __ffiStart);
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_asset_group_has_failed", __ffiStart);
         }
     }
 
     /// <summary>Number of assets in a group.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_group_total_count")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_group_total_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_group_total_count_native(ulong handle);
+    private static partial int acacia_asset_group_total_count_native(ulong handle);
 
-    internal static int acacia_group_total_count(ulong handle)
+    internal static int acacia_asset_group_total_count(ulong handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_group_total_count_native(handle);
+            return acacia_asset_group_total_count_native(handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_group_total_count_native(handle);
+            return acacia_asset_group_total_count_native(handle);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_group_total_count", __ffiStart);
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_asset_group_total_count", __ffiStart);
         }
     }
 
     /// <summary>Number of successfully loaded assets in a group.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_group_loaded_count")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_group_loaded_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_group_loaded_count_native(ulong handle);
+    private static partial int acacia_asset_group_loaded_count_native(ulong handle);
 
-    internal static int acacia_group_loaded_count(ulong handle)
+    internal static int acacia_asset_group_loaded_count(ulong handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_group_loaded_count_native(handle);
+            return acacia_asset_group_loaded_count_native(handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_group_loaded_count_native(handle);
+            return acacia_asset_group_loaded_count_native(handle);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_group_loaded_count", __ffiStart);
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_asset_group_loaded_count", __ffiStart);
         }
     }
 
     /// <summary>Number of failed assets in a group.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_group_failed_count")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_group_failed_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_group_failed_count_native(ulong handle);
+    private static partial int acacia_asset_group_failed_count_native(ulong handle);
 
-    internal static int acacia_group_failed_count(ulong handle)
+    internal static int acacia_asset_group_failed_count(ulong handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_group_failed_count_native(handle);
+            return acacia_asset_group_failed_count_native(handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_group_failed_count_native(handle);
+            return acacia_asset_group_failed_count_native(handle);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_group_failed_count", __ffiStart);
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_asset_group_failed_count", __ffiStart);
         }
     }
 
     /// <summary>Number of detailed errors currently available for a group.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_group_error_count")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_group_error_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_group_error_count_native(ulong handle);
+    private static partial int acacia_asset_group_error_count_native(ulong handle);
 
-    internal static int acacia_group_error_count(ulong handle)
+    internal static int acacia_asset_group_error_count(ulong handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_group_error_count_native(handle);
+            return acacia_asset_group_error_count_native(handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_group_error_count_native(handle);
+            return acacia_asset_group_error_count_native(handle);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_group_error_count", __ffiStart);
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_asset_group_error_count", __ffiStart);
         }
     }
 
     /// <summary>Copy the failed asset ID for a group error into a 16-byte UUID buffer.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_group_error_id")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_group_error_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_group_error_id_native(ulong handle, int index, IntPtr out_asset_id_ptr);
+    private static partial StatusCode acacia_asset_group_error_id_native(ulong handle, int index, IntPtr out_asset_id_ptr);
 
-    internal static StatusCode acacia_group_error_id(ulong handle, int index, IntPtr out_asset_id_ptr)
+    internal static StatusCode acacia_asset_group_error_id(ulong handle, int index, IntPtr out_asset_id_ptr)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_group_error_id_native(handle, index, out_asset_id_ptr);
+            return acacia_asset_group_error_id_native(handle, index, out_asset_id_ptr);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_group_error_id_native(handle, index, out_asset_id_ptr);
+            return acacia_asset_group_error_id_native(handle, index, out_asset_id_ptr);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_group_error_id", __ffiStart);
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_asset_group_error_id", __ffiStart);
         }
     }
 
     /// <summary>Get the loading error message for a failed asset in a group.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_group_error_message")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_group_error_message")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_group_error_message_native(ulong handle, int index, IntPtr out_ptr, int out_len);
+    private static partial int acacia_asset_group_error_message_native(ulong handle, int index, IntPtr out_ptr, int out_len);
 
-    internal static int acacia_group_error_message(ulong handle, int index, IntPtr out_ptr, int out_len)
+    internal static int acacia_asset_group_error_message(ulong handle, int index, IntPtr out_ptr, int out_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_group_error_message_native(handle, index, out_ptr, out_len);
+            return acacia_asset_group_error_message_native(handle, index, out_ptr, out_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_group_error_message_native(handle, index, out_ptr, out_len);
+            return acacia_asset_group_error_message_native(handle, index, out_ptr, out_len);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_group_error_message", __ffiStart);
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_asset_group_error_message", __ffiStart);
         }
     }
 
     /// <summary>Dispose a group handle, releasing all asset references.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_group_dispose")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_group_dispose")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_group_dispose_native(ulong handle);
+    private static partial StatusCode acacia_asset_group_dispose_native(ulong handle);
 
-    internal static StatusCode acacia_group_dispose(ulong handle)
+    internal static StatusCode acacia_asset_group_dispose(ulong handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_group_dispose_native(handle);
+            return acacia_asset_group_dispose_native(handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_group_dispose_native(handle);
+            return acacia_asset_group_dispose_native(handle);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_group_dispose", __ffiStart);
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_asset_group_dispose", __ffiStart);
         }
     }
 
@@ -13290,7 +13290,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    /// <summary>Create a source graph asset from the common binary definition. Release the returned handle with acacia_handle_release.</summary>
+    /// <summary>Create a source graph asset from the common binary definition. Release the returned handle with acacia_asset_handle_release.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_source_graph_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_source_graph_create_native(IntPtr data, uint length, IntPtr out_id, IntPtr out_handle);
@@ -23107,47 +23107,47 @@ internal static partial class NativeMethods
 
 #endif
     /// <summary>Copy the last error message into the caller-provided buffer.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_get_last_error")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_error_get_last")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_get_last_error_native(IntPtr buf, int buf_len);
+    private static partial int acacia_error_get_last_native(IntPtr buf, int buf_len);
 
-    internal static int acacia_get_last_error(IntPtr buf, int buf_len)
+    internal static int acacia_error_get_last(IntPtr buf, int buf_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_get_last_error_native(buf, buf_len);
+            return acacia_error_get_last_native(buf, buf_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_get_last_error_native(buf, buf_len);
+            return acacia_error_get_last_native(buf, buf_len);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_get_last_error", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_error_get_last", __ffiStart);
         }
     }
 
     /// <summary>Clear the thread-local error message.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_clear_error")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_error_clear")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial void acacia_clear_error_native();
+    private static partial void acacia_error_clear_native();
 
-    internal static void acacia_clear_error()
+    internal static void acacia_error_clear()
     {
         if (!FfiCallProfiler.Enabled)
         {
-            acacia_clear_error_native();
+            acacia_error_clear_native();
             return;
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            acacia_clear_error_native();
+            acacia_error_clear_native();
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_clear_error", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_error_clear", __ffiStart);
         }
     }
 
@@ -23220,24 +23220,24 @@ internal static partial class NativeMethods
     }
 
     /// <summary>Find an entity by name. Returns a null entity if not found.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_find_entity_by_name")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_find_by_name")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial Entity acacia_find_entity_by_name_native(IntPtr name_ptr, int name_len);
+    private static partial Entity acacia_entity_find_by_name_native(IntPtr name_ptr, int name_len);
 
-    internal static Entity acacia_find_entity_by_name(IntPtr name_ptr, int name_len)
+    internal static Entity acacia_entity_find_by_name(IntPtr name_ptr, int name_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_find_entity_by_name_native(name_ptr, name_len);
+            return acacia_entity_find_by_name_native(name_ptr, name_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_find_entity_by_name_native(name_ptr, name_len);
+            return acacia_entity_find_by_name_native(name_ptr, name_len);
         }
         finally
         {
-            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_find_entity_by_name", __ffiStart);
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_find_by_name", __ffiStart);
         }
     }
 
@@ -24022,7 +24022,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER
-    [LibraryImport(HttpServerLibName, EntryPoint = "acacia_get_last_error")]
+    [LibraryImport(HttpServerLibName, EntryPoint = "acacia_error_get_last")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial int acacia_http_get_last_error_native(IntPtr output, int capacity);
 
@@ -24045,7 +24045,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER
-    [LibraryImport(HttpServerLibName, EntryPoint = "acacia_clear_error")]
+    [LibraryImport(HttpServerLibName, EntryPoint = "acacia_error_clear")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial void acacia_http_clear_error_native();
 
@@ -32025,7 +32025,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
-    [LibraryImport(WorldNetLibName, EntryPoint = "acacia_get_last_error")]
+    [LibraryImport(WorldNetLibName, EntryPoint = "acacia_error_get_last")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial int acacia_net_get_last_error_native(IntPtr buf, int buf_len);
 
@@ -32048,7 +32048,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
-    [LibraryImport(WorldNetLibName, EntryPoint = "acacia_clear_error")]
+    [LibraryImport(WorldNetLibName, EntryPoint = "acacia_error_clear")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial void acacia_net_clear_error_native();
 
@@ -36950,24 +36950,24 @@ internal static partial class NativeMethods
     }
 
     /// <summary>Load and validate paired `field_map.bin` and `behavior_manifest.json` metadata for script field blobs.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_field_map_load")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_field_map_load")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_field_map_load_native(IntPtr path_ptr, int path_len);
+    private static partial StatusCode acacia_script_field_map_load_native(IntPtr path_ptr, int path_len);
 
-    internal static StatusCode acacia_field_map_load(IntPtr path_ptr, int path_len)
+    internal static StatusCode acacia_script_field_map_load(IntPtr path_ptr, int path_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_field_map_load_native(path_ptr, path_len);
+            return acacia_script_field_map_load_native(path_ptr, path_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_field_map_load_native(path_ptr, path_len);
+            return acacia_script_field_map_load_native(path_ptr, path_len);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_field_map_load", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_field_map_load", __ffiStart);
         }
     }
 
@@ -44481,48 +44481,48 @@ internal static partial class NativeMethods
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Return the number of known runtime windows, or i32::MIN on FFI error.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_windows_count")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_windows_count_native();
+    private static partial int acacia_window_count_native();
 
-    internal static int acacia_windows_count()
+    internal static int acacia_window_count()
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_windows_count_native();
+            return acacia_window_count_native();
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_windows_count_native();
+            return acacia_window_count_native();
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_windows_count", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_count", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Copy known runtime window ids. Returns ids written, or negative required count when the buffer is too small.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_windows_get_ids")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_get_ids")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_windows_get_ids_native(IntPtr out_ids, int out_len);
+    private static partial int acacia_window_get_ids_native(IntPtr out_ids, int out_len);
 
-    internal static int acacia_windows_get_ids(IntPtr out_ids, int out_len)
+    internal static int acacia_window_get_ids(IntPtr out_ids, int out_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_windows_get_ids_native(out_ids, out_len);
+            return acacia_window_get_ids_native(out_ids, out_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_windows_get_ids_native(out_ids, out_len);
+            return acacia_window_get_ids_native(out_ids, out_len);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_windows_get_ids", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_get_ids", __ffiStart);
         }
     }
 

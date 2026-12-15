@@ -167,6 +167,20 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_asset_dependency_ref();
         fn acacia_asset_dependent_count_ref();
         fn acacia_asset_dependent_ref();
+        fn acacia_asset_group_dispose();
+        fn acacia_asset_group_error_count();
+        fn acacia_asset_group_error_id();
+        fn acacia_asset_group_error_message();
+        fn acacia_asset_group_failed_count();
+        fn acacia_asset_group_has_failed();
+        fn acacia_asset_group_is_complete();
+        fn acacia_asset_group_loaded_count();
+        fn acacia_asset_group_total_count();
+        fn acacia_asset_handle_add_ref();
+        fn acacia_asset_handle_error();
+        fn acacia_asset_handle_progress();
+        fn acacia_asset_handle_release();
+        fn acacia_asset_handle_state();
         fn acacia_asset_load();
         fn acacia_asset_load_group();
         fn acacia_asset_load_label();
@@ -1633,7 +1647,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_circle_collider_2d_get();
         #[cfg(feature = "acacia-physics2d")]
         fn acacia_circle_collider_2d_set();
-        fn acacia_clear_error();
         #[cfg(feature = "acacia-cloth")]
         fn acacia_cloth_add_capsule_collider();
         #[cfg(feature = "acacia-cloth")]
@@ -1803,6 +1816,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_entity_destroy();
         fn acacia_entity_destroy_batch();
         fn acacia_entity_destroy_deferred();
+        fn acacia_entity_find_by_name();
         fn acacia_entity_get_active();
         fn acacia_entity_get_active_batch();
         fn acacia_entity_get_active_in_hierarchy();
@@ -1878,10 +1892,9 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_environment_sky_cubemap_get();
         #[cfg(feature = "acacia-environment3d")]
         fn acacia_environment_sky_cubemap_set();
+        fn acacia_error_clear();
+        fn acacia_error_get_last();
         fn acacia_events_drain();
-        fn acacia_field_map_load();
-        fn acacia_find_entity_by_name();
-        fn acacia_get_last_error();
         #[cfg(feature = "acacia-rendering")]
         fn acacia_gizmos2d_submit_batch();
         #[cfg(feature = "acacia-rendering")]
@@ -1902,20 +1915,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_graphics_blit();
         #[cfg(feature = "acacia-rendering")]
         fn acacia_graphics_snapshot();
-        fn acacia_group_dispose();
-        fn acacia_group_error_count();
-        fn acacia_group_error_id();
-        fn acacia_group_error_message();
-        fn acacia_group_failed_count();
-        fn acacia_group_has_failed();
-        fn acacia_group_is_complete();
-        fn acacia_group_loaded_count();
-        fn acacia_group_total_count();
-        fn acacia_handle_add_ref();
-        fn acacia_handle_error();
-        fn acacia_handle_progress();
-        fn acacia_handle_release();
-        fn acacia_handle_state();
         #[cfg(feature = "acacia-physics3d")]
         fn acacia_heightfield_collider_set();
         #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
@@ -2958,6 +2957,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_script_collect_handles();
         fn acacia_script_detach();
         fn acacia_script_exchange();
+        fn acacia_script_field_map_load();
         fn acacia_script_fixed_arena_page_address();
         fn acacia_script_fixed_arena_slot_lookup();
         fn acacia_script_fixed_fields_publish();
@@ -3629,6 +3629,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-water")]
         fn acacia_water_surface_set();
         #[cfg(feature = "acacia-window")]
+        fn acacia_window_count();
+        #[cfg(feature = "acacia-window")]
         fn acacia_window_create();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_exists();
@@ -3636,6 +3638,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_window_get_cursor_lock_mode_by_id();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_get_height_by_id();
+        #[cfg(feature = "acacia-window")]
+        fn acacia_window_get_ids();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_get_mode_by_id();
         #[cfg(feature = "acacia-window")]
@@ -3680,10 +3684,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_window_set_title_by_id();
         #[cfg(feature = "acacia-window")]
         fn acacia_window_set_vsync_by_id();
-        #[cfg(feature = "acacia-window")]
-        fn acacia_windows_count();
-        #[cfg(feature = "acacia-window")]
-        fn acacia_windows_get_ids();
         #[cfg(feature = "dimension-2d")]
         fn acacia_zone2d_get();
         #[cfg(feature = "dimension-2d")]
@@ -3963,6 +3963,20 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_asset_dependency_ref as *const () as usize);
     black_box(acacia_asset_dependent_count_ref as *const () as usize);
     black_box(acacia_asset_dependent_ref as *const () as usize);
+    black_box(acacia_asset_group_dispose as *const () as usize);
+    black_box(acacia_asset_group_error_count as *const () as usize);
+    black_box(acacia_asset_group_error_id as *const () as usize);
+    black_box(acacia_asset_group_error_message as *const () as usize);
+    black_box(acacia_asset_group_failed_count as *const () as usize);
+    black_box(acacia_asset_group_has_failed as *const () as usize);
+    black_box(acacia_asset_group_is_complete as *const () as usize);
+    black_box(acacia_asset_group_loaded_count as *const () as usize);
+    black_box(acacia_asset_group_total_count as *const () as usize);
+    black_box(acacia_asset_handle_add_ref as *const () as usize);
+    black_box(acacia_asset_handle_error as *const () as usize);
+    black_box(acacia_asset_handle_progress as *const () as usize);
+    black_box(acacia_asset_handle_release as *const () as usize);
+    black_box(acacia_asset_handle_state as *const () as usize);
     black_box(acacia_asset_load as *const () as usize);
     black_box(acacia_asset_load_group as *const () as usize);
     black_box(acacia_asset_load_label as *const () as usize);
@@ -5429,7 +5443,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_circle_collider_2d_get as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_circle_collider_2d_set as *const () as usize);
-    black_box(acacia_clear_error as *const () as usize);
     #[cfg(feature = "acacia-cloth")]
     black_box(acacia_cloth_add_capsule_collider as *const () as usize);
     #[cfg(feature = "acacia-cloth")]
@@ -5599,6 +5612,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_entity_destroy as *const () as usize);
     black_box(acacia_entity_destroy_batch as *const () as usize);
     black_box(acacia_entity_destroy_deferred as *const () as usize);
+    black_box(acacia_entity_find_by_name as *const () as usize);
     black_box(acacia_entity_get_active as *const () as usize);
     black_box(acacia_entity_get_active_batch as *const () as usize);
     black_box(acacia_entity_get_active_in_hierarchy as *const () as usize);
@@ -5674,10 +5688,9 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_environment_sky_cubemap_get as *const () as usize);
     #[cfg(feature = "acacia-environment3d")]
     black_box(acacia_environment_sky_cubemap_set as *const () as usize);
+    black_box(acacia_error_clear as *const () as usize);
+    black_box(acacia_error_get_last as *const () as usize);
     black_box(acacia_events_drain as *const () as usize);
-    black_box(acacia_field_map_load as *const () as usize);
-    black_box(acacia_find_entity_by_name as *const () as usize);
-    black_box(acacia_get_last_error as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
     black_box(acacia_gizmos2d_submit_batch as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
@@ -5698,20 +5711,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_graphics_blit as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
     black_box(acacia_graphics_snapshot as *const () as usize);
-    black_box(acacia_group_dispose as *const () as usize);
-    black_box(acacia_group_error_count as *const () as usize);
-    black_box(acacia_group_error_id as *const () as usize);
-    black_box(acacia_group_error_message as *const () as usize);
-    black_box(acacia_group_failed_count as *const () as usize);
-    black_box(acacia_group_has_failed as *const () as usize);
-    black_box(acacia_group_is_complete as *const () as usize);
-    black_box(acacia_group_loaded_count as *const () as usize);
-    black_box(acacia_group_total_count as *const () as usize);
-    black_box(acacia_handle_add_ref as *const () as usize);
-    black_box(acacia_handle_error as *const () as usize);
-    black_box(acacia_handle_progress as *const () as usize);
-    black_box(acacia_handle_release as *const () as usize);
-    black_box(acacia_handle_state as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_heightfield_collider_set as *const () as usize);
     #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-http-server"))]
@@ -6754,6 +6753,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_script_collect_handles as *const () as usize);
     black_box(acacia_script_detach as *const () as usize);
     black_box(acacia_script_exchange as *const () as usize);
+    black_box(acacia_script_field_map_load as *const () as usize);
     black_box(acacia_script_fixed_arena_page_address as *const () as usize);
     black_box(acacia_script_fixed_arena_slot_lookup as *const () as usize);
     black_box(acacia_script_fixed_fields_publish as *const () as usize);
@@ -7425,6 +7425,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-water")]
     black_box(acacia_water_surface_set as *const () as usize);
     #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_count as *const () as usize);
+    #[cfg(feature = "acacia-window")]
     black_box(acacia_window_create as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_exists as *const () as usize);
@@ -7432,6 +7434,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_window_get_cursor_lock_mode_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_get_height_by_id as *const () as usize);
+    #[cfg(feature = "acacia-window")]
+    black_box(acacia_window_get_ids as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_get_mode_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
@@ -7476,10 +7480,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_window_set_title_by_id as *const () as usize);
     #[cfg(feature = "acacia-window")]
     black_box(acacia_window_set_vsync_by_id as *const () as usize);
-    #[cfg(feature = "acacia-window")]
-    black_box(acacia_windows_count as *const () as usize);
-    #[cfg(feature = "acacia-window")]
-    black_box(acacia_windows_get_ids as *const () as usize);
     #[cfg(feature = "dimension-2d")]
     black_box(acacia_zone2d_get as *const () as usize);
     #[cfg(feature = "dimension-2d")]

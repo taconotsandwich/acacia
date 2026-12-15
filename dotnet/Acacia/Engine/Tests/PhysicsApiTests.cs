@@ -340,8 +340,8 @@ public class PhysicsApiTests
                 "acacia_edge_collider_2d_set_points",
                 "acacia_edge_collider_2d_get_point_count",
                 "acacia_edge_collider_2d_get_points",
-                "acacia_get_last_error",
-                "acacia_clear_error"))
+                "acacia_error_get_last",
+                "acacia_error_clear"))
             return; // Fresh checkout without a built runtime: nothing to probe.
 
         // Pin a transient world on this thread so the collider FFI reaches a

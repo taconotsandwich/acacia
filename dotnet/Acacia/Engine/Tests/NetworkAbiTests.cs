@@ -186,9 +186,9 @@ public sealed class NetworkAbiTests
                 $"Missing network import {method}.");
             Assert.Equal(expectedWorldLibrary, import.LibraryName);
             if (method == "acacia_net_get_last_error")
-                Assert.Equal("acacia_get_last_error", import.EntryPoint);
+                Assert.Equal("acacia_error_get_last", import.EntryPoint);
             if (method == "acacia_net_clear_error")
-                Assert.Equal("acacia_clear_error", import.EntryPoint);
+                Assert.Equal("acacia_error_clear", import.EntryPoint);
         }
 
         Assert.NotEmpty(imports);

@@ -289,7 +289,7 @@ typedef uint8_t acacia_root_motion_mode;
 #define ACACIA_ROOT_MOTION_MODE_PHYSICS 2
 #define ACACIA_ROOT_MOTION_MODE_SCRIPT 3
 
-typedef uint8_t acacia_handle_state_t;
+typedef uint8_t acacia_handle_state;
 #define ACACIA_HANDLE_STATE_NOT_LOADED 0
 #define ACACIA_HANDLE_STATE_LOADING 1
 #define ACACIA_HANDLE_STATE_LOADED 2
@@ -3057,9 +3057,9 @@ int32_t acacia_asset_dependent_count_ref(const uint8_t* asset_id_ptr);
 acacia_status_code acacia_asset_dependent_ref(const uint8_t* asset_id_ptr, int32_t index, uint8_t* out_asset_id_ptr);
 acacia_status_code acacia_asset_reload_ref(const uint8_t* asset_id_ptr, const uint8_t* data_ptr, int32_t data_len);
 acacia_status_code acacia_asset_load_label(const uint8_t* label_ptr, int32_t label_len, uint64_t* out_handle);
-uint8_t acacia_handle_state(uint64_t handle);
-float acacia_handle_progress(uint64_t handle);
-int32_t acacia_handle_error(uint64_t handle, uint8_t* out_ptr, int32_t out_len);
+uint8_t acacia_asset_handle_state(uint64_t handle);
+float acacia_asset_handle_progress(uint64_t handle);
+int32_t acacia_asset_handle_error(uint64_t handle, uint8_t* out_ptr, int32_t out_len);
 int32_t acacia_binary_asset_len(uint64_t handle);
 int32_t acacia_binary_asset_bytes(uint64_t handle, uint8_t* out_ptr, int32_t out_len);
 int32_t acacia_text_asset_text(uint64_t handle, uint8_t* out_ptr, int32_t out_len);
@@ -3088,17 +3088,17 @@ acacia_status_code acacia_texture_atlas_sprite_id_for_name(uint64_t handle, cons
 acacia_status_code acacia_texture_atlas_image_id(uint64_t handle, uint8_t* out_asset_id_ptr);
 acacia_status_code acacia_render2d_atlas_id(uint64_t handle, uint8_t* out_asset_id_ptr);
 float acacia_render2d_pixels_per_unit(uint64_t handle);
-acacia_status_code acacia_handle_release(uint64_t handle);
-acacia_status_code acacia_handle_add_ref(uint64_t handle);
-int32_t acacia_group_is_complete(uint64_t handle);
-int32_t acacia_group_has_failed(uint64_t handle);
-int32_t acacia_group_total_count(uint64_t handle);
-int32_t acacia_group_loaded_count(uint64_t handle);
-int32_t acacia_group_failed_count(uint64_t handle);
-int32_t acacia_group_error_count(uint64_t handle);
-acacia_status_code acacia_group_error_id(uint64_t handle, int32_t index, uint8_t* out_asset_id_ptr);
-int32_t acacia_group_error_message(uint64_t handle, int32_t index, uint8_t* out_ptr, int32_t out_len);
-acacia_status_code acacia_group_dispose(uint64_t handle);
+acacia_status_code acacia_asset_handle_release(uint64_t handle);
+acacia_status_code acacia_asset_handle_add_ref(uint64_t handle);
+int32_t acacia_asset_group_is_complete(uint64_t handle);
+int32_t acacia_asset_group_has_failed(uint64_t handle);
+int32_t acacia_asset_group_total_count(uint64_t handle);
+int32_t acacia_asset_group_loaded_count(uint64_t handle);
+int32_t acacia_asset_group_failed_count(uint64_t handle);
+int32_t acacia_asset_group_error_count(uint64_t handle);
+acacia_status_code acacia_asset_group_error_id(uint64_t handle, int32_t index, uint8_t* out_asset_id_ptr);
+int32_t acacia_asset_group_error_message(uint64_t handle, int32_t index, uint8_t* out_ptr, int32_t out_len);
+acacia_status_code acacia_asset_group_dispose(uint64_t handle);
 acacia_status_code acacia_asset_preload(const uint8_t* label_ptr, int32_t label_len, uint64_t* out_handle);
 acacia_status_code acacia_asset_load_group(uint32_t group_id, uint64_t* out_handle);
 acacia_status_code acacia_asset_add_catalog(const uint8_t* data_ptr, int32_t data_len);
@@ -3946,12 +3946,12 @@ acacia_status_code acacia_environment_clouds_get(acacia_entity entity, acacia_ff
 acacia_status_code acacia_environment_clouds_set(acacia_entity entity, const acacia_ffi_volumetric_clouds* data);
 acacia_status_code acacia_environment_fog_get(acacia_entity entity, acacia_ffi_volumetric_fog* out_data);
 acacia_status_code acacia_environment_fog_set(acacia_entity entity, const acacia_ffi_volumetric_fog* data);
-int32_t acacia_get_last_error(uint8_t* buf, int32_t buf_len);
-void acacia_clear_error(void);
+int32_t acacia_error_get_last(uint8_t* buf, int32_t buf_len);
+void acacia_error_clear(void);
 void acacia_managed_report_bootstrap_error(const uint8_t* message, int32_t message_len);
 void acacia_managed_report_play_load_error(const uint8_t* message, int32_t message_len);
 acacia_status_code acacia_events_drain(uint32_t domain_mask, uint64_t entity_filter, uint64_t cursor, uint32_t flags, acacia_ffi_engine_event* out_events, int32_t event_capacity, uint8_t* out_arena, int32_t arena_capacity, acacia_ffi_engine_event_batch_info* out_info);
-acacia_entity acacia_find_entity_by_name(const uint8_t* name_ptr, int32_t name_len);
+acacia_entity acacia_entity_find_by_name(const uint8_t* name_ptr, int32_t name_len);
 acacia_status_code acacia_gizmos2d_submit_batch(const uint8_t* data, size_t len);
 acacia_status_code acacia_gizmos3d_submit_batch(const uint8_t* data, size_t len);
 acacia_status_code acacia_gizmos_set_enabled(uint8_t enabled);
@@ -4542,7 +4542,7 @@ acacia_status_code acacia_script_set_execution_order(acacia_script_type_id type_
 acacia_status_code acacia_script_set_lifecycle_descriptor(acacia_script_type_id type_id, uint16_t callback_bit, uint8_t access_mode, const uint64_t* read_keys, int32_t read_key_count, const uint64_t* write_keys, int32_t write_key_count);
 acacia_status_code acacia_script_set_required_components(acacia_script_type_id type_id, const uint64_t* component_ids, int32_t count);
 acacia_status_code acacia_script_set_required_native_components(acacia_script_type_id type_id, const uint8_t* keys_ptr, int32_t keys_len);
-acacia_status_code acacia_field_map_load(const uint8_t* path_ptr, int32_t path_len);
+acacia_status_code acacia_script_field_map_load(const uint8_t* path_ptr, int32_t path_len);
 acacia_status_code acacia_script_get_enabled(acacia_entity entity, acacia_script_type_id type_id, uint64_t attachment_identity, uint8_t* out_enabled);
 acacia_status_code acacia_script_register_rpc(acacia_script_type_id script_type, uint64_t method, uint64_t signature, uint8_t direction, uint8_t require_owner, uint8_t predict);
 acacia_status_code acacia_script_register_network_contract(acacia_script_type_id script_type, uint64_t network_type);
@@ -4864,8 +4864,8 @@ acacia_status_code acacia_water_buoyancy_set(acacia_entity entity, const acacia_
 acacia_status_code acacia_water_sample(const acacia_vec3* positions, acacia_ffi_water_sample* out_samples, uint8_t* out_found, size_t count);
 uint64_t acacia_window_primary_id(void);
 uint8_t acacia_window_exists(uint64_t window_id);
-int32_t acacia_windows_count(void);
-int32_t acacia_windows_get_ids(uint64_t* out_ids, int32_t out_len);
+int32_t acacia_window_count(void);
+int32_t acacia_window_get_ids(uint64_t* out_ids, int32_t out_len);
 acacia_status_code acacia_window_create(const uint8_t* title_ptr, int32_t title_len, const acacia_window_descriptor* descriptor, uint64_t* out_window_id);
 int32_t acacia_window_get_width_by_id(uint64_t window_id);
 int32_t acacia_window_get_height_by_id(uint64_t window_id);

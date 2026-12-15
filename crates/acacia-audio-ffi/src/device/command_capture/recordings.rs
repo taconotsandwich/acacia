@@ -91,7 +91,7 @@ pub extern "C" fn acacia_audio_command_replay_get_recording_status(
 
 /// After replay finishes, consume a recorded take and publish an owned asset.
 /// The clip contains only frames admitted during the captured interval. Release
-/// the asset handle with acacia_handle_release; it outlives this replay. Null
+/// the asset handle with acacia_asset_handle_release; it outlives this replay. Null
 /// outputs are rejected before consuming the recording.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]

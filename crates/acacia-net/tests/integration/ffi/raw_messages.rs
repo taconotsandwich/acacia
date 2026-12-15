@@ -44,7 +44,7 @@ fn ffi_argument_errors_name_the_rejected_argument() {
     let status = unsafe { ffi::acacia_net_send_bytes(1, 1, ChannelKind::ReliableOrdered as u8, std::ptr::null(), 4) };
     assert_eq!(status, StatusCode::InvalidArgument as u32);
     assert_eq!(read_error(), "bytes_ptr: null pointer with length 4");
-    acacia_clear_error();
+    acacia_error_clear();
 }
 
 #[test]
@@ -52,7 +52,7 @@ fn ffi_rejects_payload_above_application_ceiling_before_reading_pointer() {
     let oversized = acacia_net::MAX_APPLICATION_PAYLOAD_BYTES + 1;
     let status = call_broadcast_oversized_without_payload(1, ChannelKind::ReliableOrdered as u8, oversized);
     assert_eq!(status, net_status::FrameTooLarge);
-    acacia_clear_error();
+    acacia_error_clear();
 }
 
 // ---------------------------------------------------------------------------
@@ -70,7 +70,7 @@ fn net_missing_when_plugin_not_installed() {
         assert_eq!(st, net_status::NetMissing);
     })
     .expect("no world is bound");
-    acacia_clear_error();
+    acacia_error_clear();
 }
 
 #[test]
@@ -79,7 +79,7 @@ fn world_unavailable_when_pointer_not_set() {
     let mut count: i32 = 0;
     let st = call_connections(&mut buf, &mut count);
     assert_eq!(st, net_status::WorldUnavailable);
-    acacia_clear_error();
+    acacia_error_clear();
 }
 
 #[test]
@@ -95,7 +95,7 @@ fn register_recv_rejects_channel_conflict_even_when_inbox_exists() {
         assert_eq!(second, net_status::Conflict);
     })
     .expect("no world is bound");
-    acacia_clear_error();
+    acacia_error_clear();
 }
 
 #[test]
@@ -126,7 +126,7 @@ fn inbox_drain_without_a_registered_inbox_reports_an_empty_drain() {
         assert_eq!(payload_used, 0);
     })
     .expect("no world is bound");
-    acacia_clear_error();
+    acacia_error_clear();
 }
 
 // ---------------------------------------------------------------------------

@@ -35,7 +35,7 @@ pub extern "C" fn acacia_audio_clip_get_ambisonic_format(
 
 /// Publishes a copy of the clip carrying soundfield metadata and sharing its
 /// PCM: format -1 clears the tag, 0 is Ambix and 1 FuMa. The returned asset
-/// handle owns the copy until released with `acacia_handle_release`.
+/// handle owns the copy until released with `acacia_asset_handle_release`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clip_with_ambisonic_format(
@@ -84,7 +84,7 @@ pub extern "C" fn acacia_audio_clip_get_speaker_layout(handle: u64, out: Out<'_,
 }
 
 /// Publishes a copy of the clip carrying `layout` and sharing its PCM. The
-/// returned asset handle owns the copy until released with `acacia_handle_release`.
+/// returned asset handle owns the copy until released with `acacia_asset_handle_release`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clip_with_speaker_layout(

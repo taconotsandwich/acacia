@@ -46,13 +46,13 @@ params = [
 doc = "Return 1 when a runtime window id is known, 0 when absent, or 255 on FFI error."
 
 [[functions]]
-name = "acacia_windows_count"
+name = "acacia_window_count"
 returns = "i32"
 params = []
 doc = "Return the number of known runtime windows, or i32::MIN on FFI error."
 
 [[functions]]
-name = "acacia_windows_get_ids"
+name = "acacia_window_get_ids"
 returns = "i32"
 params = [
     { name = "out_ids", type = "*mut u64" },

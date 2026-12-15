@@ -264,7 +264,7 @@ fn validate_managed_duplicates(root: &Path, imports: &[&ManagedImport], errors: 
     for (symbol, locations) in &mut occurrences {
         locations.sort();
         let allowed = match symbol.as_str() {
-            "acacia_clear_error" | "acacia_get_last_error" => Some(ERROR_IMPORT_LOCATIONS),
+            "acacia_error_clear" | "acacia_error_get_last" => Some(ERROR_IMPORT_LOCATIONS),
             _ => None,
         };
         match allowed {

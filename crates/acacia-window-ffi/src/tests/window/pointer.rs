@@ -41,12 +41,12 @@ fn unsupported_creation_does_not_publish_a_window_id_or_command() {
             );
             assert_eq!(id, u64::MAX);
             scope.with_mut(|world| assert!(world.resource::<WindowCommands>().queue.is_empty()));
-            assert_eq!(acacia_windows_count(), 1);
+            assert_eq!(acacia_window_count(), 1);
         }
         descriptor.cursor_visible = 1;
         descriptor.cursor_lock_mode = 1;
         assert_eq!(create(b"Tool", &descriptor, Out::from(&mut id)), StatusCode::Ok);
-        assert_eq!(acacia_windows_count(), 2);
+        assert_eq!(acacia_window_count(), 2);
         assert_eq!(acacia_window_get_cursor_lock_mode_by_id(id), 0);
     })
     .expect("no world is bound");

@@ -50,8 +50,8 @@ _Static_assert(sizeof(((acacia_ffi_text_renderer *)0)->font_id) == 16, "font UUI
 _Static_assert(offsetof(acacia_ffi_text_renderer, font_size) == 16, "font size offset");
 _Static_assert(offsetof(acacia_ffi_text_renderer, color) == 20, "color offset");
 _Static_assert(offsetof(acacia_ffi_text_renderer, pixels_per_unit) == 44, "text scale offset");
-acacia_handle_state_t read_handle_state(uint64_t handle) {
-    return acacia_handle_state(handle);
+acacia_handle_state read_handle_state(uint64_t handle) {
+    return acacia_asset_handle_state(handle);
 }
 "#
     ));

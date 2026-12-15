@@ -175,7 +175,7 @@ fn window_create_allocates_id_lists_state_and_queues_create() {
 
         assert_ne!(window_id, PRIMARY_WINDOW_ID.0);
         assert_eq!(acacia_window_exists(window_id), 1);
-        assert_eq!(acacia_windows_count(), 2);
+        assert_eq!(acacia_window_count(), 2);
         assert_eq!(acacia_window_get_width_by_id(window_id), 640);
         assert_eq!(acacia_window_get_height_by_id(window_id), 480);
         scope.with_mut(|world| {
@@ -189,11 +189,11 @@ fn window_create_allocates_id_lists_state_and_queues_create() {
         });
 
         // SAFETY: a null buffer with capacity zero is a count query.
-        let required = unsafe { acacia_windows_get_ids(std::ptr::null_mut(), 0) };
+        let required = unsafe { acacia_window_get_ids(std::ptr::null_mut(), 0) };
         assert_eq!(required, -2);
         let mut ids = [0_u64; 2];
         // SAFETY: `ids` holds `ids.len()` writable ids.
-        let written = unsafe { acacia_windows_get_ids(ids.as_mut_ptr(), ids.len() as i32) };
+        let written = unsafe { acacia_window_get_ids(ids.as_mut_ptr(), ids.len() as i32) };
         assert_eq!(written, 2);
         assert_eq!(ids, [PRIMARY_WINDOW_ID.0, window_id]);
 
@@ -313,7 +313,7 @@ fn window_buffers_name_rejected_arguments() {
         let mut ids = [0_u64; 1];
         assert_eq!(
             // SAFETY: the negative capacity is rejected before `ids` is written.
-            unsafe { acacia_windows_get_ids(ids.as_mut_ptr(), -1) },
+            unsafe { acacia_window_get_ids(ids.as_mut_ptr(), -1) },
             i32::MIN
         );
         assert_eq!(peek_last_error(), "out_ids: negative length -1");

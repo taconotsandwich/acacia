@@ -99,8 +99,8 @@ public class MeshCollider3DTests
         if (!NativeFfiFixture.IsAvailable(
                 "physics.trimesh-collider",
                 "acacia_trimesh_collider_set",
-                "acacia_get_last_error",
-                "acacia_clear_error"))
+                "acacia_error_get_last",
+                "acacia_error_clear"))
             return; // Fresh checkout without a built runtime: nothing to probe.
 
         var collider = new MeshCollider3D(TestEntity(206));

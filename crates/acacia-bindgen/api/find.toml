@@ -1,5 +1,5 @@
 [[functions]]
-name = "acacia_find_entity_by_name"
+name = "acacia_entity_find_by_name"
 returns = "Entity"
 params = [
     { name = "name_ptr", type = "*const u8" },

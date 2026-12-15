@@ -3,7 +3,7 @@ use acacia_image::{ImageFormat, ImageMip, Texture};
 use acacia_loader::handle::{Handle, UntypedHandle};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::assets::alloc_asset_handle;
-use acacia_scripting_ffi::ffi::asset::acacia_handle_release;
+use acacia_scripting_ffi::ffi::asset::acacia_asset_handle_release;
 use acacia_scripting_ffi::ffi::asset::loaded::{
     acacia_texture_asset_format, acacia_texture_asset_height, acacia_texture_asset_mip_count,
     acacia_texture_asset_width,
@@ -35,5 +35,5 @@ fn texture_asset_metadata_reports_format_and_mips() {
     assert_eq!(acacia_texture_asset_height(handle), 4);
     assert_eq!(acacia_texture_asset_format(handle), 1);
     assert_eq!(acacia_texture_asset_mip_count(handle), 2);
-    assert_eq!(acacia_handle_release(handle), StatusCode::Ok);
+    assert_eq!(acacia_asset_handle_release(handle), StatusCode::Ok);
 }

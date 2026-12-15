@@ -102,7 +102,7 @@ pub use domain_ffi::{
 pub use acacia_ffi_abi as abi;
 pub use error_buffer::report;
 #[cfg(feature = "managed")]
-pub use error_buffer::{acacia_clear_error, acacia_get_last_error};
+pub use error_buffer::{acacia_error_clear, acacia_error_get_last};
 #[cfg(feature = "managed")]
 pub use ffi::events::acacia_events_drain;
 // Re-exported so leaf script crates (e.g. `acacia-script-rs`) can name the

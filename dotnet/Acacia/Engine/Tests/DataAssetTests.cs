@@ -257,8 +257,8 @@ public partial class DataAssetTests
     private static bool NativeLoadErrorsAvailable() => NativeFfiFixture.IsAvailable(
         "data.load-error",
         "acacia_data_report_load_error",
-        "acacia_get_last_error",
-        "acacia_clear_error");
+        "acacia_error_get_last",
+        "acacia_error_clear");
 
     // ---- Native-serde data types must pass through the managed pre-cache without aborting ----
 

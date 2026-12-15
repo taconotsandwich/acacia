@@ -2,8 +2,8 @@ use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::peek_last_error;
 
 use crate::ffi::asset::{
-    acacia_asset_dependency_count_ref, acacia_asset_dependency_ref, acacia_asset_load_label, acacia_asset_unload_label,
-    acacia_handle_error,
+    acacia_asset_dependency_count_ref, acacia_asset_dependency_ref, acacia_asset_handle_error, acacia_asset_load_label,
+    acacia_asset_unload_label,
 };
 use acacia_scripting_core::abi::{Out, out_value};
 
@@ -34,7 +34,7 @@ fn a_negative_length_is_refused_by_name() {
 
     let mut buffer = [0u8; 4];
     // SAFETY: the export rejects the negative length before writing `buffer`.
-    let len = unsafe { acacia_handle_error(99999, buffer.as_mut_ptr(), -1) };
+    let len = unsafe { acacia_asset_handle_error(99999, buffer.as_mut_ptr(), -1) };
     assert_eq!(len, -1);
     assert_eq!(peek_last_error(), "out_ptr: negative length -1");
 }

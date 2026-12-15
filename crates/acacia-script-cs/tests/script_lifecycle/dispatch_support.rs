@@ -36,9 +36,9 @@ fn retain_managed_pinvoke_exports() {
         acacia_script_cs::acacia_ffi_main_program_marker as extern "C" fn() -> u32,
     );
     std::hint::black_box(
-        acacia_script_cs::acacia_get_last_error as unsafe extern "C" fn(*mut u8, i32) -> i32,
+        acacia_script_cs::acacia_error_get_last as unsafe extern "C" fn(*mut u8, i32) -> i32,
     );
-    std::hint::black_box(acacia_script_cs::acacia_clear_error as extern "C" fn());
+    std::hint::black_box(acacia_script_cs::acacia_error_clear as extern "C" fn());
     std::hint::black_box(
         acacia_script_cs::ffi::entity::acacia_entity_is_alive
             as extern "C" fn(FfiEntity) -> FfiBool,
@@ -166,13 +166,13 @@ fn retain_managed_pinvoke_exports() {
             as extern "C" fn(u64, acacia_scripting_core::FfiNodeSpawnOptions) -> FfiEntity,
     );
     std::hint::black_box(
-        acacia_script_cs::ffi::asset::acacia_handle_state as extern "C" fn(u64) -> u8,
+        acacia_script_cs::ffi::asset::acacia_asset_handle_state as extern "C" fn(u64) -> u8,
     );
     std::hint::black_box(
-        acacia_script_cs::ffi::asset::acacia_handle_progress as extern "C" fn(u64) -> f32,
+        acacia_script_cs::ffi::asset::acacia_asset_handle_progress as extern "C" fn(u64) -> f32,
     );
     std::hint::black_box(
-        acacia_script_cs::ffi::asset::acacia_handle_error
+        acacia_script_cs::ffi::asset::acacia_asset_handle_error
             as unsafe extern "C" fn(u64, *mut u8, i32) -> i32,
     );
     std::hint::black_box(
@@ -250,7 +250,7 @@ fn retain_managed_pinvoke_exports() {
             as extern "C" fn(FfiEntity, FfiScriptTypeId, u64, FfiBool) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_script_cs::ffi::script::acacia_field_map_load
+        acacia_script_cs::ffi::script::acacia_script_field_map_load
             as unsafe extern "C" fn(*const u8, i32) -> StatusCode,
     );
     std::hint::black_box(

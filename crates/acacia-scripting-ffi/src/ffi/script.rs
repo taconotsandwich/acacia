@@ -21,7 +21,7 @@ pub use attach::{
     acacia_script_remove_placeholder_from_world, acacia_script_set_enabled, discard_all_managed_script_storage,
 };
 pub use fatal::acacia_script_report_engine_access_fatal;
-pub use fields::acacia_field_map_load;
+pub use fields::acacia_script_field_map_load;
 #[cfg(test)]
 use fields::{align_up, pending_script_blob, register_field_blob_layout};
 pub use fixed_arena::{

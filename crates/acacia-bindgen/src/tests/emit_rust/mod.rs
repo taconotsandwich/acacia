@@ -626,12 +626,12 @@ fn ffi_retention_respects_targets_retain_wasm_and_entry_point() {
             kind = "primitive"
 
             [[functions]]
-            name = "acacia_get_last_error"
+            name = "acacia_error_get_last"
             returns = "u32"
 
             [[functions]]
             name = "acacia_net_get_last_error"
-            entry_point = "acacia_get_last_error"
+            entry_point = "acacia_error_get_last"
             package = "acacia-networking"
             returns = "u32"
 
@@ -656,7 +656,7 @@ fn ffi_retention_respects_targets_retain_wasm_and_entry_point() {
     .unwrap();
 
     let retain = emit_rust_ffi_retain(&model);
-    assert_eq!(retain.matches("fn acacia_get_last_error();").count(), 1);
+    assert_eq!(retain.matches("fn acacia_error_get_last();").count(), 1);
     assert!(!retain.contains("acacia_net_get_last_error"));
     assert!(retain.contains(concat!(
         "#[cfg(all(not(target_arch = \"wasm32\"), feature = \"acacia-http-server\"))]\n",

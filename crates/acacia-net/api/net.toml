@@ -428,7 +428,7 @@ name = "acacia_net_get_last_error"
 returns = "i32"
 library = "acacia_net_world"
 targets = "all"
-entry_point = "acacia_get_last_error"
+entry_point = "acacia_error_get_last"
 params = [
     { name = "buf", type = "*mut u8" },
     { name = "buf_len", type = "i32" },
@@ -439,7 +439,7 @@ name = "acacia_net_clear_error"
 returns = "void"
 library = "acacia_net_world"
 targets = "all"
-entry_point = "acacia_clear_error"
+entry_point = "acacia_error_clear"
 params = []
 
 # ---------------------------------------------------------------------------

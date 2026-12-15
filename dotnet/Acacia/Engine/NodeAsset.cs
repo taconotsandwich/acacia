@@ -50,13 +50,13 @@ public sealed class NodeAsset : Asset, IDisposable
     public AssetState State => _handle == 0
         ? AssetState.Missing
         : AssetRuntimeGuards.RequireState(
-            NativeMethods.acacia_handle_state(_handle),
+            NativeMethods.acacia_asset_handle_state(_handle),
             "native node asset handle state");
 
     public float Progress => _handle == 0
         ? 0f
         : AssetRuntimeGuards.RequireProgress(
-            NativeMethods.acacia_handle_progress(_handle),
+            NativeMethods.acacia_asset_handle_progress(_handle),
             "node asset load progress");
 
     /// <summary>Spawn this loaded asset into the current world.</summary>

@@ -36,7 +36,7 @@ public sealed class AssetGroupHandle : IDisposable
         {
             EnsureNotDisposed();
             return AssetRuntimeGuards.RequireProgress(
-                NativeMethods.acacia_handle_progress(_handle),
+                NativeMethods.acacia_asset_handle_progress(_handle),
                 "asset group progress");
         }
     }
@@ -47,7 +47,7 @@ public sealed class AssetGroupHandle : IDisposable
         {
             EnsureNotDisposed();
             return AssetRuntimeGuards.RequireCount(
-                NativeMethods.acacia_group_total_count(_handle),
+                NativeMethods.acacia_asset_group_total_count(_handle),
                 "asset group total count");
         }
     }
@@ -58,7 +58,7 @@ public sealed class AssetGroupHandle : IDisposable
         {
             EnsureNotDisposed();
             return AssetRuntimeGuards.RequireCount(
-                NativeMethods.acacia_group_loaded_count(_handle),
+                NativeMethods.acacia_asset_group_loaded_count(_handle),
                 "asset group loaded count");
         }
     }
@@ -69,7 +69,7 @@ public sealed class AssetGroupHandle : IDisposable
         {
             EnsureNotDisposed();
             return AssetRuntimeGuards.RequireCount(
-                NativeMethods.acacia_group_failed_count(_handle),
+                NativeMethods.acacia_asset_group_failed_count(_handle),
                 "asset group failed count");
         }
     }
@@ -92,7 +92,7 @@ public sealed class AssetGroupHandle : IDisposable
         {
             EnsureNotDisposed();
             return AssetRuntimeGuards.RequireBool(
-                NativeMethods.acacia_group_has_failed(_handle),
+                NativeMethods.acacia_asset_group_has_failed(_handle),
                 "asset group failure flag") != 0;
         }
     }
@@ -125,7 +125,7 @@ public sealed class AssetGroupHandle : IDisposable
         if (_handle == 0)
             return;
 
-        NativeMethods.acacia_group_dispose(_handle);
+        NativeMethods.acacia_asset_group_dispose(_handle);
         _handle = 0;
     }
 
@@ -148,13 +148,13 @@ public sealed class AssetGroupHandle : IDisposable
 
     private unsafe List<AssetLoadError> GetErrors()
     {
-        int count = NativeMethods.acacia_group_error_count(_handle);
+        int count = NativeMethods.acacia_asset_group_error_count(_handle);
         count = AssetRuntimeGuards.RequireCount(count, "asset group error count");
         var errors = new List<AssetLoadError>(count);
         byte* idBytes = stackalloc byte[16];
         for (int i = 0; i < count; i++)
         {
-            var status = NativeMethods.acacia_group_error_id(_handle, i, (IntPtr)idBytes);
+            var status = NativeMethods.acacia_asset_group_error_id(_handle, i, (IntPtr)idBytes);
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(
                     NativeErrors.Describe($"Asset group error id read failed at {i}", status));
@@ -168,7 +168,7 @@ public sealed class AssetGroupHandle : IDisposable
 
     private unsafe string GetErrorMessage(int index)
     {
-        int len = NativeMethods.acacia_group_error_message(_handle, index, IntPtr.Zero, 0);
+        int len = NativeMethods.acacia_asset_group_error_message(_handle, index, IntPtr.Zero, 0);
         if (len < 0)
             throw new InvalidOperationException(
                 NativeErrors.Describe($"Asset group error message read failed at {index}."));
@@ -178,7 +178,7 @@ public sealed class AssetGroupHandle : IDisposable
         byte[] bytes = new byte[len];
         fixed (byte* ptr = bytes)
         {
-            int required = NativeMethods.acacia_group_error_message(
+            int required = NativeMethods.acacia_asset_group_error_message(
                 _handle,
                 index,
                 (IntPtr)ptr,

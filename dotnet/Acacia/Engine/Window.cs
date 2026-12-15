@@ -339,7 +339,7 @@ public sealed class Window
 
     private static unsafe IReadOnlyList<Window> ReadAll()
     {
-        int required = NativeMethods.acacia_windows_get_ids(IntPtr.Zero, 0);
+        int required = NativeMethods.acacia_window_get_ids(IntPtr.Zero, 0);
         if (required == int.MinValue)
             throw new InvalidOperationException(NativeErrors.Describe("Failed to read windows", StatusCode.InternalError));
 
@@ -347,7 +347,7 @@ public sealed class Window
         ulong[] ids = new ulong[count];
         fixed (ulong* idsPtr = ids)
         {
-            int written = NativeMethods.acacia_windows_get_ids((IntPtr)idsPtr, ids.Length);
+            int written = NativeMethods.acacia_window_get_ids((IntPtr)idsPtr, ids.Length);
             if (written == int.MinValue)
                 throw new InvalidOperationException(NativeErrors.Describe("Failed to read windows", StatusCode.InternalError));
             if (written < 0 || written > ids.Length)

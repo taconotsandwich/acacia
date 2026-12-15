@@ -21,7 +21,7 @@ Package: `acacia-core`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `script_host`, `script_reload`, `status`, `error_buffer` | `ScriptTypeId`, `CallbackMask`, `ScriptReloadMode`; `StatusCode` and the last-error buffer behind `acacia_get_last_error` |
+| `script_host`, `script_reload`, `status`, `error_buffer` | `ScriptTypeId`, `CallbackMask`, `ScriptReloadMode`; `StatusCode` and the last-error buffer behind `acacia_error_get_last` |
 | `handle_ids`, `handle_tables` | One id space for asset, group, node-load and save handles; the generational `SyncHandleTable` |
 | `script_commands` | `CoreCommand`, `WorldCommand`, `DeferredCommandScope`, `DeferredWorldScope`, the flush, the transform overlays and activity observers |
 | `ffi`, `types`, `conversions`, `generated` | Core C exports (entity, component, hierarchy, name, time, events, `transform3d::{local, world}`, `transform2d::{local, world}`); `world_ptr` frames; `Ffi*` types and layout assertions |
@@ -142,8 +142,8 @@ Package: `acacia-core`. Zone: runtime.
 
 ## Entry points
 
-- C exports under `ffi`, plus `acacia_get_last_error`,
-  `acacia_clear_error`, `acacia_ffi_main_program_marker`,
+- C exports under `ffi`, plus `acacia_error_get_last`,
+  `acacia_error_clear`, `acacia_ffi_main_program_marker`,
   `acacia_managed_report_bootstrap_error`,
   `acacia_managed_report_play_load_error`.
 - `domain_ffi_exports!`, `push_world_command`, `register_activity_observer`

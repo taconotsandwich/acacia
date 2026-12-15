@@ -134,7 +134,7 @@ pub unsafe extern "C" fn acacia_audio_source_graph_validate(
 }
 
 /// Publishes a graph definition asset; clip resolution happens before playback.
-/// Release its handle with acacia_handle_release.
+/// Release its handle with acacia_asset_handle_release.
 ///
 /// # Safety
 /// `data` must be readable for `length` bytes.

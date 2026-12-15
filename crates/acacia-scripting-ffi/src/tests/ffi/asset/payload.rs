@@ -1,5 +1,5 @@
 use super::support::make_loaded_text_handle;
-use crate::ffi::asset::{acacia_binary_asset_bytes, acacia_handle_release, acacia_text_asset_text};
+use crate::ffi::asset::{acacia_asset_handle_release, acacia_binary_asset_bytes, acacia_text_asset_text};
 
 #[test]
 fn binary_asset_bytes_negative_len_returns_negative() {
@@ -34,7 +34,7 @@ fn text_asset_text_reports_length_before_it_copies() {
     assert_eq!(written, needed);
     assert_eq!(&short, b"st");
 
-    acacia_handle_release(handle);
+    acacia_asset_handle_release(handle);
 }
 
 #[test]

@@ -73,7 +73,7 @@ pub extern "C" fn acacia_window_exists(window_id: u64) -> u8 {
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_windows_count() -> i32 {
+pub extern "C" fn acacia_window_count() -> i32 {
     match read_resource_optional::<Windows, _>(|windows| windows.len().min(i32::MAX as usize) as i32) {
         Some(Some(count)) => count,
         Some(None) => 1,
@@ -90,7 +90,7 @@ pub extern "C" fn acacia_windows_count() -> i32 {
 /// values.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_windows_get_ids(out_ids: *mut u64, out_len: i32) -> i32 {
+pub unsafe extern "C" fn acacia_window_get_ids(out_ids: *mut u64, out_len: i32) -> i32 {
     // SAFETY: C# passes `out_ids` as `out_len` writable ids, or null to query the count.
     let out = match unsafe { query_out_slice(out_ids, out_len) } {
         Ok(out) => out,
