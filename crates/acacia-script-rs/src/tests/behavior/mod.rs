@@ -39,6 +39,8 @@ enum Mode {
     DuringAlreadyFalse,
     PredicatePanic,
     PredicateWrongType,
+    #[cfg(feature = "assets")]
+    AssetReady(crate::ctx::AssetHandle<acacia_loader::Text>),
 }
 #[derive(Clone, Default)]
 struct State {
@@ -183,6 +185,15 @@ impl State {
             }
             Mode::PredicatePanic => BehaviorStep::until(|_: &Left, _| panic!("predicate boom")),
             Mode::PredicateWrongType => BehaviorStep::until(|_: &Right, _| true),
+            #[cfg(feature = "assets")]
+            Mode::AssetReady(handle) => {
+                if step == 0 {
+                    handle.ready()
+                } else {
+                    self.value = handle.asset(|t| t.text.len() as u32).unwrap_or(0);
+                    BehaviorStep::Complete
+                }
+            }
         }
     }
 }
@@ -567,5 +578,45 @@ fn predicate_faults_are_contained_and_typed_mismatches_report_invalid_wait() {
         assert_eq!(f.tick(0, BehaviorPhase::Update).failures.len(), 1);
         assert_eq!(bad.status(), BehaviorStatus::Faulted(expected));
         assert_eq!(good.status(), BehaviorStatus::Completed);
+    }
+}
+
+#[cfg(feature = "assets")]
+#[test]
+fn asset_handle_ready_waits_for_loading_and_resumes_immediately_when_done() {
+    use acacia_core::AssetId;
+    use acacia_loader::{Handle, Text, UntypedHandle};
+    use acacia_scripting_core::assets::alloc_asset_handle;
+
+    for declared in [false, true] {
+        let mut f = Fixture::new(declared, false);
+        let id = AssetId::new();
+        let loader = Handle::<Text>::new(id);
+        let raw = alloc_asset_handle(UntypedHandle::from_typed(&loader));
+        assert!(loader.set_loading());
+        let handle = crate::ctx::AssetHandle::<Text>::adopt(raw, id, crate::ctx::AssetSeam::local());
+
+        let running = f.start(0, Mode::AssetReady(handle.clone()));
+        let r0 = f.tick(0, BehaviorPhase::Update);
+        assert!(r0.failures.is_empty());
+        assert_eq!(r0.steps, 1);
+        assert_eq!(running.status(), BehaviorStatus::Running);
+
+        assert_eq!(f.tick(1, BehaviorPhase::Update).steps, 0);
+        assert_eq!(running.status(), BehaviorStatus::Running);
+
+        assert!(loader.set_loaded(Text { text: "arrived".into() }));
+        let r2 = f.tick(2, BehaviorPhase::Update);
+        assert!(r2.failures.is_empty());
+        assert_eq!(r2.steps, 1);
+        assert_eq!(running.status(), BehaviorStatus::Completed);
+        assert_eq!(f.state(0).value, 7);
+
+        let immediate = f.start(0, Mode::AssetReady(handle));
+        let r3 = f.tick(3, BehaviorPhase::Update);
+        assert!(r3.failures.is_empty());
+        assert_eq!(r3.steps, 2);
+        assert_eq!(immediate.status(), BehaviorStatus::Completed);
+        assert_eq!(f.state(0).value, 7);
     }
 }

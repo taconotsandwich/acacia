@@ -8,6 +8,7 @@ use core::marker::PhantomData;
 use acacia_core::{Asset, AssetId, AssetRef, AssetState};
 
 use super::{AssetError, AssetSeam};
+use crate::behavior::BehaviorStep;
 
 /// One live reference to a loaded - or loading, or failed - asset, typed by the
 /// asset `T` the script expects it to be.
@@ -52,13 +53,14 @@ pub struct AssetHandle<T: Asset> {
 }
 
 impl<T: Asset> AssetHandle<T> {
-    /// Borrow a loaded payload through the owning host. No loader handle or
-    /// payload ownership crosses the boundary; the borrow ends with `read`.
+    /// Borrow the loaded payload through the owning host (the Rust twin of C#
+    /// `AssetHandle<T>.Asset`). No loader handle or payload ownership crosses
+    /// the boundary; the borrow ends with `read`.
     /// A key loaded as the wrong type answers `WrongType` before calling `read`.
     /// This requires identical Rust type identity in the host and caller.
     /// Separately built plugins with a different dependency graph can therefore
     /// receive `WrongType` even for an asset with the same catalog type name.
-    pub fn with_loaded<R>(&self, read: impl FnOnce(&T) -> R) -> Result<R, AssetError> {
+    pub fn asset<R>(&self, read: impl FnOnce(&T) -> R) -> Result<R, AssetError> {
         let mut read = Some(read);
         let mut result = Err(AssetError::NotLoaded);
         (self.seam.with_loaded)(self.raw, &mut |payload| {
@@ -73,7 +75,7 @@ impl<T: Asset> AssetHandle<T> {
     /// The caller must have just taken it - every load entry answers with a
     /// handle that already holds one reference - because the returned value
     /// gives exactly one back when it drops.
-    pub(super) fn adopt(raw: u64, asset_id: AssetId, seam: AssetSeam) -> Self {
+    pub(crate) fn adopt(raw: u64, asset_id: AssetId, seam: AssetSeam) -> Self {
         Self {
             raw,
             asset_id,
@@ -108,6 +110,29 @@ impl<T: Asset> AssetHandle<T> {
     /// Whether the asset is resident and readable.
     pub fn is_loaded(&self) -> bool {
         self.state() == AssetState::Loaded
+    }
+
+    /// Whether the asset has reached a terminal state (`Loaded`, `Failed`, or `Missing`).
+    pub fn is_done(&self) -> bool {
+        matches!(
+            self.state(),
+            AssetState::Loaded | AssetState::Failed | AssetState::Missing
+        )
+    }
+
+    /// Whether the asset failed to load or is missing.
+    pub fn has_failed(&self) -> bool {
+        matches!(self.state(), AssetState::Failed | AssetState::Missing)
+    }
+
+    /// Wait until this asset reaches a terminal state ([`is_done`](Self::is_done)).
+    ///
+    /// Twin of C# `AssetHandle<T>.Ready`: clones the handle so the asset stays
+    /// resident while the behavior waits, resumes immediately when already done,
+    /// and otherwise polls once per `Update` frame until done.
+    pub fn ready(&self) -> BehaviorStep {
+        let handle = self.clone();
+        BehaviorStep::until_condition(move || handle.is_done())
     }
 
     /// The fraction of this asset that has arrived, from 0.0 to 1.0.

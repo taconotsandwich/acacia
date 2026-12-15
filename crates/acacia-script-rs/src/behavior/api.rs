@@ -95,5 +95,11 @@ impl BehaviorStep {
     pub fn during<T: 'static>(mut predicate: impl FnMut(&T, &ScriptCtx<'_>) -> bool + Send + 'static) -> Self {
         Self::until(move |state: &T, ctx: &ScriptCtx<'_>| !predicate(state, ctx))
     }
+
+    pub(crate) fn until_condition(mut predicate: impl FnMut() -> bool + Send + 'static) -> Self {
+        Self::Wait(WaitCondition::Predicate(BehaviorPredicate::new(move |_, _| {
+            super::containment::guard(&mut predicate).map_err(|()| BehaviorFault::Panicked)
+        })))
+    }
 }
 pub type BehaviorThunk = fn(&mut dyn Any, &mut ScriptCtx<'_>, BehaviorInput) -> Result<BehaviorStep, CallbackStatus>;

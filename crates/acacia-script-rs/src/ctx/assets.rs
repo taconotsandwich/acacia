@@ -108,7 +108,7 @@ pub enum AssetError {
     /// one asked for.
     ///
     /// Checked before loading by [`ScriptCtx::load_asset_by_id`](super::ScriptCtx::load_asset_by_id)
-    /// against the catalog's type name. [`AssetHandle::with_loaded`] also raises
+    /// against the catalog's type name. [`AssetHandle::asset`] also raises
     /// this when the payload's Rust type identity differs from the requested type.
     /// It sits last to preserve the existing discriminants.
     WrongType,

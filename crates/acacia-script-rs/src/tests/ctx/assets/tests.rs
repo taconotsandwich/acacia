@@ -200,7 +200,7 @@ fn every_entry_reaches_the_installed_seam() {
     assert_eq!(bytes, b"type = \"Weapon\"");
     let handle = AssetHandle::<acacia_loader::Text>::adopt(18, SINK_ASSET_ID, seam);
     assert_eq!(handle.asset_ref(), acacia_core::AssetRef::new(SINK_ASSET_ID));
-    assert_eq!(handle.with_loaded(|value| value.text.len()), Ok(16));
+    assert_eq!(handle.asset(|value| value.text.len()), Ok(16));
 
     assert_eq!(
         drain_asked(),
@@ -263,20 +263,20 @@ mod local_seam {
         let raw = alloc_asset_handle(UntypedHandle::from_typed(&loader));
         let script = AssetHandle::<Text>::adopt(raw, id, AssetSeam::local());
         assert_eq!(script.asset_ref(), acacia_core::AssetRef::new(id));
-        assert_eq!(script.with_loaded(|_| ()), Err(AssetError::NotLoaded));
+        assert_eq!(script.asset(|_| ()), Err(AssetError::NotLoaded));
         assert!(loader.set_loading());
         assert!(loader.set_loaded(Text { text: "before".into() }));
         script
-            .with_loaded(|old| {
+            .asset(|old| {
                 assert!(loader.reload_with(Text { text: "after".into() }));
                 assert_eq!(old.text, "before");
-                assert_eq!(script.with_loaded(|new| new.text.len()), Ok(5));
+                assert_eq!(script.asset(|new| new.text.len()), Ok(5));
             })
             .unwrap();
         AssetSeam::local().add_ref(raw).unwrap();
         let wrong = AssetHandle::<acacia_loader::Bytes>::adopt(raw, id, AssetSeam::local());
         assert_eq!(
-            wrong.with_loaded(|_| panic!("wrong payload type")),
+            wrong.asset(|_| panic!("wrong payload type")),
             Err::<(), _>(AssetError::WrongType)
         );
         drop(wrong);
@@ -361,5 +361,47 @@ mod local_seam {
         assert_eq!(seam.state(handle), Ok(AssetState::Failed));
         assert_eq!(seam.error_message(handle, &mut text), Ok(true));
         assert_eq!(text, "asset not found: note.txt");
+    }
+
+    #[test]
+    fn is_done_and_has_failed_track_all_asset_states() {
+        let id = AssetId::new();
+        let loader = Handle::<Text>::new(id);
+        let raw = alloc_asset_handle(UntypedHandle::from_typed(&loader));
+        let handle = AssetHandle::<Text>::adopt(raw, id, AssetSeam::local());
+
+        assert_eq!(handle.state(), AssetState::NotLoaded);
+        assert!(!handle.is_loaded());
+        assert!(!handle.is_done());
+        assert!(!handle.has_failed());
+
+        assert!(loader.set_loading());
+        assert_eq!(handle.state(), AssetState::Loading);
+        assert!(!handle.is_loaded());
+        assert!(!handle.is_done());
+        assert!(!handle.has_failed());
+
+        assert!(loader.set_loaded(Text { text: "ok".into() }));
+        assert_eq!(handle.state(), AssetState::Loaded);
+        assert!(handle.is_loaded());
+        assert!(handle.is_done());
+        assert!(!handle.has_failed());
+
+        let fail_id = AssetId::new();
+        let fail_loader = Handle::<Text>::new(fail_id);
+        let fail_raw = alloc_asset_handle(UntypedHandle::from_typed(&fail_loader));
+        let fail_handle = AssetHandle::<Text>::adopt(fail_raw, fail_id, AssetSeam::local());
+        assert!(fail_loader.set_loading());
+        assert!(fail_loader.set_failed(Arc::new(LoaderError::NotFound("gone.txt".into()))));
+        assert_eq!(fail_handle.state(), AssetState::Failed);
+        assert!(!fail_handle.is_loaded());
+        assert!(fail_handle.is_done());
+        assert!(fail_handle.has_failed());
+
+        let missing = AssetHandle::<Text>::adopt(u64::MAX, AssetId::new(), AssetSeam::local());
+        assert_eq!(missing.state(), AssetState::Missing);
+        assert!(!missing.is_loaded());
+        assert!(missing.is_done());
+        assert!(missing.has_failed());
     }
 }
