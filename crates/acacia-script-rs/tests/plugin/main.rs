@@ -17,7 +17,7 @@ use acacia_script_rs::{
     OnApplicationFocusLost, OnApplicationQuit, OnDestroy, OnDisable, OnEnable, ScriptCtx, ScriptName, ScriptSeams,
     Start, Update, combine, script, script_methods,
 };
-use acacia_scripting_core::glam::Vec3;
+use glam::Vec3;
 
 // The `#[field]` contract - metadata, list stamping, the deserialize thunk, and
 // baked defaults - is asserted in [`fields`]; that the expansion resolves its

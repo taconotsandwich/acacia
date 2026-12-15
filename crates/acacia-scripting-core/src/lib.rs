@@ -104,12 +104,6 @@ pub use error_buffer::report;
 pub use error_buffer::{acacia_error_clear, acacia_error_get_last};
 #[cfg(feature = "managed")]
 pub use ffi::events::acacia_events_drain;
-// Re-exported so leaf script crates (e.g. `acacia-script-rs`) can name the
-// vector/quat types that authored `#[field]` values deserialize into without
-// taking a second, direct `glam` dependency. Because `glam` is workspace-pinned
-// to one version, the type a downstream crate reaches through here is the very
-// same type its own `glam` dependency names.
-pub use glam;
 #[cfg(feature = "managed")]
 pub use host_marker::acacia_ffi_main_program_marker;
 #[cfg(feature = "managed")]

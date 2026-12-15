@@ -105,9 +105,9 @@ Package: `acacia-core`. Zone: runtime.
 ## Dependencies
 
 - `acacia-script-fields` (field storage, `node_guard`), `acacia-core`,
-  `acacia-ecs`, `acacia-events`, `acacia-binary`, `acacia-ffi-abi`; `glam`
-  re-exported. `linkme` collects `NATIVE_ZONE_SCHEMAS`. `managed` adds
-  `acacia-app` and `acacia-script-time`; `assets` adds `acacia-loader`.
+  `acacia-ecs`, `acacia-events`, `acacia-binary`, `acacia-ffi-abi`, `glam`.
+  `linkme` collects `NATIVE_ZONE_SCHEMAS`. `managed` adds `acacia-app` and
+  `acacia-script-time`; `assets` adds `acacia-loader`.
 - Must not depend on `acacia-scripting-ffi`, `acacia-script-rs`,
   `acacia-script-cs`, `acacia-node` or a domain `-ffi` crate (cycles).
 - Dependents: `acacia-scripting-ffi`, every domain `-ffi` crate,

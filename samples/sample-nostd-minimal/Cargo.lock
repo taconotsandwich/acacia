@@ -292,6 +292,7 @@ dependencies = [
  "acacia-script-time",
  "acacia-scripting-core",
  "acacia-tree",
+ "glam",
  "linkme",
  "serde_json",
  "uuid",

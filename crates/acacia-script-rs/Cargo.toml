@@ -28,6 +28,7 @@ std = [
     "acacia-script-time/std",
     "acacia-loader?/std",
     "acacia-tree/std",
+    "glam/std",
     "dep:acacia-input-core",
     # The JSON manifest renderers. `serde_json` has no bare-target build, so the
     # document constructors over it live behind this gate.
@@ -96,6 +97,7 @@ acacia-script-rs-derive = { path = "../acacia-script-rs-derive", optional = true
 acacia-tree = { path = "../acacia-tree", default-features = false }
 acacia-ui-api = { path = "../acacia-ui-api", features = ["ecs"], optional = true }
 acacia-ui-script = { path = "../acacia-ui-script", optional = true }
+glam = { version = "=0.34.2", default-features = false, features = ["i32", "nostd-libm"] }
 linkme = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 uuid = { version = "=1.29.0", default-features = false }
@@ -114,7 +116,6 @@ acacia-scripting-core = { path = "../acacia-scripting-core" }
 acacia-script-fields = { path = "../acacia-script-fields" }
 toml = { workspace = true, features = ["parse", "display"] }
 # The tree interop tests mirror the managed fixture types, math leaves and serde types.
-glam = { version = "=0.34.2", default-features = false, features = ["i32", "nostd-libm"] }
 serde = { version = "=1.0.230", default-features = false, features = ["alloc", "derive"] }
 
 [[test]]

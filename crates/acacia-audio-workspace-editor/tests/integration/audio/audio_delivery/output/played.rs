@@ -12,7 +12,7 @@ use acacia_audio::{
     AudioState, HapticMotors, HrtfSpatializer, SpeakerLayout, VoiceId,
 };
 use acacia_loader::AssetLoaderPlugin;
-use acacia_scripting_core::glam::Vec3;
+use glam::Vec3;
 
 use super::*;
 

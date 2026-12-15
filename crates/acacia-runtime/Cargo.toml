@@ -750,6 +750,7 @@ web-sys = { workspace = true, features = [
 [dev-dependencies]
 acacia-ui-api = { path = "../acacia-ui-api" }
 crossbeam-channel.workspace = true
+glam.workspace = true
 acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std", "host-symbol"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
