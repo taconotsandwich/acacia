@@ -378,7 +378,7 @@ impl Worker {
                 snapshot.records.len()
             ));
         }
-        let (runtime, parsed) = decode_audio_inspection_record(&snapshot.records[0])?;
+        let (runtime, parsed) = decode_audio_inspection_record(&snapshot.records[0]).map_err(|err| err.to_string())?;
         self.latest_runtime = runtime;
         self.sequence += 1;
         let seq = self.sequence;
@@ -408,12 +408,12 @@ impl Worker {
                     self.accepted_waiting_capture.push((id, result.clone()));
                     self.publish_command(id, LiveCommandState::Accepted { result });
                 }
-                Err(message) => {
+                Err(error) => {
                     self.publish_command(
                         id,
                         LiveCommandState::Rejected {
                             stale_runtime: false,
-                            message,
+                            message: error.to_string(),
                         },
                     );
                 }
@@ -632,12 +632,12 @@ impl Worker {
         while let Some(edit) = self.queued_edits.pop_front() {
             let query = match encode_scoped_audio_edit(edit.runtime, &edit.edit) {
                 Ok(bytes) => bytes,
-                Err(message) => {
+                Err(error) => {
                     self.publish_command(
                         edit.id,
                         LiveCommandState::Rejected {
                             stale_runtime: false,
-                            message,
+                            message: error.to_string(),
                         },
                     );
                     continue;
@@ -721,12 +721,12 @@ impl Worker {
                         });
                         self.apply_command_reply(edit.id, reply);
                     }
-                    Err(message) => {
+                    Err(error) => {
                         self.publish_command(
                             edit.id,
                             LiveCommandState::Rejected {
                                 stale_runtime: false,
-                                message,
+                                message: error.to_string(),
                             },
                         );
                     }

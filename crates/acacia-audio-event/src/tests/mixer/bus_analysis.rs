@@ -99,7 +99,7 @@ impl Game {
                 &mut self.world,
             )
             .map_err(|err| err.to_string())?;
-        decode_audio_command_records(&reply.records)
+        decode_audio_command_records(&reply.records).map_err(|err| err.to_string())
     }
 
     fn accept(&mut self, edit: serde_json::Value) {

@@ -187,6 +187,7 @@ pub use acacia_audio_event::AudioEventPlayOptions;
 pub use acacia_audio_event::AudioEvents;
 pub use acacia_audio_event::AudioEventsInspection;
 pub use acacia_audio_event::AudioInspection;
+pub use acacia_audio_event::AudioInspectionError;
 pub use acacia_audio_event::AudioInspectionProvider;
 pub use acacia_audio_event::AudioListenerInspection;
 pub use acacia_audio_event::AudioLiveCaptureHost;

@@ -199,7 +199,9 @@ impl LiveLink {
                     inner.forget_old_answers();
                 }
                 Err(reason) => {
-                    inner.status = Some(LiveStatus::Waiting { reason: Some(reason) });
+                    inner.status = Some(LiveStatus::Waiting {
+                        reason: Some(reason.to_string()),
+                    });
                 }
             },
             Err(RouteUnavailable { clear_session, detail }) => {
@@ -254,7 +256,7 @@ impl LiveLink {
         let session = self
             .ensure_session(&context)?
             .ok_or_else(|| "The Play inspection session is unavailable.".to_owned())?;
-        let encoded = encode_scoped_audio_edit(runtime, &edit)?;
+        let encoded = encode_scoped_audio_edit(runtime, &edit).map_err(|err| err.to_string())?;
         let id = LiveCommandId(NEXT.fetch_add(1, Ordering::Relaxed));
         let response = context.invoke(
             api::EDITOR_APPLICATION_PLAY_INSPECTION_COMMAND,
@@ -272,9 +274,9 @@ impl LiveLink {
                         inner.accepted_waiting_capture.push((id, result.clone()));
                         LiveCommandState::Accepted { result }
                     }
-                    Err(message) => LiveCommandState::Rejected {
+                    Err(error) => LiveCommandState::Rejected {
                         stale_runtime: false,
-                        message,
+                        message: error.to_string(),
                     },
                 },
                 Err(RouteUnavailable { clear_session, detail }) => {
