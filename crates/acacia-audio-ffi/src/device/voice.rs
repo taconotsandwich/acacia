@@ -11,147 +11,165 @@ use super::status_from_audio_error;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_tape_speed(voice: u32, speed: f32, seconds: f32, shape: u8) -> StatusCode {
-    with_audio_state_mut(|state| {
-        state.set_tape_speed(
-            VoiceId(voice),
-            speed,
-            crate::conversions::fade::resolve_fade(seconds, shape)?,
-        )
+    acacia_scripting_core::abi::guard(|| {
+        with_audio_state_mut(|state| {
+            state.set_tape_speed(
+                VoiceId(voice),
+                speed,
+                crate::conversions::fade::resolve_fade(seconds, shape)?,
+            )
+        })
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_tape_speed(voice: u32) -> f32 {
-    read_voice_value(
-        voice,
-        |state, voice| state.tape_speed(voice).ok(),
-        "clip transport is unavailable",
-    )
+    acacia_scripting_core::abi::guard(|| {
+        read_voice_value(
+            voice,
+            |state, voice| state.tape_speed(voice).ok(),
+            "clip transport is unavailable",
+        )
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_stop(voice_id: u32, fade_ms: u32, shape: u8) -> StatusCode {
-    with_audio_state_mut(|state| {
-        state.stop(
-            VoiceId(voice_id),
-            crate::conversions::fade::resolve_fade(fade_ms as f32 / 1_000.0, shape)?,
-        )
+    acacia_scripting_core::abi::guard(|| {
+        with_audio_state_mut(|state| {
+            state.stop(
+                VoiceId(voice_id),
+                crate::conversions::fade::resolve_fade(fade_ms as f32 / 1_000.0, shape)?,
+            )
+        })
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_pause(voice_id: u32) -> StatusCode {
-    with_audio_state_mut(|state| state.pause(VoiceId(voice_id)))
+    acacia_scripting_core::abi::guard(|| with_audio_state_mut(|state| state.pause(VoiceId(voice_id))))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_resume(voice_id: u32) -> StatusCode {
-    with_audio_state_mut(|state| state.resume(VoiceId(voice_id)))
+    acacia_scripting_core::abi::guard(|| with_audio_state_mut(|state| state.resume(VoiceId(voice_id))))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_key_off(voice_id: u32) -> StatusCode {
-    with_audio_state_mut(|state| state.key_off(VoiceId(voice_id)))
+    acacia_scripting_core::abi::guard(|| with_audio_state_mut(|state| state.key_off(VoiceId(voice_id))))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_volume(voice_id: u32, volume: f32, fade_ms: u32, shape: u8) -> StatusCode {
-    with_audio_state_mut(|state| {
-        state.set_volume(
-            VoiceId(voice_id),
-            volume,
-            crate::conversions::fade::resolve_fade(fade_ms as f32 / 1_000.0, shape)?,
-        )
+    acacia_scripting_core::abi::guard(|| {
+        with_audio_state_mut(|state| {
+            state.set_volume(
+                VoiceId(voice_id),
+                volume,
+                crate::conversions::fade::resolve_fade(fade_ms as f32 / 1_000.0, shape)?,
+            )
+        })
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_playback_rate(voice_id: u32, playback_rate: f32) -> StatusCode {
-    with_audio_state_mut(|state| state.set_playback_rate(VoiceId(voice_id), playback_rate))
+    acacia_scripting_core::abi::guard(|| {
+        with_audio_state_mut(|state| state.set_playback_rate(VoiceId(voice_id), playback_rate))
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_pan(voice_id: u32, pan: f32) -> StatusCode {
-    with_audio_state_mut(|state| state.set_pan(VoiceId(voice_id), pan))
+    acacia_scripting_core::abi::guard(|| with_audio_state_mut(|state| state.set_pan(VoiceId(voice_id), pan)))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_is_finished(voice_id: u32) -> u8 {
-    with_world(|world| {
-        let state = world.resource::<AudioState>();
-        let voice_id = VoiceId(voice_id);
-        if !state.has_voice(voice_id) {
-            2
-        } else if state.voice_state(voice_id) == VoiceState::Inactive {
-            1
-        } else {
-            0
-        }
+    acacia_scripting_core::abi::guard(|| {
+        with_world(|world| {
+            let state = world.resource::<AudioState>();
+            let voice_id = VoiceId(voice_id);
+            if !state.has_voice(voice_id) {
+                2
+            } else if state.voice_state(voice_id) == VoiceState::Inactive {
+                1
+            } else {
+                0
+            }
+        })
+        .unwrap_or(2)
     })
-    .unwrap_or(2)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_volume(voice_id: u32) -> f32 {
-    read_voice_value(voice_id, AudioState::voice_volume, "audio voice not found")
+    acacia_scripting_core::abi::guard(|| read_voice_value(voice_id, AudioState::voice_volume, "audio voice not found"))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_playback_rate(voice_id: u32) -> f32 {
-    read_voice_value(voice_id, AudioState::voice_playback_rate, "audio voice not found")
+    acacia_scripting_core::abi::guard(|| {
+        read_voice_value(voice_id, AudioState::voice_playback_rate, "audio voice not found")
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_position(voice_id: u32) -> f64 {
-    let position = with_world(|world| {
-        world
-            .resource::<AudioState>()
-            .voice_monitor(VoiceId(voice_id))
-            .map(|monitor| monitor.position_seconds())
-    })
-    .flatten();
-    position.unwrap_or_else(|| {
-        set_last_error("audio voice playback position is unavailable");
-        f64::NAN
+    acacia_scripting_core::abi::guard(|| {
+        let position = with_world(|world| {
+            world
+                .resource::<AudioState>()
+                .voice_monitor(VoiceId(voice_id))
+                .map(|monitor| monitor.position_seconds())
+        })
+        .flatten();
+        position.unwrap_or_else(|| {
+            set_last_error("audio voice playback position is unavailable");
+            f64::NAN
+        })
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_pan(voice_id: u32) -> f32 {
-    read_voice_value(voice_id, AudioState::voice_pan, "audio voice not found")
+    acacia_scripting_core::abi::guard(|| read_voice_value(voice_id, AudioState::voice_pan, "audio voice not found"))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_state(voice_id: u32) -> u8 {
-    with_world(|world| {
-        let state = world.resource::<AudioState>();
-        let voice_id = VoiceId(voice_id);
-        if !state.has_voice(voice_id) {
-            return 0;
-        }
-        match state.voice_state(voice_id) {
-            VoiceState::Playing => 1,
-            VoiceState::Paused => 2,
-            VoiceState::Stopping => 3,
-            VoiceState::Virtualized => 4,
-            VoiceState::Inactive => 5,
-        }
+    acacia_scripting_core::abi::guard(|| {
+        with_world(|world| {
+            let state = world.resource::<AudioState>();
+            let voice_id = VoiceId(voice_id);
+            if !state.has_voice(voice_id) {
+                return 0;
+            }
+            match state.voice_state(voice_id) {
+                VoiceState::Playing => 1,
+                VoiceState::Paused => 2,
+                VoiceState::Stopping => 3,
+                VoiceState::Virtualized => 4,
+                VoiceState::Inactive => 5,
+            }
+        })
+        .unwrap_or(0)
     })
-    .unwrap_or(0)
 }
 
 pub fn with_audio_state_mut(

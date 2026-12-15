@@ -169,7 +169,7 @@ fn no_world() -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_water_surface_get(entity: FfiEntity, out_data: Out<'_, FfiWaterSurface>) -> StatusCode {
-    get_component(entity, out_data)
+    acacia_scripting_core::abi::guard(|| get_component(entity, out_data))
 }
 
 /// Replace the entity's [`WaterSurface`] with `data`, after checking it
@@ -177,14 +177,14 @@ pub extern "C" fn acacia_water_surface_get(entity: FfiEntity, out_data: Out<'_, 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_water_surface_set(entity: FfiEntity, data: In<'_, FfiWaterSurface>) -> StatusCode {
-    set_component(entity, data, WaterSurface::try_from)
+    acacia_scripting_core::abi::guard(|| set_component(entity, data, WaterSurface::try_from))
 }
 
 /// Read the entity's [`Buoyancy`] into `out_data`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_water_buoyancy_get(entity: FfiEntity, out_data: Out<'_, FfiBuoyancy>) -> StatusCode {
-    get_component(entity, out_data)
+    acacia_scripting_core::abi::guard(|| get_component(entity, out_data))
 }
 
 /// Replace the entity's [`Buoyancy`] with `data`, after checking it the
@@ -192,7 +192,7 @@ pub extern "C" fn acacia_water_buoyancy_get(entity: FfiEntity, out_data: Out<'_,
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_water_buoyancy_set(entity: FfiEntity, data: In<'_, FfiBuoyancy>) -> StatusCode {
-    set_component(entity, data, Buoyancy::try_from)
+    acacia_scripting_core::abi::guard(|| set_component(entity, data, Buoyancy::try_from))
 }
 
 /// Sample the water over each of `count` world `positions`: where water
@@ -213,38 +213,40 @@ pub unsafe extern "C" fn acacia_water_sample(
     out_found: *mut u8,
     count: usize,
 ) -> StatusCode {
-    // SAFETY: C# passes `positions` as `count` readable positions.
-    let positions = match unsafe { abi::slice(positions, count) } {
-        Ok(positions) => positions,
-        Err(err) => return report("positions", err),
-    };
-    // SAFETY: C# passes `out_samples` as `count` writable samples that no
-    // other buffer overlaps.
-    let out_samples = match unsafe { abi::out_slice(out_samples, count) } {
-        Ok(out) => out,
-        Err(err) => return report("out_samples", err),
-    };
-    // SAFETY: C# passes `out_found` as `count` writable bytes that no other
-    // buffer overlaps.
-    let out_found = match unsafe { abi::out_slice(out_found, count) } {
-        Ok(out) => out,
-        Err(err) => return report("out_found", err),
-    };
-    if positions.is_empty() {
-        return StatusCode::Ok;
-    }
-    read_world(|world| {
-        let outputs = out_samples.iter_mut().zip(out_found.iter_mut());
-        for (position, (out_sample, out_found)) in positions.iter().zip(outputs) {
-            let hit = Water::try_sample(world, vec3(*position));
-            out_found.write(u8::from(hit.is_some()));
-            if let Some(hit) = hit {
-                out_sample.write(FfiWaterSample::from(hit));
-            }
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `positions` as `count` readable positions.
+        let positions = match unsafe { abi::slice(positions, count) } {
+            Ok(positions) => positions,
+            Err(err) => return report("positions", err),
+        };
+        // SAFETY: C# passes `out_samples` as `count` writable samples that no
+        // other buffer overlaps.
+        let out_samples = match unsafe { abi::out_slice(out_samples, count) } {
+            Ok(out) => out,
+            Err(err) => return report("out_samples", err),
+        };
+        // SAFETY: C# passes `out_found` as `count` writable bytes that no other
+        // buffer overlaps.
+        let out_found = match unsafe { abi::out_slice(out_found, count) } {
+            Ok(out) => out,
+            Err(err) => return report("out_found", err),
+        };
+        if positions.is_empty() {
+            return StatusCode::Ok;
         }
-        StatusCode::Ok
+        read_world(|world| {
+            let outputs = out_samples.iter_mut().zip(out_found.iter_mut());
+            for (position, (out_sample, out_found)) in positions.iter().zip(outputs) {
+                let hit = Water::try_sample(world, vec3(*position));
+                out_found.write(u8::from(hit.is_some()));
+                if let Some(hit) = hit {
+                    out_sample.write(FfiWaterSample::from(hit));
+                }
+            }
+            StatusCode::Ok
+        })
+        .unwrap_or_else(no_world)
     })
-    .unwrap_or_else(no_world)
 }
 
 acacia_scripting_core::domain_ffi_exports! {

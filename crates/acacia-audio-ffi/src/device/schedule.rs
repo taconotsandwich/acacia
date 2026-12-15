@@ -44,7 +44,7 @@ pub(crate) fn resolve(kind: u8, value: u64) -> Result<ScheduledTime, AudioError>
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_schedule_beat(beat: f64, out: Out<'_, u64>) -> StatusCode {
-    create_schedule(out, |_| Ok(beat))
+    acacia_scripting_core::abi::guard(|| create_schedule(out, |_| Ok(beat)))
 }
 
 /// Retain the next position on a musical grid, inclusive of the current sample.
@@ -52,11 +52,13 @@ pub extern "C" fn acacia_audio_clock_schedule_beat(beat: f64, out: Out<'_, u64>)
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_schedule_quantized(kind: u8, multiple: u8, out: Out<'_, u64>) -> StatusCode {
-    let quantization = match super::clock::quantization(kind, multiple) {
-        Ok(value) => value,
-        Err(status) => return status,
-    };
-    create_schedule(out, |clock| clock.quantized_beat(quantization))
+    acacia_scripting_core::abi::guard(|| {
+        let quantization = match super::clock::quantization(kind, multiple) {
+            Ok(value) => value,
+            Err(status) => return status,
+        };
+        create_schedule(out, |clock| clock.quantized_beat(quantization))
+    })
 }
 
 fn create_schedule(out: Out<'_, u64>, beat: impl FnOnce(&BeatClock) -> Result<f64, AudioError>) -> StatusCode {
@@ -98,14 +100,16 @@ fn create_schedule(out: Out<'_, u64>, beat: impl FnOnce(&BeatClock) -> Result<f6
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_schedule_release(handle: u64) -> StatusCode {
-    match schedules().and_then(|mut registry| {
-        registry
-            .remove(&handle)
-            .ok_or_else(|| invalid("handle is invalid or released"))
-    }) {
-        Ok(_) => StatusCode::Ok,
-        Err(error) => status_from_audio_error(error),
-    }
+    acacia_scripting_core::abi::guard(|| {
+        match schedules().and_then(|mut registry| {
+            registry
+                .remove(&handle)
+                .ok_or_else(|| invalid("handle is invalid or released"))
+        }) {
+            Ok(_) => StatusCode::Ok,
+            Err(error) => status_from_audio_error(error),
+        }
+    })
 }
 
 /// Last deadline accepted by the render thread; queued tempo changes may not
@@ -113,10 +117,12 @@ pub extern "C" fn acacia_audio_schedule_release(handle: u64) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_schedule_read(handle: u64, out: Out<'_, u64>) -> StatusCode {
-    value::write(
-        out,
-        resolve(1, handle)
-            .map(|time| time.dsp_sample())
-            .map_err(status_from_audio_error),
-    )
+    acacia_scripting_core::abi::guard(|| {
+        value::write(
+            out,
+            resolve(1, handle)
+                .map(|time| time.dsp_sample())
+                .map_err(status_from_audio_error),
+        )
+    })
 }

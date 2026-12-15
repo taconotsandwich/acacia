@@ -52,33 +52,35 @@ pub unsafe extern "C" fn acacia_audio_output_open_secondary(
     backend: u8,
     volume_db: f32,
 ) -> StatusCode {
-    let backend = match backend {
-        255 => None,
-        value => match AudioBackend::try_from(value) {
-            Ok(value) => Some(value),
-            Err(error) => return status_from_audio_error(error),
-        },
-    };
-    // SAFETY: the caller passes `name`, `bus`, and `device` as readable for
-    // their lengths, as this export's contract states.
-    let (name, bus, device) = match unsafe {
-        (
-            value::name("name", abi::utf8(name, name_len)),
-            value::name("bus", abi::utf8(bus, bus_len)),
-            value::optional_name("device", abi::utf8(device, device_len)),
-        )
-    } {
-        (Ok(name), Ok(bus), Ok(device)) => (name, bus, device),
-        (Err(status), _, _) | (_, Err(status), _) | (_, _, Err(status)) => return status,
-    };
-    let config = SecondaryOutputConfig {
-        name: name.to_owned(),
-        bus: bus.to_owned(),
-        device: device.map(str::to_owned),
-        backend,
-        volume_db,
-    };
-    with_state_and_mixer(|state, mixer| state.open_secondary_output(mixer, &config))
+    acacia_scripting_core::abi::guard(|| {
+        let backend = match backend {
+            255 => None,
+            value => match AudioBackend::try_from(value) {
+                Ok(value) => Some(value),
+                Err(error) => return status_from_audio_error(error),
+            },
+        };
+        // SAFETY: the caller passes `name`, `bus`, and `device` as readable for
+        // their lengths, as this export's contract states.
+        let (name, bus, device) = match unsafe {
+            (
+                value::name("name", abi::utf8(name, name_len)),
+                value::name("bus", abi::utf8(bus, bus_len)),
+                value::optional_name("device", abi::utf8(device, device_len)),
+            )
+        } {
+            (Ok(name), Ok(bus), Ok(device)) => (name, bus, device),
+            (Err(status), _, _) | (_, Err(status), _) | (_, _, Err(status)) => return status,
+        };
+        let config = SecondaryOutputConfig {
+            name: name.to_owned(),
+            bus: bus.to_owned(),
+            device: device.map(str::to_owned),
+            backend,
+            volume_db,
+        };
+        with_state_and_mixer(|state, mixer| state.open_secondary_output(mixer, &config))
+    })
 }
 
 /// # Safety
@@ -86,21 +88,23 @@ pub unsafe extern "C" fn acacia_audio_output_open_secondary(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_output_close_secondary(name: *const u8, name_len: i32) -> StatusCode {
-    // SAFETY: the caller passes `name` as readable for `name_len` bytes, as
-    // this export's contract states.
-    let name = match value::name("name", unsafe { abi::utf8(name, name_len) }) {
-        Ok(name) => name,
-        Err(status) => return status,
-    };
-    with_audio_state_mut(|state| {
-        if state.close_secondary_output(name) {
-            Ok(())
-        } else {
-            Err(AudioError::InvalidParameter {
-                name: "name",
-                reason: "no secondary output has this name",
-            })
-        }
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: the caller passes `name` as readable for `name_len` bytes, as
+        // this export's contract states.
+        let name = match value::name("name", unsafe { abi::utf8(name, name_len) }) {
+            Ok(name) => name,
+            Err(status) => return status,
+        };
+        with_audio_state_mut(|state| {
+            if state.close_secondary_output(name) {
+                Ok(())
+            } else {
+                Err(AudioError::InvalidParameter {
+                    name: "name",
+                    reason: "no secondary output has this name",
+                })
+            }
+        })
     })
 }
 
@@ -113,13 +117,15 @@ pub unsafe extern "C" fn acacia_audio_output_set_secondary_volume(
     name_len: i32,
     volume_db: f32,
 ) -> StatusCode {
-    // SAFETY: the caller passes `name` as readable for `name_len` bytes, as
-    // this export's contract states.
-    let name = match value::name("name", unsafe { abi::utf8(name, name_len) }) {
-        Ok(name) => name,
-        Err(status) => return status,
-    };
-    with_audio_state_mut(|state| state.set_secondary_output_volume(name, volume_db))
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: the caller passes `name` as readable for `name_len` bytes, as
+        // this export's contract states.
+        let name = match value::name("name", unsafe { abi::utf8(name, name_len) }) {
+            Ok(name) => name,
+            Err(status) => return status,
+        };
+        with_audio_state_mut(|state| state.set_secondary_output_volume(name, volume_db))
+    })
 }
 
 /// Rank positioned voices on a bus and fold those over `max_objects` through a
@@ -136,32 +142,36 @@ pub unsafe extern "C" fn acacia_audio_output_set_objects(
     max_objects: u32,
     fallback: u8,
 ) -> StatusCode {
-    // SAFETY: the caller passes `bus` as readable for `bus_len` bytes, as
-    // this export's contract states.
-    let bus = match value::name("bus", unsafe { abi::utf8(bus, bus_len) }) {
-        Ok(bus) => bus,
-        Err(status) => return status,
-    };
-    let fallback = match fallback {
-        0 => Spatializer::Panning,
-        1 => Spatializer::Hrtf,
-        _ => return value::invalid("unknown audio object fallback"),
-    };
-    let config = AudioObjectConfig {
-        bus: bus.to_owned(),
-        max_objects,
-        fallback,
-    };
-    with_state_and_mixer(|state, mixer| state.set_audio_objects(mixer, &config))
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: the caller passes `bus` as readable for `bus_len` bytes, as
+        // this export's contract states.
+        let bus = match value::name("bus", unsafe { abi::utf8(bus, bus_len) }) {
+            Ok(bus) => bus,
+            Err(status) => return status,
+        };
+        let fallback = match fallback {
+            0 => Spatializer::Panning,
+            1 => Spatializer::Hrtf,
+            _ => return value::invalid("unknown audio object fallback"),
+        };
+        let config = AudioObjectConfig {
+            bus: bus.to_owned(),
+            max_objects,
+            fallback,
+        };
+        with_state_and_mixer(|state, mixer| state.set_audio_objects(mixer, &config))
+    })
 }
 
 /// Stop ranking. The next update returns every folded voice.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_output_clear_objects() -> StatusCode {
-    with_audio_state_mut(|state| {
-        state.clear_audio_objects();
-        Ok(())
+    acacia_scripting_core::abi::guard(|| {
+        with_audio_state_mut(|state| {
+            state.clear_audio_objects();
+            Ok(())
+        })
     })
 }
 
@@ -169,26 +179,28 @@ pub extern "C" fn acacia_audio_output_clear_objects() -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_output_object_counts(objects: Out<'_, u32>, folded: Out<'_, u32>) -> StatusCode {
-    if objects.is_null() {
-        return report("objects", ArgError::Null { len: None });
-    }
-    if folded.is_null() {
-        return report("folded", ArgError::Null { len: None });
-    }
-    let counts = read_resource::<AudioState, _>(|state| {
-        (
-            state.audio_objects().len() as u32,
-            state.folded_audio_objects().count() as u32,
-        )
-    });
-    match counts {
-        Ok((kept, dropped)) => {
-            objects.write(kept);
-            folded.write(dropped);
-            StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if objects.is_null() {
+            return report("objects", ArgError::Null { len: None });
         }
-        Err(status) => status,
-    }
+        if folded.is_null() {
+            return report("folded", ArgError::Null { len: None });
+        }
+        let counts = read_resource::<AudioState, _>(|state| {
+            (
+                state.audio_objects().len() as u32,
+                state.folded_audio_objects().count() as u32,
+            )
+        });
+        match counts {
+            Ok((kept, dropped)) => {
+                objects.write(kept);
+                folded.write(dropped);
+                StatusCode::Ok
+            }
+            Err(status) => status,
+        }
+    })
 }
 
 /// Move a device with the envelope of a bus: each motor runs at the level times
@@ -208,18 +220,20 @@ pub unsafe extern "C" fn acacia_audio_output_start_haptic(
     attack_ms: f32,
     release_ms: f32,
 ) -> StatusCode {
-    // SAFETY: the caller passes `bus` as readable for `bus_len` bytes, as
-    // this export's contract states.
-    let bus = match value::name("bus", unsafe { abi::utf8(bus, bus_len) }) {
-        Ok(bus) => bus,
-        Err(status) => return status,
-    };
-    let envelope = EnvelopeOptions {
-        attack_ms,
-        release_ms,
-        ..Default::default()
-    };
-    with_state_and_mixer(|state, mixer| state.start_haptic_bus(mixer, bus, device, low_gain, high_gain, &envelope))
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: the caller passes `bus` as readable for `bus_len` bytes, as
+        // this export's contract states.
+        let bus = match value::name("bus", unsafe { abi::utf8(bus, bus_len) }) {
+            Ok(bus) => bus,
+            Err(status) => return status,
+        };
+        let envelope = EnvelopeOptions {
+            attack_ms,
+            release_ms,
+            ..Default::default()
+        };
+        with_state_and_mixer(|state, mixer| state.start_haptic_bus(mixer, bus, device, low_gain, high_gain, &envelope))
+    })
 }
 
 /// Stop driving from a bus. The next drive stops the device.
@@ -230,21 +244,23 @@ pub unsafe extern "C" fn acacia_audio_output_start_haptic(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_output_stop_haptic(bus: *const u8, bus_len: i32) -> StatusCode {
-    // SAFETY: the caller passes `bus` as readable for `bus_len` bytes, as
-    // this export's contract states.
-    let bus = match value::name("bus", unsafe { abi::utf8(bus, bus_len) }) {
-        Ok(bus) => bus,
-        Err(status) => return status,
-    };
-    with_state_and_mixer(|state, mixer| {
-        if state.stop_haptic_bus(mixer, bus)? {
-            Ok(())
-        } else {
-            Err(AudioError::InvalidParameter {
-                name: "bus",
-                reason: "no haptic row drives from this bus",
-            })
-        }
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: the caller passes `bus` as readable for `bus_len` bytes, as
+        // this export's contract states.
+        let bus = match value::name("bus", unsafe { abi::utf8(bus, bus_len) }) {
+            Ok(bus) => bus,
+            Err(status) => return status,
+        };
+        with_state_and_mixer(|state, mixer| {
+            if state.stop_haptic_bus(mixer, bus)? {
+                Ok(())
+            } else {
+                Err(AudioError::InvalidParameter {
+                    name: "bus",
+                    reason: "no haptic row drives from this bus",
+                })
+            }
+        })
     })
 }
 
@@ -291,9 +307,11 @@ pub unsafe extern "C" fn acacia_audio_output_soundfield_encoding_matrix(
     gains: *mut f32,
     count: u32,
 ) -> StatusCode {
-    let matrix = AmbisonicOrder(order).encoding_matrix(glam::Vec3::new(x, y, z));
-    // SAFETY: the caller's contract covers `gains`.
-    unsafe { write_soundfield_matrix(matrix, gains, count) }
+    acacia_scripting_core::abi::guard(|| {
+        let matrix = AmbisonicOrder(order).encoding_matrix(glam::Vec3::new(x, y, z));
+        // SAFETY: the caller's contract covers `gains`.
+        unsafe { write_soundfield_matrix(matrix, gains, count) }
+    })
 }
 
 /// Decode an ACN/SN3D soundfield to named speakers, with the field actively
@@ -315,14 +333,16 @@ pub unsafe extern "C" fn acacia_audio_output_soundfield_decoding_matrix(
     gains: *mut f32,
     count: u32,
 ) -> StatusCode {
-    let layout = match channels::layout("layout", layout) {
-        Ok(layout) => layout,
-        Err(status) => return status,
-    };
-    let rotation = glam::Quat::from_xyzw(x, y, z, w);
-    let matrix = AmbisonicOrder(order).rotated_decoding_matrix(&layout, rotation);
-    // SAFETY: the caller's contract covers `gains`.
-    unsafe { write_soundfield_matrix(matrix, gains, count) }
+    acacia_scripting_core::abi::guard(|| {
+        let layout = match channels::layout("layout", layout) {
+            Ok(layout) => layout,
+            Err(status) => return status,
+        };
+        let rotation = glam::Quat::from_xyzw(x, y, z, w);
+        let matrix = AmbisonicOrder(order).rotated_decoding_matrix(&layout, rotation);
+        // SAFETY: the caller's contract covers `gains`.
+        unsafe { write_soundfield_matrix(matrix, gains, count) }
+    })
 }
 
 #[cfg(test)]

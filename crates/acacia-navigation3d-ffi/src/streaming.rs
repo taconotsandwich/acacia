@@ -53,15 +53,17 @@ pub extern "C" fn acacia_nav3d_tiled_set_streaming_policy(
     radius: f32,
     max_tiles: u32,
 ) -> bool {
-    set_streaming_policy_impl(
-        handle,
-        anchor_x,
-        anchor_y,
-        anchor_z,
-        radius,
-        max_tiles,
-        TileRetryPolicy::default(),
-    )
+    acacia_scripting_core::abi::guard(|| {
+        set_streaming_policy_impl(
+            handle,
+            anchor_x,
+            anchor_y,
+            anchor_z,
+            radius,
+            max_tiles,
+            TileRetryPolicy::default(),
+        )
+    })
 }
 
 /// Install a [`TileStreamingPolicy`] with an explicit retry policy. Mirrors
@@ -83,17 +85,19 @@ pub extern "C" fn acacia_nav3d_tiled_set_streaming_policy_with_retry(
     backoff_multiplier: f32,
     max_backoff_ms: u32,
 ) -> bool {
-    if !(backoff_multiplier.is_finite() && backoff_multiplier >= 1.0) {
-        set_last_error("backoff_multiplier must be finite and >= 1.0");
-        return false;
-    }
-    let retry = TileRetryPolicy {
-        max_retries,
-        initial_backoff_ms,
-        backoff_multiplier,
-        max_backoff_ms,
-    };
-    set_streaming_policy_impl(handle, anchor_x, anchor_y, anchor_z, radius, max_tiles, retry)
+    acacia_scripting_core::abi::guard(|| {
+        if !(backoff_multiplier.is_finite() && backoff_multiplier >= 1.0) {
+            set_last_error("backoff_multiplier must be finite and >= 1.0");
+            return false;
+        }
+        let retry = TileRetryPolicy {
+            max_retries,
+            initial_backoff_ms,
+            backoff_multiplier,
+            max_backoff_ms,
+        };
+        set_streaming_policy_impl(handle, anchor_x, anchor_y, anchor_z, radius, max_tiles, retry)
+    })
 }
 
 fn set_streaming_policy_impl(
@@ -132,30 +136,32 @@ fn set_streaming_policy_impl(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_nav3d_tiled_set_filesystem_source(handle: u64, tile_dir: *const c_char) -> bool {
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = handle;
-        let _ = tile_dir;
-        set_last_error("filesystem tile sources are not available on web");
-        return false;
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        if handle == 0 {
+    acacia_scripting_core::abi::guard(|| {
+        #[cfg(target_arch = "wasm32")]
+        {
+            let _ = handle;
+            let _ = tile_dir;
+            set_last_error("filesystem tile sources are not available on web");
             return false;
         }
-        // SAFETY: C# passes `tile_dir` as a NUL-terminated UTF-8 string.
-        let path = match unsafe { c_str(tile_dir) } {
-            Ok(path) => path,
-            Err(err) => {
-                report("tile_dir", err);
+
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            if handle == 0 {
                 return false;
             }
-        };
-        let source = std::sync::Arc::new(FilesystemTileSource::new(path));
-        registry::set_streaming_source(handle, source)
-    }
+            // SAFETY: C# passes `tile_dir` as a NUL-terminated UTF-8 string.
+            let path = match unsafe { c_str(tile_dir) } {
+                Ok(path) => path,
+                Err(err) => {
+                    report("tile_dir", err);
+                    return false;
+                }
+            };
+            let source = std::sync::Arc::new(FilesystemTileSource::new(path));
+            registry::set_streaming_source(handle, source)
+        }
+    })
 }
 
 /// Drive the streaming subsystem one tick. The counters from
@@ -179,22 +185,24 @@ pub extern "C" fn acacia_nav3d_tiled_tick_streaming(
     out_failed: Out<'_, u32>,
     out_excess_in_range: Out<'_, u32>,
 ) -> bool {
-    if handle == 0 {
-        return false;
-    }
-    let Some(tiled) = registry::tiled(handle) else {
-        return false;
-    };
-    let runtime = streaming_runtime();
-    let result = tiled.tick_streaming(runtime.handle());
-    for (out, value) in [
-        (out_loaded, result.loaded),
-        (out_unloaded, result.unloaded),
-        (out_pending, result.pending),
-        (out_failed, result.failed),
-        (out_excess_in_range, result.excess_in_range),
-    ] {
-        out.write(value);
-    }
-    true
+    acacia_scripting_core::abi::guard(|| {
+        if handle == 0 {
+            return false;
+        }
+        let Some(tiled) = registry::tiled(handle) else {
+            return false;
+        };
+        let runtime = streaming_runtime();
+        let result = tiled.tick_streaming(runtime.handle());
+        for (out, value) in [
+            (out_loaded, result.loaded),
+            (out_unloaded, result.unloaded),
+            (out_pending, result.pending),
+            (out_failed, result.failed),
+            (out_excess_in_range, result.excess_in_range),
+        ] {
+            out.write(value);
+        }
+        true
+    })
 }

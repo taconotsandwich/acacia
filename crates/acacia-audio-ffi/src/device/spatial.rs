@@ -19,15 +19,17 @@ pub extern "C" fn acacia_audio_voice_set_listener_occlusion(
     occlusion: f32,
     obstruction: f32,
 ) -> StatusCode {
-    if enabled > 1 {
-        return value::invalid("listener occlusion enabled must be zero or one");
-    }
-    with_audio_state_mut(|audio| {
-        audio.set_listener_occlusion(
-            VoiceId(voice),
-            listener as usize,
-            (enabled != 0).then_some(OcclusionParams { occlusion, obstruction }),
-        )
+    acacia_scripting_core::abi::guard(|| {
+        if enabled > 1 {
+            return value::invalid("listener occlusion enabled must be zero or one");
+        }
+        with_audio_state_mut(|audio| {
+            audio.set_listener_occlusion(
+                VoiceId(voice),
+                listener as usize,
+                (enabled != 0).then_some(OcclusionParams { occlusion, obstruction }),
+            )
+        })
     })
 }
 
@@ -41,27 +43,29 @@ pub extern "C" fn acacia_audio_voice_get_listener_occlusion(
     obstruction: Out<'_, f32>,
     present: Out<'_, u8>,
 ) -> StatusCode {
-    if occlusion.is_null() {
-        return report("occlusion", ArgError::Null { len: None });
-    }
-    if obstruction.is_null() {
-        return report("obstruction", ArgError::Null { len: None });
-    }
-    if present.is_null() {
-        return report("present", ArgError::Null { len: None });
-    }
-    match read_resource::<AudioState, _>(|audio| audio.voice_listener_occlusion(VoiceId(voice), listener as usize))
-        .and_then(|result| result.map_err(status_from_audio_error))
-    {
-        Ok(value) => {
-            let params = value.unwrap_or_default();
-            occlusion.write(params.occlusion);
-            obstruction.write(params.obstruction);
-            present.write(u8::from(value.is_some()));
-            StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if occlusion.is_null() {
+            return report("occlusion", ArgError::Null { len: None });
         }
-        Err(status) => status,
-    }
+        if obstruction.is_null() {
+            return report("obstruction", ArgError::Null { len: None });
+        }
+        if present.is_null() {
+            return report("present", ArgError::Null { len: None });
+        }
+        match read_resource::<AudioState, _>(|audio| audio.voice_listener_occlusion(VoiceId(voice), listener as usize))
+            .and_then(|result| result.map_err(status_from_audio_error))
+        {
+            Ok(value) => {
+                let params = value.unwrap_or_default();
+                occlusion.write(params.occlusion);
+                obstruction.write(params.obstruction);
+                present.write(u8::from(value.is_some()));
+                StatusCode::Ok
+            }
+            Err(status) => status,
+        }
+    })
 }
 
 pub(super) fn cone(value: FfiAudioCone) -> DirectionalCone {
@@ -77,12 +81,16 @@ pub(super) fn cone(value: FfiAudioCone) -> DirectionalCone {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_cone(voice: u32, value: In<'_, FfiAudioCone>) -> StatusCode {
-    let value = value.copied().map(cone);
-    with_audio_state_mut(|audio| audio.set_cone(VoiceId(voice), value))
+    acacia_scripting_core::abi::guard(|| {
+        let value = value.copied().map(cone);
+        with_audio_state_mut(|audio| audio.set_cone(VoiceId(voice), value))
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_occlusion(voice: u32, occlusion: f32, obstruction: f32) -> StatusCode {
-    with_audio_state_mut(|audio| audio.set_occlusion(VoiceId(voice), OcclusionParams { occlusion, obstruction }))
+    acacia_scripting_core::abi::guard(|| {
+        with_audio_state_mut(|audio| audio.set_occlusion(VoiceId(voice), OcclusionParams { occlusion, obstruction }))
+    })
 }

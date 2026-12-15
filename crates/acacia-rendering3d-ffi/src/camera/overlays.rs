@@ -52,67 +52,100 @@ fn ensure_overlay_stack(world: &mut acacia_ecs::World) -> &mut acacia_render3d::
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_get_overlay_count(entity: FfiEntity) -> i32 {
-    with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            return 0;
-        }
-        world
-            .get_resource::<acacia_render3d::CameraOverlayStack>()
-            .map(|stack| stack.overlays(e).len() as i32)
-            .unwrap_or(0)
+    acacia_scripting_core::abi::guard(|| {
+        with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                return 0;
+            }
+            world
+                .get_resource::<acacia_render3d::CameraOverlayStack>()
+                .map(|stack| stack.overlays(e).len() as i32)
+                .unwrap_or(0)
+        })
+        .unwrap_or_default()
     })
-    .unwrap_or_default()
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_get_overlay(entity: FfiEntity, index: i32, out: Out<'_, FfiEntity>) -> StatusCode {
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
-    if index < 0 {
-        set_last_error("overlay index must be non-negative");
-        return StatusCode::InvalidArgument;
-    }
-
-    match with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if let Err(status) = validate_base_camera(world, e) {
-            return status;
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
         }
-
-        let Some(stack) = world.get_resource::<acacia_render3d::CameraOverlayStack>() else {
-            set_last_error("overlay index out of range");
-            return StatusCode::InvalidArgument;
-        };
-
-        let overlays = stack.overlays(e);
-        let idx = index as usize;
-        if idx >= overlays.len() {
-            set_last_error("overlay index out of range");
+        if index < 0 {
+            set_last_error("overlay index must be non-negative");
             return StatusCode::InvalidArgument;
         }
 
-        out.write(FfiEntity::from(overlays[idx]));
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
+        match with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if let Err(status) = validate_base_camera(world, e) {
+                return status;
+            }
+
+            let Some(stack) = world.get_resource::<acacia_render3d::CameraOverlayStack>() else {
+                set_last_error("overlay index out of range");
+                return StatusCode::InvalidArgument;
+            };
+
+            let overlays = stack.overlays(e);
+            let idx = index as usize;
+            if idx >= overlays.len() {
+                set_last_error("overlay index out of range");
+                return StatusCode::InvalidArgument;
+            }
+
+            out.write(FfiEntity::from(overlays[idx]));
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
-    }
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_add_overlay(entity: FfiEntity, overlay: FfiEntity) -> StatusCode {
-    let base = acacia_core::Entity::from(entity);
-    let overlay_entity = acacia_core::Entity::from(overlay);
+    acacia_scripting_core::abi::guard(|| {
+        let base = acacia_core::Entity::from(entity);
+        let overlay_entity = acacia_core::Entity::from(overlay);
 
-    if acacia_scripting_core::script_commands::is_deferred() {
-        return match with_world(|world| {
+        if acacia_scripting_core::script_commands::is_deferred() {
+            return match with_world(|world| {
+                if let Err(status) = validate_base_camera(world, base) {
+                    return status;
+                }
+                if let Err(status) = validate_overlay_camera(world, overlay_entity) {
+                    return status;
+                }
+                if base == overlay_entity {
+                    set_last_error("base camera cannot be added to its own overlay stack");
+                    return StatusCode::InvalidArgument;
+                }
+
+                acacia_scripting_ffi::domain_commands::push_domain_command(
+                    crate::commands::Render3dCommand::AddCameraOverlay {
+                        entity: base,
+                        overlay: overlay_entity,
+                    },
+                );
+                StatusCode::Ok
+            }) {
+                Some(status) => status,
+                None => {
+                    set_last_error("no world pointer set");
+                    StatusCode::InternalError
+                }
+            };
+        }
+
+        match with_world_mut(|world| {
             if let Err(status) = validate_base_camera(world, base) {
                 return status;
             }
@@ -124,12 +157,7 @@ pub extern "C" fn acacia_camera3d_add_overlay(entity: FfiEntity, overlay: FfiEnt
                 return StatusCode::InvalidArgument;
             }
 
-            acacia_scripting_ffi::domain_commands::push_domain_command(
-                crate::commands::Render3dCommand::AddCameraOverlay {
-                    entity: base,
-                    overlay: overlay_entity,
-                },
-            );
+            ensure_overlay_stack(world).add_overlay(base, overlay_entity);
             StatusCode::Ok
         }) {
             Some(status) => status,
@@ -137,49 +165,43 @@ pub extern "C" fn acacia_camera3d_add_overlay(entity: FfiEntity, overlay: FfiEnt
                 set_last_error("no world pointer set");
                 StatusCode::InternalError
             }
-        };
-    }
-
-    match with_world_mut(|world| {
-        if let Err(status) = validate_base_camera(world, base) {
-            return status;
         }
-        if let Err(status) = validate_overlay_camera(world, overlay_entity) {
-            return status;
-        }
-        if base == overlay_entity {
-            set_last_error("base camera cannot be added to its own overlay stack");
-            return StatusCode::InvalidArgument;
-        }
-
-        ensure_overlay_stack(world).add_overlay(base, overlay_entity);
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_remove_overlay(entity: FfiEntity, overlay: FfiEntity) -> StatusCode {
-    let base = acacia_core::Entity::from(entity);
-    let overlay_entity = acacia_core::Entity::from(overlay);
+    acacia_scripting_core::abi::guard(|| {
+        let base = acacia_core::Entity::from(entity);
+        let overlay_entity = acacia_core::Entity::from(overlay);
 
-    if acacia_scripting_core::script_commands::is_deferred() {
-        return match with_world(|world| {
+        if acacia_scripting_core::script_commands::is_deferred() {
+            return match with_world(|world| {
+                if let Err(status) = validate_base_camera(world, base) {
+                    return status;
+                }
+                acacia_scripting_ffi::domain_commands::push_domain_command(
+                    crate::commands::Render3dCommand::RemoveCameraOverlay {
+                        entity: base,
+                        overlay: overlay_entity,
+                    },
+                );
+                StatusCode::Ok
+            }) {
+                Some(status) => status,
+                None => {
+                    set_last_error("no world pointer set");
+                    StatusCode::InternalError
+                }
+            };
+        }
+
+        match with_world_mut(|world| {
             if let Err(status) = validate_base_camera(world, base) {
                 return status;
             }
-            acacia_scripting_ffi::domain_commands::push_domain_command(
-                crate::commands::Render3dCommand::RemoveCameraOverlay {
-                    entity: base,
-                    overlay: overlay_entity,
-                },
-            );
+            ensure_overlay_stack(world).remove_overlay(base, overlay_entity);
             StatusCode::Ok
         }) {
             Some(status) => status,
@@ -187,37 +209,39 @@ pub extern "C" fn acacia_camera3d_remove_overlay(entity: FfiEntity, overlay: Ffi
                 set_last_error("no world pointer set");
                 StatusCode::InternalError
             }
-        };
-    }
-
-    match with_world_mut(|world| {
-        if let Err(status) = validate_base_camera(world, base) {
-            return status;
         }
-        ensure_overlay_stack(world).remove_overlay(base, overlay_entity);
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_clear_overlays(entity: FfiEntity) -> StatusCode {
-    let base = acacia_core::Entity::from(entity);
+    acacia_scripting_core::abi::guard(|| {
+        let base = acacia_core::Entity::from(entity);
 
-    if acacia_scripting_core::script_commands::is_deferred() {
-        return match with_world(|world| {
+        if acacia_scripting_core::script_commands::is_deferred() {
+            return match with_world(|world| {
+                if let Err(status) = validate_base_camera(world, base) {
+                    return status;
+                }
+                acacia_scripting_ffi::domain_commands::push_domain_command(
+                    crate::commands::Render3dCommand::ClearCameraOverlayStack { entity: base },
+                );
+                StatusCode::Ok
+            }) {
+                Some(status) => status,
+                None => {
+                    set_last_error("no world pointer set");
+                    StatusCode::InternalError
+                }
+            };
+        }
+
+        match with_world_mut(|world| {
             if let Err(status) = validate_base_camera(world, base) {
                 return status;
             }
-            acacia_scripting_ffi::domain_commands::push_domain_command(
-                crate::commands::Render3dCommand::ClearCameraOverlayStack { entity: base },
-            );
+            ensure_overlay_stack(world).clear(base);
             StatusCode::Ok
         }) {
             Some(status) => status,
@@ -225,20 +249,6 @@ pub extern "C" fn acacia_camera3d_clear_overlays(entity: FfiEntity) -> StatusCod
                 set_last_error("no world pointer set");
                 StatusCode::InternalError
             }
-        };
-    }
-
-    match with_world_mut(|world| {
-        if let Err(status) = validate_base_camera(world, base) {
-            return status;
         }
-        ensure_overlay_stack(world).clear(base);
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }

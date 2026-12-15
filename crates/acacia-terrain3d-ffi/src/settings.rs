@@ -92,31 +92,33 @@ fn validate(terrain: &Terrain3D, settings: &FfiTerrainSettings) -> Result<(), St
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain3d_get_settings(entity: FfiEntity, out: Out<'_, FfiTerrainSettings>) -> StatusCode {
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
-    with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("terrain entity is dead");
-            return StatusCode::EntityDead;
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
         }
-        let settings = match script_commands::overlay_get_value(e, SETTINGS_KEY) {
-            Some(pending) => pending,
-            None => match world.get_component::<Terrain3D>(e) {
-                Some(terrain) => settings_of(&terrain),
-                None => {
-                    set_last_error("entity has no Terrain3D component");
-                    return StatusCode::ComponentNotFound;
-                }
-            },
-        };
-        out.write(settings);
-        StatusCode::Ok
-    })
-    .unwrap_or_else(|| {
-        set_last_error("no world pointer set");
-        StatusCode::InternalError
+        with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("terrain entity is dead");
+                return StatusCode::EntityDead;
+            }
+            let settings = match script_commands::overlay_get_value(e, SETTINGS_KEY) {
+                Some(pending) => pending,
+                None => match world.get_component::<Terrain3D>(e) {
+                    Some(terrain) => settings_of(&terrain),
+                    None => {
+                        set_last_error("entity has no Terrain3D component");
+                        return StatusCode::ComponentNotFound;
+                    }
+                },
+            };
+            out.write(settings);
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|| {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        })
     })
 }
 
@@ -125,54 +127,56 @@ pub extern "C" fn acacia_terrain3d_get_settings(entity: FfiEntity, out: Out<'_, 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain3d_set_settings(entity: FfiEntity, settings: In<'_, FfiTerrainSettings>) -> StatusCode {
-    let settings = match required(settings) {
-        Ok(settings) => *settings,
-        Err(err) => return report("settings", err),
-    };
-    let e = acacia_core::Entity::from(entity);
-    let check = |world: &acacia_ecs::world::World| {
-        if !world.is_alive(e) {
-            set_last_error("terrain entity is dead");
-            return StatusCode::EntityDead;
-        }
-        let Some(terrain) = world.get_component::<Terrain3D>(e) else {
-            set_last_error("entity has no Terrain3D component");
-            return StatusCode::ComponentNotFound;
+    acacia_scripting_core::abi::guard(|| {
+        let settings = match required(settings) {
+            Ok(settings) => *settings,
+            Err(err) => return report("settings", err),
         };
-        match validate(&terrain, &settings) {
-            Ok(()) => StatusCode::Ok,
-            Err(message) => {
-                set_last_error(&message);
-                StatusCode::InvalidArgument
+        let e = acacia_core::Entity::from(entity);
+        let check = |world: &acacia_ecs::world::World| {
+            if !world.is_alive(e) {
+                set_last_error("terrain entity is dead");
+                return StatusCode::EntityDead;
             }
-        }
-    };
-    let status = if script_commands::is_deferred() {
-        with_world(|world| {
-            let status = check(world);
-            if status == StatusCode::Ok {
-                script_commands::overlay_record_value(e, SETTINGS_KEY, settings);
-                script_commands::push_world_command(move |world| {
-                    if let Some(terrain) = world.get_component_mut::<Terrain3D>(e) {
-                        apply(terrain, settings);
-                    }
-                });
+            let Some(terrain) = world.get_component::<Terrain3D>(e) else {
+                set_last_error("entity has no Terrain3D component");
+                return StatusCode::ComponentNotFound;
+            };
+            match validate(&terrain, &settings) {
+                Ok(()) => StatusCode::Ok,
+                Err(message) => {
+                    set_last_error(&message);
+                    StatusCode::InvalidArgument
+                }
             }
-            status
+        };
+        let status = if script_commands::is_deferred() {
+            with_world(|world| {
+                let status = check(world);
+                if status == StatusCode::Ok {
+                    script_commands::overlay_record_value(e, SETTINGS_KEY, settings);
+                    script_commands::push_world_command(move |world| {
+                        if let Some(terrain) = world.get_component_mut::<Terrain3D>(e) {
+                            apply(terrain, settings);
+                        }
+                    });
+                }
+                status
+            })
+        } else {
+            with_world_mut(|world| {
+                let status = check(world);
+                if status == StatusCode::Ok
+                    && let Some(terrain) = world.get_component_mut::<Terrain3D>(e)
+                {
+                    apply(terrain, settings);
+                }
+                status
+            })
+        };
+        status.unwrap_or_else(|| {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
         })
-    } else {
-        with_world_mut(|world| {
-            let status = check(world);
-            if status == StatusCode::Ok
-                && let Some(terrain) = world.get_component_mut::<Terrain3D>(e)
-            {
-                apply(terrain, settings);
-            }
-            status
-        })
-    };
-    status.unwrap_or_else(|| {
-        set_last_error("no world pointer set");
-        StatusCode::InternalError
     })
 }

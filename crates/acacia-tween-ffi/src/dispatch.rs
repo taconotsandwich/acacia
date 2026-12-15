@@ -30,14 +30,14 @@ pub struct TweenCallbackFailureFfi {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_drain_callbacks(output: Out<'_, TweenDispatchReportFfi>) -> StatusCode {
-    dispatch_report(output, false)
+    acacia_scripting_core::abi::guard(|| dispatch_report(output, false))
 }
 
 /// Dispatch reset notifications while retaining the reset creation guard.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_reset_dispatch(output: Out<'_, TweenDispatchReportFfi>) -> StatusCode {
-    dispatch_report(output, true)
+    acacia_scripting_core::abi::guard(|| dispatch_report(output, true))
 }
 
 fn dispatch_report(mut output: Out<'_, TweenDispatchReportFfi>, reset: bool) -> StatusCode {

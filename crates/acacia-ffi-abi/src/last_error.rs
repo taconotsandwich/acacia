@@ -13,16 +13,19 @@ thread_local! {
 /// Replaces the current thread's last-error message with `msg`.
 pub fn set(msg: &str) {
     LAST_ERROR.with(|cell| {
-        let mut buf = cell.borrow_mut();
-        buf.clear();
-        buf.push_str(msg);
+        if let Ok(mut buf) = cell.try_borrow_mut() {
+            buf.clear();
+            buf.push_str(msg);
+        }
     });
 }
 
 /// Clears the current thread's last-error message.
 pub fn clear() {
     LAST_ERROR.with(|cell| {
-        cell.borrow_mut().clear();
+        if let Ok(mut buf) = cell.try_borrow_mut() {
+            buf.clear();
+        }
     });
 }
 

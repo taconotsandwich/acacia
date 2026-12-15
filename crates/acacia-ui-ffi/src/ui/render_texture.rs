@@ -17,11 +17,13 @@ pub extern "C" fn acacia_ui_element_render_texture_set(
     element_generation: u32,
     texture: u64,
 ) -> StatusCode {
-    set_image(
-        canvas_entity,
-        acacia_ui_api::UiElementId::new(element_slot, element_generation),
-        (texture != 0).then_some(acacia_ui_mount::UiElementImage::RenderTexture(texture)),
-    )
+    acacia_scripting_core::abi::guard(|| {
+        set_image(
+            canvas_entity,
+            acacia_ui_api::UiElementId::new(element_slot, element_generation),
+            (texture != 0).then_some(acacia_ui_mount::UiElementImage::RenderTexture(texture)),
+        )
+    })
 }
 
 /// Show the runtime texture `texture` in the element of the canvas on
@@ -39,11 +41,13 @@ pub extern "C" fn acacia_ui_element_texture_set(
     element_generation: u32,
     texture: u64,
 ) -> StatusCode {
-    set_image(
-        canvas_entity,
-        acacia_ui_api::UiElementId::new(element_slot, element_generation),
-        (texture != 0).then_some(acacia_ui_mount::UiElementImage::Texture(texture)),
-    )
+    acacia_scripting_core::abi::guard(|| {
+        set_image(
+            canvas_entity,
+            acacia_ui_api::UiElementId::new(element_slot, element_generation),
+            (texture != 0).then_some(acacia_ui_mount::UiElementImage::Texture(texture)),
+        )
+    })
 }
 
 fn set_image(

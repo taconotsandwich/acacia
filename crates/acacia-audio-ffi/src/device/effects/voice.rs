@@ -35,15 +35,17 @@ pub extern "C" fn acacia_audio_voice_add_effect(
     kind: u8,
     out: Out<'_, FfiAudioEffectHandle>,
 ) -> StatusCode {
-    let out = match value::output(out) {
-        Ok(out) => out,
-        Err(status) => return status,
-    };
-    let result = change(|state| {
-        let config = DspEffectConfig::for_kind(AudioEffectKind::try_from(kind)?)?;
-        state.add_effect(VoiceId(voice), &config).map(IntoFfi::into_ffi)
-    });
-    value::write(out, result)
+    acacia_scripting_core::abi::guard(|| {
+        let out = match value::output(out) {
+            Ok(out) => out,
+            Err(status) => return status,
+        };
+        let result = change(|state| {
+            let config = DspEffectConfig::for_kind(AudioEffectKind::try_from(kind)?)?;
+            state.add_effect(VoiceId(voice), &config).map(IntoFfi::into_ffi)
+        });
+        value::write(out, result)
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -53,17 +55,21 @@ pub extern "C" fn acacia_audio_voice_get_effect(
     slot: u32,
     out: Out<'_, FfiAudioEffectHandle>,
 ) -> StatusCode {
-    let result = read(|state| {
-        state
-            .effect_handle(VoiceId(voice), slot as usize)
-            .map(IntoFfi::into_ffi)
-            .ok_or_else(missing_effect)
-    });
-    value::write(out, result)
+    acacia_scripting_core::abi::guard(|| {
+        let result = read(|state| {
+            state
+                .effect_handle(VoiceId(voice), slot as usize)
+                .map(IntoFfi::into_ffi)
+                .ok_or_else(missing_effect)
+        });
+        value::write(out, result)
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_effect_count(voice: u32) -> i32 {
-    read(|state| state.effect_count(VoiceId(voice)).map(|count| count as i32)).unwrap_or(-1)
+    acacia_scripting_core::abi::guard(|| {
+        read(|state| state.effect_count(VoiceId(voice)).map(|count| count as i32)).unwrap_or(-1)
+    })
 }

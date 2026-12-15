@@ -7,14 +7,8 @@ use acacia_animation3d::{
 };
 use acacia_core::Entity;
 use acacia_ecs::World;
+use acacia_scripting_core::abi::{guard, guard_or};
 use acacia_scripting_ffi::domain_commands::push_domain_command;
-
-pub(super) fn guarded(f: impl FnOnce() -> StatusCode) -> StatusCode {
-    std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_or_else(|_| {
-        set_last_error("animation runtime operation panicked");
-        StatusCode::InternalError
-    })
-}
 
 fn unavailable() -> StatusCode {
     set_last_error("animation runtime is unavailable in this lifecycle context");
@@ -26,7 +20,7 @@ fn unavailable() -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animation_get_streaming_budget(out: *mut FfiClipStreamingBudget) -> StatusCode {
-    guarded(|| {
+    guard(|| {
         if out.is_null() {
             return StatusCode::InvalidArgument;
         }
@@ -52,7 +46,7 @@ pub unsafe extern "C" fn acacia_animation_get_streaming_budget(out: *mut FfiClip
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animation_set_streaming_budget(seconds: f32, segments: u32) -> StatusCode {
-    guarded(|| {
+    guard(|| {
         if !seconds.is_finite() || seconds < 0.0 {
             set_last_error("lookahead must be finite and non-negative");
             return StatusCode::InvalidArgument;
@@ -85,7 +79,7 @@ pub unsafe extern "C" fn acacia_animation_set_streaming_budget(seconds: f32, seg
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animation_streaming_stats(out: *mut FfiClipStreamingStats) -> StatusCode {
-    guarded(|| {
+    guard(|| {
         if out.is_null() {
             return StatusCode::InvalidArgument;
         }
@@ -116,7 +110,7 @@ pub unsafe extern "C" fn acacia_animation_streaming_stats(out: *mut FfiClipStrea
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animation_get_cadence(out: *mut u8, capacity: i32, count: *mut i32) -> StatusCode {
-    guarded(|| {
+    guard(|| {
         if count.is_null() || capacity < 0 {
             return StatusCode::InvalidArgument;
         }
@@ -155,7 +149,7 @@ pub unsafe extern "C" fn acacia_animation_get_cadence(out: *mut u8, capacity: i3
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animation_set_cadence(values: *const u8, count: i32) -> StatusCode {
-    guarded(|| {
+    guard(|| {
         if !(0..=256).contains(&count) || (count > 0 && values.is_null()) {
             return StatusCode::InvalidArgument;
         }
@@ -214,7 +208,7 @@ pub(crate) fn configure_diagnostics(world: &mut World, entity: Entity, candidate
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_configure_diagnostics(entity: FfiEntity, candidates: i32) -> StatusCode {
-    guarded(|| {
+    guard(|| {
         if !(-1..=256).contains(&candidates) {
             return StatusCode::InvalidArgument;
         }
@@ -240,46 +234,45 @@ pub unsafe extern "C" fn acacia_animator3d_configure_diagnostics(entity: FfiEnti
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_diagnostics(entity: FfiEntity, out: *mut u8, capacity: i32) -> i32 {
-    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        if capacity < 0 {
-            return i32::MIN;
-        }
-        with_world(|world| {
-            let e = Entity::from(entity);
-            if !world.is_alive(e) || world.get_component::<Animator3D>(e).is_none() {
-                set_last_error("diagnostics require a live Animator3D");
+    guard_or(
+        || i32::MIN,
+        || {
+            if capacity < 0 {
                 return i32::MIN;
             }
-            let Some(debug) = world.get_component::<AnimatorDebug3D>(e) else {
-                return 0;
-            };
-            let Some(snapshot) = debug.snapshot() else {
-                return 0;
-            };
-            let Ok(bytes) = serde_json::to_vec(snapshot) else {
-                return i32::MIN;
-            };
-            let Ok(length) = i32::try_from(bytes.len()) else {
-                return i32::MIN;
-            };
-            if out.is_null() || capacity < length {
-                return -length;
-            }
-            // SAFETY: Caller guarantees capacity writable bytes; length checked.
-            unsafe {
-                std::ptr::copy_nonoverlapping(bytes.as_ptr(), out, bytes.len());
-            }
-            length
-        })
-        .unwrap_or_else(|| {
-            unavailable();
-            i32::MIN
-        })
-    }))
-    .unwrap_or_else(|_| {
-        set_last_error("animation diagnostics panicked");
-        i32::MIN
-    })
+            with_world(|world| {
+                let e = Entity::from(entity);
+                if !world.is_alive(e) || world.get_component::<Animator3D>(e).is_none() {
+                    set_last_error("diagnostics require a live Animator3D");
+                    return i32::MIN;
+                }
+                let Some(debug) = world.get_component::<AnimatorDebug3D>(e) else {
+                    return 0;
+                };
+                let Some(snapshot) = debug.snapshot() else {
+                    return 0;
+                };
+                let Ok(bytes) = serde_json::to_vec(snapshot) else {
+                    return i32::MIN;
+                };
+                let Ok(length) = i32::try_from(bytes.len()) else {
+                    return i32::MIN;
+                };
+                if out.is_null() || capacity < length {
+                    return -length;
+                }
+                // SAFETY: Caller guarantees capacity writable bytes; length checked.
+                unsafe {
+                    std::ptr::copy_nonoverlapping(bytes.as_ptr(), out, bytes.len());
+                }
+                length
+            })
+            .unwrap_or_else(|| {
+                unavailable();
+                i32::MIN
+            })
+        },
+    )
 }
 
 #[cfg(test)]

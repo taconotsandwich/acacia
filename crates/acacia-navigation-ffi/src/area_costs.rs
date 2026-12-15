@@ -13,25 +13,27 @@ use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource_
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_set_area_cost(agent_type_id: u32, area_index: u32, cost: f32) -> StatusCode {
-    let Some(area) = area_from_index(area_index) else {
-        set_last_error(&AreaCostError::AreaOutOfRange.to_string());
-        return StatusCode::InvalidArgument;
-    };
-    match write_resource_optional::<NavAreaCosts, _>(|costs| costs.set(agent_type_id, area, cost)) {
-        Some(Some(Ok(()))) => StatusCode::Ok,
-        Some(Some(Err(error))) => {
-            set_last_error(&error.to_string());
-            StatusCode::InvalidArgument
+    acacia_scripting_core::abi::guard(|| {
+        let Some(area) = area_from_index(area_index) else {
+            set_last_error(&AreaCostError::AreaOutOfRange.to_string());
+            return StatusCode::InvalidArgument;
+        };
+        match write_resource_optional::<NavAreaCosts, _>(|costs| costs.set(agent_type_id, area, cost)) {
+            Some(Some(Ok(()))) => StatusCode::Ok,
+            Some(Some(Err(error))) => {
+                set_last_error(&error.to_string());
+                StatusCode::InvalidArgument
+            }
+            Some(None) => {
+                set_last_error("NavAreaCosts resource not found");
+                StatusCode::ComponentNotFound
+            }
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
-        Some(None) => {
-            set_last_error("NavAreaCosts resource not found");
-            StatusCode::ComponentNotFound
-        }
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 /// Read the traversal cost of an area for one agent type: its own cost when
@@ -40,21 +42,23 @@ pub extern "C" fn acacia_nav_set_area_cost(agent_type_id: u32, area_index: u32, 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_get_area_cost(agent_type_id: u32, area_index: u32) -> f32 {
-    let Some(area) = area_from_index(area_index) else {
-        set_last_error(&AreaCostError::AreaOutOfRange.to_string());
-        return f32::NAN;
-    };
-    match read_resource_optional::<NavAreaCosts, _>(|costs| costs.get(agent_type_id, area)) {
-        Some(Some(cost)) => cost,
-        Some(None) => {
-            set_last_error("NavAreaCosts resource not found");
-            f32::NAN
+    acacia_scripting_core::abi::guard(|| {
+        let Some(area) = area_from_index(area_index) else {
+            set_last_error(&AreaCostError::AreaOutOfRange.to_string());
+            return f32::NAN;
+        };
+        match read_resource_optional::<NavAreaCosts, _>(|costs| costs.get(agent_type_id, area)) {
+            Some(Some(cost)) => cost,
+            Some(None) => {
+                set_last_error("NavAreaCosts resource not found");
+                f32::NAN
+            }
+            None => {
+                set_last_error("no world pointer set");
+                f32::NAN
+            }
         }
-        None => {
-            set_last_error("no world pointer set");
-            f32::NAN
-        }
-    }
+    })
 }
 
 fn area_from_index(area_index: u32) -> Option<u8> {

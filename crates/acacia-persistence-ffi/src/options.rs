@@ -16,30 +16,32 @@ pub unsafe extern "C" fn acacia_options_load(
     buf_len: u32,
     out_written: Out<'_, u32>,
 ) -> StatusCode {
-    // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null to
-    // query the size.
-    let out = match unsafe { query_out_slice(out_buf, buf_len) } {
-        Ok(out) => out,
-        Err(err) => return report("out_buf", err),
-    };
-    with_world_mut(|world| {
-        let options = match ensure_options(world) {
-            Ok(options) => options,
-            Err(status) => return status,
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null to
+        // query the size.
+        let out = match unsafe { query_out_slice(out_buf, buf_len) } {
+            Ok(out) => out,
+            Err(err) => return report("out_buf", err),
         };
-        let data = match options.load_raw(type_id) {
-            Ok(Some(data)) => data,
-            Ok(None) => {
-                set_last_error("options type is not persisted");
-                return StatusCode::ComponentNotFound;
-            }
-            Err(error) => return map_error(error),
-        };
-        write_output(&data, out, out_written)
-    })
-    .unwrap_or_else(|| {
-        set_last_error("no world pointer set");
-        StatusCode::InternalError
+        with_world_mut(|world| {
+            let options = match ensure_options(world) {
+                Ok(options) => options,
+                Err(status) => return status,
+            };
+            let data = match options.load_raw(type_id) {
+                Ok(Some(data)) => data,
+                Ok(None) => {
+                    set_last_error("options type is not persisted");
+                    return StatusCode::ComponentNotFound;
+                }
+                Err(error) => return map_error(error),
+            };
+            write_output(&data, out, out_written)
+        })
+        .unwrap_or_else(|| {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        })
     })
 }
 
@@ -49,24 +51,26 @@ pub unsafe extern "C" fn acacia_options_load(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_options_save(type_id: u64, data: *const u8, data_len: u32) -> StatusCode {
-    // SAFETY: C# passes `data` as `data_len` readable bytes.
-    let data = match unsafe { slice(data, data_len) } {
-        Ok(data) => data,
-        Err(err) => return report("data", err),
-    };
-    with_world_mut(|world| {
-        let options = match ensure_options(world) {
-            Ok(options) => options,
-            Err(status) => return status,
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `data` as `data_len` readable bytes.
+        let data = match unsafe { slice(data, data_len) } {
+            Ok(data) => data,
+            Err(err) => return report("data", err),
         };
-        match options.save_raw_from_managed(type_id, data.to_vec()) {
-            Ok(()) => StatusCode::Ok,
-            Err(error) => map_error(error),
-        }
-    })
-    .unwrap_or_else(|| {
-        set_last_error("no world pointer set");
-        StatusCode::InternalError
+        with_world_mut(|world| {
+            let options = match ensure_options(world) {
+                Ok(options) => options,
+                Err(status) => return status,
+            };
+            match options.save_raw_from_managed(type_id, data.to_vec()) {
+                Ok(()) => StatusCode::Ok,
+                Err(error) => map_error(error),
+            }
+        })
+        .unwrap_or_else(|| {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        })
     })
 }
 
@@ -80,31 +84,33 @@ pub unsafe extern "C" fn acacia_options_poll_changes(
     capacity: u32,
     out_count: Out<'_, u32>,
 ) -> StatusCode {
-    // SAFETY: C# passes `out_type_ids` as `capacity` writable `u64` entries,
-    // or null to query the pending count.
-    let out = match unsafe { query_out_slice(out_type_ids, capacity) } {
-        Ok(out) => out,
-        Err(err) => return report("out_type_ids", err),
-    };
-    if out_count.is_null() {
-        return report("out_count", ArgError::Null { len: None });
-    }
-    with_world_mut(|world| {
-        let options = match ensure_options(world) {
-            Ok(options) => options,
-            Err(status) => return status,
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `out_type_ids` as `capacity` writable `u64` entries,
+        // or null to query the pending count.
+        let out = match unsafe { query_out_slice(out_type_ids, capacity) } {
+            Ok(out) => out,
+            Err(err) => return report("out_type_ids", err),
         };
-        let (pending, drained) = options.drain_managed_changes(out.len());
-        out_count.write(pending.len() as u32);
-        if drained {
-            for (slot, id) in out.iter_mut().zip(pending) {
-                slot.write(id);
-            }
+        if out_count.is_null() {
+            return report("out_count", ArgError::Null { len: None });
         }
-        StatusCode::Ok
-    })
-    .unwrap_or_else(|| {
-        set_last_error("no world pointer set");
-        StatusCode::InternalError
+        with_world_mut(|world| {
+            let options = match ensure_options(world) {
+                Ok(options) => options,
+                Err(status) => return status,
+            };
+            let (pending, drained) = options.drain_managed_changes(out.len());
+            out_count.write(pending.len() as u32);
+            if drained {
+                for (slot, id) in out.iter_mut().zip(pending) {
+                    slot.write(id);
+                }
+            }
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|| {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        })
     })
 }

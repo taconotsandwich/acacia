@@ -16,6 +16,8 @@ Package: none. Zone: runtime.
   accept.
 - Owns the writers `copy_truncating`, `copy_exact`, `write_iter` and
   `out_value`, which fill caller buffers without `unsafe`.
+- Owns the shared panic guard (`guard`, `guard_or`, `ExportReturn`) that
+  runs every `extern "C"` export and records caught panics in `last_error`.
 - Owns `HandleTable<T>`, the mutex-guarded `SyncHandleTable<T>` (with
   `HandleError`), the thread-local `last_error` buffer under `std`, and the
   `raw_box` and `raw_arc` helpers for heap objects owned across calls.
@@ -28,6 +30,7 @@ Package: none. Zone: runtime.
 |---|---|
 | `src/lib.rs` | `In`, `IdIn`, `IdOut`, `required`, the layout asserts, the re-exports |
 | `error` | `ArgError` and its `reason` |
+| `guard` | `ExportReturn`, `guard` and `guard_or` |
 | `len` | `Len`, sealed, for `i32`, `i64`, `isize`, `u32`, `u64` and `usize` |
 | `out` | `Out` (`write`, `reborrow`) and `out_value` |
 | `read` | The pointer-and-length readers |
@@ -89,4 +92,6 @@ Package: none. Zone: runtime.
 
 - The parameter types, readers and writers, used by every `extern "C"`
   export of the `-ffi` crates.
-- `HandleTable` for host-held objects.
+- The shared panic guard (`guard`, `guard_or`, `ExportReturn`), used by
+  every `extern "C"` export.
+- `HandleTable` and `SyncHandleTable` for host-held objects.

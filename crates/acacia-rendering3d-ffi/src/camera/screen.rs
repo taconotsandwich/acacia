@@ -57,65 +57,67 @@ pub extern "C" fn acacia_camera3d_world_to_screen(
     viewport_h: f32,
     out: Out<'_, FfiVec3>,
 ) -> StatusCode {
-    let world_point = match required(world_point) {
-        Ok(point) => *point,
-        Err(err) => return report("world_point", err),
-    };
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
-
-    match with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        let cam = match world.get_component::<acacia_render3d::Camera3D>(e) {
-            Some(c) => c.clone(),
-            None => {
-                set_last_error("component has no Camera3D");
-                return StatusCode::ComponentNotFound;
-            }
+    acacia_scripting_core::abi::guard(|| {
+        let world_point = match required(world_point) {
+            Ok(point) => *point,
+            Err(err) => return report("world_point", err),
         };
-        let gt = match world.get_component::<acacia_ecs::WorldTransform3D>(e) {
-            Some(t) => *t,
-            None => {
-                set_last_error("entity has no WorldTransform3D");
-                return StatusCode::ComponentNotFound;
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
+        }
+
+        match with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
             }
-        };
+            let cam = match world.get_component::<acacia_render3d::Camera3D>(e) {
+                Some(c) => c.clone(),
+                None => {
+                    set_last_error("component has no Camera3D");
+                    return StatusCode::ComponentNotFound;
+                }
+            };
+            let gt = match world.get_component::<acacia_ecs::WorldTransform3D>(e) {
+                Some(t) => *t,
+                None => {
+                    set_last_error("entity has no WorldTransform3D");
+                    return StatusCode::ComponentNotFound;
+                }
+            };
 
-        let wp: glam::Vec3 = world_point.into();
-        let view = cam.view_matrix(&gt);
-        let proj = cam.projection_matrix();
-        let vp = proj * view;
-        let clip = vp * glam::Vec4::new(wp.x, wp.y, wp.z, 1.0);
+            let wp: glam::Vec3 = world_point.into();
+            let view = cam.view_matrix(&gt);
+            let proj = cam.projection_matrix();
+            let vp = proj * view;
+            let clip = vp * glam::Vec4::new(wp.x, wp.y, wp.z, 1.0);
 
-        if clip.w.abs() < 1e-6 {
-            set_last_error("point is at camera position");
-            return StatusCode::InvalidArgument;
+            if clip.w.abs() < 1e-6 {
+                set_last_error("point is at camera position");
+                return StatusCode::InvalidArgument;
+            }
+
+            let ndc = glam::Vec3::new(clip.x / clip.w, clip.y / clip.w, clip.z / clip.w);
+            let screen_x = (ndc.x + 1.0) * 0.5 * viewport_w;
+            let screen_y = (1.0 - ndc.y) * 0.5 * viewport_h;
+            let forward = gt.rotation * glam::Vec3::Z;
+            let depth = (wp - gt.position).dot(forward);
+
+            out.write(FfiVec3 {
+                x: screen_x,
+                y: screen_y,
+                z: depth,
+            });
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
-
-        let ndc = glam::Vec3::new(clip.x / clip.w, clip.y / clip.w, clip.z / clip.w);
-        let screen_x = (ndc.x + 1.0) * 0.5 * viewport_w;
-        let screen_y = (1.0 - ndc.y) * 0.5 * viewport_h;
-        let forward = gt.rotation * glam::Vec3::Z;
-        let depth = (wp - gt.position).dot(forward);
-
-        out.write(FfiVec3 {
-            x: screen_x,
-            y: screen_y,
-            z: depth,
-        });
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 /// Unproject a screen-space point (pixels, top-left origin) to world
@@ -132,62 +134,64 @@ pub extern "C" fn acacia_camera3d_screen_to_world(
     viewport_h: f32,
     out: Out<'_, FfiVec3>,
 ) -> StatusCode {
-    let screen_point = match required(screen_point) {
-        Ok(point) => *point,
-        Err(err) => return report("screen_point", err),
-    };
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
-
-    match with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
+    acacia_scripting_core::abi::guard(|| {
+        let screen_point = match required(screen_point) {
+            Ok(point) => *point,
+            Err(err) => return report("screen_point", err),
+        };
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
         }
-        let cam = match world.get_component::<acacia_render3d::Camera3D>(e) {
-            Some(c) => c.clone(),
-            None => {
-                set_last_error("component has no Camera3D");
-                return StatusCode::ComponentNotFound;
-            }
-        };
-        let gt = match world.get_component::<acacia_ecs::WorldTransform3D>(e) {
-            Some(t) => *t,
-            None => {
-                set_last_error("entity has no WorldTransform3D");
-                return StatusCode::ComponentNotFound;
-            }
-        };
 
-        let sp: glam::Vec3 = screen_point.into();
-        let (origin, dir) = match pixel_ray(&cam, &gt, sp.x, sp.y, viewport_w, viewport_h) {
-            Ok(ray) => ray,
-            Err(msg) => {
-                set_last_error(msg);
+        match with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
+            }
+            let cam = match world.get_component::<acacia_render3d::Camera3D>(e) {
+                Some(c) => c.clone(),
+                None => {
+                    set_last_error("component has no Camera3D");
+                    return StatusCode::ComponentNotFound;
+                }
+            };
+            let gt = match world.get_component::<acacia_ecs::WorldTransform3D>(e) {
+                Some(t) => *t,
+                None => {
+                    set_last_error("entity has no WorldTransform3D");
+                    return StatusCode::ComponentNotFound;
+                }
+            };
+
+            let sp: glam::Vec3 = screen_point.into();
+            let (origin, dir) = match pixel_ray(&cam, &gt, sp.x, sp.y, viewport_w, viewport_h) {
+                Ok(ray) => ray,
+                Err(msg) => {
+                    set_last_error(msg);
+                    return StatusCode::InternalError;
+                }
+            };
+
+            let forward = gt.rotation * glam::Vec3::Z;
+            let depth_at_origin = (origin - gt.position).dot(forward);
+            let depth_rate = dir.dot(forward);
+            if depth_rate.abs() < 1e-6 {
+                set_last_error("picking ray is parallel to the camera plane");
                 return StatusCode::InternalError;
             }
-        };
+            let world_pos = origin + dir * ((sp.z - depth_at_origin) / depth_rate);
 
-        let forward = gt.rotation * glam::Vec3::Z;
-        let depth_at_origin = (origin - gt.position).dot(forward);
-        let depth_rate = dir.dot(forward);
-        if depth_rate.abs() < 1e-6 {
-            set_last_error("picking ray is parallel to the camera plane");
-            return StatusCode::InternalError;
+            out.write(FfiVec3::from(world_pos));
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
-        let world_pos = origin + dir * ((sp.z - depth_at_origin) / depth_rate);
-
-        out.write(FfiVec3::from(world_pos));
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 /// Build a world-space picking ray through a screen point (pixels, top-left
@@ -204,50 +208,52 @@ pub extern "C" fn acacia_camera3d_screen_point_to_ray(
     out_origin: Out<'_, FfiVec3>,
     out_direction: Out<'_, FfiVec3>,
 ) -> StatusCode {
-    if out_origin.is_null() {
-        return report("out_origin", ArgError::Null { len: None });
-    }
-    if out_direction.is_null() {
-        return report("out_direction", ArgError::Null { len: None });
-    }
-
-    match with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
+    acacia_scripting_core::abi::guard(|| {
+        if out_origin.is_null() {
+            return report("out_origin", ArgError::Null { len: None });
         }
-        let cam = match world.get_component::<acacia_render3d::Camera3D>(e) {
-            Some(c) => c.clone(),
-            None => {
-                set_last_error("component has no Camera3D");
-                return StatusCode::ComponentNotFound;
-            }
-        };
-        let gt = match world.get_component::<acacia_ecs::WorldTransform3D>(e) {
-            Some(t) => *t,
-            None => {
-                set_last_error("entity has no WorldTransform3D");
-                return StatusCode::ComponentNotFound;
-            }
-        };
+        if out_direction.is_null() {
+            return report("out_direction", ArgError::Null { len: None });
+        }
 
-        match pixel_ray(&cam, &gt, screen_x, screen_y, viewport_w, viewport_h) {
-            Ok((origin, dir)) => {
-                out_origin.write(FfiVec3::from(origin));
-                out_direction.write(FfiVec3::from(dir));
-                StatusCode::Ok
+        match with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
             }
-            Err(msg) => {
-                set_last_error(msg);
+            let cam = match world.get_component::<acacia_render3d::Camera3D>(e) {
+                Some(c) => c.clone(),
+                None => {
+                    set_last_error("component has no Camera3D");
+                    return StatusCode::ComponentNotFound;
+                }
+            };
+            let gt = match world.get_component::<acacia_ecs::WorldTransform3D>(e) {
+                Some(t) => *t,
+                None => {
+                    set_last_error("entity has no WorldTransform3D");
+                    return StatusCode::ComponentNotFound;
+                }
+            };
+
+            match pixel_ray(&cam, &gt, screen_x, screen_y, viewport_w, viewport_h) {
+                Ok((origin, dir)) => {
+                    out_origin.write(FfiVec3::from(origin));
+                    out_direction.write(FfiVec3::from(dir));
+                    StatusCode::Ok
+                }
+                Err(msg) => {
+                    set_last_error(msg);
+                    StatusCode::InternalError
+                }
+            }
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
                 StatusCode::InternalError
             }
         }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }

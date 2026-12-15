@@ -22,43 +22,45 @@ pub extern "C" fn acacia_physics3d_raycast(
     query: FfiPhysicsQueryFfi,
     out_hit: Out<'_, FfiRaycastHitFfi>,
 ) -> FfiBool {
-    if out_hit.is_null() {
-        report("out_hit", ArgError::Null { len: None });
-        return FfiBool::FALSE;
-    }
+    acacia_scripting_core::abi::guard(|| {
+        if out_hit.is_null() {
+            report("out_hit", ArgError::Null { len: None });
+            return FfiBool::FALSE;
+        }
 
-    let origin = match require_finite_vec3(Vec3::from(origin), "ray origin") {
-        Ok(value) => value,
-        Err(_) => return FfiBool::FALSE,
-    };
-    let direction = match require_non_zero_vec3(Vec3::from(direction), "ray direction") {
-        Ok(value) => value,
-        Err(_) => return FfiBool::FALSE,
-    };
-    let max_dist = match require_non_negative(max_dist, "max distance") {
-        Ok(value) => value,
-        Err(_) => return FfiBool::FALSE,
-    };
-    if validate_query(query).is_err() {
-        return FfiBool::FALSE;
-    }
-
-    let result = super::with_world(|world| {
-        let query = match physics_query_filter(world, query) {
+        let origin = match require_finite_vec3(Vec3::from(origin), "ray origin") {
             Ok(value) => value,
-            Err(_) => return None,
+            Err(_) => return FfiBool::FALSE,
         };
-        world
-            .get_resource::<PhysicsWorld3D>()?
-            .raycast(origin, direction, max_dist, query)
-    });
+        let direction = match require_non_zero_vec3(Vec3::from(direction), "ray direction") {
+            Ok(value) => value,
+            Err(_) => return FfiBool::FALSE,
+        };
+        let max_dist = match require_non_negative(max_dist, "max distance") {
+            Ok(value) => value,
+            Err(_) => return FfiBool::FALSE,
+        };
+        if validate_query(query).is_err() {
+            return FfiBool::FALSE;
+        }
 
-    if let Some(Some(hit)) = result {
-        out_hit.write(hit.into());
-        FfiBool::TRUE
-    } else {
-        FfiBool::FALSE
-    }
+        let result = super::with_world(|world| {
+            let query = match physics_query_filter(world, query) {
+                Ok(value) => value,
+                Err(_) => return None,
+            };
+            world
+                .get_resource::<PhysicsWorld3D>()?
+                .raycast(origin, direction, max_dist, query)
+        });
+
+        if let Some(Some(hit)) = result {
+            out_hit.write(hit.into());
+            FfiBool::TRUE
+        } else {
+            FfiBool::FALSE
+        }
+    })
 }
 
 /// Cast a ray and collect all hits into the caller-provided buffer.
@@ -80,46 +82,48 @@ pub unsafe extern "C" fn acacia_physics3d_raycast_all(
     out_buf: *mut FfiRaycastHitFfi,
     buf_len: i32,
 ) -> i32 {
-    let origin = match require_finite_vec3(Vec3::from(origin), "ray origin") {
-        Ok(value) => value,
-        Err(_) => return 0,
-    };
-    let direction = match require_non_zero_vec3(Vec3::from(direction), "ray direction") {
-        Ok(value) => value,
-        Err(_) => return 0,
-    };
-    let max_dist = match require_non_negative(max_dist, "max distance") {
-        Ok(value) => value,
-        Err(_) => return 0,
-    };
-    if validate_query(query).is_err() {
-        return 0;
-    }
-
-    // SAFETY: C# passes `out_buf` as `buf_len` writable hits.
-    let out = match unsafe { out_slice(out_buf, buf_len) } {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_buf", err);
+    acacia_scripting_core::abi::guard(|| {
+        let origin = match require_finite_vec3(Vec3::from(origin), "ray origin") {
+            Ok(value) => value,
+            Err(_) => return 0,
+        };
+        let direction = match require_non_zero_vec3(Vec3::from(direction), "ray direction") {
+            Ok(value) => value,
+            Err(_) => return 0,
+        };
+        let max_dist = match require_non_negative(max_dist, "max distance") {
+            Ok(value) => value,
+            Err(_) => return 0,
+        };
+        if validate_query(query).is_err() {
             return 0;
         }
-    };
-    if out.is_empty() {
-        return 0;
-    }
 
-    let hits = super::with_world(|world| {
-        let query = match physics_query_filter(world, query) {
-            Ok(value) => value,
-            Err(_) => return None,
+        // SAFETY: C# passes `out_buf` as `buf_len` writable hits.
+        let out = match unsafe { out_slice(out_buf, buf_len) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out_buf", err);
+                return 0;
+            }
         };
-        world
-            .get_resource::<PhysicsWorld3D>()
-            .map(|pw| pw.raycast_all(origin, direction, max_dist, query))
-    });
+        if out.is_empty() {
+            return 0;
+        }
 
-    match hits {
-        Some(Some(hits)) => write_iter(out, hits.into_iter().map(FfiRaycastHitFfi::from)) as i32,
-        _ => 0,
-    }
+        let hits = super::with_world(|world| {
+            let query = match physics_query_filter(world, query) {
+                Ok(value) => value,
+                Err(_) => return None,
+            };
+            world
+                .get_resource::<PhysicsWorld3D>()
+                .map(|pw| pw.raycast_all(origin, direction, max_dist, query))
+        });
+
+        match hits {
+            Some(Some(hits)) => write_iter(out, hits.into_iter().map(FfiRaycastHitFfi::from)) as i32,
+            _ => 0,
+        }
+    })
 }

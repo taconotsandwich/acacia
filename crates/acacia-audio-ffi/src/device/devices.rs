@@ -64,20 +64,22 @@ pub fn info(device: &AudioDeviceInfo) -> FfiAudioDeviceInfo {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_devices_count() -> i32 {
-    match read(|devices| devices.list().len()) {
+    acacia_scripting_core::abi::guard(|| match read(|devices| devices.list().len()) {
         Ok(count) => i32::try_from(count).unwrap_or_else(|_| {
             value::invalid("audio device count exceeds the ABI limit");
             -1
         }),
         Err(_) => -1,
-    }
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_devices_get(index: u32, out: Out<'_, FfiAudioDeviceInfo>) -> StatusCode {
-    let result = device(index).map(|device| info(&device));
-    value::write(out, result)
+    acacia_scripting_core::abi::guard(|| {
+        let result = device(index).map(|device| info(&device));
+        value::write(out, result)
+    })
 }
 
 /// # Safety
@@ -85,15 +87,17 @@ pub extern "C" fn acacia_audio_devices_get(index: u32, out: Out<'_, FfiAudioDevi
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_devices_get_id(index: u32, out: *mut u8, capacity: i32) -> i32 {
-    match device(index) {
-        Ok(device) => {
-            // SAFETY: the caller passes `out` as null or writable for
-            // `capacity` bytes, as this export's contract states.
-            let out = unsafe { abi::query_out_slice(out, capacity) };
-            value::copy_text(&device.id, out)
+    acacia_scripting_core::abi::guard(|| {
+        match device(index) {
+            Ok(device) => {
+                // SAFETY: the caller passes `out` as null or writable for
+                // `capacity` bytes, as this export's contract states.
+                let out = unsafe { abi::query_out_slice(out, capacity) };
+                value::copy_text(&device.id, out)
+            }
+            Err(_) => -1,
         }
-        Err(_) => -1,
-    }
+    })
 }
 
 /// # Safety
@@ -101,52 +105,56 @@ pub unsafe extern "C" fn acacia_audio_devices_get_id(index: u32, out: *mut u8, c
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_devices_get_name(index: u32, out: *mut u8, capacity: i32) -> i32 {
-    match device(index) {
-        Ok(device) => {
-            // SAFETY: the caller passes `out` as null or writable for
-            // `capacity` bytes, as this export's contract states.
-            let out = unsafe { abi::query_out_slice(out, capacity) };
-            value::copy_text(&device.name, out)
+    acacia_scripting_core::abi::guard(|| {
+        match device(index) {
+            Ok(device) => {
+                // SAFETY: the caller passes `out` as null or writable for
+                // `capacity` bytes, as this export's contract states.
+                let out = unsafe { abi::query_out_slice(out, capacity) };
+                value::copy_text(&device.name, out)
+            }
+            Err(_) => -1,
         }
-        Err(_) => -1,
-    }
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_devices_get_generation(out: Out<'_, u64>) -> StatusCode {
-    value::write(out, read(AudioDevices::generation))
+    acacia_scripting_core::abi::guard(|| value::write(out, read(AudioDevices::generation)))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_devices_refresh() -> StatusCode {
-    match read(AudioDevices::refresh) {
+    acacia_scripting_core::abi::guard(|| match read(AudioDevices::refresh) {
         Ok(Ok(())) => StatusCode::Ok,
         Ok(Err(error)) => status_from_audio_error(error),
         Err(status) => status,
-    }
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_devices_watch(interval_ms: u32) -> StatusCode {
-    change(|devices| devices.watch(Duration::from_millis(u64::from(interval_ms))))
+    acacia_scripting_core::abi::guard(|| change(|devices| devices.watch(Duration::from_millis(u64::from(interval_ms)))))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_devices_unwatch() -> StatusCode {
-    change(|devices| {
-        devices.unwatch();
-        Ok(())
+    acacia_scripting_core::abi::guard(|| {
+        change(|devices| {
+            devices.unwatch();
+            Ok(())
+        })
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_devices_is_watching() -> u8 {
-    read(|devices| u8::from(devices.is_watching())).unwrap_or(FFI_ERROR_BOOL)
+    acacia_scripting_core::abi::guard(|| read(|devices| u8::from(devices.is_watching())).unwrap_or(FFI_ERROR_BOOL))
 }
 
 #[cfg(test)]

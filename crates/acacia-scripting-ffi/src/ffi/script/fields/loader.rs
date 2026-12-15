@@ -146,98 +146,102 @@ pub(in crate::ffi::script) fn commit_registration_with_installed_field_map(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_script_field_map_load(path_ptr: *const u8, path_len: i32) -> StatusCode {
-    if path_ptr.is_null() || path_len < 0 {
-        abort_registration_set();
-        set_last_error("invalid path pointer or length");
-        return StatusCode::InvalidArgument;
-    }
-
-    // SAFETY: `path_ptr` was checked non-null and `path_len` non-negative just above, and the
-    // `# Safety` contract says `path_ptr` points to `path_len` readable bytes the host keeps alive
-    // for this call. u8 needs no alignment, the non-negative i32 converts to usize losslessly, and
-    // the borrowed slice and the `&str`/`Path` views of it are only used inside this call; the
-    // loaded resource owns its own data.
-    let path_str = match std::str::from_utf8(unsafe { std::slice::from_raw_parts(path_ptr, path_len as usize) }) {
-        Ok(s) => s,
-        Err(_) => {
+    acacia_scripting_core::abi::guard(|| {
+        if path_ptr.is_null() || path_len < 0 {
             abort_registration_set();
-            set_last_error("path is not valid UTF-8");
+            set_last_error("invalid path pointer or length");
             return StatusCode::InvalidArgument;
         }
-    };
 
-    let path = std::path::Path::new(path_str);
-    let Some(scripts_dir) = path.parent() else {
-        abort_registration_set();
-        set_last_error("field_map path has no parent directory");
-        return StatusCode::InvalidArgument;
-    };
-    let field_map_bytes = match std::fs::read(path) {
-        Ok(bytes) => bytes,
-        Err(e) => {
+        // SAFETY: `path_ptr` was checked non-null and `path_len` non-negative just above, and the
+        // `# Safety` contract says `path_ptr` points to `path_len` readable bytes the host keeps alive
+        // for this call. u8 needs no alignment, the non-negative i32 converts to usize losslessly, and
+        // the borrowed slice and the `&str`/`Path` views of it are only used inside this call; the
+        // loaded resource owns its own data.
+        let path_str = match std::str::from_utf8(unsafe { std::slice::from_raw_parts(path_ptr, path_len as usize) }) {
+            Ok(s) => s,
+            Err(_) => {
+                abort_registration_set();
+                set_last_error("path is not valid UTF-8");
+                return StatusCode::InvalidArgument;
+            }
+        };
+
+        let path = std::path::Path::new(path_str);
+        let Some(scripts_dir) = path.parent() else {
             abort_registration_set();
-            set_last_error(&format!("failed to load field_map: {e}"));
-            return StatusCode::InternalError;
-        }
-    };
-    let behavior_manifest_path = scripts_dir.join("behavior_manifest.json");
-    let behavior_manifest_bytes = match std::fs::read(&behavior_manifest_path) {
-        Ok(bytes) => bytes,
-        Err(e) => {
-            abort_registration_set();
-            set_last_error(&format!(
-                "failed to load paired behavior manifest {}: {e}",
-                behavior_manifest_path.display()
-            ));
-            return StatusCode::InternalError;
-        }
-    };
-    let fmr = match acacia_script_fields::field_map::parse_named_field_map(&field_map_bytes, &behavior_manifest_bytes) {
-        Ok(resource) => resource,
-        Err(e) => {
-            abort_registration_set();
-            set_last_error(&format!("failed to load paired script metadata: {e}"));
-            return StatusCode::InternalError;
-        }
-    };
+            set_last_error("field_map path has no parent directory");
+            return StatusCode::InvalidArgument;
+        };
+        let field_map_bytes = match std::fs::read(path) {
+            Ok(bytes) => bytes,
+            Err(e) => {
+                abort_registration_set();
+                set_last_error(&format!("failed to load field_map: {e}"));
+                return StatusCode::InternalError;
+            }
+        };
+        let behavior_manifest_path = scripts_dir.join("behavior_manifest.json");
+        let behavior_manifest_bytes = match std::fs::read(&behavior_manifest_path) {
+            Ok(bytes) => bytes,
+            Err(e) => {
+                abort_registration_set();
+                set_last_error(&format!(
+                    "failed to load paired behavior manifest {}: {e}",
+                    behavior_manifest_path.display()
+                ));
+                return StatusCode::InternalError;
+            }
+        };
+        let fmr =
+            match acacia_script_fields::field_map::parse_named_field_map(&field_map_bytes, &behavior_manifest_bytes) {
+                Ok(resource) => resource,
+                Err(e) => {
+                    abort_registration_set();
+                    set_last_error(&format!("failed to load paired script metadata: {e}"));
+                    return StatusCode::InternalError;
+                }
+            };
 
-    match with_world_mut(|world| {
-        let compatibility = world
-            .get_resource::<FieldMapResource>()
-            .map(|active_field_map| active_field_map.validate_reference_reload_compatibility(&fmr));
-        if let Some(Err(error)) = compatibility {
-            abort_registration_set_in_world(world);
-            return registration_error(format!(
-                "paired reference metadata cannot be installed transactionally: {error}"
-            ));
-        }
+        match with_world_mut(|world| {
+            let compatibility = world
+                .get_resource::<FieldMapResource>()
+                .map(|active_field_map| active_field_map.validate_reference_reload_compatibility(&fmr));
+            if let Some(Err(error)) = compatibility {
+                abort_registration_set_in_world(world);
+                return registration_error(format!(
+                    "paired reference metadata cannot be installed transactionally: {error}"
+                ));
+            }
 
-        let mut reference_fields = world
-            .get_resource::<ScriptReferenceFieldRegistry>()
-            .map(|fields| fields.clone())
-            .unwrap_or_default();
-        let active_field_map = world.get_resource::<FieldMapResource>();
-        let replace_result = replace_script_reference_fields(&mut reference_fields, active_field_map.as_deref(), &fmr);
-        drop(active_field_map);
-        if let Err(error) = replace_result {
-            abort_registration_set_in_world(world);
-            return registration_error(format!("paired script reference metadata cannot be installed: {error}"));
-        }
+            let mut reference_fields = world
+                .get_resource::<ScriptReferenceFieldRegistry>()
+                .map(|fields| fields.clone())
+                .unwrap_or_default();
+            let active_field_map = world.get_resource::<FieldMapResource>();
+            let replace_result =
+                replace_script_reference_fields(&mut reference_fields, active_field_map.as_deref(), &fmr);
+            drop(active_field_map);
+            if let Err(error) = replace_result {
+                abort_registration_set_in_world(world);
+                return registration_error(format!("paired script reference metadata cannot be installed: {error}"));
+            }
 
-        let status = validate_and_commit_registration_set(world, &fmr);
-        if status != StatusCode::Ok {
-            return status;
-        }
-        world.insert_resource(reference_fields);
-        world.insert_resource(fmr);
+            let status = validate_and_commit_registration_set(world, &fmr);
+            if status != StatusCode::Ok {
+                return status;
+            }
+            world.insert_resource(reference_fields);
+            world.insert_resource(fmr);
 
-        StatusCode::Ok
-    }) {
-        Some(s) => s,
-        None => {
-            abort_registration_set();
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
+            StatusCode::Ok
+        }) {
+            Some(s) => s,
+            None => {
+                abort_registration_set();
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
-    }
+    })
 }

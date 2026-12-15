@@ -48,55 +48,57 @@ pub unsafe extern "C" fn acacia_audio_source_graph_prepare(
     clip_count: u32,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    let out = match value::output(out) {
-        Ok(out) => out,
-        Err(status) => return status,
-    };
-    // SAFETY: the caller passes `data` readable for `length` bytes, as this
-    // export's contract states.
-    let data = unsafe { abi::slice(data, length) };
-    // SAFETY: the caller passes `clips` readable for `clip_count` bindings,
-    // as this export's contract states.
-    let clips = unsafe { abi::slice(clips, clip_count) };
-    let result = (|| {
-        let memory = super::memory::resolve(memory)?;
-        let definition = super::source_graph::decode(data.map_err(|err| report("data", err))?)?;
-        let bindings = clips.map_err(|err| report("clips", err))?;
-        // SAFETY: the caller passes each binding's key readable for its
-        // `key_length` bytes, as this export's contract states.
-        let clips = unsafe { super::source_graph::clip_bindings(bindings, &memory) }?;
-        let banks = super::source_graph::banks();
-        let processors = super::source_graph::processors();
-        let graph = definition
-            .prepare(
-                &memory,
-                processors
-                    .as_ref()
-                    .map(|processors| processors as &dyn acacia_audio_source_graph::DspLookup),
-                sample_rate,
-                SourceGraphOptions {
-                    tail_seconds,
-                    control_capacity,
-                },
-                |key| super::source_graph::resolve(&clips, banks.as_ref(), key),
-            )
-            .map_err(super::status_from_audio_error)?;
-        let handle = alloc_handle();
-        programs()?.insert(handle, graph);
-        Ok(handle)
-    })();
-    value::write(out, result)
+    acacia_scripting_core::abi::guard(|| {
+        let out = match value::output(out) {
+            Ok(out) => out,
+            Err(status) => return status,
+        };
+        // SAFETY: the caller passes `data` readable for `length` bytes, as this
+        // export's contract states.
+        let data = unsafe { abi::slice(data, length) };
+        // SAFETY: the caller passes `clips` readable for `clip_count` bindings,
+        // as this export's contract states.
+        let clips = unsafe { abi::slice(clips, clip_count) };
+        let result = (|| {
+            let memory = super::memory::resolve(memory)?;
+            let definition = super::source_graph::decode(data.map_err(|err| report("data", err))?)?;
+            let bindings = clips.map_err(|err| report("clips", err))?;
+            // SAFETY: the caller passes each binding's key readable for its
+            // `key_length` bytes, as this export's contract states.
+            let clips = unsafe { super::source_graph::clip_bindings(bindings, &memory) }?;
+            let banks = super::source_graph::banks();
+            let processors = super::source_graph::processors();
+            let graph = definition
+                .prepare(
+                    &memory,
+                    processors
+                        .as_ref()
+                        .map(|processors| processors as &dyn acacia_audio_source_graph::DspLookup),
+                    sample_rate,
+                    SourceGraphOptions {
+                        tail_seconds,
+                        control_capacity,
+                    },
+                    |key| super::source_graph::resolve(&clips, banks.as_ref(), key),
+                )
+                .map_err(super::status_from_audio_error)?;
+            let handle = alloc_handle();
+            programs()?.insert(handle, graph);
+            Ok(handle)
+        })();
+        value::write(out, result)
+    })
 }
 
 /// Releases a prepared program. Playing voices retain their own processors and assets.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source_graph_release(handle: u64) -> StatusCode {
-    match programs().map(|mut programs| programs.remove(&handle)) {
+    acacia_scripting_core::abi::guard(|| match programs().map(|mut programs| programs.remove(&handle)) {
         Ok(Some(_)) => StatusCode::Ok,
         Ok(None) => value::invalid("graph program handle is invalid"),
         Err(error) => error,
-    }
+    })
 }
 
 /// Installs a fresh graph on the same voice at a DSP sample. The replacement
@@ -110,34 +112,38 @@ pub extern "C" fn acacia_audio_graph_replace(
     fade_seconds: f32,
     fade_shape: u8,
 ) -> StatusCode {
-    let graph = match programs().and_then(|programs| {
-        programs
-            .get(&handle)
-            .cloned()
-            .ok_or_else(|| value::invalid("graph program handle is invalid"))
-    }) {
-        Ok(graph) => graph,
-        Err(error) => return error,
-    };
-    let fade = match crate::conversions::fade::resolve_fade(fade_seconds, fade_shape) {
-        Ok(fade) => fade,
-        Err(error) => return status_from_audio_error(error),
-    };
-    super::voice::with_audio_state_mut(|audio| audio.replace_graph(VoiceId(voice), &graph, at, fade))
+    acacia_scripting_core::abi::guard(|| {
+        let graph = match programs().and_then(|programs| {
+            programs
+                .get(&handle)
+                .cloned()
+                .ok_or_else(|| value::invalid("graph program handle is invalid"))
+        }) {
+            Ok(graph) => graph,
+            Err(error) => return error,
+        };
+        let fade = match crate::conversions::fade::resolve_fade(fade_seconds, fade_shape) {
+            Ok(fade) => fade,
+            Err(error) => return status_from_audio_error(error),
+        };
+        super::voice::with_audio_state_mut(|audio| audio.replace_graph(VoiceId(voice), &graph, at, fade))
+    })
 }
 
 /// Reports Idle=0, Pending=1, Active=2, Complete=3, Rejected=4.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_graph_replacement_state(voice: u32, out: Out<'_, u32>) -> StatusCode {
-    let out = match value::output(out) {
-        Ok(out) => out,
-        Err(status) => return status,
-    };
-    super::voice::with_audio_state_mut(|audio| {
-        let state = audio.graph_replacement_state(VoiceId(voice))?;
-        out.write(state as u32);
-        Ok(())
+    acacia_scripting_core::abi::guard(|| {
+        let out = match value::output(out) {
+            Ok(out) => out,
+            Err(status) => return status,
+        };
+        super::voice::with_audio_state_mut(|audio| {
+            let state = audio.graph_replacement_state(VoiceId(voice))?;
+            out.write(state as u32);
+            Ok(())
+        })
     })
 }
 
@@ -173,50 +179,52 @@ pub unsafe extern "C" fn acacia_audio_play_source_graph(
     curve_len: u32,
     out: Out<'_, u32>,
 ) -> StatusCode {
-    let out = match value::output(out) {
-        Ok(out) => out,
-        Err(status) => return status,
-    };
-    let graph = match programs().and_then(|programs| {
-        programs
-            .get(&handle)
-            .cloned()
-            .ok_or_else(|| value::invalid("graph program handle is invalid"))
-    }) {
-        Ok(graph) => graph,
-        Err(error) => return error,
-    };
-    let playback = Playback {
-        options,
-        spatializer_ptr,
-        spatializer_len,
-        preset,
-        markers_ptr,
-        markers_len,
-        concurrency,
-        mix_matrix,
-        ambisonic,
-        curve_ptr,
-        curve_len,
-    };
-    // SAFETY: caller upholds the pointer contracts for `playback`.
-    let prepared = match unsafe { playback.prepare() } {
-        Ok(prepared) => prepared,
-        Err(status) => return status,
-    };
-    let placement = match prepared.resolve_placement() {
-        Ok(placement) => placement,
-        Err(status) => return status,
-    };
-    let mut prepared = Some(prepared);
-    super::voice::with_audio_state_mut(|audio| {
-        let options = prepared
-            .take()
-            .expect("playback prepared once")
-            .into_options(placement, &audio.memory())?;
-        let voice = audio.play(&graph, &options)?;
-        out.write(voice.0);
-        Ok(())
+    acacia_scripting_core::abi::guard(|| {
+        let out = match value::output(out) {
+            Ok(out) => out,
+            Err(status) => return status,
+        };
+        let graph = match programs().and_then(|programs| {
+            programs
+                .get(&handle)
+                .cloned()
+                .ok_or_else(|| value::invalid("graph program handle is invalid"))
+        }) {
+            Ok(graph) => graph,
+            Err(error) => return error,
+        };
+        let playback = Playback {
+            options,
+            spatializer_ptr,
+            spatializer_len,
+            preset,
+            markers_ptr,
+            markers_len,
+            concurrency,
+            mix_matrix,
+            ambisonic,
+            curve_ptr,
+            curve_len,
+        };
+        // SAFETY: caller upholds the pointer contracts for `playback`.
+        let prepared = match unsafe { playback.prepare() } {
+            Ok(prepared) => prepared,
+            Err(status) => return status,
+        };
+        let placement = match prepared.resolve_placement() {
+            Ok(placement) => placement,
+            Err(status) => return status,
+        };
+        let mut prepared = Some(prepared);
+        super::voice::with_audio_state_mut(|audio| {
+            let options = prepared
+                .take()
+                .expect("playback prepared once")
+                .into_options(placement, &audio.memory())?;
+            let voice = audio.play(&graph, &options)?;
+            out.write(voice.0);
+            Ok(())
+        })
     })
 }
 
@@ -250,8 +258,10 @@ pub unsafe extern "C" fn acacia_audio_graph_set_float(
     value: f32,
     at: u64,
 ) -> StatusCode {
-    // SAFETY: this export's contract is the contract of `control`.
-    unsafe { control(voice, name, length, Some(GraphValue::Float(value)), at) }
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: this export's contract is the contract of `control`.
+        unsafe { control(voice, name, length, Some(GraphValue::Float(value)), at) }
+    })
 }
 
 /// # Safety
@@ -266,8 +276,10 @@ pub unsafe extern "C" fn acacia_audio_graph_set_integer(
     value: i32,
     at: u64,
 ) -> StatusCode {
-    // SAFETY: this export's contract is the contract of `control`.
-    unsafe { control(voice, name, length, Some(GraphValue::Integer(value)), at) }
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: this export's contract is the contract of `control`.
+        unsafe { control(voice, name, length, Some(GraphValue::Integer(value)), at) }
+    })
 }
 
 /// # Safety
@@ -282,11 +294,13 @@ pub unsafe extern "C" fn acacia_audio_graph_set_boolean(
     value: u8,
     at: u64,
 ) -> StatusCode {
-    if value > 1 {
-        return value::invalid("graph boolean must be 0 or 1");
-    }
-    // SAFETY: this export's contract is the contract of `control`.
-    unsafe { control(voice, name, length, Some(GraphValue::Boolean(value != 0)), at) }
+    acacia_scripting_core::abi::guard(|| {
+        if value > 1 {
+            return value::invalid("graph boolean must be 0 or 1");
+        }
+        // SAFETY: this export's contract is the contract of `control`.
+        unsafe { control(voice, name, length, Some(GraphValue::Boolean(value != 0)), at) }
+    })
 }
 
 /// # Safety
@@ -295,6 +309,8 @@ pub unsafe extern "C" fn acacia_audio_graph_set_boolean(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_graph_trigger(voice: u32, name: *const u8, length: u32, at: u64) -> StatusCode {
-    // SAFETY: this export's contract is the contract of `control`.
-    unsafe { control(voice, name, length, None, at) }
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: this export's contract is the contract of `control`.
+        unsafe { control(voice, name, length, None, at) }
+    })
 }

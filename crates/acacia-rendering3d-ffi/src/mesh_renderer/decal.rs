@@ -71,40 +71,46 @@ fn ffi_from_pending_decal(pending: &PendingDecal) -> FfiDecal {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_decal_get(entity: FfiEntity, out: Out<'_, FfiDecal>) -> StatusCode {
-    read_overlaid_or_component::<Decal, _, PendingDecal>(
-        entity,
-        "acacia.decal",
-        "entity has no Decal",
-        out,
-        |pending| ffi_from_pending_decal(&pending),
-        |decal| FfiDecal::from(decal.clone()),
-    )
+    acacia_scripting_core::abi::guard(|| {
+        read_overlaid_or_component::<Decal, _, PendingDecal>(
+            entity,
+            "acacia.decal",
+            "entity has no Decal",
+            out,
+            |pending| ffi_from_pending_decal(&pending),
+            |decal| FfiDecal::from(decal.clone()),
+        )
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_decal_set(entity: FfiEntity, data: In<'_, FfiDecal>) -> StatusCode {
-    let ffi_decal = match required(data) {
-        Ok(data) => *data,
-        Err(err) => return report("data", err),
-    };
-    if let Err(status) = validate_decal(&ffi_decal) {
-        return status;
-    }
+    acacia_scripting_core::abi::guard(|| {
+        let ffi_decal = match required(data) {
+            Ok(data) => *data,
+            Err(err) => return report("data", err),
+        };
+        if let Err(status) = validate_decal(&ffi_decal) {
+            return status;
+        }
 
-    write_overlaid_or_enqueue(
-        entity,
-        "acacia.decal",
-        pending_decal_from_ffi(&ffi_decal),
-        move |e| {
-            acacia_scripting_ffi::domain_commands::push_domain_command(crate::commands::Render3dCommand::SetDecal {
-                entity: e,
-                data: ffi_decal,
-            });
-        },
-        move |world, e| {
-            write_decal(world, e, &ffi_decal);
-            StatusCode::Ok
-        },
-    )
+        write_overlaid_or_enqueue(
+            entity,
+            "acacia.decal",
+            pending_decal_from_ffi(&ffi_decal),
+            move |e| {
+                acacia_scripting_ffi::domain_commands::push_domain_command(
+                    crate::commands::Render3dCommand::SetDecal {
+                        entity: e,
+                        data: ffi_decal,
+                    },
+                );
+            },
+            move |world, e| {
+                write_decal(world, e, &ffi_decal);
+                StatusCode::Ok
+            },
+        )
+    })
 }

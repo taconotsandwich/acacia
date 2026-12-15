@@ -40,30 +40,32 @@ pub extern "C" fn acacia_animator3d_play_montage(
     on_owner_exit: u8,
     out: Out<'_, FfiPlaybackHandle>,
 ) -> StatusCode {
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
-    if !speed.is_finite() {
-        return invalid_argument("montage speed must be finite");
-    }
-    let Some(replacement) = SlotReplacement::from_raw(replacement) else {
-        return invalid_argument("unknown slot replacement policy");
-    };
-    let Some(on_owner_exit) = PlaybackStop::from_raw(on_owner_exit) else {
-        return invalid_argument("unknown playback stop mode");
-    };
-    let options = MontagePlayOptions {
-        speed,
-        owner: PlaybackOwner::from_raw(owner),
-        replacement,
-        on_owner_exit,
-    };
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
+        }
+        if !speed.is_finite() {
+            return invalid_argument("montage speed must be finite");
+        }
+        let Some(replacement) = SlotReplacement::from_raw(replacement) else {
+            return invalid_argument("unknown slot replacement policy");
+        };
+        let Some(on_owner_exit) = PlaybackStop::from_raw(on_owner_exit) else {
+            return invalid_argument("unknown playback stop mode");
+        };
+        let options = MontagePlayOptions {
+            speed,
+            owner: PlaybackOwner::from_raw(owner),
+            replacement,
+            on_owner_exit,
+        };
 
-    // Look up the montage asset via the FFI handle table.
-    let Some((montage, montage_id)) = resolve_montage_asset(montage_handle) else {
-        return invalid_argument("montage asset not loaded or invalid handle");
-    };
-    play_montage(entity, montage, montage_id, options, out)
+        // Look up the montage asset via the FFI handle table.
+        let Some((montage, montage_id)) = resolve_montage_asset(montage_handle) else {
+            return invalid_argument("montage asset not loaded or invalid handle");
+        };
+        play_montage(entity, montage, montage_id, options, out)
+    })
 }
 
 /// Play a montage on the entity's Animator3D under the interruption policy
@@ -77,21 +79,23 @@ pub extern "C" fn acacia_animator3d_play_montage_authored(
     owner: u64,
     out: Out<'_, FfiPlaybackHandle>,
 ) -> StatusCode {
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
-    if !speed.is_finite() {
-        return invalid_argument("montage speed must be finite");
-    }
-    let Some((montage, montage_id)) = resolve_montage_asset(montage_handle) else {
-        return invalid_argument("montage asset not loaded or invalid handle");
-    };
-    let options = MontagePlayOptions {
-        speed,
-        owner: PlaybackOwner::from_raw(owner),
-        ..MontagePlayOptions::authored(&montage)
-    };
-    play_montage(entity, montage, montage_id, options, out)
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
+        }
+        if !speed.is_finite() {
+            return invalid_argument("montage speed must be finite");
+        }
+        let Some((montage, montage_id)) = resolve_montage_asset(montage_handle) else {
+            return invalid_argument("montage asset not loaded or invalid handle");
+        };
+        let options = MontagePlayOptions {
+            speed,
+            owner: PlaybackOwner::from_raw(owner),
+            ..MontagePlayOptions::authored(&montage)
+        };
+        play_montage(entity, montage, montage_id, options, out)
+    })
 }
 
 fn play_montage(
@@ -140,18 +144,20 @@ pub unsafe extern "C" fn acacia_animator3d_is_montage_active(
     slot_len: i32,
     out: Out<'_, u8>,
 ) -> StatusCode {
-    // SAFETY: C# passes `slot_ptr` as `slot_len` readable UTF-8 bytes.
-    let slot = match unsafe { utf8(slot_ptr, slot_len) } {
-        Ok(slot) => slot,
-        Err(err) => return report("slot_ptr", err),
-    };
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `slot_ptr` as `slot_len` readable UTF-8 bytes.
+        let slot = match unsafe { utf8(slot_ptr, slot_len) } {
+            Ok(slot) => slot,
+            Err(err) => return report("slot_ptr", err),
+        };
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
+        }
 
-    with_animator!(entity, |animator| {
-        out.write(animator.is_montage_active(slot) as u8);
-        StatusCode::Ok
+        with_animator!(entity, |animator| {
+            out.write(animator.is_montage_active(slot) as u8);
+            StatusCode::Ok
+        })
     })
 }
 
@@ -169,49 +175,51 @@ pub unsafe extern "C" fn acacia_animator3d_montage_jump(
     section_ptr: *const u8,
     section_len: i32,
 ) -> StatusCode {
-    // SAFETY: C# passes `section_ptr` as `section_len` readable UTF-8 bytes.
-    let section = match unsafe { utf8(section_ptr, section_len) } {
-        Ok(section) => section,
-        Err(err) => return report("section_ptr", err),
-    };
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `section_ptr` as `section_len` readable UTF-8 bytes.
+        let section = match unsafe { utf8(section_ptr, section_len) } {
+            Ok(section) => section,
+            Err(err) => return report("section_ptr", err),
+        };
 
-    // montage_jump_to_section needs the Montage asset to look up section indices.
-    // For deferred, just queue it.
-    if acacia_scripting_core::script_commands::is_deferred() {
-        acacia_scripting_ffi::domain_commands::push_domain_command(
-            crate::commands::AnimationCommand::MontageJumpToSection {
-                entity: acacia_core::Entity::from(entity),
-                handle: PlaybackHandle::from_raw(handle.id),
-                section: section.to_string(),
-            },
-        );
-        return StatusCode::Ok;
-    }
-
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
+        // montage_jump_to_section needs the Montage asset to look up section indices.
+        // For deferred, just queue it.
+        if acacia_scripting_core::script_commands::is_deferred() {
+            acacia_scripting_ffi::domain_commands::push_domain_command(
+                crate::commands::AnimationCommand::MontageJumpToSection {
+                    entity: acacia_core::Entity::from(entity),
+                    handle: PlaybackHandle::from_raw(handle.id),
+                    section: section.to_string(),
+                },
+            );
+            return StatusCode::Ok;
         }
-        match jump_to_section(world, e, PlaybackHandle::from_raw(handle.id), section) {
-            Some(Ok(())) => StatusCode::Ok,
-            Some(Err(MontageSectionError::NotActive)) => {
-                invalid_argument("playback is not the active montage of any slot")
+
+        match with_world_mut(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
             }
-            Some(Err(MontageSectionError::UnknownSection)) => invalid_argument("montage has no such section"),
+            match jump_to_section(world, e, PlaybackHandle::from_raw(handle.id), section) {
+                Some(Ok(())) => StatusCode::Ok,
+                Some(Err(MontageSectionError::NotActive)) => {
+                    invalid_argument("playback is not the active montage of any slot")
+                }
+                Some(Err(MontageSectionError::UnknownSection)) => invalid_argument("montage has no such section"),
+                None => {
+                    set_last_error("entity has no Animator3D");
+                    StatusCode::ComponentNotFound
+                }
+            }
+        }) {
+            Some(status) => status,
             None => {
-                set_last_error("entity has no Animator3D");
-                StatusCode::ComponentNotFound
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
             }
         }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 /// Jump `handle` to `section`, or `None` when the entity has no Animator3D. A

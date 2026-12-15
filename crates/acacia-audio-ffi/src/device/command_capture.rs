@@ -114,28 +114,30 @@ pub extern "C" fn acacia_audio_command_capture_start(
     options: In<'_, FfiAudioCommandCaptureOptions>,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    let options = match abi::required(options) {
-        Ok(options) => options,
-        Err(err) => return report("options", err),
-    };
-    let out = match value::output(out) {
-        Ok(out) => out,
-        Err(status) => return status,
-    };
-    let options = AudioCommandCaptureOptions {
-        max_checkpoint_bytes: options.max_checkpoint_bytes as usize,
-        max_input_bytes: options.max_input_bytes as usize,
-        max_commands: options.max_commands as usize,
-        max_payload_bytes: options.max_payload_bytes as usize,
-        max_render_blocks: options.max_render_blocks as usize,
-    };
-    let result = read_resource::<AudioState, _>(|audio| {
-        let storage = entry_storage::<AudioCommandCapture>(&audio.memory())?;
-        let capture = audio.capture_commands(options)?;
-        Ok(insert(&CAPTURES, capture, storage))
+    acacia_scripting_core::abi::guard(|| {
+        let options = match abi::required(options) {
+            Ok(options) => options,
+            Err(err) => return report("options", err),
+        };
+        let out = match value::output(out) {
+            Ok(out) => out,
+            Err(status) => return status,
+        };
+        let options = AudioCommandCaptureOptions {
+            max_checkpoint_bytes: options.max_checkpoint_bytes as usize,
+            max_input_bytes: options.max_input_bytes as usize,
+            max_commands: options.max_commands as usize,
+            max_payload_bytes: options.max_payload_bytes as usize,
+            max_render_blocks: options.max_render_blocks as usize,
+        };
+        let result = read_resource::<AudioState, _>(|audio| {
+            let storage = entry_storage::<AudioCommandCapture>(&audio.memory())?;
+            let capture = audio.capture_commands(options)?;
+            Ok(insert(&CAPTURES, capture, storage))
+        })
+        .and_then(|result: Result<_, acacia_audio_core::AudioError>| result.map_err(status_from_audio_error));
+        value::write(out, result)
     })
-    .and_then(|result: Result<_, acacia_audio_core::AudioError>| result.map_err(status_from_audio_error));
-    value::write(out, result)
 }
 
 /// Stops new submissions. Snapshot again after in-flight blocks and queued
@@ -143,43 +145,47 @@ pub extern "C" fn acacia_audio_command_capture_start(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_command_capture_stop(handle: u64) -> StatusCode {
-    match get(&CAPTURES, handle) {
+    acacia_scripting_core::abi::guard(|| match get(&CAPTURES, handle) {
         Ok(capture) => {
             capture.stop();
             StatusCode::Ok
         }
         Err(status) => status,
-    }
+    })
 }
 
 /// Writes an owned log handle for the capture's current state to `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_command_capture_snapshot(handle: u64, out: Out<'_, u64>) -> StatusCode {
-    let out = match value::output(out) {
-        Ok(out) => out,
-        Err(status) => return status,
-    };
-    let result = get(&CAPTURES, handle).and_then(|capture| {
-        let memory = capture.memory();
-        let storage =
-            entry_storage::<acacia_audio_capture_api::JsonStorage>(memory).map_err(status_from_audio_error)?;
-        let log = capture.snapshot();
-        let bytes = acacia_audio_capture_api::JsonStorage::encode(&log, isize::MAX as usize, memory)
-            .map_err(status_from_audio_error)?;
-        Ok(insert(&logs::LOGS, bytes, storage))
-    });
-    value::write(out, result)
+    acacia_scripting_core::abi::guard(|| {
+        let out = match value::output(out) {
+            Ok(out) => out,
+            Err(status) => return status,
+        };
+        let result = get(&CAPTURES, handle).and_then(|capture| {
+            let memory = capture.memory();
+            let storage =
+                entry_storage::<acacia_audio_capture_api::JsonStorage>(memory).map_err(status_from_audio_error)?;
+            let log = capture.snapshot();
+            let bytes = acacia_audio_capture_api::JsonStorage::encode(&log, isize::MAX as usize, memory)
+                .map_err(status_from_audio_error)?;
+            Ok(insert(&logs::LOGS, bytes, storage))
+        });
+        value::write(out, result)
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_command_capture_release(handle: u64) -> StatusCode {
-    match get(&CAPTURES, handle) {
-        Ok(capture) => capture.stop(),
-        Err(status) => return status,
-    }
-    release(&CAPTURES, handle)
+    acacia_scripting_core::abi::guard(|| {
+        match get(&CAPTURES, handle) {
+            Ok(capture) => capture.stop(),
+            Err(status) => return status,
+        }
+        release(&CAPTURES, handle)
+    })
 }
 
 #[cfg(test)]

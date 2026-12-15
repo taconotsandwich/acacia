@@ -22,18 +22,20 @@ pub extern "C" fn acacia_animator3d_stop_playback(
     handle: FfiPlaybackHandle,
     stop: u8,
 ) -> StatusCode {
-    let Some(stop) = PlaybackStop::from_raw(stop) else {
-        set_last_error("unknown playback stop mode");
-        return StatusCode::InvalidArgument;
-    };
-    let handle = PlaybackHandle::from_raw(handle.id);
-    dispatch_component_command(
-        entity,
-        |entity| {
-            push_domain_command(AnimationCommand::StopPlayback { entity, handle, stop });
-        },
-        |animator: &mut Animator3D| animator.stop_playback(handle, stop),
-    )
+    acacia_scripting_core::abi::guard(|| {
+        let Some(stop) = PlaybackStop::from_raw(stop) else {
+            set_last_error("unknown playback stop mode");
+            return StatusCode::InvalidArgument;
+        };
+        let handle = PlaybackHandle::from_raw(handle.id);
+        dispatch_component_command(
+            entity,
+            |entity| {
+                push_domain_command(AnimationCommand::StopPlayback { entity, handle, stop });
+            },
+            |animator: &mut Animator3D| animator.stop_playback(handle, stop),
+        )
+    })
 }
 
 /// Read a playback's result and remaining pose contribution. A target that is
@@ -46,7 +48,9 @@ pub extern "C" fn acacia_animator3d_query_playback(
     handle: FfiPlaybackHandle,
     out: Out<'_, FfiPlaybackStatus>,
 ) -> StatusCode {
-    query_owned_playback::<Animator3D>(entity, handle, out, Animator3D::playback_status)
+    acacia_scripting_core::abi::guard(|| {
+        query_owned_playback::<Animator3D>(entity, handle, out, Animator3D::playback_status)
+    })
 }
 
 /// Give up a handle. Its result is reclaimed and reads `Unknown`; a playback
@@ -54,14 +58,16 @@ pub extern "C" fn acacia_animator3d_query_playback(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator3d_release_playback(entity: FfiEntity, handle: FfiPlaybackHandle) -> StatusCode {
-    let handle = PlaybackHandle::from_raw(handle.id);
-    dispatch_component_command(
-        entity,
-        |entity| {
-            push_domain_command(AnimationCommand::ReleasePlayback { entity, handle });
-        },
-        |animator: &mut Animator3D| animator.release_playback(handle),
-    )
+    acacia_scripting_core::abi::guard(|| {
+        let handle = PlaybackHandle::from_raw(handle.id);
+        dispatch_component_command(
+            entity,
+            |entity| {
+                push_domain_command(AnimationCommand::ReleasePlayback { entity, handle });
+            },
+            |animator: &mut Animator3D| animator.release_playback(handle),
+        )
+    })
 }
 
 /// An owner has exited: stop its active playbacks the way each was started,
@@ -69,14 +75,16 @@ pub extern "C" fn acacia_animator3d_release_playback(entity: FfiEntity, handle: 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator3d_release_playback_owner(entity: FfiEntity, owner: u64) -> StatusCode {
-    let owner = PlaybackOwner::from_raw(owner);
-    dispatch_component_command(
-        entity,
-        |entity| {
-            push_domain_command(AnimationCommand::ReleasePlaybackOwner { entity, owner });
-        },
-        |animator: &mut Animator3D| animator.release_owner(owner),
-    )
+    acacia_scripting_core::abi::guard(|| {
+        let owner = PlaybackOwner::from_raw(owner);
+        dispatch_component_command(
+            entity,
+            |entity| {
+                push_domain_command(AnimationCommand::ReleasePlaybackOwner { entity, owner });
+            },
+            |animator: &mut Animator3D| animator.release_owner(owner),
+        )
+    })
 }
 
 fn set_owned(entity: FfiEntity, owner: u64, name: &str, value: Value) -> StatusCode {
@@ -118,12 +126,14 @@ pub unsafe extern "C" fn acacia_animator3d_set_owned_float(
     name_len: i32,
     value: f32,
 ) -> StatusCode {
-    // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
-    let name = match unsafe { utf8(name_ptr, name_len) } {
-        Ok(name) => name,
-        Err(err) => return report("name_ptr", err),
-    };
-    set_owned(entity, owner, name, Value::from_f32(value))
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
+        let name = match unsafe { utf8(name_ptr, name_len) } {
+            Ok(name) => name,
+            Err(err) => return report("name_ptr", err),
+        };
+        set_owned(entity, owner, name, Value::from_f32(value))
+    })
 }
 
 /// Override a bool parameter until `owner` is released.
@@ -140,12 +150,14 @@ pub unsafe extern "C" fn acacia_animator3d_set_owned_bool(
     name_len: i32,
     value: u8,
 ) -> StatusCode {
-    // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
-    let name = match unsafe { utf8(name_ptr, name_len) } {
-        Ok(name) => name,
-        Err(err) => return report("name_ptr", err),
-    };
-    set_owned(entity, owner, name, Value::Bool(value != 0))
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
+        let name = match unsafe { utf8(name_ptr, name_len) } {
+            Ok(name) => name,
+            Err(err) => return report("name_ptr", err),
+        };
+        set_owned(entity, owner, name, Value::Bool(value != 0))
+    })
 }
 
 /// Override an int parameter until `owner` is released.
@@ -162,12 +174,14 @@ pub unsafe extern "C" fn acacia_animator3d_set_owned_int(
     name_len: i32,
     value: i32,
 ) -> StatusCode {
-    // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
-    let name = match unsafe { utf8(name_ptr, name_len) } {
-        Ok(name) => name,
-        Err(err) => return report("name_ptr", err),
-    };
-    set_owned(entity, owner, name, Value::Int(i64::from(value)))
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
+        let name = match unsafe { utf8(name_ptr, name_len) } {
+            Ok(name) => name,
+            Err(err) => return report("name_ptr", err),
+        };
+        set_owned(entity, owner, name, Value::Int(i64::from(value)))
+    })
 }
 
 /// Override a vec3 parameter until `owner` is released.
@@ -184,17 +198,19 @@ pub unsafe extern "C" fn acacia_animator3d_set_owned_vec3(
     name_len: i32,
     value: In<'_, FfiVec3>,
 ) -> StatusCode {
-    // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
-    let name = match unsafe { utf8(name_ptr, name_len) } {
-        Ok(name) => name,
-        Err(err) => return report("name_ptr", err),
-    };
-    let value = match required(value) {
-        Ok(value) => value,
-        Err(err) => return report("value", err),
-    };
-    let value = Value::Vec3(glam::Vec3::new(value.x, value.y, value.z));
-    set_owned(entity, owner, name, value)
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
+        let name = match unsafe { utf8(name_ptr, name_len) } {
+            Ok(name) => name,
+            Err(err) => return report("name_ptr", err),
+        };
+        let value = match required(value) {
+            Ok(value) => value,
+            Err(err) => return report("value", err),
+        };
+        let value = Value::Vec3(glam::Vec3::new(value.x, value.y, value.z));
+        set_owned(entity, owner, name, value)
+    })
 }
 
 #[cfg(test)]

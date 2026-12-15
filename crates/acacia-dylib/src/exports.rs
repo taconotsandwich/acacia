@@ -163,43 +163,30 @@ pub unsafe extern "C" fn acacia_plugin_check_export(
     signature: *const u8,
     signature_len: usize,
 ) -> i32 {
-    // SAFETY: the caller passes each pointer with the length it addresses.
-    let strings = unsafe {
-        (
-            utf8(plugin, plugin_len),
-            utf8(function, function_len),
-            utf8(signature, signature_len),
-        )
-    };
-    let result = match strings {
-        (Some(plugin), Some(function), Some(signature)) => plugin_function(plugin, function, signature).map(|_| ()),
-        _ => {
-            crate::set_last_error("a native plugin signature check got a null or non-UTF-8 name");
-            return -1;
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: the caller passes each pointer with the length it addresses.
+        let strings = unsafe {
+            (
+                acacia_ffi_abi::utf8(plugin, plugin_len).ok(),
+                acacia_ffi_abi::utf8(function, function_len).ok(),
+                acacia_ffi_abi::utf8(signature, signature_len).ok(),
+            )
+        };
+        let result = match strings {
+            (Some(plugin), Some(function), Some(signature)) => plugin_function(plugin, function, signature).map(|_| ()),
+            _ => {
+                crate::set_last_error("a native plugin signature check got a null or non-UTF-8 name");
+                return -1;
+            }
+        };
+        match result {
+            Ok(()) => 0,
+            Err(error) => {
+                crate::set_last_error(error.to_string());
+                -1
+            }
         }
-    };
-    match result {
-        Ok(()) => 0,
-        Err(error) => {
-            crate::set_last_error(error.to_string());
-            -1
-        }
-    }
-}
-
-/// # Safety
-/// `bytes` must address `len` readable bytes, unless `len` is 0.
-#[cfg(any(feature = "loader", feature = "host-symbol"))]
-unsafe fn utf8<'a>(bytes: *const u8, len: usize) -> Option<&'a str> {
-    if len == 0 {
-        return Some("");
-    }
-    if bytes.is_null() {
-        return None;
-    }
-    // SAFETY: `bytes` is non-null and, by this function's contract, addresses `len`
-    // readable bytes that outlive the check reading them.
-    core::str::from_utf8(unsafe { core::slice::from_raw_parts(bytes, len) }).ok()
+    })
 }
 
 #[cfg(all(test, feature = "host"))]

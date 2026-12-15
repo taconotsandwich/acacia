@@ -1,7 +1,7 @@
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{guard, guard_or};
 use acacia_tween::TweenError;
 use core::cell::Cell;
-use std::panic::{AssertUnwindSafe, catch_unwind};
 
 thread_local! {
     static CURRENT: Cell<Option<TweenError>> = const { Cell::new(None) };
@@ -10,7 +10,7 @@ thread_local! {
 
 pub(super) fn boundary(operation: impl FnOnce() -> StatusCode) -> StatusCode {
     let parent = CURRENT.replace(None);
-    let result = catch_unwind(AssertUnwindSafe(operation)).unwrap_or(StatusCode::InternalError);
+    let result = guard(operation);
     let error = CURRENT.replace(parent);
     RETURNED.set(if matches!(result, StatusCode::Ok | StatusCode::InternalError) {
         None
@@ -42,7 +42,7 @@ pub(super) fn status(error: TweenError) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_last_error() -> u8 {
-    RETURNED.get().map_or(255, |error| error as u8)
+    guard_or(|| 255, || RETURNED.get().map_or(255, |error| error as u8))
 }
 
 #[cfg(test)]

@@ -1,4 +1,4 @@
-use super::{FfiEntity, StatusCode, runtime::guarded, set_last_error, with_world};
+use super::{FfiEntity, StatusCode, set_last_error, with_world};
 use acacia_animation3d::components::SkeletonRef;
 use acacia_animation3d::graph::node::AnimationGraph;
 use acacia_animation3d::systems::AnimationSnapshot;
@@ -7,6 +7,7 @@ use acacia_app::App;
 use acacia_core::Entity;
 use acacia_ecs::{Phase, Resource, ScheduleNodeKey, World};
 use acacia_loader::Handle;
+use acacia_scripting_core::abi::guard;
 use std::collections::BTreeMap;
 use std::sync::{Arc, LazyLock, Mutex, Weak};
 
@@ -145,7 +146,7 @@ fn restore_pending(world: &mut World) {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_capture_checkpoint(entity: FfiEntity, out: *mut u64) -> StatusCode {
-    guarded(|| {
+    guard(|| {
         if out.is_null() {
             return StatusCode::InvalidArgument;
         }
@@ -196,7 +197,7 @@ fn access(id: u64, action: impl FnOnce(&mut Entry) -> StatusCode) -> StatusCode 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animation_checkpoint_status(id: u64) -> StatusCode {
-    guarded(|| {
+    guard(|| {
         access(id, |entry| {
             if entry.pending != Pending::None {
                 return StatusCode::NotReady;
@@ -215,7 +216,7 @@ pub extern "C" fn acacia_animation_checkpoint_status(id: u64) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animation_checkpoint_restore(id: u64) -> StatusCode {
-    guarded(|| {
+    guard(|| {
         access(id, |entry| {
             if entry.pending != Pending::None {
                 return StatusCode::NotReady;
@@ -236,7 +237,7 @@ pub extern "C" fn acacia_animation_checkpoint_restore(id: u64) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animation_checkpoint_release(id: u64) -> StatusCode {
-    guarded(|| {
+    guard(|| {
         let owner = OWNERS.lock().unwrap_or_else(|error| error.into_inner()).remove(&id);
         if let Some(store) = owner.and_then(|value| value.upgrade()) {
             store.0.lock().unwrap_or_else(|error| error.into_inner()).remove(&id);

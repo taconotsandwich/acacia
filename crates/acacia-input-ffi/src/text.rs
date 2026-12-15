@@ -110,27 +110,29 @@ pub extern "C" fn acacia_input_text_session_begin(
     has_area: u8,
     block_gameplay_keys: u8,
 ) -> u64 {
-    let candidate_area = match area_from_ffi(x, y, width, height, has_area) {
-        Ok(area) => area,
-        Err(_) => return 0,
-    };
-    if block_gameplay_keys > 1 {
-        set_last_error("invalid gameplay key blocking flag");
-        return 0;
-    }
-    with_sessions(|sessions| {
-        sessions.next += 1;
-        let handle = sessions.next;
-        sessions.open.push(TextSession {
-            handle,
-            generation,
-            candidate_area,
-            #[cfg(feature = "input-maps")]
-            blocks_gameplay_keys: block_gameplay_keys == 1,
-        });
-        handle
+    acacia_scripting_core::abi::guard(|| {
+        let candidate_area = match area_from_ffi(x, y, width, height, has_area) {
+            Ok(area) => area,
+            Err(_) => return 0,
+        };
+        if block_gameplay_keys > 1 {
+            set_last_error("invalid gameplay key blocking flag");
+            return 0;
+        }
+        with_sessions(|sessions| {
+            sessions.next += 1;
+            let handle = sessions.next;
+            sessions.open.push(TextSession {
+                handle,
+                generation,
+                candidate_area,
+                #[cfg(feature = "input-maps")]
+                blocks_gameplay_keys: block_gameplay_keys == 1,
+            });
+            handle
+        })
+        .unwrap_or(0)
     })
-    .unwrap_or(0)
 }
 
 /// Moves where the text session `handle` composes; `has_area` as for
@@ -145,50 +147,56 @@ pub extern "C" fn acacia_input_text_session_set_candidate_area(
     height: f32,
     has_area: u8,
 ) -> StatusCode {
-    let candidate_area = match area_from_ffi(x, y, width, height, has_area) {
-        Ok(area) => area,
-        Err(status) => return status,
-    };
-    with_sessions(
-        |sessions| match sessions.open.iter_mut().find(|session| session.handle == handle) {
-            Some(session) => {
-                session.candidate_area = candidate_area;
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error("text input session is not open");
-                StatusCode::InvalidHandle
-            }
-        },
-    )
-    .unwrap_or_else(|status| status)
+    acacia_scripting_core::abi::guard(|| {
+        let candidate_area = match area_from_ffi(x, y, width, height, has_area) {
+            Ok(area) => area,
+            Err(status) => return status,
+        };
+        with_sessions(
+            |sessions| match sessions.open.iter_mut().find(|session| session.handle == handle) {
+                Some(session) => {
+                    session.candidate_area = candidate_area;
+                    StatusCode::Ok
+                }
+                None => {
+                    set_last_error("text input session is not open");
+                    StatusCode::InvalidHandle
+                }
+            },
+        )
+        .unwrap_or_else(|status| status)
+    })
 }
 
 /// Ends the text session `handle`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_text_session_end(handle: u64) -> StatusCode {
-    with_sessions(|sessions| {
-        let before = sessions.open.len();
-        sessions.open.retain(|session| session.handle != handle);
-        if sessions.open.len() == before {
-            set_last_error("text input session is not open");
-            return StatusCode::InvalidHandle;
-        }
-        StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        with_sessions(|sessions| {
+            let before = sessions.open.len();
+            sessions.open.retain(|session| session.handle != handle);
+            if sessions.open.len() == before {
+                set_last_error("text input session is not open");
+                return StatusCode::InvalidHandle;
+            }
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|status| status)
     })
-    .unwrap_or_else(|status| status)
 }
 
 /// Ends every text session the script session `generation` opened.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_text_sessions_end(generation: u64) -> StatusCode {
-    with_sessions(|sessions| {
-        sessions.open.retain(|session| session.generation != generation);
-        StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        with_sessions(|sessions| {
+            sessions.open.retain(|session| session.generation != generation);
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|status| status)
     })
-    .unwrap_or_else(|status| status)
 }
 
 /// Copies the keyboard's uncommitted composition (its preedit) as UTF-8 and
@@ -208,26 +216,28 @@ pub unsafe extern "C" fn acacia_input_text_composition(
     out_capacity: i32,
     out_selection: Out<'_, [i32; 2]>,
 ) -> i32 {
-    // SAFETY: C# passes `out_ptr` as `out_capacity` writable bytes, or null to query the length.
-    let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_ptr", err);
-            return 0;
-        }
-    };
-    read_world(|world| {
-        let input = world.get_resource::<InputResource>()?;
-        let composition = input.raw_state.keyboard.composition();
-        let (start, end) = composition
-            .selection
-            .map(|(start, end)| (to_i32(start), to_i32(end)))
-            .unwrap_or((-1, -1));
-        out_selection.write([start, end]);
-        Some(copy_truncating(out, composition.preedit.as_bytes()).required as i32)
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `out_ptr` as `out_capacity` writable bytes, or null to query the length.
+        let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out_ptr", err);
+                return 0;
+            }
+        };
+        read_world(|world| {
+            let input = world.get_resource::<InputResource>()?;
+            let composition = input.raw_state.keyboard.composition();
+            let (start, end) = composition
+                .selection
+                .map(|(start, end)| (to_i32(start), to_i32(end)))
+                .unwrap_or((-1, -1));
+            out_selection.write([start, end]);
+            Some(copy_truncating(out, composition.preedit.as_bytes()).required as i32)
+        })
+        .flatten()
+        .unwrap_or(0)
     })
-    .flatten()
-    .unwrap_or(0)
 }
 
 fn to_i32(value: usize) -> i32 {

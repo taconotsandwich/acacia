@@ -97,18 +97,20 @@ pub extern "C" fn acacia_behavior_snapshot_len(
     handle: u64,
     out_len: Out<'_, i32>,
 ) -> StatusCode {
-    if out_len.is_null() {
-        return report("out_len", ArgError::Null { len: None });
-    }
-    let mut out_len = out_len;
-    out_len.reborrow().write(0);
-    match capture_snapshot(entity, script_type_id, attachment_identity, handle) {
-        Ok(bytes) => {
-            out_len.write(bytes.len() as i32);
-            StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if out_len.is_null() {
+            return report("out_len", ArgError::Null { len: None });
         }
-        Err(status) => status,
-    }
+        let mut out_len = out_len;
+        out_len.reborrow().write(0);
+        match capture_snapshot(entity, script_type_id, attachment_identity, handle) {
+            Ok(bytes) => {
+                out_len.write(bytes.len() as i32);
+                StatusCode::Ok
+            }
+            Err(status) => status,
+        }
+    })
 }
 
 /// # Safety
@@ -125,29 +127,31 @@ pub unsafe extern "C" fn acacia_behavior_snapshot_copy(
     buffer_len: i32,
     out_written: Out<'_, i32>,
 ) -> StatusCode {
-    if out_written.is_null() {
-        return report("out_written", ArgError::Null { len: None });
-    }
-    let mut out_written = out_written;
-    out_written.reborrow().write(0);
-    // SAFETY: C# passes `buffer` as `buffer_len` writable bytes.
-    let buffer = unsafe { out_slice(buffer, buffer_len) };
-    // A bad length is refused before the snapshot is taken, a bad pointer after.
-    if let Err(err @ ArgError::NegativeLength { .. }) = buffer {
-        return report("buffer", err);
-    }
-    let bytes = match capture_snapshot(entity, script_type_id, attachment_identity, handle) {
-        Ok(bytes) => bytes,
-        Err(status) => return status,
-    };
-    let buffer = match buffer {
-        Ok(buffer) => buffer,
-        Err(err) => return report("buffer", err),
-    };
-    if !copy_exact(buffer, &bytes).is_complete() {
-        set_last_error("behavior snapshot buffer is too small");
-        return StatusCode::InvalidArgument;
-    }
-    out_written.write(bytes.len() as i32);
-    StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if out_written.is_null() {
+            return report("out_written", ArgError::Null { len: None });
+        }
+        let mut out_written = out_written;
+        out_written.reborrow().write(0);
+        // SAFETY: C# passes `buffer` as `buffer_len` writable bytes.
+        let buffer = unsafe { out_slice(buffer, buffer_len) };
+        // A bad length is refused before the snapshot is taken, a bad pointer after.
+        if let Err(err @ ArgError::NegativeLength { .. }) = buffer {
+            return report("buffer", err);
+        }
+        let bytes = match capture_snapshot(entity, script_type_id, attachment_identity, handle) {
+            Ok(bytes) => bytes,
+            Err(status) => return status,
+        };
+        let buffer = match buffer {
+            Ok(buffer) => buffer,
+            Err(err) => return report("buffer", err),
+        };
+        if !copy_exact(buffer, &bytes).is_complete() {
+            set_last_error("behavior snapshot buffer is too small");
+            return StatusCode::InvalidArgument;
+        }
+        out_written.write(bytes.len() as i32);
+        StatusCode::Ok
+    })
 }

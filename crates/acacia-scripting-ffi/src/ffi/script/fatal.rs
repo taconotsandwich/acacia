@@ -34,24 +34,26 @@ pub unsafe extern "C" fn acacia_script_report_engine_access_fatal(
     message_ptr: *const u8,
     message_len: i32,
 ) {
-    let message = if message_ptr.is_null() || message_len <= 0 {
-        String::new()
-    } else {
-        // SAFETY: this branch only runs when `message_ptr` is non-null and `message_len` is
-        // positive, and the `# Safety` contract then gives `message_len` initialized bytes at
-        // `message_ptr` that the managed guard keeps alive for the call. u8 needs no alignment, a
-        // positive i32 converts to usize losslessly and stays below isize::MAX, and the bytes are
-        // copied into an owned String before return.
-        let bytes = unsafe { std::slice::from_raw_parts(message_ptr, message_len as usize) };
-        String::from_utf8_lossy(bytes).into_owned()
-    };
+    acacia_scripting_core::abi::guard(|| {
+        let message = if message_ptr.is_null() || message_len <= 0 {
+            String::new()
+        } else {
+            // SAFETY: this branch only runs when `message_ptr` is non-null and `message_len` is
+            // positive, and the `# Safety` contract then gives `message_len` initialized bytes at
+            // `message_ptr` that the managed guard keeps alive for the call. u8 needs no alignment, a
+            // positive i32 converts to usize losslessly and stays below isize::MAX, and the bytes are
+            // copied into an owned String before return.
+            let bytes = unsafe { std::slice::from_raw_parts(message_ptr, message_len as usize) };
+            String::from_utf8_lossy(bytes).into_owned()
+        };
 
-    script_fatal::report(EngineAccessFatal {
-        violation: EngineAccessViolation::from_raw(violation),
-        entity_bits,
-        script_type_id,
-        message,
-    });
+        script_fatal::report(EngineAccessFatal {
+            violation: EngineAccessViolation::from_raw(violation),
+            entity_bits,
+            script_type_id,
+            message,
+        });
+    })
 }
 
 #[cfg(test)]

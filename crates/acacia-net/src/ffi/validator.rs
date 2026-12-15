@@ -97,14 +97,19 @@ pub(super) fn remove_managed_validator_lease(id: u64) -> Option<Weak<ManagedVali
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_managed_validator_revoke(lease_id: u64) -> u32 {
-    if lease_id == 0 {
-        return status_invalid("managed validator lease is zero");
-    }
-    let Some(lease) = remove_managed_validator_lease(lease_id) else {
-        return status_invalid("managed validator lease is unknown or already revoked");
-    };
-    if let Some(lease) = lease.upgrade() {
-        lease.revoke();
-    }
-    status_ok()
+    acacia_scripting_core::abi::guard_or(
+        || acacia_scripting_core::StatusCode::InternalError as u32,
+        || {
+            if lease_id == 0 {
+                return status_invalid("managed validator lease is zero");
+            }
+            let Some(lease) = remove_managed_validator_lease(lease_id) else {
+                return status_invalid("managed validator lease is unknown or already revoked");
+            };
+            if let Some(lease) = lease.upgrade() {
+                lease.revoke();
+            }
+            status_ok()
+        },
+    )
 }

@@ -71,17 +71,19 @@ pub fn peek_last_error() -> String {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_error_get_last(buf: *mut u8, buf_len: i32) -> i32 {
-    // SAFETY: C# passes `buf` as `buf_len` writable bytes, or null to query the size.
-    // A rejected pair writes nothing and is not reported: reporting it would
-    // replace the message being read.
-    let out = unsafe { query_out_slice(buf, buf_len) }.unwrap_or_default();
-    acacia_ffi_abi::last_error::with(|error| {
-        let required = error.len() + 1; // +1 for null terminator
-        if out.len() >= required {
-            let copied = copy_exact(out, error.as_bytes());
-            out[copied.written].write(0);
-        }
-        required as i32
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: C# passes `buf` as `buf_len` writable bytes, or null to query the size.
+        // A rejected pair writes nothing and is not reported: reporting it would
+        // replace the message being read.
+        let out = unsafe { query_out_slice(buf, buf_len) }.unwrap_or_default();
+        acacia_ffi_abi::last_error::with(|error| {
+            let required = error.len() + 1; // +1 for null terminator
+            if out.len() >= required {
+                let copied = copy_exact(out, error.as_bytes());
+                out[copied.written].write(0);
+            }
+            required as i32
+        })
     })
 }
 
@@ -90,7 +92,9 @@ pub unsafe extern "C" fn acacia_error_get_last(buf: *mut u8, buf_len: i32) -> i3
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_error_clear() {
-    acacia_ffi_abi::last_error::clear();
+    acacia_ffi_abi::guard(|| {
+        acacia_ffi_abi::last_error::clear();
+    })
 }
 
 #[cfg(all(test, feature = "managed"))]

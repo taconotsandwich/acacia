@@ -24,47 +24,49 @@ fn remove_joint(world: &mut acacia_ecs::World, entity: acacia_core::Entity) {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_joint3d_get(entity: FfiEntity, out: Out<'_, FfiJoint>) -> StatusCode {
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
-
-    match with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
         }
-        if script_commands::is_deferred()
-            && let Some(joint) = crate::overlays::overlay_get_joint(e)
-        {
-            return match joint {
+
+        match with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
+            }
+            if script_commands::is_deferred()
+                && let Some(joint) = crate::overlays::overlay_get_joint(e)
+            {
+                return match joint {
+                    Some(joint) => {
+                        out.write(joint);
+                        StatusCode::Ok
+                    }
+                    None => {
+                        set_last_error("entity has no Joint");
+                        StatusCode::ComponentNotFound
+                    }
+                };
+            }
+            match world.get_component::<acacia_physics3d::Joint3D>(e) {
                 Some(joint) => {
-                    out.write(joint);
+                    out.write(joint_to_ffi(&joint));
                     StatusCode::Ok
                 }
                 None => {
                     set_last_error("entity has no Joint");
                     StatusCode::ComponentNotFound
                 }
-            };
-        }
-        match world.get_component::<acacia_physics3d::Joint3D>(e) {
-            Some(joint) => {
-                out.write(joint_to_ffi(&joint));
-                StatusCode::Ok
             }
+        }) {
+            Some(status) => status,
             None => {
-                set_last_error("entity has no Joint");
-                StatusCode::ComponentNotFound
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
             }
         }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 /// Overwrite the entity's `Joint3D` with the value at `data`.
@@ -72,25 +74,43 @@ pub extern "C" fn acacia_joint3d_get(entity: FfiEntity, out: Out<'_, FfiJoint>) 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_joint3d_set(entity: FfiEntity, data: In<'_, FfiJoint>) -> StatusCode {
-    let data = match required(data) {
-        Ok(data) => data,
-        Err(err) => return report("data", err),
-    };
+    acacia_scripting_core::abi::guard(|| {
+        let data = match required(data) {
+            Ok(data) => data,
+            Err(err) => return report("data", err),
+        };
 
-    let ffi_joint = *data;
-    if script_commands::is_deferred() {
-        return match with_world(|world| {
+        let ffi_joint = *data;
+        if script_commands::is_deferred() {
+            return match with_world(|world| {
+                let e = acacia_core::Entity::from(entity);
+                if !world.is_alive(e) {
+                    set_last_error("entity is not alive");
+                    return StatusCode::EntityDead;
+                }
+                crate::overlays::overlay_record_joint(e, ffi_joint);
+                script_commands::push_world_command(move |world| {
+                    if world.is_alive(e) {
+                        write_joint(world, e, ffi_joint);
+                    }
+                });
+                StatusCode::Ok
+            }) {
+                Some(status) => status,
+                None => {
+                    set_last_error("no world pointer set");
+                    StatusCode::InternalError
+                }
+            };
+        }
+
+        match with_world_mut(|world| {
             let e = acacia_core::Entity::from(entity);
             if !world.is_alive(e) {
                 set_last_error("entity is not alive");
                 return StatusCode::EntityDead;
             }
-            crate::overlays::overlay_record_joint(e, ffi_joint);
-            script_commands::push_world_command(move |world| {
-                if world.is_alive(e) {
-                    write_joint(world, e, ffi_joint);
-                }
-            });
+            write_joint(world, e, ffi_joint);
             StatusCode::Ok
         }) {
             Some(status) => status,
@@ -98,43 +118,45 @@ pub extern "C" fn acacia_joint3d_set(entity: FfiEntity, data: In<'_, FfiJoint>) 
                 set_last_error("no world pointer set");
                 StatusCode::InternalError
             }
-        };
-    }
-
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
         }
-        write_joint(world, e, ffi_joint);
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 /// Remove the `Joint3D` component from an entity.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_joint3d_remove(entity: FfiEntity) -> StatusCode {
-    if script_commands::is_deferred() {
-        return match with_world(|world| {
+    acacia_scripting_core::abi::guard(|| {
+        if script_commands::is_deferred() {
+            return match with_world(|world| {
+                let e = acacia_core::Entity::from(entity);
+                if !world.is_alive(e) {
+                    set_last_error("entity is not alive");
+                    return StatusCode::EntityDead;
+                }
+                crate::overlays::overlay_record_joint_removed(e);
+                script_commands::push_world_command(move |world| {
+                    if world.is_alive(e) {
+                        remove_joint(world, e);
+                    }
+                });
+                StatusCode::Ok
+            }) {
+                Some(status) => status,
+                None => {
+                    set_last_error("no world pointer set");
+                    StatusCode::InternalError
+                }
+            };
+        }
+
+        match with_world_mut(|world| {
             let e = acacia_core::Entity::from(entity);
             if !world.is_alive(e) {
                 set_last_error("entity is not alive");
                 return StatusCode::EntityDead;
             }
-            crate::overlays::overlay_record_joint_removed(e);
-            script_commands::push_world_command(move |world| {
-                if world.is_alive(e) {
-                    remove_joint(world, e);
-                }
-            });
+            remove_joint(world, e);
             StatusCode::Ok
         }) {
             Some(status) => status,
@@ -142,24 +164,8 @@ pub extern "C" fn acacia_joint3d_remove(entity: FfiEntity) -> StatusCode {
                 set_last_error("no world pointer set");
                 StatusCode::InternalError
             }
-        };
-    }
-
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
         }
-        remove_joint(world, e);
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 fn joint_type_to_ffi(jt: &acacia_physics3d::JointType3D) -> FfiJointType3D {

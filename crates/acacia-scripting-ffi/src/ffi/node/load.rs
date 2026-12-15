@@ -33,67 +33,62 @@ pub unsafe extern "C" fn acacia_node_load(
     out_root_entity: Out<'_, FfiEntity>,
     out_node_id: IdOut<'_>,
 ) -> StatusCode {
-    // SAFETY: C# passes `path_ptr` as `path_len` readable bytes.
-    let path_str = match unsafe { utf8(path_ptr, path_len) } {
-        Ok(path) => path,
-        Err(err) => return report("path_ptr", err),
-    };
-    if out_root_entity.is_null() {
-        return report("out_root_entity", ArgError::Null { len: None });
-    }
-    if out_node_id.is_null() {
-        return report("out_node_id", ArgError::Null { len: None });
-    }
-    let path_str = match require_non_blank(path_str, "path") {
-        Ok(path) => path,
-        Err(status) => return status,
-    };
-
-    let node_file = match std::fs::read(path_str)
-        .map_err(NodeError::from)
-        .and_then(|bytes| acacia_node::binary::read::read_binary(&bytes))
-    {
-        Ok(node_file) => node_file,
-        Err(e) => {
-            set_last_error(&format!("failed to read node file: {e}"));
-            return StatusCode::InternalError;
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `path_ptr` as `path_len` readable bytes.
+        let path_str = match unsafe { utf8(path_ptr, path_len) } {
+            Ok(path) => path,
+            Err(err) => return report("path_ptr", err),
+        };
+        if out_root_entity.is_null() {
+            return report("out_root_entity", ArgError::Null { len: None });
         }
-    };
+        if out_node_id.is_null() {
+            return report("out_node_id", ArgError::Null { len: None });
+        }
+        let path_str = match require_non_blank(path_str, "path") {
+            Ok(path) => path,
+            Err(status) => return status,
+        };
 
-    // The registered load every scene host shares: the nodes carry the file's
-    // `LoadedNodeOwner` and the registry records the file, so it unloads.
-    match with_world_mut(|world| {
-        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            acacia_node::load_registered_node_file(world, path_str, &node_file)
-        }));
-        let load = match result {
-            Ok(Ok(load)) => load,
-            Ok(Err(error)) => {
-                set_last_error(&format!("node load failed: {error}"));
-                return match error {
-                    NodeError::DuplicateNodeId(_) => StatusCode::InvalidArgument,
-                    _ => StatusCode::InternalError,
-                };
-            }
-            Err(_) => {
-                set_last_error("node load panicked");
+        let node_file = match std::fs::read(path_str)
+            .map_err(NodeError::from)
+            .and_then(|bytes| acacia_node::binary::read::read_binary(&bytes))
+        {
+            Ok(node_file) => node_file,
+            Err(e) => {
+                set_last_error(&format!("failed to read node file: {e}"));
                 return StatusCode::InternalError;
             }
         };
-        let Some(&root) = load.root_entities.first() else {
-            set_last_error("loaded node has no root entity");
-            return StatusCode::InternalError;
-        };
-        out_root_entity.write(FfiEntity::from(root));
-        out_node_id.write(*load.node_id.as_bytes());
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
+
+        // The registered load every scene host shares: the nodes carry the file's
+        // `LoadedNodeOwner` and the registry records the file, so it unloads.
+        match with_world_mut(|world| {
+            let load = match acacia_node::load_registered_node_file(world, path_str, &node_file) {
+                Ok(load) => load,
+                Err(error) => {
+                    set_last_error(&format!("node load failed: {error}"));
+                    return match error {
+                        NodeError::DuplicateNodeId(_) => StatusCode::InvalidArgument,
+                        _ => StatusCode::InternalError,
+                    };
+                }
+            };
+            let Some(&root) = load.root_entities.first() else {
+                set_last_error("loaded node has no root entity");
+                return StatusCode::InternalError;
+            };
+            out_root_entity.write(FfiEntity::from(root));
+            out_node_id.write(*load.node_id.as_bytes());
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
-    }
+    })
 }
 
 /// Begin loading a node asynchronously by path.
@@ -106,66 +101,72 @@ pub unsafe extern "C" fn acacia_node_load(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_load_async(path_ptr: *const u8, path_len: i32) -> u64 {
-    // SAFETY: C# passes `path_ptr` as `path_len` readable bytes.
-    let path_str = match unsafe { utf8(path_ptr, path_len) } {
-        Ok(path) => path,
-        Err(err) => {
-            report("path_ptr", err);
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `path_ptr` as `path_len` readable bytes.
+        let path_str = match unsafe { utf8(path_ptr, path_len) } {
+            Ok(path) => path,
+            Err(err) => {
+                report("path_ptr", err);
+                return 0;
+            }
+        };
+        let Ok(path_str) = require_non_blank(path_str, "path") else {
             return 0;
-        }
-    };
-    let Ok(path_str) = require_non_blank(path_str, "path") else {
-        return 0;
-    };
+        };
 
-    let op = match with_world_mut(|world| acacia_node::load_node_async(world, path_str)) {
-        Some(op) => op,
-        None => return 0,
-    };
+        let op = match with_world_mut(|world| acacia_node::load_node_async(world, path_str)) {
+            Some(op) => op,
+            None => return 0,
+        };
 
-    let handle = acacia_scripting_core::handle_ids::alloc_handle();
-    node_load_ops().insert(handle, op);
-    handle
+        let handle = acacia_scripting_core::handle_ids::alloc_handle();
+        node_load_ops().insert(handle, op);
+        handle
+    })
 }
 
 /// Unload a loaded node by its 16-byte UUID.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_unload(node_id_ptr: IdIn<'_>) -> StatusCode {
-    let node_id_ptr = match required(node_id_ptr) {
-        Ok(bytes) => bytes,
-        Err(err) => return report("node_id_ptr", err),
-    };
-    let node_id = match parse_node_id(node_id_ptr) {
-        Ok(node_id) => node_id,
-        Err(status) => return status,
-    };
+    acacia_scripting_core::abi::guard(|| {
+        let node_id_ptr = match required(node_id_ptr) {
+            Ok(bytes) => bytes,
+            Err(err) => return report("node_id_ptr", err),
+        };
+        let node_id = match parse_node_id(node_id_ptr) {
+            Ok(node_id) => node_id,
+            Err(status) => return status,
+        };
 
-    match with_world_mut(|world| {
-        if acacia_node::unload_node(world, node_id) {
-            StatusCode::Ok
-        } else {
-            set_last_error("node is not loaded or unload is already pending");
-            StatusCode::InvalidArgument
+        match with_world_mut(|world| {
+            if acacia_node::unload_node(world, node_id) {
+                StatusCode::Ok
+            } else {
+                set_last_error("node is not loaded or unload is already pending");
+                StatusCode::InvalidArgument
+            }
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 /// Get the number of currently loaded nodes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_get_loaded_count() -> i32 {
-    with_world_mut(|world| {
-        let manager = world.resource::<acacia_node::LoadedNodeRegistry>();
-        manager.loaded_nodes().len() as i32
+    acacia_scripting_core::abi::guard(|| {
+        with_world_mut(|world| {
+            let manager = world.resource::<acacia_node::LoadedNodeRegistry>();
+            manager.loaded_nodes().len() as i32
+        })
+        .unwrap_or_default()
     })
-    .unwrap_or_default()
 }
 
 /// Write the UUIDs of all loaded nodes into `out_buf`.
@@ -178,30 +179,32 @@ pub extern "C" fn acacia_node_get_loaded_count() -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_get_loaded_ids(out_buf: *mut u8, buf_capacity: i32) -> i32 {
-    // SAFETY: C# passes `out_buf` as `buf_capacity` writable bytes.
-    let out = match unsafe { out_slice(out_buf, buf_capacity) } {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_buf", err);
-            return -1;
-        }
-    };
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `out_buf` as `buf_capacity` writable bytes.
+        let out = match unsafe { out_slice(out_buf, buf_capacity) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out_buf", err);
+                return -1;
+            }
+        };
 
-    with_world_mut(|world| {
-        let manager = world.resource::<acacia_node::LoadedNodeRegistry>();
-        let mut written = 0;
-        for (slot, node) in out
-            .as_chunks_mut::<16>()
-            .0
-            .iter_mut()
-            .zip(manager.loaded_nodes().values())
-        {
-            slot.write_copy_of_slice(node.node_id.as_bytes());
-            written += 1;
-        }
-        written
+        with_world_mut(|world| {
+            let manager = world.resource::<acacia_node::LoadedNodeRegistry>();
+            let mut written = 0;
+            for (slot, node) in out
+                .as_chunks_mut::<16>()
+                .0
+                .iter_mut()
+                .zip(manager.loaded_nodes().values())
+            {
+                slot.write_copy_of_slice(node.node_id.as_bytes());
+                written += 1;
+            }
+            written
+        })
+        .unwrap_or(-1)
     })
-    .unwrap_or(-1)
 }
 
 /// Get the node ID of a node load operation.
@@ -210,70 +213,74 @@ pub unsafe extern "C" fn acacia_node_get_loaded_ids(out_buf: *mut u8, buf_capaci
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_load_get_node_id(handle: u64, out: IdOut<'_>) -> StatusCode {
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
-
-    match node_load_ops().get(&handle) {
-        Some(op) => match op.node_id() {
-            Some(id) => {
-                out.write(*id.as_bytes());
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error("node ID not yet available");
-                StatusCode::ComponentNotFound
-            }
-        },
-        None => {
-            set_last_error("invalid node load operation handle");
-            StatusCode::InvalidArgument
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
         }
-    }
+
+        match node_load_ops().get(&handle) {
+            Some(op) => match op.node_id() {
+                Some(id) => {
+                    out.write(*id.as_bytes());
+                    StatusCode::Ok
+                }
+                None => {
+                    set_last_error("node ID not yet available");
+                    StatusCode::ComponentNotFound
+                }
+            },
+            None => {
+                set_last_error("invalid node load operation handle");
+                StatusCode::InvalidArgument
+            }
+        }
+    })
 }
 
 /// Get the root entity for a loaded node.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_load_get_root(node_id_ptr: IdIn<'_>, out_root_entity: Out<'_, FfiEntity>) -> StatusCode {
-    let node_id_ptr = match required(node_id_ptr) {
-        Ok(bytes) => bytes,
-        Err(err) => return report("node_id_ptr", err),
-    };
-    if out_root_entity.is_null() {
-        return report("out_root_entity", ArgError::Null { len: None });
-    }
-    let node_id = match parse_node_id(node_id_ptr) {
-        Ok(node_id) => node_id,
-        Err(status) => return status,
-    };
-
-    match with_world_mut(|world| {
-        let manager = world.resource::<acacia_node::LoadedNodeRegistry>();
-        let Some(loaded) = manager.get_node(node_id) else {
-            set_last_error("node not loaded");
-            return StatusCode::ComponentNotFound;
+    acacia_scripting_core::abi::guard(|| {
+        let node_id_ptr = match required(node_id_ptr) {
+            Ok(bytes) => bytes,
+            Err(err) => return report("node_id_ptr", err),
         };
-        let Some(&root) = loaded.root_entities.first() else {
-            set_last_error("loaded node has no root");
-            return StatusCode::ComponentNotFound;
-        };
-        out_root_entity.write(FfiEntity::from(root));
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
+        if out_root_entity.is_null() {
+            return report("out_root_entity", ArgError::Null { len: None });
         }
-    }
+        let node_id = match parse_node_id(node_id_ptr) {
+            Ok(node_id) => node_id,
+            Err(status) => return status,
+        };
+
+        match with_world_mut(|world| {
+            let manager = world.resource::<acacia_node::LoadedNodeRegistry>();
+            let Some(loaded) = manager.get_node(node_id) else {
+                set_last_error("node not loaded");
+                return StatusCode::ComponentNotFound;
+            };
+            let Some(&root) = loaded.root_entities.first() else {
+                set_last_error("loaded node has no root");
+                return StatusCode::ComponentNotFound;
+            };
+            out_root_entity.write(FfiEntity::from(root));
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
+        }
+    })
 }
 
 /// Get the progress (0.0 to 1.0) of a node load operation.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_load_progress(handle: u64) -> f32 {
-    node_load_ops().get(&handle).map(|op| op.progress()).unwrap_or(0.0)
+    acacia_scripting_core::abi::guard(|| node_load_ops().get(&handle).map(|op| op.progress()).unwrap_or(0.0))
 }
 
 /// Check if a node load operation is ready for activation.
@@ -281,10 +288,12 @@ pub extern "C" fn acacia_node_load_progress(handle: u64) -> f32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_load_is_ready(handle: u64) -> i32 {
-    node_load_ops()
-        .get(&handle)
-        .map(|op| if op.is_ready() { 1 } else { 0 })
-        .unwrap_or(0)
+    acacia_scripting_core::abi::guard(|| {
+        node_load_ops()
+            .get(&handle)
+            .map(|op| if op.is_ready() { 1 } else { 0 })
+            .unwrap_or(0)
+    })
 }
 
 /// Check if a node load operation is complete.
@@ -292,10 +301,12 @@ pub extern "C" fn acacia_node_load_is_ready(handle: u64) -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_load_is_complete(handle: u64) -> i32 {
-    node_load_ops()
-        .get(&handle)
-        .map(|op| if op.is_complete() { 1 } else { 0 })
-        .unwrap_or(0)
+    acacia_scripting_core::abi::guard(|| {
+        node_load_ops()
+            .get(&handle)
+            .map(|op| if op.is_complete() { 1 } else { 0 })
+            .unwrap_or(0)
+    })
 }
 
 /// Allow activation of a ready node load operation, queuing the node swap.
@@ -303,7 +314,7 @@ pub extern "C" fn acacia_node_load_is_complete(handle: u64) -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_load_allow_activation(handle: u64) -> StatusCode {
-    match node_load_ops().get(&handle) {
+    acacia_scripting_core::abi::guard(|| match node_load_ops().get(&handle) {
         Some(op) => {
             if op.allow_activation() {
                 StatusCode::Ok
@@ -316,7 +327,7 @@ pub extern "C" fn acacia_node_load_allow_activation(handle: u64) -> StatusCode {
             set_last_error("invalid node load operation handle");
             StatusCode::InvalidArgument
         }
-    }
+    })
 }
 
 /// Cancel a node load operation. Releases the handle.
@@ -324,7 +335,7 @@ pub extern "C" fn acacia_node_load_allow_activation(handle: u64) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_load_cancel(handle: u64) -> StatusCode {
-    match node_load_ops().remove(&handle) {
+    acacia_scripting_core::abi::guard(|| match node_load_ops().remove(&handle) {
         Some((_, op)) => {
             op.cancel();
             StatusCode::Ok
@@ -333,18 +344,18 @@ pub extern "C" fn acacia_node_load_cancel(handle: u64) -> StatusCode {
             set_last_error("invalid node load operation handle");
             StatusCode::InvalidArgument
         }
-    }
+    })
 }
 
 /// Dispose a node load operation handle, removing it from tracking.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_load_dispose(handle: u64) -> StatusCode {
-    match node_load_ops().remove(&handle) {
+    acacia_scripting_core::abi::guard(|| match node_load_ops().remove(&handle) {
         Some(_) => StatusCode::Ok,
         None => {
             set_last_error("invalid node load operation handle");
             StatusCode::InvalidArgument
         }
-    }
+    })
 }

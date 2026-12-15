@@ -95,9 +95,10 @@ and only then unloads the old image.
 
 ## Dependencies
 
-- `acacia-fs` (`watch`) for `hot-reload`; `acacia-asset` (`authoring`)
-  and `acacia-import-protocol` for `native-importer`; `acacia-ffi-abi` on
-  Windows MSVC. Third-party: `libloading`, `linkme`, `object`, `spin`.
+- `acacia-ffi-abi` for the shared export guard and checked UTF-8 reads;
+  `acacia-fs` (`watch`) for `hot-reload`; `acacia-asset` (`authoring`) and
+  `acacia-import-protocol` for `native-importer`. Third-party:
+  `libloading`, `linkme`, `object`, `spin`.
 - Dependents: `acacia-app`, `acacia-runtime`, `acacia-script-rs`,
   `acacia-editor-rs`, `acacia-script-cs`, `acacia-import`,
   `acacia-project`, `acacia-editor-host`, `acacia-editor`,

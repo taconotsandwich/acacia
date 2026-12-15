@@ -29,14 +29,16 @@ pub(super) fn options(echo: u8, noise: u8, gain: u8) -> Result<AudioInputProcess
 pub extern "C" fn acacia_audio_input_get_processing_capabilities(
     out: Out<'_, FfiAudioInputProcessingCapabilities>,
 ) -> StatusCode {
-    let result = AudioInput::processing_capabilities()
-        .map(|value| FfiAudioInputProcessingCapabilities {
-            echo_cancellation: u8::from(value.echo_cancellation),
-            noise_suppression: u8::from(value.noise_suppression),
-            automatic_gain_control: u8::from(value.automatic_gain_control),
-        })
-        .map_err(status_from_audio_error);
-    value::write(out, result)
+    acacia_scripting_core::abi::guard(|| {
+        let result = AudioInput::processing_capabilities()
+            .map(|value| FfiAudioInputProcessingCapabilities {
+                echo_cancellation: u8::from(value.echo_cancellation),
+                noise_suppression: u8::from(value.noise_suppression),
+                automatic_gain_control: u8::from(value.automatic_gain_control),
+            })
+            .map_err(status_from_audio_error);
+        value::write(out, result)
+    })
 }
 
 /// Return 1 with actual processing settings, 0 for an idle session, or -1 on error.
@@ -46,12 +48,14 @@ pub extern "C" fn acacia_audio_input_get_processing_status(
     session: u64,
     out: Out<'_, FfiAudioInputProcessingStatus>,
 ) -> i32 {
-    let result = input::read(session, |input| {
-        input.processing_status().map(|value| FfiAudioInputProcessingStatus {
-            echo_cancellation: value.echo_cancellation as u8,
-            noise_suppression: value.noise_suppression as u8,
-            automatic_gain_control: value.automatic_gain_control as u8,
-        })
-    });
-    value::write_optional(out, result)
+    acacia_scripting_core::abi::guard(|| {
+        let result = input::read(session, |input| {
+            input.processing_status().map(|value| FfiAudioInputProcessingStatus {
+                echo_cancellation: value.echo_cancellation as u8,
+                noise_suppression: value.noise_suppression as u8,
+                automatic_gain_control: value.automatic_gain_control as u8,
+            })
+        });
+        value::write_optional(out, result)
+    })
 }

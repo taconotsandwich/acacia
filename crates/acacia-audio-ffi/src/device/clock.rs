@@ -52,87 +52,95 @@ fn read<T>(operation: impl FnOnce(&BeatClock) -> T) -> Result<T, StatusCode> {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_get_bpm() -> f64 {
-    read(BeatClock::bpm).unwrap_or(f64::NAN)
+    acacia_scripting_core::abi::guard(|| read(BeatClock::bpm).unwrap_or(f64::NAN))
 }
 
 /// Musical ticks per quarter note, or 0 when no beat clock is bound.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_get_ticks_per_quarter_note() -> u16 {
-    read(BeatClock::ticks_per_quarter_note).unwrap_or(0)
+    acacia_scripting_core::abi::guard(|| read(BeatClock::ticks_per_quarter_note).unwrap_or(0))
 }
 
 /// Sets the nonzero musical tick resolution used by NextTick quantization.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_set_ticks_per_quarter_note(ticks: u16) -> StatusCode {
-    if ticks == 0 {
-        return crate::value::invalid("tick resolution must be nonzero");
-    }
-    change(|clock| {
-        clock
-            .set_ticks_per_quarter_note(ticks)
-            .expect("validated nonzero tick resolution");
+    acacia_scripting_core::abi::guard(|| {
+        if ticks == 0 {
+            return crate::value::invalid("tick resolution must be nonzero");
+        }
+        change(|clock| {
+            clock
+                .set_ticks_per_quarter_note(ticks)
+                .expect("validated nonzero tick resolution");
+        })
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_set_bpm(bpm: f64) -> StatusCode {
-    if !bpm.is_finite() || bpm <= 0.0 {
-        return crate::value::invalid("BPM must be positive and finite");
-    }
-    match write_resource::<BeatClock, _>(|clock| {
-        if bpm > f64::from(clock.sample_rate()) * 30.0 {
-            return crate::value::invalid("a half-beat must span at least one output sample");
+    acacia_scripting_core::abi::guard(|| {
+        if !bpm.is_finite() || bpm <= 0.0 {
+            return crate::value::invalid("BPM must be positive and finite");
         }
-        clock
-            .set_bpm(bpm)
-            .map_or_else(super::status_from_audio_error, |()| StatusCode::Ok)
-    }) {
-        Ok(status) => status,
-        Err(_) => {
-            set_last_error("BeatClock resource or world not found");
-            StatusCode::InternalError
+        match write_resource::<BeatClock, _>(|clock| {
+            if bpm > f64::from(clock.sample_rate()) * 30.0 {
+                return crate::value::invalid("a half-beat must span at least one output sample");
+            }
+            clock
+                .set_bpm(bpm)
+                .map_or_else(super::status_from_audio_error, |()| StatusCode::Ok)
+        }) {
+            Ok(status) => status,
+            Err(_) => {
+                set_last_error("BeatClock resource or world not found");
+                StatusCode::InternalError
+            }
         }
-    }
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_get_signature() -> u16 {
-    read(|clock| {
-        let (numerator, denominator) = clock.signature();
-        u16::from(numerator) | (u16::from(denominator) << 8)
+    acacia_scripting_core::abi::guard(|| {
+        read(|clock| {
+            let (numerator, denominator) = clock.signature();
+            u16::from(numerator) | (u16::from(denominator) << 8)
+        })
+        .unwrap_or(0)
     })
-    .unwrap_or(0)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_set_signature(numerator: u8, denominator: u8) -> StatusCode {
-    if numerator == 0 || denominator == 0 {
-        return crate::value::invalid("time signature components must be nonzero");
-    }
-    match write_resource::<BeatClock, _>(|clock| clock.set_signature(numerator, denominator)) {
-        Ok(()) => StatusCode::Ok,
-        Err(_) => {
-            set_last_error("BeatClock resource or world not found");
-            StatusCode::InternalError
+    acacia_scripting_core::abi::guard(|| {
+        if numerator == 0 || denominator == 0 {
+            return crate::value::invalid("time signature components must be nonzero");
         }
-    }
+        match write_resource::<BeatClock, _>(|clock| clock.set_signature(numerator, denominator)) {
+            Ok(()) => StatusCode::Ok,
+            Err(_) => {
+                set_last_error("BeatClock resource or world not found");
+                StatusCode::InternalError
+            }
+        }
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_get_beat() -> f64 {
-    read(BeatClock::beat).unwrap_or(f64::NAN)
+    acacia_scripting_core::abi::guard(|| read(BeatClock::beat).unwrap_or(f64::NAN))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_get_bar() -> u32 {
-    read(BeatClock::bar).unwrap_or(0)
+    acacia_scripting_core::abi::guard(|| read(BeatClock::bar).unwrap_or(0))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -143,27 +151,29 @@ pub extern "C" fn acacia_audio_clock_quantize(
     sample: Out<'_, u64>,
     seconds: Out<'_, f64>,
 ) -> StatusCode {
-    if sample.is_null() {
-        return report("sample", ArgError::Null { len: None });
-    }
-    if seconds.is_null() {
-        return report("seconds", ArgError::Null { len: None });
-    }
-    let quantization = match quantization(kind, multiple) {
-        Ok(value) => value,
-        Err(status) => return status,
-    };
-    match read(|clock| {
-        let sample = clock.quantize(quantization);
-        (sample, sample as f64 / f64::from(clock.sample_rate()))
-    }) {
-        Ok((at, time)) => {
-            sample.write(at);
-            seconds.write(time);
-            StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if sample.is_null() {
+            return report("sample", ArgError::Null { len: None });
         }
-        Err(status) => status,
-    }
+        if seconds.is_null() {
+            return report("seconds", ArgError::Null { len: None });
+        }
+        let quantization = match quantization(kind, multiple) {
+            Ok(value) => value,
+            Err(status) => return status,
+        };
+        match read(|clock| {
+            let sample = clock.quantize(quantization);
+            (sample, sample as f64 / f64::from(clock.sample_rate()))
+        }) {
+            Ok((at, time)) => {
+                sample.write(at);
+                seconds.write(time);
+                StatusCode::Ok
+            }
+            Err(status) => status,
+        }
+    })
 }
 
 fn change(operation: impl FnOnce(&mut BeatClock)) -> StatusCode {
@@ -180,24 +190,28 @@ fn change(operation: impl FnOnce(&mut BeatClock)) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_subscribe_subdivision(kind: u8, multiple: u8) -> StatusCode {
-    let value = match quantization(kind, multiple) {
-        Ok(Quantization::Immediate) => {
-            return crate::value::invalid("subdivision requires a musical grid");
-        }
-        Ok(value) => value,
-        Err(status) => return status,
-    };
-    change(|clock| clock.subscribe_subdivision(value).expect("validated musical grid"))
+    acacia_scripting_core::abi::guard(|| {
+        let value = match quantization(kind, multiple) {
+            Ok(Quantization::Immediate) => {
+                return crate::value::invalid("subdivision requires a musical grid");
+            }
+            Ok(value) => value,
+            Err(status) => return status,
+        };
+        change(|clock| clock.subscribe_subdivision(value).expect("validated musical grid"))
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_unsubscribe_subdivision(kind: u8, multiple: u8) -> StatusCode {
-    let value = match quantization(kind, multiple) {
-        Ok(value) => value,
-        Err(status) => return status,
-    };
-    change(|clock| clock.unsubscribe_subdivision(value))
+    acacia_scripting_core::abi::guard(|| {
+        let value = match quantization(kind, multiple) {
+            Ok(value) => value,
+            Err(status) => return status,
+        };
+        change(|clock| clock.unsubscribe_subdivision(value))
+    })
 }
 
 /// Returns the subscribed grid count, writing only when capacity holds all.
@@ -206,20 +220,22 @@ pub extern "C" fn acacia_audio_clock_unsubscribe_subdivision(kind: u8, multiple:
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_clock_get_subdivisions(out: *mut FfiAudioQuantization, capacity: i32) -> i32 {
-    // SAFETY: the caller passes `out` as null or writable for `capacity`
-    // elements, as this export's contract states.
-    let out = match unsafe { abi::query_out_slice(out, capacity) } {
-        Ok(out) => out,
-        Err(err) => {
-            report("out", err);
-            return -1;
-        }
-    };
-    read(|clock| {
-        let values: Vec<_> = clock.subdivisions().iter().copied().map(ffi_quantization).collect();
-        abi::copy_exact(out, &values).required as i32
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: the caller passes `out` as null or writable for `capacity`
+        // elements, as this export's contract states.
+        let out = match unsafe { abi::query_out_slice(out, capacity) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out", err);
+                return -1;
+            }
+        };
+        read(|clock| {
+            let values: Vec<_> = clock.subdivisions().iter().copied().map(ffi_quantization).collect();
+            abi::copy_exact(out, &values).required as i32
+        })
+        .unwrap_or(-1)
     })
-    .unwrap_or(-1)
 }
 
 pub fn ffi_quantization(value: Quantization) -> FfiAudioQuantization {
@@ -238,11 +254,11 @@ fn read_dsp<T>(operation: impl FnOnce(&DspClock) -> T) -> Result<T, StatusCode> 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_get_output_latency_frames(out: Out<'_, u64>) -> StatusCode {
-    crate::value::write(out, read_dsp(DspClock::output_latency_frames))
+    acacia_scripting_core::abi::guard(|| crate::value::write(out, read_dsp(DspClock::output_latency_frames)))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_get_output_latency_seconds() -> f64 {
-    read_dsp(DspClock::output_latency_seconds).unwrap_or(f64::NAN)
+    acacia_scripting_core::abi::guard(|| read_dsp(DspClock::output_latency_seconds).unwrap_or(f64::NAN))
 }

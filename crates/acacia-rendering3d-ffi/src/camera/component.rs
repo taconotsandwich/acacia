@@ -110,104 +110,110 @@ fn ffi_from_pending_camera(pending: crate::overlays::PendingCamera3D) -> FfiCame
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_get(entity: FfiEntity, out: Out<'_, FfiCamera3D>) -> StatusCode {
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
+        }
 
-    match with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        match world.get_component::<acacia_render3d::Camera3D>(e) {
-            Some(cam) => {
-                let ffi_cam = if acacia_scripting_core::script_commands::is_deferred() {
-                    crate::overlays::overlay_get_camera(e)
-                        .map(ffi_from_pending_camera)
-                        .unwrap_or_else(|| FfiCamera3D::from(cam.clone()))
-                } else {
-                    FfiCamera3D::from(cam.clone())
-                };
-                out.write(ffi_cam);
-                StatusCode::Ok
+        match with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
             }
+            match world.get_component::<acacia_render3d::Camera3D>(e) {
+                Some(cam) => {
+                    let ffi_cam = if acacia_scripting_core::script_commands::is_deferred() {
+                        crate::overlays::overlay_get_camera(e)
+                            .map(ffi_from_pending_camera)
+                            .unwrap_or_else(|| FfiCamera3D::from(cam.clone()))
+                    } else {
+                        FfiCamera3D::from(cam.clone())
+                    };
+                    out.write(ffi_cam);
+                    StatusCode::Ok
+                }
+                None => {
+                    set_last_error("component has no Camera3D");
+                    StatusCode::ComponentNotFound
+                }
+            }
+        }) {
+            Some(status) => status,
             None => {
-                set_last_error("component has no Camera3D");
-                StatusCode::ComponentNotFound
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
             }
         }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_set(entity: FfiEntity, data: In<'_, FfiCamera3D>) -> StatusCode {
-    let ffi_cam = match required(data) {
-        Ok(data) => *data,
-        Err(err) => return report("data", err),
-    };
-    let cam = match super::camera_from_ffi(ffi_cam) {
-        Ok(cam) => cam,
-        Err(status) => return status,
-    };
+    acacia_scripting_core::abi::guard(|| {
+        let ffi_cam = match required(data) {
+            Ok(data) => *data,
+            Err(err) => return report("data", err),
+        };
+        let cam = match super::camera_from_ffi(ffi_cam) {
+            Ok(cam) => cam,
+            Err(status) => return status,
+        };
 
-    if acacia_scripting_core::script_commands::is_deferred() {
-        let e = acacia_core::Entity::from(entity);
-        crate::overlays::overlay_record_camera(e, pending_camera_from_ffi(ffi_cam));
-        acacia_scripting_ffi::domain_commands::push_domain_command(crate::commands::Render3dCommand::SetCamera3D {
-            entity: e,
-            data: ffi_cam,
-        });
-        return StatusCode::Ok;
-    }
+        if acacia_scripting_core::script_commands::is_deferred() {
+            let e = acacia_core::Entity::from(entity);
+            crate::overlays::overlay_record_camera(e, pending_camera_from_ffi(ffi_cam));
+            acacia_scripting_ffi::domain_commands::push_domain_command(crate::commands::Render3dCommand::SetCamera3D {
+                entity: e,
+                data: ffi_cam,
+            });
+            return StatusCode::Ok;
+        }
 
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
+        match with_world_mut(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
+            }
+            world.add_component(e, cam);
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
-        world.add_component(e, cam);
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_get_main(out: Out<'_, FfiEntity>) -> StatusCode {
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
+        }
 
-    match with_world(|world| match acacia_render3d::main_camera_3d(world) {
-        Some((entity, _, _)) => {
-            out.write(FfiEntity::from(entity));
-            StatusCode::Ok
+        match with_world(|world| match acacia_render3d::main_camera_3d(world) {
+            Some((entity, _, _)) => {
+                out.write(FfiEntity::from(entity));
+                StatusCode::Ok
+            }
+            None => {
+                set_last_error("no enabled camera found");
+                StatusCode::ComponentNotFound
+            }
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
-        None => {
-            set_last_error("no enabled camera found");
-            StatusCode::ComponentNotFound
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 /// Read the EV100 the camera renders at this frame: in its own exposure mode,
@@ -216,34 +222,36 @@ pub extern "C" fn acacia_camera3d_get_main(out: Out<'_, FfiEntity>) -> StatusCod
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_get_exposure_ev100(entity: FfiEntity, out: Out<'_, f32>) -> StatusCode {
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
+        }
 
-    match with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        match world.get_component::<acacia_render3d::Camera3D>(e) {
-            Some(camera) => {
-                let exposure = acacia_render3d::camera_3d_exposure(world, e, &camera);
-                out.write(exposure.ev100);
-                StatusCode::Ok
+        match with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
             }
+            match world.get_component::<acacia_render3d::Camera3D>(e) {
+                Some(camera) => {
+                    let exposure = acacia_render3d::camera_3d_exposure(world, e, &camera);
+                    out.write(exposure.ev100);
+                    StatusCode::Ok
+                }
+                None => {
+                    set_last_error("component has no Camera3D");
+                    StatusCode::ComponentNotFound
+                }
+            }
+        }) {
+            Some(status) => status,
             None => {
-                set_last_error("component has no Camera3D");
-                StatusCode::ComponentNotFound
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
             }
         }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 /// Get the camera's culling mask bitmask.
@@ -253,36 +261,60 @@ pub extern "C" fn acacia_camera3d_get_exposure_ev100(entity: FfiEntity, out: Out
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_get_culling_mask(entity: FfiEntity) -> u32 {
-    let e = acacia_core::Entity::from(entity);
-    read_component::<acacia_render3d::Camera3D, _>(e, |camera| camera.culling_mask).unwrap_or(u32::MAX)
+    acacia_scripting_core::abi::guard(|| {
+        let e = acacia_core::Entity::from(entity);
+        read_component::<acacia_render3d::Camera3D, _>(e, |camera| camera.culling_mask).unwrap_or(u32::MAX)
+    })
 }
 
 /// Set the camera's culling mask bitmask.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_set_culling_mask(entity: FfiEntity, mask: u32) -> StatusCode {
-    if acacia_scripting_core::script_commands::is_deferred() {
-        return match with_world(|world| {
+    acacia_scripting_core::abi::guard(|| {
+        if acacia_scripting_core::script_commands::is_deferred() {
+            return match with_world(|world| {
+                let e = acacia_core::Entity::from(entity);
+                if !world.is_alive(e) {
+                    set_last_error("entity is not alive");
+                    return StatusCode::EntityDead;
+                }
+                let mut data = crate::overlays::overlay_get_camera(e)
+                    .map(ffi_from_pending_camera)
+                    .or_else(|| {
+                        world
+                            .get_component::<acacia_render3d::Camera3D>(e)
+                            .map(|camera| camera.clone())
+                            .map(FfiCamera3D::from)
+                    })
+                    .unwrap_or_default();
+                data.culling_mask = mask;
+                crate::overlays::overlay_record_camera(e, pending_camera_from_ffi(data));
+                acacia_scripting_ffi::domain_commands::push_domain_command(
+                    crate::commands::Render3dCommand::SetCamera3D { entity: e, data },
+                );
+                StatusCode::Ok
+            }) {
+                Some(status) => status,
+                None => {
+                    set_last_error("no world pointer set");
+                    StatusCode::InternalError
+                }
+            };
+        }
+
+        match with_world_mut(|world| {
             let e = acacia_core::Entity::from(entity);
             if !world.is_alive(e) {
                 set_last_error("entity is not alive");
                 return StatusCode::EntityDead;
             }
-            let mut data = crate::overlays::overlay_get_camera(e)
-                .map(ffi_from_pending_camera)
-                .or_else(|| {
-                    world
-                        .get_component::<acacia_render3d::Camera3D>(e)
-                        .map(|camera| camera.clone())
-                        .map(FfiCamera3D::from)
-                })
+            let mut camera = world
+                .get_component::<acacia_render3d::Camera3D>(e)
+                .map(|camera| camera.clone())
                 .unwrap_or_default();
-            data.culling_mask = mask;
-            crate::overlays::overlay_record_camera(e, pending_camera_from_ffi(data));
-            acacia_scripting_ffi::domain_commands::push_domain_command(crate::commands::Render3dCommand::SetCamera3D {
-                entity: e,
-                data,
-            });
+            camera.culling_mask = mask;
+            world.add_component(e, camera);
             StatusCode::Ok
         }) {
             Some(status) => status,
@@ -290,27 +322,6 @@ pub extern "C" fn acacia_camera3d_set_culling_mask(entity: FfiEntity, mask: u32)
                 set_last_error("no world pointer set");
                 StatusCode::InternalError
             }
-        };
-    }
-
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
         }
-        let mut camera = world
-            .get_component::<acacia_render3d::Camera3D>(e)
-            .map(|camera| camera.clone())
-            .unwrap_or_default();
-        camera.culling_mask = mask;
-        world.add_component(e, camera);
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }

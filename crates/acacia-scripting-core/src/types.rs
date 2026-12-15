@@ -18,6 +18,12 @@ pub struct FfiColor {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct FfiEntity(pub u64);
 
+impl acacia_ffi_abi::ExportReturn for FfiEntity {
+    fn panic_value() -> Self {
+        Self(0)
+    }
+}
+
 /// FFI-safe 2D vector.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -97,6 +103,12 @@ impl From<bool> for FfiBool {
 impl From<FfiBool> for bool {
     fn from(v: FfiBool) -> Self {
         v.0 != 0
+    }
+}
+
+impl acacia_ffi_abi::ExportReturn for FfiBool {
+    fn panic_value() -> Self {
+        Self::FALSE
     }
 }
 

@@ -33,9 +33,11 @@ const TEST_GRID_TILE_SPAN: usize = 8;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_tiled_bake_test_grid_tile(x: i32, z: i32, out_len: Out<'_, u32>) -> *mut u8 {
-    let (ptr, len) = bake_test_grid_tile(x, z);
-    out_len.write(len);
-    ptr
+    acacia_scripting_core::abi::guard(|| {
+        let (ptr, len) = bake_test_grid_tile(x, z);
+        out_len.write(len);
+        ptr
+    })
 }
 
 fn bake_test_grid_tile(x: i32, z: i32) -> (*mut u8, u32) {
@@ -126,14 +128,16 @@ fn build_test_grid_navmesh() -> acacia_navigation3d::navmesh::NavMesh3D {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_nav3d_tiled_free_test_bytes(ptr: *mut u8, len: u32) {
-    if ptr.is_null() || len == 0 {
-        return;
-    }
-    let bytes = std::ptr::slice_from_raw_parts_mut(ptr, len as usize);
-    // SAFETY: the caller passes back the pointer and length the bake helper
-    // returned, which `Box::into_raw` made from a `Box<[u8]>` of that length,
-    // and frees it once.
-    drop(unsafe { Box::from_raw(bytes) });
+    acacia_scripting_core::abi::guard(|| {
+        if ptr.is_null() || len == 0 {
+            return;
+        }
+        let bytes = std::ptr::slice_from_raw_parts_mut(ptr, len as usize);
+        // SAFETY: the caller passes back the pointer and length the bake helper
+        // returned, which `Box::into_raw` made from a `Box<[u8]>` of that length,
+        // and frees it once.
+        drop(unsafe { Box::from_raw(bytes) });
+    })
 }
 
 /// Allocate a fresh `World`, populate it with a default `NavigationWorld3D`
@@ -146,14 +150,16 @@ pub unsafe extern "C" fn acacia_nav3d_tiled_free_test_bytes(ptr: *mut u8, len: u
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_world_install() -> u64 {
-    use acacia_ecs::world::World;
-    use acacia_scripting_core::ffi::world_ptr::install_owned_world;
+    acacia_scripting_core::abi::guard(|| {
+        use acacia_ecs::world::World;
+        use acacia_scripting_core::ffi::world_ptr::install_owned_world;
 
-    let mut world = Box::new(World::new());
-    world.insert_resource(NavigationWorld3D::new());
-    install_owned_world(world).unwrap_or_else(|| {
-        set_last_error("script world pointer already set");
-        0
+        let mut world = Box::new(World::new());
+        world.insert_resource(NavigationWorld3D::new());
+        install_owned_world(world).unwrap_or_else(|| {
+            set_last_error("script world pointer already set");
+            0
+        })
     })
 }
 
@@ -162,21 +168,23 @@ pub extern "C" fn acacia_test_world_install() -> u64 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_world_register_component(size: u32, alignment: u32) -> u32 {
-    use acacia_core::ComponentTypeId;
-    if size == 0 || size > 1024 * 1024 || alignment > 64 {
-        return 0;
-    }
-    let Ok(layout) = std::alloc::Layout::from_size_align(size as usize, alignment as usize) else {
-        return 0;
-    };
-    acacia_scripting_core::ffi::access::write_world(|world| {
-        let id = ComponentTypeId::next_dynamic();
-        world
-            .component_registry_mut()
-            .register_by_id(id, layout, None, None, "IntegrationTestData");
-        u32::try_from(id.0).unwrap_or(0)
+    acacia_scripting_core::abi::guard(|| {
+        use acacia_core::ComponentTypeId;
+        if size == 0 || size > 1024 * 1024 || alignment > 64 {
+            return 0;
+        }
+        let Ok(layout) = std::alloc::Layout::from_size_align(size as usize, alignment as usize) else {
+            return 0;
+        };
+        acacia_scripting_core::ffi::access::write_world(|world| {
+            let id = ComponentTypeId::next_dynamic();
+            world
+                .component_registry_mut()
+                .register_by_id(id, layout, None, None, "IntegrationTestData");
+            u32::try_from(id.0).unwrap_or(0)
+        })
+        .unwrap_or(0)
     })
-    .unwrap_or(0)
 }
 
 /// Tear down a world previously installed via
@@ -187,5 +195,5 @@ pub extern "C" fn acacia_test_world_register_component(size: u32, alignment: u32
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_world_uninstall(handle: u64) -> bool {
-    acacia_scripting_core::ffi::world_ptr::uninstall_owned_world(handle)
+    acacia_scripting_core::abi::guard(|| acacia_scripting_core::ffi::world_ptr::uninstall_owned_world(handle))
 }

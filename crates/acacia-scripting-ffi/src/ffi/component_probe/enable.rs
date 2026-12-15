@@ -41,28 +41,30 @@ pub extern "C" fn acacia_component_get_enabled(
     kind: u32,
     out_enabled: Out<'_, FfiBool>,
 ) -> StatusCode {
-    if out_enabled.is_null() {
-        return report("out_enabled", ArgError::Null { len: None });
-    }
-    let entity = Entity::from(entity);
-    let result = access::read_world(|world| {
-        let id = resolve(world, entity, kind)?;
-        let enabled = if script_commands::is_deferred() {
-            script_commands::overlay_get_component_enabled(entity, id)
-        } else {
-            None
+    acacia_scripting_core::abi::guard(|| {
+        if out_enabled.is_null() {
+            return report("out_enabled", ArgError::Null { len: None });
         }
-        .unwrap_or_else(|| world.is_instance_enabled_by_id(entity, id, 0));
-        Ok(enabled)
+        let entity = Entity::from(entity);
+        let result = access::read_world(|world| {
+            let id = resolve(world, entity, kind)?;
+            let enabled = if script_commands::is_deferred() {
+                script_commands::overlay_get_component_enabled(entity, id)
+            } else {
+                None
+            }
+            .unwrap_or_else(|| world.is_instance_enabled_by_id(entity, id, 0));
+            Ok(enabled)
+        })
+        .unwrap_or(Err(StatusCode::InternalError));
+        match result {
+            Ok(enabled) => {
+                out_enabled.write(enabled.into());
+                StatusCode::Ok
+            }
+            Err(status) => report_status(status),
+        }
     })
-    .unwrap_or(Err(StatusCode::InternalError));
-    match result {
-        Ok(enabled) => {
-            out_enabled.write(enabled.into());
-            StatusCode::Ok
-        }
-        Err(status) => report_status(status),
-    }
 }
 
 /// Set a component's own enable bit at the callback flush barrier.
@@ -73,34 +75,36 @@ pub extern "C" fn acacia_component_get_enabled(
     reason = "the component enable FFI reads the raw enable bit"
 )]
 pub extern "C" fn acacia_component_set_enabled(entity: FfiEntity, kind: u32, enabled: FfiBool) -> StatusCode {
-    let entity = Entity::from(entity);
-    let enabled = bool::from(enabled);
-    let result = if script_commands::is_deferred() {
-        access::read_world(|world| {
-            let id = resolve(world, entity, kind)?;
-            let current = script_commands::overlay_get_component_enabled(entity, id)
-                .unwrap_or_else(|| world.is_instance_enabled_by_id(entity, id, 0));
-            if current != enabled {
-                script_commands::overlay_record_component_enabled(entity, id, enabled);
-                access::enqueue(CoreCommand::SetComponentEnabled {
-                    entity,
-                    component_id: id,
-                    enabled,
-                });
-            }
-            Ok(())
-        })
-    } else {
-        access::write_world(|world| {
-            let id = resolve(world, entity, kind)?;
-            world.set_instance_enabled_by_id(entity, id, 0, enabled);
-            Ok(())
-        })
-    };
-    report_status(
-        result
-            .unwrap_or(Err(StatusCode::InternalError))
-            .err()
-            .unwrap_or(StatusCode::Ok),
-    )
+    acacia_scripting_core::abi::guard(|| {
+        let entity = Entity::from(entity);
+        let enabled = bool::from(enabled);
+        let result = if script_commands::is_deferred() {
+            access::read_world(|world| {
+                let id = resolve(world, entity, kind)?;
+                let current = script_commands::overlay_get_component_enabled(entity, id)
+                    .unwrap_or_else(|| world.is_instance_enabled_by_id(entity, id, 0));
+                if current != enabled {
+                    script_commands::overlay_record_component_enabled(entity, id, enabled);
+                    access::enqueue(CoreCommand::SetComponentEnabled {
+                        entity,
+                        component_id: id,
+                        enabled,
+                    });
+                }
+                Ok(())
+            })
+        } else {
+            access::write_world(|world| {
+                let id = resolve(world, entity, kind)?;
+                world.set_instance_enabled_by_id(entity, id, 0, enabled);
+                Ok(())
+            })
+        };
+        report_status(
+            result
+                .unwrap_or(Err(StatusCode::InternalError))
+                .err()
+                .unwrap_or(StatusCode::Ok),
+        )
+    })
 }

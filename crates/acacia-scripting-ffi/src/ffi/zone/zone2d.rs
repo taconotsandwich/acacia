@@ -128,7 +128,7 @@ fn encode(world: &World, entity: Entity, zone: &Zone2D) -> FfiZone2D {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone2d_get(entity: FfiEntity, out: Out<'_, FfiZone2D>) -> StatusCode {
-    read_zone::<Zone2D, _>(entity, out, MISSING, encode)
+    acacia_scripting_core::abi::guard(|| read_zone::<Zone2D, _>(entity, out, MISSING, encode))
 }
 
 /// Copy a 2D zone polygon's points if the component revision still matches.
@@ -144,36 +144,38 @@ pub unsafe extern "C" fn acacia_zone2d_get_points(
     capacity: u32,
     out_required: Out<'_, u32>,
 ) -> StatusCode {
-    if out_required.is_null() {
-        return report("out_required", ArgError::Null { len: None });
-    }
-    // SAFETY: caller supplies `capacity` writable Vec2 slots when non-null; null queries required length.
-    let out_slice = match unsafe { query_out_slice::<Vec2>(out_points, capacity) } {
-        Ok(slice) => slice,
-        Err(err) => return report("out_points", err),
-    };
-    read_zone_with_world::<Zone2D>(entity, MISSING, |world, entity, zone| {
-        if revision_of(world, entity, zone) != expected_revision {
-            set_last_error("zone component revision mismatch");
-            return StatusCode::InvalidArgument;
+    acacia_scripting_core::abi::guard(|| {
+        if out_required.is_null() {
+            return report("out_required", ArgError::Null { len: None });
         }
-        let points = match &zone.shape {
-            ZoneShape2D::Polygon { points } => points.as_slice(),
-            _ => &[],
+        // SAFETY: caller supplies `capacity` writable Vec2 slots when non-null; null queries required length.
+        let out_slice = match unsafe { query_out_slice::<Vec2>(out_points, capacity) } {
+            Ok(slice) => slice,
+            Err(err) => return report("out_points", err),
         };
-        let Ok(required) = u32::try_from(points.len()) else {
-            set_last_error("polygon point count overflows u32");
-            return StatusCode::InvalidArgument;
-        };
-        out_required.write(required);
-        if out_slice.len() < points.len() {
-            set_last_error("InsufficientCapacity: insufficient zone point buffer capacity");
-            return StatusCode::InvalidArgument;
-        }
-        for (slot, point) in out_slice.iter_mut().zip(points) {
-            slot.write(*point);
-        }
-        StatusCode::Ok
+        read_zone_with_world::<Zone2D>(entity, MISSING, |world, entity, zone| {
+            if revision_of(world, entity, zone) != expected_revision {
+                set_last_error("zone component revision mismatch");
+                return StatusCode::InvalidArgument;
+            }
+            let points = match &zone.shape {
+                ZoneShape2D::Polygon { points } => points.as_slice(),
+                _ => &[],
+            };
+            let Ok(required) = u32::try_from(points.len()) else {
+                set_last_error("polygon point count overflows u32");
+                return StatusCode::InvalidArgument;
+            };
+            out_required.write(required);
+            if out_slice.len() < points.len() {
+                set_last_error("InsufficientCapacity: insufficient zone point buffer capacity");
+                return StatusCode::InvalidArgument;
+            }
+            for (slot, point) in out_slice.iter_mut().zip(points) {
+                slot.write(*point);
+            }
+            StatusCode::Ok
+        })
     })
 }
 
@@ -224,12 +226,14 @@ pub unsafe extern "C" fn acacia_zone2d_set(
     points: *const Vec2,
     point_count: u32,
 ) -> StatusCode {
-    // SAFETY: caller supplies `point_count` readable Vec2 elements when point_count > 0.
-    let point_slice = match unsafe { slice::<Vec2>(points, point_count) } {
-        Ok(slice) => slice,
-        Err(err) => return report("points", err),
-    };
-    set_zone::<Zone2D>(entity, data, point_slice)
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: caller supplies `point_count` readable Vec2 elements when point_count > 0.
+        let point_slice = match unsafe { slice::<Vec2>(points, point_count) } {
+            Ok(slice) => slice,
+            Err(err) => return report("points", err),
+        };
+        set_zone::<Zone2D>(entity, data, point_slice)
+    })
 }
 
 #[cfg(test)]

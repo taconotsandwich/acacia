@@ -41,44 +41,48 @@ fn encode(volume: &ProbeVolume) -> FfiProbeVolume {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_probe_volume_get(entity: FfiEntity, out: Out<'_, FfiProbeVolume>) -> StatusCode {
-    read_overlaid_or_component::<ProbeVolume, _, FfiProbeVolume>(
-        entity,
-        KEY,
-        "entity has no ProbeVolume",
-        out,
-        |volume| volume,
-        encode,
-    )
+    acacia_scripting_core::abi::guard(|| {
+        read_overlaid_or_component::<ProbeVolume, _, FfiProbeVolume>(
+            entity,
+            KEY,
+            "entity has no ProbeVolume",
+            out,
+            |volume| volume,
+            encode,
+        )
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_probe_volume_set(entity: FfiEntity, data: In<'_, FfiProbeVolume>) -> StatusCode {
-    let value = match required(data) {
-        Ok(data) => *data,
-        Err(err) => return report("data", err),
-    };
-    let Some(volume) = decode(value) else {
-        set_last_error("invalid probe volume mode, size, spacing or blend distance");
-        return StatusCode::InvalidArgument;
-    };
-    let queued_volume = volume.clone();
-    write_overlaid_or_enqueue(
-        entity,
-        KEY,
-        value,
-        move |entity| {
-            script_commands::push_world_command(move |world| {
-                if world.is_alive(entity) {
-                    world.add_component(entity, queued_volume);
-                }
-            });
-        },
-        move |world, entity| {
-            world.add_component(entity, volume);
-            StatusCode::Ok
-        },
-    )
+    acacia_scripting_core::abi::guard(|| {
+        let value = match required(data) {
+            Ok(data) => *data,
+            Err(err) => return report("data", err),
+        };
+        let Some(volume) = decode(value) else {
+            set_last_error("invalid probe volume mode, size, spacing or blend distance");
+            return StatusCode::InvalidArgument;
+        };
+        let queued_volume = volume.clone();
+        write_overlaid_or_enqueue(
+            entity,
+            KEY,
+            value,
+            move |entity| {
+                script_commands::push_world_command(move |world| {
+                    if world.is_alive(entity) {
+                        world.add_component(entity, queued_volume);
+                    }
+                });
+            },
+            move |world, entity| {
+                world.add_component(entity, volume);
+                StatusCode::Ok
+            },
+        )
+    })
 }
 
 /// # Safety
@@ -91,25 +95,27 @@ pub unsafe extern "C" fn acacia_probe_volume_data_values(
     out_ptr: *mut u16,
     out_len: i32,
 ) -> i32 {
-    // SAFETY: C# passes `out_ptr` as `out_len` writable u16 slots, or null to query the count.
-    let out = match unsafe { query_out_slice(out_ptr, out_len) } {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_ptr", err);
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `out_ptr` as `out_len` writable u16 slots, or null to query the count.
+        let out = match unsafe { query_out_slice(out_ptr, out_len) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out_ptr", err);
+                return -1;
+            }
+        };
+        let Some(data) = acacia_scripting_core::assets::loaded_asset::<acacia_light3d::ProbeVolumeData>(handle) else {
+            set_last_error("handle is not loaded probes data");
+            return -1;
+        };
+        let channels = data.rgba16_float();
+        if !out.is_empty() && out.len() < channels.len() {
+            set_last_error("lighting data output is too small");
             return -1;
         }
-    };
-    let Some(data) = acacia_scripting_core::assets::loaded_asset::<acacia_light3d::ProbeVolumeData>(handle) else {
-        set_last_error("handle is not loaded probes data");
-        return -1;
-    };
-    let channels = data.rgba16_float();
-    if !out.is_empty() && out.len() < channels.len() {
-        set_last_error("lighting data output is too small");
-        return -1;
-    }
-    out_dimensions.write(data.counts());
-    copy_exact(out, channels).required as i32
+        out_dimensions.write(data.counts());
+        copy_exact(out, channels).required as i32
+    })
 }
 
 #[cfg(test)]

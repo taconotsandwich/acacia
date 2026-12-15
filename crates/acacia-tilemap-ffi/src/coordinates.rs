@@ -53,22 +53,24 @@ pub extern "C" fn acacia_tilemap2d_world_to_tile(
     out_x: Out<'_, i32>,
     out_y: Out<'_, i32>,
 ) -> StatusCode {
-    if out_x.is_null() {
-        return report("out_x", ArgError::Null { len: None });
-    }
-    if out_y.is_null() {
-        return report("out_y", ArgError::Null { len: None });
-    }
-    with_tilemap(entity, |world, e, tilemap| {
-        let frame = match map_frame(world, e, tilemap) {
-            Ok(frame) => frame,
-            Err(status) => return status,
-        };
-        let local = Vec2::new(world_position.x, world_position.y) - frame.origin;
-        let cell = frame.projection.cell_from_local(local, frame.tile_world_size);
-        out_x.write(cell.x);
-        out_y.write(cell.y);
-        StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if out_x.is_null() {
+            return report("out_x", ArgError::Null { len: None });
+        }
+        if out_y.is_null() {
+            return report("out_y", ArgError::Null { len: None });
+        }
+        with_tilemap(entity, |world, e, tilemap| {
+            let frame = match map_frame(world, e, tilemap) {
+                Ok(frame) => frame,
+                Err(status) => return status,
+            };
+            let local = Vec2::new(world_position.x, world_position.y) - frame.origin;
+            let cell = frame.projection.cell_from_local(local, frame.tile_world_size);
+            out_x.write(cell.x);
+            out_y.write(cell.y);
+            StatusCode::Ok
+        })
     })
 }
 
@@ -83,22 +85,24 @@ pub extern "C" fn acacia_tilemap2d_tile_to_world(
     cell_y: i32,
     out_world_position: Out<'_, FfiVec2>,
 ) -> StatusCode {
-    if out_world_position.is_null() {
-        return report("out_world_position", ArgError::Null { len: None });
-    }
-    with_tilemap(entity, |world, e, tilemap| {
-        let frame = match map_frame(world, e, tilemap) {
-            Ok(frame) => frame,
-            Err(status) => return status,
-        };
-        let centre = frame.origin
-            + frame
-                .projection
-                .cell_centre_local(IVec2::new(cell_x, cell_y), frame.tile_world_size);
-        out_world_position.write(FfiVec2 {
-            x: centre.x,
-            y: centre.y,
-        });
-        StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if out_world_position.is_null() {
+            return report("out_world_position", ArgError::Null { len: None });
+        }
+        with_tilemap(entity, |world, e, tilemap| {
+            let frame = match map_frame(world, e, tilemap) {
+                Ok(frame) => frame,
+                Err(status) => return status,
+            };
+            let centre = frame.origin
+                + frame
+                    .projection
+                    .cell_centre_local(IVec2::new(cell_x, cell_y), frame.tile_world_size);
+            out_world_position.write(FfiVec2 {
+                x: centre.x,
+                y: centre.y,
+            });
+            StatusCode::Ok
+        })
     })
 }

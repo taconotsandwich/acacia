@@ -35,7 +35,7 @@ fn get_active_in_hierarchy_from_world(world: &acacia_ecs::World, entity: FfiEnti
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_get_active(entity: FfiEntity) -> FfiBool {
-    with_world(|world| get_active_from_world(world, entity)).unwrap_or(FfiBool::FALSE)
+    acacia_ffi_abi::guard(|| with_world(|world| get_active_from_world(world, entity)).unwrap_or(FfiBool::FALSE))
 }
 
 /// Batch variant of [`acacia_entity_get_active`].
@@ -52,17 +52,19 @@ pub unsafe extern "C" fn acacia_entity_get_active_batch(
     out_values: *mut FfiBool,
     count: usize,
 ) -> StatusCode {
-    // SAFETY: C# passes `entities` as `count` readable entities.
-    let entities = match unsafe { slice(entities, count) } {
-        Ok(entities) => entities,
-        Err(err) => return report("entities", err),
-    };
-    // SAFETY: C# passes `out_values` as `count` writable bools.
-    let out_values = match unsafe { out_slice(out_values, count) } {
-        Ok(out) => out,
-        Err(err) => return report("out_values", err),
-    };
-    fill_in_world(entities.iter().copied(), out_values, get_active_from_world)
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: C# passes `entities` as `count` readable entities.
+        let entities = match unsafe { slice(entities, count) } {
+            Ok(entities) => entities,
+            Err(err) => return report("entities", err),
+        };
+        // SAFETY: C# passes `out_values` as `count` writable bools.
+        let out_values = match unsafe { out_slice(out_values, count) } {
+            Ok(out) => out,
+            Err(err) => return report("out_values", err),
+        };
+        fill_in_world(entities.iter().copied(), out_values, get_active_from_world)
+    })
 }
 
 /// Set the entity's active state. Uses `World::set_active` which propagates
@@ -73,7 +75,7 @@ pub unsafe extern "C" fn acacia_entity_get_active_batch(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_set_active(entity: FfiEntity, active: FfiBool) -> StatusCode {
-    set_active(entity, active)
+    acacia_ffi_abi::guard(|| set_active(entity, active))
 }
 
 fn set_active(entity: FfiEntity, active: FfiBool) -> StatusCode {
@@ -141,23 +143,25 @@ pub unsafe extern "C" fn acacia_entity_set_active_batch(
     statuses: *mut StatusCode,
     count: usize,
 ) -> StatusCode {
-    // SAFETY: C# passes `entities` as `count` readable entities.
-    let entities = match unsafe { slice(entities, count) } {
-        Ok(entities) => entities,
-        Err(err) => return report("entities", err),
-    };
-    // SAFETY: C# passes `active_values` as `count` readable bools.
-    let active_values = match unsafe { slice(active_values, count) } {
-        Ok(values) => values,
-        Err(err) => return report("active_values", err),
-    };
-    // SAFETY: C# passes `statuses` as `count` writable statuses, or null for none.
-    let statuses = match unsafe { query_out_slice(statuses, count) } {
-        Ok(statuses) => statuses,
-        Err(err) => return report("statuses", err),
-    };
-    let items = entities.iter().copied().zip(active_values.iter().copied());
-    each_status(items, statuses, |(entity, active)| set_active(entity, active))
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: C# passes `entities` as `count` readable entities.
+        let entities = match unsafe { slice(entities, count) } {
+            Ok(entities) => entities,
+            Err(err) => return report("entities", err),
+        };
+        // SAFETY: C# passes `active_values` as `count` readable bools.
+        let active_values = match unsafe { slice(active_values, count) } {
+            Ok(values) => values,
+            Err(err) => return report("active_values", err),
+        };
+        // SAFETY: C# passes `statuses` as `count` writable statuses, or null for none.
+        let statuses = match unsafe { query_out_slice(statuses, count) } {
+            Ok(statuses) => statuses,
+            Err(err) => return report("statuses", err),
+        };
+        let items = entities.iter().copied().zip(active_values.iter().copied());
+        each_status(items, statuses, |(entity, active)| set_active(entity, active))
+    })
 }
 
 /// Return whether the entity is active in the full hierarchy: neither it nor
@@ -167,7 +171,9 @@ pub unsafe extern "C" fn acacia_entity_set_active_batch(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_get_active_in_hierarchy(entity: FfiEntity) -> FfiBool {
-    with_world(|world| get_active_in_hierarchy_from_world(world, entity)).unwrap_or(FfiBool::FALSE)
+    acacia_ffi_abi::guard(|| {
+        with_world(|world| get_active_in_hierarchy_from_world(world, entity)).unwrap_or(FfiBool::FALSE)
+    })
 }
 
 /// Batch variant of [`acacia_entity_get_active_in_hierarchy`].
@@ -184,17 +190,19 @@ pub unsafe extern "C" fn acacia_entity_get_active_in_hierarchy_batch(
     out_values: *mut FfiBool,
     count: usize,
 ) -> StatusCode {
-    // SAFETY: C# passes `entities` as `count` readable entities.
-    let entities = match unsafe { slice(entities, count) } {
-        Ok(entities) => entities,
-        Err(err) => return report("entities", err),
-    };
-    // SAFETY: C# passes `out_values` as `count` writable bools.
-    let out_values = match unsafe { out_slice(out_values, count) } {
-        Ok(out) => out,
-        Err(err) => return report("out_values", err),
-    };
-    fill_in_world(entities.iter().copied(), out_values, get_active_in_hierarchy_from_world)
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: C# passes `entities` as `count` readable entities.
+        let entities = match unsafe { slice(entities, count) } {
+            Ok(entities) => entities,
+            Err(err) => return report("entities", err),
+        };
+        // SAFETY: C# passes `out_values` as `count` writable bools.
+        let out_values = match unsafe { out_slice(out_values, count) } {
+            Ok(out) => out,
+            Err(err) => return report("out_values", err),
+        };
+        fill_in_world(entities.iter().copied(), out_values, get_active_in_hierarchy_from_world)
+    })
 }
 
 #[cfg(test)]

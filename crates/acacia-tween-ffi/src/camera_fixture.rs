@@ -1,12 +1,13 @@
 use acacia_render2d::{Camera2D, PixelsPerUnit, ScreenSize};
 use acacia_render3d::{Camera3D, Projection};
+use acacia_scripting_core::abi::{guard, guard_or};
 use acacia_scripting_core::ffi::access::write_world;
 
 /// Create a perspective (0), orthographic 3D (1), or 2D (2) camera without a GPU.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_tween_camera_create(kind: u8) -> u64 {
-    std::panic::catch_unwind(|| {
+    guard(|| {
         if kind > 2 {
             return 0;
         }
@@ -57,30 +58,33 @@ pub extern "C" fn acacia_test_tween_camera_create(kind: u8) -> u64 {
         })
         .unwrap_or(0)
     })
-    .unwrap_or(0)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_tween_camera_resize(width: u32, height: u32) -> u8 {
-    std::panic::catch_unwind(|| {
+    guard(|| {
         write_world(|world| {
             world.insert_resource(ScreenSize { width, height });
             1
         })
         .unwrap_or(0)
     })
-    .unwrap_or(0)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_tween_camera_zoom(entity: u64) -> f32 {
-    acacia_scripting_core::ffi::access::read_world(|world| {
-        let entity = acacia_core::Entity::new(entity as u32, (entity >> 32) as u32);
-        world
-            .get_component::<Camera2D>(entity)
-            .map_or(f32::NAN, |camera| camera.zoom)
-    })
-    .unwrap_or(f32::NAN)
+    guard_or(
+        || f32::NAN,
+        || {
+            acacia_scripting_core::ffi::access::read_world(|world| {
+                let entity = acacia_core::Entity::new(entity as u32, (entity >> 32) as u32);
+                world
+                    .get_component::<Camera2D>(entity)
+                    .map_or(f32::NAN, |camera| camera.zoom)
+            })
+            .unwrap_or(f32::NAN)
+        },
+    )
 }

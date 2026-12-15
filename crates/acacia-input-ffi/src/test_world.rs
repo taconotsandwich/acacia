@@ -26,13 +26,15 @@ use acacia_scripting_core::{StatusCode, report};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_test_world_install() -> u64 {
-    let mut world = Box::new(World::new());
-    world.insert_resource(InputResource::new());
-    world.insert_resource(super::test_haptics::HapticLog::default());
-    world.insert_resource(acacia_ecs::FixedTimestep::new());
-    install_owned_world(world).unwrap_or_else(|| {
-        set_last_error("script world pointer already set");
-        0
+    acacia_scripting_core::abi::guard(|| {
+        let mut world = Box::new(World::new());
+        world.insert_resource(InputResource::new());
+        world.insert_resource(super::test_haptics::HapticLog::default());
+        world.insert_resource(acacia_ecs::FixedTimestep::new());
+        install_owned_world(world).unwrap_or_else(|| {
+            set_last_error("script world pointer already set");
+            0
+        })
     })
 }
 
@@ -42,7 +44,7 @@ pub extern "C" fn acacia_input_test_world_install() -> u64 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_test_world_uninstall(handle: u64) -> u8 {
-    u8::from(uninstall_owned_world(handle))
+    acacia_scripting_core::abi::guard(|| u8::from(uninstall_owned_world(handle)))
 }
 
 /// Injects one frame in which the Button action `action_id` (an FFI action
@@ -56,61 +58,63 @@ pub extern "C" fn acacia_input_test_world_inject_button(
     action_id: u64,
     phase: FfiActionPhase,
 ) -> StatusCode {
-    crate::with_input_maps!((user_index, action_id, phase), StatusCode::Unsupported, {
-        let Some(action_id) = action_id_from_ffi(action_id) else {
-            set_last_error("invalid action id");
-            return StatusCode::InvalidArgument;
-        };
-        let phase = crate::conversions::action_phase_from_ffi(phase);
-        let pressed = matches!(phase, ActionPhase::Started | ActionPhase::Performed);
-        let status = with_world_mut(|world| {
-            let Some(input) = world.get_resource_mut::<InputResource>() else {
-                set_last_error("no input resource");
-                return StatusCode::InternalError;
+    acacia_scripting_core::abi::guard(|| {
+        crate::with_input_maps!((user_index, action_id, phase), StatusCode::Unsupported, {
+            let Some(action_id) = action_id_from_ffi(action_id) else {
+                set_last_error("invalid action id");
+                return StatusCode::InvalidArgument;
             };
-            let Some(user) = u32::try_from(user_index).ok().and_then(|index| input.user_at(index)) else {
-                set_last_error("input user is invalid or has been removed");
-                return StatusCode::InvalidHandle;
-            };
-            let frame = input.frame + 1;
-            let state = FrameActionState {
-                action_id,
-                phase,
-                value: ActionValue::Bool(pressed),
-            };
-            // A press frame ends with the action actuated, as a polled frame
-            // would: the Actuated record is what the state reads see as held.
-            let actuated = if pressed { vec![state.clone()] } else { Vec::new() };
-            let injected = input.inject_frame_input(
-                user,
-                FrameInput {
-                    delta_actions: Vec::new(),
-                    frame,
-                    timestamp: 0.0,
-                    actions: vec![state],
-                    actuated,
-                },
-            );
-            if injected.is_err() {
-                set_last_error("input user is invalid or has been removed");
-                return StatusCode::InvalidHandle;
-            }
-            match input.poll_tick(1.0 / 60.0) {
-                Ok(()) => StatusCode::Ok,
-                Err(error) => {
-                    set_last_error(&format!("input poll failed: {error}"));
-                    StatusCode::InternalError
+            let phase = crate::conversions::action_phase_from_ffi(phase);
+            let pressed = matches!(phase, ActionPhase::Started | ActionPhase::Performed);
+            let status = with_world_mut(|world| {
+                let Some(input) = world.get_resource_mut::<InputResource>() else {
+                    set_last_error("no input resource");
+                    return StatusCode::InternalError;
+                };
+                let Some(user) = u32::try_from(user_index).ok().and_then(|index| input.user_at(index)) else {
+                    set_last_error("input user is invalid or has been removed");
+                    return StatusCode::InvalidHandle;
+                };
+                let frame = input.frame + 1;
+                let state = FrameActionState {
+                    action_id,
+                    phase,
+                    value: ActionValue::Bool(pressed),
+                };
+                // A press frame ends with the action actuated, as a polled frame
+                // would: the Actuated record is what the state reads see as held.
+                let actuated = if pressed { vec![state.clone()] } else { Vec::new() };
+                let injected = input.inject_frame_input(
+                    user,
+                    FrameInput {
+                        delta_actions: Vec::new(),
+                        frame,
+                        timestamp: 0.0,
+                        actions: vec![state],
+                        actuated,
+                    },
+                );
+                if injected.is_err() {
+                    set_last_error("input user is invalid or has been removed");
+                    return StatusCode::InvalidHandle;
                 }
-            }
-        });
-        if status == Some(StatusCode::Ok) {
-            let _ = acacia_scripting_core::ffi::access::write_world(|world| {
-                crate::common::publish_world_input_events(world);
+                match input.poll_tick(1.0 / 60.0) {
+                    Ok(()) => StatusCode::Ok,
+                    Err(error) => {
+                        set_last_error(&format!("input poll failed: {error}"));
+                        StatusCode::InternalError
+                    }
+                }
             });
-        }
-        status.unwrap_or_else(|| {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
+            if status == Some(StatusCode::Ok) {
+                let _ = acacia_scripting_core::ffi::access::write_world(|world| {
+                    crate::common::publish_world_input_events(world);
+                });
+            }
+            status.unwrap_or_else(|| {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            })
         })
     })
 }
@@ -128,24 +132,26 @@ pub extern "C" fn acacia_input_test_world_inject_button(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_test_world_declare_scheme(name_ptr: *const u8, name_len: i32) -> StatusCode {
-    crate::with_input_maps!((name_ptr, name_len), StatusCode::Unsupported, {
-        // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
-        let name = match unsafe { utf8(name_ptr, name_len) } {
-            Ok(name) => name,
-            Err(err) => return report("name_ptr", err),
-        };
-        write_resource::<InputResource, _>(|input| {
-            let default = input.action_maps.schemes.is_empty();
-            input.action_maps.schemes.push(ControlScheme {
-                name: name.to_owned(),
-                requires: Vec::new(),
-                default,
-            });
-            StatusCode::Ok
-        })
-        .unwrap_or_else(|status| {
-            set_last_error("input resource is unavailable");
-            status
+    acacia_scripting_core::abi::guard(|| {
+        crate::with_input_maps!((name_ptr, name_len), StatusCode::Unsupported, {
+            // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
+            let name = match unsafe { utf8(name_ptr, name_len) } {
+                Ok(name) => name,
+                Err(err) => return report("name_ptr", err),
+            };
+            write_resource::<InputResource, _>(|input| {
+                let default = input.action_maps.schemes.is_empty();
+                input.action_maps.schemes.push(ControlScheme {
+                    name: name.to_owned(),
+                    requires: Vec::new(),
+                    default,
+                });
+                StatusCode::Ok
+            })
+            .unwrap_or_else(|status| {
+                set_last_error("input resource is unavailable");
+                status
+            })
         })
     })
 }
@@ -166,25 +172,27 @@ fn poll_raw_test_frame(input: &mut InputResource) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_test_world_advance_frame() -> StatusCode {
-    let status = write_resource::<InputResource, _>(|input| {
-        #[cfg(feature = "input-maps")]
-        {
-            input.resolve_current_raw_state(1.0 / 60.0);
-            StatusCode::Ok
-        }
-        #[cfg(not(feature = "input-maps"))]
-        poll_raw_test_frame(input)
-    })
-    .unwrap_or_else(|status| {
-        set_last_error("input resource is unavailable");
-        status
-    });
-    if status == StatusCode::Ok {
-        let _ = acacia_scripting_core::ffi::access::write_world(|world| {
-            crate::common::publish_world_input_events(world);
+    acacia_scripting_core::abi::guard(|| {
+        let status = write_resource::<InputResource, _>(|input| {
+            #[cfg(feature = "input-maps")]
+            {
+                input.resolve_current_raw_state(1.0 / 60.0);
+                StatusCode::Ok
+            }
+            #[cfg(not(feature = "input-maps"))]
+            poll_raw_test_frame(input)
+        })
+        .unwrap_or_else(|status| {
+            set_last_error("input resource is unavailable");
+            status
         });
-    }
-    status
+        if status == StatusCode::Ok {
+            let _ = acacia_scripting_core::ffi::access::write_world(|world| {
+                crate::common::publish_world_input_events(world);
+            });
+        }
+        status
+    })
 }
 
 /// Loads the input asset `json` (an input asset's tables, as JSON) into the
@@ -199,32 +207,34 @@ pub extern "C" fn acacia_input_test_world_advance_frame() -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_test_world_load_actions(json_ptr: *const u8, json_len: i32) -> StatusCode {
-    crate::with_input_maps!((json_ptr, json_len), StatusCode::Unsupported, {
-        // SAFETY: C# passes `json_ptr` as `json_len` readable UTF-8 bytes.
-        let json = match unsafe { utf8(json_ptr, json_len) } {
-            Ok(json) => json,
-            Err(err) => return report("json_ptr", err),
-        };
-        let config = match serde_json::from_str::<InputConfig>(json) {
-            Ok(config) => config,
-            Err(error) => {
-                set_last_error(&format!("invalid input asset: {error}"));
-                return StatusCode::InvalidArgument;
-            }
-        };
-        write_resource::<InputResource, _>(|input| match input.prepare_asset_maps("test-world", &config) {
-            Ok(prepared) => {
-                input.apply_prepared_asset_maps(prepared);
-                StatusCode::Ok
-            }
-            Err(error) => {
-                set_last_error(&format!("input asset does not build: {error}"));
-                StatusCode::InvalidArgument
-            }
-        })
-        .unwrap_or_else(|status| {
-            set_last_error("input resource is unavailable");
-            status
+    acacia_scripting_core::abi::guard(|| {
+        crate::with_input_maps!((json_ptr, json_len), StatusCode::Unsupported, {
+            // SAFETY: C# passes `json_ptr` as `json_len` readable UTF-8 bytes.
+            let json = match unsafe { utf8(json_ptr, json_len) } {
+                Ok(json) => json,
+                Err(err) => return report("json_ptr", err),
+            };
+            let config = match serde_json::from_str::<InputConfig>(json) {
+                Ok(config) => config,
+                Err(error) => {
+                    set_last_error(&format!("invalid input asset: {error}"));
+                    return StatusCode::InvalidArgument;
+                }
+            };
+            write_resource::<InputResource, _>(|input| match input.prepare_asset_maps("test-world", &config) {
+                Ok(prepared) => {
+                    input.apply_prepared_asset_maps(prepared);
+                    StatusCode::Ok
+                }
+                Err(error) => {
+                    set_last_error(&format!("input asset does not build: {error}"));
+                    StatusCode::InvalidArgument
+                }
+            })
+            .unwrap_or_else(|status| {
+                set_last_error("input resource is unavailable");
+                status
+            })
         })
     })
 }
@@ -241,35 +251,37 @@ pub unsafe extern "C" fn acacia_input_test_world_load_actions(json_ptr: *const u
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_test_world_hold_keys(names_ptr: *const u8, names_len: i32) -> StatusCode {
-    // SAFETY: C# passes `names_ptr` as `names_len` readable UTF-8 bytes.
-    let names = match unsafe { utf8(names_ptr, names_len) } {
-        Ok(names) => names,
-        Err(err) => return report("names_ptr", err),
-    };
-    let keys: Vec<&str> = names.split('\n').filter(|name| !name.is_empty()).collect();
-    let status = write_resource::<InputResource, _>(|input| {
-        #[cfg(not(feature = "input-maps"))]
-        {
-            let status = poll_raw_test_frame(input);
-            if status != StatusCode::Ok {
-                return status;
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `names_ptr` as `names_len` readable UTF-8 bytes.
+        let names = match unsafe { utf8(names_ptr, names_len) } {
+            Ok(names) => names,
+            Err(err) => return report("names_ptr", err),
+        };
+        let keys: Vec<&str> = names.split('\n').filter(|name| !name.is_empty()).collect();
+        let status = write_resource::<InputResource, _>(|input| {
+            #[cfg(not(feature = "input-maps"))]
+            {
+                let status = poll_raw_test_frame(input);
+                if status != StatusCode::Ok {
+                    return status;
+                }
             }
-        }
-        input.drive_keyboard_held(&keys);
-        #[cfg(feature = "input-maps")]
-        input.resolve_current_raw_state(1.0 / 60.0);
-        StatusCode::Ok
-    })
-    .unwrap_or_else(|status| {
-        set_last_error("input resource is unavailable");
-        status
-    });
-    if status == StatusCode::Ok {
-        let _ = acacia_scripting_core::ffi::access::write_world(|world| {
-            crate::common::publish_world_input_events(world);
+            input.drive_keyboard_held(&keys);
+            #[cfg(feature = "input-maps")]
+            input.resolve_current_raw_state(1.0 / 60.0);
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|status| {
+            set_last_error("input resource is unavailable");
+            status
         });
-    }
-    status
+        if status == StatusCode::Ok {
+            let _ = acacia_scripting_core::ffi::access::write_world(|world| {
+                crate::common::publish_world_input_events(world);
+            });
+        }
+        status
+    })
 }
 
 /// Enters the test world's next fixed step: its fixed clock's tick advances
@@ -278,13 +290,15 @@ pub unsafe extern "C" fn acacia_input_test_world_hold_keys(names_ptr: *const u8,
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_test_world_step_fixed() -> StatusCode {
-    write_resource::<acacia_ecs::FixedTimestep, _>(|fixed| {
-        fixed.tick_count += 1;
-        StatusCode::Ok
-    })
-    .unwrap_or_else(|status| {
-        set_last_error("fixed clock is unavailable");
-        status
+    acacia_scripting_core::abi::guard(|| {
+        write_resource::<acacia_ecs::FixedTimestep, _>(|fixed| {
+            fixed.tick_count += 1;
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|status| {
+            set_last_error("fixed clock is unavailable");
+            status
+        })
     })
 }
 
@@ -308,34 +322,36 @@ pub unsafe extern "C" fn acacia_input_test_world_text(
     selection_start: i32,
     selection_end: i32,
 ) -> StatusCode {
-    use acacia_input::raw::TextInputEvent;
-    // SAFETY: C# passes `text_ptr` as `text_len` readable UTF-8 bytes.
-    let text = match unsafe { utf8(text_ptr, text_len) } {
-        Ok(text) => text,
-        Err(err) => return report("text_ptr", err),
-    };
-    let selection = usize::try_from(selection_start)
-        .ok()
-        .zip(usize::try_from(selection_end).ok());
-    let event = match kind {
-        0 => TextInputEvent::CompositionEnabled,
-        1 => TextInputEvent::Preedit {
-            text: text.to_owned(),
-            selection,
-        },
-        2 => TextInputEvent::Commit(text.to_owned()),
-        3 => TextInputEvent::CompositionDisabled,
-        _ => {
-            set_last_error("invalid text event kind");
-            return StatusCode::InvalidArgument;
-        }
-    };
-    write_resource::<InputResource, _>(|input| {
-        input.raw_state.keyboard.push_text_event(event);
-        StatusCode::Ok
-    })
-    .unwrap_or_else(|status| {
-        set_last_error("input resource is unavailable");
-        status
+    acacia_scripting_core::abi::guard(|| {
+        use acacia_input::raw::TextInputEvent;
+        // SAFETY: C# passes `text_ptr` as `text_len` readable UTF-8 bytes.
+        let text = match unsafe { utf8(text_ptr, text_len) } {
+            Ok(text) => text,
+            Err(err) => return report("text_ptr", err),
+        };
+        let selection = usize::try_from(selection_start)
+            .ok()
+            .zip(usize::try_from(selection_end).ok());
+        let event = match kind {
+            0 => TextInputEvent::CompositionEnabled,
+            1 => TextInputEvent::Preedit {
+                text: text.to_owned(),
+                selection,
+            },
+            2 => TextInputEvent::Commit(text.to_owned()),
+            3 => TextInputEvent::CompositionDisabled,
+            _ => {
+                set_last_error("invalid text event kind");
+                return StatusCode::InvalidArgument;
+            }
+        };
+        write_resource::<InputResource, _>(|input| {
+            input.raw_state.keyboard.push_text_event(event);
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|status| {
+            set_last_error("input resource is unavailable");
+            status
+        })
     })
 }

@@ -59,55 +59,61 @@ pub extern "C" fn acacia_audio_mixer_start_spectrum(
     min_hz: f32,
     max_hz: f32,
 ) -> StatusCode {
-    #[cfg(feature = "analysis")]
-    {
-        let window = match self::window(window) {
-            Ok(window) => window,
-            Err(error) => return error,
-        };
-        let options = SpectrumOptions {
-            window_size: window_size as usize,
-            window,
-            hop_size: hop_size as usize,
-            min_hz,
-            max_hz: (max_hz != -1.0).then_some(max_hz),
-        };
-        mixer::mutate(|mixer| mixer.start_spectrum(BusId(bus), &options))
-    }
-    #[cfg(not(feature = "analysis"))]
-    {
-        let _ = (bus, window_size, window, hop_size, min_hz, max_hz);
-        disabled()
-    }
+    acacia_scripting_core::abi::guard(|| {
+        #[cfg(feature = "analysis")]
+        {
+            let window = match self::window(window) {
+                Ok(window) => window,
+                Err(error) => return error,
+            };
+            let options = SpectrumOptions {
+                window_size: window_size as usize,
+                window,
+                hop_size: hop_size as usize,
+                min_hz,
+                max_hz: (max_hz != -1.0).then_some(max_hz),
+            };
+            mixer::mutate(|mixer| mixer.start_spectrum(BusId(bus), &options))
+        }
+        #[cfg(not(feature = "analysis"))]
+        {
+            let _ = (bus, window_size, window, hop_size, min_hz, max_hz);
+            disabled()
+        }
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_stop_spectrum(bus: u32) -> StatusCode {
-    #[cfg(feature = "analysis")]
-    {
-        mixer::mutate(|mixer| mixer.stop_spectrum(BusId(bus)))
-    }
-    #[cfg(not(feature = "analysis"))]
-    {
-        let _ = bus;
-        disabled()
-    }
+    acacia_scripting_core::abi::guard(|| {
+        #[cfg(feature = "analysis")]
+        {
+            mixer::mutate(|mixer| mixer.stop_spectrum(BusId(bus)))
+        }
+        #[cfg(not(feature = "analysis"))]
+        {
+            let _ = bus;
+            disabled()
+        }
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_is_spectrum_running(bus: u32) -> u8 {
-    #[cfg(feature = "analysis")]
-    {
-        mixer::read(|mixer| Ok(u8::from(mixer.spectrum_running(BusId(bus))))).unwrap_or(FFI_ERROR_BOOL)
-    }
-    #[cfg(not(feature = "analysis"))]
-    {
-        let _ = bus;
-        disabled();
-        FFI_ERROR_BOOL
-    }
+    acacia_scripting_core::abi::guard(|| {
+        #[cfg(feature = "analysis")]
+        {
+            mixer::read(|mixer| Ok(u8::from(mixer.spectrum_running(BusId(bus))))).unwrap_or(FFI_ERROR_BOOL)
+        }
+        #[cfg(not(feature = "analysis"))]
+        {
+            let _ = bus;
+            disabled();
+            FFI_ERROR_BOOL
+        }
+    })
 }
 
 /// Write the newest analysis of the bus to `out` and its bins to
@@ -129,89 +135,95 @@ pub unsafe extern "C" fn acacia_audio_mixer_read_spectrum(
     phases: *mut f32,
     capacity: i32,
 ) -> i32 {
-    let Ok(out) = value::output(out) else {
-        return -1;
-    };
-    // SAFETY: the caller passes `magnitudes` as null or writable for
-    // `capacity` floats, as this export's contract states.
-    let magnitudes = match unsafe { abi::out_slice(magnitudes, capacity) } {
-        Ok(magnitudes) => magnitudes,
-        Err(err) => {
-            report("magnitudes", err);
+    acacia_scripting_core::abi::guard(|| {
+        let Ok(out) = value::output(out) else {
             return -1;
-        }
-    };
-    // SAFETY: the caller passes `phases` as null, which skips phase output, or
-    // writable for `capacity` floats apart from `magnitudes`, as this export's
-    // contract states.
-    let phases = match unsafe { abi::query_out_slice(phases, capacity) } {
-        Ok(phases) => phases,
-        Err(err) => {
-            report("phases", err);
-            return -1;
-        }
-    };
-    #[cfg(feature = "analysis")]
-    {
-        SCRATCH.with_borrow_mut(|snapshot| {
-            match mixer::read(|mixer| Ok(mixer.read_spectrum(BusId(bus), snapshot))) {
-                Err(_) => -1,
-                Ok(false) => 0,
-                Ok(true) => {
-                    let copied = abi::copy_exact(magnitudes, &snapshot.magnitudes);
-                    if copied.is_complete() {
-                        // Phases share `capacity`, so they fit once the
-                        // magnitudes do; a null `phases` borrows as empty.
-                        if !phases.is_empty() {
-                            let _ = abi::copy_exact(phases, &snapshot.phases);
-                        }
-                        out.write(FfiAudioSpectrumSnapshot {
-                            sample_rate: snapshot.sample_rate,
-                            window_size: snapshot.window_size as u32,
-                            dsp_sample: snapshot.dsp_sample,
-                            sequence: snapshot.sequence,
-                            rms: snapshot.rms,
-                            first_bin: snapshot.first_bin as u32,
-                            centroid_hz: snapshot.centroid_hz(),
-                        });
-                    }
-                    copied.required as i32
-                }
+        };
+        // SAFETY: the caller passes `magnitudes` as null or writable for
+        // `capacity` floats, as this export's contract states.
+        let magnitudes = match unsafe { abi::out_slice(magnitudes, capacity) } {
+            Ok(magnitudes) => magnitudes,
+            Err(err) => {
+                report("magnitudes", err);
+                return -1;
             }
-        })
-    }
-    #[cfg(not(feature = "analysis"))]
-    {
-        let _ = (bus, out, magnitudes, phases);
-        disabled();
-        -1
-    }
+        };
+        // SAFETY: the caller passes `phases` as null, which skips phase output, or
+        // writable for `capacity` floats apart from `magnitudes`, as this export's
+        // contract states.
+        let phases = match unsafe { abi::query_out_slice(phases, capacity) } {
+            Ok(phases) => phases,
+            Err(err) => {
+                report("phases", err);
+                return -1;
+            }
+        };
+        #[cfg(feature = "analysis")]
+        {
+            SCRATCH.with_borrow_mut(|snapshot| {
+                match mixer::read(|mixer| Ok(mixer.read_spectrum(BusId(bus), snapshot))) {
+                    Err(_) => -1,
+                    Ok(false) => 0,
+                    Ok(true) => {
+                        let copied = abi::copy_exact(magnitudes, &snapshot.magnitudes);
+                        if copied.is_complete() {
+                            // Phases share `capacity`, so they fit once the
+                            // magnitudes do; a null `phases` borrows as empty.
+                            if !phases.is_empty() {
+                                let _ = abi::copy_exact(phases, &snapshot.phases);
+                            }
+                            out.write(FfiAudioSpectrumSnapshot {
+                                sample_rate: snapshot.sample_rate,
+                                window_size: snapshot.window_size as u32,
+                                dsp_sample: snapshot.dsp_sample,
+                                sequence: snapshot.sequence,
+                                rms: snapshot.rms,
+                                first_bin: snapshot.first_bin as u32,
+                                centroid_hz: snapshot.centroid_hz(),
+                            });
+                        }
+                        copied.required as i32
+                    }
+                }
+            })
+        }
+        #[cfg(not(feature = "analysis"))]
+        {
+            let _ = (bus, out, magnitudes, phases);
+            disabled();
+            -1
+        }
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_start_loudness(bus: u32) -> StatusCode {
-    mixer::mutate(|mixer| mixer.start_loudness(BusId(bus)))
+    acacia_scripting_core::abi::guard(|| mixer::mutate(|mixer| mixer.start_loudness(BusId(bus))))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_stop_loudness(bus: u32) -> StatusCode {
-    mixer::mutate(|mixer| mixer.stop_loudness(BusId(bus)))
+    acacia_scripting_core::abi::guard(|| mixer::mutate(|mixer| mixer.stop_loudness(BusId(bus))))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_is_loudness_running(bus: u32) -> u8 {
-    mixer::read(|mixer| Ok(u8::from(mixer.loudness_running(BusId(bus))))).unwrap_or(FFI_ERROR_BOOL)
+    acacia_scripting_core::abi::guard(|| {
+        mixer::read(|mixer| Ok(u8::from(mixer.loudness_running(BusId(bus))))).unwrap_or(FFI_ERROR_BOOL)
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_reset_loudness(bus: u32) -> StatusCode {
-    mixer::read(|mixer| mixer.reset_loudness(BusId(bus)))
-        .err()
-        .unwrap_or(StatusCode::Ok)
+    acacia_scripting_core::abi::guard(|| {
+        mixer::read(|mixer| mixer.reset_loudness(BusId(bus)))
+            .err()
+            .unwrap_or(StatusCode::Ok)
+    })
 }
 
 /// Returns 1 with the newest reading of the bus written to `out`, 0 while
@@ -219,8 +231,10 @@ pub extern "C" fn acacia_audio_mixer_reset_loudness(bus: u32) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_get_loudness(bus: u32, out: Out<'_, FfiAudioLoudnessSnapshot>) -> i32 {
-    let reading = mixer::read(|mixer| Ok(mixer.loudness(BusId(bus)).map(ffi_loudness)));
-    value::write_optional(out, reading)
+    acacia_scripting_core::abi::guard(|| {
+        let reading = mixer::read(|mixer| Ok(mixer.loudness(BusId(bus)).map(ffi_loudness)));
+        value::write_optional(out, reading)
+    })
 }
 
 /// Read short-term histogram counts and the corresponding loudness snapshot.
@@ -239,30 +253,32 @@ pub unsafe extern "C" fn acacia_audio_mixer_read_loudness_histogram(
     counts: *mut u64,
     capacity: i32,
 ) -> i32 {
-    let Ok(out) = value::output(out) else {
-        return -1;
-    };
-    // SAFETY: the caller passes `counts` as null or writable for `capacity`
-    // values, as this export's contract states.
-    let counts = match unsafe { abi::out_slice(counts, capacity) } {
-        Ok(counts) => counts,
-        Err(err) => {
-            report("counts", err);
+    acacia_scripting_core::abi::guard(|| {
+        let Ok(out) = value::output(out) else {
             return -1;
-        }
-    };
-    LOUDNESS_SCRATCH.with_borrow_mut(|histogram| {
-        match mixer::read(|mixer| Ok(mixer.read_loudness_histogram(BusId(bus), histogram))) {
-            Err(_) => -1,
-            Ok(false) => 0,
-            Ok(true) => {
-                let copied = abi::copy_exact(counts, &histogram.counts);
-                if copied.is_complete() {
-                    out.write(ffi_loudness(histogram.snapshot));
-                }
-                copied.required as i32
+        };
+        // SAFETY: the caller passes `counts` as null or writable for `capacity`
+        // values, as this export's contract states.
+        let counts = match unsafe { abi::out_slice(counts, capacity) } {
+            Ok(counts) => counts,
+            Err(err) => {
+                report("counts", err);
+                return -1;
             }
-        }
+        };
+        LOUDNESS_SCRATCH.with_borrow_mut(|histogram| {
+            match mixer::read(|mixer| Ok(mixer.read_loudness_histogram(BusId(bus), histogram))) {
+                Err(_) => -1,
+                Ok(false) => 0,
+                Ok(true) => {
+                    let copied = abi::copy_exact(counts, &histogram.counts);
+                    if copied.is_complete() {
+                        out.write(ffi_loudness(histogram.snapshot));
+                    }
+                    copied.required as i32
+                }
+            }
+        })
     })
 }
 

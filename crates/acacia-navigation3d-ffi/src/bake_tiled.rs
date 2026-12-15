@@ -74,12 +74,14 @@ pub(crate) fn insert_bake_tiled_output_for_builder(output: TiledBakeOutput) -> u
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_bake_tiled_count(handle: u64) -> i32 {
-    if handle == 0 {
-        return -1;
-    }
-    BAKE_TILED_REGISTRY
-        .with_mut(handle, |tiles| tiles.len() as i32)
-        .unwrap_or(-1)
+    acacia_scripting_core::abi::guard(|| {
+        if handle == 0 {
+            return -1;
+        }
+        BAKE_TILED_REGISTRY
+            .with_mut(handle, |tiles| tiles.len() as i32)
+            .unwrap_or(-1)
+    })
 }
 
 /// Fetch the tile coordinate and required byte-buffer length for the tile
@@ -95,20 +97,22 @@ pub extern "C" fn acacia_nav3d_bake_tiled_get_tile(
     out_z: Out<'_, i32>,
     out_byte_len: Out<'_, u32>,
 ) -> bool {
-    if handle == 0 {
-        return false;
-    }
-    BAKE_TILED_REGISTRY
-        .with_mut(handle, |tiles| {
-            let Some(slot) = tiles.get(index as usize) else {
-                return false;
-            };
-            out_x.write(slot.0.x);
-            out_z.write(slot.0.z);
-            out_byte_len.write(slot.1.len() as u32);
-            true
-        })
-        .unwrap_or(false)
+    acacia_scripting_core::abi::guard(|| {
+        if handle == 0 {
+            return false;
+        }
+        BAKE_TILED_REGISTRY
+            .with_mut(handle, |tiles| {
+                let Some(slot) = tiles.get(index as usize) else {
+                    return false;
+                };
+                out_x.write(slot.0.x);
+                out_z.write(slot.0.z);
+                out_byte_len.write(slot.1.len() as u32);
+                true
+            })
+            .unwrap_or(false)
+    })
 }
 
 /// Copy the ATIL bytes for the tile at iterator slot `index` into the
@@ -128,28 +132,30 @@ pub unsafe extern "C" fn acacia_nav3d_bake_tiled_copy_bytes(
     out_buf: *mut u8,
     buf_cap: u32,
 ) -> i32 {
-    // SAFETY: C# passes `out_buf` as `buf_cap` writable bytes, or null.
-    let out_buf = match unsafe { query_out_slice(out_buf, buf_cap) } {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_buf", err);
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `out_buf` as `buf_cap` writable bytes, or null.
+        let out_buf = match unsafe { query_out_slice(out_buf, buf_cap) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out_buf", err);
+                return ERROR_INVALID_ARG;
+            }
+        };
+        if handle == 0 {
             return ERROR_INVALID_ARG;
         }
-    };
-    if handle == 0 {
-        return ERROR_INVALID_ARG;
-    }
-    BAKE_TILED_REGISTRY
-        .with_mut(handle, |tiles| {
-            let Some(slot) = tiles.get(index as usize) else {
-                return ERROR_INVALID_ARG;
-            };
-            if slot.1.len() > buf_cap as usize {
-                return TRUNCATED;
-            }
-            copy_truncating(out_buf, &slot.1).required as i32
-        })
-        .unwrap_or(ERROR_INVALID_ARG)
+        BAKE_TILED_REGISTRY
+            .with_mut(handle, |tiles| {
+                let Some(slot) = tiles.get(index as usize) else {
+                    return ERROR_INVALID_ARG;
+                };
+                if slot.1.len() > buf_cap as usize {
+                    return TRUNCATED;
+                }
+                copy_truncating(out_buf, &slot.1).required as i32
+            })
+            .unwrap_or(ERROR_INVALID_ARG)
+    })
 }
 
 /// Release the iterator slab entry identified by `handle`. Returns `true`
@@ -157,8 +163,10 @@ pub unsafe extern "C" fn acacia_nav3d_bake_tiled_copy_bytes(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_bake_tiled_destroy(handle: u64) -> bool {
-    if handle == 0 {
-        return false;
-    }
-    BAKE_TILED_REGISTRY.remove(handle).is_some()
+    acacia_scripting_core::abi::guard(|| {
+        if handle == 0 {
+            return false;
+        }
+        BAKE_TILED_REGISTRY.remove(handle).is_some()
+    })
 }

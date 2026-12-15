@@ -45,12 +45,14 @@ pub unsafe extern "C" fn acacia_tilemap2d_tile_property_bool(
     out_value: Out<'_, u8>,
     out_found: Out<'_, u8>,
 ) -> StatusCode {
-    // SAFETY: caller ensures `key_ptr` addresses `key_len` readable bytes.
-    unsafe {
-        read_bool_property(key_ptr, key_len, out_value, out_found, |key, extract| {
-            lookup_tile_property(entity, tile_id, key, extract)
-        })
-    }
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: caller ensures `key_ptr` addresses `key_len` readable bytes.
+        unsafe {
+            read_bool_property(key_ptr, key_len, out_value, out_found, |key, extract| {
+                lookup_tile_property(entity, tile_id, key, extract)
+            })
+        }
+    })
 }
 
 /// Look up an integer tile property.
@@ -69,12 +71,14 @@ pub unsafe extern "C" fn acacia_tilemap2d_tile_property_i64(
     out_value: Out<'_, i64>,
     out_found: Out<'_, u8>,
 ) -> StatusCode {
-    // SAFETY: caller ensures `key_ptr` addresses `key_len` readable bytes.
-    unsafe {
-        read_i64_property(key_ptr, key_len, out_value, out_found, |key, extract| {
-            lookup_tile_property(entity, tile_id, key, extract)
-        })
-    }
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: caller ensures `key_ptr` addresses `key_len` readable bytes.
+        unsafe {
+            read_i64_property(key_ptr, key_len, out_value, out_found, |key, extract| {
+                lookup_tile_property(entity, tile_id, key, extract)
+            })
+        }
+    })
 }
 
 /// Look up a float tile property.
@@ -93,12 +97,14 @@ pub unsafe extern "C" fn acacia_tilemap2d_tile_property_f64(
     out_value: Out<'_, f64>,
     out_found: Out<'_, u8>,
 ) -> StatusCode {
-    // SAFETY: caller ensures `key_ptr` addresses `key_len` readable bytes.
-    unsafe {
-        read_f64_property(key_ptr, key_len, out_value, out_found, |key, extract| {
-            lookup_tile_property(entity, tile_id, key, extract)
-        })
-    }
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: caller ensures `key_ptr` addresses `key_len` readable bytes.
+        unsafe {
+            read_f64_property(key_ptr, key_len, out_value, out_found, |key, extract| {
+                lookup_tile_property(entity, tile_id, key, extract)
+            })
+        }
+    })
 }
 
 /// Look up a string tile property. `out_len` always receives the value's
@@ -123,16 +129,18 @@ pub unsafe extern "C" fn acacia_tilemap2d_tile_property_string(
     out_len: Out<'_, i32>,
     out_found: Out<'_, u8>,
 ) -> StatusCode {
-    // SAFETY: caller ensures `key_ptr` and `out_buf` hold `key_len` / `buf_len` bytes.
-    unsafe {
-        read_string_property(
-            key_ptr,
-            key_len,
-            out_buf,
-            buf_len,
-            out_len,
-            out_found,
-            |key, extract| lookup_tile_property(entity, tile_id, key, extract),
-        )
-    }
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: caller ensures `key_ptr` and `out_buf` hold `key_len` / `buf_len` bytes.
+        unsafe {
+            read_string_property(
+                key_ptr,
+                key_len,
+                out_buf,
+                buf_len,
+                out_len,
+                out_found,
+                |key, extract| lookup_tile_property(entity, tile_id, key, extract),
+            )
+        }
+    })
 }

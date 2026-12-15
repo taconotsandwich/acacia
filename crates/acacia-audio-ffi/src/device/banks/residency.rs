@@ -32,26 +32,30 @@ fn retain(id: u64) -> Result<u64, StatusCode> {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bank_retain(id: u64, out: Out<'_, u64>) -> StatusCode {
-    let out = match value::output(out) {
-        Ok(out) => out,
-        Err(status) => return status,
-    };
-    value::write(out, retain(id))
+    acacia_scripting_core::abi::guard(|| {
+        let out = match value::output(out) {
+            Ok(out) => out,
+            Err(status) => return status,
+        };
+        value::write(out, retain(id))
+    })
 }
 
 /// Releasing an owned lease does not require its original runtime world.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bank_release_lease(identity: u64) -> StatusCode {
-    let lease = match LEASES.get_or_init(Mutex::default).lock() {
-        Ok(mut leases) => leases.remove(&identity),
-        Err(_) => return value::invalid("bank lease registry is unavailable"),
-    };
-    match lease {
-        Some(lease) => {
-            drop(lease);
-            StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        let lease = match LEASES.get_or_init(Mutex::default).lock() {
+            Ok(mut leases) => leases.remove(&identity),
+            Err(_) => return value::invalid("bank lease registry is unavailable"),
+        };
+        match lease {
+            Some(lease) => {
+                drop(lease);
+                StatusCode::Ok
+            }
+            None => value::invalid("unknown bank residency lease"),
         }
-        None => value::invalid("unknown bank residency lease"),
-    }
+    })
 }

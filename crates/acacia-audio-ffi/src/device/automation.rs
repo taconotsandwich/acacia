@@ -125,32 +125,34 @@ pub unsafe extern "C" fn acacia_audio_automation_schedule(
     count: i32,
     out_id: Out<'_, u64>,
 ) -> StatusCode {
-    if out_id.is_null() {
-        return report("out_id", ArgError::Null { len: None });
-    }
-    let target = match resolve_target(target) {
-        Ok(target) => target,
-        Err(error) => return error,
-    };
-    // SAFETY: the caller passes `pointer` as null or readable for `count`
-    // elements, as this export's contract states.
-    let points = match unsafe { abi::slice(pointer, count) } {
-        Ok(points) => points,
-        Err(err) => return report("pointer", err),
-    };
-    let points = match resolve_points(points) {
-        Ok(points) => points,
-        Err(error) => return error,
-    };
-    value::write(
-        out_id,
-        change(
-            target,
-            |state| state.schedule_automation(target, &points),
-            |mixer| mixer.schedule_automation(target, &points),
+    acacia_scripting_core::abi::guard(|| {
+        if out_id.is_null() {
+            return report("out_id", ArgError::Null { len: None });
+        }
+        let target = match resolve_target(target) {
+            Ok(target) => target,
+            Err(error) => return error,
+        };
+        // SAFETY: the caller passes `pointer` as null or readable for `count`
+        // elements, as this export's contract states.
+        let points = match unsafe { abi::slice(pointer, count) } {
+            Ok(points) => points,
+            Err(err) => return report("pointer", err),
+        };
+        let points = match resolve_points(points) {
+            Ok(points) => points,
+            Err(error) => return error,
+        };
+        value::write(
+            out_id,
+            change(
+                target,
+                |state| state.schedule_automation(target, &points),
+                |mixer| mixer.schedule_automation(target, &points),
+            )
+            .map(AutomationHandle::id),
         )
-        .map(AutomationHandle::id),
-    )
+    })
 }
 
 /// Replace a handle's points; zero points expose the underlying control.
@@ -165,22 +167,24 @@ pub unsafe extern "C" fn acacia_audio_automation_replace(
     pointer: *const FfiAudioAutomationPoint,
     count: i32,
 ) -> StatusCode {
-    // SAFETY: the caller passes `pointer` as null or readable for `count`
-    // elements, as this export's contract states.
-    let points = match unsafe { abi::slice(pointer, count) } {
-        Ok(points) => points,
-        Err(err) => return report("pointer", err),
-    };
-    let points = match resolve_points(points) {
-        Ok(points) => points,
-        Err(error) => return error,
-    };
-    edit(
-        target,
-        id,
-        |state, handle| state.replace_automation(handle, &points),
-        |mixer, handle| mixer.replace_automation(handle, &points),
-    )
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: the caller passes `pointer` as null or readable for `count`
+        // elements, as this export's contract states.
+        let points = match unsafe { abi::slice(pointer, count) } {
+            Ok(points) => points,
+            Err(err) => return report("pointer", err),
+        };
+        let points = match resolve_points(points) {
+            Ok(points) => points,
+            Err(error) => return error,
+        };
+        edit(
+            target,
+            id,
+            |state, handle| state.replace_automation(handle, &points),
+            |mixer, handle| mixer.replace_automation(handle, &points),
+        )
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -192,20 +196,22 @@ pub extern "C" fn acacia_audio_automation_add_point(
     value: f32,
     shape: u8,
 ) -> StatusCode {
-    let point = match resolve(FfiAudioAutomationPoint {
-        dsp_sample,
-        value,
-        shape,
-    }) {
-        Ok(point) => point,
-        Err(error) => return error,
-    };
-    edit(
-        target,
-        id,
-        |state, handle| state.add_automation_point(handle, point),
-        |mixer, handle| mixer.add_automation_point(handle, point),
-    )
+    acacia_scripting_core::abi::guard(|| {
+        let point = match resolve(FfiAudioAutomationPoint {
+            dsp_sample,
+            value,
+            shape,
+        }) {
+            Ok(point) => point,
+            Err(error) => return error,
+        };
+        edit(
+            target,
+            id,
+            |state, handle| state.add_automation_point(handle, point),
+            |mixer, handle| mixer.add_automation_point(handle, point),
+        )
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -216,23 +222,27 @@ pub extern "C" fn acacia_audio_automation_remove_points(
     first: u64,
     last: u64,
 ) -> StatusCode {
-    edit(
-        target,
-        id,
-        |state, handle| state.remove_automation_points(handle, first..=last),
-        |mixer, handle| mixer.remove_automation_points(handle, first..=last),
-    )
+    acacia_scripting_core::abi::guard(|| {
+        edit(
+            target,
+            id,
+            |state, handle| state.remove_automation_points(handle, first..=last),
+            |mixer, handle| mixer.remove_automation_points(handle, first..=last),
+        )
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_automation_cancel(target: In<'_, FfiAudioAutomationTarget>, id: u64) -> StatusCode {
-    edit(
-        target,
-        id,
-        |state, handle| state.cancel_automation(handle),
-        |mixer, handle| mixer.cancel_automation(handle),
-    )
+    acacia_scripting_core::abi::guard(|| {
+        edit(
+            target,
+            id,
+            |state, handle| state.cancel_automation(handle),
+            |mixer, handle| mixer.cancel_automation(handle),
+        )
+    })
 }
 
 /// Returns count, or -1 on error. A null or short buffer is left untouched.
@@ -247,41 +257,43 @@ pub unsafe extern "C" fn acacia_audio_automation_get_points(
     out: *mut FfiAudioAutomationPoint,
     capacity: i32,
 ) -> i32 {
-    // SAFETY: the caller passes `out` as null or writable for `capacity`
-    // elements, as this export's contract states.
-    let out = match unsafe { abi::query_out_slice(out, capacity) } {
-        Ok(out) => out,
-        Err(err) => {
-            report("out", err);
-            return -1;
-        }
-    };
-    let Ok(target) = resolve_target(target) else {
-        return -1;
-    };
-    let handle = AutomationHandle::from_parts(id, target);
-    let copy = |points: &[AutomationPoint]| {
-        if let Some(front) = out.get_mut(..points.len()) {
-            for (slot, point) in front.iter_mut().zip(points) {
-                slot.write(FfiAudioAutomationPoint {
-                    dsp_sample: point.dsp_sample,
-                    value: point.value,
-                    shape: point.shape as u8,
-                });
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: the caller passes `out` as null or writable for `capacity`
+        // elements, as this export's contract states.
+        let out = match unsafe { abi::query_out_slice(out, capacity) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out", err);
+                return -1;
             }
-        }
-        points.len() as i32
-    };
-    let result = if target.is_bus() {
-        super::mixer::read(|mixer| mixer.automation_points(handle).map(copy))
-    } else {
-        read_resource_optional::<AudioState, _>(|state| state.automation_points(handle).map(copy))
-            .flatten()
-            .ok_or_else(|| {
-                set_last_error("AudioState resource or world not found");
-                StatusCode::InternalError
-            })
-            .and_then(|result| result.map_err(status_from_audio_error))
-    };
-    result.unwrap_or(-1)
+        };
+        let Ok(target) = resolve_target(target) else {
+            return -1;
+        };
+        let handle = AutomationHandle::from_parts(id, target);
+        let copy = |points: &[AutomationPoint]| {
+            if let Some(front) = out.get_mut(..points.len()) {
+                for (slot, point) in front.iter_mut().zip(points) {
+                    slot.write(FfiAudioAutomationPoint {
+                        dsp_sample: point.dsp_sample,
+                        value: point.value,
+                        shape: point.shape as u8,
+                    });
+                }
+            }
+            points.len() as i32
+        };
+        let result = if target.is_bus() {
+            super::mixer::read(|mixer| mixer.automation_points(handle).map(copy))
+        } else {
+            read_resource_optional::<AudioState, _>(|state| state.automation_points(handle).map(copy))
+                .flatten()
+                .ok_or_else(|| {
+                    set_last_error("AudioState resource or world not found");
+                    StatusCode::InternalError
+                })
+                .and_then(|result| result.map_err(status_from_audio_error))
+        };
+        result.unwrap_or(-1)
+    })
 }

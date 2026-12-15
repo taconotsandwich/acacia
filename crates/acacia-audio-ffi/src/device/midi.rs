@@ -130,11 +130,13 @@ fn message_bytes(data: Result<&[u8], ArgError>) -> Result<&[u8], StatusCode> {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_midi_message_validate(data: *const u8, length: i32) -> StatusCode {
-    // SAFETY: the caller promises `data` holds `length` readable bytes.
-    let data = unsafe { abi::slice(data, length) };
-    message_bytes(data)
-        .and_then(|bytes| acacia_audio_midi::message::validate(bytes).map_err(status_from_audio_error))
-        .map_or_else(|status| status, |_| StatusCode::Ok)
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: the caller promises `data` holds `length` readable bytes.
+        let data = unsafe { abi::slice(data, length) };
+        message_bytes(data)
+            .and_then(|bytes| acacia_audio_midi::message::validate(bytes).map_err(status_from_audio_error))
+            .map_or_else(|status| status, |_| StatusCode::Ok)
+    })
 }
 
 /// Release an owned MIDI handle other than a device connection. Timelines and
@@ -142,13 +144,15 @@ pub unsafe extern "C" fn acacia_audio_midi_message_validate(data: *const u8, len
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_release(id: u64) -> StatusCode {
-    let removed = handles()
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .remove(&id);
-    if removed.is_some() {
-        StatusCode::Ok
-    } else {
-        value::invalid("unknown or released MIDI handle")
-    }
+    acacia_scripting_core::abi::guard(|| {
+        let removed = handles()
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(&id);
+        if removed.is_some() {
+            StatusCode::Ok
+        } else {
+            value::invalid("unknown or released MIDI handle")
+        }
+    })
 }

@@ -159,21 +159,23 @@ fn decode_schema(bytes: &[u8]) -> Result<ZoneSchema, ZoneError> {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_install() -> StatusCode {
-    status(
-        write_world(|world| {
-            Zones::install(world);
-            if world.get_resource::<ZoneHost>().is_none() {
-                world.insert_resource(ZoneHost::default());
-            }
-            Ok(())
-        })
-        .unwrap_or_else(|| {
-            Err(error(
-                ZoneErrorCode::WrongThread,
-                "zone install requires a live control-thread world",
-            ))
-        }),
-    )
+    acacia_scripting_core::abi::guard(|| {
+        status(
+            write_world(|world| {
+                Zones::install(world);
+                if world.get_resource::<ZoneHost>().is_none() {
+                    world.insert_resource(ZoneHost::default());
+                }
+                Ok(())
+            })
+            .unwrap_or_else(|| {
+                Err(error(
+                    ZoneErrorCode::WrongThread,
+                    "zone install requires a live control-thread world",
+                ))
+            }),
+        )
+    })
 }
 
 /// # Safety
@@ -185,25 +187,27 @@ pub unsafe extern "C" fn acacia_zone_registry_begin_registration(
     owner_len: u32,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    if out.is_null() {
-        return status(Err(invalid("registration output is null")));
-    }
-    // SAFETY: caller supplies owner_len readable UTF-8 bytes.
-    let owner = match unsafe { text_input(owner_ptr, owner_len) } {
-        Ok(value) => value,
-        Err(e) => return status(Err(e)),
-    };
-    run(|world, host| {
-        let batch = registry(world)?.begin_registration(owner)?;
-        let id = host.insert(HandleData::Registration(batch))?;
-        if world
-            .get_resource::<acacia_scripting_core::ScriptTypeMap>()
-            .is_some_and(|types| types.registration_set_active())
-        {
-            host.script_batch = Some(id);
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return status(Err(invalid("registration output is null")));
         }
-        out.write(id);
-        Ok(())
+        // SAFETY: caller supplies owner_len readable UTF-8 bytes.
+        let owner = match unsafe { text_input(owner_ptr, owner_len) } {
+            Ok(value) => value,
+            Err(e) => return status(Err(e)),
+        };
+        run(|world, host| {
+            let batch = registry(world)?.begin_registration(owner)?;
+            let id = host.insert(HandleData::Registration(batch))?;
+            if world
+                .get_resource::<acacia_scripting_core::ScriptTypeMap>()
+                .is_some_and(|types| types.registration_set_active())
+            {
+                host.script_batch = Some(id);
+            }
+            out.write(id);
+            Ok(())
+        })
     })
 }
 
@@ -217,56 +221,62 @@ pub unsafe extern "C" fn acacia_zone_registry_register(
     schema_len: u32,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    if out.is_null() {
-        return status(Err(invalid("type output is null")));
-    }
-    // SAFETY: caller supplies schema_len readable bytes.
-    let schema = match unsafe { input(schema_ptr, schema_len) }.and_then(decode_schema) {
-        Ok(value) => value,
-        Err(e) => return status(Err(e)),
-    };
-    run(|_, host| {
-        let binding = match host.handles.get(&batch) {
-            Some(HandleData::Registration(batch)) => batch.register_schema(schema)?,
-            _ => return Err(stale()),
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return status(Err(invalid("type output is null")));
+        }
+        // SAFETY: caller supplies schema_len readable bytes.
+        let schema = match unsafe { input(schema_ptr, schema_len) }.and_then(decode_schema) {
+            Ok(value) => value,
+            Err(e) => return status(Err(e)),
         };
-        out.write(host.insert(HandleData::Type(binding))?);
-        Ok(())
+        run(|_, host| {
+            let binding = match host.handles.get(&batch) {
+                Some(HandleData::Registration(batch)) => batch.register_schema(schema)?,
+                _ => return Err(stale()),
+            };
+            out.write(host.insert(HandleData::Type(binding))?);
+            Ok(())
+        })
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_registry_commit_registration(batch: u64) -> StatusCode {
-    run(|_, host| {
-        if host.script_batch == Some(batch) {
-            return Err(error(
-                ZoneErrorCode::WrongThread,
-                "script schemas commit at the host registration barrier",
-            ));
-        }
-        if !matches!(host.handles.get(&batch), Some(HandleData::Registration(_))) {
-            return Err(stale());
-        }
-        let Some(HandleData::Registration(batch)) = host.handles.remove(&batch) else {
-            unreachable!()
-        };
-        batch.commit()
+    acacia_scripting_core::abi::guard(|| {
+        run(|_, host| {
+            if host.script_batch == Some(batch) {
+                return Err(error(
+                    ZoneErrorCode::WrongThread,
+                    "script schemas commit at the host registration barrier",
+                ));
+            }
+            if !matches!(host.handles.get(&batch), Some(HandleData::Registration(_))) {
+                return Err(stale());
+            }
+            let Some(HandleData::Registration(batch)) = host.handles.remove(&batch) else {
+                unreachable!()
+            };
+            batch.commit()
+        })
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_registry_abort_registration(batch: u64) -> StatusCode {
-    run(|_, host| {
-        if !matches!(host.handles.get(&batch), Some(HandleData::Registration(_))) {
-            return Err(stale());
-        }
-        if host.script_batch == Some(batch) {
-            host.script_batch = None;
-        }
-        host.handles.remove(&batch);
-        Ok(())
+    acacia_scripting_core::abi::guard(|| {
+        run(|_, host| {
+            if !matches!(host.handles.get(&batch), Some(HandleData::Registration(_))) {
+                return Err(stale());
+            }
+            if host.script_batch == Some(batch) {
+                host.script_batch = None;
+            }
+            host.handles.remove(&batch);
+            Ok(())
+        })
     })
 }
 
@@ -275,12 +285,14 @@ pub extern "C" fn acacia_zone_registry_abort_registration(batch: u64) -> StatusC
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_zone_registry_unregister(owner_ptr: *const u8, owner_len: u32) -> StatusCode {
-    // SAFETY: caller supplies owner_len readable UTF-8 bytes.
-    let owner = match unsafe { text_input(owner_ptr, owner_len) } {
-        Ok(value) => value,
-        Err(e) => return status(Err(e)),
-    };
-    run(|world, _| registry(world)?.unregister(owner))
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: caller supplies owner_len readable UTF-8 bytes.
+        let owner = match unsafe { text_input(owner_ptr, owner_len) } {
+            Ok(value) => value,
+            Err(e) => return status(Err(e)),
+        };
+        run(|world, _| registry(world)?.unregister(owner))
+    })
 }
 
 /// # Safety
@@ -292,18 +304,20 @@ pub unsafe extern "C" fn acacia_zone_registry_bind(
     name_len: u32,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    if out.is_null() {
-        return status(Err(invalid("type output is null")));
-    }
-    // SAFETY: caller supplies name_len readable UTF-8 bytes.
-    let name = match unsafe { text_input(name_ptr, name_len) } {
-        Ok(value) => value,
-        Err(e) => return status(Err(e)),
-    };
-    run(|world, host| {
-        let binding = registry(world)?.bind(name)?;
-        out.write(host.insert(HandleData::Type(binding))?);
-        Ok(())
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return status(Err(invalid("type output is null")));
+        }
+        // SAFETY: caller supplies name_len readable UTF-8 bytes.
+        let name = match unsafe { text_input(name_ptr, name_len) } {
+            Ok(value) => value,
+            Err(e) => return status(Err(e)),
+        };
+        run(|world, host| {
+            let binding = registry(world)?.bind(name)?;
+            out.write(host.insert(HandleData::Type(binding))?);
+            Ok(())
+        })
     })
 }
 
@@ -316,10 +330,12 @@ pub unsafe extern "C" fn acacia_zone_registry_schemas(
     capacity: u32,
     required: Out<'_, u32>,
 ) -> StatusCode {
-    run(|world, _| {
-        let bytes = encode(&registry(world)?.schemas())?;
-        // SAFETY: caller supplies capacity writable bytes and the required-length slot.
-        unsafe { output(out_ptr, capacity, required, &bytes) }
+    acacia_scripting_core::abi::guard(|| {
+        run(|world, _| {
+            let bytes = encode(&registry(world)?.schemas())?;
+            // SAFETY: caller supplies capacity writable bytes and the required-length slot.
+            unsafe { output(out_ptr, capacity, required, &bytes) }
+        })
     })
 }
 
@@ -333,20 +349,24 @@ pub unsafe extern "C" fn acacia_zone_type_schema(
     capacity: u32,
     required: Out<'_, u32>,
 ) -> StatusCode {
-    run(|_, host| {
-        let bytes = encode(host.binding(binding)?.schema()?)?;
-        // SAFETY: caller supplies capacity writable bytes and the required-length slot.
-        unsafe { output(out_ptr, capacity, required, &bytes) }
+    acacia_scripting_core::abi::guard(|| {
+        run(|_, host| {
+            let bytes = encode(host.binding(binding)?.schema()?)?;
+            // SAFETY: caller supplies capacity writable bytes and the required-length slot.
+            unsafe { output(out_ptr, capacity, required, &bytes) }
+        })
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_type_release(binding: u64) -> StatusCode {
-    run(|_, host| {
-        host.binding(binding)?;
-        host.handles.remove(&binding);
-        Ok(())
+    acacia_scripting_core::abi::guard(|| {
+        run(|_, host| {
+            host.binding(binding)?;
+            host.handles.remove(&binding);
+            Ok(())
+        })
     })
 }
 

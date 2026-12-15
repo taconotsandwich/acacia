@@ -38,18 +38,20 @@ fn retain_bytes(bytes: Vec<u8>) -> Result<u64, StatusCode> {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_inspection_capture(out: Out<'_, u64>) -> StatusCode {
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
-    let result = (|| {
-        let bytes = read_world(|world| match capture_audio_inspection(world) {
-            Some((_, snapshot)) => snapshot.to_json().map_err(super::status_from_audio_error),
-            None => Err(value::invalid("audio state or mixer not found")),
-        })
-        .ok_or_else(|| value::invalid("audio world not found"))??;
-        retain_bytes(bytes)
-    })();
-    value::write(out, result)
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
+        }
+        let result = (|| {
+            let bytes = read_world(|world| match capture_audio_inspection(world) {
+                Some((_, snapshot)) => snapshot.to_json().map_err(super::status_from_audio_error),
+                None => Err(value::invalid("audio state or mixer not found")),
+            })
+            .ok_or_else(|| value::invalid("audio world not found"))??;
+            retain_bytes(bytes)
+        })();
+        value::write(out, result)
+    })
 }
 
 /// Applies one UTF-8 JSON `AudioLiveEdit` command on the control thread and
@@ -64,23 +66,25 @@ pub unsafe extern "C" fn acacia_audio_inspection_command(
     length: u32,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
-    let result = (|| {
-        // SAFETY: the caller passes `data` as readable for `length` bytes, as
-        // this export's contract states.
-        let bytes = match unsafe { abi::slice(data, length) } {
-            Ok(bytes) if !bytes.is_empty() && bytes.len() <= MAX_AUDIO_LIVE_EDIT_BYTES => bytes,
-            Ok(_) => return Err(value::invalid("audio live edit is empty or oversized")),
-            Err(err) => return Err(report("data", err)),
-        };
-        let encoded = write_world(|world| apply_audio_command_json(world, bytes))
-            .ok_or_else(|| value::invalid("audio world not found"))?
-            .map_err(|err| value::invalid(&err))?;
-        retain_bytes(encoded)
-    })();
-    value::write(out, result)
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
+        }
+        let result = (|| {
+            // SAFETY: the caller passes `data` as readable for `length` bytes, as
+            // this export's contract states.
+            let bytes = match unsafe { abi::slice(data, length) } {
+                Ok(bytes) if !bytes.is_empty() && bytes.len() <= MAX_AUDIO_LIVE_EDIT_BYTES => bytes,
+                Ok(_) => return Err(value::invalid("audio live edit is empty or oversized")),
+                Err(err) => return Err(report("data", err)),
+            };
+            let encoded = write_world(|world| apply_audio_command_json(world, bytes))
+                .ok_or_else(|| value::invalid("audio world not found"))?
+                .map_err(|err| value::invalid(&err))?;
+            retain_bytes(encoded)
+        })();
+        value::write(out, result)
+    })
 }
 
 /// Returns the required UTF-8 JSON byte count, or -1 for an invalid handle.
@@ -90,30 +94,32 @@ pub unsafe extern "C" fn acacia_audio_inspection_command(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_inspection_read(handle: u64, out: *mut u8, capacity: u32) -> i32 {
-    // SAFETY: the caller passes `out` as null or writable for `capacity`
-    // bytes, as this export's contract states.
-    let out = match unsafe { abi::query_out_slice(out, capacity) } {
-        Ok(out) => out,
-        Err(err) => {
-            report("out", err);
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: the caller passes `out` as null or writable for `capacity`
+        // bytes, as this export's contract states.
+        let out = match unsafe { abi::query_out_slice(out, capacity) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out", err);
+                return -1;
+            }
+        };
+        let Ok(snapshots) = registry().lock() else {
+            value::invalid("inspection registry unavailable");
             return -1;
-        }
-    };
-    let Ok(snapshots) = registry().lock() else {
-        value::invalid("inspection registry unavailable");
-        return -1;
-    };
-    let Some(bytes) = snapshots.get(&handle) else {
-        value::invalid("unknown or released inspection");
-        return -1;
-    };
-    abi::copy_exact(out, bytes).required as i32
+        };
+        let Some(bytes) = snapshots.get(&handle) else {
+            value::invalid("unknown or released inspection");
+            return -1;
+        };
+        abi::copy_exact(out, bytes).required as i32
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_inspection_release(handle: u64) -> StatusCode {
-    match registry().lock() {
+    acacia_scripting_core::abi::guard(|| match registry().lock() {
         Ok(mut snapshots) => {
             if snapshots.remove(&handle).is_some() {
                 StatusCode::Ok
@@ -122,5 +128,5 @@ pub extern "C" fn acacia_audio_inspection_release(handle: u64) -> StatusCode {
             }
         }
         _ => value::invalid("unknown or released inspection"),
-    }
+    })
 }

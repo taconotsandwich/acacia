@@ -40,11 +40,13 @@ pub(crate) fn insert(memory: AudioMemory) -> u64 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_memory_create(out: Out<'_, u64>) -> StatusCode {
-    let out = match value::output(out) {
-        Ok(out) => out,
-        Err(status) => return status,
-    };
-    value::write(out, Ok(insert(AudioMemory::default())))
+    acacia_scripting_core::abi::guard(|| {
+        let out = match value::output(out) {
+            Ok(out) => out,
+            Err(status) => return status,
+        };
+        value::write(out, Ok(insert(AudioMemory::default())))
+    })
 }
 
 /// Retains the current runtime's budget for use on other threads and after
@@ -53,25 +55,29 @@ pub extern "C" fn acacia_audio_memory_create(out: Out<'_, u64>) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_memory_from_runtime(out: Out<'_, u64>) -> StatusCode {
-    let out = match value::output(out) {
-        Ok(out) => out,
-        Err(status) => return status,
-    };
-    value::write(out, read_resource::<AudioState, _>(AudioState::memory).map(insert))
+    acacia_scripting_core::abi::guard(|| {
+        let out = match value::output(out) {
+            Ok(out) => out,
+            Err(status) => return status,
+        };
+        value::write(out, read_resource::<AudioState, _>(AudioState::memory).map(insert))
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_memory_release(handle: u64) -> StatusCode {
-    let removed = handles()
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .remove(&handle);
-    if removed.is_some() {
-        StatusCode::Ok
-    } else {
-        value::invalid("unknown or released audio memory handle")
-    }
+    acacia_scripting_core::abi::guard(|| {
+        let removed = handles()
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(&handle);
+        if removed.is_some() {
+            StatusCode::Ok
+        } else {
+            value::invalid("unknown or released audio memory handle")
+        }
+    })
 }
 
 fn category(raw: i32) -> Result<Option<AudioMemoryCategory>, StatusCode> {
@@ -94,25 +100,29 @@ pub extern "C" fn acacia_audio_memory_usage(
     raw_category: i32,
     out: Out<'_, FfiAudioMemoryUsage>,
 ) -> StatusCode {
-    let result =
-        category(raw_category).and_then(|category| resolve(handle).map(|memory| memory.usage(category).into_ffi()));
-    value::write(out, result)
+    acacia_scripting_core::abi::guard(|| {
+        let result =
+            category(raw_category).and_then(|category| resolve(handle).map(|memory| memory.usage(category).into_ffi()));
+        value::write(out, result)
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_set_memory_limit(handle: u64, raw_category: i32, bytes: u64) -> StatusCode {
-    category(raw_category)
-        .and_then(|category| {
-            resolve(handle)?
-                .set_limit(category, bytes)
-                .map_err(status_from_audio_error)
-        })
-        .map_or_else(|status| status, |()| StatusCode::Ok)
+    acacia_scripting_core::abi::guard(|| {
+        category(raw_category)
+            .and_then(|category| {
+                resolve(handle)?
+                    .set_limit(category, bytes)
+                    .map_err(status_from_audio_error)
+            })
+            .map_or_else(|status| status, |()| StatusCode::Ok)
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_sample_memory(handle: u64, out: Out<'_, FfiAudioSampleMemory>) -> StatusCode {
-    value::write(out, resolve(handle).map(|memory| memory.samples().into_ffi()))
+    acacia_scripting_core::abi::guard(|| value::write(out, resolve(handle).map(|memory| memory.samples().into_ffi())))
 }

@@ -236,7 +236,7 @@ fn audio_listener_set_zone_layers<T: AudioListenerFields>(entity: FfiEntity, lay
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_listener3d_get_volume(entity: FfiEntity) -> f32 {
-    audio_listener_get::<AudioListener3D>(entity, Field::Volume)
+    acacia_scripting_core::abi::guard(|| audio_listener_get::<AudioListener3D>(entity, Field::Volume))
 }
 
 /// Set the AudioListener3D volume for an entity.
@@ -244,7 +244,7 @@ pub extern "C" fn acacia_audio_listener3d_get_volume(entity: FfiEntity) -> f32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_listener3d_set_volume(entity: FfiEntity, volume: f32) -> StatusCode {
-    audio_listener_set::<AudioListener3D>(entity, Field::Volume, volume)
+    acacia_scripting_core::abi::guard(|| audio_listener_set::<AudioListener3D>(entity, Field::Volume, volume))
 }
 
 /// Get the listener slot an entity's AudioListener3D drives, or -1.
@@ -252,7 +252,7 @@ pub extern "C" fn acacia_audio_listener3d_set_volume(entity: FfiEntity, volume: 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_listener3d_get_index(entity: FfiEntity) -> i32 {
-    audio_listener_get_index::<AudioListener3D>(entity)
+    acacia_scripting_core::abi::guard(|| audio_listener_get_index::<AudioListener3D>(entity))
 }
 
 /// Set the listener slot an entity's AudioListener3D drives.
@@ -260,7 +260,7 @@ pub extern "C" fn acacia_audio_listener3d_get_index(entity: FfiEntity) -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_listener3d_set_index(entity: FfiEntity, index: u8) -> StatusCode {
-    audio_listener_set::<AudioListener3D>(entity, Field::Index, f32::from(index))
+    acacia_scripting_core::abi::guard(|| audio_listener_set::<AudioListener3D>(entity, Field::Index, f32::from(index)))
 }
 
 /// Get the AudioListener3D blend weight for an entity.
@@ -268,7 +268,7 @@ pub extern "C" fn acacia_audio_listener3d_set_index(entity: FfiEntity, index: u8
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_listener3d_get_weight(entity: FfiEntity) -> f32 {
-    audio_listener_get::<AudioListener3D>(entity, Field::Weight)
+    acacia_scripting_core::abi::guard(|| audio_listener_get::<AudioListener3D>(entity, Field::Weight))
 }
 
 /// Set the AudioListener3D blend weight for an entity.
@@ -276,7 +276,7 @@ pub extern "C" fn acacia_audio_listener3d_get_weight(entity: FfiEntity) -> f32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_listener3d_set_weight(entity: FfiEntity, weight: f32) -> StatusCode {
-    audio_listener_set::<AudioListener3D>(entity, Field::Weight, weight)
+    acacia_scripting_core::abi::guard(|| audio_listener_set::<AudioListener3D>(entity, Field::Weight, weight))
 }
 
 /// Get the AudioListener3D zone layer mask for an entity.
@@ -287,7 +287,7 @@ pub extern "C" fn acacia_audio_listener3d_get_zone_layers(
     entity: FfiEntity,
     out_layers: acacia_scripting_core::abi::Out<'_, u32>,
 ) -> StatusCode {
-    audio_listener_get_zone_layers::<AudioListener3D>(entity, out_layers)
+    acacia_scripting_core::abi::guard(|| audio_listener_get_zone_layers::<AudioListener3D>(entity, out_layers))
 }
 
 /// Set the AudioListener3D zone layer mask for an entity.
@@ -295,7 +295,7 @@ pub extern "C" fn acacia_audio_listener3d_get_zone_layers(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_listener3d_set_zone_layers(entity: FfiEntity, layers: u32) -> StatusCode {
-    audio_listener_set_zone_layers::<AudioListener3D>(entity, layers)
+    acacia_scripting_core::abi::guard(|| audio_listener_set_zone_layers::<AudioListener3D>(entity, layers))
 }
 
 /// Get the AudioListener2D volume for an entity.
@@ -303,7 +303,7 @@ pub extern "C" fn acacia_audio_listener3d_set_zone_layers(entity: FfiEntity, lay
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_listener2d_get_volume(entity: FfiEntity) -> f32 {
-    audio_listener_get::<AudioListener2D>(entity, Field::Volume)
+    acacia_scripting_core::abi::guard(|| audio_listener_get::<AudioListener2D>(entity, Field::Volume))
 }
 
 /// Set the AudioListener2D volume for an entity.
@@ -311,7 +311,7 @@ pub extern "C" fn acacia_audio_listener2d_get_volume(entity: FfiEntity) -> f32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_listener2d_set_volume(entity: FfiEntity, volume: f32) -> StatusCode {
-    audio_listener_set::<AudioListener2D>(entity, Field::Volume, volume)
+    acacia_scripting_core::abi::guard(|| audio_listener_set::<AudioListener2D>(entity, Field::Volume, volume))
 }
 
 /// Get the listener slot an entity's AudioListener2D drives, or -1.
@@ -319,7 +319,7 @@ pub extern "C" fn acacia_audio_listener2d_set_volume(entity: FfiEntity, volume: 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_listener2d_get_index(entity: FfiEntity) -> i32 {
-    audio_listener_get_index::<AudioListener2D>(entity)
+    acacia_scripting_core::abi::guard(|| audio_listener_get_index::<AudioListener2D>(entity))
 }
 
 /// Set the listener slot an entity's AudioListener2D drives.
@@ -327,7 +327,7 @@ pub extern "C" fn acacia_audio_listener2d_get_index(entity: FfiEntity) -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_listener2d_set_index(entity: FfiEntity, index: u8) -> StatusCode {
-    audio_listener_set::<AudioListener2D>(entity, Field::Index, f32::from(index))
+    acacia_scripting_core::abi::guard(|| audio_listener_set::<AudioListener2D>(entity, Field::Index, f32::from(index)))
 }
 
 /// Get the AudioListener2D blend weight for an entity.
@@ -335,7 +335,7 @@ pub extern "C" fn acacia_audio_listener2d_set_index(entity: FfiEntity, index: u8
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_listener2d_get_weight(entity: FfiEntity) -> f32 {
-    audio_listener_get::<AudioListener2D>(entity, Field::Weight)
+    acacia_scripting_core::abi::guard(|| audio_listener_get::<AudioListener2D>(entity, Field::Weight))
 }
 
 /// Set the AudioListener2D blend weight for an entity.
@@ -343,7 +343,7 @@ pub extern "C" fn acacia_audio_listener2d_get_weight(entity: FfiEntity) -> f32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_listener2d_set_weight(entity: FfiEntity, weight: f32) -> StatusCode {
-    audio_listener_set::<AudioListener2D>(entity, Field::Weight, weight)
+    acacia_scripting_core::abi::guard(|| audio_listener_set::<AudioListener2D>(entity, Field::Weight, weight))
 }
 
 /// Get the AudioListener2D zone layer mask for an entity.
@@ -354,7 +354,7 @@ pub extern "C" fn acacia_audio_listener2d_get_zone_layers(
     entity: FfiEntity,
     out_layers: acacia_scripting_core::abi::Out<'_, u32>,
 ) -> StatusCode {
-    audio_listener_get_zone_layers::<AudioListener2D>(entity, out_layers)
+    acacia_scripting_core::abi::guard(|| audio_listener_get_zone_layers::<AudioListener2D>(entity, out_layers))
 }
 
 /// Set the AudioListener2D zone layer mask for an entity.
@@ -362,5 +362,5 @@ pub extern "C" fn acacia_audio_listener2d_get_zone_layers(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_listener2d_set_zone_layers(entity: FfiEntity, layers: u32) -> StatusCode {
-    audio_listener_set_zone_layers::<AudioListener2D>(entity, layers)
+    acacia_scripting_core::abi::guard(|| audio_listener_set_zone_layers::<AudioListener2D>(entity, layers))
 }

@@ -101,7 +101,9 @@ pub extern "C" fn acacia_camera2d_screen_to_world(
     screen_point: In<'_, FfiVec2>,
     out: Out<'_, FfiVec2>,
 ) -> StatusCode {
-    project_camera2d_point(entity, "screen_point", screen_point, out, camera2d_screen_to_world)
+    acacia_scripting_core::abi::guard(|| {
+        project_camera2d_point(entity, "screen_point", screen_point, out, camera2d_screen_to_world)
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -111,7 +113,9 @@ pub extern "C" fn acacia_camera2d_world_to_screen(
     world_point: In<'_, FfiVec2>,
     out: Out<'_, FfiVec2>,
 ) -> StatusCode {
-    project_camera2d_point(entity, "world_point", world_point, out, camera2d_world_to_screen)
+    acacia_scripting_core::abi::guard(|| {
+        project_camera2d_point(entity, "world_point", world_point, out, camera2d_world_to_screen)
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -121,5 +125,7 @@ pub extern "C" fn acacia_camera2d_fit_zoom(
     world_size: In<'_, FfiVec2>,
     out: Out<'_, f32>,
 ) -> StatusCode {
-    project_camera2d_point(entity, "world_size", world_size, out, camera2d_fit_zoom)
+    acacia_scripting_core::abi::guard(|| {
+        project_camera2d_point(entity, "world_size", world_size, out, camera2d_fit_zoom)
+    })
 }

@@ -28,12 +28,14 @@ pub extern "C" fn acacia_audio_processor_get_param_info(
     index: u32,
     out: Out<'_, FfiAudioDspParam>,
 ) -> StatusCode {
-    value::write(
-        out,
-        parameter(id, index, |parameter| {
-            Ok(super::super::effects::encode_parameter(parameter))
-        }),
-    )
+    acacia_scripting_core::abi::guard(|| {
+        value::write(
+            out,
+            parameter(id, index, |parameter| {
+                Ok(super::super::effects::encode_parameter(parameter))
+            }),
+        )
+    })
 }
 
 /// Returns the required length; an undersized destination remains untouched.
@@ -48,13 +50,15 @@ pub unsafe extern "C" fn acacia_audio_processor_get_param_name(
     out: *mut u8,
     capacity: i32,
 ) -> i32 {
-    parameter(id, index, |parameter| {
-        // SAFETY: the caller passes `out` as null or writable for `capacity`
-        // bytes, as this export's contract states.
-        let out = unsafe { abi::query_out_slice(out, capacity) };
-        Ok(value::copy_text(&parameter.name, out))
+    acacia_scripting_core::abi::guard(|| {
+        parameter(id, index, |parameter| {
+            // SAFETY: the caller passes `out` as null or writable for `capacity`
+            // bytes, as this export's contract states.
+            let out = unsafe { abi::query_out_slice(out, capacity) };
+            Ok(value::copy_text(&parameter.name, out))
+        })
+        .unwrap_or(-1)
     })
-    .unwrap_or(-1)
 }
 
 /// Returns the required length; an undersized destination remains untouched.
@@ -70,23 +74,25 @@ pub unsafe extern "C" fn acacia_audio_processor_get_param_data_default(
     out: *mut u8,
     capacity: i32,
 ) -> i32 {
-    // SAFETY: the caller passes `out` as null or writable for `capacity`
-    // bytes, as this export's contract states.
-    let out = match unsafe { abi::query_out_slice(out, capacity) } {
-        Ok(out) => out,
-        Err(err) => {
-            report("out", err);
-            return -1;
-        }
-    };
-    parameter(id, index, |parameter| {
-        let DspParamKind::Data { default, .. } = &parameter.kind else {
-            return Err(AudioError::InvalidParameter {
-                name: "parameter",
-                reason: "processor parameter is not data",
-            });
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: the caller passes `out` as null or writable for `capacity`
+        // bytes, as this export's contract states.
+        let out = match unsafe { abi::query_out_slice(out, capacity) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out", err);
+                return -1;
+            }
         };
-        Ok(abi::copy_exact(out, &default[..]).required as i32)
+        parameter(id, index, |parameter| {
+            let DspParamKind::Data { default, .. } = &parameter.kind else {
+                return Err(AudioError::InvalidParameter {
+                    name: "parameter",
+                    reason: "processor parameter is not data",
+                });
+            };
+            Ok(abi::copy_exact(out, &default[..]).required as i32)
+        })
+        .unwrap_or(-1)
     })
-    .unwrap_or(-1)
 }

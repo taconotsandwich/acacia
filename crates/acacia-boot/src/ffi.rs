@@ -71,79 +71,87 @@ fn report_error(error: &impl fmt::Display) {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_host_init(content_ptr: *const u8, content_len: usize, seed_ptr: *const u8) -> i32 {
-    let mut host = HOST.lock();
-    if host.is_some() {
-        return ACACIA_HOST_ERR_ALREADY_INIT;
-    }
+    acacia_ffi_abi::guard(|| {
+        let mut host = HOST.lock();
+        if host.is_some() {
+            return ACACIA_HOST_ERR_ALREADY_INIT;
+        }
 
-    // SAFETY: acacia_host.h: a non-null content_ptr names content_len readable
-    // bytes that stay unmodified for this call.
-    let content = match unsafe { acacia_ffi_abi::slice(content_ptr, content_len) } {
-        Ok(content) if !content.is_empty() => content,
-        _ => return ACACIA_HOST_ERR_NULL,
-    };
-    let mut seed = [0; 16];
-    if !seed_ptr.is_null() {
-        // SAFETY: acacia_host.h: a non-null seed_ptr names 16 readable bytes
-        // that stay unmodified for this call.
-        match unsafe { acacia_ffi_abi::slice(seed_ptr, seed.len()) } {
-            Ok(bytes) => seed.copy_from_slice(bytes),
-            Err(_) => return ACACIA_HOST_ERR_NULL,
+        // SAFETY: acacia_host.h: a non-null content_ptr names content_len readable
+        // bytes that stay unmodified for this call.
+        let content = match unsafe { acacia_ffi_abi::slice(content_ptr, content_len) } {
+            Ok(content) if !content.is_empty() => content,
+            _ => return ACACIA_HOST_ERR_NULL,
+        };
+        let mut seed = [0; 16];
+        if !seed_ptr.is_null() {
+            // SAFETY: acacia_host.h: a non-null seed_ptr names 16 readable bytes
+            // that stay unmodified for this call.
+            match unsafe { acacia_ffi_abi::slice(seed_ptr, seed.len()) } {
+                Ok(bytes) => seed.copy_from_slice(bytes),
+                Err(_) => return ACACIA_HOST_ERR_NULL,
+            }
         }
-    }
 
-    match Host::boot(content, seed) {
-        Ok(booted) => {
-            *host = Some(booted);
-            ACACIA_HOST_OK
+        match Host::boot(content, seed) {
+            Ok(booted) => {
+                *host = Some(booted);
+                ACACIA_HOST_OK
+            }
+            Err(error) => {
+                report_error(&error);
+                ACACIA_HOST_ERR_BOOT
+            }
         }
-        Err(error) => {
-            report_error(&error);
-            ACACIA_HOST_ERR_BOOT
-        }
-    }
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_host_tick(delta_ns: u64) -> i32 {
-    let mut host = HOST.lock();
-    let Some(host) = host.as_mut() else {
-        return ACACIA_HOST_ERR_NOT_INIT;
-    };
-    match host.tick(Duration::from_nanos(delta_ns)) {
-        Ok(TickStatus::Running) => ACACIA_HOST_OK,
-        Ok(TickStatus::Exit(_)) => ACACIA_HOST_EXIT_REQUESTED,
-        Err(error) => {
-            report_error(&error);
-            ACACIA_HOST_ERR_TICK
+    acacia_ffi_abi::guard(|| {
+        let mut host = HOST.lock();
+        let Some(host) = host.as_mut() else {
+            return ACACIA_HOST_ERR_NOT_INIT;
+        };
+        match host.tick(Duration::from_nanos(delta_ns)) {
+            Ok(TickStatus::Running) => ACACIA_HOST_OK,
+            Ok(TickStatus::Exit(_)) => ACACIA_HOST_EXIT_REQUESTED,
+            Err(error) => {
+                report_error(&error);
+                ACACIA_HOST_ERR_TICK
+            }
         }
-    }
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_host_shutdown() -> i32 {
-    let Some(host) = HOST.lock().take() else {
-        return ACACIA_HOST_ERR_NOT_INIT;
-    };
-    match host.shutdown() {
-        Ok(()) => ACACIA_HOST_OK,
-        Err(error) => {
-            report_error(&error);
-            ACACIA_HOST_ERR_SHUTDOWN
+    acacia_ffi_abi::guard(|| {
+        let Some(host) = HOST.lock().take() else {
+            return ACACIA_HOST_ERR_NOT_INIT;
+        };
+        match host.shutdown() {
+            Ok(()) => ACACIA_HOST_OK,
+            Err(error) => {
+                report_error(&error);
+                ACACIA_HOST_ERR_SHUTDOWN
+            }
         }
-    }
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_host_exit_code() -> i32 {
-    let host = HOST.lock();
-    let Some(host) = host.as_ref() else {
-        return ACACIA_HOST_ERR_NOT_INIT;
-    };
-    host.exit_code().unwrap_or(0)
+    acacia_ffi_abi::guard(|| {
+        let host = HOST.lock();
+        let Some(host) = host.as_ref() else {
+            return ACACIA_HOST_ERR_NOT_INIT;
+        };
+        host.exit_code().unwrap_or(0)
+    })
 }
 
 pub fn report_panic(info: &core::panic::PanicInfo<'_>) -> ! {

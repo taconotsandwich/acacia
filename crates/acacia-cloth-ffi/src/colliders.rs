@@ -21,23 +21,25 @@ pub extern "C" fn acacia_cloth_add_capsule_collider(
     end_z: f32,
     radius: f32,
 ) -> StatusCode {
-    if !require_finite_vec3("capsule start", start_x, start_y, start_z) {
-        return StatusCode::InvalidArgument;
-    }
-    if !require_finite_vec3("capsule end", end_x, end_y, end_z) {
-        return StatusCode::InvalidArgument;
-    }
-    if !require_positive("capsule radius", radius) {
-        return StatusCode::InvalidArgument;
-    }
-    with_cloth_and_collider_mut(entity, collider, |cloth, collider| {
-        cloth.capsule_colliders.push(ClothCapsuleCollider {
-            entity: collider,
-            start: glam::Vec3::new(start_x, start_y, start_z),
-            end: glam::Vec3::new(end_x, end_y, end_z),
-            radius,
-        });
-        StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if !require_finite_vec3("capsule start", start_x, start_y, start_z) {
+            return StatusCode::InvalidArgument;
+        }
+        if !require_finite_vec3("capsule end", end_x, end_y, end_z) {
+            return StatusCode::InvalidArgument;
+        }
+        if !require_positive("capsule radius", radius) {
+            return StatusCode::InvalidArgument;
+        }
+        with_cloth_and_collider_mut(entity, collider, |cloth, collider| {
+            cloth.capsule_colliders.push(ClothCapsuleCollider {
+                entity: collider,
+                start: glam::Vec3::new(start_x, start_y, start_z),
+                end: glam::Vec3::new(end_x, end_y, end_z),
+                radius,
+            });
+            StatusCode::Ok
+        })
     })
 }
 
@@ -53,19 +55,21 @@ pub extern "C" fn acacia_cloth_add_sphere_collider(
     z: f32,
     radius: f32,
 ) -> StatusCode {
-    if !require_finite_vec3("sphere center", x, y, z) {
-        return StatusCode::InvalidArgument;
-    }
-    if !require_positive("sphere radius", radius) {
-        return StatusCode::InvalidArgument;
-    }
-    with_cloth_and_collider_mut(entity, collider, |cloth, collider| {
-        cloth.sphere_colliders.push(ClothSphereCollider {
-            entity: collider,
-            center: glam::Vec3::new(x, y, z),
-            radius,
-        });
-        StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if !require_finite_vec3("sphere center", x, y, z) {
+            return StatusCode::InvalidArgument;
+        }
+        if !require_positive("sphere radius", radius) {
+            return StatusCode::InvalidArgument;
+        }
+        with_cloth_and_collider_mut(entity, collider, |cloth, collider| {
+            cloth.sphere_colliders.push(ClothSphereCollider {
+                entity: collider,
+                center: glam::Vec3::new(x, y, z),
+                radius,
+            });
+            StatusCode::Ok
+        })
     })
 }
 
@@ -79,11 +83,13 @@ pub extern "C" fn acacia_cloth_add_sphere_collider(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_remove_collider(entity: FfiEntity, collider: FfiEntity) -> StatusCode {
-    let collider = acacia_core::Entity::from(collider);
-    with_cloth_mut(entity, |cloth| {
-        cloth.capsule_colliders.retain(|capsule| capsule.entity != collider);
-        cloth.sphere_colliders.retain(|sphere| sphere.entity != collider);
-        StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        let collider = acacia_core::Entity::from(collider);
+        with_cloth_mut(entity, |cloth| {
+            cloth.capsule_colliders.retain(|capsule| capsule.entity != collider);
+            cloth.sphere_colliders.retain(|sphere| sphere.entity != collider);
+            StatusCode::Ok
+        })
     })
 }
 
@@ -91,9 +97,11 @@ pub extern "C" fn acacia_cloth_remove_collider(entity: FfiEntity, collider: FfiE
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_clear_colliders(entity: FfiEntity) -> StatusCode {
-    with_cloth_mut(entity, |cloth| {
-        cloth.capsule_colliders.clear();
-        cloth.sphere_colliders.clear();
-        StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        with_cloth_mut(entity, |cloth| {
+            cloth.capsule_colliders.clear();
+            cloth.sphere_colliders.clear();
+            StatusCode::Ok
+        })
     })
 }

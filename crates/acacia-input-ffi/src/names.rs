@@ -23,28 +23,30 @@ pub(super) fn intern(input: &mut InputResource, text: &str) -> u32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_intern_name(kind: u8, text_ptr: *const u8, text_len: i32) -> u32 {
-    // SAFETY: C# passes `text_ptr` as `text_len` readable UTF-8 bytes.
-    let text = match unsafe { utf8(text_ptr, text_len) } {
-        Ok(text) => text,
-        Err(err) => {
-            report("text_ptr", err);
-            return 0;
-        }
-    };
-    write_resource::<InputResource, _>(|input| {
-        let valid = match kind {
-            1 => input.layouts().control(text).is_some(),
-            2 => input.layouts().get(text).is_some(),
-            3 => input.layouts().layouts().any(|layout| layout.usage(text).is_some()),
-            _ => false,
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `text_ptr` as `text_len` readable UTF-8 bytes.
+        let text = match unsafe { utf8(text_ptr, text_len) } {
+            Ok(text) => text,
+            Err(err) => {
+                report("text_ptr", err);
+                return 0;
+            }
         };
-        if valid {
-            input.interner.intern(text).checked_add(1).unwrap_or(0)
-        } else {
-            0
-        }
+        write_resource::<InputResource, _>(|input| {
+            let valid = match kind {
+                1 => input.layouts().control(text).is_some(),
+                2 => input.layouts().get(text).is_some(),
+                3 => input.layouts().layouts().any(|layout| layout.usage(text).is_some()),
+                _ => false,
+            };
+            if valid {
+                input.interner.intern(text).checked_add(1).unwrap_or(0)
+            } else {
+                0
+            }
+        })
+        .unwrap_or(0)
     })
-    .unwrap_or(0)
 }
 
 /// # Safety
@@ -55,46 +57,52 @@ pub unsafe extern "C" fn acacia_input_intern_name(kind: u8, text_ptr: *const u8,
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_interned_name(id: u32, part: u8, out_ptr: *mut u8, out_capacity: i32) -> i32 {
-    // SAFETY: C# passes `out_ptr` as `out_capacity` writable bytes, or null to query the length.
-    let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_ptr", err);
-            return 0;
-        }
-    };
-    read_resource::<InputResource, _>(|input| {
-        let text = name(input, id).unwrap_or_default();
-        let text = match part {
-            0 => text,
-            1 => text.split_once('/').map_or("", |(layout, _)| layout),
-            2 => text.split_once('/').map_or("", |(_, control)| control),
-            _ => "",
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `out_ptr` as `out_capacity` writable bytes, or null to query the length.
+        let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out_ptr", err);
+                return 0;
+            }
         };
-        copy_truncating(out, text.as_bytes()).required as i32
+        read_resource::<InputResource, _>(|input| {
+            let text = name(input, id).unwrap_or_default();
+            let text = match part {
+                0 => text,
+                1 => text.split_once('/').map_or("", |(layout, _)| layout),
+                2 => text.split_once('/').map_or("", |(_, control)| control),
+                _ => "",
+            };
+            copy_truncating(out, text.as_bytes()).required as i32
+        })
+        .unwrap_or(0)
     })
-    .unwrap_or(0)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_layout_base(id: u32) -> u32 {
-    write_resource::<InputResource, _>(|input| {
-        let base = name(input, id)
-            .and_then(|name| input.layouts().get(name))
-            .and_then(|layout| layout.base())
-            .map(|base| base.name().to_owned());
-        base.map_or(0, |base| input.interner.intern(&base) + 1)
+    acacia_scripting_core::abi::guard(|| {
+        write_resource::<InputResource, _>(|input| {
+            let base = name(input, id)
+                .and_then(|name| input.layouts().get(name))
+                .and_then(|layout| layout.base())
+                .map(|base| base.name().to_owned());
+            base.map_or(0, |base| input.interner.intern(&base) + 1)
+        })
+        .unwrap_or(0)
     })
-    .unwrap_or(0)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_layout_is(id: u32, base: u32) -> u8 {
-    read_resource::<InputResource, _>(|input| match (name(input, id), name(input, base)) {
-        (Some(layout), Some(base)) => u8::from(input.layouts().is(layout, base)),
-        _ => 0,
+    acacia_scripting_core::abi::guard(|| {
+        read_resource::<InputResource, _>(|input| match (name(input, id), name(input, base)) {
+            (Some(layout), Some(base)) => u8::from(input.layouts().is(layout, base)),
+            _ => 0,
+        })
+        .unwrap_or(0)
     })
-    .unwrap_or(0)
 }

@@ -78,22 +78,40 @@ fn defer_player_command(entity: FfiEntity, command: crate::commands::Animation2d
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator2d_play(entity: FfiEntity, asset_id_ptr: IdIn<'_>) -> StatusCode {
-    let id = match required(asset_id_ptr) {
-        Ok(bytes) => AssetId::from_uuid(uuid::Uuid::from_bytes(*bytes)),
-        Err(err) => return report("asset_id_ptr", err),
-    };
+    acacia_scripting_core::abi::guard(|| {
+        let id = match required(asset_id_ptr) {
+            Ok(bytes) => AssetId::from_uuid(uuid::Uuid::from_bytes(*bytes)),
+            Err(err) => return report("asset_id_ptr", err),
+        };
 
-    if acacia_scripting_core::script_commands::is_deferred() {
-        return match acacia_scripting_core::ffi::access::read_world(|world| {
+        if acacia_scripting_core::script_commands::is_deferred() {
+            return match acacia_scripting_core::ffi::access::read_world(|world| {
+                let e = acacia_core::Entity::from(entity);
+                if !world.is_alive(e) {
+                    set_last_error("entity is not alive");
+                    return StatusCode::EntityDead;
+                }
+                acacia_scripting_ffi::domain_commands::push_domain_command(crate::commands::Animation2dCommand::Play {
+                    entity: e,
+                    animation: id,
+                });
+                StatusCode::Ok
+            }) {
+                Some(status) => status,
+                None => {
+                    set_last_error("no world pointer set");
+                    StatusCode::InternalError
+                }
+            };
+        }
+
+        match with_world_mut(|world| {
             let e = acacia_core::Entity::from(entity);
             if !world.is_alive(e) {
                 set_last_error("entity is not alive");
                 return StatusCode::EntityDead;
             }
-            acacia_scripting_ffi::domain_commands::push_domain_command(crate::commands::Animation2dCommand::Play {
-                entity: e,
-                animation: id,
-            });
+            write_play(world, e, id);
             StatusCode::Ok
         }) {
             Some(status) => status,
@@ -101,24 +119,8 @@ pub extern "C" fn acacia_animator2d_play(entity: FfiEntity, asset_id_ptr: IdIn<'
                 set_last_error("no world pointer set");
                 StatusCode::InternalError
             }
-        };
-    }
-
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
         }
-        write_play(world, e, id);
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 /// Pause playback on an entity's `Animator2D`. Playhead time is
@@ -127,34 +129,36 @@ pub extern "C" fn acacia_animator2d_play(entity: FfiEntity, asset_id_ptr: IdIn<'
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator2d_pause(entity: FfiEntity) -> StatusCode {
-    if acacia_scripting_core::script_commands::is_deferred() {
-        return defer_player_command(
-            entity,
-            crate::commands::Animation2dCommand::Pause {
-                entity: acacia_core::Entity::from(entity),
-            },
-        );
-    }
+    acacia_scripting_core::abi::guard(|| {
+        if acacia_scripting_core::script_commands::is_deferred() {
+            return defer_player_command(
+                entity,
+                crate::commands::Animation2dCommand::Pause {
+                    entity: acacia_core::Entity::from(entity),
+                },
+            );
+        }
 
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
+        match with_world_mut(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
+            }
+            if world.get_component::<Animator2D>(e).is_none() {
+                set_last_error("entity has no Animator2D");
+                return StatusCode::ComponentNotFound;
+            }
+            write_pause(world, e);
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
-        if world.get_component::<Animator2D>(e).is_none() {
-            set_last_error("entity has no Animator2D");
-            return StatusCode::ComponentNotFound;
-        }
-        write_pause(world, e);
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 /// Resume playback on an entity's `Animator2D` from the current
@@ -163,34 +167,36 @@ pub extern "C" fn acacia_animator2d_pause(entity: FfiEntity) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator2d_resume(entity: FfiEntity) -> StatusCode {
-    if acacia_scripting_core::script_commands::is_deferred() {
-        return defer_player_command(
-            entity,
-            crate::commands::Animation2dCommand::Resume {
-                entity: acacia_core::Entity::from(entity),
-            },
-        );
-    }
+    acacia_scripting_core::abi::guard(|| {
+        if acacia_scripting_core::script_commands::is_deferred() {
+            return defer_player_command(
+                entity,
+                crate::commands::Animation2dCommand::Resume {
+                    entity: acacia_core::Entity::from(entity),
+                },
+            );
+        }
 
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
+        match with_world_mut(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
+            }
+            if world.get_component::<Animator2D>(e).is_none() {
+                set_last_error("entity has no Animator2D");
+                return StatusCode::ComponentNotFound;
+            }
+            write_resume(world, e);
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
-        if world.get_component::<Animator2D>(e).is_none() {
-            set_last_error("entity has no Animator2D");
-            return StatusCode::ComponentNotFound;
-        }
-        write_resume(world, e);
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 /// Set playback speed on an entity's `Animator2D`. `1.0` = forward
@@ -199,35 +205,37 @@ pub extern "C" fn acacia_animator2d_resume(entity: FfiEntity) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator2d_set_speed(entity: FfiEntity, speed: f32) -> StatusCode {
-    if acacia_scripting_core::script_commands::is_deferred() {
-        return defer_player_command(
-            entity,
-            crate::commands::Animation2dCommand::SetSpeed {
-                entity: acacia_core::Entity::from(entity),
-                speed,
-            },
-        );
-    }
+    acacia_scripting_core::abi::guard(|| {
+        if acacia_scripting_core::script_commands::is_deferred() {
+            return defer_player_command(
+                entity,
+                crate::commands::Animation2dCommand::SetSpeed {
+                    entity: acacia_core::Entity::from(entity),
+                    speed,
+                },
+            );
+        }
 
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
+        match with_world_mut(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
+            }
+            if world.get_component::<Animator2D>(e).is_none() {
+                set_last_error("entity has no Animator2D");
+                return StatusCode::ComponentNotFound;
+            }
+            write_speed(world, e, speed);
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
-        if world.get_component::<Animator2D>(e).is_none() {
-            set_last_error("entity has no Animator2D");
-            return StatusCode::ComponentNotFound;
-        }
-        write_speed(world, e, speed);
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 /// Assign the clock domain driving this entity's `Animator2D`.
@@ -241,38 +249,40 @@ pub unsafe extern "C" fn acacia_animator2d_set_clock(
     name_ptr: *const u8,
     name_len: i32,
 ) -> StatusCode {
-    // SAFETY: Caller upholds `name_ptr` pointing to `name_len` readable bytes.
-    let clock = match unsafe { parse_clock_id(name_ptr, name_len) } {
-        Ok(clock) => clock,
-        Err(status) => return status,
-    };
-    if acacia_scripting_core::script_commands::is_deferred() {
-        return defer_player_command(
-            entity,
-            crate::commands::Animation2dCommand::SetClock {
-                entity: acacia_core::Entity::from(entity),
-                clock,
-            },
-        );
-    }
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: Caller upholds `name_ptr` pointing to `name_len` readable bytes.
+        let clock = match unsafe { parse_clock_id(name_ptr, name_len) } {
+            Ok(clock) => clock,
+            Err(status) => return status,
+        };
+        if acacia_scripting_core::script_commands::is_deferred() {
+            return defer_player_command(
+                entity,
+                crate::commands::Animation2dCommand::SetClock {
+                    entity: acacia_core::Entity::from(entity),
+                    clock,
+                },
+            );
+        }
 
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
+        match with_world_mut(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
+            }
+            if world.get_component::<Animator2D>(e).is_none() {
+                set_last_error("entity has no Animator2D");
+                return StatusCode::ComponentNotFound;
+            }
+            write_clock(world, e, clock);
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
-        if world.get_component::<Animator2D>(e).is_none() {
-            set_last_error("entity has no Animator2D");
-            return StatusCode::ComponentNotFound;
-        }
-        write_clock(world, e, clock);
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }

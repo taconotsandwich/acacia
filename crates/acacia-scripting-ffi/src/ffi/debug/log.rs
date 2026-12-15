@@ -35,95 +35,97 @@ pub unsafe extern "C" fn acacia_debug_log(
     line: u32,
     context_entity: u64,
 ) {
-    if !matches!(level, 0..=4) {
-        set_last_error("debug log level must be in range 0..4");
-        return;
-    }
-    // SAFETY: C# passes `msg_ptr` as `msg_len` readable bytes.
-    let msg = match unsafe { utf8(msg_ptr, msg_len) } {
-        Ok(msg) => msg,
-        Err(err) => {
-            report("msg_ptr", err);
+    acacia_scripting_core::abi::guard(|| {
+        if !matches!(level, 0..=4) {
+            set_last_error("debug log level must be in range 0..4");
             return;
         }
-    };
-    // SAFETY: C# passes `category_ptr` as `category_len` readable bytes.
-    let category = match unsafe { utf8(category_ptr, category_len) } {
-        Ok(category) => category,
-        Err(err) => {
-            report("category_ptr", err);
-            return;
-        }
-    };
-    // SAFETY: C# passes `file_ptr` as `file_len` readable bytes. Only the log
-    // collector uses the file, so its error is reported there.
-    let file = unsafe { utf8(file_ptr, file_len) };
-
-    // Push to the log collector if one is registered.
-    let sender = LOG_COLLECTOR_SENDER.lock().ok().and_then(|guard| guard.clone());
-    if let Some(sender) = sender {
-        let file = match file {
-            Ok(file) => file,
+        // SAFETY: C# passes `msg_ptr` as `msg_len` readable bytes.
+        let msg = match unsafe { utf8(msg_ptr, msg_len) } {
+            Ok(msg) => msg,
             Err(err) => {
-                report("file_ptr", err);
+                report("msg_ptr", err);
                 return;
             }
         };
-        let source = if file.is_empty() {
-            acacia_console::LogSource::Engine
-        } else {
-            acacia_console::LogSource::CSharp {
-                file: file.to_string(),
-                line,
+        // SAFETY: C# passes `category_ptr` as `category_len` readable bytes.
+        let category = match unsafe { utf8(category_ptr, category_len) } {
+            Ok(category) => category,
+            Err(err) => {
+                report("category_ptr", err);
+                return;
             }
         };
-        let log_level = match level {
-            0 => acacia_console::LogLevel::Log,
-            1 => acacia_console::LogLevel::Warning,
-            2 => acacia_console::LogLevel::Error,
-            3 => acacia_console::LogLevel::Verbose,
-            4 => acacia_console::LogLevel::Assert,
-            _ => unreachable!("validated debug log level"),
-        };
-        let entry = acacia_console::LogEntry {
-            id: 0,
-            timestamp_ms: current_timestamp_ms(),
-            frame_number: current_frame_number(),
-            level: log_level,
-            category: if category.is_empty() {
-                "General".into()
-            } else {
-                category.into()
-            },
-            message: msg.into(),
-            source,
-            stack_trace: if level == 2 || level == 4 {
-                Some(String::new())
-            } else {
-                None
-            },
-            context_entity: if context_entity == 0 {
-                None
-            } else {
-                // Interpret the raw u64 as an Entity handle.
-                Some(acacia_core::Entity::new(
-                    context_entity as u32,
-                    (context_entity >> 32) as u32,
-                ))
-            },
-        };
-        sender.send(entry);
-    }
+        // SAFETY: C# passes `file_ptr` as `file_len` readable bytes. Only the log
+        // collector uses the file, so its error is reported there.
+        let file = unsafe { utf8(file_ptr, file_len) };
 
-    // Also log via tracing for stdout/file output.
-    match level {
-        0 => tracing::info!(category = category, "[{category}] {msg}"),
-        1 => tracing::warn!(category = category, "[{category}] {msg}"),
-        2 => tracing::error!(category = category, "[{category}] {msg}"),
-        3 => tracing::trace!(category = category, "[{category}] {msg}"),
-        4 => tracing::error!(category = category, "[Assert] {msg}"),
-        _ => unreachable!("validated debug log level"),
-    }
+        // Push to the log collector if one is registered.
+        let sender = LOG_COLLECTOR_SENDER.lock().ok().and_then(|guard| guard.clone());
+        if let Some(sender) = sender {
+            let file = match file {
+                Ok(file) => file,
+                Err(err) => {
+                    report("file_ptr", err);
+                    return;
+                }
+            };
+            let source = if file.is_empty() {
+                acacia_console::LogSource::Engine
+            } else {
+                acacia_console::LogSource::CSharp {
+                    file: file.to_string(),
+                    line,
+                }
+            };
+            let log_level = match level {
+                0 => acacia_console::LogLevel::Log,
+                1 => acacia_console::LogLevel::Warning,
+                2 => acacia_console::LogLevel::Error,
+                3 => acacia_console::LogLevel::Verbose,
+                4 => acacia_console::LogLevel::Assert,
+                _ => unreachable!("validated debug log level"),
+            };
+            let entry = acacia_console::LogEntry {
+                id: 0,
+                timestamp_ms: current_timestamp_ms(),
+                frame_number: current_frame_number(),
+                level: log_level,
+                category: if category.is_empty() {
+                    "General".into()
+                } else {
+                    category.into()
+                },
+                message: msg.into(),
+                source,
+                stack_trace: if level == 2 || level == 4 {
+                    Some(String::new())
+                } else {
+                    None
+                },
+                context_entity: if context_entity == 0 {
+                    None
+                } else {
+                    // Interpret the raw u64 as an Entity handle.
+                    Some(acacia_core::Entity::new(
+                        context_entity as u32,
+                        (context_entity >> 32) as u32,
+                    ))
+                },
+            };
+            sender.send(entry);
+        }
+
+        // Also log via tracing for stdout/file output.
+        match level {
+            0 => tracing::info!(category = category, "[{category}] {msg}"),
+            1 => tracing::warn!(category = category, "[{category}] {msg}"),
+            2 => tracing::error!(category = category, "[{category}] {msg}"),
+            3 => tracing::trace!(category = category, "[{category}] {msg}"),
+            4 => tracing::error!(category = category, "[Assert] {msg}"),
+            _ => unreachable!("validated debug log level"),
+        }
+    })
 }
 
 /// Global log collector sender, initialized when the scripting runtime starts.

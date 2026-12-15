@@ -7,7 +7,7 @@ publish = false
 
 [features]
 default = ["std"]
-std = ["dep:linkme"]
+std = ["dep:linkme", "acacia-ffi-abi/std"]
 # Running a plugin's lifecycle: its description, `load` and `unload`, and the
 # services `load` can ask for. Enough for a host whose plugins are linked into it.
 host = ["std", "dep:thiserror", "dep:tracing"]
@@ -30,6 +30,7 @@ native-importer = [
 ]
 
 [dependencies]
+acacia-ffi-abi = { path = "../acacia-ffi-abi", default-features = false }
 object = { workspace = true, optional = true, features = ["elf", "macho"] }
 acacia-asset = { path = "../acacia-asset", optional = true, default-features = false, features = ["std"] }
 acacia-import-protocol = { path = "../acacia-import-protocol", optional = true }
@@ -57,6 +58,3 @@ required-features = ["loader"]
 
 [lints]
 workspace = true
-
-[target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
-acacia-ffi-abi = { path = "../acacia-ffi-abi" }

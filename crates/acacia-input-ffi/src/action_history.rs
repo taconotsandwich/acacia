@@ -12,82 +12,95 @@ use std::mem::MaybeUninit;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_get_phase(user_index: i32, action_id: u64) -> FfiActionPhase {
-    crate::with_input_maps!((user_index, action_id), FfiActionPhase::WAITING, {
-        let Some(action_id) = action_id_from_ffi(action_id) else {
-            return FfiActionPhase::WAITING;
-        };
-        read_user(user_index, |input, user| {
-            let rings = &user.intent_log;
-            let val = rings.current_value(action_id);
-            if val.as_bool() {
-                if user.intent_log.was_pressed_this_frame(action_id, input.frame) {
-                    FfiActionPhase::STARTED
-                } else {
-                    FfiActionPhase::PERFORMED
-                }
-            } else if user.intent_log.was_released_this_frame(action_id, input.frame) {
-                FfiActionPhase::CANCELED
-            } else {
-                FfiActionPhase::WAITING
-            }
-        })
-        .unwrap_or(FfiActionPhase::WAITING)
-    })
+    acacia_scripting_core::abi::guard_or(
+        || FfiActionPhase::WAITING,
+        || {
+            crate::with_input_maps!((user_index, action_id), FfiActionPhase::WAITING, {
+                let Some(action_id) = action_id_from_ffi(action_id) else {
+                    return FfiActionPhase::WAITING;
+                };
+                read_user(user_index, |input, user| {
+                    let rings = &user.intent_log;
+                    let val = rings.current_value(action_id);
+                    if val.as_bool() {
+                        if user.intent_log.was_pressed_this_frame(action_id, input.frame) {
+                            FfiActionPhase::STARTED
+                        } else {
+                            FfiActionPhase::PERFORMED
+                        }
+                    } else if user.intent_log.was_released_this_frame(action_id, input.frame) {
+                        FfiActionPhase::CANCELED
+                    } else {
+                        FfiActionPhase::WAITING
+                    }
+                })
+                .unwrap_or(FfiActionPhase::WAITING)
+            })
+        },
+    )
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_was_performed_within(user_index: i32, action_id: u64, window_secs: f64) -> FfiBool {
-    crate::with_input_maps!((user_index, action_id, window_secs), FfiBool::FALSE, {
-        let Some(action_id) = action_id_from_ffi(action_id) else {
-            return FfiBool::FALSE;
-        };
-        read_user(user_index, |input, user| {
-            FfiBool::from(user.intent_log.was_performed_within(action_id, input.time, window_secs))
+    acacia_scripting_core::abi::guard(|| {
+        crate::with_input_maps!((user_index, action_id, window_secs), FfiBool::FALSE, {
+            let Some(action_id) = action_id_from_ffi(action_id) else {
+                return FfiBool::FALSE;
+            };
+            read_user(user_index, |input, user| {
+                FfiBool::from(user.intent_log.was_performed_within(action_id, input.time, window_secs))
+            })
+            .unwrap_or(FfiBool::FALSE)
         })
-        .unwrap_or(FfiBool::FALSE)
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_was_released_within(user_index: i32, action_id: u64, window_secs: f64) -> FfiBool {
-    crate::with_input_maps!((user_index, action_id, window_secs), FfiBool::FALSE, {
-        let Some(action_id) = action_id_from_ffi(action_id) else {
-            return FfiBool::FALSE;
-        };
-        read_user(user_index, |input, user| {
-            FfiBool::from(user.intent_log.was_released_within(action_id, input.time, window_secs))
+    acacia_scripting_core::abi::guard(|| {
+        crate::with_input_maps!((user_index, action_id, window_secs), FfiBool::FALSE, {
+            let Some(action_id) = action_id_from_ffi(action_id) else {
+                return FfiBool::FALSE;
+            };
+            read_user(user_index, |input, user| {
+                FfiBool::from(user.intent_log.was_released_within(action_id, input.time, window_secs))
+            })
+            .unwrap_or(FfiBool::FALSE)
         })
-        .unwrap_or(FfiBool::FALSE)
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_phase_duration(user_index: i32, action_id: u64) -> f64 {
-    crate::with_input_maps!((user_index, action_id), 0.0, {
-        let Some(action_id) = action_id_from_ffi(action_id) else {
-            return 0.0;
-        };
-        read_user(user_index, |input, user| {
-            user.intent_log.phase_duration(action_id, input.time)
+    acacia_scripting_core::abi::guard(|| {
+        crate::with_input_maps!((user_index, action_id), 0.0, {
+            let Some(action_id) = action_id_from_ffi(action_id) else {
+                return 0.0;
+            };
+            read_user(user_index, |input, user| {
+                user.intent_log.phase_duration(action_id, input.time)
+            })
+            .unwrap_or(0.0)
         })
-        .unwrap_or(0.0)
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_press_count(user_index: i32, action_id: u64, window_secs: f64) -> u32 {
-    crate::with_input_maps!((user_index, action_id, window_secs), 0, {
-        let Some(action_id) = action_id_from_ffi(action_id) else {
-            return 0;
-        };
-        read_user(user_index, |input, user| {
-            user.intent_log.press_count(action_id, input.time, window_secs)
+    acacia_scripting_core::abi::guard(|| {
+        crate::with_input_maps!((user_index, action_id, window_secs), 0, {
+            let Some(action_id) = action_id_from_ffi(action_id) else {
+                return 0;
+            };
+            read_user(user_index, |input, user| {
+                user.intent_log.press_count(action_id, input.time, window_secs)
+            })
+            .unwrap_or(0)
         })
-        .unwrap_or(0)
     })
 }
 
@@ -106,26 +119,28 @@ pub unsafe extern "C" fn acacia_input_read_history(
     out_ptr: *mut FfiIntentEntry,
     out_capacity: i32,
 ) -> i32 {
-    crate::with_input_maps!((user_index, action_id, window_secs, out_ptr, out_capacity), 0, {
-        // SAFETY: C# passes `out_ptr` as `out_capacity` writable entries, or null to query the count.
-        let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
-            Ok(out) => out,
-            Err(err) => {
-                report("out_ptr", err);
+    acacia_scripting_core::abi::guard(|| {
+        crate::with_input_maps!((user_index, action_id, window_secs, out_ptr, out_capacity), 0, {
+            // SAFETY: C# passes `out_ptr` as `out_capacity` writable entries, or null to query the count.
+            let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
+                Ok(out) => out,
+                Err(err) => {
+                    report("out_ptr", err);
+                    return 0;
+                }
+            };
+            let Some(action_id) = action_id_from_ffi(action_id) else {
                 return 0;
-            }
-        };
-        let Some(action_id) = action_id_from_ffi(action_id) else {
-            return 0;
-        };
-        read_user(user_index, |input, user| {
-            let history = user.intent_log.read_history(action_id, input.time, window_secs);
-            for (slot, intent) in out.iter_mut().zip(&history) {
-                slot.write(crate::conversions::intent_to_ffi_entry(intent));
-            }
-            history.len() as i32
+            };
+            read_user(user_index, |input, user| {
+                let history = user.intent_log.read_history(action_id, input.time, window_secs);
+                for (slot, intent) in out.iter_mut().zip(&history) {
+                    slot.write(crate::conversions::intent_to_ffi_entry(intent));
+                }
+                history.len() as i32
+            })
+            .unwrap_or(0)
         })
-        .unwrap_or(0)
     })
 }
 
@@ -148,47 +163,49 @@ pub unsafe extern "C" fn acacia_input_read_history_with_payloads(
     payload_capacity: i32,
     out_payload_required: Out<'_, i32>,
 ) -> i32 {
-    crate::with_input_maps!(
-        (
-            user_index,
-            action_id,
-            window_secs,
-            out_ptr,
-            out_capacity,
-            payload_ptr,
-            payload_capacity,
-            out_payload_required
-        ),
-        0,
-        {
-            let mut out_payload_required = out_payload_required;
-            out_payload_required.reborrow().write(0);
-            // SAFETY: C# passes `out_ptr` as `out_capacity` writable entries, or null to query the count.
-            let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
-                Ok(out) => out,
-                Err(err) => {
-                    report("out_ptr", err);
+    acacia_scripting_core::abi::guard(|| {
+        crate::with_input_maps!(
+            (
+                user_index,
+                action_id,
+                window_secs,
+                out_ptr,
+                out_capacity,
+                payload_ptr,
+                payload_capacity,
+                out_payload_required
+            ),
+            0,
+            {
+                let mut out_payload_required = out_payload_required;
+                out_payload_required.reborrow().write(0);
+                // SAFETY: C# passes `out_ptr` as `out_capacity` writable entries, or null to query the count.
+                let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
+                    Ok(out) => out,
+                    Err(err) => {
+                        report("out_ptr", err);
+                        return 0;
+                    }
+                };
+                // SAFETY: C# passes `payload_ptr` as `payload_capacity` writable bytes, or null to query the size.
+                let payload = match unsafe { query_out_slice(payload_ptr, payload_capacity) } {
+                    Ok(payload) => payload,
+                    Err(err) => {
+                        report("payload_ptr", err);
+                        return 0;
+                    }
+                };
+                let Some(action_id) = action_id_from_ffi(action_id) else {
                     return 0;
-                }
-            };
-            // SAFETY: C# passes `payload_ptr` as `payload_capacity` writable bytes, or null to query the size.
-            let payload = match unsafe { query_out_slice(payload_ptr, payload_capacity) } {
-                Ok(payload) => payload,
-                Err(err) => {
-                    report("payload_ptr", err);
-                    return 0;
-                }
-            };
-            let Some(action_id) = action_id_from_ffi(action_id) else {
-                return 0;
-            };
-            read_user(user_index, |input, user| {
-                let history = user.intent_log.read_history(action_id, input.time, window_secs);
-                copy_intents(&history, out, payload, out_payload_required)
-            })
-            .unwrap_or(0)
-        }
-    )
+                };
+                read_user(user_index, |input, user| {
+                    let history = user.intent_log.read_history(action_id, input.time, window_secs);
+                    copy_intents(&history, out, payload, out_payload_required)
+                })
+                .unwrap_or(0)
+            }
+        )
+    })
 }
 
 /// # Safety
@@ -209,42 +226,44 @@ pub unsafe extern "C" fn acacia_input_read_trace_with_payloads(
     payload_capacity: i32,
     out_payload_required: Out<'_, i32>,
 ) -> i32 {
-    crate::with_input_maps!(
-        (
-            user_index,
-            since,
-            out_ptr,
-            out_capacity,
-            payload_ptr,
-            payload_capacity,
-            out_payload_required
-        ),
-        0,
-        {
-            let mut out_payload_required = out_payload_required;
-            out_payload_required.reborrow().write(0);
-            // SAFETY: C# passes `out_ptr` as `out_capacity` writable entries, or null to query the count.
-            let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
-                Ok(out) => out,
-                Err(err) => {
-                    report("out_ptr", err);
-                    return 0;
-                }
-            };
-            // SAFETY: C# passes `payload_ptr` as `payload_capacity` writable bytes, or null to query the size.
-            let payload = match unsafe { query_out_slice(payload_ptr, payload_capacity) } {
-                Ok(payload) => payload,
-                Err(err) => {
-                    report("payload_ptr", err);
-                    return 0;
-                }
-            };
-            read_user(user_index, |_input, user| {
-                copy_intents(&user.intent_log.read_trace(since), out, payload, out_payload_required)
-            })
-            .unwrap_or(0)
-        }
-    )
+    acacia_scripting_core::abi::guard(|| {
+        crate::with_input_maps!(
+            (
+                user_index,
+                since,
+                out_ptr,
+                out_capacity,
+                payload_ptr,
+                payload_capacity,
+                out_payload_required
+            ),
+            0,
+            {
+                let mut out_payload_required = out_payload_required;
+                out_payload_required.reborrow().write(0);
+                // SAFETY: C# passes `out_ptr` as `out_capacity` writable entries, or null to query the count.
+                let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
+                    Ok(out) => out,
+                    Err(err) => {
+                        report("out_ptr", err);
+                        return 0;
+                    }
+                };
+                // SAFETY: C# passes `payload_ptr` as `payload_capacity` writable bytes, or null to query the size.
+                let payload = match unsafe { query_out_slice(payload_ptr, payload_capacity) } {
+                    Ok(payload) => payload,
+                    Err(err) => {
+                        report("payload_ptr", err);
+                        return 0;
+                    }
+                };
+                read_user(user_index, |_input, user| {
+                    copy_intents(&user.intent_log.read_trace(since), out, payload, out_payload_required)
+                })
+                .unwrap_or(0)
+            }
+        )
+    })
 }
 
 /// Writes as many intents as `out` holds, each custom payload into `payload`,

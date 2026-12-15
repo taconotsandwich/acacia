@@ -88,48 +88,50 @@ pub unsafe extern "C" fn acacia_audio_play_granular(
     curve_len: u32,
     out: Out<'_, u32>,
 ) -> StatusCode {
-    let granular = match resolve("granular", granular) {
-        Ok(options) => options,
-        Err(status) => return status,
-    };
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
-    let clip = match super::clip::resolve_audio_clip_handle(handle) {
-        Ok(clip) => clip,
-        Err(error) => return error,
-    };
-    let playback = Playback {
-        options,
-        spatializer_ptr,
-        spatializer_len,
-        preset,
-        markers_ptr,
-        markers_len,
-        concurrency,
-        mix_matrix,
-        ambisonic,
-        curve_ptr,
-        curve_len,
-    };
-    // SAFETY: caller upholds the pointer contracts for `playback`.
-    let prepared = match unsafe { playback.prepare() } {
-        Ok(prepared) => prepared,
-        Err(status) => return status,
-    };
-    let placement = match prepared.resolve_placement() {
-        Ok(placement) => placement,
-        Err(status) => return status,
-    };
-    let mut prepared = Some(prepared);
-    super::voice::with_audio_state_mut(|audio| {
-        let options = prepared
-            .take()
-            .expect("playback prepared once")
-            .into_options(placement, &audio.memory())?;
-        let voice = audio.play_granular(&clip, granular, &options)?;
-        out.write(voice.0);
-        Ok(())
+    acacia_scripting_core::abi::guard(|| {
+        let granular = match resolve("granular", granular) {
+            Ok(options) => options,
+            Err(status) => return status,
+        };
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
+        }
+        let clip = match super::clip::resolve_audio_clip_handle(handle) {
+            Ok(clip) => clip,
+            Err(error) => return error,
+        };
+        let playback = Playback {
+            options,
+            spatializer_ptr,
+            spatializer_len,
+            preset,
+            markers_ptr,
+            markers_len,
+            concurrency,
+            mix_matrix,
+            ambisonic,
+            curve_ptr,
+            curve_len,
+        };
+        // SAFETY: caller upholds the pointer contracts for `playback`.
+        let prepared = match unsafe { playback.prepare() } {
+            Ok(prepared) => prepared,
+            Err(status) => return status,
+        };
+        let placement = match prepared.resolve_placement() {
+            Ok(placement) => placement,
+            Err(status) => return status,
+        };
+        let mut prepared = Some(prepared);
+        super::voice::with_audio_state_mut(|audio| {
+            let options = prepared
+                .take()
+                .expect("playback prepared once")
+                .into_options(placement, &audio.memory())?;
+            let voice = audio.play_granular(&clip, granular, &options)?;
+            out.write(voice.0);
+            Ok(())
+        })
     })
 }
 
@@ -137,10 +139,10 @@ pub unsafe extern "C" fn acacia_audio_play_granular(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_granular(voice: u32, options: In<'_, FfiAudioGranularOptions>) -> StatusCode {
-    match resolve("options", options) {
+    acacia_scripting_core::abi::guard(|| match resolve("options", options) {
         Ok(options) => super::voice::with_audio_state_mut(|audio| audio.set_granular(VoiceId(voice), options)),
         Err(error) => error,
-    }
+    })
 }
 
 fn read<T>(f: impl FnOnce(&AudioState) -> Result<T, acacia_audio_core::AudioError>) -> Result<T, StatusCode> {
@@ -157,13 +159,17 @@ fn read<T>(f: impl FnOnce(&AudioState) -> Result<T, acacia_audio_core::AudioErro
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_granular(voice: u32, out: Out<'_, FfiAudioGranularOptions>) -> StatusCode {
-    value::write(out, read(|audio| audio.granular(VoiceId(voice))).map(IntoFfi::into_ffi))
+    acacia_scripting_core::abi::guard(|| {
+        value::write(out, read(|audio| audio.granular(VoiceId(voice))).map(IntoFfi::into_ffi))
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_seek_granular(voice: u32, seconds: f64, interpolation_seconds: f32) -> StatusCode {
-    super::voice::with_audio_state_mut(|audio| audio.seek_granular(VoiceId(voice), seconds, interpolation_seconds))
+    acacia_scripting_core::abi::guard(|| {
+        super::voice::with_audio_state_mut(|audio| audio.seek_granular(VoiceId(voice), seconds, interpolation_seconds))
+    })
 }
 
 /// Writes the source playhead and grain pool state from the last render
@@ -174,14 +180,16 @@ pub extern "C" fn acacia_audio_voice_get_granular_status(
     voice: u32,
     out: Out<'_, FfiAudioGranularStatus>,
 ) -> StatusCode {
-    let result = read(|audio| audio.granular_monitor(VoiceId(voice))).map(|monitor| {
-        let status = monitor.read();
-        FfiAudioGranularStatus {
-            playhead_seconds: status.playhead_seconds,
-            dropped_grains: status.dropped_grains,
-            active_grains: status.active_grains,
-            reserved: 0,
-        }
-    });
-    value::write(out, result)
+    acacia_scripting_core::abi::guard(|| {
+        let result = read(|audio| audio.granular_monitor(VoiceId(voice))).map(|monitor| {
+            let status = monitor.read();
+            FfiAudioGranularStatus {
+                playhead_seconds: status.playhead_seconds,
+                dropped_grains: status.dropped_grains,
+                active_grains: status.active_grains,
+                reserved: 0,
+            }
+        });
+        value::write(out, result)
+    })
 }

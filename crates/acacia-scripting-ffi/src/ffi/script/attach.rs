@@ -310,21 +310,24 @@ pub extern "C" fn acacia_script_attach(
     type_id: FfiScriptTypeId,
     gc_handle: FfiGCHandle,
 ) -> StatusCode {
-    CommandStatusScope::capture(|| {
-        tracing::trace!("acacia_script_attach called entity={:?} type_id={:?}", entity, type_id);
-        with_active_world(|world| {
-            let dispatch = match attach_script_storage(world, entity, type_id, gc_handle) {
-                Ok(dispatch) => dispatch,
-                Err(status) => return status,
-            };
-            match batch::finish_staged_attachments(world, vec![dispatch], batch::AttachPanicCleanup::ReleaseManaged) {
-                Ok(()) => StatusCode::Ok,
-                Err(status) => status,
-            }
-        })
-        .unwrap_or_else(|| {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
+    acacia_scripting_core::abi::guard(|| {
+        CommandStatusScope::capture(|| {
+            tracing::trace!("acacia_script_attach called entity={:?} type_id={:?}", entity, type_id);
+            with_active_world(|world| {
+                let dispatch = match attach_script_storage(world, entity, type_id, gc_handle) {
+                    Ok(dispatch) => dispatch,
+                    Err(status) => return status,
+                };
+                match batch::finish_staged_attachments(world, vec![dispatch], batch::AttachPanicCleanup::ReleaseManaged)
+                {
+                    Ok(()) => StatusCode::Ok,
+                    Err(status) => status,
+                }
+            })
+            .unwrap_or_else(|| {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            })
         })
     })
 }

@@ -288,73 +288,77 @@ pub(super) fn shutdown_and_drop_standalone_session(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_standalone_create(out_handle: Out<'_, u64>) -> u32 {
-    if out_handle.is_null() {
-        return bad_arg("out_handle", ArgError::Null { len: None });
-    }
-    let mut out_handle = out_handle;
-    out_handle.reborrow().write(0);
-    let _lifecycle = match STANDALONE_LIFECYCLE_GATE.lock() {
-        Ok(guard) => guard,
-        Err(_) => return status_invalid("standalone network lifecycle gate is poisoned"),
-    };
-    if acacia_scripting_core::dispatch::managed_play_active() {
-        set_last_error("standalone network sessions are unavailable during managed play");
-        return net_status::Conflict;
-    }
-    if let Some(code) = reject_managed_play_service_start() {
-        return code;
-    }
-    use crate::core::plugin::NetPlugin;
-
-    let plugin = NetPlugin::new().same_thread();
-    let mut app = Box::new(App::new());
-    app.add_plugin(plugin);
-
-    let session = match StandaloneSession::new(app) {
-        Ok(session) => session,
-        Err(mut app) => {
-            let mut cleanup_failures = Vec::new();
-            match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| app.shutdown())) {
-                Ok(Ok(())) => {}
-                Ok(Err(error)) => {
-                    cleanup_failures.push(format!("App shutdown failed: {error}"));
-                }
-                Err(payload) => {
-                    cleanup_failures.push(format!("App shutdown panicked: {}", standalone_panic_message(payload)))
-                }
+    acacia_scripting_core::abi::guard_or(
+        || acacia_scripting_core::StatusCode::InternalError as u32,
+        || {
+            if out_handle.is_null() {
+                return bad_arg("out_handle", ArgError::Null { len: None });
             }
-            if let Err(payload) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drop(app))) {
-                cleanup_failures.push(format!("App drop panicked: {}", standalone_panic_message(payload)));
-            }
-            let accounting_broken = STANDALONE_SESSION_INVARIANT_BROKEN.load(Ordering::SeqCst);
-            let failure = if accounting_broken {
-                "standalone network session accounting invariant is broken"
-            } else {
-                "standalone: thread-local world pointer is already active"
+            let mut out_handle = out_handle;
+            out_handle.reborrow().write(0);
+            let _lifecycle = match STANDALONE_LIFECYCLE_GATE.lock() {
+                Ok(guard) => guard,
+                Err(_) => return status_invalid("standalone network lifecycle gate is poisoned"),
             };
-            if cleanup_failures.is_empty() {
-                set_last_error(failure);
-                return if accounting_broken {
-                    net_status::Transport
-                } else {
-                    net_status::Conflict
-                };
+            if acacia_scripting_core::dispatch::managed_play_active() {
+                set_last_error("standalone network sessions are unavailable during managed play");
+                return net_status::Conflict;
             }
-            set_last_error(&format!(
-                "{failure}; failed-create cleanup: {}",
-                cleanup_failures.join("; ")
-            ));
-            return net_status::Transport;
-        }
-    };
+            if let Some(code) = reject_managed_play_service_start() {
+                return code;
+            }
+            use crate::core::plugin::NetPlugin;
 
-    let handle = next_standalone_session_id();
-    STANDALONE_SESSIONS.with(|sessions| {
-        let previous = sessions.borrow_mut().replace((handle, session));
-        debug_assert!(previous.is_none());
-    });
-    out_handle.write(handle);
-    status_ok()
+            let plugin = NetPlugin::new().same_thread();
+            let mut app = Box::new(App::new());
+            app.add_plugin(plugin);
+
+            let session = match StandaloneSession::new(app) {
+                Ok(session) => session,
+                Err(mut app) => {
+                    let mut cleanup_failures = Vec::new();
+                    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| app.shutdown())) {
+                        Ok(Ok(())) => {}
+                        Ok(Err(error)) => {
+                            cleanup_failures.push(format!("App shutdown failed: {error}"));
+                        }
+                        Err(payload) => cleanup_failures
+                            .push(format!("App shutdown panicked: {}", standalone_panic_message(payload))),
+                    }
+                    if let Err(payload) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drop(app))) {
+                        cleanup_failures.push(format!("App drop panicked: {}", standalone_panic_message(payload)));
+                    }
+                    let accounting_broken = STANDALONE_SESSION_INVARIANT_BROKEN.load(Ordering::SeqCst);
+                    let failure = if accounting_broken {
+                        "standalone network session accounting invariant is broken"
+                    } else {
+                        "standalone: thread-local world pointer is already active"
+                    };
+                    if cleanup_failures.is_empty() {
+                        set_last_error(failure);
+                        return if accounting_broken {
+                            net_status::Transport
+                        } else {
+                            net_status::Conflict
+                        };
+                    }
+                    set_last_error(&format!(
+                        "{failure}; failed-create cleanup: {}",
+                        cleanup_failures.join("; ")
+                    ));
+                    return net_status::Transport;
+                }
+            };
+
+            let handle = next_standalone_session_id();
+            STANDALONE_SESSIONS.with(|sessions| {
+                let previous = sessions.borrow_mut().replace((handle, session));
+                debug_assert!(previous.is_none());
+            });
+            out_handle.write(handle);
+            status_ok()
+        },
+    )
 }
 
 /// The two outputs of a standalone QUIC server bootstrap.
@@ -393,63 +397,68 @@ pub unsafe extern "C" fn acacia_net_standalone_create_quic_server_authenticated(
     validator_context: usize,
     out_server: Out<'_, FfiStandaloneQuicServer>,
 ) -> u32 {
-    if out_server.is_null() {
-        return bad_arg("out_server", ArgError::Null { len: None });
-    }
-    let mut out_server = out_server;
-    out_server.reborrow().write(FfiStandaloneQuicServer::default());
-    let mut handle = 0;
-    let create_status = acacia_net_standalone_create(Out::from(&mut handle));
-    if create_status != status_ok() {
-        return create_status;
-    }
-    let mut validator_lease = 0;
-    // SAFETY: the inputs follow the listen contract, forwarded from this
-    // function's own.
-    let listen_status = unsafe {
-        acacia_net_quic_listen_authenticated(
-            addr_ptr,
-            addr_len,
-            certificates,
-            certificate_count,
-            private_key_ptr,
-            private_key_len,
-            validator,
-            validator_context,
-            Out::from(&mut validator_lease),
-        )
-    };
-    if listen_status != status_ok() {
-        let listen_error = peek_last_error();
-        let destroy_status = acacia_net_standalone_destroy(Some(&mut handle));
-        let destroy_error = peek_last_error();
-        if destroy_status == status_ok() {
-            if listen_error.is_empty() {
-                set_last_error(&format!("standalone QUIC listen failed with status {listen_status}"));
-            } else {
-                set_last_error(&listen_error);
+    acacia_scripting_core::abi::guard_or(
+        || acacia_scripting_core::StatusCode::InternalError as u32,
+        || {
+            if out_server.is_null() {
+                return bad_arg("out_server", ArgError::Null { len: None });
             }
-        } else {
-            let listen_detail = if listen_error.is_empty() {
-                format!("status {listen_status}")
-            } else {
-                listen_error
+            let mut out_server = out_server;
+            out_server.reborrow().write(FfiStandaloneQuicServer::default());
+            let mut handle = 0;
+            let create_status = acacia_net_standalone_create(Out::from(&mut handle));
+            if create_status != status_ok() {
+                return create_status;
+            }
+            let mut validator_lease = 0;
+            // SAFETY: the inputs follow the listen contract, forwarded from this
+            // function's own.
+            let listen_status = unsafe {
+                acacia_net_quic_listen_authenticated(
+                    addr_ptr,
+                    addr_len,
+                    certificates,
+                    certificate_count,
+                    private_key_ptr,
+                    private_key_len,
+                    validator,
+                    validator_context,
+                    Out::from(&mut validator_lease),
+                )
             };
-            let destroy_detail = if destroy_error.is_empty() {
-                format!("status {destroy_status}")
-            } else {
-                destroy_error
-            };
-            set_last_error(&format!(
-                "standalone QUIC listen failed: {listen_detail}; standalone cleanup failed: {destroy_detail}"
-            ));
-        }
-    }
-    out_server.write(FfiStandaloneQuicServer {
-        handle,
-        validator_lease,
-    });
-    listen_status
+            if listen_status != status_ok() {
+                let listen_error = peek_last_error();
+                let destroy_status = acacia_net_standalone_destroy(Some(&mut handle));
+                let destroy_error = peek_last_error();
+                if destroy_status == status_ok() {
+                    if listen_error.is_empty() {
+                        set_last_error(&format!("standalone QUIC listen failed with status {listen_status}"));
+                    } else {
+                        set_last_error(&listen_error);
+                    }
+                } else {
+                    let listen_detail = if listen_error.is_empty() {
+                        format!("status {listen_status}")
+                    } else {
+                        listen_error
+                    };
+                    let destroy_detail = if destroy_error.is_empty() {
+                        format!("status {destroy_status}")
+                    } else {
+                        destroy_error
+                    };
+                    set_last_error(&format!(
+                        "standalone QUIC listen failed: {listen_detail}; standalone cleanup failed: {destroy_detail}"
+                    ));
+                }
+            }
+            out_server.write(FfiStandaloneQuicServer {
+                handle,
+                validator_lease,
+            });
+            listen_status
+        },
+    )
 }
 
 /// Drive one schedule tick on a standalone session.
@@ -463,42 +472,47 @@ pub unsafe extern "C" fn acacia_net_standalone_create_quic_server_authenticated(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_standalone_tick(handle: u64) -> u32 {
-    let mut session = match take_standalone_session(handle) {
-        Ok(session) => session,
-        Err(code) => return code,
-    };
-    debug_assert_eq!(session.creator_thread, std::thread::current().id());
-    if let Some(error) = session.tick_failure.clone() {
-        restore_standalone_session(handle, session);
-        set_last_error(&error);
-        return net_status::Transport;
-    }
-    // The world pointer is already set; App::update_guarded will see NetworkSession via
-    // the TLS path the rest of the FFI uses and prevents a system panic from
-    // unwinding across `extern "C"`.
-    let Some(update) = session.app.with_owner(|app| app.update_guarded()) else {
-        restore_standalone_session(handle, session);
-        set_last_error("standalone tick found its world borrowed");
-        return net_status::Conflict;
-    };
-    match update {
-        Ok(()) => {
-            restore_standalone_session(handle, session);
-            status_ok()
-        }
-        Err(panic) => {
-            let mut error = format!("standalone tick failed: {panic}");
-            if error.len() > crate::core::net::NET_EVENT_DETAIL_CAPACITY {
-                let mut end = crate::core::net::NET_EVENT_DETAIL_CAPACITY;
-                while !error.is_char_boundary(end) {
-                    end -= 1;
-                }
-                error.truncate(end);
+    acacia_scripting_core::abi::guard_or(
+        || acacia_scripting_core::StatusCode::InternalError as u32,
+        || {
+            let mut session = match take_standalone_session(handle) {
+                Ok(session) => session,
+                Err(code) => return code,
+            };
+            debug_assert_eq!(session.creator_thread, std::thread::current().id());
+            if let Some(error) = session.tick_failure.clone() {
+                restore_standalone_session(handle, session);
+                set_last_error(&error);
+                return net_status::Transport;
             }
-            session.tick_failure = Some(error.clone());
-            restore_standalone_session(handle, session);
-            set_last_error(&error);
-            net_status::Transport
-        }
-    }
+            // The world pointer is already set; App::update_guarded will see NetworkSession via
+            // the TLS path the rest of the FFI uses and prevents a system panic from
+            // unwinding across `extern "C"`.
+            let Some(update) = session.app.with_owner(|app| app.update_guarded()) else {
+                restore_standalone_session(handle, session);
+                set_last_error("standalone tick found its world borrowed");
+                return net_status::Conflict;
+            };
+            match update {
+                Ok(()) => {
+                    restore_standalone_session(handle, session);
+                    status_ok()
+                }
+                Err(panic) => {
+                    let mut error = format!("standalone tick failed: {panic}");
+                    if error.len() > crate::core::net::NET_EVENT_DETAIL_CAPACITY {
+                        let mut end = crate::core::net::NET_EVENT_DETAIL_CAPACITY;
+                        while !error.is_char_boundary(end) {
+                            end -= 1;
+                        }
+                        error.truncate(end);
+                    }
+                    session.tick_failure = Some(error.clone());
+                    restore_standalone_session(handle, session);
+                    set_last_error(&error);
+                    net_status::Transport
+                }
+            }
+        },
+    )
 }

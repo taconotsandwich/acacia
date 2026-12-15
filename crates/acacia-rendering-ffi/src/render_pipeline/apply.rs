@@ -16,63 +16,65 @@ use super::hooks::prepare_pipeline_applies;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_render_pipeline_apply_config(config_ptr: *const u8, config_len: i32) -> StatusCode {
-    // SAFETY: C# passes `config_ptr` as `config_len` readable bytes.
-    let config_bytes = match unsafe { slice(config_ptr, config_len) } {
-        Ok(bytes) => bytes,
-        Err(err) => return report("config_ptr", err),
-    };
-    let config = match PipelineConfig::from_binary(config_bytes) {
-        Ok(config) => config,
-        Err(err) => {
-            set_last_error(&format!("invalid binary render pipeline config: {err}"));
-            return StatusCode::InvalidArgument;
-        }
-    };
-
-    let status = with_world_mut(|world| {
-        // Scope the registry borrow so the pipeline is fully built (it owns the
-        // constructed features) before apply_built_pipeline takes &mut World.
-        let built = {
-            let Some(registry) = world.get_resource::<RenderFeatureConstructorRegistry>() else {
-                set_last_error(
-                    "no RenderFeatureConstructorRegistry resource present; render packages \
-                     populate it during their plugin build before a pipeline can be applied",
-                );
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `config_ptr` as `config_len` readable bytes.
+        let config_bytes = match unsafe { slice(config_ptr, config_len) } {
+            Ok(bytes) => bytes,
+            Err(err) => return report("config_ptr", err),
+        };
+        let config = match PipelineConfig::from_binary(config_bytes) {
+            Ok(config) => config,
+            Err(err) => {
+                set_last_error(&format!("invalid binary render pipeline config: {err}"));
                 return StatusCode::InvalidArgument;
+            }
+        };
+
+        let status = with_world_mut(|world| {
+            // Scope the registry borrow so the pipeline is fully built (it owns the
+            // constructed features) before apply_built_pipeline takes &mut World.
+            let built = {
+                let Some(registry) = world.get_resource::<RenderFeatureConstructorRegistry>() else {
+                    set_last_error(
+                        "no RenderFeatureConstructorRegistry resource present; render packages \
+                     populate it during their plugin build before a pipeline can be applied",
+                    );
+                    return StatusCode::InvalidArgument;
+                };
+                let previous = world.get_resource::<RenderPipeline>().map(|pipeline| pipeline.clone());
+                match build_pipeline_from_config(&config, previous, |id, settings, context| {
+                    registry.construct(id, settings, context)
+                }) {
+                    Ok(built) => built,
+                    Err(err) => {
+                        set_last_error(&err);
+                        return StatusCode::InvalidArgument;
+                    }
+                }
             };
-            let previous = world.get_resource::<RenderPipeline>().map(|pipeline| pipeline.clone());
-            match build_pipeline_from_config(&config, previous, |id, settings, context| {
-                registry.construct(id, settings, context)
-            }) {
-                Ok(built) => built,
+            let prepared = match prepare_pipeline_applies(&config) {
+                Ok(prepared) => prepared,
                 Err(err) => {
                     set_last_error(&err);
                     return StatusCode::InvalidArgument;
                 }
+            };
+            for message in &built.dropped {
+                tracing::error!("render pipeline config: {message}");
             }
-        };
-        let prepared = match prepare_pipeline_applies(&config) {
-            Ok(prepared) => prepared,
-            Err(err) => {
-                set_last_error(&err);
-                return StatusCode::InvalidArgument;
+            for apply in prepared {
+                apply(world);
             }
-        };
-        for message in &built.dropped {
-            tracing::error!("render pipeline config: {message}");
-        }
-        for apply in prepared {
-            apply(world);
-        }
-        world.insert_resource(built.pipeline);
-        StatusCode::Ok
-    });
+            world.insert_resource(built.pipeline);
+            StatusCode::Ok
+        });
 
-    match status {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
+        match status {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
-    }
+    })
 }

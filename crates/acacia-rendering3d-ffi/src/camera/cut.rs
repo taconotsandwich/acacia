@@ -9,10 +9,7 @@ use acacia_scripting_core::{FfiEntity, StatusCode, script_commands};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera3d_cut(entity: FfiEntity) -> StatusCode {
-    std::panic::catch_unwind(|| cut(Entity::from(entity))).unwrap_or_else(|_| {
-        set_last_error("failed to cut Camera3D");
-        StatusCode::InternalError
-    })
+    acacia_scripting_core::abi::guard(|| cut(Entity::from(entity)))
 }
 
 fn cut(entity: Entity) -> StatusCode {

@@ -31,28 +31,30 @@ fn nearest_to_ffi(r: NearestResult<'_, u64>) -> FfiNearestResult {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_kd_tree_build(points: *const Vec3, values: *const u64, count: i32) -> u64 {
-    // SAFETY: C# passes `points` as `count` readable points.
-    let points = match unsafe { slice(points, count) } {
-        Ok(points) => points,
-        Err(err) => {
-            report("points", err);
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `points` as `count` readable points.
+        let points = match unsafe { slice(points, count) } {
+            Ok(points) => points,
+            Err(err) => {
+                report("points", err);
+                return 0;
+            }
+        };
+        // SAFETY: C# passes `values` as `count` readable values.
+        let values = match unsafe { slice(values, count) } {
+            Ok(values) => values,
+            Err(err) => {
+                report("values", err);
+                return 0;
+            }
+        };
+        if points.iter().any(|p| !vec3_is_finite(*p)) {
+            set_last_error("kd-tree points must contain only finite values");
             return 0;
         }
-    };
-    // SAFETY: C# passes `values` as `count` readable values.
-    let values = match unsafe { slice(values, count) } {
-        Ok(values) => values,
-        Err(err) => {
-            report("values", err);
-            return 0;
-        }
-    };
-    if points.iter().any(|p| !vec3_is_finite(*p)) {
-        set_last_error("kd-tree points must contain only finite values");
-        return 0;
-    }
-    let iter = points.iter().copied().zip(values.iter().copied());
-    TREES.insert_or_error(KdTree::build(iter), "every container handle is in use")
+        let iter = points.iter().copied().zip(values.iter().copied());
+        TREES.insert_or_error(KdTree::build(iter), "every container handle is in use")
+    })
 }
 
 /// Free a `KdTree<u64>` previously returned by
@@ -61,16 +63,20 @@ pub unsafe extern "C" fn acacia_collections_kd_tree_build(points: *const Vec3, v
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_kd_tree_dispose(tree: u64) {
-    let _ = TREES.remove(tree);
+    acacia_scripting_core::abi::guard(|| {
+        let _ = TREES.remove(tree);
+    })
 }
 
 /// Number of points stored in the tree. Returns `0` when `tree` is not live.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_kd_tree_len(tree: u64) -> i32 {
-    TREES
-        .with_mut(tree, |tree| tree.len().min(i32::MAX as usize) as i32)
-        .unwrap_or(0)
+    acacia_scripting_core::abi::guard(|| {
+        TREES
+            .with_mut(tree, |tree| tree.len().min(i32::MAX as usize) as i32)
+            .unwrap_or(0)
+    })
 }
 
 /// Find the nearest point to `query`. Returns `true` if a result was written
@@ -83,25 +89,27 @@ pub extern "C" fn acacia_collections_kd_tree_nearest(
     query: Vec3,
     out_result: Out<'_, FfiNearestResult>,
 ) -> bool {
-    TREES
-        .with_mut(tree, |tree| {
-            if out_result.is_null() {
-                report("out_result", ArgError::Null { len: None });
-                return false;
-            }
-            if !vec3_is_finite(query) {
-                set_last_error("kd-tree query must contain only finite values");
-                return false;
-            }
-            match tree.nearest(query) {
-                Some(r) => {
-                    out_result.write(nearest_to_ffi(r));
-                    true
+    acacia_scripting_core::abi::guard(|| {
+        TREES
+            .with_mut(tree, |tree| {
+                if out_result.is_null() {
+                    report("out_result", ArgError::Null { len: None });
+                    return false;
                 }
-                None => false,
-            }
-        })
-        .unwrap_or(false)
+                if !vec3_is_finite(query) {
+                    set_last_error("kd-tree query must contain only finite values");
+                    return false;
+                }
+                match tree.nearest(query) {
+                    Some(r) => {
+                        out_result.write(nearest_to_ffi(r));
+                        true
+                    }
+                    None => false,
+                }
+            })
+            .unwrap_or(false)
+    })
 }
 
 /// Find the `k` nearest points to `query`, ordered by ascending squared
@@ -122,31 +130,33 @@ pub unsafe extern "C" fn acacia_collections_kd_tree_k_nearest(
     out_buf: *mut FfiNearestResult,
     buf_len: i32,
 ) -> i32 {
-    // SAFETY: C# passes `out_buf` as `buf_len` writable results.
-    let out = match unsafe { out_slice(out_buf, buf_len) } {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_buf", err);
-            return 0;
-        }
-    };
-    if k < 0 {
-        set_last_error("k must be non-negative");
-        return 0;
-    }
-    if out.is_empty() || k == 0 {
-        return 0;
-    }
-    TREES
-        .with_mut(tree, |tree| {
-            if !vec3_is_finite(query) {
-                set_last_error("kd-tree query must contain only finite values");
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `out_buf` as `buf_len` writable results.
+        let out = match unsafe { out_slice(out_buf, buf_len) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out_buf", err);
                 return 0;
             }
-            let results = tree.k_nearest(query, (k as usize).min(out.len()));
-            fill(out, results.into_iter().map(nearest_to_ffi))
-        })
-        .unwrap_or(0)
+        };
+        if k < 0 {
+            set_last_error("k must be non-negative");
+            return 0;
+        }
+        if out.is_empty() || k == 0 {
+            return 0;
+        }
+        TREES
+            .with_mut(tree, |tree| {
+                if !vec3_is_finite(query) {
+                    set_last_error("kd-tree query must contain only finite values");
+                    return 0;
+                }
+                let results = tree.k_nearest(query, (k as usize).min(out.len()));
+                fill(out, results.into_iter().map(nearest_to_ffi))
+            })
+            .unwrap_or(0)
+    })
 }
 
 /// Find all points within `radius` of `query`. Writes up to `buf_len` results
@@ -168,27 +178,29 @@ pub unsafe extern "C" fn acacia_collections_kd_tree_within_radius(
     out_buf: *mut FfiNearestResult,
     buf_len: i32,
 ) -> i32 {
-    // SAFETY: C# passes `out_buf` as `buf_len` writable results.
-    let out = match unsafe { out_slice(out_buf, buf_len) } {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_buf", err);
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `out_buf` as `buf_len` writable results.
+        let out = match unsafe { out_slice(out_buf, buf_len) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out_buf", err);
+                return 0;
+            }
+        };
+        if out.is_empty() {
             return 0;
         }
-    };
-    if out.is_empty() {
-        return 0;
-    }
-    TREES
-        .with_mut(tree, |tree| {
-            if !vec3_is_finite(query) {
-                set_last_error("kd-tree query must contain only finite values");
-                return 0;
-            }
-            if !validate_non_negative_radius(radius) {
-                return 0;
-            }
-            fill(out, tree.within_radius(query, radius).map(nearest_to_ffi))
-        })
-        .unwrap_or(0)
+        TREES
+            .with_mut(tree, |tree| {
+                if !vec3_is_finite(query) {
+                    set_last_error("kd-tree query must contain only finite values");
+                    return 0;
+                }
+                if !validate_non_negative_radius(radius) {
+                    return 0;
+                }
+                fill(out, tree.within_radius(query, radius).map(nearest_to_ffi))
+            })
+            .unwrap_or(0)
+    })
 }

@@ -51,33 +51,37 @@ pub unsafe extern "C" fn acacia_audio_midi_bank_from_dls(
     limits: In<'_, FfiMidiBankOptions>,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    let out = match value::output(out) {
-        Ok(out) => out,
-        Err(status) => return status,
-    };
-    let result = options(limits).and_then(|limits| {
-        if length > limits.max_file_bytes {
-            return Err(value::invalid("MIDI bank file byte budget exceeded"));
-        }
-        // SAFETY: the caller passes `data` as readable for `length` bytes, as
-        // this export's contract states.
-        let bytes = unsafe { abi::slice(data, length) }.map_err(|err| report("data", err))?;
-        let memory = crate::device::memory::resolve(memory)?;
-        let bank = MidiSampleBank::from_dls(&memory, bytes, limits).map_err(status_from_audio_error)?;
-        insert(Entry::Bank(bank))
-    });
-    value::write(out, result)
+    acacia_scripting_core::abi::guard(|| {
+        let out = match value::output(out) {
+            Ok(out) => out,
+            Err(status) => return status,
+        };
+        let result = options(limits).and_then(|limits| {
+            if length > limits.max_file_bytes {
+                return Err(value::invalid("MIDI bank file byte budget exceeded"));
+            }
+            // SAFETY: the caller passes `data` as readable for `length` bytes, as
+            // this export's contract states.
+            let bytes = unsafe { abi::slice(data, length) }.map_err(|err| report("data", err))?;
+            let memory = crate::device::memory::resolve(memory)?;
+            let bank = MidiSampleBank::from_dls(&memory, bytes, limits).map_err(status_from_audio_error)?;
+            insert(Entry::Bank(bank))
+        });
+        value::write(out, result)
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_bank_info(id: u64, out: Out<'_, FfiMidiBankInfo>) -> StatusCode {
-    let result = bank(id).map(|bank| FfiMidiBankInfo {
-        decoded_bytes: bank.decoded_bytes(),
-        samples: bank.samples().len() as u32,
-        instruments: bank.instruments().len() as u32,
-    });
-    value::write(out, result)
+    acacia_scripting_core::abi::guard(|| {
+        let result = bank(id).map(|bank| FfiMidiBankInfo {
+            decoded_bytes: bank.decoded_bytes(),
+            samples: bank.samples().len() as u32,
+            instruments: bank.instruments().len() as u32,
+        });
+        value::write(out, result)
+    })
 }
 
 /// Publishes an independently owned AudioClip asset sharing the bank's PCM
@@ -90,22 +94,24 @@ pub extern "C" fn acacia_audio_midi_bank_sample(
     out_id: IdOut<'_>,
     out_handle: Out<'_, u64>,
 ) -> StatusCode {
-    if out_id.is_null() {
-        return report("out_id", ArgError::Null { len: None });
-    }
-    if out_handle.is_null() {
-        return report("out_handle", ArgError::Null { len: None });
-    }
-    let result = bank(id).and_then(|bank| {
-        bank.samples()
-            .get(index as usize)
-            .cloned()
-            .ok_or_else(|| value::invalid("MIDI sample index is out of range"))
-    });
-    match result {
-        Ok(clip) => crate::device::clip::publish_audio_clip(clip, out_id, out_handle),
-        Err(status) => status,
-    }
+    acacia_scripting_core::abi::guard(|| {
+        if out_id.is_null() {
+            return report("out_id", ArgError::Null { len: None });
+        }
+        if out_handle.is_null() {
+            return report("out_handle", ArgError::Null { len: None });
+        }
+        let result = bank(id).and_then(|bank| {
+            bank.samples()
+                .get(index as usize)
+                .cloned()
+                .ok_or_else(|| value::invalid("MIDI sample index is out of range"))
+        });
+        match result {
+            Ok(clip) => crate::device::clip::publish_audio_clip(clip, out_id, out_handle),
+            Err(status) => status,
+        }
+    })
 }
 
 /// Writes the instrument's info to `out`. Read its name and regions with
@@ -117,13 +123,15 @@ pub extern "C" fn acacia_audio_midi_bank_instrument(
     index: u32,
     out: Out<'_, FfiMidiInstrument>,
 ) -> StatusCode {
-    let result = bank(id).and_then(|bank| {
-        bank.instruments()
-            .get(index as usize)
-            .map(instrument_info)
-            .ok_or_else(|| value::invalid("MIDI instrument index is out of range"))
-    });
-    value::write(out, result)
+    acacia_scripting_core::abi::guard(|| {
+        let result = bank(id).and_then(|bank| {
+            bank.instruments()
+                .get(index as usize)
+                .map(instrument_info)
+                .ok_or_else(|| value::invalid("MIDI instrument index is out of range"))
+        });
+        value::write(out, result)
+    })
 }
 
 /// Writes the index of the instrument at the locale to `out`, or -1 when the
@@ -137,20 +145,22 @@ pub extern "C" fn acacia_audio_midi_bank_find(
     drums: u8,
     out: Out<'_, i32>,
 ) -> StatusCode {
-    let result = (|| {
-        if bank_number > 16_383 || program > 127 {
-            return Err(value::invalid("MIDI instrument locale is out of range"));
-        }
-        let drums = flag(drums)?;
-        let bank = bank(id)?;
-        Ok(bank
-            .instruments()
-            .binary_search_by_key(&(drums, bank_number, program), |instrument| {
-                (instrument.drums, instrument.bank, instrument.program)
-            })
-            .map_or(-1, |index| index as i32))
-    })();
-    value::write(out, result)
+    acacia_scripting_core::abi::guard(|| {
+        let result = (|| {
+            if bank_number > 16_383 || program > 127 {
+                return Err(value::invalid("MIDI instrument locale is out of range"));
+            }
+            let drums = flag(drums)?;
+            let bank = bank(id)?;
+            Ok(bank
+                .instruments()
+                .binary_search_by_key(&(drums, bank_number, program), |instrument| {
+                    (instrument.drums, instrument.bank, instrument.program)
+                })
+                .map_or(-1, |index| index as i32))
+        })();
+        value::write(out, result)
+    })
 }
 
 /// Returns the name's UTF-8 byte count, or -1 on error; a null `out` is a size
@@ -166,18 +176,20 @@ pub unsafe extern "C" fn acacia_audio_midi_bank_instrument_name(
     out: *mut u8,
     capacity: i32,
 ) -> i32 {
-    // SAFETY: the caller passes `out` as null or writable for `capacity`
-    // bytes, as this export's contract states.
-    let out = unsafe { abi::query_out_slice(out, capacity) };
-    bank(id)
-        .and_then(|bank| {
-            let instrument = bank
-                .instruments()
-                .get(index as usize)
-                .ok_or_else(|| value::invalid("MIDI instrument index is out of range"))?;
-            Ok(value::copy_text(&instrument.name, out))
-        })
-        .unwrap_or(-1)
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: the caller passes `out` as null or writable for `capacity`
+        // bytes, as this export's contract states.
+        let out = unsafe { abi::query_out_slice(out, capacity) };
+        bank(id)
+            .and_then(|bank| {
+                let instrument = bank
+                    .instruments()
+                    .get(index as usize)
+                    .ok_or_else(|| value::invalid("MIDI instrument index is out of range"))?;
+                Ok(value::copy_text(&instrument.name, out))
+            })
+            .unwrap_or(-1)
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -188,12 +200,14 @@ pub extern "C" fn acacia_audio_midi_bank_region(
     index: u32,
     out: Out<'_, FfiMidiRegion>,
 ) -> StatusCode {
-    let result = bank(id).and_then(|bank| {
-        bank.instruments()
-            .get(instrument as usize)
-            .and_then(|instrument| instrument.regions.get(index as usize))
-            .map(region_info)
-            .ok_or_else(|| value::invalid("MIDI instrument or region index is out of range"))
-    });
-    value::write(out, result)
+    acacia_scripting_core::abi::guard(|| {
+        let result = bank(id).and_then(|bank| {
+            bank.instruments()
+                .get(instrument as usize)
+                .and_then(|instrument| instrument.regions.get(index as usize))
+                .map(region_info)
+                .ok_or_else(|| value::invalid("MIDI instrument or region index is out of range"))
+        });
+        value::write(out, result)
+    })
 }

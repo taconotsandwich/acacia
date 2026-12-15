@@ -77,42 +77,46 @@ fn ffi_from_pending_billboard_renderer(pending: &PendingBillboardRenderer) -> Ff
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_billboard_renderer_get(entity: FfiEntity, out: Out<'_, FfiBillboardRenderer>) -> StatusCode {
-    read_overlaid_or_component::<BillboardRenderer, _, PendingBillboardRenderer>(
-        entity,
-        "acacia.billboard_renderer",
-        "entity has no BillboardRenderer",
-        out,
-        |pending| ffi_from_pending_billboard_renderer(&pending),
-        |renderer| FfiBillboardRenderer::from(renderer.clone()),
-    )
+    acacia_scripting_core::abi::guard(|| {
+        read_overlaid_or_component::<BillboardRenderer, _, PendingBillboardRenderer>(
+            entity,
+            "acacia.billboard_renderer",
+            "entity has no BillboardRenderer",
+            out,
+            |pending| ffi_from_pending_billboard_renderer(&pending),
+            |renderer| FfiBillboardRenderer::from(renderer.clone()),
+        )
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_billboard_renderer_set(entity: FfiEntity, data: In<'_, FfiBillboardRenderer>) -> StatusCode {
-    let ffi_renderer = match required(data) {
-        Ok(data) => *data,
-        Err(err) => return report("data", err),
-    };
-    if let Err(status) = validate_billboard_renderer(&ffi_renderer) {
-        return status;
-    }
+    acacia_scripting_core::abi::guard(|| {
+        let ffi_renderer = match required(data) {
+            Ok(data) => *data,
+            Err(err) => return report("data", err),
+        };
+        if let Err(status) = validate_billboard_renderer(&ffi_renderer) {
+            return status;
+        }
 
-    write_overlaid_or_enqueue(
-        entity,
-        "acacia.billboard_renderer",
-        pending_billboard_renderer_from_ffi(&ffi_renderer),
-        move |e| {
-            acacia_scripting_ffi::domain_commands::push_domain_command(
-                crate::commands::Render3dCommand::SetBillboardRenderer {
-                    entity: e,
-                    data: ffi_renderer,
-                },
-            );
-        },
-        move |world, e| {
-            write_billboard_renderer(world, e, &ffi_renderer);
-            StatusCode::Ok
-        },
-    )
+        write_overlaid_or_enqueue(
+            entity,
+            "acacia.billboard_renderer",
+            pending_billboard_renderer_from_ffi(&ffi_renderer),
+            move |e| {
+                acacia_scripting_ffi::domain_commands::push_domain_command(
+                    crate::commands::Render3dCommand::SetBillboardRenderer {
+                        entity: e,
+                        data: ffi_renderer,
+                    },
+                );
+            },
+            move |world, e| {
+                write_billboard_renderer(world, e, &ffi_renderer);
+                StatusCode::Ok
+            },
+        )
+    })
 }

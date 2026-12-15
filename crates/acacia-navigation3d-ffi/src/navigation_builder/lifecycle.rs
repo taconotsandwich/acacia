@@ -7,7 +7,7 @@ use acacia_navigation3d::NavMeshBuilder3D;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_builder_create() -> u64 {
-    registry::insert_new_builder()
+    acacia_scripting_core::abi::guard(registry::insert_new_builder)
 }
 
 /// Release the builder identified by `handle`. Returns `true` when an entry
@@ -15,10 +15,12 @@ pub extern "C" fn acacia_nav3d_builder_create() -> u64 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_builder_destroy(handle: u64) -> bool {
-    if handle == 0 {
-        return false;
-    }
-    registry::remove_builder(handle)
+    acacia_scripting_core::abi::guard(|| {
+        if handle == 0 {
+            return false;
+        }
+        registry::remove_builder(handle)
+    })
 }
 
 /// Clear the builder's staged input (surfaces, obstacles, modifiers, links)
@@ -26,8 +28,10 @@ pub extern "C" fn acacia_nav3d_builder_destroy(handle: u64) -> bool {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_builder_clear(handle: u64) -> bool {
-    if handle == 0 {
-        return false;
-    }
-    registry::with_builder_mut(handle, NavMeshBuilder3D::clear).is_some()
+    acacia_scripting_core::abi::guard(|| {
+        if handle == 0 {
+            return false;
+        }
+        registry::with_builder_mut(handle, NavMeshBuilder3D::clear).is_some()
+    })
 }

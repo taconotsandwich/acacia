@@ -21,13 +21,13 @@ pub fn loaded_asset_info<T: 'static>(handle: u64) -> Option<T> {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_binary_asset_len(handle: u64) -> i32 {
-    match binary_asset_len(handle) {
+    acacia_scripting_core::abi::guard(|| match binary_asset_len(handle) {
         Ok(len) => len as i32,
         Err(error) => {
             asset_failed(error.into());
             -1
         }
-    }
+    })
 }
 
 /// Copy loaded `BinaryAsset` bytes.
@@ -41,24 +41,26 @@ pub extern "C" fn acacia_binary_asset_len(handle: u64) -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_binary_asset_bytes(handle: u64, out_ptr: *mut u8, out_len: i32) -> i32 {
-    // SAFETY: C# passes `out_ptr` as `out_len` writable bytes, or null to query the length.
-    let out = match unsafe { query_out_slice(out_ptr, out_len) } {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_ptr", err);
-            return -1;
-        }
-    };
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `out_ptr` as `out_len` writable bytes, or null to query the length.
+        let out = match unsafe { query_out_slice(out_ptr, out_len) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out_ptr", err);
+                return -1;
+            }
+        };
 
-    let asset = match binary_asset(handle) {
-        Ok(asset) => asset,
-        Err(error) => {
-            asset_failed(error.into());
-            return -1;
-        }
-    };
+        let asset = match binary_asset(handle) {
+            Ok(asset) => asset,
+            Err(error) => {
+                asset_failed(error.into());
+                return -1;
+            }
+        };
 
-    copy_truncating(out, asset.bytes.as_slice()).required as i32
+        copy_truncating(out, asset.bytes.as_slice()).required as i32
+    })
 }
 
 /// Copy loaded `TextAsset` UTF-8 text.
@@ -69,199 +71,229 @@ pub unsafe extern "C" fn acacia_binary_asset_bytes(handle: u64, out_ptr: *mut u8
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_text_asset_text(handle: u64, out_ptr: *mut u8, out_len: i32) -> i32 {
-    let asset = match text_asset(handle) {
-        Ok(asset) => asset,
-        Err(error) => {
-            asset_failed(error.into());
-            return -1;
-        }
-    };
+    acacia_scripting_core::abi::guard(|| {
+        let asset = match text_asset(handle) {
+            Ok(asset) => asset,
+            Err(error) => {
+                asset_failed(error.into());
+                return -1;
+            }
+        };
 
-    // SAFETY: C# passes `out_ptr` as `out_len` writable bytes, or null to query the length.
-    let out = match unsafe { query_out_slice(out_ptr, out_len) } {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_ptr", err);
-            return -1;
-        }
-    };
-    copy_truncating(out, asset.text.as_bytes()).required as i32
+        // SAFETY: C# passes `out_ptr` as `out_len` writable bytes, or null to query the length.
+        let out = match unsafe { query_out_slice(out_ptr, out_len) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out_ptr", err);
+                return -1;
+            }
+        };
+        copy_truncating(out, asset.text.as_bytes()).required as i32
+    })
 }
 
 /// Width of a loaded `TextureAsset`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture_asset_width(handle: u64) -> i32 {
-    loaded_asset_info::<TextureInfo>(handle)
-        .map(|asset| asset.width as i32)
-        .unwrap_or_else(|| {
-            set_last_error("handle is not a loaded TextureAsset");
-            -1
-        })
+    acacia_scripting_core::abi::guard(|| {
+        loaded_asset_info::<TextureInfo>(handle)
+            .map(|asset| asset.width as i32)
+            .unwrap_or_else(|| {
+                set_last_error("handle is not a loaded TextureAsset");
+                -1
+            })
+    })
 }
 
 /// Height of a loaded `TextureAsset`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture_asset_height(handle: u64) -> i32 {
-    loaded_asset_info::<TextureInfo>(handle)
-        .map(|asset| asset.height as i32)
-        .unwrap_or_else(|| {
-            set_last_error("handle is not a loaded TextureAsset");
-            -1
-        })
+    acacia_scripting_core::abi::guard(|| {
+        loaded_asset_info::<TextureInfo>(handle)
+            .map(|asset| asset.height as i32)
+            .unwrap_or_else(|| {
+                set_last_error("handle is not a loaded TextureAsset");
+                -1
+            })
+    })
 }
 
 /// Format of a loaded `TextureAsset`: 0=Rgba8, 1=Bc7, 2=Astc4x4, 3=Etc2.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture_asset_format(handle: u64) -> i32 {
-    loaded_asset_info::<TextureInfo>(handle)
-        .map(|asset| asset.format)
-        .unwrap_or_else(|| {
-            set_last_error("handle is not a loaded TextureAsset");
-            -1
-        })
+    acacia_scripting_core::abi::guard(|| {
+        loaded_asset_info::<TextureInfo>(handle)
+            .map(|asset| asset.format)
+            .unwrap_or_else(|| {
+                set_last_error("handle is not a loaded TextureAsset");
+                -1
+            })
+    })
 }
 
 /// Mip count of a loaded `TextureAsset`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture_asset_mip_count(handle: u64) -> i32 {
-    loaded_asset_info::<TextureInfo>(handle)
-        .map(|asset| asset.mip_count as i32)
-        .unwrap_or_else(|| {
-            set_last_error("handle is not a loaded TextureAsset");
-            -1
-        })
+    acacia_scripting_core::abi::guard(|| {
+        loaded_asset_info::<TextureInfo>(handle)
+            .map(|asset| asset.mip_count as i32)
+            .unwrap_or_else(|| {
+                set_last_error("handle is not a loaded TextureAsset");
+                -1
+            })
+    })
 }
 
 /// Vertex count of a loaded `MeshAsset`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_mesh_asset_vertex_count(handle: u64) -> i32 {
-    loaded_asset_info::<MeshInfo>(handle)
-        .map(|asset| asset.vertex_count as i32)
-        .unwrap_or_else(|| {
-            set_last_error("handle is not a loaded MeshAsset");
-            -1
-        })
+    acacia_scripting_core::abi::guard(|| {
+        loaded_asset_info::<MeshInfo>(handle)
+            .map(|asset| asset.vertex_count as i32)
+            .unwrap_or_else(|| {
+                set_last_error("handle is not a loaded MeshAsset");
+                -1
+            })
+    })
 }
 
 /// Index count of a loaded `MeshAsset`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_mesh_asset_index_count(handle: u64) -> i32 {
-    loaded_asset_info::<MeshInfo>(handle)
-        .map(|asset| asset.index_count as i32)
-        .unwrap_or_else(|| {
-            set_last_error("handle is not a loaded MeshAsset");
-            -1
-        })
+    acacia_scripting_core::abi::guard(|| {
+        loaded_asset_info::<MeshInfo>(handle)
+            .map(|asset| asset.index_count as i32)
+            .unwrap_or_else(|| {
+                set_last_error("handle is not a loaded MeshAsset");
+                -1
+            })
+    })
 }
 
 /// Copy loaded `MeshAsset` bounds as min xyz followed by max xyz.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_mesh_asset_bounds(handle: u64, out_ptr: Out<'_, [f32; 6]>) -> StatusCode {
-    if out_ptr.is_null() {
-        return report("out_ptr", ArgError::Null { len: None });
-    }
-    let Some(asset) = loaded_asset_info::<MeshInfo>(handle) else {
-        set_last_error("handle is not a loaded MeshAsset");
-        return StatusCode::InvalidArgument;
-    };
+    acacia_scripting_core::abi::guard(|| {
+        if out_ptr.is_null() {
+            return report("out_ptr", ArgError::Null { len: None });
+        }
+        let Some(asset) = loaded_asset_info::<MeshInfo>(handle) else {
+            set_last_error("handle is not a loaded MeshAsset");
+            return StatusCode::InvalidArgument;
+        };
 
-    let values = asset.bounds;
-    out_ptr.write(values);
-    StatusCode::Ok
+        let values = asset.bounds;
+        out_ptr.write(values);
+        StatusCode::Ok
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clip_duration(handle: u64) -> f64 {
-    loaded_asset_info::<AudioClipInfo>(handle)
-        .map(|asset| asset.duration)
-        .unwrap_or_else(|| {
-            set_last_error("handle is not a loaded AudioClipAsset");
-            -1.0
-        })
+    acacia_scripting_core::abi::guard(|| {
+        loaded_asset_info::<AudioClipInfo>(handle)
+            .map(|asset| asset.duration)
+            .unwrap_or_else(|| {
+                set_last_error("handle is not a loaded AudioClipAsset");
+                -1.0
+            })
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clip_channels(handle: u64) -> i32 {
-    loaded_asset_info::<AudioClipInfo>(handle)
-        .map(|asset| asset.channels as i32)
-        .unwrap_or_else(|| {
-            set_last_error("handle is not a loaded AudioClipAsset");
-            -1
-        })
+    acacia_scripting_core::abi::guard(|| {
+        loaded_asset_info::<AudioClipInfo>(handle)
+            .map(|asset| asset.channels as i32)
+            .unwrap_or_else(|| {
+                set_last_error("handle is not a loaded AudioClipAsset");
+                -1
+            })
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clip_sample_rate(handle: u64) -> i32 {
-    loaded_asset_info::<AudioClipInfo>(handle)
-        .map(|asset| asset.sample_rate as i32)
-        .unwrap_or_else(|| {
-            set_last_error("handle is not a loaded AudioClipAsset");
-            -1
-        })
+    acacia_scripting_core::abi::guard(|| {
+        loaded_asset_info::<AudioClipInfo>(handle)
+            .map(|asset| asset.sample_rate as i32)
+            .unwrap_or_else(|| {
+                set_last_error("handle is not a loaded AudioClipAsset");
+                -1
+            })
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clip_load_type(handle: u64) -> i32 {
-    loaded_asset_info::<AudioClipInfo>(handle)
-        .map(|asset| asset.load_type)
-        .unwrap_or_else(|| {
-            set_last_error("handle is not a loaded AudioClipAsset");
-            -1
-        })
+    acacia_scripting_core::abi::guard(|| {
+        loaded_asset_info::<AudioClipInfo>(handle)
+            .map(|asset| asset.load_type)
+            .unwrap_or_else(|| {
+                set_last_error("handle is not a loaded AudioClipAsset");
+                -1
+            })
+    })
 }
 
 /// Copy loaded material base color as rgba floats.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_asset_base_color(handle: u64, out_ptr: Out<'_, [f32; 4]>) -> StatusCode {
-    if out_ptr.is_null() {
-        return report("out_ptr", ArgError::Null { len: None });
-    }
+    acacia_scripting_core::abi::guard(|| {
+        if out_ptr.is_null() {
+            return report("out_ptr", ArgError::Null { len: None });
+        }
 
-    let Some(asset) = loaded_asset_info::<MaterialInfo>(handle) else {
-        set_last_error("handle is not a loaded MaterialAsset");
-        return StatusCode::InvalidArgument;
-    };
-    out_ptr.write([
-        asset.base_color.r,
-        asset.base_color.g,
-        asset.base_color.b,
-        asset.base_color.a,
-    ]);
-    StatusCode::Ok
+        let Some(asset) = loaded_asset_info::<MaterialInfo>(handle) else {
+            set_last_error("handle is not a loaded MaterialAsset");
+            return StatusCode::InvalidArgument;
+        };
+        out_ptr.write([
+            asset.base_color.r,
+            asset.base_color.g,
+            asset.base_color.b,
+            asset.base_color.a,
+        ]);
+        StatusCode::Ok
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_asset_metallic(handle: u64) -> f32 {
-    loaded_asset_info::<MaterialInfo>(handle)
-        .map(|asset| asset.metallic)
-        .unwrap_or_else(|| {
-            set_last_error("handle is not a loaded MaterialAsset");
-            -1.0
-        })
+    acacia_scripting_core::abi::guard(|| {
+        loaded_asset_info::<MaterialInfo>(handle)
+            .map(|asset| asset.metallic)
+            .unwrap_or_else(|| {
+                set_last_error("handle is not a loaded MaterialAsset");
+                -1.0
+            })
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_asset_roughness(handle: u64) -> f32 {
-    loaded_asset_info::<MaterialInfo>(handle)
-        .map(|asset| asset.roughness)
-        .unwrap_or_else(|| {
-            set_last_error("handle is not a loaded MaterialAsset");
-            -1.0
-        })
+    acacia_scripting_core::abi::guard(|| {
+        loaded_asset_info::<MaterialInfo>(handle)
+            .map(|asset| asset.roughness)
+            .unwrap_or_else(|| {
+                set_last_error("handle is not a loaded MaterialAsset");
+                -1.0
+            })
+    })
 }
 
 /// Copy a loaded `DiffusionProfileAsset` as ten f32 values: the scatter
@@ -271,48 +303,56 @@ pub extern "C" fn acacia_material_asset_roughness(handle: u64) -> f32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_diffusion_profile_values(handle: u64, out_ptr: Out<'_, [f32; 10]>) -> StatusCode {
-    if out_ptr.is_null() {
-        return report("out_ptr", ArgError::Null { len: None });
-    }
-    let Some(profile) = loaded_asset_info::<DiffusionProfileInfo>(handle) else {
-        set_last_error("handle is not a loaded DiffusionProfileAsset");
-        return StatusCode::InvalidArgument;
-    };
+    acacia_scripting_core::abi::guard(|| {
+        if out_ptr.is_null() {
+            return report("out_ptr", ArgError::Null { len: None });
+        }
+        let Some(profile) = loaded_asset_info::<DiffusionProfileInfo>(handle) else {
+            set_last_error("handle is not a loaded DiffusionProfileAsset");
+            return StatusCode::InvalidArgument;
+        };
 
-    let values = profile.values;
-    out_ptr.write(values);
-    StatusCode::Ok
+        let values = profile.values;
+        out_ptr.write(values);
+        StatusCode::Ok
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animation_clip_duration(handle: u64) -> f32 {
-    loaded_asset_info::<AnimationClipInfo>(handle)
-        .map(|asset| asset.duration)
-        .unwrap_or_else(|| {
-            set_last_error("handle is not a loaded AnimationClip");
-            -1.0
-        })
+    acacia_scripting_core::abi::guard(|| {
+        loaded_asset_info::<AnimationClipInfo>(handle)
+            .map(|asset| asset.duration)
+            .unwrap_or_else(|| {
+                set_last_error("handle is not a loaded AnimationClip");
+                -1.0
+            })
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animation_clip_sample_rate(handle: u64) -> f32 {
-    loaded_asset_info::<AnimationClipInfo>(handle)
-        .map(|asset| asset.sample_rate)
-        .unwrap_or_else(|| {
-            set_last_error("handle is not a loaded AnimationClip");
-            -1.0
-        })
+    acacia_scripting_core::abi::guard(|| {
+        loaded_asset_info::<AnimationClipInfo>(handle)
+            .map(|asset| asset.sample_rate)
+            .unwrap_or_else(|| {
+                set_last_error("handle is not a loaded AnimationClip");
+                -1.0
+            })
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animation_clip_track_count(handle: u64) -> i32 {
-    loaded_asset_info::<AnimationClipInfo>(handle)
-        .map(|asset| asset.track_count as i32)
-        .unwrap_or_else(|| {
-            set_last_error("handle is not a loaded AnimationClip");
-            -1
-        })
+    acacia_scripting_core::abi::guard(|| {
+        loaded_asset_info::<AnimationClipInfo>(handle)
+            .map(|asset| asset.track_count as i32)
+            .unwrap_or_else(|| {
+                set_last_error("handle is not a loaded AnimationClip");
+                -1
+            })
+    })
 }

@@ -258,25 +258,27 @@ fn copy_snapshot(bytes: &[u8], out: &mut [MaybeUninit<u8>]) -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_graphics_snapshot(out_buf: *mut u8, buf_len: i32) -> i32 {
-    // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null to query the length.
-    let out = match unsafe { query_out_slice(out_buf, buf_len) } {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_buf", err);
-            return i32::MIN;
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null to query the length.
+        let out = match unsafe { query_out_slice(out_buf, buf_len) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out_buf", err);
+                return i32::MIN;
+            }
+        };
+        match access::read_resource::<GraphicsRuntimeInfo, _>(encode_snapshot) {
+            Ok(Ok(bytes)) => copy_snapshot(&bytes, out),
+            Ok(Err(error)) => {
+                set_last_error(&format!("failed to encode graphics snapshot: {error}"));
+                i32::MIN
+            }
+            Err(_) => {
+                set_last_error("graphics runtime info is unavailable");
+                i32::MIN
+            }
         }
-    };
-    match access::read_resource::<GraphicsRuntimeInfo, _>(encode_snapshot) {
-        Ok(Ok(bytes)) => copy_snapshot(&bytes, out),
-        Ok(Err(error)) => {
-            set_last_error(&format!("failed to encode graphics snapshot: {error}"));
-            i32::MIN
-        }
-        Err(_) => {
-            set_last_error("graphics runtime info is unavailable");
-            i32::MIN
-        }
-    }
+    })
 }
 
 #[cfg(test)]

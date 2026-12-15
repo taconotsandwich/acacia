@@ -92,26 +92,28 @@ pub unsafe extern "C" fn acacia_audio_processor_register_dsp(
     descriptor: In<'_, sdk::FfiAudioDspDescriptor>,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    let descriptor = match abi::required(descriptor) {
-        Ok(descriptor) => descriptor,
-        Err(err) => return report("descriptor", err),
-    };
-    let out = match value::output(out) {
-        Ok(out) => out,
-        Err(status) => return status,
-    };
-    // SAFETY: the caller passes `name` readable for `name_len` bytes, as this
-    // export's contract states.
-    let name = match unsafe { processor_name(name, name_len) } {
-        Ok(name) => name,
-        Err(status) => return status,
-    };
-    let result = change(|registry, audio| {
-        // SAFETY: the caller passes a descriptor obeying the SDK contract, as
-        // this export's contract states.
-        unsafe { registry.register_dsp(name, descriptor, &audio.memory()) }.map(|id| id.0)
-    });
-    value::write(out, result)
+    acacia_scripting_core::abi::guard(|| {
+        let descriptor = match abi::required(descriptor) {
+            Ok(descriptor) => descriptor,
+            Err(err) => return report("descriptor", err),
+        };
+        let out = match value::output(out) {
+            Ok(out) => out,
+            Err(status) => return status,
+        };
+        // SAFETY: the caller passes `name` readable for `name_len` bytes, as this
+        // export's contract states.
+        let name = match unsafe { processor_name(name, name_len) } {
+            Ok(name) => name,
+            Err(status) => return status,
+        };
+        let result = change(|registry, audio| {
+            // SAFETY: the caller passes a descriptor obeying the SDK contract, as
+            // this export's contract states.
+            unsafe { registry.register_dsp(name, descriptor, &audio.memory()) }.map(|id| id.0)
+        });
+        value::write(out, result)
+    })
 }
 
 /// Context ownership transfers only on success. The spatializer becomes
@@ -129,37 +131,41 @@ pub unsafe extern "C" fn acacia_audio_processor_register_spatializer(
     descriptor: In<'_, sdk::FfiAudioSpatializerDescriptor>,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    let descriptor = match abi::required(descriptor) {
-        Ok(descriptor) => descriptor,
-        Err(err) => return report("descriptor", err),
-    };
-    let out = match value::output(out) {
-        Ok(out) => out,
-        Err(status) => return status,
-    };
-    // SAFETY: the caller passes `name` readable for `name_len` bytes, as this
-    // export's contract states.
-    let name = match unsafe { processor_name(name, name_len) } {
-        Ok(name) => name,
-        Err(status) => return status,
-    };
-    let result = change(|registry, audio| {
-        // SAFETY: the caller passes a descriptor obeying the SDK contract, as
-        // this export's contract states.
-        unsafe { registry.register_spatializer(audio, name, descriptor) }.map(|id| id.0)
-    });
-    value::write(out, result)
+    acacia_scripting_core::abi::guard(|| {
+        let descriptor = match abi::required(descriptor) {
+            Ok(descriptor) => descriptor,
+            Err(err) => return report("descriptor", err),
+        };
+        let out = match value::output(out) {
+            Ok(out) => out,
+            Err(status) => return status,
+        };
+        // SAFETY: the caller passes `name` readable for `name_len` bytes, as this
+        // export's contract states.
+        let name = match unsafe { processor_name(name, name_len) } {
+            Ok(name) => name,
+            Err(status) => return status,
+        };
+        let result = change(|registry, audio| {
+            // SAFETY: the caller passes a descriptor obeying the SDK contract, as
+            // this export's contract states.
+            unsafe { registry.register_spatializer(audio, name, descriptor) }.map(|id| id.0)
+        });
+        value::write(out, result)
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_processor_unregister(id: u64) -> StatusCode {
-    // Release the removed lease after the world/resource guards are gone.
-    // Live/queued instances still retain their own registration lease.
-    change(|registry, audio| registry.unregister(audio, AudioProcessorId(id)))
-        .map(drop)
-        .err()
-        .unwrap_or(StatusCode::Ok)
+    acacia_scripting_core::abi::guard(|| {
+        // Release the removed lease after the world/resource guards are gone.
+        // Live/queued instances still retain their own registration lease.
+        change(|registry, audio| registry.unregister(audio, AudioProcessorId(id)))
+            .map(drop)
+            .err()
+            .unwrap_or(StatusCode::Ok)
+    })
 }
 
 fn info(id: AudioProcessorId, processor: &AudioProcessor) -> FfiAudioProcessorInfo {
@@ -181,35 +187,39 @@ fn info(id: AudioProcessorId, processor: &AudioProcessor) -> FfiAudioProcessorIn
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_processor_get_count() -> i32 {
-    read(|registry| Ok(registry.iter().len() as i32)).unwrap_or(-1)
+    acacia_scripting_core::abi::guard(|| read(|registry| Ok(registry.iter().len() as i32)).unwrap_or(-1))
 }
 
 /// Failed queries leave `out` untouched.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_processor_get_info(id: u64, out: Out<'_, FfiAudioProcessorInfo>) -> StatusCode {
-    let id = AudioProcessorId(id);
-    value::write(
-        out,
-        read(|registry| registry.get(id).map(|processor| info(id, processor))),
-    )
+    acacia_scripting_core::abi::guard(|| {
+        let id = AudioProcessorId(id);
+        value::write(
+            out,
+            read(|registry| registry.get(id).map(|processor| info(id, processor))),
+        )
+    })
 }
 
 /// `index` is in registration order.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_processor_get_at(index: u32, out: Out<'_, FfiAudioProcessorInfo>) -> StatusCode {
-    let result = read(|registry| {
-        registry
-            .iter()
-            .nth(index as usize)
-            .map(|(id, processor)| info(id, processor))
-            .ok_or(AudioError::InvalidParameter {
-                name: "index",
-                reason: "processor index out of range",
-            })
-    });
-    value::write(out, result)
+    acacia_scripting_core::abi::guard(|| {
+        let result = read(|registry| {
+            registry
+                .iter()
+                .nth(index as usize)
+                .map(|(id, processor)| info(id, processor))
+                .ok_or(AudioError::InvalidParameter {
+                    name: "index",
+                    reason: "processor index out of range",
+                })
+        });
+        value::write(out, result)
+    })
 }
 
 /// Returns 1 if found, 0 if absent and -1 on failure.
@@ -219,12 +229,14 @@ pub extern "C" fn acacia_audio_processor_get_at(index: u32, out: Out<'_, FfiAudi
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_processor_find(name: *const u8, name_len: i32, out: Out<'_, u64>) -> i32 {
-    // SAFETY: the caller passes `name` readable for `name_len` bytes, as this
-    // export's contract states.
-    let Ok(name) = (unsafe { processor_name(name, name_len) }) else {
-        return -1;
-    };
-    value::write_optional(out, read(|registry| Ok(registry.find(name).map(|id| id.0))))
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: the caller passes `name` readable for `name_len` bytes, as this
+        // export's contract states.
+        let Ok(name) = (unsafe { processor_name(name, name_len) }) else {
+            return -1;
+        };
+        value::write_optional(out, read(|registry| Ok(registry.find(name).map(|id| id.0))))
+    })
 }
 
 /// Returns the required length; an undersized buffer is untouched.
@@ -234,42 +246,46 @@ pub unsafe extern "C" fn acacia_audio_processor_find(name: *const u8, name_len: 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_processor_get_name(id: u64, out: *mut u8, capacity: i32) -> i32 {
-    read(|registry| {
-        let processor = registry.get(AudioProcessorId(id))?;
-        // SAFETY: the caller passes `out` as null or writable for `capacity`
-        // bytes, as this export's contract states.
-        let out = unsafe { abi::query_out_slice(out, capacity) };
-        Ok(value::copy_text(processor.name(), out))
+    acacia_scripting_core::abi::guard(|| {
+        read(|registry| {
+            let processor = registry.get(AudioProcessorId(id))?;
+            // SAFETY: the caller passes `out` as null or writable for `capacity`
+            // bytes, as this export's contract states.
+            let out = unsafe { abi::query_out_slice(out, capacity) };
+            Ok(value::copy_text(processor.name(), out))
+        })
+        .unwrap_or(-1)
     })
-    .unwrap_or(-1)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bus_add_processor(bus: u32, id: u64, out: Out<'_, FfiAudioEffectHandle>) -> StatusCode {
-    let out = match value::output(out) {
-        Ok(out) => out,
-        Err(status) => return status,
-    };
-    let result = write_world(|world| {
-        let resources = world.resources();
-        let processors = resources.borrow::<AudioProcessors>()?;
-        let factory = processors
-            .lock()
-            .get(AudioProcessorId(id))
-            .and_then(AudioProcessor::dsp)
-            .cloned();
-        let mut mixer = resources.borrow_mut::<AudioMixer>()?;
-        Some(
-            factory
-                .and_then(|factory| mixer.add_native_effect(BusId(bus), &factory))
-                .map(IntoFfi::into_ffi),
-        )
+    acacia_scripting_core::abi::guard(|| {
+        let out = match value::output(out) {
+            Ok(out) => out,
+            Err(status) => return status,
+        };
+        let result = write_world(|world| {
+            let resources = world.resources();
+            let processors = resources.borrow::<AudioProcessors>()?;
+            let factory = processors
+                .lock()
+                .get(AudioProcessorId(id))
+                .and_then(AudioProcessor::dsp)
+                .cloned();
+            let mut mixer = resources.borrow_mut::<AudioMixer>()?;
+            Some(
+                factory
+                    .and_then(|factory| mixer.add_native_effect(BusId(bus), &factory))
+                    .map(IntoFfi::into_ffi),
+            )
+        })
+        .flatten()
+        .ok_or_else(missing)
+        .and_then(|result| result.map_err(status_from_audio_error));
+        value::write(out, result)
     })
-    .flatten()
-    .ok_or_else(missing)
-    .and_then(|result| result.map_err(status_from_audio_error));
-    value::write(out, result)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -279,31 +295,33 @@ pub extern "C" fn acacia_audio_voice_add_processor(
     id: u64,
     out: Out<'_, FfiAudioEffectHandle>,
 ) -> StatusCode {
-    let out = match value::output(out) {
-        Ok(out) => out,
-        Err(status) => return status,
-    };
-    let result = write_world(|world| {
-        let resources = world.resources();
-        let processors = resources.borrow::<AudioProcessors>()?;
-        let mut audio = resources.borrow_mut::<AudioState>()?;
-        let factory = processors
-            .lock()
-            .get(AudioProcessorId(id))
-            .and_then(AudioProcessor::dsp)
-            .cloned();
-        Some(
-            audio
-                .bind_processors(&processors)
-                .and(factory)
-                .and_then(|factory| audio.add_native_effect(VoiceId(voice), &factory))
-                .map(IntoFfi::into_ffi),
-        )
+    acacia_scripting_core::abi::guard(|| {
+        let out = match value::output(out) {
+            Ok(out) => out,
+            Err(status) => return status,
+        };
+        let result = write_world(|world| {
+            let resources = world.resources();
+            let processors = resources.borrow::<AudioProcessors>()?;
+            let mut audio = resources.borrow_mut::<AudioState>()?;
+            let factory = processors
+                .lock()
+                .get(AudioProcessorId(id))
+                .and_then(AudioProcessor::dsp)
+                .cloned();
+            Some(
+                audio
+                    .bind_processors(&processors)
+                    .and(factory)
+                    .and_then(|factory| audio.add_native_effect(VoiceId(voice), &factory))
+                    .map(IntoFfi::into_ffi),
+            )
+        })
+        .flatten()
+        .ok_or_else(missing)
+        .and_then(|result| result.map_err(status_from_audio_error));
+        value::write(out, result)
     })
-    .flatten()
-    .ok_or_else(missing)
-    .and_then(|result| result.map_err(status_from_audio_error));
-    value::write(out, result)
 }
 
 #[cfg(all(test, any(target_os = "macos", target_os = "linux")))]

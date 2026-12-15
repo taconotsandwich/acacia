@@ -65,22 +65,24 @@ fn camera_2d(entity: FfiEntity) -> Result<FfiCamera2D, StatusCode> {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera2d_get(entity: FfiEntity, out: Out<'_, FfiCamera2D>) -> StatusCode {
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
-    camera_2d(entity)
-        .map(|camera| out.write(camera))
-        .err()
-        .unwrap_or(StatusCode::Ok)
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
+        }
+        camera_2d(entity)
+            .map(|camera| out.write(camera))
+            .err()
+            .unwrap_or(StatusCode::Ok)
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_camera2d_set(entity: FfiEntity, data: In<'_, FfiCamera2D>) -> StatusCode {
-    match required(data) {
+    acacia_scripting_core::abi::guard(|| match required(data) {
         Ok(&camera) => set_camera_2d(entity, camera),
         Err(err) => report("data", err),
-    }
+    })
 }
 
 fn set_camera_2d(entity: FfiEntity, camera: FfiCamera2D) -> StatusCode {

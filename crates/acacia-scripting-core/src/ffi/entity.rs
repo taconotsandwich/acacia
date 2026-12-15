@@ -14,14 +14,16 @@ use crate::types::{FfiBool, FfiEntity};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_create() -> FfiEntity {
-    tracing::trace!("acacia_entity_create called");
-    match access::spawn_entity() {
-        Ok(entity) => FfiEntity::from(entity),
-        Err(_) => {
-            set_last_error("no world pointer set");
-            FfiEntity(0)
+    acacia_ffi_abi::guard(|| {
+        tracing::trace!("acacia_entity_create called");
+        match access::spawn_entity() {
+            Ok(entity) => FfiEntity::from(entity),
+            Err(_) => {
+                set_last_error("no world pointer set");
+                FfiEntity(0)
+            }
         }
-    }
+    })
 }
 
 /// Spawn a batch of new entities in the current World.
@@ -35,25 +37,27 @@ pub extern "C" fn acacia_entity_create() -> FfiEntity {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_entity_create_batch(out_entities: *mut FfiEntity, count: usize) -> StatusCode {
-    // SAFETY: C# passes `out_entities` as `count` writable entities.
-    let out_entities = match unsafe { out_slice(out_entities, count) } {
-        Ok(out) => out,
-        Err(err) => return report("out_entities", err),
-    };
-    if out_entities.is_empty() {
-        return StatusCode::Ok;
-    }
-    match access::write_world(|world| {
-        for out_entity in out_entities {
-            out_entity.write(FfiEntity::from(world.spawn()));
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: C# passes `out_entities` as `count` writable entities.
+        let out_entities = match unsafe { out_slice(out_entities, count) } {
+            Ok(out) => out,
+            Err(err) => return report("out_entities", err),
+        };
+        if out_entities.is_empty() {
+            return StatusCode::Ok;
         }
-    }) {
-        Some(()) => StatusCode::Ok,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
+        match access::write_world(|world| {
+            for out_entity in out_entities {
+                out_entity.write(FfiEntity::from(world.spawn()));
+            }
+        }) {
+            Some(()) => StatusCode::Ok,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
-    }
+    })
 }
 
 /// Despawn an entity. Returns `StatusCode::Ok` on success, `StatusCode::EntityDead`
@@ -63,33 +67,36 @@ pub unsafe extern "C" fn acacia_entity_create_batch(out_entities: *mut FfiEntity
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_destroy(entity: FfiEntity) -> StatusCode {
-    CommandStatusScope::capture(|| {
-        tracing::trace!("acacia_entity_destroy called entity={:?}", entity);
-        let e = acacia_core::Entity::from(entity);
-        match access::read_world(|world| (world.is_alive(e), crate::script_teardown::is_entity_retiring(world, e))) {
-            Some((false, _)) => {
-                set_last_error("entity is not alive");
-                StatusCode::EntityDead
-            }
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
-            Some((true, true)) => StatusCode::Ok,
-            Some((true, false)) if is_deferred() => {
-                access::enqueue(CoreCommand::Despawn(e));
-                StatusCode::Ok
-            }
-            // Immediate despawn. Managed script teardown fires via the World despawn
-            // observer, inside `despawn`, before the entity's storage is removed.
-            Some((true, false)) => match access::despawn_entity(e) {
-                Ok(true) => StatusCode::Ok,
-                _ => {
+    acacia_ffi_abi::guard(|| {
+        CommandStatusScope::capture(|| {
+            tracing::trace!("acacia_entity_destroy called entity={:?}", entity);
+            let e = acacia_core::Entity::from(entity);
+            match access::read_world(|world| (world.is_alive(e), crate::script_teardown::is_entity_retiring(world, e)))
+            {
+                Some((false, _)) => {
                     set_last_error("entity is not alive");
                     StatusCode::EntityDead
                 }
-            },
-        }
+                None => {
+                    set_last_error("no world pointer set");
+                    StatusCode::InternalError
+                }
+                Some((true, true)) => StatusCode::Ok,
+                Some((true, false)) if is_deferred() => {
+                    access::enqueue(CoreCommand::Despawn(e));
+                    StatusCode::Ok
+                }
+                // Immediate despawn. Managed script teardown fires via the World despawn
+                // observer, inside `despawn`, before the entity's storage is removed.
+                Some((true, false)) => match access::despawn_entity(e) {
+                    Ok(true) => StatusCode::Ok,
+                    _ => {
+                        set_last_error("entity is not alive");
+                        StatusCode::EntityDead
+                    }
+                },
+            }
+        })
     })
 }
 
@@ -110,50 +117,52 @@ pub unsafe extern "C" fn acacia_entity_destroy_batch(
     statuses: *mut StatusCode,
     count: usize,
 ) -> StatusCode {
-    // SAFETY: C# passes `entities` as `count` readable entities.
-    let entities = match unsafe { slice(entities, count) } {
-        Ok(entities) => entities,
-        Err(err) => return report("entities", err),
-    };
-    // SAFETY: C# passes `statuses` as `count` writable statuses, or null for none.
-    let statuses = match unsafe { query_out_slice(statuses, count) } {
-        Ok(statuses) => statuses,
-        Err(err) => return report("statuses", err),
-    };
-    if entities.is_empty() {
-        return StatusCode::Ok;
-    }
-    for slot in statuses.iter_mut() {
-        slot.write(StatusCode::InvalidArgument);
-    }
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: C# passes `entities` as `count` readable entities.
+        let entities = match unsafe { slice(entities, count) } {
+            Ok(entities) => entities,
+            Err(err) => return report("entities", err),
+        };
+        // SAFETY: C# passes `statuses` as `count` writable statuses, or null for none.
+        let statuses = match unsafe { query_out_slice(statuses, count) } {
+            Ok(statuses) => statuses,
+            Err(err) => return report("statuses", err),
+        };
+        if entities.is_empty() {
+            return StatusCode::Ok;
+        }
+        for slot in statuses.iter_mut() {
+            slot.write(StatusCode::InvalidArgument);
+        }
 
-    let Some(status) = access::write_world(|world| {
-        each_status(entities.iter().copied(), statuses, |entity| {
-            let entity = acacia_core::Entity::from(entity);
-            CommandStatusScope::capture(|| {
-                if !world.is_alive(entity) {
-                    set_last_error("entity is not alive");
-                    StatusCode::EntityDead
-                } else if crate::script_teardown::is_entity_retiring(world, entity) {
-                    StatusCode::Ok
-                } else if is_deferred() {
-                    access::enqueue(CoreCommand::Despawn(entity));
-                    StatusCode::Ok
-                } else if world.despawn(entity) {
-                    // Managed script teardown fires via the World despawn observer.
-                    StatusCode::Ok
-                } else {
-                    set_last_error("entity is not alive");
-                    StatusCode::EntityDead
-                }
+        let Some(status) = access::write_world(|world| {
+            each_status(entities.iter().copied(), statuses, |entity| {
+                let entity = acacia_core::Entity::from(entity);
+                CommandStatusScope::capture(|| {
+                    if !world.is_alive(entity) {
+                        set_last_error("entity is not alive");
+                        StatusCode::EntityDead
+                    } else if crate::script_teardown::is_entity_retiring(world, entity) {
+                        StatusCode::Ok
+                    } else if is_deferred() {
+                        access::enqueue(CoreCommand::Despawn(entity));
+                        StatusCode::Ok
+                    } else if world.despawn(entity) {
+                        // Managed script teardown fires via the World despawn observer.
+                        StatusCode::Ok
+                    } else {
+                        set_last_error("entity is not alive");
+                        StatusCode::EntityDead
+                    }
+                })
             })
-        })
-    }) else {
-        set_last_error("no world pointer set");
-        return StatusCode::InternalError;
-    };
+        }) else {
+            set_last_error("no world pointer set");
+            return StatusCode::InternalError;
+        };
 
-    status
+        status
+    })
 }
 
 /// Return whether the entity is currently alive.
@@ -161,9 +170,11 @@ pub unsafe extern "C" fn acacia_entity_destroy_batch(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_entity_is_alive(entity: FfiEntity) -> FfiBool {
-    tracing::trace!("acacia_entity_is_alive called entity={:?}", entity);
-    let e = acacia_core::Entity::from(entity);
-    access::is_alive(e).map(FfiBool::from).unwrap_or(FfiBool::FALSE)
+    acacia_ffi_abi::guard(|| {
+        tracing::trace!("acacia_entity_is_alive called entity={:?}", entity);
+        let e = acacia_core::Entity::from(entity);
+        access::is_alive(e).map(FfiBool::from).unwrap_or(FfiBool::FALSE)
+    })
 }
 
 /// Return whether each entity in a batch is currently alive.
@@ -180,18 +191,20 @@ pub unsafe extern "C" fn acacia_entity_is_alive_batch(
     out_values: *mut FfiBool,
     count: usize,
 ) -> StatusCode {
-    // SAFETY: C# passes `entities` as `count` readable entities.
-    let entities = match unsafe { slice(entities, count) } {
-        Ok(entities) => entities,
-        Err(err) => return report("entities", err),
-    };
-    // SAFETY: C# passes `out_values` as `count` writable bools.
-    let out_values = match unsafe { out_slice(out_values, count) } {
-        Ok(out) => out,
-        Err(err) => return report("out_values", err),
-    };
-    fill_in_world(entities.iter().copied(), out_values, |world, entity| {
-        FfiBool::from(world.is_alive(acacia_core::Entity::from(entity)))
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: C# passes `entities` as `count` readable entities.
+        let entities = match unsafe { slice(entities, count) } {
+            Ok(entities) => entities,
+            Err(err) => return report("entities", err),
+        };
+        // SAFETY: C# passes `out_values` as `count` writable bools.
+        let out_values = match unsafe { out_slice(out_values, count) } {
+            Ok(out) => out,
+            Err(err) => return report("out_values", err),
+        };
+        fill_in_world(entities.iter().copied(), out_values, |world, entity| {
+            FfiBool::from(world.is_alive(acacia_core::Entity::from(entity)))
+        })
     })
 }
 

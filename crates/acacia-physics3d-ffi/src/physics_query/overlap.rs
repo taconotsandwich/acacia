@@ -35,44 +35,46 @@ pub unsafe extern "C" fn acacia_physics3d_overlap_sphere(
     out_buf: *mut FfiEntity,
     buf_len: i32,
 ) -> i32 {
-    let center = match require_finite_vec3(Vec3::from(center), "sphere center") {
-        Ok(value) => value,
-        Err(_) => return 0,
-    };
-    let radius = match require_positive(radius, "sphere radius") {
-        Ok(value) => value,
-        Err(_) => return 0,
-    };
-    if validate_query(query).is_err() {
-        return 0;
-    }
-
-    // SAFETY: C# passes `out_buf` as `buf_len` writable entities.
-    let out = match unsafe { out_slice(out_buf, buf_len) } {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_buf", err);
+    acacia_scripting_core::abi::guard(|| {
+        let center = match require_finite_vec3(Vec3::from(center), "sphere center") {
+            Ok(value) => value,
+            Err(_) => return 0,
+        };
+        let radius = match require_positive(radius, "sphere radius") {
+            Ok(value) => value,
+            Err(_) => return 0,
+        };
+        if validate_query(query).is_err() {
             return 0;
         }
-    };
-    if out.is_empty() {
-        return 0;
-    }
 
-    let hits = super::with_world(|world| {
-        let query = match physics_query_filter(world, query) {
-            Ok(value) => value,
-            Err(_) => return None,
+        // SAFETY: C# passes `out_buf` as `buf_len` writable entities.
+        let out = match unsafe { out_slice(out_buf, buf_len) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out_buf", err);
+                return 0;
+            }
         };
-        world
-            .get_resource::<PhysicsWorld3D>()
-            .map(|pw| pw.overlap_sphere(center, radius, query))
-    });
+        if out.is_empty() {
+            return 0;
+        }
 
-    match hits {
-        Some(Some(hits)) => fill_entities(out, hits),
-        _ => 0,
-    }
+        let hits = super::with_world(|world| {
+            let query = match physics_query_filter(world, query) {
+                Ok(value) => value,
+                Err(_) => return None,
+            };
+            world
+                .get_resource::<PhysicsWorld3D>()
+                .map(|pw| pw.overlap_sphere(center, radius, query))
+        });
+
+        match hits {
+            Some(Some(hits)) => fill_entities(out, hits),
+            _ => 0,
+        }
+    })
 }
 
 /// Find all entities whose colliders overlap a box.
@@ -94,48 +96,50 @@ pub unsafe extern "C" fn acacia_physics3d_overlap_box(
     out_buf: *mut FfiEntity,
     buf_len: i32,
 ) -> i32 {
-    let center = match require_finite_vec3(Vec3::from(center), "box center") {
-        Ok(value) => value,
-        Err(_) => return 0,
-    };
-    let half_extents = match require_positive_vec3(Vec3::from(half_extents), "box half extents") {
-        Ok(value) => value,
-        Err(_) => return 0,
-    };
-    let rotation = match require_non_zero_quat(Quat::from(rotation), "box rotation") {
-        Ok(value) => value,
-        Err(_) => return 0,
-    };
-    if validate_query(query).is_err() {
-        return 0;
-    }
-
-    // SAFETY: C# passes `out_buf` as `buf_len` writable entities.
-    let out = match unsafe { out_slice(out_buf, buf_len) } {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_buf", err);
+    acacia_scripting_core::abi::guard(|| {
+        let center = match require_finite_vec3(Vec3::from(center), "box center") {
+            Ok(value) => value,
+            Err(_) => return 0,
+        };
+        let half_extents = match require_positive_vec3(Vec3::from(half_extents), "box half extents") {
+            Ok(value) => value,
+            Err(_) => return 0,
+        };
+        let rotation = match require_non_zero_quat(Quat::from(rotation), "box rotation") {
+            Ok(value) => value,
+            Err(_) => return 0,
+        };
+        if validate_query(query).is_err() {
             return 0;
         }
-    };
-    if out.is_empty() {
-        return 0;
-    }
 
-    let hits = super::with_world(|world| {
-        let query = match physics_query_filter(world, query) {
-            Ok(value) => value,
-            Err(_) => return None,
+        // SAFETY: C# passes `out_buf` as `buf_len` writable entities.
+        let out = match unsafe { out_slice(out_buf, buf_len) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out_buf", err);
+                return 0;
+            }
         };
-        world
-            .get_resource::<PhysicsWorld3D>()
-            .map(|pw| pw.overlap_box(center, half_extents, rotation, query))
-    });
+        if out.is_empty() {
+            return 0;
+        }
 
-    match hits {
-        Some(Some(hits)) => fill_entities(out, hits),
-        _ => 0,
-    }
+        let hits = super::with_world(|world| {
+            let query = match physics_query_filter(world, query) {
+                Ok(value) => value,
+                Err(_) => return None,
+            };
+            world
+                .get_resource::<PhysicsWorld3D>()
+                .map(|pw| pw.overlap_box(center, half_extents, rotation, query))
+        });
+
+        match hits {
+            Some(Some(hits)) => fill_entities(out, hits),
+            _ => 0,
+        }
+    })
 }
 
 /// Find all entities whose colliders overlap a capsule defined by two
@@ -158,46 +162,48 @@ pub unsafe extern "C" fn acacia_physics3d_overlap_capsule(
     out_buf: *mut FfiEntity,
     buf_len: i32,
 ) -> i32 {
-    if require_finite_vec3(Vec3::from(point_a), "capsule point A").is_err()
-        || require_finite_vec3(Vec3::from(point_b), "capsule point B").is_err()
-    {
-        return 0;
-    }
-    let radius = match require_positive(radius, "capsule radius") {
-        Ok(value) => value,
-        Err(_) => return 0,
-    };
-    if validate_query(query).is_err() {
-        return 0;
-    }
-
-    // SAFETY: C# passes `out_buf` as `buf_len` writable entities.
-    let out = match unsafe { out_slice(out_buf, buf_len) } {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_buf", err);
+    acacia_scripting_core::abi::guard(|| {
+        if require_finite_vec3(Vec3::from(point_a), "capsule point A").is_err()
+            || require_finite_vec3(Vec3::from(point_b), "capsule point B").is_err()
+        {
             return 0;
         }
-    };
-    if out.is_empty() {
-        return 0;
-    }
-
-    let (center, half_height, rotation) = capsule_pose(point_a, point_b);
-    let hits = super::with_world(|world| {
-        let query = match physics_query_filter(world, query) {
+        let radius = match require_positive(radius, "capsule radius") {
             Ok(value) => value,
-            Err(_) => return None,
+            Err(_) => return 0,
         };
-        world
-            .get_resource::<PhysicsWorld3D>()
-            .map(|pw| pw.overlap_capsule(center, half_height, radius, rotation, query))
-    });
+        if validate_query(query).is_err() {
+            return 0;
+        }
 
-    match hits {
-        Some(Some(hits)) => fill_entities(out, hits),
-        _ => 0,
-    }
+        // SAFETY: C# passes `out_buf` as `buf_len` writable entities.
+        let out = match unsafe { out_slice(out_buf, buf_len) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out_buf", err);
+                return 0;
+            }
+        };
+        if out.is_empty() {
+            return 0;
+        }
+
+        let (center, half_height, rotation) = capsule_pose(point_a, point_b);
+        let hits = super::with_world(|world| {
+            let query = match physics_query_filter(world, query) {
+                Ok(value) => value,
+                Err(_) => return None,
+            };
+            world
+                .get_resource::<PhysicsWorld3D>()
+                .map(|pw| pw.overlap_capsule(center, half_height, radius, rotation, query))
+        });
+
+        match hits {
+            Some(Some(hits)) => fill_entities(out, hits),
+            _ => 0,
+        }
+    })
 }
 
 /// Find all entities whose colliders contain a world-space point.
@@ -217,38 +223,40 @@ pub unsafe extern "C" fn acacia_physics3d_point_inside(
     out_buf: *mut FfiEntity,
     buf_len: i32,
 ) -> i32 {
-    let point = match require_finite_vec3(Vec3::from(point), "point") {
-        Ok(value) => value,
-        Err(_) => return 0,
-    };
-    if validate_query(query).is_err() {
-        return 0;
-    }
-
-    // SAFETY: C# passes `out_buf` as `buf_len` writable entities.
-    let out = match unsafe { out_slice(out_buf, buf_len) } {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_buf", err);
+    acacia_scripting_core::abi::guard(|| {
+        let point = match require_finite_vec3(Vec3::from(point), "point") {
+            Ok(value) => value,
+            Err(_) => return 0,
+        };
+        if validate_query(query).is_err() {
             return 0;
         }
-    };
-    if out.is_empty() {
-        return 0;
-    }
 
-    let hits = super::with_world(|world| {
-        let query = match physics_query_filter(world, query) {
-            Ok(value) => value,
-            Err(_) => return None,
+        // SAFETY: C# passes `out_buf` as `buf_len` writable entities.
+        let out = match unsafe { out_slice(out_buf, buf_len) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out_buf", err);
+                return 0;
+            }
         };
-        world
-            .get_resource::<PhysicsWorld3D>()
-            .map(|pw| pw.point_inside(point, query.layer_mask))
-    });
+        if out.is_empty() {
+            return 0;
+        }
 
-    match hits {
-        Some(Some(hits)) => fill_entities(out, hits),
-        _ => 0,
-    }
+        let hits = super::with_world(|world| {
+            let query = match physics_query_filter(world, query) {
+                Ok(value) => value,
+                Err(_) => return None,
+            };
+            world
+                .get_resource::<PhysicsWorld3D>()
+                .map(|pw| pw.point_inside(point, query.layer_mask))
+        });
+
+        match hits {
+            Some(Some(hits)) => fill_entities(out, hits),
+            _ => 0,
+        }
+    })
 }

@@ -103,22 +103,24 @@ pub unsafe extern "C" fn acacia_input_binding_count(
     scheme_ptr: *const u8,
     scheme_len: i32,
 ) -> i32 {
-    crate::with_input_maps!((user_index, action_id, scheme_ptr, scheme_len), -1, {
-        // SAFETY: C# passes `scheme_ptr` as `scheme_len` readable UTF-8 bytes.
-        let scheme = match unsafe { utf8(scheme_ptr, scheme_len) } {
-            Ok(scheme) => scheme,
-            Err(err) => {
-                report("scheme_ptr", err);
-                return -1;
-            }
-        };
-        read_resource::<InputResource, _>(|input| {
-            let user = input.user_at(u32::try_from(user_index).ok()?)?;
-            i32::try_from(input.binding_count(user, ActionId(action_id), scheme).ok()?).ok()
+    acacia_scripting_core::abi::guard(|| {
+        crate::with_input_maps!((user_index, action_id, scheme_ptr, scheme_len), -1, {
+            // SAFETY: C# passes `scheme_ptr` as `scheme_len` readable UTF-8 bytes.
+            let scheme = match unsafe { utf8(scheme_ptr, scheme_len) } {
+                Ok(scheme) => scheme,
+                Err(err) => {
+                    report("scheme_ptr", err);
+                    return -1;
+                }
+            };
+            read_resource::<InputResource, _>(|input| {
+                let user = input.user_at(u32::try_from(user_index).ok()?)?;
+                i32::try_from(input.binding_count(user, ActionId(action_id), scheme).ok()?).ok()
+            })
+            .ok()
+            .flatten()
+            .unwrap_or(-1)
         })
-        .ok()
-        .flatten()
-        .unwrap_or(-1)
     })
 }
 
@@ -138,34 +140,36 @@ pub unsafe extern "C" fn acacia_input_binding_resolve(
     part_value: u8,
     out_key: Out<'_, FfiInputBindingKey>,
 ) -> StatusCode {
-    crate::with_input_maps!(
-        (
-            user_index, action_id, scheme_ptr, scheme_len, index, part_value, out_key
-        ),
-        StatusCode::Unsupported,
-        {
-            // SAFETY: C# passes `scheme_ptr` as `scheme_len` readable UTF-8 bytes.
-            let scheme = match unsafe { utf8(scheme_ptr, scheme_len) } {
-                Ok(scheme) => scheme,
-                Err(err) => return report("scheme_ptr", err),
-            };
-            if out_key.is_null() {
-                return report("out_key", ArgError::Null { len: None });
+    acacia_scripting_core::abi::guard(|| {
+        crate::with_input_maps!(
+            (
+                user_index, action_id, scheme_ptr, scheme_len, index, part_value, out_key
+            ),
+            StatusCode::Unsupported,
+            {
+                // SAFETY: C# passes `scheme_ptr` as `scheme_len` readable UTF-8 bytes.
+                let scheme = match unsafe { utf8(scheme_ptr, scheme_len) } {
+                    Ok(scheme) => scheme,
+                    Err(err) => return report("scheme_ptr", err),
+                };
+                if out_key.is_null() {
+                    return report("out_key", ArgError::Null { len: None });
+                }
+                write_resource::<InputResource, _>(|input| {
+                    status((|| {
+                        let user = u32::try_from(user_index)
+                            .ok()
+                            .and_then(|id| input.user_at(id))
+                            .ok_or(BindingError::InvalidSlot)?;
+                        let slot = input.binding_slot(user, ActionId(action_id), scheme, index, part(part_value)?)?;
+                        out_key.write(encode(input, &slot));
+                        Ok(())
+                    })())
+                })
+                .unwrap_or(StatusCode::InternalError)
             }
-            write_resource::<InputResource, _>(|input| {
-                status((|| {
-                    let user = u32::try_from(user_index)
-                        .ok()
-                        .and_then(|id| input.user_at(id))
-                        .ok_or(BindingError::InvalidSlot)?;
-                    let slot = input.binding_slot(user, ActionId(action_id), scheme, index, part(part_value)?)?;
-                    out_key.write(encode(input, &slot));
-                    Ok(())
-                })())
-            })
-            .unwrap_or(StatusCode::InternalError)
-        }
-    )
+        )
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -174,95 +178,103 @@ pub extern "C" fn acacia_input_binding_get_state(
     key: In<'_, FfiInputBindingKey>,
     out_state: Out<'_, FfiInputBindingState>,
 ) -> StatusCode {
-    crate::with_input_maps!((key, out_state), StatusCode::Unsupported, {
-        let key = match required(key) {
-            Ok(key) => key,
-            Err(err) => return report("key", err),
-        };
-        if out_state.is_null() {
-            return report("out_state", ArgError::Null { len: None });
-        }
-        write_resource::<InputResource, _>(|input| {
-            status((|| {
-                let slot = resolve(input, key)?;
-                let path = input.binding_path(&slot)?.to_owned();
-                let default_path = input.binding_default_path(&slot)?.to_owned();
-                let usage = input.binding_usage(&slot)?.unwrap_or("").to_owned();
-                let action_name = input
-                    .action_maps
-                    .maps
-                    .values()
-                    .find_map(|map| {
-                        map.actions
-                            .values()
-                            .find(|action| action.action_id == slot.action())
-                            .map(|action| format!("{}/{}", map.name, action.name))
-                    })
-                    .unwrap_or_default();
-                let device = input.binding_device(&slot)?;
-                let display = super::binding_display::display(input, device, &path);
-                out_state.write(FfiInputBindingState {
-                    index: input.binding_index(&slot)?,
-                    path: intern(input, &path),
-                    default_path: intern(input, &default_path),
-                    usage: intern(input, &usage),
-                    action_name: intern(input, &action_name),
-                    display_name: intern(input, &display),
-                    overridden: u8::from(input.binding_is_overridden(&slot)?),
-                });
-                Ok(())
-            })())
+    acacia_scripting_core::abi::guard(|| {
+        crate::with_input_maps!((key, out_state), StatusCode::Unsupported, {
+            let key = match required(key) {
+                Ok(key) => key,
+                Err(err) => return report("key", err),
+            };
+            if out_state.is_null() {
+                return report("out_state", ArgError::Null { len: None });
+            }
+            write_resource::<InputResource, _>(|input| {
+                status((|| {
+                    let slot = resolve(input, key)?;
+                    let path = input.binding_path(&slot)?.to_owned();
+                    let default_path = input.binding_default_path(&slot)?.to_owned();
+                    let usage = input.binding_usage(&slot)?.unwrap_or("").to_owned();
+                    let action_name = input
+                        .action_maps
+                        .maps
+                        .values()
+                        .find_map(|map| {
+                            map.actions
+                                .values()
+                                .find(|action| action.action_id == slot.action())
+                                .map(|action| format!("{}/{}", map.name, action.name))
+                        })
+                        .unwrap_or_default();
+                    let device = input.binding_device(&slot)?;
+                    let display = super::binding_display::display(input, device, &path);
+                    out_state.write(FfiInputBindingState {
+                        index: input.binding_index(&slot)?,
+                        path: intern(input, &path),
+                        default_path: intern(input, &default_path),
+                        usage: intern(input, &usage),
+                        action_name: intern(input, &action_name),
+                        display_name: intern(input, &display),
+                        overridden: u8::from(input.binding_is_overridden(&slot)?),
+                    });
+                    Ok(())
+                })())
+            })
+            .unwrap_or(StatusCode::InternalError)
         })
-        .unwrap_or(StatusCode::InternalError)
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_binding_override(key: In<'_, FfiInputBindingKey>, path: u32) -> StatusCode {
-    crate::with_input_maps!((key, path), StatusCode::Unsupported, {
-        let key = match required(key) {
-            Ok(key) => key,
-            Err(err) => return report("key", err),
-        };
-        write_resource::<InputResource, _>(|input| {
-            status((|| {
-                let slot = resolve(input, key)?;
-                let path = name(input, path)
-                    .filter(|path| input.layouts().control(path).is_some())
-                    .ok_or(BindingError::EmptyPath)?
-                    .to_owned();
-                input.override_binding(&slot, &path)
-            })())
+    acacia_scripting_core::abi::guard(|| {
+        crate::with_input_maps!((key, path), StatusCode::Unsupported, {
+            let key = match required(key) {
+                Ok(key) => key,
+                Err(err) => return report("key", err),
+            };
+            write_resource::<InputResource, _>(|input| {
+                status((|| {
+                    let slot = resolve(input, key)?;
+                    let path = name(input, path)
+                        .filter(|path| input.layouts().control(path).is_some())
+                        .ok_or(BindingError::EmptyPath)?
+                        .to_owned();
+                    input.override_binding(&slot, &path)
+                })())
+            })
+            .unwrap_or(StatusCode::InternalError)
         })
-        .unwrap_or(StatusCode::InternalError)
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_binding_reset(key: In<'_, FfiInputBindingKey>) -> StatusCode {
-    crate::with_input_maps!((key), StatusCode::Unsupported, {
-        let key = match required(key) {
-            Ok(key) => key,
-            Err(err) => return report("key", err),
-        };
-        write_resource::<InputResource, _>(|input| {
-            status((|| {
-                let slot = resolve(input, key)?;
-                input.reset_binding(&slot)
-            })())
+    acacia_scripting_core::abi::guard(|| {
+        crate::with_input_maps!((key), StatusCode::Unsupported, {
+            let key = match required(key) {
+                Ok(key) => key,
+                Err(err) => return report("key", err),
+            };
+            write_resource::<InputResource, _>(|input| {
+                status((|| {
+                    let slot = resolve(input, key)?;
+                    input.reset_binding(&slot)
+                })())
+            })
+            .unwrap_or(StatusCode::InternalError)
         })
-        .unwrap_or(StatusCode::InternalError)
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_bindings_reset(user_index: i32) -> StatusCode {
-    crate::with_input_maps!((user_index), StatusCode::Unsupported, {
-        super::user_access::write_user(user_index, |input, user| status(input.reset_all_bindings(user)))
-            .unwrap_or_else(|status| status)
+    acacia_scripting_core::abi::guard(|| {
+        crate::with_input_maps!((user_index), StatusCode::Unsupported, {
+            super::user_access::write_user(user_index, |input, user| status(input.reset_all_bindings(user)))
+                .unwrap_or_else(|status| status)
+        })
     })
 }
 
@@ -273,24 +285,26 @@ pub extern "C" fn acacia_input_binding_conflict(
     path: u32,
     out_key: Out<'_, FfiInputBindingKey>,
 ) -> StatusCode {
-    crate::with_input_maps!((key, path, out_key), StatusCode::Unsupported, {
-        let key = match required(key) {
-            Ok(key) => key,
-            Err(err) => return report("key", err),
-        };
-        if out_key.is_null() {
-            return report("out_key", ArgError::Null { len: None });
-        }
-        write_resource::<InputResource, _>(|input| {
-            status((|| {
-                let slot = resolve(input, key)?;
-                let path = name(input, path).ok_or(BindingError::EmptyPath)?;
-                let found = input.try_find_binding_conflict(&slot, path)?;
-                let key = found.as_ref().map_or_else(empty_key, |slot| encode(input, slot));
-                out_key.write(key);
-                Ok(())
-            })())
+    acacia_scripting_core::abi::guard(|| {
+        crate::with_input_maps!((key, path, out_key), StatusCode::Unsupported, {
+            let key = match required(key) {
+                Ok(key) => key,
+                Err(err) => return report("key", err),
+            };
+            if out_key.is_null() {
+                return report("out_key", ArgError::Null { len: None });
+            }
+            write_resource::<InputResource, _>(|input| {
+                status((|| {
+                    let slot = resolve(input, key)?;
+                    let path = name(input, path).ok_or(BindingError::EmptyPath)?;
+                    let found = input.try_find_binding_conflict(&slot, path)?;
+                    let key = found.as_ref().map_or_else(empty_key, |slot| encode(input, slot));
+                    out_key.write(key);
+                    Ok(())
+                })())
+            })
+            .unwrap_or(StatusCode::InternalError)
         })
-        .unwrap_or(StatusCode::InternalError)
     })
 }

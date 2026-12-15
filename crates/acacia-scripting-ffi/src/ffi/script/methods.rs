@@ -31,31 +31,33 @@ pub unsafe extern "C" fn acacia_native_script_method_lookup(
     mut out_script_type: Out<'_, u64>,
     mut out_has_method: Out<'_, u8>,
 ) -> StatusCode {
-    out_match.reborrow().write(ScriptMethodMatch::None as u32);
-    out_script_type.reborrow().write(0);
-    out_has_method.reborrow().write(0);
-    // SAFETY: C# passes `type_ptr` as `type_len` readable UTF-8 bytes.
-    let type_name = match unsafe { utf8(type_ptr, type_len) } {
-        Ok(name) => name,
-        Err(err) => return report("type_ptr", err),
-    };
-    // SAFETY: C# passes `method_ptr` as `method_len` readable UTF-8 bytes.
-    let method = match unsafe { utf8(method_ptr, method_len) } {
-        Ok(name) => name,
-        Err(err) => return report("method_ptr", err),
-    };
-    let found = read_world(|world| {
-        world
-            .get_resource::<NativeScriptMethods>()
-            .map(|methods| methods.lookup(type_name, method))
+    acacia_scripting_core::abi::guard(|| {
+        out_match.reborrow().write(ScriptMethodMatch::None as u32);
+        out_script_type.reborrow().write(0);
+        out_has_method.reborrow().write(0);
+        // SAFETY: C# passes `type_ptr` as `type_len` readable UTF-8 bytes.
+        let type_name = match unsafe { utf8(type_ptr, type_len) } {
+            Ok(name) => name,
+            Err(err) => return report("type_ptr", err),
+        };
+        // SAFETY: C# passes `method_ptr` as `method_len` readable UTF-8 bytes.
+        let method = match unsafe { utf8(method_ptr, method_len) } {
+            Ok(name) => name,
+            Err(err) => return report("method_ptr", err),
+        };
+        let found = read_world(|world| {
+            world
+                .get_resource::<NativeScriptMethods>()
+                .map(|methods| methods.lookup(type_name, method))
+        })
+        .flatten();
+        if let Some(found) = found {
+            out_match.write(found.matched as u32);
+            out_script_type.write(found.script_type.map_or(0, |id| id.0));
+            out_has_method.write(u8::from(found.has_method));
+        }
+        StatusCode::Ok
     })
-    .flatten();
-    if let Some(found) = found {
-        out_match.write(found.matched as u32);
-        out_script_type.write(found.script_type.map_or(0, |id| id.0));
-        out_has_method.write(u8::from(found.has_method));
-    }
-    StatusCode::Ok
 }
 
 /// Run `method` on `entity`'s instance of the Rust script `script_type`.
@@ -74,31 +76,33 @@ pub unsafe extern "C" fn acacia_native_script_invoke_method(
     method_ptr: *const u8,
     method_len: i32,
 ) -> StatusCode {
-    // SAFETY: C# passes `method_ptr` as `method_len` readable UTF-8 bytes.
-    let method = match unsafe { utf8(method_ptr, method_len) } {
-        Ok(name) => name,
-        Err(err) => return report("method_ptr", err),
-    };
-    let entity = acacia_core::Entity::from(entity);
-    let outcome = write_world(|world| {
-        if !world.is_alive(entity) || is_script_entity_retiring(world, entity) {
-            return Err((StatusCode::EntityDead, "entity is not alive"));
-        }
-        let Some(invoke) = world
-            .get_resource::<NativeScriptMethods>()
-            .map(|methods| methods.invoker())
-        else {
-            return Err((StatusCode::ScriptNotFound, "no Rust script methods are installed"));
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `method_ptr` as `method_len` readable UTF-8 bytes.
+        let method = match unsafe { utf8(method_ptr, method_len) } {
+            Ok(name) => name,
+            Err(err) => return report("method_ptr", err),
         };
-        invoke(world, entity, ScriptTypeId(script_type.0), method).map_err(failure)
-    });
-    let (status, message) = match outcome {
-        Some(Ok(())) => return StatusCode::Ok,
-        Some(Err(error)) => error,
-        None => (StatusCode::InternalError, "world is unavailable"),
-    };
-    set_last_error(message);
-    status
+        let entity = acacia_core::Entity::from(entity);
+        let outcome = write_world(|world| {
+            if !world.is_alive(entity) || is_script_entity_retiring(world, entity) {
+                return Err((StatusCode::EntityDead, "entity is not alive"));
+            }
+            let Some(invoke) = world
+                .get_resource::<NativeScriptMethods>()
+                .map(|methods| methods.invoker())
+            else {
+                return Err((StatusCode::ScriptNotFound, "no Rust script methods are installed"));
+            };
+            invoke(world, entity, ScriptTypeId(script_type.0), method).map_err(failure)
+        });
+        let (status, message) = match outcome {
+            Some(Ok(())) => return StatusCode::Ok,
+            Some(Err(error)) => error,
+            None => (StatusCode::InternalError, "world is unavailable"),
+        };
+        set_last_error(message);
+        status
+    })
 }
 
 fn failure(failure: NativeMethodFailure) -> (StatusCode, &'static str) {

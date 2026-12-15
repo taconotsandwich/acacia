@@ -54,16 +54,20 @@ pub(super) fn encode_read(read: AudioPcmRead) -> FfiAudioPcmRead {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_subscribe_pcm(bus: u32, capacity_frames: u32, out: Out<'_, u64>) -> StatusCode {
-    subscribe_to::<AudioMixer>(out, |mixer| {
-        mixer.subscribe_pcm(BusId(bus), AudioPcmOptions { capacity_frames })
+    acacia_scripting_core::abi::guard(|| {
+        subscribe_to::<AudioMixer>(out, |mixer| {
+            mixer.subscribe_pcm(BusId(bus), AudioPcmOptions { capacity_frames })
+        })
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_subscribe_pcm(voice: u32, capacity_frames: u32, out: Out<'_, u64>) -> StatusCode {
-    subscribe_to::<acacia_audio_device::AudioState>(out, |state| {
-        state.subscribe_pcm(acacia_audio_core::VoiceId(voice), AudioPcmOptions { capacity_frames })
+    acacia_scripting_core::abi::guard(|| {
+        subscribe_to::<acacia_audio_device::AudioState>(out, |state| {
+            state.subscribe_pcm(acacia_audio_core::VoiceId(voice), AudioPcmOptions { capacity_frames })
+        })
     })
 }
 
@@ -74,10 +78,12 @@ pub extern "C" fn acacia_audio_input_subscribe_pcm(
     capacity_frames: u32,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    subscribe_to::<acacia_audio_io::AudioInput>(out, |input| {
-        input
-            .managed_session(acacia_audio_io::AudioInputSessionId(session))?
-            .subscribe_pcm(AudioPcmOptions { capacity_frames })
+    acacia_scripting_core::abi::guard(|| {
+        subscribe_to::<acacia_audio_io::AudioInput>(out, |input| {
+            input
+                .managed_session(acacia_audio_io::AudioInputSessionId(session))?
+                .subscribe_pcm(AudioPcmOptions { capacity_frames })
+        })
     })
 }
 
@@ -119,70 +125,80 @@ pub unsafe extern "C" fn acacia_audio_pcm_read(
     len: i32,
     out: Out<'_, FfiAudioPcmRead>,
 ) -> StatusCode {
-    let out = match value::output(out) {
-        Ok(out) => out,
-        Err(status) => return status,
-    };
-    // SAFETY: the caller passes `samples` as null or writable for `len`
-    // floats, as this export's contract states.
-    let buffer = match unsafe { abi::slice_mut(samples, len) } {
-        Ok(buffer) => buffer,
-        Err(err) => return report("samples", err),
-    };
-    let result = change(id, |subscription| subscription.read(buffer)).map(encode_read);
-    value::write(out, result)
+    acacia_scripting_core::abi::guard(|| {
+        let out = match value::output(out) {
+            Ok(out) => out,
+            Err(status) => return status,
+        };
+        // SAFETY: the caller passes `samples` as null or writable for `len`
+        // floats, as this export's contract states.
+        let buffer = match unsafe { abi::slice_mut(samples, len) } {
+            Ok(buffer) => buffer,
+            Err(err) => return report("samples", err),
+        };
+        let result = change(id, |subscription| subscription.read(buffer)).map(encode_read);
+        value::write(out, result)
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_pcm_get_format(id: u64, out: Out<'_, FfiAudioPcmFormat>) -> StatusCode {
-    let result = change(id, |subscription| {
-        let format = subscription.format();
-        Ok(FfiAudioPcmFormat {
-            sample_rate: format.sample_rate,
-            channels: format.channels,
-        })
-    });
-    value::write(out, result)
+    acacia_scripting_core::abi::guard(|| {
+        let result = change(id, |subscription| {
+            let format = subscription.format();
+            Ok(FfiAudioPcmFormat {
+                sample_rate: format.sample_rate,
+                channels: format.channels,
+            })
+        });
+        value::write(out, result)
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_pcm_get_status(id: u64, out: Out<'_, FfiAudioPcmStatus>) -> StatusCode {
-    let result = change(id, |subscription| {
-        let status = subscription.status();
-        Ok(FfiAudioPcmStatus {
-            available_frames: status.available_frames as u64,
-            dropped_frames: status.dropped_frames,
-            finished: u8::from(status.finished),
-        })
-    });
-    value::write(out, result)
+    acacia_scripting_core::abi::guard(|| {
+        let result = change(id, |subscription| {
+            let status = subscription.status();
+            Ok(FfiAudioPcmStatus {
+                available_frames: status.available_frames as u64,
+                dropped_frames: status.dropped_frames,
+                finished: u8::from(status.finished),
+            })
+        });
+        value::write(out, result)
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_pcm_stop(id: u64) -> StatusCode {
-    change(id, |subscription| {
-        subscription.stop();
-        Ok(())
+    acacia_scripting_core::abi::guard(|| {
+        change(id, |subscription| {
+            subscription.stop();
+            Ok(())
+        })
+        .err()
+        .unwrap_or(StatusCode::Ok)
     })
-    .err()
-    .unwrap_or(StatusCode::Ok)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_pcm_release(id: u64) -> StatusCode {
-    write_resource_optional::<ManagedSubscriptions, _>(|registry| {
-        if registry.entries.remove(&id).is_some() {
-            StatusCode::Ok
-        } else {
-            value::invalid("unknown or released PCM subscription")
-        }
+    acacia_scripting_core::abi::guard(|| {
+        write_resource_optional::<ManagedSubscriptions, _>(|registry| {
+            if registry.entries.remove(&id).is_some() {
+                StatusCode::Ok
+            } else {
+                value::invalid("unknown or released PCM subscription")
+            }
+        })
+        .flatten()
+        .unwrap_or_else(missing)
     })
-    .flatten()
-    .unwrap_or_else(missing)
 }
 
 #[cfg(test)]

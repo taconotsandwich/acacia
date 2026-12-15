@@ -12,37 +12,39 @@ use crate::ffi_types::FfiColliderProps;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collider_props3d_get(entity: FfiEntity, out: Out<'_, FfiColliderProps>) -> StatusCode {
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
+        }
 
-    match with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        if let Some(props) = script_commands::overlay_get_value(e, COLLIDER_PROPS_KEY) {
-            out.write(props);
-            return StatusCode::Ok;
-        }
-        match world.get_component::<ColliderProps3D>(e) {
-            Some(props) => {
-                out.write(FfiColliderProps::from(*props));
-                StatusCode::Ok
+        match with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
             }
+            if let Some(props) = script_commands::overlay_get_value(e, COLLIDER_PROPS_KEY) {
+                out.write(props);
+                return StatusCode::Ok;
+            }
+            match world.get_component::<ColliderProps3D>(e) {
+                Some(props) => {
+                    out.write(FfiColliderProps::from(*props));
+                    StatusCode::Ok
+                }
+                None => {
+                    set_last_error("entity has no ColliderProps");
+                    StatusCode::ComponentNotFound
+                }
+            }
+        }) {
+            Some(status) => status,
             None => {
-                set_last_error("entity has no ColliderProps");
-                StatusCode::ComponentNotFound
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
             }
         }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 /// Overwrite the entity's `ColliderProps3D` with the value at `data`.
@@ -50,29 +52,47 @@ pub extern "C" fn acacia_collider_props3d_get(entity: FfiEntity, out: Out<'_, Ff
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collider_props3d_set(entity: FfiEntity, data: In<'_, FfiColliderProps>) -> StatusCode {
-    let data = match required(data) {
-        Ok(data) => data,
-        Err(err) => return report("data", err),
-    };
+    acacia_scripting_core::abi::guard(|| {
+        let data = match required(data) {
+            Ok(data) => data,
+            Err(err) => return report("data", err),
+        };
 
-    let ffi_props = *data;
-    let props = match collider_props_from_ffi(ffi_props) {
-        Ok(props) => props,
-        Err(status) => return status,
-    };
-    if script_commands::is_deferred() {
-        return match with_world(|world| {
+        let ffi_props = *data;
+        let props = match collider_props_from_ffi(ffi_props) {
+            Ok(props) => props,
+            Err(status) => return status,
+        };
+        if script_commands::is_deferred() {
+            return match with_world(|world| {
+                let e = acacia_core::Entity::from(entity);
+                if !world.is_alive(e) {
+                    set_last_error("entity is not alive");
+                    return StatusCode::EntityDead;
+                }
+                script_commands::overlay_record_value(e, COLLIDER_PROPS_KEY, ffi_props);
+                script_commands::push_world_command(move |world| {
+                    if world.is_alive(e) {
+                        world.add_component(e, props);
+                    }
+                });
+                StatusCode::Ok
+            }) {
+                Some(status) => status,
+                None => {
+                    set_last_error("no world pointer set");
+                    StatusCode::InternalError
+                }
+            };
+        }
+
+        match with_world_mut(|world| {
             let e = acacia_core::Entity::from(entity);
             if !world.is_alive(e) {
                 set_last_error("entity is not alive");
                 return StatusCode::EntityDead;
             }
-            script_commands::overlay_record_value(e, COLLIDER_PROPS_KEY, ffi_props);
-            script_commands::push_world_command(move |world| {
-                if world.is_alive(e) {
-                    world.add_component(e, props);
-                }
-            });
+            world.add_component(e, props);
             StatusCode::Ok
         }) {
             Some(status) => status,
@@ -80,22 +100,6 @@ pub extern "C" fn acacia_collider_props3d_set(entity: FfiEntity, data: In<'_, Ff
                 set_last_error("no world pointer set");
                 StatusCode::InternalError
             }
-        };
-    }
-
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
         }
-        world.add_component(e, props);
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }

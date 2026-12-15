@@ -25,23 +25,24 @@ use super::{FfiHttpServerConfig, FfiHttpServerStatus, FfiHttpStartInfo, FfiHttpS
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_http_server_register_pump_callback(callback: Option<HttpPumpCallback>) -> u32 {
-    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        with_server(|_| Ok(()))?;
-        acacia_scripting_core::ffi::access::write_world(|world| {
-            world.insert_resource(crate::pump::ManagedHttpPump(callback));
-        })
-        .ok_or_else(|| {
-            set_last_error("world pointer is unavailable or already borrowed");
-            http_status::WorldUnavailable
-        })
-    })) {
-        Ok(Ok(())) => ok(),
-        Ok(Err(code)) => code,
-        Err(_) => {
-            set_last_error("HTTP pump callback registration panicked");
-            http_status::Runtime
-        }
-    }
+    acacia_scripting_core::abi::guard_or(
+        || http_status::Runtime,
+        || {
+            if let Err(code) = with_server(|_| Ok(())) {
+                return code;
+            }
+            if acacia_scripting_core::ffi::access::write_world(|world| {
+                world.insert_resource(crate::pump::ManagedHttpPump(callback));
+            })
+            .is_some()
+            {
+                ok()
+            } else {
+                set_last_error("world pointer is unavailable or already borrowed");
+                http_status::WorldUnavailable
+            }
+        },
+    )
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -58,52 +59,60 @@ pub unsafe extern "C" fn acacia_http_server_register_route(
     execution: u8,
     out_route_id: Out<'_, u64>,
 ) -> u32 {
-    if out_route_id.is_null() {
-        return bad_arg("out_route_id", ArgError::Null { len: None });
-    }
-    let method_len = match text_len("method", method_len, 32) {
-        Ok(len) => len,
-        Err(code) => return code,
-    };
-    // SAFETY: C# passes `method_ptr` as `method_len` readable UTF-8 bytes.
-    let method = match unsafe { abi::utf8(method_ptr, method_len) } {
-        Ok(method) => method,
-        Err(err) => return bad_arg("method", err),
-    };
-    let method = match Method::from_bytes(method.as_bytes()) {
-        Ok(method) => method,
-        Err(error) => return invalid(&format!("invalid HTTP method: {error}")),
-    };
-    let template_len = match text_len("template", template_len, 8 * 1024) {
-        Ok(len) => len,
-        Err(code) => return code,
-    };
-    // SAFETY: C# passes `template_ptr` as `template_len` readable UTF-8 bytes.
-    let template = match unsafe { abi::utf8(template_ptr, template_len) } {
-        Ok(template) => template.to_owned(),
-        Err(err) => return bad_arg("template", err),
-    };
-    let execution = match execution {
-        0 => ExecutionKind::Service,
-        1 => ExecutionKind::World,
-        _ => return invalid("execution must be Service (0) or World (1)"),
-    };
-    match with_server(|server| server.register_route(method, template, execution)) {
-        Ok(route_id) => {
-            out_route_id.write(route_id.0);
-            ok()
-        }
-        Err(code) => code,
-    }
+    acacia_scripting_core::abi::guard_or(
+        || crate::http_status::Runtime,
+        || {
+            if out_route_id.is_null() {
+                return bad_arg("out_route_id", ArgError::Null { len: None });
+            }
+            let method_len = match text_len("method", method_len, 32) {
+                Ok(len) => len,
+                Err(code) => return code,
+            };
+            // SAFETY: C# passes `method_ptr` as `method_len` readable UTF-8 bytes.
+            let method = match unsafe { abi::utf8(method_ptr, method_len) } {
+                Ok(method) => method,
+                Err(err) => return bad_arg("method", err),
+            };
+            let method = match Method::from_bytes(method.as_bytes()) {
+                Ok(method) => method,
+                Err(error) => return invalid(&format!("invalid HTTP method: {error}")),
+            };
+            let template_len = match text_len("template", template_len, 8 * 1024) {
+                Ok(len) => len,
+                Err(code) => return code,
+            };
+            // SAFETY: C# passes `template_ptr` as `template_len` readable UTF-8 bytes.
+            let template = match unsafe { abi::utf8(template_ptr, template_len) } {
+                Ok(template) => template.to_owned(),
+                Err(err) => return bad_arg("template", err),
+            };
+            let execution = match execution {
+                0 => ExecutionKind::Service,
+                1 => ExecutionKind::World,
+                _ => return invalid("execution must be Service (0) or World (1)"),
+            };
+            match with_server(|server| server.register_route(method, template, execution)) {
+                Ok(route_id) => {
+                    out_route_id.write(route_id.0);
+                    ok()
+                }
+                Err(code) => code,
+            }
+        },
+    )
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_http_server_clear_routes() -> u32 {
-    match with_server(HttpServer::clear_routes) {
-        Ok(()) => ok(),
-        Err(code) => code,
-    }
+    acacia_scripting_core::abi::guard_or(
+        || crate::http_status::Runtime,
+        || match with_server(HttpServer::clear_routes) {
+            Ok(()) => ok(),
+            Err(code) => code,
+        },
+    )
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -118,62 +127,73 @@ pub unsafe extern "C" fn acacia_http_server_start(
     config: In<'_, FfiHttpServerConfig>,
     out_info: Out<'_, FfiHttpStartInfo>,
 ) -> u32 {
-    if acacia_scripting_core::dispatch::managed_play_service_starts_blocked() {
-        set_last_error("HTTP service starts are blocked during managed play administration");
-        return http_status::Runtime;
-    }
-    let config = match required(config) {
-        Ok(config) => config,
-        Err(err) => return bad_arg("config", err),
-    };
-    if out_info.is_null() {
-        return bad_arg("out_info", ArgError::Null { len: None });
-    }
-    let bind_addr_len = match text_len("bind_addr", bind_addr_len, 128) {
-        Ok(len) => len,
-        Err(code) => return code,
-    };
-    // SAFETY: C# passes `bind_addr_ptr` as `bind_addr_len` readable UTF-8
-    // bytes.
-    let bind_addr = match unsafe { abi::utf8(bind_addr_ptr, bind_addr_len) } {
-        Ok(bind_addr) => bind_addr,
-        Err(err) => return bad_arg("bind_addr", err),
-    };
-    let bind_addr = match bind_addr.parse::<SocketAddr>() {
-        Ok(bind_addr) => bind_addr,
-        Err(error) => return invalid(&format!("invalid socket address: {error}")),
-    };
-    let config = match ffi_config(config, bind_addr) {
-        Ok(config) => config,
-        Err(message) => return invalid(&message),
-    };
-    match with_server(|server| server.start(config)) {
-        Ok(info) => {
-            out_info.write(FfiHttpStartInfo {
-                generation: info.generation,
-            });
-            ok()
-        }
-        Err(code) => code,
-    }
+    acacia_scripting_core::abi::guard_or(
+        || crate::http_status::Runtime,
+        || {
+            if acacia_scripting_core::dispatch::managed_play_service_starts_blocked() {
+                set_last_error("HTTP service starts are blocked during managed play administration");
+                return http_status::Runtime;
+            }
+            let config = match required(config) {
+                Ok(config) => config,
+                Err(err) => return bad_arg("config", err),
+            };
+            if out_info.is_null() {
+                return bad_arg("out_info", ArgError::Null { len: None });
+            }
+            let bind_addr_len = match text_len("bind_addr", bind_addr_len, 128) {
+                Ok(len) => len,
+                Err(code) => return code,
+            };
+            // SAFETY: C# passes `bind_addr_ptr` as `bind_addr_len` readable UTF-8
+            // bytes.
+            let bind_addr = match unsafe { abi::utf8(bind_addr_ptr, bind_addr_len) } {
+                Ok(bind_addr) => bind_addr,
+                Err(err) => return bad_arg("bind_addr", err),
+            };
+            let bind_addr = match bind_addr.parse::<SocketAddr>() {
+                Ok(bind_addr) => bind_addr,
+                Err(error) => return invalid(&format!("invalid socket address: {error}")),
+            };
+            let config = match ffi_config(config, bind_addr) {
+                Ok(config) => config,
+                Err(message) => return invalid(&message),
+            };
+            match with_server(|server| server.start(config)) {
+                Ok(info) => {
+                    out_info.write(FfiHttpStartInfo {
+                        generation: info.generation,
+                    });
+                    ok()
+                }
+                Err(code) => code,
+            }
+        },
+    )
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_http_server_stop() -> u32 {
-    match with_server(HttpServer::stop) {
-        Ok(()) => ok(),
-        Err(code) => code,
-    }
+    acacia_scripting_core::abi::guard_or(
+        || crate::http_status::Runtime,
+        || match with_server(HttpServer::stop) {
+            Ok(()) => ok(),
+            Err(code) => code,
+        },
+    )
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_http_server_begin_stop() -> u32 {
-    match with_server(HttpServer::begin_stop) {
-        Ok(()) => ok(),
-        Err(code) => code,
-    }
+    acacia_scripting_core::abi::guard_or(
+        || crate::http_status::Runtime,
+        || match with_server(HttpServer::begin_stop) {
+            Ok(()) => ok(),
+            Err(code) => code,
+        },
+    )
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -183,61 +203,76 @@ pub extern "C" fn acacia_http_server_begin_stop() -> u32 {
 /// When `message_len` is above zero, `message_ptr` must point to that many
 /// readable bytes.
 pub unsafe extern "C" fn acacia_http_server_report_fatal_error(message_ptr: *const u8, message_len: i32) -> u32 {
-    let message_len = match text_len("message", message_len, 8 * 1024) {
-        Ok(len) => len,
-        Err(code) => return code,
-    };
-    // SAFETY: C# passes `message_ptr` as `message_len` readable UTF-8 bytes.
-    let message = match unsafe { abi::utf8(message_ptr, message_len) } {
-        Ok(message) => message.to_owned(),
-        Err(err) => return bad_arg("message", err),
-    };
-    match with_server(|server| {
-        server.report_fatal_error(message);
-        Ok(())
-    }) {
-        Ok(()) => ok(),
-        Err(code) => code,
-    }
+    acacia_scripting_core::abi::guard_or(
+        || crate::http_status::Runtime,
+        || {
+            let message_len = match text_len("message", message_len, 8 * 1024) {
+                Ok(len) => len,
+                Err(code) => return code,
+            };
+            // SAFETY: C# passes `message_ptr` as `message_len` readable UTF-8 bytes.
+            let message = match unsafe { abi::utf8(message_ptr, message_len) } {
+                Ok(message) => message.to_owned(),
+                Err(err) => return bad_arg("message", err),
+            };
+            match with_server(|server| {
+                server.report_fatal_error(message);
+                Ok(())
+            }) {
+                Ok(()) => ok(),
+                Err(code) => code,
+            }
+        },
+    )
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_http_server_set_ready(ready: u8) -> u32 {
-    let ready = match ready {
-        0 => false,
-        1 => true,
-        _ => return invalid("ready must be 0 or 1"),
-    };
-    match with_server(|server| server.set_ready(ready)) {
-        Ok(()) => ok(),
-        Err(code) => code,
-    }
+    acacia_scripting_core::abi::guard_or(
+        || crate::http_status::Runtime,
+        || {
+            let ready = match ready {
+                0 => false,
+                1 => true,
+                _ => return invalid("ready must be 0 or 1"),
+            };
+            match with_server(|server| server.set_ready(ready)) {
+                Ok(()) => ok(),
+                Err(code) => code,
+            }
+        },
+    )
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_http_server_status(out_status: Out<'_, FfiHttpServerStatus>) -> u32 {
-    if out_status.is_null() {
-        return bad_arg("out_status", ArgError::Null { len: None });
-    }
-    match with_server(|server| Ok(server.status())) {
-        Ok(status) => {
-            out_status.write(FfiHttpServerStatus {
-                state: match status.state {
-                    HttpServerState::Stopped => 0,
-                    HttpServerState::Running => 1,
-                    HttpServerState::Stopping => 2,
-                },
-                ready: u8::from(status.ready),
-                has_bound_addr: u8::from(status.bound_addr.is_some()),
-                reserved: [0; 5],
-                generation: status.generation,
-            });
-            ok()
-        }
-        Err(code) => code,
-    }
+    acacia_scripting_core::abi::guard_or(
+        || crate::http_status::Runtime,
+        || {
+            if out_status.is_null() {
+                return bad_arg("out_status", ArgError::Null { len: None });
+            }
+            match with_server(|server| Ok(server.status())) {
+                Ok(status) => {
+                    out_status.write(FfiHttpServerStatus {
+                        state: match status.state {
+                            HttpServerState::Stopped => 0,
+                            HttpServerState::Running => 1,
+                            HttpServerState::Stopping => 2,
+                        },
+                        ready: u8::from(status.ready),
+                        has_bound_addr: u8::from(status.bound_addr.is_some()),
+                        reserved: [0; 5],
+                        generation: status.generation,
+                    });
+                    ok()
+                }
+                Err(code) => code,
+            }
+        },
+    )
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -251,48 +286,58 @@ pub unsafe extern "C" fn acacia_http_server_bound_address(
     output_capacity: u64,
     out_required: Out<'_, u64>,
 ) -> u32 {
-    if out_required.is_null() {
-        return bad_arg("out_required", ArgError::Null { len: None });
-    }
-    let address = match with_server(|server| {
-        server
-            .status()
-            .bound_addr
-            .map(|address| address.to_string())
-            .ok_or(HttpError::NotRunning)
-    }) {
-        Ok(address) => address,
-        Err(code) => return code,
-    };
-    out_required.write(address.len() as u64);
-    // SAFETY: C# passes `output_ptr` as `output_capacity` writable bytes.
-    let output = match unsafe { abi::out_slice(output_ptr, output_capacity) } {
-        Ok(output) => output,
-        Err(err) => return bad_arg("output_ptr", err),
-    };
-    if output.is_empty() {
-        return ok();
-    }
-    if !abi::copy_exact(output, address.as_bytes()).is_complete() {
-        set_last_error("bound address output buffer is too small");
-        return http_status::BufferTooSmall;
-    }
-    ok()
+    acacia_scripting_core::abi::guard_or(
+        || crate::http_status::Runtime,
+        || {
+            if out_required.is_null() {
+                return bad_arg("out_required", ArgError::Null { len: None });
+            }
+            let address = match with_server(|server| {
+                server
+                    .status()
+                    .bound_addr
+                    .map(|address| address.to_string())
+                    .ok_or(HttpError::NotRunning)
+            }) {
+                Ok(address) => address,
+                Err(code) => return code,
+            };
+            out_required.write(address.len() as u64);
+            // SAFETY: C# passes `output_ptr` as `output_capacity` writable bytes.
+            let output = match unsafe { abi::out_slice(output_ptr, output_capacity) } {
+                Ok(output) => output,
+                Err(err) => return bad_arg("output_ptr", err),
+            };
+            if output.is_empty() {
+                return ok();
+            }
+            if !abi::copy_exact(output, address.as_bytes()).is_complete() {
+                set_last_error("bound address output buffer is too small");
+                return http_status::BufferTooSmall;
+            }
+            ok()
+        },
+    )
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_http_server_stats(out_stats: Out<'_, FfiHttpStats>) -> u32 {
-    if out_stats.is_null() {
-        return bad_arg("out_stats", ArgError::Null { len: None });
-    }
-    match with_server(|server| Ok(server.stats())) {
-        Ok(stats) => {
-            out_stats.write(stats.into());
-            ok()
-        }
-        Err(code) => code,
-    }
+    acacia_scripting_core::abi::guard_or(
+        || crate::http_status::Runtime,
+        || {
+            if out_stats.is_null() {
+                return bad_arg("out_stats", ArgError::Null { len: None });
+            }
+            match with_server(|server| Ok(server.stats())) {
+                Ok(stats) => {
+                    out_stats.write(stats.into());
+                    ok()
+                }
+                Err(code) => code,
+            }
+        },
+    )
 }
 
 fn ffi_config(config: &FfiHttpServerConfig, bind_addr: SocketAddr) -> Result<HttpServerConfig, String> {

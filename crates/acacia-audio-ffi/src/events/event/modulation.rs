@@ -17,19 +17,21 @@ pub extern "C" fn acacia_audio_event_set_modulator(
     modulator: In<'_, FfiAudioModulator>,
     out: Out<'_, FfiAudioModulatorHandle>,
 ) -> StatusCode {
-    let out = match value::output(out) {
-        Ok(out) => out,
-        Err(status) => return status,
-    };
-    let modulator = match modulation::resolve_optional(modulator) {
-        Ok(value) => value,
-        Err(error) => return error,
-    };
-    value::write(
-        out,
-        change(|events| events.set_modulator(AudioEventId(event), slot as usize, modulator))
-            .map(crate::conversions::modulator::encode),
-    )
+    acacia_scripting_core::abi::guard(|| {
+        let out = match value::output(out) {
+            Ok(out) => out,
+            Err(status) => return status,
+        };
+        let modulator = match modulation::resolve_optional(modulator) {
+            Ok(value) => value,
+            Err(error) => return error,
+        };
+        value::write(
+            out,
+            change(|events| events.set_modulator(AudioEventId(event), slot as usize, modulator))
+                .map(crate::conversions::modulator::encode),
+        )
+    })
 }
 
 /// Writes the event's installation handle in `slot` to `out`. Id zero means
@@ -41,9 +43,11 @@ pub extern "C" fn acacia_audio_event_get_modulator(
     slot: u32,
     out: Out<'_, FfiAudioModulatorHandle>,
 ) -> StatusCode {
-    value::write(
-        out,
-        read(|events| events.modulator_handle(AudioEventId(event), slot as usize))
-            .map(crate::conversions::modulator::encode),
-    )
+    acacia_scripting_core::abi::guard(|| {
+        value::write(
+            out,
+            read(|events| events.modulator_handle(AudioEventId(event), slot as usize))
+                .map(crate::conversions::modulator::encode),
+        )
+    })
 }

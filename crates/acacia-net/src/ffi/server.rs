@@ -42,48 +42,54 @@ pub unsafe extern "C" fn acacia_net_server_start(
     validator_context: usize,
     out_validator_lease: Out<'_, u64>,
 ) -> u32 {
-    if out_validator_lease.is_null() {
-        return bad_arg("out_validator_lease", ArgError::Null { len: None });
-    }
-    let mut out_validator_lease = out_validator_lease;
-    out_validator_lease.reborrow().write(0);
-    if listeners.is_null() || listener_count <= 0 || listener_count as usize > MAX_SERVER_LISTENERS || host > 1 {
-        return status_invalid("invalid server listener array or host mode");
-    }
-    if let Some(code) = reject_managed_play_service_start() {
-        return code;
-    }
-    // SAFETY: C# passes `listeners` as an array of `listener_count`
-    // `ServerListener` records that stays unmutated during the call.
-    let records = match unsafe { abi::slice(listeners, listener_count) } {
-        Ok(records) => records,
-        Err(err) => return bad_arg("listeners", err),
-    };
-    let parsed = records
-        .iter()
-        // SAFETY: C# keeps the nested slices and arrays of every record
-        // readable and unmutated during the call.
-        .map(|options| unsafe { parse_listener(options) })
-        .collect::<Result<Vec<_>, _>>();
-    let listeners = match parsed {
-        Ok(listeners) => listeners,
-        Err(code) => return code,
-    };
-    let address = match &listeners[0] {
-        #[cfg(feature = "quic")]
-        ServerListener::Quic { address, .. } => *address,
-        #[cfg(feature = "websocket")]
-        ServerListener::WebSocket { address, .. } => *address,
-    };
-    start_authority(
-        address,
-        host != 0,
-        validator,
-        validator_context,
-        out_validator_lease,
-        |authenticator| {
-            TransportConfig::Listeners(
-                ServerListeners::new(listeners, authenticator).expect("listener count validated"),
+    acacia_scripting_core::abi::guard_or(
+        || acacia_scripting_core::StatusCode::InternalError as u32,
+        || {
+            if out_validator_lease.is_null() {
+                return bad_arg("out_validator_lease", ArgError::Null { len: None });
+            }
+            let mut out_validator_lease = out_validator_lease;
+            out_validator_lease.reborrow().write(0);
+            if listeners.is_null() || listener_count <= 0 || listener_count as usize > MAX_SERVER_LISTENERS || host > 1
+            {
+                return status_invalid("invalid server listener array or host mode");
+            }
+            if let Some(code) = reject_managed_play_service_start() {
+                return code;
+            }
+            // SAFETY: C# passes `listeners` as an array of `listener_count`
+            // `ServerListener` records that stays unmutated during the call.
+            let records = match unsafe { abi::slice(listeners, listener_count) } {
+                Ok(records) => records,
+                Err(err) => return bad_arg("listeners", err),
+            };
+            let parsed = records
+                .iter()
+                // SAFETY: C# keeps the nested slices and arrays of every record
+                // readable and unmutated during the call.
+                .map(|options| unsafe { parse_listener(options) })
+                .collect::<Result<Vec<_>, _>>();
+            let listeners = match parsed {
+                Ok(listeners) => listeners,
+                Err(code) => return code,
+            };
+            let address = match &listeners[0] {
+                #[cfg(feature = "quic")]
+                ServerListener::Quic { address, .. } => *address,
+                #[cfg(feature = "websocket")]
+                ServerListener::WebSocket { address, .. } => *address,
+            };
+            start_authority(
+                address,
+                host != 0,
+                validator,
+                validator_context,
+                out_validator_lease,
+                |authenticator| {
+                    TransportConfig::Listeners(
+                        ServerListeners::new(listeners, authenticator).expect("listener count validated"),
+                    )
+                },
             )
         },
     )

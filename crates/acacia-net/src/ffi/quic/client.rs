@@ -34,25 +34,31 @@ pub unsafe extern "C" fn acacia_net_quic_connect_webpki_authenticated(
     credentials_len: i32,
     out_conn: Out<'_, u64>,
 ) -> u32 {
-    if out_conn.is_null() {
-        return bad_arg("out_conn", ArgError::Null { len: None });
-    }
-    // SAFETY: C# passes the address and server-name bytes readable during the
-    // call.
-    let (addr, server_name) = match unsafe { client_target(addr_ptr, addr_len, server_name_ptr, server_name_len) } {
-        Ok(target) => target,
-        Err(code) => return code,
-    };
-    let trust = match QuicClientTrust::webpki(server_name) {
-        Ok(trust) => trust,
-        Err(error) => return map_quic_config_error(error),
-    };
-    // SAFETY: C# passes the join-ticket bytes readable during the call.
-    let credentials = match unsafe { credentials_from_ffi(credentials_ptr, credentials_len) } {
-        Ok(credentials) => credentials,
-        Err(code) => return code,
-    };
-    connect_with_quic_trust(addr, trust, credentials, out_conn)
+    acacia_scripting_core::abi::guard_or(
+        || acacia_scripting_core::StatusCode::InternalError as u32,
+        || {
+            if out_conn.is_null() {
+                return bad_arg("out_conn", ArgError::Null { len: None });
+            }
+            // SAFETY: C# passes the address and server-name bytes readable during the
+            // call.
+            let (addr, server_name) =
+                match unsafe { client_target(addr_ptr, addr_len, server_name_ptr, server_name_len) } {
+                    Ok(target) => target,
+                    Err(code) => return code,
+                };
+            let trust = match QuicClientTrust::webpki(server_name) {
+                Ok(trust) => trust,
+                Err(error) => return map_quic_config_error(error),
+            };
+            // SAFETY: C# passes the join-ticket bytes readable during the call.
+            let credentials = match unsafe { credentials_from_ffi(credentials_ptr, credentials_len) } {
+                Ok(credentials) => credentials,
+                Err(code) => return code,
+            };
+            connect_with_quic_trust(addr, trust, credentials, out_conn)
+        },
+    )
 }
 
 /// Connect with caller-provided DER trust anchors and an explicit TLS name.
@@ -77,31 +83,37 @@ pub unsafe extern "C" fn acacia_net_quic_connect_custom_roots_authenticated(
     credentials_len: i32,
     out_conn: Out<'_, u64>,
 ) -> u32 {
-    if out_conn.is_null() {
-        return bad_arg("out_conn", ArgError::Null { len: None });
-    }
-    // SAFETY: C# passes the address and server-name bytes readable during the
-    // call.
-    let (addr, server_name) = match unsafe { client_target(addr_ptr, addr_len, server_name_ptr, server_name_len) } {
-        Ok(target) => target,
-        Err(code) => return code,
-    };
-    // SAFETY: C# passes the root records and their certificate bytes readable
-    // during the call.
-    let roots = match unsafe { certificate_chain_from_ffi(roots, root_count) } {
-        Ok(roots) => roots,
-        Err(code) => return code,
-    };
-    let trust = match QuicClientTrust::custom_roots(server_name, roots) {
-        Ok(trust) => trust,
-        Err(error) => return map_quic_config_error(error),
-    };
-    // SAFETY: C# passes the join-ticket bytes readable during the call.
-    let credentials = match unsafe { credentials_from_ffi(credentials_ptr, credentials_len) } {
-        Ok(credentials) => credentials,
-        Err(code) => return code,
-    };
-    connect_with_quic_trust(addr, trust, credentials, out_conn)
+    acacia_scripting_core::abi::guard_or(
+        || acacia_scripting_core::StatusCode::InternalError as u32,
+        || {
+            if out_conn.is_null() {
+                return bad_arg("out_conn", ArgError::Null { len: None });
+            }
+            // SAFETY: C# passes the address and server-name bytes readable during the
+            // call.
+            let (addr, server_name) =
+                match unsafe { client_target(addr_ptr, addr_len, server_name_ptr, server_name_len) } {
+                    Ok(target) => target,
+                    Err(code) => return code,
+                };
+            // SAFETY: C# passes the root records and their certificate bytes readable
+            // during the call.
+            let roots = match unsafe { certificate_chain_from_ffi(roots, root_count) } {
+                Ok(roots) => roots,
+                Err(code) => return code,
+            };
+            let trust = match QuicClientTrust::custom_roots(server_name, roots) {
+                Ok(trust) => trust,
+                Err(error) => return map_quic_config_error(error),
+            };
+            // SAFETY: C# passes the join-ticket bytes readable during the call.
+            let credentials = match unsafe { credentials_from_ffi(credentials_ptr, credentials_len) } {
+                Ok(credentials) => credentials,
+                Err(code) => return code,
+            };
+            connect_with_quic_trust(addr, trust, credentials, out_conn)
+        },
+    )
 }
 
 /// Connect with an exact DER server-certificate pin and explicit TLS name.
@@ -127,37 +139,43 @@ pub unsafe extern "C" fn acacia_net_quic_connect_pinned_certificate_authenticate
     credentials_len: i32,
     out_conn: Out<'_, u64>,
 ) -> u32 {
-    if out_conn.is_null() {
-        return bad_arg("out_conn", ArgError::Null { len: None });
-    }
-    // SAFETY: C# passes the address and server-name bytes readable during the
-    // call.
-    let (addr, server_name) = match unsafe { client_target(addr_ptr, addr_len, server_name_ptr, server_name_len) } {
-        Ok(target) => target,
-        Err(code) => return code,
-    };
-    // SAFETY: C# passes the pinned certificate bytes readable during the call.
-    let certificate = match unsafe {
-        bounded_bytes_from_ffi(
-            certificate_ptr,
-            certificate_len,
-            MAX_CERTIFICATE_DER_BYTES,
-            "certificate",
-        )
-    } {
-        Ok(certificate) => certificate,
-        Err(code) => return code,
-    };
-    let trust = match QuicClientTrust::pinned_certificate(server_name, certificate) {
-        Ok(trust) => trust,
-        Err(error) => return map_quic_config_error(error),
-    };
-    // SAFETY: C# passes the join-ticket bytes readable during the call.
-    let credentials = match unsafe { credentials_from_ffi(credentials_ptr, credentials_len) } {
-        Ok(credentials) => credentials,
-        Err(code) => return code,
-    };
-    connect_with_quic_trust(addr, trust, credentials, out_conn)
+    acacia_scripting_core::abi::guard_or(
+        || acacia_scripting_core::StatusCode::InternalError as u32,
+        || {
+            if out_conn.is_null() {
+                return bad_arg("out_conn", ArgError::Null { len: None });
+            }
+            // SAFETY: C# passes the address and server-name bytes readable during the
+            // call.
+            let (addr, server_name) =
+                match unsafe { client_target(addr_ptr, addr_len, server_name_ptr, server_name_len) } {
+                    Ok(target) => target,
+                    Err(code) => return code,
+                };
+            // SAFETY: C# passes the pinned certificate bytes readable during the call.
+            let certificate = match unsafe {
+                bounded_bytes_from_ffi(
+                    certificate_ptr,
+                    certificate_len,
+                    MAX_CERTIFICATE_DER_BYTES,
+                    "certificate",
+                )
+            } {
+                Ok(certificate) => certificate,
+                Err(code) => return code,
+            };
+            let trust = match QuicClientTrust::pinned_certificate(server_name, certificate) {
+                Ok(trust) => trust,
+                Err(error) => return map_quic_config_error(error),
+            };
+            // SAFETY: C# passes the join-ticket bytes readable during the call.
+            let credentials = match unsafe { credentials_from_ffi(credentials_ptr, credentials_len) } {
+                Ok(credentials) => credentials,
+                Err(code) => return code,
+            };
+            connect_with_quic_trust(addr, trust, credentials, out_conn)
+        },
+    )
 }
 
 /// Reads a client's server address and TLS server name.

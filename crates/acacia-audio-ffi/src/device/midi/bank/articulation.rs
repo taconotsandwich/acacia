@@ -63,8 +63,8 @@ pub(super) fn articulation_info(value: acacia_audio_midi::bank::MidiArticulation
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_articulation_validate(value: In<'_, FfiMidiArticulation>) -> StatusCode {
-    match abi::required(value) {
+    acacia_scripting_core::abi::guard(|| match abi::required(value) {
         Ok(value) => resolve_articulation(*value).err().unwrap_or(StatusCode::Ok),
         Err(err) => report("value", err),
-    }
+    })
 }

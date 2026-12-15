@@ -1,12 +1,9 @@
-use core::panic::AssertUnwindSafe;
-use std::panic;
-
 use acacia_core::Color;
 use acacia_curve::{
     Curve, CurveError, CurveInterpolation, CurveKey, CurveValue, Ease, EaseWire, MAX_CURVE_KEYS, find_segment_by,
     sample_segment, step_index_by,
 };
-use acacia_scripting_core::abi::{ArgError, Out, slice};
+use acacia_scripting_core::abi::{ArgError, Out, guard, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{StatusCode, report};
 use acacia_value::ValueShape;
@@ -68,16 +65,6 @@ pub struct FfiCurveKey {
     pub out_tangent: FfiCurveValue,
     pub ease: FfiEase,
     pub flags: u32,
-}
-
-fn boundary(f: impl FnOnce() -> StatusCode) -> StatusCode {
-    match panic::catch_unwind(AssertUnwindSafe(f)) {
-        Ok(status) => status,
-        Err(_) => {
-            set_last_error("acacia_curve FFI call panicked");
-            StatusCode::InternalError
-        }
-    }
 }
 
 fn curve_err(error: CurveError) -> StatusCode {
@@ -258,7 +245,7 @@ fn sample_typed<T: CurveValue>(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_curve_ease_evaluate(ease: FfiEase, time: f32, output: Out<'_, f32>) -> StatusCode {
-    boundary(|| {
+    guard(|| {
         if output.is_null() {
             return report("output", ArgError::Null { len: None });
         }
@@ -281,7 +268,7 @@ pub unsafe extern "C" fn acacia_curve_ease_evaluate(ease: FfiEase, time: f32, ou
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_curve_ease_validate(ease: FfiEase) -> StatusCode {
-    boundary(|| match decode_ease(ease) {
+    guard(|| match decode_ease(ease) {
         Ok(_) => StatusCode::Ok,
         Err(status) => status,
     })
@@ -298,7 +285,7 @@ pub unsafe extern "C" fn acacia_curve_validate_keys(
     shape: u8,
     normalized: u8,
 ) -> StatusCode {
-    boundary(|| {
+    guard(|| {
         if count as usize > MAX_CURVE_KEYS {
             return curve_err(CurveError::TooManyKeys);
         }
@@ -351,7 +338,7 @@ pub unsafe extern "C" fn acacia_curve_sample(
     time: f32,
     output: Out<'_, FfiCurveValue>,
 ) -> StatusCode {
-    boundary(|| {
+    guard(|| {
         if output.is_null() {
             return report("output", ArgError::Null { len: None });
         }
@@ -407,7 +394,7 @@ pub unsafe extern "C" fn acacia_curve_step_index(
     time: f32,
     out_index: Out<'_, u32>,
 ) -> StatusCode {
-    boundary(|| {
+    guard(|| {
         if out_index.is_null() {
             return report("out_index", ArgError::Null { len: None });
         }
@@ -442,7 +429,7 @@ pub unsafe extern "C" fn acacia_curve_find_segment(
     out_lower: Out<'_, u32>,
     out_alpha: Out<'_, f32>,
 ) -> StatusCode {
-    boundary(|| {
+    guard(|| {
         if out_lower.is_null() {
             return report("out_lower", ArgError::Null { len: None });
         }

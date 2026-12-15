@@ -34,42 +34,44 @@ pub unsafe extern "C" fn acacia_runtime_texture_create_from_image(
     srgb: u8,
     out_handle: Out<'_, u64>,
 ) -> StatusCode {
-    if out_handle.is_null() {
-        return report("out_handle", ArgError::Null { len: None });
-    }
-    // SAFETY: C# passes `data` as `len` readable bytes.
-    let data = match unsafe { slice(data, len) } {
-        Ok(data) => data,
-        Err(err) => return report("data", err),
-    };
-    let image = match decode_image(data) {
-        Ok(image) => image,
-        Err(error @ ImageDecodeError::NoCodecs) => {
-            set_last_error(&format!("data: {error}"));
-            return StatusCode::Unsupported;
+    acacia_scripting_core::abi::guard(|| {
+        if out_handle.is_null() {
+            return report("out_handle", ArgError::Null { len: None });
         }
-        Err(error @ ImageDecodeError::Invalid(_)) => {
-            set_last_error(&format!("data: {error}"));
-            return StatusCode::InvalidArgument;
-        }
-    };
-    let format = if srgb != 0 {
-        RuntimeTextureFormat::RGBA8Srgb
-    } else {
-        RuntimeTextureFormat::RGBA8
-    };
+        // SAFETY: C# passes `data` as `len` readable bytes.
+        let data = match unsafe { slice(data, len) } {
+            Ok(data) => data,
+            Err(err) => return report("data", err),
+        };
+        let image = match decode_image(data) {
+            Ok(image) => image,
+            Err(error @ ImageDecodeError::NoCodecs) => {
+                set_last_error(&format!("data: {error}"));
+                return StatusCode::Unsupported;
+            }
+            Err(error @ ImageDecodeError::Invalid(_)) => {
+                set_last_error(&format!("data: {error}"));
+                return StatusCode::InvalidArgument;
+            }
+        };
+        let format = if srgb != 0 {
+            RuntimeTextureFormat::RGBA8Srgb
+        } else {
+            RuntimeTextureFormat::RGBA8
+        };
 
-    match with_world_mut(|world| create(world, &image, format)) {
-        Some(Ok(handle)) => {
-            out_handle.write(handle.to_bits());
-            StatusCode::Ok
+        match with_world_mut(|world| create(world, &image, format)) {
+            Some(Ok(handle)) => {
+                out_handle.write(handle.to_bits());
+                StatusCode::Ok
+            }
+            Some(Err(status)) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
-        Some(Err(status)) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 /// A runtime texture holding `image`'s pixels, uploaded when the world has a

@@ -59,44 +59,48 @@ pub unsafe fn dispatch(
     if !valid_exchange_buffers(request, length, output, capacity) {
         return -1;
     }
-    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        if length > 0 {
-            drop(take_response());
-            // SAFETY: The caller supplies length readable bytes; null and
-            // negative/oversized lengths were rejected above.
-            let bytes = unsafe { std::slice::from_raw_parts(request, length as usize) };
-            let result = serde_json::from_slice(bytes)
-                .map_err(|error| error.to_string())
-                .and_then(|request| handle(request, host));
-            let value = match result {
-                Ok(value) => json!({"value": value}),
-                Err(error) => json!({"error": error}),
+    acacia_ffi_abi::guard_or(
+        || -3,
+        || {
+            if length > 0 {
+                drop(take_response());
+                // SAFETY: The caller supplies length readable bytes; null and
+                // negative/oversized lengths were rejected above.
+                let Ok(bytes) = (unsafe { acacia_ffi_abi::slice(request, length) }) else {
+                    return -1;
+                };
+                let result = serde_json::from_slice(bytes)
+                    .map_err(|error| error.to_string())
+                    .and_then(|request| handle(request, host));
+                let value = match result {
+                    Ok(value) => json!({"value": value}),
+                    Err(error) => json!({"error": error}),
+                };
+                let bytes = serde_json::to_vec(&value)
+                    .unwrap_or_else(|_| br#"{"error":"Could not encode the Rust editor response"}"#.to_vec());
+                if bytes.len() > MAX_MESSAGE_BYTES {
+                    return -2;
+                }
+                drop(take_response());
+                RESPONSE.with(|response| response.set(NonNull::new(Box::into_raw(bytes.into_boxed_slice()))));
+            }
+            let Some(pointer) = RESPONSE.with(Cell::get) else {
+                return -2;
             };
-            let bytes = serde_json::to_vec(&value)
-                .unwrap_or_else(|_| br#"{"error":"Could not encode the Rust editor response"}"#.to_vec());
-            if bytes.len() > MAX_MESSAGE_BYTES {
+            let required = pointer.len();
+            if required == 0 {
+                drop(take_response());
                 return -2;
             }
-            drop(take_response());
-            RESPONSE.with(|response| response.set(NonNull::new(Box::into_raw(bytes.into_boxed_slice()))));
-        }
-        let Some(pointer) = RESPONSE.with(Cell::get) else {
-            return -2;
-        };
-        let required = pointer.len();
-        if required == 0 {
-            drop(take_response());
-            return -2;
-        }
-        if capacity as usize >= required {
-            let response = take_response().expect("the response is owned on this thread");
-            // SAFETY: The caller supplies capacity writable bytes, and
-            // required <= capacity. The source is our separate owned box.
-            unsafe { std::ptr::copy_nonoverlapping(response.as_ptr(), output, required) };
-        }
-        required as i32
-    }))
-    .unwrap_or(-3)
+            if capacity as usize >= required {
+                let response = take_response().expect("the response is owned on this thread");
+                // SAFETY: The caller supplies capacity writable bytes, and
+                // required <= capacity. The source is our separate owned box.
+                unsafe { std::ptr::copy_nonoverlapping(response.as_ptr(), output, required) };
+            }
+            required as i32
+        },
+    )
 }
 
 /// Where this image's `acacia_dylib::plugin_function` finds the plugins the editor

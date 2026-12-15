@@ -173,36 +173,38 @@ fn ffi_to_joint(ffi: FfiJoint2D) -> Result<Joint2D, StatusCode> {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_joint2d_get(entity: FfiEntity, out: Out<'_, FfiJoint2D>) -> StatusCode {
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
-    match with_world(|world| {
-        let e = Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
         }
-        if let Some(joint) = script_commands::overlay_get_value(e, JOINT_2D_KEY) {
-            out.write(joint);
-            return StatusCode::Ok;
-        }
-        match world.get_component::<Joint2D>(e) {
-            Some(joint) => {
-                out.write(joint_to_ffi(&joint));
-                StatusCode::Ok
+        match with_world(|world| {
+            let e = Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
             }
+            if let Some(joint) = script_commands::overlay_get_value(e, JOINT_2D_KEY) {
+                out.write(joint);
+                return StatusCode::Ok;
+            }
+            match world.get_component::<Joint2D>(e) {
+                Some(joint) => {
+                    out.write(joint_to_ffi(&joint));
+                    StatusCode::Ok
+                }
+                None => {
+                    set_last_error("entity has no Joint2D");
+                    StatusCode::ComponentNotFound
+                }
+            }
+        }) {
+            Some(status) => status,
             None => {
-                set_last_error("entity has no Joint2D");
-                StatusCode::ComponentNotFound
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
             }
         }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 /// Write the entity's `Joint2D`. Adds the component if missing. The
@@ -212,30 +214,49 @@ pub extern "C" fn acacia_joint2d_get(entity: FfiEntity, out: Out<'_, FfiJoint2D>
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_joint2d_set(entity: FfiEntity, data: In<'_, FfiJoint2D>) -> StatusCode {
-    let data = match required(data) {
-        Ok(data) => data,
-        Err(err) => return report("data", err),
-    };
-    let ffi = *data;
-    let joint_template = match ffi_to_joint(ffi) {
-        Ok(joint) => joint,
-        Err(status) => return status,
-    };
-    if script_commands::is_deferred() {
-        return match with_world(|world| {
+    acacia_scripting_core::abi::guard(|| {
+        let data = match required(data) {
+            Ok(data) => data,
+            Err(err) => return report("data", err),
+        };
+        let ffi = *data;
+        let joint_template = match ffi_to_joint(ffi) {
+            Ok(joint) => joint,
+            Err(status) => return status,
+        };
+        if script_commands::is_deferred() {
+            return match with_world(|world| {
+                let e = Entity::from(entity);
+                if !world.is_alive(e) {
+                    set_last_error("entity is not alive");
+                    return StatusCode::EntityDead;
+                }
+                script_commands::overlay_record_value(e, JOINT_2D_KEY, ffi);
+                script_commands::push_world_command(move |world| {
+                    if world.is_alive(e) {
+                        let mut new_joint = joint_template.clone();
+                        new_joint.body_a = world.get_component::<Joint2D>(e).map(|prev| prev.body_a).unwrap_or(e);
+                        world.add_component(e, new_joint);
+                    }
+                });
+                StatusCode::Ok
+            }) {
+                Some(status) => status,
+                None => {
+                    set_last_error("no world pointer set");
+                    StatusCode::InternalError
+                }
+            };
+        }
+        match with_world_mut(|world| {
             let e = Entity::from(entity);
             if !world.is_alive(e) {
                 set_last_error("entity is not alive");
                 return StatusCode::EntityDead;
             }
-            script_commands::overlay_record_value(e, JOINT_2D_KEY, ffi);
-            script_commands::push_world_command(move |world| {
-                if world.is_alive(e) {
-                    let mut new_joint = joint_template.clone();
-                    new_joint.body_a = world.get_component::<Joint2D>(e).map(|prev| prev.body_a).unwrap_or(e);
-                    world.add_component(e, new_joint);
-                }
-            });
+            let mut new_joint = joint_template;
+            new_joint.body_a = world.get_component::<Joint2D>(e).map(|prev| prev.body_a).unwrap_or(e);
+            world.add_component(e, new_joint);
             StatusCode::Ok
         }) {
             Some(status) => status,
@@ -243,44 +264,29 @@ pub extern "C" fn acacia_joint2d_set(entity: FfiEntity, data: In<'_, FfiJoint2D>
                 set_last_error("no world pointer set");
                 StatusCode::InternalError
             }
-        };
-    }
-    match with_world_mut(|world| {
-        let e = Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
         }
-        let mut new_joint = joint_template;
-        new_joint.body_a = world.get_component::<Joint2D>(e).map(|prev| prev.body_a).unwrap_or(e);
-        world.add_component(e, new_joint);
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 /// Remove the `Joint2D` component from an entity.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_joint2d_remove(entity: FfiEntity) -> StatusCode {
-    match with_world_mut(|world| {
-        let e = Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
+    acacia_scripting_core::abi::guard(|| {
+        match with_world_mut(|world| {
+            let e = Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
+            }
+            world.remove_component::<Joint2D>(e);
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
-        world.remove_component::<Joint2D>(e);
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }

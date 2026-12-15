@@ -88,38 +88,40 @@ pub extern "C" fn acacia_physics2d_raycast(
     query: FfiPhysicsQuery2DFfi,
     out_hit: Out<'_, FfiRaycastHit2DFfi>,
 ) -> FfiBool {
-    if out_hit.is_null() {
-        report("out_hit", ArgError::Null { len: None });
-        return FfiBool::FALSE;
-    }
-    let origin = match require_finite_vec2(Vec2::from(origin), "ray origin") {
-        Ok(value) => value,
-        Err(_) => return FfiBool::FALSE,
-    };
-    let direction = match require_non_zero_vec2(Vec2::from(direction), "ray direction") {
-        Ok(value) => value,
-        Err(_) => return FfiBool::FALSE,
-    };
-    let max_dist = match require_non_negative(max_dist, "max distance") {
-        Ok(value) => value,
-        Err(_) => return FfiBool::FALSE,
-    };
-    if validate_query_2d(query).is_err() {
-        return FfiBool::FALSE;
-    }
-    let result = with_physics_world(world_id, |world, pw| {
-        let q = match query_from_ffi(world, query) {
+    acacia_scripting_core::abi::guard(|| {
+        if out_hit.is_null() {
+            report("out_hit", ArgError::Null { len: None });
+            return FfiBool::FALSE;
+        }
+        let origin = match require_finite_vec2(Vec2::from(origin), "ray origin") {
             Ok(value) => value,
-            Err(_) => return None,
+            Err(_) => return FfiBool::FALSE,
         };
-        pw.raycast(origin, direction, max_dist, q)
-    });
-    if let Some(Some(hit)) = result {
-        out_hit.write(hit_to_ffi(hit));
-        FfiBool::TRUE
-    } else {
-        FfiBool::FALSE
-    }
+        let direction = match require_non_zero_vec2(Vec2::from(direction), "ray direction") {
+            Ok(value) => value,
+            Err(_) => return FfiBool::FALSE,
+        };
+        let max_dist = match require_non_negative(max_dist, "max distance") {
+            Ok(value) => value,
+            Err(_) => return FfiBool::FALSE,
+        };
+        if validate_query_2d(query).is_err() {
+            return FfiBool::FALSE;
+        }
+        let result = with_physics_world(world_id, |world, pw| {
+            let q = match query_from_ffi(world, query) {
+                Ok(value) => value,
+                Err(_) => return None,
+            };
+            pw.raycast(origin, direction, max_dist, q)
+        });
+        if let Some(Some(hit)) = result {
+            out_hit.write(hit_to_ffi(hit));
+            FfiBool::TRUE
+        } else {
+            FfiBool::FALSE
+        }
+    })
 }
 
 /// Cast a 2D ray and collect all hits.
@@ -139,43 +141,45 @@ pub unsafe extern "C" fn acacia_physics2d_raycast_all(
     out_buf: *mut FfiRaycastHit2DFfi,
     buf_len: i32,
 ) -> i32 {
-    let origin = match require_finite_vec2(Vec2::from(origin), "ray origin") {
-        Ok(value) => value,
-        Err(_) => return 0,
-    };
-    let direction = match require_non_zero_vec2(Vec2::from(direction), "ray direction") {
-        Ok(value) => value,
-        Err(_) => return 0,
-    };
-    let max_dist = match require_non_negative(max_dist, "max distance") {
-        Ok(value) => value,
-        Err(_) => return 0,
-    };
-    if validate_query_2d(query).is_err() {
-        return 0;
-    }
-    // SAFETY: C# passes `out_buf` as `buf_len` writable hits.
-    let out = match unsafe { out_slice(out_buf, buf_len) } {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_buf", err);
+    acacia_scripting_core::abi::guard(|| {
+        let origin = match require_finite_vec2(Vec2::from(origin), "ray origin") {
+            Ok(value) => value,
+            Err(_) => return 0,
+        };
+        let direction = match require_non_zero_vec2(Vec2::from(direction), "ray direction") {
+            Ok(value) => value,
+            Err(_) => return 0,
+        };
+        let max_dist = match require_non_negative(max_dist, "max distance") {
+            Ok(value) => value,
+            Err(_) => return 0,
+        };
+        if validate_query_2d(query).is_err() {
             return 0;
         }
-    };
-    if out.is_empty() {
-        return 0;
-    }
-    let hits = with_physics_world(world_id, |world, pw| {
-        let q = match query_from_ffi(world, query) {
-            Ok(value) => value,
-            Err(_) => return Vec::new(),
+        // SAFETY: C# passes `out_buf` as `buf_len` writable hits.
+        let out = match unsafe { out_slice(out_buf, buf_len) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out_buf", err);
+                return 0;
+            }
         };
-        pw.raycast_all(origin, direction, max_dist, q)
-    });
-    match hits {
-        Some(hits) => write_iter(out, hits.into_iter().map(hit_to_ffi)) as i32,
-        None => 0,
-    }
+        if out.is_empty() {
+            return 0;
+        }
+        let hits = with_physics_world(world_id, |world, pw| {
+            let q = match query_from_ffi(world, query) {
+                Ok(value) => value,
+                Err(_) => return Vec::new(),
+            };
+            pw.raycast_all(origin, direction, max_dist, q)
+        });
+        match hits {
+            Some(hits) => write_iter(out, hits.into_iter().map(hit_to_ffi)) as i32,
+            None => 0,
+        }
+    })
 }
 
 /// Cast a 2D circle along a direction.
@@ -191,46 +195,48 @@ pub extern "C" fn acacia_physics2d_circlecast(
     query: FfiPhysicsQuery2DFfi,
     out_hit: Out<'_, FfiRaycastHit2DFfi>,
 ) -> FfiBool {
-    if out_hit.is_null() {
-        report("out_hit", ArgError::Null { len: None });
-        return FfiBool::FALSE;
-    }
-    let origin = match require_finite_vec2(Vec2::from(origin), "circlecast origin") {
-        Ok(value) => value,
-        Err(_) => return FfiBool::FALSE,
-    };
-    if !angle.is_finite() {
-        set_last_error("circlecast angle must be finite");
-        return FfiBool::FALSE;
-    }
-    let radius = match require_positive(radius, "circlecast radius") {
-        Ok(value) => value,
-        Err(_) => return FfiBool::FALSE,
-    };
-    let direction = match require_non_zero_vec2(Vec2::from(direction), "circlecast direction") {
-        Ok(value) => value,
-        Err(_) => return FfiBool::FALSE,
-    };
-    let max_dist = match require_non_negative(max_dist, "max distance") {
-        Ok(value) => value,
-        Err(_) => return FfiBool::FALSE,
-    };
-    if validate_query_2d(query).is_err() {
-        return FfiBool::FALSE;
-    }
-    let result = with_physics_world(world_id, |world, pw| {
-        let q = match query_from_ffi(world, query) {
+    acacia_scripting_core::abi::guard(|| {
+        if out_hit.is_null() {
+            report("out_hit", ArgError::Null { len: None });
+            return FfiBool::FALSE;
+        }
+        let origin = match require_finite_vec2(Vec2::from(origin), "circlecast origin") {
             Ok(value) => value,
-            Err(_) => return None,
+            Err(_) => return FfiBool::FALSE,
         };
-        pw.shapecast(QueryShape2D::Circle { radius }, origin, angle, direction, max_dist, q)
-    });
-    if let Some(Some(hit)) = result {
-        out_hit.write(hit_to_ffi(hit));
-        FfiBool::TRUE
-    } else {
-        FfiBool::FALSE
-    }
+        if !angle.is_finite() {
+            set_last_error("circlecast angle must be finite");
+            return FfiBool::FALSE;
+        }
+        let radius = match require_positive(radius, "circlecast radius") {
+            Ok(value) => value,
+            Err(_) => return FfiBool::FALSE,
+        };
+        let direction = match require_non_zero_vec2(Vec2::from(direction), "circlecast direction") {
+            Ok(value) => value,
+            Err(_) => return FfiBool::FALSE,
+        };
+        let max_dist = match require_non_negative(max_dist, "max distance") {
+            Ok(value) => value,
+            Err(_) => return FfiBool::FALSE,
+        };
+        if validate_query_2d(query).is_err() {
+            return FfiBool::FALSE;
+        }
+        let result = with_physics_world(world_id, |world, pw| {
+            let q = match query_from_ffi(world, query) {
+                Ok(value) => value,
+                Err(_) => return None,
+            };
+            pw.shapecast(QueryShape2D::Circle { radius }, origin, angle, direction, max_dist, q)
+        });
+        if let Some(Some(hit)) = result {
+            out_hit.write(hit_to_ffi(hit));
+            FfiBool::TRUE
+        } else {
+            FfiBool::FALSE
+        }
+    })
 }
 
 /// Cast a 2D (rotated) box along a direction.
@@ -246,53 +252,55 @@ pub extern "C" fn acacia_physics2d_boxcast(
     query: FfiPhysicsQuery2DFfi,
     out_hit: Out<'_, FfiRaycastHit2DFfi>,
 ) -> FfiBool {
-    if out_hit.is_null() {
-        report("out_hit", ArgError::Null { len: None });
-        return FfiBool::FALSE;
-    }
-    let origin = match require_finite_vec2(Vec2::from(origin), "boxcast origin") {
-        Ok(value) => value,
-        Err(_) => return FfiBool::FALSE,
-    };
-    if !angle.is_finite() {
-        set_last_error("boxcast angle must be finite");
-        return FfiBool::FALSE;
-    }
-    let half_extents = match require_positive_vec2(Vec2::from(half_extents), "boxcast half extents") {
-        Ok(value) => value,
-        Err(_) => return FfiBool::FALSE,
-    };
-    let direction = match require_non_zero_vec2(Vec2::from(direction), "boxcast direction") {
-        Ok(value) => value,
-        Err(_) => return FfiBool::FALSE,
-    };
-    let max_dist = match require_non_negative(max_dist, "max distance") {
-        Ok(value) => value,
-        Err(_) => return FfiBool::FALSE,
-    };
-    if validate_query_2d(query).is_err() {
-        return FfiBool::FALSE;
-    }
-    let result = with_physics_world(world_id, |world, pw| {
-        let q = match query_from_ffi(world, query) {
+    acacia_scripting_core::abi::guard(|| {
+        if out_hit.is_null() {
+            report("out_hit", ArgError::Null { len: None });
+            return FfiBool::FALSE;
+        }
+        let origin = match require_finite_vec2(Vec2::from(origin), "boxcast origin") {
             Ok(value) => value,
-            Err(_) => return None,
+            Err(_) => return FfiBool::FALSE,
         };
-        pw.shapecast(
-            QueryShape2D::Box { half_extents },
-            origin,
-            angle,
-            direction,
-            max_dist,
-            q,
-        )
-    });
-    if let Some(Some(hit)) = result {
-        out_hit.write(hit_to_ffi(hit));
-        FfiBool::TRUE
-    } else {
-        FfiBool::FALSE
-    }
+        if !angle.is_finite() {
+            set_last_error("boxcast angle must be finite");
+            return FfiBool::FALSE;
+        }
+        let half_extents = match require_positive_vec2(Vec2::from(half_extents), "boxcast half extents") {
+            Ok(value) => value,
+            Err(_) => return FfiBool::FALSE,
+        };
+        let direction = match require_non_zero_vec2(Vec2::from(direction), "boxcast direction") {
+            Ok(value) => value,
+            Err(_) => return FfiBool::FALSE,
+        };
+        let max_dist = match require_non_negative(max_dist, "max distance") {
+            Ok(value) => value,
+            Err(_) => return FfiBool::FALSE,
+        };
+        if validate_query_2d(query).is_err() {
+            return FfiBool::FALSE;
+        }
+        let result = with_physics_world(world_id, |world, pw| {
+            let q = match query_from_ffi(world, query) {
+                Ok(value) => value,
+                Err(_) => return None,
+            };
+            pw.shapecast(
+                QueryShape2D::Box { half_extents },
+                origin,
+                angle,
+                direction,
+                max_dist,
+                q,
+            )
+        });
+        if let Some(Some(hit)) = result {
+            out_hit.write(hit_to_ffi(hit));
+            FfiBool::TRUE
+        } else {
+            FfiBool::FALSE
+        }
+    })
 }
 
 /// Find all entities whose colliders overlap a circle.
@@ -311,39 +319,41 @@ pub unsafe extern "C" fn acacia_physics2d_overlap_circle(
     out_buf: *mut FfiEntity,
     buf_len: i32,
 ) -> i32 {
-    let center = match require_finite_vec2(Vec2::from(center), "circle center") {
-        Ok(value) => value,
-        Err(_) => return 0,
-    };
-    let radius = match require_positive(radius, "circle radius") {
-        Ok(value) => value,
-        Err(_) => return 0,
-    };
-    if validate_query_2d(query).is_err() {
-        return 0;
-    }
-    // SAFETY: C# passes `out_buf` as `buf_len` writable entities.
-    let out = match unsafe { out_slice(out_buf, buf_len) } {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_buf", err);
+    acacia_scripting_core::abi::guard(|| {
+        let center = match require_finite_vec2(Vec2::from(center), "circle center") {
+            Ok(value) => value,
+            Err(_) => return 0,
+        };
+        let radius = match require_positive(radius, "circle radius") {
+            Ok(value) => value,
+            Err(_) => return 0,
+        };
+        if validate_query_2d(query).is_err() {
             return 0;
         }
-    };
-    if out.is_empty() {
-        return 0;
-    }
-    let hits = with_physics_world(world_id, |world, pw| {
-        let q = match query_from_ffi(world, query) {
-            Ok(value) => value,
-            Err(_) => return Vec::new(),
+        // SAFETY: C# passes `out_buf` as `buf_len` writable entities.
+        let out = match unsafe { out_slice(out_buf, buf_len) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out_buf", err);
+                return 0;
+            }
         };
-        pw.overlap_circle(center, radius, q)
-    });
-    match hits {
-        Some(hits) => write_iter(out, hits.into_iter().map(overlap_to_ffi)) as i32,
-        None => 0,
-    }
+        if out.is_empty() {
+            return 0;
+        }
+        let hits = with_physics_world(world_id, |world, pw| {
+            let q = match query_from_ffi(world, query) {
+                Ok(value) => value,
+                Err(_) => return Vec::new(),
+            };
+            pw.overlap_circle(center, radius, q)
+        });
+        match hits {
+            Some(hits) => write_iter(out, hits.into_iter().map(overlap_to_ffi)) as i32,
+            None => 0,
+        }
+    })
 }
 
 /// Find all entities whose colliders overlap a (rotated) box.
@@ -363,43 +373,45 @@ pub unsafe extern "C" fn acacia_physics2d_overlap_box(
     out_buf: *mut FfiEntity,
     buf_len: i32,
 ) -> i32 {
-    let center = match require_finite_vec2(Vec2::from(center), "box center") {
-        Ok(value) => value,
-        Err(_) => return 0,
-    };
-    if !angle.is_finite() {
-        set_last_error("box angle must be finite");
-        return 0;
-    }
-    let half_extents = match require_positive_vec2(Vec2::from(half_extents), "box half extents") {
-        Ok(value) => value,
-        Err(_) => return 0,
-    };
-    if validate_query_2d(query).is_err() {
-        return 0;
-    }
-    // SAFETY: C# passes `out_buf` as `buf_len` writable entities.
-    let out = match unsafe { out_slice(out_buf, buf_len) } {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_buf", err);
+    acacia_scripting_core::abi::guard(|| {
+        let center = match require_finite_vec2(Vec2::from(center), "box center") {
+            Ok(value) => value,
+            Err(_) => return 0,
+        };
+        if !angle.is_finite() {
+            set_last_error("box angle must be finite");
             return 0;
         }
-    };
-    if out.is_empty() {
-        return 0;
-    }
-    let hits = with_physics_world(world_id, |world, pw| {
-        let q = match query_from_ffi(world, query) {
+        let half_extents = match require_positive_vec2(Vec2::from(half_extents), "box half extents") {
             Ok(value) => value,
-            Err(_) => return Vec::new(),
+            Err(_) => return 0,
         };
-        pw.overlap_box(center, half_extents, angle, q)
-    });
-    match hits {
-        Some(hits) => write_iter(out, hits.into_iter().map(overlap_to_ffi)) as i32,
-        None => 0,
-    }
+        if validate_query_2d(query).is_err() {
+            return 0;
+        }
+        // SAFETY: C# passes `out_buf` as `buf_len` writable entities.
+        let out = match unsafe { out_slice(out_buf, buf_len) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out_buf", err);
+                return 0;
+            }
+        };
+        if out.is_empty() {
+            return 0;
+        }
+        let hits = with_physics_world(world_id, |world, pw| {
+            let q = match query_from_ffi(world, query) {
+                Ok(value) => value,
+                Err(_) => return Vec::new(),
+            };
+            pw.overlap_box(center, half_extents, angle, q)
+        });
+        match hits {
+            Some(hits) => write_iter(out, hits.into_iter().map(overlap_to_ffi)) as i32,
+            None => 0,
+        }
+    })
 }
 
 /// Find all entities whose colliders contain the given 2D point.
@@ -417,33 +429,35 @@ pub unsafe extern "C" fn acacia_physics2d_point_inside(
     out_buf: *mut FfiEntity,
     buf_len: i32,
 ) -> i32 {
-    let point = match require_finite_vec2(Vec2::from(point), "point") {
-        Ok(value) => value,
-        Err(_) => return 0,
-    };
-    if validate_query_2d(query).is_err() {
-        return 0;
-    }
-    // SAFETY: C# passes `out_buf` as `buf_len` writable entities.
-    let out = match unsafe { out_slice(out_buf, buf_len) } {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_buf", err);
+    acacia_scripting_core::abi::guard(|| {
+        let point = match require_finite_vec2(Vec2::from(point), "point") {
+            Ok(value) => value,
+            Err(_) => return 0,
+        };
+        if validate_query_2d(query).is_err() {
             return 0;
         }
-    };
-    if out.is_empty() {
-        return 0;
-    }
-    let hits = with_physics_world(world_id, |world, pw| {
-        let q = match query_from_ffi(world, query) {
-            Ok(value) => value,
-            Err(_) => return Vec::new(),
+        // SAFETY: C# passes `out_buf` as `buf_len` writable entities.
+        let out = match unsafe { out_slice(out_buf, buf_len) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out_buf", err);
+                return 0;
+            }
         };
-        pw.point_inside(point, q)
-    });
-    match hits {
-        Some(hits) => write_iter(out, hits.into_iter().map(overlap_to_ffi)) as i32,
-        None => 0,
-    }
+        if out.is_empty() {
+            return 0;
+        }
+        let hits = with_physics_world(world_id, |world, pw| {
+            let q = match query_from_ffi(world, query) {
+                Ok(value) => value,
+                Err(_) => return Vec::new(),
+            };
+            pw.point_inside(point, q)
+        });
+        match hits {
+            Some(hits) => write_iter(out, hits.into_iter().map(overlap_to_ffi)) as i32,
+            None => 0,
+        }
+    })
 }

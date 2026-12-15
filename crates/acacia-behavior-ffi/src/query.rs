@@ -14,15 +14,17 @@ pub extern "C" fn acacia_behavior_get_state(
     handle: u64,
     out_state: Out<'_, FfiBehaviorState>,
 ) -> StatusCode {
-    if out_state.is_null() {
-        return report("out_state", ArgError::Null { len: None });
-    }
-    let owner = owner(entity, script_type_id, attachment_identity);
-    match with_instance(owner, handle, encode_state) {
-        Ok(state) => {
-            out_state.write(state);
-            StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if out_state.is_null() {
+            return report("out_state", ArgError::Null { len: None });
         }
-        Err(status) => status,
-    }
+        let owner = owner(entity, script_type_id, attachment_identity);
+        match with_instance(owner, handle, encode_state) {
+            Ok(state) => {
+                out_state.write(state);
+                StatusCode::Ok
+            }
+            Err(status) => status,
+        }
+    })
 }

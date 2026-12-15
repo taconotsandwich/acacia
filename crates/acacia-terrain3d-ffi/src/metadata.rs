@@ -15,33 +15,35 @@ pub extern "C" fn acacia_terrain3d_get_height_range(
     out_min: Out<'_, f32>,
     out_max: Out<'_, f32>,
 ) -> StatusCode {
-    if out_min.is_null() {
-        return report("out_min", ArgError::Null { len: None });
-    }
-    if out_max.is_null() {
-        return report("out_max", ArgError::Null { len: None });
-    }
-    with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("terrain entity is dead");
-            return StatusCode::EntityDead;
+    acacia_scripting_core::abi::guard(|| {
+        if out_min.is_null() {
+            return report("out_min", ArgError::Null { len: None });
         }
-        let Some(terrain) = world.get_component::<Terrain3D>(e) else {
-            set_last_error("entity has no Terrain3D component");
-            return StatusCode::InvalidArgument;
-        };
-        let Some(data) = terrain.terrain_data.get() else {
-            set_last_error("Terrain3D.terrain_data handle is not loaded");
-            return StatusCode::InvalidArgument;
-        };
-        out_min.write(data.height_range.0);
-        out_max.write(data.height_range.1);
-        StatusCode::Ok
-    })
-    .unwrap_or_else(|| {
-        set_last_error("no world pointer set");
-        StatusCode::InvalidArgument
+        if out_max.is_null() {
+            return report("out_max", ArgError::Null { len: None });
+        }
+        with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("terrain entity is dead");
+                return StatusCode::EntityDead;
+            }
+            let Some(terrain) = world.get_component::<Terrain3D>(e) else {
+                set_last_error("entity has no Terrain3D component");
+                return StatusCode::InvalidArgument;
+            };
+            let Some(data) = terrain.terrain_data.get() else {
+                set_last_error("Terrain3D.terrain_data handle is not loaded");
+                return StatusCode::InvalidArgument;
+            };
+            out_min.write(data.height_range.0);
+            out_max.write(data.height_range.1);
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|| {
+            set_last_error("no world pointer set");
+            StatusCode::InvalidArgument
+        })
     })
 }
 
@@ -54,29 +56,31 @@ pub extern "C" fn acacia_terrain3d_get_grid_size(
     out_width: Out<'_, u32>,
     out_height: Out<'_, u32>,
 ) -> StatusCode {
-    if out_width.is_null() {
-        return report("out_width", ArgError::Null { len: None });
-    }
-    if out_height.is_null() {
-        return report("out_height", ArgError::Null { len: None });
-    }
-    with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("terrain entity is dead");
-            return StatusCode::EntityDead;
+    acacia_scripting_core::abi::guard(|| {
+        if out_width.is_null() {
+            return report("out_width", ArgError::Null { len: None });
         }
-        let Some(terrain) = world.get_component::<Terrain3D>(e) else {
-            set_last_error("entity has no Terrain3D component");
-            return StatusCode::InvalidArgument;
-        };
-        out_width.write(terrain.grid_size.x);
-        out_height.write(terrain.grid_size.y);
-        StatusCode::Ok
-    })
-    .unwrap_or_else(|| {
-        set_last_error("no world pointer set");
-        StatusCode::InvalidArgument
+        if out_height.is_null() {
+            return report("out_height", ArgError::Null { len: None });
+        }
+        with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("terrain entity is dead");
+                return StatusCode::EntityDead;
+            }
+            let Some(terrain) = world.get_component::<Terrain3D>(e) else {
+                set_last_error("entity has no Terrain3D component");
+                return StatusCode::InvalidArgument;
+            };
+            out_width.write(terrain.grid_size.x);
+            out_height.write(terrain.grid_size.y);
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|| {
+            set_last_error("no world pointer set");
+            StatusCode::InvalidArgument
+        })
     })
 }
 
@@ -86,20 +90,22 @@ pub extern "C" fn acacia_terrain3d_get_grid_size(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain3d_get_layer_count(entity: FfiEntity) -> i32 {
-    with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            return -1;
-        }
-        let Some(terrain) = world.get_component::<Terrain3D>(e) else {
-            return -1;
-        };
-        let Some(data) = terrain.terrain_data.get() else {
-            return -1;
-        };
-        data.layers.len() as i32
+    acacia_scripting_core::abi::guard(|| {
+        with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                return -1;
+            }
+            let Some(terrain) = world.get_component::<Terrain3D>(e) else {
+                return -1;
+            };
+            let Some(data) = terrain.terrain_data.get() else {
+                return -1;
+            };
+            data.layers.len() as i32
+        })
+        .unwrap_or(-1)
     })
-    .unwrap_or(-1)
 }
 
 /// Returns the terrain's `tile_world_size` (metres per tile edge),
@@ -107,17 +113,19 @@ pub extern "C" fn acacia_terrain3d_get_layer_count(entity: FfiEntity) -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain3d_get_tile_world_size(entity: FfiEntity) -> f32 {
-    with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            return 0.0;
-        }
-        let Some(terrain) = world.get_component::<Terrain3D>(e) else {
-            return 0.0;
-        };
-        terrain.tile_world_size
+    acacia_scripting_core::abi::guard(|| {
+        with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                return 0.0;
+            }
+            let Some(terrain) = world.get_component::<Terrain3D>(e) else {
+                return 0.0;
+            };
+            terrain.tile_world_size
+        })
+        .unwrap_or(0.0)
     })
-    .unwrap_or(0.0)
 }
 
 /// Returns the loaded `TerrainData`'s heightmap and splatmap
@@ -130,33 +138,35 @@ pub extern "C" fn acacia_terrain3d_get_resolutions(
     out_heightmap: Out<'_, u32>,
     out_splatmap: Out<'_, u32>,
 ) -> StatusCode {
-    if out_heightmap.is_null() {
-        return report("out_heightmap", ArgError::Null { len: None });
-    }
-    if out_splatmap.is_null() {
-        return report("out_splatmap", ArgError::Null { len: None });
-    }
-    with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("terrain entity is dead");
-            return StatusCode::EntityDead;
+    acacia_scripting_core::abi::guard(|| {
+        if out_heightmap.is_null() {
+            return report("out_heightmap", ArgError::Null { len: None });
         }
-        let Some(terrain) = world.get_component::<Terrain3D>(e) else {
-            set_last_error("entity has no Terrain3D component");
-            return StatusCode::InvalidArgument;
-        };
-        let Some(data) = terrain.terrain_data.get() else {
-            set_last_error("Terrain3D.terrain_data handle is not loaded");
-            return StatusCode::InvalidArgument;
-        };
-        out_heightmap.write(data.heightmap_resolution);
-        out_splatmap.write(data.splatmap_resolution);
-        StatusCode::Ok
-    })
-    .unwrap_or_else(|| {
-        set_last_error("no world pointer set");
-        StatusCode::InvalidArgument
+        if out_splatmap.is_null() {
+            return report("out_splatmap", ArgError::Null { len: None });
+        }
+        with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("terrain entity is dead");
+                return StatusCode::EntityDead;
+            }
+            let Some(terrain) = world.get_component::<Terrain3D>(e) else {
+                set_last_error("entity has no Terrain3D component");
+                return StatusCode::InvalidArgument;
+            };
+            let Some(data) = terrain.terrain_data.get() else {
+                set_last_error("Terrain3D.terrain_data handle is not loaded");
+                return StatusCode::InvalidArgument;
+            };
+            out_heightmap.write(data.heightmap_resolution);
+            out_splatmap.write(data.splatmap_resolution);
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|| {
+            set_last_error("no world pointer set");
+            StatusCode::InvalidArgument
+        })
     })
 }
 
@@ -166,33 +176,35 @@ pub extern "C" fn acacia_terrain3d_get_resolutions(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain3d_get_physics(entity: FfiEntity, out: Out<'_, FfiTerrainPhysics>) -> StatusCode {
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
-    with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("terrain entity is dead");
-            return StatusCode::EntityDead;
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
         }
-        let Some(terrain) = world.get_component::<Terrain3D>(e) else {
-            set_last_error("entity has no Terrain3D component");
-            return StatusCode::ComponentNotFound;
-        };
-        let Some(data) = terrain.terrain_data.get() else {
-            set_last_error("Terrain3D.terrain_data handle is not loaded");
-            return StatusCode::InvalidArgument;
-        };
-        out.write(FfiTerrainPhysics {
-            friction: data.friction,
-            restitution: data.restitution,
-            collision_groups_membership: data.collision_groups_membership,
-            collision_groups_filter: data.collision_groups_filter,
-        });
-        StatusCode::Ok
-    })
-    .unwrap_or_else(|| {
-        set_last_error("no world pointer set");
-        StatusCode::InternalError
+        with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("terrain entity is dead");
+                return StatusCode::EntityDead;
+            }
+            let Some(terrain) = world.get_component::<Terrain3D>(e) else {
+                set_last_error("entity has no Terrain3D component");
+                return StatusCode::ComponentNotFound;
+            };
+            let Some(data) = terrain.terrain_data.get() else {
+                set_last_error("Terrain3D.terrain_data handle is not loaded");
+                return StatusCode::InvalidArgument;
+            };
+            out.write(FfiTerrainPhysics {
+                friction: data.friction,
+                restitution: data.restitution,
+                collision_groups_membership: data.collision_groups_membership,
+                collision_groups_filter: data.collision_groups_filter,
+            });
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|| {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        })
     })
 }

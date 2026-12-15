@@ -40,7 +40,7 @@ pub type HttpPumpCallback = extern "C" fn() -> u32;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_http_server_abi() -> u32 {
-    ACACIA_HTTP_SERVER_ABI
+    acacia_scripting_core::abi::guard(|| ACACIA_HTTP_SERVER_ABI)
 }
 
 #[allow(non_upper_case_globals)]

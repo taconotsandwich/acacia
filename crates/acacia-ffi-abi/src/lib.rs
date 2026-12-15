@@ -25,6 +25,7 @@ extern crate alloc;
 extern crate std;
 
 mod error;
+mod guard;
 mod handle;
 #[cfg(feature = "std")]
 pub mod last_error;
@@ -38,6 +39,7 @@ mod write;
 use core::mem::MaybeUninit;
 
 pub use error::ArgError;
+pub use guard::{ExportReturn, guard, guard_or};
 pub use handle::HandleTable;
 #[cfg(feature = "std")]
 pub use handle::{HandleError, SyncHandleTable};

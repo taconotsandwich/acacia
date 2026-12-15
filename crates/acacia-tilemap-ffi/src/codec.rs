@@ -23,7 +23,9 @@ static TILE_DATA: SyncHandleTable<TileData2D> = SyncHandleTable::new();
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap2d_tile_data_new() -> u64 {
-    TILE_DATA.insert_or_error(TileData2D::default(), "every tile data handle is in use")
+    acacia_scripting_core::abi::guard(|| {
+        TILE_DATA.insert_or_error(TileData2D::default(), "every tile data handle is in use")
+    })
 }
 
 /// Decode `TileData2D` asset bytes into a new handle, or return `0` with the
@@ -37,17 +39,19 @@ pub extern "C" fn acacia_tilemap2d_tile_data_new() -> u64 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap2d_tile_data_decode(bytes_ptr: *const u8, bytes_len: i32) -> u64 {
-    // SAFETY: C# passes `bytes_ptr` as `bytes_len` readable bytes, or null
-    // with a zero length.
-    unsafe {
-        decode_handle(
-            &TILE_DATA,
-            "every tile data handle is in use",
-            bytes_ptr,
-            bytes_len,
-            TileData2D::from_bytes,
-        )
-    }
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `bytes_ptr` as `bytes_len` readable bytes, or null
+        // with a zero length.
+        unsafe {
+            decode_handle(
+                &TILE_DATA,
+                "every tile data handle is in use",
+                bytes_ptr,
+                bytes_len,
+                TileData2D::from_bytes,
+            )
+        }
+    })
 }
 
 /// Free a handle from [`acacia_tilemap2d_tile_data_new`] or
@@ -56,7 +60,9 @@ pub unsafe extern "C" fn acacia_tilemap2d_tile_data_decode(bytes_ptr: *const u8,
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap2d_tile_data_dispose(data: u64) {
-    let _ = TILE_DATA.remove(data);
+    acacia_scripting_core::abi::guard(|| {
+        let _ = TILE_DATA.remove(data);
+    })
 }
 
 /// Encode the tile data as `TileData2D` asset bytes. `out_len` always
@@ -76,13 +82,15 @@ pub unsafe extern "C" fn acacia_tilemap2d_tile_data_encode(
     buf_len: i32,
     out_len: Out<'_, i32>,
 ) -> StatusCode {
-    // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null with a
-    // zero length.
-    unsafe {
-        encode_handle(&TILE_DATA, data, "tile data", out_buf, buf_len, out_len, |d| {
-            d.to_bytes()
-        })
-    }
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null with a
+        // zero length.
+        unsafe {
+            encode_handle(&TILE_DATA, data, "tile data", out_buf, buf_len, out_len, |d| {
+                d.to_bytes()
+            })
+        }
+    })
 }
 
 /// Read the cell bounds: the min cell and the size.
@@ -95,14 +103,16 @@ pub extern "C" fn acacia_tilemap2d_tile_data_get_cell_bounds(
     out_width: Out<'_, i32>,
     out_height: Out<'_, i32>,
 ) -> StatusCode {
-    let out = match BoundsOut::new(out_x, out_y, out_width, out_height) {
-        Ok(out) => out,
-        Err(status) => return status,
-    };
-    match TILE_DATA.with_checked(data, "tile data", |data| data.cell_bounds()) {
-        Ok(bounds) => out.write(bounds),
-        Err(err) => err.into(),
-    }
+    acacia_scripting_core::abi::guard(|| {
+        let out = match BoundsOut::new(out_x, out_y, out_width, out_height) {
+            Ok(out) => out,
+            Err(status) => return status,
+        };
+        match TILE_DATA.with_checked(data, "tile data", |data| data.cell_bounds()) {
+            Ok(bounds) => out.write(bounds),
+            Err(err) => err.into(),
+        }
+    })
 }
 
 /// Read the tile id at a cell (`-1` = empty, which every cell outside the
@@ -110,16 +120,18 @@ pub extern "C" fn acacia_tilemap2d_tile_data_get_cell_bounds(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap2d_tile_data_get_tile(data: u64, x: i32, y: i32, out_tile: Out<'_, i32>) -> StatusCode {
-    if out_tile.is_null() {
-        return report("out_tile", ArgError::Null { len: None });
-    }
-    match TILE_DATA.with_checked(data, "tile data", |data| data.get_tile(IVec2::new(x, y))) {
-        Ok(tile) => {
-            out_tile.write(tile_id_out(tile));
-            StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if out_tile.is_null() {
+            return report("out_tile", ArgError::Null { len: None });
         }
-        Err(err) => err.into(),
-    }
+        match TILE_DATA.with_checked(data, "tile data", |data| data.get_tile(IVec2::new(x, y))) {
+            Ok(tile) => {
+                out_tile.write(tile_id_out(tile));
+                StatusCode::Ok
+            }
+            Err(err) => err.into(),
+        }
+    })
 }
 
 /// Write the tile id at a cell (`-1` clears) as an untransformed cell. A
@@ -128,19 +140,21 @@ pub extern "C" fn acacia_tilemap2d_tile_data_get_tile(data: u64, x: i32, y: i32,
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap2d_tile_data_set_tile(data: u64, x: i32, y: i32, tile_id: i32) -> StatusCode {
-    let tile = match tile_id {
-        -1 => TileCell2D::EMPTY,
-        id if id >= 0 => TileCell2D::new(id as u32),
-        _ => {
-            set_last_error(&format!("tile id {tile_id} is neither -1 nor an index"));
-            return StatusCode::InvalidArgument;
+    acacia_scripting_core::abi::guard(|| {
+        let tile = match tile_id {
+            -1 => TileCell2D::EMPTY,
+            id if id >= 0 => TileCell2D::new(id as u32),
+            _ => {
+                set_last_error(&format!("tile id {tile_id} is neither -1 nor an index"));
+                return StatusCode::InvalidArgument;
+            }
+        };
+        match TILE_DATA.with_mut_checked(data, "tile data", |data| data.set_tile(IVec2::new(x, y), tile)) {
+            Ok(Ok(_)) => StatusCode::Ok,
+            Ok(Err(err)) => bounds_error_status(err),
+            Err(err) => err.into(),
         }
-    };
-    match TILE_DATA.with_mut_checked(data, "tile data", |data| data.set_tile(IVec2::new(x, y), tile)) {
-        Ok(Ok(_)) => StatusCode::Ok,
-        Ok(Err(err)) => bounds_error_status(err),
-        Err(err) => err.into(),
-    }
+    })
 }
 
 /// Resize the cell bounds to `(x, y, width, height)`, keeping the tiles
@@ -154,15 +168,17 @@ pub extern "C" fn acacia_tilemap2d_tile_data_resize_bounds(
     width: i32,
     height: i32,
 ) -> StatusCode {
-    let Some(bounds) = RectInt::try_new(IVec2::new(x, y), IVec2::new(width, height)) else {
-        set_last_error(&format!("bounds ({x}, {y}, {width}, {height}) are not representable"));
-        return StatusCode::InvalidArgument;
-    };
-    match TILE_DATA.with_mut_checked(data, "tile data", |data| data.resize_bounds(bounds)) {
-        Ok(Ok(_)) => StatusCode::Ok,
-        Ok(Err(err)) => bounds_error_status(err),
-        Err(err) => err.into(),
-    }
+    acacia_scripting_core::abi::guard(|| {
+        let Some(bounds) = RectInt::try_new(IVec2::new(x, y), IVec2::new(width, height)) else {
+            set_last_error(&format!("bounds ({x}, {y}, {width}, {height}) are not representable"));
+            return StatusCode::InvalidArgument;
+        };
+        match TILE_DATA.with_mut_checked(data, "tile data", |data| data.resize_bounds(bounds)) {
+            Ok(Ok(_)) => StatusCode::Ok,
+            Ok(Err(err)) => bounds_error_status(err),
+            Err(err) => err.into(),
+        }
+    })
 }
 
 /// Shrink the cell bounds to the cells that hold a tile, or to empty bounds
@@ -170,9 +186,11 @@ pub extern "C" fn acacia_tilemap2d_tile_data_resize_bounds(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap2d_tile_data_compress_bounds(data: u64) -> StatusCode {
-    match TILE_DATA.with_mut_checked(data, "tile data", TileData2D::compress_bounds) {
-        Ok(Ok(_)) => StatusCode::Ok,
-        Ok(Err(err)) => bounds_error_status(err),
-        Err(err) => err.into(),
-    }
+    acacia_scripting_core::abi::guard(|| {
+        match TILE_DATA.with_mut_checked(data, "tile data", TileData2D::compress_bounds) {
+            Ok(Ok(_)) => StatusCode::Ok,
+            Ok(Err(err)) => bounds_error_status(err),
+            Err(err) => err.into(),
+        }
+    })
 }

@@ -16,21 +16,23 @@ pub extern "C" fn acacia_audio_clip_get_ambisonic_format(
     format: Out<'_, u8>,
     present: Out<'_, u8>,
 ) -> StatusCode {
-    if format.is_null() {
-        return report("format", ArgError::Null { len: None });
-    }
-    if present.is_null() {
-        return report("present", ArgError::Null { len: None });
-    }
-    match resolve_audio_clip_handle(handle) {
-        Ok(clip) => {
-            let value = clip.ambisonic_format();
-            format.write(value.map_or(0, |format| format as u8));
-            present.write(u8::from(value.is_some()));
-            StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if format.is_null() {
+            return report("format", ArgError::Null { len: None });
         }
-        Err(status) => status,
-    }
+        if present.is_null() {
+            return report("present", ArgError::Null { len: None });
+        }
+        match resolve_audio_clip_handle(handle) {
+            Ok(clip) => {
+                let value = clip.ambisonic_format();
+                format.write(value.map_or(0, |format| format as u8));
+                present.write(u8::from(value.is_some()));
+                StatusCode::Ok
+            }
+            Err(status) => status,
+        }
+    })
 }
 
 /// Publishes a copy of the clip carrying soundfield metadata and sharing its
@@ -44,30 +46,32 @@ pub extern "C" fn acacia_audio_clip_with_ambisonic_format(
     out_id: IdOut<'_>,
     out_handle: Out<'_, u64>,
 ) -> StatusCode {
-    if out_id.is_null() {
-        return report("out_id", ArgError::Null { len: None });
-    }
-    if out_handle.is_null() {
-        return report("out_handle", ArgError::Null { len: None });
-    }
-    let format = match format {
-        -1 => None,
-        0 => Some(acacia_audio_core::AmbisonicFormat::Ambix),
-        1 => Some(acacia_audio_core::AmbisonicFormat::Fuma),
-        _ => {
-            return value::invalid("ambisonic format must be -1 (ordinary), 0 (Ambix), or 1 (FuMa)");
+    acacia_scripting_core::abi::guard(|| {
+        if out_id.is_null() {
+            return report("out_id", ArgError::Null { len: None });
         }
-    };
-    let result = resolve_audio_clip_handle(handle).and_then(|clip| {
-        clip.as_ref()
-            .clone()
-            .with_ambisonic_format(format)
-            .map_err(status_from_audio_error)
-    });
-    match result {
-        Ok(clip) => super::clip::publish_audio_clip(clip, out_id, out_handle),
-        Err(status) => status,
-    }
+        if out_handle.is_null() {
+            return report("out_handle", ArgError::Null { len: None });
+        }
+        let format = match format {
+            -1 => None,
+            0 => Some(acacia_audio_core::AmbisonicFormat::Ambix),
+            1 => Some(acacia_audio_core::AmbisonicFormat::Fuma),
+            _ => {
+                return value::invalid("ambisonic format must be -1 (ordinary), 0 (Ambix), or 1 (FuMa)");
+            }
+        };
+        let result = resolve_audio_clip_handle(handle).and_then(|clip| {
+            clip.as_ref()
+                .clone()
+                .with_ambisonic_format(format)
+                .map_err(status_from_audio_error)
+        });
+        match result {
+            Ok(clip) => super::clip::publish_audio_clip(clip, out_id, out_handle),
+            Err(status) => status,
+        }
+    })
 }
 
 /// Read the clip's speaker layout, the default for its channel count when the
@@ -75,12 +79,14 @@ pub extern "C" fn acacia_audio_clip_with_ambisonic_format(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clip_get_speaker_layout(handle: u64, out: Out<'_, FfiAudioSpeakerLayout>) -> StatusCode {
-    let result = resolve_audio_clip_handle(handle).and_then(|clip| {
-        clip.speaker_layout()
-            .map(|layout| IntoFfi::into_ffi(&layout))
-            .map_err(status_from_audio_error)
-    });
-    value::write(out, result)
+    acacia_scripting_core::abi::guard(|| {
+        let result = resolve_audio_clip_handle(handle).and_then(|clip| {
+            clip.speaker_layout()
+                .map(|layout| IntoFfi::into_ffi(&layout))
+                .map_err(status_from_audio_error)
+        });
+        value::write(out, result)
+    })
 }
 
 /// Publishes a copy of the clip carrying `layout` and sharing its PCM. The
@@ -93,40 +99,42 @@ pub extern "C" fn acacia_audio_clip_with_speaker_layout(
     out_id: IdOut<'_>,
     out_handle: Out<'_, u64>,
 ) -> StatusCode {
-    if out_id.is_null() {
-        return report("out_id", ArgError::Null { len: None });
-    }
-    if out_handle.is_null() {
-        return report("out_handle", ArgError::Null { len: None });
-    }
-    let layout = match crate::conversions::channels::layout("layout", layout) {
-        Ok(layout) => layout,
-        Err(status) => return status,
-    };
-    let result = resolve_audio_clip_handle(handle).and_then(|clip| {
-        clip.as_ref()
-            .clone()
-            .with_speaker_layout(layout)
-            .map_err(status_from_audio_error)
-    });
-    match result {
-        Ok(clip) => super::clip::publish_audio_clip(clip, out_id, out_handle),
-        Err(status) => status,
-    }
+    acacia_scripting_core::abi::guard(|| {
+        if out_id.is_null() {
+            return report("out_id", ArgError::Null { len: None });
+        }
+        if out_handle.is_null() {
+            return report("out_handle", ArgError::Null { len: None });
+        }
+        let layout = match crate::conversions::channels::layout("layout", layout) {
+            Ok(layout) => layout,
+            Err(status) => return status,
+        };
+        let result = resolve_audio_clip_handle(handle).and_then(|clip| {
+            clip.as_ref()
+                .clone()
+                .with_speaker_layout(layout)
+                .map_err(status_from_audio_error)
+        });
+        match result {
+            Ok(clip) => super::clip::publish_audio_clip(clip, out_id, out_handle),
+            Err(status) => status,
+        }
+    })
 }
 
 /// Number of cues, or -1 on invalid handle or an unrepresentable count.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clip_get_cue_count(handle: u64) -> i32 {
-    count(handle, false)
+    acacia_scripting_core::abi::guard(|| count(handle, false))
 }
 
 /// Number of sampler loops, or -1 on invalid handle or an unrepresentable count.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clip_get_loop_count(handle: u64) -> i32 {
-    count(handle, true)
+    acacia_scripting_core::abi::guard(|| count(handle, true))
 }
 
 fn count(handle: u64, loops: bool) -> i32 {
@@ -148,19 +156,21 @@ fn count(handle: u64, loops: bool) -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clip_get_cue(handle: u64, index: u32, out: Out<'_, FfiAudioCue>) -> StatusCode {
-    let result = resolve_audio_clip_handle(handle).and_then(|clip| {
-        let cue = clip
-            .metadata
-            .cues
-            .get(index as usize)
-            .ok_or_else(|| value::invalid("audio cue index is out of range"))?;
-        Ok(FfiAudioCue {
-            frame: cue.frame,
-            id: cue.id,
-            reserved: 0,
-        })
-    });
-    value::write(out, result)
+    acacia_scripting_core::abi::guard(|| {
+        let result = resolve_audio_clip_handle(handle).and_then(|clip| {
+            let cue = clip
+                .metadata
+                .cues
+                .get(index as usize)
+                .ok_or_else(|| value::invalid("audio cue index is out of range"))?;
+            Ok(FfiAudioCue {
+                frame: cue.frame,
+                id: cue.id,
+                reserved: 0,
+            })
+        });
+        value::write(out, result)
+    })
 }
 
 /// Returns UTF-8 byte length, or -1 on error. Kind 0 is the label, 1 the note.
@@ -178,45 +188,49 @@ pub unsafe extern "C" fn acacia_audio_clip_get_cue_text(
     out: *mut u8,
     capacity: i32,
 ) -> i32 {
-    let Ok(clip) = resolve_audio_clip_handle(handle) else {
-        return -1;
-    };
-    let Some(cue) = clip.metadata.cues.get(index as usize) else {
-        value::invalid("audio cue index is out of range");
-        return -1;
-    };
-    let text = match kind {
-        0 => &cue.label,
-        1 => &cue.note,
-        _ => {
-            value::invalid("audio cue text kind is invalid");
+    acacia_scripting_core::abi::guard(|| {
+        let Ok(clip) = resolve_audio_clip_handle(handle) else {
             return -1;
-        }
-    };
-    // SAFETY: the caller passes `out` as null or writable for `capacity`
-    // bytes, as this export's contract states.
-    let out = unsafe { abi::query_out_slice(out, capacity) };
-    value::copy_text(text, out)
+        };
+        let Some(cue) = clip.metadata.cues.get(index as usize) else {
+            value::invalid("audio cue index is out of range");
+            return -1;
+        };
+        let text = match kind {
+            0 => &cue.label,
+            1 => &cue.note,
+            _ => {
+                value::invalid("audio cue text kind is invalid");
+                return -1;
+            }
+        };
+        // SAFETY: the caller passes `out` as null or writable for `capacity`
+        // bytes, as this export's contract states.
+        let out = unsafe { abi::query_out_slice(out, capacity) };
+        value::copy_text(text, out)
+    })
 }
 
 /// Read one sampler loop. Failures leave `out` unchanged.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clip_get_loop(handle: u64, index: u32, out: Out<'_, FfiAudioSampleLoop>) -> StatusCode {
-    let result = resolve_audio_clip_handle(handle).and_then(|clip| {
-        let sample_loop = clip
-            .metadata
-            .loops
-            .get(index as usize)
-            .ok_or_else(|| value::invalid("audio sample loop index is out of range"))?;
-        Ok(FfiAudioSampleLoop {
-            start: sample_loop.start,
-            end: sample_loop.end,
-            id: sample_loop.id,
-            kind: sample_loop.kind,
-            fraction: sample_loop.fraction,
-            play_count: sample_loop.play_count,
-        })
-    });
-    value::write(out, result)
+    acacia_scripting_core::abi::guard(|| {
+        let result = resolve_audio_clip_handle(handle).and_then(|clip| {
+            let sample_loop = clip
+                .metadata
+                .loops
+                .get(index as usize)
+                .ok_or_else(|| value::invalid("audio sample loop index is out of range"))?;
+            Ok(FfiAudioSampleLoop {
+                start: sample_loop.start,
+                end: sample_loop.end,
+                id: sample_loop.id,
+                kind: sample_loop.kind,
+                fraction: sample_loop.fraction,
+                play_count: sample_loop.play_count,
+            })
+        });
+        value::write(out, result)
+    })
 }

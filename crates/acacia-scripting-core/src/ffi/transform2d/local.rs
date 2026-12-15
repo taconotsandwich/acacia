@@ -27,19 +27,23 @@ fn local_rotation_2d(entity: FfiEntity) -> Result<f32, StatusCode> {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_transform2d_get(entity: FfiEntity, out: Out<'_, FfiTransform2D>) -> StatusCode {
-    tracing::trace!("acacia_transform2d_get called entity={:?}", entity);
-    write_checked_out(out, local_transform_2d(entity).map(Transform2dOps::local_to_ffi))
+    acacia_ffi_abi::guard(|| {
+        tracing::trace!("acacia_transform2d_get called entity={:?}", entity);
+        write_checked_out(out, local_transform_2d(entity).map(Transform2dOps::local_to_ffi))
+    })
 }
 
 /// Overwrite the entity's `Transform2D`. Adds the component if absent.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_transform2d_set(entity: FfiEntity, transform: In<'_, FfiTransform2D>) -> StatusCode {
-    tracing::trace!("acacia_transform2d_set called entity={:?}", entity);
-    match required(transform) {
-        Ok(&transform) => set_transform_2d(entity, transform),
-        Err(err) => report("transform", err),
-    }
+    acacia_ffi_abi::guard(|| {
+        tracing::trace!("acacia_transform2d_set called entity={:?}", entity);
+        match required(transform) {
+            Ok(&transform) => set_transform_2d(entity, transform),
+            Err(err) => report("transform", err),
+        }
+    })
 }
 
 fn set_transform_2d(entity: FfiEntity, ffi_t: FfiTransform2D) -> StatusCode {
@@ -68,15 +72,17 @@ pub unsafe extern "C" fn acacia_transform2d_set_batch(
     statuses: *mut StatusCode,
     count: usize,
 ) -> StatusCode {
-    // SAFETY: caller ensures `entities`, `transforms`, and `statuses` address `count` items.
-    unsafe { set_batch(entities, transforms, statuses, count, "transforms", set_transform_2d) }
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: caller ensures `entities`, `transforms`, and `statuses` address `count` items.
+        unsafe { set_batch(entities, transforms, statuses, count, "transforms", set_transform_2d) }
+    })
 }
 
 /// Read the position component of the entity's `Transform2D`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_transform2d_get_position(entity: FfiEntity, out: Out<'_, FfiVec2>) -> StatusCode {
-    write_checked_out(out, local_position_2d(entity))
+    acacia_ffi_abi::guard(|| write_checked_out(out, local_position_2d(entity)))
 }
 
 /// Write the position component of the entity's `Transform2D`. The entity
@@ -84,10 +90,10 @@ pub extern "C" fn acacia_transform2d_get_position(entity: FfiEntity, out: Out<'_
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_transform2d_set_position(entity: FfiEntity, position: In<'_, FfiVec2>) -> StatusCode {
-    match required(position) {
+    acacia_ffi_abi::guard(|| match required(position) {
         Ok(&position) => set_position_2d(entity, position),
         Err(err) => report("position", err),
-    }
+    })
 }
 
 fn set_position_2d(entity: FfiEntity, position: FfiVec2) -> StatusCode {
@@ -124,8 +130,10 @@ pub unsafe extern "C" fn acacia_transform2d_get_position_batch(
     statuses: *mut StatusCode,
     count: usize,
 ) -> StatusCode {
-    // SAFETY: caller ensures `entities`, `out`, and `statuses` address `count` items.
-    unsafe { get_batch(entities, out, statuses, count, local_position_2d) }
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: caller ensures `entities`, `out`, and `statuses` address `count` items.
+        unsafe { get_batch(entities, out, statuses, count, local_position_2d) }
+    })
 }
 
 /// Write local 2D positions for a batch of entities.
@@ -149,25 +157,27 @@ pub unsafe extern "C" fn acacia_transform2d_set_position_batch(
     statuses: *mut StatusCode,
     count: usize,
 ) -> StatusCode {
-    // SAFETY: caller ensures `entities`, `positions`, and `statuses` address `count` items.
-    unsafe { set_batch(entities, positions, statuses, count, "positions", set_position_2d) }
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: caller ensures `entities`, `positions`, and `statuses` address `count` items.
+        unsafe { set_batch(entities, positions, statuses, count, "positions", set_position_2d) }
+    })
 }
 
 /// Read the entity's local 2D rotation (radians).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_transform2d_get_rotation(entity: FfiEntity, out: Out<'_, f32>) -> StatusCode {
-    write_checked_out(out, local_rotation_2d(entity))
+    acacia_ffi_abi::guard(|| write_checked_out(out, local_rotation_2d(entity)))
 }
 
 /// Write the entity's local 2D rotation (radians).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_transform2d_set_rotation(entity: FfiEntity, rotation: In<'_, f32>) -> StatusCode {
-    match required(rotation) {
+    acacia_ffi_abi::guard(|| match required(rotation) {
         Ok(&rotation) => set_rotation_2d(entity, rotation),
         Err(err) => report("rotation", err),
-    }
+    })
 }
 
 fn set_rotation_2d(entity: FfiEntity, new_rot: f32) -> StatusCode {
@@ -203,8 +213,10 @@ pub unsafe extern "C" fn acacia_transform2d_get_rotation_batch(
     statuses: *mut StatusCode,
     count: usize,
 ) -> StatusCode {
-    // SAFETY: caller ensures `entities`, `out`, and `statuses` address `count` items.
-    unsafe { get_batch(entities, out, statuses, count, local_rotation_2d) }
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: caller ensures `entities`, `out`, and `statuses` address `count` items.
+        unsafe { get_batch(entities, out, statuses, count, local_rotation_2d) }
+    })
 }
 
 /// Write local 2D rotations for a batch of entities.
@@ -228,6 +240,8 @@ pub unsafe extern "C" fn acacia_transform2d_set_rotation_batch(
     statuses: *mut StatusCode,
     count: usize,
 ) -> StatusCode {
-    // SAFETY: caller ensures `entities`, `rotations`, and `statuses` address `count` items.
-    unsafe { set_batch(entities, rotations, statuses, count, "rotations", set_rotation_2d) }
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: caller ensures `entities`, `rotations`, and `statuses` address `count` items.
+        unsafe { set_batch(entities, rotations, statuses, count, "rotations", set_rotation_2d) }
+    })
 }

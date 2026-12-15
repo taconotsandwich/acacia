@@ -24,19 +24,21 @@ pub(super) fn with_replay<T>(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_command_replay_create(memory: u64, log: u64, out: Out<'_, u64>) -> StatusCode {
-    let out = match value::output(out) {
-        Ok(out) => out,
-        Err(status) => return status,
-    };
-    let result = crate::device::memory::resolve(memory).and_then(|memory| {
-        let bytes = get(&LOGS, log)?;
-        let storage = entry_storage::<Mutex<AudioCommandReplay>>(&memory).map_err(status_from_audio_error)?;
-        let log: AudioCommandCaptureLog =
-            serde_json::from_slice(bytes.as_slice()).map_err(|error| value::invalid(&error.to_string()))?;
-        let replay = AudioCommandReplay::new(log, &memory).map_err(status_from_audio_error)?;
-        Ok(insert(&REPLAYS, Mutex::new(replay), storage))
-    });
-    value::write(out, result)
+    acacia_scripting_core::abi::guard(|| {
+        let out = match value::output(out) {
+            Ok(out) => out,
+            Err(status) => return status,
+        };
+        let result = crate::device::memory::resolve(memory).and_then(|memory| {
+            let bytes = get(&LOGS, log)?;
+            let storage = entry_storage::<Mutex<AudioCommandReplay>>(&memory).map_err(status_from_audio_error)?;
+            let log: AudioCommandCaptureLog =
+                serde_json::from_slice(bytes.as_slice()).map_err(|error| value::invalid(&error.to_string()))?;
+            let replay = AudioCommandReplay::new(log, &memory).map_err(status_from_audio_error)?;
+            Ok(insert(&REPLAYS, Mutex::new(replay), storage))
+        });
+        value::write(out, result)
+    })
 }
 
 /// Writes the replay's position, length and format to `out`.
@@ -46,18 +48,20 @@ pub extern "C" fn acacia_audio_command_replay_get_progress(
     handle: u64,
     out: Out<'_, FfiAudioCommandReplayProgress>,
 ) -> StatusCode {
-    value::write(
-        out,
-        with_replay(handle, |replay| {
-            Ok(FfiAudioCommandReplayProgress {
-                position_frames: replay.position_frames(),
-                total_frames: replay.total_frames(),
-                sample_rate: replay.sample_rate(),
-                channels: replay.channels(),
-                finished: u8::from(replay.is_finished()),
-            })
-        }),
-    )
+    acacia_scripting_core::abi::guard(|| {
+        value::write(
+            out,
+            with_replay(handle, |replay| {
+                Ok(FfiAudioCommandReplayProgress {
+                    position_frames: replay.position_frames(),
+                    total_frames: replay.total_frames(),
+                    sample_rate: replay.sample_rate(),
+                    channels: replay.channels(),
+                    finished: u8::from(replay.is_finished()),
+                })
+            }),
+        )
+    })
 }
 
 /// Renders whole interleaved frames and zeroes the unused output suffix. A
@@ -73,21 +77,23 @@ pub unsafe extern "C" fn acacia_audio_command_replay_render(
     sample_count: u32,
     frames: Out<'_, u32>,
 ) -> StatusCode {
-    // SAFETY: the caller passes `samples` as writable for `sample_count`
-    // floats, as this export's contract states.
-    let output = match unsafe { abi::slice_mut(samples, sample_count) } {
-        Ok(output) => output,
-        Err(err) => return report("samples", err),
-    };
-    if frames.is_null() {
-        return report("frames", ArgError::Null { len: None });
-    }
-    let result = with_replay(handle, |replay| replay.render(output).map(|count| count as u32));
-    value::write(frames, result)
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: the caller passes `samples` as writable for `sample_count`
+        // floats, as this export's contract states.
+        let output = match unsafe { abi::slice_mut(samples, sample_count) } {
+            Ok(output) => output,
+            Err(err) => return report("samples", err),
+        };
+        if frames.is_null() {
+            return report("frames", ArgError::Null { len: None });
+        }
+        let result = with_replay(handle, |replay| replay.render(output).map(|count| count as u32));
+        value::write(frames, result)
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_command_replay_release(handle: u64) -> StatusCode {
-    release(&REPLAYS, handle)
+    acacia_scripting_core::abi::guard(|| release(&REPLAYS, handle))
 }

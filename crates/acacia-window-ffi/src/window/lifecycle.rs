@@ -54,34 +54,38 @@ fn descriptor_from_ffi(ffi: &FfiWindowDescriptor, title: &str) -> Result<WindowD
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_primary_id() -> u64 {
-    PRIMARY_WINDOW_ID.0
+    acacia_scripting_core::abi::guard(|| PRIMARY_WINDOW_ID.0)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_exists(window_id: u64) -> u8 {
-    let id = WindowId(window_id);
-    match read_resource_optional::<Windows, _>(|windows| u8::from(windows.contains(id))) {
-        Some(Some(exists)) => exists,
-        Some(None) => u8::from(id == PRIMARY_WINDOW_ID),
-        None => {
-            set_last_error("no world pointer set");
-            FFI_ERROR_BOOL
+    acacia_scripting_core::abi::guard(|| {
+        let id = WindowId(window_id);
+        match read_resource_optional::<Windows, _>(|windows| u8::from(windows.contains(id))) {
+            Some(Some(exists)) => exists,
+            Some(None) => u8::from(id == PRIMARY_WINDOW_ID),
+            None => {
+                set_last_error("no world pointer set");
+                FFI_ERROR_BOOL
+            }
         }
-    }
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_count() -> i32 {
-    match read_resource_optional::<Windows, _>(|windows| windows.len().min(i32::MAX as usize) as i32) {
-        Some(Some(count)) => count,
-        Some(None) => 1,
-        None => {
-            set_last_error("no world pointer set");
-            i32::MIN
+    acacia_scripting_core::abi::guard(|| {
+        match read_resource_optional::<Windows, _>(|windows| windows.len().min(i32::MAX as usize) as i32) {
+            Some(Some(count)) => count,
+            Some(None) => 1,
+            None => {
+                set_last_error("no world pointer set");
+                i32::MIN
+            }
         }
-    }
+    })
 }
 
 /// # Safety
@@ -91,30 +95,33 @@ pub extern "C" fn acacia_window_count() -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_window_get_ids(out_ids: *mut u64, out_len: i32) -> i32 {
-    // SAFETY: C# passes `out_ids` as `out_len` writable ids, or null to query the count.
-    let out = match unsafe { query_out_slice(out_ids, out_len) } {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_ids", err);
-            return i32::MIN;
-        }
-    };
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `out_ids` as `out_len` writable ids, or null to query the count.
+        let out = match unsafe { query_out_slice(out_ids, out_len) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out_ids", err);
+                return i32::MIN;
+            }
+        };
 
-    let ids = match read_resource_optional::<Windows, _>(|windows| windows.ids().map(|id| id.0).collect::<Vec<_>>()) {
-        Some(Some(ids)) => ids,
-        Some(None) => vec![PRIMARY_WINDOW_ID.0],
-        None => {
-            set_last_error("no world pointer set");
-            return i32::MIN;
-        }
-    };
+        let ids = match read_resource_optional::<Windows, _>(|windows| windows.ids().map(|id| id.0).collect::<Vec<_>>())
+        {
+            Some(Some(ids)) => ids,
+            Some(None) => vec![PRIMARY_WINDOW_ID.0],
+            None => {
+                set_last_error("no world pointer set");
+                return i32::MIN;
+            }
+        };
 
-    let required = ids.len().min(i32::MAX as usize) as i32;
-    if copy_exact(out, &ids).is_complete() {
-        required
-    } else {
-        -required
-    }
+        let required = ids.len().min(i32::MAX as usize) as i32;
+        if copy_exact(out, &ids).is_complete() {
+            required
+        } else {
+            -required
+        }
+    })
 }
 
 /// # Safety
@@ -128,43 +135,45 @@ pub unsafe extern "C" fn acacia_window_create(
     descriptor: In<'_, FfiWindowDescriptor>,
     out_window_id: Out<'_, u64>,
 ) -> StatusCode {
-    if out_window_id.is_null() {
-        return report("out_window_id", ArgError::Null { len: None });
-    }
-    let descriptor = match required(descriptor) {
-        Ok(descriptor) => descriptor,
-        Err(err) => return report("descriptor", err),
-    };
-    // SAFETY: C# passes `title_ptr` as `title_len` readable UTF-8 bytes.
-    let title = match unsafe { utf8(title_ptr, title_len) } {
-        Ok(title) => title,
-        Err(err) => return report("title_ptr", err),
-    };
-    let descriptor = match descriptor_from_ffi(descriptor, title) {
-        Ok(descriptor) => descriptor,
-        Err(status) => return status,
-    };
+    acacia_scripting_core::abi::guard(|| {
+        if out_window_id.is_null() {
+            return report("out_window_id", ArgError::Null { len: None });
+        }
+        let descriptor = match required(descriptor) {
+            Ok(descriptor) => descriptor,
+            Err(err) => return report("descriptor", err),
+        };
+        // SAFETY: C# passes `title_ptr` as `title_len` readable UTF-8 bytes.
+        let title = match unsafe { utf8(title_ptr, title_len) } {
+            Ok(title) => title,
+            Err(err) => return report("title_ptr", err),
+        };
+        let descriptor = match descriptor_from_ffi(descriptor, title) {
+            Ok(descriptor) => descriptor,
+            Err(status) => return status,
+        };
 
-    with_world_mut(|world| {
-        let capabilities = world
-            .get_resource::<PointerCapabilities>()
-            .map(|value| *value)
-            .unwrap_or_default();
-        if let Err(error) = descriptor.validate_pointer(capabilities) {
-            set_last_error(&error.to_string());
-            return StatusCode::Unsupported;
-        }
-        ensure_window_resources(world);
-        let id = world.resource_mut::<Windows>().create(&descriptor);
-        if world.get_resource::<WindowCommands>().is_none() {
-            world.insert_resource(WindowCommands::default());
-        }
-        world.resource_mut::<WindowCommands>().create_for(id, descriptor);
-        out_window_id.write(id.0);
-        StatusCode::Ok
-    })
-    .unwrap_or_else(|| {
-        set_last_error("no world pointer set");
-        StatusCode::InternalError
+        with_world_mut(|world| {
+            let capabilities = world
+                .get_resource::<PointerCapabilities>()
+                .map(|value| *value)
+                .unwrap_or_default();
+            if let Err(error) = descriptor.validate_pointer(capabilities) {
+                set_last_error(&error.to_string());
+                return StatusCode::Unsupported;
+            }
+            ensure_window_resources(world);
+            let id = world.resource_mut::<Windows>().create(&descriptor);
+            if world.get_resource::<WindowCommands>().is_none() {
+                world.insert_resource(WindowCommands::default());
+            }
+            world.resource_mut::<WindowCommands>().create_for(id, descriptor);
+            out_window_id.write(id.0);
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|| {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        })
     })
 }

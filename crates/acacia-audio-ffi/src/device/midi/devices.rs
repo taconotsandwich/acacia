@@ -111,45 +111,51 @@ pub(crate) fn device<T>(id: u64, f: impl FnOnce(&mut Device) -> Result<T, Status
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_midi_device_text(id: u64, field: u8, out: *mut u8, capacity: i32) -> i32 {
-    // SAFETY: the caller passes `out` as null or writable for `capacity`
-    // bytes, as this export's contract states.
-    let out = unsafe { abi::query_out_slice(out, capacity) };
-    device(id, |device| {
-        let text = match field {
-            0 => &device.port().id,
-            1 => &device.port().name,
-            2 => device.error().unwrap_or(""),
-            _ => return Err(value::invalid("unknown MIDI device text field")),
-        };
-        Ok(value::copy_text(text, out))
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: the caller passes `out` as null or writable for `capacity`
+        // bytes, as this export's contract states.
+        let out = unsafe { abi::query_out_slice(out, capacity) };
+        device(id, |device| {
+            let text = match field {
+                0 => &device.port().id,
+                1 => &device.port().name,
+                2 => device.error().unwrap_or(""),
+                _ => return Err(value::invalid("unknown MIDI device text field")),
+            };
+            Ok(value::copy_text(text, out))
+        })
+        .unwrap_or(-1)
     })
-    .unwrap_or(-1)
 }
 
 /// Close the port while retaining status and already buffered input messages.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_device_close(id: u64) -> StatusCode {
-    device(id, |device| {
-        match device {
-            Device::Input(input, _) => input.close(),
-            Device::Output(output, _) => output.close(),
-        }
-        Ok(())
+    acacia_scripting_core::abi::guard(|| {
+        device(id, |device| {
+            match device {
+                Device::Input(input, _) => input.close(),
+                Device::Output(output, _) => output.close(),
+            }
+            Ok(())
+        })
+        .err()
+        .unwrap_or(StatusCode::Ok)
     })
-    .err()
-    .unwrap_or(StatusCode::Ok)
 }
 
 /// Release a connection. Dropping its owning world also releases it.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_device_release(id: u64) -> StatusCode {
-    // Drop outside the world/resource borrow; native output joins its worker.
-    registry(|devices| {
-        devices
-            .remove(&id)
-            .ok_or_else(|| value::invalid("unknown MIDI device handle in this world"))
+    acacia_scripting_core::abi::guard(|| {
+        // Drop outside the world/resource borrow; native output joins its worker.
+        registry(|devices| {
+            devices
+                .remove(&id)
+                .ok_or_else(|| value::invalid("unknown MIDI device handle in this world"))
+        })
+        .map_or_else(|status| status, |_| StatusCode::Ok)
     })
-    .map_or_else(|status| status, |_| StatusCode::Ok)
 }
