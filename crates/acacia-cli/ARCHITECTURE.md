@@ -29,7 +29,7 @@ Package: none. Zone: tooling.
 | `bake_lighting` | `BuildAction` and `cmd_bake_lighting` over `acacia-lightbake` |
 | `watch` | `Input`, `project_inputs` and `rerun_on_change` |
 | `merge_tool` | `cmd_merge_tool`: `three_way_merge` of node files for git |
-| `error`, `manifest` | `CliError`, which wraps each owning crate's error; `manifest` re-exports `acacia_project::manifest` |
+| `error`, `manifest` | `CliError`, wrapping each owning crate's error and CLI command failure variants; `manifest` re-exports `acacia_project::manifest` |
 
 ## Key types
 

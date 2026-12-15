@@ -35,26 +35,23 @@ pub(super) fn prepare_report_path(path: &Path) -> Result<(), io::Error> {
 
 pub(super) fn report_failure(output: &mut impl Write, format: OutputFormat, failure: TestFailure) -> CliError {
     match output::failure(output, format, &failure) {
-        Ok(()) => CliError::Other(failure.to_string()),
+        Ok(()) => CliError::from(failure),
         Err(error) => error.into(),
     }
 }
 
 pub(super) fn require_success(report: &TestRunReport) -> Result<(), CliError> {
     if let Some(coverage) = &report.contract_coverage {
-        coverage
-            .require_coverage()
-            .map_err(|failure| CliError::Other(failure.to_string()))?;
+        coverage.require_coverage()?;
     }
     if report.passed() {
         Ok(())
     } else {
-        Err(CliError::Other(format!(
-            "project tests failed: {} of {} passed (run {})",
-            report.results.iter().filter(|result| result.passed()).count(),
-            report.results.len(),
-            report.run_id
-        )))
+        Err(CliError::ProjectTestsFailed {
+            passed: report.results.iter().filter(|result| result.passed()).count(),
+            total: report.results.len(),
+            run_id: report.run_id.clone(),
+        })
     }
 }
 

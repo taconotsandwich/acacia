@@ -11,8 +11,7 @@ pub fn cmd_pkg_override_path(project_dir: &Path, create: bool) -> Result<(), Cli
         LocalOverrides::ensure_file(&project_dir)
     } else {
         LocalOverrides::file_path(&project_dir)
-    }
-    .map_err(|error| CliError::Other(error.to_string()))?;
+    }?;
     println!("{}", path.display());
     Ok(())
 }

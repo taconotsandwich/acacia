@@ -246,15 +246,21 @@ fn default_native_target_requires_the_host_architecture() {
     if os_target.is_native_host() {
         assert_eq!(resolved.unwrap(), os_target);
     } else {
-        let error = resolved.unwrap_err().to_string();
-        assert!(
-            error.contains(
-                os_target
-                    .fixed_architecture()
-                    .expect("detected host platforms have a fixed architecture")
-            )
+        let CliError::UnsupportedHostArchitecture {
+            expected_arch,
+            host_arch,
+            ..
+        } = resolved.unwrap_err()
+        else {
+            panic!("expected UnsupportedHostArchitecture");
+        };
+        assert_eq!(
+            expected_arch,
+            os_target
+                .fixed_architecture()
+                .expect("detected host platforms have a fixed architecture")
         );
-        assert!(error.contains(std::env::consts::ARCH));
+        assert_eq!(host_arch, std::env::consts::ARCH);
     }
 }
 

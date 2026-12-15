@@ -59,8 +59,10 @@ impl NodeValidator {
         let label = path_label
             .map(str::to_owned)
             .unwrap_or_else(|| path.display().to_string());
-        let node_file =
-            acacia_node::parse_node_file(&source).map_err(|error| CliError::Other(format!("{label}: {error}")))?;
+        let node_file = acacia_node::parse_node_file(&source).map_err(|source| CliError::NodeParse {
+            label: label.clone(),
+            source,
+        })?;
 
         let issues = self.validate_components(&node_file, project_root, enabled_packages);
         Ok(issues.into_iter().map(|issue| format!("{label}: {issue}")).collect())
@@ -149,7 +151,7 @@ pub fn cmd_validate_node(path: &Path, path_label: Option<&str>) -> Result<(), Cl
     if issues.is_empty() {
         Ok(())
     } else {
-        Err(CliError::Other(issues.join("\n")))
+        Err(CliError::ValidationIssues { issues })
     }
 }
 

@@ -18,11 +18,7 @@ pub use args::{BuildArgs, ListArgs, OutputFormat, RunArgs, Selection, TestAction
 pub fn cmd_test(action: TestAction) -> Result<(), CliError> {
     let timeout = action.build_timeout();
     let overrides = acacia_test_runner::EnvOverrides::read(|name| std::env::var_os(name));
-    let runner = Arc::new(
-        TestRunner::new(overrides.clone())
-            .with_build_timeout(timeout)
-            .map_err(|failure| CliError::Other(failure.to_string()))?,
-    );
+    let runner = Arc::new(TestRunner::new(overrides.clone()).with_build_timeout(timeout)?);
     let mut output = io::stdout().lock();
     match action {
         TestAction::Build(args) => {
@@ -45,7 +41,7 @@ pub fn cmd_test(action: TestAction) -> Result<(), CliError> {
                     )
                 });
             output::build_result(&mut output, &result)?;
-            result.map(|_| ()).map_err(|error| CliError::Other(error.to_string()))
+            result.map(|_| ()).map_err(CliError::from)
         }
         TestAction::List(args) => execution::list(&runner, cancellation_token(false)?, args, &mut output),
         TestAction::Run(args) => {
@@ -57,7 +53,7 @@ pub fn cmd_test(action: TestAction) -> Result<(), CliError> {
                     signal_runner.cancel(&run_id);
                 }
             })
-            .map_err(|error| CliError::Other(format!("install test cancellation handler: {error}")))?;
+            .map_err(|source| CliError::TestCancellationHandler { source })?;
             execution::run(&runner, &cancellation, args, &mut output)
         }
     }
@@ -67,7 +63,7 @@ fn cancellation_token(cancel_on_stdin_close: bool) -> Result<Arc<AtomicBool>, Cl
     let canceled = Arc::new(AtomicBool::new(false));
     let signal = Arc::clone(&canceled);
     ctrlc::set_handler(move || signal.store(true, Ordering::Release))
-        .map_err(|error| CliError::Other(format!("install test cancellation handler: {error}")))?;
+        .map_err(|source| CliError::TestCancellationHandler { source })?;
     if cancel_on_stdin_close {
         let lifetime = Arc::clone(&canceled);
         // The parent owns the pipe writer for this CLI's lifetime. Do not join
@@ -87,7 +83,7 @@ fn cancellation_token(cancel_on_stdin_close: bool) -> Result<Arc<AtomicBool>, Cl
                 }
                 lifetime.store(true, Ordering::Release);
             })
-            .map_err(|error| CliError::Other(format!("watch parent build lifetime: {error}")))?;
+            .map_err(|source| CliError::ParentLifetimeWatchSpawn { source })?;
     }
     Ok(canceled)
 }

@@ -43,7 +43,7 @@ fn invalid_file_reports_the_requested_path_label() {
 
     let error = cmd_validate_node(&path, Some("assets/world.acacia")).unwrap_err();
 
-    assert!(error.to_string().starts_with("assets/world.acacia:"));
+    assert!(matches!(error, CliError::NodeParse { ref label, .. } if label == "assets/world.acacia"));
 }
 
 fn check_args(path: Option<PathBuf>, project: PathBuf) -> crate::check::CheckArgs {
@@ -139,9 +139,12 @@ fn check_rejects_directional_light_missing_casts_shadows_across_modes() {
     let expected_runtime_error = "component deserialization error: \
         acacia_light3d::components::DirectionalLight3D: missing field `casts_shadows`";
 
-    let file_err = cmd_validate_node(&world_path, Some("assets/worlds/main.acacia"))
-        .unwrap_err()
-        .to_string();
+    let CliError::ValidationIssues { issues } =
+        cmd_validate_node(&world_path, Some("assets/worlds/main.acacia")).unwrap_err()
+    else {
+        panic!("expected ValidationIssues");
+    };
+    let file_err = issues.join("\n");
     assert!(file_err.contains("assets/worlds/main.acacia"), "{file_err}");
     assert!(file_err.contains("Directional Light"), "{file_err}");
     assert!(file_err.contains(expected_runtime_error), "{file_err}");
@@ -154,7 +157,10 @@ fn check_rejects_directional_light_missing_casts_shadows_across_modes() {
         ("directory", check_args(Some(worlds_dir.clone()), project.to_path_buf())),
         ("project", check_args(None, project.to_path_buf())),
     ] {
-        let error = crate::check::cmd_check(args).unwrap_err().to_string();
+        let CliError::ValidationIssues { issues } = crate::check::cmd_check(args).unwrap_err() else {
+            panic!("{mode}: expected ValidationIssues");
+        };
+        let error = issues.join("\n");
         assert!(error.contains("main.acacia"), "{mode} must name file: {error}");
         assert!(error.contains("Directional Light"), "{mode} must name node: {error}");
         assert!(
@@ -192,20 +198,25 @@ fn check_rejects_directional_light_when_package_not_linked() {
     let world_path = directory.path().join("main.acacia");
     std::fs::write(&world_path, directional_light_missing_casts_shadows()).unwrap();
 
-    let file_err = cmd_validate_node(&world_path, Some("assets/worlds/main.acacia"))
-        .unwrap_err()
-        .to_string();
+    let CliError::ValidationIssues { issues } =
+        cmd_validate_node(&world_path, Some("assets/worlds/main.acacia")).unwrap_err()
+    else {
+        panic!("expected ValidationIssues");
+    };
+    let file_err = issues.join("\n");
     assert!(file_err.contains("assets/worlds/main.acacia"), "{file_err}");
     assert!(file_err.contains("Directional Light"), "{file_err}");
     assert!(file_err.contains("DirectionalLight3D"), "{file_err}");
     assert!(file_err.contains("no runtime descriptor registered"), "{file_err}");
 
-    let check_err = crate::check::cmd_check(check_args(
+    let CliError::ValidationIssues { issues } = crate::check::cmd_check(check_args(
         Some(directory.path().to_path_buf()),
         directory.path().to_path_buf(),
     ))
-    .unwrap_err()
-    .to_string();
+    .unwrap_err() else {
+        panic!("expected ValidationIssues");
+    };
+    let check_err = issues.join("\n");
     assert!(check_err.contains("main.acacia"), "{check_err}");
     assert!(check_err.contains("Directional Light"), "{check_err}");
     assert!(check_err.contains("DirectionalLight3D"), "{check_err}");
@@ -250,17 +261,23 @@ body_type = "Dynamic"
     )
     .unwrap();
 
-    let file_err = crate::check::cmd_check(check_args(Some(world_path), project.to_path_buf()))
-        .unwrap_err()
-        .to_string();
+    let CliError::ValidationIssues { issues } =
+        crate::check::cmd_check(check_args(Some(world_path), project.to_path_buf())).unwrap_err()
+    else {
+        panic!("expected ValidationIssues");
+    };
+    let file_err = issues.join("\n");
     assert!(file_err.contains("main.acacia"), "{file_err}");
     assert!(file_err.contains("Crate"), "{file_err}");
     assert!(file_err.contains("Rigidbody3D"), "{file_err}");
     assert!(file_err.contains("no runtime descriptor registered"), "{file_err}");
 
-    let project_err = crate::check::cmd_check(check_args(None, project.to_path_buf()))
-        .unwrap_err()
-        .to_string();
+    let CliError::ValidationIssues { issues } =
+        crate::check::cmd_check(check_args(None, project.to_path_buf())).unwrap_err()
+    else {
+        panic!("expected ValidationIssues");
+    };
+    let project_err = issues.join("\n");
     assert!(
         project_err.contains("which are not compiled into this build tool"),
         "{project_err}"

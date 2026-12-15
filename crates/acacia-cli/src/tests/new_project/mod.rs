@@ -127,8 +127,13 @@ fn unknown_template_is_rejected_with_a_helpful_message() {
 
     let result = cmd_new(project_name.to_str().unwrap(), false, "does-not-exist", true);
 
-    let err = result.unwrap_err().to_string();
-    assert!(err.contains("does-not-exist"));
+    let CliError::Project(err) = result.unwrap_err() else {
+        panic!("expected Project error");
+    };
+    assert!(matches!(
+        *err,
+        acacia_project::scaffold::ProjectError::UnknownTemplate { ref id } if id == "does-not-exist"
+    ));
     assert!(!project_name.exists());
 }
 

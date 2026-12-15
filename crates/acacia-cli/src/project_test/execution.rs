@@ -66,7 +66,7 @@ pub(super) fn run(
     }
     let report = outcome.map_err(|failure| {
         if failure_emitted && args.format != OutputFormat::Json {
-            CliError::Other(failure.to_string())
+            CliError::from(failure)
         } else {
             report_failure(output, args.format, failure)
         }
@@ -75,7 +75,7 @@ pub(super) fn run(
         let coverage = report
             .contract_coverage
             .as_ref()
-            .ok_or_else(|| CliError::Other("runner omitted the requested contract coverage report".to_owned()))?;
+            .ok_or(CliError::MissingContractCoverageReport)?;
         prepare_report_path(path)?;
         acacia_test_runner::write_coverage_json(coverage, path)?;
     }

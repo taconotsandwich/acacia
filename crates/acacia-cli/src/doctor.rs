@@ -70,7 +70,7 @@ pub fn cmd_doctor(project: Option<&Path>, json: bool) -> Result<(), CliError> {
     if ready {
         Ok(())
     } else {
-        Err(CliError::Other("required development checks failed".into()))
+        Err(CliError::DoctorChecksFailed)
     }
 }
 
