@@ -10,7 +10,7 @@ public sealed class SpriteRenderer : Renderer2D
     internal SpriteRenderer(EntityRef entity) : base(entity) { }
 
     /// <summary>Add a sprite renderer with white tint, visible, and sorting order zero.</summary>
-    public static unsafe SpriteRenderer Add(EntityRef entity, AssetRef<Sprite> sprite)
+    public static unsafe SpriteRenderer Add(EntityRef entity, AssetRef<SpriteAsset> sprite)
     {
         RuntimeReferenceGuards.RequireAssetId(sprite.Id, nameof(sprite));
         EntityGuards.EnsureAlive(entity.Inner);
@@ -125,7 +125,7 @@ public sealed class SpriteRenderer : Renderer2D
         }
     }
 
-    /// <summary>The displayed <see cref="Sprite"/> asset.</summary>
+    /// <summary>The displayed <see cref="SpriteAsset"/> asset.</summary>
     /// <remarks>
     /// Setting this writes through to the underlying ECS component via FFI.
     /// The new handle is resolved through the world's AssetServer so it
@@ -133,7 +133,7 @@ public sealed class SpriteRenderer : Renderer2D
     /// pre-load the sprite to keep it alive, the renderer will hold the
     /// reference once set.
     /// </remarks>
-    public unsafe AssetRef<Sprite> Sprite
+    public unsafe AssetRef<SpriteAsset> Sprite
     {
         get
         {
@@ -141,7 +141,8 @@ public sealed class SpriteRenderer : Renderer2D
             StatusCode status = NativeMethods.acacia_render2d_sprite_renderer_get_sprite(
                 Entity.Inner, (IntPtr)idBytes);
             ThrowIfFailed(status);
-            return AssetRef<Sprite>.From(AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16))));
+            return AssetRef<SpriteAsset>.From(
+                AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16))));
         }
         set
         {

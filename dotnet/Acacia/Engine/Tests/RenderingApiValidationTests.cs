@@ -144,7 +144,7 @@ public class RenderingApiValidationTests
     [Fact]
     public void ComputeShader_RejectsInvalidManagedInputsBeforeNativeCall()
     {
-        var shader = ComputeShader.WrapBorrowed(123);
+        var shader = ComputeShaderAsset.WrapBorrowed(123);
 
         Assert.Throws<ArgumentException>(() => shader.FindKernel(""));
         Assert.Throws<ArgumentException>(() => shader.FindKernel(" "));
@@ -259,9 +259,9 @@ public class RenderingApiValidationTests
             (typeof(Texture), "Acacia.Engine.Rendering"),
             (typeof(AsyncGPUReadback), "Acacia.Engine.Rendering"),
             (typeof(ComputeBuffer), "Acacia.Engine.Rendering"),
-            (typeof(ComputeShader), "Acacia.Engine.Rendering"),
-            (typeof(Sprite), "Acacia.Engine.Rendering"),
-            (typeof(TextureAtlas), "Acacia.Engine.Rendering"),
+            (typeof(ComputeShaderAsset), "Acacia.Engine.Rendering"),
+            (typeof(SpriteAsset), "Acacia.Engine.Rendering"),
+            (typeof(TextureAtlasAsset), "Acacia.Engine.Rendering"),
             (typeof(MeshAsset), "Acacia.Engine.Rendering"),
             (typeof(LitMaterial), "Acacia.Engine.Rendering"),
             (typeof(Material), "Acacia.Engine.Rendering"),
@@ -546,7 +546,7 @@ public class RenderingApiValidationTests
         var renderer = new SpriteRenderer(TestEntity(80));
 
         Assert.Throws<ArgumentException>(
-            () => renderer.Sprite = AssetRef<Sprite>.Empty);
+            () => renderer.Sprite = AssetRef<SpriteAsset>.Empty);
     }
 
     [Fact]

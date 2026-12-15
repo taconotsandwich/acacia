@@ -499,7 +499,7 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE;'))))">
     <Compile Include="Rendering/AsyncGPUReadback.cs" />
     <Compile Include="Rendering/ComputeBuffer.cs" />
-    <Compile Include="Rendering/ComputeShader.cs" />
+    <Compile Include="Rendering/ComputeShaderAsset.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D;'))))">
     <Compile Include="Environments/Atmosphere.cs" />
@@ -796,8 +796,8 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;'))))">
     <Compile Include="Cameras2D/Camera2D.cs" />
     <Compile Include="Enablement/Camera2D.g.cs" />
-    <Compile Include="Rendering/Sprite.cs" />
-    <Compile Include="Rendering/TextureAtlas.cs" />
+    <Compile Include="Rendering/SpriteAsset.cs" />
+    <Compile Include="Rendering/TextureAtlasAsset.cs" />
     <Compile Include="Rendering2D/AcaciaRenderPipeline.RendererTypes2D.cs" />
     <Compile Include="Rendering2D/SpriteRenderer.cs" />
   </ItemGroup>
@@ -824,11 +824,11 @@
     <Compile Include="Lighting3D/SpotLight.cs" />
     <Compile Include="Enablement/SpotLight.g.cs" />
     <Compile Include="Lighting3D/ReflectionProbe.cs" />
-    <Compile Include="Lighting3D/ReflectionProbeData.cs" />
+    <Compile Include="Lighting3D/ReflectionProbeDataAsset.cs" />
     <Compile Include="Enablement/ReflectionProbe.g.cs" />
     <Compile Include="Lighting3D/ProbeVolume.cs" />
-    <Compile Include="Lighting3D/ProbeVolumeData.cs" />
-    <Compile Include="Lighting3D/LightmapData.cs" />
+    <Compile Include="Lighting3D/ProbeVolumeDataAsset.cs" />
+    <Compile Include="Lighting3D/LightmapDataAsset.cs" />
     <Compile Include="Lighting3D/LightingBakeProfile.cs" />
     <Compile Include="Enablement/ProbeVolume.g.cs" />
     <Compile Include="Lighting3D/RectLight.cs" />

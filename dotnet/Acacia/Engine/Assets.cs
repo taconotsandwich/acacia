@@ -33,15 +33,15 @@ public static partial class Assets
 #endif
         RegisterAssetServerAsset<TextAsset>("acacia.loader.text", static (id, handle) => new TextAsset(id, handle));
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE
-        RegisterAssetServerAsset<ComputeShader>("acacia.shader.shader", static (id, handle) => new ComputeShader(id, handle));
+        RegisterAssetServerAsset<ComputeShaderAsset>("acacia.shader.shader", static (id, handle) => new ComputeShaderAsset(id, handle));
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
         RegisterAssetServerAsset<TextureAsset>("acacia.image.texture", static (id, handle) => new TextureAsset(id, handle));
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-        RegisterAssetServerAsset<Lighting3D.LightmapData>("acacia.light3d.lightmapdata", static (id, handle) => new Lighting3D.LightmapData(id, handle));
-        RegisterAssetServerAsset<Lighting3D.ProbeVolumeData>("acacia.light3d.probevolumedata", static (id, handle) => new Lighting3D.ProbeVolumeData(id, handle));
-        RegisterAssetServerAsset<Lighting3D.ReflectionProbeData>("acacia.light3d.reflectionprobedata", static (id, handle) => new Lighting3D.ReflectionProbeData(id, handle));
+        RegisterAssetServerAsset<Lighting3D.LightmapDataAsset>("acacia.light3d.lightmapdata", static (id, handle) => new Lighting3D.LightmapDataAsset(id, handle));
+        RegisterAssetServerAsset<Lighting3D.ProbeVolumeDataAsset>("acacia.light3d.probevolumedata", static (id, handle) => new Lighting3D.ProbeVolumeDataAsset(id, handle));
+        RegisterAssetServerAsset<Lighting3D.ReflectionProbeDataAsset>("acacia.light3d.reflectionprobedata", static (id, handle) => new Lighting3D.ReflectionProbeDataAsset(id, handle));
         RegisterAssetServerAsset<MeshAsset>("acacia.mesh.mesh", static (id, handle) => new MeshAsset(id, handle));
         RegisterAssetServerAsset<MaterialAsset>("Material", static (id, handle) => new MaterialAsset(id, handle));
         RegisterAssetServerAsset<DiffusionProfileAsset>("acacia.material.diffusionprofile", static (id, handle) => new DiffusionProfileAsset(id, handle));
@@ -71,8 +71,10 @@ public static partial class Assets
         RegisterAssetServerAsset<MorphTargetDataAsset>("acacia.animation3d.morphtargetdata", static (id, handle) => new MorphTargetDataAsset(id, handle));
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
-        RegisterAssetServerAsset<TextureAtlas>("acacia.render2d.textureatlas", static (id, handle) => new TextureAtlas(id, handle));
-        RegisterAssetServerAsset<Sprite>("acacia.render2d.sprite", static (id, handle) => new Sprite(id, handle));
+        RegisterAssetServerAsset<TextureAtlasAsset>("acacia.render2d.textureatlas", static (id, handle) => new TextureAtlasAsset(id, handle));
+        RegisterAssetServerAsset<SpriteAsset>(
+            "acacia.render2d.sprite",
+            static (id, handle) => new SpriteAsset(id, handle));
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
         RegisterAssetServerAsset<SpriteAnimationClipAsset>("acacia.animation2d.spriteanimationclip", static (id, handle) => new SpriteAnimationClipAsset(id, handle));

@@ -3,16 +3,16 @@
 namespace Acacia.Engine.Lighting3D;
 
 [AssetCatalogType("acacia.light3d.probevolumedata")]
-public sealed class ProbeVolumeData : Asset
+public sealed class ProbeVolumeDataAsset : Asset
 {
     public const int TexelsPerProbe = 5;
     private readonly uint[]? _dimensions;
     private readonly ushort[]? _rgba16Float;
     private readonly ulong _handle;
 
-    internal ProbeVolumeData(AssetId id, ulong handle) { Id = id; _handle = handle; }
+    internal ProbeVolumeDataAsset(AssetId id, ulong handle) { Id = id; _handle = handle; }
 
-    public ProbeVolumeData(uint countX, uint countY, uint countZ, ReadOnlySpan<ushort> rgba16Float)
+    public ProbeVolumeDataAsset(uint countX, uint countY, uint countZ, ReadOnlySpan<ushort> rgba16Float)
     {
         int count = ChannelCount(countX, countY, countZ);
         if (rgba16Float.Length != count)

@@ -561,7 +561,7 @@ requirements = [["acacia-compute"]]
 files = [
   "Rendering/AsyncGPUReadback.cs",
   "Rendering/ComputeBuffer.cs",
-  "Rendering/ComputeShader.cs",
+  "Rendering/ComputeShaderAsset.cs",
 ]
 
 [[projects.groups]]
@@ -924,8 +924,8 @@ requirements = [["acacia-rendering2d"]]
 files = [
   "Cameras2D/Camera2D.cs",
   "Enablement/Camera2D.g.cs",
-  "Rendering/Sprite.cs",
-  "Rendering/TextureAtlas.cs",
+  "Rendering/SpriteAsset.cs",
+  "Rendering/TextureAtlasAsset.cs",
   "Rendering2D/AcaciaRenderPipeline.RendererTypes2D.cs",
   "Rendering2D/SpriteRenderer.cs",
 ]
@@ -958,11 +958,11 @@ files = [
   "Lighting3D/SpotLight.cs",
   "Enablement/SpotLight.g.cs",
   "Lighting3D/ReflectionProbe.cs",
-  "Lighting3D/ReflectionProbeData.cs",
+  "Lighting3D/ReflectionProbeDataAsset.cs",
   "Enablement/ReflectionProbe.g.cs",
   "Lighting3D/ProbeVolume.cs",
-  "Lighting3D/ProbeVolumeData.cs",
-  "Lighting3D/LightmapData.cs",
+  "Lighting3D/ProbeVolumeDataAsset.cs",
+  "Lighting3D/LightmapDataAsset.cs",
   "Lighting3D/LightingBakeProfile.cs",
   "Enablement/ProbeVolume.g.cs",
   "Lighting3D/RectLight.cs",
