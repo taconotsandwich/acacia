@@ -71,12 +71,17 @@ public sealed class NavMeshBuilder3D : IDisposable
     {
         ThrowIfDisposed();
         obstacle.Validate(nameof(obstacle));
+        Vector3 halfExtents = obstacle.Shape.Kind == ObstacleShape3DKind.Box
+            ? obstacle.Shape.HalfExtents
+            : Vector3.Zero;
+        float radius = obstacle.Shape.Kind == ObstacleShape3DKind.Cylinder ? obstacle.Shape.Radius : 0f;
+        float height = obstacle.Shape.Kind == ObstacleShape3DKind.Cylinder ? obstacle.Shape.Height : 0f;
         byte ok = NativeMethods.acacia_nav3d_builder_add_obstacle(
             _handle,
             (byte)obstacle.Shape.Kind,
-            ToVec3(obstacle.Shape.HalfExtents),
-            obstacle.Shape.Radius,
-            obstacle.Shape.Height,
+            ToVec3(halfExtents),
+            radius,
+            height,
             ToVec3(obstacle.Position),
             ToQuat(obstacle.Rotation));
         if (!NavigationGuards.ReadBoolByte(ok, nameof(AddObstacle)))
@@ -89,12 +94,16 @@ public sealed class NavMeshBuilder3D : IDisposable
     {
         ThrowIfDisposed();
         modifier.Validate(nameof(modifier));
+        Vector3 halfExtents = modifier.Shape.Kind == AreaModifierShapeKind.Box
+            ? modifier.Shape.HalfExtents
+            : Vector3.Zero;
+        float radius = modifier.Shape.Kind == AreaModifierShapeKind.Sphere ? modifier.Shape.Radius : 0f;
         byte ok = NativeMethods.acacia_nav3d_builder_add_area_modifier(
             _handle,
             modifier.Area,
             (byte)modifier.Shape.Kind,
-            ToVec3(modifier.Shape.HalfExtents),
-            modifier.Shape.Radius,
+            ToVec3(halfExtents),
+            radius,
             ToVec3(modifier.TransformPos),
             ToQuat(modifier.TransformRot));
         if (!NavigationGuards.ReadBoolByte(ok, nameof(AddAreaModifier)))

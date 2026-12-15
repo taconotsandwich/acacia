@@ -45,11 +45,16 @@ public class NavMeshBuilderTests
         var box = new BakeAreaModifier(1, AreaModifierShape.Box(Vector3.One), Vector3.Zero);
         Assert.Equal((byte)1, box.Area);
         Assert.Equal(AreaModifierShapeKind.Box, box.Shape.Kind);
+        Assert.Equal(Vector3.One, box.Shape.HalfExtents);
+        Assert.Throws<InvalidOperationException>(() => _ = box.Shape.Radius);
         Assert.Equal(Quaternion.Identity, box.TransformRot);
 
         var sphere = new BakeAreaModifier(2, AreaModifierShape.Sphere(2.5f), Vector3.UnitY, Quaternion.Identity);
         Assert.Equal(AreaModifierShapeKind.Sphere, sphere.Shape.Kind);
         Assert.Equal(2.5f, sphere.Shape.Radius);
+        Assert.Throws<InvalidOperationException>(() => _ = sphere.Shape.HalfExtents);
+        Assert.NotEqual(box.Shape, sphere.Shape);
+        Assert.Equal(sphere.Shape.GetHashCode(), AreaModifierShape.Sphere(2.5f).GetHashCode());
 
         var fromBounds = BakeAreaModifier.FromBounds(new Vector3(2f, -1f, 4f), new Vector3(-2f, 3f, 10f), 5);
         Assert.Equal((byte)5, fromBounds.Area);
