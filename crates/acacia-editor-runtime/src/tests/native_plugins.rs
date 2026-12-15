@@ -220,10 +220,13 @@ fn enter_with_unbuilt_native_plugin_fails_actionably() {
     let err = backend
         .enter(&node_world_at(10.0), project.path())
         .expect_err("an unbuilt native plugin must block entering play");
-    let message = err.to_string();
     assert!(
-        message.contains("ghost") && message.contains("no compiled dylib") && message.contains("cargo build"),
-        "the error must name the plugin and tell the user to build it: {message}"
+        matches!(
+            &err,
+            PlayError::NativePluginNotBuilt { plugin, crate_dir, .. }
+                if plugin == "ghost" && crate_dir.ends_with("plugins/ghost")
+        ),
+        "the error must name the unbuilt plugin and its crate directory: {err}"
     );
     assert!(
         !backend.is_active(),
@@ -296,18 +299,14 @@ fn native_plugin_dylib_path_uses_library_name() {
     let err = backend
         .enter(&node_world_at(10.0), project.path())
         .expect_err("an unbuilt native plugin must block entering play");
-    let message = err.to_string();
+    let expected_dylib = acacia_dylib::dylib_filename("phantom");
     assert!(
-        message.contains(&acacia_dylib::dylib_filename("phantom")),
-        "the resolved dylib path must use the crate's [lib] name: {message}"
-    );
-    assert!(
-        !message.contains(&acacia_dylib::dylib_filename("ghost")),
-        "the resolved dylib path must not be derived from the package name: {message}"
-    );
-    assert!(
-        message.contains("native plugin 'ghost'"),
-        "the error must still name the plugin package for the user: {message}"
+        matches!(
+            &err,
+            PlayError::NativePluginNotBuilt { plugin, dylib, .. }
+                if plugin == "ghost" && dylib.file_name() == Some(std::ffi::OsStr::new(&expected_dylib))
+        ),
+        "the error must name package 'ghost' and the [lib] dylib '{expected_dylib}': {err}"
     );
 }
 
@@ -441,8 +440,15 @@ fn refreshing_reports_an_unresolvable_project() {
         .expect_err("an unresolvable native plugin must fail the refresh");
 
     assert!(
-        matches!(error, acacia_editor_manifest::NativeRefreshError::ResolvePlugins(_))
-            && (error.to_string().contains("ghost") || error.to_string().contains("missing")),
+        matches!(
+            &error,
+            acacia_editor_manifest::NativeRefreshError::ResolvePlugins(source)
+                if matches!(
+                    source.as_ref(),
+                    acacia_project::native_plugins::NativePluginError::ResolvePluginDirectory { plugin, path, .. }
+                        if plugin == "ghost" && path.ends_with("plugins/missing")
+                )
+        ),
         "the error must point at the offending plugin: {error}"
     );
     assert_eq!(std::fs::read_to_string(&manifest_path).unwrap(), previous);
