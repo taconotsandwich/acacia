@@ -160,7 +160,7 @@ fn estimated_tile_memory_handles_zero_splatmaps() {
 /// Load cancellation: transition a tile to
 /// `Loading`, then move the camera beyond `unload_distance`.
 /// Assert the tile returns to `Unloaded` and the
-/// `Handle<TileData>` is dropped (`tile.tile_data` is
+/// `Handle<TerrainTileData>` is dropped (`tile.tile_data` is
 /// `None`).
 #[test]
 fn loading_to_unloaded_drops_handle() {

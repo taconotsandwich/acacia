@@ -1,7 +1,7 @@
 //! Terrain asset and per-tile binary payload types.
 //!
 //! [`TerrainData`] describes the whole terrain (grid size, tile size,
-//! layers, height range, formats). [`TileData`] is the per-tile binary payload
+//! layers, height range, formats). [`TerrainTileData`] is the per-tile binary payload
 //! streamed from disk: a raw heightmap blob, up to four splatmaps, a
 //! [`crate::HoleMask`], and the detail-density bytes consumed by the
 //! future foliage system.
@@ -203,7 +203,7 @@ impl Asset for TerrainData {
     any(feature = "authoring", test),
     serde(into = "crate::tile_loader::payload::RawTileData")
 )]
-pub struct TileData {
+pub struct TerrainTileData {
     /// Tile grid coordinate (column, row) into the parent terrain.
     pub coord: UVec2,
     /// Raw heightmap bytes (mip level 0). Interpretation depends on the
@@ -231,7 +231,7 @@ pub struct TileData {
     pub normal_map: Vec<u8>,
 }
 
-impl TileData {
+impl TerrainTileData {
     /// Look up the raw heightmap bytes for a specific mip level.
     /// `level == 0` returns the base [`Self::heightmap`]; levels
     /// `1..=heightmap_mips.len()` return slices of the precomputed
@@ -251,8 +251,8 @@ impl TileData {
     }
 }
 
-impl Resource for TileData {}
-impl Asset for TileData {
+impl Resource for TerrainTileData {}
+impl Asset for TerrainTileData {
     const TYPE_NAME: &'static str = "acacia.terrain.tiledata";
 }
 

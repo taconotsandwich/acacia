@@ -25,7 +25,7 @@ use glam::{UVec2, Vec2, Vec3};
 
 use crate::authoring::brush::TerrainBrush;
 use crate::components::TexelRect;
-use crate::data::{TerrainData, TileData};
+use crate::data::{TerrainData, TerrainTileData};
 use crate::heightmap::write_height;
 use crate::query::sample_height_nearest;
 
@@ -50,7 +50,7 @@ pub trait TerrainTool {
         &self,
         brush: &TerrainBrush,
         hit_point: Vec3,
-        tile_data: &mut TileData,
+        tile_data: &mut TerrainTileData,
         terrain: &TerrainData,
         dt: f32,
     ) -> Option<TexelRect>;
@@ -75,7 +75,7 @@ impl TerrainTool for RaiseTool {
         &self,
         brush: &TerrainBrush,
         hit_point: Vec3,
-        tile_data: &mut TileData,
+        tile_data: &mut TerrainTileData,
         terrain: &TerrainData,
         dt: f32,
     ) -> Option<TexelRect> {
@@ -98,7 +98,7 @@ impl TerrainTool for LowerTool {
         &self,
         brush: &TerrainBrush,
         hit_point: Vec3,
-        tile_data: &mut TileData,
+        tile_data: &mut TerrainTileData,
         terrain: &TerrainData,
         dt: f32,
     ) -> Option<TexelRect> {
@@ -124,7 +124,7 @@ impl TerrainTool for SmoothTool {
         &self,
         brush: &TerrainBrush,
         hit_point: Vec3,
-        tile_data: &mut TileData,
+        tile_data: &mut TerrainTileData,
         terrain: &TerrainData,
         dt: f32,
     ) -> Option<TexelRect> {
@@ -235,7 +235,7 @@ impl TerrainTool for FlattenTool {
         &self,
         brush: &TerrainBrush,
         hit_point: Vec3,
-        tile_data: &mut TileData,
+        tile_data: &mut TerrainTileData,
         terrain: &TerrainData,
         dt: f32,
     ) -> Option<TexelRect> {
@@ -279,7 +279,7 @@ pub use procedural::{NoiseTool, StampError, StampMode, StampPattern, StampTool};
 fn apply_height_delta(
     brush: &TerrainBrush,
     hit_point: Vec3,
-    tile_data: &mut TileData,
+    tile_data: &mut TerrainTileData,
     terrain: &TerrainData,
     dt: f32,
     sign: f32,

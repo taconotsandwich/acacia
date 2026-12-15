@@ -11,15 +11,15 @@
 use acacia_core::{AssetId, HeightmapFormat};
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_terrain::tile_loader::{derived::rebuild_derived_tile_data, payload::encode_tile};
-use acacia_terrain::{HoleMask, MAX_RESOLUTION, RawHoleMask, TileData, TileDataLoader};
+use acacia_terrain::{HoleMask, MAX_RESOLUTION, RawHoleMask, TerrainTileData, TileDataLoader};
 use glam::UVec2;
 
-fn small_tile(resolution: u32, splatmap_count: usize) -> TileData {
+fn small_tile(resolution: u32, splatmap_count: usize) -> TerrainTileData {
     let pixels = (resolution * resolution) as usize;
     let mut mask = HoleMask::new(resolution);
     mask.set_hole(0, 0, true).unwrap();
     mask.set_hole(resolution / 2, resolution / 3, true).unwrap();
-    let mut tile = TileData {
+    let mut tile = TerrainTileData {
         coord: UVec2::new(1, 2),
         heightmap: (0..pixels)
             .flat_map(|i| ((i as u16).wrapping_mul(257)).to_le_bytes())

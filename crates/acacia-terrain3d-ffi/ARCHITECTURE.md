@@ -35,7 +35,7 @@ Package: `acacia-terrain3d`. Zone: runtime.
 2. Brushes compile only with `authoring`, and `acacia-bindgen` retains
    them only under `internal-terrain-authoring`, so a game carries the
    sampling ABI without brush tools.
-3. Tile edits clone the tile's `TileData`, run the tool on the copy, swap
+3. Tile edits clone the tile's `TerrainTileData`, run the tool on the copy, swap
    it back with `Handle::reload_with` and mark `dirty_region`; the asset
    is never mutated in place.
 4. A settings write is validated here, so direct callers get the C#

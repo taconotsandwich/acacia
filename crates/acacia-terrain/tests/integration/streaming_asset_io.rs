@@ -30,7 +30,7 @@ use acacia_ecs::world::World;
 use acacia_loader::{AssetServer, DevelopmentCatalog, DevelopmentProvider, Handle};
 use acacia_terrain::tile_loader::{derived::rebuild_derived_tile_data, payload::encode_tile};
 use acacia_terrain::{
-    HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainTile, TileData, TileDataLoader, TileState,
+    HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainTile, TerrainTileData, TileDataLoader, TileState,
     terrain_streaming_system,
 };
 use glam::{UVec2, Vec3};
@@ -50,7 +50,7 @@ fn tempdir(stem: &str) -> PathBuf {
 /// container header so the round-tripped struct preserves identity.
 fn encode_flat_tile_bytes(coord: UVec2, resolution: u32) -> Vec<u8> {
     let pixels = (resolution * resolution) as usize;
-    let mut tile = TileData {
+    let mut tile = TerrainTileData {
         coord,
         heightmap: vec![0u8; pixels * 2],
         heightmap_mips: Vec::new(),

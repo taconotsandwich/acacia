@@ -6,7 +6,7 @@ use acacia_terrain::authoring::{
     BrushFalloff, BrushShape, FlattenTool, HoleAction, HoleTool, LowerTool, PaintTool, RaiseTool, SmoothTool,
     TerrainBrush, TerrainTool,
 };
-use acacia_terrain::{MAX_LAYERS, Terrain3D, TerrainTile, TexelRect, TileState};
+use acacia_terrain::{MAX_LAYERS, Terrain3D, TerrainData, TerrainTile, TerrainTileData, TexelRect, TileState};
 use glam::{UVec2, Vec3};
 
 // ---------------------------------------------------------------------------
@@ -333,7 +333,7 @@ fn apply_tool_to_overlapping_tiles(
     world_x: f32,
     world_z: f32,
     brush_radius: f32,
-    mut apply: impl FnMut(&mut acacia_terrain::TileData, &acacia_terrain::TerrainData, f32, f32) -> Option<TexelRect>,
+    mut apply: impl FnMut(&mut TerrainTileData, &TerrainData, f32, f32) -> Option<TexelRect>,
 ) -> StatusCode {
     let Some(status) = with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -397,7 +397,7 @@ fn apply_tool_to_overlapping_tiles(
                 // Race: tile unloaded between collection and apply.
                 continue;
             };
-            let mut working_copy: acacia_terrain::TileData = (*current).clone();
+            let mut working_copy: acacia_terrain::TerrainTileData = (*current).clone();
             // The tool reads `tile_data.coord`, but the asset's
             // coord field may have been authored at (0, 0) when the
             // tile is loaded from a generic blob. Override with the
@@ -456,5 +456,5 @@ fn tile_overlaps_brush(coord: UVec2, tile_world_size: f32, local_x: f32, local_z
 struct TileEditCandidate {
     child: acacia_core::Entity,
     coord: UVec2,
-    handle: acacia_loader::Handle<acacia_terrain::TileData>,
+    handle: acacia_loader::Handle<acacia_terrain::TerrainTileData>,
 }

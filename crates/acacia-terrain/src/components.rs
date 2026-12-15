@@ -22,7 +22,7 @@ use acacia_loader::Handle;
 use glam::UVec2;
 use serde::{Deserialize, Serialize};
 
-use crate::data::{TerrainData, TileData};
+use crate::data::{TerrainData, TerrainTileData};
 
 /// Marks a 3D entity as a terrain-streaming reference point.
 ///
@@ -320,7 +320,7 @@ pub struct TerrainTile {
     pub state: TileState,
     /// Asset handle issued when the tile entered `Loading`. `None`
     /// while the tile is `Unloaded`.
-    pub tile_data: Option<Handle<TileData>>,
+    pub tile_data: Option<Handle<TerrainTileData>>,
     /// Region of the tile's textures that the authoring tools have
     /// modified since the last GPU upload. The upload system reads
     /// this and clears it after the partial `write_texture` completes.
@@ -400,7 +400,7 @@ impl TerrainTile {
 
 /// Half-open texel rectangle `[x, x+width) × [y, y+height)` used to
 /// describe dirty regions and undo-snapshot extents. Coordinates are
-/// vertex indices (the same space `TileData::heightmap` is
+/// vertex indices (the same space `TerrainTileData::heightmap` is
 /// indexed in).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TexelRect {

@@ -85,7 +85,7 @@ impl Importer for TerrainTileImporter {
 
         Ok(ImportResult::single(
             ctx.asset_id(),
-            <acacia_terrain::TileData as acacia_core::Asset>::TYPE_NAME.to_string(),
+            <acacia_terrain::TerrainTileData as acacia_core::Asset>::TYPE_NAME.to_string(),
             output_path.to_string_lossy().to_string(),
             ctx.asset_dependencies()
                 .iter()
@@ -179,7 +179,7 @@ pub(crate) fn import_terrain_source_image(
     let bytes = acacia_terrain_import::import_tile(input).map_err(import_err)?;
     acacia_import_core::typed::write_payload(
         ctx,
-        <acacia_terrain::TileData as acacia_core::Asset>::TYPE_NAME.to_string(),
+        <acacia_terrain::TerrainTileData as acacia_core::Asset>::TYPE_NAME.to_string(),
         &bytes,
     )
 }
@@ -281,7 +281,7 @@ fn import_split_tiles(
             ctx,
             tile_asset_id,
             subasset,
-            <acacia_terrain::TileData as acacia_core::Asset>::TYPE_NAME,
+            <acacia_terrain::TerrainTileData as acacia_core::Asset>::TYPE_NAME,
             &bytes,
             Vec::new(),
         )?);

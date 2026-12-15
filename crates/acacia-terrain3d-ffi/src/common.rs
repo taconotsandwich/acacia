@@ -2,7 +2,7 @@ use acacia_core::HeightmapFormat;
 use acacia_ecs::hierarchy::Children;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, StatusCode};
-use acacia_terrain::{Terrain3D, TerrainData, TerrainTile, TileData, TileState};
+use acacia_terrain::{Terrain3D, TerrainData, TerrainTile, TerrainTileData, TileState};
 use glam::UVec2;
 
 pub(super) fn coord_in_grid(coord: UVec2, grid_size: UVec2) -> bool {
@@ -78,7 +78,7 @@ pub(super) fn find_resident_tile(
     entity: FfiEntity,
     x: u32,
     y: u32,
-) -> Option<(acacia_core::Entity, acacia_loader::Handle<TileData>)> {
+) -> Option<(acacia_core::Entity, acacia_loader::Handle<TerrainTileData>)> {
     let _ = terrain;
     let e = acacia_core::Entity::from(entity);
     let coord = UVec2::new(x, y);

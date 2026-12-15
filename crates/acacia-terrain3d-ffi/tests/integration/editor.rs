@@ -25,7 +25,7 @@ fn editor_terrain_data() -> TerrainData {
     }
 }
 
-fn editor_flat_tile() -> TileData {
+fn editor_flat_tile() -> TerrainTileData {
     // 17x17 R16Unorm, all texels at midpoint (raw 0x8000 ->
     // height 50.0 with the (0, 100) range).
     let count = 17 * 17;
@@ -33,7 +33,7 @@ fn editor_flat_tile() -> TileData {
     for _ in 0..count {
         bytes.extend_from_slice(&0x8000u16.to_le_bytes());
     }
-    TileData {
+    TerrainTileData {
         coord: UVec2::ZERO,
         heightmap: bytes,
         heightmap_mips: Vec::new(),
@@ -55,14 +55,14 @@ fn editor_flat_tile() -> TileData {
     }
 }
 
-fn spawn_editor_terrain(world: &mut World) -> (Entity, Handle<TileData>) {
+fn spawn_editor_terrain(world: &mut World) -> (Entity, Handle<TerrainTileData>) {
     spawn_editor_terrain_at(world, glam::Vec2::ZERO)
 }
 
 fn spawn_editor_terrain_at(
     world: &mut World,
     world_origin_xz: glam::Vec2,
-) -> (Entity, Handle<TileData>) {
+) -> (Entity, Handle<TerrainTileData>) {
     let data_handle = Handle::<TerrainData>::new(AssetId::new());
     data_handle.set_loading();
     data_handle.set_loaded(editor_terrain_data());
@@ -88,7 +88,7 @@ fn spawn_editor_terrain_at(
         },
     );
     let child = world.spawn();
-    let tile_handle = Handle::<TileData>::new(AssetId::new());
+    let tile_handle = Handle::<TerrainTileData>::new(AssetId::new());
     tile_handle.set_loading();
     tile_handle.set_loaded(editor_flat_tile());
     let tile_handle_for_test = tile_handle.clone();

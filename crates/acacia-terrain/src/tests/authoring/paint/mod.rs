@@ -4,9 +4,9 @@ use crate::hole_mask::HoleMask;
 use acacia_core::HeightmapFormat;
 use glam::UVec2;
 
-fn empty_tile(resolution: u32, splatmap_count: usize) -> TileData {
+fn empty_tile(resolution: u32, splatmap_count: usize) -> TerrainTileData {
     let pixels = (resolution * resolution) as usize;
-    TileData {
+    TerrainTileData {
         coord: UVec2::ZERO,
         heightmap: vec![0u8; pixels * 2],
         heightmap_mips: Vec::new(),

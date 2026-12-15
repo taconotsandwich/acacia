@@ -11,7 +11,7 @@ Package: `acacia-terrain3d`. Zone: tooling.
 - Registers `TerrainTileImporter` and supplies the terrain half of
   `acacia-rendering-import`'s image importer.
 - Maps importer settings and source paths onto `acacia-terrain-import`
-  and writes its bytes as typed `TileData` outputs. Holds no conversion
+  and writes its bytes as typed `TerrainTileData` outputs. Holds no conversion
   logic.
 
 ## Layout
@@ -44,7 +44,7 @@ Package: `acacia-terrain3d`. Zone: tooling.
 ## Invariants and decisions
 
 1. The tile importer copies the source unchanged and rejects any
-   extension but `terrain-tile`; its output is typed as `TileData`.
+   extension but `terrain-tile`; its output is typed as `TerrainTileData`.
 2. A split import has exactly one primary output, keyed by the source
    asset id, as the import pipeline requires.
 

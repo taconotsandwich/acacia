@@ -167,7 +167,7 @@ impl TerrainTool for StampTool {
         &self,
         brush: &TerrainBrush,
         hit_point: Vec3,
-        tile_data: &mut TileData,
+        tile_data: &mut TerrainTileData,
         terrain: &TerrainData,
         _dt: f32,
     ) -> Option<TexelRect> {
@@ -272,7 +272,7 @@ impl TerrainTool for NoiseTool {
         &self,
         brush: &TerrainBrush,
         hit_point: Vec3,
-        tile_data: &mut TileData,
+        tile_data: &mut TerrainTileData,
         terrain: &TerrainData,
         _dt: f32,
     ) -> Option<TexelRect> {

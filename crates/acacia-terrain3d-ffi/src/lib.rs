@@ -24,7 +24,7 @@
 //! [`FlattenTool`](acacia_terrain::authoring::FlattenTool),
 //! [`PaintTool`](acacia_terrain::authoring::PaintTool), and
 //! [`HoleTool`](acacia_terrain::authoring::HoleTool). They mutate
-//! the per-tile [`TileData`](acacia_terrain::TileData) asset and mark
+//! the per-tile [`TerrainTileData`](acacia_terrain::TerrainTileData) asset and mark
 //! the parent [`TerrainTile`](acacia_terrain::TerrainTile) component's
 //! `dirty_region` so the upload system streams the affected
 //! sub-rectangle to the GPU on the next tick. C# editor code in
@@ -36,12 +36,12 @@
 //!
 //! ### Mutation model: clone-and-replace
 //!
-//! `Handle<TileData>` stores its asset behind an
-//! `arc_swap::ArcSwapOption<TileData>` so reads are
+//! `Handle<TerrainTileData>` stores its asset behind an
+//! `arc_swap::ArcSwapOption<TerrainTileData>` so reads are
 //! lock-free. There is no in-place mutation API — callers clone the
-//! current `Arc<TileData>`, mutate the clone, and atomically
+//! current `Arc<TerrainTileData>`, mutate the clone, and atomically
 //! swap it back in via `Handle::reload_with`. The authoring tools
-//! take `&mut TileData`, so each editor stroke step clones
+//! take `&mut TerrainTileData`, so each editor stroke step clones
 //! the tile's data, runs the tool, and reloads. The upload system
 //! reads the swapped-in value via the same handle on the next tick.
 //!
@@ -133,7 +133,8 @@ mod component_probe_tests;
 #[cfg(feature = "test-support")]
 pub mod test_support {
     pub use acacia_terrain::{
-        HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainStreamingSource, TerrainTile, TileData, TileState,
+        HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainStreamingSource, TerrainTile, TerrainTileData,
+        TileState,
     };
 }
 

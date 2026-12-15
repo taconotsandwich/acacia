@@ -1,6 +1,6 @@
 use super::*;
 use crate::components::StreamingConfig;
-use crate::data::TileData;
+use crate::data::TerrainTileData;
 use crate::hole_mask::HoleMask;
 use crate::tile_loader::payload::decode_tile;
 use acacia_core::AssetId;
@@ -33,13 +33,13 @@ fn small_terrain_data(prefix: String) -> TerrainData {
     }
 }
 
-fn small_tile(coord: UVec2, fill: u16) -> TileData {
+fn small_tile(coord: UVec2, fill: u16) -> TerrainTileData {
     let resolution: u32 = 4;
     let mut heightmap = Vec::with_capacity((resolution * resolution) as usize * 2);
     for _ in 0..(resolution * resolution) {
         heightmap.extend_from_slice(&fill.to_le_bytes());
     }
-    let mut tile = TileData {
+    let mut tile = TerrainTileData {
         coord,
         heightmap,
         heightmap_mips: Vec::new(),
@@ -57,9 +57,15 @@ fn small_tile(coord: UVec2, fill: u16) -> TileData {
     tile
 }
 
-fn spawn_active_tile(world: &mut World, parent: Entity, coord: UVec2, tile_data: TileData, latched: bool) -> Entity {
+fn spawn_active_tile(
+    world: &mut World,
+    parent: Entity,
+    coord: UVec2,
+    tile_data: TerrainTileData,
+    latched: bool,
+) -> Entity {
     let child = world.spawn();
-    let handle = Handle::<TileData>::new(AssetId::new());
+    let handle = Handle::<TerrainTileData>::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(tile_data);
     world.add_component(

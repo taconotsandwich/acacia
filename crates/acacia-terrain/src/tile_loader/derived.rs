@@ -1,7 +1,7 @@
 use acacia_core::HeightmapFormat;
 
 use crate::MAX_RESOLUTION;
-use crate::data::TileData;
+use crate::data::TerrainTileData;
 
 use super::mips::{downsample_heightmap_mip, mip_resolution};
 use super::payload::{MAX_MIP_LEVELS, NORMAL_MAP_BYTES_PER_TEXEL, TileBlobError};
@@ -79,7 +79,7 @@ pub fn bake_normal_map(
 
 /// Rebuild every payload derived from a tile's base heightmap.
 pub fn rebuild_derived_tile_data(
-    tile: &mut TileData,
+    tile: &mut TerrainTileData,
     format: HeightmapFormat,
     height_range: (f32, f32),
     tile_world_size: f32,
@@ -90,7 +90,7 @@ pub fn rebuild_derived_tile_data(
     Ok(())
 }
 
-pub(crate) fn validate_derived_tile_data(tile: &TileData, format: HeightmapFormat) -> Result<(), TileBlobError> {
+pub(crate) fn validate_derived_tile_data(tile: &TerrainTileData, format: HeightmapFormat) -> Result<(), TileBlobError> {
     let resolution = tile.hole_mask.resolution();
     validate_base_heightmap(&tile.heightmap, resolution, format)?;
 

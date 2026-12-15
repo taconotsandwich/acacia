@@ -3,7 +3,7 @@ use acacia_scripting_core::abi::{out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
-use acacia_terrain::{TerrainTile, TexelRect, TileData, sample_height_nearest, write_heights_region};
+use acacia_terrain::{TerrainTile, TerrainTileData, TexelRect, sample_height_nearest, write_heights_region};
 
 /// Write a sub-rectangle of world-space heights into a resident tile's
 /// heightmap. The tile at `(x, y)` must be resident (`Loaded` or
@@ -78,7 +78,7 @@ pub unsafe extern "C" fn acacia_terrain_write_heights(
             set_last_error("terrain write_heights target tile data was evicted");
             return StatusCode::InvalidHandle;
         };
-        let mut working: TileData = (*current).clone();
+        let mut working: TerrainTileData = (*current).clone();
         write_heights_region(
             &mut working.heightmap,
             parts.format,

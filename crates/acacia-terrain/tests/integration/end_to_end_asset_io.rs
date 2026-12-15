@@ -7,13 +7,13 @@
 //! unit tests alone.
 //!
 //! `terrain_tile_round_trips_through_disk` encodes a
-//!    `TileData` to the typed payload envelope, writes it to a tempdir,
+//!    `TerrainTileData` to the typed payload envelope, writes it to a tempdir,
 //!    reads it back, and calls `TileDataLoader.load()`.
 
 use acacia_core::{AssetId, HeightmapFormat};
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_terrain::tile_loader::{derived::rebuild_derived_tile_data, payload::encode_tile};
-use acacia_terrain::{HoleMask, TileData, TileDataLoader};
+use acacia_terrain::{HoleMask, TerrainTileData, TileDataLoader};
 use glam::UVec2;
 use std::fs;
 use std::path::PathBuf;
@@ -46,7 +46,7 @@ fn terrain_tile_round_trips_through_disk() {
         let value = ((i as u32 * u16::MAX as u32) / pixels as u32) as u16;
         heightmap.extend_from_slice(&value.to_le_bytes());
     }
-    let mut tile = TileData {
+    let mut tile = TerrainTileData {
         coord: UVec2::new(3, 7),
         heightmap,
         heightmap_mips: Vec::new(),

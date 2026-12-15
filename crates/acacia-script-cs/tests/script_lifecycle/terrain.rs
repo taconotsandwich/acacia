@@ -13,7 +13,7 @@ use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
 use acacia_terrain3d_ffi::ffi_types::FfiTerrainPhysics;
 use acacia_terrain3d_ffi::ffi_types::FfiTerrainSettings;
 use acacia_terrain3d_ffi::test_support::{
-    HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainTile, TileData, TileState,
+    HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainTile, TerrainTileData, TileState,
 };
 use acacia_terrain3d_ffi::{acacia_terrain_sample_normal, acacia_terrain_try_sample_height};
 use glam::{UVec2, Vec2};
@@ -87,14 +87,14 @@ fn terrain_data() -> TerrainData {
 }
 
 /// A tile rising along X, so the normal at the probe leans away from +Y.
-fn sloped_tile() -> TileData {
+fn sloped_tile() -> TerrainTileData {
     let mut heightmap = Vec::new();
     for _row in 0..RESOLUTION {
         for column in 0..RESOLUTION as u16 {
             heightmap.extend_from_slice(&(column * 0x0800).to_le_bytes());
         }
     }
-    TileData {
+    TerrainTileData {
         coord: UVec2::ZERO,
         heightmap,
         heightmap_mips: Vec::new(),
@@ -135,7 +135,7 @@ fn spawn_terrain_node(world: &mut World) -> Entity {
         collision_resolution: 0,
     });
 
-    let tile_data = Handle::<TileData>::new(AssetId::new());
+    let tile_data = Handle::<TerrainTileData>::new(AssetId::new());
     assert!(tile_data.set_loading());
     assert!(tile_data.set_loaded(sloped_tile()));
     let tile = world.spawn();

@@ -3,7 +3,7 @@ use acacia_loader::loader::{AssetLoader, LoadContext};
 use glam::UVec2;
 
 use crate::MAX_RESOLUTION;
-use crate::data::TileData;
+use crate::data::TerrainTileData;
 use crate::hole_mask::HoleMask;
 
 use super::derived::{bake_normal_map, build_heightmap_mips, rebuild_derived_tile_data, required_heightmap_mip_count};
