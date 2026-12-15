@@ -117,7 +117,7 @@ impl InspectionProvider for ProfilerInspectionProvider {
             }
         } else {
             serde_json::from_slice::<ProfilerInspectionQuery>(query)
-                .map_err(|error| InspectionProviderError::InvalidQuery(format!("profiler query: {error}")))?
+                .map_err(|error| InspectionProviderError::InvalidQuery(Box::new(error)))?
         };
         let config = world
             .get_resource::<ProfilerConfigRes>()
@@ -152,7 +152,7 @@ impl InspectionProvider for ProfilerInspectionProvider {
 
     fn command(&self, world: &mut World, command: &[u8]) -> Result<Vec<InspectionRecord>, InspectionProviderError> {
         let command = serde_json::from_slice::<ProfilerInspectionCommand>(command)
-            .map_err(|error| InspectionProviderError::InvalidCommand(format!("profiler command: {error}")))?;
+            .map_err(|error| InspectionProviderError::InvalidCommand(Box::new(error)))?;
         match command {
             ProfilerInspectionCommand::SetConfig { config: next_config } => {
                 let config = world.get_resource_mut::<ProfilerConfigRes>().ok_or_else(|| {
@@ -216,8 +216,8 @@ fn resize_state_capacity(world: &mut World, capacity: usize) {
 }
 
 fn reply_records(reply: &ProfilerInspectionReply) -> Result<Vec<InspectionRecord>, InspectionProviderError> {
-    let payload = serde_json::to_vec(reply)
-        .map_err(|error| InspectionProviderError::Failed(format!("encode profiler reply: {error}")))?;
+    let payload =
+        serde_json::to_vec(reply).map_err(|error| InspectionProviderError::Failed(Box::new(error)))?;
     Ok(vec![summary_record(payload)])
 }
 

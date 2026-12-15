@@ -70,13 +70,13 @@ impl InspectionProvider for FixtureProvider {
             QUERY_HANG => loop {
                 std::thread::sleep(Duration::from_secs(1));
             },
-            QUERY_REFUSE => return Err(InspectionProviderError::Failed("the fixture refuses".to_owned())),
+            QUERY_REFUSE => return Err(InspectionProviderError::Failed("the fixture refuses".into())),
             _ => {}
         }
         let id: Uuid = std::str::from_utf8(query)
-            .map_err(|error| InspectionProviderError::InvalidQuery(error.to_string()))?
+            .map_err(|error| InspectionProviderError::InvalidQuery(Box::new(error)))?
             .parse()
-            .map_err(|error: uuid::Error| InspectionProviderError::InvalidQuery(error.to_string()))?;
+            .map_err(|error: uuid::Error| InspectionProviderError::InvalidQuery(Box::new(error)))?;
         let entity = world
             .lookup_by_id(id)
             .ok_or_else(|| InspectionProviderError::MissingState(format!("no entity {id}")))?;

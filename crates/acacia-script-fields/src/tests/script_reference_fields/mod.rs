@@ -1,5 +1,6 @@
 use super::*;
 use alloc::borrow::ToOwned;
+use alloc::string::ToString;
 use alloc::vec;
 
 #[test]

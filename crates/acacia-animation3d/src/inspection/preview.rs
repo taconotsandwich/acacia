@@ -3,6 +3,8 @@
 //! else, so stepping it has no gameplay side effect, and time moves only when the
 //! owner steps it.
 
+use std::fmt;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use acacia_app::{App, MinimalPlugins, Time};
@@ -23,19 +25,67 @@ use crate::skinning::SkinningData;
 const LOAD_DEADLINE: Duration = Duration::from_secs(30);
 const LOAD_POLL: Duration = Duration::from_millis(1);
 
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone)]
 pub enum AnimationPreviewError {
-    #[error("could not mount the preview's assets: {0}")]
-    Mount(String),
-    #[error("asset {0} has not been imported")]
+    Mount(Arc<dyn std::error::Error + Send + Sync>),
     NotImported(AssetId),
-    #[error("asset {asset} did not load: {detail}")]
     Failed { asset: AssetId, detail: String },
     /// The asset's bytes do not decode, as when an older engine wrote its
     /// imported output under the same import action.
-    #[error("asset {asset} does not decode: {detail}")]
     Undecodable { asset: AssetId, detail: String },
 }
+
+impl fmt::Display for AnimationPreviewError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Mount(source) => write!(f, "could not mount the preview's assets: {source}"),
+            Self::NotImported(asset) => write!(f, "asset {asset} has not been imported"),
+            Self::Failed { asset, detail } => write!(f, "asset {asset} did not load: {detail}"),
+            Self::Undecodable { asset, detail } => write!(f, "asset {asset} does not decode: {detail}"),
+        }
+    }
+}
+
+impl std::error::Error for AnimationPreviewError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Mount(source) => Some(source.as_ref()),
+            Self::NotImported(_) | Self::Failed { .. } | Self::Undecodable { .. } => None,
+        }
+    }
+}
+
+impl PartialEq for AnimationPreviewError {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Mount(left), Self::Mount(right)) => left.to_string() == right.to_string(),
+            (Self::NotImported(left), Self::NotImported(right)) => left == right,
+            (
+                Self::Failed {
+                    asset: left_asset,
+                    detail: left_detail,
+                },
+                Self::Failed {
+                    asset: right_asset,
+                    detail: right_detail,
+                },
+            )
+            | (
+                Self::Undecodable {
+                    asset: left_asset,
+                    detail: left_detail,
+                },
+                Self::Undecodable {
+                    asset: right_asset,
+                    detail: right_detail,
+                },
+            ) => left_asset == right_asset && left_detail == right_detail,
+            _ => false,
+        }
+    }
+}
+
+impl Eq for AnimationPreviewError {}
 
 /// A running graph and the readings of it. Dropping it ends the run.
 pub struct AnimationPreview {
@@ -51,7 +101,7 @@ impl AnimationPreview {
     /// session would load them.
     pub fn open(
         graph: AssetId,
-        mount: impl FnOnce(&mut AssetServer) -> Result<(), String>,
+        mount: impl FnOnce(&mut AssetServer) -> Result<(), Box<dyn std::error::Error + Send + Sync>>,
     ) -> Result<Self, AnimationPreviewError> {
         let mut app = App::new();
         app.add_plugins(MinimalPlugins);
@@ -59,7 +109,7 @@ impl AnimationPreview {
         install_animation_inspection(&mut app);
 
         let server = app.world.resource_mut::<AssetServer>();
-        mount(server).map_err(AnimationPreviewError::Mount)?;
+        mount(server).map_err(|source| AnimationPreviewError::Mount(Arc::from(source)))?;
         let graph_handle = load::<AnimationGraph>(server, graph)?;
         let compiled = graph_handle.get().ok_or_else(|| unavailable(graph))?;
         let skeleton = load::<Skeleton>(server, compiled.skeleton_id)?;

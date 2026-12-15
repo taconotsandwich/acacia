@@ -65,10 +65,10 @@ impl InspectionProvider for BehaviorInspectionProvider {
             leaf,
             value,
         } = typed_payload::decode(BEHAVIOR_COMMAND_PAYLOAD, command)
-            .map_err(|error| InspectionProviderError::InvalidCommand(format!("not a behavior command: {error}")))?;
-        let id: Uuid = entity.parse().map_err(|error| {
-            InspectionProviderError::InvalidCommand(format!("entity '{entity}' is not an id: {error}"))
-        })?;
+            .map_err(|error| InspectionProviderError::InvalidCommand(Box::new(error)))?;
+        let id: Uuid = entity
+            .parse()
+            .map_err(|error| InspectionProviderError::InvalidCommand(Box::new(error)))?;
         let target = world
             .lookup_by_id(id)
             .ok_or_else(|| InspectionProviderError::MissingState(format!("no entity {id} in this session")))?;
@@ -81,14 +81,14 @@ impl InspectionProvider for BehaviorInspectionProvider {
             .ok_or_else(|| InspectionProviderError::MissingState(format!("entity {id} no longer has that brain")))?;
         let running = brain.vm().graph().source().map(GraphSource::revision);
         if running != revision {
-            return Err(InspectionProviderError::Failed(format!(
-                "the brain runs revision {running:?} of its graph, not {revision:?}"
-            )));
+            return Err(InspectionProviderError::Failed(
+                format!("the brain runs revision {running:?} of its graph, not {revision:?}").into(),
+            ));
         }
         brain
             .vm_mut()
             .force_condition(leaf, value)
-            .map_err(|error| InspectionProviderError::Failed(error.to_string()))?;
+            .map_err(|error| InspectionProviderError::Failed(Box::new(error)))?;
         brain_records(id, instance, brain)
     }
 }

@@ -54,21 +54,22 @@ impl GraphSchemaProvider for AnimationGraph {
 /// What one referenced asset offers. A source it does not hold offers nothing,
 /// since a task may read one source from assets of several types.
 fn file_choices(file: &Path, source: &str, filter: Option<&str>) -> Result<Vec<GraphChoice>, PropertyChoicesError> {
-    let parse_err = |error: &dyn std::fmt::Display| PropertyChoicesError::ParseAsset {
+    let parse_err = |source: Box<dyn std::error::Error + Send + Sync>| PropertyChoicesError::ParseAsset {
         path: file.to_path_buf(),
-        detail: error.to_string(),
+        source,
     };
     let text = std::fs::read_to_string(file).map_err(|source| PropertyChoicesError::ReadAsset {
         path: file.to_path_buf(),
         source,
     })?;
-    let header: toml::Table = toml::from_str(&text).map_err(|error| parse_err(&error))?;
+    let header: toml::Table = toml::from_str(&text).map_err(|error| parse_err(Box::new(error)))?;
     if header.get("type").and_then(toml::Value::as_str) == Some(GRAPH_SOURCE_TYPE) {
-        let source_document = GraphSourceDocument::parse(text.as_bytes()).map_err(|error| parse_err(&error))?;
-        return graph_choices(source_document.graph(), source, filter).map_err(|error| parse_err(&error));
+        let source_document =
+            GraphSourceDocument::parse(text.as_bytes()).map_err(|error| parse_err(Box::new(error)))?;
+        return graph_choices(source_document.graph(), source, filter).map_err(|error| parse_err(Box::new(error)));
     }
-    let montage: MontageSource = toml::from_str(&text).map_err(|error| parse_err(&error))?;
-    montage.validate_header().map_err(|error| parse_err(&error))?;
+    let montage: MontageSource = toml::from_str(&text).map_err(|error| parse_err(Box::new(error)))?;
+    montage.validate_header().map_err(|error| parse_err(Box::new(error)))?;
     let names: Vec<String> = match source {
         "slots" => vec![montage.montage.slot],
         "tags" => montage

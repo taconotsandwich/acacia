@@ -76,7 +76,7 @@ pub use resource::FieldMapResource;
 #[cfg(feature = "managed-data")]
 pub use resource::loading::{load_named_field_map, parse_named_field_map};
 #[cfg(feature = "managed-data")]
-pub use resource::lookup::FieldMapLookupError;
+pub use resource::lookup::{FieldMapLookupError, FieldMapMetadataError};
 #[cfg(feature = "managed-data")]
 pub use types::{
     AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_F64,

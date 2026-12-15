@@ -359,7 +359,7 @@ impl InspectionProvider for AudioInspectionProvider {
         };
         let payload = snapshot
             .to_json()
-            .map_err(|err| acacia_inspection::InspectionProviderError::Failed(err.to_string()))?;
+            .map_err(|err| acacia_inspection::InspectionProviderError::Failed(Box::new(err)))?;
         Ok(vec![InspectionRecord {
             identity: snapshot_identity(runtime),
             payload,
@@ -372,13 +372,13 @@ impl InspectionProvider for AudioInspectionProvider {
         command: &[u8],
     ) -> Result<Vec<InspectionRecord>, acacia_inspection::InspectionProviderError> {
         let (runtime, snapshot, result) = apply_audio_command_inner(world, command, true)
-            .map_err(|err| acacia_inspection::InspectionProviderError::Failed(err.to_string()))?;
+            .map_err(|err| acacia_inspection::InspectionProviderError::Failed(Box::new(err)))?;
         let snapshot = snapshot.expect("capture_snapshot=true produces snapshot");
         let snapshot_payload = snapshot
             .to_json()
-            .map_err(|err| acacia_inspection::InspectionProviderError::Failed(err.to_string()))?;
+            .map_err(|err| acacia_inspection::InspectionProviderError::Failed(Box::new(err)))?;
         let result_payload =
-            encode_json(&result).map_err(|err| acacia_inspection::InspectionProviderError::Failed(err.to_string()))?;
+            encode_json(&result).map_err(|err| acacia_inspection::InspectionProviderError::Failed(Box::new(err)))?;
         Ok(vec![
             InspectionRecord {
                 identity: snapshot_identity(runtime),

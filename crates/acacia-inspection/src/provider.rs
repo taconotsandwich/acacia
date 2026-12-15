@@ -34,13 +34,13 @@ pub enum InspectionProviderError {
     #[error(transparent)]
     Binary(#[from] acacia_binary::BinaryError),
     #[error("invalid inspection query: {0}")]
-    InvalidQuery(String),
+    InvalidQuery(#[source] Box<dyn std::error::Error + Send + Sync>),
     #[error("invalid inspection command: {0}")]
-    InvalidCommand(String),
+    InvalidCommand(#[source] Box<dyn std::error::Error + Send + Sync>),
     #[error("missing runtime state: {0}")]
     MissingState(String),
     #[error("{0}")]
-    Failed(String),
+    Failed(#[source] Box<dyn std::error::Error + Send + Sync>),
 }
 
 /// Encode a shared [`PlaybackHistory`] summary record under [`Uuid::nil()`].

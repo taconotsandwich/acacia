@@ -45,7 +45,7 @@ impl InspectionProvider for FixtureProvider {
         let mut state = self.state.lock().unwrap();
         state.captures += 1;
         if query == b"fail" {
-            return Err(InspectionProviderError::Failed("refused".to_owned()));
+            return Err(InspectionProviderError::Failed("refused".into()));
         }
         let entity_id = state
             .entity
@@ -76,7 +76,7 @@ impl InspectionProvider for FixtureProvider {
                 payload: command.to_vec(),
             }]);
         }
-        Err(InspectionProviderError::InvalidCommand("unknown command".to_owned()))
+        Err(InspectionProviderError::InvalidCommand("unknown command".into()))
     }
 }
 

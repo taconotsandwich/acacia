@@ -36,12 +36,20 @@ pub enum IkSolveError {
     Descriptor(#[from] acacia_api_desc::DescriptorError),
     #[error(transparent)]
     Instantiate(#[from] acacia_graph::NodeInstantiateError),
-    #[error("{0}")]
-    Validation(String),
+    #[error("{}", validation_message(.0))]
+    Validation(#[source] Box<acacia_graph::GraphCompileFailure>),
     #[error(transparent)]
     Compile(#[from] DescriptorCompileError),
     #[error("The node has no output pose.")]
     NoOutputPose,
+}
+
+fn validation_message(failure: &acacia_graph::GraphCompileFailure) -> &str {
+    failure
+        .diagnostics
+        .as_slice()
+        .first()
+        .map_or(failure.message.as_str(), |diagnostic| diagnostic.message.as_str())
 }
 
 /// A vector variable that places a target or pole, and where it stands.
@@ -76,15 +84,8 @@ pub fn ik_solve(
             variable.default_value = Some(GraphValue::Vec3(*target));
         }
     }
-    let lowered = check(&reduced, &mut GraphDiagnostics::new()).map_err(|failure| {
-        IkSolveError::Validation(
-            failure
-                .diagnostics
-                .as_slice()
-                .first()
-                .map_or(failure.message.clone(), |diagnostic| diagnostic.message.clone()),
-        )
-    })?;
+    let lowered = check(&reduced, &mut GraphDiagnostics::new())
+        .map_err(|failure| IkSolveError::Validation(Box::new(failure)))?;
     let graph = compile_descriptor(&lowered.descriptor)?;
     let context = EvalContext {
         sampling: Default::default(),

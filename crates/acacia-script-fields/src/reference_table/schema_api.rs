@@ -27,10 +27,10 @@ impl ReferenceSchema {
     pub(crate) fn from_field_map(resource: &FieldMapResource) -> Self {
         let mut schema = Self::empty();
         if let Some(error) = resource.script_metadata_error() {
-            schema.build_error = Some(error.to_owned());
+            schema.build_error = Some(error.to_string());
         }
         if let Some(error) = resource.reference_metadata_error() {
-            schema.build_error.get_or_insert_with(|| error.to_owned());
+            schema.build_error.get_or_insert_with(|| error.to_string());
         }
         let mut fingerprint_signatures = HashMap::<u64, Vec<u8>>::new();
 

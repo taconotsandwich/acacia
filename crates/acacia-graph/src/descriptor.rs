@@ -462,10 +462,14 @@ pub enum PropertyChoicesError {
         #[source]
         source: std::io::Error,
     },
-    #[error("cannot read {}: {detail}", path.display())]
-    ParseAsset { path: PathBuf, detail: String },
+    #[error("cannot read {}: {source}", path.display())]
+    ParseAsset {
+        path: PathBuf,
+        #[source]
+        source: Box<dyn std::error::Error + Send + Sync>,
+    },
     #[error("{0}")]
-    Domain(String),
+    Domain(#[source] Box<dyn std::error::Error + Send + Sync>),
 }
 
 /// A graph domain as its editor declares it: the schema it offers authors,

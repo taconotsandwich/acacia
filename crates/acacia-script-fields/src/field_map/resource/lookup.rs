@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use crate::field_map::field_ids::DeterministicFieldIds;
+use crate::field_map::field_ids::{DeterministicFieldIds, FieldIdError};
 use crate::field_map::reflection::FieldMapLayoutError;
 use crate::reference_table::schema_types::ReferenceSchema;
 
@@ -14,9 +14,40 @@ use super::super::types::{ReferenceFieldRole, SerializedTypeOwnerKind};
 use super::FieldMapResource;
 
 #[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
+pub enum FieldMapMetadataError {
+    #[error("script metadata contains reserved type ID zero")]
+    ReservedZeroScriptTypeId,
+    #[error("script metadata repeats canonical type ID {type_id:#018x}")]
+    DuplicateScriptTypeId { type_id: u64 },
+    #[error("reference metadata repeats canonical type ID {type_id:#018x}")]
+    DuplicateReferenceTypeId { type_id: u64 },
+    #[error("reference metadata repeats full name {full_name:?}")]
+    DuplicateReferenceFullName { full_name: String },
+    #[error("script type {type_id:#018x} ships reserved zero packet layout fingerprint")]
+    ReservedZeroPacketLayoutFingerprint { type_id: u64 },
+    #[error("script type {type_id:#018x} ships packet layout fingerprint {shipped:#018x}, computed {computed:#018x}")]
+    PacketLayoutFingerprintMismatch { type_id: u64, shipped: u64, computed: u64 },
+    #[error("script type {type_id:#018x} ships network schema ID {shipped:#018x}, computed {computed:#018x}")]
+    NetworkSchemaIdMismatch { type_id: u64, shipped: u64, computed: u64 },
+    #[error("script packet layouts {previous_type_id:#018x} and {type_id:#018x} collide at {fingerprint:#018x}")]
+    PacketLayoutCollision {
+        previous_type_id: u64,
+        type_id: u64,
+        fingerprint: u64,
+    },
+    #[error("{0}")]
+    Layout(#[from] FieldMapLayoutError),
+    #[error("invalid packet field IDs: {0}")]
+    PacketFieldIds(#[source] FieldIdError),
+    #[error("invalid reference packet field IDs: {0}")]
+    ReferencePacketFieldIds(#[source] FieldIdError),
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum FieldMapLookupError {
     #[error(
-        "reference type {type_id:#018x} changed its woven layout fingerprint during live reload ({previous:#018x} to {next:#018x})"
+        "reference type {type_id:#018x} changed its woven layout fingerprint during live reload \
+         ({previous:#018x} to {next:#018x})"
     )]
     ReferenceLayoutFingerprintChanged { type_id: u64, previous: u64, next: u64 },
     #[error("reference schema changed during live reload while existing reference tables retain the active schema")]
@@ -32,7 +63,7 @@ pub enum FieldMapLookupError {
     #[error("canonical reference type {type_id:#018x} has no packet field IDs")]
     MissingReferencePacketFieldIds { type_id: u64 },
     #[error("{0}")]
-    InvalidMetadata(String),
+    InvalidMetadata(#[from] FieldMapMetadataError),
 }
 
 impl FieldMapResource {
@@ -177,12 +208,12 @@ impl FieldMapResource {
         &self.reference_bindings
     }
 
-    pub(crate) fn reference_metadata_error(&self) -> Option<&str> {
-        self.reference_metadata_error.as_deref()
+    pub(crate) fn reference_metadata_error(&self) -> Option<&FieldMapMetadataError> {
+        self.reference_metadata_error.as_ref()
     }
 
-    pub(crate) fn script_metadata_error(&self) -> Option<&str> {
-        self.script_metadata_error.as_deref()
+    pub(crate) fn script_metadata_error(&self) -> Option<&FieldMapMetadataError> {
+        self.script_metadata_error.as_ref()
     }
 
     pub fn reference_schema(&self) -> Arc<ReferenceSchema> {

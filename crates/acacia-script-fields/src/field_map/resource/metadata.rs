@@ -7,7 +7,7 @@ use crate::reference_table::{fingerprints::script_packet_layout_fingerprint, sch
 
 use super::super::types::{FieldBlobEntry, FieldMapMetadata};
 use super::loading::invalid_registration;
-use super::lookup::FieldMapLookupError;
+use super::lookup::{FieldMapLookupError, FieldMapMetadataError};
 use super::{FieldMapResource, mint_field_map_instance_id};
 
 impl FieldMapResource {
@@ -15,11 +15,11 @@ impl FieldMapResource {
         let type_id = entry.type_id;
         if type_id == 0 {
             self.script_metadata_error
-                .get_or_insert_with(|| "script metadata contains reserved type ID zero".to_owned());
+                .get_or_insert(FieldMapMetadataError::ReservedZeroScriptTypeId);
         }
         if self.entries.contains_key(&type_id) {
             self.script_metadata_error
-                .get_or_insert_with(|| format!("script metadata repeats canonical type ID {type_id:#018x}"));
+                .get_or_insert(FieldMapMetadataError::DuplicateScriptTypeId { type_id });
         }
         self.entries.insert(type_id, entry);
     }
@@ -40,47 +40,47 @@ impl FieldMapResource {
         let result = (|| {
             for entry in self.entries.values() {
                 if entry.layout_fingerprint == 0 {
-                    return Err(format!(
-                        "script type {:#018x} ships reserved zero packet layout fingerprint",
-                        entry.type_id
-                    ));
+                    return Err(FieldMapMetadataError::ReservedZeroPacketLayoutFingerprint {
+                        type_id: entry.type_id,
+                    });
                 }
-                let (computed_layout_id, signature) =
-                    script_packet_layout_fingerprint(entry).map_err(|error| error.to_string())?;
+                let (computed_layout_id, signature) = script_packet_layout_fingerprint(entry)?;
                 if computed_layout_id != entry.layout_fingerprint {
-                    return Err(format!(
-                        "script type {:#018x} ships packet layout fingerprint {:#018x}, computed {computed_layout_id:#018x}",
-                        entry.type_id, entry.layout_fingerprint
-                    ));
+                    return Err(FieldMapMetadataError::PacketLayoutFingerprintMismatch {
+                        type_id: entry.type_id,
+                        shipped: entry.layout_fingerprint,
+                        computed: computed_layout_id,
+                    });
                 }
                 let computed_network_schema_id = super::super::reflection::canonical_network_schema_id_with_contracts(
                     entry,
                     &self.reference_contracts,
                     &self.reference_bindings,
-                )
-                .map_err(|error| error.to_string())?;
+                )?;
                 if computed_network_schema_id != entry.network_schema_id {
-                    return Err(format!(
-                        "script type {:#018x} ships network schema ID {:#018x}, computed {computed_network_schema_id:#018x}",
-                        entry.type_id, entry.network_schema_id
-                    ));
+                    return Err(FieldMapMetadataError::NetworkSchemaIdMismatch {
+                        type_id: entry.type_id,
+                        shipped: entry.network_schema_id,
+                        computed: computed_network_schema_id,
+                    });
                 }
                 if let Some((previous_type_id, previous)) = signatures.get(&entry.layout_fingerprint) {
                     if previous != &signature {
-                        return Err(format!(
-                            "script packet layouts {previous_type_id:#018x} and {:#018x} collide at {:#018x}",
-                            entry.type_id, entry.layout_fingerprint
-                        ));
+                        return Err(FieldMapMetadataError::PacketLayoutCollision {
+                            previous_type_id: *previous_type_id,
+                            type_id: entry.type_id,
+                            fingerprint: entry.layout_fingerprint,
+                        });
                     }
                 } else {
                     signatures.insert(entry.layout_fingerprint, (entry.type_id, signature));
                 }
-                let fields = DeterministicFieldIds::from_blob(entry)
-                    .map_err(|error| format!("invalid packet field IDs: {error}"))?;
+                let fields =
+                    DeterministicFieldIds::from_blob(entry).map_err(FieldMapMetadataError::PacketFieldIds)?;
                 layout_ids.insert(entry.type_id, entry.layout_fingerprint);
                 packet_fields.insert(entry.type_id, fields);
             }
-            Ok::<(), String>(())
+            Ok::<(), FieldMapMetadataError>(())
         })();
 
         match result {
@@ -109,7 +109,7 @@ impl FieldMapResource {
                     packet_fields.insert(entry.field_blob.type_id, fields);
                 }
                 Err(error) => {
-                    self.script_packet_metadata_error = Some(format!("invalid reference packet field IDs: {error}"));
+                    self.script_packet_metadata_error = Some(FieldMapMetadataError::ReferencePacketFieldIds(error));
                     self.reference_packet_fields.clear();
                     return;
                 }
@@ -191,16 +191,18 @@ impl FieldMapResource {
             if resource.reference_types.contains_key(&type_id) {
                 resource
                     .reference_metadata_error
-                    .get_or_insert_with(|| format!("reference metadata repeats canonical type ID {type_id:#018x}"));
+                    .get_or_insert(FieldMapMetadataError::DuplicateReferenceTypeId { type_id });
             }
             if resource
                 .reference_name_to_id
                 .insert(entry.full_name.clone(), type_id)
                 .is_some()
             {
-                resource
-                    .reference_metadata_error
-                    .get_or_insert_with(|| format!("reference metadata repeats full name {:?}", entry.full_name));
+                resource.reference_metadata_error.get_or_insert_with(|| {
+                    FieldMapMetadataError::DuplicateReferenceFullName {
+                        full_name: entry.full_name.clone(),
+                    }
+                });
             }
             resource.reference_types.insert(type_id, entry);
         }

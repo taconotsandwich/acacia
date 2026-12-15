@@ -463,10 +463,12 @@ fn a_preview_with_no_project_says_so() {
     crate::initialize_editor_registry();
     let mut session = EditorSession::default();
     let refused = session.open_animator_preview(AssetId::new());
-    assert_eq!(
-        refused,
-        Err(AnimationInspectionError::Preview(AnimationPreviewError::Mount(
-            "no project is open".to_owned()
-        )))
+    assert!(
+        matches!(
+            &refused,
+            Err(AnimationInspectionError::Preview(AnimationPreviewError::Mount(source)))
+                if source.to_string() == "no project is open"
+        ),
+        "{refused:?}"
     );
 }

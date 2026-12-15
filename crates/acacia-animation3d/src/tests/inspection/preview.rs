@@ -153,10 +153,14 @@ fn a_graph_that_was_never_imported_has_no_preview() {
 
 #[test]
 fn assets_that_cannot_be_mounted_are_reported() {
-    let refused = AnimationPreview::open(AssetId::new(), |_| Err("no store".to_owned()))
+    let refused = AnimationPreview::open(AssetId::new(), |_| Err("no store".into()))
         .map(|_| ())
         .unwrap_err();
-    assert_eq!(refused, AnimationPreviewError::Mount("no store".to_owned()));
+    assert!(
+        matches!(&refused, AnimationPreviewError::Mount(source) if source.to_string() == "no store"),
+        "{refused:?}"
+    );
+    assert!(std::error::Error::source(&refused).is_some());
 }
 
 #[test]

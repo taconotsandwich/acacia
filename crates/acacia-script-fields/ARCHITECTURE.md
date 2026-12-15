@@ -19,7 +19,7 @@ Package: `acacia-core`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `field_map` | Loads `field_map.bin` into `FieldMapResource`; fixed blob (`FixedBlobApplyError`) and dynamic field codecs, in-place array elements, dictionary and hash-set payloads, authored normalization (`AuthoredNormalizationError`), `field_ids`, `reflection` (`FieldMapLayoutError`), lookup (`FieldMapLookupError`) |
+| `field_map` | Loads `field_map.bin` into `FieldMapResource`; fixed blob (`FixedBlobApplyError`) and dynamic field codecs, in-place array elements, dictionary and hash-set payloads, authored normalization (`AuthoredNormalizationError`), `field_ids`, `reflection` (`FieldMapLayoutError`), lookup (`FieldMapLookupError`, `FieldMapMetadataError`) |
 | `fixed_field_arena` | Paged, slot-addressed storage for fixed-size fields: `FixedFieldAllocation`, `FixedBlobSlot` |
 | `dynamic_script_fields` | `DynamicScriptFields`: strings, lists, dictionaries, sets and other variable-size values per entity, with change stamps |
 | `reference_table` | `ScriptReferenceTable`, the per-entity graph of managed reference objects; `types` (`OwnerPayloadEncodeError`), `mutation`, `schema_types`, `table_types`, `table_tail`, transactions, mark and sweep, the detached network graph |

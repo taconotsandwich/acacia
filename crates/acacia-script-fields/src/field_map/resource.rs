@@ -47,8 +47,8 @@ pub struct FieldMapResource {
     script_packet_layout_ids: HashMap<u64, u64>,
     script_packet_fields: HashMap<u64, DeterministicFieldIds>,
     reference_packet_fields: HashMap<u64, DeterministicFieldIds>,
-    script_metadata_error: Option<String>,
-    reference_metadata_error: Option<String>,
-    script_packet_metadata_error: Option<String>,
+    script_metadata_error: Option<lookup::FieldMapMetadataError>,
+    reference_metadata_error: Option<lookup::FieldMapMetadataError>,
+    script_packet_metadata_error: Option<lookup::FieldMapMetadataError>,
     script_packet_metadata_build_count: usize,
 }

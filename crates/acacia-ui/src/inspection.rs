@@ -82,7 +82,7 @@ impl InspectionProvider for UiInspectionProvider {
         let Some(store) = world.get_resource::<UiDocumentStore>() else {
             return Ok(Vec::new());
         };
-        let query = decode_ui_query(query).map_err(|error| InspectionProviderError::InvalidQuery(error.to_string()))?;
+        let query = decode_ui_query(query).map_err(|error| InspectionProviderError::InvalidQuery(Box::new(error)))?;
         let server = world.get_resource::<AssetServer>();
 
         let mut canvases: Vec<(u8, i16, Uuid, Entity, &acacia_ui_mount::MountedUiInstance)> = store
@@ -117,7 +117,7 @@ impl InspectionProvider for UiInspectionProvider {
             };
             let snapshot = snapshot_mounted_canvas(uuid, instance, &context, &query);
             let payload =
-                encode_ui_canvas(&snapshot).map_err(|error| InspectionProviderError::Failed(error.to_string()))?;
+                encode_ui_canvas(&snapshot).map_err(|error| InspectionProviderError::Failed(Box::new(error)))?;
             records.push(InspectionRecord {
                 identity: InspectionIdentity {
                     entity: uuid,

@@ -33,7 +33,7 @@ impl InspectionProvider for Fixture {
         use acacia_inspection::InspectionProviderError;
         self.captures.fetch_add(1, Ordering::SeqCst);
         if query == QUERY_REFUSE {
-            return Err(InspectionProviderError::Failed("refused".to_owned()));
+            return Err(InspectionProviderError::Failed("refused".into()));
         }
         let entity = world.lookup_by_id(minimal_node().id).ok_or_else(|| {
             InspectionProviderError::MissingState("the root node must be in the running world".to_owned())
