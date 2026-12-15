@@ -1,7 +1,10 @@
-//! The workspace's policy tests: source text ratchets, dependency contracts,
-//! warning settings and the step runner. The crate has no code of its own.
+//! The workspace's policy tests and naming checks: source text ratchets,
+//! dependency contracts, warning settings, the step runner, and the Rust
+//! naming and public-API list checks.
 
 #![forbid(unsafe_code)]
+
+pub mod naming_policy;
 
 #[cfg(test)]
 #[path = "tests/backend_features/mod.rs"]

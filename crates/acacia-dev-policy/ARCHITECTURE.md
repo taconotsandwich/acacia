@@ -1,9 +1,9 @@
 # acacia-dev-policy
 
-The workspace's policy tests: the dependency contract between crates, the
-source-text ratchet, warning-recipe coverage, the crate architecture docs,
-and tests of the shell scripts behind `just check` and the step runner. The
-crate has no code of its own.
+The workspace's policy tests and Rust naming checks: the dependency contract
+between crates, the source-text ratchet, warning-recipe coverage, crate
+architecture docs, Rust naming and public-API list checks, and tests of the
+shell scripts behind `just check` and the step runner.
 
 Package: none. Zone: dev.
 
@@ -21,13 +21,16 @@ Package: none. Zone: dev.
 - Runs the scripts in `.config/just/` and `.config/vendor/` against
   temporary checkouts with stub tools, so a script change is tested
   without a real toolchain run.
-- The library holds only `#[cfg(test)]` modules, and every dependency is
-  a dev-dependency.
+- Checks C ABI symbol spelling from `crates/*/api/*.toml`, 2D/3D spelling in
+  crate and module names, absence of `#[deprecated]`, and generates and
+  checks freshness of `.config/rust-public-api.tsv` via `cargo-public-api`.
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
+| `src/naming_policy` | C ABI spelling (`c_abi`), 2D/3D crate/module names (`dimension_names`), `#[deprecated]` ban (`deprecated`), script-facing crate list (`script_crates`), and `.config/rust-public-api.tsv` generation and freshness (`rust_public_api`) |
+| `src/bin/naming_policy.rs` | Reporting, check, and `rust-public-api` freshness CLI (`naming-policy`) |
 | `src/tests/dependency_contract` | The editor app never reaches `acacia-script-rs` through `acacia-editor-runtime` (in-process play), `acacia-editor-cli` never reaches it at all (`acacia-play-child` is the positive control), `acacia-import-worker` builds never reach any `*-shader-aot` crate (`acacia-import/shader-compiler` is the positive control), `acacia-play-child` normal dependencies never reach `acacia-shader-aot`, `acacia-rendering-shader-aot` or any `*-shader-aot` crate (`acacia-build` is the positive control), and `acacia-play-child` with `project-tests` and every `editor-package-*` feature leaves `acacia-node/node-references` and `acacia-runtime/input-maps` off until those switches are enabled |
 | `src/tests/backend_features` | `acacia-video-vulkan` leaves `acacia-gpu` on its native backend: its feature tree never turns on the `wgpu` feature |
 | `src/tests/source_text_ratchet` | A `syn` walk of every workspace `.rs` file that finds test call sites reading source through `include_str!`, compared with the ledger in `src/tests/source_text_ratchet/ledger.rs`; `child_stdio` requires every test-reachable child of `current_exe` started by `spawn` or `status` to set stdin, stdout and stderr |
@@ -105,12 +108,12 @@ Package: none. Zone: dev.
 
 ## Dependencies
 
-- Dev-dependencies only: `acacia-dev-catalog` (`CargoInventory`,
+- Normal dependencies: `acacia-dev-support` (`workspace_root`,
+  `git_source_files::enumerate`), `cargo_metadata`, `syn`, `toml`.
+- Dev-dependencies: `acacia-dev-catalog` (`CargoInventory`,
   `FeaturePredicate` and `rows::EXCLUDED_PACKAGES` for warning gates,
-  `source_modules::workspace_roots` for the ratchet),
-  `acacia-dev-support` (`workspace_root`, `git_source_files::enumerate`),
-  `cargo_metadata`, `syn`, `serde_json`, `tempfile`, `toml` (the engine
-  package catalog).
+  `source_modules::workspace_roots` for the ratchet), `serde_json`,
+  `tempfile`.
 - The tests run `cargo`, `just` and `bash` on the host.
 - Listed in `TOOLS`, so its normal and build closure is held to the dev
   tool set by its own `ci_tools_do_not_link_engine_crates`.
@@ -134,5 +137,6 @@ Package: none. Zone: dev.
 
 ## Entry points
 
-- No library API: the library test target and the integration binary
-  `tests/integration/main.rs`, which the steps under Testing run.
+- Library `naming_policy` module, the `naming-policy` binary
+  (`src/bin/naming_policy.rs`), the library test target, and the integration
+  binary `tests/integration/main.rs`.
