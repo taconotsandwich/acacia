@@ -1,6 +1,6 @@
 ---
 name: acacia-api
-description: Naming rules for Acacia's public API - one name per concept in Rust and C#, 2D and 3D suffixes, C ABI symbol spelling, and renames without aliases. Use before adding, renaming or reviewing a public Rust item, C# member, bindgen descriptor or C ABI export, and when writing the API section of a system's design.
+description: Naming rules for Acacia's public API - one name per concept in Rust and C#, C# asset handle names, 2D and 3D suffixes, C ABI symbol spelling, and renames without aliases. Use before adding, renaming or reviewing a public Rust item, C# member, bindgen descriptor or C ABI export, and when writing the API section of a system's design.
 ---
 
 # Designing the public API
@@ -21,6 +21,11 @@ keep the two languages, and the C ABI under them, saying the same thing.
    `MoveBy` in C#.
 4. Interop types (the `Ffi*` structs in `crates/acacia-bindgen/api/*.toml`,
    `NativeMethods`) are not the public API. Scripts never name them.
+5. A C# class that derives from `Asset` stands for one Rust asset type. Its
+   name is that type's name with `Asset` added last, after any dimension
+   suffix: Rust `TerrainData` and C# `TerrainDataAsset`, Rust `Tileset3D`
+   and C# `Tileset3DAsset`. The suffix keeps an asset apart from a runtime
+   object of the same kind, such as a texture a script creates.
 
 ## 2D and 3D suffixes
 
@@ -33,7 +38,9 @@ keep the two languages, and the C ABI under them, saying the same thing.
    serves both is neither 2D nor 3D.
 4. Types spell it `2D` and `3D`. Modules, crates and C ABI symbols attach it
    to the domain word in lower case, with no separator: `zone2d`,
-   `acacia-navigation3d`, `acacia_particle_system2d_emit`.
+   `acacia-navigation3d`, `acacia_particle_system2d_emit`. Rust functions and
+   methods write it as a word of its own, `_2d` and `_3d`:
+   `Zones::query_2d` is the twin of C# `Zones.Query2D`.
 
 ## C ABI symbols
 
