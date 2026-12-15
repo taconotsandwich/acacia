@@ -30,16 +30,30 @@ fn receipt_and_active_state_require_the_current_schemas() {
     let mut receipt_json = receipt.to_json();
     receipt_json["schema"] = json!(RECEIPT_SCHEMA + 1);
     fs::write(&slot.receipt_path, serde_json::to_vec(&receipt_json).unwrap()).unwrap();
-    assert_eq!(
-        read_receipt(&slot).unwrap_err().to_string(),
-        format!("unsupported bundle receipt schema in {}", slot.receipt_path.display())
+    let receipt_err = read_receipt(&slot).unwrap_err();
+    assert!(
+        matches!(
+            receipt_err,
+            InstallError::UnsupportedMetadataSchema {
+                label: "bundle receipt schema",
+                ref path,
+            } if *path == slot.receipt_path
+        ),
+        "{receipt_err}"
     );
 
     let active_json = json!({"schema": ACTIVE_SCHEMA + 1, "id": slot.id.as_str()});
     fs::write(&layout.active_path, serde_json::to_vec(&active_json).unwrap()).unwrap();
-    assert_eq!(
-        read_active(&layout).unwrap_err().to_string(),
-        format!("unsupported active bundle schema in {}", layout.active_path.display())
+    let active_err = read_active(&layout).unwrap_err();
+    assert!(
+        matches!(
+            active_err,
+            InstallError::UnsupportedMetadataSchema {
+                label: "active bundle schema",
+                ref path,
+            } if *path == layout.active_path
+        ),
+        "{active_err}"
     );
 }
 
@@ -62,11 +76,17 @@ fn metadata_rejects_unknown_fields_and_slot_mismatch() {
         .unwrap(),
     )
     .unwrap();
+    let err = read_receipt(&slot).unwrap_err();
     assert!(
-        read_receipt(&slot)
-            .unwrap_err()
-            .to_string()
-            .contains("does not match the expected fields")
+        matches!(
+            err,
+            InstallError::InvalidMetadata {
+                ref path,
+                reason: "metadata does not match the expected fields:",
+                field: None,
+            } if *path == slot.receipt_path
+        ),
+        "{err}"
     );
 }
 

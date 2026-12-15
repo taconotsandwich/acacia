@@ -41,7 +41,17 @@ fn named_bundle_lock_reports_inspect_error_when_lock_parent_is_a_file() {
     layout.lock_path = not_a_dir.join(BUNDLE_LOCK_FILE);
 
     let error = NamedBundleLock::acquire(&layout).unwrap_err();
-    assert!(error.to_string().contains("inspect lock"), "{error}");
+    assert!(
+        matches!(
+            error,
+            InstallError::Io {
+                action: "inspect lock",
+                ref path,
+                ..
+            } if *path == layout.lock_path
+        ),
+        "{error}"
+    );
 }
 
 #[test]
@@ -52,9 +62,13 @@ fn named_bundle_lock_rejects_directory_at_lock_path() {
 
     let error = NamedBundleLock::acquire(&layout).unwrap_err();
     assert!(
-        error
-            .to_string()
-            .contains("development bundle lock is not a regular file"),
+        matches!(
+            error,
+            InstallError::InvalidPathKind {
+                reason: "development bundle lock is not a regular file",
+                ref path,
+            } if *path == layout.lock_path
+        ),
         "{error}"
     );
 }

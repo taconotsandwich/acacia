@@ -18,12 +18,14 @@ fn defaults_to_full_development_bundle() {
 
 #[test]
 fn rejects_multiple_selectors_with_public_command_name() {
-    let err = BuildBundleOptions::parse(vec!["full".to_string(), "ui".to_string()])
-        .unwrap_err()
-        .to_string();
-
-    assert!(err.contains("build accepts at most one selector"));
-    assert!(!err.contains("build-bundle"));
+    let err = BuildBundleOptions::parse(vec!["full".to_string(), "ui".to_string()]).unwrap_err();
+    assert!(
+        matches!(err, BundleError::UnexpectedSelector { ref selector } if selector == "ui"),
+        "{err}"
+    );
+    let text = err.to_string();
+    assert!(text.contains("build accepts at most one selector"), "{text}");
+    assert!(!text.contains("build-bundle"), "{text}");
 }
 
 #[test]
@@ -92,20 +94,30 @@ fn parses_packaging_flags() {
 
 #[test]
 fn rejects_lone_hyphen_as_an_option() {
-    let err = BuildBundleOptions::parse(vec!["-".to_string()])
-        .unwrap_err()
-        .to_string();
-
-    assert!(err.contains("bundle build: unexpected argument '-'"), "{err}");
-    assert!(!err.contains("Usage:"), "{err}");
+    let err = BuildBundleOptions::parse(vec!["-".to_string()]).unwrap_err();
+    assert!(
+        matches!(
+            err,
+            BundleError::ParseOptions(acacia_dev_support::ParseArgsError::UnexpectedDash { ref command })
+                if command == "bundle build"
+        ),
+        "{err}"
+    );
+    let text = err.to_string();
+    assert!(!text.contains("Usage:"), "{text}");
 }
 
 #[test]
 fn rejects_unknown_target_platform() {
-    let err = BuildBundleOptions::parse(vec!["--target-platform".to_string(), "arch".to_string()])
-        .unwrap_err()
-        .to_string();
-
-    assert!(err.contains("bundle build: invalid value"), "{err}");
-    assert!(err.contains("unknown target platform"), "{err}");
+    let err = BuildBundleOptions::parse(vec!["--target-platform".to_string(), "arch".to_string()]).unwrap_err();
+    assert!(
+        matches!(
+            err,
+            BundleError::ParseOptions(acacia_dev_support::ParseArgsError::Clap { ref command, ref source })
+                if command == "bundle build" && source.kind() == clap::error::ErrorKind::ValueValidation
+        ),
+        "{err}"
+    );
+    let text = err.to_string();
+    assert!(text.contains("unknown target platform"), "{text}");
 }

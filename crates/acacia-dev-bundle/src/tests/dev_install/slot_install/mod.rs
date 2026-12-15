@@ -78,7 +78,14 @@ fn refuses_unowned_slot_and_preserves_it() {
     let error =
         install_bundle_slot(&source, "core", InstallPlatform::Ubuntu, &layout, &slot, |_, _| Ok(())).unwrap_err();
 
-    assert!(error.to_string().contains("unowned bundle slot"));
+    assert!(
+        matches!(
+            error,
+            BundleError::Install(ref err)
+                if matches!(err.as_ref(), InstallError::UnownedSlot { path } if *path == slot.slot_dir)
+        ),
+        "{error}"
+    );
     assert_eq!(fs::read(slot.slot_dir.join("keep")).unwrap(), b"unowned");
 }
 
@@ -121,7 +128,20 @@ fn failed_staging_preserves_the_active_slot() {
     let error =
         install_bundle_slot(&update, "full", InstallPlatform::Ubuntu, &layout, &slot, |_, _| Ok(())).unwrap_err();
 
-    assert!(error.to_string().contains("directory symlink"));
+    assert!(
+        matches!(
+            error,
+            BundleError::Install(ref err)
+                if matches!(
+                    err.as_ref(),
+                    InstallError::InvalidPathKind {
+                        reason: "staged bundle contains a directory symlink, which is not installable",
+                        path,
+                    } if *path == update.join("directory-link")
+                )
+        ),
+        "{error}"
+    );
     assert_eq!(fs::read(slot.payload_dir.join("bin/acacia")).unwrap(), b"old");
     assert_eq!(read_active(&layout).unwrap(), Some(slot.id.clone()));
     assert_eq!(
@@ -264,7 +284,17 @@ fn activate_staged_rolls_back_command_links_when_receipt_write_fails() {
     )
     .unwrap_err();
 
-    assert!(!error.to_string().contains("link rollback failed"), "{error}");
+    assert!(
+        matches!(
+            error,
+            InstallError::Io {
+                action: "activate metadata",
+                ref path,
+                ..
+            } if *path == slot.receipt_path
+        ),
+        "{error}"
+    );
     assert!(fs::symlink_metadata(layout.bin_dir.join("acacia-launcher-app")).is_err());
     assert_eq!(
         fs::read_link(layout.bin_dir.join("acacia")).unwrap(),

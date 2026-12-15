@@ -70,7 +70,17 @@ fn activation_refuses_foreign_command_links() {
 
     let error = activate_bundle(&layout, &slot.id, InstallPlatform::Ubuntu).unwrap_err();
 
-    assert!(error.to_string().contains("unowned command symlink"));
+    assert!(
+        matches!(
+            error,
+            InstallError::UnownedCommandSymlink {
+                ref path,
+                ref target,
+                ..
+            } if *path == layout.bin_dir.join("acacia") && target == Path::new("/foreign/acacia")
+        ),
+        "{error}"
+    );
     assert_eq!(
         fs::read_link(layout.bin_dir.join("acacia")).unwrap(),
         Path::new("/foreign/acacia")
@@ -88,7 +98,18 @@ fn activation_rejects_a_bundle_for_another_host() {
 
     let error = activate_bundle(&layout, &slot.id, InstallPlatform::Fedora).unwrap_err();
 
-    assert!(error.to_string().contains("cannot be activated"));
+    assert!(
+        matches!(
+            error,
+            InstallError::BundlePlatformMismatch {
+                ref id,
+                target_platform: "ubuntu",
+                host_platform: "fedora",
+                uninstall_first: false,
+            } if id == "dev"
+        ),
+        "{error}"
+    );
     assert_eq!(read_active(&layout).unwrap(), None);
     assert!(!layout.bin_dir.join("acacia").exists());
 }
@@ -107,7 +128,10 @@ fn reactivating_an_already_active_slot_validates_command_links() {
     fs::remove_file(layout.bin_dir.join("acacia")).unwrap();
     let error = activate_bundle(&layout, &slot.id, InstallPlatform::Ubuntu).unwrap_err();
     assert!(
-        error.to_string().contains("active command link is inconsistent"),
+        matches!(
+            error,
+            InstallError::ActiveLinkInconsistent { ref path } if *path == layout.bin_dir.join("acacia")
+        ),
         "{error}"
     );
 }

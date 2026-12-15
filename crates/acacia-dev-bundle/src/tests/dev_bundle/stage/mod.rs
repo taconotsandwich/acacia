@@ -117,7 +117,16 @@ fn missing_play_child_preserves_the_previous_bundle() {
             },
         )
         .unwrap_err();
-        assert!(error.to_string().contains("missing play child binary"), "{error}");
+        assert!(
+            matches!(
+                error,
+                BundleError::MissingBinary {
+                    kind: "play child",
+                    ref path,
+                } if *path == missing_child
+            ),
+            "{error}"
+        );
         assert_eq!(std::fs::read(&previous).unwrap(), b"PREVIOUS");
     }
 }
@@ -172,12 +181,10 @@ fn authored_applications_keep_distinct_payloads_after_build_outputs_are_removed(
         };
         stage_bundle(&bundle, stage).unwrap();
         std::fs::remove_file(source.join("data/worlds/main.bin")).unwrap();
-        assert!(
-            stage_bundle(&bundle, stage)
-                .unwrap_err()
-                .to_string()
-                .contains("missing authored application asset")
-        );
+        assert!(matches!(
+            stage_bundle(&bundle, stage),
+            Err(BundleError::MissingApplicationAsset { path }) if path == source.join("data/worlds/main.bin")
+        ));
         std::fs::remove_dir_all(&source).unwrap();
         std::fs::remove_dir_all(&launcher_source).unwrap();
         std::fs::remove_file(&editor_bin).unwrap();

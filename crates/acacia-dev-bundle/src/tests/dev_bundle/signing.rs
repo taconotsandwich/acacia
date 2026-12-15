@@ -88,12 +88,10 @@ fn environment_profile_requires_a_non_ad_hoc_identity() {
         let options = options(&args);
         for identity in ["-", "", " \t"] {
             let overrides = overrides(identity, "env-profile");
-            assert_eq!(
-                validate_packaging_options(&options, HostPlatform::MacOs, true, &overrides)
-                    .unwrap_err()
-                    .to_string(),
-                "--notarize-profile requires a non-ad-hoc --signing-identity"
-            );
+            assert!(matches!(
+                validate_packaging_options(&options, HostPlatform::MacOs, true, &overrides),
+                Err(BundleError::NotarizeRequiresNonAdHocIdentity)
+            ));
         }
     }
     let options = options(&["--package", "--signing-identity=-"]);

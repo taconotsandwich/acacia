@@ -226,7 +226,13 @@ mod launcher {
         let args = ["build".to_string()];
 
         let error = run_dotnet_status(&fake_dotnet(&log, 3), root, &WHOLE_ENGINE, &args).unwrap_err();
-        assert!(error.to_string().contains("exit status 3"), "{error}");
+        assert!(
+            matches!(
+                error,
+                BundleError::NonZeroExit { status, .. } if status.code() == Some(3)
+            ),
+            "{error}"
+        );
 
         run_dotnet_status(&fake_dotnet(&log, 0), root, &WHOLE_ENGINE, &args).unwrap();
         assert!(root.join("target/dotnet/.lock").is_file());
@@ -239,7 +245,15 @@ mod launcher {
         write_file(blocked.path(), "target/dotnet", "a file where the root belongs");
         let error = run_dotnet_status(&fake_dotnet(&log, 0), blocked.path(), &WHOLE_ENGINE, &args).unwrap_err();
         assert!(
-            error.to_string().contains("prepare the managed build output"),
+            matches!(
+                error,
+                BundleError::DotnetOutput(ref err)
+                    if matches!(
+                        err.as_ref(),
+                        acacia_scripting_build::DotnetOutputError::Io { root, .. }
+                            if *root == blocked.path().join("target/dotnet")
+                    )
+            ),
             "{error}"
         );
 
@@ -280,8 +294,17 @@ mod launcher {
         assert_ne!(selected.output_root(root), WHOLE_ENGINE.output_root(root));
 
         let error = clean_dotnet(&fake_dotnet(&log, 5), root, SELECTION, &[BundleArtifact::ManagedEngine]).unwrap_err();
-        let text = error.to_string();
-        assert!(text.contains("clean") && text.contains("exit status 5"), "{error}");
+        assert!(
+            matches!(
+                error,
+                BundleError::NonZeroExit {
+                    ref args,
+                    status,
+                    ..
+                } if args.first().map(String::as_str) == Some("clean") && status.code() == Some(5)
+            ),
+            "{error}"
+        );
     }
 
     #[test]
@@ -323,7 +346,16 @@ mod launcher {
         assert!(calls(&log).is_empty());
 
         let error = build_dotnet(&fake_dotnet(&log, 7), root, SELECTION, &[BundleArtifact::ManagedEngine]).unwrap_err();
-        let text = error.to_string();
-        assert!(text.contains("build") && text.contains("exit status 7"), "{error}");
+        assert!(
+            matches!(
+                error,
+                BundleError::NonZeroExit {
+                    ref args,
+                    status,
+                    ..
+                } if args.first().map(String::as_str) == Some("build") && status.code() == Some(7)
+            ),
+            "{error}"
+        );
     }
 }

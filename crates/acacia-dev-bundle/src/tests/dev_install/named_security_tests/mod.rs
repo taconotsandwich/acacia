@@ -2,6 +2,8 @@
 
 use std::{fs, path::Path};
 
+use crate::InstallError;
+
 use super::{
     InstallPlatform, activation::activate_bundle, bundle_id::BundleId, inventory::bundle_inventory,
     layout::BundleLayout, metadata::read_active, slot_install::install_bundle_slot,
@@ -26,7 +28,16 @@ fn named_lock_and_storage_roots_reject_symlinks() {
 
     let lock_error = bundle_inventory(&layout, temp.path()).unwrap_err();
 
-    assert!(lock_error.to_string().contains("lock is not a regular file"));
+    assert!(
+        matches!(
+            lock_error,
+            InstallError::InvalidPathKind {
+                reason: "development bundle lock is not a regular file",
+                ref path,
+            } if *path == layout.lock_path
+        ),
+        "{lock_error}"
+    );
     assert_eq!(fs::read(&foreign_lock).unwrap(), b"keep");
 
     fs::remove_file(&layout.lock_path).unwrap();
@@ -37,9 +48,14 @@ fn named_lock_and_storage_roots_reject_symlinks() {
     let root_error = bundle_inventory(&layout, temp.path()).unwrap_err();
 
     assert!(
-        root_error
-            .to_string()
-            .contains("managed install path must be a regular directory")
+        matches!(
+            root_error,
+            InstallError::InvalidPathKind {
+                reason: "managed install path must be a regular directory, not a symlink or file",
+                ref path,
+            } if *path == layout.bundles_root
+        ),
+        "{root_error}"
     );
     assert!(foreign_root.is_dir());
 }
@@ -58,7 +74,17 @@ fn active_removal_refuses_a_foreign_replacement_link() {
 
     let error = uninstall_bundle_slot(&layout, &slot.id).unwrap_err();
 
-    assert!(error.to_string().contains("unowned command symlink"));
+    assert!(
+        matches!(
+            error,
+            InstallError::UnownedCommandSymlink {
+                ref path,
+                ref target,
+                ..
+            } if *path == command && target == Path::new("/foreign/acacia")
+        ),
+        "{error}"
+    );
     assert_eq!(fs::read_link(command).unwrap(), Path::new("/foreign/acacia"));
     assert_eq!(read_active(&layout).unwrap(), Some(slot.id.clone()));
     assert!(slot.payload_dir.exists());
@@ -73,7 +99,17 @@ fn named_lock_excludes_a_concurrent_operation() {
 
     let error = super::layout::NamedBundleLock::acquire(&layout).unwrap_err();
 
-    assert!(error.to_string().contains("another development bundle operation"));
+    assert!(
+        matches!(
+            error,
+            InstallError::AcquireLock {
+                owner: "development bundle operation",
+                ref path,
+                ..
+            } if *path == layout.lock_path
+        ),
+        "{error}"
+    );
     drop(first);
     assert!(super::layout::NamedBundleLock::acquire(&layout).is_ok());
 }
@@ -89,11 +125,13 @@ fn holds_owner_marker_detects_tree_and_app_markers() {
     fs::create_dir_all(&tree_slot).unwrap();
     fs::write(tree_slot.join(super::metadata::BUNDLE_OWNER_FILE), b"").unwrap();
     assert!(super::holds_owner_marker(&tree_slot).unwrap());
+    let dev_slot_error = super::validate_outside_dev_slots(&tree_slot.join("bin/acacia")).unwrap_err();
     assert!(
-        super::validate_outside_dev_slots(&tree_slot.join("bin/acacia"))
-            .unwrap_err()
-            .to_string()
-            .contains("development slot")
+        matches!(
+            dev_slot_error,
+            InstallError::PathInsideDevSlot { ref path } if *path == tree_slot.join("bin/acacia")
+        ),
+        "{dev_slot_error}"
     );
 
     let app_slot = temp.path().join("custom-app.app");
@@ -119,5 +157,15 @@ fn validate_stable_prefix_rejects_symlink_alias() {
     let real_canonical = fs::canonicalize(&real).unwrap();
     super::validate_stable_prefix(&real_canonical).unwrap();
     let error = super::validate_stable_prefix(&alias).unwrap_err();
-    assert!(error.to_string().contains("install prefix changed"), "{error}");
+    assert!(
+        matches!(
+            error,
+            InstallError::PrefixChanged {
+                ref before,
+                ref after,
+                ..
+            } if *before == alias && *after == real_canonical
+        ),
+        "{error}"
+    );
 }
