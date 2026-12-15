@@ -34,7 +34,8 @@ pub mod timestamp_query;
 pub mod upload_snapshot;
 
 pub use api::{
-    PipelineCompilationOptions, ShaderArtifactPackage, ShaderEntryPoint, ShaderModuleDescriptor, ShaderOverride,
+    PipelineCompilationOptions, ShaderArtifactPackage, ShaderArtifactPackageError, ShaderEntryPoint,
+    ShaderModuleDescriptor, ShaderOverride,
 };
 pub use bind_group_store::{BindGroupStore, CachedBindGroupEntry};
 pub use buffer_pool::{BufferAliasScope, BufferPool};

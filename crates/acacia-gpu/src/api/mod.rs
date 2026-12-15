@@ -22,4 +22,6 @@ pub use pipeline::{
     ComputePipelineDescriptor, FragmentState, PipelineCompilationOptions, PipelineLayoutDescriptor,
     RenderPipelineDescriptor, VertexState,
 };
-pub use shader::{ShaderArtifactPackage, ShaderEntryPoint, ShaderModuleDescriptor, ShaderOverride};
+pub use shader::{
+    ShaderArtifactPackage, ShaderArtifactPackageError, ShaderEntryPoint, ShaderModuleDescriptor, ShaderOverride,
+};

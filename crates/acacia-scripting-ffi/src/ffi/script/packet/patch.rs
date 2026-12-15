@@ -70,7 +70,7 @@ fn read_script_owner(world: &World, request: PatchOwnerRecord) -> PacketResult<S
     let (blob, field_ids) = script_metadata(&field_map, request.owner.concrete_type_id)?;
     let layout_id = field_map
         .script_packet_layout_id(request.owner.concrete_type_id)
-        .map_err(|error| PacketFailure::new(PacketStatus::Internal, error))?;
+        .map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))?;
     if request.owner.layout_id != layout_id {
         return Err(PacketFailure::new(
             PacketStatus::IdentityMismatch,
@@ -380,7 +380,7 @@ fn script_metadata(
         .ok_or_else(|| PacketFailure::new(PacketStatus::NotFound, "script type is unknown"))?;
     let field_ids = field_map
         .script_packet_field_ids(type_id)
-        .map_err(|error| PacketFailure::new(PacketStatus::Internal, error))?;
+        .map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))?;
     Ok((blob, field_ids))
 }
 

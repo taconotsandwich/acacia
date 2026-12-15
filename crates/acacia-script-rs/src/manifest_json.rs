@@ -137,9 +137,9 @@ pub fn document_script_reference_fields(
             .collect();
         references
             .register_script(script.name.as_str(), fields)
-            .map_err(|detail| crate::registry::ScriptReferenceFieldError::DuplicateScript {
+            .map_err(|error| crate::registry::ScriptReferenceFieldError::DuplicateScript {
                 script: script.name.clone(),
-                detail,
+                detail: error.to_string(),
             })?;
         let renamed = script
             .fields

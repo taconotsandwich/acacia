@@ -46,14 +46,16 @@ fn native_dispatch_rejects_oversized_or_changed_responses() {
     unsafe extern "C" fn changed(request: *const u8, _: i32, _: *mut u8, _: i32) -> i32 {
         if request.is_null() { 4 } else { 3 }
     }
-    assert!(
-        dispatch_native(oversized, "request")
-            .unwrap_err()
-            .contains("invalid response length")
-    );
-    assert!(
-        dispatch_native(changed, "request")
-            .unwrap_err()
-            .contains("changed size")
-    );
+    let oversized_error = dispatch_native(oversized, "request").unwrap_err();
+    assert!(matches!(
+        oversized_error,
+        ManagedTestDispatchError::InvalidResponseLength { .. }
+    ));
+    assert!(oversized_error.to_string().contains("invalid response length"));
+    let changed_error = dispatch_native(changed, "request").unwrap_err();
+    assert!(matches!(
+        changed_error,
+        ManagedTestDispatchError::ResponseSizeChanged { .. }
+    ));
+    assert!(changed_error.to_string().contains("changed size"));
 }

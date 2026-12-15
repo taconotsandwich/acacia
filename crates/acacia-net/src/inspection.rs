@@ -185,7 +185,11 @@ impl InspectionProvider for NetInspectionProvider {
         NET_INSPECTION_DOMAIN
     }
 
-    fn capture(&self, world: &World, _query: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+    fn capture(
+        &self,
+        world: &World,
+        _query: &[u8],
+    ) -> Result<Vec<InspectionRecord>, acacia_inspection::InspectionProviderError> {
         let mut snapshot = NetInspection::default();
         if let Some(session) = world.get_resource::<NetworkSession>() {
             let status = session.status();
@@ -228,7 +232,7 @@ impl InspectionProvider for NetInspectionProvider {
         if !snapshot.has_session && snapshot.prediction.is_none() && snapshot.validation.is_none() {
             return Ok(Vec::new());
         }
-        let payload = typed_payload::encode(NET_INSPECTION_PAYLOAD, &snapshot).map_err(|err| err.to_string())?;
+        let payload = typed_payload::encode(NET_INSPECTION_PAYLOAD, &snapshot)?;
         Ok(vec![InspectionRecord {
             identity: identity(Uuid::nil(), None),
             payload,

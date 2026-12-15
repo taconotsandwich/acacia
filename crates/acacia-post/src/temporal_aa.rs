@@ -255,18 +255,18 @@ impl RenderFeature for TemporalAaFeature {
         true
     }
 
-    fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), String> {
+    fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), acacia_render::PipelineWarmupError> {
         if !self.draws_in_output(world) {
             return Ok(());
         }
         let Some(gpu) = world.get_resource::<GpuDevice>() else {
             return Ok(());
         };
-        let package = crate::shader_package::fixed(world, "temporal_aa")
-            .ok_or_else(|| "temporal_resolve: baked shader package is missing".to_owned())?;
-        resolve_pipeline(&self.pipeline, &gpu, &package, hdr_format(world), 1)
-            .map(|_| ())
-            .map_err(|error| error.to_string())
+        let package = crate::shader_package::fixed(world, "temporal_aa").ok_or(
+            acacia_render::PipelineWarmupError::MissingResource("temporal_resolve: baked shader package is missing"),
+        )?;
+        resolve_pipeline(&self.pipeline, &gpu, &package, hdr_format(world), 1)?;
+        Ok(())
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {

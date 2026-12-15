@@ -70,7 +70,7 @@ fn build_depth_copy_pipeline(
     Ok((bind_group_layout, pipeline))
 }
 
-pub(super) fn warm_depth_copy_pipeline(world: &World) -> Result<(), String> {
+pub(super) fn warm_depth_copy_pipeline(world: &World) -> Result<(), acacia_render::PipelineWarmupError> {
     let Some(gpu) = world.get_resource::<GpuDevice>() else {
         return Ok(());
     };
@@ -80,9 +80,8 @@ pub(super) fn warm_depth_copy_pipeline(world: &World) -> Result<(), String> {
     let Ok(package) = crate::shader_package::fixed(cache.library(), "depth_copy") else {
         return Ok(());
     };
-    build_depth_copy_pipeline(&gpu, &package)
-        .map(|_| ())
-        .map_err(|error| error.to_string())
+    build_depth_copy_pipeline(&gpu, &package)?;
+    Ok(())
 }
 
 /// Add a compute pass that copies single-sampled `depth` into `depth_linear`
@@ -183,7 +182,7 @@ impl RenderFeature for Phase1DepthCopyFeature {
         vec![PipelineSlot::Color("depth_linear".into())]
     }
 
-    fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), String> {
+    fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), acacia_render::PipelineWarmupError> {
         warm_depth_copy_pipeline(world)
     }
 
@@ -261,7 +260,7 @@ impl RenderFeature for GBufferPhase2Feature {
         ]
     }
 
-    fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), String> {
+    fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), acacia_render::PipelineWarmupError> {
         warm_opaque_compaction_pipeline(world)
     }
 

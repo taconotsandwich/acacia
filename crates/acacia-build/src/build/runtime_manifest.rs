@@ -105,7 +105,7 @@ fn project_renderers(ctx: &BuildContext) -> Result<RendererManifest, CliError> {
         &ctx.import_target()?,
         ctx.engine_packages.enabled(),
     )
-    .map_err(CliError::Other)
+    .map_err(|error| CliError::Other(error.to_string()))
 }
 
 /// acacia-build links acacia-render only with the acacia-rendering package. A

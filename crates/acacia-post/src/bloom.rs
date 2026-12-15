@@ -149,7 +149,7 @@ impl RenderFeature for BloomFeature {
         ]
     }
 
-    fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), String> {
+    fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), acacia_render::PipelineWarmupError> {
         if !self.is_active() || !self.draws_in_output(world) || !self.view_config(world).enabled {
             return Ok(());
         }
@@ -162,7 +162,7 @@ impl RenderFeature for BloomFeature {
             .unwrap_or_default()
             .hdr_format;
         let shader_packages = BloomShaderPackages::from_world(world);
-        bloom_pipelines(&self.pipelines, &gpu, hdr_format, &shader_packages).map_err(|error| error.to_string())?;
+        bloom_pipelines(&self.pipelines, &gpu, hdr_format, &shader_packages)?;
         if let Some(shaders) = world.get_resource::<ShaderVariantCache>() {
             let filters = FilterGpu::resolve(Some(world), &self.filter_gpu, &gpu, &shaders)?;
             filters.pipeline(&gpu, FilterKind::SeparableBlur, hdr_format, 1)?;

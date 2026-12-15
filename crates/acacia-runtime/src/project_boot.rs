@@ -119,7 +119,7 @@ pub(crate) fn boot_project(
         return;
     }
     if let Err(err) = configure_fixed_timestep(app, &config.engine_packages) {
-        StartupFailure::record(app, err);
+        StartupFailure::record(app, err.to_string());
         return;
     }
     if let Err(err) = validate_color_space(app, &config) {
@@ -136,7 +136,11 @@ pub(crate) fn boot_project(
     };
     #[cfg(feature = "application")]
     if let Err(error) = crate::application::install(app, &info) {
-        StartupFailure::record(app, format!("failed to install application services: {error}"));
+        StartupFailure::record_error(
+            app,
+            format!("failed to install application services: {error}"),
+            Box::new(error),
+        );
         return;
     }
     // Plugins come before managed scripts: managed startup code can call one, and
@@ -197,7 +201,7 @@ pub(crate) fn boot_project(
     // promises for renderer-less runs.
     #[cfg(feature = "acacia-rendering")]
     if let Err(error) = apply_project_renderer_merge(&mut app.world, &config) {
-        StartupFailure::record(app, error);
+        StartupFailure::record(app, error.to_string());
         return;
     }
     if let Err(err) = load_startup_node(app, data_dir, &config) {
@@ -207,7 +211,7 @@ pub(crate) fn boot_project(
     if let Some(prepare) = before_script_attach
         && let Err(error) = prepare(app, &info)
     {
-        StartupFailure::record(app, format!("failed to prepare application: {error}"));
+        StartupFailure::record_error(app, format!("failed to prepare application: {error}"), error);
         #[cfg(any(feature = "project-tests", feature = "scripting", feature = "scripting-rs"))]
         return;
     }

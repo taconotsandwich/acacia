@@ -66,8 +66,8 @@ fn handle_focus_requests(world: &mut World) {
     }
 }
 
-fn install(app: &mut App, boot: &AppBootInfo) -> Result<(), String> {
-    let store = LauncherStore::discover().map_err(|error| error.to_string())?;
+fn install(app: &mut App, boot: &AppBootInfo) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let store = LauncherStore::discover()?;
     match LauncherInstancePaths::discover(store.paths()) {
         Ok(paths) => match claim_instance(app, &paths) {
             Ok(true) => {}
@@ -76,14 +76,14 @@ fn install(app: &mut App, boot: &AppBootInfo) -> Result<(), String> {
         },
         Err(error) => tracing::warn!(%error, "could not resolve launcher control paths"),
     }
-    let loaded = store.load_config().map_err(|error| error.to_string())?;
+    let loaded = store.load_config()?;
     // Without the editor, or its package list, the launcher still lists and
     // manages projects; the notice says what cannot be done.
     let (manifest, editor_problem) = match current_editor_package_manifest() {
         Ok(manifest) => (manifest, None),
         Err(error) => (None, Some(error)),
     };
-    let templates = template_presets().map_err(|error| error.to_string())?;
+    let templates = template_presets()?;
     let waker = app.world.resource::<FrameDemand>().waker();
     let mut state = LauncherState::new(
         LauncherController::new(store, loaded.config, manifest),
@@ -111,6 +111,11 @@ fn install(app: &mut App, boot: &AppBootInfo) -> Result<(), String> {
     }
     open_window(app.world.resource_mut::<WindowCommands>());
     native_dialogs::install(app);
+    expose_launcher_resources(app)?;
+    Ok(())
+}
+
+fn expose_launcher_resources(app: &mut App) -> Result<(), acacia_runtime::NativeScriptHostError> {
     NativeScriptHost::expose_resource::<WindowInputFrames>(app)?;
     NativeScriptHost::expose_resource::<WindowCommands>(app)?;
     NativeScriptHost::expose_resource::<WindowMenus>(app)?;

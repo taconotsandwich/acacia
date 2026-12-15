@@ -55,7 +55,8 @@ pub fn continuous_parameter(
 /// Edits that make room for one more element of `list`, and that element's path.
 fn appended(text: &str, count: usize, list: &str) -> Result<(String, Vec<FieldEdit>), MixerPlanError> {
     let mut edits = Vec::new();
-    let table = acacia_app::decode_authored_settings_table(text.as_bytes()).map_err(MixerPlanError::DecodeSettings)?;
+    let table = acacia_app::decode_authored_settings_table(text.as_bytes())
+        .map_err(|error| MixerPlanError::DecodeSettings(error.to_string()))?;
     if !table.contains_key(SECTION) {
         edits.push(FieldEdit::set(SECTION, "{}"));
     }

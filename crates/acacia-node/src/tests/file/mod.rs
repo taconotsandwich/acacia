@@ -7,8 +7,8 @@ use alloc::vec::Vec;
 use uuid::Uuid;
 
 use super::{
-    NODE_FILE_FORMAT, NodeData, NodeFile, NodeHeader, NodeSettings, SerializedReferenceEntry, SerializedReferenceTable,
-    try_decode_component_payload,
+    ComponentPayloadError, NODE_FILE_FORMAT, NodeData, NodeFile, NodeHeader, NodeSettings, SerializedReferenceEntry,
+    SerializedReferenceTable, try_decode_component_payload,
 };
 
 fn entry(type_id: u64, fixed: Vec<u8>) -> SerializedReferenceEntry {
@@ -137,7 +137,8 @@ fn component_payload_requires_the_fields_envelope() {
     let descriptor_id = "11111111-0000-0000-0000-000000000001";
     let flat = acacia_binary::Value::Table(acacia_binary::Table::new());
     let error = try_decode_component_payload(descriptor_id, &flat).unwrap_err();
-    assert_eq!(error, "component payload must contain a fields table");
+    assert!(matches!(error, ComponentPayloadError::MissingFieldsTable));
+    assert_eq!(error.to_string(), "component payload must contain a fields table");
 }
 
 #[test]

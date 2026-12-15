@@ -103,6 +103,6 @@ impl Input {
             return Err("Choose a LightingBakeProfile data asset inside assets.".into());
         }
         let source = std::fs::read_to_string(file).map_err(|error| error.to_string())?;
-        acacia_lightbake::parse_lighting_bake_profile(&source)
+        acacia_lightbake::parse_lighting_bake_profile(&source).map_err(|error| error.to_string())
     }
 }

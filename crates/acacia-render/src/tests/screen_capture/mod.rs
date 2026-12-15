@@ -161,7 +161,7 @@ fn render_frame(world: &mut World) {
         },
     );
     let target = world.resource::<FrameTarget>();
-    assert_eq!(target.render_result(), Ok(()));
+    target.render_result().unwrap();
 }
 
 /// Poll `handle` until its worker finishes or a generous deadline passes.

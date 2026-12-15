@@ -198,7 +198,7 @@ fn check_default_restoration(gpu: &GpuDevice, check_indirect: bool) {
         let failed_capture = center(&mut scene);
         let error = scene.world_mut().resource::<FrameTarget>().render_result().unwrap_err();
         assert!(
-            error.contains("li26_capture_orphan"),
+            error.to_string().contains("li26_capture_orphan"),
             "{config}: reached capture graph error: {error}"
         );
         if check_indirect {
@@ -221,7 +221,7 @@ fn check_default_restoration(gpu: &GpuDevice, check_indirect: bool) {
             "capture error keeps the prior complete blue cube",
         );
         let retry_error = scene.world_mut().resource::<FrameTarget>().render_result().unwrap_err();
-        assert!(retry_error.contains("li26_capture_orphan"));
+        assert!(retry_error.to_string().contains("li26_capture_orphan"));
         assert!(
             scene
                 .world_mut()

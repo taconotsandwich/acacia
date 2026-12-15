@@ -65,7 +65,7 @@ pub use cursor::{CursorMode, CursorState};
 #[cfg(feature = "action-maps")]
 pub use intent_log::{ActionIntent, IntentLog};
 #[cfg(feature = "action-maps")]
-pub use interaction::{Interaction, InteractionDescriptor, PressMode};
+pub use interaction::{Interaction, InteractionDescriptor, InteractionParseError, PressMode};
 #[cfg(feature = "action-maps")]
 pub use mapping::ActionMapSet;
 #[cfg(feature = "action-maps")]

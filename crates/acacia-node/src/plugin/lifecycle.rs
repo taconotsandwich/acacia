@@ -296,10 +296,10 @@ fn collect_references(
 
     for node in &node_file.nodes {
         for (component_key, value) in &node.components {
-            let payload = try_decode_component_payload(component_key, value).map_err(|message| {
+            let payload = try_decode_component_payload(component_key, value).map_err(|error| {
                 NodeError::ComponentDeserialize {
                     component: component_key.clone(),
-                    message,
+                    message: error.to_string(),
                 }
             })?;
             let descriptor = match registry.get_by_descriptor_id(payload.descriptor_id) {

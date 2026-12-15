@@ -210,7 +210,7 @@ impl RenderFeature for MotionBlurFeature {
         vec![PipelineSlot::Color("hdr".into()), PipelineSlot::Depth(DEPTH.into())]
     }
 
-    fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), String> {
+    fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), acacia_render::PipelineWarmupError> {
         let Some(camera) = world
             .get_resource::<CurrentRenderCamera>()
             .and_then(|camera| camera.entity)
@@ -226,12 +226,12 @@ impl RenderFeature for MotionBlurFeature {
         let Some(gpu) = world.get_resource::<GpuDevice>() else {
             return Ok(());
         };
-        let package = crate::shader_package::fixed(world, "motion_blur")
-            .ok_or_else(|| "motion blur: baked shader package is missing".to_owned())?;
+        let package = crate::shader_package::fixed(world, "motion_blur").ok_or(
+            acacia_render::PipelineWarmupError::MissingResource("motion blur: baked shader package is missing"),
+        )?;
         let hdr_format = hdr_format(world);
         for (kind, cell) in PASSES.into_iter().zip(&self.pipelines) {
-            motion_pipeline(cell, &gpu, &package, kind, kind.target_format(hdr_format), 1)
-                .map_err(|error| error.to_string())?;
+            motion_pipeline(cell, &gpu, &package, kind, kind.target_format(hdr_format), 1)?;
         }
         Ok(())
     }

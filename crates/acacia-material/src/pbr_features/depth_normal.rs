@@ -41,7 +41,11 @@ impl RenderFeature for DepthNormalPrepassFeature {
         ]
     }
 
-    fn warm(&self, world: &World, path: acacia_render::feature::RenderingPath) -> Result<(), String> {
+    fn warm(
+        &self,
+        world: &World,
+        path: acacia_render::feature::RenderingPath,
+    ) -> Result<(), acacia_render::PipelineWarmupError> {
         use crate::warmup::WarmPass;
         crate::warmup::warm_pass(world, WarmPass::Pbr(crate::PbrPass::DepthNormal), path)
     }

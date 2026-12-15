@@ -1,7 +1,7 @@
 //! Live runtime `InspectionProvider` for `acacia.zone` snapshots and queries.
 
 use acacia_ecs::World;
-use acacia_inspection::{InspectionProvider, InspectionRecord, identity};
+use acacia_inspection::{InspectionProvider, InspectionProviderError, InspectionRecord, identity};
 
 use crate::debugger::report::{
     ZONE_INSPECTION_DOMAIN, ZoneDebugQueryRequest, ZoneDebugSourceKind, build_zone_debug_report,
@@ -15,10 +15,11 @@ impl InspectionProvider for ZoneInspectionProvider {
         ZONE_INSPECTION_DOMAIN
     }
 
-    fn capture(&self, world: &World, query: &[u8]) -> Result<Vec<InspectionRecord>, String> {
-        let request = ZoneDebugQueryRequest::from_bytes(query)?;
+    fn capture(&self, world: &World, query: &[u8]) -> Result<Vec<InspectionRecord>, InspectionProviderError> {
+        let request = ZoneDebugQueryRequest::from_bytes(query)
+            .map_err(|err| InspectionProviderError::InvalidQuery(err.into()))?;
         let report = build_zone_debug_report(world, &request, ZoneDebugSourceKind::RuntimePlay);
-        let payload = serde_json::to_vec(&report).map_err(|err| err.to_string())?;
+        let payload = serde_json::to_vec(&report).map_err(|err| InspectionProviderError::Domain(Box::new(err)))?;
         Ok(vec![InspectionRecord {
             identity: identity(acacia_core::AssetId::NIL.uuid(), None),
             payload,

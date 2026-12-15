@@ -119,7 +119,7 @@ fn empty_settings_keep_merges_without_a_registered_constructor() {
     );
 
     merge_pipeline_config_into(&config, &mut pipeline, |id, _settings, _context| {
-        Err(format!("no constructor registered for \"{id}\""))
+        Err(format!("no constructor registered for \"{id}\"").into())
     })
     .expect("empty-settings keep merges without a constructor");
 
@@ -370,7 +370,7 @@ fn two_d_baseline_merges_the_full_authored_post_chain() {
         let id: &'static str = match id {
             "acacia::bloom" => "acacia::bloom",
             "acacia::anti_aliasing" => "acacia::anti_aliasing",
-            other => return Err(format!("unexpected construction of \"{other}\"")),
+            other => return Err(format!("unexpected construction of \"{other}\"").into()),
         };
         Ok(Box::new(TaggedFeature { id, tag: "rebuilt" }))
     })

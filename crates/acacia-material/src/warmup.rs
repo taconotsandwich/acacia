@@ -11,6 +11,43 @@ use std::time::Instant;
 #[cfg(target_arch = "wasm32")]
 use web_time::Instant;
 
+/// Error warming scene render pipelines ahead of the first frame.
+#[derive(Debug)]
+pub enum SceneWarmupError {
+    Environment(acacia_render3d::EnvironmentPrepareError),
+    Pipeline(acacia_render::PipelineWarmupError),
+}
+
+impl std::fmt::Display for SceneWarmupError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Environment(error) => error.fmt(f),
+            Self::Pipeline(error) => error.fmt(f),
+        }
+    }
+}
+
+impl std::error::Error for SceneWarmupError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Environment(error) => Some(error),
+            Self::Pipeline(error) => Some(error),
+        }
+    }
+}
+
+impl From<acacia_render3d::EnvironmentPrepareError> for SceneWarmupError {
+    fn from(error: acacia_render3d::EnvironmentPrepareError) -> Self {
+        Self::Environment(error)
+    }
+}
+
+impl From<acacia_render::PipelineWarmupError> for SceneWarmupError {
+    fn from(error: acacia_render::PipelineWarmupError) -> Self {
+        Self::Pipeline(error)
+    }
+}
+
 #[derive(Clone, Copy, Default)]
 pub struct ScenePipelineWarmup {
     pub elapsed: Duration,
@@ -77,7 +114,11 @@ pub(crate) fn crossfade_flags(usage: Usage) -> &'static [bool] {
     if usage.crossfade { &[false, true] } else { &[false] }
 }
 
-pub(crate) fn warm_pass(world: &World, pass: WarmPass, path: RenderingPath) -> Result<(), String> {
+pub(crate) fn warm_pass(
+    world: &World,
+    pass: WarmPass,
+    path: RenderingPath,
+) -> Result<(), acacia_render::PipelineWarmupError> {
     let Some(store) = world.get_resource::<MaterialStore>() else {
         return Ok(());
     };
@@ -107,13 +148,11 @@ pub(crate) fn warm_pass(world: &World, pass: WarmPass, path: RenderingPath) -> R
                 }
                 if let Some(pipelines) = world.get_resource::<PbrPipelineRes>() {
                     for crossfade in crossfades {
-                        pipelines
-                            .lookup(PbrVariantKey {
-                                pass,
-                                crossfade,
-                                double_sided: material.double_sided(),
-                            })
-                            .map_err(|error| error.to_string())?;
+                        pipelines.lookup(PbrVariantKey {
+                            pass,
+                            crossfade,
+                            double_sided: material.double_sided(),
+                        })?;
                     }
                 }
             }
@@ -122,23 +161,17 @@ pub(crate) fn warm_pass(world: &World, pass: WarmPass, path: RenderingPath) -> R
                     match info.pipeline {
                         MaterialPipelineKind::Unlit => {
                             if let Some(pipelines) = world.get_resource::<crate::UnlitPipelineRes>() {
-                                pipelines
-                                    .pipeline_for(info.alpha_mode, material.double_sided())
-                                    .map_err(|error| error.to_string())?;
+                                pipelines.pipeline_for(info.alpha_mode, material.double_sided())?;
                             }
                         }
                         MaterialPipelineKind::Lit => {
                             if let Some(pipelines) = world.get_resource::<crate::LitPipelineRes>() {
-                                pipelines
-                                    .pipeline_for_with_crossfade(info.alpha_mode, crossfade)
-                                    .map_err(|error| error.to_string())?;
+                                pipelines.pipeline_for_with_crossfade(info.alpha_mode, crossfade)?;
                             }
                         }
                         MaterialPipelineKind::Stylized => {
                             if let Some(pipelines) = world.get_resource::<crate::StylizedPipelineRes>() {
-                                pipelines
-                                    .pipeline_for_with_crossfade(info.alpha_mode, crossfade)
-                                    .map_err(|error| error.to_string())?;
+                                pipelines.pipeline_for_with_crossfade(info.alpha_mode, crossfade)?;
                             }
                         }
                         MaterialPipelineKind::Pbr => {}
@@ -151,7 +184,7 @@ pub(crate) fn warm_pass(world: &World, pass: WarmPass, path: RenderingPath) -> R
     Ok(())
 }
 
-pub fn warm_scene(world: &mut World) -> Result<(), String> {
+pub fn warm_scene(world: &mut World) -> Result<(), SceneWarmupError> {
     if world.get_resource::<GpuDevice>().is_none() {
         return Ok(());
     }
@@ -164,7 +197,7 @@ pub fn warm_scene(world: &mut World) -> Result<(), String> {
     synchronize.run(world);
     synchronize.flush_commands(world);
     let cache = world.resource::<GpuDevice>().pipeline_cache();
-    cache.warmup(|| {
+    cache.warmup(|| -> Result<(), SceneWarmupError> {
         let environment = world
             .get_resource::<acacia_render3d::EnvironmentPasses>()
             .map(|passes| passes.0.clone());
@@ -175,7 +208,8 @@ pub fn warm_scene(world: &mut World) -> Result<(), String> {
         crate::retarget::retarget_material_pipelines(world);
         crate::project_material::prepare_authored_material_gpu(world);
         crate::opaque_batches::compact::warm_opaque_compaction_pipeline(world)?;
-        warm_loaded(world)
+        warm_loaded(world)?;
+        Ok(())
     })?;
     let after = world.resource::<GpuDevice>().pipeline_cache().statistics();
     world.insert_resource(ScenePipelineWarmup {
@@ -185,7 +219,7 @@ pub fn warm_scene(world: &mut World) -> Result<(), String> {
     Ok(())
 }
 
-fn warm_loaded(world: &mut World) -> Result<(), String> {
+fn warm_loaded(world: &mut World) -> Result<(), acacia_render::PipelineWarmupError> {
     for output in crate::systems::warm_outputs(world) {
         acacia_render::driver::warm_output_pipeline(world, &output)?;
     }

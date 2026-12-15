@@ -171,7 +171,11 @@ impl RenderFeature for LightClustersFeature {
         ]
     }
 
-    fn warm(&self, world: &World, _path: acacia_render::feature::RenderingPath) -> Result<(), String> {
+    fn warm(
+        &self,
+        world: &World,
+        _path: acacia_render::feature::RenderingPath,
+    ) -> Result<(), acacia_render::PipelineWarmupError> {
         let (Some(gpu), Some(groups), Some(camera), Some(lights)) = (
             world.get_resource::<GpuDevice>(),
             world.get_resource::<acacia_gpu::BindGroupStore>(),
@@ -185,14 +189,12 @@ impl RenderFeature for LightClustersFeature {
             scene_layouts: [camera.layout, lights.bind_group_layout],
         };
         let layouts = [
-            groups.get_layout(camera.layout).map_err(|error| error.to_string())?,
-            groups
-                .get_layout(lights.bind_group_layout)
-                .map_err(|error| error.to_string())?,
+            groups.get_layout(camera.layout)?,
+            groups.get_layout(lights.bind_group_layout)?,
         ];
-        self.pipeline
-            .for_world(world, &gpu, key, layouts)
-            .ok_or_else(|| "light clustering pipeline preparation failed".to_owned())?;
+        self.pipeline.for_world(world, &gpu, key, layouts).ok_or(
+            acacia_render::PipelineWarmupError::MissingResource("light clustering pipeline preparation failed"),
+        )?;
         Ok(())
     }
 

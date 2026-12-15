@@ -51,17 +51,26 @@ impl InspectionProvider for Game {
         GAME_DOMAIN
     }
 
-    fn capture(&self, _world: &World, _query: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+    fn capture(
+        &self,
+        _world: &World,
+        _query: &[u8],
+    ) -> Result<Vec<InspectionRecord>, acacia_inspection::InspectionProviderError> {
         Ok(Vec::new())
     }
 
-    fn command(&self, world: &mut World, _command: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+    fn command(
+        &self,
+        world: &mut World,
+        _command: &[u8],
+    ) -> Result<Vec<InspectionRecord>, acacia_inspection::InspectionProviderError> {
+        use acacia_inspection::InspectionProviderError;
         let entity = world
             .lookup_by_id(self.walker)
-            .ok_or("the walker is not in the world")?;
+            .ok_or_else(|| InspectionProviderError::MissingState("the walker is not in the world".to_owned()))?;
         let animator = world
             .get_component_mut::<Animator3D>(entity)
-            .ok_or("the walker has no animator")?;
+            .ok_or_else(|| InspectionProviderError::MissingState("the walker has no animator".to_owned()))?;
         let handle = animator.play_state(
             JUMP,
             PlayStateOptions {

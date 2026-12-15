@@ -6,7 +6,7 @@ use acacia_value::{Value, ValueShape};
 use glam::{Vec2, Vec3, Vec4};
 use uuid::Uuid;
 
-use crate::abi::{AbiError, AbiPayload8, UiBool8};
+use crate::abi::{AbiDecodeError, AbiPayload8, UiBool8};
 use crate::arena::{UiSliceRef, UiStringRef, resolve_slice, resolve_str};
 
 crate::abi_enum! {
@@ -37,7 +37,7 @@ crate::abi_record! {
         match this.kind {
             UiCollectionKeyKind::Integer => {
                 if !this.text.is_empty() || this.text.offset != 0 {
-                    return Err(AbiError::ReservedNotZero {
+                    return Err(AbiDecodeError::ReservedNotZero {
                         record: "UiCollectionKey",
                         field: "text",
                     });
@@ -45,7 +45,7 @@ crate::abi_record! {
             }
             UiCollectionKeyKind::Text => {
                 if this.integer != 0 {
-                    return Err(AbiError::ReservedNotZero {
+                    return Err(AbiDecodeError::ReservedNotZero {
                         record: "UiCollectionKey",
                         field: "integer",
                     });

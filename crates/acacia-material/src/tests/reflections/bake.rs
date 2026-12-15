@@ -49,7 +49,7 @@ fn dropped_ticket_cancels_and_unavailable_capture_returns_a_terminal_error() {
 
 struct PendingReadback(std::rc::Rc<std::cell::Cell<bool>>);
 impl Future for PendingReadback {
-    type Output = Result<ReflectionProbeData, String>;
+    type Output = Result<ReflectionProbeData, ReflectionBakeReadbackError>;
     fn poll(self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<Self::Output> {
         Poll::Pending
     }
@@ -82,7 +82,10 @@ fn detached_readback_retires_on_its_owner_without_moving_the_non_send_future() {
     let dropped = std::rc::Rc::new(std::cell::Cell::new(false));
     let mut readback = Readback::retain(Box::pin(PendingReadback(dropped.clone())));
     std::thread::spawn(move || {
-        assert!(matches!(readback.poll(), Poll::Ready(Err(message)) if message.contains("render threads")));
+        assert!(matches!(
+            readback.poll(),
+            Poll::Ready(Err(ReflectionBakeReadbackError::WrongThread))
+        ));
         drop(readback);
     })
     .join()

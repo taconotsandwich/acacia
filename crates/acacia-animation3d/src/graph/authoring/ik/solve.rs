@@ -17,7 +17,7 @@ use super::super::keys::{
 };
 use super::super::schema::node_kind;
 use super::form::{IkRowKind, ik_rows};
-use crate::graph::descriptor::compile_descriptor;
+use crate::graph::descriptor::{DescriptorCompileError, compile_descriptor};
 use crate::graph::eval::{EvalContext, evaluate};
 use crate::graph::parameter::AnimationParameters;
 use crate::pose::PoseArena;
@@ -26,6 +26,31 @@ use crate::skeleton::{BoneTransform, Skeleton};
 /// A long enough step that a node easing toward its target arrives in one
 /// evaluation.
 const SETTLE_SECONDS: f32 = 1000.0;
+
+/// Error returned when solving an inverse kinematics graph node for preview.
+#[derive(Debug, thiserror::Error)]
+pub enum IkSolveError {
+    #[error("unknown node kind '{0}'")]
+    UnknownNodeKind(String),
+    #[error(transparent)]
+    Descriptor(#[from] acacia_api_desc::DescriptorError),
+    #[error(transparent)]
+    Instantiate(#[from] acacia_graph::NodeInstantiateError),
+    #[error("{}", validation_message(.0))]
+    Validation(#[source] Box<acacia_graph::GraphCompileFailure>),
+    #[error(transparent)]
+    Compile(#[from] DescriptorCompileError),
+    #[error("The node has no output pose.")]
+    NoOutputPose,
+}
+
+fn validation_message(failure: &acacia_graph::GraphCompileFailure) -> &str {
+    failure
+        .diagnostics
+        .as_slice()
+        .first()
+        .map_or(failure.message.as_str(), |diagnostic| diagnostic.message.as_str())
+}
 
 /// A vector variable that places a target or pole, and where it stands.
 #[derive(Clone, Debug, PartialEq)]
@@ -52,21 +77,16 @@ pub fn ik_solve(
     node: &GraphNode,
     skeleton: &Skeleton,
     targets: &BTreeMap<VariableId, [f64; 3]>,
-) -> Result<IkSolve, String> {
+) -> Result<IkSolve, IkSolveError> {
     let mut reduced = reduced_document(document, node)?;
     for variable in &mut reduced.variables {
         if let Some(target) = targets.get(&variable.id) {
             variable.default_value = Some(GraphValue::Vec3(*target));
         }
     }
-    let lowered = check(&reduced, &mut GraphDiagnostics::new()).map_err(|failure| {
-        failure
-            .diagnostics
-            .as_slice()
-            .first()
-            .map_or(failure.message.clone(), |diagnostic| diagnostic.message.clone())
-    })?;
-    let graph = compile_descriptor(&lowered.descriptor).map_err(|error| error.to_string())?;
+    let lowered =
+        check(&reduced, &mut GraphDiagnostics::new()).map_err(|failure| IkSolveError::Validation(Box::new(failure)))?;
+    let graph = compile_descriptor(&lowered.descriptor)?;
     let context = EvalContext {
         sampling: Default::default(),
         delta_time: SETTLE_SECONDS,
@@ -84,8 +104,7 @@ pub fn ik_solve(
     let params = AnimationParameters::new(&graph.parameter_layout);
     let mut arena = PoseArena::new(graph.max_concurrent_poses, skeleton.bone_count);
     let mut state = vec![0; graph.state_size as usize];
-    let output =
-        evaluate(&graph.nodes, &mut state, &params, &mut arena, &context).ok_or("The node has no output pose.")?;
+    let output = evaluate(&graph.nodes, &mut state, &params, &mut arena, &context).ok_or(IkSolveError::NoOutputPose)?;
     let (handles, bones) = marks(&reduced, node);
     Ok(IkSolve {
         pose: arena.slot(output).transforms.clone(),
@@ -96,7 +115,7 @@ pub fn ik_solve(
 
 /// The document's settings and variables with only the rest pose, `node` and
 /// the output, so nothing else in the graph has to compile.
-fn reduced_document(document: &GraphDocument, node: &GraphNode) -> Result<GraphDocument, String> {
+fn reduced_document(document: &GraphDocument, node: &GraphNode) -> Result<GraphDocument, IkSolveError> {
     let mut reduced = GraphDocument::new(GraphId::new(), animation_graph_domain(), ANIMATION_GRAPH_DOMAIN_VERSION);
     reduced.settings = document.settings.clone();
     reduced.variables = document.variables.clone();
@@ -105,10 +124,10 @@ fn reduced_document(document: &GraphDocument, node: &GraphNode) -> Result<GraphD
     let mut solved = node.clone();
     solved.parent = None;
     solved.order = None;
-    let edge = |from: &GraphNode, to: &GraphNode| {
+    let edge = |from: &GraphNode, to: &GraphNode| -> Result<GraphEdge, IkSolveError> {
         Ok(GraphEdge {
             id: EdgeId::new(),
-            kind: descriptor(Keys::EDGE_POSE).map_err(|error| error.to_string())?,
+            kind: descriptor(Keys::EDGE_POSE)?,
             from: GraphEndpoint {
                 node: from.id,
                 port: port(from, PortDirection::Output),
@@ -122,17 +141,16 @@ fn reduced_document(document: &GraphDocument, node: &GraphNode) -> Result<GraphD
             extensions: OpaqueTable::new(),
         })
     };
-    let edges: Result<Vec<_>, String> = vec![edge(&rest, &solved), edge(&solved, &output)].into_iter().collect();
+    let edges: Result<Vec<_>, IkSolveError> = vec![edge(&rest, &solved), edge(&solved, &output)].into_iter().collect();
     reduced.edges = edges?;
     reduced.nodes = vec![rest, solved, output];
     Ok(reduced)
 }
 
-fn instantiate(kind: &str) -> Result<GraphNode, String> {
-    node_kind(kind)
-        .ok_or_else(|| format!("unknown node kind '{kind}'"))?
-        .instantiate([0.0, 0.0], None)
-        .map_err(|error| error.to_string())
+fn instantiate(kind: &str) -> Result<GraphNode, IkSolveError> {
+    Ok(node_kind(kind)
+        .ok_or_else(|| IkSolveError::UnknownNodeKind(kind.to_owned()))?
+        .instantiate([0.0, 0.0], None)?)
 }
 
 fn port(node: &GraphNode, direction: PortDirection) -> Option<acacia_graph::PortId> {

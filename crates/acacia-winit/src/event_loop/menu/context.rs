@@ -1,5 +1,7 @@
 #[cfg(target_os = "macos")]
 use std::collections::HashMap;
+#[cfg(target_os = "macos")]
+use std::sync::Arc;
 
 #[cfg(target_os = "macos")]
 use acacia_window::{
@@ -35,21 +37,27 @@ impl AcaciaApp {
     }
 
     #[cfg(target_os = "macos")]
-    fn show_native_context(&mut self, request: &acacia_window::WindowContextMenuRequest) -> Result<(), String> {
+    fn show_native_context(
+        &mut self,
+        request: &acacia_window::WindowContextMenuRequest,
+    ) -> Result<(), acacia_window::WindowContextMenuError> {
+        use acacia_window::WindowContextMenuError;
         use muda::ContextMenu;
         use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
         let window = self
             .windows
             .get(&request.window)
-            .ok_or("The context menu's window closed.")?
+            .ok_or(WindowContextMenuError::WindowClosed)?
             .clone();
-        let handle = window.window_handle().map_err(|error| error.to_string())?;
+        let handle = window
+            .window_handle()
+            .map_err(|error| WindowContextMenuError::WindowHandle(Arc::new(error)))?;
         let RawWindowHandle::AppKit(handle) = handle.as_raw() else {
-            return Err("The context menu requires an AppKit window.".into());
+            return Err(WindowContextMenuError::UnsupportedPlatformWindow);
         };
         let mut actions = HashMap::new();
         let menu = super::macos::submenu(&request.menu, request.window, request.text_focused, &mut actions)
-            .map_err(|error| error.to_string())?;
+            .map_err(|error| WindowContextMenuError::MenuBuild(Arc::new(error)))?;
         self.native_menu.context_actions.extend(
             actions
                 .into_iter()

@@ -320,7 +320,7 @@ impl ProgrammerPreview {
         };
         let config = match std::fs::read(root.join(MIXER_SETTINGS_PATH)) {
             Ok(bytes) => {
-                let table = acacia_app::decode_authored_settings_table(&bytes)?;
+                let table = acacia_app::decode_authored_settings_table(&bytes).map_err(|error| error.to_string())?;
                 <AudioConfig as acacia_app::SettingsProvider>::from_settings_table(&table)
                     .map_err(|error| error.to_string())?
             }

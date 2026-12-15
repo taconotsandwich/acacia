@@ -54,7 +54,7 @@ fn a_world_without_brains_has_nothing_to_report() {
     let entity = world.spawn();
     world.assign_id(entity);
 
-    assert_eq!(BehaviorInspectionProvider.capture(&world, &[]), Ok(Vec::new()));
+    assert_eq!(BehaviorInspectionProvider.capture(&world, &[]).unwrap(), Vec::new());
 }
 
 #[test]
@@ -115,7 +115,7 @@ fn registered_provider_captures_typed_records_and_executes_force_condition_comma
     let refused = provider
         .command(&mut app.world, &stale)
         .expect_err("stale revision must fail");
-    assert!(refused.contains("revision"), "{refused}");
+    assert!(refused.to_string().contains("revision"), "{refused}");
 
     let force = typed_payload::encode(
         BEHAVIOR_COMMAND_PAYLOAD,

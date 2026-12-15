@@ -1,6 +1,6 @@
 //! Envelope validation and bounds-checked arena resolution.
 
-use crate::abi::{AbiError, AbiType, UI_ABI_SCHEMA_VERSION};
+use crate::abi::{AbiDecodeError, AbiType, UI_ABI_SCHEMA_VERSION};
 use crate::action::UiActionBatch;
 use crate::arena::{UiSliceRef, UiStringRef};
 use crate::command::UiDirectResult;
@@ -48,7 +48,7 @@ fn a_length_mismatch_is_rejected() {
     let header = UiAbiMessageHeader::new(UiMessageRootKind::DirectResult, 0);
     assert!(matches!(
         header.validate(header.total_byte_len as usize + 1),
-        Err(AbiError::MalformedHeader { .. })
+        Err(AbiDecodeError::MalformedHeader { .. })
     ));
 }
 
@@ -58,7 +58,7 @@ fn a_message_longer_than_the_limit_is_refused_for_its_length() {
     let too_long = UI_ABI_MAX_MESSAGE_BYTES as usize + 1;
     assert_eq!(
         header.validate(too_long),
-        Err(AbiError::LimitExceeded {
+        Err(AbiDecodeError::LimitExceeded {
             what: "message byte length",
             count: too_long as u64,
             limit: UI_ABI_MAX_MESSAGE_BYTES,
@@ -73,7 +73,7 @@ fn a_wrong_root_length_is_rejected() {
     header.total_byte_len += 8;
     assert!(matches!(
         header.validate(header.total_byte_len as usize),
-        Err(AbiError::MalformedHeader { .. })
+        Err(AbiDecodeError::MalformedHeader { .. })
     ));
 }
 
@@ -83,7 +83,7 @@ fn a_root_inside_the_header_is_rejected() {
     header.root_offset = 8;
     assert!(matches!(
         header.validate(header.total_byte_len as usize),
-        Err(AbiError::ArenaOutOfBounds { .. })
+        Err(AbiDecodeError::ArenaOutOfBounds { .. })
     ));
 }
 
@@ -94,7 +94,7 @@ fn a_misaligned_arena_is_rejected() {
     header.total_byte_len += 4;
     assert!(matches!(
         header.validate(header.total_byte_len as usize),
-        Err(AbiError::Misaligned { .. })
+        Err(AbiDecodeError::Misaligned { .. })
     ));
 }
 
@@ -104,7 +104,7 @@ fn an_overlapping_root_and_arena_are_rejected() {
     header.arena_offset = header.root_offset;
     assert!(matches!(
         header.validate(header.total_byte_len as usize),
-        Err(AbiError::MalformedHeader { .. })
+        Err(AbiDecodeError::MalformedHeader { .. })
     ));
 }
 
@@ -116,7 +116,7 @@ fn a_wrong_schema_version_is_rejected() {
     let error = header
         .validate(header.total_byte_len as usize)
         .expect_err("only the current UI ABI schema is supported");
-    assert_eq!(error, AbiError::UnsupportedVersion { actual: unsupported });
+    assert_eq!(error, AbiDecodeError::UnsupportedVersion { actual: unsupported });
     assert_eq!(
         error.to_string(),
         format!(
@@ -130,7 +130,7 @@ fn a_wrong_schema_version_is_rejected() {
 fn a_message_shorter_than_its_header_is_rejected() {
     assert!(matches!(
         UiMessage::parse(&[0u8; 4]),
-        Err(AbiError::MalformedHeader { .. })
+        Err(AbiDecodeError::MalformedHeader { .. })
     ));
 }
 
@@ -158,7 +158,7 @@ fn a_reference_leaving_the_arena_is_rejected() {
     };
     assert!(matches!(
         view.string(past_the_end),
-        Err(AbiError::ArenaOutOfBounds { .. })
+        Err(AbiDecodeError::ArenaOutOfBounds { .. })
     ));
     let before_the_arena = UiStringRef {
         offset: view.header().root_offset,
@@ -166,7 +166,7 @@ fn a_reference_leaving_the_arena_is_rejected() {
     };
     assert!(matches!(
         view.string(before_the_arena),
-        Err(AbiError::ArenaOutOfBounds { .. })
+        Err(AbiDecodeError::ArenaOutOfBounds { .. })
     ));
 }
 
@@ -178,7 +178,7 @@ fn invalid_utf8_is_rejected() {
         offset: view.header().arena_offset,
         byte_len: 2,
     };
-    assert_eq!(view.string(text), Err(AbiError::InvalidUtf8 { what: "string" }));
+    assert_eq!(view.string(text), Err(AbiDecodeError::InvalidUtf8 { what: "string" }));
 }
 
 #[test]
@@ -190,7 +190,10 @@ fn a_misaligned_list_is_rejected() {
     let aligned = UiSliceRef::<UiCollectionKey>::new(view.header().arena_offset, 1);
     assert_eq!(view.element(aligned, 0), Ok(UiCollectionKey::integer(4)));
     let misaligned = UiSliceRef::<UiCollectionKey>::new(view.header().arena_offset + 4, 1);
-    assert!(matches!(view.element(misaligned, 0), Err(AbiError::Misaligned { .. })));
+    assert!(matches!(
+        view.element(misaligned, 0),
+        Err(AbiDecodeError::Misaligned { .. })
+    ));
 }
 
 #[test]
@@ -200,7 +203,10 @@ fn reading_past_a_list_is_rejected() {
     let bytes = message(&arena);
     let view = UiMessage::parse(&bytes).expect("the message should validate");
     let list = UiSliceRef::<UiCollectionKey>::new(view.header().arena_offset, 1);
-    assert!(matches!(view.element(list, 1), Err(AbiError::ArenaOutOfBounds { .. })));
+    assert!(matches!(
+        view.element(list, 1),
+        Err(AbiDecodeError::ArenaOutOfBounds { .. })
+    ));
     assert_eq!(view.list(list), Ok(vec![UiCollectionKey::integer(4)]));
 }
 
@@ -281,7 +287,7 @@ fn a_root_of_the_wrong_type_is_refused_rather_than_written() {
             results: UiSliceRef::EMPTY,
         })
         .expect_err("a direct result is not an action batch");
-    assert!(matches!(error, AbiError::MalformedHeader { .. }));
+    assert!(matches!(error, AbiDecodeError::MalformedHeader { .. }));
 }
 
 #[path = "commands.rs"]

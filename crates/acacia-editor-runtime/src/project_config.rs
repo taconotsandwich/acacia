@@ -57,7 +57,8 @@ pub(super) fn configure_fixed_timestep(app: &mut App, project_root: &Path) -> Re
     let packages = manifest
         .resolve_engine_packages()
         .map_err(|error| PlayError::backend(format!("failed to resolve play-mode clock packages: {error}")))?;
-    acacia_runtime::configure_fixed_timestep(app, packages.enabled()).map_err(PlayError::backend)
+    acacia_runtime::configure_fixed_timestep(app, packages.enabled())
+        .map_err(|error| PlayError::backend(error.to_string()))
 }
 
 /// Serve the project's imported assets to `app`, which already carries an
@@ -142,7 +143,7 @@ pub(super) fn apply_engine_packages(
         PlayerOutput::Offscreen(screen),
     )
     .add_plugins(app, graphics)
-    .map_err(PlayError::backend)
+    .map_err(|error| PlayError::backend(error.to_string()))
 }
 
 /// The packages this crate links into every Play host through the runtime's

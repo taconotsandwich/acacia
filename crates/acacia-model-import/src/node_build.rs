@@ -462,7 +462,8 @@ fn stable_component_payload(
     component_key: &str,
     fields: &[(&str, acacia_binary::Value)],
 ) -> Result<(String, acacia_binary::Value), AssetRegistryError> {
-    acacia_node::stable_component_payload(component_key, fields).map_err(AssetRegistryError::Import)
+    acacia_node::stable_component_payload(component_key, fields)
+        .map_err(|error| AssetRegistryError::Import(error.to_string()))
 }
 
 fn transform_data(transform: NodePose3D) -> TransformData3D {

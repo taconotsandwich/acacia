@@ -42,10 +42,11 @@ fn reload_reference_drain_panic_runs_terminal_cleanup_before_resuming() {
         finish_terminal_reload_stage(
             stage,
             || snapshot_cleared.set(true),
-            || {
+            || -> Result<(), String> {
                 cleaned.set(true);
                 Ok(())
             },
+            |error, cleanup| format!("{error}; managed play cleanup also failed: {cleanup}"),
         )
     }));
     assert!(resumed.is_err());
@@ -73,8 +74,13 @@ fn terminal_detach_failure_runs_retry_cleanup() {
         }
         Ok(())
     }));
-    let error = finish_terminal_reload_stage(stage, || {}, || rollback_test_reload(&mut world, &retry_snapshot))
-        .expect_err("later detach failure must propagate");
+    let error = finish_terminal_reload_stage(
+        stage,
+        || {},
+        || rollback_test_reload(&mut world, &retry_snapshot),
+        |error, cleanup| format!("{error}; managed play cleanup also failed: {cleanup}"),
+    )
+    .expect_err("later detach failure must propagate");
 
     assert_eq!(error, "packet owner cleanup failed");
     assert_eq!(attempted, [1, 2]);
@@ -131,8 +137,13 @@ fn failed_reload_neutralizes_initial_handles_and_removes_new_attachments() {
         acacia_scripting_core::managed_component::attach(&mut world, added_entity, added_type, true);
         Err("late detach failure".to_string())
     }));
-    let error = finish_terminal_reload_stage(stage, || {}, || rollback_test_reload(&mut world, &retry_snapshot))
-        .expect_err("late reload detach failure must propagate");
+    let error = finish_terminal_reload_stage(
+        stage,
+        || {},
+        || rollback_test_reload(&mut world, &retry_snapshot),
+        |error, cleanup| format!("{error}; managed play cleanup also failed: {cleanup}"),
+    )
+    .expect_err("late reload detach failure must propagate");
 
     assert_eq!(error, "late detach failure");
     let store = world.resource::<ManagedScriptStore>();
@@ -182,8 +193,13 @@ fn failed_reload_restores_original_after_same_key_replacement() {
             .unwrap();
         Err("replacement callback failed".to_string())
     }));
-    let error = finish_terminal_reload_stage(stage, || {}, || rollback_test_reload(&mut world, &retry_snapshot))
-        .expect_err("same-key replacement failure must propagate");
+    let error = finish_terminal_reload_stage(
+        stage,
+        || {},
+        || rollback_test_reload(&mut world, &retry_snapshot),
+        |error, cleanup| format!("{error}; managed play cleanup also failed: {cleanup}"),
+    )
+    .expect_err("same-key replacement failure must propagate");
 
     assert_eq!(error, "replacement callback failed");
     let store = world.resource::<ManagedScriptStore>();
@@ -215,8 +231,13 @@ fn failed_reload_does_not_restore_storage_for_despawned_entity() {
         assert!(world.despawn(entity));
         Err("despawn callback failed".to_string())
     }));
-    let error = finish_terminal_reload_stage(stage, || {}, || rollback_test_reload(&mut world, &retry_snapshot))
-        .expect_err("despawn callback failure must propagate");
+    let error = finish_terminal_reload_stage(
+        stage,
+        || {},
+        || rollback_test_reload(&mut world, &retry_snapshot),
+        |error, cleanup| format!("{error}; managed play cleanup also failed: {cleanup}"),
+    )
+    .expect_err("despawn callback failure must propagate");
 
     assert_eq!(error, "despawn callback failed");
     assert!(!world.is_alive(entity));
@@ -247,7 +268,12 @@ fn reload_detach_panic_restores_neutralized_retry_storage() {
         panic!("managed detach panic")
     }));
     let panic = catch_unwind(AssertUnwindSafe(|| {
-        let _ = finish_terminal_reload_stage(stage, || {}, || rollback_test_reload(&mut world, &retry_snapshot));
+        let _ = finish_terminal_reload_stage(
+            stage,
+            || {},
+            || rollback_test_reload(&mut world, &retry_snapshot),
+            |error, cleanup| format!("{error}; managed play cleanup also failed: {cleanup}"),
+        );
     }));
 
     assert!(panic.is_err());

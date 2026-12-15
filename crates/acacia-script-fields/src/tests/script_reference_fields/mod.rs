@@ -1,5 +1,6 @@
 use super::*;
 use alloc::borrow::ToOwned;
+use alloc::string::ToString;
 use alloc::vec;
 
 #[test]
@@ -83,7 +84,11 @@ fn former_script_names_resolve_merge_once_and_leave_with_their_script() {
     runner.register_script("game::Runner", Vec::new()).unwrap();
     runner.register_former_script_names("game::Runner", vec!["game::Mover".to_owned()]);
     let error = merged.merge(&runner).unwrap_err();
-    assert!(error.contains("which another script already has or claims"), "{error}");
+    assert!(matches!(error, ScriptReferenceRegistryError::ClaimedFormerName { .. }));
+    assert!(
+        error.to_string().contains("which another script already has or claims"),
+        "{error}"
+    );
     let mut mover = ScriptReferenceFieldRegistry::new();
     mover.register_script("game::Mover", Vec::new()).unwrap();
     assert!(merged.merge(&mover).is_err());

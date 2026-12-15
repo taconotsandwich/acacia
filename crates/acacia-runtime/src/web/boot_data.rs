@@ -38,7 +38,7 @@ pub(super) async fn load_web_boot_data(
         let (scope, key) = project_setting_identity(path).map_err(RuntimeError::Web)?;
         let url = web_data_url(data_base_url, path)?;
         let bytes = fetch_bytes(&url).await?;
-        let table = acacia_app::decode_settings_table(&bytes).map_err(RuntimeError::Web)?;
+        let table = acacia_app::decode_settings_table(&bytes).map_err(|error| RuntimeError::Web(error.to_string()))?;
         settings.push((scope, key, table));
     }
 

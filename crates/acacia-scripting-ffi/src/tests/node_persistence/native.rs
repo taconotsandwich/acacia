@@ -161,7 +161,11 @@ fn save_rejects_native_capture_errors_and_duplicate_fields() {
                     ("count".into(), acacia_binary::Value::Integer(2)),
                 ])
             } else {
-                Err("capture fault".into())
+                Err(
+                    acacia_script_fields::native_script_fields::NativeScriptReadError::Capture(
+                        acacia_script_fields::ScriptFieldAccessError::Fault,
+                    ),
+                )
             }
         });
         let error = save_node(
@@ -173,7 +177,7 @@ fn save_rejects_native_capture_errors_and_duplicate_fields() {
         )
         .unwrap_err();
         assert!(matches!(error, NodeError::ScriptStorage { script, message, .. }
-            if script == "acacia_scripting_ffi::SnapshotNative" && message.contains(if duplicate { "duplicate" } else { "capture fault" })));
+            if script == "acacia_scripting_ffi::SnapshotNative" && message.contains(if duplicate { "duplicate" } else { "faulted" })));
     }
 }
 

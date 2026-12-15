@@ -109,7 +109,7 @@ pub(super) fn resolve_texture_key(assets: &AssetServer, key: &str) -> Option<Ass
 }
 
 mod gpu;
-pub use gpu::{UiMaterialGpuCache, draw_ui_material_pass, prepare_ui_materials};
+pub use gpu::{UiMaterialGpuCache, UiMaterialPassError, draw_ui_material_pass, prepare_ui_materials};
 
 #[cfg(test)]
 #[path = "../tests/material/mod.rs"]

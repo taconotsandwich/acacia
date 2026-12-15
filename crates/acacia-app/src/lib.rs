@@ -24,7 +24,7 @@ pub mod plugin;
 #[allow(clippy::std_instead_of_core)]
 pub mod profiler_plugin;
 pub mod settings;
-pub use controlled_clock::ControlledClock;
+pub use controlled_clock::{ControlledClock, ControlledClockError};
 pub mod time;
 
 pub use acacia_ecs::FrameExecution;
@@ -54,8 +54,8 @@ pub use settings::{
     decode_authored_settings_table,
 };
 pub use settings::{
-    PreparedSettingsApply, SettingsError, SettingsLoadReport, SettingsProvider, SettingsRegistry, SettingsScope,
-    decode_settings_table, load_scoped_settings_tables, settings_asset_id,
+    PreparedSettingsApply, SettingsDecodeError, SettingsError, SettingsLoadReport, SettingsProvider, SettingsRegistry,
+    SettingsScope, SettingsTableOrderError, decode_settings_table, load_scoped_settings_tables, settings_asset_id,
 };
 #[cfg(feature = "std")]
 pub use settings::{SettingsScanError, load_all_settings, scan_settings_dir};

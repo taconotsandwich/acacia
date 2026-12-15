@@ -253,7 +253,8 @@ fn decode_variant(
         });
     }
 
-    let package = ShaderArtifactPackage::new(artifacts, entries, overrides).map_err(ShaderLibraryCodecError::new)?;
+    let package = ShaderArtifactPackage::new(artifacts, entries, overrides)
+        .map_err(|error| ShaderLibraryCodecError::new(error.to_string()))?;
     Ok((VariantKey::new(shader, defines), package))
 }
 

@@ -85,7 +85,7 @@ impl EditorState {
             .as_ref()
             .ok_or_else(|| owner.invalid("", "", "field-map reference schema is unavailable"))?;
         let payload = encode_owner_payload(layout, owner_table(node, owner)?)
-            .map_err(|message| owner.invalid("", "", message))?;
+            .map_err(|error| owner.invalid("", "", error.to_string()))?;
         schema
             .owner_payload_reference_roles(SerializedTypeOwnerKind::Script, owner_type_id, &payload)
             .map_err(|error| owner.invalid("", "", error.to_string()))
@@ -383,7 +383,7 @@ impl EditorState {
             .collect::<Vec<_>>();
         let mut swept = SerializedReferenceTable::new();
         for (rid, entry) in retained {
-            swept.insert(rid, entry)?;
+            swept.insert(rid, entry).map_err(|error| error.to_string())?;
         }
         node.refs = swept;
         Ok(())

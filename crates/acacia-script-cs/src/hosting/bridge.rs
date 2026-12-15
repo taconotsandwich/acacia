@@ -14,7 +14,7 @@ mod callback;
 mod ffi_metrics;
 #[path = "bridge/input_handlers.rs"]
 mod input_handlers;
-pub use input_handlers::InputHandlerInfo;
+pub use input_handlers::{InputHandlerInfo, InputHandlerInspectionError};
 #[path = "bridge/managed_types.rs"]
 pub mod managed_types;
 #[path = "bridge/play_bridge.rs"]

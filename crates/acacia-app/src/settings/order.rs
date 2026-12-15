@@ -5,13 +5,39 @@ use acacia_binary::{Table, Value};
 
 pub const SETTINGS_TABLE_ORDER_KEY: &str = "__acacia_table_order";
 
-pub fn settings_table_key_order(root: &Table, path: &[&str]) -> Result<Vec<String>, String> {
+#[derive(Clone, Copy, Debug, Eq, PartialEq, thiserror::Error)]
+pub enum SettingsTableOrderError {
+    #[error("ordered settings table is missing")]
+    MissingTable,
+    #[error("settings table declaration order is missing")]
+    MissingOrder,
+    #[error("settings table declaration order is not an array")]
+    OrderNotArray,
+    #[error("settings table declaration order contains a non-table entry")]
+    NonTableEntry,
+    #[error("settings table declaration order has no path")]
+    MissingPath,
+    #[error("settings table declaration order contains an invalid path")]
+    InvalidPath,
+    #[error("settings table declaration order contains a duplicate path")]
+    DuplicatePath,
+    #[error("settings table declaration order has no keys")]
+    MissingKeys,
+    #[error("settings table declaration order contains a non-string key")]
+    NonStringKey,
+    #[error("settings table declaration order contains a duplicate key")]
+    DuplicateKey,
+    #[error("settings table declaration order does not match its keys")]
+    KeysMismatch,
+}
+
+pub fn settings_table_key_order(root: &Table, path: &[&str]) -> Result<Vec<String>, SettingsTableOrderError> {
     let mut table = root;
     for key in path {
         table = table
             .get(*key)
             .and_then(Value::as_table)
-            .ok_or_else(|| "ordered settings table is missing".to_string())?;
+            .ok_or(SettingsTableOrderError::MissingTable)?;
     }
     let actual = table
         .keys()
@@ -22,12 +48,10 @@ pub fn settings_table_key_order(root: &Table, path: &[&str]) -> Result<Vec<Strin
         return if actual.len() < 2 {
             Ok(actual)
         } else {
-            Err("settings table declaration order is missing".to_string())
+            Err(SettingsTableOrderError::MissingOrder)
         };
     };
-    let entries = metadata
-        .as_array()
-        .ok_or_else(|| "settings table declaration order is not an array".to_string())?;
+    let entries = metadata.as_array().ok_or(SettingsTableOrderError::OrderNotArray)?;
     let expected_path = path
         .iter()
         .map(|key| Value::String((*key).to_string()))
@@ -35,45 +59,43 @@ pub fn settings_table_key_order(root: &Table, path: &[&str]) -> Result<Vec<Strin
     let mut seen_paths = Vec::new();
     let mut selected = None;
     for entry in entries {
-        let entry = entry
-            .as_table()
-            .ok_or_else(|| "settings table declaration order contains a non-table entry".to_string())?;
+        let entry = entry.as_table().ok_or(SettingsTableOrderError::NonTableEntry)?;
         let entry_path = entry
             .get("path")
             .and_then(Value::as_array)
-            .ok_or_else(|| "settings table declaration order has no path".to_string())?;
+            .ok_or(SettingsTableOrderError::MissingPath)?;
         if entry_path
             .iter()
             .any(|segment| !matches!(segment, Value::String(_) | Value::Integer(0..)))
         {
-            return Err("settings table declaration order contains an invalid path".to_string());
+            return Err(SettingsTableOrderError::InvalidPath);
         }
         if seen_paths.contains(&entry_path) {
-            return Err("settings table declaration order contains a duplicate path".to_string());
+            return Err(SettingsTableOrderError::DuplicatePath);
         }
         seen_paths.push(entry_path);
         let order = entry
             .get("keys")
             .and_then(Value::as_array)
-            .ok_or_else(|| "settings table declaration order has no keys".to_string())?;
+            .ok_or(SettingsTableOrderError::MissingKeys)?;
         let keys = order
             .iter()
             .map(|key| key.as_str().map(ToString::to_string))
             .collect::<Option<Vec<_>>>()
-            .ok_or_else(|| "settings table declaration order contains a non-string key".to_string())?;
+            .ok_or(SettingsTableOrderError::NonStringKey)?;
         let mut sorted = keys.clone();
         sorted.sort();
         if sorted.windows(2).any(|pair| pair[0] == pair[1]) {
-            return Err("settings table declaration order contains a duplicate key".to_string());
+            return Err(SettingsTableOrderError::DuplicateKey);
         }
         if entry_path == &expected_path {
             if sorted != actual {
-                return Err("settings table declaration order does not match its keys".to_string());
+                return Err(SettingsTableOrderError::KeysMismatch);
             }
             selected = Some(keys);
         }
     }
-    let keys = selected.ok_or_else(|| "settings table declaration order is missing".to_string())?;
+    let keys = selected.ok_or(SettingsTableOrderError::MissingOrder)?;
     Ok(keys)
 }
 

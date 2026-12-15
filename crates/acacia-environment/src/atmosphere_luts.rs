@@ -236,7 +236,7 @@ impl LutBuild {
 pub(crate) struct AtmospherePasses;
 
 impl EnvironmentPassBuilder for AtmospherePasses {
-    fn prepare_frame(&self, world: &mut World) -> Result<(), String> {
+    fn prepare_frame(&self, world: &mut World) -> Result<(), acacia_render3d::EnvironmentPrepareError> {
         crate::cloud_shadows::prepare_frame(world)
     }
 

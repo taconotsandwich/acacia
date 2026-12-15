@@ -62,18 +62,51 @@ pub fn content_key(composed_wgsl: &str, defines: &BTreeSet<String>) -> u64 {
     xxh3_64(data.as_bytes())
 }
 
+/// Error returned when parsing or validating composed WGSL with naga.
+#[derive(Debug, thiserror::Error)]
+pub enum WgslValidationError {
+    #[error("{diagnostic}")]
+    Parse {
+        diagnostic: String,
+        #[source]
+        source: Box<naga::front::wgsl::ParseError>,
+    },
+    #[error("{diagnostic}")]
+    Validate {
+        diagnostic: String,
+        #[source]
+        source: Box<naga::WithSpan<naga::valid::ValidationError>>,
+    },
+}
+
+impl WgslValidationError {
+    /// The naga diagnostic rendered against the composed WGSL source.
+    #[must_use]
+    pub fn diagnostic(&self) -> &str {
+        match self {
+            Self::Parse { diagnostic, .. } | Self::Validate { diagnostic, .. } => diagnostic,
+        }
+    }
+}
+
 /// Parse and fully validate composed WGSL with the same flags and
 /// capabilities the runtime variant cache uses. On failure returns the naga
-/// diagnostic rendered as text (spans refer to composed-output lines; callers
-/// holding a [`crate::SourceMap`] should rewrite them).
-pub fn validate_composed_wgsl(wgsl: &str) -> Result<(), String> {
-    let module = naga::front::wgsl::parse_str(wgsl).map_err(|e| e.emit_to_string(wgsl))?;
+/// diagnostic alongside its source error (spans refer to composed-output lines;
+/// callers holding a [`crate::SourceMap`] should rewrite them).
+pub fn validate_composed_wgsl(wgsl: &str) -> Result<(), WgslValidationError> {
+    let module = naga::front::wgsl::parse_str(wgsl).map_err(|error| WgslValidationError::Parse {
+        diagnostic: error.emit_to_string(wgsl),
+        source: Box::new(error),
+    })?;
     let mut validator =
         naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all());
     validator
         .validate(&module)
         .map(|_| ())
-        .map_err(|e| e.emit_to_string(wgsl))
+        .map_err(|error| WgslValidationError::Validate {
+            diagnostic: error.emit_to_string(wgsl),
+            source: Box::new(error),
+        })
 }
 
 /// Compose and validate one requested define set from `set`.
@@ -92,11 +125,11 @@ pub fn compose_variant(
             defines: defines.clone(),
             message: error.to_string(),
         })?;
-    if let Err(diagnostic) = validate_composed_wgsl(&output.wgsl) {
+    if let Err(error) = validate_composed_wgsl(&output.wgsl) {
         return Err(VariantValidationError {
             set_name: set.name.to_string(),
             defines: defines.clone(),
-            message: output.source_map.rewrite_error(&diagnostic),
+            message: output.source_map.rewrite_error(error.diagnostic()),
         });
     }
 

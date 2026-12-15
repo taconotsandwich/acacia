@@ -24,7 +24,8 @@ pub(super) fn install_application_lifecycle(app: &mut App, registry: Arc<NativeS
     );
     app.add_shutdown_hook("native-scripts", move |world| {
         dispatch_signals(world, &registry, true);
-        detach_native_scripts(world, &registry)
+        detach_native_scripts(world, &registry)?;
+        Ok(())
     });
 }
 

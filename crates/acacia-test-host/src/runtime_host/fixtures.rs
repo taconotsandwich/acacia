@@ -35,7 +35,8 @@ fn discover_managed_tests(
 #[cfg(feature = "managed")]
 pub(crate) fn managed_tests(world: &mut World) -> Result<Vec<TestDescriptor>, String> {
     discover_managed_tests(managed_host_loaded(world), || {
-        let response = acacia_runtime::dispatch_managed_test(world, "{\"op\":\"discover\"}")?;
+        let response =
+            acacia_runtime::dispatch_managed_test(world, "{\"op\":\"discover\"}").map_err(|error| error.to_string())?;
         crate::parse_managed_discovery(&response)
     })
 }

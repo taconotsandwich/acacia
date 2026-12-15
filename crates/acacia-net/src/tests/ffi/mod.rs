@@ -463,7 +463,7 @@ fn standalone_destroy_consumes_session_after_fallible_and_panicking_hooks() {
     let mut app = Box::new(App::new());
     app.add_shutdown_hook("fallible", move |_| {
         error_calls.lock().unwrap().push("fallible");
-        Err("flush failed".to_string())
+        Err("flush failed".into())
     });
     app.add_shutdown_hook("panicking", move |_| {
         panic_calls.lock().unwrap().push("panicking");
@@ -506,7 +506,7 @@ fn destroy_all_consumes_session_after_shutdown_failure() {
     reset_standalone_test_state();
 
     let mut app = Box::new(App::new());
-    app.add_shutdown_hook("fallible", |_| Err("flush failed".to_string()));
+    app.add_shutdown_hook("fallible", |_| Err("flush failed".into()));
     let mut handle = next_standalone_session_id();
     let session = StandaloneSession::new(app)
         .ok()

@@ -15,7 +15,8 @@ pub(super) fn seed(
     };
     let values = acacia_binary::binary_value::decode_table(bytes)
         .map_err(|error| EcsIrClientApplyError::AuthoredFields(error.to_string()))?;
-    try_apply_value_table_to_blob(&values, &fields.fields, fixed).map_err(EcsIrClientApplyError::AuthoredFields)?;
+    try_apply_value_table_to_blob(&values, &fields.fields, fixed)
+        .map_err(|error| EcsIrClientApplyError::AuthoredFields(error.to_string()))?;
     for field in &fields.dynamic_fields {
         if let Some(value) = values.get(&field.name) {
             let bytes = dynamic_value_to_binary(value, field)

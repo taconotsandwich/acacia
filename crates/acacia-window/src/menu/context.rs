@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use super::{BTreeMap, WindowId, WindowMenu, WindowMenus};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -13,11 +15,39 @@ pub struct WindowContextMenuRequest {
     pub text_focused: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// Failure presenting a native context menu over a window.
+#[derive(Clone, Debug)]
+pub enum WindowContextMenuError {
+    WindowClosed,
+    UnsupportedPlatformWindow,
+    WindowHandle(Arc<dyn std::error::Error + Send + Sync>),
+    MenuBuild(Arc<dyn std::error::Error + Send + Sync>),
+}
+
+impl std::fmt::Display for WindowContextMenuError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::WindowClosed => f.write_str("The context menu's window closed."),
+            Self::UnsupportedPlatformWindow => f.write_str("The context menu requires an AppKit window."),
+            Self::WindowHandle(error) | Self::MenuBuild(error) => error.fmt(f),
+        }
+    }
+}
+
+impl std::error::Error for WindowContextMenuError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::WindowClosed | Self::UnsupportedPlatformWindow => None,
+            Self::WindowHandle(error) | Self::MenuBuild(error) => Some(error.as_ref()),
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
 pub struct WindowContextMenuResult {
     pub id: WindowContextMenuId,
     /// A chosen command, dismissal, or failure to present the native menu.
-    pub result: Result<Option<String>, String>,
+    pub result: Result<Option<String>, WindowContextMenuError>,
 }
 
 #[derive(Debug, Default)]
@@ -84,7 +114,7 @@ impl WindowMenus {
         &mut self,
         window: WindowId,
         id: WindowContextMenuId,
-        result: Result<Option<String>, String>,
+        result: Result<Option<String>, WindowContextMenuError>,
     ) -> bool {
         let Some((request, _)) = self.contexts.current.get(&window) else {
             return false;

@@ -40,7 +40,7 @@ pub(super) fn patch_reference(
             .clone();
         let ids = fields
             .reference_packet_field_ids(entry.concrete_type_id())
-            .map_err(|error| PacketFailure::new(PacketStatus::Internal, error))?
+            .map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))?
             .clone();
         (entry, blob, ids, table.graph_revision())
     };

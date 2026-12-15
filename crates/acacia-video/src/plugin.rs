@@ -122,7 +122,7 @@ impl Plugin for VideoPlugin {
     }
 }
 
-fn shutdown_video_playback(world: &mut acacia_ecs::World) -> Result<(), String> {
+fn shutdown_video_playback(world: &mut acacia_ecs::World) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let Some(mut video) = world.remove_resource::<VideoState>() else {
         return Ok(());
     };
@@ -138,7 +138,7 @@ fn shutdown_video_playback(world: &mut acacia_ecs::World) -> Result<(), String> 
         drop(audio);
         if stop_failed && !runtime_retired {
             world.insert_resource(video);
-            return Err("audio command queue full while stopping video playback".to_string());
+            return Err("audio command queue full while stopping video playback".into());
         }
     }
 

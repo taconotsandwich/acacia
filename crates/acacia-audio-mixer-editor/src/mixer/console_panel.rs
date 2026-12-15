@@ -285,7 +285,10 @@ impl AudioPanel for ConsolePanel {
     }
 
     fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
-        let id = action.authored_id().map_err(PanelError::Ui)?.to_string();
+        let id = action
+            .authored_id()
+            .map_err(|error| PanelError::Ui(error.to_string()))?
+            .to_string();
         let subject = action.event.subject;
         match action.event.what() {
             (UiEventId::Input, UiEventPhase::End) if subject == UiPropertyId::TEXT.get() => {

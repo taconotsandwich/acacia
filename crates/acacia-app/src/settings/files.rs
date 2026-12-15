@@ -1,10 +1,28 @@
-use alloc::string::{String, ToString};
+#[cfg(any(feature = "std", feature = "authoring", test))]
+use alloc::string::ToString;
 #[cfg(feature = "std")]
-use alloc::{format, vec::Vec};
+use alloc::{format, string::String, vec::Vec};
 #[cfg(feature = "std")]
 use std::path::{Path, PathBuf};
 
 use acacia_binary::{Table, Value};
+
+#[derive(Debug, thiserror::Error)]
+pub enum SettingsDecodeError {
+    #[error("{0}")]
+    Binary(#[from] acacia_binary::BinaryError),
+    #[error("settings root is not a table")]
+    RootNotTable,
+    #[cfg(any(feature = "authoring", test))]
+    #[error("{0}")]
+    InvalidUtf8(#[from] core::str::Utf8Error),
+    #[cfg(any(feature = "authoring", test))]
+    #[error("{0}")]
+    Toml(#[from] toml::de::Error),
+    #[cfg(any(feature = "authoring", test))]
+    #[error("settings source contains a reserved table-order key")]
+    ReservedTableOrderKey,
+}
 
 #[cfg(feature = "std")]
 pub(super) struct SettingsScan {
@@ -93,23 +111,22 @@ pub struct SettingsFile {
 }
 
 /// Decode a staged settings file from the binary runtime representation.
-pub fn decode_settings_table(bytes: &[u8]) -> Result<Table, String> {
-    match acacia_binary::binary_value::decode(bytes) {
-        Ok(Value::Table(table)) => Ok(table),
-        Ok(_) => Err("settings root is not a table".to_string()),
-        Err(error) => Err(error.to_string()),
+pub fn decode_settings_table(bytes: &[u8]) -> Result<Table, SettingsDecodeError> {
+    match acacia_binary::binary_value::decode(bytes)? {
+        Value::Table(table) => Ok(table),
+        _ => Err(SettingsDecodeError::RootNotTable),
     }
 }
 
 /// Decode a project source settings file for editor authoring.
 #[cfg(any(feature = "authoring", test))]
-pub fn decode_authored_settings_table(bytes: &[u8]) -> Result<Table, String> {
-    let text = core::str::from_utf8(bytes).map_err(|error| error.to_string())?;
-    let mut table: Table = toml::from_str(text).map_err(|error| error.to_string())?;
+pub fn decode_authored_settings_table(bytes: &[u8]) -> Result<Table, SettingsDecodeError> {
+    let text = core::str::from_utf8(bytes)?;
+    let mut table: Table = toml::from_str(text)?;
     if table.contains_key(super::order::SETTINGS_TABLE_ORDER_KEY) {
-        return Err("settings source contains a reserved table-order key".to_string());
+        return Err(SettingsDecodeError::ReservedTableOrderKey);
     }
-    let parsed = toml::de::DeTable::parse(text).map_err(|error| error.to_string())?;
+    let parsed = toml::de::DeTable::parse(text)?;
     table.insert(
         super::order::SETTINGS_TABLE_ORDER_KEY.to_string(),
         super::order::capture_table_order(parsed.get_ref()),
@@ -141,7 +158,10 @@ pub(super) fn scan_authored_settings_dir_report(project_path: &Path) -> Settings
 }
 
 #[cfg(feature = "std")]
-fn scan_settings_dir_with(project_path: &Path, decode: fn(&[u8]) -> Result<Table, String>) -> SettingsScan {
+fn scan_settings_dir_with(
+    project_path: &Path,
+    decode: fn(&[u8]) -> Result<Table, SettingsDecodeError>,
+) -> SettingsScan {
     let mut entries = Vec::new();
     let mut errors = Vec::new();
     for scope in SettingsScope::RUNTIME {

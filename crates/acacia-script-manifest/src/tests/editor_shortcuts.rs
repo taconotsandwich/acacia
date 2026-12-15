@@ -25,18 +25,39 @@ fn chords_parse_to_a_control_and_print_in_one_spelling() {
 
 #[test]
 fn chords_without_one_known_key_are_refused() {
-    for (text, reason) in [
-        ("", "no key"),
-        ("Ctrl+", "no key"),
-        ("Ctrl++B", "empty part"),
-        ("Hyper+B", "'Hyper' is not Ctrl, Shift or Alt"),
-        ("Ctrl+Cmd+B", "twice"),
-        ("Ctrl+F13", "'F13' is not a key"),
-        ("Ctrl+BB", "'BB' is not a key"),
-        ("Ctrl+LeftBracket", "'LeftBracket' is not a key"),
+    for (text, expected, reason) in [
+        ("", ShortcutParseError::MissingKey, "no key"),
+        ("Ctrl+", ShortcutParseError::MissingKey, "no key"),
+        ("Ctrl++B", ShortcutParseError::EmptyPart, "empty part"),
+        (
+            "Hyper+B",
+            ShortcutParseError::UnknownModifier("Hyper".to_string()),
+            "'Hyper' is not Ctrl, Shift or Alt",
+        ),
+        (
+            "Ctrl+Cmd+B",
+            ShortcutParseError::DuplicateModifier("Cmd".to_string()),
+            "twice",
+        ),
+        (
+            "Ctrl+F13",
+            ShortcutParseError::UnknownKey("F13".to_string()),
+            "'F13' is not a key",
+        ),
+        (
+            "Ctrl+BB",
+            ShortcutParseError::UnknownKey("BB".to_string()),
+            "'BB' is not a key",
+        ),
+        (
+            "Ctrl+LeftBracket",
+            ShortcutParseError::UnknownKey("LeftBracket".to_string()),
+            "'LeftBracket' is not a key",
+        ),
     ] {
         let error = ShortcutChord::parse(text).unwrap_err();
-        assert!(error.contains(reason), "{text}: {error}");
+        assert_eq!(error, expected, "{text}");
+        assert!(error.to_string().contains(reason), "{text}: {error}");
     }
 }
 

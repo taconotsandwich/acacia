@@ -1,8 +1,24 @@
 use acacia_app::App;
 
+/// Error configuring the schedule's fixed timestep from physics project settings.
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
+pub enum FixedTimestepConfigError {
+    #[error("settings/project/{settings}.acaciadata fixed_timestep must be finite and within 0.00001..=0.1 seconds")]
+    OutOfRange { settings: &'static str },
+    #[error(
+        "physics packages must share one fixed_timestep: {first_name} uses {first_value}, {second_name} uses {second_value}"
+    )]
+    Mismatched {
+        first_name: &'static str,
+        first_value: f32,
+        second_name: &'static str,
+        second_value: f32,
+    },
+}
+
 /// Apply the selected physics packages' authored rate to the schedule clock.
 #[cfg(any(feature = "acacia-physics2d", feature = "acacia-physics3d"))]
-pub fn configure_fixed_timestep(app: &mut App, engine_packages: &[String]) -> Result<(), String> {
+pub fn configure_fixed_timestep(app: &mut App, engine_packages: &[String]) -> Result<(), FixedTimestepConfigError> {
     if app.world.get_resource::<acacia_ecs::FixedTimestep>().is_none() {
         return Ok(());
     }
@@ -27,20 +43,19 @@ pub fn configure_fixed_timestep(app: &mut App, engine_packages: &[String]) -> Re
         return Ok(());
     };
     if !fixed_delta_secs.is_finite() || !(1.0e-5..=0.1).contains(&fixed_delta_secs) {
-        return Err(format!(
-            "settings/project/{first_name}.acaciadata fixed_timestep must be finite and within 0.00001..=0.1 seconds"
-        ));
+        return Err(FixedTimestepConfigError::OutOfRange { settings: first_name });
     }
     for &(name, candidate) in configured.iter().skip(1) {
         if !candidate.is_finite() || !(1.0e-5..=0.1).contains(&candidate) {
-            return Err(format!(
-                "settings/project/{name}.acaciadata fixed_timestep must be finite and within 0.00001..=0.1 seconds"
-            ));
+            return Err(FixedTimestepConfigError::OutOfRange { settings: name });
         }
         if (candidate - fixed_delta_secs).abs() > f32::EPSILON {
-            return Err(format!(
-                "physics packages must share one fixed_timestep: {first_name} uses {fixed_delta_secs}, {name} uses {candidate}"
-            ));
+            return Err(FixedTimestepConfigError::Mismatched {
+                first_name,
+                first_value: fixed_delta_secs,
+                second_name: name,
+                second_value: candidate,
+            });
         }
     }
 
@@ -50,7 +65,7 @@ pub fn configure_fixed_timestep(app: &mut App, engine_packages: &[String]) -> Re
 
 /// Apply the selected physics packages' authored rate to the schedule clock.
 #[cfg(not(any(feature = "acacia-physics2d", feature = "acacia-physics3d")))]
-pub fn configure_fixed_timestep(_app: &mut App, _engine_packages: &[String]) -> Result<(), String> {
+pub fn configure_fixed_timestep(_app: &mut App, _engine_packages: &[String]) -> Result<(), FixedTimestepConfigError> {
     Ok(())
 }
 
@@ -59,7 +74,10 @@ pub fn configure_fixed_timestep(_app: &mut App, _engine_packages: &[String]) -> 
 mod tests;
 
 /// Install a controlled schedule clock after project settings have been loaded.
-pub fn apply_controlled_clock(app: &mut App, clock: acacia_app::ControlledClock) -> Result<(), String> {
+pub fn apply_controlled_clock(
+    app: &mut App,
+    clock: acacia_app::ControlledClock,
+) -> Result<(), acacia_app::ControlledClockError> {
     clock.validate()?;
     if let Some(fixed_delta_secs) = clock.fixed_delta_secs {
         #[cfg(feature = "acacia-physics3d")]

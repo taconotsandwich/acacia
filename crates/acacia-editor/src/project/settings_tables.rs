@@ -89,7 +89,8 @@ pub(super) fn edit_table(
         document["type"] = toml_edit::value(type_name);
         after = document.to_string();
     }
-    let table = acacia_app::decode_authored_settings_table(after.as_bytes()).map_err(invalid)?;
+    let table =
+        acacia_app::decode_authored_settings_table(after.as_bytes()).map_err(|error| invalid(error.to_string()))?;
     (editor.validate)(&table).map_err(invalid)?;
 
     let after = after.into_bytes();

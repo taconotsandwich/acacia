@@ -3,24 +3,21 @@
 
 use crate::{RenderPipeline, RenderingPath};
 
-use super::PipelineConfig;
 use super::validation::is_2d_renderer_config;
+use super::{PipelineConfig, RenderConfigError};
 
 /// The feature that lists the lights reaching each cluster of the view.
 const LIGHT_CLUSTERS: &str = "acacia::light_clusters";
 
 /// The rendering path `config` names, if it is a 3D renderer that names one.
 /// Errors on a value that names no path.
-pub fn authored_rendering_path(config: &PipelineConfig) -> Result<Option<RenderingPath>, String> {
+pub fn authored_rendering_path(config: &PipelineConfig) -> Result<Option<RenderingPath>, RenderConfigError> {
     if is_2d_renderer_config(config) {
         return Ok(None);
     }
     config
         .rendering_path
-        .map(|value| {
-            RenderingPath::from_authored(value)
-                .ok_or_else(|| format!("authored renderer rendering_path {value} names no rendering path"))
-        })
+        .map(|value| RenderingPath::from_authored(value).ok_or(RenderConfigError::InvalidRenderingPath { value }))
         .transpose()
 }
 

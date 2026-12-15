@@ -65,7 +65,7 @@ pub use exports::{ExportedFunction, PluginFunctionError, find_export, plugin_fun
 #[cfg(feature = "host")]
 pub use host::register_service;
 #[cfg(feature = "host-symbol")]
-pub use host_symbol::main_program_symbol_value;
+pub use host_symbol::{HostSymbolError, main_program_symbol_value};
 #[cfg(any(feature = "loader", feature = "host-symbol"))]
 pub use last_error::acacia_plugin_last_error;
 pub use last_error::{get_last_error, set_last_error};
@@ -122,7 +122,7 @@ pub use watcher::{LibWatcher, WatchEvent};
 /// ```
 ///
 /// `load` and `unload` are optional. `load` takes `&PluginHost` and returns
-/// `Result<(), String>`, and `unload` takes nothing. A panic in either stays inside
+/// `Result<(), E>` where `E: Display`, and `unload` takes nothing. A panic in either stays inside
 /// the plugin, and in `load` it refuses the plugin like an `Err`:
 ///
 /// ```ignore

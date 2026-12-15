@@ -1,3 +1,5 @@
+use super::ManagedScriptDetachError;
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) struct ManagedDetachIntent {
     pub(super) entity: acacia_core::Entity,
@@ -22,6 +24,7 @@ pub(super) struct ManagedScriptTopology {
     identity: ManagedScriptTopologyIdentity,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl ManagedScriptTopology {
     pub(super) fn live(
         entity: acacia_core::Entity,
@@ -48,16 +51,14 @@ impl<'w> ManagedPlayTeardownGuard<'w> {
     fn enter(
         world: &'w mut acacia_ecs::World,
         targets: &[(acacia_core::Entity, acacia_scripting_core::ScriptTypeId)],
-    ) -> Result<Self, String> {
+    ) -> Result<Self, ManagedScriptDetachError> {
         if let Some(active) =
             world.get_resource::<acacia_scripting_core::managed_dispatch::ActiveManagedDispatchSerial>()
         {
-            return Err(format!(
-                "managed play teardown cannot reenter active dispatch {}",
-                active.get()
-            ));
+            return Err(ManagedScriptDetachError::ActiveDispatchReentry { serial: active.get() });
         }
-        acacia_script_cs::systems::begin_managed_play_teardown(world, targets).map_err(str::to_owned)?;
+        acacia_script_cs::systems::begin_managed_play_teardown(world, targets)
+            .map_err(ManagedScriptDetachError::BeginTeardown)?;
         Ok(Self { world: Some(world) })
     }
 
@@ -134,15 +135,14 @@ pub(super) fn preflight_live_managed_scripts(
     world: &acacia_ecs::World,
     scripts: impl IntoIterator<Item = ManagedScriptTopology>,
     require_registered: bool,
-) -> Result<(), String> {
+) -> Result<(), ManagedScriptDetachError> {
     let mut seen = std::collections::HashSet::new();
     for topology in scripts {
         if !seen.insert((topology.entity, topology.script_type_id)) {
-            return Err(format!(
-                "duplicate managed script detach entity={:#x} type={:#x}",
-                topology.entity_bits,
-                topology.script_type_id.value()
-            ));
+            return Err(ManagedScriptDetachError::DuplicateScript {
+                entity_bits: topology.entity_bits,
+                script_type_id: topology.script_type_id.value(),
+            });
         }
         validate_managed_script_topology(world, topology, require_registered)?;
     }
@@ -153,121 +153,110 @@ pub(super) fn validate_managed_script_topology(
     world: &acacia_ecs::World,
     topology: ManagedScriptTopology,
     require_registered: bool,
-) -> Result<(), String> {
+) -> Result<(), ManagedScriptDetachError> {
     if topology.entity_bits != managed_entity_bits(topology.entity) {
-        return Err(format!(
-            "managed script detach entity identity changed for entity={:#x} type={:#x}",
-            topology.entity_bits,
-            topology.script_type_id.value()
-        ));
+        return Err(ManagedScriptDetachError::EntityIdentityChanged {
+            entity_bits: topology.entity_bits,
+            script_type_id: topology.script_type_id.value(),
+        });
     }
     if !world.is_alive(topology.entity) {
-        return Err(format!(
-            "managed script detach entity is dead entity={:#x} type={:#x}",
-            topology.entity_bits,
-            topology.script_type_id.value()
-        ));
+        return Err(ManagedScriptDetachError::EntityDead {
+            entity_bits: topology.entity_bits,
+            script_type_id: topology.script_type_id.value(),
+        });
     }
     if require_registered {
         let script_types = world
             .get_resource::<acacia_scripting_core::ScriptTypeMap>()
-            .ok_or_else(|| "no managed script type registry is loaded".to_string())?;
+            .ok_or(ManagedScriptDetachError::MissingScriptTypeRegistry)?;
         if !script_types.is_registered(topology.script_type_id) {
-            return Err(format!(
-                "live managed script type {:#x} is not registered",
-                topology.script_type_id.value()
-            ));
+            return Err(ManagedScriptDetachError::UnregisteredScriptType {
+                script_type_id: topology.script_type_id.value(),
+            });
         }
     }
     let store = world
         .get_resource::<acacia_scripting_core::ManagedScriptStore>()
-        .ok_or_else(|| {
-            format!(
-                "managed script disappeared before detach entity={:#x} type={:#x}",
-                topology.entity_bits,
-                topology.script_type_id.value()
-            )
+        .ok_or(ManagedScriptDetachError::DisappearedBeforeDetach {
+            entity_bits: topology.entity_bits,
+            script_type_id: topology.script_type_id.value(),
         })?;
-    let entry = store.get(topology.entity, topology.script_type_id).ok_or_else(|| {
-        format!(
-            "managed script disappeared before detach entity={:#x} type={:#x}",
-            topology.entity_bits,
-            topology.script_type_id.value()
-        )
-    })?;
+    let entry = store.get(topology.entity, topology.script_type_id).ok_or(
+        ManagedScriptDetachError::DisappearedBeforeDetach {
+            entity_bits: topology.entity_bits,
+            script_type_id: topology.script_type_id.value(),
+        },
+    )?;
     if entry.slot().entity_bits != topology.entity_bits {
-        return Err(format!(
-            "managed script slot entity mismatch before detach entity={:#x} type={:#x}",
-            topology.entity_bits,
-            topology.script_type_id.value()
-        ));
+        return Err(ManagedScriptDetachError::SlotEntityMismatch {
+            entity_bits: topology.entity_bits,
+            script_type_id: topology.script_type_id.value(),
+        });
     }
     match topology.identity {
         ManagedScriptTopologyIdentity::Live(attachment_identity) => {
             if entry.slot().gc_handle == 0 {
-                return Err(format!(
-                    "managed script is no longer live before detach entity={:#x} type={:#x}",
-                    topology.entity_bits,
-                    topology.script_type_id.value()
-                ));
+                return Err(ManagedScriptDetachError::NoLongerLive {
+                    entity_bits: topology.entity_bits,
+                    script_type_id: topology.script_type_id.value(),
+                });
             }
             if attachment_identity == 0 || entry.attachment_identity() != attachment_identity {
-                return Err(format!(
-                    "managed script attachment identity changed before detach entity={:#x} type={:#x}",
-                    topology.entity_bits,
-                    topology.script_type_id.value()
-                ));
+                return Err(ManagedScriptDetachError::AttachmentIdentityChanged {
+                    entity_bits: topology.entity_bits,
+                    script_type_id: topology.script_type_id.value(),
+                });
             }
         }
         ManagedScriptTopologyIdentity::Placeholder(insertion_sequence) => {
             if entry.slot().gc_handle != 0 {
-                return Err(format!(
-                    "managed script placeholder became live before cleanup entity={:#x} type={:#x}",
-                    topology.entity_bits,
-                    topology.script_type_id.value()
-                ));
+                return Err(ManagedScriptDetachError::PlaceholderBecameLive {
+                    entity_bits: topology.entity_bits,
+                    script_type_id: topology.script_type_id.value(),
+                });
             }
             if insertion_sequence == 0 || entry.insertion_sequence() != insertion_sequence {
-                return Err(format!(
-                    "managed script placeholder identity changed before cleanup entity={:#x} type={:#x}",
-                    topology.entity_bits,
-                    topology.script_type_id.value()
-                ));
+                return Err(ManagedScriptDetachError::PlaceholderIdentityChanged {
+                    entity_bits: topology.entity_bits,
+                    script_type_id: topology.script_type_id.value(),
+                });
             }
         }
     }
     Ok(())
 }
 
-fn ensure_no_live_managed_script_slots(world: &acacia_ecs::World) -> Result<(), String> {
+fn ensure_no_live_managed_script_slots(world: &acacia_ecs::World) -> Result<(), ManagedScriptDetachError> {
     let Some(store) = world.get_resource::<acacia_scripting_core::ManagedScriptStore>() else {
         return Ok(());
     };
     for (entity, script_type_id, entry) in store.iter() {
         if entry.slot().gc_handle != 0 {
-            return Err(format!(
-                "managed play teardown left a live script slot entity={:#x} type={:#x}",
-                managed_entity_bits(entity),
-                script_type_id.value()
-            ));
+            return Err(ManagedScriptDetachError::LiveSlotLeftBehind {
+                entity_bits: managed_entity_bits(entity),
+                script_type_id: script_type_id.value(),
+            });
         }
     }
     Ok(())
 }
 
-pub(super) fn drain_managed_reference_handles(world: &mut acacia_ecs::World) -> Result<usize, String> {
+pub(super) fn drain_managed_reference_handles(
+    world: &mut acacia_ecs::World,
+) -> Result<usize, ManagedScriptDetachError> {
     let mut result = None;
     super::super::run_registered_script_dispatch_scope(world, |world| {
         result = Some(
             acacia_scripting_core::script_teardown::drain_all_reference_handles(world)
-                .map_err(|error| format!("failed to drain managed reference handles: {error}")),
+                .map_err(ManagedScriptDetachError::DrainReferences),
         );
     })
-    .map_err(str::to_owned)?;
+    .map_err(ManagedScriptDetachError::DispatchScope)?;
     result.expect("script dispatch scope omitted managed reference drain")
 }
 
-pub(super) fn detach_all_managed_scripts(world: &mut acacia_ecs::World) -> Result<usize, String> {
+pub(super) fn detach_all_managed_scripts(world: &mut acacia_ecs::World) -> Result<usize, ManagedScriptDetachError> {
     let scripts = collect_managed_detach_intents(world).unwrap_or_default();
     preflight_live_managed_scripts(world, scripts.iter().map(ManagedDetachIntent::topology), false)?;
     let targets = scripts
@@ -295,17 +284,17 @@ pub(super) fn detach_all_managed_scripts(world: &mut acacia_ecs::World) -> Resul
             if status == acacia_script_cs::StatusCode::Ok {
                 Ok(())
             } else {
-                Err(format!(
-                    "failed to detach managed script entity={:#x} type={:#x}: {status:?}",
-                    intent.entity_bits,
-                    intent.script_type_id.value()
-                ))
+                Err(ManagedScriptDetachError::DetachFailed {
+                    entity_bits: intent.entity_bits,
+                    script_type_id: intent.script_type_id.value(),
+                    status,
+                })
             }
         });
         if result.is_ok() {
             result = acacia_scripting_core::script_teardown::drain_all_reference_handles(world)
                 .map(|_| ())
-                .map_err(|error| format!("failed to drain post-detach managed references: {error}"));
+                .map_err(ManagedScriptDetachError::DrainPostDetachReferences);
         }
         if result.is_ok() {
             result = ensure_no_live_managed_script_slots(world);
@@ -315,11 +304,11 @@ pub(super) fn detach_all_managed_scripts(world: &mut acacia_ecs::World) -> Resul
                 .get_resource::<acacia_scripting_core::ManagedScriptStore>()
                 .is_some_and(|store| store.iter().next().is_some())
         {
-            result = Err("managed play teardown left managed script storage behind".to_string());
+            result = Err(ManagedScriptDetachError::StorageLeftBehind);
         }
         detach_result = Some(result);
     })
-    .map_err(str::to_owned)?;
+    .map_err(ManagedScriptDetachError::DispatchScope)?;
     detach_result.expect("script dispatch scope omitted managed script detach")?;
 
     let world = teardown_guard.finish();
@@ -327,10 +316,11 @@ pub(super) fn detach_all_managed_scripts(world: &mut acacia_ecs::World) -> Resul
     Ok(scripts.len())
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn detach_managed_script_topologies(
     world: &mut acacia_ecs::World,
     topologies: &[ManagedScriptTopology],
-) -> Result<usize, String> {
+) -> Result<usize, ManagedScriptDetachError> {
     preflight_live_managed_scripts(world, topologies.iter().copied(), true)?;
     let targets = topologies
         .iter()
@@ -349,24 +339,24 @@ pub(super) fn detach_managed_script_topologies(
             if status == acacia_script_cs::StatusCode::Ok {
                 Ok(())
             } else {
-                Err(format!(
-                    "failed to detach managed script entity={:#x} type={:#x}: {status:?}",
-                    topology.entity_bits,
-                    topology.script_type_id.value()
-                ))
+                Err(ManagedScriptDetachError::DetachFailed {
+                    entity_bits: topology.entity_bits,
+                    script_type_id: topology.script_type_id.value(),
+                    status,
+                })
             }
         });
         if result.is_ok() {
             result = acacia_scripting_core::script_teardown::drain_all_reference_handles(world)
                 .map(|_| ())
-                .map_err(|error| format!("failed to drain post-detach managed references: {error}"));
+                .map_err(ManagedScriptDetachError::DrainPostDetachReferences);
         }
         if result.is_ok() {
             result = ensure_no_live_managed_script_slots(world);
         }
         detach_result = Some(result);
     })
-    .map_err(str::to_owned)?;
+    .map_err(ManagedScriptDetachError::DispatchScope)?;
     detach_result.expect("script dispatch scope omitted managed script detach")?;
     teardown_guard.finish();
     Ok(topologies.len())

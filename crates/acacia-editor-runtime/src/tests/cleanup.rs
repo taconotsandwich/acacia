@@ -177,7 +177,7 @@ fn terminal_app_shutdown_failure_releases_the_backend_session() {
             .app
             .add_shutdown_hook("terminal-backend-failure", move |_| {
                 observed_shutdowns.fetch_add(1, Ordering::SeqCst);
-                Err("injected terminal shutdown failure".to_string())
+                Err("injected terminal shutdown failure".into())
             });
     }
 
@@ -211,7 +211,7 @@ fn failed_enter_finalization_combines_terminal_failure_and_retains_only_cleanup(
     let observed_shutdowns = shutdown_calls.clone();
     app.add_shutdown_hook("enter-terminal-failure", move |_| {
         observed_shutdowns.fetch_add(1, Ordering::SeqCst);
-        Err("injected enter shutdown failure".to_string())
+        Err("injected enter shutdown failure".into())
     });
     let app = OwnedApp::new(app);
     let mut backend = RuntimePlayBackend::new(&[]);
@@ -284,7 +284,7 @@ fn cleanup_retry_that_reaches_shutdown_failure_releases_the_session() {
         let observed_shutdowns = shutdown_calls.clone();
         session.app.add_shutdown_hook("retry-terminal-failure", move |_| {
             observed_shutdowns.fetch_add(1, Ordering::SeqCst);
-            Err("injected shutdown failure after cleanup".to_string())
+            Err("injected shutdown failure after cleanup".into())
         });
     }
 

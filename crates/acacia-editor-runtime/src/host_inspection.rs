@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use acacia_app::App;
 use acacia_ecs::World;
-use acacia_inspection::{InspectionProvider, InspectionRecord, InspectionRegistry};
+use acacia_inspection::{InspectionProvider, InspectionProviderError, InspectionRecord, InspectionRegistry};
 
 /// A host's provider, shared by the registries of the sessions that follow one another.
 ///
@@ -38,11 +38,11 @@ impl InspectionProvider for HostProvider {
         self.provider().prepare(app);
     }
 
-    fn capture(&self, world: &World, query: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+    fn capture(&self, world: &World, query: &[u8]) -> Result<Vec<InspectionRecord>, InspectionProviderError> {
         self.provider().capture(world, query)
     }
 
-    fn command(&self, world: &mut World, command: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+    fn command(&self, world: &mut World, command: &[u8]) -> Result<Vec<InspectionRecord>, InspectionProviderError> {
         self.provider().command(world, command)
     }
 }

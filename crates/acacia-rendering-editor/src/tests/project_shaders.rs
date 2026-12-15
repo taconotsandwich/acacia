@@ -22,13 +22,13 @@ struct PrepareCounter(usize);
 
 impl Resource for PrepareCounter {}
 
-fn count_prepare(world: &mut World) -> Result<(), String> {
+fn count_prepare(world: &mut World) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     world.resource_mut::<PrepareCounter>().0 += 1;
     Ok(())
 }
 
-fn fail_prepare(_world: &mut World) -> Result<(), String> {
-    Err("preparer failed".to_string())
+fn fail_prepare(_world: &mut World) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    Err("preparer failed".into())
 }
 
 fn synthetic_package(tag: u8) -> ShaderArtifactPackage {
@@ -414,7 +414,7 @@ fn publish_test_records(
 struct TrackedBytes(Handle<Bytes>);
 impl Resource for TrackedBytes {}
 
-fn verify_refreshed_bytes_before_prepare(world: &mut World) -> Result<(), String> {
+fn verify_refreshed_bytes_before_prepare(world: &mut World) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     if world.resource::<AssetServer>().has_pending_import_refreshes() {
         return Err("pending import refreshes were not settled before scene preparation".into());
     }
@@ -422,12 +422,9 @@ fn verify_refreshed_bytes_before_prepare(world: &mut World) -> Result<(), String
         .resource::<TrackedBytes>()
         .0
         .get()
-        .ok_or_else(|| "tracked asset was not loaded before scene preparation".to_string())?;
+        .ok_or("tracked asset was not loaded before scene preparation")?;
     if loaded.bytes != b"v2" {
-        return Err(format!(
-            "tracked asset kept stale bytes {:?} instead of v2",
-            loaded.bytes
-        ));
+        return Err(format!("tracked asset kept stale bytes {:?} instead of v2", loaded.bytes).into());
     }
     world.resource_mut::<PrepareCounter>().0 += 1;
     Ok(())

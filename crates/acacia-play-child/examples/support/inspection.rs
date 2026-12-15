@@ -59,27 +59,36 @@ impl InspectionProvider for FixtureProvider {
         DOMAIN
     }
 
-    fn capture(&self, world: &World, query: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+    fn capture(
+        &self,
+        world: &World,
+        query: &[u8],
+    ) -> Result<Vec<InspectionRecord>, acacia_inspection::InspectionProviderError> {
+        use acacia_inspection::InspectionProviderError;
         match query {
             QUERY_EXIT => std::process::exit(EXIT_STATUS),
             QUERY_HANG => loop {
                 std::thread::sleep(Duration::from_secs(1));
             },
-            QUERY_REFUSE => return Err("the fixture refuses".to_owned()),
+            QUERY_REFUSE => return Err(InspectionProviderError::Domain("the fixture refuses".into())),
             _ => {}
         }
         let id: Uuid = std::str::from_utf8(query)
-            .map_err(|error| error.to_string())?
+            .map_err(|error| InspectionProviderError::InvalidQuery(Box::new(error)))?
             .parse()
-            .map_err(|error: uuid::Error| error.to_string())?;
-        let entity = world.lookup_by_id(id).ok_or_else(|| format!("no entity {id}"))?;
+            .map_err(|error: uuid::Error| InspectionProviderError::InvalidQuery(Box::new(error)))?;
+        let entity = world
+            .lookup_by_id(id)
+            .ok_or_else(|| InspectionProviderError::MissingState(format!("no entity {id}")))?;
         let captures = self.captures.fetch_add(1, Ordering::SeqCst) + 1;
         let mut payload = PAYLOAD_HEADER.to_vec();
         payload.extend_from_slice(&captures.to_le_bytes());
         payload.extend_from_slice(&std::process::id().to_le_bytes());
         Ok(vec![InspectionRecord {
             identity: InspectionIdentity {
-                entity: world.get_entity_id(entity).ok_or("an entity without id")?,
+                entity: world
+                    .get_entity_id(entity)
+                    .ok_or_else(|| InspectionProviderError::MissingState("an entity without id".to_owned()))?,
                 graph_revision: Some(GraphRevision {
                     graph: GRAPH,
                     revision: REVISION,

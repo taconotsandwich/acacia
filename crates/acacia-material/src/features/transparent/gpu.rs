@@ -279,7 +279,7 @@ impl TransparentSortState {
             .unwrap_or_default()
     }
 
-    pub(crate) fn warm(&self, world: &World) -> Result<(), String> {
+    pub(crate) fn warm(&self, world: &World) -> Result<(), acacia_render::PipelineWarmupError> {
         let Some(gpu) = world.get_resource::<GpuDevice>() else {
             return Ok(());
         };
@@ -288,7 +288,9 @@ impl TransparentSortState {
         };
         self.get_or_init_gpu(&gpu, &cache)
             .map(|_| ())
-            .ok_or_else(|| "transparent cull/sort pipeline preparation failed".to_owned())
+            .ok_or(acacia_render::PipelineWarmupError::MissingResource(
+                "transparent cull/sort pipeline preparation failed",
+            ))
     }
 
     fn get_or_init_gpu(&self, gpu: &GpuDevice, cache: &ShaderVariantCache) -> Option<Arc<CullSortGpu>> {

@@ -49,7 +49,7 @@ pub use array_element::{
     array_set_element, element_fixed_size,
 };
 #[cfg(feature = "managed-data")]
-pub use authored_normalization::canonicalize_authored_script_table;
+pub use authored_normalization::{AuthoredNormalizationError, canonicalize_authored_script_table};
 #[cfg(feature = "managed-data")]
 pub use container::{load_field_map, parse_field_map};
 #[cfg(feature = "managed-data")]
@@ -60,7 +60,8 @@ pub use dynamic_field::conversion::{dynamic_binary_to_value, dynamic_value_to_bi
 pub use dynamic_field::validation::{validate_dynamic_field_payload, validate_dynamic_role_payload};
 #[cfg(feature = "managed-data")]
 pub use fixed_blob::{
-    apply_value_table_to_blob, blob_to_value_table, try_apply_value_table_to_blob, value_table_to_blob,
+    FixedBlobApplyError, apply_value_table_to_blob, blob_to_value_table, try_apply_value_table_to_blob,
+    value_table_to_blob,
 };
 #[cfg(feature = "managed-data")]
 pub(crate) use hash_collection::index::{build_hash_collection_index, validate_standalone};
@@ -69,9 +70,13 @@ pub use hash_collection::{DictionaryUpsertOutcome, HashCollectionError};
 #[cfg(feature = "managed-data")]
 pub(crate) use hash_collection::{HashCollectionIndex, HashCollectionSpec};
 #[cfg(feature = "managed-data")]
+pub use reflection::FieldMapLayoutError;
+#[cfg(feature = "managed-data")]
 pub use resource::FieldMapResource;
 #[cfg(feature = "managed-data")]
 pub use resource::loading::{load_named_field_map, parse_named_field_map};
+#[cfg(feature = "managed-data")]
+pub use resource::lookup::{FieldMapLookupError, FieldMapMetadataError};
 #[cfg(feature = "managed-data")]
 pub use types::{
     AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_F64,

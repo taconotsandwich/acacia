@@ -30,7 +30,7 @@ pub use acacia_scripting_core::{acacia_error_clear, acacia_error_get_last};
 
 // --- Domain FFI re-exports ---
 pub use acacia_scripting_ffi::domain_commands;
-pub use acacia_scripting_ffi::package_hooks::reset_administrative_state;
+pub use acacia_scripting_ffi::package_hooks::{AdministrativeResetError, reset_administrative_state};
 pub use acacia_scripting_ffi::plugin;
 pub use acacia_scripting_ffi::reconcile_managed_lifecycle_graph;
 pub use acacia_scripting_ffi::systems;

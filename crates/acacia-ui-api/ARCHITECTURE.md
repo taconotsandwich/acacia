@@ -26,7 +26,7 @@ Package: none. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/abi.rs`, `src/abi/` | `AbiRecord`, `AbiType`, scalar and compound codecs, record macros |
+| `src/abi.rs`, `src/abi/` | `AbiDecodeError`, `AbiRecord`, `AbiType`, scalar and compound codecs, record macros |
 | `src/arena.rs`, `src/message.rs`, `src/message/` | `UiSliceRef`, `UiStringRef`, `UiMessage`, `UiMessageWriter`, limits |
 | `src/manifest.rs`, `src/manifest/` | the checked manifest text and its type registry |
 | `src/ids.rs`, `src/property.rs` | `UiElementId`, event-visible and control `UiPropertyId`s, and the other identities |

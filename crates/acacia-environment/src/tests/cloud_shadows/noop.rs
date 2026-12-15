@@ -64,7 +64,7 @@ fn no_eligible_receivers_is_a_no_op_without_a_gpu() {
 fn active_shadow_sun_and_receiver_require_a_gpu_and_restore_the_owner_on_error() {
     let mut world = fixture(Some(EnvironmentEffects::CLOUDS), true);
     let error = prepare_frame(&mut world).unwrap_err();
-    assert!(error.contains("requires a GPU"), "{error}");
+    assert!(error.to_string().contains("requires a GPU"), "{error}");
     assert_invalidated(&world);
 }
 

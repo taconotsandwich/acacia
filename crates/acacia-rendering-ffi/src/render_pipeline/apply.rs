@@ -43,7 +43,9 @@ pub unsafe extern "C" fn acacia_render_pipeline_apply_config(config_ptr: *const 
                 };
                 let previous = world.get_resource::<RenderPipeline>().map(|pipeline| pipeline.clone());
                 match build_pipeline_from_config(&config, previous, |id, settings, context| {
-                    registry.construct(id, settings, context)
+                    registry
+                        .construct(id, settings, context)
+                        .map_err(|error| error.to_string())
                 }) {
                     Ok(built) => built,
                     Err(err) => {

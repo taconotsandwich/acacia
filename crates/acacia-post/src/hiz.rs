@@ -141,16 +141,15 @@ impl RenderFeature for HiZBuildFeature {
         vec![PipelineSlot::Buffer("hiz_pyramid".into())]
     }
 
-    fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), String> {
+    fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), acacia_render::PipelineWarmupError> {
         let Some(gpu) = world.get_resource::<GpuDevice>() else {
             return Ok(());
         };
         let Some(shader_package) = crate::shader_package::fixed(world, "hiz_build") else {
             return Ok(());
         };
-        build_hiz_pipelines(&gpu, &shader_package)
-            .map(|_| ())
-            .map_err(|error| error.to_string())
+        build_hiz_pipelines(&gpu, &shader_package)?;
+        Ok(())
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {

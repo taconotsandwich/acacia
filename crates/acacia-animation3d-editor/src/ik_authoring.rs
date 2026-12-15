@@ -150,11 +150,11 @@ fn preview(
 ) -> Option<IkPosePreview> {
     let (pose, bones, handles) = match ik_solve(&graph.document, node, &loaded.skeleton, moved) {
         Ok(solve) => (solve.pose, solve.bones, solve.handles),
-        Err(message) => {
+        Err(error) => {
             if view.issues.is_empty() {
                 view.issues.push(IkIssue {
                     path: String::new(),
-                    message,
+                    message: error.to_string(),
                 });
             }
             (loaded.skeleton.rest_pose.clone(), Vec::new(), Vec::new())

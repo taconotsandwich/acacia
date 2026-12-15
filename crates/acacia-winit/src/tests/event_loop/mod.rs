@@ -338,7 +338,7 @@ fn app_owner_caches_and_observes_shutdown_failure() {
     let mut app = App::new();
     app.add_shutdown_hook("failing shutdown", move |_| {
         hook_calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        Err("shutdown failed".to_owned())
+        Err("shutdown failed".into())
     });
     let mut owner = AppOwner::new(app);
 
@@ -358,7 +358,7 @@ fn app_owner_caches_and_observes_shutdown_failure() {
 #[test]
 fn event_loop_completion_returns_shutdown_failure() {
     let mut app = App::new();
-    app.add_shutdown_hook("failing shutdown", |_| Err("shutdown failed".to_owned()));
+    app.add_shutdown_hook("failing shutdown", |_| Err("shutdown failed".into()));
     let mut owner = AppOwner::new(app);
 
     let error = finish_event_loop_run(&mut owner, Ok(())).expect_err("shutdown should fail");
@@ -372,7 +372,7 @@ fn event_loop_completion_returns_shutdown_failure() {
 #[test]
 fn event_loop_failure_combines_with_shutdown_failure() {
     let mut app = App::new();
-    app.add_shutdown_hook("failing shutdown", |_| Err("shutdown failed".to_owned()));
+    app.add_shutdown_hook("failing shutdown", |_| Err("shutdown failed".into()));
     let mut owner = AppOwner::new(app);
 
     let error = finish_event_loop_run(&mut owner, Err(winit::error::EventLoopError::RecreationAttempt))

@@ -6,7 +6,44 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::{BufferStore, GpuBufferId, GpuDevice, GpuError, ShaderArtifactPackage};
 use acacia_rhi::{BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, ShaderStages};
-use acacia_shader::{ShaderLibrary, VariantKey};
+use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
+
+/// Error building GPU compute pipelines for [`SkinnedMeshDeformerGpu`].
+#[derive(Debug)]
+pub enum SkinnedMeshPipelineError {
+    Shader(ShaderError),
+    Gpu(GpuError),
+}
+
+impl std::fmt::Display for SkinnedMeshPipelineError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Shader(error) => error.fmt(f),
+            Self::Gpu(error) => error.fmt(f),
+        }
+    }
+}
+
+impl std::error::Error for SkinnedMeshPipelineError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Shader(error) => Some(error),
+            Self::Gpu(error) => Some(error),
+        }
+    }
+}
+
+impl From<ShaderError> for SkinnedMeshPipelineError {
+    fn from(error: ShaderError) -> Self {
+        Self::Shader(error)
+    }
+}
+
+impl From<GpuError> for SkinnedMeshPipelineError {
+    fn from(error: GpuError) -> Self {
+        Self::Gpu(error)
+    }
+}
 
 /// The deformation kernel, which morphs and skins vertices, and the
 /// surface-frame kernel, which rebuilds normals and tangents from deformed
@@ -39,15 +76,11 @@ pub(super) struct SurfaceBindings {
 }
 
 impl SkinnedMeshDeformerGpu {
-    pub fn from_library(gpu: &GpuDevice, shaders: &ShaderLibrary) -> Result<Self, String> {
-        let package = |name: &str| {
-            shaders
-                .package(&VariantKey::new(name, BTreeSet::new()))
-                .map_err(|error| error.to_string())
-        };
+    pub fn from_library(gpu: &GpuDevice, shaders: &ShaderLibrary) -> Result<Self, SkinnedMeshPipelineError> {
+        let package = |name: &str| shaders.package(&VariantKey::new(name, BTreeSet::new()));
         let deform = package("skinned_deform")?;
         let surface = package("skinned_surface_frame")?;
-        Self::new(gpu, deform, surface).map_err(|error| error.to_string())
+        Ok(Self::new(gpu, deform, surface)?)
     }
 
     fn new(gpu: &GpuDevice, deform: &ShaderArtifactPackage, surface: &ShaderArtifactPackage) -> Result<Self, GpuError> {

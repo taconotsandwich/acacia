@@ -30,7 +30,14 @@ fn managed_play_lease_rejects_wrong_schedule_thread() {
             .expect("wrong-thread validation")
             .expect_err("wrong schedule thread must be rejected")
     });
-    assert!(error.contains("owned by schedule thread"));
+    assert!(matches!(
+        error,
+        crate::ManagedPlayOwnerError::WrongThread {
+            operation: "reload managed play",
+            ..
+        }
+    ));
+    assert!(error.to_string().contains("owned by schedule thread"));
     lease.validate("reload managed play").unwrap();
 
     let setup_error = std::thread::scope(|scope| {

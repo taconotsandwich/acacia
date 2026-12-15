@@ -13,7 +13,11 @@ fn a_ranged_u32_setting_accepts_both_bounds_and_rejects_what_lies_outside() {
     for outside in [1, 9] {
         assert_eq!(
             setting_u32_in_range(&with_count(outside), "count", 4, 2, 8),
-            Err("setting \"count\" must be between 2 and 8".to_string()),
+            Err(RenderSettingError::U32OutOfBounds {
+                key: "count".to_string(),
+                min: 2,
+                max: 8,
+            }),
             "{outside}"
         );
     }

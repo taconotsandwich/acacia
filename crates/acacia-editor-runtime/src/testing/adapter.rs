@@ -54,6 +54,7 @@ impl acacia_test_host::Host for RuntimePlayBackend {
         self.ensure_drivable().map_err(|error| error.to_string())?;
         let session = self.session.as_mut().ok_or("test host is not active")?;
         acacia_runtime::dispatch_managed_test(&mut session.app.world, &request.to_string())
+            .map_err(|error| error.to_string())
     }
 
     fn queue_input(&mut self, command: &TestCommand) -> Result<(), TestFailure> {

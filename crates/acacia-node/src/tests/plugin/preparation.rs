@@ -20,19 +20,19 @@ fn record(world: &mut World, step: &'static str) {
     world.resource_mut::<Prepared>().0.push(step);
 }
 
-fn first(world: &mut World) -> Result<(), String> {
+fn first(world: &mut World) -> Result<(), Box<dyn core::error::Error + Send + Sync>> {
     record(world, "first");
     Ok(())
 }
 
-fn second(world: &mut World) -> Result<(), String> {
+fn second(world: &mut World) -> Result<(), Box<dyn core::error::Error + Send + Sync>> {
     record(world, "second");
     Ok(())
 }
 
-fn refuse(world: &mut World) -> Result<(), String> {
+fn refuse(world: &mut World) -> Result<(), Box<dyn core::error::Error + Send + Sync>> {
     record(world, "refuse");
-    Err("the scene is not ready".to_string())
+    Err("the scene is not ready".into())
 }
 
 fn steps(world: &World) -> Vec<&'static str> {
@@ -63,9 +63,10 @@ fn a_refusing_preparer_fails_preparation_and_stops_the_rest() {
     let error = ScenePreparers::prepare(&mut world).unwrap_err();
 
     assert!(
-        matches!(&error, NodeError::Preparation(message) if message == "the scene is not ready"),
+        matches!(&error, NodeError::Preparation(source) if source.to_string() == "the scene is not ready"),
         "{error:?}"
     );
+    assert!(core::error::Error::source(&error).is_some());
     assert_eq!(steps(&world), ["refuse"]);
 }
 

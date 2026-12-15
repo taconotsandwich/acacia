@@ -12,6 +12,9 @@ pub(crate) enum RuntimeError {
     #[cfg(target_arch = "wasm32")]
     #[error("{0}")]
     Web(String),
+    #[cfg(all(target_arch = "wasm32", feature = "project-tests"))]
+    #[error("{0}")]
+    Prepare(#[source] Box<dyn std::error::Error + Send + Sync>),
     #[cfg(target_arch = "wasm32")]
     #[error("web application boot failed: {boot}; application shutdown also failed: {shutdown}")]
     WebBootAndShutdown {

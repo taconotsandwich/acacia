@@ -48,7 +48,11 @@ impl RenderFeature for TransparentFeature {
         vec![PipelineSlot::Color("hdr".into())]
     }
 
-    fn warm(&self, world: &World, path: acacia_render::feature::RenderingPath) -> Result<(), String> {
+    fn warm(
+        &self,
+        world: &World,
+        path: acacia_render::feature::RenderingPath,
+    ) -> Result<(), acacia_render::PipelineWarmupError> {
         use crate::warmup::WarmPass;
         TransparentSortState::obtain(world).warm(world)?;
         crate::warmup::warm_pass(world, WarmPass::Builtin { transparent: true }, path)

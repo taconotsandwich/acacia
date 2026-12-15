@@ -1,13 +1,12 @@
 //! Runtime inspection provider for [`AssetServer`] (`"acacia.loader"` domain).
 
 use alloc::boxed::Box;
-use alloc::string::{String, ToString};
 use alloc::vec;
 use alloc::vec::Vec;
 
 use acacia_binary::typed_payload;
 use acacia_ecs::World;
-use acacia_inspection::{InspectionProvider, InspectionRecord, identity};
+use acacia_inspection::{InspectionProvider, InspectionProviderError, InspectionRecord, identity};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -45,8 +44,8 @@ pub struct LoaderInspection {
 }
 
 /// Decode a [`LoaderInspection`] record payload emitted on `"acacia.loader"`.
-pub fn decode_loader_inspection(payload: &[u8]) -> Result<LoaderInspection, String> {
-    typed_payload::decode(LOADER_INSPECTION_PAYLOAD, payload).map_err(|err| err.to_string())
+pub fn decode_loader_inspection(payload: &[u8]) -> Result<LoaderInspection, acacia_binary::BinaryError> {
+    typed_payload::decode(LOADER_INSPECTION_PAYLOAD, payload)
 }
 
 /// [`InspectionProvider`] serving the `"acacia.loader"` domain.
@@ -62,13 +61,13 @@ impl InspectionProvider for LoaderInspectionProvider {
         LOADER_INSPECTION_DOMAIN
     }
 
-    fn capture(&self, world: &World, _query: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+    fn capture(&self, world: &World, _query: &[u8]) -> Result<Vec<InspectionRecord>, InspectionProviderError> {
         let Some(server) = world.get_resource::<AssetServer>() else {
             return Ok(Vec::new());
         };
         let config = world.get_resource::<AssetMemoryConfig>();
         let snapshot = server.inspection_snapshot(config.as_deref());
-        let payload = typed_payload::encode(LOADER_INSPECTION_PAYLOAD, &snapshot).map_err(|err| err.to_string())?;
+        let payload = typed_payload::encode(LOADER_INSPECTION_PAYLOAD, &snapshot)?;
         Ok(vec![InspectionRecord {
             identity: identity(Uuid::nil(), None),
             payload,

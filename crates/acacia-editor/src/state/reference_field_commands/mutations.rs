@@ -352,7 +352,7 @@ impl EditorState {
             .map_err(|message| owner.invalid(path, "", message))?;
         }
         let payload = encode_owner_payload(&layout, owner_table(&next, owner)?)
-            .map_err(|message| owner.invalid(path, "", message))?;
+            .map_err(|error| owner.invalid(path, "", error.to_string()))?;
         let roles = schema
             .owner_payload_reference_roles(SerializedTypeOwnerKind::Script, owner_type_id, &payload)
             .map_err(|error| owner.invalid(path, "", error.to_string()))?;

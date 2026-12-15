@@ -5,7 +5,7 @@
 //! new therefore adds a row to the event table and leaves this union alone; a
 //! shape is appended here only when no existing one can carry the facts.
 
-use crate::abi::{AbiError, AbiPayload8, UiReserved32};
+use crate::abi::{AbiDecodeError, AbiPayload8, UiReserved32};
 use crate::ids::{UiActionId, UiElementId};
 use crate::input::{UiPointerFacts, UiWheelDeltaMode};
 use crate::navigation::UiPopupReason;
@@ -44,7 +44,7 @@ crate::abi_record! {
     }
     validate(this) {
         if this.scale <= 0.0 {
-            return Err(AbiError::OutOfRange {
+            return Err(AbiDecodeError::OutOfRange {
                 record: "UiActionPinch",
                 field: "scale",
             });

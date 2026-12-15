@@ -7,8 +7,8 @@ use acacia_ecs::World;
 use uuid::Uuid;
 
 use crate::{
-    GraphRevision, InspectionIdentity, InspectionProvider, InspectionProviderFactory, InspectionRecord,
-    InspectionRegistry, InspectionReply, InspectionRequest, InspectionSnapshot, InspectionTransport,
+    GraphRevision, InspectionIdentity, InspectionProvider, InspectionProviderError, InspectionProviderFactory,
+    InspectionRecord, InspectionRegistry, InspectionReply, InspectionRequest, InspectionSnapshot, InspectionTransport,
     InspectionUnavailable, PlaySessionId, capture_scoped, command_scoped, history_record, identity, register_provider,
 };
 
@@ -41,31 +41,42 @@ impl InspectionProvider for FixtureProvider {
         self.state.lock().unwrap().entity = Some(id);
     }
 
-    fn capture(&self, world: &World, query: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+    fn capture(&self, world: &World, query: &[u8]) -> Result<Vec<InspectionRecord>, InspectionProviderError> {
         let mut state = self.state.lock().unwrap();
         state.captures += 1;
         if query == b"fail" {
-            return Err("refused".to_owned());
+            return Err(InspectionProviderError::Domain("refused".into()));
         }
-        let entity_id = state.entity.ok_or("not prepared")?;
-        let _entity = world.lookup_by_id(entity_id).ok_or("missing entity")?;
+        let entity_id = state
+            .entity
+            .ok_or_else(|| InspectionProviderError::MissingState("not prepared".to_owned()))?;
+        let _entity = world
+            .lookup_by_id(entity_id)
+            .ok_or_else(|| InspectionProviderError::MissingState("missing entity".to_owned()))?;
         Ok(vec![InspectionRecord {
             identity: identity(entity_id, None),
             payload: query.to_vec(),
         }])
     }
 
-    fn command(&self, world: &mut World, command: &[u8]) -> Result<Vec<InspectionRecord>, String> {
-        let entity_id = self.state.lock().unwrap().entity.ok_or("not prepared")?;
+    fn command(&self, world: &mut World, command: &[u8]) -> Result<Vec<InspectionRecord>, InspectionProviderError> {
+        let entity_id = self
+            .state
+            .lock()
+            .unwrap()
+            .entity
+            .ok_or_else(|| InspectionProviderError::MissingState("not prepared".to_owned()))?;
         if command == b"despawn" {
-            let entity = world.lookup_by_id(entity_id).ok_or("already gone")?;
+            let entity = world
+                .lookup_by_id(entity_id)
+                .ok_or_else(|| InspectionProviderError::MissingState("already gone".to_owned()))?;
             world.despawn(entity);
             return Ok(vec![InspectionRecord {
                 identity: identity(entity_id, None),
                 payload: command.to_vec(),
             }]);
         }
-        Err("unknown command".to_owned())
+        Err(InspectionProviderError::InvalidCommand("unknown command".into()))
     }
 }
 
@@ -76,7 +87,7 @@ impl InspectionProvider for RegisteredFixtureProvider {
         REGISTERED_TEST_DOMAIN
     }
 
-    fn capture(&self, _world: &World, query: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+    fn capture(&self, _world: &World, query: &[u8]) -> Result<Vec<InspectionRecord>, InspectionProviderError> {
         Ok(vec![InspectionRecord {
             identity: identity(Uuid::nil(), None),
             payload: query.to_vec(),
@@ -95,7 +106,7 @@ impl InspectionProvider for ReplacementFixtureProvider {
         REGISTERED_TEST_DOMAIN
     }
 
-    fn capture(&self, _world: &World, _query: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+    fn capture(&self, _world: &World, _query: &[u8]) -> Result<Vec<InspectionRecord>, InspectionProviderError> {
         Ok(Vec::new())
     }
 }
@@ -107,7 +118,7 @@ impl InspectionProvider for EarlierDomainProvider {
         "fixture.a"
     }
 
-    fn capture(&self, _world: &World, _query: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+    fn capture(&self, _world: &World, _query: &[u8]) -> Result<Vec<InspectionRecord>, InspectionProviderError> {
         Ok(Vec::new())
     }
 }

@@ -8,7 +8,7 @@ use acacia_animation3d::montage::MontageSource;
 use acacia_editor_rs::graph_schema;
 use acacia_graph::{
     ConnectionDecision, ConnectionEnd, GRAPH_SOURCE_TYPE, GraphChoice, GraphDiagnostics, GraphDocument, GraphSchema,
-    GraphSchemaProvider, GraphSourceDocument,
+    GraphSchemaProvider, GraphSourceDocument, PropertyChoicesError,
 };
 
 #[derive(Default)]
@@ -38,7 +38,7 @@ impl GraphSchemaProvider for AnimationGraph {
         source: &str,
         filter: Option<&str>,
         files: &[PathBuf],
-    ) -> Result<Vec<GraphChoice>, String> {
+    ) -> Result<Vec<GraphChoice>, PropertyChoicesError> {
         let mut choices = Vec::new();
         for file in files {
             for choice in file_choices(file, source, filter)? {
@@ -53,17 +53,23 @@ impl GraphSchemaProvider for AnimationGraph {
 
 /// What one referenced asset offers. A source it does not hold offers nothing,
 /// since a task may read one source from assets of several types.
-fn file_choices(file: &Path, source: &str, filter: Option<&str>) -> Result<Vec<GraphChoice>, String> {
-    let describe = |error: String| format!("cannot read {}: {error}", file.display());
-    let text = std::fs::read_to_string(file).map_err(|error| describe(error.to_string()))?;
-    let header: toml::Table = toml::from_str(&text).map_err(|error| describe(error.to_string()))?;
+fn file_choices(file: &Path, source: &str, filter: Option<&str>) -> Result<Vec<GraphChoice>, PropertyChoicesError> {
+    let parse_err = |source: Box<dyn std::error::Error + Send + Sync>| PropertyChoicesError::ParseAsset {
+        path: file.to_path_buf(),
+        source,
+    };
+    let text = std::fs::read_to_string(file).map_err(|source| PropertyChoicesError::ReadAsset {
+        path: file.to_path_buf(),
+        source,
+    })?;
+    let header: toml::Table = toml::from_str(&text).map_err(|error| parse_err(Box::new(error)))?;
     if header.get("type").and_then(toml::Value::as_str) == Some(GRAPH_SOURCE_TYPE) {
         let source_document =
-            GraphSourceDocument::parse(text.as_bytes()).map_err(|error| describe(error.to_string()))?;
-        return graph_choices(source_document.graph(), source, filter).map_err(describe);
+            GraphSourceDocument::parse(text.as_bytes()).map_err(|error| parse_err(Box::new(error)))?;
+        return graph_choices(source_document.graph(), source, filter).map_err(|error| parse_err(Box::new(error)));
     }
-    let montage: MontageSource = toml::from_str(&text).map_err(|error| describe(error.to_string()))?;
-    montage.validate_header().map_err(|error| describe(error.to_string()))?;
+    let montage: MontageSource = toml::from_str(&text).map_err(|error| parse_err(Box::new(error)))?;
+    montage.validate_header().map_err(|error| parse_err(Box::new(error)))?;
     let names: Vec<String> = match source {
         "slots" => vec![montage.montage.slot],
         "tags" => montage

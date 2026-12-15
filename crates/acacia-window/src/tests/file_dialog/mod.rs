@@ -51,12 +51,13 @@ fn an_answer_belongs_to_the_request_it_names() {
     assert!(!dialogs.finish(WINDOW, id, Ok(None)), "a request is answered once");
 
     let next = dialogs.open(WINDOW, false, Vec::new()).unwrap();
-    assert!(dialogs.finish(WINDOW, next, Err("no portal".to_owned())));
+    let error = WindowFileDialogError::Unavailable("no portal".to_owned());
+    assert!(dialogs.finish(WINDOW, next, Err(error.clone())));
     assert_eq!(
         dialogs.take_result(WINDOW, next),
         Some(WindowFileDialogResult {
             id: next,
-            result: Err("no portal".to_owned()),
+            result: Err(error),
         }),
         "one answer is taken by its id"
     );

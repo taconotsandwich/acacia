@@ -5,7 +5,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use acacia_binary::typed_payload;
 use acacia_ecs::{Resource, World};
-use acacia_inspection::{InspectionProvider, InspectionProviderFactory, InspectionRecord, identity, register_provider};
+use acacia_inspection::{
+    InspectionProvider, InspectionProviderError, InspectionProviderFactory, InspectionRecord, identity,
+    register_provider,
+};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -81,8 +84,8 @@ pub struct PhysicsInspection {
 }
 
 /// Decode a [`PhysicsInspection`] payload emitted on `"acacia.physics"`.
-pub fn decode_physics_inspection(payload: &[u8]) -> Result<PhysicsInspection, String> {
-    typed_payload::decode(PHYSICS_INSPECTION_PAYLOAD, payload).map_err(|err| err.to_string())
+pub fn decode_physics_inspection(payload: &[u8]) -> Result<PhysicsInspection, acacia_binary::BinaryError> {
+    typed_payload::decode(PHYSICS_INSPECTION_PAYLOAD, payload)
 }
 
 #[derive(Default)]
@@ -241,7 +244,7 @@ impl InspectionProvider for PhysicsInspectionProvider {
         PHYSICS_INSPECTION_DOMAIN
     }
 
-    fn capture(&self, world: &World, _query: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+    fn capture(&self, world: &World, _query: &[u8]) -> Result<Vec<InspectionRecord>, InspectionProviderError> {
         let Some(state) = world.get_resource::<PhysicsInspectionState>() else {
             return Ok(Vec::new());
         };
@@ -252,7 +255,7 @@ impl InspectionProvider for PhysicsInspectionProvider {
         if inspection.dim2.is_none() && inspection.dim3.is_none() {
             return Ok(Vec::new());
         }
-        let payload = typed_payload::encode(PHYSICS_INSPECTION_PAYLOAD, &inspection).map_err(|err| err.to_string())?;
+        let payload = typed_payload::encode(PHYSICS_INSPECTION_PAYLOAD, &inspection)?;
         Ok(vec![InspectionRecord {
             identity: identity(Uuid::nil(), None),
             payload,

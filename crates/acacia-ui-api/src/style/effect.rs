@@ -1,6 +1,6 @@
 //! Transform, filter, and timing payloads. Each list preserves authored order.
 
-use crate::abi::{AbiError, AbiPayload4, UiBool};
+use crate::abi::{AbiDecodeError, AbiPayload4, UiBool};
 use crate::arena::UiSliceRef;
 
 use super::units::{UiLengthPercentage, UiPosition2};
@@ -213,7 +213,7 @@ crate::abi_record! {
     }
     validate(this) {
         if acacia_curve::Ease::from_wire((*this).into()).is_err() {
-            return Err(AbiError::OutOfRange {
+            return Err(AbiDecodeError::OutOfRange {
                 record: "UiEase",
                 field: "tag",
             });

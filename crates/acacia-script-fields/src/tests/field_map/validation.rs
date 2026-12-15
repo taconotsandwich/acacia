@@ -3,23 +3,20 @@ fn reference_reload_requires_the_exact_active_schema() {
     let metadata = parse_field_map(&build_reference_field_map_bin()).unwrap();
     let active = FieldMapResource::from_metadata(metadata.clone());
     let exact = FieldMapResource::from_metadata(metadata.clone());
-    assert!(active
-        .validate_reference_reload_compatibility(&exact)
-        .is_ok());
+    assert!(active.validate_reference_reload_compatibility(&exact).is_ok());
 
     let mut changed_metadata = metadata;
     changed_metadata.reference_types[0].field_blob.fields[0].name = "Force".to_owned();
-    changed_metadata.reference_types[0]
-        .field_blob
-        .layout_fingerprint = 0;
-    let changed_metadata =
-        crate::field_map::reflection::seal_field_map_metadata_layout_fingerprints(changed_metadata)
-            .expect("seal changed reference schema");
+    changed_metadata.reference_types[0].field_blob.layout_fingerprint = 0;
+    let changed_metadata = crate::field_map::reflection::seal_field_map_metadata_layout_fingerprints(changed_metadata)
+        .expect("seal changed reference schema");
     let changed = FieldMapResource::from_metadata(changed_metadata);
-    let error = active
-        .validate_reference_reload_compatibility(&changed)
-        .unwrap_err();
-    assert!(error.contains("changed its woven layout fingerprint"));
+    let error = active.validate_reference_reload_compatibility(&changed).unwrap_err();
+    assert!(matches!(
+        error,
+        crate::FieldMapLookupError::ReferenceLayoutFingerprintChanged { .. }
+    ));
+    assert!(error.to_string().contains("changed its woven layout fingerprint"));
 }
 
 #[test]
@@ -36,10 +33,7 @@ fn field_map_parses_normalized_reference_contracts_types_and_role_bindings() {
     assert_eq!(metadata.reference_types.len(), 1);
     assert_eq!(metadata.reference_contracts.len(), 1);
     assert_eq!(metadata.reference_bindings.len(), 4);
-    assert_eq!(
-        metadata.reference_contracts[0].declared_type,
-        "Game.IAbility"
-    );
+    assert_eq!(metadata.reference_contracts[0].declared_type, "Game.IAbility");
     assert_eq!(
         metadata.reference_contracts[0].implementers[0].full_name,
         "Game.FireAbility"
@@ -79,9 +73,7 @@ fn field_map_parses_normalized_reference_contracts_types_and_role_bindings() {
     let reference_type = resource.reference_type_by_name("Game.FireAbility").unwrap();
     assert!(reference_type.factory_eligible);
     assert_eq!(reference_type.field_blob.default_blob, 0i32.to_le_bytes());
-    assert!(resource
-        .reference_type_by_name("Game.LegacyFireAbility")
-        .is_none());
+    assert!(resource.reference_type_by_name("Game.LegacyFireAbility").is_none());
     assert_eq!(
         resource
             .fixed_reference_contract(SerializedTypeOwnerKind::Script, 0x51, "Ability")
@@ -99,21 +91,17 @@ fn field_map_accepts_closed_generic_reference_type_names() {
     ))
     .unwrap();
 
-    assert_eq!(
-        metadata.reference_contracts[0].declared_type,
-        "Game.IEffect<Game.Fire>"
-    );
-    assert_eq!(
-        metadata.reference_types[0].full_name,
-        "Game.Burn<Game.Fire>"
-    );
+    assert_eq!(metadata.reference_contracts[0].declared_type, "Game.IEffect<Game.Fire>");
+    assert_eq!(metadata.reference_types[0].full_name, "Game.Burn<Game.Fire>");
 }
 
 #[test]
 fn field_map_rejects_a_malformed_reference_type_name() {
-    let error =
-        parse_field_map(&build_named_reference_field_map_bin("Game.IEffect<Game.Fire", "Game.Burn"))
-            .unwrap_err();
+    let error = parse_field_map(&build_named_reference_field_map_bin(
+        "Game.IEffect<Game.Fire",
+        "Game.Burn",
+    ))
+    .unwrap_err();
 
     assert!(
         error
@@ -126,7 +114,8 @@ fn field_map_rejects_a_malformed_reference_type_name() {
 #[test]
 fn reference_rid_fixed_and_dynamic_wires_are_u64_le_bounded_by_i64_max() {
     assert_eq!(super::element_fixed_size(FIELD_TAG_REFERENCE_RID), Some(8));
-    let field = FieldEntry { former_names: Vec::new(),
+    let field = FieldEntry {
+        former_names: Vec::new(),
         replication: Default::default(),
         type_tag: FIELD_TAG_REFERENCE_RID,
         ecs_offset: 0,
@@ -144,7 +133,8 @@ fn reference_rid_fixed_and_dynamic_wires_are_u64_le_bounded_by_i64_max() {
         Some(i64::MAX)
     );
 
-    let dynamic = DynamicFieldEntry { former_names: Vec::new(),
+    let dynamic = DynamicFieldEntry {
+        former_names: Vec::new(),
         replication: Default::default(),
         kind: DynamicFieldKind::List,
         element_tag: FIELD_TAG_REFERENCE_RID,
@@ -161,32 +151,30 @@ fn reference_rid_fixed_and_dynamic_wires_are_u64_le_bounded_by_i64_max() {
     ]);
     let bytes = dynamic_value_to_binary(&value, &dynamic).unwrap();
     assert!(validate_dynamic_field_payload(&bytes, &dynamic));
-    assert_eq!(
-        dynamic_binary_to_value(&bytes, &dynamic),
-        Some(value.clone())
-    );
+    assert_eq!(dynamic_binary_to_value(&bytes, &dynamic), Some(value.clone()));
 
     let mut invalid = 1i32.to_le_bytes().to_vec();
     invalid.extend_from_slice(&(MAX_REFERENCE_RID + 1).to_le_bytes());
     assert!(!validate_dynamic_field_payload(&invalid, &dynamic));
-    assert!(super::validate_standalone(
-        FIELD_TAG_REFERENCE_RID,
-        &(MAX_REFERENCE_RID + 1).to_le_bytes(),
-        false,
-    )
-    .is_err());
-    assert!(super::array_insert_element(
-        &0i32.to_le_bytes(),
-        FIELD_TAG_REFERENCE_RID,
-        0,
-        &(MAX_REFERENCE_RID + 1).to_le_bytes(),
-    )
-    .is_none());
-    assert!(dynamic_value_to_binary(
-        &acacia_binary::Value::Array(vec![acacia_binary::Value::Integer(-1)]),
-        &dynamic
-    )
-    .is_none());
+    assert!(
+        super::validate_standalone(FIELD_TAG_REFERENCE_RID, &(MAX_REFERENCE_RID + 1).to_le_bytes(), false,).is_err()
+    );
+    assert!(
+        super::array_insert_element(
+            &0i32.to_le_bytes(),
+            FIELD_TAG_REFERENCE_RID,
+            0,
+            &(MAX_REFERENCE_RID + 1).to_le_bytes(),
+        )
+        .is_none()
+    );
+    assert!(
+        dynamic_value_to_binary(
+            &acacia_binary::Value::Array(vec![acacia_binary::Value::Integer(-1)]),
+            &dynamic
+        )
+        .is_none()
+    );
 
     let set = DynamicFieldEntry {
         replication: Default::default(),
@@ -196,12 +184,10 @@ fn reference_rid_fixed_and_dynamic_wires_are_u64_le_bounded_by_i64_max() {
     };
     let set_bytes = dynamic_value_to_binary(&value, &set).unwrap();
     assert!(validate_dynamic_field_payload(&set_bytes, &set));
-    assert_eq!(
-        dynamic_binary_to_value(&set_bytes, &set),
-        Some(value.clone())
-    );
+    assert_eq!(dynamic_binary_to_value(&set_bytes, &set), Some(value.clone()));
 
-    let dictionary = DynamicFieldEntry { former_names: Vec::new(),
+    let dictionary = DynamicFieldEntry {
+        former_names: Vec::new(),
         replication: Default::default(),
         kind: DynamicFieldKind::Dictionary,
         element_tag: 0,
@@ -217,14 +203,8 @@ fn reference_rid_fixed_and_dynamic_wires_are_u64_le_bounded_by_i64_max() {
         acacia_binary::Value::Integer(i64::MAX),
     )]);
     let dictionary_bytes = dynamic_value_to_binary(&rows, &dictionary).unwrap();
-    assert!(validate_dynamic_field_payload(
-        &dictionary_bytes,
-        &dictionary
-    ));
-    assert_eq!(
-        dynamic_binary_to_value(&dictionary_bytes, &dictionary),
-        Some(rows)
-    );
+    assert!(validate_dynamic_field_payload(&dictionary_bytes, &dictionary));
+    assert_eq!(dynamic_binary_to_value(&dictionary_bytes, &dictionary), Some(rows));
 }
 
 #[test]
@@ -246,7 +226,8 @@ fn field_map_v1_rejects_rid_roles_without_a_contract() {
         layout_fingerprint: 0,
         blob_size: 8,
         blob_alignment: 8,
-        fields: vec![FieldEntry { former_names: Vec::new(),
+        fields: vec![FieldEntry {
+            former_names: Vec::new(),
             replication: Default::default(),
             type_tag: FIELD_TAG_REFERENCE_RID,
             ecs_offset: 0,
@@ -257,17 +238,15 @@ fn field_map_v1_rejects_rid_roles_without_a_contract() {
         dynamic_defaults: vec![],
     })
     .expect("seal canonical v1 field-map fixture");
-    assert!(parse_field_map(&build_field_map_bin(&[entry]))
-        .unwrap_err()
-        .to_string()
-        .contains("requires a reference contract"));
+    assert!(
+        parse_field_map(&build_field_map_bin(&[entry]))
+            .unwrap_err()
+            .to_string()
+            .contains("requires a reference contract")
+    );
 }
 
-fn fixed_layout_entry(
-    fields: Vec<FieldEntry>,
-    blob_size: u32,
-    blob_alignment: u32,
-) -> FieldBlobEntry {
+fn fixed_layout_entry(fields: Vec<FieldEntry>, blob_size: u32, blob_alignment: u32) -> FieldBlobEntry {
     FieldBlobEntry {
         network_schema_id: 0,
         type_id: 0xF1ED,
@@ -282,7 +261,8 @@ fn fixed_layout_entry(
 }
 
 fn fixed_field(name: &str, type_tag: u8, ecs_offset: u16) -> FieldEntry {
-    FieldEntry { former_names: Vec::new(),
+    FieldEntry {
+        former_names: Vec::new(),
         replication: Default::default(),
         type_tag,
         ecs_offset,
@@ -301,10 +281,12 @@ fn field_map_v1_rejects_invalid_fixed_layout_offsets_and_bounds() {
         8,
         4,
     );
-    assert!(parse_field_map(&build_field_map_bin(&[non_monotonic]))
-        .unwrap_err()
-        .to_string()
-        .contains("non-monotonic offset"));
+    assert!(
+        parse_field_map(&build_field_map_bin(&[non_monotonic]))
+            .unwrap_err()
+            .to_string()
+            .contains("non-monotonic offset")
+    );
 
     let overlap = fixed_layout_entry(
         vec![
@@ -314,10 +296,12 @@ fn field_map_v1_rejects_invalid_fixed_layout_offsets_and_bounds() {
         4,
         4,
     );
-    assert!(parse_field_map(&build_field_map_bin(&[overlap]))
-        .unwrap_err()
-        .to_string()
-        .contains("overlaps the previous field"));
+    assert!(
+        parse_field_map(&build_field_map_bin(&[overlap]))
+            .unwrap_err()
+            .to_string()
+            .contains("overlaps the previous field")
+    );
 
     let misaligned = fixed_layout_entry(
         vec![
@@ -327,29 +311,33 @@ fn field_map_v1_rejects_invalid_fixed_layout_offsets_and_bounds() {
         8,
         4,
     );
-    assert!(parse_field_map(&build_field_map_bin(&[misaligned]))
-        .unwrap_err()
-        .to_string()
-        .contains("is not aligned to 4"));
+    assert!(
+        parse_field_map(&build_field_map_bin(&[misaligned]))
+            .unwrap_err()
+            .to_string()
+            .contains("is not aligned to 4")
+    );
 
-    let out_of_bounds =
-        fixed_layout_entry(vec![fixed_field("Identifier", DYNAMIC_TAG_U64, 0)], 4, 8);
-    assert!(parse_field_map(&build_field_map_bin(&[out_of_bounds]))
-        .unwrap_err()
-        .to_string()
-        .contains("beyond blob size 4"));
+    let out_of_bounds = fixed_layout_entry(vec![fixed_field("Identifier", DYNAMIC_TAG_U64, 0)], 4, 8);
+    assert!(
+        parse_field_map(&build_field_map_bin(&[out_of_bounds]))
+            .unwrap_err()
+            .to_string()
+            .contains("beyond blob size 4")
+    );
 }
 
 #[test]
 fn field_map_v1_rejects_unsupported_fixed_tags_and_invalid_blob_geometry() {
     let unsupported = fixed_layout_entry(vec![fixed_field("Text", DYNAMIC_TAG_STRING, 0)], 4, 1);
-    assert!(parse_field_map(&build_field_map_bin(&[unsupported]))
-        .unwrap_err()
-        .to_string()
-        .contains("unsupported type tag 13"));
+    assert!(
+        parse_field_map(&build_field_map_bin(&[unsupported]))
+            .unwrap_err()
+            .to_string()
+            .contains("unsupported type tag 13")
+    );
 
-    let insufficient_alignment =
-        fixed_layout_entry(vec![fixed_field("Identifier", DYNAMIC_TAG_U64, 0)], 8, 4);
+    let insufficient_alignment = fixed_layout_entry(vec![fixed_field("Identifier", DYNAMIC_TAG_U64, 0)], 8, 4);
     assert!(
         parse_field_map(&build_field_map_bin(&[insufficient_alignment]))
             .unwrap_err()
@@ -357,8 +345,7 @@ fn field_map_v1_rejects_unsupported_fixed_tags_and_invalid_blob_geometry() {
             .contains("less than required fixed layout alignment 8")
     );
 
-    let partially_aligned_tail =
-        fixed_layout_entry(vec![fixed_field("Count", DYNAMIC_TAG_I32, 0)], 6, 4);
+    let partially_aligned_tail = fixed_layout_entry(vec![fixed_field("Count", DYNAMIC_TAG_I32, 0)], 6, 4);
     assert!(
         parse_field_map(&build_field_map_bin(&[partially_aligned_tail]))
             .unwrap_err()
@@ -379,10 +366,12 @@ fn field_map_rejects_unsorted_and_unused_reference_contracts() {
     unsorted.extend_from_slice(&0u16.to_le_bytes());
     unsorted.extend_from_slice(&0u16.to_le_bytes());
     unsorted.extend_from_slice(&0u16.to_le_bytes());
-    assert!(parse_field_map(&unsorted)
-        .unwrap_err()
-        .to_string()
-        .contains("strict ordinal declaredType order"));
+    assert!(
+        parse_field_map(&unsorted)
+            .unwrap_err()
+            .to_string()
+            .contains("strict ordinal declaredType order")
+    );
 
     let implementer_name = "Game.FireAbility";
     let implementer_id = xxhash_rust::xxh64::xxh64(implementer_name.as_bytes(), 0);
@@ -421,13 +410,15 @@ fn strict_field_map_entry() -> FieldBlobEntry {
         layout_fingerprint: 0,
         blob_size: 4,
         blob_alignment: 4,
-        fields: vec![FieldEntry { former_names: Vec::new(),
+        fields: vec![FieldEntry {
+            former_names: Vec::new(),
             replication: Default::default(),
             type_tag: DYNAMIC_TAG_I32,
             ecs_offset: 0,
             name: "Stats.Count".into(),
         }],
-        dynamic_fields: vec![DynamicFieldEntry { former_names: Vec::new(),
+        dynamic_fields: vec![DynamicFieldEntry {
+            former_names: Vec::new(),
             replication: Default::default(),
             kind: DynamicFieldKind::List,
             element_tag: DYNAMIC_TAG_AGGREGATE,
@@ -467,9 +458,7 @@ fn field_map_rejects_invalid_canonical_paths() {
         let mut reserved_field = strict_field_map_entry();
         reserved_field.fields[0].name = reserved.into();
         let error = parse_field_map(&build_field_map_bin(&[reserved_field])).unwrap_err();
-        assert!(error
-            .to_string()
-            .contains("reserved script metadata namespace"));
+        assert!(error.to_string().contains("reserved script metadata namespace"));
         assert!(error.to_string().contains(reserved));
     }
 
@@ -501,10 +490,12 @@ fn field_map_v1_defaults_accept_only_canonical_paths() {
         build_field_map_bin(&[strict_field_map_entry()]),
         r#"{"Legacy.Count":0,"Items":[]}"#,
     );
-    assert!(parse_field_map(&data)
-        .unwrap_err()
-        .to_string()
-        .contains("non-canonical field"));
+    assert!(
+        parse_field_map(&data)
+            .unwrap_err()
+            .to_string()
+            .contains("non-canonical field")
+    );
 }
 
 #[test]
@@ -575,17 +566,21 @@ fn parse_validates_reference_defaults_across_multiple_scripts_and_dynamic_aggreg
     .expect("two-script map with canonical aggregate reference defaults should parse");
     assert_eq!(valid.script_types.len(), 2);
 
-    assert!(parse_field_map(&build_with_first_defaults(
-        br#"{"Ability":null,"Abilities":[1],"Lookup":null,"Nested":null}"#,
-    ))
-    .unwrap_err()
-    .to_string()
-    .contains("reference collection Abilities must be null"));
+    assert!(
+        parse_field_map(&build_with_first_defaults(
+            br#"{"Ability":null,"Abilities":[1],"Lookup":null,"Nested":null}"#,
+        ))
+        .unwrap_err()
+        .to_string()
+        .contains("reference collection Abilities must be null")
+    );
 
-    assert!(parse_field_map(&build_with_first_defaults(
-        br#"{"Ability":null,"Abilities":null,"Lookup":null,"Nested":[{"Ability":1}]}"#,
-    ))
-    .unwrap_err()
-    .to_string()
-    .contains("reference leaf Nested.Ability must be null or RID zero"));
+    assert!(
+        parse_field_map(&build_with_first_defaults(
+            br#"{"Ability":null,"Abilities":null,"Lookup":null,"Nested":[{"Ability":1}]}"#,
+        ))
+        .unwrap_err()
+        .to_string()
+        .contains("reference leaf Nested.Ability must be null or RID zero")
+    );
 }

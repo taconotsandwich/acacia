@@ -240,12 +240,11 @@ fn canonicalize_managed_table(
     table: &mut acacia_binary::Table,
 ) -> Result<(), NodeError> {
     if let Some(entry) = field_map.get_by_name(script) {
-        *table = canonicalize_authored_script_table(table, entry).map_err(|message| {
-            NodeError::ScriptFieldNormalization {
+        *table =
+            canonicalize_authored_script_table(table, entry).map_err(|error| NodeError::ScriptFieldNormalization {
                 script: script.to_owned(),
-                message,
-            }
-        })?;
+                message: error.to_string(),
+            })?;
     }
     Ok(())
 }

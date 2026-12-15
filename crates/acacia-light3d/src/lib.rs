@@ -36,6 +36,8 @@ pub use area::{AREA_LIGHT_CUTOFF_LUX, DiscLight, RectLight};
 pub use bake_profile::LightingBakeProfile;
 pub use cloud_shadow::{CLOUD_SHADOW_COOKIE_SLOT, CloudShadowSun, CloudShadowView, GpuCloudShadow};
 pub use components::{AtmosphereLight, DirectionalLight3D, PointLight3D, SpotLight};
+#[cfg(any(feature = "authoring", test))]
+pub use data_source::LightingDataSourceError;
 pub use environment_lighting::{AtmosphereTransmittance, ENVIRONMENT_SH_COEFFICIENTS, EnvironmentLighting};
 pub use ibl_filter::{IblFilter, IblFilterTargets};
 pub use ibl_prefilter::{IblPrefilteredEnv, PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT};

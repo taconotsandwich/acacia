@@ -176,7 +176,7 @@ async fn build_web_app(
                 settings_report.summary()
             )));
         }
-        configure_fixed_timestep(app, &config.engine_packages).map_err(RuntimeError::Web)?;
+        configure_fixed_timestep(app, &config.engine_packages).map_err(|error| RuntimeError::Web(error.to_string()))?;
         plugins::base::start_audio_output(app, &config);
 
         #[cfg(feature = "scripting")]
@@ -196,7 +196,7 @@ async fn build_web_app(
         // the baked payload and dropped it; the wasm player now honors it. The
         // web module only compiles with `acacia-rendering`, so the merge fn is
         // always present here.
-        apply_project_renderer_merge(&mut app.world, &config).map_err(RuntimeError::Web)?;
+        apply_project_renderer_merge(&mut app.world, &config).map_err(|error| RuntimeError::Web(error.to_string()))?;
         if let Some((path, bytes)) = startup_node {
             load_startup_node_bytes(app, &path, &bytes)?;
             tracing::info!("loaded startup node {path}");
@@ -213,7 +213,7 @@ async fn build_web_app(
                 engine_identity: config.engine_identity.clone(),
                 engine_packages: config.engine_packages.clone(),
             };
-            (boot.prepare)(app, &info).map_err(RuntimeError::Web)?;
+            (boot.prepare)(app, &info).map_err(RuntimeError::Prepare)?;
             if boot.options.mode == crate::TestAppMode::Discover {
                 return Ok(());
             }

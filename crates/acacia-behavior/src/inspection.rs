@@ -32,7 +32,11 @@ impl InspectionProvider for BehaviorInspectionProvider {
         BEHAVIOR_INSPECTION_DOMAIN
     }
 
-    fn capture(&self, world: &World, _query: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+    fn capture(
+        &self,
+        world: &World,
+        _query: &[u8],
+    ) -> Result<Vec<InspectionRecord>, acacia_inspection::InspectionProviderError> {
         let mut records = Vec::new();
         for entity in world.entities() {
             let Some(brains) = world.get_component::<BehaviorRuntimeSet>(entity) else {
@@ -48,7 +52,12 @@ impl InspectionProvider for BehaviorInspectionProvider {
         Ok(records)
     }
 
-    fn command(&self, world: &mut World, command: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+    fn command(
+        &self,
+        world: &mut World,
+        command: &[u8],
+    ) -> Result<Vec<InspectionRecord>, acacia_inspection::InspectionProviderError> {
+        use acacia_inspection::InspectionProviderError;
         let BehaviorCommand::ForceCondition {
             entity,
             instance,
@@ -56,30 +65,30 @@ impl InspectionProvider for BehaviorInspectionProvider {
             leaf,
             value,
         } = typed_payload::decode(BEHAVIOR_COMMAND_PAYLOAD, command)
-            .map_err(|error| format!("not a behavior command: {error}"))?;
+            .map_err(|error| InspectionProviderError::InvalidCommand(Box::new(error)))?;
         let id: Uuid = entity
             .parse()
-            .map_err(|error| format!("entity '{entity}' is not an id: {error}"))?;
+            .map_err(|error| InspectionProviderError::InvalidCommand(Box::new(error)))?;
         let target = world
             .lookup_by_id(id)
-            .ok_or_else(|| format!("no entity {id} in this session"))?;
+            .ok_or_else(|| InspectionProviderError::MissingState(format!("no entity {id} in this session")))?;
         let brains = world
             .get_component_mut::<BehaviorRuntimeSet>(target)
-            .ok_or_else(|| format!("entity {id} has no brain"))?;
+            .ok_or_else(|| InspectionProviderError::MissingState(format!("entity {id} has no brain")))?;
         let instance = BehaviorInstanceId::from_bits(instance);
         let brain = brains
             .get_mut(instance)
-            .ok_or_else(|| format!("entity {id} no longer has that brain"))?;
+            .ok_or_else(|| InspectionProviderError::MissingState(format!("entity {id} no longer has that brain")))?;
         let running = brain.vm().graph().source().map(GraphSource::revision);
         if running != revision {
-            return Err(format!(
-                "the brain runs revision {running:?} of its graph, not {revision:?}"
+            return Err(InspectionProviderError::Domain(
+                format!("the brain runs revision {running:?} of its graph, not {revision:?}").into(),
             ));
         }
         brain
             .vm_mut()
             .force_condition(leaf, value)
-            .map_err(|error| error.to_string())?;
+            .map_err(|error| InspectionProviderError::Domain(Box::new(error)))?;
         brain_records(id, instance, brain)
     }
 }
@@ -88,7 +97,7 @@ fn brain_records(
     entity: Uuid,
     instance: BehaviorInstanceId,
     brain: &BehaviorInstance,
-) -> Result<Vec<InspectionRecord>, String> {
+) -> Result<Vec<InspectionRecord>, acacia_inspection::InspectionProviderError> {
     identified_records(instance.to_bits(), &brain.vm().inspect())
         .into_iter()
         .map(|identified| {
@@ -102,8 +111,7 @@ fn brain_records(
                     execution: identified.execution,
                     source_node: identified.source.map(Uuid::from_u128),
                 },
-                payload: typed_payload::encode(BEHAVIOR_RECORD_PAYLOAD, &identified.record)
-                    .map_err(|error| error.to_string())?,
+                payload: typed_payload::encode(BEHAVIOR_RECORD_PAYLOAD, &identified.record)?,
             })
         })
         .collect()

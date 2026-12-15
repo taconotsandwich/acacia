@@ -57,42 +57,99 @@ impl InteractionDescriptor {
 // Parser
 // ---------------------------------------------------------------------------
 
-pub fn parse_interaction(s: &str) -> Result<InteractionDescriptor, String> {
+/// Error returned when parsing an interaction descriptor string.
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum InteractionParseError {
+    #[error("{interaction}: invalid {field}: {source}")]
+    InvalidFloat {
+        interaction: &'static str,
+        field: String,
+        #[source]
+        source: std::num::ParseFloatError,
+    },
+    #[error("{interaction}: invalid {field}: {source}")]
+    InvalidInt {
+        interaction: &'static str,
+        field: &'static str,
+        #[source]
+        source: std::num::ParseIntError,
+    },
+    #[error("MultiTap requires 2 arguments: tap_count, tap_delay")]
+    InvalidMultiTapArgCount(usize),
+    #[error("Press: unknown mode: {0}")]
+    UnknownPressMode(String),
+    #[error("Threshold requires named arguments: press=<value>, release=<value>")]
+    UnnamedThresholdArgument,
+    #[error("Threshold: unknown argument: {0}")]
+    UnknownThresholdArgument(String),
+    #[error("Threshold requires {0}")]
+    MissingThresholdArgument(&'static str),
+    #[error("Threshold press must be a finite number greater than zero")]
+    InvalidThresholdPress,
+    #[error("Threshold release must be a finite non-negative number")]
+    InvalidThresholdRelease,
+    #[error("Threshold release must be less than press")]
+    ThresholdReleaseNotLessThanPress,
+    #[error("unknown interaction: {0}")]
+    UnknownInteraction(String),
+}
+
+pub fn parse_interaction(s: &str) -> Result<InteractionDescriptor, InteractionParseError> {
     let s = s.trim();
     if let Some(inner) = s.strip_prefix("Hold(").and_then(|r| r.strip_suffix(')')) {
         let duration: f64 = inner
             .trim()
             .parse()
-            .map_err(|e| format!("Hold: invalid duration: {e}"))?;
+            .map_err(|source| InteractionParseError::InvalidFloat {
+                interaction: "Hold",
+                field: "duration".to_owned(),
+                source,
+            })?;
         return Ok(InteractionDescriptor::Hold { duration });
     }
     if let Some(inner) = s.strip_prefix("Tap(").and_then(|r| r.strip_suffix(')')) {
         let duration: f64 = inner
             .trim()
             .parse()
-            .map_err(|e| format!("Tap: invalid duration: {e}"))?;
+            .map_err(|source| InteractionParseError::InvalidFloat {
+                interaction: "Tap",
+                field: "duration".to_owned(),
+                source,
+            })?;
         return Ok(InteractionDescriptor::Tap { duration });
     }
     if let Some(inner) = s.strip_prefix("SlowTap(").and_then(|r| r.strip_suffix(')')) {
         let duration: f64 = inner
             .trim()
             .parse()
-            .map_err(|e| format!("SlowTap: invalid duration: {e}"))?;
+            .map_err(|source| InteractionParseError::InvalidFloat {
+                interaction: "SlowTap",
+                field: "duration".to_owned(),
+                source,
+            })?;
         return Ok(InteractionDescriptor::SlowTap { duration });
     }
     if let Some(inner) = s.strip_prefix("MultiTap(").and_then(|r| r.strip_suffix(')')) {
         let parts: Vec<&str> = inner.split(',').collect();
         if parts.len() != 2 {
-            return Err("MultiTap requires 2 arguments: tap_count, tap_delay".to_string());
+            return Err(InteractionParseError::InvalidMultiTapArgCount(parts.len()));
         }
         let tap_count: u32 = parts[0]
             .trim()
             .parse()
-            .map_err(|e| format!("MultiTap: invalid tap_count: {e}"))?;
+            .map_err(|source| InteractionParseError::InvalidInt {
+                interaction: "MultiTap",
+                field: "tap_count",
+                source,
+            })?;
         let tap_delay: f64 = parts[1]
             .trim()
             .parse()
-            .map_err(|e| format!("MultiTap: invalid tap_delay: {e}"))?;
+            .map_err(|source| InteractionParseError::InvalidFloat {
+                interaction: "MultiTap",
+                field: "tap_delay".to_owned(),
+                source,
+            })?;
         return Ok(InteractionDescriptor::MultiTap { tap_count, tap_delay });
     }
     if let Some(inner) = s.strip_prefix("Press(").and_then(|r| r.strip_suffix(')')) {
@@ -100,7 +157,7 @@ pub fn parse_interaction(s: &str) -> Result<InteractionDescriptor, String> {
             "PressOnly" => PressMode::PressOnly,
             "ReleaseOnly" => PressMode::ReleaseOnly,
             "PressAndRelease" => PressMode::PressAndRelease,
-            other => return Err(format!("Press: unknown mode: {other}")),
+            other => return Err(InteractionParseError::UnknownPressMode(other.to_owned())),
         };
         return Ok(InteractionDescriptor::Press { mode });
     }
@@ -108,10 +165,10 @@ pub fn parse_interaction(s: &str) -> Result<InteractionDescriptor, String> {
         let (press, release) = parse_threshold_args(inner)?;
         return Ok(InteractionDescriptor::Threshold { press, release });
     }
-    Err(format!("unknown interaction: {s}"))
+    Err(InteractionParseError::UnknownInteraction(s.to_owned()))
 }
 
-fn parse_threshold_args(inner: &str) -> Result<(f32, f32), String> {
+fn parse_threshold_args(inner: &str) -> Result<(f32, f32), InteractionParseError> {
     let mut press = None;
     let mut release = None;
 
@@ -121,29 +178,34 @@ fn parse_threshold_args(inner: &str) -> Result<(f32, f32), String> {
             continue;
         }
         let Some((key, value)) = part.split_once('=') else {
-            return Err("Threshold requires named arguments: press=<value>, release=<value>".to_string());
+            return Err(InteractionParseError::UnnamedThresholdArgument);
         };
+        let key = key.trim();
         let parsed: f32 = value
             .trim()
             .parse()
-            .map_err(|e| format!("Threshold: invalid {} value: {e}", key.trim()))?;
-        match key.trim() {
+            .map_err(|source| InteractionParseError::InvalidFloat {
+                interaction: "Threshold",
+                field: format!("{key} value"),
+                source,
+            })?;
+        match key {
             "press" => press = Some(parsed),
             "release" => release = Some(parsed),
-            other => return Err(format!("Threshold: unknown argument: {other}")),
+            other => return Err(InteractionParseError::UnknownThresholdArgument(other.to_owned())),
         }
     }
 
-    let press = press.ok_or_else(|| "Threshold requires press".to_string())?;
-    let release = release.ok_or_else(|| "Threshold requires release".to_string())?;
+    let press = press.ok_or(InteractionParseError::MissingThresholdArgument("press"))?;
+    let release = release.ok_or(InteractionParseError::MissingThresholdArgument("release"))?;
     if !press.is_finite() || press <= 0.0 {
-        return Err("Threshold press must be a finite number greater than zero".to_string());
+        return Err(InteractionParseError::InvalidThresholdPress);
     }
     if !release.is_finite() || release < 0.0 {
-        return Err("Threshold release must be a finite non-negative number".to_string());
+        return Err(InteractionParseError::InvalidThresholdRelease);
     }
     if release >= press {
-        return Err("Threshold release must be less than press".to_string());
+        return Err(InteractionParseError::ThresholdReleaseNotLessThanPress);
     }
     Ok((press, release))
 }

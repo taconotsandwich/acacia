@@ -78,7 +78,11 @@ impl RenderFeature for ObjectMotionFeature {
         writes_motion(world)
     }
 
-    fn warm(&self, world: &World, _path: acacia_render::feature::RenderingPath) -> Result<(), String> {
+    fn warm(
+        &self,
+        world: &World,
+        _path: acacia_render::feature::RenderingPath,
+    ) -> Result<(), acacia_render::PipelineWarmupError> {
         warmup::warm(world)
     }
 
@@ -300,6 +304,15 @@ impl From<ShaderError> for ObjectMotionError {
 impl From<GpuError> for ObjectMotionError {
     fn from(error: GpuError) -> Self {
         Self::Gpu(error)
+    }
+}
+
+impl From<ObjectMotionError> for acacia_render::PipelineWarmupError {
+    fn from(error: ObjectMotionError) -> Self {
+        match error {
+            ObjectMotionError::Shader(error) => Self::Shader(error),
+            ObjectMotionError::Gpu(error) => Self::Gpu(error),
+        }
     }
 }
 

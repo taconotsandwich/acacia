@@ -1,6 +1,6 @@
 //! Typed style payload rules.
 
-use crate::abi::{AbiError, AbiType, AbiUnion};
+use crate::abi::{AbiDecodeError, AbiType, AbiUnion};
 use crate::arena::{UiSliceRef, UiStringRef};
 use crate::geometry::UiElementRect;
 use crate::ids::{UiKeywordId, UiPropertyId};
@@ -31,7 +31,7 @@ fn a_length_carries_its_unit_and_rejects_non_finite_values() {
     bytes[..4].copy_from_slice(&f32::NAN.to_le_bytes());
     assert!(matches!(
         UiLengthPercentage::abi_read(&bytes),
-        Err(AbiError::NonFinite { .. })
+        Err(AbiDecodeError::NonFinite { .. })
     ));
 }
 
@@ -114,7 +114,7 @@ fn a_gradient_needs_at_least_two_stops() {
     };
     assert!(matches!(
         UiGradient::abi_read(&encoded(&gradient)),
-        Err(AbiError::OutOfRange { field: "stops", .. })
+        Err(AbiDecodeError::OutOfRange { field: "stops", .. })
     ));
     let gradient = UiGradient {
         stops: UiSliceRef::new(64, 2),
@@ -146,21 +146,21 @@ fn a_track_zeroes_the_fields_its_kind_does_not_use() {
     dirty.scalar = 1.0;
     assert!(matches!(
         UiTrack::abi_read(&encoded(&dirty)),
-        Err(AbiError::ReservedNotZero { field: "scalar", .. })
+        Err(AbiDecodeError::ReservedNotZero { field: "scalar", .. })
     ));
 
     let mut dirty = auto;
     dirty.value = UiLengthPercentage::px(4.0);
     assert!(matches!(
         UiTrack::abi_read(&encoded(&dirty)),
-        Err(AbiError::ReservedNotZero { field: "value", .. })
+        Err(AbiDecodeError::ReservedNotZero { field: "value", .. })
     ));
 
     let mut dirty = auto;
     dirty.repeat = UiTrackRepeat::count(2);
     assert!(matches!(
         UiTrack::abi_read(&encoded(&dirty)),
-        Err(AbiError::ReservedNotZero { field: "repeat", .. })
+        Err(AbiDecodeError::ReservedNotZero { field: "repeat", .. })
     ));
 }
 
@@ -173,7 +173,7 @@ fn a_min_max_track_names_exactly_two_children() {
     track.child_count = 3;
     assert!(matches!(
         UiTrack::abi_read(&encoded(&track)),
-        Err(AbiError::OutOfRange {
+        Err(AbiDecodeError::OutOfRange {
             field: "child_count",
             ..
         })
@@ -186,7 +186,7 @@ fn a_repeat_track_needs_children_and_a_nonzero_count() {
     track.repeat = UiTrackRepeat::count(2);
     assert!(matches!(
         UiTrack::abi_read(&encoded(&track)),
-        Err(AbiError::OutOfRange {
+        Err(AbiDecodeError::OutOfRange {
             field: "child_count",
             ..
         })
@@ -198,7 +198,7 @@ fn a_repeat_track_needs_children_and_a_nonzero_count() {
     track.repeat = UiTrackRepeat::count(0);
     assert!(matches!(
         UiTrack::abi_read(&encoded(&track)),
-        Err(AbiError::OutOfRange { field: "repeat", .. })
+        Err(AbiDecodeError::OutOfRange { field: "repeat", .. })
     ));
 
     track.repeat = UiTrackRepeat::new(UiTrackRepeatData::AutoFill);
@@ -284,7 +284,7 @@ fn a_stepped_curve_needs_at_least_one_step() {
     };
     assert!(matches!(
         UiEase::abi_read(&encoded(&ease)),
-        Err(AbiError::OutOfRange { field: "tag", .. })
+        Err(AbiDecodeError::OutOfRange { field: "tag", .. })
     ));
 }
 

@@ -21,13 +21,27 @@ pub(crate) fn keep_capture_source(graph: &mut RenderGraph) -> CaptureSource {
     CaptureSource { name, release }
 }
 
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum CaptureError {
+    #[error("capture output did not produce scene color")]
+    MissingSceneColor,
+    #[error("{0}")]
+    Gpu(#[from] acacia_gpu::GpuError),
+    #[error("scene color and capture target must share a format and be single-sampled")]
+    IncompatibleFormatOrSamples,
+    #[error("scene color must cover exactly the capture viewport")]
+    ViewportMismatch,
+    #[error("capture textures require copy source and destination usage")]
+    MissingCopyUsage,
+}
+
 pub(crate) fn finish_capture(
     world: &mut World,
     mut kept: Vec<(String, GpuTextureId)>,
     target: GpuTextureId,
     viewport: CameraViewportPixels,
     source: CaptureSource,
-) -> (Vec<(String, GpuTextureId)>, Result<(), String>) {
+) -> (Vec<(String, GpuTextureId)>, Result<(), CaptureError>) {
     let scene = kept.iter().position(|(name, _)| name == &source.name);
     let result = if let Some(index) = scene {
         let result = copy_scene(world, kept[index].1, target, viewport);
@@ -39,7 +53,7 @@ pub(crate) fn finish_capture(
         }
         result
     } else if world.get_resource::<GpuDevice>().is_some() {
-        Err("capture output did not produce scene color".into())
+        Err(CaptureError::MissingSceneColor)
     } else {
         Ok(())
     };
@@ -51,14 +65,14 @@ fn copy_scene(
     source: GpuTextureId,
     target: GpuTextureId,
     viewport: CameraViewportPixels,
-) -> Result<(), String> {
+) -> Result<(), CaptureError> {
     let (Some(gpu), Some(textures)) = (world.get_resource::<GpuDevice>(), world.get_resource::<TextureStore>()) else {
         return Ok(());
     };
-    let source = textures.texture(source).map_err(|error| error.to_string())?;
-    let target = textures.texture(target).map_err(|error| error.to_string())?;
+    let source = textures.texture(source)?;
+    let target = textures.texture(target)?;
     if source.format() != target.format() || source.sample_count() != 1 || target.sample_count() != 1 {
-        return Err("scene color and capture target must share a format and be single-sampled".into());
+        return Err(CaptureError::IncompatibleFormatOrSamples);
     }
     if source.dimension() != TextureDimension::D2
         || target.dimension() != TextureDimension::D2
@@ -69,10 +83,10 @@ fn copy_scene(
         || viewport.x.saturating_add(viewport.width) > target.width()
         || viewport.y.saturating_add(viewport.height) > target.height()
     {
-        return Err("scene color must cover exactly the capture viewport".into());
+        return Err(CaptureError::ViewportMismatch);
     }
     if !source.usage().contains(TextureUsages::COPY_SRC) || !target.usage().contains(TextureUsages::COPY_DST) {
-        return Err("capture textures require copy source and destination usage".into());
+        return Err(CaptureError::MissingCopyUsage);
     }
     let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
         label: Some("capture_scene_color"),
@@ -100,9 +114,7 @@ fn copy_scene(
             depth_or_array_layers: 1,
         },
     );
-    gpu.submit(encoder.finish())
-        .map(|_| ())
-        .map_err(|error| error.to_string())
+    gpu.submit(encoder.finish()).map(|_| ()).map_err(CaptureError::from)
 }
 
 #[cfg(test)]

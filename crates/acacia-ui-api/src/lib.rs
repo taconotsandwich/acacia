@@ -46,7 +46,7 @@ pub mod style;
 pub mod value;
 
 pub use abi::{
-    AbiConstraint, AbiEnum, AbiError, AbiFieldDesc, AbiId, AbiMask, AbiRecord, AbiType, AbiUnion, AbiVariantDesc,
+    AbiConstraint, AbiDecodeError, AbiEnum, AbiFieldDesc, AbiId, AbiMask, AbiRecord, AbiType, AbiUnion, AbiVariantDesc,
     UI_ABI_SCHEMA_VERSION, UiBool, UiBool8, UiExtent, UiReserved32, UiUnitScalar,
 };
 pub use action::{

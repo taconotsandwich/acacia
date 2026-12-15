@@ -47,7 +47,7 @@ static EDITOR: ApplicationPlugin = ApplicationPlugin {
     install,
 };
 
-fn install(app: &mut App, _: &AppBootInfo) -> Result<(), String> {
+fn install(app: &mut App, _: &AppBootInfo) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let backend = app
         .world
         .get_resource::<acacia_gpu::GpuDevice>()
@@ -56,7 +56,7 @@ fn install(app: &mut App, _: &AppBootInfo) -> Result<(), String> {
     let startup = startup::EditorStartup::from_env(&backend);
     if let Err(error) = install_editor(app, startup.clone()) {
         startup.failed(error.clone());
-        return Err(error);
+        return Err(error.into());
     }
     startup::install(app, startup);
     Ok(())
@@ -107,7 +107,7 @@ fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), 
     app.add_resource(thread);
     app.add_shutdown_hook("editor session", |world| {
         if let Some(thread) = world.remove_resource::<SessionThread>() {
-            thread.stop().map_err(|error| error.to_string())?;
+            thread.stop()?;
         }
         Ok(())
     });
@@ -117,7 +117,8 @@ fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), 
     acacia_input_editor::play_key_labels::install(app);
     chrome::install(app);
     app.add_resource(acacia_editor_ui::authoring::EditorAuthoring::default());
-    NativeScriptHost::expose_resource::<acacia_editor_ui::authoring::EditorAuthoring>(app)?;
+    NativeScriptHost::expose_resource::<acacia_editor_ui::authoring::EditorAuthoring>(app)
+        .map_err(|error| error.to_string())?;
     app.add_resource(acacia_editor_ui::surfaces::EditorSurfaces::default());
     app.add_resource(acacia_editor_ui::thumbnails::EditorThumbnails::default());
     app.add_resource(acacia_editor_ui::workflow::EditorWorkflow::default());
@@ -127,6 +128,10 @@ fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), 
     native_dialogs::install(app);
     surfaces::install(app, sources);
     asset_images::install(app);
+    expose_editor_resources(app).map_err(|error| error.to_string())
+}
+
+fn expose_editor_resources(app: &mut App) -> Result<(), acacia_runtime::NativeScriptHostError> {
     NativeScriptHost::expose_resource::<acacia_editor_ui::thumbnails::EditorThumbnails>(app)?;
     NativeScriptHost::expose_resource::<acacia_editor_ui::dock::EditorDock>(app)?;
     NativeScriptHost::expose_resource::<SessionHandle>(app)?;

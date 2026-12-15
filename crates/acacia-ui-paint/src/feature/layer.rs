@@ -365,6 +365,7 @@ fn draw_ui_layer_filter(
                 view,
                 spec,
             )
+            .map_err(|error| error.to_string())
         }
         UiEffectPass::Blur { axis, sigma } => {
             let (Some(filters), Some(gpu_buffers)) =
@@ -383,6 +384,7 @@ fn draw_ui_layer_filter(
             }];
             let spec = SeparableBlurSpec::ui_layer(blur_axis, plan.content, plan.surface, *sigma * scale);
             record_separable_blur(ctx, res.gpu, &filters, &slot, format, 1, view, None, &spec)
+                .map_err(|error| error.to_string())
         }
         UiEffectPass::Color(effect) => {
             let (Some(pipelines), Some(gpu_buffers)) = (
@@ -434,6 +436,7 @@ fn draw_ui_layer_filter(
             };
             let spec = ShadowSpec::ui_layer(plan.content, plan.surface, offset, color);
             record_shadow(ctx, res.gpu, &filters, &slot, format, 1, above, view, None, &spec)
+                .map_err(|error| error.to_string())
         }
     };
     if let Err(error) = result {

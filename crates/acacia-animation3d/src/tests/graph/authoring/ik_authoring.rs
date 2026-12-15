@@ -174,12 +174,32 @@ fn an_edit_refuses_what_its_field_cannot_hold() {
     let mut chain = node(Keys::NODE_IK_CHAIN);
     let solver = Keys::PROPERTY_SOLVER;
     let refused = |node: &GraphNode, path, value| ik_edit(node, IkEdit::Set { path, value }).expect_err(value);
-    assert!(refused(&chain, solver, "Newton").contains("FABRIK"));
-    assert!(refused(&chain, Keys::PROPERTY_SOFT_REACH, "fast").contains("number"));
-    assert!(refused(&chain, Keys::PROPERTY_SOFT_REACH, "NaN").contains("number"));
-    assert!(refused(&chain, Keys::PROPERTY_MAX_ITERATIONS, "300").contains("255"));
-    assert!(refused(&chain, Keys::PROPERTY_TARGET_PARAM, "x").contains("variable"));
-    assert!(refused(&chain, "acacia.animation3d.property.nope", "1").contains("no longer"));
+    assert!(refused(&chain, solver, "Newton").to_string().contains("FABRIK"));
+    assert!(
+        refused(&chain, Keys::PROPERTY_SOFT_REACH, "fast")
+            .to_string()
+            .contains("number")
+    );
+    assert!(
+        refused(&chain, Keys::PROPERTY_SOFT_REACH, "NaN")
+            .to_string()
+            .contains("number")
+    );
+    assert!(
+        refused(&chain, Keys::PROPERTY_MAX_ITERATIONS, "300")
+            .to_string()
+            .contains("255")
+    );
+    assert!(
+        refused(&chain, Keys::PROPERTY_TARGET_PARAM, "x")
+            .to_string()
+            .contains("variable")
+    );
+    assert!(
+        refused(&chain, "acacia.animation3d.property.nope", "1")
+            .to_string()
+            .contains("no longer")
+    );
     set(&mut chain, solver, "CCD");
     assert_eq!(value_of(&chain, solver), "CCD");
     // Clearing a value goes back to the default lowering assumes.
@@ -368,7 +388,7 @@ fn full_body_records_author_what_lowering_reads() {
     set(&mut body, &format!("{z_limit}/max"), "5");
     assert_issue(&vars, &body, "Bone Setting 1 Z Limit minimum 10 is above its maximum 5");
     let error = ik_solve(&vars.builder.graph, &body, &skeleton, &BTreeMap::new()).expect_err("bad limit");
-    assert!(error.contains("greater than max"), "{error}");
+    assert!(error.to_string().contains("greater than max"), "{error}");
     // Freeing the axis drops the limit, as an absent field means.
     set(&mut body, &z_limit, "free");
     assert_eq!(value_of(&body, &z_limit), "free");

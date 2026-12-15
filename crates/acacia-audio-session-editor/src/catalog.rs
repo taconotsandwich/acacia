@@ -64,7 +64,8 @@ pub const MIXER_CATEGORY: &str = "audio_mixer";
 /// The mixer `text` declares. A missing file reads as an empty text, and means
 /// the engine's default mixer.
 pub fn load_mixer(text: &str) -> Result<AudioConfig, CatalogError> {
-    let table = acacia_app::decode_authored_settings_table(text.as_bytes()).map_err(CatalogError::SettingsTable)?;
+    let table = acacia_app::decode_authored_settings_table(text.as_bytes())
+        .map_err(|error| CatalogError::SettingsTable(error.to_string()))?;
     Ok(AudioConfig::from_settings_table(&table)?)
 }
 
@@ -127,7 +128,8 @@ pub fn project_mixer() -> Result<AudioConfig, CatalogError> {
     let root = context.project_root().ok_or(CatalogError::NoProjectOpen)?;
     match std::fs::read(root.join(MIXER_SETTINGS_PATH)) {
         Ok(bytes) => {
-            let table = acacia_app::decode_authored_settings_table(&bytes).map_err(CatalogError::SettingsTable)?;
+            let table = acacia_app::decode_authored_settings_table(&bytes)
+                .map_err(|error| CatalogError::SettingsTable(error.to_string()))?;
             Ok(AudioConfig::from_settings_table(&table)?)
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(AudioConfig::default()),

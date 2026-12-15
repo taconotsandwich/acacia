@@ -51,7 +51,7 @@ pub fn compile_project_renderer(project_root: &Path) -> Result<Option<PipelineCo
     let registry = store.registry();
     let renderer_table = resolve_asset_table(registry, project_root, renderer_ref)?;
     let config = compile_authored_renderer(&renderer_table, |feature_ref| {
-        resolve_asset_table(registry, project_root, feature_ref)
+        resolve_asset_table(registry, project_root, feature_ref).map_err(Into::into)
     })
     .map_err(|error| format!("failed to compile project renderer '{renderer_ref}': {error}"))?;
     Ok(Some(config))

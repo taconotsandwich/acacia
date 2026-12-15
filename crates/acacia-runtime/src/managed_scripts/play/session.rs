@@ -41,9 +41,19 @@ pub(crate) fn begin_managed_play_session() -> Result<u64, String> {
     Ok(owner)
 }
 
+use super::{ManagedPlayOwnerError, ManagedPlayShutdownError};
+
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum BeginGenerationError {
+    #[error("managed play session has no administrative dispatcher")]
+    MissingAdminDispatcher,
+    #[error("managed play begin-generation failed with code {code}")]
+    Failed { code: i32 },
+}
+
 pub(crate) fn activate_managed_play_generation(
     scope: &mut acacia_script_cs::ffi::world_ptr::WorldScope,
-) -> Result<(), String> {
+) -> Result<(), BeginGenerationError> {
     invoke_managed_play_begin_generation(scope)?;
     acacia_scripting_core::dispatch::allow_managed_play_service_starts();
     Ok(())
@@ -62,7 +72,8 @@ pub(crate) fn register_packaged_managed_play_shutdown(app: &mut App) {
         if world.get_resource::<ManagedPlaySessionOwner>().is_none() {
             return Ok(());
         }
-        super::teardown_managed_play(world).map(|_| ())
+        super::teardown_managed_play(world)?;
+        Ok(())
     });
 }
 
@@ -75,27 +86,29 @@ pub(crate) fn cancel_managed_play_session_start(world: &mut acacia_ecs::World, o
 
 pub(in crate::managed_scripts) fn validate_managed_play_owner(
     world: &acacia_ecs::World,
-    operation: &str,
-) -> Result<u64, String> {
+    operation: &'static str,
+) -> Result<u64, ManagedPlayOwnerError> {
     let owner = world
         .get_resource::<ManagedPlaySessionOwner>()
-        .ok_or_else(|| "world does not own a managed play session".to_string())?
+        .ok_or(ManagedPlayOwnerError::NoSessionOwned)?
         .0;
     if ACTIVE_MANAGED_PLAY_OWNER.load(Ordering::SeqCst) != owner {
-        return Err("world owns a stale managed play session".to_string());
+        return Err(ManagedPlayOwnerError::StaleSession);
     }
     #[cfg(not(target_arch = "wasm32"))]
     if let Some(runtime) = world.get_resource::<ManagedCoreClrRuntimeResource>() {
         runtime.validate_play_owner(operation)?;
     }
+    #[cfg(target_arch = "wasm32")]
+    let _ = operation;
     Ok(owner)
 }
 
-pub(super) fn finish_managed_play_shutdown(world: &mut acacia_ecs::World) -> Result<(), String> {
+pub(super) fn finish_managed_play_shutdown(world: &mut acacia_ecs::World) -> Result<(), ManagedPlayShutdownError> {
     let owner = validate_managed_play_owner(world, "finish managed play shutdown")?;
     ACTIVE_MANAGED_PLAY_OWNER
         .compare_exchange(owner, 0, Ordering::SeqCst, Ordering::SeqCst)
-        .map_err(|_| "managed play owner changed during shutdown".to_string())?;
+        .map_err(|_| ManagedPlayOwnerError::OwnerChangedDuringShutdown)?;
     world.remove_resource::<ManagedPlaySessionOwner>();
     MANAGED_PLAY_STARTS_PREVIOUSLY_BLOCKED.store(false, Ordering::SeqCst);
     acacia_scripting_core::dispatch::finish_managed_play_session();
@@ -110,97 +123,95 @@ pub(super) fn reset_managed_play_for_tests() {
     acacia_scripting_core::dispatch::allow_managed_play_service_starts();
 }
 
-pub(super) fn begin_managed_play_shutdown(world: &mut acacia_ecs::World) -> Result<(), String> {
+pub(super) fn begin_managed_play_shutdown(world: &mut acacia_ecs::World) -> Result<(), ManagedPlayShutdownError> {
     validate_managed_play_owner(world, "begin managed play shutdown")?;
     acacia_scripting_core::dispatch::block_managed_play_service_starts();
     invoke_managed_play_begin_exit(world)
 }
 
-pub(super) fn invoke_managed_play_exit(world: &mut acacia_ecs::World) -> Result<(), String> {
+pub(super) fn invoke_managed_play_exit(world: &mut acacia_ecs::World) -> Result<(), ManagedPlayShutdownError> {
     let exit = world
         .get_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>()
         .map(|play| play.exit)
-        .ok_or_else(|| "managed play session has no administrative dispatcher".to_string())?;
+        .ok_or(ManagedPlayShutdownError::MissingAdminDispatcher)?;
     let status = invoke_managed_play_administration(world, exit)?;
     if status == 0 {
         Ok(())
     } else {
-        Err(format!("managed administrative play exit failed with code {status}"))
+        Err(ManagedPlayShutdownError::ExitFailed { code: status })
     }
 }
 
-fn invoke_managed_play_begin_exit(world: &mut acacia_ecs::World) -> Result<(), String> {
+fn invoke_managed_play_begin_exit(world: &mut acacia_ecs::World) -> Result<(), ManagedPlayShutdownError> {
     let begin_exit = world
         .get_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>()
         .map(|play| play.begin_exit)
-        .ok_or_else(|| "managed play session has no administrative dispatcher".to_string())?;
+        .ok_or(ManagedPlayShutdownError::MissingAdminDispatcher)?;
     let status = invoke_managed_play_administration(world, begin_exit)?;
     if status == 0 {
         Ok(())
     } else {
-        Err(format!(
-            "managed administrative play begin-exit failed with code {status}"
-        ))
+        Err(ManagedPlayShutdownError::BeginExitFailed { code: status })
     }
 }
 
 pub(super) fn invoke_managed_play_administration(
     world: &mut acacia_ecs::World,
     callback: extern "C" fn() -> i32,
-) -> Result<i32, String> {
+) -> Result<i32, ManagedPlayShutdownError> {
     acacia_script_cs::ffi::world_ptr::enter_world(world, |_| callback())
-        .ok_or_else(|| "managed play administration could not enter the world context".to_string())
+        .ok_or(ManagedPlayShutdownError::WorldContextUnavailable)
 }
 
 fn invoke_managed_play_begin_generation(
     scope: &mut acacia_script_cs::ffi::world_ptr::WorldScope,
-) -> Result<(), String> {
+) -> Result<(), BeginGenerationError> {
     let begin_generation = scope
         .with_mut(|world| {
             world
                 .get_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>()
                 .map(|play| play.begin_generation)
         })
-        .ok_or_else(|| "managed play session has no administrative dispatcher".to_string())?;
+        .ok_or(BeginGenerationError::MissingAdminDispatcher)?;
     let status = begin_generation();
     if status == 0 {
         Ok(())
     } else {
-        Err(format!("managed play begin-generation failed with code {status}"))
+        Err(BeginGenerationError::Failed { code: status })
     }
 }
 
-pub(super) fn stop_native_play_services(_world: &mut acacia_ecs::World) -> Result<(), String> {
-    let mut errors: Vec<String> = Vec::new();
+pub(super) fn stop_native_play_services(_world: &mut acacia_ecs::World) -> Result<(), ManagedPlayShutdownError> {
+    let mut errors: Vec<ManagedPlayShutdownError> = Vec::new();
     #[cfg(feature = "acacia-networking")]
     if let Some(net) = _world.get_resource::<acacia_net::NetworkSession>()
         && let Err(error) = net.stop_and_wait(std::time::Duration::from_secs(5))
     {
-        errors.push(format!("failed to stop managed play network session: {error}"));
+        errors.push(ManagedPlayShutdownError::StopNetworkSession(error));
     }
     if let Err(error) = acacia_scripting_core::dispatch::stop_managed_play_sessions(std::time::Duration::from_secs(5)) {
-        errors.push(format!("failed to stop standalone managed play sessions: {error}"));
+        errors.push(ManagedPlayShutdownError::StopStandaloneSessions(error));
     }
     #[cfg(feature = "acacia-http-server")]
     if let Some(server) = _world.get_resource::<acacia_http_server::HttpServer>()
         && let Err(error) = server.stop()
     {
-        errors.push(format!("failed to stop managed play HTTP server: {error}"));
+        errors.push(ManagedPlayShutdownError::StopHttpServer(error));
     }
     if errors.is_empty() {
         Ok(())
     } else {
-        Err(errors.join("; "))
+        Err(ManagedPlayShutdownError::combine(errors))
     }
 }
 
-pub(super) fn reset_native_play_administrative_state() -> Result<(), String> {
-    acacia_script_cs::reset_administrative_state().map_err(|error| error.to_string())?;
+pub(super) fn reset_native_play_administrative_state() -> Result<(), ManagedPlayShutdownError> {
+    acacia_script_cs::reset_administrative_state().map_err(ManagedPlayShutdownError::ResetAdministrativeState)?;
     Ok(())
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub(super) fn shutdown_managed_play_runtime(world: &mut acacia_ecs::World) -> Result<(), String> {
+pub(super) fn shutdown_managed_play_runtime(world: &mut acacia_ecs::World) -> Result<(), ManagedPlayShutdownError> {
     if world
         .get_resource::<super::super::nativeaot::ManagedNativeRuntimeResource>()
         .is_some()
@@ -211,7 +222,7 @@ pub(super) fn shutdown_managed_play_runtime(world: &mut acacia_ecs::World) -> Re
     let (host, engine_dll, unload_gameplay_assembly) = {
         let runtime = world
             .get_resource::<ManagedCoreClrRuntimeResource>()
-            .ok_or_else(|| "no CoreCLR managed play runtime is loaded".to_string())?;
+            .ok_or(ManagedPlayShutdownError::MissingCoreClrRuntime)?;
         runtime.validate_play_owner("shut down managed play runtime")?;
         (
             runtime.host,
@@ -221,18 +232,18 @@ pub(super) fn shutdown_managed_play_runtime(world: &mut acacia_ecs::World) -> Re
     };
     if unload_gameplay_assembly {
         acacia_script_cs::ffi::world_ptr::enter_world(world, |_| host.shutdown_gameplay_assembly(&engine_dll))
-            .ok_or_else(|| "managed gameplay assembly shutdown could not enter the world context".to_string())?
-            .map_err(|error| format!("managed gameplay assembly shutdown failed: {error}"))?;
+            .ok_or(ManagedPlayShutdownError::ShutdownWorldContextUnavailable)?
+            .map_err(ManagedPlayShutdownError::ShutdownGameplayAssembly)?;
     }
     Ok(())
 }
 
 #[cfg(target_arch = "wasm32")]
-pub(super) fn shutdown_managed_play_runtime(world: &mut acacia_ecs::World) -> Result<(), String> {
+pub(super) fn shutdown_managed_play_runtime(world: &mut acacia_ecs::World) -> Result<(), ManagedPlayShutdownError> {
     if world.get_resource::<ManagedWebRuntimeResource>().is_some() {
         Ok(())
     } else {
-        Err("no browser managed play runtime is loaded".to_string())
+        Err(ManagedPlayShutdownError::MissingWebRuntime)
     }
 }
 

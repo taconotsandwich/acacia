@@ -37,7 +37,14 @@ Package: `acacia-core`. Zone: runtime.
 - `RuntimeConfig`: the decoded runtime manifest (packages, plugins,
   renderers, graphics, output, persistence).
 - `StartupFailure`: the resource boot errors collect in;
-  `AppPreparationError`, `HeadlessRunError`, `NativeRunError` carry it.
+  `AppPreparationError`, `HeadlessRunError`, `NativeRunError`,
+  `ServerRunError`, and `ServerLoopError` carry runtime and loop errors,
+  and `GraphicsBackendOverrideError`, `FixedTimestepConfigError`,
+  `PlayerCompositionError`, `NativeScriptHostError`,
+  `ManagedInputHandlersError`, `ManagedTestDispatchError`,
+  `ManagedPlayError`, `ManagedPlayOwnerError`, `ManagedPlayShutdownError`,
+  `ManagedScriptDetachError`, and `ManagedPlayReloadError` cover subsystem
+  configuration, composition, and scripting host failures.
 - `PlayerComposition`: the plugins a packed player of the same project
   adds, in the same order, plus its renderer merge, for an unpacked one.
 - `PlayerGraphics`: `Open` from settings, or a host-opened `Device`.

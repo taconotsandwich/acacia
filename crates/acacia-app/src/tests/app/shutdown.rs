@@ -43,7 +43,7 @@ fn shutdown_aggregates_errors_and_panics_while_running_every_hook() {
     });
     app.add_shutdown_hook("error", move |_| {
         error_calls.lock().unwrap().push("error");
-        Err("could not flush".to_string())
+        Err("could not flush".into())
     });
     app.add_shutdown_hook("panic", move |_| {
         panic_calls.lock().unwrap().push("panic");
@@ -61,6 +61,7 @@ fn shutdown_aggregates_errors_and_panics_while_running_every_hook() {
     assert_eq!(failure.failures()[1].name(), "error");
     assert_eq!(failure.failures()[1].kind(), ShutdownHookFailureKind::Error);
     assert_eq!(failure.failures()[1].message(), "could not flush");
+    assert!(core::error::Error::source(&failure.failures()[1]).is_some());
     assert_eq!(
         failure.to_string(),
         "2 shutdown hook(s) failed; `panic` panicked: cleanup exploded; `error` returned an error: could not flush"
@@ -75,7 +76,7 @@ fn shutdown_returns_the_cached_failure_without_rerunning_hooks() {
     let mut app = App::new();
     app.add_shutdown_hook("failing", move |_| {
         *hook_calls.lock().unwrap() += 1;
-        Err("still failed".to_string())
+        Err("still failed".into())
     });
 
     let first = app.shutdown();

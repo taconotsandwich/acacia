@@ -51,7 +51,7 @@ impl RenderFeature for ForwardHiZFeature {
         ]
     }
 
-    fn warm(&self, world: &World, path: RenderingPath) -> Result<(), String> {
+    fn warm(&self, world: &World, path: RenderingPath) -> Result<(), acacia_render::PipelineWarmupError> {
         warm_depth_copy_pipeline(world)?;
         self.hiz_build.warm(world, path)
     }

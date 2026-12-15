@@ -349,23 +349,36 @@ impl InspectionProvider for AudioInspectionProvider {
         AUDIO_INSPECTION_DOMAIN
     }
 
-    fn capture(&self, world: &World, _query: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+    fn capture(
+        &self,
+        world: &World,
+        _query: &[u8],
+    ) -> Result<Vec<InspectionRecord>, acacia_inspection::InspectionProviderError> {
         let Some((runtime, snapshot)) = capture_audio_inspection(world) else {
             return Ok(Vec::new());
         };
-        let payload = snapshot.to_json().map_err(|err| err.to_string())?;
+        let payload = snapshot
+            .to_json()
+            .map_err(|err| acacia_inspection::InspectionProviderError::Domain(Box::new(err)))?;
         Ok(vec![InspectionRecord {
             identity: snapshot_identity(runtime),
             payload,
         }])
     }
 
-    fn command(&self, world: &mut World, command: &[u8]) -> Result<Vec<InspectionRecord>, String> {
-        let (runtime, snapshot, result) =
-            apply_audio_command_inner(world, command, true).map_err(|err| err.to_string())?;
+    fn command(
+        &self,
+        world: &mut World,
+        command: &[u8],
+    ) -> Result<Vec<InspectionRecord>, acacia_inspection::InspectionProviderError> {
+        let (runtime, snapshot, result) = apply_audio_command_inner(world, command, true)
+            .map_err(|err| acacia_inspection::InspectionProviderError::Domain(Box::new(err)))?;
         let snapshot = snapshot.expect("capture_snapshot=true produces snapshot");
-        let snapshot_payload = snapshot.to_json().map_err(|err| err.to_string())?;
-        let result_payload = encode_json(&result).map_err(|err| err.to_string())?;
+        let snapshot_payload = snapshot
+            .to_json()
+            .map_err(|err| acacia_inspection::InspectionProviderError::Domain(Box::new(err)))?;
+        let result_payload =
+            encode_json(&result).map_err(|err| acacia_inspection::InspectionProviderError::Domain(Box::new(err)))?;
         Ok(vec![
             InspectionRecord {
                 identity: snapshot_identity(runtime),

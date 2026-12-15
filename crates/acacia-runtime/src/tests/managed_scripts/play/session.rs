@@ -12,7 +12,7 @@ use crate::managed_scripts::play::session::{
     invoke_managed_play_administration,
 };
 use crate::managed_scripts::play::{
-    ManagedScriptRetrySnapshot, cleanup_loaded_managed_play_setup, teardown_managed_play,
+    ManagedPlayError, ManagedScriptRetrySnapshot, cleanup_loaded_managed_play_setup, teardown_managed_play,
 };
 
 use super::{entity_bits, install_test_dispatch};
@@ -80,7 +80,9 @@ fn prepare_test_generation(world: &mut acacia_ecs::World) -> u64 {
     owner
 }
 
-fn activate_prepared_test_generation(world: &mut acacia_ecs::World) -> Result<(), String> {
+fn activate_prepared_test_generation(
+    world: &mut acacia_ecs::World,
+) -> Result<(), crate::managed_scripts::play::session::BeginGenerationError> {
     acacia_script_cs::ffi::world_ptr::enter_world(world, activate_managed_play_generation).expect("no world is bound")
 }
 
@@ -151,9 +153,14 @@ fn managed_play_administration_rejects_reentrant_world_context() {
     let world_address = &raw const world as usize;
     acacia_script_cs::ffi::world_ptr::enter_world(&mut world, |scope| {
         scope.with_mut(|world| {
+            let error = invoke_managed_play_administration(world, world_context_probe).unwrap_err();
+            assert!(matches!(
+                error,
+                crate::ManagedPlayShutdownError::WorldContextUnavailable
+            ));
             assert_eq!(
-                invoke_managed_play_administration(world, world_context_probe),
-                Err("managed play administration could not enter the world context".to_string())
+                error.to_string(),
+                "managed play administration could not enter the world context"
             );
         });
         assert_eq!(
@@ -193,9 +200,11 @@ fn failed_exit_retries_then_allows_a_second_managed_generation() {
         .expect("insert generation-one placeholder");
     acacia_scripting_core::managed_component::attach(&mut world, placeholder_entity, placeholder_type, true);
 
+    let error = teardown_managed_play(&mut world).unwrap_err();
+    assert!(matches!(error, ManagedPlayError::ShutdownSequence(_)));
     assert_eq!(
-        teardown_managed_play(&mut world),
-        Err("managed administrative play exit failed with code 37".to_string())
+        error.to_string(),
+        "managed administrative play exit failed with code 37"
     );
     assert_eq!(world.resource::<ManagedPlaySessionOwner>().0, first_owner);
     assert!(world.get_resource::<ManagedWebRuntimeResource>().is_some());
@@ -207,7 +216,7 @@ fn failed_exit_retries_then_allows_a_second_managed_generation() {
     );
 
     GENERATION_EXIT_STATUS.with(|status| status.set(0));
-    assert_eq!(teardown_managed_play(&mut world), Ok(0));
+    assert_eq!(teardown_managed_play(&mut world).unwrap(), 0);
     let second_owner = start_test_generation(&mut world);
     assert_ne!(second_owner, first_owner);
     register_generation_test_script(&mut world, live_type);
@@ -218,7 +227,7 @@ fn failed_exit_retries_then_allows_a_second_managed_generation() {
             .resource::<ManagedScriptStore>()
             .contains(placeholder_entity, placeholder_type)
     );
-    assert_eq!(teardown_managed_play(&mut world), Ok(1));
+    assert_eq!(teardown_managed_play(&mut world).unwrap(), 1);
     assert!(world.get_resource::<ManagedPlaySessionOwner>().is_none());
     assert!(world.get_resource::<ManagedWebRuntimeResource>().is_none());
     assert_eq!(GENERATION_BEGIN_CALLS.with(Cell::get), 2);
@@ -239,9 +248,11 @@ fn failed_begin_exit_preserves_the_generation_for_retry() {
     attach_generation_test_script(&mut world, entity, script_type_id, 303);
     GENERATION_BEGIN_EXIT_STATUS.with(|status| status.set(43));
 
+    let error = teardown_managed_play(&mut world).unwrap_err();
+    assert!(matches!(error, ManagedPlayError::BeginShutdown(_)));
     assert_eq!(
-        teardown_managed_play(&mut world),
-        Err("managed administrative play begin-exit failed with code 43".to_string())
+        error.to_string(),
+        "managed administrative play begin-exit failed with code 43"
     );
     assert_eq!(world.resource::<ManagedPlaySessionOwner>().0, owner);
     assert_eq!(
@@ -256,7 +267,7 @@ fn failed_begin_exit_preserves_the_generation_for_retry() {
     assert_eq!(GENERATION_EXIT_CALLS.with(Cell::get), 0);
 
     GENERATION_BEGIN_EXIT_STATUS.with(|status| status.set(0));
-    assert_eq!(teardown_managed_play(&mut world), Ok(1));
+    assert_eq!(teardown_managed_play(&mut world).unwrap(), 1);
     assert!(world.get_resource::<ManagedPlaySessionOwner>().is_none());
     assert_eq!(GENERATION_EXIT_CALLS.with(Cell::get), 1);
 }
@@ -271,10 +282,12 @@ fn failed_begin_generation_uses_loader_cleanup_and_allows_retry() {
     let failed_owner = prepare_test_generation(&mut world);
     GENERATION_BEGIN_STATUS.with(|status| status.set(47));
 
-    assert_eq!(
-        activate_prepared_test_generation(&mut world),
-        Err("managed play begin-generation failed with code 47".to_string())
-    );
+    let error = activate_prepared_test_generation(&mut world).unwrap_err();
+    assert!(matches!(
+        error,
+        crate::managed_scripts::play::session::BeginGenerationError::Failed { code: 47 }
+    ));
+    assert_eq!(error.to_string(), "managed play begin-generation failed with code 47");
     assert_eq!(world.resource::<ManagedPlaySessionOwner>().0, failed_owner);
     cleanup_loaded_managed_play_setup(&mut world, &retry_snapshot)
         .expect("loader cleanup after begin-generation failure");
@@ -282,6 +295,6 @@ fn failed_begin_generation_uses_loader_cleanup_and_allows_retry() {
     GENERATION_BEGIN_STATUS.with(|status| status.set(0));
     let succeeding_owner = start_test_generation(&mut world);
     assert_ne!(succeeding_owner, failed_owner);
-    assert_eq!(teardown_managed_play(&mut world), Ok(0));
+    assert_eq!(teardown_managed_play(&mut world).unwrap(), 0);
     assert_eq!(GENERATION_BEGIN_CALLS.with(Cell::get), 2);
 }

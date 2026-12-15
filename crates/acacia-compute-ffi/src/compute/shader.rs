@@ -49,7 +49,7 @@ pub extern "C" fn acacia_compute_shader_instantiate(asset_handle: u64, out_handl
                 match asset.compute_package(cache.library()) {
                     Ok(package) => package,
                     Err(error) => {
-                        set_last_error(&error);
+                        set_last_error(&error.to_string());
                         return StatusCode::InvalidArgument;
                     }
                 }

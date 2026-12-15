@@ -75,7 +75,7 @@ pub use decode::{
     SeekLanding, TransferFunction, VideoAudioMetadata, VideoDecoder, VideoError, VideoFrame, VideoTrack, Yuv420Planes,
     default_registry, install_backends,
 };
-pub use error::{PlaybackError, VideoErrorCategory};
+pub use error::{PlaybackError, VideoErrorCategory, VideoPresentationError};
 pub use events::{
     VIDEO_EVENT_CAPACITY, VIDEO_EVENT_DISCRIMINANTS_VERSION, VideoEvent, VideoEventKind, VideoEventQueue,
     flush_video_events, publish_video_event_to_queue, video_event_spec,

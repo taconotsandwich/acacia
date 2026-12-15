@@ -111,7 +111,7 @@ pub fn discover_world_script_replication_catalog(
         return if let Some(field_map) = field_map.as_deref() {
             let merged = field_map
                 .with_script_types(native.field_map.script_types().cloned())
-                .map_err(ScriptReplicationError::InvalidMetadata)?;
+                .map_err(|error| ScriptReplicationError::InvalidMetadata(error.to_string()))?;
             discover_script_replication_catalog(&merged, &types)
         } else {
             discover_script_replication_catalog(&native.field_map, &types)

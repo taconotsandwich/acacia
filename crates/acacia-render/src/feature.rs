@@ -2,6 +2,23 @@ use acacia_ecs::World;
 
 use crate::graph::RenderGraph;
 
+/// Error warming render pipelines before drawing a frame.
+#[derive(Debug, thiserror::Error)]
+pub enum PipelineWarmupError {
+    #[error("{0}")]
+    Graph(#[from] crate::RenderGraphError),
+    #[error("{0}")]
+    Gpu(#[from] acacia_gpu::GpuError),
+    #[error("{0}")]
+    Shader(#[from] acacia_shader::ShaderError),
+    #[error("{0}")]
+    Filter(#[from] crate::filters::FilterGpuError),
+    #[error("{0}")]
+    MissingResource(&'static str),
+    #[error("{0}")]
+    Feature(#[source] Box<dyn std::error::Error + Send + Sync>),
+}
+
 /// Declarative resource metadata for pipeline validation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PipelineSlot {
@@ -103,7 +120,7 @@ pub trait RenderFeature: Send + Sync + 'static {
     /// Add passes to the render graph.
     fn build(&self, graph: &mut RenderGraph, world: &World);
 
-    fn warm(&self, _world: &World, _path: RenderingPath) -> Result<(), String> {
+    fn warm(&self, _world: &World, _path: RenderingPath) -> Result<(), PipelineWarmupError> {
         Ok(())
     }
 

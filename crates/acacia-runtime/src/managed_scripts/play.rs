@@ -7,10 +7,15 @@ use acacia_app::App;
 #[cfg(not(target_arch = "wasm32"))]
 mod cleanup;
 mod detach;
+mod error;
 #[cfg(not(target_arch = "wasm32"))]
 mod reload;
 mod session;
 mod shutdown;
+
+#[cfg(not(target_arch = "wasm32"))]
+pub use error::ManagedPlayReloadError;
+pub use error::{ManagedPlayError, ManagedPlayOwnerError, ManagedPlayShutdownError, ManagedScriptDetachError};
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use reload::{ManagedPlayScriptReloadReport, reload_managed_play};
@@ -113,8 +118,9 @@ pub fn setup_managed_play(
     let retry_snapshot = ManagedScriptRetrySnapshot::capture(&app.world);
     let setup_result = catch_unwind(AssertUnwindSafe(|| {
         let (dispatcher, data_dispatcher) = acacia_script_cs::ffi::world_ptr::enter_world(&mut app.world, |scope| {
-            activate_managed_play_generation(scope)
-                .map_err(acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed)?;
+            activate_managed_play_generation(scope).map_err(|error| {
+                acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed(error.to_string())
+            })?;
             if let Err(error) = host.initialize_gameplay_assembly(&engine_bridge_dll, &assembly) {
                 return Err(managed_load_error(error));
             }
@@ -124,8 +130,9 @@ pub fn setup_managed_play(
         app.world.insert_resource(dispatcher);
         app.world.insert_resource(data_dispatcher);
 
-        cache_play_data(&mut app.world)
-            .map_err(acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed)?;
+        cache_play_data(&mut app.world).map_err(|error| {
+            acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed(error.to_string())
+        })?;
         acacia_script_cs::ffi::data_asset::pre_cache_settings_tables(&mut app.world, settings).map_err(|error| {
             acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed(error.to_string())
         })?;
@@ -181,7 +188,9 @@ fn cleanup_loaded_managed_play_setup(
     retry_snapshot: &ManagedScriptRetrySnapshot,
 ) -> Result<(), String> {
     acacia_scripting_core::dispatch::block_managed_play_service_starts();
-    let cleanup = teardown_managed_play(world).map(|_| ());
+    let cleanup = teardown_managed_play(world)
+        .map(|_| ())
+        .map_err(|error| error.to_string());
     retry_snapshot.restore(world);
     cleanup
 }
@@ -193,7 +202,7 @@ pub fn managed_play_is_loaded(world: &acacia_ecs::World) -> bool {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub fn abort_managed_play(world: &mut acacia_ecs::World) -> Result<bool, String> {
+pub fn abort_managed_play(world: &mut acacia_ecs::World) -> Result<bool, ManagedPlayError> {
     if world.get_resource::<ManagedPlaySessionOwner>().is_none() {
         return Ok(false);
     }
@@ -211,9 +220,9 @@ pub(super) fn reset_managed_play_for_tests() {
 mod tests;
 
 #[cfg(not(target_arch = "wasm32"))]
-fn cache_play_data(world: &mut acacia_ecs::World) -> Result<(), String> {
+fn cache_play_data(world: &mut acacia_ecs::World) -> Result<(), acacia_script_cs::ffi::data_asset::DataPreCacheError> {
     if world.get_resource::<acacia_loader::AssetServer>().is_some() {
-        acacia_script_cs::ffi::data_asset::pre_cache_acaciadata(world, None).map_err(|error| error.to_string())?;
+        acacia_script_cs::ffi::data_asset::pre_cache_acaciadata(world, None)?;
     }
     Ok(())
 }

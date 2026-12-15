@@ -355,7 +355,11 @@ impl RenderFeature for OpaqueCompactionFeature {
         ]
     }
 
-    fn warm(&self, world: &World, _path: acacia_render::feature::RenderingPath) -> Result<(), String> {
+    fn warm(
+        &self,
+        world: &World,
+        _path: acacia_render::feature::RenderingPath,
+    ) -> Result<(), acacia_render::PipelineWarmupError> {
         let Some(gpu) = world.get_resource::<GpuDevice>() else {
             return Ok(());
         };
@@ -367,7 +371,9 @@ impl RenderFeature for OpaqueCompactionFeature {
             *guard = CachedCompactPipeline::get_or_build(world, &gpu).map(Arc::new);
         }
         if guard.is_none() {
-            return Err("opaque compaction pipeline preparation failed".to_owned());
+            return Err(acacia_render::PipelineWarmupError::MissingResource(
+                "opaque compaction pipeline preparation failed",
+            ));
         }
         Ok(())
     }
@@ -437,16 +443,16 @@ impl RenderFeature for OpaqueCompactionFeature {
 }
 
 /// Warm the `opaque_compact` compute pipeline in the GPU pipeline cache ahead of the first frame.
-pub(crate) fn warm_opaque_compaction_pipeline(world: &World) -> Result<(), String> {
+pub(crate) fn warm_opaque_compaction_pipeline(world: &World) -> Result<(), acacia_render::PipelineWarmupError> {
     let Some(gpu) = world.get_resource::<GpuDevice>() else {
         return Ok(());
     };
     if world.get_resource::<ShaderVariantCache>().is_none() {
         return Ok(());
     }
-    CachedCompactPipeline::get_or_build(world, &gpu)
-        .map(|_| ())
-        .ok_or_else(|| "opaque compaction pipeline preparation failed".to_owned())
+    CachedCompactPipeline::get_or_build(world, &gpu).map(|_| ()).ok_or(
+        acacia_render::PipelineWarmupError::MissingResource("opaque compaction pipeline preparation failed"),
+    )
 }
 
 /// Ensure GPU frustum/layer culling runs in `graph` for extra cameras and probe

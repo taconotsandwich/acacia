@@ -97,7 +97,43 @@ pub(super) fn fail_queued(world: &mut World, error: &str) {
     }
 }
 
-type ReadbackFuture = Pin<Box<dyn Future<Output = Result<ReflectionProbeData, String>>>>;
+#[derive(Debug)]
+pub(super) enum ReflectionBakeReadbackError {
+    WrongThread,
+    AlreadyRetired,
+    Unavailable,
+    Gpu(acacia_gpu::GpuError),
+    InvalidProbeData(&'static str),
+}
+
+impl std::fmt::Display for ReflectionBakeReadbackError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::WrongThread => f.write_str("Reflection bake readback changed render threads."),
+            Self::AlreadyRetired => f.write_str("Reflection bake readback is already retired."),
+            Self::Unavailable => f.write_str("Reflection bake readback is unavailable."),
+            Self::Gpu(error) => error.fmt(f),
+            Self::InvalidProbeData(message) => f.write_str(message),
+        }
+    }
+}
+
+impl std::error::Error for ReflectionBakeReadbackError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Gpu(error) => Some(error),
+            _ => None,
+        }
+    }
+}
+
+impl From<acacia_gpu::GpuError> for ReflectionBakeReadbackError {
+    fn from(error: acacia_gpu::GpuError) -> Self {
+        Self::Gpu(error)
+    }
+}
+
+type ReadbackFuture = Pin<Box<dyn Future<Output = Result<ReflectionProbeData, ReflectionBakeReadbackError>>>>;
 
 struct LocalReadback {
     lifetime: Weak<()>,
@@ -168,17 +204,17 @@ impl Readback {
         }
     }
 
-    pub fn poll(&mut self) -> Poll<Result<ReflectionProbeData, String>> {
+    pub(super) fn poll(&mut self) -> Poll<Result<ReflectionProbeData, ReflectionBakeReadbackError>> {
         if self.owner != std::thread::current().id() {
-            return Poll::Ready(Err("Reflection bake readback changed render threads.".into()));
+            return Poll::Ready(Err(ReflectionBakeReadbackError::WrongThread));
         }
         let Some(slot) = self.slot else {
-            return Poll::Ready(Err("Reflection bake readback is already retired.".into()));
+            return Poll::Ready(Err(ReflectionBakeReadbackError::AlreadyRetired));
         };
         let result = READBACKS.with(|readbacks| {
             let mut readbacks = readbacks.borrow_mut();
             let Some(task) = readbacks.get_mut(slot).and_then(Option::as_mut) else {
-                return Poll::Ready(Err("Reflection bake readback is unavailable.".into()));
+                return Poll::Ready(Err(ReflectionBakeReadbackError::Unavailable));
             };
             task.future.as_mut().poll(&mut Context::from_waker(Waker::noop()))
         });
@@ -189,7 +225,7 @@ impl Readback {
         result
     }
 
-    pub fn start(gpu: &GpuDevice, image: &IblPrefilteredEnv) -> Result<Self, String> {
+    pub(super) fn start(gpu: &GpuDevice, image: &IblPrefilteredEnv) -> Result<Self, ReflectionBakeReadbackError> {
         use acacia_light3d::{PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT};
         let mut size = 0u64;
         let mut levels = Vec::new();
@@ -200,13 +236,11 @@ impl Readback {
             levels.push((mip, edge, row, size));
             size += u64::from(row) * u64::from(edge) * 6;
         }
-        let staging = gpu
-            .create_buffer(&acacia_rhi::BufferDescriptor::labeled(
-                "reflection bake readback",
-                size,
-                acacia_rhi::BufferUsages::COPY_DST | acacia_rhi::BufferUsages::MAP_READ,
-            ))
-            .map_err(|error| error.to_string())?;
+        let staging = gpu.create_buffer(&acacia_rhi::BufferDescriptor::labeled(
+            "reflection bake readback",
+            size,
+            acacia_rhi::BufferUsages::COPY_DST | acacia_rhi::BufferUsages::MAP_READ,
+        ))?;
         let mut encoder = gpu.create_command_encoder(&api::CommandEncoderDescriptor {
             label: Some("reflection bake readback"),
         });
@@ -233,13 +267,10 @@ impl Readback {
                 },
             );
         }
-        let submission = gpu.submit(encoder.finish()).map_err(|error| error.to_string())?;
+        let submission = gpu.submit(encoder.finish())?;
         let gpu = gpu.clone();
         let future = Box::pin(async move {
-            let bytes = gpu
-                .read_buffer(&staging, 0..size, Some(submission))
-                .await
-                .map_err(|error| error.to_string())?;
+            let bytes = gpu.read_buffer(&staging, 0..size, Some(submission)).await?;
             let mut channels = Vec::new();
             for (_, edge, row, offset) in levels {
                 let end = offset as usize + row as usize * edge as usize * 6;
@@ -249,7 +280,8 @@ impl Readback {
                     }
                 }
             }
-            ReflectionProbeData::new(PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT, channels).map_err(str::to_string)
+            ReflectionProbeData::new(PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT, channels)
+                .map_err(ReflectionBakeReadbackError::InvalidProbeData)
         });
         Ok(Self::retain(future))
     }

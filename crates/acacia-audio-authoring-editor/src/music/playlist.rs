@@ -394,7 +394,9 @@ impl AudioPanel for PlaylistPanel {
     }
 
     fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
-        let id = action.authored_id().map_err(PanelError::Ui)?;
+        let id = action
+            .authored_id()
+            .map_err(|error| PanelError::Ui(error.to_string()))?;
         let selected = self.selected.clone();
         if let Some(text) = action_text(&action)? {
             if id == REFERENCE {

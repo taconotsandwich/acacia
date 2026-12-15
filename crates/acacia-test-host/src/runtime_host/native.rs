@@ -49,7 +49,7 @@ pub async fn run_native(
     )?;
     let app = host.app.as_mut().expect("application was just installed");
     let prepared = if NativeScriptHost::registry(app).is_none() {
-        NativeScriptHost::wire(app).map_err(setup)
+        NativeScriptHost::wire(app).map_err(|error| setup(error.to_string()))
     } else {
         Ok(())
     }
@@ -66,7 +66,7 @@ pub async fn run_native(
     let app = host.app.as_mut().expect("application is active");
     append_driver(&mut app.world);
     let attached = NativeScriptHost::attach_authored(app)
-        .map_err(setup)
+        .map_err(|error| setup(error.to_string()))
         .and_then(|()| native::install_gameplay_fault_observer(&mut app.world));
     if let Err(mut failure) = attached {
         native::cancel();

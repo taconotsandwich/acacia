@@ -278,7 +278,7 @@ impl ViewportRenderer {
             .world
             .get_resource::<FrameTarget>()
             .ok_or_else(|| "viewport frame target is missing".to_string())
-            .and_then(|target| target.render_result());
+            .and_then(|target| target.render_result().map_err(|error| error.to_string()));
         if let Err(error) = result {
             return SurfaceUpdate::Failed(error);
         }

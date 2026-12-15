@@ -274,7 +274,9 @@ fn do_build(app: &mut App, state: PluginState) {
     #[cfg(feature = "script-replication")]
     crate::replication::native_transport::attach(&mut app.world);
     let shutdown_owner = owner.clone();
-    app.add_shutdown_hook("network-runtime", move |_world| shutdown_owner.shutdown());
+    app.add_shutdown_hook("network-runtime", move |_world| {
+        shutdown_owner.shutdown().map_err(Into::into)
+    });
 
     install_drain(app, handle.clone(), owner.clone());
     install_flush(app, handle, owner);

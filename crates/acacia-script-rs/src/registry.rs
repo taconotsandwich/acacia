@@ -507,9 +507,9 @@ impl NativeScriptRegistry {
                 .collect();
             references
                 .register_script(script.name().as_str(), fields)
-                .map_err(|detail| ScriptReferenceFieldError::DuplicateScript {
+                .map_err(|error| ScriptReferenceFieldError::DuplicateScript {
                     script: String::from(script.name().as_str()),
-                    detail,
+                    detail: error.to_string(),
                 })?;
             let renamed = script
                 .fields()

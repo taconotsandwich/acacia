@@ -35,9 +35,9 @@ Package: `acacia-core`. Zone: runtime.
 | `app` | `App`; `src/app/builder.rs`, `src/app/runtime.rs` (frames, `TickPanic`), `src/app/exit.rs`, `src/app/shutdown.rs`, `src/app/signals.rs`, `src/app/native_plugins.rs` |
 | `plugin` | `Plugin`, `PluginGroup` |
 | `time` | `Time`, `ClockId`, `ClockState`, `ClockError` |
-| `controlled_clock` | `ControlledClock` |
+| `controlled_clock` | `ControlledClock`, `ControlledClockError` |
 | `frame_demand` | `FrameDemand`, `FrameWork` |
-| `settings` | Provider trait, registry, schema; file scan in `src/settings/files.rs`, apply in `src/settings/load.rs`, declaration order in `src/settings/order.rs` |
+| `settings` | Provider trait, registry, schema; file scan and `SettingsDecodeError` in `src/settings/files.rs`, apply in `src/settings/load.rs`, declaration order and `SettingsTableOrderError` in `src/settings/order.rs` |
 | `player_config` | `PlayerConfig`, `FrameUpdateMode`, `FrameRenderMode`, window and colour options |
 | `layer_settings`, `tag_settings` | Layer, collision and tag settings |
 | `console_plugin` (`console`) | `ConsolePlugin`, `collect_logs_since` |

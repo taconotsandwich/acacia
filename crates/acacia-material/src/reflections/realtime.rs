@@ -63,7 +63,10 @@ impl RuntimeState {
                     return Some((entity, Err(ReflectionBakeError::Cancelled)));
                 }
                 match bake.readback.as_mut().map(Readback::poll) {
-                    Some(Poll::Ready(result)) => Some((entity, result.map_err(ReflectionBakeError::Failed))),
+                    Some(Poll::Ready(result)) => Some((
+                        entity,
+                        result.map_err(|error| ReflectionBakeError::Failed(error.to_string())),
+                    )),
                     _ => None,
                 }
             })
@@ -277,7 +280,7 @@ pub(crate) fn capture(world: &mut World, frame: &mut RenderPipelineFrame<'_>, pl
                                 .completed
                                 .as_ref()
                                 .ok_or_else(|| "Filtered probe unavailable".to_string())
-                                .and_then(|image| Readback::start(&gpu, image))
+                                .and_then(|image| Readback::start(&gpu, image).map_err(|error| error.to_string()))
                             {
                                 Ok(readback) => bake.readback = Some(readback),
                                 Err(error) => {
@@ -416,17 +419,19 @@ fn capture_probe(
             .group(gpu, &source, &destination, true)
             .map_err(|error| error.to_string())?;
         let copy = Arc::clone(&copy);
-        frame.execute_graph(world, |graph, _| {
-            graph.add_compute_pass("reflection_capture_face_copy", |builder| {
-                builder.set_side_effect();
-                builder.set_compute_execute(move |context, _| {
-                    let pass = context.pass();
-                    pass.set_pipeline(&copy.pipeline);
-                    pass.set_bind_group(0, &group, &[]);
-                    pass.dispatch_workgroups(PREFILTER_BASE_SIZE.div_ceil(8), PREFILTER_BASE_SIZE.div_ceil(8), 1);
+        frame
+            .execute_graph(world, |graph, _| {
+                graph.add_compute_pass("reflection_capture_face_copy", |builder| {
+                    builder.set_side_effect();
+                    builder.set_compute_execute(move |context, _| {
+                        let pass = context.pass();
+                        pass.set_pipeline(&copy.pipeline);
+                        pass.set_bind_group(0, &group, &[]);
+                        pass.dispatch_workgroups(PREFILTER_BASE_SIZE.div_ceil(8), PREFILTER_BASE_SIZE.div_ceil(8), 1);
+                    });
                 });
-            });
-        })?;
+            })
+            .map_err(|error| error.to_string())?;
         entry.cycle.face_completed();
     }
     if entry.cycle.ready_to_filter() {
@@ -438,12 +443,14 @@ fn capture_probe(
         let targets = filter
             .targets(gpu, &source, &completed)
             .map_err(|error| error.to_string())?;
-        frame.execute_graph(world, |graph, _| {
-            graph.add_compute_pass("reflection_capture_prefilter", |builder| {
-                builder.set_side_effect();
-                builder.set_compute_execute(move |context, _| filter.dispatch(context.pass(), &targets));
-            });
-        })?;
+        frame
+            .execute_graph(world, |graph, _| {
+                graph.add_compute_pass("reflection_capture_prefilter", |builder| {
+                    builder.set_side_effect();
+                    builder.set_compute_execute(move |context, _| filter.dispatch(context.pass(), &targets));
+                });
+            })
+            .map_err(|error| error.to_string())?;
         entry.completed = Some(Arc::new(completed));
         entry.cycle.published();
     }

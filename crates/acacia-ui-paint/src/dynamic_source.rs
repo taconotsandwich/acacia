@@ -218,6 +218,15 @@ impl std::fmt::Display for UiDynamicSourceRefusal {
     }
 }
 
+impl std::error::Error for UiDynamicSourceRefusal {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Gpu(error) => Some(error),
+            _ => None,
+        }
+    }
+}
+
 /// Every dynamic image source this world has live.
 ///
 /// Registration is what makes a source drawable: paint refuses a frame for an

@@ -76,7 +76,7 @@ pub(crate) fn run_frame_passes(world: &mut World, frame_target: &FrameTarget, ta
         && let Err(error) = execute_graph(graph, world)
     {
         tracing::error!("render graph execution failed: {error}");
-        frame_target.record_render_failure(error);
+        frame_target.record_render_failure(Box::new(error));
     }
     world.insert_resource(frame_graph);
 }

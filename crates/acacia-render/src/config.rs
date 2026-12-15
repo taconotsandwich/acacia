@@ -5,6 +5,7 @@ use serde::Serialize;
 
 mod catalog;
 mod compiler;
+mod error;
 mod merge;
 #[cfg(feature = "authoring")]
 mod project_renderers;
@@ -19,11 +20,13 @@ pub use catalog::{
 };
 pub use compiler::compile_authored_renderer;
 pub(crate) use compiler::{renderer_integer, renderer_number};
+pub use error::{FeatureSettingsError, RenderConfigError};
 pub use merge::{carry_over_features, insert_feature_in_canonical_order, merge_pipeline_config_into};
 #[cfg(feature = "authoring")]
-pub use project_renderers::compile_project_renderers;
+pub use project_renderers::{ProjectRendererCompileError, compile_project_renderers};
 pub use registry::{RenderFeatureConstructorRegistry, apply_authored_pipeline, compose_camera_renderer};
 pub use rendering_path::{authored_rendering_path, shape_for_rendering_path};
+pub use settings::RenderSettingError;
 pub use validation::{
     is_2d_renderer_config, render_target_settings_from_config, validate_authored_pipeline_order,
     validate_renderer_asset_type,
@@ -212,16 +215,16 @@ fn default_enabled() -> bool {
 
 impl PipelineConfig {
     /// Decode a baked binary-value pipeline configuration.
-    pub fn from_binary(bytes: &[u8]) -> Result<Self, String> {
-        let value = acacia_binary::binary_value::decode(bytes).map_err(|error| error.to_string())?;
-        acacia_binary::from_value(value).map_err(|error| error.to_string())
+    pub fn from_binary(bytes: &[u8]) -> Result<Self, RenderConfigError> {
+        let value = acacia_binary::binary_value::decode(bytes)?;
+        Ok(acacia_binary::from_value(value)?)
     }
 
     /// Encode this pipeline configuration to a baked binary-value payload.
     #[cfg(any(feature = "authoring", test))]
-    pub fn to_binary(&self) -> Result<Vec<u8>, String> {
-        let value = acacia_binary::to_value(self).map_err(|error| error.to_string())?;
-        acacia_binary::binary_value::encode(&value).map_err(|error| error.to_string())
+    pub fn to_binary(&self) -> Result<Vec<u8>, RenderConfigError> {
+        let value = acacia_binary::to_value(self)?;
+        Ok(acacia_binary::binary_value::encode(&value)?)
     }
 
     /// Parse a `PipelineConfig` from a TOML string.

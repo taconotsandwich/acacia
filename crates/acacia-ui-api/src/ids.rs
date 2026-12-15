@@ -100,7 +100,7 @@ impl crate::abi::AbiType for UiListenerId {
         crate::abi::AbiType::abi_write(&self.0, out);
     }
 
-    fn abi_read(input: &[u8]) -> Result<Self, crate::abi::AbiError> {
+    fn abi_read(input: &[u8]) -> Result<Self, crate::abi::AbiDecodeError> {
         Ok(Self(<u64 as crate::abi::AbiType>::abi_read(input)?))
     }
 }

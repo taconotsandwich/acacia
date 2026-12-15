@@ -86,11 +86,11 @@ pub fn compose_project_shader(
     imports: &BTreeMap<String, String>,
 ) -> Result<ComposedVariant, String> {
     let output = preprocess_project_shader(shader, imports)?;
-    validate_composed_wgsl(&output.wgsl).map_err(|diagnostic| {
+    validate_composed_wgsl(&output.wgsl).map_err(|error| {
         format!(
             "shader '{}':\n{}",
             shader.virtual_path,
-            output.source_map.rewrite_error(&diagnostic)
+            output.source_map.rewrite_error(error.diagnostic())
         )
     })?;
     let defines = BTreeSet::new();

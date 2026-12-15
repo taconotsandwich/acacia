@@ -71,7 +71,7 @@ pub fn wire_scripts(app: &mut App) -> Result<(), BootError> {
         .unwrap_or_default();
     reference_fields
         .merge(&native_reference_fields)
-        .map_err(BootError::Scripts)?;
+        .map_err(|error| BootError::Scripts(error.to_string()))?;
 
     register_script_components(&mut app.world, &mut registry).map_err(|error| BootError::Scripts(error.to_string()))?;
     registry.set_resource_access(build_resource_access_registry());

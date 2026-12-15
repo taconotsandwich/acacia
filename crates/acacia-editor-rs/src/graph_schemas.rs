@@ -96,7 +96,11 @@ pub(crate) fn property_choices(plugins: &PluginScope, arguments: &Value) -> Resu
     let filter = arguments["filter"].as_str();
     let files =
         Vec::<PathBuf>::deserialize(&arguments["files"]).map_err(|error| format!("Invalid choice files: {error}"))?;
-    let choices = catch_callback(|| provider.property_choices(source, filter, &files))?;
+    let choices = catch_callback(|| {
+        provider
+            .property_choices(source, filter, &files)
+            .map_err(|error| error.to_string())
+    })?;
     serde_json::to_value(choices).map_err(|error| error.to_string())
 }
 

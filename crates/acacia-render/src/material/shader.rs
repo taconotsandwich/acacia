@@ -37,6 +37,37 @@ pub struct MaterialShaderDescriptor {
     pub passes: Vec<MaterialPassDescriptor>,
 }
 
+/// Error validating or packing a material property [`Value`] against its [`MaterialPropertyKind`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum MaterialPropertyValueError {
+    #[error(
+        "expected {} ({}), got {}",
+        expected.as_str(),
+        expected.shape().as_str(),
+        actual.as_str()
+    )]
+    ShapeMismatch {
+        expected: MaterialPropertyKind,
+        actual: ValueShape,
+    },
+    #[error("float property value must be finite in f32 range")]
+    NonFiniteFloat,
+    #[error("vec2 property value must be finite")]
+    NonFiniteVec2,
+    #[error("vec3 property value must be finite")]
+    NonFiniteVec3,
+    #[error("vec4 property value must be finite")]
+    NonFiniteVec4,
+    #[error("color property value must have finite components")]
+    NonFiniteColor,
+    #[error("int property value {value} is out of i32 range")]
+    IntOutOfRange { value: i64 },
+    #[error("uint property value {value} is out of u32 range")]
+    UIntOutOfRange { value: i64 },
+    #[error("texture property has no uniform payload")]
+    TextureHasNoUniformPayload,
+}
+
 /// Reconciled shader property kind across WGSL bindings, `.acaciadata`, and C# scripts.
 #[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -120,40 +151,38 @@ impl MaterialPropertyKind {
     }
 
     /// Validates that `value` matches this property kind's shape and scalar limits.
-    pub fn validate_value(self, value: &Value) -> Result<(), String> {
+    pub fn validate_value(self, value: &Value) -> Result<(), MaterialPropertyValueError> {
         if value.shape() != self.shape() {
-            return Err(format!(
-                "expected {} ({}), got {}",
-                self.as_str(),
-                self.shape().as_str(),
-                value.shape().as_str()
-            ));
+            return Err(MaterialPropertyValueError::ShapeMismatch {
+                expected: self,
+                actual: value.shape(),
+            });
         }
         match (self, value) {
             (Self::Float, Value::Float(v)) => {
                 if !v.is_finite() || !(*v as f32).is_finite() {
-                    return Err("float property value must be finite in f32 range".to_string());
+                    return Err(MaterialPropertyValueError::NonFiniteFloat);
                 }
             }
             (Self::Vec2, Value::Vec2(v)) if !v.is_finite() => {
-                return Err("vec2 property value must be finite".to_string());
+                return Err(MaterialPropertyValueError::NonFiniteVec2);
             }
             (Self::Vec3, Value::Vec3(v)) if !v.is_finite() => {
-                return Err("vec3 property value must be finite".to_string());
+                return Err(MaterialPropertyValueError::NonFiniteVec3);
             }
             (Self::Vec4, Value::Vec4(v)) if !v.is_finite() => {
-                return Err("vec4 property value must be finite".to_string());
+                return Err(MaterialPropertyValueError::NonFiniteVec4);
             }
             (Self::Color, Value::Color(c))
                 if !(c.r.is_finite() && c.g.is_finite() && c.b.is_finite() && c.a.is_finite()) =>
             {
-                return Err("color property value must have finite components".to_string());
+                return Err(MaterialPropertyValueError::NonFiniteColor);
             }
             (Self::Int, Value::Int(v)) => {
-                i32::try_from(*v).map_err(|_| format!("int property value {v} is out of i32 range"))?;
+                i32::try_from(*v).map_err(|_| MaterialPropertyValueError::IntOutOfRange { value: *v })?;
             }
             (Self::UInt, Value::Int(v)) => {
-                u32::try_from(*v).map_err(|_| format!("uint property value {v} is out of u32 range"))?;
+                u32::try_from(*v).map_err(|_| MaterialPropertyValueError::UIntOutOfRange { value: *v })?;
             }
             _ => {}
         }
@@ -161,10 +190,10 @@ impl MaterialPropertyKind {
     }
 
     /// Packs a validated uniform `Value` into up to 4 little-endian `u32` uniform words.
-    pub fn pack_uniform_words(self, value: &Value) -> Result<([u32; 4], usize), String> {
+    pub fn pack_uniform_words(self, value: &Value) -> Result<([u32; 4], usize), MaterialPropertyValueError> {
         let count = self
             .uniform_word_count()
-            .ok_or_else(|| "texture property has no uniform payload".to_string())?;
+            .ok_or(MaterialPropertyValueError::TextureHasNoUniformPayload)?;
         self.validate_value(value)?;
         let words = match (self, value) {
             (Self::Float, Value::Float(v)) => [(*v as f32).to_bits(), 0, 0, 0],
@@ -238,7 +267,7 @@ impl MaterialPropertyDescriptor {
         &self.name
     }
 
-    pub fn resolved_default(&self) -> Result<Value, String> {
+    pub fn resolved_default(&self) -> Result<Value, MaterialPropertyValueError> {
         let value = self.default.clone().unwrap_or_else(|| self.kind.default_value());
         self.kind.validate_value(&value)?;
         Ok(value)

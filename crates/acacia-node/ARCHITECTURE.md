@@ -30,7 +30,7 @@ Package: `acacia-core`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `file` | `NodeFile`, `NodeData`, `transforms`, `metadata`, `fields`, reference tables, `stable_node_uuid` and `stable_component_payload` |
+| `file` | `NodeFile`, `NodeData`, `transforms`, `metadata`, `fields`, reference tables (`SerializedReferenceError`), `stable_node_uuid`, `stable_component_payload` and `ComponentPayloadError` |
 | `binary` | Packed format; `read`, `write` (`authoring`), `layout`, `read_layout`, `read_fault`, `entries`, `value_intern`, `references` (`node-references`), `scripts` |
 | `node_component` | `NodeComponent`, `DescriptorField`, `DescriptorFieldGroup`, the derive's registration glue |
 | `registry` | `NodeComponentDescriptor`, `NodeComponentRegistry`, `add_default_component` |

@@ -6,8 +6,8 @@ use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_events::EngineEventQueue;
 use acacia_ui_api::{
-    AbiError, AbiType, UiCommandResult, UiCommandResultValue, UiCommandResultValueData, UiDirectResult, UiElementId,
-    UiListenerHostKind, UiListenerId, UiMessage, UiMessageRootKind, UiMessageWriter, UiPropertyValue,
+    AbiDecodeError, AbiType, UiCommandResult, UiCommandResultValue, UiCommandResultValueData, UiDirectResult,
+    UiElementId, UiListenerHostKind, UiListenerId, UiMessage, UiMessageRootKind, UiMessageWriter, UiPropertyValue,
     UiPropertyValueData, UiRange, UiSliceRef,
 };
 use acacia_ui_mount::{
@@ -38,7 +38,7 @@ pub fn canvas_owns_listener(
 }
 
 /// Execute one validated batch exactly once and return its owned canonical result message.
-pub fn execute_presentation_message(world: &World, input: &[u8]) -> Result<Vec<u8>, AbiError> {
+pub fn execute_presentation_message(world: &World, input: &[u8]) -> Result<Vec<u8>, AbiDecodeError> {
     let (results, arena) = execute(world, input)?;
     direct_result(results, &arena)
 }
@@ -75,7 +75,7 @@ pub fn apply_presentation_messages(world: &World, messages: &[Vec<u8>]) {
 
 /// Apply one batch to `world`, answering one result per command and the arena
 /// those results name.
-fn execute(world: &World, input: &[u8]) -> Result<(Vec<UiCommandResult>, UiMessageArena), AbiError> {
+fn execute(world: &World, input: &[u8]) -> Result<(Vec<UiCommandResult>, UiMessageArena), AbiDecodeError> {
     let message = UiMessage::parse(input)?;
     let commands = message.presentation_commands()?;
     let mut arena = UiMessageArena::new();
@@ -98,7 +98,10 @@ fn execute(world: &World, input: &[u8]) -> Result<(Vec<UiCommandResult>, UiMessa
 }
 
 /// The `DirectResult` message answering `results`, owning every byte they name.
-pub(super) fn direct_result(mut results: Vec<UiCommandResult>, arena: &UiMessageArena) -> Result<Vec<u8>, AbiError> {
+pub(super) fn direct_result(
+    mut results: Vec<UiCommandResult>,
+    arena: &UiMessageArena,
+) -> Result<Vec<u8>, AbiDecodeError> {
     let mut writer = UiMessageWriter::new(UiMessageRootKind::DirectResult);
     for result in &mut results {
         let value = match result.value.data()? {
@@ -129,7 +132,7 @@ fn rewrite_property(
     value: UiPropertyValue,
     arena: &[u8],
     writer: &mut UiMessageWriter,
-) -> Result<UiPropertyValue, AbiError> {
+) -> Result<UiPropertyValue, AbiDecodeError> {
     use UiPropertyValueData as P;
     let data = match value.data()? {
         P::String(text) => P::String(rewrite_str(text, arena, writer)?),
@@ -156,13 +159,13 @@ fn rewrite_list<T: AbiType>(
     list: UiSliceRef<T>,
     arena: &[u8],
     writer: &mut UiMessageWriter,
-) -> Result<UiSliceRef<T>, AbiError> {
+) -> Result<UiSliceRef<T>, AbiDecodeError> {
     writer.push_list(&records(list, arena)?)
 }
 
 /// The records `list` names in `arena`.
-fn records<T: AbiType>(list: UiSliceRef<T>, arena: &[u8]) -> Result<Vec<T>, AbiError> {
-    arena_slice(arena, list).ok_or(AbiError::ArenaOutOfBounds {
+fn records<T: AbiType>(list: UiSliceRef<T>, arena: &[u8]) -> Result<Vec<T>, AbiDecodeError> {
+    arena_slice(arena, list).ok_or(AbiDecodeError::ArenaOutOfBounds {
         what: "property value list",
         offset: list.offset(),
         len: list.count(),

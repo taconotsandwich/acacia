@@ -143,6 +143,6 @@ fn a_2d_renderer_is_refused_by_a_pipeline_without_sprites() {
     })
     .expect_err("a pipeline without sprites cannot host a 2D renderer");
 
-    assert!(error.contains("does not host acacia::sprites"), "{error}");
+    assert!(matches!(error, RenderConfigError::MissingSpritesHost), "{error}");
     assert_eq!(ids_of(&pipeline), baseline);
 }

@@ -21,7 +21,11 @@ fn apply_renderers_rejects_malformed_baked_renderer() {
     let error = composition
         .apply_renderers(&mut app)
         .expect_err("a malformed baked renderer must fail PlayerComposition::apply_renderers");
-    assert!(error.contains("malformed"), "unexpected error: {error}");
+    assert!(
+        matches!(error, PlayerCompositionError::MalformedBakedRenderer(_)),
+        "unexpected error: {error}"
+    );
+    assert!(error.to_string().contains("malformed"), "unexpected error: {error}");
 }
 
 #[cfg(not(feature = "acacia-rendering"))]
@@ -42,5 +46,5 @@ fn apply_renderers_without_rendering_feature_is_a_noop() {
     );
     let mut app = App::new();
 
-    assert_eq!(composition.apply_renderers(&mut app), Ok(()));
+    assert!(composition.apply_renderers(&mut app).is_ok());
 }

@@ -2,12 +2,21 @@
 //! shared across Rust UI producers and editor plugins.
 
 use crate::{
-    UiActionEvent as WireActionEvent, UiBindingId, UiBindingUpdate, UiCollectionChange as WireCollectionChange,
-    UiCollectionChangeData, UiCollectionFieldId, UiCollectionFieldValue, UiCollectionInsert,
-    UiCollectionKey as WireCollectionKey, UiCollectionMove, UiCollectionRecord as WireCollectionRecord,
-    UiCollectionUpdate, UiMessage, UiMessageWriter, UiOptionCollectionKey, UiSliceRef, UiStringRef,
-    UiValue as WireValue, UiValueData,
+    AbiDecodeError, UiActionEvent as WireActionEvent, UiBindingId, UiBindingUpdate,
+    UiCollectionChange as WireCollectionChange, UiCollectionChangeData, UiCollectionFieldId, UiCollectionFieldValue,
+    UiCollectionInsert, UiCollectionKey as WireCollectionKey, UiCollectionMove,
+    UiCollectionRecord as WireCollectionRecord, UiCollectionUpdate, UiMessage, UiMessageWriter, UiOptionCollectionKey,
+    UiSliceRef, UiStringRef, UiValue as WireValue, UiValueData,
 };
+
+/// Error returned when encoding a high-level UI presentation value into a [`UiMessageWriter`].
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum UiPresentationEncodeError {
+    #[error("A presentation number must be finite")]
+    NonFiniteNumber,
+    #[error(transparent)]
+    Abi(#[from] AbiDecodeError),
+}
 
 /// A semantic UI action and its validated wire arena, borrowed for a callback.
 #[derive(Clone, Copy)]
@@ -18,10 +27,8 @@ pub struct UiActionEvent<'a> {
 
 impl UiActionEvent<'_> {
     /// Authored element id that emitted the action, decoded from its arena.
-    pub fn authored_id(&self) -> Result<&str, String> {
-        self.message
-            .string(self.event.authored_id)
-            .map_err(|error| error.to_string())
+    pub fn authored_id(&self) -> Result<&str, AbiDecodeError> {
+        self.message.string(self.event.authored_id)
     }
 }
 
@@ -52,7 +59,7 @@ impl From<String> for UiCollectionKey {
 
 impl UiCollectionKey {
     /// Encodes this key into `writer`.
-    pub fn write(&self, writer: &mut UiMessageWriter) -> Result<WireCollectionKey, String> {
+    pub fn write(&self, writer: &mut UiMessageWriter) -> Result<WireCollectionKey, AbiDecodeError> {
         Ok(match self {
             Self::Integer(value) => WireCollectionKey::integer(*value),
             Self::Text(value) => WireCollectionKey::text(push_str(writer, value)?),
@@ -60,7 +67,10 @@ impl UiCollectionKey {
     }
 
     /// Encodes an optional collection key into `writer`.
-    pub fn write_option(key: Option<&Self>, writer: &mut UiMessageWriter) -> Result<UiOptionCollectionKey, String> {
+    pub fn write_option(
+        key: Option<&Self>,
+        writer: &mut UiMessageWriter,
+    ) -> Result<UiOptionCollectionKey, AbiDecodeError> {
         Ok(match key {
             Some(key) => UiOptionCollectionKey::some(key.write(writer)?),
             None => UiOptionCollectionKey::none(),
@@ -114,7 +124,7 @@ impl From<String> for UiValue {
 
 impl UiValue {
     /// Encodes this value into `writer`.
-    pub fn write(&self, writer: &mut UiMessageWriter) -> Result<WireValue, String> {
+    pub fn write(&self, writer: &mut UiMessageWriter) -> Result<WireValue, UiPresentationEncodeError> {
         Ok(match self {
             Self::None => WireValue::none(),
             Self::Boolean(value) => WireValue::boolean(*value),
@@ -129,7 +139,7 @@ impl UiValue {
                     .iter()
                     .map(|key| key.write(writer))
                     .collect::<Result<Vec<_>, _>>()?;
-                let keys = writer.push_list(&keys).map_err(|error| error.to_string())?;
+                let keys = writer.push_list(&keys)?;
                 WireValue::new(UiValueData::CollectionKeys(keys))
             }
         })
@@ -153,7 +163,7 @@ impl UiBindingWrite {
     }
 
     /// Encodes this binding write into `writer`.
-    pub fn write(&self, writer: &mut UiMessageWriter) -> Result<UiBindingUpdate, String> {
+    pub fn write(&self, writer: &mut UiMessageWriter) -> Result<UiBindingUpdate, UiPresentationEncodeError> {
         Ok(UiBindingUpdate {
             binding: self.binding,
             value: self.value.write(writer)?,
@@ -198,7 +208,7 @@ impl UiCollectionRecord {
     }
 
     /// Encodes this record into `writer`.
-    pub fn write(&self, writer: &mut UiMessageWriter) -> Result<WireCollectionRecord, String> {
+    pub fn write(&self, writer: &mut UiMessageWriter) -> Result<WireCollectionRecord, UiPresentationEncodeError> {
         Ok(WireCollectionRecord {
             key: self.key.write(writer)?,
             parent: UiCollectionKey::write_option(self.parent.as_ref(), writer)?,
@@ -229,7 +239,7 @@ pub enum UiCollectionChange {
 
 impl UiCollectionChange {
     /// Encodes this change into `writer`.
-    pub fn write(&self, writer: &mut UiMessageWriter) -> Result<WireCollectionChange, String> {
+    pub fn write(&self, writer: &mut UiMessageWriter) -> Result<WireCollectionChange, UiPresentationEncodeError> {
         Ok(WireCollectionChange::new(match self {
             Self::Insert { record, after } => UiCollectionChangeData::Insert(UiCollectionInsert {
                 after_key: UiCollectionKey::write_option(after.as_ref(), writer)?,
@@ -252,7 +262,7 @@ impl UiCollectionChange {
 fn write_fields(
     fields: &[UiCollectionField],
     writer: &mut UiMessageWriter,
-) -> Result<UiSliceRef<UiCollectionFieldValue>, String> {
+) -> Result<UiSliceRef<UiCollectionFieldValue>, UiPresentationEncodeError> {
     let fields = fields
         .iter()
         .map(|field| {
@@ -261,19 +271,19 @@ fn write_fields(
                 value: field.value.write(writer)?,
             })
         })
-        .collect::<Result<Vec<_>, String>>()?;
-    writer.push_list(&fields).map_err(|error| error.to_string())
+        .collect::<Result<Vec<_>, UiPresentationEncodeError>>()?;
+    Ok(writer.push_list(&fields)?)
 }
 
-/// Pushes a UTF-8 string into `writer` with stringified errors for presentation callers.
-pub fn push_str(writer: &mut UiMessageWriter, text: &str) -> Result<UiStringRef, String> {
-    writer.push_str(text).map_err(|error| error.to_string())
+/// Pushes a UTF-8 string into `writer`.
+pub fn push_str(writer: &mut UiMessageWriter, text: &str) -> Result<UiStringRef, AbiDecodeError> {
+    writer.push_str(text)
 }
 
-fn finite(value: f64) -> Result<f64, String> {
+fn finite(value: f64) -> Result<f64, UiPresentationEncodeError> {
     if value.is_finite() {
         Ok(value)
     } else {
-        Err("A presentation number must be finite".into())
+        Err(UiPresentationEncodeError::NonFiniteNumber)
     }
 }

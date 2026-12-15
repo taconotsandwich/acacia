@@ -297,7 +297,9 @@ impl LightingBakeJobs for LightingBakes {
             None => Ok(LightingBakeProfile::default()),
             Some(path) => std::fs::read_to_string(std::path::Path::new(session.project_path()).join(path))
                 .map_err(|error| error.to_string())
-                .and_then(|source| acacia_lightbake::parse_lighting_bake_profile(&source)),
+                .and_then(|source| {
+                    acacia_lightbake::parse_lighting_bake_profile(&source).map_err(|error| error.to_string())
+                }),
         };
         let status = match profile {
             Ok(profile) => {

@@ -26,7 +26,9 @@ impl Default for ContactShadowConfig {
 }
 
 impl ContactShadowConfig {
-    pub(crate) fn from_settings(settings: &acacia_binary::Table) -> Result<Self, String> {
+    pub(crate) fn from_settings(
+        settings: &acacia_binary::Table,
+    ) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
         let defaults = Self::default();
         let config = Self {
             length: setting_f32(settings, "length", defaults.length)?,
@@ -41,7 +43,7 @@ impl ContactShadowConfig {
             ("thickness", config.thickness),
         ] {
             if !value.is_finite() || value < 0.0 {
-                return Err(format!("setting \"{name}\" must be finite and non-negative"));
+                return Err(format!("setting \"{name}\" must be finite and non-negative").into());
             }
         }
         if !(1..=64).contains(&config.steps) {

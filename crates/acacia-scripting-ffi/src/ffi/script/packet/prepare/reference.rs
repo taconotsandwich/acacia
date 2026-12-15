@@ -54,7 +54,7 @@ pub(super) fn prepare_reference(
             .clone();
         let field_ids = fields
             .reference_packet_field_ids(entry.concrete_type_id())
-            .map_err(|error| PacketFailure::new(PacketStatus::Internal, error))?
+            .map_err(|error| PacketFailure::new(PacketStatus::Internal, error.to_string()))?
             .clone();
         (entry, blob, field_ids, table.graph_revision(), table.owner())
     };

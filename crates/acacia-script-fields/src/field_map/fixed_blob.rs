@@ -364,11 +364,31 @@ pub fn apply_value_table_to_blob(table: &acacia_binary::Table, fields: &[FieldEn
     }
 }
 
+#[derive(Debug, thiserror::Error)]
+pub enum FixedBlobApplyError {
+    #[error("fixed script field {field} {expected}")]
+    InvalidValue { field: String, expected: &'static str },
+    #[error("fixed script field {field} contains an invalid UUID")]
+    InvalidUuid {
+        field: String,
+        #[source]
+        source: uuid::Error,
+    },
+    #[error("fixed script field {field} uses unsupported fixed type tag {tag}")]
+    UnsupportedTypeTag { field: String, tag: u8 },
+    #[error("fixed script field {field} must contain exactly {expected} numeric components")]
+    VectorLengthMismatch { field: String, expected: usize },
+    #[error("fixed script field {field} contains a non-finite f32 component")]
+    NonFiniteVectorComponent { field: String },
+    #[error("fixed script field {field} does not fit the registered blob layout")]
+    OutOfBounds { field: String },
+}
+
 pub fn try_apply_value_table_to_blob(
     table: &acacia_binary::Table,
     fields: &[FieldEntry],
     blob: &mut [u8],
-) -> Result<(), String> {
+) -> Result<(), FixedBlobApplyError> {
     for field in fields {
         let Some(value) = field_value(table, &field.name) else {
             continue;
@@ -454,7 +474,10 @@ pub fn try_apply_value_table_to_blob(
                     [0; 16]
                 } else {
                     *uuid::Uuid::parse_str(value)
-                        .map_err(|_| field_error(field, "contains an invalid UUID"))?
+                        .map_err(|source| FixedBlobApplyError::InvalidUuid {
+                            field: field.name.clone(),
+                            source,
+                        })?
                         .as_bytes()
                 };
                 write_strict(blob, offset, &bytes, field)?;
@@ -468,14 +491,17 @@ pub fn try_apply_value_table_to_blob(
                 write_strict(blob, offset, &rid.to_le_bytes(), field)?;
             }
             tag => {
-                return Err(field_error(field, &format!("uses unsupported fixed type tag {tag}")));
+                return Err(FixedBlobApplyError::UnsupportedTypeTag {
+                    field: field.name.clone(),
+                    tag,
+                });
             }
         }
     }
     Ok(())
 }
 
-fn strict_number(value: &acacia_binary::Value, field: &FieldEntry) -> Result<f64, String> {
+fn strict_number(value: &acacia_binary::Value, field: &FieldEntry) -> Result<f64, FixedBlobApplyError> {
     value
         .as_float()
         .or_else(|| value.as_integer().map(|value| value as f64))
@@ -488,38 +514,43 @@ fn write_strict_vector(
     value: &acacia_binary::Value,
     field: &FieldEntry,
     component_count: usize,
-) -> Result<(), String> {
+) -> Result<(), FixedBlobApplyError> {
     let values = value
         .as_array()
         .filter(|values| values.len() == component_count)
-        .ok_or_else(|| {
-            field_error(
-                field,
-                &format!("must contain exactly {component_count} numeric components"),
-            )
+        .ok_or_else(|| FixedBlobApplyError::VectorLengthMismatch {
+            field: field.name.clone(),
+            expected: component_count,
         })?;
     let mut encoded = Vec::with_capacity(component_count * 4);
     for value in values {
         let value = strict_number(value, field)? as f32;
         if !value.is_finite() {
-            return Err(field_error(field, "contains a non-finite f32 component"));
+            return Err(FixedBlobApplyError::NonFiniteVectorComponent {
+                field: field.name.clone(),
+            });
         }
         encoded.extend_from_slice(&value.to_le_bytes());
     }
     write_strict(blob, offset, &encoded, field)
 }
 
-fn write_strict(blob: &mut [u8], offset: usize, bytes: &[u8], field: &FieldEntry) -> Result<(), String> {
+fn write_strict(blob: &mut [u8], offset: usize, bytes: &[u8], field: &FieldEntry) -> Result<(), FixedBlobApplyError> {
     let end = offset
         .checked_add(bytes.len())
         .filter(|end| *end <= blob.len())
-        .ok_or_else(|| field_error(field, "does not fit the registered blob layout"))?;
+        .ok_or_else(|| FixedBlobApplyError::OutOfBounds {
+            field: field.name.clone(),
+        })?;
     blob[offset..end].copy_from_slice(bytes);
     Ok(())
 }
 
-fn field_error(field: &FieldEntry, reason: &str) -> String {
-    format!("fixed script field {} {reason}", field.name)
+fn field_error(field: &FieldEntry, expected: &'static str) -> FixedBlobApplyError {
+    FixedBlobApplyError::InvalidValue {
+        field: field.name.clone(),
+        expected,
+    }
 }
 
 fn field_value<'a>(table: &'a acacia_binary::Table, path: &str) -> Option<&'a acacia_binary::Value> {

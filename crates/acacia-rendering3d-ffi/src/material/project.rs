@@ -48,7 +48,7 @@ pub unsafe extern "C" fn acacia_project_material_set_uniform(
                 && let Some(asset) = assets.get(material)
                 && let Err(error) = asset.validate_property(binding_signature, property_key, kind)
             {
-                set_last_error(&error);
+                set_last_error(&error.to_string());
                 return StatusCode::InvalidArgument;
             }
             let Some(overrides) = world.get_resource_mut::<AuthoredMaterialOverrideStore>() else {
@@ -109,7 +109,7 @@ pub unsafe extern "C" fn acacia_project_material_get_uniform(
             if let Some(asset) = assets.as_ref().and_then(|store| store.get(material))
                 && let Err(error) = asset.validate_property(binding_signature, property_key, kind)
             {
-                set_last_error(&error);
+                set_last_error(&error.to_string());
                 return StatusCode::InvalidArgument;
             }
             if let Some(store) = world.get_resource::<AuthoredMaterialOverrideStore>()
@@ -135,7 +135,7 @@ pub unsafe extern "C" fn acacia_project_material_get_uniform(
                     StatusCode::Ok
                 }
                 Err(error) => {
-                    set_last_error(&error);
+                    set_last_error(&error.to_string());
                     StatusCode::InvalidArgument
                 }
             }
@@ -171,7 +171,7 @@ pub extern "C" fn acacia_project_material_set_texture(
                 && let Err(error) =
                     asset.validate_property(binding_signature, property_key, MaterialPropertyKind::Texture)
             {
-                set_last_error(&error);
+                set_last_error(&error.to_string());
                 return StatusCode::InvalidArgument;
             }
             let Some(overrides) = world.get_resource_mut::<AuthoredMaterialOverrideStore>() else {
@@ -214,7 +214,7 @@ pub extern "C" fn acacia_project_material_get_texture(
                 && let Err(error) =
                     asset.validate_property(binding_signature, property_key, MaterialPropertyKind::Texture)
             {
-                set_last_error(&error);
+                set_last_error(&error.to_string());
                 return StatusCode::InvalidArgument;
             }
             let override_texture = world.get_resource::<AuthoredMaterialOverrideStore>().and_then(|store| {
@@ -237,7 +237,7 @@ pub extern "C" fn acacia_project_material_get_texture(
                 match asset.texture(binding_signature, property_key) {
                     Ok(texture) => texture,
                     Err(error) => {
-                        set_last_error(&error);
+                        set_last_error(&error.to_string());
                         return StatusCode::InvalidArgument;
                     }
                 }

@@ -12,7 +12,7 @@ use acacia_core::playback::{
 };
 use acacia_core::{AssetId, Resource};
 use acacia_ecs::{IncludeInactive, Phase, ScheduleNodeKey, World};
-use acacia_inspection::{InspectionProvider, InspectionRecord, history_record, identity};
+use acacia_inspection::{InspectionProvider, InspectionProviderError, InspectionRecord, history_record, identity};
 use uuid::Uuid;
 
 use crate::animator::Animator2D;
@@ -41,7 +41,7 @@ impl InspectionProvider for SpriteInspectionProvider {
         install_sprite_animation_inspection(app);
     }
 
-    fn capture(&self, world: &World, _query: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+    fn capture(&self, world: &World, _query: &[u8]) -> Result<Vec<InspectionRecord>, InspectionProviderError> {
         let Some(recorder) = world.get_resource::<SpriteAnimationInspectionRecorder>() else {
             return Ok(Vec::new());
         };
@@ -50,10 +50,10 @@ impl InspectionProvider for SpriteInspectionProvider {
             .map(|(entity, rows)| {
                 Ok(InspectionRecord {
                     identity: identity(entity, None),
-                    payload: typed_payload::encode(PLAYBACK_ROWS_PAYLOAD, &rows).map_err(|error| error.to_string())?,
+                    payload: typed_payload::encode(PLAYBACK_ROWS_PAYLOAD, &rows)?,
                 })
             })
-            .collect::<Result<_, String>>()?;
+            .collect::<Result<_, InspectionProviderError>>()?;
         records.push(history_record(recorder.history())?);
         Ok(records)
     }

@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 
+use crate::field_map::reflection::FieldMapLayoutError;
 use crate::field_map::{
     DYNAMIC_TAG_AGGREGATE, DynamicFieldEntry, DynamicFieldKind, DynamicReferenceRole, FIELD_TAG_REFERENCE_RID,
     FieldBlobEntry, FieldMapResource, ReferenceFieldRole, SerializedTypeOwnerKind, element_fixed_size,
@@ -31,18 +32,17 @@ pub(super) fn record_layout_signature(
     layout_id: ReferenceLayoutId,
     signature: Vec<u8>,
     full_name: &str,
-) -> Result<(), String> {
+) -> Result<(), FieldMapLayoutError> {
     if layout_id.get() == 0 {
-        return Err(format!(
-            "reference type {full_name:?} produced reserved zero layout fingerprint"
-        ));
+        return Err(FieldMapLayoutError::ReservedZeroReferenceFingerprint {
+            full_name: full_name.to_owned(),
+        });
     }
     if let Some(previous) = signatures.get(&layout_id.get()) {
         if previous != &signature {
-            return Err(format!(
-                "distinct canonical reference layouts collide at fingerprint {:#018x}",
-                layout_id.get()
-            ));
+            return Err(FieldMapLayoutError::ReferenceFingerprintCollision {
+                fingerprint: layout_id.get(),
+            });
         }
     } else {
         signatures.insert(layout_id.get(), signature);
@@ -53,7 +53,7 @@ pub(super) fn record_layout_signature(
 pub(crate) fn reference_layout_fingerprint(
     resource: &FieldMapResource,
     reference_type: &crate::field_map::ReferenceTypeEntry,
-) -> Result<(ReferenceLayoutId, Vec<u8>), String> {
+) -> Result<(ReferenceLayoutId, Vec<u8>), FieldMapLayoutError> {
     let owner_type_id = reference_type.field_blob.type_id;
     let blob = &reference_type.field_blob;
     let mut bytes = Vec::new();
@@ -95,11 +95,11 @@ pub(crate) fn reference_layout_fingerprint(
     Ok((ReferenceLayoutId(xxhash_rust::xxh64::xxh64(&bytes, 0)), bytes))
 }
 
-pub(crate) fn script_packet_layout_fingerprint(blob: &FieldBlobEntry) -> Result<(u64, Vec<u8>), String> {
+pub(crate) fn script_packet_layout_fingerprint(blob: &FieldBlobEntry) -> Result<(u64, Vec<u8>), FieldMapLayoutError> {
     script_packet_layout_signature(blob)
 }
 
-pub(super) fn script_packet_layout_signature(blob: &FieldBlobEntry) -> Result<(u64, Vec<u8>), String> {
+pub(super) fn script_packet_layout_signature(blob: &FieldBlobEntry) -> Result<(u64, Vec<u8>), FieldMapLayoutError> {
     let mut bytes = Vec::new();
     push_string(&mut bytes, "acacia-script-packet-layout");
     bytes.push(0);
@@ -118,15 +118,17 @@ pub(super) fn script_packet_layout_signature(blob: &FieldBlobEntry) -> Result<(u
         push_string(&mut bytes, &field.name);
         bytes.push(field.type_tag);
         bytes.extend_from_slice(&field.ecs_offset.to_le_bytes());
-        let field_size = element_fixed_size(field.type_tag).ok_or_else(|| {
-            format!(
-                "script type {:#018x} field {:?} has unsupported fixed tag {}",
-                blob.type_id, field.name, field.type_tag
-            )
-        })?;
+        let field_size =
+            element_fixed_size(field.type_tag).ok_or_else(|| FieldMapLayoutError::UnsupportedFixedTag {
+                type_id: blob.type_id,
+                field: field.name.clone(),
+                tag: field.type_tag,
+            })?;
         bytes.extend_from_slice(
             &u32::try_from(field_size)
-                .map_err(|_| "fixed field size exceeds u32".to_owned())?
+                .map_err(|_| FieldMapLayoutError::CountExceedsU32 {
+                    what: "fixed field size",
+                })?
                 .to_le_bytes(),
         );
         if field.type_tag == FIELD_TAG_REFERENCE_RID {
@@ -143,10 +145,7 @@ pub(super) fn script_packet_layout_signature(blob: &FieldBlobEntry) -> Result<(u
 
     let layout_id = xxhash_rust::xxh64::xxh64(&bytes, 0);
     if layout_id == 0 {
-        return Err(format!(
-            "script type {:#018x} produced reserved zero packet layout ID",
-            blob.type_id
-        ));
+        return Err(FieldMapLayoutError::ReservedZeroPacketLayoutId { type_id: blob.type_id });
     }
     Ok((layout_id, bytes))
 }
@@ -156,7 +155,7 @@ fn push_dynamic_layout(
     resource: &FieldMapResource,
     owner_type_id: u64,
     field: &DynamicFieldEntry,
-) -> Result<(), String> {
+) -> Result<(), FieldMapLayoutError> {
     push_string(out, &field.name);
     out.push(field.kind as u8);
     out.extend_from_slice(&[field.element_tag, field.key_tag, field.value_tag]);
@@ -188,10 +187,10 @@ fn push_dynamic_layout(
                 || (field.key_tag == DYNAMIC_TAG_AGGREGATE
                     && field.key_layout.iter().any(|leaf| leaf.tag == FIELD_TAG_REFERENCE_RID))
             {
-                return Err(format!(
-                    "reference type {owner_type_id:#018x} field {:?} contains a RID dictionary key",
-                    field.name
-                ));
+                return Err(FieldMapLayoutError::ReferenceRidDictionaryKey {
+                    owner_type_id,
+                    field: field.name.clone(),
+                });
             }
             push_role_contracts(
                 out,
@@ -206,7 +205,10 @@ fn push_dynamic_layout(
     }
 }
 
-fn push_aggregate_layout(out: &mut Vec<u8>, layout: &[crate::field_map::AggregateLeaf]) -> Result<(), String> {
+fn push_aggregate_layout(
+    out: &mut Vec<u8>,
+    layout: &[crate::field_map::AggregateLeaf],
+) -> Result<(), FieldMapLayoutError> {
     push_len(out, layout.len())?;
     for leaf in layout {
         push_string(out, &leaf.path);
@@ -223,7 +225,7 @@ fn push_role_contracts(
     role: DynamicReferenceRole,
     tag: u8,
     layout: &[crate::field_map::AggregateLeaf],
-) -> Result<(), String> {
+) -> Result<(), FieldMapLayoutError> {
     if tag == FIELD_TAG_REFERENCE_RID {
         push_contract_identity(
             out,
@@ -258,7 +260,7 @@ fn push_contract_identity(
     owner_type_id: u64,
     field_name: &str,
     role: ReferenceFieldRole,
-) -> Result<(), String> {
+) -> Result<(), FieldMapLayoutError> {
     let binding = resource
         .reference_bindings()
         .iter()
@@ -268,20 +270,22 @@ fn push_contract_identity(
                 && binding.field_name == field_name
                 && binding.role == role
         })
-        .ok_or_else(|| {
-            format!("reference type {owner_type_id:#018x} field {field_name:?} is missing its RID contract binding")
+        .ok_or_else(|| FieldMapLayoutError::MissingReferenceBinding {
+            owner_type_id,
+            field: field_name.to_owned(),
         })?;
     let contract = resource.reference_contract_by_id(binding.contract_id).ok_or_else(|| {
-        format!(
-            "reference type {owner_type_id:#018x} field {field_name:?} binds absent contract {}",
-            binding.contract_id.0
-        )
+        FieldMapLayoutError::AbsentReferenceContract {
+            owner_type_id,
+            field: field_name.to_owned(),
+            contract_id: binding.contract_id.0,
+        }
     })?;
     push_string(out, &contract.declared_type);
     Ok(())
 }
 
-fn push_packet_dynamic_layout(out: &mut Vec<u8>, field: &DynamicFieldEntry) -> Result<(), String> {
+fn push_packet_dynamic_layout(out: &mut Vec<u8>, field: &DynamicFieldEntry) -> Result<(), FieldMapLayoutError> {
     push_string(out, &field.name);
     out.push(field.kind as u8);
     out.extend_from_slice(&[field.element_tag, field.key_tag, field.value_tag]);
@@ -299,17 +303,19 @@ fn push_packet_dynamic_layout(out: &mut Vec<u8>, field: &DynamicFieldEntry) -> R
                 || (field.key_tag == DYNAMIC_TAG_AGGREGATE
                     && field.key_layout.iter().any(|leaf| leaf.tag == FIELD_TAG_REFERENCE_RID))
             {
-                return Err(format!(
-                    "script packet field {:?} contains a RID dictionary key",
-                    field.name
-                ));
+                return Err(FieldMapLayoutError::ScriptRidDictionaryKey {
+                    field: field.name.clone(),
+                });
             }
             push_packet_role_layout(out, 2, field.value_tag, &field.value_layout)
         }
     }
 }
 
-fn push_packet_aggregate_layout(out: &mut Vec<u8>, layout: &[crate::field_map::AggregateLeaf]) -> Result<(), String> {
+fn push_packet_aggregate_layout(
+    out: &mut Vec<u8>,
+    layout: &[crate::field_map::AggregateLeaf],
+) -> Result<(), FieldMapLayoutError> {
     let mut leaves = layout.iter().collect::<Vec<_>>();
     leaves.sort_by(|left, right| utf16_ordinal_cmp(&left.path, &right.path).then_with(|| left.tag.cmp(&right.tag)));
     push_len(out, leaves.len())?;
@@ -325,7 +331,7 @@ fn push_packet_role_layout(
     role: u8,
     tag: u8,
     layout: &[crate::field_map::AggregateLeaf],
-) -> Result<(), String> {
+) -> Result<(), FieldMapLayoutError> {
     if tag == FIELD_TAG_REFERENCE_RID {
         push_packet_role(out, role, None);
     } else if tag == DYNAMIC_TAG_AGGREGATE {
@@ -346,8 +352,10 @@ fn push_packet_role(out: &mut Vec<u8>, role: u8, aggregate_path: Option<&str>) {
     push_string(out, aggregate_path.unwrap_or(""));
 }
 
-fn push_len(out: &mut Vec<u8>, len: usize) -> Result<(), String> {
-    let len = u32::try_from(len).map_err(|_| "reference layout exceeds u32 length".to_owned())?;
+fn push_len(out: &mut Vec<u8>, len: usize) -> Result<(), FieldMapLayoutError> {
+    let len = u32::try_from(len).map_err(|_| FieldMapLayoutError::CountExceedsU32 {
+        what: "reference layout length",
+    })?;
     out.extend_from_slice(&len.to_le_bytes());
     Ok(())
 }

@@ -28,7 +28,7 @@ pub use acacia_engine_identity::{EngineBuildIdentity, compiled as engine_identit
 pub use alloc_arena::ArenaAllocator;
 pub use error::{BootError, RunError, ShutdownError, TickError};
 pub use host::{Host, TickStatus, run_headless_once, run_ticks};
-pub use image::{BootContent, decode_boot_content, scoped_setting_identity};
+pub use image::{BootContent, ScopedSettingPathError, decode_boot_content, scoped_setting_identity};
 pub use scripts::{
     AttachFailures, NativeDataRegistryHandle, NativeScriptRegistryHandle, install_pending_script_attach_pass,
     native_data_registry, native_script_registry, route_pending_scripts, wire_scripts,

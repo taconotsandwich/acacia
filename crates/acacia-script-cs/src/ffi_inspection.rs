@@ -57,11 +57,40 @@ pub enum FfiMetricsCommand {
     Reset,
 }
 
+#[derive(Debug, thiserror::Error)]
+pub enum FfiMetricsError {
+    #[error("encode FFI metrics query: {0}")]
+    EncodeQuery(#[source] serde_json::Error),
+    #[error("encode FFI metrics command: {0}")]
+    EncodeCommand(#[source] serde_json::Error),
+    #[error("FFI metrics reply contained no records")]
+    EmptyReply,
+    #[error("decode FFI metrics snapshot: {0}")]
+    DecodeSnapshot(#[source] serde_json::Error),
+    #[error("invalid FFI metrics snapshot: {0}")]
+    InvalidSnapshot(#[source] serde_json::Error),
+    #[error("invalid FFI metrics snapshot length {length}")]
+    InvalidSnapshotLength { length: i32 },
+    #[error("FFI metrics snapshot length changed from {expected} to {actual}")]
+    SnapshotLengthChanged { expected: i32, actual: i32 },
+    #[error("SetFfiMetricsEnabled failed with status {status}")]
+    SetEnabledFailed { status: i32 },
+    #[error("ResetFfiMetrics failed with status {status}")]
+    ResetFailed { status: i32 },
+    #[cfg(all(feature = "dotnet", not(target_arch = "wasm32")))]
+    #[error("resolve FFI metrics {hook}: {source}")]
+    ResolveHook {
+        hook: &'static str,
+        #[source]
+        source: crate::hosting::runtime::ScriptingError,
+    },
+}
+
 /// Backend hooks reading/toggling managed `FfiCallProfiler` state from the active scripting runtime.
 pub trait FfiMetricsBackend: Send + Sync {
-    fn capture(&self, reset: bool) -> Result<FfiMetricsSnapshot, String>;
-    fn set_enabled(&self, enabled: bool) -> Result<(), String>;
-    fn reset(&self) -> Result<(), String>;
+    fn capture(&self, reset: bool) -> Result<FfiMetricsSnapshot, FfiMetricsError>;
+    fn set_enabled(&self, enabled: bool) -> Result<(), FfiMetricsError>;
+    fn reset(&self) -> Result<(), FfiMetricsError>;
 }
 
 /// ECS resource installed by the C# runtime when FFI metric inspection hooks are resolved.
@@ -75,32 +104,30 @@ impl FfiMetricsHooks {
         Self(Arc::new(backend))
     }
 
-    pub fn capture(&self, reset: bool) -> Result<FfiMetricsSnapshot, String> {
+    pub fn capture(&self, reset: bool) -> Result<FfiMetricsSnapshot, FfiMetricsError> {
         self.0.capture(reset)
     }
 
-    pub fn set_enabled(&self, enabled: bool) -> Result<(), String> {
+    pub fn set_enabled(&self, enabled: bool) -> Result<(), FfiMetricsError> {
         self.0.set_enabled(enabled)
     }
 
-    pub fn reset(&self) -> Result<(), String> {
+    pub fn reset(&self) -> Result<(), FfiMetricsError> {
         self.0.reset()
     }
 }
 
-pub fn encode_query(query: &FfiMetricsQuery) -> Result<Vec<u8>, String> {
-    serde_json::to_vec(query).map_err(|error| format!("encode FFI metrics query: {error}"))
+pub fn encode_query(query: &FfiMetricsQuery) -> Result<Vec<u8>, FfiMetricsError> {
+    serde_json::to_vec(query).map_err(FfiMetricsError::EncodeQuery)
 }
 
-pub fn encode_command(command: &FfiMetricsCommand) -> Result<Vec<u8>, String> {
-    serde_json::to_vec(command).map_err(|error| format!("encode FFI metrics command: {error}"))
+pub fn encode_command(command: &FfiMetricsCommand) -> Result<Vec<u8>, FfiMetricsError> {
+    serde_json::to_vec(command).map_err(FfiMetricsError::EncodeCommand)
 }
 
-pub fn decode_snapshot(records: &[InspectionRecord]) -> Result<FfiMetricsSnapshot, String> {
-    let record = records
-        .first()
-        .ok_or_else(|| "FFI metrics reply contained no records".to_string())?;
-    serde_json::from_slice(&record.payload).map_err(|error| format!("decode FFI metrics snapshot: {error}"))
+pub fn decode_snapshot(records: &[InspectionRecord]) -> Result<FfiMetricsSnapshot, FfiMetricsError> {
+    let record = records.first().ok_or(FfiMetricsError::EmptyReply)?;
+    serde_json::from_slice(&record.payload).map_err(FfiMetricsError::DecodeSnapshot)
 }
 
 /// Inspection provider exposing `"acacia.scripting.ffi"` over the inspection transport.
@@ -113,41 +140,62 @@ impl InspectionProvider for FfiMetricsInspectionProvider {
 
     fn prepare(&self, _app: &mut App) {}
 
-    fn capture(&self, world: &World, query: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+    fn capture(
+        &self,
+        world: &World,
+        query: &[u8],
+    ) -> Result<Vec<InspectionRecord>, acacia_inspection::InspectionProviderError> {
+        use acacia_inspection::InspectionProviderError;
         let reset = if query.is_empty() {
             false
         } else {
             match serde_json::from_slice::<FfiMetricsQuery>(query)
-                .map_err(|error| format!("invalid FFI metrics query: {error}"))?
+                .map_err(|error| InspectionProviderError::InvalidQuery(Box::new(error)))?
             {
                 FfiMetricsQuery::CaptureDefault => false,
                 FfiMetricsQuery::Capture { reset } => reset,
             }
         };
         let snapshot = match world.get_resource::<FfiMetricsHooks>() {
-            Some(hooks) => hooks.capture(reset)?,
+            Some(hooks) => hooks
+                .capture(reset)
+                .map_err(|error| InspectionProviderError::Domain(Box::new(error)))?,
             None => FfiMetricsSnapshot::default(),
         };
         encode_snapshot_records(&snapshot)
     }
 
-    fn command(&self, world: &mut World, command: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+    fn command(
+        &self,
+        world: &mut World,
+        command: &[u8],
+    ) -> Result<Vec<InspectionRecord>, acacia_inspection::InspectionProviderError> {
+        use acacia_inspection::InspectionProviderError;
         let command = serde_json::from_slice::<FfiMetricsCommand>(command)
-            .map_err(|error| format!("invalid FFI metrics command: {error}"))?;
-        let hooks = world
-            .get_resource::<FfiMetricsHooks>()
-            .ok_or_else(|| "managed FFI metrics are not active in this runtime".to_string())?;
+            .map_err(|error| InspectionProviderError::InvalidCommand(Box::new(error)))?;
+        let hooks = world.get_resource::<FfiMetricsHooks>().ok_or_else(|| {
+            InspectionProviderError::MissingState("managed FFI metrics are not active in this runtime".to_string())
+        })?;
         match command {
-            FfiMetricsCommand::SetEnabled { enabled } => hooks.set_enabled(enabled)?,
-            FfiMetricsCommand::Reset => hooks.reset()?,
+            FfiMetricsCommand::SetEnabled { enabled } => hooks
+                .set_enabled(enabled)
+                .map_err(|error| InspectionProviderError::Domain(Box::new(error)))?,
+            FfiMetricsCommand::Reset => hooks
+                .reset()
+                .map_err(|error| InspectionProviderError::Domain(Box::new(error)))?,
         }
-        let snapshot = hooks.capture(false)?;
+        let snapshot = hooks
+            .capture(false)
+            .map_err(|error| InspectionProviderError::Domain(Box::new(error)))?;
         encode_snapshot_records(&snapshot)
     }
 }
 
-fn encode_snapshot_records(snapshot: &FfiMetricsSnapshot) -> Result<Vec<InspectionRecord>, String> {
-    let payload = serde_json::to_vec(snapshot).map_err(|error| format!("encode FFI metrics snapshot: {error}"))?;
+fn encode_snapshot_records(
+    snapshot: &FfiMetricsSnapshot,
+) -> Result<Vec<InspectionRecord>, acacia_inspection::InspectionProviderError> {
+    let payload = serde_json::to_vec(snapshot)
+        .map_err(|error| acacia_inspection::InspectionProviderError::Domain(Box::new(error)))?;
     Ok(vec![summary_record(payload)])
 }
 

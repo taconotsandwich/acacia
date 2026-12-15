@@ -77,8 +77,9 @@ fn invalid_3d_physics_rate_names_the_real_settings_file() {
 
     let error = configure_fixed_timestep(&mut app, &config.engine_packages).unwrap_err();
 
+    assert_eq!(error, FixedTimestepConfigError::OutOfRange { settings: "physics" });
     assert_eq!(
-        error,
+        error.to_string(),
         "settings/project/physics.acaciadata fixed_timestep must be finite and within 0.00001..=0.1 seconds"
     );
 }
@@ -105,5 +106,6 @@ fn conflicting_physics_rates_are_rejected() {
 
     let error = configure_fixed_timestep(&mut app, &config.engine_packages).unwrap_err();
 
-    assert!(error.contains("must share one fixed_timestep"));
+    assert!(matches!(error, FixedTimestepConfigError::Mismatched { .. }));
+    assert!(error.to_string().contains("must share one fixed_timestep"));
 }

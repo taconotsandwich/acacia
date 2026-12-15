@@ -1,6 +1,6 @@
 //! Painted style payloads: shadows, gradients, and clip shapes.
 
-use crate::abi::{AbiError, AbiPayload4, UiBool};
+use crate::abi::{AbiDecodeError, AbiPayload4, UiBool};
 use crate::arena::UiSliceRef;
 use crate::option::UiOptionLengthPercentage;
 
@@ -96,7 +96,7 @@ crate::abi_record! {
     }
     validate(this) {
         if this.stops.count() < 2 {
-            return Err(AbiError::OutOfRange {
+            return Err(AbiDecodeError::OutOfRange {
                 record: "UiGradient",
                 field: "stops",
             });

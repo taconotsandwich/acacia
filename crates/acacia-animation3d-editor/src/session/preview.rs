@@ -118,17 +118,23 @@ impl AnimatorPreviewing for EditorSession {
                 return Err(AnimationInspectionError::RunsInPlay { graph });
             }
             let project = self.project_path().to_owned();
-            let store = if project.is_empty() {
-                Err("no project is open".to_owned())
+            let store: Result<Arc<ProjectImportStore>, Arc<dyn std::error::Error + Send + Sync>> = if project.is_empty()
+            {
+                Err(Arc::from(Box::<dyn std::error::Error + Send + Sync>::from(
+                    "no project is open",
+                )))
             } else {
                 ProjectImportStore::open(Path::new(&project))
                     .map(Arc::new)
-                    .map_err(|error| error.to_string())
+                    .map_err(|error| Arc::new(error) as Arc<dyn std::error::Error + Send + Sync>)
             };
             let preview = AnimationPreview::open(graph, |server| {
-                let store = store.clone()?;
-                acacia_loader::development::mount_project_imports(server, store, ImportTarget::editor())
-                    .map_err(|error| error.to_string())
+                let store = store
+                    .as_ref()
+                    .map(Arc::clone)
+                    .map_err(|error| Box::<dyn std::error::Error + Send + Sync>::from(error.to_string()))?;
+                acacia_loader::development::mount_project_imports(server, store, ImportTarget::editor())?;
+                Ok(())
             })
             .inspect_err(|error| {
                 if let (AnimationPreviewError::Undecodable { asset, detail }, Ok(store)) = (error, &store) {

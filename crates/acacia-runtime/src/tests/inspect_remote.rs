@@ -19,7 +19,11 @@ impl InspectionProvider for DummyProvider {
         "test.runtime.remote"
     }
 
-    fn capture(&self, world: &World, _query: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+    fn capture(
+        &self,
+        world: &World,
+        _query: &[u8],
+    ) -> Result<Vec<InspectionRecord>, acacia_inspection::InspectionProviderError> {
         let paused = world.get_resource::<Time>().as_deref().is_some_and(Time::paused);
         Ok(vec![InspectionRecord {
             identity: identity(Uuid::nil(), None),

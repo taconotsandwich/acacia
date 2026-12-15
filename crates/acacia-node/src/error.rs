@@ -1,4 +1,6 @@
+use alloc::boxed::Box;
 use alloc::string::String;
+use core::error::Error as CoreError;
 
 use thiserror::Error;
 
@@ -8,7 +10,7 @@ use crate::node_instance::OVERRIDE_SCHEMA;
 #[derive(Debug, Error)]
 pub enum NodeError {
     #[error("scene preparation failed: {0}")]
-    Preparation(String),
+    Preparation(#[source] Box<dyn CoreError + Send + Sync>),
 
     #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     #[error("TOML parse error: {0}")]

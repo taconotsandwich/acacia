@@ -43,20 +43,20 @@ fn queue_pending(world: &acacia_ecs::World, pending: &mut PendingInput, command:
         .ok_or("the test host has no input state")?;
     match command {
         TestCommand::Press { key, .. } | TestCommand::Release { key, .. } => {
-            controls::validate_key(key)?;
+            controls::validate_key(key).map_err(|error| error.to_string())?;
             pending.queue_key(key, matches!(command, TestCommand::Press { .. }));
         }
         TestCommand::TypeText { text, .. } => pending.queue_keyboard_text(text),
         TestCommand::MovePointer { x, y, .. } => {
-            controls::validate_pointer(pending, Some(&input), [*x, *y])?;
+            controls::validate_pointer(pending, Some(&input), [*x, *y]).map_err(|error| error.to_string())?;
             pending.queue_pointer([*x, *y]);
         }
         TestCommand::PressMouse { button, .. } | TestCommand::ReleaseMouse { button, .. } => {
-            controls::validate_mouse_button(button)?;
+            controls::validate_mouse_button(button).map_err(|error| error.to_string())?;
             pending.queue_mouse_button(button, matches!(command, TestCommand::PressMouse { .. }));
         }
         TestCommand::Scroll { x, y, .. } => {
-            controls::validate_scroll(pending, [*x, *y])?;
+            controls::validate_scroll(pending, [*x, *y]).map_err(|error| error.to_string())?;
             pending.queue_scroll([*x, *y]);
         }
         TestCommand::SetGamepadButton {
@@ -64,18 +64,18 @@ fn queue_pending(world: &acacia_ecs::World, pending: &mut PendingInput, command:
             button,
             pressed,
         } => {
-            controls::validate_gamepad_device(*device)?;
+            controls::validate_gamepad_device(*device).map_err(|error| error.to_string())?;
             let name = controls::GAMEPAD_BUTTONS
                 .get(*button as usize)
                 .ok_or_else(|| format!("unknown gamepad button {button}"))?;
             pending.queue_gamepad_button(*device, name, *pressed);
         }
         TestCommand::SetGamepadAxis { device, axis, value } => {
-            controls::validate_gamepad_device(*device)?;
+            controls::validate_gamepad_device(*device).map_err(|error| error.to_string())?;
             let name = controls::GAMEPAD_AXES
                 .get(*axis as usize)
                 .ok_or_else(|| format!("unknown gamepad axis {axis}"))?;
-            controls::validate_gamepad_axis(name, *value)?;
+            controls::validate_gamepad_axis(name, *value).map_err(|error| error.to_string())?;
             pending.queue_gamepad_axis(*device, name, *value);
         }
         TestCommand::ReleaseAll => pending.release_all(),

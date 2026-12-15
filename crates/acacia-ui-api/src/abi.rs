@@ -33,7 +33,7 @@ pub const ABI_OPTION_RECORD_LIMIT: usize = ABI_OPTION_VALUE_LIMIT + 8;
 /// Every way a wire message can fail validation before its contents are
 /// exposed to a caller.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
-pub enum AbiError {
+pub enum AbiDecodeError {
     #[error("{record} needs {needed} bytes but only {available} are available")]
     Truncated {
         record: &'static str,
@@ -147,7 +147,7 @@ pub trait AbiType: Copy + Sized {
 
     /// Read the value from at least `ABI_SIZE` bytes, rejecting anything the
     /// schema forbids.
-    fn abi_read(input: &[u8]) -> Result<Self, AbiError>;
+    fn abi_read(input: &[u8]) -> Result<Self, AbiDecodeError>;
 }
 
 /// An ABI record: a fixed-size struct with ordered, concretely typed fields.
@@ -281,9 +281,9 @@ pub fn abi_is_zeroed<T: AbiType>(value: &T) -> bool {
 }
 
 /// Reject an input buffer shorter than one record.
-pub fn abi_require_len(record: &'static str, input: &[u8], needed: u32) -> Result<(), AbiError> {
+pub fn abi_require_len(record: &'static str, input: &[u8], needed: u32) -> Result<(), AbiDecodeError> {
     if input.len() < needed as usize {
-        return Err(AbiError::Truncated {
+        return Err(AbiDecodeError::Truncated {
             record,
             needed,
             available: input.len().min(u32::MAX as usize) as u32,

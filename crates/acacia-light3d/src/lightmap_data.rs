@@ -112,7 +112,7 @@ impl LightmapData {
     }
 
     #[cfg(any(feature = "authoring", test))]
-    pub fn from_source(source: &str) -> Result<Self, String> {
+    pub fn from_source(source: &str) -> Result<Self, crate::data_source::LightingDataSourceError> {
         crate::data_source::from_source(source)
     }
 
@@ -121,8 +121,8 @@ impl LightmapData {
         acacia_binary::typed_payload::encode(Self::TYPE_NAME, self)
     }
 
-    pub fn decode(bytes: &[u8]) -> Result<Self, String> {
-        acacia_binary::typed_payload::decode(Self::TYPE_NAME, bytes).map_err(|error| error.to_string())
+    pub fn decode(bytes: &[u8]) -> Result<Self, acacia_binary::BinaryError> {
+        acacia_binary::typed_payload::decode(Self::TYPE_NAME, bytes)
     }
 }
 
@@ -136,7 +136,7 @@ pub(crate) struct LightmapDataLoader;
 impl AssetLoader for LightmapDataLoader {
     type Asset = LightmapData;
     fn load(&self, bytes: &[u8], _: &mut LoadContext) -> Result<Self::Asset, AssetError> {
-        LightmapData::decode(bytes).map_err(AssetError::Deserialize)
+        LightmapData::decode(bytes).map_err(|error| AssetError::Deserialize(error.to_string()))
     }
     fn extensions(&self) -> &[&str] {
         &["acaciadata"]

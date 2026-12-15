@@ -378,7 +378,7 @@ impl RenderFeature for SceneColorCopyFeature {
         vec![PipelineSlot::Buffer(SCENE_COLOR_READY.into())]
     }
 
-    fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), String> {
+    fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), acacia_render::PipelineWarmupError> {
         acacia_post::atmosphere_apply::warm_atmosphere_apply(world)?;
         let has_transmissive = world.get_resource::<MaterialStore>().is_some_and(|store| {
             store.iter().any(|(_, material)| {
@@ -394,12 +394,14 @@ impl RenderFeature for SceneColorCopyFeature {
         let Some(gpu) = world.get_resource::<GpuDevice>() else {
             return Ok(());
         };
-        let shaders = world
-            .get_resource::<ShaderVariantCache>()
-            .ok_or_else(|| "baked scene-color shader packages missing".to_owned())?;
-        SceneColorPipelines::new(&gpu, shaders.library())
-            .map(|_| ())
-            .map_err(|error| error.to_string())
+        let shaders =
+            world
+                .get_resource::<ShaderVariantCache>()
+                .ok_or(acacia_render::PipelineWarmupError::MissingResource(
+                    "baked scene-color shader packages missing",
+                ))?;
+        SceneColorPipelines::new(&gpu, shaders.library())?;
+        Ok(())
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {

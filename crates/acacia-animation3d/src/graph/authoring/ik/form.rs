@@ -239,19 +239,40 @@ fn scalar_text(value: Option<&GraphValue>) -> String {
     }
 }
 
+/// Error returned when applying an [`IkEdit`] to an inverse kinematics graph node.
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum IkEditError {
+    #[error("{STALE}")]
+    StaleField,
+    #[error("Enter a value.")]
+    EmptyValue,
+    #[error("Unknown limit '{0}'.")]
+    UnknownLimit(String),
+    #[error("'{0}' is not a finite number.")]
+    InvalidNumber(String),
+    #[error("Enter a whole number from 0 to {max}.")]
+    InvalidInteger { max: u64 },
+    #[error("That variable no longer exists.")]
+    InvalidVariable,
+    #[error("Choose one of {}.", .0.join(", "))]
+    InvalidChoice(&'static [&'static str]),
+    #[error("Enter three numbers.")]
+    InvalidVector,
+}
+
 /// The write `edit` comes down to on `node`, refusing a value its field cannot
 /// hold and a path that no longer names a field.
-pub fn ik_edit(node: &GraphNode, edit: IkEdit<'_>) -> Result<IkPropertyEdit, String> {
+pub fn ik_edit(node: &GraphNode, edit: IkEdit<'_>) -> Result<IkPropertyEdit, IkEditError> {
     let path = match edit {
         IkEdit::Set { path, .. } | IkEdit::Add { path } | IkEdit::Remove { path } => path,
     };
     let mut segments = path.split('/');
-    let key = segments.next().ok_or(STALE)?;
+    let key = segments.next().ok_or(IkEditError::StaleField)?;
     let rest: Vec<&str> = segments.collect();
     let field = fields(node.kind.key.as_str())
         .iter()
         .find(|field| field.key == key)
-        .ok_or(STALE)?;
+        .ok_or(IkEditError::StaleField)?;
     let mut value = property(node, key).cloned();
     match edit {
         IkEdit::Set { value: text, .. } => set(&mut value, field.spec, &rest, text)?,
@@ -259,7 +280,7 @@ pub fn ik_edit(node: &GraphNode, edit: IkEdit<'_>) -> Result<IkPropertyEdit, Str
         IkEdit::Remove { .. } => remove(&mut value, field.spec, &rest)?,
     }
     Ok(IkPropertyEdit {
-        property: DescriptorKey::new(key).map_err(|_| STALE)?,
+        property: DescriptorKey::new(key).map_err(|_| IkEditError::StaleField)?,
         value,
     })
 }
@@ -274,8 +295,8 @@ fn element_type(spec: Spec) -> Option<&'static str> {
     }
 }
 
-fn list_of(value: &mut Option<GraphValue>, spec: Spec) -> Result<&mut Vec<GraphValue>, String> {
-    let element = element_type(spec).ok_or(STALE)?;
+fn list_of(value: &mut Option<GraphValue>, spec: Spec) -> Result<&mut Vec<GraphValue>, IkEditError> {
+    let element = element_type(spec).ok_or(IkEditError::StaleField)?;
     let value = value.get_or_insert_with(|| {
         GraphValue::List(GraphListValue {
             element_type: descriptor(element).expect("static animation type"),
@@ -284,12 +305,12 @@ fn list_of(value: &mut Option<GraphValue>, spec: Spec) -> Result<&mut Vec<GraphV
     });
     match value {
         GraphValue::List(list) => Ok(&mut list.values),
-        _ => Err(STALE.to_owned()),
+        _ => Err(IkEditError::StaleField),
     }
 }
 
-fn index_of(segment: &str) -> Result<usize, String> {
-    segment.parse().map_err(|_| STALE.to_owned())
+fn index_of(segment: &str) -> Result<usize, IkEditError> {
+    segment.parse().map_err(|_| IkEditError::StaleField)
 }
 
 /// The value a record field starts from, `None` for a field that may be absent.
@@ -305,7 +326,7 @@ fn field_default(spec: Spec) -> Option<GraphValue> {
     }
 }
 
-fn set(value: &mut Option<GraphValue>, spec: Spec, rest: &[&str], text: &str) -> Result<(), String> {
+fn set(value: &mut Option<GraphValue>, spec: Spec, rest: &[&str], text: &str) -> Result<(), IkEditError> {
     match (spec, rest) {
         (Spec::Bones | Spec::Chain | Spec::Numbers, [index]) => {
             let chain = matches!(spec, Spec::Chain);
@@ -317,22 +338,26 @@ fn set(value: &mut Option<GraphValue>, spec: Spec, rest: &[&str], text: &str) ->
                     values.push(GraphValue::U64(0));
                 }
             }
-            let slot = values.get_mut(index).ok_or(STALE)?;
+            let slot = values.get_mut(index).ok_or(IkEditError::StaleField)?;
             let leaf = if matches!(spec, Spec::Numbers) {
                 Spec::Number(1.0)
             } else {
                 Spec::Bone
             };
-            *slot = parse(leaf, text)?.ok_or("Enter a value.")?;
+            *slot = parse(leaf, text)?.ok_or(IkEditError::EmptyValue)?;
             Ok(())
         }
         (Spec::Records(record), [index, field, rest @ ..]) => {
             let index = index_of(index)?;
             let values = list_of(value, spec)?;
-            let GraphValue::Map(map) = values.get_mut(index).ok_or(STALE)? else {
-                return Err(STALE.to_owned());
+            let GraphValue::Map(map) = values.get_mut(index).ok_or(IkEditError::StaleField)? else {
+                return Err(IkEditError::StaleField);
             };
-            let field = record.fields.iter().find(|item| item.key == *field).ok_or(STALE)?;
+            let field = record
+                .fields
+                .iter()
+                .find(|item| item.key == *field)
+                .ok_or(IkEditError::StaleField)?;
             let mut slot = map.values.get(field.key).cloned();
             set(&mut slot, field.spec, rest, text)?;
             // Lowering needs every value field present; a cleared one starts over.
@@ -344,7 +369,7 @@ fn set(value: &mut Option<GraphValue>, spec: Spec, rest: &[&str], text: &str) ->
         }
         (Spec::Limit, []) => {
             if !LIMITS.contains(&text) {
-                return Err(format!("Unknown limit '{text}'."));
+                return Err(IkEditError::UnknownLimit(text.to_owned()));
             }
             if text == "free" {
                 *value = None;
@@ -359,7 +384,7 @@ fn set(value: &mut Option<GraphValue>, spec: Spec, rest: &[&str], text: &str) ->
             Ok(())
         }
         (Spec::Limit, [part @ ("min" | "max")]) => {
-            let parsed = parse(Spec::Number(0.0), text)?.ok_or("Enter a value.")?;
+            let parsed = parse(Spec::Number(0.0), text)?.ok_or(IkEditError::EmptyValue)?;
             limit_map(value)?.insert((*part).to_owned(), parsed);
             Ok(())
         }
@@ -367,11 +392,13 @@ fn set(value: &mut Option<GraphValue>, spec: Spec, rest: &[&str], text: &str) ->
             *value = parse(spec, text)?;
             Ok(())
         }
-        _ => Err(STALE.to_owned()),
+        _ => Err(IkEditError::StaleField),
     }
 }
 
-fn limit_map(value: &mut Option<GraphValue>) -> Result<&mut std::collections::BTreeMap<String, GraphValue>, String> {
+fn limit_map(
+    value: &mut Option<GraphValue>,
+) -> Result<&mut std::collections::BTreeMap<String, GraphValue>, IkEditError> {
     let value = value.get_or_insert_with(|| {
         GraphValue::Map(GraphMapValue {
             value_type: descriptor(Keys::TYPE_FLOAT).expect("static animation type"),
@@ -380,12 +407,12 @@ fn limit_map(value: &mut Option<GraphValue>) -> Result<&mut std::collections::BT
     });
     match value {
         GraphValue::Map(map) => Ok(&mut map.values),
-        _ => Err(STALE.to_owned()),
+        _ => Err(IkEditError::StaleField),
     }
 }
 
 /// `text` as a value of a leaf field; `None` for an empty text.
-fn parse(spec: Spec, text: &str) -> Result<Option<GraphValue>, String> {
+fn parse(spec: Spec, text: &str) -> Result<Option<GraphValue>, IkEditError> {
     let text = text.trim();
     if text.is_empty() {
         return Ok(None);
@@ -395,42 +422,41 @@ fn parse(spec: Spec, text: &str) -> Result<Option<GraphValue>, String> {
             .parse::<f64>()
             .ok()
             .filter(|value| (*value as f32).is_finite())
-            .ok_or_else(|| format!("'{}' is not a finite number.", text.trim()))
+            .ok_or_else(|| IkEditError::InvalidNumber(text.trim().to_owned()))
     };
     let integer = |max: u64| {
         text.parse::<u64>()
             .ok()
             .filter(|value| *value <= max)
-            .ok_or_else(|| format!("Enter a whole number from 0 to {max}."))
+            .ok_or(IkEditError::InvalidInteger { max })
     };
     let value = match spec {
         Spec::Bone => GraphValue::U64(integer(U16_MAX)?),
-        Spec::Variable(_) | Spec::OptionalVariable(_) => GraphValue::Variable(
-            text.parse::<VariableId>()
-                .map_err(|_| "That variable no longer exists.".to_owned())?,
-        ),
+        Spec::Variable(_) | Spec::OptionalVariable(_) => {
+            GraphValue::Variable(text.parse::<VariableId>().map_err(|_| IkEditError::InvalidVariable)?)
+        }
         Spec::Number(_) => GraphValue::F64(number(text)?),
         Spec::Integer(_, max) => GraphValue::U64(integer(max)?),
         Spec::Toggle(_) => GraphValue::Bool(text == "true"),
         Spec::Choice(choices) if choices.contains(&text) => GraphValue::String(text.to_owned()),
         Spec::Choice(choices) => {
-            return Err(format!("Choose one of {}.", choices.join(", ")));
+            return Err(IkEditError::InvalidChoice(choices));
         }
         Spec::Vector => {
             let parts: Vec<&str> = text.split([',', ' ']).filter(|part| !part.is_empty()).collect();
             let [x, y, z] = parts.as_slice() else {
-                return Err("Enter three numbers.".to_owned());
+                return Err(IkEditError::InvalidVector);
             };
             GraphValue::Vec3([number(x)?, number(y)?, number(z)?])
         }
-        _ => return Err(STALE.to_owned()),
+        _ => return Err(IkEditError::StaleField),
     };
     Ok(Some(value))
 }
 
-fn add(value: &mut Option<GraphValue>, spec: Spec, rest: &[&str]) -> Result<(), String> {
+fn add(value: &mut Option<GraphValue>, spec: Spec, rest: &[&str]) -> Result<(), IkEditError> {
     if !rest.is_empty() {
-        return Err(STALE.to_owned());
+        return Err(IkEditError::StaleField);
     }
     let values = list_of(value, spec)?;
     let item = match spec {
@@ -448,23 +474,23 @@ fn add(value: &mut Option<GraphValue>, spec: Spec, rest: &[&str]) -> Result<(), 
                 .filter_map(|field| Some((field.key.to_owned(), field_default(field.spec)?)))
                 .collect(),
         }),
-        _ => return Err(STALE.to_owned()),
+        _ => return Err(IkEditError::StaleField),
     };
     values.push(item);
     Ok(())
 }
 
-fn remove(value: &mut Option<GraphValue>, spec: Spec, rest: &[&str]) -> Result<(), String> {
+fn remove(value: &mut Option<GraphValue>, spec: Spec, rest: &[&str]) -> Result<(), IkEditError> {
     let [index] = rest else {
-        return Err(STALE.to_owned());
+        return Err(IkEditError::StaleField);
     };
     if !matches!(spec, Spec::Bones | Spec::Numbers | Spec::Records(_)) {
-        return Err(STALE.to_owned());
+        return Err(IkEditError::StaleField);
     }
     let index = index_of(index)?;
     let values = list_of(value, spec)?;
     if index >= values.len() {
-        return Err(STALE.to_owned());
+        return Err(IkEditError::StaleField);
     }
     values.remove(index);
     Ok(())

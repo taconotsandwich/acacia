@@ -80,12 +80,17 @@ fn failed_preparation_cleans_up_registered_services() {
     let result = build_app(AppBoot::at(directory.path()).prepare(|app, _| {
         app.add_shutdown_hook("application-service", move |_| {
             cleanup.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-            Err("cleanup failed".to_owned())
+            Err("cleanup failed".into())
         });
-        Err("service setup failed".to_owned())
+        Err("service setup failed".into())
     }));
     let error = result.err().expect("preparation must fail startup");
     assert!(matches!(error, AppPreparationError::StartupAndShutdown { .. }));
+    assert!(
+        std::error::Error::source(&error)
+            .and_then(std::error::Error::source)
+            .is_some()
+    );
     assert!(error.to_string().contains("service setup failed"));
     assert!(error.to_string().contains("cleanup failed"));
     assert_eq!(shutdowns.load(std::sync::atomic::Ordering::SeqCst), 1);

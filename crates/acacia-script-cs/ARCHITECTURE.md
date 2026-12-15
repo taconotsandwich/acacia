@@ -28,12 +28,12 @@ Package: `acacia-core`. Zone: runtime.
 | `src/lib.rs` | Re-exports, the merged `ffi` module and the `ScriptingPlugin` wrapper |
 | `package_ffi` | Generated `register`, which calls each linked package FFI crate's `register` |
 | `src/hosting/hostfxr.rs`, `src/hosting/runtime.rs` | hostfxr discovery and loading; `CoreClrRuntime`, `ScriptingError`, self-contained detection |
-| `src/hosting/bridge.rs`, `src/hosting/bridge/` | `CoreClrHost` and one resolver per managed bridge; `managed_types` names the managed types |
+| `src/hosting/bridge.rs`, `src/hosting/bridge/` | `CoreClrHost` and one resolver per managed bridge (`InputHandlerInspectionError`); `managed_types` names the managed types |
 | `src/hosting/nativeaot.rs`, `src/hosting/nativeaot/` | `NativeAotRuntime`, loaded with `dlopen` or bound to the static archive on iOS |
 | `src/hosting/abi.rs` | The managed ABI handshake and `ManagedHostKind` |
-| `src/hosting/reload.rs` | `ReloadCallbacks`, `full_reload` and `patch_reload` |
+| `src/hosting/reload.rs` | `ReloadCallbacks`, `ManagedReloadError`, `full_reload` and `patch_reload` |
 | `src/hosting/managed_fn.rs` | The sealed `ManagedFn` trait and `resolve` |
-| `ffi_inspection` | `FfiMetricsInspectionProvider` and its query, command and snapshot types |
+| `ffi_inspection` | `FfiMetricsInspectionProvider`, `FfiMetricsError`, and its query, command and snapshot types |
 
 ## Key types
 

@@ -1,15 +1,15 @@
 use crate::*;
 impl UiMessage<'_> {
     /// Validate the complete batch and every nested arena reference before execution.
-    pub fn presentation_commands(&self) -> Result<Vec<UiPresentationCommand>, AbiError> {
+    pub fn presentation_commands(&self) -> Result<Vec<UiPresentationCommand>, AbiDecodeError> {
         if self.header().root_kind != UiMessageRootKind::PresentationCommands {
-            return Err(AbiError::MalformedHeader {
+            return Err(AbiDecodeError::MalformedHeader {
                 reason: "expected presentation commands",
             });
         }
         let root = self.root::<UiPresentationCommands>()?;
         if root.commands.count() > UI_ABI_MAX_COMMAND_COUNT {
-            return Err(AbiError::LimitExceeded {
+            return Err(AbiDecodeError::LimitExceeded {
                 what: "commands",
                 count: root.commands.count() as u64,
                 limit: UI_ABI_MAX_COMMAND_COUNT,
@@ -20,7 +20,7 @@ impl UiMessage<'_> {
         for command in &commands {
             let id = command.command()?.get();
             if id == 0 || !identities.insert(id) {
-                return Err(AbiError::MalformedHeader {
+                return Err(AbiDecodeError::MalformedHeader {
                     reason: "command identities must be nonzero and unique",
                 });
             }
@@ -29,7 +29,7 @@ impl UiMessage<'_> {
         Ok(commands)
     }
 
-    fn command_references(&self, command: UiPresentationCommandData) -> Result<(), AbiError> {
+    fn command_references(&self, command: UiPresentationCommandData) -> Result<(), AbiDecodeError> {
         use UiPresentationCommandData as C;
         match command {
             C::TryGetTreeExpanded(a) => self.key(a.key)?,
@@ -99,18 +99,18 @@ impl UiMessage<'_> {
         Ok(())
     }
 
-    fn key(&self, key: UiCollectionKey) -> Result<(), AbiError> {
+    fn key(&self, key: UiCollectionKey) -> Result<(), AbiDecodeError> {
         self.string(key.text).map(|_| ())
     }
 
-    fn optional_key(&self, key: UiOptionCollectionKey) -> Result<(), AbiError> {
+    fn optional_key(&self, key: UiOptionCollectionKey) -> Result<(), AbiDecodeError> {
         if let Some(key) = key.get() {
             self.key(key)?;
         }
         Ok(())
     }
 
-    fn value(&self, value: UiValue) -> Result<(), AbiError> {
+    fn value(&self, value: UiValue) -> Result<(), AbiDecodeError> {
         match value.data()? {
             UiValueData::Text(text) => {
                 self.string(text)?;
@@ -126,20 +126,20 @@ impl UiMessage<'_> {
         Ok(())
     }
 
-    fn fields(&self, fields: UiSliceRef<UiCollectionFieldValue>) -> Result<(), AbiError> {
+    fn fields(&self, fields: UiSliceRef<UiCollectionFieldValue>) -> Result<(), AbiDecodeError> {
         for field in self.list(fields)? {
             self.value(field.value)?;
         }
         Ok(())
     }
 
-    fn record(&self, record: UiCollectionRecord) -> Result<(), AbiError> {
+    fn record(&self, record: UiCollectionRecord) -> Result<(), AbiDecodeError> {
         self.key(record.key)?;
         self.optional_key(record.parent)?;
         self.fields(record.fields)
     }
 
-    fn property(&self, value: UiPropertyValue) -> Result<(), AbiError> {
+    fn property(&self, value: UiPropertyValue) -> Result<(), AbiDecodeError> {
         use UiPropertyValueData as S;
         match value.data()? {
             S::String(text) => {

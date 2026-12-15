@@ -37,7 +37,7 @@ pub mod static_instances;
 pub mod systems;
 pub mod visibility;
 
-pub use camera_effects::CameraEffects;
+pub use camera_effects::{CameraEffects, CameraEffectsError};
 pub use camera_lens::CameraLens;
 pub use camera_selection3d::{
     CaptureCamera3D, ExclusiveCamera3D, active_camera_frustum, main_camera_3d, render_camera_3d,
@@ -54,7 +54,8 @@ pub use global_illumination::GlobalIllumination;
 pub use components::{BillboardRenderer, MaterialId, MeshFilter, MeshRenderer};
 pub use decal::{Decal, DecalChannels};
 pub use environment_passes::{
-    CloudQuality, EnvironmentPassBuilder, EnvironmentPasses, SceneCameraBuffer, SkyEnvironmentUpdate,
+    CloudQuality, EnvironmentPassBuilder, EnvironmentPasses, EnvironmentPrepareError, SceneCameraBuffer,
+    SkyEnvironmentUpdate,
 };
 pub use exposure::{
     AutomaticExposure, CameraExposure, ExposureMetering, ExposureOverride, ExposureSettings, adapt_automatic_exposure,
@@ -87,8 +88,8 @@ pub use node_descriptors::{
 pub use plugin::RenderPlugin3D;
 pub use skinned_mesh::{
     MorphTargetDeltas, MorphTargetSet, MorphTargetSource, MorphWeight, SKINNED_DEFORMATION_READY,
-    SkinnedMeshDeformFeature, SkinnedMeshDeformerGpu, SkinnedMeshGpuStore, SkinnedMeshRenderer,
-    depend_on_skinned_deformation,
+    SkinnedMeshDeformFeature, SkinnedMeshDeformerGpu, SkinnedMeshGpuStore, SkinnedMeshPipelineError,
+    SkinnedMeshRenderer, depend_on_skinned_deformation,
 };
 pub use skybox::{AuthoredSkyCubemap, SkyCubemapSource, Skybox};
 pub use static_instances::{

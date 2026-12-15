@@ -34,10 +34,16 @@ feature_assets = ["feature"]
 "#,
     );
     let error = compile_authored_renderer(&renderer, |_| Ok(table("type = \"AcaciaGBufferFeature\""))).unwrap_err();
-    assert!(error.contains("cannot be used by AcaciaRendererAsset2D"));
+    assert!(matches!(
+        error,
+        RenderConfigError::IncompatibleFeatureDomain {
+            renderer: "AcaciaRendererAsset2D",
+            ..
+        }
+    ));
 
     let error = compile_authored_renderer(&renderer, |_| Ok(table("type = \"MysteryFeature\""))).unwrap_err();
-    assert!(error.contains("unknown type"));
+    assert!(matches!(error, RenderConfigError::UnknownFeatureAssetType { .. }));
 }
 
 #[test]
@@ -50,7 +56,13 @@ rendering_path = 2
     );
     let error = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap_err();
 
-    assert!(error.contains("only valid on AcaciaRendererAsset3D"));
+    assert!(matches!(
+        error,
+        RenderConfigError::RendererFieldWrongType {
+            renderer: "AcaciaRendererAsset3D",
+            ..
+        }
+    ));
 }
 
 #[test]
@@ -116,7 +128,7 @@ isometric_angle = 30.0
     let error = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap_err();
 
     assert_eq!(
-        error,
+        error.to_string(),
         "renderer field \"isometric_angle\" is only valid on AcaciaRendererAsset2D"
     );
 }
@@ -140,7 +152,7 @@ fn rejects_invalid_2d_sort_settings_with_exact_errors() {
 
         let error = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap_err();
 
-        assert_eq!(error, expected);
+        assert_eq!(error.to_string(), expected);
     }
 }
 
@@ -150,7 +162,7 @@ fn rejects_unknown_renderer_field_for_both_dimensions() {
         let renderer = table(&format!("type = \"{asset_type}\"\nmystery = true"));
         let error = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap_err();
 
-        assert_eq!(error, "renderer asset has unknown field \"mystery\"");
+        assert_eq!(error.to_string(), "renderer asset has unknown field \"mystery\"");
     }
 }
 
@@ -164,7 +176,7 @@ sample_count = 4
     );
     let error = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap_err();
 
-    assert_eq!(error, "renderer asset has unknown field \"sample_count\"");
+    assert_eq!(error.to_string(), "renderer asset has unknown field \"sample_count\"");
 }
 
 #[test]
@@ -186,10 +198,10 @@ feature_assets = ["bloom"]
 
     let error = compile_authored_renderer(&renderer, |_| Ok(table("type = \"AcaciaBloomFeature\"\nscatter = 2.0")))
         .unwrap_err();
-    assert!(error.contains("scatter"));
+    assert!(error.to_string().contains("scatter"));
 }
 
-fn try_compile_naming_each(asset_type: &str, feature_types: &[&str]) -> Result<PipelineConfig, String> {
+fn try_compile_naming_each(asset_type: &str, feature_types: &[&str]) -> Result<PipelineConfig, RenderConfigError> {
     let references = (0..feature_types.len())
         .map(|index| format!("\"feature{index}\""))
         .collect::<Vec<_>>()
@@ -296,7 +308,7 @@ fn world_sprites_draw_after_the_opaque_pass_and_before_the_tone_map() {
         ),
     ] {
         let error = try_compile_naming_each("AcaciaRendererAsset3D", &features).unwrap_err();
-        assert!(error.contains(rule), "{error}");
+        assert!(error.to_string().contains(rule), "{error}");
     }
 }
 
@@ -308,7 +320,9 @@ fn a_2d_renderer_refuses_world_sprites() {
     )
     .unwrap_err();
     assert!(
-        error.contains("\"AcaciaWorldSpritesFeature\" cannot be used by AcaciaRendererAsset2D"),
+        error
+            .to_string()
+            .contains("\"AcaciaWorldSpritesFeature\" cannot be used by AcaciaRendererAsset2D"),
         "{error}"
     );
 }

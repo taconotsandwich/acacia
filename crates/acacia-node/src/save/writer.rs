@@ -230,10 +230,10 @@ pub(crate) fn save_node_with_root_policy(
             };
             if let Some(value) = serialize_fn(world, entity)? {
                 let mut payload =
-                    encode_component_payload(&descriptor.component_descriptor, value).map_err(|message| {
+                    encode_component_payload(&descriptor.component_descriptor, value).map_err(|error| {
                         NodeError::ComponentDeserialize {
                             component: descriptor.name.to_string(),
-                            message,
+                            message: error.to_string(),
                         }
                     })?;
                 set_component_table_enabled(
@@ -340,10 +340,16 @@ fn collect_reference_table(
             })?;
         let serialized_entry =
             crate::file::SerializedReferenceEntry::new(type_id, payload.fixed().to_vec(), payload.dynamic().clone())
-                .map_err(|message| NodeError::ReferenceTable { node: node_id, message })?;
+                .map_err(|error| NodeError::ReferenceTable {
+                    node: node_id,
+                    message: error.to_string(),
+                })?;
         serialized
             .insert(rid.get(), serialized_entry)
-            .map_err(|message| NodeError::ReferenceTable { node: node_id, message })?;
+            .map_err(|error| NodeError::ReferenceTable {
+                node: node_id,
+                message: error.to_string(),
+            })?;
     }
     Ok(serialized)
 }

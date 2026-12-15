@@ -5,7 +5,7 @@ use crate::{RenderFeature, RenderPipeline};
 
 use super::rendering_path::{authored_rendering_path, shape_for_rendering_path};
 use super::validation::{is_2d_renderer_config, validate_renderer_asset_type};
-use super::{PipelineConfig, RendererContext};
+use super::{PipelineConfig, RenderConfigError, RendererContext};
 
 /// Canonical pipeline ordering rank for a builtin feature id. Lower ranks sort
 /// earlier. Derived from the same ordering knowledge `validate_authored_pipeline_order`
@@ -211,15 +211,11 @@ fn baseline_is_pure_2d(info: &[FeatureInfo]) -> bool {
 /// shape, because a combined editor viewport pipeline is a legitimate host. A
 /// 3D renderer has no such check: the merge shapes the pipeline for the
 /// rendering path it names.
-fn validate_sprites_host(config: &PipelineConfig, pipeline: &RenderPipeline) -> Result<(), String> {
+fn validate_sprites_host(config: &PipelineConfig, pipeline: &RenderPipeline) -> Result<(), RenderConfigError> {
     if !is_2d_renderer_config(config) || pipeline.has_feature("acacia::sprites") {
         return Ok(());
     }
-    Err(
-        "authored AcaciaRendererAsset2D does not match the plugin-assembled baseline; \
-         the live pipeline does not host acacia::sprites"
-            .to_string(),
-    )
+    Err(RenderConfigError::MissingSpritesHost)
 }
 
 /// One resolved merge step, fully validated before any mutation occurs.
@@ -280,9 +276,9 @@ fn plan_authored_merge<F>(
     config: &PipelineConfig,
     pipeline: &RenderPipeline,
     mut build_feature: F,
-) -> Result<Vec<MergeOp>, String>
+) -> Result<Vec<MergeOp>, RenderConfigError>
 where
-    F: FnMut(&str, &Table, RendererContext) -> Result<Box<dyn RenderFeature>, String>,
+    F: FnMut(&str, &Table, RendererContext) -> Result<Box<dyn RenderFeature>, Box<dyn std::error::Error + Send + Sync>>,
 {
     validate_renderer_asset_type(config)?;
     validate_sprites_host(config, pipeline)?;
@@ -325,7 +321,7 @@ where
         }
 
         let feature = build_feature(id, &feature_config.settings, context)
-            .map_err(|err| format!("authored renderer references {err}; it cannot be merged into the pipeline"))?;
+            .map_err(|source| RenderConfigError::FeatureBuildFailed { source })?;
 
         if present {
             ops.push(MergeOp::Replace {
@@ -337,10 +333,7 @@ where
             });
         } else {
             let Some(rank) = rank else {
-                return Err(format!(
-                    "authored render feature \"{id}\" has no canonical pipeline position and \
-                     cannot be inserted by the startup merge"
-                ));
+                return Err(RenderConfigError::NoCanonicalFeaturePosition { id: id.to_owned() });
             };
             ops.push(MergeOp::Insert {
                 id: id.to_string(),
@@ -443,9 +436,9 @@ pub fn merge_pipeline_config_into<F>(
     config: &PipelineConfig,
     pipeline: &mut RenderPipeline,
     build_feature: F,
-) -> Result<Vec<String>, String>
+) -> Result<Vec<String>, RenderConfigError>
 where
-    F: FnMut(&str, &Table, RendererContext) -> Result<Box<dyn RenderFeature>, String>,
+    F: FnMut(&str, &Table, RendererContext) -> Result<Box<dyn RenderFeature>, Box<dyn std::error::Error + Send + Sync>>,
 {
     let path = authored_rendering_path(config)?;
     let ops = plan_authored_merge(config, pipeline, build_feature)?;
@@ -471,14 +464,7 @@ where
     let dropped = shape_for_rendering_path(config, path, pipeline);
 
     if let Err(errors) = pipeline.validate() {
-        let message = errors
-            .into_iter()
-            .map(|error| error.to_string())
-            .collect::<Vec<_>>()
-            .join("; ");
-        return Err(format!(
-            "render pipeline validation failed after additive merge: {message}"
-        ));
+        return Err(RenderConfigError::PipelineValidationFailed { errors });
     }
 
     Ok(dropped)

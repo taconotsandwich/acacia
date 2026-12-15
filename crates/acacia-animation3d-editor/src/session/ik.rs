@@ -178,7 +178,7 @@ impl IkEditing for EditorSession {
         };
         let change = match ik_edit(&found, edit) {
             Ok(change) => change,
-            Err(message) => return report_ik_error(self, message),
+            Err(error) => return report_ik_error(self, error.to_string()),
         };
         let label = edit_label(&found, edit);
         let command = GraphCommand::SetNodeProperty {
@@ -227,7 +227,7 @@ impl IkEditing for EditorSession {
         let edit = IkEdit::Set { path, value: &id };
         let change = match ik_edit(&found, edit) {
             Ok(change) => change,
-            Err(message) => return report_ik_error(self, message),
+            Err(error) => return report_ik_error(self, error.to_string()),
         };
         let label = format!("New {}", row.title);
         let commands = vec![

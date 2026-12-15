@@ -53,23 +53,20 @@ impl CoreClrPlayOwnershipState {
         &self,
         owner: CoreClrPlayOwner,
         schedule_thread: std::thread::ThreadId,
-        operation: &str,
-    ) -> Result<(), String> {
+        operation: &'static str,
+    ) -> Result<(), crate::ManagedPlayOwnerError> {
         let Some(active) = self.active else {
-            return Err(format!(
-                "cannot {operation}: the CoreCLR managed play session is no longer active"
-            ));
+            return Err(crate::ManagedPlayOwnerError::CoreClrSessionInactive { operation });
         };
         if active.session_id != owner.session_id {
-            return Err(format!(
-                "cannot {operation}: another CoreCLR managed play session owns the process"
-            ));
+            return Err(crate::ManagedPlayOwnerError::CoreClrSessionOwnedByAnother { operation });
         }
         if active.schedule_thread != schedule_thread {
-            return Err(format!(
-                "cannot {operation}: CoreCLR managed play is owned by schedule thread {:?}, not {:?}",
-                active.schedule_thread, schedule_thread
-            ));
+            return Err(crate::ManagedPlayOwnerError::WrongThread {
+                operation,
+                owner: active.schedule_thread,
+                current: schedule_thread,
+            });
         }
         Ok(())
     }
@@ -114,12 +111,12 @@ pub(crate) struct CoreClrPlayLease {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl CoreClrPlayLease {
-    pub(crate) fn validate(&self, operation: &str) -> Result<(), String> {
+    pub(crate) fn validate(&self, operation: &'static str) -> Result<(), crate::ManagedPlayOwnerError> {
         let ownership = self
             .inner
             .ownership
             .lock()
-            .map_err(|_| "CoreCLR managed play ownership is poisoned".to_string())?;
+            .map_err(|_| crate::ManagedPlayOwnerError::CoreClrOwnershipPoisoned)?;
         ownership.validate(self.inner.owner, std::thread::current().id(), operation)
     }
 }

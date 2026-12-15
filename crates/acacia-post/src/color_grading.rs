@@ -130,7 +130,7 @@ impl RenderFeature for ColorGradingFeature {
         vec![PipelineSlot::Color("color_graded_hdr".into())]
     }
 
-    fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), String> {
+    fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), acacia_render::PipelineWarmupError> {
         if !self.is_active() || !self.draws_in_output(world) || self.view_config(world).mode == ColorGradingMode::Off {
             return Ok(());
         }
@@ -143,7 +143,9 @@ impl RenderFeature for ColorGradingFeature {
             .unwrap_or_default()
             .hdr_format;
         let Some(shaders) = world.get_resource::<ShaderVariantCache>() else {
-            return Err("baked shared filter shader packages are missing".to_string());
+            return Err(acacia_render::PipelineWarmupError::MissingResource(
+                "baked shared filter shader packages are missing",
+            ));
         };
         let filters = FilterGpu::resolve(Some(world), &self.filter_gpu, &gpu, &shaders)?;
         filters.pipeline(&gpu, FilterKind::ColorMatrix, hdr_format, 1)?;

@@ -24,15 +24,15 @@ Package: `acacia-rendering3d`. Zone: runtime.
 |---|---|
 | `plugin`, `lit_plugin`, `pbr_plugin`, `advanced_plugin` | `UnlitPlugin`, `LitPlugin`, `PbrPlugin` and the opt-in `AdvancedRenderingPlugin` (`AdvancedRenderingConfig`) |
 | `material`, `loader`, `unlit`, `lit`, `pbr`, `stylized` | `Material`, `MaterialStore`, `MaterialPassInfo` routing, `MaterialGpuSignature`; each kind's uniforms, pipeline resources and `.acaciadata` loader |
-| `project_material` | Authored materials over `MaterialShader` and `MaterialInstance`: stores, runtime overrides, GPU bind groups and pipelines |
+| `project_material` | Authored materials over `MaterialShader` and `MaterialInstance`: stores, runtime overrides, `AuthoredMaterialError`, GPU bind groups and pipelines |
 | `draw`, `sort_key` | `DrawCommand`, `DrawLists`, `MaterialBindGroupStore`; the 64-bit `SortKey` |
 | `systems` | PreRender systems (material sync, camera uniforms, draw collection, static instance draws) and `render_3d_pipeline_system` with its frame plan and probe-face capture |
 | `features`, `pbr_features` | `OpaqueUnlitFeature` (unlit, lit, stylized, authored opaque), `TransparentFeature` (GPU cull, `KeyedSort` back-to-front sort, compaction); `GBufferFeature`, phase-1 depth copy, phase-2 G-buffer, `DeferredLightingFeature`, depth-normal, forward opaque, forward HiZ, transmissive PBR |
 | `opaque_batches`, `bindless` | `OpaqueBatches`, `OpaqueCompactionFeature`, transparent cull/sort planning, per-view HiZ history and two-phase HiZ culling, indirect multi-draw helpers, and the bindless texture array |
 | `light_buffer`, `light_clusters`, `lighting_group`, `shadow_feature` | `LightBuffer3D` and `GpuLight3D`, clustered light lists, bind group 1 of every lit pass, shadow maps and casters |
-| `sky_feature`, `skybox_load`, `reflections`, `baked_indirect` | Sky pass, cubemap sky, baked and realtime reflection probes, lightmaps and probe volumes |
+| `sky_feature`, `skybox_load`, `reflections`, `baked_indirect` | Sky pass (`SkyFeatureSettingsError`), cubemap sky, baked and realtime reflection probes, lightmaps and probe volumes |
 | `decal_feature`, `contact_shadows`, `subsurface`, `diffusion_profile`, `scene_color`, `object_motion` | Screen-space and per-surface effects; the scene-color pyramid the transmissive pass samples; motion vectors |
-| `camera_uniforms`, `binding_layouts`, `vertex_media`, `gpu_init`, `retarget`, `warmup` | Camera uniforms, shared layouts, `init_gpu_pipeline_resources`, pipelines that follow the target settings, `warm_scene` |
+| `camera_uniforms`, `binding_layouts`, `vertex_media`, `gpu_init`, `retarget`, `warmup` | Camera uniforms, shared layouts, `init_gpu_pipeline_resources`, pipelines that follow the target settings, `warm_scene`, `SceneWarmupError` |
 | `shader_registry`, `shader_package`, `authored_features`, `zone_overrides` | WGSL variant sets; baked package lookup; authored feature constructors; the contact-shadow zone override |
 
 ## Key types

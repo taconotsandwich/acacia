@@ -92,16 +92,19 @@ impl RenderFeature for DepthCopyFeature {
         vec![PipelineSlot::Color("depth_linear".into())]
     }
 
-    fn warm(&self, world: &World, _path: acacia_render::feature::RenderingPath) -> Result<(), String> {
+    fn warm(
+        &self,
+        world: &World,
+        _path: acacia_render::feature::RenderingPath,
+    ) -> Result<(), acacia_render::PipelineWarmupError> {
         let Some(gpu) = world.get_resource::<GpuDevice>() else {
             return Ok(());
         };
         let Some(shader_package) = crate::shader_package::fixed(world, "depth_copy") else {
             return Ok(());
         };
-        build_depth_copy_pipeline(&gpu, &shader_package)
-            .map(|_| ())
-            .map_err(|error| error.to_string())
+        build_depth_copy_pipeline(&gpu, &shader_package)?;
+        Ok(())
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {

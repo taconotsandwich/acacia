@@ -100,16 +100,16 @@ pub(super) fn deserialize_node_components(
         // UUID and the value must follow the `fields = { <field-id> = ... }`
         // schema. Used by the editor's serialize-out path.
         let payload =
-            try_decode_component_payload(component_name, value).map_err(|message| NodeError::ComponentDeserialize {
+            try_decode_component_payload(component_name, value).map_err(|error| NodeError::ComponentDeserialize {
                 component: component_name.clone(),
-                message,
+                message: error.to_string(),
             })?;
         let descriptor = resolve_component_for_payload(registry, component_name, &payload)?;
         validate_component_enablement(world, descriptor, value)?;
-        let fields = decode_component_fields(&descriptor.component_descriptor, &payload.fields).map_err(|message| {
+        let fields = decode_component_fields(&descriptor.component_descriptor, &payload.fields).map_err(|error| {
             NodeError::ComponentDeserialize {
                 component: descriptor.name.to_string(),
-                message,
+                message: error.to_string(),
             }
         })?;
         (descriptor.deserialize_fn)(world, entity, &acacia_binary::Value::Table(fields))?;

@@ -84,7 +84,7 @@ fn fatal_http_service_error_stops_the_dedicated_server_loop() {
     let error = advance_tick(&mut app, timing).unwrap_err();
     assert!(matches!(
         error,
-        ServerLoopError::Startup(message) if message == "required HTTP bind failed"
+        ServerLoopError::HttpFatal(message) if message == "required HTTP bind failed"
     ));
 }
 
@@ -251,7 +251,7 @@ fn process_runner_runs_shutdown_hooks_after_requested_stop() {
 #[test]
 fn process_runner_reports_shutdown_failure_after_successful_run() {
     let mut app = App::new();
-    app.add_shutdown_hook("test-failure", |_| Err("shutdown rejected".to_string()));
+    app.add_shutdown_hook("test-failure", |_| Err("shutdown rejected".into()));
 
     let error = with_shutdown(app, |_| Ok(())).unwrap_err();
 
@@ -262,7 +262,7 @@ fn process_runner_reports_shutdown_failure_after_successful_run() {
 #[test]
 fn process_runner_combines_run_and_shutdown_failures() {
     let mut app = App::new();
-    app.add_shutdown_hook("test-failure", |_| Err("shutdown rejected".to_string()));
+    app.add_shutdown_hook("test-failure", |_| Err("shutdown rejected".into()));
 
     let error = with_shutdown::<()>(app, |_| Err(ServerLoopError::FixedUpdateDisabled)).unwrap_err();
 
@@ -300,5 +300,9 @@ fn rejects_failed_project_startup_before_the_first_tick() {
 
     let error = prepare_app(&mut app).unwrap_err();
 
-    assert!(matches!(error, ServerLoopError::Startup(message) if message.contains("startup world is invalid")));
+    assert!(matches!(
+        error,
+        ServerLoopError::Startup(ref failure) if failure.summary().contains("startup world is invalid")
+    ));
+    assert!(std::error::Error::source(&error).is_some());
 }

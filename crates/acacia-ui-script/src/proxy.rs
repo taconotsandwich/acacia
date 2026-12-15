@@ -45,7 +45,7 @@ use acacia_events::{ThreadEventProxyReader, set_thread_event_proxy};
 
 use acacia_core::Entity;
 use acacia_ui_api::{
-    AbiError, UiActionCursor, UiCommandError, UiCommandFindElement, UiCommandResult, UiCommandResultValue,
+    AbiDecodeError, UiActionCursor, UiCommandError, UiCommandFindElement, UiCommandResult, UiCommandResultValue,
     UiCommandResultValueData, UiDocumentInstanceId, UiElementId, UiMessage, UiPresentationCommandData,
     UiPresentationCommandKind,
 };
@@ -91,7 +91,7 @@ struct PresentedDocument {
 #[derive(Debug, Clone, PartialEq)]
 pub enum UiProxyError {
     /// The batch does not decode.
-    Message(AbiError),
+    Decode(AbiDecodeError),
     /// The batch reads the live presentation, which only the thread holding
     /// the canvas's world can answer.
     NeedsWorld(UiPresentationCommandKind),
@@ -100,7 +100,7 @@ pub enum UiProxyError {
 impl fmt::Display for UiProxyError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Message(error) => write!(formatter, "invalid UI command message: {error}"),
+            Self::Decode(error) => write!(formatter, "invalid UI command message: {error}"),
             Self::NeedsWorld(kind) => write!(
                 formatter,
                 "{kind:?} reads the live presentation, which only the thread holding the \
@@ -110,11 +110,18 @@ impl fmt::Display for UiProxyError {
     }
 }
 
-impl std::error::Error for UiProxyError {}
+impl std::error::Error for UiProxyError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Decode(error) => Some(error),
+            Self::NeedsWorld(_) => None,
+        }
+    }
+}
 
-impl From<AbiError> for UiProxyError {
-    fn from(error: AbiError) -> Self {
-        Self::Message(error)
+impl From<AbiDecodeError> for UiProxyError {
+    fn from(error: AbiDecodeError) -> Self {
+        Self::Decode(error)
     }
 }
 
@@ -215,7 +222,7 @@ impl UiPresentationProxy {
 
     /// Read the forwarded actions of `canvas` from `cursor` as one
     /// `ActionBatch` message, as the owning world's stream would answer it.
-    pub fn read_actions(&self, cursor: UiActionCursor, canvas: Option<Entity>) -> Result<Vec<u8>, AbiError> {
+    pub fn read_actions(&self, cursor: UiActionCursor, canvas: Option<Entity>) -> Result<Vec<u8>, AbiDecodeError> {
         self.0.borrow().actions.read(cursor, canvas)
     }
 
@@ -343,7 +350,7 @@ impl ForwardedActions {
         }
     }
 
-    fn read(&self, cursor: UiActionCursor, canvas: Option<Entity>) -> Result<Vec<u8>, AbiError> {
+    fn read(&self, cursor: UiActionCursor, canvas: Option<Entity>) -> Result<Vec<u8>, AbiDecodeError> {
         action_batch(
             self.window,
             cursor,

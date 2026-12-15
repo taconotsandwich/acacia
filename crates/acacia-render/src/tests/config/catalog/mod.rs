@@ -143,7 +143,16 @@ fn sky_feature_refuses_the_cubemap_the_scene_now_authors() {
 
     let error =
         normalize_feature_settings(descriptor, &source).expect_err("a skybox feature naming cubemap faces is stale");
-    assert!(error.contains("unknown setting"), "{error}");
+    assert!(
+        matches!(
+            error,
+            crate::config::FeatureSettingsError::UnknownSetting {
+                authored_type: "AcaciaSkyFeature",
+                ..
+            }
+        ),
+        "{error}"
+    );
     let settings =
         normalize_feature_settings(descriptor, &Table::new()).expect("default sky quality settings normalize");
     for key in [
@@ -252,7 +261,17 @@ fn tonemap_rejects_an_authored_exposure() {
 
     let error = normalize_feature_settings(descriptor, &source).expect_err("exposure is not a tonemap setting");
 
-    assert_eq!(error, "AcaciaTonemapFeature has unknown setting \"exposure\"");
+    assert_eq!(
+        error,
+        crate::config::FeatureSettingsError::UnknownSetting {
+            authored_type: "AcaciaTonemapFeature",
+            key: "exposure".to_owned(),
+        }
+    );
+    assert_eq!(
+        error.to_string(),
+        "AcaciaTonemapFeature has unknown setting \"exposure\""
+    );
 }
 
 #[test]

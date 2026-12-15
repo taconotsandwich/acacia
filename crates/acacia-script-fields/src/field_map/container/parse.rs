@@ -113,7 +113,8 @@ fn validate_layout_fingerprints(metadata: &FieldMapMetadata) -> io::Result<()> {
     let resource = super::super::resource::FieldMapResource::from_metadata(metadata.clone());
     let mut signatures = HashMap::<u64, Vec<u8>>::new();
     for entry in &metadata.script_types {
-        let (computed, signature) = script_packet_layout_fingerprint(entry).map_err(invalid_data)?;
+        let (computed, signature) =
+            script_packet_layout_fingerprint(entry).map_err(|error| invalid_data(error.to_string()))?;
         validate_layout_fingerprint(
             entry.type_id,
             entry.layout_fingerprint,
@@ -126,7 +127,7 @@ fn validate_layout_fingerprints(metadata: &FieldMapMetadata) -> io::Result<()> {
             &metadata.reference_contracts,
             &metadata.reference_bindings,
         )
-        .map_err(invalid_data)?;
+        .map_err(|error| invalid_data(error.to_string()))?;
         if entry.network_schema_id != computed_network_schema_id {
             return Err(invalid_data(format!(
                 "field-map type {:#018x} ships network schema ID {:#018x}, computed {computed_network_schema_id:#018x}",
@@ -135,7 +136,8 @@ fn validate_layout_fingerprints(metadata: &FieldMapMetadata) -> io::Result<()> {
         }
     }
     for entry in &metadata.reference_types {
-        let (computed, signature) = reference_layout_fingerprint(&resource, entry).map_err(invalid_data)?;
+        let (computed, signature) =
+            reference_layout_fingerprint(&resource, entry).map_err(|error| invalid_data(error.to_string()))?;
         validate_layout_fingerprint(
             entry.field_blob.type_id,
             entry.field_blob.layout_fingerprint,

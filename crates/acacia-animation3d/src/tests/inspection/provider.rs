@@ -52,7 +52,7 @@ fn history(records: &[InspectionRecord]) -> Vec<PlaybackHistoryEntry> {
 #[test]
 fn a_session_not_prepared_for_inspection_has_nothing_to_report() {
     let world = World::new();
-    assert_eq!(AnimatorInspectionProvider.capture(&world, &[]), Ok(Vec::new()));
+    assert_eq!(AnimatorInspectionProvider.capture(&world, &[]).unwrap(), Vec::new());
 }
 
 #[test]

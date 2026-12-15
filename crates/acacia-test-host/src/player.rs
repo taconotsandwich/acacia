@@ -204,7 +204,7 @@ impl PlayerWorker {
                     .ok_or_else(|| format!("unknown Player test: {id}"))?;
                 descriptor.options = options.clone();
                 aliases = boot::aliases(&app.world);
-                acacia_runtime::apply_controlled_clock(app, clock)?;
+                acacia_runtime::apply_controlled_clock(app, clock).map_err(|error| error.to_string())?;
                 if descriptor.language == TestLanguage::Rust {
                     native::begin(id, aliases.clone(), options.clone()).map_err(|error| error.to_string())?;
                     boot::append_driver(&mut app.world);

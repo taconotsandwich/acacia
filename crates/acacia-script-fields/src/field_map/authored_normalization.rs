@@ -3,6 +3,12 @@
 use super::dynamic_field::{DICTIONARY_KEY_FIELD, DICTIONARY_VALUE_FIELD, is_null_value};
 use super::types::{AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry};
 
+#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
+pub enum AuthoredNormalizationError {
+    #[error("{label} {path:?} appears in both literal and dotted-table form")]
+    DuplicatePhysicalForm { label: String, path: String },
+}
+
 /// Rewrite every recognized canonical path in one authored layer to its flat form.
 /// A field stored only under one of its former names moves to its current name;
 /// when the current name is stored too, it wins and the former ones are dropped.
@@ -12,7 +18,7 @@ use super::types::{AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DynamicFieldEntry, Dyna
 pub fn canonicalize_authored_script_table(
     table: &acacia_binary::Table,
     entry: &FieldBlobEntry,
-) -> Result<acacia_binary::Table, String> {
+) -> Result<acacia_binary::Table, AuthoredNormalizationError> {
     const LABEL: &str = "script field";
     let mut normalized = table.clone();
     for field in &entry.fields {
@@ -37,7 +43,7 @@ fn take_logical_values(
     canonical: &str,
     former_names: &[String],
     label: &str,
-) -> Result<Option<acacia_binary::Value>, String> {
+) -> Result<Option<acacia_binary::Value>, AuthoredNormalizationError> {
     let mut value = take_logical_value(table, canonical, label)?;
     for former in former_names {
         let stored = take_logical_value(table, former, label)?;
@@ -52,7 +58,7 @@ fn take_logical_value(
     table: &mut acacia_binary::Table,
     canonical: &str,
     label: &str,
-) -> Result<Option<acacia_binary::Value>, String> {
+) -> Result<Option<acacia_binary::Value>, AuthoredNormalizationError> {
     let mut occurrences = Vec::new();
     if table.contains_key(canonical) {
         occurrences.push(Occurrence::Literal(canonical));
@@ -65,9 +71,10 @@ fn take_logical_value(
         [] => Ok(None),
         [Occurrence::Literal(path)] => Ok(table.remove(*path)),
         [Occurrence::Nested(path)] => Ok(remove_nested_value(table, path)),
-        _ => Err(format!(
-            "{label} {canonical:?} appears in both literal and dotted-table form"
-        )),
+        _ => Err(AuthoredNormalizationError::DuplicatePhysicalForm {
+            label: label.to_owned(),
+            path: canonical.to_owned(),
+        }),
     }
 }
 
@@ -108,7 +115,10 @@ fn remove_nested_segments(table: &mut acacia_binary::Table, segments: &[&str]) -
     Some(value)
 }
 
-fn normalize_dynamic_aggregates(value: &mut acacia_binary::Value, field: &DynamicFieldEntry) -> Result<(), String> {
+fn normalize_dynamic_aggregates(
+    value: &mut acacia_binary::Value,
+    field: &DynamicFieldEntry,
+) -> Result<(), AuthoredNormalizationError> {
     match field.kind {
         DynamicFieldKind::Scalar => normalize_role(value, field.value_tag, &field.value_layout, &field.name),
         DynamicFieldKind::Array | DynamicFieldKind::List | DynamicFieldKind::Set => {
@@ -132,7 +142,10 @@ fn normalize_dynamic_aggregates(value: &mut acacia_binary::Value, field: &Dynami
     }
 }
 
-fn normalize_dictionary_aggregates(value: &mut acacia_binary::Value, field: &DynamicFieldEntry) -> Result<(), String> {
+fn normalize_dictionary_aggregates(
+    value: &mut acacia_binary::Value,
+    field: &DynamicFieldEntry,
+) -> Result<(), AuthoredNormalizationError> {
     if is_null_value(value) {
         return Ok(());
     }
@@ -196,7 +209,7 @@ fn normalize_role(
     tag: u8,
     layout: &[AggregateLeaf],
     context: &str,
-) -> Result<(), String> {
+) -> Result<(), AuthoredNormalizationError> {
     if tag != DYNAMIC_TAG_AGGREGATE {
         return Ok(());
     }

@@ -165,6 +165,16 @@ impl fmt::Display for PlaybackError {
     }
 }
 
+/// Failure handing a decoded video frame to the GPU presenter.
+#[derive(Debug, thiserror::Error)]
+pub enum VideoPresentationError {
+    #[cfg(feature = "ui")]
+    #[error("the GPU refused a video frame: {0}")]
+    UploadRefused(#[from] acacia_ui_paint::UiDynamicSourceRefusal),
+    #[error("the GPU refused a video frame")]
+    FrameRefused,
+}
+
 #[cfg(test)]
 #[path = "tests/error/mod.rs"]
 mod tests;

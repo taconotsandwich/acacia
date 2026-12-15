@@ -41,6 +41,46 @@ impl TryFrom<u32> for CloudQuality {
     }
 }
 
+/// Error preparing shared per-frame environment GPU work.
+#[derive(Debug)]
+pub enum EnvironmentPrepareError {
+    MissingResource(&'static str),
+    Shader(acacia_shader::ShaderError),
+    Gpu(acacia_gpu::GpuError),
+}
+
+impl std::fmt::Display for EnvironmentPrepareError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::MissingResource(message) => f.write_str(message),
+            Self::Shader(error) => error.fmt(f),
+            Self::Gpu(error) => error.fmt(f),
+        }
+    }
+}
+
+impl std::error::Error for EnvironmentPrepareError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::MissingResource(_) => None,
+            Self::Shader(error) => Some(error),
+            Self::Gpu(error) => Some(error),
+        }
+    }
+}
+
+impl From<acacia_shader::ShaderError> for EnvironmentPrepareError {
+    fn from(error: acacia_shader::ShaderError) -> Self {
+        Self::Shader(error)
+    }
+}
+
+impl From<acacia_gpu::GpuError> for EnvironmentPrepareError {
+    fn from(error: acacia_gpu::GpuError) -> Self {
+        Self::Gpu(error)
+    }
+}
+
 /// Adds the environment's passes to the graphs the sky feature builds.
 ///
 /// The environment owns its GPU work: the atmosphere's lookup tables and,
@@ -51,7 +91,7 @@ impl TryFrom<u32> for CloudQuality {
 /// then runs in exactly the pipelines that draw a sky.
 pub trait EnvironmentPassBuilder: Send + Sync + 'static {
     /// Prepare immutable shared work from the one admitted frame receiver plan.
-    fn prepare_frame(&self, world: &mut World) -> Result<(), String>;
+    fn prepare_frame(&self, world: &mut World) -> Result<(), EnvironmentPrepareError>;
 
     /// Add the passes the frame's outputs share to the frame graph. See
     /// [`RenderFeature::build_frame`](acacia_render::RenderFeature::build_frame).

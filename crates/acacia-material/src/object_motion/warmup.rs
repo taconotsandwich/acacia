@@ -47,7 +47,7 @@ pub(super) fn needed_variants(world: &World, store: &crate::MaterialStore) -> Ne
     needed
 }
 
-pub(super) fn warm(world: &World) -> Result<(), String> {
+pub(super) fn warm(world: &World) -> Result<(), acacia_render::PipelineWarmupError> {
     if !writes_motion(world) {
         return Ok(());
     }
@@ -65,7 +65,7 @@ pub(super) fn warm(world: &World) -> Result<(), String> {
     let motion = if let Some(motion) = existing.as_deref() {
         motion
     } else {
-        built = ObjectMotionGpu::new(&gpu, &shaders, &groups, &unlit).map_err(|error| error.to_string())?;
+        built = ObjectMotionGpu::new(&gpu, &shaders, &groups, &unlit)?;
         &built
     };
     let key = PipelineKey::of(PipelineTarget::of(
@@ -78,15 +78,12 @@ pub(super) fn warm(world: &World) -> Result<(), String> {
     let pipelines = if let Some(pipelines) = motion.pipelines.get(&key) {
         pipelines
     } else {
-        requests = motion.create_pipelines(key).map_err(|error| error.to_string())?;
+        requests = motion.create_pipelines(key)?;
         &requests
     };
     for (mode, double_sided, needed) in needed_variants(world, &store).entries() {
         if needed {
-            pipelines
-                .request(mode, double_sided)
-                .resolve(&gpu)
-                .map_err(|error| error.to_string())?;
+            pipelines.request(mode, double_sided).resolve(&gpu)?;
         }
     }
     Ok(())

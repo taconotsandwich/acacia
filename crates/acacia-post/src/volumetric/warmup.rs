@@ -10,7 +10,7 @@ use super::pipelines::{VolumetricClusterParamsPipeline, VolumetricIntegratePipel
 use super::resources::VolumetricShaderPackages;
 
 impl VolumetricFeature {
-    pub(super) fn warm_pipelines(&self, world: &World) -> Result<(), String> {
+    pub(super) fn warm_pipelines(&self, world: &World) -> Result<(), acacia_render::PipelineWarmupError> {
         if !self.is_active()
             || !self.draws_in_output(world)
             || self.config.grid_size.min_element() == 0
@@ -39,17 +39,23 @@ impl VolumetricFeature {
         let shaders = VolumetricShaderPackages::from_world(world);
         let scatter = shaders
             .scatter(clustered)
-            .ok_or_else(|| "baked selected volumetric scatter shader package missing".to_string())?;
+            .ok_or(acacia_render::PipelineWarmupError::MissingResource(
+                "baked selected volumetric scatter shader package missing",
+            ))?;
         let integrate = shaders
             .integrate
             .as_ref()
-            .ok_or_else(|| "baked volumetric integrate shader package missing".to_string())?;
+            .ok_or(acacia_render::PipelineWarmupError::MissingResource(
+                "baked volumetric integrate shader package missing",
+            ))?;
         let cluster_params = if clustered {
             Some(
                 shaders
                     .cluster_params
                     .as_ref()
-                    .ok_or_else(|| "baked volumetric cluster-params shader package missing".to_string())?,
+                    .ok_or(acacia_render::PipelineWarmupError::MissingResource(
+                        "baked volumetric cluster-params shader package missing",
+                    ))?,
             )
         } else {
             None
@@ -57,20 +63,16 @@ impl VolumetricFeature {
         let key = PostPipelineKey::variant_only(gpu.supports_f16(), gpu.id());
         if let Some(package) = cluster_params {
             self.cluster_params
-                .get_or_try_build(key, || VolumetricClusterParamsPipeline::build(&gpu, package))
-                .map_err(|error| error.to_string())?;
+                .get_or_try_build(key, || VolumetricClusterParamsPipeline::build(&gpu, package))?;
         }
         let scatter_cell = if clustered {
             &self.scatter_clustered
         } else {
             &self.scatter
         };
-        scatter_cell
-            .get_or_try_build(key, || VolumetricScatterPipeline::build(&gpu, scatter, clustered))
-            .map_err(|error| error.to_string())?;
+        scatter_cell.get_or_try_build(key, || VolumetricScatterPipeline::build(&gpu, scatter, clustered))?;
         self.integrate
-            .get_or_try_build(key, || VolumetricIntegratePipeline::build(&gpu, integrate))
-            .map_err(|error| error.to_string())?;
+            .get_or_try_build(key, || VolumetricIntegratePipeline::build(&gpu, integrate))?;
         if world
             .get_resource::<acacia_render::CurrentPipelineWarmTarget>()
             .is_some_and(|target| {

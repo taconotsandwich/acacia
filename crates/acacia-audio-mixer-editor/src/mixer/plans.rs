@@ -17,7 +17,8 @@ use acacia_audio_session_editor::catalog::load_mixer;
 /// A file with no `buses` key means the default buses, and an array can only
 /// be appended to as `[[buses]]` tables once the file holds some.
 pub(super) fn declared_mixer(text: &str) -> Result<AudioConfig, MixerPlanError> {
-    let table = acacia_app::decode_authored_settings_table(text.as_bytes()).map_err(MixerPlanError::DecodeSettings)?;
+    let table = acacia_app::decode_authored_settings_table(text.as_bytes())
+        .map_err(|error| MixerPlanError::DecodeSettings(error.to_string()))?;
     if !table.contains_key("buses") {
         return Err(MixerPlanError::NoBusesDeclared);
     }
@@ -59,8 +60,8 @@ pub fn plan_add_bus(text: &str, name: &str) -> Result<Vec<FieldEdit>, MixerPlanE
 pub fn plan_set_volume(text: &str, bus: &str, volume_db: f32) -> Result<Vec<FieldEdit>, MixerPlanError> {
     let mut config = load_mixer(text)?;
     if bus == MASTER_BUS {
-        let table =
-            acacia_app::decode_authored_settings_table(text.as_bytes()).map_err(MixerPlanError::DecodeSettings)?;
+        let table = acacia_app::decode_authored_settings_table(text.as_bytes())
+            .map_err(|error| MixerPlanError::DecodeSettings(error.to_string()))?;
         if !table.contains_key("master") {
             return Err(MixerPlanError::NoMasterDeclared {
                 action: "set its volume",

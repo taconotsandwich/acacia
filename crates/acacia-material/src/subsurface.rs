@@ -131,7 +131,7 @@ impl RenderFeature for SubsurfaceFeature {
     fn requires(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color("hdr".into()), PipelineSlot::Depth("depth".into())]
     }
-    fn warm(&self, world: &World, path: RenderingPath) -> Result<(), String> {
+    fn warm(&self, world: &World, path: RenderingPath) -> Result<(), acacia_render::PipelineWarmupError> {
         if path != RenderingPath::Deferred
             || !self.is_active()
             || !self.draws_in_output(world)
@@ -181,12 +181,9 @@ impl RenderFeature for SubsurfaceFeature {
             },
         };
         let package = shader_package(world, target.samples)?;
-        let camera_layout = groups
-            .get_layout(deferred.layouts.camera_bg_layout)
-            .map_err(|error| error.to_string())?;
-        subsurface_pipeline(&self.pipeline, &gpu, camera_layout, &package, target)
-            .map(|_| ())
-            .map_err(|error| error.to_string())
+        let camera_layout = groups.get_layout(deferred.layouts.camera_bg_layout)?;
+        subsurface_pipeline(&self.pipeline, &gpu, camera_layout, &package, target)?;
+        Ok(())
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
@@ -277,16 +274,19 @@ impl RenderFeature for SubsurfaceFeature {
     }
 }
 
-fn shader_package(world: &World, samples: u32) -> Result<ShaderArtifactPackage, String> {
+fn shader_package(world: &World, samples: u32) -> Result<ShaderArtifactPackage, acacia_render::PipelineWarmupError> {
     let defines = if samples > 1 {
         BTreeSet::from(["MULTISAMPLED".to_owned()])
     } else {
         BTreeSet::new()
     };
-    let cache = world
-        .get_resource::<ShaderVariantCache>()
-        .ok_or_else(|| "baked subsurface shader library is missing".to_string())?;
-    crate::shader_package::variant(cache.library(), "subsurface", defines).map_err(|error| error.to_string())
+    let cache =
+        world
+            .get_resource::<ShaderVariantCache>()
+            .ok_or(acacia_render::PipelineWarmupError::MissingResource(
+                "baked subsurface shader library is missing",
+            ))?;
+    Ok(crate::shader_package::variant(cache.library(), "subsurface", defines)?)
 }
 
 fn subsurface_pipeline(

@@ -199,7 +199,7 @@ fn reading_native_pickers_leaves_the_other_context_results_of_a_window() {
         .take_context_results(PRIMARY_WINDOW_ID);
     assert_eq!(results.len(), 1);
     assert_eq!(results[0].id, other);
-    assert_eq!(results[0].result, Ok(Some("custom".into())));
+    assert!(matches!(&results[0].result, Ok(Some(command)) if command == "custom"));
 }
 
 #[test]

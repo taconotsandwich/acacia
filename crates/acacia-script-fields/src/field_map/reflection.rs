@@ -1,8 +1,9 @@
 use crate::script_reference_fields::{
-    ScriptReferenceField, ScriptReferenceFieldRegistry, ScriptReferenceFieldShape, ScriptReferenceValueShape,
+    ScriptReferenceField, ScriptReferenceFieldRegistry, ScriptReferenceFieldShape, ScriptReferenceRegistryError,
+    ScriptReferenceValueShape,
 };
 
-use super::field_ids::{DeterministicFieldIds, FieldStorage};
+use super::field_ids::{DeterministicFieldIds, FieldIdError, FieldStorage};
 use super::resource::FieldMapResource;
 use super::types::{
     AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DynamicFieldEntry, DynamicFieldKind, DynamicReferenceRole,
@@ -10,11 +11,59 @@ use super::types::{
     ReferenceFieldRole, ReplicationPolicy, SerializedTypeOwnerKind,
 };
 
+#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
+pub enum FieldMapLayoutError {
+    #[error("invalid network field IDs: {0}")]
+    InvalidFieldIds(#[from] FieldIdError),
+    #[error("{what} exceeds u32")]
+    CountExceedsU32 { what: &'static str },
+    #[error("{storage} network field {name} is absent")]
+    AbsentField { storage: &'static str, name: String },
+    #[error("network field {field} enables prediction or interpolation without replication")]
+    InvalidReplicationPolicy { field: String },
+    #[error("network field {field} interpolation requires a float, vector, or quaternion")]
+    InvalidInterpolationType { field: String },
+    #[error("network field {field} interpolation requires fixed scalar storage")]
+    DynamicInterpolationUnsupported { field: String },
+    #[error("network RID field {owner_type_id:#018x}.{field} has no reference binding")]
+    MissingNetworkBinding { owner_type_id: u64, field: String },
+    #[error("network RID field {field} has an invalid contract ID")]
+    InvalidNetworkContractId { field: String },
+    #[error("canonical network schema produced reserved ID zero")]
+    ReservedZeroNetworkSchemaId,
+    #[error("script type {type_id:#018x} field {field:?} has unsupported fixed tag {tag}")]
+    UnsupportedFixedTag { type_id: u64, field: String, tag: u8 },
+    #[error("script type {type_id:#018x} produced reserved zero packet layout ID")]
+    ReservedZeroPacketLayoutId { type_id: u64 },
+    #[error("script packet field {field:?} contains a RID dictionary key")]
+    ScriptRidDictionaryKey { field: String },
+    #[error("reference type {owner_type_id:#018x} field {field:?} contains a RID dictionary key")]
+    ReferenceRidDictionaryKey { owner_type_id: u64, field: String },
+    #[error("reference type {owner_type_id:#018x} field {field:?} is missing its RID contract binding")]
+    MissingReferenceBinding { owner_type_id: u64, field: String },
+    #[error("reference type {owner_type_id:#018x} field {field:?} binds absent contract {contract_id}")]
+    AbsentReferenceContract {
+        owner_type_id: u64,
+        field: String,
+        contract_id: u16,
+    },
+    #[error("reference fixture type {type_id:#018x} is absent from its metadata resource")]
+    AbsentReferenceFixtureType { type_id: u64 },
+    #[error("canonical field-map fixture produced reserved fingerprint zero")]
+    ReservedZeroFingerprint,
+    #[error("distinct canonical fixture layouts collide at fingerprint {fingerprint:#018x}")]
+    FingerprintCollision { fingerprint: u64 },
+    #[error("reference type {full_name:?} produced reserved zero layout fingerprint")]
+    ReservedZeroReferenceFingerprint { full_name: String },
+    #[error("distinct canonical reference layouts collide at fingerprint {fingerprint:#018x}")]
+    ReferenceFingerprintCollision { fingerprint: u64 },
+}
+
 pub fn replace_script_reference_fields(
     registry: &mut ScriptReferenceFieldRegistry,
     previous: Option<&FieldMapResource>,
     next: &FieldMapResource,
-) -> Result<(), String> {
+) -> Result<(), ScriptReferenceRegistryError> {
     let mut replacement = registry.clone();
     if let Some(previous) = previous {
         for script_name in previous.script_names() {
@@ -102,11 +151,11 @@ fn script_reference_value_shape(tag: u8, layout: &[AggregateLeaf]) -> Option<Scr
 /// Recompute the canonical script packet layout fingerprint for one entry.
 /// Writers and synthetic fixtures use this to seal metadata before shipping it;
 /// runtime readers still require and validate the shipped value.
-pub fn canonical_script_layout_fingerprint(entry: &FieldBlobEntry) -> Result<u64, String> {
+pub fn canonical_script_layout_fingerprint(entry: &FieldBlobEntry) -> Result<u64, FieldMapLayoutError> {
     crate::reference_table::fingerprints::script_packet_layout_fingerprint(entry).map(|(fingerprint, _)| fingerprint)
 }
 
-pub fn canonical_network_schema_id(entry: &FieldBlobEntry) -> Result<u64, String> {
+pub fn canonical_network_schema_id(entry: &FieldBlobEntry) -> Result<u64, FieldMapLayoutError> {
     canonical_network_schema_id_with_contracts(entry, &[], &[])
 }
 
@@ -114,9 +163,8 @@ pub(crate) fn canonical_network_schema_id_with_contracts(
     entry: &FieldBlobEntry,
     contracts: &[ReferenceContract],
     bindings: &[ReferenceBinding],
-) -> Result<u64, String> {
-    let assignments =
-        DeterministicFieldIds::from_blob(entry).map_err(|error| format!("invalid network field IDs: {error}"))?;
+) -> Result<u64, FieldMapLayoutError> {
+    let assignments = DeterministicFieldIds::from_blob(entry)?;
     let selected_count = assignments
         .assignments()
         .iter()
@@ -141,7 +189,9 @@ pub(crate) fn canonical_network_schema_id_with_contracts(
     push_network_string(&mut signature, "acacia-script-network-schema")?;
     signature.extend_from_slice(
         &u32::try_from(selected_count)
-            .map_err(|_| "network field count exceeds u32".to_owned())?
+            .map_err(|_| FieldMapLayoutError::CountExceedsU32 {
+                what: "network field count",
+            })?
             .to_le_bytes(),
     );
     for assignment in assignments.assignments() {
@@ -151,13 +201,15 @@ pub(crate) fn canonical_network_schema_id_with_contracts(
                     .fields
                     .iter()
                     .find(|field| field.name == assignment.canonical_name)
-                    .ok_or_else(|| format!("fixed network field {} is absent", assignment.canonical_name))?;
+                    .ok_or_else(|| FieldMapLayoutError::AbsentField {
+                        storage: "fixed",
+                        name: assignment.canonical_name.clone(),
+                    })?;
                 validate_network_policy(&assignment.canonical_name, field.replication)?;
                 if field.replication.interpolate && !matches!(field.type_tag, 0 | 3 | 8..=11) {
-                    return Err(format!(
-                        "network field {} interpolation requires a float, vector, or quaternion",
-                        field.name
-                    ));
+                    return Err(FieldMapLayoutError::InvalidInterpolationType {
+                        field: field.name.clone(),
+                    });
                 }
                 if !field.replication.replicated {
                     continue;
@@ -182,17 +234,19 @@ pub(crate) fn canonical_network_schema_id_with_contracts(
                     .dynamic_fields
                     .iter()
                     .find(|field| field.name == assignment.canonical_name)
-                    .ok_or_else(|| format!("dynamic network field {} is absent", assignment.canonical_name))?;
+                    .ok_or_else(|| FieldMapLayoutError::AbsentField {
+                        storage: "dynamic",
+                        name: assignment.canonical_name.clone(),
+                    })?;
                 validate_network_policy(&assignment.canonical_name, field.replication)?;
                 if !field.replication.replicated {
                     continue;
                 }
                 signature.extend_from_slice(&assignment.id.to_le_bytes());
                 if field.replication.interpolate {
-                    return Err(format!(
-                        "network field {} interpolation requires fixed scalar storage",
-                        field.name
-                    ));
+                    return Err(FieldMapLayoutError::DynamicInterpolationUnsupported {
+                        field: field.name.clone(),
+                    });
                 }
                 signature.push(1);
                 signature.push(field.replication.wire_bits());
@@ -258,16 +312,16 @@ pub(crate) fn canonical_network_schema_id_with_contracts(
     }
     let id = xxhash_rust::xxh64::xxh64(&signature, 0);
     if id == 0 {
-        return Err("canonical network schema produced reserved ID zero".to_owned());
+        return Err(FieldMapLayoutError::ReservedZeroNetworkSchemaId);
     }
     Ok(id)
 }
 
-fn validate_network_policy(field_name: &str, policy: ReplicationPolicy) -> Result<(), String> {
+fn validate_network_policy(field_name: &str, policy: ReplicationPolicy) -> Result<(), FieldMapLayoutError> {
     if (policy.predict || policy.interpolate) && !policy.replicated {
-        return Err(format!(
-            "network field {field_name} enables prediction or interpolation without replication"
-        ));
+        return Err(FieldMapLayoutError::InvalidReplicationPolicy {
+            field: field_name.to_owned(),
+        });
     }
     Ok(())
 }
@@ -280,7 +334,7 @@ fn push_network_aggregate_layout(
     layout: &[AggregateLeaf],
     contracts: &[ReferenceContract],
     bindings: &[ReferenceBinding],
-) -> Result<(), String> {
+) -> Result<(), FieldMapLayoutError> {
     let mut leaves = layout.iter().collect::<Vec<_>>();
     leaves.sort_by(|left, right| {
         left.path
@@ -290,7 +344,9 @@ fn push_network_aggregate_layout(
     });
     output.extend_from_slice(
         &u32::try_from(leaves.len())
-            .map_err(|_| "network aggregate leaf count exceeds u32".to_owned())?
+            .map_err(|_| FieldMapLayoutError::CountExceedsU32 {
+                what: "network aggregate leaf count",
+            })?
             .to_le_bytes(),
     );
     for leaf in leaves {
@@ -320,7 +376,7 @@ fn push_network_contract(
     role: &ReferenceFieldRole,
     contracts: &[ReferenceContract],
     bindings: &[ReferenceBinding],
-) -> Result<(), String> {
+) -> Result<(), FieldMapLayoutError> {
     let binding = bindings
         .iter()
         .find(|binding| {
@@ -329,16 +385,24 @@ fn push_network_contract(
                 && binding.field_name == field_name
                 && &binding.role == role
         })
-        .ok_or_else(|| format!("network RID field {owner_type_id:#018x}.{field_name} has no reference binding"))?;
-    let contract = contracts
-        .get(binding.contract_id.0 as usize)
-        .ok_or_else(|| format!("network RID field {field_name} has an invalid contract ID"))?;
+        .ok_or_else(|| FieldMapLayoutError::MissingNetworkBinding {
+            owner_type_id,
+            field: field_name.to_owned(),
+        })?;
+    let contract =
+        contracts
+            .get(binding.contract_id.0 as usize)
+            .ok_or_else(|| FieldMapLayoutError::InvalidNetworkContractId {
+                field: field_name.to_owned(),
+            })?;
     push_network_string(output, &contract.declared_type)?;
     let mut implementers = contract.implementers.iter().collect::<Vec<_>>();
     implementers.sort_by(|left, right| left.full_name.encode_utf16().cmp(right.full_name.encode_utf16()));
     output.extend_from_slice(
         &u32::try_from(implementers.len())
-            .map_err(|_| "network contract implementer count exceeds u32".to_owned())?
+            .map_err(|_| FieldMapLayoutError::CountExceedsU32 {
+                what: "network contract implementer count",
+            })?
             .to_le_bytes(),
     );
     for implementer in implementers {
@@ -348,11 +412,13 @@ fn push_network_contract(
     Ok(())
 }
 
-fn push_network_string(output: &mut Vec<u8>, value: &str) -> Result<(), String> {
+fn push_network_string(output: &mut Vec<u8>, value: &str) -> Result<(), FieldMapLayoutError> {
     let bytes = value.as_bytes();
     output.extend_from_slice(
         &u32::try_from(bytes.len())
-            .map_err(|_| "network schema string exceeds u32".to_owned())?
+            .map_err(|_| FieldMapLayoutError::CountExceedsU32 {
+                what: "network schema string",
+            })?
             .to_le_bytes(),
     );
     output.extend_from_slice(bytes);
@@ -360,7 +426,7 @@ fn push_network_string(output: &mut Vec<u8>, value: &str) -> Result<(), String> 
 }
 
 /// Seal a newly constructed script entry with its canonical identities.
-pub fn seal_script_layout_fingerprint(mut entry: FieldBlobEntry) -> Result<FieldBlobEntry, String> {
+pub fn seal_script_layout_fingerprint(mut entry: FieldBlobEntry) -> Result<FieldBlobEntry, FieldMapLayoutError> {
     entry.layout_fingerprint = canonical_script_layout_fingerprint(&entry)?;
     entry.network_schema_id = canonical_network_schema_id(&entry)?;
     Ok(entry)
@@ -369,7 +435,9 @@ pub fn seal_script_layout_fingerprint(mut entry: FieldBlobEntry) -> Result<Field
 /// Seal every script and reference owner in one complete metadata document.
 /// Reference fingerprints require the document's normalized contracts and
 /// bindings, so they cannot be computed from an isolated field blob.
-pub fn seal_field_map_metadata_layout_fingerprints(mut metadata: FieldMapMetadata) -> Result<FieldMapMetadata, String> {
+pub fn seal_field_map_metadata_layout_fingerprints(
+    mut metadata: FieldMapMetadata,
+) -> Result<FieldMapMetadata, FieldMapLayoutError> {
     let mut signatures = std::collections::HashMap::<u64, Vec<u8>>::new();
     for entry in &mut metadata.script_types {
         let (fingerprint, signature) = crate::reference_table::fingerprints::script_packet_layout_fingerprint(entry)?;
@@ -385,12 +453,11 @@ pub fn seal_field_map_metadata_layout_fingerprints(mut metadata: FieldMapMetadat
 
     let resource = FieldMapResource::from_metadata(metadata.clone());
     for entry in &mut metadata.reference_types {
-        let source = resource.reference_type_by_id(entry.field_blob.type_id).ok_or_else(|| {
-            format!(
-                "reference fixture type {:#018x} is absent from its metadata resource",
-                entry.field_blob.type_id
-            )
-        })?;
+        let source = resource.reference_type_by_id(entry.field_blob.type_id).ok_or(
+            FieldMapLayoutError::AbsentReferenceFixtureType {
+                type_id: entry.field_blob.type_id,
+            },
+        )?;
         let (layout_id, signature) =
             crate::reference_table::fingerprints::reference_layout_fingerprint(&resource, source)?;
         record_fixture_layout_signature(&mut signatures, layout_id.get(), signature)?;
@@ -404,15 +471,13 @@ fn record_fixture_layout_signature(
     signatures: &mut std::collections::HashMap<u64, Vec<u8>>,
     fingerprint: u64,
     signature: Vec<u8>,
-) -> Result<(), String> {
+) -> Result<(), FieldMapLayoutError> {
     if fingerprint == 0 {
-        return Err("canonical field-map fixture produced reserved fingerprint zero".to_owned());
+        return Err(FieldMapLayoutError::ReservedZeroFingerprint);
     }
     if let Some(previous) = signatures.get(&fingerprint) {
         if previous != &signature {
-            return Err(format!(
-                "distinct canonical fixture layouts collide at fingerprint {fingerprint:#018x}"
-            ));
+            return Err(FieldMapLayoutError::FingerprintCollision { fingerprint });
         }
     } else {
         signatures.insert(fingerprint, signature);

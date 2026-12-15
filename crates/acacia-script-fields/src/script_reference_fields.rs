@@ -1,9 +1,36 @@
 use acacia_core::__private::collections::HashMap;
-use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
+use core::fmt;
 
 use acacia_ecs::Resource;
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ScriptReferenceRegistryError {
+    DuplicateScript { script: String },
+    ClaimedFormerName { current: String, former: String },
+    UnownedScript { script: String },
+}
+
+impl fmt::Display for ScriptReferenceRegistryError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::DuplicateScript { script } => {
+                write!(f, "script reference metadata already owns script '{script}'")
+            }
+            Self::ClaimedFormerName { current, former } => write!(
+                f,
+                "script reference metadata gives '{current}' the former name '{former}', \
+                 which another script already has or claims"
+            ),
+            Self::UnownedScript { script } => {
+                write!(f, "no selected script host owns authored script '{script}'")
+            }
+        }
+    }
+}
+
+impl core::error::Error for ScriptReferenceRegistryError {}
 
 const DICTIONARY_KEY_FIELD: &str = "Key";
 const DICTIONARY_VALUE_FIELD: &str = "Value";
@@ -75,10 +102,10 @@ impl ScriptReferenceFieldRegistry {
         &mut self,
         script_name: impl Into<String>,
         fields: Vec<ScriptReferenceField>,
-    ) -> Result<(), String> {
+    ) -> Result<(), ScriptReferenceRegistryError> {
         let script_name = script_name.into();
         if self.scripts.contains_key(&script_name) {
-            return Err(format!("script reference metadata already owns script '{script_name}'"));
+            return Err(ScriptReferenceRegistryError::DuplicateScript { script: script_name });
         }
         self.scripts.insert(script_name, fields);
         Ok(())
@@ -125,7 +152,7 @@ impl ScriptReferenceFieldRegistry {
         self.scripts.remove(script_name).is_some()
     }
 
-    pub fn merge(&mut self, other: &Self) -> Result<(), String> {
+    pub fn merge(&mut self, other: &Self) -> Result<(), ScriptReferenceRegistryError> {
         let mut merged = self.clone();
         let mut scripts = other.scripts.iter().collect::<Vec<_>>();
         scripts.sort_unstable_by_key(|(left, _)| *left);
@@ -141,7 +168,10 @@ impl ScriptReferenceFieldRegistry {
         for (former, current) in &other.former_script_names {
             let listed = merged.former_script_names.insert(former.clone(), current.clone());
             if listed.is_some_and(|listed| listed != *current) {
-                return Err(claimed_former_name(current, former));
+                return Err(ScriptReferenceRegistryError::ClaimedFormerName {
+                    current: current.clone(),
+                    former: former.clone(),
+                });
             }
         }
         if let Some((former, current)) = merged
@@ -149,7 +179,10 @@ impl ScriptReferenceFieldRegistry {
             .iter()
             .find(|(former, _)| merged.scripts.contains_key(*former))
         {
-            return Err(claimed_former_name(current, former));
+            return Err(ScriptReferenceRegistryError::ClaimedFormerName {
+                current: current.clone(),
+                former: former.clone(),
+            });
         }
         *self = merged;
         Ok(())
@@ -168,11 +201,13 @@ impl ScriptReferenceFieldRegistry {
         script_name: &str,
         table: &mut acacia_binary::Table,
         mut remap: impl FnMut(&str) -> Option<String>,
-    ) -> Result<(), String> {
+    ) -> Result<(), ScriptReferenceRegistryError> {
         let fields = self
             .scripts
             .get(script_name)
-            .ok_or_else(|| format!("no selected script host owns authored script '{script_name}'"))?;
+            .ok_or_else(|| ScriptReferenceRegistryError::UnownedScript {
+                script: String::from(script_name),
+            })?;
         for field in fields {
             let Some(value) = dotted_value_mut(table, &field.name) else {
                 continue;
@@ -181,13 +216,6 @@ impl ScriptReferenceFieldRegistry {
         }
         Ok(())
     }
-}
-
-fn claimed_former_name(current: &str, former: &str) -> String {
-    format!(
-        "script reference metadata gives '{current}' the former name '{former}', which another \
-         script already has or claims"
-    )
 }
 
 pub(crate) fn remap_reference_field_value(

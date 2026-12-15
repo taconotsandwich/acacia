@@ -397,7 +397,11 @@ impl VideoState {
     /// the frame that had nowhere to go. Only a presentation failure is cleared
     /// by a success, because a source that would not load and a bitstream a
     /// decoder rejected are not answered by a later frame going up.
-    pub fn record_presentation(&mut self, id: &VideoSurfaceId, outcome: Result<(), String>) {
+    pub fn record_presentation(
+        &mut self,
+        id: &VideoSurfaceId,
+        outcome: Result<(), crate::error::VideoPresentationError>,
+    ) {
         let failing = self
             .surfaces
             .get(id)
@@ -412,8 +416,8 @@ impl VideoState {
                 self.surfaces.entry(id.clone()).or_default().last_error = None;
                 self.raise(id, crate::events::VideoEventKind::Ready);
             }
-            Err(message) if !failing => {
-                let error = PlaybackError::presentation(message);
+            Err(error) if !failing => {
+                let error = PlaybackError::presentation(error.to_string());
                 self.surfaces.entry(id.clone()).or_default().last_error = Some(error.clone());
                 self.raise(id, crate::events::VideoEventKind::Error(error));
             }

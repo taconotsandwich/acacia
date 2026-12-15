@@ -26,11 +26,12 @@ use crate::{
 pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstructorRegistry) {
     registry.register("acacia::shadow_csm", |_settings, _context| Ok(Box::new(ShadowFeature)));
     registry.register("acacia::light_clusters", |settings, _context| {
-        Ok(Box::new(LightClustersFeature::with_config(LightClustersConfig {
+        let config = LightClustersConfig {
             tile_size: setting_u32_at_least(settings, "tile_size", 16, 1)?,
             cluster_count_z: setting_u32_at_least(settings, "cluster_count_z", 24, 1)?,
             max_lights_per_cluster: setting_u32_at_least(settings, "max_lights_per_cluster", 64, 1)?,
-        })))
+        };
+        Ok(Box::new(LightClustersFeature::with_config(config)))
     });
     registry.register("acacia::opaque_unlit", |_settings, _context| {
         Ok(Box::new(OpaqueUnlitFeature))
@@ -46,13 +47,14 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
         Ok(Box::new(DecalFeature::new()))
     });
     registry.register("acacia::ssao", |settings, _context| {
-        Ok(Box::new(SsaoFeature::with_config(SsaoConfig {
+        let config = SsaoConfig {
             radius: setting_f32(settings, "radius", SsaoConfig::default().radius)?,
             bias: setting_f32(settings, "bias", SsaoConfig::default().bias)?,
             sample_count: setting_u32(settings, "sample_count", SsaoConfig::default().sample_count)?,
             enabled: true,
             history_weight: setting_f32(settings, "history_weight", SsaoConfig::default().history_weight)?,
-        })))
+        };
+        Ok(Box::new(SsaoFeature::with_config(config)))
     });
     registry.register("acacia::contact_shadows", |settings, _context| {
         Ok(Box::new(crate::ContactShadowFeature::with_config(
@@ -80,20 +82,21 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
         let defaults = MotionBlurConfig::default();
         let sample_count = setting_u32(settings, "sample_count", defaults.sample_count)?;
         if !(4..=64).contains(&sample_count) {
-            return Err("setting \"sample_count\" must be between 4 and 64".to_owned());
+            return Err("setting \"sample_count\" must be between 4 and 64".into());
         }
-        Ok(Box::new(MotionBlurFeature::with_config(MotionBlurConfig {
+        let config = MotionBlurConfig {
             amount: setting_f32_in_range(settings, "amount", defaults.amount, 0.0, 1.0)?,
             max_blur_radius: setting_f32_in_range(settings, "max_blur_radius", defaults.max_blur_radius, 0.0, 0.1)?,
             sample_count,
-        })))
+        };
+        Ok(Box::new(MotionBlurFeature::with_config(config)))
     });
     registry.register("acacia::temporal_aa", |settings, _context| {
         let defaults = TemporalAaConfig::default();
         let quality = setting_u32(settings, "quality", defaults.quality.index())?;
         let quality = TemporalAntiAliasingQuality::from_index(quality)
             .ok_or_else(|| format!("setting \"quality\" must be 0 (Low), 1 (Medium) or 2 (High); got {quality}"))?;
-        Ok(Box::new(TemporalAaFeature::with_config(TemporalAaConfig {
+        let config = TemporalAaConfig {
             quality,
             sharpness: setting_f32_in_range(settings, "sharpness", defaults.sharpness, 0.0, 1.0)?,
             current_frame_weight: setting_f32_in_range(
@@ -104,22 +107,24 @@ pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstr
                 1.0,
             )?,
             anti_flicker: setting_f32_in_range(settings, "anti_flicker", defaults.anti_flicker, 0.0, 1.0)?,
-        })))
+        };
+        Ok(Box::new(TemporalAaFeature::with_config(config)))
     });
     registry.register("acacia::volumetric", |settings, _context| {
         for key in settings.keys() {
             if !["grid_width", "grid_height", "depth_slices"].contains(&key.as_str()) {
-                return Err(format!("unknown volumetric quality setting {key}"));
+                return Err(format!("unknown volumetric quality setting {key}").into());
             }
         }
         use acacia_render::config::settings::setting_u32_in_range;
+        let grid_size = glam::UVec3::new(
+            setting_u32_in_range(settings, "grid_width", 160, 1, 256)?,
+            setting_u32_in_range(settings, "grid_height", 90, 1, 256)?,
+            setting_u32_in_range(settings, "depth_slices", 64, 1, 256)?,
+        );
         Ok(Box::new(acacia_post::VolumetricFeature::with_config(
             acacia_post::VolumetricConfig {
-                grid_size: glam::UVec3::new(
-                    setting_u32_in_range(settings, "grid_width", 160, 1, 256)?,
-                    setting_u32_in_range(settings, "grid_height", 90, 1, 256)?,
-                    setting_u32_in_range(settings, "depth_slices", 64, 1, 256)?,
-                ),
+                grid_size,
                 enabled: true,
             },
         )))

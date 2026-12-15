@@ -1,7 +1,7 @@
 //! Wire scalars. Each one fixes an explicit integer or float width and the
 //! extra invariant the schema attaches to it.
 
-use super::{AbiConstraint, AbiError, AbiType, abi_require_len};
+use super::{AbiConstraint, AbiDecodeError, AbiType, abi_require_len};
 
 macro_rules! impl_integer_scalar {
     ($ty:ty, $name:literal, $size:literal) => {
@@ -14,7 +14,7 @@ macro_rules! impl_integer_scalar {
                 out[..$size].copy_from_slice(&self.to_le_bytes());
             }
 
-            fn abi_read(input: &[u8]) -> Result<Self, AbiError> {
+            fn abi_read(input: &[u8]) -> Result<Self, AbiDecodeError> {
                 abi_require_len($name, input, $size)?;
                 let mut bytes = [0u8; $size];
                 bytes.copy_from_slice(&input[..$size]);
@@ -36,13 +36,13 @@ macro_rules! impl_float_scalar {
                 out[..$size].copy_from_slice(&self.to_le_bytes());
             }
 
-            fn abi_read(input: &[u8]) -> Result<Self, AbiError> {
+            fn abi_read(input: &[u8]) -> Result<Self, AbiDecodeError> {
                 abi_require_len($name, input, $size)?;
                 let mut bytes = [0u8; $size];
                 bytes.copy_from_slice(&input[..$size]);
                 let value = <$ty>::from_le_bytes(bytes);
                 if !value.is_finite() {
-                    return Err(AbiError::NonFinite {
+                    return Err(AbiDecodeError::NonFinite {
                         record: $name,
                         field: "value",
                     });
@@ -76,7 +76,7 @@ macro_rules! impl_float32_array_scalar {
                 }
             }
 
-            fn abi_read(input: &[u8]) -> Result<Self, AbiError> {
+            fn abi_read(input: &[u8]) -> Result<Self, AbiDecodeError> {
                 abi_require_len(Self::ABI_NAME, input, Self::ABI_SIZE)?;
                 let mut value = [0.0f32; $len];
                 for (index, slot) in value.iter_mut().enumerate() {
@@ -101,7 +101,7 @@ impl AbiType for [u8; 16] {
         out[..16].copy_from_slice(self);
     }
 
-    fn abi_read(input: &[u8]) -> Result<Self, AbiError> {
+    fn abi_read(input: &[u8]) -> Result<Self, AbiDecodeError> {
         abi_require_len(Self::ABI_NAME, input, Self::ABI_SIZE)?;
         let mut value = [0u8; 16];
         value.copy_from_slice(&input[..16]);
@@ -157,10 +157,10 @@ impl AbiType for UiBool {
         self.0.abi_write(out);
     }
 
-    fn abi_read(input: &[u8]) -> Result<Self, AbiError> {
+    fn abi_read(input: &[u8]) -> Result<Self, AbiDecodeError> {
         let value = u32::abi_read(input)?;
         if value > 1 {
-            return Err(AbiError::NotBoolean {
+            return Err(AbiDecodeError::NotBoolean {
                 record: "UiBool",
                 field: "value",
                 value,
@@ -189,10 +189,10 @@ impl AbiType for UiReserved32 {
         0u32.abi_write(out);
     }
 
-    fn abi_read(input: &[u8]) -> Result<Self, AbiError> {
+    fn abi_read(input: &[u8]) -> Result<Self, AbiDecodeError> {
         let value = u32::abi_read(input)?;
         if value != 0 {
-            return Err(AbiError::ReservedNotZero {
+            return Err(AbiDecodeError::ReservedNotZero {
                 record: "UiReserved32",
                 field: "reserved",
             });
@@ -228,9 +228,9 @@ impl AbiType for UiExtent {
         self.0.abi_write(out);
     }
 
-    fn abi_read(input: &[u8]) -> Result<Self, AbiError> {
+    fn abi_read(input: &[u8]) -> Result<Self, AbiDecodeError> {
         let value = f32::abi_read(input)?;
-        Self::new(value).ok_or(AbiError::OutOfRange {
+        Self::new(value).ok_or(AbiDecodeError::OutOfRange {
             record: "UiExtent",
             field: "value",
         })
@@ -265,9 +265,9 @@ impl AbiType for UiUnitScalar {
         self.0.abi_write(out);
     }
 
-    fn abi_read(input: &[u8]) -> Result<Self, AbiError> {
+    fn abi_read(input: &[u8]) -> Result<Self, AbiDecodeError> {
         let value = f32::abi_read(input)?;
-        Self::new(value).ok_or(AbiError::OutOfRange {
+        Self::new(value).ok_or(AbiDecodeError::OutOfRange {
             record: "UiUnitScalar",
             field: "value",
         })
@@ -314,10 +314,10 @@ impl AbiType for UiBool8 {
         self.0.abi_write(out);
     }
 
-    fn abi_read(input: &[u8]) -> Result<Self, AbiError> {
+    fn abi_read(input: &[u8]) -> Result<Self, AbiDecodeError> {
         let value = u8::abi_read(input)?;
         if value > 1 {
-            return Err(AbiError::NotBoolean {
+            return Err(AbiDecodeError::NotBoolean {
                 record: "UiBool8",
                 field: "value",
                 value: u32::from(value),

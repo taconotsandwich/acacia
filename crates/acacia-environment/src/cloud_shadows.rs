@@ -113,7 +113,7 @@ pub(crate) fn prepare_sun(world: &mut World) {
     }
 }
 
-pub(crate) fn prepare_frame(world: &mut World) -> Result<(), String> {
+pub(crate) fn prepare_frame(world: &mut World) -> Result<(), acacia_render3d::EnvironmentPrepareError> {
     world.remove_resource::<CloudShadowView>();
     let views = world
         .get_resource::<FrameRenderViews>()
@@ -128,7 +128,9 @@ pub(crate) fn prepare_frame(world: &mut World) -> Result<(), String> {
                 .iter()
                 .any(|view| view.environment_effects.contains(EnvironmentEffects::CLOUDS))
         {
-            Err("cloud shadow owner is unavailable".into())
+            Err(acacia_render3d::EnvironmentPrepareError::MissingResource(
+                "cloud shadow owner is unavailable",
+            ))
         } else {
             Ok(())
         };
@@ -223,7 +225,7 @@ pub(crate) fn prepare_frame(world: &mut World) -> Result<(), String> {
         Ok(())
     })();
     world.insert_resource(state);
-    result.map_err(|error| error.to_string())
+    result.map_err(acacia_render3d::EnvironmentPrepareError::from)
 }
 
 /// The existing sky feature calls this once through its frame-pass hook. All
@@ -260,12 +262,27 @@ pub(crate) fn build_frame(graph: &mut RenderGraph, world: &World) {
     });
 }
 
+#[derive(Debug)]
+struct CloudShadowViewError(ShaderError);
+
+impl std::fmt::Display for CloudShadowViewError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "cloud shadow view failed: {}", self.0)
+    }
+}
+
+impl std::error::Error for CloudShadowViewError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&self.0)
+    }
+}
+
 pub(crate) fn prepare_view(world: &mut World) {
     world.remove_resource::<CloudShadowView>();
     if let Err(error) = view(world)
         && let Some(target) = world.get_resource::<FrameTarget>()
     {
-        target.record_render_failure(format!("cloud shadow view failed: {error}"));
+        target.record_render_failure(Box::new(CloudShadowViewError(error)));
     }
 }
 

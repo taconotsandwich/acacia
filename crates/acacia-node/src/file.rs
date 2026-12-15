@@ -9,7 +9,7 @@ use alloc::sync::Arc;
 use alloc::vec::Vec;
 use core::fmt;
 
-use acacia_api_desc::{ComponentDescriptor, DescriptorId, DescriptorKey, FieldId};
+use acacia_api_desc::{ComponentDescriptor, DescriptorError, DescriptorId, DescriptorKey, FieldId};
 #[cfg(feature = "managed-scripting")]
 use acacia_script_fields::{ReferenceId, ReferencePayload, ReferenceSchema, ReferenceTableError, ScriptReferenceTable};
 use serde::de::{Error as DeError, MapAccess, Visitor};
@@ -34,6 +34,62 @@ pub const COMPONENT_METADATA_TABLE: &str = "__acacia";
 pub const COMPONENT_ENABLED_FIELD: &str = "enabled";
 pub const MAX_SERIALIZED_REFERENCE_ID: u64 = i64::MAX as u64;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum SerializedReferenceError {
+    #[error("serialized reference type ID zero is invalid")]
+    ZeroTypeId,
+    #[error("serialized reference dynamic field name \"\" is empty")]
+    EmptyDynamicFieldName,
+    #[error("serialized reference RID zero is reserved for null")]
+    ZeroRid,
+    #[error("serialized reference RID {rid} exceeds the signed 64-bit wire range")]
+    RidOutOfRange { rid: u64 },
+    #[error("duplicate serialized reference RID {rid}")]
+    DuplicateRid { rid: u64 },
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum ComponentPayloadError {
+    #[error("invalid component key: {0}")]
+    InvalidComponentKey(#[source] DescriptorError),
+    #[error("component key must be a descriptor id: {0}")]
+    InvalidDescriptorId(#[source] uuid::Error),
+    #[error("component payload must be a table")]
+    PayloadMustBeTable,
+    #[error("component fields must be a table")]
+    FieldsMustBeTable,
+    #[error("component payload must contain a fields table")]
+    MissingFieldsTable,
+    #[error("component payload is missing a stable fields table")]
+    MissingStableFieldsTable,
+    #[error("component payload contains unsupported keys: {}", .keys.join(", "))]
+    UnsupportedKeys { keys: Vec<String> },
+    #[error("component fields must be a table keyed by field id")]
+    FieldsMustBeKeyedTable,
+    #[error("{0}")]
+    InvalidMetadata(&'static str),
+    #[error("component '{component}' serialized value must be a table")]
+    ComponentValueMustBeTable { component: String },
+    #[error("component '{component}' field '{field}' must be a table")]
+    FieldMustBeTable { component: String, field: String },
+    #[error("component '{component}' serialized undeclared field '{field}'")]
+    UndeclaredField { component: String, field: String },
+    #[error("component '{component}' fields must be a table keyed by field id")]
+    ComponentFieldsMustBeKeyedTable { component: String },
+    #[error("component '{component}' field key must be a field id: {source}")]
+    InvalidFieldId {
+        component: String,
+        #[source]
+        source: uuid::Error,
+    },
+    #[error("component '{component}' does not declare field id {field_id}")]
+    UndeclaredFieldId { component: String, field_id: FieldId },
+    #[error("field path must not be empty")]
+    EmptyFieldPath,
+    #[error("field path segment '{segment}' is not a table")]
+    FieldPathSegmentNotTable { segment: String },
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[cfg_attr(any(feature = "authoring", all(test, feature = "std")), derive(Serialize))]
 #[serde(deny_unknown_fields)]
@@ -46,7 +102,11 @@ pub struct SerializedReferenceEntry {
 }
 
 impl SerializedReferenceEntry {
-    pub fn new(type_id: u64, fixed: Vec<u8>, dynamic: BTreeMap<String, Vec<u8>>) -> Result<Self, String> {
+    pub fn new(
+        type_id: u64,
+        fixed: Vec<u8>,
+        dynamic: BTreeMap<String, Vec<u8>>,
+    ) -> Result<Self, SerializedReferenceError> {
         let entry = Self {
             type_id,
             fixed,
@@ -68,12 +128,12 @@ impl SerializedReferenceEntry {
         &self.dynamic
     }
 
-    fn validate(&self) -> Result<(), String> {
+    fn validate(&self) -> Result<(), SerializedReferenceError> {
         if self.type_id == 0 {
-            return Err("serialized reference type ID zero is invalid".to_string());
+            return Err(SerializedReferenceError::ZeroTypeId);
         }
-        if let Some(name) = self.dynamic.keys().find(|name| name.is_empty()) {
-            return Err(format!("serialized reference dynamic field name {name:?} is empty"));
+        if self.dynamic.keys().any(|name| name.is_empty()) {
+            return Err(SerializedReferenceError::EmptyDynamicFieldName);
         }
         Ok(())
     }
@@ -105,11 +165,11 @@ impl SerializedReferenceTable {
         self.entries.get(&rid)
     }
 
-    pub fn insert(&mut self, rid: u64, entry: SerializedReferenceEntry) -> Result<(), String> {
+    pub fn insert(&mut self, rid: u64, entry: SerializedReferenceEntry) -> Result<(), SerializedReferenceError> {
         validate_serialized_rid(rid)?;
         entry.validate()?;
         if self.entries.contains_key(&rid) {
-            return Err(format!("duplicate serialized reference RID {rid}"));
+            return Err(SerializedReferenceError::DuplicateRid { rid });
         }
         self.entries.insert(rid, entry);
         Ok(())
@@ -201,14 +261,12 @@ impl<'de> Deserialize<'de> for SerializedReferenceTable {
     }
 }
 
-fn validate_serialized_rid(rid: u64) -> Result<(), String> {
+fn validate_serialized_rid(rid: u64) -> Result<(), SerializedReferenceError> {
     if rid == 0 {
-        return Err("serialized reference RID zero is reserved for null".to_string());
+        return Err(SerializedReferenceError::ZeroRid);
     }
     if rid > MAX_SERIALIZED_REFERENCE_ID {
-        return Err(format!(
-            "serialized reference RID {rid} exceeds the signed 64-bit wire range"
-        ));
+        return Err(SerializedReferenceError::RidOutOfRange { rid });
     }
     Ok(())
 }
@@ -438,8 +496,8 @@ pub fn stable_node_uuid(asset_id: acacia_core::AssetId, fragment: &str) -> Uuid 
 pub fn stable_component_payload(
     component_key: &str,
     fields: &[(&str, acacia_binary::Value)],
-) -> Result<(String, acacia_binary::Value), String> {
-    let key = DescriptorKey::new(component_key).map_err(|err| alloc::format!("invalid component key: {err}"))?;
+) -> Result<(String, acacia_binary::Value), ComponentPayloadError> {
+    let key = DescriptorKey::new(component_key).map_err(ComponentPayloadError::InvalidComponentKey)?;
     let mut encoded_fields = acacia_binary::Table::new();
     for (field_path, value) in fields {
         encoded_fields.insert(
@@ -458,11 +516,9 @@ pub fn stable_component_payload(
 pub fn encode_component_payload(
     descriptor: &ComponentDescriptor,
     fields: acacia_binary::Value,
-) -> Result<acacia_binary::Value, String> {
-    let authored = fields
-        .as_table()
-        .ok_or_else(|| "component fields must be a table".to_string())?;
-    validate_component_table_metadata(authored).map_err(ToString::to_string)?;
+) -> Result<acacia_binary::Value, ComponentPayloadError> {
+    let authored = fields.as_table().ok_or(ComponentPayloadError::FieldsMustBeTable)?;
+    validate_component_table_metadata(authored).map_err(ComponentPayloadError::InvalidMetadata)?;
     let fields = encode_component_fields(
         descriptor,
         &acacia_binary::Value::Table(component_fields_without_metadata(authored)),
@@ -478,34 +534,32 @@ pub fn encode_component_payload(
 pub fn try_decode_component_payload(
     component_key: &str,
     value: &acacia_binary::Value,
-) -> Result<DecodedComponentPayload, String> {
+) -> Result<DecodedComponentPayload, ComponentPayloadError> {
     let descriptor_id = component_key
         .parse::<DescriptorId>()
-        .map_err(|e| format!("component key must be a descriptor id: {e}"))?;
+        .map_err(ComponentPayloadError::InvalidDescriptorId)?;
 
     let Some(table) = value.as_table() else {
-        return Err("component payload must be a table".to_string());
+        return Err(ComponentPayloadError::PayloadMustBeTable);
     };
 
     let fields = table
         .get(COMPONENT_FIELDS_FIELD)
-        .ok_or_else(|| "component payload must contain a fields table".to_string())?;
-    let unknown_keys: Vec<&str> = table
+        .ok_or(ComponentPayloadError::MissingFieldsTable)?;
+    let unknown_keys: Vec<String> = table
         .keys()
-        .filter_map(|key| (key != COMPONENT_FIELDS_FIELD && key != COMPONENT_METADATA_TABLE).then_some(key.as_str()))
+        .filter(|key| *key != COMPONENT_FIELDS_FIELD && *key != COMPONENT_METADATA_TABLE)
+        .cloned()
         .collect();
     if !unknown_keys.is_empty() {
-        return Err(format!(
-            "component payload contains unsupported keys: {}",
-            unknown_keys.join(", ")
-        ));
+        return Err(ComponentPayloadError::UnsupportedKeys { keys: unknown_keys });
     }
 
     if fields.as_table().is_none() {
-        return Err("component fields must be a table keyed by field id".to_string());
+        return Err(ComponentPayloadError::FieldsMustBeKeyedTable);
     }
 
-    validate_component_table_metadata(table).map_err(ToString::to_string)?;
+    validate_component_table_metadata(table).map_err(ComponentPayloadError::InvalidMetadata)?;
     Ok(DecodedComponentPayload {
         descriptor_id,
         enabled: component_table_enabled(table),
@@ -516,21 +570,25 @@ pub fn try_decode_component_payload(
 pub fn decode_component_fields(
     descriptor: &ComponentDescriptor,
     fields: &acacia_binary::Value,
-) -> Result<acacia_binary::Table, String> {
+) -> Result<acacia_binary::Table, ComponentPayloadError> {
     let Some(stable_fields) = fields.as_table() else {
-        return Err(format!(
-            "component '{}' fields must be a table keyed by field id",
-            descriptor.name
-        ));
+        return Err(ComponentPayloadError::ComponentFieldsMustBeKeyedTable {
+            component: descriptor.name.clone(),
+        });
     };
 
     let mut decoded = acacia_binary::Table::new();
     for (field_key, value) in stable_fields {
         let field_id = field_key
             .parse::<FieldId>()
-            .map_err(|e| format!("component '{}' field key must be a field id: {e}", descriptor.name))?;
-        let path = field_path_by_id(descriptor, field_id)
-            .ok_or_else(|| format!("component '{}' does not declare field id {}", descriptor.name, field_id))?;
+            .map_err(|source| ComponentPayloadError::InvalidFieldId {
+                component: descriptor.name.clone(),
+                source,
+            })?;
+        let path = field_path_by_id(descriptor, field_id).ok_or_else(|| ComponentPayloadError::UndeclaredFieldId {
+            component: descriptor.name.clone(),
+            field_id,
+        })?;
         set_nested_value(&mut decoded, &path, value.clone())?;
     }
 
@@ -541,14 +599,14 @@ pub fn set_component_field_value(
     payload: &mut acacia_binary::Value,
     field_id: FieldId,
     value: acacia_binary::Value,
-) -> Result<(), String> {
+) -> Result<(), ComponentPayloadError> {
     let table = payload
         .as_table_mut()
-        .ok_or_else(|| "component payload must be a table".to_string())?;
+        .ok_or(ComponentPayloadError::PayloadMustBeTable)?;
     let fields = table
         .get_mut(COMPONENT_FIELDS_FIELD)
         .and_then(acacia_binary::Value::as_table_mut)
-        .ok_or_else(|| "component payload is missing a stable fields table".to_string())?;
+        .ok_or(ComponentPayloadError::MissingStableFieldsTable)?;
     fields.insert(field_id.to_string(), value);
     Ok(())
 }

@@ -474,7 +474,7 @@ enabled = true
     let err = apply_authored_pipeline(&mut world, &config)
         .expect_err("2D config against a baseline without sprites must be a loud error");
     assert!(
-        err.contains("does not host"),
+        matches!(err, acacia_render::RenderConfigError::MissingSpritesHost),
         "error must name the missing sprites host, got: {err}"
     );
     // Baseline untouched (planning failed before mutation).

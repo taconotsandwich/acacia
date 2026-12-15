@@ -121,7 +121,9 @@ impl AudioPanel for SnapshotPanel {
         let Some(text) = action_text(&action)? else {
             return Ok(());
         };
-        let id = action.authored_id().map_err(PanelError::Ui)?;
+        let id = action
+            .authored_id()
+            .map_err(|error| PanelError::Ui(error.to_string()))?;
         let edit = parse_edit(id, &text);
         match edit {
             Ok(Some(edit)) => Ok(host.document.stage(edit)?),

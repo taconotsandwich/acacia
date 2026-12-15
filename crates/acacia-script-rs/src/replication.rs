@@ -8,10 +8,10 @@ use acacia_script_fields::field_map::{
     FieldBlobEntry, FieldEntry, blob_to_value_table, dynamic_binary_to_value, dynamic_value_to_binary,
     element_fixed_size, reflection::seal_script_layout_fingerprint, try_apply_value_table_to_blob,
 };
-use acacia_script_fields::{DynamicFieldValue, DynamicScriptFields, ReplicationPolicy};
+use acacia_script_fields::{DynamicFieldValue, DynamicScriptFields, ReplicationPolicy, ScriptFieldAccessError};
 use acacia_script_manifest::{FieldContainer, FieldKind};
 
-use crate::field_access::{PreparedScriptFields, ScriptFieldAccessError};
+use crate::field_access::PreparedScriptFields;
 use crate::registry::ScriptFieldInfo;
 use crate::{ScriptFieldValues, ScriptTypeEntry};
 
@@ -112,7 +112,8 @@ pub fn script_field_metadata(entry: &ScriptTypeEntry) -> Result<FieldBlobEntry, 
                 })
         })
         .collect();
-    seal_script_layout_fingerprint(metadata).map_err(ScriptFieldReplicationError::SealFingerprint)
+    seal_script_layout_fingerprint(metadata)
+        .map_err(|error| ScriptFieldReplicationError::SealFingerprint(error.to_string()))
 }
 
 /// Add one authored field to the canonical metadata. A struct field adds each
@@ -283,7 +284,7 @@ fn encode_field_values(
     let values: Table = values.into_iter().collect();
     let mut fixed = vec![0; metadata.blob_size as usize];
     try_apply_value_table_to_blob(&values, &metadata.fields, &mut fixed)
-        .map_err(ScriptFieldReplicationError::ApplyFixedFields)?;
+        .map_err(|error| ScriptFieldReplicationError::ApplyFixedFields(error.to_string()))?;
     let mut dynamic = DynamicScriptFields::default();
     for field in &metadata.dynamic_fields {
         if let Some(value) = dotted_value(&values, &field.name) {

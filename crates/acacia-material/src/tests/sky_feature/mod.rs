@@ -155,7 +155,7 @@ struct ProbePasses {
 }
 
 impl acacia_render3d::EnvironmentPassBuilder for ProbePasses {
-    fn prepare_frame(&self, _world: &mut World) -> Result<(), String> {
+    fn prepare_frame(&self, _world: &mut World) -> Result<(), acacia_render3d::EnvironmentPrepareError> {
         Ok(())
     }
 

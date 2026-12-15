@@ -95,7 +95,7 @@ pub(crate) fn present_frame(world: &mut World) -> Result<(), PlayError> {
         .get_resource::<FrameTarget>()
         .ok_or_else(|| PlayError::backend("the presenting play session has no frame target to read"))?
         .render_result()
-        .map_err(PlayError::backend)?;
+        .map_err(|error| PlayError::backend(error.to_string()))?;
     world.resource_mut::<Presenter>().drawn = true;
     let world = &*world;
     let presenter = world.resource::<Presenter>();

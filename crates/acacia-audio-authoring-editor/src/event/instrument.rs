@@ -82,7 +82,9 @@ impl AudioPanel for InstrumentPanel {
     }
 
     fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
-        let id = action.authored_id().map_err(PanelError::Ui)?;
+        let id = action
+            .authored_id()
+            .map_err(|error| PanelError::Ui(error.to_string()))?;
         let text = action_text(&action)?;
         let clicked = action.event.what() == (UiEventId::Click, UiEventPhase::End);
         if text.is_none() && !clicked {

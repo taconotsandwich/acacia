@@ -32,7 +32,7 @@ fn startup_failure_preflight_shuts_down_once_and_returns_the_failure() {
 #[test]
 fn startup_failure_preflight_combines_shutdown_failure() {
     let mut app = App::new();
-    app.add_shutdown_hook("test-failure", |_| Err("shutdown rejected".to_string()));
+    app.add_shutdown_hook("test-failure", |_| Err("shutdown rejected".into()));
     app.world
         .insert_resource(StartupFailure::new("managed bootstrap failed"));
 
@@ -137,7 +137,7 @@ fn headless_shutdown_failure_prevents_exit_code_success() {
     app.add_exclusive_system(acacia_ecs::Phase::Update, move |_| {
         requested_exit.request_with_code(23);
     });
-    app.add_shutdown_hook("test-failure", |_| Err("shutdown rejected".to_string()));
+    app.add_shutdown_hook("test-failure", |_| Err("shutdown rejected".into()));
 
     let failure = run_headless_app_once(app).unwrap_err();
 

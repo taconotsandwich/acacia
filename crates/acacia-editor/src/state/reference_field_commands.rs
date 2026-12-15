@@ -536,7 +536,7 @@ pub(in crate::state) fn restore_missing_baseline_refs(
 ) -> Result<(), String> {
     for (rid, entry) in baseline.entries() {
         if table.get(rid).is_none() {
-            table.insert(rid, entry.clone())?;
+            table.insert(rid, entry.clone()).map_err(|error| error.to_string())?;
         }
     }
     Ok(())

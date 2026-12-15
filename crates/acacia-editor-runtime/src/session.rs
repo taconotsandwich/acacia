@@ -137,7 +137,13 @@ std::thread_local! {
 }
 
 fn teardown_managed_play(world: &mut acacia_ecs::World) -> Result<(), String> {
-    acacia_runtime::teardown_managed_play(world).map(|_| ())
+    acacia_runtime::teardown_managed_play(world)
+        .map(|_| ())
+        .map_err(|error| error.to_string())
+}
+
+fn reload_managed_play(app: &mut App) -> Result<acacia_runtime::ManagedPlayScriptReloadReport, String> {
+    acacia_runtime::reload_managed_play(app).map_err(|error| error.to_string())
 }
 
 pub(super) struct OwnedApp {
@@ -168,7 +174,7 @@ impl OwnedApp {
             managed_setup_in_progress: false,
             managed_runtime_owned: false,
             managed_cleanup: teardown_managed_play,
-            managed_reload: acacia_runtime::reload_managed_play,
+            managed_reload: reload_managed_play,
             #[cfg(test)]
             test_managed_cleanup_required: false,
         }

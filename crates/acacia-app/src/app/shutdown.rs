@@ -1,16 +1,17 @@
 use alloc::{
     boxed::Box,
     string::{String, ToString},
+    sync::Arc,
     vec::Vec,
 };
-use core::{any::Any, fmt};
+use core::{any::Any, error::Error as CoreError, fmt};
 
 use acacia_core::__private::panic::{AssertUnwindSafe, catch_unwind};
 use acacia_ecs::{Resource, World};
 
 use super::App;
 
-type ShutdownHook = Box<dyn FnOnce(&mut World) -> Result<(), String> + Send + Sync + 'static>;
+type ShutdownHook = Box<dyn FnOnce(&mut World) -> Result<(), Box<dyn CoreError + Send + Sync>> + Send + Sync + 'static>;
 
 struct ShutdownHookRecord {
     name: &'static str,
@@ -29,7 +30,7 @@ impl App {
     pub fn add_shutdown_hook(
         &mut self,
         name: &'static str,
-        hook: impl FnOnce(&mut World) -> Result<(), String> + Send + Sync + 'static,
+        hook: impl FnOnce(&mut World) -> Result<(), Box<dyn CoreError + Send + Sync>> + Send + Sync + 'static,
     ) -> &mut Self {
         assert!(
             self.world.get_resource::<ShutdownResult>().is_none(),
@@ -58,15 +59,21 @@ impl App {
         for record in hooks.into_iter().rev() {
             match catch_unwind(AssertUnwindSafe(|| (record.hook)(&mut self.world))) {
                 Ok(Ok(())) => {}
-                Ok(Err(message)) => failures.push(ShutdownHookFailure {
-                    name: record.name,
-                    kind: ShutdownHookFailureKind::Error,
-                    message,
-                }),
+                Ok(Err(error)) => {
+                    let message = error.to_string();
+                    let source: Arc<dyn CoreError + Send + Sync> = Arc::from(error);
+                    failures.push(ShutdownHookFailure {
+                        name: record.name,
+                        kind: ShutdownHookFailureKind::Error,
+                        message,
+                        source: Some(source),
+                    });
+                }
                 Err(payload) => failures.push(ShutdownHookFailure {
                     name: record.name,
                     kind: ShutdownHookFailureKind::Panic,
                     message: panic_message(payload),
+                    source: None,
                 }),
             }
         }
@@ -112,12 +119,21 @@ impl fmt::Display for ShutdownFailure {
 
 impl core::error::Error for ShutdownFailure {}
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub struct ShutdownHookFailure {
     name: &'static str,
     kind: ShutdownHookFailureKind,
     message: String,
+    source: Option<Arc<dyn CoreError + Send + Sync>>,
 }
+
+impl PartialEq for ShutdownHookFailure {
+    fn eq(&self, other: &Self) -> bool {
+        self.name == other.name && self.kind == other.kind && self.message == other.message
+    }
+}
+
+impl Eq for ShutdownHookFailure {}
 
 impl ShutdownHookFailure {
     pub fn name(&self) -> &'static str {
@@ -146,7 +162,11 @@ impl fmt::Display for ShutdownHookFailure {
     }
 }
 
-impl core::error::Error for ShutdownHookFailure {}
+impl CoreError for ShutdownHookFailure {
+    fn source(&self) -> Option<&(dyn CoreError + 'static)> {
+        self.source.as_deref().map(|error| error as &(dyn CoreError + 'static))
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShutdownHookFailureKind {

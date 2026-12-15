@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use super::*;
 use acacia_ui_api::{UiEventId, UiEventPhase};
 use acacia_ui_mount::systems::controls::file;
-use acacia_window::{PRIMARY_WINDOW_ID, WindowFileDialogRequest, WindowFileDialogs};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowFileDialogError, WindowFileDialogRequest, WindowFileDialogs};
 
 const PAGE: &str = r##"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
@@ -45,7 +45,11 @@ fn requests(world: &mut World) -> Vec<WindowFileDialogRequest> {
 }
 
 /// Answer `request` as the host would and route the frame that reads it.
-fn answer(world: &mut World, request: &WindowFileDialogRequest, result: Result<Option<Vec<PathBuf>>, String>) {
+fn answer(
+    world: &mut World,
+    request: &WindowFileDialogRequest,
+    result: Result<Option<Vec<PathBuf>>, WindowFileDialogError>,
+) {
     assert!(
         world
             .resource_mut::<WindowFileDialogs>()
@@ -107,7 +111,10 @@ fn a_dismissed_dialog_or_one_never_shown_is_a_cancel_that_keeps_the_files() {
     let first = requests(&mut world).remove(0);
     answer(&mut world, &first, Ok(chosen(&["/a.png"])));
 
-    for result in [Ok(None), Err("no file dialog here".to_owned())] {
+    for result in [
+        Ok(None),
+        Err(WindowFileDialogError::Unavailable("no file dialog here".to_owned())),
+    ] {
         click_at(&mut world, ON_ONE);
         let request = requests(&mut world).remove(0);
         answer(&mut world, &request, result);

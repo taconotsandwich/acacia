@@ -32,13 +32,29 @@ pub struct WindowFileDialogRequest {
     pub extensions: Vec<String>,
 }
 
+/// Failure showing a native file dialog over a window.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum WindowFileDialogError {
+    Unavailable(String),
+}
+
+impl std::fmt::Display for WindowFileDialogError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Unavailable(reason) => f.write_str(reason),
+        }
+    }
+}
+
+impl std::error::Error for WindowFileDialogError {}
+
 /// What one file dialog answered.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WindowFileDialogResult {
     pub id: WindowFileDialogId,
     /// The files chosen, `None` when the user dismissed the dialog, or why
     /// it could not be shown.
-    pub result: Result<Option<Vec<PathBuf>>, String>,
+    pub result: Result<Option<Vec<PathBuf>>, WindowFileDialogError>,
 }
 
 /// The file dialogs asked of each window and their answers. A window shows
@@ -99,7 +115,7 @@ impl WindowFileDialogs {
         &mut self,
         window: WindowId,
         id: WindowFileDialogId,
-        result: Result<Option<Vec<PathBuf>>, String>,
+        result: Result<Option<Vec<PathBuf>>, WindowFileDialogError>,
     ) -> bool {
         if self.current.get(&window).is_none_or(|(request, _)| request.id != id) {
             return false;

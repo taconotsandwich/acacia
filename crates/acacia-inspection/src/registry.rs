@@ -144,7 +144,10 @@ impl InspectionRegistry {
                 frame,
                 records,
             }),
-            Err(detail) => Err(InspectionUnavailable::ProviderFailed { domain, detail }),
+            Err(error) => Err(InspectionUnavailable::ProviderFailed {
+                domain,
+                detail: error.to_string(),
+            }),
         }
     }
 
@@ -164,7 +167,10 @@ impl InspectionRegistry {
                 frame,
                 records,
             }),
-            Err(detail) => Err(InspectionUnavailable::ProviderFailed { domain, detail }),
+            Err(error) => Err(InspectionUnavailable::ProviderFailed {
+                domain,
+                detail: error.to_string(),
+            }),
         }
     }
 

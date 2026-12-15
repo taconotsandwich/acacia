@@ -1,6 +1,6 @@
 //! Semantic action envelope and payload rules.
 
-use crate::abi::{AbiError, AbiType, UiUnitScalar};
+use crate::abi::{AbiDecodeError, AbiType, UiUnitScalar};
 use crate::arena::UiSliceRef;
 use crate::ids::{UiActionCursor, UiActionId, UiElementId, UiPointerId, UiPropertyId};
 use crate::input::{UiActionModifiers, UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerType};
@@ -124,7 +124,7 @@ fn a_mismatched_pair_is_rejected_on_decode() {
     let bytes = encoded(&action);
     assert!(matches!(
         UiActionEvent::abi_read(&bytes),
-        Err(AbiError::PayloadKindMismatch { .. })
+        Err(AbiDecodeError::PayloadKindMismatch { .. })
     ));
 }
 
@@ -135,7 +135,7 @@ fn a_pair_the_table_does_not_carry_is_rejected_on_decode() {
     action.phase = UiEventPhase::Start;
     assert!(matches!(
         UiActionEvent::abi_read(&encoded(&action)),
-        Err(AbiError::PayloadKindMismatch { .. })
+        Err(AbiDecodeError::PayloadKindMismatch { .. })
     ));
 }
 
@@ -155,7 +155,7 @@ fn a_still_pan_must_report_no_movement() {
     let bytes = encoded(&action);
     assert!(matches!(
         UiActionEvent::abi_read(&bytes),
-        Err(AbiError::OutOfRange { .. })
+        Err(AbiDecodeError::OutOfRange { .. })
     ));
 
     let still = UiActionPayload::new(UiActionPayloadData::Pointer(facts(0.0, 0.0)));
@@ -172,7 +172,7 @@ fn a_pinch_rejects_a_non_positive_scale() {
     pinch.scale = 0.0;
     assert!(matches!(
         UiActionPinch::abi_read(&encoded(&pinch)),
-        Err(AbiError::OutOfRange { field: "scale", .. })
+        Err(AbiDecodeError::OutOfRange { field: "scale", .. })
     ));
 }
 
@@ -379,7 +379,7 @@ fn a_failed_read_carries_no_events() {
     };
     assert!(matches!(
         UiActionBatch::abi_read(&encoded(&batch)),
-        Err(AbiError::OutOfRange { field: "events", .. })
+        Err(AbiDecodeError::OutOfRange { field: "events", .. })
     ));
 
     let served = UiActionBatch {

@@ -11,7 +11,7 @@ struct ShutdownSequenceState {
 fn run_test_shutdown_sequence(state: &mut ShutdownSequenceState) -> Result<usize, String> {
     run_managed_play_shutdown_sequence(
         state,
-        ManagedPlayShutdownSteps::<ShutdownSequenceState, usize> {
+        ManagedPlayShutdownSteps::<ShutdownSequenceState, usize, String> {
             stop_services: Box::new(|state| {
                 state.steps.push("stop-services");
                 Ok(())
@@ -110,7 +110,7 @@ fn shutdown_gate_step(state: &mut ShutdownGateState, step: &'static str) -> Resu
 fn run_shutdown_gate_sequence(state: &mut ShutdownGateState) -> Result<usize, String> {
     run_managed_play_shutdown_sequence(
         state,
-        ManagedPlayShutdownSteps::<ShutdownGateState, usize> {
+        ManagedPlayShutdownSteps::<ShutdownGateState, usize, String> {
             stop_services: Box::new(|state| shutdown_gate_step(state, "initial-stop")),
             teardown_gameplay: Box::new(|state| {
                 shutdown_gate_step(state, "teardown")?;
@@ -212,7 +212,7 @@ fn shutdown_recovery_preserves_the_original_teardown_panic() {
     let panic = catch_unwind(AssertUnwindSafe(|| {
         let _ = run_managed_play_shutdown_sequence(
             &mut state,
-            ManagedPlayShutdownSteps::<ShutdownGateState, usize> {
+            ManagedPlayShutdownSteps::<ShutdownGateState, usize, String> {
                 stop_services: Box::new(|state| shutdown_gate_step(state, "initial-stop")),
                 teardown_gameplay: Box::new(|state| -> Result<usize, String> {
                     state.steps.push("teardown");
@@ -362,11 +362,11 @@ mod http {
                 ManagedPlayShutdownSteps::<acacia_ecs::World, usize> {
                     stop_services: Box::new(stop_native_play_services),
                     teardown_gameplay: Box::new(|world| {
-                        if world.resource::<acacia_http_server::HttpServer>().status().state
-                            != acacia_http_server::HttpServerState::Stopped
-                        {
-                            return Err("HTTP server remained active during gameplay teardown".to_string());
-                        }
+                        assert_eq!(
+                            world.resource::<acacia_http_server::HttpServer>().status().state,
+                            acacia_http_server::HttpServerState::Stopped,
+                            "HTTP server remained active during gameplay teardown"
+                        );
                         Ok(11)
                     }),
                     recover_gameplay: Box::new(|_| Ok(())),
@@ -385,9 +385,14 @@ mod http {
             )
         };
 
+        let error = run().unwrap_err();
+        assert!(matches!(
+            error,
+            crate::ManagedPlayShutdownError::ExitFailed { code: 31 }
+        ));
         assert_eq!(
-            run(),
-            Err("managed administrative play exit failed with code 31".to_string())
+            error.to_string(),
+            "managed administrative play exit failed with code 31"
         );
         assert_eq!(CALLS.load(Ordering::SeqCst), 1);
         assert_eq!(shutdowns.get(), 0);
@@ -395,8 +400,8 @@ mod http {
         assert!(!SAW_RUNNING.load(Ordering::SeqCst));
 
         STATUS.store(0, Ordering::SeqCst);
-        assert_eq!(run(), Ok(11));
-        assert_eq!(run(), Ok(11));
+        assert_eq!(run().unwrap(), 11);
+        assert_eq!(run().unwrap(), 11);
         assert_eq!(CALLS.load(Ordering::SeqCst), 3);
         assert_eq!(shutdowns.get(), 2);
         assert_eq!(completions.get(), 2);

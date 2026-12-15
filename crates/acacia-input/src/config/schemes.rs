@@ -56,7 +56,7 @@ impl InputConfig {
                 .as_table()
                 .ok_or_else(|| InputConfigError::InvalidSchemes("input.schemes must be a table".into()))?;
             let order = acacia_app::settings::settings_table_key_order(&root, &["input", "schemes"])
-                .map_err(InputConfigError::InvalidSchemes)?;
+                .map_err(|error| InputConfigError::InvalidSchemes(error.to_string()))?;
             for name in order {
                 let scheme: ProjectScheme = acacia_binary::from_value(table[&name].clone())?;
                 if name.trim().is_empty() || scheme.requires.iter().any(|name| name.trim().is_empty()) {

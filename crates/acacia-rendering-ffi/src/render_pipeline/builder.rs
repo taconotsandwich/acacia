@@ -72,9 +72,9 @@ pub(super) fn build_pipeline_from_config(
     mut build_feature: impl FnMut(&str, &acacia_binary::Table, RendererContext) -> Result<Box<dyn RenderFeature>, String>,
 ) -> Result<BuiltPipeline, String> {
     let mut pipeline = RenderPipeline::new();
-    validate_renderer_asset_type(config)?;
-    validate_authored_pipeline_order(config)?;
-    let path = authored_rendering_path(config)?;
+    validate_renderer_asset_type(config).map_err(|error| error.to_string())?;
+    validate_authored_pipeline_order(config).map_err(|error| error.to_string())?;
+    let path = authored_rendering_path(config).map_err(|error| error.to_string())?;
     let builtin_context = if is_2d_renderer_config(config) {
         RendererContext::Renderer2D
     } else {

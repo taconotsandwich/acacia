@@ -94,7 +94,7 @@ fn shutdown_failure_is_terminal_cached_and_drops_the_app() {
     let observed_hook_calls = hook_calls.clone();
     app.add_shutdown_hook("terminal-failure", move |_| {
         observed_hook_calls.fetch_add(1, Ordering::SeqCst);
-        Err("shutdown rejected".to_string())
+        Err("shutdown rejected".into())
     });
     let mut app = OwnedApp::new(app);
 

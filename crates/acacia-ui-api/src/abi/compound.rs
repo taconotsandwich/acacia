@@ -174,7 +174,7 @@ macro_rules! abi_union {
             }
 
             /// Decode the payload behind the active discriminant.
-            pub fn data(&self) -> ::core::result::Result<$data, $crate::abi::AbiError> {
+            pub fn data(&self) -> ::core::result::Result<$data, $crate::abi::AbiDecodeError> {
                 let bytes = self.payload_bytes();
                 ::core::result::Result::Ok(match self.kind {
                     $( $kind::$variant => $data::$variant $((
@@ -198,7 +198,7 @@ macro_rules! abi_union {
                     .copy_from_slice(self.payload_bytes());
             }
 
-            fn abi_read(input: &[u8]) -> ::core::result::Result<Self, $crate::abi::AbiError> {
+            fn abi_read(input: &[u8]) -> ::core::result::Result<Self, $crate::abi::AbiDecodeError> {
                 $crate::abi::abi_require_len(
                     <Self as $crate::abi::AbiType>::ABI_NAME,
                     input,
@@ -213,7 +213,7 @@ macro_rules! abi_union {
                 let value = Self { kind, payload };
                 let used = value.active_payload_len();
                 if value.payload_bytes()[used..].iter().any(|byte| *byte != 0) {
-                    return ::core::result::Result::Err($crate::abi::AbiError::ReservedNotZero {
+                    return ::core::result::Result::Err($crate::abi::AbiDecodeError::ReservedNotZero {
                         record: <Self as $crate::abi::AbiType>::ABI_NAME,
                         field: "payload",
                     });
@@ -261,7 +261,7 @@ macro_rules! abi_option {
             validate(this) {
                 if !this.present.get() && !$crate::abi::abi_is_zeroed(&this.value) {
                     return ::core::result::Result::Err(
-                        $crate::abi::AbiError::ReservedNotZero {
+                        $crate::abi::AbiDecodeError::ReservedNotZero {
                             record: <$name as $crate::abi::AbiType>::ABI_NAME,
                             field: "value",
                         },

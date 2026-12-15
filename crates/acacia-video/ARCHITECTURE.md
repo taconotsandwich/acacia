@@ -27,7 +27,7 @@ Package: `acacia-video`. Zone: runtime.
 | `session`, `stream`, `worker` | `PlaybackSession` (transport, `PlaybackClock`, hot reload); `StreamState`, one decode worker thread per surface; reaping detached workers |
 | `audio_route`, `audio_stream`, `audio_settings` | The mixer voice and Opus soundtrack worker (`audio`); per-surface `VideoAudioSettings` |
 | `instance`, `control`, `snapshot`, `presentation`, `filesystem` | `VideoState`, `VideoSurfaceId`, `VideoSurfaceToken`; the typed `VideoSurface` control; `VideoSnapshot`; `VideoPresentation`; `FilesystemSources`, `VideoFilesystemSettings` |
-| `events`, `error` | `VideoEvent`, `VideoEventQueue`, `flush_video_events`; `PlaybackError`, `VideoErrorCategory` |
+| `events`, `error` | `VideoEvent`, `VideoEventQueue`, `flush_video_events`; `PlaybackError`, `VideoErrorCategory`, `VideoPresentationError` |
 | `ui`, `authoring` | `VideoUiExtension` and `video_ui_bind_pump` (`ui`); `video_authoring_fragment` |
 | `contract`, `workloads` | The media contract, docs only; benchmark workloads (`benchmarks`, tests) |
 

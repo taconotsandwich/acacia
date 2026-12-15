@@ -4,7 +4,7 @@
 //! before any bytes are decoded, so a malformed message is rejected instead of
 //! being exposed to a caller.
 
-use crate::abi::{AbiError, AbiType};
+use crate::abi::{AbiDecodeError, AbiType};
 use crate::arena::{UiSliceRef, UiStringRef};
 
 use super::{UI_ABI_MAX_LIST_COUNT, UiAbiMessageHeader};
@@ -18,9 +18,9 @@ pub struct UiMessage<'a> {
 
 impl<'a> UiMessage<'a> {
     /// Validate a message envelope and borrow it.
-    pub fn parse(bytes: &'a [u8]) -> Result<Self, AbiError> {
+    pub fn parse(bytes: &'a [u8]) -> Result<Self, AbiDecodeError> {
         if bytes.len() < UiAbiMessageHeader::BYTE_LEN as usize {
-            return Err(AbiError::MalformedHeader {
+            return Err(AbiDecodeError::MalformedHeader {
                 reason: "message is shorter than its header",
             });
         }
@@ -43,9 +43,9 @@ impl<'a> UiMessage<'a> {
 
     /// Decode the root record. The requested type must be the one the header's
     /// root kind names.
-    pub fn root<T: AbiType>(&self) -> Result<T, AbiError> {
+    pub fn root<T: AbiType>(&self) -> Result<T, AbiDecodeError> {
         if T::ABI_SIZE != self.header.root_byte_len {
-            return Err(AbiError::MalformedHeader {
+            return Err(AbiDecodeError::MalformedHeader {
                 reason: "root record type does not match the declared root kind",
             });
         }
@@ -53,16 +53,16 @@ impl<'a> UiMessage<'a> {
     }
 
     /// Resolve UTF-8 text in the arena.
-    pub fn string(&self, reference: UiStringRef) -> Result<&'a str, AbiError> {
+    pub fn string(&self, reference: UiStringRef) -> Result<&'a str, AbiDecodeError> {
         let bytes = self.arena_slice("string", reference.offset, reference.byte_len, 1)?;
-        core::str::from_utf8(bytes).map_err(|_| AbiError::InvalidUtf8 { what: "string" })
+        core::str::from_utf8(bytes).map_err(|_| AbiDecodeError::InvalidUtf8 { what: "string" })
     }
 
     /// Number of elements a list reference names, rejecting anything over the
     /// ABI list limit.
-    pub fn list_len<T: AbiType>(&self, reference: UiSliceRef<T>) -> Result<u32, AbiError> {
+    pub fn list_len<T: AbiType>(&self, reference: UiSliceRef<T>) -> Result<u32, AbiDecodeError> {
         if reference.count() > UI_ABI_MAX_LIST_COUNT {
-            return Err(AbiError::LimitExceeded {
+            return Err(AbiDecodeError::LimitExceeded {
                 what: "list element count",
                 count: u64::from(reference.count()),
                 limit: UI_ABI_MAX_LIST_COUNT,
@@ -72,10 +72,10 @@ impl<'a> UiMessage<'a> {
     }
 
     /// Decode one element of a list.
-    pub fn element<T: AbiType>(&self, reference: UiSliceRef<T>, index: u32) -> Result<T, AbiError> {
+    pub fn element<T: AbiType>(&self, reference: UiSliceRef<T>, index: u32) -> Result<T, AbiDecodeError> {
         let count = self.list_len(reference)?;
         if index >= count {
-            return Err(AbiError::ArenaOutOfBounds {
+            return Err(AbiDecodeError::ArenaOutOfBounds {
                 what: "list element",
                 offset: reference.offset(),
                 len: T::ABI_SIZE,
@@ -87,7 +87,7 @@ impl<'a> UiMessage<'a> {
     }
 
     /// Decode a whole list.
-    pub fn list<T: AbiType>(&self, reference: UiSliceRef<T>) -> Result<Vec<T>, AbiError> {
+    pub fn list<T: AbiType>(&self, reference: UiSliceRef<T>) -> Result<Vec<T>, AbiDecodeError> {
         let count = self.list_len(reference)?;
         let bytes = self.list_bytes(reference)?;
         let size = T::ABI_SIZE as usize;
@@ -98,27 +98,27 @@ impl<'a> UiMessage<'a> {
         Ok(values)
     }
 
-    fn list_bytes<T: AbiType>(&self, reference: UiSliceRef<T>) -> Result<&'a [u8], AbiError> {
+    fn list_bytes<T: AbiType>(&self, reference: UiSliceRef<T>) -> Result<&'a [u8], AbiDecodeError> {
         let byte_len = reference.byte_len()?;
         self.arena_slice("list", reference.offset(), byte_len, T::ABI_ALIGN)
     }
 
-    fn arena_slice(&self, what: &'static str, offset: u32, len: u32, align: u32) -> Result<&'a [u8], AbiError> {
+    fn arena_slice(&self, what: &'static str, offset: u32, len: u32, align: u32) -> Result<&'a [u8], AbiDecodeError> {
         if len == 0 {
             if offset != 0 {
-                return Err(AbiError::ArenaOutOfBounds { what, offset, len });
+                return Err(AbiDecodeError::ArenaOutOfBounds { what, offset, len });
             }
             return Ok(&[]);
         }
         if !offset.is_multiple_of(align) {
-            return Err(AbiError::Misaligned { what, offset, align });
+            return Err(AbiDecodeError::Misaligned { what, offset, align });
         }
         let (arena_offset, arena_len) = self.header.arena_range();
         let end = offset
             .checked_add(len)
-            .ok_or(AbiError::ArenaOutOfBounds { what, offset, len })?;
+            .ok_or(AbiDecodeError::ArenaOutOfBounds { what, offset, len })?;
         if offset < arena_offset || end > arena_offset + arena_len {
-            return Err(AbiError::ArenaOutOfBounds { what, offset, len });
+            return Err(AbiDecodeError::ArenaOutOfBounds { what, offset, len });
         }
         Ok(&self.bytes[offset as usize..end as usize])
     }

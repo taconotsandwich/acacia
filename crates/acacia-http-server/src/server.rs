@@ -156,7 +156,7 @@ impl Plugin for HttpPlugin {
         let server = self.server.clone();
         app.add_shutdown_hook("http-server", move |_world| {
             if server.status().state != HttpServerState::Stopped {
-                server.stop().map_err(|error| error.to_string())?;
+                server.stop()?;
             }
             Ok(())
         });

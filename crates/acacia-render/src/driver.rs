@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Resource, World};
 use acacia_gpu::{
@@ -23,6 +25,37 @@ mod output;
 mod warmup;
 pub use output::RenderOutputDescriptor;
 pub use warmup::warm_output_pipeline;
+
+/// Error executing a [`RenderGraph`] through [`RenderPipelineFrame::execute_graph`].
+#[derive(Debug, Clone, thiserror::Error)]
+pub enum RenderGraphExecuteError {
+    #[error("rendering requires TextureStore, BufferStore, BufferPool and TexturePool")]
+    MissingRenderResources,
+    #[error("{0}")]
+    Graph(#[source] Arc<crate::RenderGraphError>),
+    #[error("the GPU frame was not submitted")]
+    NotSubmitted,
+}
+
+impl From<crate::RenderGraphError> for RenderGraphExecuteError {
+    fn from(error: crate::RenderGraphError) -> Self {
+        Self::Graph(Arc::new(error))
+    }
+}
+
+fn format_pipeline_validation_errors(errors: &[crate::pipeline::PipelineValidationError]) -> String {
+    errors.iter().map(ToString::to_string).collect::<Vec<_>>().join("; ")
+}
+
+#[derive(Debug, thiserror::Error)]
+enum RenderDriverError {
+    #[error("rendering requires {0}")]
+    MissingResource(&'static str),
+    #[error("render pipeline validation failed: {}", format_pipeline_validation_errors(.0))]
+    PipelineValidation(Vec<crate::pipeline::PipelineValidationError>),
+    #[error("camera render target is unavailable")]
+    CameraTargetUnavailable,
+}
 
 /// Prepares what an output draws, such as the buffers holding what its camera
 /// sees, from the current [`CurrentRenderCamera`] and [`CurrentRenderView`].
@@ -181,13 +214,13 @@ impl RenderPipelineFrame<'_> {
         &mut self,
         world: &mut World,
         build: impl FnOnce(&mut RenderGraph, &World),
-    ) -> Result<(), String> {
+    ) -> Result<(), RenderGraphExecuteError> {
         let frame_scoped = self.graph.frame_scoped;
         self.graph.frame_scoped = true;
         self.graph.clear();
         build(self.graph, world);
         let result = execute::graph(self.graph, world).inspect_err(|error| {
-            self.frame_target.record_render_failure(error.clone());
+            self.frame_target.record_render_failure(Box::new(error.clone()));
         });
         self.graph.frame_scoped = frame_scoped;
         result
@@ -199,19 +232,18 @@ impl RenderPipelineFrame<'_> {
         if let Err(errors) = with_output_pipeline(world, output.renderer, output.kind, |pipeline| {
             pipeline.validate_for_output(self.frame_target.output_resource())
         }) {
-            let message = errors.iter().map(ToString::to_string).collect::<Vec<_>>().join("; ");
-            self.frame_target
-                .record_render_failure(format!("render pipeline validation failed: {message}"));
-            for error in errors {
+            for error in &errors {
                 tracing::error!("render pipeline validation failed: {error}");
             }
+            self.frame_target
+                .record_render_failure(Box::new(RenderDriverError::PipelineValidation(errors)));
             return false;
         }
         let Some((output_texture, output_width, output_height)) =
             resolve_output_target(world, self.frame_target, output.target_texture)
         else {
             self.frame_target
-                .record_render_failure("camera render target is unavailable".to_string());
+                .record_render_failure(Box::new(RenderDriverError::CameraTargetUnavailable));
             return false;
         };
         if !self.has_drawn(output.target_texture) {
@@ -340,7 +372,7 @@ impl RenderPipelineFrame<'_> {
             Err(error) => {
                 succeeded = false;
                 tracing::error!("render graph execution failed: {error}");
-                self.frame_target.record_render_failure(error);
+                self.frame_target.record_render_failure(Box::new(error));
             }
         }
         let kept = self.graph.take_kept_textures();
@@ -348,8 +380,8 @@ impl RenderPipelineFrame<'_> {
             let (kept, result) = crate::capture::finish_capture(world, kept, output_texture, viewport, source);
             if let Err(error) = result {
                 succeeded = false;
-                self.frame_target.record_render_failure(error.clone());
                 tracing::error!("capture output failed: {error}");
+                self.frame_target.record_render_failure(Box::new(error));
             }
             kept
         } else {
@@ -428,7 +460,7 @@ pub(crate) fn configure_graph_extents(
 
 pub fn drive_render_pipeline<P>(
     world: &mut World,
-    prepare: impl FnOnce(&mut World) -> Result<P, String>,
+    prepare: impl FnOnce(&mut World) -> Result<P, Box<dyn std::error::Error + Send + Sync>>,
     render: impl FnOnce(&mut World, &mut RenderPipelineFrame<'_>, P),
 ) {
     let Some(frame_target) = world.get_resource::<FrameTarget>().map(|target| target.clone()) else {
@@ -440,7 +472,7 @@ pub fn drive_render_pipeline<P>(
         ("RenderPipeline", world.get_resource::<RenderPipeline>().is_none()),
     ] {
         if missing {
-            frame_target.record_render_failure(format!("rendering requires {name}"));
+            frame_target.record_render_failure(Box::new(RenderDriverError::MissingResource(name)));
             return;
         }
     }
@@ -458,7 +490,7 @@ fn render_admitted_frame<P>(
     world: &mut World,
     frame_target: &FrameTarget,
     target_settings: &RenderTargetSettings,
-    prepare: impl FnOnce(&mut World) -> Result<P, String>,
+    prepare: impl FnOnce(&mut World) -> Result<P, Box<dyn std::error::Error + Send + Sync>>,
     render: impl FnOnce(&mut World, &mut RenderPipelineFrame<'_>, P),
 ) {
     world.remove_resource::<crate::FrameRenderViews>();

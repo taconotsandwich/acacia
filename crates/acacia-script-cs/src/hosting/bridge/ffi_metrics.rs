@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crate::ffi_inspection::{FfiMetricsBackend, FfiMetricsHooks, FfiMetricsSnapshot};
+use crate::ffi_inspection::{FfiMetricsBackend, FfiMetricsError, FfiMetricsHooks, FfiMetricsSnapshot};
 
 use super::{CoreClrHost, callback::callback_error, managed_types};
 
@@ -17,31 +17,31 @@ struct CoreClrFfiMetrics {
 }
 
 impl FfiMetricsBackend for CoreClrFfiMetrics {
-    fn capture(&self, reset: bool) -> Result<FfiMetricsSnapshot, String> {
+    fn capture(&self, reset: bool) -> Result<FfiMetricsSnapshot, FfiMetricsError> {
         read_snapshot(self.read, reset)
     }
 
-    fn set_enabled(&self, enabled: bool) -> Result<(), String> {
+    fn set_enabled(&self, enabled: bool) -> Result<(), FfiMetricsError> {
         let rc = (self.set_enabled)(i32::from(enabled));
         if rc == 0 {
             Ok(())
         } else {
-            Err(format!("SetFfiMetricsEnabled failed with status {rc}"))
+            Err(FfiMetricsError::SetEnabledFailed { status: rc })
         }
     }
 
-    fn reset(&self) -> Result<(), String> {
+    fn reset(&self) -> Result<(), FfiMetricsError> {
         let rc = (self.reset)();
         if rc == 0 {
             Ok(())
         } else {
-            Err(format!("ResetFfiMetrics failed with status {rc}"))
+            Err(FfiMetricsError::ResetFailed { status: rc })
         }
     }
 }
 
 impl CoreClrHost {
-    pub fn resolve_ffi_metrics_hooks(&self, engine_dll: &Path) -> Result<FfiMetricsHooks, String> {
+    pub fn resolve_ffi_metrics_hooks(&self, engine_dll: &Path) -> Result<FfiMetricsHooks, FfiMetricsError> {
         let play_type = managed_types::PLAY_MODE_RUNTIME;
         // SAFETY: each `PlayModeRuntime` method is decorated with
         // `[UnmanagedCallersOnly]` matching the exact function pointer signature.
@@ -50,17 +50,17 @@ impl CoreClrHost {
                 .runtime
                 .get_function_pointer(engine_dll, play_type, "ReadFfiMetrics")
                 .map_err(callback_error(play_type, "ReadFfiMetrics"))
-                .map_err(|error| format!("resolve FFI metrics reader: {error}"))?;
+                .map_err(|source| FfiMetricsError::ResolveHook { hook: "reader", source })?;
             let set_enabled: SetFfiMetricsEnabledFn = self
                 .runtime
                 .get_function_pointer(engine_dll, play_type, "SetFfiMetricsEnabled")
                 .map_err(callback_error(play_type, "SetFfiMetricsEnabled"))
-                .map_err(|error| format!("resolve FFI metrics toggle: {error}"))?;
+                .map_err(|source| FfiMetricsError::ResolveHook { hook: "toggle", source })?;
             let reset: ResetFfiMetricsFn = self
                 .runtime
                 .get_function_pointer(engine_dll, play_type, "ResetFfiMetrics")
                 .map_err(callback_error(play_type, "ResetFfiMetrics"))
-                .map_err(|error| format!("resolve FFI metrics reset: {error}"))?;
+                .map_err(|source| FfiMetricsError::ResolveHook { hook: "reset", source })?;
             Ok(FfiMetricsHooks::new(CoreClrFfiMetrics {
                 read,
                 set_enabled,
@@ -70,21 +70,22 @@ impl CoreClrHost {
     }
 }
 
-fn read_snapshot(read: ReadFfiMetricsFn, reset: bool) -> Result<FfiMetricsSnapshot, String> {
+fn read_snapshot(read: ReadFfiMetricsFn, reset: bool) -> Result<FfiMetricsSnapshot, FfiMetricsError> {
     let reset_flag = i32::from(reset);
     // SAFETY: passing null pointer and 0 capacity computes and stages the JSON snapshot
     // on the current thread without writing into memory.
     let required = unsafe { read(std::ptr::null_mut(), 0, reset_flag) };
     if !(1..=MAX_RESPONSE_BYTES).contains(&required) {
-        return Err(format!("invalid FFI metrics snapshot length {required}"));
+        return Err(FfiMetricsError::InvalidSnapshotLength { length: required });
     }
     let mut bytes = vec![0; required as usize];
     // SAFETY: `bytes` holds `required` writable bytes matching the capacity passed.
     let copied = unsafe { read(bytes.as_mut_ptr(), required, 0) };
     if copied != required {
-        return Err(format!(
-            "FFI metrics snapshot length changed from {required} to {copied}"
-        ));
+        return Err(FfiMetricsError::SnapshotLengthChanged {
+            expected: required,
+            actual: copied,
+        });
     }
-    serde_json::from_slice(&bytes).map_err(|error| format!("invalid FFI metrics snapshot: {error}"))
+    serde_json::from_slice(&bytes).map_err(FfiMetricsError::InvalidSnapshot)
 }

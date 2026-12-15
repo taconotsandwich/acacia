@@ -768,7 +768,7 @@ fn rebuild_package_with_descriptors(
     for descriptor in &mut descriptors {
         descriptor.package_digest = package_digest;
     }
-    ShaderArtifactPackage::new(descriptors, entries.to_vec(), overrides.to_vec())
+    ShaderArtifactPackage::new(descriptors, entries.to_vec(), overrides.to_vec()).map_err(|error| error.to_string())
 }
 
 fn compute_package_digest(

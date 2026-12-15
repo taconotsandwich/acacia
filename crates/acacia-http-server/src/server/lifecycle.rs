@@ -21,7 +21,7 @@ use super::{
 
 /// Admits every `HttpServer::start` in the process. The returned guard is held
 /// until that start returns; an error refuses the start.
-pub type HttpStartAdmission = fn() -> Result<Box<dyn Any>, String>;
+pub type HttpStartAdmission = fn() -> Result<Box<dyn Any>, HttpError>;
 
 static START_ADMISSION: OnceLock<HttpStartAdmission> = OnceLock::new();
 
@@ -111,11 +111,7 @@ impl HttpServer {
 
     pub fn start(&self, config: HttpServerConfig) -> Result<HttpStartInfo, HttpError> {
         config.validate()?;
-        let _admission = START_ADMISSION
-            .get()
-            .map(|admit| admit())
-            .transpose()
-            .map_err(HttpError::Runtime)?;
+        let _admission = START_ADMISSION.get().map(|admit| admit()).transpose()?;
         let _transition = lock(&self.inner.transition);
         let mut lifecycle = lock(&self.inner.lifecycle);
         if lifecycle.state != HttpServerState::Stopped {

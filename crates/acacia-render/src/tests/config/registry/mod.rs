@@ -24,7 +24,10 @@ impl RenderFeature for StubFeature {
 
 fn stub_constructor(
     id: &'static str,
-) -> impl Fn(&Table, RendererContext) -> Result<Box<dyn RenderFeature>, String> + Send + Sync + 'static {
+) -> impl Fn(&Table, RendererContext) -> Result<Box<dyn RenderFeature>, Box<dyn std::error::Error + Send + Sync>>
++ Send
++ Sync
++ 'static {
     move |_settings, _context| Ok(Box::new(StubFeature { id }) as Box<dyn RenderFeature>)
 }
 
@@ -62,7 +65,7 @@ fn construct_builds_registered_feature_and_rejects_unknown() {
         .map(|_| ())
         .unwrap_err();
     assert!(
-        err.contains("unknown render feature ID: \"acacia::missing\""),
+        matches!(err, RenderConfigError::UnknownFeatureId { ref id } if id == "acacia::missing"),
         "unexpected error: {err}"
     );
 }
@@ -91,7 +94,7 @@ fn apply_reports_missing_registry() {
     let config = pipeline_config(vec![]);
     let err = apply_authored_pipeline(&mut world, &config).unwrap_err();
     assert!(
-        err.contains("RenderFeatureConstructorRegistry"),
+        matches!(err, RenderConfigError::MissingConstructorRegistry),
         "unexpected error: {err}"
     );
     // The pipeline is removed before the registry is read, so it must be
@@ -109,7 +112,7 @@ fn apply_reports_missing_pipeline() {
     let config = pipeline_config(vec![]);
     let err = apply_authored_pipeline(&mut world, &config).unwrap_err();
     assert!(
-        err.contains("no RenderPipeline resource present"),
+        matches!(err, RenderConfigError::MissingPipeline),
         "unexpected error: {err}"
     );
 }
@@ -128,7 +131,17 @@ fn failed_apply_leaves_pipeline_untouched() {
 
     let config = pipeline_config(vec![feature_config("acacia::unregistered")]);
     let err = apply_authored_pipeline(&mut world, &config).unwrap_err();
-    assert!(err.contains("unknown render feature ID"), "unexpected error: {err}");
+    assert!(
+        matches!(
+            err,
+            RenderConfigError::FeatureBuildFailed { ref source }
+                if matches!(
+                    source.downcast_ref::<RenderConfigError>(),
+                    Some(RenderConfigError::UnknownFeatureId { id }) if id == "acacia::unregistered"
+                )
+        ),
+        "unexpected error: {err}"
+    );
 
     let pipeline = world
         .get_resource::<RenderPipeline>()
@@ -266,7 +279,7 @@ fn composing_a_camera_renderer_without_a_registry_is_an_error() {
     .unwrap_err();
 
     assert!(
-        err.contains("RenderFeatureConstructorRegistry"),
+        matches!(err, RenderConfigError::MissingConstructorRegistry),
         "unexpected error: {err}"
     );
     assert!(world.get_resource::<CameraRenderers>().is_none());
