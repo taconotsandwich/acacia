@@ -42,8 +42,8 @@ fn a_slow_launch_does_not_extend_the_callers_absolute_deadline() {
     retirement.complete_if_owned();
     match result {
         Err(WorkerStartupError::Process(error)) => {
-            assert!(error.to_string().contains("prepare project importers"));
-            assert!(error.to_string().contains("timed out at process deadline"));
+            assert_eq!(error.kind, acacia_process_supervisor::ProcessRunErrorKind::Deadline);
+            assert!(error.to_string().contains("prepare project importers"), "{error}");
         }
         Err(error) => panic!("caller deadline became a worker readiness error: {error}"),
         Ok((worker, _, _)) => {

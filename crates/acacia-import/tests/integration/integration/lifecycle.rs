@@ -172,16 +172,26 @@ fn corrupt_file_import_error() {
     fs::write(&corrupt_path, &garbage).expect("write corrupt.glb");
 
     let service = test_service(&asset_dir);
-    let result = service.import_file(&corrupt_path);
-    assert!(
-        result.is_err(),
-        "import of a file with unsupported extension must return Err"
+    let error = service
+        .import_file(&corrupt_path)
+        .expect_err("import of a file with unsupported extension must return Err");
+    assert_eq!(
+        error.phase(),
+        acacia_import_protocol::ImportFailurePhase::Preparation,
+        "{error}"
     );
-    let err_msg = result.unwrap_err().to_string();
+    assert_eq!(
+        error.kind(),
+        acacia_import_protocol::ImportFailureKind::InvalidInput,
+        "{error}"
+    );
     assert!(
-        err_msg.contains("no importer") || err_msg.contains("glb"),
-        "error message should mention the missing importer or extension, got: {}",
-        err_msg
+        matches!(
+            error.context(),
+            acacia_import_protocol::ImportFailureContext::Source { source_path, .. }
+                if source_path.ends_with("corrupt.glb")
+        ),
+        "{error}"
     );
 
     fs::remove_dir_all(&asset_dir).ok();
