@@ -3,7 +3,7 @@ use acacia_audio_device::AudioMixer;
 use acacia_audio_device::AudioState;
 use acacia_audio_device::command_capture::AudioCommandReplay;
 use acacia_audio_effects::CurveShape;
-use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::event::automation::Automation;
 use acacia_audio_mixer::event::automation::AutomationTarget;
@@ -235,7 +235,7 @@ fn a_fader_move_has_no_step() {
 #[test]
 fn a_value_already_applied_sends_no_command() {
     let mut h = Harness::new();
-    let gain = DspEffectConfig::Gain { gain_db: 0.0 };
+    let gain = AudioEffectConfig::Gain { gain_db: 0.0 };
     let master = h.mixer.find_bus("Master").unwrap();
     h.mixer.set_effect(master, 0, Some(&gain)).unwrap();
     let send = AutomationTarget::BusSendLevel {
@@ -327,7 +327,7 @@ fn send_level_follows_and_keeps_its_tap_through_zero() {
 #[test]
 fn effect_parameter_follows_the_curve() {
     let mut h = Harness::new();
-    let gain = DspEffectConfig::Gain { gain_db: 0.0 };
+    let gain = AudioEffectConfig::Gain { gain_db: 0.0 };
     let sfx = h.mixer.find_bus("SFX").unwrap();
     h.mixer.set_effect(sfx, 0, Some(&gain)).unwrap();
     play_on(&mut h, "SFX");
@@ -381,7 +381,7 @@ fn an_unreachable_target_reports_and_retries() {
     assert_eq!(h.mixer.bus_volume(ui), Some(0.5));
 
     let sfx = h.mixer.find_bus("SFX").unwrap();
-    let gain = DspEffectConfig::Gain { gain_db: 0.0 };
+    let gain = AudioEffectConfig::Gain { gain_db: 0.0 };
     h.mixer.set_effect(sfx, 3, Some(&gain)).unwrap();
     h.tick();
     assert_eq!(h.events.audio_bus_binding_error(1), Some(None));
@@ -410,7 +410,7 @@ fn a_replaced_table_stops_writing_and_the_bus_keeps_its_value() {
 fn replay_matches_the_bound_render() {
     let mut h = Harness::new();
     play_on(&mut h, "SFX");
-    let gain = DspEffectConfig::Gain { gain_db: 0.0 };
+    let gain = AudioEffectConfig::Gain { gain_db: 0.0 };
     let sfx = h.mixer.find_bus("SFX").unwrap();
     h.mixer.set_effect(sfx, 0, Some(&gain)).unwrap();
     let capture = h.audio.capture_commands(Default::default()).unwrap();

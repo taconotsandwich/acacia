@@ -5,7 +5,7 @@ use acacia_audio_clock::SendTap;
 
 use acacia_audio_clock::{AutomationPoint, ClockAutomationTarget};
 use acacia_audio_core::{AudioError, BusId, clip::AudioClip};
-use acacia_audio_effects::{dsp::AudioEffectKind, dsp::DspEffectConfig};
+use acacia_audio_effects::{dsp::AudioEffectConfig, dsp::AudioEffectKind};
 use acacia_audio_mixer::config::VcaConfig;
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioConfig, config::BusConfig, event::snapshot::SnapshotData,
@@ -293,10 +293,10 @@ fn bus_modulation_effects_keep_clock_curves_bypass_and_order() {
     let mut h = Harness::new(config(), 64);
     let gain = h
         .mixer
-        .add_effect(BusId(1), &DspEffectConfig::Gain { gain_db: 0.0 })
+        .add_effect(BusId(1), &AudioEffectConfig::Gain { gain_db: 0.0 })
         .unwrap();
     h.mixer
-        .add_effect(BusId(1), &DspEffectConfig::Gain { gain_db: 0.0 })
+        .add_effect(BusId(1), &AudioEffectConfig::Gain { gain_db: 0.0 })
         .unwrap();
     let curve = h
         .mixer

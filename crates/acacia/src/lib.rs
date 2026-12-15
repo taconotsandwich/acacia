@@ -101,12 +101,12 @@ pub mod particles {
         EmitterShapeDesc, EventConfig, ForceModifier, GravityModifier, InheritModeDesc, InheritVelocityModifier,
         InitialValues, LifecycleConfig, LimitVelocityModifier, LodConfig, MeshRef, ModifierDesc, NoiseModifier,
         PARTICLE_SIMULATE_SET, ParameterDecl, Particle, ParticleBackend, ParticleColor, ParticleDimension,
-        ParticleEffect, ParticleEmitParams, ParticleFinishedAction, ParticleParameter, ParticleParameters,
-        ParticleSeedMode, ParticleStopBehavior, ParticleSystemState, ParticleValue, RandomMode, RenderConfig,
-        RenderMode, RotationModifier, Severity, ShapeOptions, SimulationSpace, SizeModifier, SortMode, StretchConfig,
-        SubEmitterDesc, SubEmitterEventDesc, TextureSheetModifier, TrailConfig, ValidationTarget, ValueType,
-        VelocityModifier, VfxBudget, VfxPlugin, VfxRenderPlugin, decode_effect, unstable, validate_effect,
-        validate_effect_for,
+        ParticleEffect, ParticleEmitParams, ParticleFinishedAction, ParticleParameter, ParticleParameterOverrides,
+        ParticleParameters, ParticleParametersMut, ParticleSeedMode, ParticleStopBehavior, ParticleSystemState,
+        ParticleValue, RandomMode, RenderConfig, RenderMode, RotationModifier, Severity, ShapeOptions, SimulationSpace,
+        SizeModifier, SortMode, StretchConfig, SubEmitterDesc, SubEmitterEventDesc, TextureSheetModifier, TrailConfig,
+        ValidationTarget, ValueType, VelocityModifier, VfxBudget, VfxPlugin, VfxRenderPlugin, decode_effect, unstable,
+        validate_effect, validate_effect_for,
     };
 }
 #[cfg(feature = "acacia-video")]

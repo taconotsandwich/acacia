@@ -2,7 +2,7 @@ use acacia_audio_clock::Quantization;
 #[cfg(all(feature = "wav", not(target_arch = "wasm32")))]
 use acacia_audio_core::AudioCodec;
 use acacia_audio_device::AudioNotice;
-use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 use acacia_audio_voice::{voice::stream::StreamingVoiceProducer, voice::stream::streaming_voice_with_latency};
 
 use acacia_audio_core::AudioEventId;
@@ -63,7 +63,7 @@ fn seek_waits_for_every_decoder_and_rebases_markers_at_the_actual_start() {
     h.clip("short", 4096);
     h.clip("long", 4096);
     let mut definition = layered();
-    definition.effects = vec![DspEffectConfig::Gain { gain_db: 0.0 }.into()];
+    definition.effects = vec![AudioEffectConfig::Gain { gain_db: 0.0 }.into()];
     let id = h.events.create(Arc::new(definition)).unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();

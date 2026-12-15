@@ -5,7 +5,7 @@ use crate::command_capture::AudioCommandReplay;
 use acacia_audio_capture_api::AudioCheckpointStatus;
 use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_clock::ScheduledTime;
-use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::config::BusConfig;
 #[cfg(feature = "dimension-3d")]
@@ -169,7 +169,7 @@ fn command_capture_checkpoint_preserves_spatial_filters_crossfades_and_processed
                 spatializer: kind,
                 ..Default::default()
             };
-            config.master.effects.push(DspEffectConfig::Delay {
+            config.master.effects.push(AudioEffectConfig::Delay {
                 time_ms: 0.7,
                 feedback: 0.37,
                 mix: 0.4,
@@ -177,7 +177,7 @@ fn command_capture_checkpoint_preserves_spatial_filters_crossfades_and_processed
             config.buses.push(BusConfig {
                 name: "Room".into(),
                 id: Some(9),
-                effects: vec![DspEffectConfig::Delay {
+                effects: vec![AudioEffectConfig::Delay {
                     time_ms: 0.3,
                     feedback: 0.2,
                     mix: 1.0,

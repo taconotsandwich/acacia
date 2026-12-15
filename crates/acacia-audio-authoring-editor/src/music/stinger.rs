@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 
-use acacia_audio::{AudioEventDefinition, Instrument};
+use acacia_audio::{AudioEvent, Instrument};
 use acacia_audio_event_model::{Timeline, stinger::MusicSync, stinger::Stinger, stinger::StingerTable};
 use acacia_editor_rs::ui::presentation::UiActionEvent;
 
@@ -40,7 +40,7 @@ document_check!(EVENT_DATA_TYPE, check_stingers);
 /// The table the event's instrument holds, with its field. A music container keeps
 /// its own and an instrument with voices keeps one on its clip timeline; the runtime
 /// refuses a timeline on the others.
-pub(super) fn held_table(event: &AudioEventDefinition) -> Result<(&'static str, &StingerTable), Diagnostic> {
+pub(super) fn held_table(event: &AudioEvent) -> Result<(&'static str, &StingerTable), Diagnostic> {
     match &event.instrument {
         Instrument::Playlist(playlist) => Ok((ON_INSTRUMENT, &playlist.stingers)),
         Instrument::MusicSwitch(music) => Ok((ON_INSTRUMENT, &music.stingers)),
@@ -96,7 +96,7 @@ fn parse_table(field: &str, text: &str) -> Result<StingerTable, Diagnostic> {
 }
 
 /// The text of the rows, replacing the table the instrument holds and nothing else.
-pub(super) fn apply_rows(event: &mut AudioEventDefinition, text: &str) -> Result<(), Diagnostic> {
+pub(super) fn apply_rows(event: &mut AudioEvent, text: &str) -> Result<(), Diagnostic> {
     let (field, _) = held_table(event)?;
     let table = parse_table(field, text)?;
     match &mut event.instrument {
@@ -125,7 +125,7 @@ pub(super) fn rows_text(table: &StingerTable) -> String {
 /// The triggers the saved events name. No document declares a trigger on its own and
 /// game code posts plain names, so these are all the project knows, as Game Syncs
 /// lists them.
-pub(super) fn declared_triggers<'a>(events: impl Iterator<Item = &'a AudioEventDefinition>) -> BTreeSet<String> {
+pub(super) fn declared_triggers<'a>(events: impl Iterator<Item = &'a AudioEvent>) -> BTreeSet<String> {
     events
         .filter_map(|event| held_table(event).ok())
         .flat_map(|(_, table)| &table.entries)
@@ -138,7 +138,7 @@ pub(super) fn declared_triggers<'a>(events: impl Iterator<Item = &'a AudioEventD
 /// nothing to play is an error. `unresolved` says why a reference names no asset;
 /// one that names an asset other than an event is the event's targets check's.
 pub(super) fn stinger_problems(
-    event: &AudioEventDefinition,
+    event: &AudioEvent,
     declared: &BTreeSet<String>,
     unresolved: &dyn Fn(&str) -> Option<String>,
 ) -> Vec<Diagnostic> {
@@ -185,7 +185,7 @@ fn unresolved(reference: &str) -> Option<String> {
 
 fn check_stingers(text: &str) -> Vec<Diagnostic> {
     // A document that does not read is the general check's to report.
-    let Ok(event) = parse_document::<AudioEventDefinition>(text) else {
+    let Ok(event) = parse_document::<AudioEvent>(text) else {
         return Vec::new();
     };
     if held_table(&event).map_or(true, |(_, table)| table.is_empty()) {
@@ -203,7 +203,7 @@ fn check_stingers(text: &str) -> Vec<Diagnostic> {
     }
 }
 
-fn show_note(host: &PanelHost<'_>, event: &AudioEventDefinition) -> Result<(), String> {
+fn show_note(host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), String> {
     let note = match held_table(event) {
         Ok((field, _)) => format!(
             "This {} instrument keeps its stingers in {field}. {}",
@@ -219,7 +219,7 @@ struct StingerPanel;
 
 impl AudioPanel for StingerPanel {
     fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
-        let event: AudioEventDefinition = host.document.read()?;
+        let event: AudioEvent = host.document.read()?;
         let held = held_table(&event);
         show_part(host, FIELDS, held.is_ok())?;
         let text = held.map_or_else(|_| String::new(), |(_, table)| rows_text(table));

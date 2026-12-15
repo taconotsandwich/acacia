@@ -53,6 +53,7 @@ pub struct ParticleSystemTestSuite {
         unsafe extern "C" fn(FfiEntity, u8, *const u8, i32, Out<'_, FfiParticleParameterValue>) -> StatusCode,
     pub has_parameter: unsafe extern "C" fn(FfiEntity, u8, *const u8, i32, Out<'_, FfiBool>) -> StatusCode,
     pub reset_parameter: unsafe extern "C" fn(FfiEntity, u8, *const u8, i32, Out<'_, FfiBool>) -> StatusCode,
+    pub clear_parameters: extern "C" fn(FfiEntity, u8) -> StatusCode,
     pub get_particles: unsafe extern "C" fn(FfiEntity, u8, *mut FfiParticle, i32, Out<'_, i32>) -> StatusCode,
     pub set_particles: unsafe extern "C" fn(FfiEntity, u8, *const FfiParticle, i32, Out<'_, i32>) -> StatusCode,
 }
@@ -513,7 +514,7 @@ where
         read_world(|world| {
             let system = world.get_component::<Cpu>(Entity::from(entity)).expect("system");
             assert_eq!(
-                system.parameters().get(ParticleParameter::from_name(name)),
+                system.parameter_overrides().get(ParticleParameter::from_name(name)),
                 Some(Value::from_f32(2.5))
             );
         });
@@ -527,6 +528,15 @@ where
         let code = unsafe { (suite.reset_parameter)(entity, CPU, name.as_ptr(), 5, Out::from(&mut removed)) };
         assert_eq!(code, StatusCode::Ok);
         assert_eq!(removed, FfiBool::FALSE);
+
+        // SAFETY: `name` is 5 readable bytes.
+        let code = unsafe { (suite.set_parameter)(entity, CPU, name.as_ptr(), 5, Some(&val)) };
+        assert_eq!(code, StatusCode::Ok);
+        assert_eq!((suite.clear_parameters)(entity, CPU), StatusCode::Ok);
+        read_world(|world| {
+            let system = world.get_component::<Cpu>(Entity::from(entity)).expect("system");
+            assert!(system.parameter_overrides().is_empty());
+        });
     })
     .expect("no world is bound");
 }

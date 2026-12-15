@@ -462,7 +462,7 @@ pub enum AudioCommand {
         voice_id: VoiceId,
         slot: usize,
         index: usize,
-        value: acacia_audio_effects::PreparedDspValue,
+        value: acacia_audio_effects::PreparedAudioEffectParameterValue,
     },
     SetVoiceEffectBypass {
         voice_id: VoiceId,
@@ -488,7 +488,7 @@ pub enum AudioCommand {
         bus: BusId,
         slot: usize,
         index: usize,
-        value: acacia_audio_effects::PreparedDspValue,
+        value: acacia_audio_effects::PreparedAudioEffectParameterValue,
     },
     SetBusEffectBypass {
         bus: BusId,

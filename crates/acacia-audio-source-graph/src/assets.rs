@@ -36,7 +36,7 @@ impl<H: ControlHost> SourceGraphDefinition<H> {
             #[cfg(feature = "convolution")]
             SourceGraphNodeKind::Effect { effect, .. } => {
                 if let acacia_audio_voice::voice::preset::EffectDefinition::BuiltIn(
-                    acacia_audio_effects::DspEffectConfig::ConvolutionReverb { ir, .. },
+                    acacia_audio_effects::AudioEffectConfig::ConvolutionReverb { ir, .. },
                 ) = &effect.effect
                 {
                     Some(ir.as_str())
@@ -58,7 +58,7 @@ impl<H: ControlHost> SourceGraphDefinition<H> {
                 #[cfg(feature = "convolution")]
                 SourceGraphNodeKind::Effect { effect, .. } => {
                     if let acacia_audio_voice::voice::preset::EffectDefinition::BuiltIn(
-                        acacia_audio_effects::DspEffectConfig::ConvolutionReverb { ir, .. },
+                        acacia_audio_effects::AudioEffectConfig::ConvolutionReverb { ir, .. },
                     ) = &mut effect.effect
                     {
                         references.push(ir);
@@ -99,7 +99,7 @@ impl<H: ControlHost> SourceGraphDefinition<H> {
                 #[cfg(feature = "convolution")]
                 SourceGraphNodeKind::Effect { effect, .. } => match &effect.effect {
                     acacia_audio_voice::voice::preset::EffectDefinition::BuiltIn(
-                        acacia_audio_effects::DspEffectConfig::ConvolutionReverb { ir, .. },
+                        acacia_audio_effects::AudioEffectConfig::ConvolutionReverb { ir, .. },
                     ) => Some(("effect.ir", ir)),
                     _ => None,
                 },

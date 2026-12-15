@@ -515,10 +515,10 @@ fn without_readbacks_a_parameter_bound_lifetime_finishes_after_its_value() {
     ));
     effect.initial.lifetime = ParticleValue::binding("life");
     let mut emitter = gpu_emitter();
-    emitter.set_parameter("life", acacia_value::Value::from_f32(2.0));
+    emitter.parameters_mut().set("life", acacia_value::Value::from_f32(2.0));
     let finished = seconds_to_finish(&mut emitter, &effect).expect("finishes");
     assert!(finished > 2.0, "finished after {finished} s");
-    assert!(emitter.reset_parameter("life"));
+    assert!(emitter.parameters_mut().reset("life"));
     emitter.restart(true);
     let reset = seconds_to_finish(&mut emitter, &effect).expect("the reset lifetime finishes");
     assert!(

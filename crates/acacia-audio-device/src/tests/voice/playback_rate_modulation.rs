@@ -1,7 +1,7 @@
 use crate::AudioState;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::{VoiceId, clip::AudioClip};
-use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
@@ -262,7 +262,7 @@ fn modulated_source_end_keeps_the_full_effect_tail_and_exact_finish_clock() {
                     preset: Some(AudioPreset {
                         modulators: vec![modulated.then(|| fixed(2.0))],
                         effects: vec![
-                            DspEffectConfig::Delay {
+                            AudioEffectConfig::Delay {
                                 time_ms: 1.0,
                                 feedback: 0.0,
                                 mix: 1.0,

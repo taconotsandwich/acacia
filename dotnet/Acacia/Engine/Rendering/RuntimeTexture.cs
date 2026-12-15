@@ -11,6 +11,28 @@ public enum TextureWrapMode : byte
     Mirror = 2,
 }
 
+/// <summary>Texture format codes matching Rust RuntimeTextureFormat.</summary>
+public enum RuntimeTextureFormat : byte
+{
+    RGBA8 = 0,
+    RGB8 = 1,
+    RG8 = 2,
+    R8 = 3,
+    RGBA16F = 4,
+    RG16F = 5,
+    R32F = 6,
+    /// <summary>Same bytes as RGBA8 but sampled as sRGB (GPU decodes to linear).</summary>
+    RGBA8Srgb = 7,
+}
+
+/// <summary>Filter mode codes matching Rust TextureFilterMode.</summary>
+public enum TextureFilterMode : byte
+{
+    Point = 0,
+    Bilinear = 1,
+    Trilinear = 2,
+}
+
 /// <summary>
 /// A runtime texture whose pixels can be read and written from gameplay code.
 /// Wraps a native texture handle via FFI.
@@ -21,32 +43,10 @@ public sealed class RuntimeTexture : IDisposable
     private bool _disposed;
     private readonly bool _ownsHandle;
 
-    /// <summary>Texture format codes matching Rust RuntimeTextureFormat.</summary>
-    public enum TextureFormat : byte
-    {
-        RGBA8 = 0,
-        RGB8 = 1,
-        RG8 = 2,
-        R8 = 3,
-        RGBA16F = 4,
-        RG16F = 5,
-        R32F = 6,
-        /// <summary>Same bytes as RGBA8 but sampled as sRGB (GPU decodes to linear).</summary>
-        RGBA8Srgb = 7,
-    }
-
-    /// <summary>Filter mode codes matching Rust TextureFilterMode.</summary>
-    public enum TextureFilterMode : byte
-    {
-        Point = 0,
-        Bilinear = 1,
-        Trilinear = 2,
-    }
-
     /// <summary>
     /// Create a new runtime texture with the given dimensions and format.
     /// </summary>
-    public RuntimeTexture(int width, int height, TextureFormat format = TextureFormat.RGBA8)
+    public RuntimeTexture(int width, int height, RuntimeTextureFormat format = RuntimeTextureFormat.RGBA8)
     {
         if (width <= 0 || height <= 0)
             throw new ArgumentException("Texture dimensions must be positive.");
@@ -76,8 +76,8 @@ public sealed class RuntimeTexture : IDisposable
     /// <param name="data">The encoded image.</param>
     /// <param name="srgb">
     /// Whether the pixels are sRGB colors, as images almost always are: the
-    /// texture is <see cref="TextureFormat.RGBA8Srgb"/>, which a UI element
-    /// can show. Otherwise it is <see cref="TextureFormat.RGBA8"/>, sampled as
+    /// texture is <see cref="RuntimeTextureFormat.RGBA8Srgb"/>, which a UI element
+    /// can show. Otherwise it is <see cref="RuntimeTextureFormat.RGBA8"/>, sampled as
     /// linear values.
     /// </param>
     /// <exception cref="ArgumentException">

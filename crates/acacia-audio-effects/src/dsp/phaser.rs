@@ -1,6 +1,6 @@
 use super::{
-    AudioEffectKind, DspEffect, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults, flush_non_finite,
-    input_samples, snapshot,
+    AudioEffectKind, AudioEffectParameterInfo, DspEffect, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults,
+    flush_non_finite, input_samples, snapshot,
 };
 
 const STAGES: usize = 6;
@@ -29,12 +29,12 @@ impl Phaser {
     pub const HIGH_HZ: usize = 2;
     pub const FEEDBACK: usize = 3;
     pub const MIX: usize = 4;
-    pub const PARAMS: &'static [DspParam] = &[
-        DspParam::new("rate_hz", 0.01, 10.0, 0.4),
-        DspParam::new("low_hz", 20.0, 10_000.0, 100.0),
-        DspParam::new("high_hz", 20.0, 20_000.0, 2_500.0),
-        DspParam::new("feedback", -0.9, 0.9, 0.3),
-        DspParam::new("mix", 0.0, 1.0, 0.5),
+    pub const PARAMS: &'static [AudioEffectParameterInfo] = &[
+        AudioEffectParameterInfo::new("rate_hz", 0.01, 10.0, 0.4),
+        AudioEffectParameterInfo::new("low_hz", 20.0, 10_000.0, 100.0),
+        AudioEffectParameterInfo::new("high_hz", 20.0, 20_000.0, 2_500.0),
+        AudioEffectParameterInfo::new("feedback", -0.9, 0.9, 0.3),
+        AudioEffectParameterInfo::new("mix", 0.0, 1.0, 0.5),
     ];
     pub fn new(sample_rate: u32) -> Self {
         Self {
@@ -131,17 +131,17 @@ impl DspEffect for Phaser {
             self.sample_rate as usize * 2
         }
     }
-    fn set_param(&mut self, index: usize, value: crate::dsp::DspValue<'_>) -> bool {
+    fn set_param(&mut self, index: usize, value: crate::dsp::AudioEffectParameterValue<'_>) -> bool {
         let Some(value) = clamp_param(Self::PARAMS, index, value) else {
             return false;
         };
         self.values[index] = value;
         true
     }
-    fn param(&self, index: usize) -> Option<crate::dsp::DspValue<'_>> {
+    fn param(&self, index: usize) -> Option<crate::dsp::AudioEffectParameterValue<'_>> {
         (self.values.get(index).copied()).map(Into::into)
     }
-    fn params(&self) -> &'static [DspParam] {
+    fn params(&self) -> &'static [AudioEffectParameterInfo] {
         Self::PARAMS
     }
     fn name(&self) -> &'static str {

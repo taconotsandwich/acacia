@@ -3,7 +3,7 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioNotice;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Marker;
 use acacia_audio_event_model::Region;
 use acacia_audio_event_model::TransitionCondition;
@@ -12,7 +12,7 @@ use acacia_audio_mixer::event::parameter::ParameterDefinition;
 use acacia_audio_mixer::event::parameter::ParameterFlags;
 use acacia_audio_mixer::event::parameter::ParameterKind;
 
-fn start_pcm(h: &mut Harness, data: AudioEventDefinition) -> AudioEventId {
+fn start_pcm(h: &mut Harness, data: AudioEvent) -> AudioEventId {
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(AudioClip::buffered(
@@ -35,7 +35,7 @@ fn start_pcm(h: &mut Harness, data: AudioEventDefinition) -> AudioEventId {
     id
 }
 
-fn with_destination(layered: bool, destination: TransitionDestination) -> AudioEventDefinition {
+fn with_destination(layered: bool, destination: TransitionDestination) -> AudioEvent {
     let mut data = with_transition(layered);
     data.timeline.regions.push(Region {
         name: "chorus".into(),
@@ -236,11 +236,11 @@ fn destination_kind_and_offset_roundtrip_through_both_event_asset_formats() {
     ] {
         let data = with_destination(true, destination);
         assert_eq!(
-            toml::from_str::<AudioEventDefinition>(&toml::to_string(&data).unwrap()).unwrap(),
+            toml::from_str::<AudioEvent>(&toml::to_string(&data).unwrap()).unwrap(),
             data
         );
         assert_eq!(
-            AudioEventDefinition::from_value(acacia_binary::to_value(&data).unwrap()).unwrap(),
+            AudioEvent::from_value(acacia_binary::to_value(&data).unwrap()).unwrap(),
             data
         );
     }

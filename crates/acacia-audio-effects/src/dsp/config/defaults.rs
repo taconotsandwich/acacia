@@ -332,6 +332,6 @@ pub(super) fn normalize_max_gain_default() -> f32 {
     float(&Normalize::PARAMS[Normalize::MAX_GAIN])
 }
 
-fn float(parameter: &crate::dsp::DspParam) -> f32 {
+fn float(parameter: &crate::dsp::AudioEffectParameterInfo) -> f32 {
     parameter.float_bounds().expect("built-in float parameter").2
 }

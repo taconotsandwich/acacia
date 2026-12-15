@@ -5,7 +5,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use acacia_audio::{AudioEventDefinition, AudioStateGroup};
+use acacia_audio::{AudioEvent, AudioStateGroup};
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 use acacia_editor_rs::{EditorContext, EditorEventKind, EditorGui, EditorWindow, WindowHandle, editor_window};
 
@@ -122,7 +122,7 @@ fn entry_line(entry: &SyncEntry) -> String {
 /// back, so the project never holds a half-renamed sync.
 fn write_everywhere(
     label: &str,
-    change_event: impl Fn(&mut AudioEventDefinition),
+    change_event: impl Fn(&mut AudioEvent),
     change_group: impl Fn(&mut AudioStateGroup),
     mixer_edits: &[FieldEdit],
 ) -> Result<usize, String> {
@@ -145,7 +145,7 @@ fn write_everywhere(
 
 /// Every document the change reaches, staged and passing its checks.
 fn staged_documents(
-    change_event: &impl Fn(&mut AudioEventDefinition),
+    change_event: &impl Fn(&mut AudioEvent),
     change_group: &impl Fn(&mut AudioStateGroup),
 ) -> Result<Vec<DocumentSession>, String> {
     let mut staged = Vec::new();
@@ -156,7 +156,7 @@ fn staged_documents(
         let located = |message: String| format!("{}: {message}", asset.path);
         let mut document = DocumentSession::open_asset(&asset.id, &asset.path).map_err(located)?;
         let change = match document.data_type() {
-            EVENT_DATA_TYPE => document.stage::<AudioEventDefinition>(change_event),
+            EVENT_DATA_TYPE => document.stage::<AudioEvent>(change_event),
             STATE_GROUP_DATA_TYPE => document.stage::<AudioStateGroup>(change_group),
             _ => continue,
         };

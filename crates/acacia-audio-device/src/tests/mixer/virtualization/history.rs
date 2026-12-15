@@ -2,7 +2,7 @@ use super::*;
 use crate::AudioMixer;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_pcm::push::AudioPcmStreamOptions;
@@ -42,7 +42,7 @@ fn delayed_voice(h: &mut Harness, frames: usize) -> VoiceId {
     h.audio
         .add_effect(
             voice,
-            &DspEffectConfig::Delay {
+            &AudioEffectConfig::Delay {
                 time_ms: 16.0 / 48.0,
                 feedback: 0.0,
                 mix: 1.0,

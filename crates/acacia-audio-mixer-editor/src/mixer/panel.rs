@@ -1,6 +1,6 @@
 //! The mixer panel: the declared buses, and the commands that change them.
 
-use acacia_audio::{AudioEventDefinition, SnapshotData};
+use acacia_audio::{AudioEvent, SnapshotData};
 use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
@@ -145,7 +145,7 @@ fn rename_in_documents(bus: &str, name: &str, label: &str) -> Result<(), String>
         let mut document = DocumentSession::open_asset(&asset.id, &asset.path)
             .map_err(|message| format!("{}: {message}", asset.path))?;
         match document.data_type() {
-            EVENT_DATA_TYPE => document.stage(|event: &mut AudioEventDefinition| {
+            EVENT_DATA_TYPE => document.stage(|event: &mut AudioEvent| {
                 if event.bus == bus {
                     event.bus = name.to_string();
                 }

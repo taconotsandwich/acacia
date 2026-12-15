@@ -21,7 +21,7 @@ fn bank_asset_ffi_retains_original_event_identity_and_rejects_the_wrong_type() {
     let (mut world, _) = audio_world();
     let output = enter_world(&mut world, |_| {
         let definition = asset();
-        let original = acacia_scripting_core::assets::typed_asset_handle::<AudioEventDefinition>(definition)
+        let original = acacia_scripting_core::assets::typed_asset_handle::<AudioEvent>(definition)
             .unwrap()
             .id();
         let bank = written(|out| {
@@ -54,7 +54,7 @@ fn bank_asset_ffi_retains_original_event_identity_and_rejects_the_wrong_type() {
     })
     .expect("no world is bound");
     assert_eq!(
-        acacia_scripting_core::assets::loaded_asset::<AudioEventDefinition>(output)
+        acacia_scripting_core::assets::loaded_asset::<AudioEvent>(output)
             .unwrap()
             .name,
         "dialogue"

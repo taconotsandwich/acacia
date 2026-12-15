@@ -255,7 +255,7 @@ public class AudioApiTests
     [Fact]
     public void AudioStaticPlayback_RejectsInvalidPositionsAndOptionsBeforeNativeCall()
     {
-        var sound = new TestAudioAsset();
+        var sound = new AudioClipAsset(AssetId.FromStableName("audio:test"), 1);
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             Audio.Play(sound, new AudioPlayOptions { Volume = float.NaN }));
@@ -404,7 +404,8 @@ public class AudioApiTests
         Assert.Throws<InvalidOperationException>(() => empty.MoveTo(0));
         Assert.Throws<InvalidOperationException>(() => empty.Remove());
         Assert.Throws<InvalidOperationException>(() => empty.Bypass = true);
-        Assert.Throws<InvalidOperationException>(() => empty.SetImpulseResponse(new TestAudioAsset()));
+        Assert.Throws<InvalidOperationException>(() =>
+            empty.SetImpulseResponse(new AudioClipAsset(AssetId.FromStableName("audio:test"), 1)));
         var effect = new AudioEffect(new FfiAudioEffectHandle { Generation = 1, TargetId = AudioBusId.Master.Value });
         Assert.Throws<ArgumentOutOfRangeException>(() => effect.MoveTo(-1));
         Assert.Throws<InvalidOperationException>(() => effect.MoveTo(0));
@@ -513,9 +514,11 @@ public class AudioApiTests
             Assert.Equal(sample, ffi.StartSample);
         }
         Assert.Equal(72, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.StartSample)).ToInt32());
-        Assert.Throws<ArgumentException>(() => FfiAudioPlayOptions.From(new AudioPlayOptions { StartAt = AudioScheduledTime.AtSample(0), Quantize = Quantization.NextBeat }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => FfiAudioPlayOptions.From(new AudioPlayOptions { Quantize = (Quantization)255 }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => FfiAudioPlayOptions.From(new AudioPlayOptions { Quantize = Quantization.NextBeatMultiple, QuantizeBeatMultiple = 0 }));
+        Assert.Throws<ArgumentException>(() => FfiAudioPlayOptions.From(
+            new AudioPlayOptions { StartAt = AudioScheduledTime.AtSample(0), Quantize = Quantization.NextBeat }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Quantization.NextBeatMultiple(0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Quantization.NextNoteDivision(0));
+        Assert.Equal(Quantization.Immediate, default(Quantization));
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioClock.BPM = double.NaN);
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioClock.BPM = 0);
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioClock.TimeSignature = (0, 4));
@@ -525,13 +528,13 @@ public class AudioApiTests
     [Fact]
     public void AudioClock_SubdivisionsAndLatencyGuardAndThrowWithoutAWorld()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioClock.SubscribeSubdivision(0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioClock.SubscribeSubdivision(Quantization.NextBeatMultiple, 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioClock.SubscribeSubdivision(Quantization.NextNoteDivision, 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioClock.QuantizeTo(Quantization.NextNoteDivision, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioClock.SubscribeSubdivision(Quantization.Immediate));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioClock.SubscribeSubdivision(Quantization.NextBeatMultiple(0)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioClock.SubscribeSubdivision(Quantization.NextNoteDivision(0)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioClock.QuantizeTo(Quantization.NextNoteDivision(0)));
         Assert.Throws<InvalidOperationException>(() => AudioClock.SubscribeSubdivision(Quantization.NextDottedEighthNote));
         Assert.Throws<InvalidOperationException>(() => AudioClock.SubscribeSubdivision(Quantization.NextTick));
-        Assert.Throws<InvalidOperationException>(() => AudioClock.SubscribeSubdivision(Quantization.NextNoteDivision, 5));
+        Assert.Throws<InvalidOperationException>(() => AudioClock.SubscribeSubdivision(Quantization.NextNoteDivision(5)));
         Assert.Throws<InvalidOperationException>(() => AudioClock.DroppedNotices);
         Assert.Throws<InvalidOperationException>(() => AudioClock.SubscribeSubdivision(Quantization.NextSixteenthNote));
         Assert.Throws<InvalidOperationException>(() => AudioClock.UnsubscribeSubdivision(Quantization.NextSixteenthNote));
@@ -547,23 +550,5 @@ public class AudioApiTests
         Assert.Throws<InvalidOperationException>(() => AudioClock.TicksPerQuarterNote);
         Assert.Throws<InvalidOperationException>(() => AudioClock.TicksPerQuarterNote = 480);
         Assert.Throws<InvalidOperationException>(() => AudioClock.TicksPerQuarterNote = ushort.MaxValue);
-    }
-
-    private sealed class TestAudioAsset : AudioAsset
-    {
-        internal TestAudioAsset()
-        {
-            Id = AssetId.FromStableName("audio:test");
-        }
-
-        public override ulong Handle => 1;
-
-        public override double Duration => 1.0;
-
-        public override int Channels => 2;
-
-        public override int SampleRate => 48000;
-
-        public override AudioClipLoadType LoadType => AudioClipLoadType.Buffer;
     }
 }

@@ -1,12 +1,12 @@
 use super::*;
-use acacia_audio_clock::EffectHandle;
+use acacia_audio_clock::AudioEffect;
 use acacia_audio_clock::EffectTarget;
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::clock::automation::control::ClockAutomationTargetInternal;
 use acacia_audio_mixer::event::snapshot::SnapshotData;
 use acacia_audio_voice::{voice::modulation::LfoWaveform, voice::preset::AudioPreset};
 
-fn add(h: &mut Harness, config: DspEffectConfig) -> EffectHandle {
+fn add(h: &mut Harness, config: AudioEffectConfig) -> AudioEffect {
     if h.target(0).is_bus() {
         h.mixer.add_effect(BusId(0), &config)
     } else {
@@ -15,7 +15,7 @@ fn add(h: &mut Harness, config: DspEffectConfig) -> EffectHandle {
     .unwrap()
 }
 
-fn position(h: &Harness, effect: EffectHandle) -> Option<usize> {
+fn position(h: &Harness, effect: AudioEffect) -> Option<usize> {
     if matches!(effect.target, EffectTarget::Bus(_)) {
         h.mixer.effect_position(effect)
     } else {
@@ -23,7 +23,7 @@ fn position(h: &Harness, effect: EffectHandle) -> Option<usize> {
     }
 }
 
-fn move_to(h: &mut Harness, effect: EffectHandle, position: usize) -> Result<(), AudioError> {
+fn move_to(h: &mut Harness, effect: AudioEffect, position: usize) -> Result<(), AudioError> {
     if matches!(effect.target, EffectTarget::Bus(_)) {
         h.mixer.move_effect(effect, position)
     } else {
@@ -31,7 +31,7 @@ fn move_to(h: &mut Harness, effect: EffectHandle, position: usize) -> Result<(),
     }
 }
 
-fn remove(h: &mut Harness, effect: EffectHandle) {
+fn remove(h: &mut Harness, effect: AudioEffect) {
     if matches!(effect.target, EffectTarget::Bus(_)) {
         h.mixer.remove_effect(effect)
     } else {
@@ -47,7 +47,7 @@ fn effect_order_changes_audio_without_changing_handle_or_bypass() {
         let gain = h.effect;
         let distortion = add(
             &mut h,
-            DspEffectConfig::Distortion {
+            AudioEffectConfig::Distortion {
                 drive_db: 20.0,
                 mix: 1.0,
                 output_db: 0.0,
@@ -85,7 +85,7 @@ fn effect_order_preserves_delay_history_and_moves_without_callback_memory_operat
         samples[0] = 1.0;
         let mut h = Harness::new(
             bus,
-            DspEffectConfig::Delay {
+            AudioEffectConfig::Delay {
                 time_ms: 4.0,
                 feedback: 0.0,
                 mix: 1.0,
@@ -94,7 +94,7 @@ fn effect_order_preserves_delay_history_and_moves_without_callback_memory_operat
             true,
         );
         let delay = h.effect;
-        let gain = add(&mut h, DspEffectConfig::Gain { gain_db: -6.0206 });
+        let gain = add(&mut h, AudioEffectConfig::Gain { gain_db: -6.0206 });
         let mut output = [0.0; 2];
         h.render(&mut output);
         assert_eq!(output, [0.0; 2]);
@@ -112,8 +112,8 @@ fn effect_order_reuses_storage_by_appending_and_rejects_stale_or_invalid_moves()
     for bus in [false, true] {
         let mut h = Harness::gain(bus);
         let first = h.effect;
-        let second = add(&mut h, DspEffectConfig::Gain { gain_db: 0.0 });
-        let third = add(&mut h, DspEffectConfig::Gain { gain_db: 0.0 });
+        let second = add(&mut h, AudioEffectConfig::Gain { gain_db: 0.0 });
+        let third = add(&mut h, AudioEffectConfig::Gain { gain_db: 0.0 });
         move_to(&mut h, third, 0).unwrap();
         assert_eq!(
             [position(&h, first), position(&h, second), position(&h, third)],
@@ -122,7 +122,7 @@ fn effect_order_reuses_storage_by_appending_and_rejects_stale_or_invalid_moves()
         assert!(move_to(&mut h, first, 3).is_err());
         assert!(move_to(&mut h, first, usize::MAX).is_err());
         remove(&mut h, first);
-        let replacement = add(&mut h, DspEffectConfig::Gain { gain_db: 0.0 });
+        let replacement = add(&mut h, AudioEffectConfig::Gain { gain_db: 0.0 });
         assert_eq!(replacement.slot, first.slot);
         assert_ne!(replacement.generation, first.generation);
         assert_eq!(position(&h, first), None);
@@ -140,7 +140,7 @@ fn effect_order_queue_rejection_preserves_the_accepted_processing_order() {
     for bus in [false, true] {
         let mut h = Harness::gain(bus);
         let first = h.effect;
-        let second = add(&mut h, DspEffectConfig::Gain { gain_db: 0.0 });
+        let second = add(&mut h, AudioEffectConfig::Gain { gain_db: 0.0 });
         while h.audio.set_volume(h.voice, 1.0, Fade::NONE).is_ok() {}
         assert!(matches!(move_to(&mut h, first, 1), Err(AudioError::CommandQueueFull)));
         assert_eq!(position(&h, first), Some(0));
@@ -158,7 +158,7 @@ fn effect_order_keeps_clock_automation_and_modulator_phase_on_the_original_effec
     for bus in [false, true] {
         let mut h = Harness::gain(bus);
         let effect = h.effect;
-        add(&mut h, DspEffectConfig::Gain { gain_db: 0.0 });
+        add(&mut h, AudioEffectConfig::Gain { gain_db: 0.0 });
         let points = [point(0, -12.0), point(20, 8.0)];
         let curve = h.schedule(0, &points).unwrap();
         if !bus {
@@ -205,7 +205,7 @@ fn effect_order_keeps_clock_automation_and_modulator_phase_on_the_original_effec
 fn effect_order_preserves_snapshot_restore_and_replacement_position() {
     let mut h = Harness::gain(true);
     let gain = h.effect;
-    add(&mut h, DspEffectConfig::Gain { gain_db: 0.0 });
+    add(&mut h, AudioEffectConfig::Gain { gain_db: 0.0 });
     h.mixer
         .register_snapshot(&SnapshotData {
             name: "quiet".into(),
@@ -225,7 +225,7 @@ fn effect_order_preserves_snapshot_restore_and_replacement_position() {
     h.mixer.update_snapshots().unwrap();
     assert!((h.sample() - 0.1 * db(-3.0)).abs() < 1e-6);
     h.mixer
-        .set_effect(BusId(0), gain.slot, Some(&DspEffectConfig::Gain { gain_db: -6.0 }))
+        .set_effect(BusId(0), gain.slot, Some(&AudioEffectConfig::Gain { gain_db: -6.0 }))
         .unwrap();
     let replacement = h.mixer.effect_handle(BusId(0), gain.slot).unwrap();
     assert_eq!(position(&h, replacement), Some(1));
@@ -237,7 +237,7 @@ fn effect_order_preserves_snapshot_restore_and_replacement_position() {
 fn effect_order_preset_installation_resets_order_and_retires_old_handles() {
     let mut h = Harness::gain(false);
     let old = h.effect;
-    add(&mut h, DspEffectConfig::Gain { gain_db: 0.0 });
+    add(&mut h, AudioEffectConfig::Gain { gain_db: 0.0 });
     move_to(&mut h, old, 1).unwrap();
     h.sample();
     h.audio
@@ -245,8 +245,8 @@ fn effect_order_preset_installation_resets_order_and_retires_old_handles() {
             h.voice,
             &AudioPreset {
                 effects: vec![
-                    DspEffectConfig::Gain { gain_db: -6.0 }.into(),
-                    DspEffectConfig::Gain { gain_db: 0.0 }.into(),
+                    AudioEffectConfig::Gain { gain_db: -6.0 }.into(),
+                    AudioEffectConfig::Gain { gain_db: 0.0 }.into(),
                 ],
                 ..Default::default()
             },

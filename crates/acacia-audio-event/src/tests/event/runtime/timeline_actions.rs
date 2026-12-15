@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioNotice;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventCommand;
 use acacia_audio_event_model::EventTransition;
 use acacia_audio_event_model::Instrument;
@@ -25,7 +25,7 @@ fn action(position_seconds: f32, value: f32) -> TimelineAction {
     }
 }
 
-fn source(actions: Vec<TimelineAction>) -> AudioEventDefinition {
+fn source(actions: Vec<TimelineAction>) -> AudioEvent {
     let mut data = definition(Instrument::Single { clip: "tone".into() });
     data.max_instances = 16;
     data.parameters.push(ParameterDefinition {
@@ -41,14 +41,14 @@ fn source(actions: Vec<TimelineAction>) -> AudioEventDefinition {
     data
 }
 
-fn begin(h: &mut Harness, data: AudioEventDefinition) -> AudioEventId {
+fn begin(h: &mut Harness, data: AudioEvent) -> AudioEventId {
     let id = h.events.create(Arc::new(data)).unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
     id
 }
 
-fn pending(h: &mut Harness, path: &str) -> Handle<AudioEventDefinition> {
+fn pending(h: &mut Harness, path: &str) -> Handle<AudioEvent> {
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
     h.definitions.insert(path.into(), handle.clone());
@@ -65,7 +65,7 @@ fn launch(position_seconds: f32, path: &str) -> TimelineAction {
     }
 }
 
-fn target() -> AudioEventDefinition {
+fn target() -> AudioEvent {
     let mut target = definition(Instrument::Programmer { name: "target".into() });
     target.name = "target".into();
     target.max_instances = 16;
@@ -245,7 +245,7 @@ fn invalid_action_lists_are_rejected_and_asset_references_round_trip() {
         *reference = format!("resolved/{reference}");
     }
     let encoded = acacia_binary::to_value(&data).unwrap();
-    assert_eq!(AudioEventDefinition::from_value(encoded).unwrap(), data);
+    assert_eq!(AudioEvent::from_value(encoded).unwrap(), data);
     assert!(
         matches!(&data.timeline.actions[0].command, EventCommand::StartEvent { event, .. } if event == "resolved/child")
     );

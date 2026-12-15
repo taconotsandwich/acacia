@@ -18,7 +18,7 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_device::ConcurrencyPlayback;
-use acacia_audio_event_model::{AudioEventDefinition, playlist::MusicPlaylist, stinger::MusicSync};
+use acacia_audio_event_model::{AudioEvent, playlist::MusicPlaylist, stinger::MusicSync};
 
 /// How far ahead of its boundary a segment starts. Short enough that a pause
 /// rarely meets a stop already sent, long enough for a stream to get ready.
@@ -28,7 +28,7 @@ const LOOKAHEAD_SECONDS: u64 = 1;
 struct NextSegment<'a> {
     playlist: &'a MusicPlaylist,
     event: &'a str,
-    definition: Arc<AudioEventDefinition>,
+    definition: Arc<AudioEvent>,
     seconds: f64,
     controls: (f32, f32),
 }
@@ -334,7 +334,7 @@ fn segment_definition(
     instance: &mut EventInstance,
     tick: &mut EventTick<'_>,
     event: &str,
-) -> Result<Option<Arc<AudioEventDefinition>>, AudioError> {
+) -> Result<Option<Arc<AudioEvent>>, AudioError> {
     let unavailable = |reason: String| AudioError::InvalidEvent(format!("segment '{event}': {reason}"));
     if instance.nested.pending.is_none() {
         instance.nested.pending = Some((tick.resolve_event)(event).map_err(|error| unavailable(error.to_string()))?);

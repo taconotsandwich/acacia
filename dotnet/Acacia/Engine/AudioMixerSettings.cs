@@ -321,7 +321,7 @@ public static class AudioSettingsDataValues
     }
 
     private static float Number(AudioEffectParameter parameter) =>
-        parameter.Value is AudioEffectValue.Float number
+        parameter.Value is AudioEffectParameterValue.Float number
             ? number.Value
             : throw new FormatException($"Parameter {parameter.Index} of a built-in effect must be a float.");
 

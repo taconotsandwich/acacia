@@ -4,8 +4,8 @@ use acacia_audio_clock::SendTap;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::BusId;
 use acacia_audio_device::AudioNotice;
-use acacia_audio_effects::dsp::DspEffectConfig;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_effects::dsp::AudioEffectConfig;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::StealingMode;
 use acacia_audio_mixer::event::parameter::ParameterDefinition;
@@ -19,7 +19,7 @@ mod parameters;
 #[path = "nested/routing.rs"]
 mod routing;
 
-fn reference(name: &str, path: &str) -> AudioEventDefinition {
+fn reference(name: &str, path: &str) -> AudioEvent {
     let mut definition = definition(Instrument::Nested {
         inherit_bus: false,
         inherit_parameters: false,
@@ -30,14 +30,14 @@ fn reference(name: &str, path: &str) -> AudioEventDefinition {
     definition
 }
 
-fn asset(h: &mut Harness, path: &str, definition: AudioEventDefinition) {
+fn asset(h: &mut Harness, path: &str, definition: AudioEvent) {
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(definition);
     h.definitions.insert(path.into(), handle);
 }
 
-fn begin(h: &mut Harness, definition: AudioEventDefinition) -> AudioEventId {
+fn begin(h: &mut Harness, definition: AudioEvent) -> AudioEventId {
     let id = h.events.create(Arc::new(definition)).unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     id
@@ -179,7 +179,7 @@ fn nested_assets_roundtrip_override_local_parameters_and_keep_child_presets() {
         },
         flags: ParameterFlags::empty(),
     });
-    leaf.effects.push(DspEffectConfig::Gain { gain_db: -6.0 }.into());
+    leaf.effects.push(AudioEffectConfig::Gain { gain_db: -6.0 }.into());
     asset(&mut h, "leaf", leaf);
     let mut definition = reference("root", "leaf");
     let Instrument::Nested { parameters, .. } = &mut definition.instrument else {
@@ -187,11 +187,11 @@ fn nested_assets_roundtrip_override_local_parameters_and_keep_child_presets() {
     };
     parameters.insert("gain".into(), 0.25);
     assert_eq!(
-        toml::from_str::<AudioEventDefinition>(&toml::to_string(&definition).unwrap()).unwrap(),
+        toml::from_str::<AudioEvent>(&toml::to_string(&definition).unwrap()).unwrap(),
         definition
     );
     assert_eq!(
-        AudioEventDefinition::from_value(acacia_binary::to_value(&definition).unwrap()).unwrap(),
+        AudioEvent::from_value(acacia_binary::to_value(&definition).unwrap()).unwrap(),
         definition
     );
     assert_eq!(definition.asset_references_mut()[0].as_str(), "leaf");

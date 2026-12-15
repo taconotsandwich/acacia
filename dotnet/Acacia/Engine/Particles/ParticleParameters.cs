@@ -65,6 +65,16 @@ public readonly struct ParticleParameters
         return RuntimeReferenceGuards.ReadBoolByte(removed, $"{native.TypeName}.Parameters.Reset");
     }
 
+    /// <summary>
+    /// Drop every override on this system, so every parameter reads its
+    /// effect's default again.
+    /// </summary>
+    public void Clear()
+    {
+        ParticleSystemNative native = Native;
+        native.Check(native.NativeClearParameters());
+    }
+
     /// <summary>Override a <c>Float</c> parameter.</summary>
     public void SetFloat(ParticleParameter parameter, float value)
     {

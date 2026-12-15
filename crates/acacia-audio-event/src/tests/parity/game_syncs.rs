@@ -5,7 +5,7 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_effects::CurveShape;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::schema::ChildOptions;
 use acacia_audio_event_model::schema::SwitchCase;
@@ -31,7 +31,7 @@ fn surface() -> ParameterDefinition {
 
 /// A footstep Switch on the SFX bus, its surface a game object Switch and its
 /// volume a game object RTPC, `effort`, along an S-curve.
-fn footsteps(h: &mut Harness) -> Arc<AudioEventDefinition> {
+fn footsteps(h: &mut Harness) -> Arc<AudioEvent> {
     leaf(h, "grass", 0.5);
     leaf(h, "stone", 0.25);
     let switch = SwitchContainer {
@@ -59,7 +59,7 @@ fn footsteps(h: &mut Harness) -> Arc<AudioEventDefinition> {
 }
 
 /// An instance of `data` on the game object `owner`, not started yet.
-fn on(h: &mut Harness, data: &Arc<AudioEventDefinition>, owner: AudioOwnerId) -> AudioEventId {
+fn on(h: &mut Harness, data: &Arc<AudioEvent>, owner: AudioOwnerId) -> AudioEventId {
     let id = h.events.create(Arc::clone(data)).unwrap();
     h.events.set_audio_owner(id, owner).unwrap();
     id

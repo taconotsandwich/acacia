@@ -90,7 +90,7 @@ public readonly record struct AudioGranularStatus(double PlayheadSeconds, uint A
 
 public static partial class Audio
 {
-    public static unsafe AudioVoice PlayGranular(AudioAsset sound, AudioGranularOptions? granular = null, in AudioPlayOptions options = default)
+    public static unsafe AudioVoice PlayGranular(AudioClipAsset sound, AudioGranularOptions? granular = null, in AudioPlayOptions options = default)
     {
         FfiAudioGranularOptions generator = (granular ?? new AudioGranularOptions()).ToNative();
         ArgumentNullException.ThrowIfNull(sound);

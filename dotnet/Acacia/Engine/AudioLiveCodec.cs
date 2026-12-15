@@ -156,16 +156,13 @@ internal static class AudioLiveCodec
         w.WriteStartObject("fade"); w.WriteNumber("seconds", fade.Seconds);
         w.WriteString("shape", JsonNamingPolicy.SnakeCaseLower.ConvertName(fade.Shape.ToString())); w.WriteEndObject();
     }
-    private static void Quantize(Utf8JsonWriter w, AudioQuantization grid)
+    private static void Quantize(Utf8JsonWriter w, Quantization grid)
     {
-        AudioClock.Validate(grid.Kind, grid.Multiple);
+        AudioClock.Validate(grid);
         w.WriteStartObject("quantization");
-        string quantType = grid.Kind == Quantization.None
-            ? "immediate"
-            : JsonNamingPolicy.SnakeCaseLower.ConvertName(grid.Kind.ToString());
-        w.WriteString("type", quantType);
-        if (grid.Kind is Quantization.NextBeatMultiple or Quantization.NextNoteDivision)
-            w.WriteNumber("multiple", grid.Multiple);
+        w.WriteString("type", grid.SerdeTypeName);
+        if (grid.HasMultiple)
+            w.WriteNumber("multiple", grid.WireMultiple);
         w.WriteEndObject();
     }
     private static void Target(Utf8JsonWriter w, AudioLiveTarget target)
@@ -184,14 +181,14 @@ internal static class AudioLiveCodec
         w.WriteEndObject();
         w.WriteNumber("slot", handle.Slot); w.WriteNumber("generation", handle.Generation); w.WriteEndObject();
     }
-    private static void Value(Utf8JsonWriter w, AudioEffectValue value)
+    private static void Value(Utf8JsonWriter w, AudioEffectParameterValue value)
     {
         w.WriteStartObject("value");
         switch (value) {
-            case AudioEffectValue.Float v: w.WriteNumber("Float", v.Value); break;
-            case AudioEffectValue.Integer v: w.WriteNumber("Integer", v.Value); break;
-            case AudioEffectValue.Boolean v: w.WriteBoolean("Boolean", v.Value); break;
-            case AudioEffectValue.Data v:
+            case AudioEffectParameterValue.Float v: w.WriteNumber("Float", v.Value); break;
+            case AudioEffectParameterValue.Integer v: w.WriteNumber("Integer", v.Value); break;
+            case AudioEffectParameterValue.Boolean v: w.WriteBoolean("Boolean", v.Value); break;
+            case AudioEffectParameterValue.Data v:
                 w.WriteStartArray("Data");
                 foreach (byte b in v.Value.Span) w.WriteNumberValue(b);
                 w.WriteEndArray();

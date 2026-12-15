@@ -2,8 +2,8 @@ use super::*;
 use crate::timeline::{Marker, Region};
 use crate::{Instrument, StealingMode};
 
-fn definition(instrument: Instrument, transition: EventTransition) -> AudioEventDefinition {
-    AudioEventDefinition {
+fn definition(instrument: Instrument, transition: EventTransition) -> AudioEvent {
+    AudioEvent {
         listeners: None,
         time_stretch: Default::default(),
         concurrency: Vec::new(),

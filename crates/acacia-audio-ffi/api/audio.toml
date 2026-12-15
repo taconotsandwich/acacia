@@ -4796,14 +4796,14 @@ params = [
 ]
 
 [[types]]
-name = "AudioDspParam"
+name = "AudioEffectParameterInfo"
 kind = "struct"
 generate_ffi = true
 rust_owner = "acacia_audio_plugin_api"
 rust_module = "audio"
-csharp_name = "FfiAudioDspParam"
+csharp_name = "FfiAudioEffectParameterInfo"
 fields = [
-    { name = "kind", type = "u32" },
+    { name = "shape", type = "u32" },
     { name = "float_min", type = "f32" },
     { name = "float_max", type = "f32" },
     { name = "float_default", type = "f32" },
@@ -4829,7 +4829,7 @@ returns = "StatusCode"
 params = [
     { name = "effect", type = "AudioEffectHandle" },
     { name = "index", type = "u32" },
-    { name = "out", type = "*mut AudioDspParam" },
+    { name = "out", type = "*mut AudioEffectParameterInfo" },
 ]
 
 [[functions]]
@@ -5180,7 +5180,7 @@ params = [
     { name = "event", type = "u32" },
     { name = "slot", type = "u32" },
     { name = "index", type = "u32" },
-    { name = "out", type = "*mut AudioDspParam" },
+    { name = "out", type = "*mut AudioEffectParameterInfo" },
 ]
 
 [[functions]]
@@ -5355,6 +5355,42 @@ params = [
     { name = "curve_len", type = "u32" },
     { name = "out_voice_id", type = "*mut u32" },
 ]
+
+[[functions]]
+name = "acacia_audio_play_soundfield"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "asset_handle", type = "u64" },
+    { name = "order", type = "u8" },
+    { name = "options", type = "*const AudioPlayOptions", web_single_value = true },
+    { name = "spatializer_ptr", type = "*const u8" },
+    { name = "spatializer_len", type = "u32" },
+    { name = "preset", type = "*const AudioPreset", web_single_value = true },
+    { name = "markers_ptr", type = "*const f32" },
+    { name = "markers_len", type = "u32" },
+    { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
+    { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
+    { name = "ambisonic", type = "*const AudioAmbisonicOptions", web_single_value = true },
+    { name = "curve_ptr", type = "*const AudioAttenuationPoint" },
+    { name = "curve_len", type = "u32" },
+    { name = "out_voice_id", type = "*mut u32" },
+]
+doc = "Play an ACN/SN3D soundfield clip of order 1 to 5, decoded to the mix layout, and return a voice id."
+
+[[functions]]
+name = "acacia_audio_rotate_soundfield"
+package = "acacia-audio"
+returns = "StatusCode"
+params = [
+    { name = "voice", type = "u32" },
+    { name = "order", type = "u8" },
+    { name = "x", type = "f32" },
+    { name = "y", type = "f32" },
+    { name = "z", type = "f32" },
+    { name = "w", type = "f32" },
+]
+doc = "Rotate a playing ACN/SN3D soundfield voice of order 1 to 5 by a finite nonzero quaternion in Ambisonics axes."
 
 [[functions]]
 name = "acacia_audio_source3d_add"

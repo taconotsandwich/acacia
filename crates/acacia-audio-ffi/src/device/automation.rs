@@ -65,7 +65,7 @@ fn resolve_target(target: In<'_, FfiAudioAutomationTarget>) -> Result<ClockAutom
                 return Err(invalid("invalid effect automation target"));
             }
             Ok(ClockAutomationTarget::EffectParameter {
-                effect: acacia_audio_clock::EffectHandle {
+                effect: acacia_audio_clock::AudioEffect {
                     target: if target.kind == 5 {
                         acacia_audio_clock::EffectTarget::Voice(VoiceId(owner))
                     } else {

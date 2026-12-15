@@ -4,7 +4,7 @@
 use super::*;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::event::automation::Automation;
 use acacia_audio_mixer::event::automation::AutomationTarget;
@@ -15,7 +15,7 @@ const RIVER_FRAMES: usize = 48_000;
 
 /// Frame `n` of the river holds `(n + 1) / RIVER_FRAMES`, so a sample says
 /// where in the clip it plays.
-fn river(h: &mut Harness) -> Arc<AudioEventDefinition> {
+fn river(h: &mut Harness) -> Arc<AudioEvent> {
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(AudioClip::buffered(

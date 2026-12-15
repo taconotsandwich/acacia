@@ -1,8 +1,8 @@
 use crate::*;
-use acacia_audio_clock::EffectHandle;
+use acacia_audio_clock::AudioEffect;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioError, VoiceId, channels::SpeakerLayout, clip::AudioClip};
-use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_mixer_control::control::EffectLoadState;
 use acacia_audio_voice::voice::preset::AudioPreset;
@@ -13,7 +13,7 @@ struct Harness {
     engine: MixerEngine,
     commands: crossbeam_channel::Receiver<AudioCommand>,
     voice: VoiceId,
-    old: EffectHandle,
+    old: AudioEffect,
 }
 
 impl Harness {
@@ -32,7 +32,7 @@ impl Harness {
                 &AudioPlayOptions {
                     looping: true,
                     preset: Some(AudioPreset {
-                        effects: vec![DspEffectConfig::Gain { gain_db: -6.0206 }.into()],
+                        effects: vec![AudioEffectConfig::Gain { gain_db: -6.0206 }.into()],
                         ..Default::default()
                     }),
                     ..Default::default()
@@ -65,7 +65,7 @@ fn preset(names: &[&str]) -> AudioPreset {
         effects: names
             .iter()
             .map(|name| {
-                DspEffectConfig::ConvolutionReverb {
+                AudioEffectConfig::ConvolutionReverb {
                     ir: (*name).into(),
                     mix: 1.0,
                     gain_db: 0.0,
@@ -169,7 +169,7 @@ fn newer_presets_and_changed_effect_targets_cannot_install_stale_requests() {
 
     h.audio.apply_preset(h.voice, &preset(&["room"])).unwrap();
     h.audio
-        .add_effect(h.voice, &DspEffectConfig::Gain { gain_db: -6.0 })
+        .add_effect(h.voice, &AudioEffectConfig::Gain { gain_db: -6.0 })
         .unwrap();
     h.engine.apply_command(h.commands.recv().unwrap()).unwrap();
     let current = h.audio.effect_handle(h.voice, 0).unwrap();
@@ -188,7 +188,7 @@ fn reordering_the_chain_alone_cancels_a_loading_preset() {
     let mut h = Harness::new();
     let added = h
         .audio
-        .add_effect(h.voice, &DspEffectConfig::Gain { gain_db: -6.0 })
+        .add_effect(h.voice, &AudioEffectConfig::Gain { gain_db: -6.0 })
         .unwrap();
     h.engine.apply_command(h.commands.recv().unwrap()).unwrap();
     h.audio.apply_preset(h.voice, &preset(&["room"])).unwrap();

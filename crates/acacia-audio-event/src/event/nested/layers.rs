@@ -11,7 +11,7 @@ use super::{AudioEventId, AudioEvents, EventInstance, EventState, EventTick};
 use crate::event::tick::VoiceControls;
 use acacia_audio_clock::ScheduledTime;
 use acacia_audio_core::AudioError;
-use acacia_audio_event_model::{AudioEventDefinition, EventLayer};
+use acacia_audio_event_model::{AudioEvent, EventLayer};
 use acacia_audio_voice::voice::group::MAX_GROUP_VOICES;
 
 #[derive(Clone, Copy)]
@@ -22,7 +22,7 @@ pub(in crate::event) struct LayerChild {
 }
 
 /// The definitions of the layers naming an event, in layer order.
-pub(in crate::event) type LoadedLayers = [Option<Arc<AudioEventDefinition>>; MAX_GROUP_VOICES];
+pub(in crate::event) type LoadedLayers = [Option<Arc<AudioEvent>>; MAX_GROUP_VOICES];
 
 impl AudioEvents {
     /// The definitions of the layers naming an event. None means one is still

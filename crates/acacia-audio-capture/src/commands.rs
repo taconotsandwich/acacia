@@ -53,8 +53,18 @@ macro_rules! value_commands {
             UpdateVoice { source_rotation: Option<glam::Quat>, voice_id: VoiceId, listeners: acacia_audio_spatial::ListenerSelection,
                 volume: f32, playback_rate: f32, pan: f32, spatial: Option<acacia_audio_spatial::SpatialParams> },
             SetVoiceMixMatrix { voice_id: VoiceId, matrix: Option<acacia_audio_core::ChannelMixMatrix> },
-            SetVoiceEffectParam { voice_id: VoiceId, slot: usize, index: usize, value: acacia_audio_effects::DspValue<'static> },
-            SetBusEffectParam { bus: BusId, slot: usize, index: usize, value: acacia_audio_effects::DspValue<'static> },
+            SetVoiceEffectParam {
+                voice_id: VoiceId,
+                slot: usize,
+                index: usize,
+                value: acacia_audio_effects::AudioEffectParameterValue<'static>,
+            },
+            SetBusEffectParam {
+                bus: BusId,
+                slot: usize,
+                index: usize,
+                value: acacia_audio_effects::AudioEffectParameterValue<'static>,
+            },
             $($name { $($field: $ty),* },)*
             Playback { playback: Box<super::source::RecordedPlayback<GraphDefinition>> },
             Prepared { command: Box<super::RecordedPreparedCommand> },
@@ -78,8 +88,18 @@ macro_rules! value_commands {
             UpdateVoice { source_rotation: &'a Option<glam::Quat>, voice_id: &'a VoiceId, listeners: &'a acacia_audio_spatial::ListenerSelection,
                 volume: &'a f32, playback_rate: &'a f32, pan: &'a f32, spatial: &'a Option<acacia_audio_spatial::PreparedSpatialParams> },
             SetVoiceMixMatrix { voice_id: &'a VoiceId, matrix: Option<&'a acacia_audio_core::ChannelMixMatrix> },
-            SetVoiceEffectParam { voice_id: &'a VoiceId, slot: &'a usize, index: &'a usize, value: acacia_audio_effects::DspValue<'a> },
-            SetBusEffectParam { bus: &'a BusId, slot: &'a usize, index: &'a usize, value: acacia_audio_effects::DspValue<'a> },
+            SetVoiceEffectParam {
+                voice_id: &'a VoiceId,
+                slot: &'a usize,
+                index: &'a usize,
+                value: acacia_audio_effects::AudioEffectParameterValue<'a>,
+            },
+            SetBusEffectParam {
+                bus: &'a BusId,
+                slot: &'a usize,
+                index: &'a usize,
+                value: acacia_audio_effects::AudioEffectParameterValue<'a>,
+            },
             $($name { $($field: &'a $ty),* },)*
             Playback { playback: super::source::BorrowedPlayback<'a> },
             Prepared { command: super::prepared::BorrowedPrepared<'a> },

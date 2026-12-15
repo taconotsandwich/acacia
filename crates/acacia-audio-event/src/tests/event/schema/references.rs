@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_event_model::Marker;
 
-fn walks_agree(mut definition: AudioEventDefinition, expected: &[&str]) {
+fn walks_agree(mut definition: AudioEvent, expected: &[&str]) {
     assert_eq!(
         definition.asset_references().collect::<Vec<_>>(),
         expected,

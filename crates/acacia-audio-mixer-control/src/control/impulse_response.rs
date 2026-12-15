@@ -1,7 +1,7 @@
 use super::*;
-use acacia_audio_clock::EffectHandle;
+use acacia_audio_clock::AudioEffect;
 use acacia_audio_core::AudioClip;
-use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 use acacia_audio_mixer::dsp::chain::PreparedEffect;
 use acacia_audio_mixer::dsp::chain::impulse_response::prepare_impulse_clip;
 
@@ -9,7 +9,7 @@ use acacia_audio_mixer::dsp::chain::parameters::PreparedEffectInternal;
 use acacia_core::AssetState;
 use acacia_loader::Handle;
 pub struct PendingImpulse {
-    config: DspEffectConfig,
+    config: AudioEffectConfig,
     handle: Option<Handle<AudioClip>>,
     prepared: Option<std::sync::Mutex<PreparedEffect>>,
     _storage: acacia_audio_core::memory::MemoryReservation,
@@ -25,9 +25,9 @@ pub fn next_pending(
 }
 
 impl<H: ControlHost> AudioMixer<H> {
-    pub(super) fn queue_impulse_response(&mut self, bus: BusId, slot: usize, config: Option<&DspEffectConfig>) {
+    pub(super) fn queue_impulse_response(&mut self, bus: BusId, slot: usize, config: Option<&AudioEffectConfig>) {
         self.pending_impulses.remove(&(bus.0, slot));
-        if let Some(config @ DspEffectConfig::ConvolutionReverb { ir, .. }) = config {
+        if let Some(config @ AudioEffectConfig::ConvolutionReverb { ir, .. }) = config {
             if ir.is_empty() {
                 self.set_effect_load_state(bus, slot, EffectLoadState::NeedsImpulse);
                 return;
@@ -109,12 +109,12 @@ impl<H: ControlHost> AudioMixer<H> {
         }
     }
 
-    pub fn set_impulse_response(&mut self, handle: EffectHandle, clip: &AudioClip) -> Result<(), AudioError> {
+    pub fn set_impulse_response(&mut self, handle: AudioEffect, clip: &AudioClip) -> Result<(), AudioError> {
         let (bus, slot) = self.validate_effect_handle(handle)?;
         if self.effect_kind(handle) != Some(AudioEffectKind::ConvolutionReverb) {
             return Err(invalid("effect", "impulse response requires a convolution effect"));
         }
-        let config = DspEffectConfig::for_kind(AudioEffectKind::ConvolutionReverb)?;
+        let config = AudioEffectConfig::for_kind(AudioEffectKind::ConvolutionReverb)?;
         let effect = prepare_impulse_clip(
             &config,
             clip,
@@ -130,7 +130,7 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(())
     }
 
-    fn submit_impulse(&self, handle: EffectHandle, mut effect: PreparedEffect) -> Result<(), PreparedEffect> {
+    fn submit_impulse(&self, handle: AudioEffect, mut effect: PreparedEffect) -> Result<(), PreparedEffect> {
         let (bus, slot) = self
             .validate_effect_handle(handle)
             .expect("validated convolution effect");
@@ -185,8 +185,8 @@ impl<H: ControlHost> AudioMixer<H> {
 pub(crate) mod tests;
 
 impl PendingImpulse {
-    pub fn new<H: ControlHost>(config: &DspEffectConfig, banks: &AudioBanks<H>) -> Result<Self, AudioError> {
-        let DspEffectConfig::ConvolutionReverb { ir, .. } = config else {
+    pub fn new<H: ControlHost>(config: &AudioEffectConfig, banks: &AudioBanks<H>) -> Result<Self, AudioError> {
+        let AudioEffectConfig::ConvolutionReverb { ir, .. } = config else {
             return Err(invalid("impulse response", "requires a convolution effect"));
         };
         let bytes = size_of::<((u32, usize), Self)>()
@@ -216,7 +216,7 @@ impl PendingImpulse {
         resolve: &mut impl FnMut(&str) -> Result<Handle<AudioClip>, AudioError>,
     ) -> Result<Option<PreparedEffect>, AudioError> {
         if self.prepared.is_none() {
-            let DspEffectConfig::ConvolutionReverb { ir, .. } = &self.config else {
+            let AudioEffectConfig::ConvolutionReverb { ir, .. } = &self.config else {
                 unreachable!()
             };
             if self.handle.is_none() {

@@ -3,14 +3,17 @@ use acacia_audio_core::AudioEventId;
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::{AudioError, AudioMemory, VoiceId};
 use acacia_audio_device::AudioState;
-use acacia_audio_effects::{dsp::AudioEffectKind, dsp::DspParam, dsp::DspValue, dsp::PreparedDspValue};
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_effects::{
+    dsp::AudioEffectKind, dsp::AudioEffectParameterInfo, dsp::AudioEffectParameterValue,
+    dsp::PreparedAudioEffectParameterValue,
+};
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_source_graph::{EffectPresetDefinitionInternal, PresetParameters};
 use acacia_audio_voice::voice::modulation::ModulatorInternal;
 
 pub(super) struct EventEffect {
     pub(super) schema: PresetParameters,
-    pub(super) values: DspBuffer<PreparedDspValue>,
+    pub(super) values: DspBuffer<PreparedAudioEffectParameterValue>,
     pub(super) bypass: bool,
 }
 
@@ -22,7 +25,7 @@ fn invalid() -> AudioError {
 }
 
 pub(super) fn prepare(
-    definition: &AudioEventDefinition,
+    definition: &AudioEvent,
     processors: &acacia_audio_device::processor::AudioProcessors,
     memory: &AudioMemory,
 ) -> Result<DspBuffer<EventEffect>, AudioError> {
@@ -78,7 +81,12 @@ impl AudioEvents {
         Ok(self.event_effects(event)?.get(slot).ok_or_else(invalid)?.values.len())
     }
 
-    pub fn effect_param_info(&self, event: AudioEventId, slot: usize, index: usize) -> Result<&DspParam, AudioError> {
+    pub fn effect_param_info(
+        &self,
+        event: AudioEventId,
+        slot: usize,
+        index: usize,
+    ) -> Result<&AudioEffectParameterInfo, AudioError> {
         self.event_effects(event)?
             .get(slot)
             .and_then(|effect| effect.schema.descriptors().get(index))
@@ -87,7 +95,12 @@ impl AudioEvents {
 
     /// Desired base value before modulation. Values survive stop/start and are
     /// retried on current voices after command queue pressure subsides.
-    pub fn effect_param(&self, event: AudioEventId, slot: usize, index: usize) -> Result<DspValue<'_>, AudioError> {
+    pub fn effect_param(
+        &self,
+        event: AudioEventId,
+        slot: usize,
+        index: usize,
+    ) -> Result<AudioEffectParameterValue<'_>, AudioError> {
         Ok(self
             .event_effects(event)?
             .get(slot)
@@ -101,7 +114,7 @@ impl AudioEvents {
         event: AudioEventId,
         slot: usize,
         index: usize,
-        value: impl Into<DspValue<'a>>,
+        value: impl Into<AudioEffectParameterValue<'a>>,
     ) -> Result<(), AudioError> {
         let value = self
             .effect_param_info(event, slot, index)?

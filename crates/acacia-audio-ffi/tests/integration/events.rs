@@ -44,8 +44,8 @@ fn asset_with_effects(effects: Vec<EffectPreset>) -> u64 {
     configured_asset(|definition| definition.effects = effects)
 }
 
-fn configured_asset(configure: impl FnOnce(&mut AudioEventDefinition)) -> u64 {
-    let mut definition = AudioEventDefinition {
+fn configured_asset(configure: impl FnOnce(&mut AudioEvent)) -> u64 {
+    let mut definition = AudioEvent {
         listeners: None,
         time_stretch: Default::default(),
         concurrency: Vec::new(),
@@ -388,7 +388,7 @@ fn event_creation_rejects_wrong_unloaded_and_released_asset_handles() {
     world.insert_resource(events);
     enter_world(&mut world, |_| {
         let wrong = make_audio_handle();
-        let unloaded = Handle::<AudioEventDefinition>::new(AssetId::new());
+        let unloaded = Handle::<AudioEvent>::new(AssetId::new());
         let unloaded = alloc_asset_handle(UntypedHandle::from_typed(&unloaded));
         let released = asset();
         release_asset_handle(released).unwrap();

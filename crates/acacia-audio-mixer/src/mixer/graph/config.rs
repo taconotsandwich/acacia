@@ -2,7 +2,7 @@ use acacia_audio_core::memory::AudioMemoryInternal;
 use std::ops::Deref;
 
 use crate::AudioConfig;
-use acacia_audio_effects::DspEffectConfig;
+use acacia_audio_effects::AudioEffectConfig;
 
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
@@ -78,11 +78,11 @@ impl MetadataBytes {
         Ok(())
     }
 
-    fn effects(&mut self, effects: &[DspEffectConfig]) -> Result<(), AudioError> {
-        self.count::<DspEffectConfig>(effects.len())?;
+    fn effects(&mut self, effects: &[AudioEffectConfig]) -> Result<(), AudioError> {
+        self.count::<AudioEffectConfig>(effects.len())?;
         #[cfg(feature = "convolution")]
         for effect in effects {
-            if let DspEffectConfig::ConvolutionReverb { ir, .. } = effect {
+            if let AudioEffectConfig::ConvolutionReverb { ir, .. } = effect {
                 self.count::<u8>(ir.len())?;
             }
         }

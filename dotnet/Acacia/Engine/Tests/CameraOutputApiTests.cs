@@ -35,10 +35,10 @@ public class CameraOutputApiTests
 
         Assert.Equal(1920, descriptor.Width);
         Assert.Equal(1080, descriptor.Height);
-        Assert.Equal(RenderTexture.Format.Rgba16Float, descriptor.Format);
+        Assert.Equal(RenderTextureFormat.Rgba16Float, descriptor.Format);
         Assert.True(descriptor.IsHdr);
 
-        foreach (var format in new[] { RenderTexture.Format.Rgba32Float, RenderTexture.Format.Rg11B10Ufloat })
+        foreach (var format in new[] { RenderTextureFormat.Rgba32Float, RenderTextureFormat.Rg11B10Ufloat })
         {
             var hdr = new RenderTextureDescriptor(1920, 1080, format);
             Assert.Equal(format, hdr.Format);

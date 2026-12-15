@@ -3,7 +3,7 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 
 #[path = "music/jump.rs"]
 mod jump;
@@ -45,14 +45,14 @@ fn advance(h: &mut Harness, frames: usize, block: usize) {
     }
 }
 
-fn define(h: &mut Harness, path: &str, data: AudioEventDefinition) {
+fn define(h: &mut Harness, path: &str, data: AudioEvent) {
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(data);
     h.definitions.insert(path.into(), handle);
 }
 
-fn begin(h: &mut Harness, data: AudioEventDefinition) -> AudioEventId {
+fn begin(h: &mut Harness, data: AudioEvent) -> AudioEventId {
     let id = h.events.create(Arc::new(data)).unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();

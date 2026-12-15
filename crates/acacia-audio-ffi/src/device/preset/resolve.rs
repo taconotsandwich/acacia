@@ -5,7 +5,7 @@ use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_audio_effects::dsp::{MAX_DSP_DATA_BYTES, MAX_DSP_PARAMETERS};
-use acacia_audio_effects::{dsp::AudioEffectKind, dsp::DspEffectConfig, dsp::DspValue};
+use acacia_audio_effects::{dsp::AudioEffectConfig, dsp::AudioEffectKind, dsp::AudioEffectParameterValue};
 use acacia_audio_voice::{
     voice::preset::AudioPreset, voice::preset::EffectDefinition, voice::preset::EffectPreset, voice::routing::VoiceSend,
 };
@@ -37,14 +37,14 @@ unsafe fn text<'a>(data: *const u8, count: u32, max: u32) -> Result<&'a str, Aud
 /// # Safety
 ///
 /// A data value's bytes satisfy the contract of [`slice`] for `'a`.
-unsafe fn parameter(value: &FfiAudioProcessorValue) -> Result<DspValue<'_>, AudioError> {
+unsafe fn parameter(value: &FfiAudioProcessorValue) -> Result<AudioEffectParameterValue<'_>, AudioError> {
     match value.kind {
-        0 if value.float_value.is_finite() => Ok(DspValue::Float(value.float_value)),
-        1 => Ok(DspValue::Integer(value.int_value)),
-        2 if value.bool_value <= 1 => Ok(DspValue::Boolean(value.bool_value != 0)),
+        0 if value.float_value.is_finite() => Ok(AudioEffectParameterValue::Float(value.float_value)),
+        1 => Ok(AudioEffectParameterValue::Integer(value.int_value)),
+        2 if value.bool_value <= 1 => Ok(AudioEffectParameterValue::Boolean(value.bool_value != 0)),
         3 => {
             // SAFETY: the caller's contract covers the nested data bytes.
-            Ok(DspValue::Data(Cow::Borrowed(unsafe {
+            Ok(AudioEffectParameterValue::Data(Cow::Borrowed(unsafe {
                 slice(value.data, value.data_len, MAX_DSP_DATA_BYTES as u32)?
             })))
         }
@@ -74,7 +74,7 @@ unsafe fn validate_effect(effect: &FfiAudioEffectPreset) -> Result<usize, AudioE
         if !name.is_empty() {
             return Err(invalid("only custom presets accept a processor name"));
         }
-        DspEffectConfig::for_kind(kind)?;
+        AudioEffectConfig::for_kind(kind)?;
     }
     // SAFETY: the caller's contract covers the impulse key.
     let impulse = unsafe { text(effect.impulse, effect.impulse_length, 4096)? };
@@ -83,7 +83,8 @@ unsafe fn validate_effect(effect: &FfiAudioEffectPreset) -> Result<usize, AudioE
     }
     // SAFETY: the caller's contract covers the parameter records.
     let parameters = unsafe { slice(effect.parameters, effect.parameter_count, MAX_DSP_PARAMETERS as u32)? };
-    let mut bytes = name.len() + impulse.len() + parameters.len() * size_of::<(usize, DspValue<'static>)>();
+    let mut bytes =
+        name.len() + impulse.len() + parameters.len() * size_of::<(usize, AudioEffectParameterValue<'static>)>();
     for value in parameters {
         let index = value.index as usize;
         if index >= MAX_DSP_PARAMETERS {
@@ -97,7 +98,7 @@ unsafe fn validate_effect(effect: &FfiAudioEffectPreset) -> Result<usize, AudioE
                 .ok_or_else(|| invalid("unknown preset parameter"))?
                 .clamp(value.borrowed())?;
         }
-        if let DspValue::Data(data) = value {
+        if let AudioEffectParameterValue::Data(data) = value {
             bytes += data.len();
         }
     }
@@ -198,12 +199,12 @@ unsafe fn copy_effect(effect: &FfiAudioEffectPreset) -> Result<EffectPreset, Aud
             processor: unsafe { text(effect.processor, effect.processor_length, 256)? }.into(),
         }
     } else {
-        let mut config = DspEffectConfig::for_kind(kind)?;
-        if let DspEffectConfig::MultibandDynamics { sidechain, .. } = &mut config {
+        let mut config = AudioEffectConfig::for_kind(kind)?;
+        if let AudioEffectConfig::MultibandDynamics { sidechain, .. } = &mut config {
             *sidechain = (effect.has_sidechain != 0).then_some(acacia_audio_core::BusId(effect.sidechain));
         }
         #[cfg(feature = "convolution")]
-        if let DspEffectConfig::ConvolutionReverb { ir, .. } = &mut config {
+        if let AudioEffectConfig::ConvolutionReverb { ir, .. } = &mut config {
             // SAFETY: the caller's contract covers the impulse key.
             *ir = unsafe { text(effect.impulse, effect.impulse_length, 4096)? }.into();
         }

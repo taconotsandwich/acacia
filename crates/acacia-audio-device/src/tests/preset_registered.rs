@@ -3,7 +3,7 @@ use crate::processor::AudioProcessors;
 #[cfg(test)]
 use acacia_audio_core::RenderLimits;
 #[cfg(test)]
-use acacia_audio_effects::dsp::DspValue;
+use acacia_audio_effects::dsp::AudioEffectParameterValue;
 use acacia_audio_mixer::preset::effect::EffectPresetInternal;
 use acacia_audio_mixer::processor::registry::AudioProcessorId;
 #[cfg(test)]
@@ -37,7 +37,7 @@ fn registered() -> (
     (audio, processors, id, counts)
 }
 
-fn preset(parameters: Vec<(usize, DspValue<'static>)>) -> EffectPreset {
+fn preset(parameters: Vec<(usize, AudioEffectParameterValue<'static>)>) -> EffectPreset {
     EffectPreset {
         effect: EffectDefinition::Registered {
             processor: "preset gain".into(),
@@ -51,19 +51,22 @@ fn preset(parameters: Vec<(usize, DspValue<'static>)>) -> EffectPreset {
 fn named_preset_copies_typed_values_and_renders_after_unregister() {
     let (mut audio, processors, id, counts) = registered();
     let mut preset = preset(vec![
-        (0, DspValue::Float(2.0)),
-        (1, DspValue::Integer(3)),
-        (2, DspValue::Boolean(true)),
-        (3, DspValue::Data(Cow::Owned(vec![2, 7]))),
+        (0, AudioEffectParameterValue::Float(2.0)),
+        (1, AudioEffectParameterValue::Integer(3)),
+        (2, AudioEffectParameterValue::Boolean(true)),
+        (3, AudioEffectParameterValue::Data(Cow::Owned(vec![2, 7]))),
     ]);
     let prepared = preset
         .prepare(&processors, RenderLimits::new(16, 2), 48_000, &audio.memory())
         .unwrap();
-    let DspValue::Data(data) = &mut preset.parameters[3].1 else {
+    let AudioEffectParameterValue::Data(data) = &mut preset.parameters[3].1 else {
         unreachable!()
     };
     data.to_mut().fill(0);
-    assert_eq!(prepared.effect().param(3), Some(DspValue::Data(Cow::Borrowed(&[2, 7]))));
+    assert_eq!(
+        prepared.effect().param(3),
+        Some(AudioEffectParameterValue::Data(Cow::Borrowed(&[2, 7])))
+    );
     drop(processors.lock().unregister(&mut audio, id).unwrap());
     assert!(
         preset
@@ -88,12 +91,12 @@ fn wrong_preset_parameter_types_reject_before_factory_creation() {
     let memory = audio.memory();
     let retained = memory.usage(None).reserved_bytes;
     for parameter in [
-        (0, DspValue::Integer(1)),
-        (1, DspValue::Float(1.0)),
-        (2, DspValue::Integer(1)),
-        (3, DspValue::Data(Cow::Owned(vec![0; 9]))),
-        (4, DspValue::Float(1.0)),
-        (0, DspValue::Float(f32::NAN)),
+        (0, AudioEffectParameterValue::Integer(1)),
+        (1, AudioEffectParameterValue::Float(1.0)),
+        (2, AudioEffectParameterValue::Integer(1)),
+        (3, AudioEffectParameterValue::Data(Cow::Owned(vec![0; 9]))),
+        (4, AudioEffectParameterValue::Float(1.0)),
+        (0, AudioEffectParameterValue::Float(f32::NAN)),
     ] {
         let preset = preset(vec![parameter]);
         let operations = measure_memory_operations(|| {
@@ -107,24 +110,27 @@ fn wrong_preset_parameter_types_reject_before_factory_creation() {
         assert_eq!(counts.created.load(Ordering::Relaxed), 0);
         assert_eq!(memory.usage(None).reserved_bytes, retained);
     }
-    let preset = preset(vec![(0, DspValue::Float(20.0)), (1, DspValue::Integer(-99))]);
+    let preset = preset(vec![
+        (0, AudioEffectParameterValue::Float(20.0)),
+        (1, AudioEffectParameterValue::Integer(-99)),
+    ]);
     let prepared = preset
         .prepare(&processors, RenderLimits::new(16, 2), 48_000, &memory)
         .unwrap();
-    assert_eq!(prepared.effect().param(0), Some(DspValue::Float(4.0)));
-    assert_eq!(prepared.effect().param(1), Some(DspValue::Integer(-4)));
+    assert_eq!(prepared.effect().param(0), Some(AudioEffectParameterValue::Float(4.0)));
+    assert_eq!(prepared.effect().param(1), Some(AudioEffectParameterValue::Integer(-4)));
 }
 
 #[test]
 fn named_and_builtin_presets_round_trip_all_parameter_types() {
     let authored = acacia_audio_voice::voice::preset::AudioPreset {
         effects: vec![
-            acacia_audio_effects::dsp::DspEffectConfig::Gain { gain_db: -3.0 }.into(),
+            acacia_audio_effects::dsp::AudioEffectConfig::Gain { gain_db: -3.0 }.into(),
             preset(vec![
-                (0, DspValue::Float(2.0)),
-                (1, DspValue::Integer(3)),
-                (2, DspValue::Boolean(true)),
-                (3, DspValue::Data(Cow::Owned(vec![2, 7]))),
+                (0, AudioEffectParameterValue::Float(2.0)),
+                (1, AudioEffectParameterValue::Integer(3)),
+                (2, AudioEffectParameterValue::Boolean(true)),
+                (3, AudioEffectParameterValue::Data(Cow::Owned(vec![2, 7]))),
             ]),
         ],
         ..Default::default()

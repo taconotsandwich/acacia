@@ -6,7 +6,7 @@ use crate::command_capture::RecordedAudioCommand;
 use acacia_audio_analysis::EnvelopeOptions;
 use acacia_audio_core::clip::AudioClipData;
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory};
-use acacia_audio_effects::dsp::DspValue;
+use acacia_audio_effects::dsp::AudioEffectParameterValue;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_pcm::recording::AudioRecordingOptions;
@@ -16,7 +16,9 @@ fn replay_effect_data_updates_admit_to_the_replay_owner_before_dispatch() {
     for on_voice in [false, true] {
         let mut run = Run::new();
         let capture = run.audio.capture_commands(Default::default()).unwrap();
-        let value = DspValue::from(&[7; 16][..]).prepare(&run.audio.memory()).unwrap();
+        let value = AudioEffectParameterValue::from(&[7; 16][..])
+            .prepare(&run.audio.memory())
+            .unwrap();
         let command = if on_voice {
             AudioCommand::SetVoiceEffectParam {
                 voice_id: VoiceId(0),

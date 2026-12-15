@@ -1,8 +1,8 @@
 //! Linked dynamics processors with fixed state and allocation-free callbacks.
 
 use super::{
-    AudioEffectKind, DspEffect, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, db_to_gain, defaults,
-    flush_non_finite, frames_for_ms, gain_to_db, input_samples, smoothing_coefficient, snapshot,
+    AudioEffectKind, AudioEffectParameterInfo, DspEffect, DspSnapshotError, MAX_CHANNELS, clamp_param, db_to_gain,
+    defaults, flush_non_finite, frames_for_ms, gain_to_db, input_samples, smoothing_coefficient, snapshot,
 };
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::{AudioError, AudioMemory};
@@ -29,12 +29,12 @@ impl Compressor {
     pub const ATTACK_MS: usize = 2;
     pub const RELEASE_MS: usize = 3;
     pub const MAKEUP_DB: usize = 4;
-    pub const PARAMS: &'static [DspParam] = &[
-        DspParam::new("threshold_db", -80.0, 0.0, -18.0),
-        DspParam::new("ratio", 1.0, 20.0, 4.0),
-        DspParam::new("attack_ms", 0.0, 200.0, 10.0),
-        DspParam::new("release_ms", 0.0, 2000.0, 100.0),
-        DspParam::new("makeup_db", -24.0, 24.0, 0.0),
+    pub const PARAMS: &'static [AudioEffectParameterInfo] = &[
+        AudioEffectParameterInfo::new("threshold_db", -80.0, 0.0, -18.0),
+        AudioEffectParameterInfo::new("ratio", 1.0, 20.0, 4.0),
+        AudioEffectParameterInfo::new("attack_ms", 0.0, 200.0, 10.0),
+        AudioEffectParameterInfo::new("release_ms", 0.0, 2000.0, 100.0),
+        AudioEffectParameterInfo::new("makeup_db", -24.0, 24.0, 0.0),
     ];
 
     pub fn new(sample_rate: u32) -> Self {
@@ -118,7 +118,7 @@ impl DspEffect for Compressor {
         0
     }
 
-    fn set_param(&mut self, index: usize, value: crate::dsp::DspValue<'_>) -> bool {
+    fn set_param(&mut self, index: usize, value: crate::dsp::AudioEffectParameterValue<'_>) -> bool {
         let Some(value) = clamp_param(Self::PARAMS, index, value) else {
             return false;
         };
@@ -127,11 +127,11 @@ impl DspEffect for Compressor {
         true
     }
 
-    fn param(&self, index: usize) -> Option<crate::dsp::DspValue<'_>> {
+    fn param(&self, index: usize) -> Option<crate::dsp::AudioEffectParameterValue<'_>> {
         (self.values.get(index).copied()).map(Into::into)
     }
 
-    fn params(&self) -> &'static [DspParam] {
+    fn params(&self) -> &'static [AudioEffectParameterInfo] {
         Self::PARAMS
     }
 
@@ -161,10 +161,10 @@ impl Limiter {
     pub const CEILING_DB: usize = 0;
     pub const LOOKAHEAD_MS: usize = 1;
     pub const RELEASE_MS: usize = 2;
-    pub const PARAMS: &'static [DspParam] = &[
-        DspParam::new("ceiling_db", -24.0, 0.0, -0.1),
-        DspParam::new("lookahead_ms", 0.0, MAX_LOOKAHEAD_MS, MAX_LOOKAHEAD_MS),
-        DspParam::new("release_ms", 0.0, 2000.0, 50.0),
+    pub const PARAMS: &'static [AudioEffectParameterInfo] = &[
+        AudioEffectParameterInfo::new("ceiling_db", -24.0, 0.0, -0.1),
+        AudioEffectParameterInfo::new("lookahead_ms", 0.0, MAX_LOOKAHEAD_MS, MAX_LOOKAHEAD_MS),
+        AudioEffectParameterInfo::new("release_ms", 0.0, 2000.0, 50.0),
     ];
 
     pub fn new(channels: usize, sample_rate: u32, memory: &AudioMemory) -> Result<Self, AudioError> {
@@ -298,7 +298,7 @@ impl DspEffect for Limiter {
         frames_for_ms(lookahead, self.sample_rate).min(self.capacity - 1)
     }
 
-    fn set_param(&mut self, index: usize, value: crate::dsp::DspValue<'_>) -> bool {
+    fn set_param(&mut self, index: usize, value: crate::dsp::AudioEffectParameterValue<'_>) -> bool {
         let Some(value) = clamp_param(Self::PARAMS, index, value) else {
             return false;
         };
@@ -307,11 +307,11 @@ impl DspEffect for Limiter {
         true
     }
 
-    fn param(&self, index: usize) -> Option<crate::dsp::DspValue<'_>> {
+    fn param(&self, index: usize) -> Option<crate::dsp::AudioEffectParameterValue<'_>> {
         (self.values.get(index).copied()).map(Into::into)
     }
 
-    fn params(&self) -> &'static [DspParam] {
+    fn params(&self) -> &'static [AudioEffectParameterInfo] {
         Self::PARAMS
     }
 
@@ -339,11 +339,11 @@ impl Gate {
     pub const ATTACK_MS: usize = 1;
     pub const RELEASE_MS: usize = 2;
     pub const HOLD_MS: usize = 3;
-    pub const PARAMS: &'static [DspParam] = &[
-        DspParam::new("threshold_db", -80.0, 0.0, -40.0),
-        DspParam::new("attack_ms", 0.0, 200.0, 1.0),
-        DspParam::new("release_ms", 0.0, 2000.0, 100.0),
-        DspParam::new("hold_ms", 0.0, 2000.0, 20.0),
+    pub const PARAMS: &'static [AudioEffectParameterInfo] = &[
+        AudioEffectParameterInfo::new("threshold_db", -80.0, 0.0, -40.0),
+        AudioEffectParameterInfo::new("attack_ms", 0.0, 200.0, 1.0),
+        AudioEffectParameterInfo::new("release_ms", 0.0, 2000.0, 100.0),
+        AudioEffectParameterInfo::new("hold_ms", 0.0, 2000.0, 20.0),
     ];
 
     pub fn new(sample_rate: u32) -> Self {
@@ -424,7 +424,7 @@ impl DspEffect for Gate {
         0
     }
 
-    fn set_param(&mut self, index: usize, value: crate::dsp::DspValue<'_>) -> bool {
+    fn set_param(&mut self, index: usize, value: crate::dsp::AudioEffectParameterValue<'_>) -> bool {
         let Some(value) = clamp_param(Self::PARAMS, index, value) else {
             return false;
         };
@@ -433,11 +433,11 @@ impl DspEffect for Gate {
         true
     }
 
-    fn param(&self, index: usize) -> Option<crate::dsp::DspValue<'_>> {
+    fn param(&self, index: usize) -> Option<crate::dsp::AudioEffectParameterValue<'_>> {
         (self.values.get(index).copied()).map(Into::into)
     }
 
-    fn params(&self) -> &'static [DspParam] {
+    fn params(&self) -> &'static [AudioEffectParameterInfo] {
         Self::PARAMS
     }
 

@@ -7,9 +7,9 @@ use acacia_audio_mixer_control::control::impulse_response::{PendingImpulse, next
 use acacia_loader::Handle;
 
 impl AudioState {
-    pub(in crate::state) fn queue_voice_impulse(&mut self, voice: VoiceId, slot: usize, config: &DspEffectConfig) {
+    pub(in crate::state) fn queue_voice_impulse(&mut self, voice: VoiceId, slot: usize, config: &AudioEffectConfig) {
         self.pending_voice_impulses.remove(&(voice.0, slot));
-        if let DspEffectConfig::ConvolutionReverb { ir, .. } = config {
+        if let AudioEffectConfig::ConvolutionReverb { ir, .. } = config {
             let state = if ir.is_empty() {
                 EffectLoadState::NeedsImpulse
             } else {
@@ -60,7 +60,7 @@ impl AudioState {
         }
     }
 
-    pub fn set_impulse_response(&mut self, handle: EffectHandle, clip: &AudioClip) -> Result<(), AudioError> {
+    pub fn set_impulse_response(&mut self, handle: AudioEffect, clip: &AudioClip) -> Result<(), AudioError> {
         let voice = self.validate_effect(handle)?;
         if self.tracked_voices[&voice].effects[handle.slot]
             .as_ref()
@@ -71,7 +71,7 @@ impl AudioState {
             return Err(invalid("effect", "impulse response requires a convolution effect"));
         }
         let (limits, rate) = self.effect_format();
-        let config = DspEffectConfig::for_kind(AudioEffectKind::ConvolutionReverb)?;
+        let config = AudioEffectConfig::for_kind(AudioEffectKind::ConvolutionReverb)?;
         let layout = self
             .mix_layout()
             .unwrap_or_else(|| self.runtime_config.resolved_mix_layout(2));
@@ -85,7 +85,7 @@ impl AudioState {
 
     fn submit_voice_impulse(
         &self,
-        handle: EffectHandle,
+        handle: AudioEffect,
         mut effect: acacia_audio_mixer::dsp::chain::PreparedEffect,
     ) -> Result<(), acacia_audio_mixer::dsp::chain::PreparedEffect> {
         let EffectTarget::Voice(voice) = handle.target else {

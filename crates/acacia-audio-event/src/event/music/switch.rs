@@ -23,7 +23,7 @@ use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_device::ConcurrencyPlayback;
-use acacia_audio_event_model::{AudioEventDefinition, Instrument, music_switch::MusicSwitchContainer};
+use acacia_audio_event_model::{AudioEvent, Instrument, music_switch::MusicSwitchContainer};
 use acacia_audio_mixer::event::parameter::ParameterKind;
 
 mod handover;
@@ -42,7 +42,7 @@ pub(in crate::event) struct SwitchRun {
     /// A move this selection started could not go through, and starting it again
     /// would only fail again. A new selection clears it.
     refused: bool,
-    bridge_pending: Option<Handle<AudioEventDefinition>>,
+    bridge_pending: Option<Handle<AudioEvent>>,
     handover: Option<Handover>,
 }
 
@@ -80,11 +80,11 @@ fn retryable(error: &AudioError) -> bool {
 /// An event's definition, once it has loaded. The handle waits in `pending` until
 /// the event starts.
 fn resolved(
-    pending: &mut Option<Handle<AudioEventDefinition>>,
+    pending: &mut Option<Handle<AudioEvent>>,
     tick: &mut EventTick<'_>,
     event: &str,
     what: &str,
-) -> Result<Option<Arc<AudioEventDefinition>>, AudioError> {
+) -> Result<Option<Arc<AudioEvent>>, AudioError> {
     let unavailable = |reason: String| AudioError::InvalidEvent(format!("{what} '{event}': {reason}"));
     if pending.is_none() {
         *pending = Some((tick.resolve_event)(event).map_err(|error| unavailable(error.to_string()))?);

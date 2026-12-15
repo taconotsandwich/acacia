@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioNotice;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventCommand;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
@@ -10,7 +10,7 @@ use acacia_audio_event_model::Marker;
 use acacia_audio_event_model::Region;
 use acacia_audio_event_model::TimelineAction;
 
-fn looping() -> AudioEventDefinition {
+fn looping() -> AudioEvent {
     let mut data = definition(Instrument::Layered {
         layers: vec![
             EventLayer {
@@ -43,7 +43,7 @@ fn looping() -> AudioEventDefinition {
     data
 }
 
-fn begin(h: &mut Harness, data: AudioEventDefinition) -> AudioEventId {
+fn begin(h: &mut Harness, data: AudioEvent) -> AudioEventId {
     h.clip("tone", 4800);
     let id = h.events.create(Arc::new(data)).unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();

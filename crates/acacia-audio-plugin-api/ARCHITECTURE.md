@@ -10,7 +10,7 @@ Package: none. Zone: runtime.
 
 - Owns the layout of the processor ABI: `FfiAudioProcessorDescriptor`,
   `FfiAudioDspDescriptor`, `FfiAudioSpatializerDescriptor`, their
-  parameters (`FfiAudioDspParam`, `FfiAudioProcessorParameter`,
+  parameters (`FfiAudioEffectParameterInfo`, `FfiAudioProcessorParameter`,
   `FfiAudioProcessorValue`), the fixed `FfiAudioProcessorFormat`, and the
   plugin table `FfiAudioPluginDescriptor` of `FfiAudioPluginProcessor`s.
 - Owns the threading and ownership contract written in the crate docs of

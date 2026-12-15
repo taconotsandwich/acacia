@@ -5,7 +5,7 @@ mod engine;
 
 use std::collections::BTreeMap;
 
-use acacia_audio::{AudioEventDefinition, Instrument, SelectionMode};
+use acacia_audio::{AudioEvent, Instrument, SelectionMode};
 use acacia_audio_event_model::{
     child_options::ChildOptions, playlist::MusicPlaylist, playlist::PlaylistItem, stinger::StingerTable,
 };
@@ -44,7 +44,7 @@ impl Author {
         }
     }
 
-    fn event(&self) -> AudioEventDefinition {
+    fn event(&self) -> AudioEvent {
         toml::from_str(&self.text).unwrap()
     }
 

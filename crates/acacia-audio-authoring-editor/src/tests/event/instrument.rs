@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use acacia_audio::{
-    AudioEvents, BusId, DspValue, EffectDefinition, EffectPreset, EventLayer, EventState, Fade, FadeShape, Instrument,
-    LayerCrossfade, Quantization, SelectionMode, SendTap, VoiceSend,
+    AudioEffectParameterValue, AudioEvents, BusId, EffectDefinition, EffectPreset, EventLayer, EventState, Fade,
+    FadeShape, Instrument, LayerCrossfade, Quantization, SelectionMode, SendTap, VoiceSend,
 };
 
 use super::super::fields::{effect_row, fade_text, layer_row, parse_fade, send_row};
@@ -13,7 +13,7 @@ const THREE: &str = "one\ntwo\nthree";
 
 /// The event as a multi instrument, chosen by the button `selection`, authored
 /// through the panel's edits and read back from its document.
-fn multi(selection: &str) -> Arc<acacia_audio::AudioEventDefinition> {
+fn multi(selection: &str) -> Arc<acacia_audio::AudioEvent> {
     let text = authored(EVENT, |event| {
         apply_click(event, KIND_MULTI).unwrap();
         apply_text(event, CLIPS, THREE).unwrap();
@@ -25,7 +25,7 @@ fn multi(selection: &str) -> Arc<acacia_audio::AudioEventDefinition> {
 }
 
 /// Which clip each of `starts` instances played, from one seed.
-fn picks(event: &Arc<acacia_audio::AudioEventDefinition>, seed: u64, starts: usize) -> Vec<usize> {
+fn picks(event: &Arc<acacia_audio::AudioEvent>, seed: u64, starts: usize) -> Vec<usize> {
     let mut runtime = Runtime::new(seed);
     runtime.clip("one", 4);
     runtime.clip("two", 8);
@@ -81,7 +81,7 @@ fn no_repeat_selection_never_plays_a_clip_twice_running() {
 }
 
 /// Which clip started on which tick, with the clock moving between ticks.
-fn scatter(event: &Arc<acacia_audio::AudioEventDefinition>, seed: u64) -> Vec<(usize, usize)> {
+fn scatter(event: &Arc<acacia_audio::AudioEvent>, seed: u64) -> Vec<(usize, usize)> {
     let mut runtime = Runtime::new(seed);
     runtime.clip("one", 4);
     runtime.clip("two", 8);
@@ -412,9 +412,9 @@ fn gain() -> EffectPreset {
             processor: "gain".to_owned(),
         },
         parameters: vec![
-            (0, DspValue::Float(0.5)),
-            (1, DspValue::Integer(4)),
-            (2, DspValue::Float(1.0)),
+            (0, AudioEffectParameterValue::Float(0.5)),
+            (1, AudioEffectParameterValue::Integer(4)),
+            (2, AudioEffectParameterValue::Float(1.0)),
         ],
         bypass: false,
     }
@@ -431,9 +431,9 @@ fn effect_rows_edit_existing_presets_in_place() {
     assert_eq!(
         event.effects[0].parameters,
         [
-            (0, DspValue::Float(0.25)),
-            (1, DspValue::Integer(4)),
-            (5, DspValue::Float(2.0)),
+            (0, AudioEffectParameterValue::Float(0.25)),
+            (1, AudioEffectParameterValue::Integer(4)),
+            (5, AudioEffectParameterValue::Float(2.0)),
         ]
     );
 

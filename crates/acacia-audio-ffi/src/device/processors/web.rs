@@ -50,7 +50,7 @@ pub unsafe fn register_web_audio_dsp(
         };
     let capacity = input
         .iter()
-        .filter(|p| p.info.kind == 3)
+        .filter(|p| p.info.shape == 3)
         .map(|p| p.info.data_max_bytes)
         .max()
         .unwrap_or(0);

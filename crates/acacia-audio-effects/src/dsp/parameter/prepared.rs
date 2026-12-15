@@ -1,4 +1,4 @@
-use super::DspValue;
+use super::AudioEffectParameterValue;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, arc_storage_bytes};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
@@ -7,7 +7,7 @@ use std::sync::Arc;
 /// An admitted parameter update. Copies share immutable data until the final
 /// control, queued command, or reclaimed command releases it.
 #[derive(Clone, Debug)]
-pub struct PreparedDspValue(Value);
+pub struct PreparedAudioEffectParameterValue(Value);
 
 #[derive(Clone, Debug)]
 enum Value {
@@ -23,8 +23,8 @@ struct Data {
     _storage: MemoryReservation,
 }
 
-impl DspValue<'_> {
-    pub fn prepare(&self, memory: &AudioMemory) -> Result<PreparedDspValue, AudioError> {
+impl AudioEffectParameterValue<'_> {
+    pub fn prepare(&self, memory: &AudioMemory) -> Result<PreparedAudioEffectParameterValue, AudioError> {
         let value = match self {
             Self::Float(value) => Value::Float(*value),
             Self::Integer(value) => Value::Integer(*value),
@@ -43,17 +43,17 @@ impl DspValue<'_> {
                 }))
             }
         };
-        Ok(PreparedDspValue(value))
+        Ok(PreparedAudioEffectParameterValue(value))
     }
 }
 
-impl PreparedDspValue {
-    pub fn borrowed(&self) -> DspValue<'_> {
+impl PreparedAudioEffectParameterValue {
+    pub fn borrowed(&self) -> AudioEffectParameterValue<'_> {
         match &self.0 {
-            Value::Float(value) => DspValue::Float(*value),
-            Value::Integer(value) => DspValue::Integer(*value),
-            Value::Boolean(value) => DspValue::Boolean(*value),
-            Value::Data(data) => DspValue::Data(std::borrow::Cow::Borrowed(&data.bytes)),
+            Value::Float(value) => AudioEffectParameterValue::Float(*value),
+            Value::Integer(value) => AudioEffectParameterValue::Integer(*value),
+            Value::Boolean(value) => AudioEffectParameterValue::Boolean(*value),
+            Value::Data(data) => AudioEffectParameterValue::Data(std::borrow::Cow::Borrowed(&data.bytes)),
         }
     }
 
@@ -62,29 +62,29 @@ impl PreparedDspValue {
     }
 }
 
-impl From<f32> for PreparedDspValue {
+impl From<f32> for PreparedAudioEffectParameterValue {
     fn from(value: f32) -> Self {
         Self(Value::Float(value))
     }
 }
 
-impl From<i32> for PreparedDspValue {
+impl From<i32> for PreparedAudioEffectParameterValue {
     fn from(value: i32) -> Self {
         Self(Value::Integer(value))
     }
 }
 
-impl From<bool> for PreparedDspValue {
+impl From<bool> for PreparedAudioEffectParameterValue {
     fn from(value: bool) -> Self {
         Self(Value::Boolean(value))
     }
 }
 
-pub trait PreparedDspValueInternal: Sized {
+pub trait PreparedAudioEffectParameterValueInternal: Sized {
     fn owns_data(&self) -> bool;
 }
 
-impl PreparedDspValueInternal for PreparedDspValue {
+impl PreparedAudioEffectParameterValueInternal for PreparedAudioEffectParameterValue {
     fn owns_data(&self) -> bool {
         matches!(self.0, Value::Data(_))
     }

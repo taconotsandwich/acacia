@@ -1,11 +1,11 @@
 use super::*;
-use crate::ffi_types::FfiAudioDspParam;
-use acacia_audio_effects::{dsp::DspParam, dsp::DspParamKind};
+use crate::ffi_types::FfiAudioEffectParameterInfo;
+use acacia_audio_effects::{dsp::AudioEffectParameterInfo, dsp::AudioEffectParameterShape};
 
 fn parameter<T>(
     id: u64,
     index: u32,
-    operation: impl FnOnce(&DspParam) -> Result<T, AudioError>,
+    operation: impl FnOnce(&AudioEffectParameterInfo) -> Result<T, AudioError>,
 ) -> Result<T, StatusCode> {
     read(|registry| {
         let parameter = registry
@@ -26,7 +26,7 @@ fn parameter<T>(
 pub extern "C" fn acacia_audio_processor_get_param_info(
     id: u64,
     index: u32,
-    out: Out<'_, FfiAudioDspParam>,
+    out: Out<'_, FfiAudioEffectParameterInfo>,
 ) -> StatusCode {
     acacia_scripting_core::abi::guard(|| {
         value::write(
@@ -85,7 +85,7 @@ pub unsafe extern "C" fn acacia_audio_processor_get_param_data_default(
             }
         };
         parameter(id, index, |parameter| {
-            let DspParamKind::Data { default, .. } = &parameter.kind else {
+            let AudioEffectParameterShape::Data { default, .. } = &parameter.shape else {
                 return Err(AudioError::InvalidParameter {
                     name: "parameter",
                     reason: "processor parameter is not data",

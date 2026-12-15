@@ -13,10 +13,11 @@ Package: `acacia-audio`. Zone: runtime.
   `Reverb`, `ConvolutionReverb`, `PitchShift`, `Harmonizer`, `Normalize`,
   distortion, bitcrusher, phaser and tremolo.
 - Owns `AudioEffectKind`, the numbering the config tag and the managed
-  `AudioEffectKind` share, and each effect's `DspParam` table.
-- Owns `DspEffectConfig`, the serializable description an effect is built
-  from on the control thread, and `DspValue` and `PreparedDspValue`, the
-  values a parameter takes.
+  `AudioEffectKind` share, and each effect's `AudioEffectParameterInfo`
+  table.
+- Owns `AudioEffectConfig`, the serializable description an effect is built
+  from on the control thread, and `AudioEffectParameterValue` and
+  `PreparedAudioEffectParameterValue`, the values a parameter takes.
 - Owns `TimePitchProcessor`, the phase-vocoder tempo and pitch stage
   voices use, and `CostGroup`, `EffectMeter` and `Stopwatch` for timing.
 - Holds no buses, routing or graph; the mixer owns where an effect runs.
@@ -31,8 +32,8 @@ Package: `acacia-audio`. Zone: runtime.
 | `dsp::dynamics`, `dsp::multiband`, `dsp::normalize` | `Compressor`, `Gate`, `Limiter`; `MultibandDynamics` with Linkwitz-Riley crossovers, lookahead and an optional fourth band (`src/dsp/multiband/top.rs`); `Normalize` |
 | `dsp::reverb`, `dsp::convolution`, `dsp::impulse_response` | Eight-line feedback delay network `Reverb`; partitioned overlap-save `ConvolutionReverb` and `prepare_impulse_response` (`convolution`) |
 | `dsp::pitch_shift`, `dsp::harmonizer`, `dsp::distortion`, `dsp::bitcrusher` | Spectral `PitchShift`, `Harmonizer`, `Distortion`, `Bitcrusher` |
-| `dsp::parameter` | `DspParam`, `DspParamKind`, `DspValue`, `validate_effect`; `src/dsp/parameter/prepared.rs` holds `PreparedDspValue` |
-| `dsp::config` | `DspEffectConfig`, its defaults, `for_kind`, `build` and `build_with_ir` |
+| `dsp::parameter` | `AudioEffectParameterInfo`, `AudioEffectParameterShape`, `AudioEffectParameterValue`, `validate_effect`; `src/dsp/parameter/prepared.rs` holds `PreparedAudioEffectParameterValue` |
+| `dsp::config` | `AudioEffectConfig`, its defaults, `for_kind`, `build` and `build_with_ir` |
 | `dsp::snapshot`, `dsp::sidechain`, `dsp::tail`, `dsp::owned` | Processor snapshots over `postcard`; `DspSidechain`; `DspParamRange`; the private `OwnedEffect` wrapper that holds an effect's memory reservation |
 | `time_pitch` | `TimePitchProcessor`, `TimePitchState`, `Segment`, `SourcePosition`; `src/time_pitch/vocoder.rs` is the STFT core |
 | `cost` | `CpuCost`, `Stopwatch`, `CostGroup`, `CostMeter`, `EffectMeter`; `cost::testing` is a controlled clock (`test-support`) |
@@ -44,21 +45,23 @@ Package: `acacia-audio`. Zone: runtime.
   access by index, tail and latency reporting, optional sidechain routing
   and optional snapshots (`snapshot_size`, `write_snapshot`,
   `restore_snapshot`).
-- `DspEffectConfig`: one variant per kind except `Custom`; omitted numeric
+- `AudioEffectConfig`: one variant per kind except `Custom`; omitted numeric
   fields take the table default. `build` returns a `Box<dyn DspEffect>`
   with every parameter applied.
-- `DspParam`: a named float, integer, boolean or data parameter with
-  bounds and a default. `AudioEffectKind::params` returns the built-in
-  table; `MAX_DSP_PARAMETERS` and `MAX_DSP_DATA_BYTES` bound custom ones.
-- `PreparedDspValue`: a parameter update admitted against `AudioMemory`
-  on the control thread; data values share one reserved buffer.
+- `AudioEffectParameterInfo`: a named float, integer, boolean or data
+  parameter with bounds and a default. `AudioEffectKind::params` returns
+  the built-in table; `MAX_DSP_PARAMETERS` and `MAX_DSP_DATA_BYTES` bound
+  custom ones.
+- `PreparedAudioEffectParameterValue`: a parameter update admitted against
+  `AudioMemory` on the control thread; data values share one reserved
+  buffer.
 - `TimePitchProcessor`: frame-by-frame push and pop with independent tempo
   and pitch up to `MAX_RATE`.
 
 ## Flow
 
 The mixer builds an effect from its config on the control thread with
-`DspEffectConfig::build` (or `build_with_ir` for an impulse response),
+`AudioEffectConfig::build` (or `build_with_ir` for an impulse response),
 which reserves memory through `AudioMemory` and allocates every buffer.
 On the render thread the mixer calls `process` once per block, passing
 the delayed sidechain PCM when `sidechain` names a bus; parameter changes
@@ -130,5 +133,5 @@ mixer how long to keep a bus alive and how much to compensate.
 
 ## Entry points
 
-- `DspEffectConfig::build`, `AudioEffectKind::params`, `validate_effect`
+- `AudioEffectConfig::build`, `AudioEffectKind::params`, `validate_effect`
   and `validate_processor_name` for the mixer and the C ABI.

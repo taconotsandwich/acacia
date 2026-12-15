@@ -1,8 +1,8 @@
 //! The modulator panel's rules that hold without an editor.
 
 use acacia_audio::{
-    AudioEffectKind, AudioEventDefinition, BusId, EventCommand, Instrument, LfoWaveform, ModulationCombination,
-    ModulationTarget, Modulator, ModulatorSource, SendTap, VoiceSend,
+    AudioEffectKind, AudioEvent, BusId, EventCommand, Instrument, LfoWaveform, ModulationCombination, ModulationTarget,
+    Modulator, ModulatorSource, SendTap, VoiceSend,
 };
 use acacia_audio_effects::{dsp::Limiter, dsp::MultibandDynamics};
 use acacia_bindgen::audio_bus_gen::AudioBusEntry;
@@ -380,7 +380,7 @@ fn modulators_round_trip_through_the_document() {
     ];
     let written = merged(EVENT, |event| event.modulators = modulators.clone());
     assert!(written.starts_with("# Footsteps on every surface."), "{written}");
-    let read: AudioEventDefinition = toml::from_str(&written).unwrap();
+    let read: AudioEvent = toml::from_str(&written).unwrap();
     assert_eq!(read.modulators, modulators);
     assert!(read.validate().is_ok());
 }

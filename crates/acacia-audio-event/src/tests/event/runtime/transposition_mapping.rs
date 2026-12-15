@@ -1,6 +1,6 @@
 use super::*;
 use acacia_audio_clock::Quantization;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::event::automation::Automation;
@@ -12,7 +12,7 @@ use acacia_audio_mixer::event::parameter::ParameterKind;
 use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_audio_voice::voice::time_stretch::TimeStretchQuality;
 
-fn mapped(instrument: Instrument, name: &str, global: bool) -> AudioEventDefinition {
+fn mapped(instrument: Instrument, name: &str, global: bool) -> AudioEvent {
     let mut data = definition(instrument);
     data.parameters.push(ParameterDefinition {
         name: name.into(),
@@ -47,12 +47,12 @@ fn parameter_mapping_prepares_live_pitch_atomically_and_preserves_base_and_tempo
     let mut h = Harness::new(1);
     h.clip("tone", 48_000);
     let data = mapped(single(), "semitones", false);
-    let decoded: AudioEventDefinition = toml::from_str(&toml::to_string(&data).unwrap()).unwrap();
+    let decoded: AudioEvent = toml::from_str(&toml::to_string(&data).unwrap()).unwrap();
     assert_eq!(decoded, data);
     let id = h
         .events
         .create(Arc::new(
-            AudioEventDefinition::from_value(acacia_binary::to_value(&decoded).unwrap()).unwrap(),
+            AudioEvent::from_value(acacia_binary::to_value(&decoded).unwrap()).unwrap(),
         ))
         .unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();

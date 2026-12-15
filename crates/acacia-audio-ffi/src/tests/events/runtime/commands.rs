@@ -10,7 +10,7 @@ use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_event::AudioEvents;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventCommand;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::Marker;
@@ -18,7 +18,7 @@ use acacia_core::AssetId;
 use acacia_loader::Handle;
 use std::sync::Arc;
 
-fn asset(h: &mut Harness, path: &str, data: AudioEventDefinition) -> Arc<AudioEventDefinition> {
+fn asset(h: &mut Harness, path: &str, data: AudioEvent) -> Arc<AudioEvent> {
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(data);
@@ -27,14 +27,14 @@ fn asset(h: &mut Harness, path: &str, data: AudioEventDefinition) -> Arc<AudioEv
     data
 }
 
-fn launch(event: &str) -> AudioEventDefinition {
+fn launch(event: &str) -> AudioEvent {
     command(EventCommand::StartEvent {
         event: event.into(),
         parameters: Default::default(),
     })
 }
 
-fn begin(h: &mut Harness, data: AudioEventDefinition) -> AudioEventId {
+fn begin(h: &mut Harness, data: AudioEvent) -> AudioEventId {
     let id = h.events.create(Arc::new(data)).unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     id
@@ -50,7 +50,7 @@ fn launched(h: &Harness, path: &str) -> AudioEventId {
         .id
 }
 
-fn command(action: EventCommand) -> AudioEventDefinition {
+fn command(action: EventCommand) -> AudioEvent {
     let mut data = definition(Instrument::Command { command: action });
     data.name = "command".into();
     data.max_instances = 32;

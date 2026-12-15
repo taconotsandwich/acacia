@@ -190,9 +190,9 @@ pub fn parameters() -> Vec<sdk::FfiAudioProcessorParameter> {
     ["gain", "steps", "enabled", "curve"]
         .iter()
         .enumerate()
-        .map(|(kind, name)| sdk::FfiAudioProcessorParameter {
-            info: sdk::FfiAudioDspParam {
-                kind: kind as u32,
+        .map(|(shape, name)| sdk::FfiAudioProcessorParameter {
+            info: sdk::FfiAudioEffectParameterInfo {
+                shape: shape as u32,
                 float_min: 0.0,
                 float_max: 4.0,
                 float_default: 1.0,

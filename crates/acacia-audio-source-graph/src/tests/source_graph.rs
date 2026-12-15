@@ -210,14 +210,14 @@ fn unknown_nodes_and_unrecognized_fields_are_not_silently_ignored() {
 #[cfg(feature = "convolution")]
 #[test]
 fn a_convolution_impulse_response_resolves_like_a_clip() {
-    use acacia_audio_effects::DspEffectConfig;
+    use acacia_audio_effects::AudioEffectConfig;
     let mut graph = oscillator();
     graph.outputs.clear();
     graph
         .node(
             20,
             SourceGraphNodeKind::Effect {
-                effect: DspEffectConfig::ConvolutionReverb {
+                effect: AudioEffectConfig::ConvolutionReverb {
                     ir: "hall".into(),
                     mix: 1.0,
                     gain_db: 0.0,

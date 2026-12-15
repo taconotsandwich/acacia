@@ -2,7 +2,7 @@ use super::*;
 use crate::ffi_types::FfiAudioEffectParameter;
 use acacia_audio_clock::SendTap;
 use acacia_audio_effects::dsp::AudioEffectKind;
-use acacia_audio_effects::dsp::DspValue;
+use acacia_audio_effects::dsp::AudioEffectParameterValue;
 use acacia_audio_voice::voice::preset::AudioPreset;
 use acacia_audio_voice::voice::preset::EffectDefinition;
 use acacia_audio_voice::voice::preset::EffectPreset;
@@ -67,9 +67,13 @@ fn typed_preset_resolution_admits_all_copies_before_allocation() {
     memory.set_limit(None, u64::MAX).unwrap();
     // SAFETY: `raw` borrows arrays that outlive this call.
     let (preset, storage) = unsafe { resolve(&raw, &memory) }.unwrap();
-    let expected = size_of::<EffectPreset>() + size_of::<(usize, DspValue<'static>)>() + name.len() + data.len();
+    let expected =
+        size_of::<EffectPreset>() + size_of::<(usize, AudioEffectParameterValue<'static>)>() + name.len() + data.len();
     assert_eq!(memory.usage(None).reserved_bytes, baseline + expected as u64);
-    assert_eq!(preset.effects[0].parameters[0].1, DspValue::Data(Cow::Borrowed(&data)));
+    assert_eq!(
+        preset.effects[0].parameters[0].1,
+        AudioEffectParameterValue::Data(Cow::Borrowed(&data))
+    );
     drop(preset);
     drop(storage);
     assert_eq!(memory.usage(None).reserved_bytes, baseline);
@@ -126,7 +130,7 @@ fn initial_playback_owns_typed_preset_copies_and_their_reservation() {
     );
     assert_eq!(
         preset.effects[0].parameters[0].1,
-        DspValue::Data(Cow::Borrowed(&[2, 7]))
+        AudioEffectParameterValue::Data(Cow::Borrowed(&[2, 7]))
     );
     assert!(memory.usage(None).reserved_bytes > baseline);
     drop(resolved);
@@ -327,10 +331,16 @@ fn mixed_presets_preserve_typed_values_send_taps_and_modulator_slots() {
     let (preset, storage) = unsafe { resolve(&input, &memory) }.unwrap();
     assert_eq!(preset.effects[0].effect.kind(), AudioEffectKind::Gain);
     assert!(preset.effects[0].bypass);
-    assert_eq!(preset.effects[0].parameters, [(0, DspValue::Float(-6.0))]);
+    assert_eq!(
+        preset.effects[0].parameters,
+        [(0, AudioEffectParameterValue::Float(-6.0))]
+    );
     assert_eq!(
         preset.effects[1].parameters,
-        [(1, DspValue::Integer(3)), (2, DspValue::Boolean(true))]
+        [
+            (1, AudioEffectParameterValue::Integer(3)),
+            (2, AudioEffectParameterValue::Boolean(true))
+        ]
     );
     assert!(!preset.effects[1].bypass);
     assert_eq!(

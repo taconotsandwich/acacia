@@ -131,7 +131,7 @@ pub struct FfiAudioGraphClip {
     pub handle: u64,
 }
 
-pub use acacia_audio_plugin_api::FfiAudioDspParam;
+pub use acacia_audio_plugin_api::FfiAudioEffectParameterInfo;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]

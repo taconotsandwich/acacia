@@ -3,8 +3,8 @@
 //! handle in it is taken from there, so none is ever kept.
 
 use acacia_audio::{
-    AudioEventId, AudioInspection, AudioLiveEdit, BusId, DspParamKind, DspValue, EffectHandle, Fade, HdrConfig,
-    SendTap, VcaId, VoiceId,
+    AudioEffect, AudioEffectParameterShape, AudioEffectParameterValue, AudioEventId, AudioInspection, AudioLiveEdit,
+    BusId, Fade, HdrConfig, SendTap, VcaId, VoiceId,
 };
 use acacia_audio_mixer::config::db_to_linear;
 
@@ -39,9 +39,9 @@ enum What {
         tap: SendTap,
     },
     Effect {
-        handle: EffectHandle,
+        handle: AudioEffect,
         index: usize,
-        kind: DspParamKind,
+        shape: AudioEffectParameterShape,
     },
     Window(BusId),
     Output(String),
@@ -84,9 +84,9 @@ pub fn controls(mix: &AudioInspection) -> Vec<Control> {
         for (position, effect) in bus.effects.iter().enumerate() {
             for (index, parameter) in effect.parameters.iter().enumerate() {
                 let now = match parameter.value {
-                    DspValue::Float(value) => value.to_string(),
-                    DspValue::Integer(value) => value.to_string(),
-                    DspValue::Boolean(value) => u8::from(value).to_string(),
+                    AudioEffectParameterValue::Float(value) => value.to_string(),
+                    AudioEffectParameterValue::Integer(value) => value.to_string(),
+                    AudioEffectParameterValue::Boolean(value) => u8::from(value).to_string(),
                     _ => continue,
                 };
                 add(
@@ -95,7 +95,7 @@ pub fn controls(mix: &AudioInspection) -> Vec<Control> {
                     What::Effect {
                         handle: effect.handle,
                         index,
-                        kind: parameter.descriptor.kind.clone(),
+                        shape: parameter.descriptor.shape.clone(),
                     },
                 );
             }
@@ -194,14 +194,16 @@ impl Control {
                 level: parsed(value)?,
                 tap: *tap,
             }),
-            What::Effect { handle, index, kind } => Ok(AudioLiveEdit::EffectParameter {
+            What::Effect { handle, index, shape } => Ok(AudioLiveEdit::EffectParameter {
                 effect: *handle,
                 index: *index,
-                value: match kind {
-                    DspParamKind::Float { .. } => DspValue::Float(parsed(value)?),
-                    DspParamKind::Integer { .. } => DspValue::Integer(parsed(value)?),
-                    DspParamKind::Boolean { .. } => DspValue::Boolean(value.trim() == "1"),
-                    DspParamKind::Data { .. } => {
+                value: match shape {
+                    AudioEffectParameterShape::Float { .. } => AudioEffectParameterValue::Float(parsed(value)?),
+                    AudioEffectParameterShape::Integer { .. } => AudioEffectParameterValue::Integer(parsed(value)?),
+                    AudioEffectParameterShape::Boolean { .. } => {
+                        AudioEffectParameterValue::Boolean(value.trim() == "1")
+                    }
+                    AudioEffectParameterShape::Data { .. } => {
                         return Err("This holds data no control here plays.".to_owned());
                     }
                 },

@@ -16,11 +16,11 @@
 
 use acacia_particles2d::{CpuParticleSystem2D, GpuParticleSystem2D};
 use acacia_rendering_ffi::particle_system::{
-    ParticleSystemMeta, particle_system_clear, particle_system_emit, particle_system_emit_with, particle_system_get,
-    particle_system_get_parameter, particle_system_get_particles, particle_system_get_status,
-    particle_system_has_parameter, particle_system_pause, particle_system_play, particle_system_reset_parameter,
-    particle_system_restart, particle_system_set, particle_system_set_parameter, particle_system_set_particles,
-    particle_system_simulate, particle_system_stop,
+    ParticleSystemMeta, particle_system_clear, particle_system_clear_parameters, particle_system_emit,
+    particle_system_emit_with, particle_system_get, particle_system_get_parameter, particle_system_get_particles,
+    particle_system_get_status, particle_system_has_parameter, particle_system_pause, particle_system_play,
+    particle_system_reset_parameter, particle_system_restart, particle_system_set, particle_system_set_parameter,
+    particle_system_set_particles, particle_system_simulate, particle_system_stop,
 };
 use acacia_scripting_core::abi::{In, Out};
 use acacia_scripting_core::{
@@ -178,6 +178,16 @@ pub unsafe extern "C" fn acacia_particle_system2d_reset_parameter(
                 out_removed,
             )
         }
+    })
+}
+
+/// Drop every parameter override on this instance, so every parameter reads
+/// its effect default again.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_particle_system2d_clear_parameters(entity: FfiEntity, backend: u8) -> StatusCode {
+    acacia_scripting_core::abi::guard(|| {
+        particle_system_clear_parameters::<CpuParticleSystem2D, GpuParticleSystem2D>(&META, entity, backend)
     })
 }
 

@@ -1,6 +1,6 @@
 //! The event's instrument panel: what it plays, and how it reaches the mix.
 
-use acacia_audio::{AudioEventDefinition, Instrument, SelectionMode};
+use acacia_audio::{AudioEvent, Instrument, SelectionMode};
 use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
@@ -64,7 +64,7 @@ struct InstrumentPanel {
 impl InstrumentPanel {
     fn audition(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
         self.preview = None;
-        let draft: AudioEventDefinition = host.document.read()?;
+        let draft: AudioEvent = host.document.read()?;
         match ProgrammerPreview::start(draft, &self.binding) {
             Ok(preview) => self.preview = Some(preview),
             Err(reason) => host.set_text(PREVIEW_STATUS, &reason)?,
@@ -75,7 +75,7 @@ impl InstrumentPanel {
 
 impl AudioPanel for InstrumentPanel {
     fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
-        let event: AudioEventDefinition = host.document.read()?;
+        let event: AudioEvent = host.document.read()?;
         show(host, &event)
     }
 
@@ -122,12 +122,12 @@ impl AudioPanel for InstrumentPanel {
     }
 }
 
-fn show_dependencies(host: &PanelHost<'_>, event: &AudioEventDefinition) -> Result<(), String> {
+fn show_dependencies(host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), String> {
     let rows = dependency_rows(event, |reference| asset_reference_diagnostics([reference]).is_empty());
     host.set_text(DEPENDENCIES, &rows)
 }
 
-fn show(host: &PanelHost<'_>, event: &AudioEventDefinition) -> Result<(), String> {
+fn show(host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), String> {
     let instrument = &event.instrument;
     host.set_text(KIND, instrument_kind(instrument))?;
     host.set_text(NOTE, &read_only_note(instrument).unwrap_or_default())?;

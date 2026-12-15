@@ -1,19 +1,19 @@
 use super::*;
 use crate::AudioMixer;
-use acacia_audio_clock::EffectHandle;
+use acacia_audio_clock::AudioEffect;
 use acacia_audio_clock::EffectTarget;
 use acacia_audio_core::channels::ChannelMixMatrix;
 use acacia_audio_core::clip::AudioClip;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 use acacia_audio_effects::dsp::AudioEffectKind;
-use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::config::BusConfig;
 use acacia_audio_mixer::mixer::compensation::LatencyCompensationState;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 
-fn dynamics(key: Option<BusId>) -> DspEffectConfig {
-    let mut config = DspEffectConfig::for_kind(AudioEffectKind::MultibandDynamics).unwrap();
-    if let DspEffectConfig::MultibandDynamics {
+fn dynamics(key: Option<BusId>) -> AudioEffectConfig {
+    let mut config = AudioEffectConfig::for_kind(AudioEffectKind::MultibandDynamics).unwrap();
+    if let AudioEffectConfig::MultibandDynamics {
         sidechain,
         lookahead_ms,
         bands,
@@ -32,12 +32,12 @@ fn dynamics(key: Option<BusId>) -> DspEffectConfig {
     config
 }
 
-fn setup(reverse: bool, on_voice: bool, key_gain: f32) -> (Run, AudioMixer, EffectHandle) {
+fn setup(reverse: bool, on_voice: bool, key_gain: f32) -> (Run, AudioMixer, AudioEffect) {
     setup_latencies(reverse, on_voice, key_gain, 0, 0)
 }
 
-fn delay(frames: usize) -> DspEffectConfig {
-    DspEffectConfig::Limiter {
+fn delay(frames: usize) -> AudioEffectConfig {
+    AudioEffectConfig::Limiter {
         ceiling_db: 0.0,
         lookahead_ms: frames as f32 / 48.0,
         release_ms: 0.0,
@@ -50,7 +50,7 @@ fn setup_latencies(
     key_gain: f32,
     key_frames: usize,
     prefix_frames: usize,
-) -> (Run, AudioMixer, EffectHandle) {
+) -> (Run, AudioMixer, AudioEffect) {
     let mut config = AudioConfig {
         buffer_size: 64,
         physical_voices: 4,
@@ -222,14 +222,14 @@ fn external_sidechain_controls_reject_invalid_keys_stale_handles_and_queue_press
             run.audio.remove_effect(handle).unwrap();
             let gain = run
                 .audio
-                .add_effect(voice, &DspEffectConfig::Gain { gain_db: 0.0 })
+                .add_effect(voice, &AudioEffectConfig::Gain { gain_db: 0.0 })
                 .unwrap();
             assert!(run.audio.set_effect_sidechain(gain, Some(BusId(9))).is_err());
         } else {
             assert_eq!(mixer.effect_latency_frames(handle), Some(48));
             mixer.remove_effect(handle).unwrap();
             let gain = mixer
-                .add_effect(BusId(41), &DspEffectConfig::Gain { gain_db: 0.0 })
+                .add_effect(BusId(41), &AudioEffectConfig::Gain { gain_db: 0.0 })
                 .unwrap();
             assert!(mixer.set_effect_sidechain(gain, Some(BusId(9))).is_err());
         }

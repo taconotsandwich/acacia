@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::event::TriggerStatus;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::schema::SwitchCase;
 use acacia_audio_event_model::{
@@ -34,7 +34,7 @@ fn segment(h: &mut Harness, path: &str, amplitude: f32, bpm: f64) {
 /// Music on a global `threat` Switch, the way a Wwise score follows a State:
 /// every move waits for the next bar of the segment playing, and the Trigger
 /// `hit` plays a stinger on the next beat.
-fn score(h: &mut Harness) -> Arc<AudioEventDefinition> {
+fn score(h: &mut Harness) -> Arc<AudioEvent> {
     segment(h, "explore", 0.5, 90.0);
     segment(h, "combat", 0.25, 120.0);
     leaf(h, "hit", 0.125);

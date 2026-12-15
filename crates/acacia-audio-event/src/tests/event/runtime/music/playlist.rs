@@ -2,7 +2,7 @@ use super::*;
 use crate::event::music::PlaylistRun;
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::Region;
 use acacia_audio_event_model::StealingMode;
@@ -35,7 +35,7 @@ fn group(selection: SelectionMode, children: Vec<PlaylistItem>, loop_count: u32)
     }
 }
 
-fn playlist_of(root: PlaylistItem) -> AudioEventDefinition {
+fn playlist_of(root: PlaylistItem) -> AudioEvent {
     definition(Instrument::Playlist(MusicPlaylist {
         root,
         stingers: Default::default(),
@@ -60,7 +60,7 @@ fn names(order: &[&str]) -> Vec<String> {
 }
 
 /// A segment event called `name` whose clip's samples name their own frames.
-fn ramp_segment(h: &mut Harness, name: &str, frames: usize) -> AudioEventDefinition {
+fn ramp_segment(h: &mut Harness, name: &str, frames: usize) -> AudioEvent {
     let clip = format!("{name}.clip");
     ramp(h, &clip, frames);
     let mut data = definition(Instrument::Single { clip });
@@ -319,7 +319,7 @@ fn segments_meet_on_their_sample_at_any_block_size() {
 fn segments_leave_at_their_exit_cue_and_enter_at_their_entry_cue() {
     for block in [64, 480] {
         let mut h = Harness::new(1024);
-        let cued = |mut data: AudioEventDefinition, entry: f64, exit: Option<f64>| {
+        let cued = |mut data: AudioEvent, entry: f64, exit: Option<f64>| {
             data.timeline.cues = Some(SegmentCues {
                 entry_seconds: entry,
                 exit_seconds: exit,

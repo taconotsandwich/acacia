@@ -4,7 +4,7 @@ use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_event::AudioEvents;
 use acacia_audio_event::event::EventInstance;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{self, Out};
 use acacia_scripting_core::assets::loaded_asset;
@@ -117,7 +117,7 @@ pub extern "C" fn acacia_audio_event_create(asset: u64, out: Out<'_, u32>) -> St
             Ok(out) => out,
             Err(status) => return status,
         };
-        let Some(definition) = loaded_asset::<AudioEventDefinition>(asset) else {
+        let Some(definition) = loaded_asset::<AudioEvent>(asset) else {
             return value::invalid("asset is not a loaded AudioEventAsset");
         };
         value::write(out, change(|events| events.create(definition).map(|id| id.0)))

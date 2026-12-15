@@ -5,7 +5,7 @@ use acacia_audio_core::{AudioCodec, ChannelMixMatrix, Speaker, SpeakerLayout};
 use crate::AudioPlayable;
 use crate::source_graph::SourceGraphDefinition;
 use crate::source_graph::SourceGraphNodeKind;
-use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_source_graph::GraphSignal;
 use acacia_audio_source_graph::GraphValue;
@@ -18,7 +18,7 @@ use acacia_audio_voice::voice::granular::engine::GranulatorInternal;
 
 #[test]
 fn graph_rejects_bus_detector_routes_without_a_mixer_history_input() {
-    let effect: DspEffectConfig = toml::from_str("type = \"MultibandDynamics\"\nsidechain = 0").unwrap();
+    let effect: AudioEffectConfig = toml::from_str("type = \"MultibandDynamics\"\nsidechain = 0").unwrap();
     let mut definition = SourceGraphDefinition::default();
     definition
         .node(
@@ -72,7 +72,7 @@ fn graph_impulse_validation_rejects_empty_streaming_and_mismatched_pcm() {
         .node(
             2,
             SourceGraphNodeKind::Effect {
-                effect: DspEffectConfig::ConvolutionReverb {
+                effect: AudioEffectConfig::ConvolutionReverb {
                     ir: "ir".into(),
                     mix: 1.0,
                     gain_db: 0.0,
@@ -153,7 +153,7 @@ fn graph_convolution_reorders_named_impulses_and_preserves_tails() {
             .node(
                 2,
                 SourceGraphNodeKind::Effect {
-                    effect: DspEffectConfig::ConvolutionReverb {
+                    effect: AudioEffectConfig::ConvolutionReverb {
                         ir: "ir".into(),
                         mix: 1.0,
                         gain_db: 0.0,
@@ -275,7 +275,7 @@ fn graph_clip_uses_the_same_resampler_as_clip_voices() {
 
 #[test]
 fn graph_dsp_nodes_and_live_parameters_never_allocate_on_the_render_thread() {
-    let configurations: Vec<DspEffectConfig> = [
+    let configurations: Vec<AudioEffectConfig> = [
         "LowPass",
         "HighPass",
         "BandPass",

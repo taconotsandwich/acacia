@@ -3,7 +3,7 @@
 use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::dialogue::DialogueEventInternal as _;
 use acacia_audio_event_model::selection::Random;
@@ -67,7 +67,7 @@ fn lines(entries: Vec<DialogueEntry>, fallback: Option<&str>) -> DialogueEvent {
     }
 }
 
-fn speaking(dialogue: DialogueEvent) -> AudioEventDefinition {
+fn speaking(dialogue: DialogueEvent) -> AudioEvent {
     let mut event = definition(Instrument::Dialogue(dialogue));
     event.name = "dialogue".into();
     event.parameters = vec![
@@ -126,7 +126,7 @@ fn draws_taken(h: &mut Harness, seed: u64, draws: usize) {
     assert_eq!(h.events.random.unit(), twin.unit());
 }
 
-fn loading(h: &mut Harness, path: &str) -> Handle<AudioEventDefinition> {
+fn loading(h: &mut Harness, path: &str) -> Handle<AudioEvent> {
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
     h.definitions.insert(path.into(), handle.clone());

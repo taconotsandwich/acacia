@@ -5,7 +5,7 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioBankAsset;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::{dialogue::DialogueEntry, dialogue::DialogueEvent};
 use acacia_audio_event_model::{schema::AudioLanguageVariant, schema::AudioLanguageVariants};
@@ -68,7 +68,7 @@ fn labeled(name: &str, labels: &[&str]) -> ParameterDefinition {
 }
 
 /// The hero's calm line, and the fallback for everything else.
-fn dialogue() -> Arc<AudioEventDefinition> {
+fn dialogue() -> Arc<AudioEvent> {
     let mut data = named(
         "dialogue",
         Instrument::Dialogue(DialogueEvent {

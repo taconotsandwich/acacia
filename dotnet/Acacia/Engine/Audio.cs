@@ -20,7 +20,7 @@ public static partial class Audio
     }
 
     /// <summary>Play a loaded sound and return a lightweight voice handle.</summary>
-    public static AudioVoice Play(AudioAsset sound, in AudioPlayOptions options = default)
+    public static AudioVoice Play(AudioClipAsset sound, in AudioPlayOptions options = default)
     {
         ArgumentNullException.ThrowIfNull(sound);
         EnsureUsableAsset(sound);
@@ -53,8 +53,67 @@ public static partial class Audio
         }
     }
 
+    /// <summary>
+    /// Play an ACN/SN3D soundfield clip of <paramref name="order"/> (1 to 5), decoded to the mix layout.
+    /// </summary>
+    public static AudioVoice PlaySoundfield(
+        AudioClipAsset clip,
+        AmbisonicOrder order,
+        in AudioPlayOptions options = default)
+    {
+        ArgumentNullException.ThrowIfNull(clip);
+        EnsureUsableAsset(clip);
+        order.Validate();
+        AudioGuards.RequirePlayOptions(options, nameof(options));
+        if (options.MixMatrix is not null || options.Ambisonic is not null || options.Spatializer is not null)
+            throw new ArgumentException(
+                "Soundfield playback owns channel decoding and cannot use a point spatializer or a custom mix matrix.",
+                nameof(options));
+
+        unsafe
+        {
+            using var scope = new AudioPlayScope(options);
+            FfiAudioPlayOptions ffiOptions = scope.Value;
+            uint voiceId;
+
+            StatusCode status = NativeMethods.acacia_audio_play_soundfield(
+                clip.Handle,
+                order.Value,
+                (IntPtr)(&ffiOptions),
+                scope.SpatializerName,
+                scope.SpatializerLength,
+                scope.Preset,
+                scope.MarkerPositions,
+                scope.MarkerCount,
+                scope.Concurrency,
+                scope.MixMatrix,
+                scope.Ambisonic,
+                scope.AttenuationCurve,
+                scope.AttenuationCurveCount,
+                (IntPtr)(&voiceId));
+            AudioInterop.Check(status, "Audio soundfield play failed");
+            return new AudioVoice(voiceId);
+        }
+    }
+
+    /// <summary>
+    /// Rotate a playing ACN/SN3D soundfield voice of <paramref name="order"/> (1 to 5) in Ambisonics axes.
+    /// </summary>
+    public static void RotateSoundfield(AudioVoice voice, AmbisonicOrder order, Quaternion rotation)
+    {
+        order.Validate();
+        if (!float.IsFinite(rotation.X) || !float.IsFinite(rotation.Y)
+            || !float.IsFinite(rotation.Z) || !float.IsFinite(rotation.W)
+            || rotation == new Quaternion())
+            throw new ArgumentOutOfRangeException(nameof(rotation), "Rotation must be finite and nonzero.");
+
+        StatusCode status = NativeMethods.acacia_audio_rotate_soundfield(
+            voice.Id.NativeValue, order.Value, rotation.X, rotation.Y, rotation.Z, rotation.W);
+        AudioInterop.Check(status, "Audio soundfield rotation failed");
+    }
+
     /// <summary>Create or attach a 3D audio source.</summary>
-    public static AudioSource3D Spawn3D(AudioAsset sound, in AudioSpawnOptions options = default)
+    public static AudioSource3D Spawn3D(AudioClipAsset sound, in AudioSpawnOptions options = default)
     {
         ArgumentNullException.ThrowIfNull(sound);
         EnsureUsableAsset(sound);
@@ -96,7 +155,7 @@ public static partial class Audio
     }
 
     /// <summary>Create or attach a 2D audio source.</summary>
-    public static AudioSource2D Spawn2D(AudioAsset sound, in AudioSpawnOptions options = default)
+    public static AudioSource2D Spawn2D(AudioClipAsset sound, in AudioSpawnOptions options = default)
     {
         ArgumentNullException.ThrowIfNull(sound);
         EnsureUsableAsset(sound);
@@ -207,7 +266,7 @@ public static partial class Audio
         }
     }
 
-    private static AudioSource3D CreateRuntimeSource3D(AudioAsset sound)
+    private static AudioSource3D CreateRuntimeSource3D(AudioClipAsset sound)
     {
         ArgumentNullException.ThrowIfNull(sound);
         EnsureUsableAsset(sound);
@@ -222,7 +281,7 @@ public static partial class Audio
         return source;
     }
 
-    private static AudioSource2D CreateRuntimeSource2D(AudioAsset sound)
+    private static AudioSource2D CreateRuntimeSource2D(AudioClipAsset sound)
     {
         ArgumentNullException.ThrowIfNull(sound);
         EnsureUsableAsset(sound);
@@ -239,7 +298,7 @@ public static partial class Audio
 
     private static void PlaySpawned(
         AudioSource3D source,
-        AudioAsset sound,
+        AudioClipAsset sound,
         in AudioSpawnOptions options,
         bool destroyOwnedNode)
     {
@@ -254,7 +313,7 @@ public static partial class Audio
 
     private static void PlaySpawned(
         AudioSource2D source,
-        AudioAsset sound,
+        AudioClipAsset sound,
         in AudioSpawnOptions options,
         bool destroyOwnedNode)
     {
@@ -281,7 +340,7 @@ public static partial class Audio
             throw new InvalidOperationException(NativeErrors.Describe("Audio source 2D add failed", status));
     }
 
-    private static void EnsureUsableAsset(AudioAsset sound)
+    private static void EnsureUsableAsset(AudioClipAsset sound)
     {
         if (sound.Id.IsEmpty)
             throw new InvalidOperationException("Audio asset has no stable ID.");

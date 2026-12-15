@@ -6,7 +6,7 @@ use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioBankAsset;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventTransition;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::Marker;
@@ -33,7 +33,7 @@ fn table(stinger: Stinger) -> StingerTable {
 }
 
 /// A stinger of `frames` constant frames, so its first frame shows in the output.
-fn hit_event(h: &mut Harness, frames: usize) -> AudioEventDefinition {
+fn hit_event(h: &mut Harness, frames: usize) -> AudioEvent {
     h.clip("hit.clip", frames);
     let data = definition(Instrument::Single {
         clip: "hit.clip".into(),
@@ -43,7 +43,7 @@ fn hit_event(h: &mut Harness, frames: usize) -> AudioEventDefinition {
 }
 
 /// Music that plays silence, so only stingers reach the output.
-fn quiet(h: &mut Harness, name: &str, frames: usize) -> AudioEventDefinition {
+fn quiet(h: &mut Harness, name: &str, frames: usize) -> AudioEvent {
     let clip = Handle::new(AssetId::new());
     clip.set_loading();
     clip.set_loaded(AudioClip::buffered(
@@ -60,7 +60,7 @@ fn quiet(h: &mut Harness, name: &str, frames: usize) -> AudioEventDefinition {
     data
 }
 
-fn playlist_with(stingers: StingerTable, segments: &[&str]) -> AudioEventDefinition {
+fn playlist_with(stingers: StingerTable, segments: &[&str]) -> AudioEvent {
     definition(Instrument::Playlist(MusicPlaylist {
         root: PlaylistItem::Group {
             selection: SelectionMode::Sequential,

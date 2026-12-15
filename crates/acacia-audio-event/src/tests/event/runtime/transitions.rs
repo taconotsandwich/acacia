@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioNotice;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventTransition;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::Marker;
@@ -39,7 +39,7 @@ mod supersede;
 #[path = "transitions/virtualization.rs"]
 mod virtualization;
 
-fn with_transition(layered: bool) -> AudioEventDefinition {
+fn with_transition(layered: bool) -> AudioEvent {
     let mut definition = if layered {
         super::layer_seek::layered()
     } else {
@@ -82,7 +82,7 @@ fn with_transition(layered: bool) -> AudioEventDefinition {
     definition
 }
 
-fn begin(h: &mut Harness, definition: AudioEventDefinition) -> AudioEventId {
+fn begin(h: &mut Harness, definition: AudioEvent) -> AudioEventId {
     h.clip("short", 48_000);
     h.clip("long", 48_000);
     let id = h.events.create(Arc::new(definition)).unwrap();
@@ -180,9 +180,9 @@ fn automatic_parameter_transition_triggers_once_per_condition_entry() {
 fn transition_definitions_roundtrip_and_reject_broken_routes_and_conditions() {
     let definition = with_transition(true);
     let encoded = toml::to_string(&definition).unwrap();
-    assert_eq!(toml::from_str::<AudioEventDefinition>(&encoded).unwrap(), definition);
+    assert_eq!(toml::from_str::<AudioEvent>(&encoded).unwrap(), definition);
     assert_eq!(
-        AudioEventDefinition::from_value(acacia_binary::to_value(&definition).unwrap()).unwrap(),
+        AudioEvent::from_value(acacia_binary::to_value(&definition).unwrap()).unwrap(),
         definition
     );
     for change in 0..6 {

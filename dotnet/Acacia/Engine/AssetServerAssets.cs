@@ -201,28 +201,9 @@ public sealed class TextureAsset : Asset
 #endif
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-/// <summary>Base class for playable audio assets loaded through the AssetServer.</summary>
-public abstract class AudioAsset : Asset
-{
-    /// <summary>
-    /// Native handle for this audio asset. The handle is only valid while the
-    /// asset is loaded; holding a handle does not keep the asset alive, and a
-    /// handle obtained before an unload must not be passed back to the engine.
-    /// </summary>
-    public abstract ulong Handle { get; }
-
-    public abstract double Duration { get; }
-
-    public abstract int Channels { get; }
-
-    public abstract int SampleRate { get; }
-
-    public abstract AudioClipLoadType LoadType { get; }
-}
-
 /// <summary>Audio clip metadata loaded through the AssetServer.</summary>
 [AssetCatalogType("acacia.audio.audioclip")]
-public sealed partial class AudioClipAsset : AudioAsset
+public sealed partial class AudioClipAsset : Asset
 {
     private readonly AssetServerAssetState _state;
 
@@ -232,26 +213,30 @@ public sealed partial class AudioClipAsset : AudioAsset
         _state = new AssetServerAssetState(handle);
     }
 
-    /// <inheritdoc />
-    public override ulong Handle => _state.Handle;
+    /// <summary>
+    /// Native handle for this audio clip asset. The handle is only valid while the
+    /// asset is loaded; holding a handle does not keep the asset alive, and a
+    /// handle obtained before an unload must not be passed back to the engine.
+    /// </summary>
+    public ulong Handle => _state.Handle;
 
     /// <summary>Clip duration in seconds.</summary>
-    public override double Duration => AssetServerAssetInterop.RequireNonNegative(
+    public double Duration => AssetServerAssetInterop.RequireNonNegative(
         NativeMethods.acacia_audio_clip_duration(Handle),
         "AudioClipAsset is not loaded.");
 
     /// <summary>Number of audio channels.</summary>
-    public override int Channels => AssetServerAssetInterop.RequirePositive(
+    public int Channels => AssetServerAssetInterop.RequirePositive(
         NativeMethods.acacia_audio_clip_channels(Handle),
         "AudioClipAsset is not loaded.");
 
     /// <summary>Sample rate in Hz.</summary>
-    public override int SampleRate => AssetServerAssetInterop.RequirePositive(
+    public int SampleRate => AssetServerAssetInterop.RequirePositive(
         NativeMethods.acacia_audio_clip_sample_rate(Handle),
         "AudioClipAsset is not loaded.");
 
     /// <summary>Whether the clip is buffered in memory or represented as streaming source metadata.</summary>
-    public override AudioClipLoadType LoadType => AssetServerAssetInterop.RequireDefined<AudioClipLoadType>(
+    public AudioClipLoadType LoadType => AssetServerAssetInterop.RequireDefined<AudioClipLoadType>(
         AssetServerAssetInterop.RequireNonNegative(
             NativeMethods.acacia_audio_clip_load_type(Handle),
             "AudioClipAsset is not loaded."),

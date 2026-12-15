@@ -5,8 +5,8 @@ use acacia_audio_clock::ClockAutomationTarget;
 use acacia_audio_clock::FadeShape;
 use acacia_audio_clock::SendTap;
 use acacia_audio_core::AudioRenderState;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 use acacia_audio_effects::dsp::AudioEffectKind;
-use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_voice::voice::modulation::Modulator;
 
 fn point(value: f32) -> [AutomationPoint; 1] {
@@ -23,7 +23,7 @@ fn ordered_combinations_follow_automation_and_restore_latest_effect_base() {
         let mut h = Harness::new(
             &[0.1; 4],
             true,
-            vec![DspEffectConfig::Gain { gain_db: 3.0 }],
+            vec![AudioEffectConfig::Gain { gain_db: 3.0 }],
             vec![
                 gain(1.0, constant(-1.0)),
                 gain(2.0, constant(1.0)).with_combination(Multiply),
@@ -159,7 +159,7 @@ fn composed_delay_bounds_keep_the_entire_tail() {
         let mut h = Harness::new(
             &[1.0],
             false,
-            vec![DspEffectConfig::Delay {
+            vec![AudioEffectConfig::Delay {
                 time_ms: 2.0,
                 feedback: 0.0,
                 mix: 1.0,

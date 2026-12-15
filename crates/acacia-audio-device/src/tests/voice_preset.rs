@@ -2,7 +2,7 @@ use crate::*;
 use acacia_audio_clock::SendTap;
 
 use acacia_audio_core::{AudioError, BusId, channels::SpeakerLayout, clip::AudioClip};
-use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 use acacia_audio_mixer::{config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_voice::{
     voice::modulation::LfoWaveform, voice::modulation::Modulator, voice::preset::AudioPreset,
@@ -14,7 +14,7 @@ fn preset(gain: f32) -> AudioPreset {
     AudioPreset {
         modulators: Vec::new(),
         effects: vec![EffectPreset {
-            effect: DspEffectConfig::Gain { gain_db: 0.0 }.into(),
+            effect: AudioEffectConfig::Gain { gain_db: 0.0 }.into(),
             parameters: vec![(0, gain.into())],
             bypass: false,
         }],
@@ -222,12 +222,12 @@ fn rejected_presets_leave_playback_and_effect_handles_untouched() {
     let handle = audio.effect_handle(voice, 0).unwrap();
     for invalid in [
         AudioPreset {
-            effects: vec![DspEffectConfig::Gain { gain_db: 0.0 }.into(); 9],
+            effects: vec![AudioEffectConfig::Gain { gain_db: 0.0 }.into(); 9],
             ..Default::default()
         },
         AudioPreset {
             effects: vec![EffectPreset {
-                effect: DspEffectConfig::Gain { gain_db: 0.0 }.into(),
+                effect: AudioEffectConfig::Gain { gain_db: 0.0 }.into(),
                 parameters: vec![(999, 0.0.into())],
                 bypass: false,
             }],

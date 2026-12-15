@@ -2,7 +2,7 @@ use std::io::{self, Write};
 
 use serde::{Deserialize, Serialize, Serializer, ser::SerializeSeq};
 
-use super::{AudioEffectKind, DspParam};
+use super::{AudioEffectKind, AudioEffectParameterInfo};
 
 mod reader;
 pub use reader::{Reader, Sequence};
@@ -72,7 +72,7 @@ impl<T: Serialize> Serialize for Trailer<T> {
     }
 }
 
-pub(super) fn parameters(values: &[f32], params: &[DspParam]) -> bool {
+pub(super) fn parameters(values: &[f32], params: &[AudioEffectParameterInfo]) -> bool {
     values.len() >= params.len()
         && values.iter().all(|value| value.is_finite())
         && values.iter().zip(params).all(|(value, param)| {

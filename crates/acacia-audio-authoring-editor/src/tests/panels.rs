@@ -1,7 +1,7 @@
 //! Event panels driven as a deck drives them: made from their registration,
 //! handed actions, and saving through the host's asset routes.
 
-use acacia_audio::AudioEventDefinition;
+use acacia_audio::AudioEvent;
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
 use acacia_audio_session_editor::document::{DocumentSession, parse_document};
 
@@ -25,7 +25,7 @@ fn act(assets: &Assets, id: &'static str, actions: Vec<Action>) -> DocumentSessi
     })
 }
 
-fn saved(assets: &Assets) -> AudioEventDefinition {
+fn saved(assets: &Assets) -> AudioEvent {
     parse_document(&assets.text(ID)).unwrap()
 }
 
@@ -38,7 +38,7 @@ fn a_typed_priority_is_staged_on_the_event() {
         vec![Action::typed("event-priority", "64")],
     );
     assert!(document.is_dirty(), "a typed field stages, unsaved");
-    assert_eq!(document.read::<AudioEventDefinition>().unwrap().priority, 64);
+    assert_eq!(document.read::<AudioEvent>().unwrap().priority, 64);
 }
 
 #[test]

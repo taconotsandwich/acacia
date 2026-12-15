@@ -4,8 +4,8 @@ use acacia_audio_core::AudioEventId;
 use acacia_audio_core::VoiceId;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioNotice;
-use acacia_audio_effects::dsp::DspEffectConfig;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_effects::dsp::AudioEffectConfig;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::Marker;
@@ -17,7 +17,7 @@ use acacia_audio_voice::voice::modulation::ModulatorSource;
 use acacia_audio_voice::voice::stream::StreamingVoiceConsumerInternal;
 use acacia_audio_voice::voice::stream::streaming_voice_with_latency;
 
-fn layered() -> AudioEventDefinition {
+fn layered() -> AudioEvent {
     definition(Instrument::Layered {
         layers: vec![
             EventLayer {
@@ -36,7 +36,7 @@ fn layered() -> AudioEventDefinition {
     })
 }
 
-fn start(h: &mut Harness, definition: AudioEventDefinition) -> AudioEventId {
+fn start(h: &mut Harness, definition: AudioEvent) -> AudioEventId {
     let id = h.events.create(Arc::new(definition)).unwrap();
     h.events.start(id, Quantization::Immediate).unwrap();
     id
@@ -54,11 +54,11 @@ fn level(output: &[f32], gain: f32) {
 fn layered_definition_roundtrips_validates_and_rewrites_assets() {
     let definition = layered();
     assert_eq!(
-        toml::from_str::<AudioEventDefinition>(&toml::to_string(&definition).unwrap()).unwrap(),
+        toml::from_str::<AudioEvent>(&toml::to_string(&definition).unwrap()).unwrap(),
         definition
     );
     assert_eq!(
-        AudioEventDefinition::from_value(acacia_binary::to_value(&definition).unwrap()).unwrap(),
+        AudioEvent::from_value(acacia_binary::to_value(&definition).unwrap()).unwrap(),
         definition
     );
     let mut edited = definition.clone();
@@ -379,7 +379,7 @@ fn group_backpressure_leaves_every_start_pending_until_reclamation_catches_up() 
             bypass: false,
             effect: Some(
                 acacia_audio_mixer::dsp::chain::PreparedEffect::new(
-                    DspEffectConfig::Gain { gain_db: 0.0 }
+                    AudioEffectConfig::Gain { gain_db: 0.0 }
                         .build(64, 2, 48_000, &acacia_audio_core::AudioMemory::default())
                         .unwrap(),
                     &acacia_audio_core::AudioMemory::default(),
@@ -411,7 +411,7 @@ fn effects_modulators_and_key_off_apply_to_every_layer() {
     h.clip("short", 480);
     h.clip("long", 960);
     let mut definition = layered();
-    definition.effects = vec![DspEffectConfig::Gain { gain_db: -6.0 }.into()];
+    definition.effects = vec![AudioEffectConfig::Gain { gain_db: -6.0 }.into()];
     definition.modulators = vec![Modulator::volume(ModulatorSource::Random {
         min: 0.5,
         max: 0.5,

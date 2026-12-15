@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioNotice;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::SelectionMode;
 use acacia_audio_event_model::schema::SequenceMode;
@@ -24,13 +24,7 @@ fn names(paths: &[&str]) -> Vec<String> {
     paths.iter().map(|path| path.to_string()).collect()
 }
 
-fn sequence(
-    mode: SequenceMode,
-    clips: &[&str],
-    events: &[&str],
-    loop_count: u32,
-    item_crossfade: Fade,
-) -> AudioEventDefinition {
+fn sequence(mode: SequenceMode, clips: &[&str], events: &[&str], loop_count: u32, item_crossfade: Fade) -> AudioEvent {
     let mut event = definition(Instrument::Multi {
         clips: names(clips),
         selection: SelectionMode::Sequential,
@@ -45,7 +39,7 @@ fn sequence(
     event
 }
 
-fn continuous(clips: &[&str], loop_count: u32, crossfade: Fade) -> AudioEventDefinition {
+fn continuous(clips: &[&str], loop_count: u32, crossfade: Fade) -> AudioEvent {
     sequence(SequenceMode::Continuous, clips, &[], loop_count, crossfade)
 }
 

@@ -2,8 +2,8 @@
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAudioDspParam {
-    pub kind: u32,
+pub struct FfiAudioEffectParameterInfo {
+    pub shape: u32,
     pub float_min: f32,
     pub float_max: f32,
     pub float_default: f32,
@@ -36,7 +36,7 @@ pub struct FfiAudioProcessorValue {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioProcessorParameter {
-    pub info: FfiAudioDspParam,
+    pub info: FfiAudioEffectParameterInfo,
     pub name: *const u8,
     pub name_len: u32,
     pub data_default: *const u8,

@@ -1,16 +1,16 @@
 use super::*;
 use acacia_audio_clock::Quantization;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 use acacia_audio_effects::dsp::AudioEffectKind;
-use acacia_audio_effects::dsp::DspEffectConfig;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_voice::voice::modulation::LfoWaveform;
 use acacia_audio_voice::voice::modulation::Modulator;
 use acacia_audio_voice::voice::modulation::ModulatorSource;
 
-fn event() -> AudioEventDefinition {
+fn event() -> AudioEvent {
     let mut definition = definition(Instrument::Single { clip: "tone".into() });
-    definition.effects = vec![DspEffectConfig::Gain { gain_db: -6.0 }.into()];
+    definition.effects = vec![AudioEffectConfig::Gain { gain_db: -6.0 }.into()];
     definition.modulators = vec![Modulator::effect_parameter(
         0,
         AudioEffectKind::Gain,
@@ -42,10 +42,10 @@ fn db(value: f32) -> f32 {
 fn authored_effects_roundtrip_and_start_atomically_with_modulation() {
     let mut definition = event();
     definition.effects[0].parameters = vec![(0, (-9.0).into()), (0, (-12.0).into())];
-    let decoded: AudioEventDefinition = toml::from_str(&toml::to_string(&definition).unwrap()).unwrap();
+    let decoded: AudioEvent = toml::from_str(&toml::to_string(&definition).unwrap()).unwrap();
     assert_eq!(decoded, definition);
     assert_eq!(
-        AudioEventDefinition::from_value(acacia_binary::to_value(&definition).unwrap()).unwrap(),
+        AudioEvent::from_value(acacia_binary::to_value(&definition).unwrap()).unwrap(),
         definition
     );
     let mut h = Harness::new(1);
@@ -136,7 +136,7 @@ fn event_effect_edits_do_not_restart_modulator_phase() {
 #[test]
 fn event_effect_validation_matches_built_processors_and_rejects_invalid_edits() {
     for kind in AudioEffectKind::ALL {
-        let Ok(config) = DspEffectConfig::for_kind(kind) else {
+        let Ok(config) = AudioEffectConfig::for_kind(kind) else {
             continue;
         };
         let mut definition = event();
@@ -169,12 +169,12 @@ fn event_effect_validation_matches_built_processors_and_rejects_invalid_edits() 
         assert!(h.events.effect_bypass(id, 0).is_err());
     }
     let mut definition = event();
-    definition.effects = vec![DspEffectConfig::Gain { gain_db: 0.0 }.into(); 9];
+    definition.effects = vec![AudioEffectConfig::Gain { gain_db: 0.0 }.into(); 9];
     assert!(definition.validate().is_err());
     definition.effects.truncate(1);
-    definition.effects[0].effect = DspEffectConfig::Gain { gain_db: f32::NAN }.into();
+    definition.effects[0].effect = AudioEffectConfig::Gain { gain_db: f32::NAN }.into();
     assert!(definition.validate().is_err());
-    definition.effects[0].effect = DspEffectConfig::Gain { gain_db: 0.0 }.into();
+    definition.effects[0].effect = AudioEffectConfig::Gain { gain_db: 0.0 }.into();
     definition.effects[0].parameters = vec![(1, 0.0.into())];
     assert!(definition.validate().is_err());
 }
@@ -184,7 +184,7 @@ fn event_effect_validation_matches_built_processors_and_rejects_invalid_edits() 
 fn event_asset_references_include_impulse_responses_and_rewrite_in_place() {
     let mut definition = event();
     definition.effects.push(
-        DspEffectConfig::ConvolutionReverb {
+        AudioEffectConfig::ConvolutionReverb {
             ir: "room.wav".into(),
             mix: 0.5,
             gain_db: 0.0,
@@ -192,7 +192,7 @@ fn event_asset_references_include_impulse_responses_and_rewrite_in_place() {
         .into(),
     );
     definition.effects.push(
-        DspEffectConfig::ConvolutionReverb {
+        AudioEffectConfig::ConvolutionReverb {
             ir: String::new(),
             mix: 0.5,
             gain_db: 0.0,
@@ -213,6 +213,6 @@ fn event_asset_references_include_impulse_responses_and_rewrite_in_place() {
         }
     );
     assert!(
-        matches!(definition.effects[1].effect.builtin(), Some(DspEffectConfig::ConvolutionReverb { ir, .. }) if ir == "resolved-room")
+        matches!(definition.effects[1].effect.builtin(), Some(AudioEffectConfig::ConvolutionReverb { ir, .. }) if ir == "resolved-room")
     );
 }

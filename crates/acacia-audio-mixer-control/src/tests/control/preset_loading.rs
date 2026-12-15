@@ -4,14 +4,14 @@
 
 use super::*;
 use crate::fixture::MixerFixture;
-use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 use acacia_audio_mixer::config::BusConfig;
 use acacia_audio_source_graph::MixerHost;
 use acacia_core::AssetId;
 
 const RATE: u32 = 48_000;
 
-fn controls(effects: Vec<DspEffectConfig>) -> (AudioMixer<MixerHost>, crossbeam_channel::Receiver<AudioCommand>) {
+fn controls(effects: Vec<AudioEffectConfig>) -> (AudioMixer<MixerHost>, crossbeam_channel::Receiver<AudioCommand>) {
     let config = AudioConfig {
         sample_rate: RATE,
         buses: vec![BusConfig {
@@ -29,7 +29,7 @@ fn controls(effects: Vec<DspEffectConfig>) -> (AudioMixer<MixerHost>, crossbeam_
 fn room() -> AudioPreset {
     AudioPreset {
         effects: vec![
-            DspEffectConfig::ConvolutionReverb {
+            AudioEffectConfig::ConvolutionReverb {
                 ir: "room".into(),
                 mix: 1.0,
                 gain_db: 0.0,
@@ -84,8 +84,8 @@ fn a_preset_waits_for_its_impulse_then_installs_it() {
 /// chain while the preset waits, then let its impulse load.
 fn load_after(change: impl FnOnce(&mut AudioMixer<MixerHost>, BusId)) {
     let (mut mixer, receiver) = controls(vec![
-        DspEffectConfig::Gain { gain_db: 0.0 },
-        DspEffectConfig::Pan { pan: 0.0 },
+        AudioEffectConfig::Gain { gain_db: 0.0 },
+        AudioEffectConfig::Pan { pan: 0.0 },
     ]);
     let dry = mixer.find_bus("dry").unwrap();
     mixer.apply_preset(dry, &room()).unwrap();
@@ -117,7 +117,7 @@ fn load_after(change: impl FnOnce(&mut AudioMixer<MixerHost>, BusId)) {
 fn a_preset_still_loading_fails_when_its_bus_effect_is_replaced() {
     load_after(|mixer, bus| {
         mixer
-            .set_effect(bus, 0, Some(&DspEffectConfig::Gain { gain_db: -6.0 }))
+            .set_effect(bus, 0, Some(&AudioEffectConfig::Gain { gain_db: -6.0 }))
             .unwrap();
     });
 }

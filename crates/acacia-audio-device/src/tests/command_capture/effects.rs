@@ -7,8 +7,8 @@ use acacia_audio_clock::ClockAutomationTarget;
 use acacia_audio_clock::SendTap;
 use acacia_audio_core::AudioMemory;
 use acacia_audio_core::RenderLimits;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 use acacia_audio_effects::dsp::AudioEffectKind;
-use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::modulation::Modulator;
@@ -49,7 +49,7 @@ fn bus_presets_capture_and_replay_effects_sends_modulation_and_removal() {
             dry,
             &AudioPreset {
                 effects: vec![
-                    DspEffectConfig::Delay {
+                    AudioEffectConfig::Delay {
                         time_ms: 1.0,
                         feedback: 0.3,
                         mix: 0.5,
@@ -94,7 +94,7 @@ fn replay_effect_preparation_uses_supplied_memory_and_releases_refused_work() {
     use acacia_audio_mixer::dsp::chain::PreparedEffect;
     let source_memory = acacia_audio_core::AudioMemory::default();
     let original = PreparedEffect::from_config(
-        &DspEffectConfig::Gain { gain_db: -3.0 },
+        &AudioEffectConfig::Gain { gain_db: -3.0 },
         RenderLimits::new(64, 2),
         48000,
         &source_memory,
@@ -148,12 +148,12 @@ fn points(first: f32, last: f32) -> [AutomationPoint; 2] {
 #[test]
 fn command_capture_replay_rebuilds_every_builtin_voice_effect_and_parameter_edits() {
     for kind in AudioEffectKind::ALL {
-        let Ok(config) = DspEffectConfig::for_kind(kind) else {
+        let Ok(config) = AudioEffectConfig::for_kind(kind) else {
             continue;
         };
         #[cfg(feature = "convolution")]
         let config = match config {
-            DspEffectConfig::ConvolutionReverb { mix, gain_db, .. } => DspEffectConfig::ConvolutionReverb {
+            AudioEffectConfig::ConvolutionReverb { mix, gain_db, .. } => AudioEffectConfig::ConvolutionReverb {
                 ir: "builtin-preset-room".into(),
                 mix,
                 gain_db,
@@ -214,13 +214,13 @@ fn command_capture_replay_preserves_preset_replacement_and_sparse_chain_order() 
     let mut run = Run::new();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
     let configs = [
-        DspEffectConfig::Distortion {
+        AudioEffectConfig::Distortion {
             drive_db: 12.0,
             mix: 0.8,
             output_db: -6.0,
         },
-        DspEffectConfig::Pan { pan: 0.1 },
-        DspEffectConfig::Gain { gain_db: -8.0 },
+        AudioEffectConfig::Pan { pan: 0.1 },
+        AudioEffectConfig::Gain { gain_db: -8.0 },
     ];
     let mut chain = EffectChain::from_config(
         &configs,
@@ -313,7 +313,7 @@ fn command_capture_replay_tracks_bus_effect_edits_and_voice_effect_automation() 
     let voice = run.audio.play(&clip(), &looping()).unwrap();
     let effect = run
         .audio
-        .add_effect(voice, &DspEffectConfig::Gain { gain_db: -2.0 })
+        .add_effect(voice, &AudioEffectConfig::Gain { gain_db: -2.0 })
         .unwrap();
     run.audio
         .schedule_automation(
@@ -324,7 +324,7 @@ fn command_capture_replay_tracks_bus_effect_edits_and_voice_effect_automation() 
     let bus = buses
         .add_effect(
             BusId(0),
-            &DspEffectConfig::Delay {
+            &AudioEffectConfig::Delay {
                 time_ms: 1.0,
                 feedback: 0.3,
                 mix: 0.5,
@@ -353,7 +353,7 @@ fn command_capture_replay_owns_resampled_impulses_and_preserves_reload_automatio
         .audio
         .add_effect(
             voice,
-            &DspEffectConfig::ConvolutionReverb {
+            &AudioEffectConfig::ConvolutionReverb {
                 ir: String::new(),
                 mix: 1.0,
                 gain_db: 0.0,

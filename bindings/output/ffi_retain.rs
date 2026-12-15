@@ -1096,6 +1096,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_play_oscillator();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_play_soundfield();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_play_source_graph();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_plugin_get_at();
@@ -1191,6 +1193,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_room_set_wall_material();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_room_validate();
+        #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_rotate_soundfield();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_sample_memory();
         #[cfg(feature = "acacia-audio")]
@@ -2692,6 +2696,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-particles2d")]
         fn acacia_particle_system2d_clear();
         #[cfg(feature = "acacia-particles2d")]
+        fn acacia_particle_system2d_clear_parameters();
+        #[cfg(feature = "acacia-particles2d")]
         fn acacia_particle_system2d_emit();
         #[cfg(feature = "acacia-particles2d")]
         fn acacia_particle_system2d_emit_with();
@@ -2725,6 +2731,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_particle_system2d_stop();
         #[cfg(feature = "acacia-particles3d")]
         fn acacia_particle_system3d_clear();
+        #[cfg(feature = "acacia-particles3d")]
+        fn acacia_particle_system3d_clear_parameters();
         #[cfg(feature = "acacia-particles3d")]
         fn acacia_particle_system3d_emit();
         #[cfg(feature = "acacia-particles3d")]
@@ -4924,6 +4932,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_play_oscillator as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_play_soundfield as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_play_source_graph as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_plugin_get_at as *const () as usize);
@@ -5019,6 +5029,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_room_set_wall_material as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_room_validate as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_rotate_soundfield as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_sample_memory as *const () as usize);
     #[cfg(feature = "acacia-audio")]
@@ -6520,6 +6532,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-particles2d")]
     black_box(acacia_particle_system2d_clear as *const () as usize);
     #[cfg(feature = "acacia-particles2d")]
+    black_box(acacia_particle_system2d_clear_parameters as *const () as usize);
+    #[cfg(feature = "acacia-particles2d")]
     black_box(acacia_particle_system2d_emit as *const () as usize);
     #[cfg(feature = "acacia-particles2d")]
     black_box(acacia_particle_system2d_emit_with as *const () as usize);
@@ -6553,6 +6567,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_particle_system2d_stop as *const () as usize);
     #[cfg(feature = "acacia-particles3d")]
     black_box(acacia_particle_system3d_clear as *const () as usize);
+    #[cfg(feature = "acacia-particles3d")]
+    black_box(acacia_particle_system3d_clear_parameters as *const () as usize);
     #[cfg(feature = "acacia-particles3d")]
     black_box(acacia_particle_system3d_emit as *const () as usize);
     #[cfg(feature = "acacia-particles3d")]

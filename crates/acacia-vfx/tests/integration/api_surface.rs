@@ -6,8 +6,9 @@
 use acacia_value::Value;
 use acacia_vfx::{
     CAPABILITIES, Capability, Diagnostic, EffectReport, ParameterDecl, ParticleBackend, ParticleDimension,
-    ParticleEffect, ParticleFinishedAction, ParticleParameter, ParticleParameters, ParticleSeedMode,
-    ParticleStopBehavior, ValidationTarget, validate_effect, validate_effect_for,
+    ParticleEffect, ParticleFinishedAction, ParticleParameter, ParticleParameterOverrides, ParticleParameters,
+    ParticleParametersMut, ParticleSeedMode, ParticleStopBehavior, ValidationTarget, validate_effect,
+    validate_effect_for,
 };
 
 #[test]
@@ -22,9 +23,17 @@ fn the_lifecycle_enums_keep_their_defaults() {
 fn parameters_are_addressed_by_name_or_id() {
     let _: fn(&str) -> ParticleParameter = ParticleParameter::from_name;
     let _: fn(&ParameterDecl) -> ParticleParameter = ParameterDecl::id;
-    let _: fn(&mut ParticleParameters, &str, Value) = ParticleParameters::set;
-    let _: fn(&ParticleParameters, ParticleParameter) -> Option<Value> = ParticleParameters::get;
-    let _: fn(&mut ParticleParameters, ParticleParameter) -> bool = ParticleParameters::remove;
+    let _: fn(&mut ParticleParameterOverrides, &str, Value) = ParticleParameterOverrides::set;
+    let _: fn(&ParticleParameterOverrides, ParticleParameter) -> Option<Value> = ParticleParameterOverrides::get;
+    let _: fn(&mut ParticleParameterOverrides, ParticleParameter) -> bool = ParticleParameterOverrides::remove;
+    let _: fn(&mut ParticleParameterOverrides) = ParticleParameterOverrides::clear;
+    let _: fn(&ParticleParameters<'static>, &str) -> bool = ParticleParameters::has;
+    let _: fn(&ParticleParameters<'static>, &str) -> Option<Value> = ParticleParameters::get;
+    let _: fn(&ParticleParametersMut<'static>, &str) -> bool = ParticleParametersMut::has;
+    let _: fn(&ParticleParametersMut<'static>, &str) -> Option<Value> = ParticleParametersMut::get;
+    let _: fn(&mut ParticleParametersMut<'static>, &str, Value) = ParticleParametersMut::set;
+    let _: fn(&mut ParticleParametersMut<'static>, &str) -> bool = ParticleParametersMut::reset;
+    let _: fn(&mut ParticleParametersMut<'static>) = ParticleParametersMut::clear;
     let _: fn(&ParameterDecl) -> acacia_value::ValueShape = ParameterDecl::shape;
     assert_eq!(
         ParticleParameter::from_name("scale"),

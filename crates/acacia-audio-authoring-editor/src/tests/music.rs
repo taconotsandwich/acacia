@@ -20,7 +20,7 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBankId, AudioBankLoadOptions, AudioClipLoadType, AudioCodec, AudioConfig, AudioEventDefinition, AudioEventId,
+    AudioBankId, AudioBankLoadOptions, AudioClipLoadType, AudioCodec, AudioConfig, AudioEvent, AudioEventId,
     AudioEvents, AudioInspection, AudioMixer, AudioNotice, AudioState, BeatClock, Quantization,
 };
 use acacia_audio_codec::stream::source::StreamSource;
@@ -38,13 +38,13 @@ pub(super) fn event_playing(clip: &str) -> String {
 }
 
 /// `text` as the loader takes it: the runtime refuses what it would not play.
-pub(super) fn parse(text: &str) -> AudioEventDefinition {
-    parse_valid(text, AudioEventDefinition::validate).unwrap()
+pub(super) fn parse(text: &str) -> AudioEvent {
+    parse_valid(text, AudioEvent::validate).unwrap()
 }
 
 /// `text` after `edit`, by the same merge a document stage makes.
-pub(super) fn authored(text: &str, edit: impl FnOnce(&mut AudioEventDefinition)) -> String {
-    let before: AudioEventDefinition = toml::from_str(text).unwrap();
+pub(super) fn authored(text: &str, edit: impl FnOnce(&mut AudioEvent)) -> String {
+    let before: AudioEvent = toml::from_str(text).unwrap();
     let mut after = before.clone();
     edit(&mut after);
     merge_document(

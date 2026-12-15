@@ -38,71 +38,78 @@ public sealed partial class AudioEventInstance
         string name = AudioInterop.ReadText(Id, (id, buffer, capacity) =>
             NativeMethods.acacia_audio_event_get_effect_param_name(id, (uint)slot, (uint)index, buffer, capacity));
         return AudioEffectParameterInfo.FromNative(name, in info,
-            info.Kind == 3 ? ReadEffectData(slot, index, true) : default);
+            info.Shape == 3 ? ReadEffectData(slot, index, true) : default);
     }
 
-    public unsafe AudioEffectValue GetEffectParameter(int slot, int index)
+    public unsafe AudioEffectParameterValue GetEffectParameter(int slot, int index)
     {
         var info = ReadEffectParameterInfo(slot, index);
-        switch (info.Kind)
+        switch (info.Shape)
         {
             case 0:
-                return new AudioEffectValue.Float(RequireFinite(NativeMethods.acacia_audio_event_get_effect_param(Id, (uint)slot, (uint)index)));
+                return new AudioEffectParameterValue.Float(
+                    RequireFinite(NativeMethods.acacia_audio_event_get_effect_param(Id, (uint)slot, (uint)index)));
             case 1:
                 int integer;
-                AudioInterop.Check(NativeMethods.acacia_audio_event_get_effect_param_int(Id, (uint)slot, (uint)index, (IntPtr)(&integer)), "Event integer parameter read failed");
-                return new AudioEffectValue.Integer(integer);
+                AudioInterop.Check(
+                    NativeMethods.acacia_audio_event_get_effect_param_int(Id, (uint)slot, (uint)index, (IntPtr)(&integer)),
+                    "Event integer parameter read failed");
+                return new AudioEffectParameterValue.Integer(integer);
             case 2:
                 byte boolean;
-                AudioInterop.Check(NativeMethods.acacia_audio_event_get_effect_param_bool(Id, (uint)slot, (uint)index, (IntPtr)(&boolean)), "Event boolean parameter read failed");
-                return new AudioEffectValue.Boolean(boolean != 0);
+                AudioInterop.Check(
+                    NativeMethods.acacia_audio_event_get_effect_param_bool(Id, (uint)slot, (uint)index, (IntPtr)(&boolean)),
+                    "Event boolean parameter read failed");
+                return new AudioEffectParameterValue.Boolean(boolean != 0);
             case 3:
-                return new AudioEffectValue.Data(ReadEffectData(slot, index, false));
+                return new AudioEffectParameterValue.Data(ReadEffectData(slot, index, false));
             default:
                 throw new InvalidOperationException("Unknown event effect parameter type.");
         }
     }
 
-    public unsafe void SetEffectParameter(int slot, int index, AudioEffectValue value)
+    public unsafe void SetEffectParameter(int slot, int index, AudioEffectParameterValue value)
     {
         ValidateEffectSlot(slot);
         ArgumentOutOfRangeException.ThrowIfNegative(index);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, 64);
         ArgumentNullException.ThrowIfNull(value);
-        if (value is AudioEffectValue.Float number)
+        if (value is AudioEffectParameterValue.Float number)
             RuntimeReferenceGuards.RequireFinite(number.Value, nameof(value));
-        if (value is AudioEffectValue.Data payload)
+        if (value is AudioEffectParameterValue.Data payload)
             ArgumentOutOfRangeException.ThrowIfGreaterThan(payload.Value.Length, 65_536);
         ThrowIfReleased();
         StatusCode status;
         switch (value)
         {
-            case AudioEffectValue.Float floating:
+            case AudioEffectParameterValue.Float floating:
                 status = NativeMethods.acacia_audio_event_set_effect_param(Id, (uint)slot, (uint)index, floating.Value);
                 break;
-            case AudioEffectValue.Integer integer:
+            case AudioEffectParameterValue.Integer integer:
                 status = NativeMethods.acacia_audio_event_set_effect_param_int(Id, (uint)slot, (uint)index, integer.Value);
                 break;
-            case AudioEffectValue.Boolean boolean:
-                status = NativeMethods.acacia_audio_event_set_effect_param_bool(Id, (uint)slot, (uint)index, boolean.Value ? (byte)1 : (byte)0);
+            case AudioEffectParameterValue.Boolean boolean:
+                status = NativeMethods.acacia_audio_event_set_effect_param_bool(
+                    Id, (uint)slot, (uint)index, boolean.Value ? (byte)1 : (byte)0);
                 break;
-            case AudioEffectValue.Data data:
+            case AudioEffectParameterValue.Data data:
                 fixed (byte* bytes = data.Value.Span)
-                    status = NativeMethods.acacia_audio_event_set_effect_param_data(Id, (uint)slot, (uint)index, (IntPtr)bytes, data.Value.Length);
+                    status = NativeMethods.acacia_audio_event_set_effect_param_data(
+                        Id, (uint)slot, (uint)index, (IntPtr)bytes, data.Value.Length);
                 break;
             default:
-                throw new ArgumentException("Unknown audio effect value type.", nameof(value));
+                throw new ArgumentException("Unknown audio effect parameter value type.", nameof(value));
         }
         AudioInterop.Check(status, "Event effect parameter change failed");
     }
 
-    private unsafe FfiAudioDspParam ReadEffectParameterInfo(int slot, int index)
+    private unsafe FfiAudioEffectParameterInfo ReadEffectParameterInfo(int slot, int index)
     {
         ValidateEffectSlot(slot);
         ArgumentOutOfRangeException.ThrowIfNegative(index);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, 64);
         ThrowIfReleased();
-        FfiAudioDspParam info;
+        FfiAudioEffectParameterInfo info;
         AudioInterop.Check(NativeMethods.acacia_audio_event_get_effect_param_info(Id, (uint)slot, (uint)index, (IntPtr)(&info)),
             "Event effect parameter description read failed");
         return info;

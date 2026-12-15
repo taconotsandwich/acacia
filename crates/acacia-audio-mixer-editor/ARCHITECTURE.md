@@ -86,7 +86,7 @@ Each page's document sits under `editor-assets/mixer/`, embedded with
    half-renamed bus.
 4. Mute, solo, pause and bypass have no key in the file and act only on
    the playing game.
-5. A live rack holds the `EffectHandle` the game gave; when the game
+5. A live rack holds the `AudioEffect` the game gave; when the game
    replaces the effect, an edit is refused instead of reaching the
    replacement.
 6. Blending belongs to the runtime: `audition` measures the real mix with

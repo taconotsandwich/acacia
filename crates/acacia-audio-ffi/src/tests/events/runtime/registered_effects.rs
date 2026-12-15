@@ -12,7 +12,7 @@ use crate::events::event::acacia_audio_event_set_effect_param_data;
 use crate::events::event::acacia_audio_event_set_effect_param_int;
 use acacia_audio_device::AudioState;
 use acacia_audio_event::AudioEvents;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::processor::registry::AudioProcessorId;
@@ -37,7 +37,7 @@ fn registered(audio: &AudioState) -> (AudioProcessorId, Arc<test_fixture::Counte
     (id, counters)
 }
 
-fn event() -> AudioEventDefinition {
+fn event() -> AudioEvent {
     let mut definition = definition(Instrument::Single { clip: "tone".into() });
     definition.effects = vec![EffectPreset {
         effect: EffectDefinition::Registered {
@@ -64,18 +64,18 @@ fn typed_event_ffi_copies_data_and_preserves_destinations_on_rejection() {
 
 /// Drives the typed event exports inside the bound world.
 fn typed_event_ffi(id: u32) {
-    use crate::ffi_types::FfiAudioDspParam;
+    use crate::ffi_types::FfiAudioEffectParameterInfo;
     use acacia_scripting_core::StatusCode;
     use acacia_scripting_core::abi::Out;
     assert_eq!(acacia_audio_event_get_effect_param_count(id, 0), 4);
     assert_eq!(acacia_audio_event_get_effect_param_count(id, 8), -1);
-    let mut descriptor = std::mem::MaybeUninit::<FfiAudioDspParam>::uninit();
+    let mut descriptor = std::mem::MaybeUninit::<FfiAudioEffectParameterInfo>::uninit();
     assert_eq!(
         acacia_audio_event_get_effect_param_info(id, 0, 1, Out::from(&mut descriptor)),
         StatusCode::Ok
     );
     // SAFETY: the export returned `Ok`, so it wrote the descriptor.
-    assert_eq!(unsafe { descriptor.assume_init() }.kind, 1);
+    assert_eq!(unsafe { descriptor.assume_init() }.shape, 1);
     assert_eq!(
         acacia_audio_event_get_effect_param_info(id, 0, 1, Out::null()),
         StatusCode::InvalidArgument

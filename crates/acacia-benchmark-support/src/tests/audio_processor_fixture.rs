@@ -115,9 +115,9 @@ fn parameters_describe_one_of_each_kind() {
         .map(|parameter| unsafe { std::slice::from_raw_parts(parameter.name, parameter.name_len as usize) })
         .collect();
     assert_eq!(names, [&b"gain"[..], b"steps", b"enabled", b"curve"]);
-    for (kind, parameter) in (0..).zip(&parameters) {
-        let expected = sdk::FfiAudioDspParam {
-            kind,
+    for (shape, parameter) in (0..).zip(&parameters) {
+        let expected = sdk::FfiAudioEffectParameterInfo {
+            shape,
             float_min: 0.0,
             float_max: 4.0,
             float_default: 1.0,

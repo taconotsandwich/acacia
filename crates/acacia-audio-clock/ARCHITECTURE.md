@@ -15,7 +15,7 @@ Package: `acacia-audio`. Zone: runtime.
   grids, `BeatTracker` notices, and `ScheduledTime`, an absolute sample
   or a retained `MusicalTime` that tempo edits move until first use.
 - Owns `AutomationCurve` and `ClockAutomationTarget`, `Fade` and
-  `FadeShape`, `EffectHandle`, `SendTap` and `AudioSessionState`.
+  `FadeShape`, `AudioEffect`, `SendTap` and `AudioSessionState`.
 - Owns the render-thread transport: `runtime_channel` and the
   non-blocking `Mailbox`.
 - Owns the `ports` traits (`ControlHost`, `ScheduleHost`,
@@ -33,7 +33,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `clock::automation` | `AutomationPoint`, `AutomationCurve`; `src/clock/automation/control.rs` holds `ClockAutomationTarget` and `AutomationHandle` |
 | `transport` | `RuntimeSender`, `RuntimeReceiver`, `runtime_channel` over `rtrb`; `Mailbox` |
 | `ports` | `DeadlineSink`, `ScheduleHost`, `SpatializerHost`, `SpatializerInsertion`; `src/ports/host.rs` holds `ControlHost` and the uninhabited `NoState` |
-| `fade`, `fade_shape`, `effect_handle`, `send_tap`, `session` | `Fade` and `FadeInternal`; `FadeShape` over `acacia-curve` easing; `EffectHandle`, `EffectTarget`; `SendTap`; `AudioSessionState` |
+| `fade`, `fade_shape`, `audio_effect`, `send_tap`, `session` | `Fade` and `FadeInternal`; `FadeShape` over `acacia-curve` easing; `AudioEffect`, `EffectTarget`; `SendTap`; `AudioSessionState` |
 
 ## Key types
 

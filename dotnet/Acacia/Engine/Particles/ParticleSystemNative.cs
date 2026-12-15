@@ -52,6 +52,7 @@ internal abstract class ParticleSystemNative
     internal abstract StatusCode NativeGetParameter(nint name, int length, nint value);
     internal abstract StatusCode NativeHasParameter(nint name, int length, nint has);
     internal abstract StatusCode NativeResetParameter(nint name, int length, nint removed);
+    internal abstract StatusCode NativeClearParameters();
     internal abstract StatusCode NativeGetParticles(nint destination, int capacity, nint live);
     internal abstract StatusCode NativeSetParticles(nint particles, int count, nint written);
 

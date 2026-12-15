@@ -53,7 +53,8 @@ public abstract record AudioLiveEdit
     public sealed record BusPause(uint Bus, bool Paused) : AudioLiveEdit;
     public sealed record BusSend(uint Source, uint Target, float Level, bool PreFader = false) : AudioLiveEdit;
     public sealed record VcaVolume(uint Vca, float Volume, AudioFade Fade = default) : AudioLiveEdit;
-    public sealed record EffectParameter(AudioEffect Effect, uint Index, AudioEffectValue Value) : AudioLiveEdit;
+    public sealed record EffectParameter(
+        AudioEffect Effect, uint Index, AudioEffectParameterValue Value) : AudioLiveEdit;
     public sealed record EffectBypass(AudioEffect Effect, bool Bypass) : AudioLiveEdit;
     public sealed record EffectMove(AudioEffect Effect, uint Position) : AudioLiveEdit;
     public sealed record EffectRemove(AudioEffect Effect) : AudioLiveEdit;
@@ -71,14 +72,14 @@ public abstract record AudioLiveEdit
                 (kind == AudioEffectKind.ConvolutionReverb ? ",\"ir\":\"\"}" : "}"));
             Config = document.RootElement.Clone();
         }
-        /// <summary>Owned JSON matching the runtime DspEffectConfig, including construction-time parameters.</summary>
+        /// <summary>Owned JSON matching the runtime AudioEffect, including construction-time parameters.</summary>
         public EffectAdd(AudioLiveTarget target, JsonElement config)
         {
             if (config.ValueKind != JsonValueKind.Object) throw new ArgumentException("Effect configuration must be an object.", nameof(config));
             Target = target; Config = config.Clone();
         }
     }
-    public sealed record EventStart(uint Event, AudioQuantization Quantization = default) : AudioLiveEdit;
+    public sealed record EventStart(uint Event, Quantization Quantization = default) : AudioLiveEdit;
     public sealed record EventStop(uint Event, AudioFade Fade = default) : AudioLiveEdit;
     public sealed record EventVolume(uint Event, float Volume) : AudioLiveEdit;
     public sealed record EventRate(uint Event, float PlaybackRate) : AudioLiveEdit;

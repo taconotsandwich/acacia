@@ -4,7 +4,7 @@ use acacia_audio_bank::AudioBanksInternal as _;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioBankAsset;
 use acacia_audio_device::AudioBanks;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 
 /// A bank holding one line and its clip, and the line's reference: its imported
@@ -31,7 +31,7 @@ fn line_bank(banks: &AudioBanks, name: &str, amplitude: f32, imported: bool) -> 
 }
 
 /// Lines in three banks: one for the hero, one for the villain, one for neither.
-fn banked(banks: &AudioBanks, imported: bool) -> ([AudioBankId; 3], AudioEventDefinition) {
+fn banked(banks: &AudioBanks, imported: bool) -> ([AudioBankId; 3], AudioEvent) {
     let (hero, hero_line) = line_bank(banks, "hero", 0.5, imported);
     let (villain, villain_line) = line_bank(banks, "villain", 0.25, imported);
     let (fallback, fallback_line) = line_bank(banks, "fallback", 0.125, imported);

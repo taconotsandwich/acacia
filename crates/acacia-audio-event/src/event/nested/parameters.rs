@@ -59,11 +59,7 @@ fn source_parameter<'a>(
     })
 }
 
-pub(in crate::event) fn validate(
-    source: &EventInstance,
-    child: &AudioEventDefinition,
-    enabled: bool,
-) -> Result<(), AudioError> {
+pub(in crate::event) fn validate(source: &EventInstance, child: &AudioEvent, enabled: bool) -> Result<(), AudioError> {
     if !enabled {
         return Ok(());
     }

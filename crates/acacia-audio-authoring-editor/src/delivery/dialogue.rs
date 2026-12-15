@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use acacia_audio::{AudioEventDefinition, Instrument, ParameterDefinition, ParameterFlags, ParameterKind};
+use acacia_audio::{AudioEvent, Instrument, ParameterDefinition, ParameterFlags, ParameterKind};
 use acacia_audio_event_model::{dialogue::DIALOGUE_WILDCARD, dialogue::DialogueEntry, dialogue::DialogueEvent};
 use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
@@ -56,7 +56,7 @@ pub fn dialogue_template(name: &str, fallback: &str) -> Result<String, String> {
     let text = format!(
         "type = \"{EVENT_DATA_TYPE}\"\nname = {name}\nbus = \"Master\"\npriority = 128\nmax_instances = 4\nstealing = \"oldest\"\n\n[[parameters]]\nname = \"speaker\"\n\n[parameters.kind]\ntype = \"labeled\"\nlabels = [\"anyone\"]\ndefault = 0\n\n[instrument]\ntype = \"dialogue\"\narguments = [\"speaker\"]\nentries = []\nfallback = {fallback}\n"
     );
-    let event = parse_valid(&text, AudioEventDefinition::validate).map_err(|diagnostic| diagnostic.message)?;
+    let event = parse_valid(&text, AudioEvent::validate).map_err(|diagnostic| diagnostic.message)?;
     match asset_reference_diagnostics(event.asset_references()).first() {
         Some(diagnostic) => Err(diagnostic.message.clone()),
         None => target_problem(&event).map_or(Ok(text), Err),
@@ -214,7 +214,7 @@ fn set_labels(parameters: &mut Vec<ParameterDefinition>, name: &str, labels: Vec
 
 /// The event with the field `id` set from `text`. What could never import stops
 /// here, before it reaches the document.
-fn edited(event: &AudioEventDefinition, id: &str, text: &str) -> Result<AudioEventDefinition, String> {
+fn edited(event: &AudioEvent, id: &str, text: &str) -> Result<AudioEvent, String> {
     let mut event = event.clone();
     let Instrument::Dialogue(dialogue) = &mut event.instrument else {
         return Err(NOT_DIALOGUE.to_owned());
@@ -292,7 +292,7 @@ fn summary(picks: &[Pick]) -> String {
 
 /// What the engine plays over its starts for the labels in `labels`, one per
 /// argument in order.
-fn test_labels(event: &AudioEventDefinition, labels: &str, seed: &str) -> Result<String, String> {
+fn test_labels(event: &AudioEvent, labels: &str, seed: &str) -> Result<String, String> {
     let Instrument::Dialogue(dialogue) = &event.instrument else {
         return Err(NOT_DIALOGUE.to_owned());
     };
@@ -324,7 +324,7 @@ struct DialoguePanel {
 
 impl AudioPanel for DialoguePanel {
     fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
-        let event: AudioEventDefinition = host.document.read()?;
+        let event: AudioEvent = host.document.read()?;
         let (arguments, entries, fallback, tree) = match &event.instrument {
             Instrument::Dialogue(dialogue) => (
                 format_arguments(&event.parameters, dialogue),
@@ -347,7 +347,7 @@ impl AudioPanel for DialoguePanel {
         let id = action.authored_id()?;
         if id == TEST {
             if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
-                let event: AudioEventDefinition = host.document.read()?;
+                let event: AudioEvent = host.document.read()?;
                 self.result = test_labels(&event, &self.labels, &self.seed).unwrap_or_else(|message| message);
                 host.set_text(RESULT, &self.result)?;
             }
@@ -360,10 +360,10 @@ impl AudioPanel for DialoguePanel {
             TEST_LABELS => self.labels = text,
             TEST_SEED => self.seed = text,
             _ => {
-                let event: AudioEventDefinition = host.document.read()?;
+                let event: AudioEvent = host.document.read()?;
                 match edited(&event, id, &text) {
                     Ok(event) => {
-                        host.document.stage(|draft: &mut AudioEventDefinition| *draft = event)?;
+                        host.document.stage(|draft: &mut AudioEvent| *draft = event)?;
                         return self.present(host);
                     }
                     Err(message) => host.document.report(Diagnostic::error(Some(id), message)),

@@ -1,11 +1,16 @@
 use super::*;
 use crate::control::effect_control::EffectControlInternal as _;
-use acacia_audio_clock::EffectHandle;
-use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_clock::AudioEffect;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 use acacia_audio_mixer::dsp::chain::preparation::PreparedEffectInternal;
 
 impl<H: ControlHost> AudioMixer<H> {
-    pub fn set_effect(&mut self, bus: BusId, slot: usize, config: Option<&DspEffectConfig>) -> Result<(), AudioError> {
+    pub fn set_effect(
+        &mut self,
+        bus: BusId,
+        slot: usize,
+        config: Option<&AudioEffectConfig>,
+    ) -> Result<(), AudioError> {
         self.bus_index(bus)?;
         if slot >= MAX_EFFECTS {
             return Err(invalid("slot", "effect slot must be in 0..8"));
@@ -32,7 +37,7 @@ impl<H: ControlHost> AudioMixer<H> {
         bus: BusId,
         slot: usize,
         mut effect: Option<Box<dyn DspEffect>>,
-        config: Option<&DspEffectConfig>,
+        config: Option<&AudioEffectConfig>,
     ) -> Result<(), AudioError> {
         let index = self.bus_index(bus)?;
         if let Some(key) = effect.as_ref().and_then(|effect| effect.sidechain()) {
@@ -90,9 +95,9 @@ impl<H: ControlHost> AudioMixer<H> {
 
     pub fn set_effect_param<'a>(
         &mut self,
-        handle: EffectHandle,
+        handle: AudioEffect,
         index: usize,
-        value: impl Into<acacia_audio_effects::dsp::DspValue<'a>>,
+        value: impl Into<acacia_audio_effects::dsp::AudioEffectParameterValue<'a>>,
     ) -> Result<(), AudioError> {
         let (bus, slot) = self.validate_effect_handle(handle)?;
         let bus_index = self.bus_index(bus)?;
@@ -127,7 +132,7 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(())
     }
 
-    pub fn set_effect_sidechain(&mut self, handle: EffectHandle, key: Option<BusId>) -> Result<(), AudioError> {
+    pub fn set_effect_sidechain(&mut self, handle: AudioEffect, key: Option<BusId>) -> Result<(), AudioError> {
         let (bus, slot) = self.validate_effect_handle(handle)?;
         if let Some(key) = key {
             self.bus_index(key)?;
@@ -150,7 +155,7 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(())
     }
 
-    pub fn set_effect_bypass(&mut self, handle: EffectHandle, bypass: bool) -> Result<(), AudioError> {
+    pub fn set_effect_bypass(&mut self, handle: AudioEffect, bypass: bool) -> Result<(), AudioError> {
         let (bus, slot) = self.validate_effect_handle(handle)?;
         let bus_index = self.bus_index(bus)?;
         let effect = self.buses[bus_index]

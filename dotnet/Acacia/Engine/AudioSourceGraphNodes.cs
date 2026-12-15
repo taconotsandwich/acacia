@@ -152,13 +152,14 @@ public sealed class AudioSourceGraphNode
             ("effect", effect), ("parameters", parameters), ("bypass", preset.Bypass)))));
     }
 
-    private static object PresetValue(AudioEffectValue value) => value switch
+    private static object PresetValue(AudioEffectParameterValue value) => value switch
     {
-        AudioEffectValue.Float number => Table(("Float", number.Value)),
-        AudioEffectValue.Integer number => Table(("Integer", number.Value)),
-        AudioEffectValue.Boolean boolean => Table(("Boolean", boolean.Value)),
-        AudioEffectValue.Data data => Table(("Data", data.Value.ToArray().Select(value => (object)value).ToArray())),
-        _ => throw new ArgumentException("Unknown audio effect value type.", nameof(value)),
+        AudioEffectParameterValue.Float v => Table(("Float", v.Value)),
+        AudioEffectParameterValue.Integer v => Table(("Integer", v.Value)),
+        AudioEffectParameterValue.Boolean v => Table(("Boolean", v.Value)),
+        AudioEffectParameterValue.Data v => Table(
+            ("Data", v.Value.ToArray().Select(b => (object)b).ToArray())),
+        _ => throw new ArgumentException("Unknown audio effect parameter value type.", nameof(value)),
     };
 
     public static AudioSourceGraphNode Gain(ushort channels, float gain = 1) => new(Table(("type", "gain"), ("channels", channels), ("gain", gain)));

@@ -15,8 +15,8 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioClipLoadType, AudioConfig, AudioEventDefinition, AudioEventId, AudioEvents, AudioNotice,
-    AudioState, EventState, Fade, Quantization,
+    AudioClip, AudioClipLoadType, AudioConfig, AudioEvent, AudioEventId, AudioEvents, AudioNotice, AudioState,
+    EventState, Fade, Quantization,
 };
 use acacia_editor_protocol::routes::api;
 use acacia_editor_rs::{EditorContext, EditorEventKind, json};
@@ -93,7 +93,7 @@ pub(super) struct Audition {
 
 impl Audition {
     pub(super) fn start(
-        definition: AudioEventDefinition,
+        definition: AudioEvent,
         config: AudioConfig,
         clip: Option<&Path>,
         output: PreviewOutput,
@@ -205,7 +205,7 @@ impl Audition {
 
 /// What a thread needs to run one audition.
 pub(super) struct AuditionPlan {
-    pub(super) definition: AudioEventDefinition,
+    pub(super) definition: AudioEvent,
     pub(super) config: AudioConfig,
     pub(super) clip: Option<PathBuf>,
     pub(super) output: PreviewOutput,
@@ -306,7 +306,7 @@ pub(super) struct ProgrammerPreview {
 impl ProgrammerPreview {
     /// Audition `definition`, answering its request with the clip `binding`
     /// names, or leaving it unanswered when that is empty.
-    pub(super) fn start(definition: AudioEventDefinition, binding: &str) -> Result<Self, String> {
+    pub(super) fn start(definition: AudioEvent, binding: &str) -> Result<Self, String> {
         let context = EditorContext::current()?;
         let root = context.project_root().ok_or("No project is open")?;
         let clip = match binding.trim() {

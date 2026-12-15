@@ -1,7 +1,7 @@
 use super::*;
 use crate::AudioCommand;
 use crate::dsp::chain::EffectChainInternal;
-use acacia_audio_effects::PreparedDspValueInternal;
+use acacia_audio_effects::PreparedAudioEffectParameterValueInternal;
 use acacia_audio_voice::voice::monitor::VoiceMonitorInternal;
 
 #[path = "bus_preset.rs"]

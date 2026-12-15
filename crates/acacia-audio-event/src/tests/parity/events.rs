@@ -2,7 +2,7 @@
 
 use super::*;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventCommand;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::SelectionMode;
@@ -43,7 +43,7 @@ fn random(h: &mut Harness, path: &str, amplitude: f32) {
 
 /// A footstep Switch Container with a Random Container per surface: grass
 /// plays at 0.5 and stone at 0.25.
-fn footsteps(h: &mut Harness) -> Arc<AudioEventDefinition> {
+fn footsteps(h: &mut Harness) -> Arc<AudioEvent> {
     random(h, "grass", 0.5);
     random(h, "stone", 0.25);
     let switch = SwitchContainer {
@@ -71,7 +71,7 @@ fn reference(h: &Harness, id: AudioEventId) -> &str {
     h.events.instance(id).unwrap().asset_reference()
 }
 
-fn action(command: EventCommand) -> Arc<AudioEventDefinition> {
+fn action(command: EventCommand) -> Arc<AudioEvent> {
     Arc::new(named("action", Instrument::Command { command }))
 }
 

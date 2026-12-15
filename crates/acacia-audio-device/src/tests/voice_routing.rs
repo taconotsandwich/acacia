@@ -3,7 +3,7 @@ use acacia_audio_clock::Fade;
 use acacia_audio_clock::SendTap;
 
 use acacia_audio_core::{AudioError, BusId, clip::AudioClip};
-use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioConfig, config::BusConfig, state::options::AudioPlayOptions,
 };
@@ -23,7 +23,7 @@ fn config() -> AudioConfig {
             BusConfig {
                 name: "Return".into(),
                 id: Some(9),
-                effects: vec![DspEffectConfig::Gain { gain_db: 6.0206 }],
+                effects: vec![AudioEffectConfig::Gain { gain_db: 6.0206 }],
                 ..Default::default()
             },
         ],
@@ -56,7 +56,7 @@ fn voice_sends_keep_effects_and_spatial_gain_on_both_sides_of_the_volume_fader()
     let voice = state.play(&clip(), &options).unwrap();
     let dry_voice = state.play(&clip(), &options).unwrap();
     state
-        .add_effect(voice, &DspEffectConfig::Gain { gain_db: -6.0206 })
+        .add_effect(voice, &AudioEffectConfig::Gain { gain_db: -6.0206 })
         .unwrap();
     state.set_send(voice, BusId(9), 0.5, SendTap::PreFader).unwrap();
     state.set_send(voice, BusId(9), 0.5, SendTap::PostFader).unwrap();

@@ -1,7 +1,7 @@
 use super::invalid;
 use acacia_audio_core::AudioError;
 use acacia_audio_effects::{
-    DspParam, DspParamKind, DspValue,
+    AudioEffectParameterInfo, AudioEffectParameterShape, AudioEffectParameterValue,
     dsp::{MAX_DSP_DATA_BYTES, MAX_DSP_PARAMETERS},
 };
 use acacia_audio_plugin_api as sdk;
@@ -34,11 +34,11 @@ pub(super) unsafe fn storage_bytes(descriptor: &sdk::FfiAudioDspDescriptor) -> R
     // SAFETY: the caller keeps the entries readable, as this function's
     // contract states.
     let input = unsafe { input(descriptor)? };
-    let mut storage = input.len() * size_of::<DspParam>();
+    let mut storage = input.len() * size_of::<AudioEffectParameterInfo>();
     for parameter in input {
         // SAFETY: the caller keeps each name readable for its length.
         storage += unsafe { bytes(parameter.name, parameter.name_len, 256)? }.len();
-        if parameter.info.kind == 3 {
+        if parameter.info.shape == 3 {
             if parameter.info.data_max_bytes as usize > MAX_DSP_DATA_BYTES {
                 return Err(invalid("invalid processor data capacity"));
             }
@@ -61,11 +61,13 @@ pub(super) unsafe fn storage_bytes(descriptor: &sdk::FfiAudioDspDescriptor) -> R
 /// # Safety
 /// `parameters` must be readable for `parameter_count` entries, and each
 /// entry's name and data default for their lengths.
-pub(super) unsafe fn descriptors(descriptor: &sdk::FfiAudioDspDescriptor) -> Result<Box<[DspParam]>, AudioError> {
+pub(super) unsafe fn descriptors(
+    descriptor: &sdk::FfiAudioDspDescriptor,
+) -> Result<Box<[AudioEffectParameterInfo]>, AudioError> {
     // SAFETY: the caller keeps the entries readable, as this function's
     // contract states.
     let input = unsafe { input(descriptor)? };
-    let mut parameters: Vec<DspParam> = Vec::with_capacity(input.len());
+    let mut parameters: Vec<AudioEffectParameterInfo> = Vec::with_capacity(input.len());
     for parameter in input {
         // SAFETY: the caller keeps each name readable for its length.
         let name = unsafe { bytes(parameter.name, parameter.name_len, 256)? };
@@ -74,18 +76,18 @@ pub(super) unsafe fn descriptors(descriptor: &sdk::FfiAudioDspDescriptor) -> Res
             return Err(invalid("duplicate parameter name"));
         }
         let info = &parameter.info;
-        let kind = match info.kind {
-            0 => DspParamKind::Float {
+        let shape = match info.shape {
+            0 => AudioEffectParameterShape::Float {
                 min: info.float_min,
                 max: info.float_max,
                 default: info.float_default,
             },
-            1 => DspParamKind::Integer {
+            1 => AudioEffectParameterShape::Integer {
                 min: info.int_min,
                 max: info.int_max,
                 default: info.int_default,
             },
-            2 if info.bool_default <= 1 => DspParamKind::Boolean {
+            2 if info.bool_default <= 1 => AudioEffectParameterShape::Boolean {
                 default: info.bool_default == 1,
             },
             3 if info.data_max_bytes as usize <= MAX_DSP_DATA_BYTES => {
@@ -97,16 +99,16 @@ pub(super) unsafe fn descriptors(descriptor: &sdk::FfiAudioDspDescriptor) -> Res
                         info.data_max_bytes as usize,
                     )?
                 };
-                DspParamKind::Data {
+                AudioEffectParameterShape::Data {
                     max_bytes: info.data_max_bytes as usize,
                     default: Cow::Owned(data.to_vec()),
                 }
             }
-            _ => return Err(invalid("invalid processor parameter kind or default")),
+            _ => return Err(invalid("invalid processor parameter shape or default")),
         };
-        let parameter = DspParam {
+        let parameter = AudioEffectParameterInfo {
             name: Cow::Owned(name.into()),
-            kind,
+            shape,
         };
         parameter.validate()?;
         parameters.push(parameter);
@@ -129,34 +131,34 @@ unsafe fn bytes<'a>(pointer: *const u8, length: u32, max: usize) -> Result<&'a [
     })
 }
 
-pub(super) fn value_storage_bytes(parameters: &[DspParam]) -> usize {
-    parameters.len() * size_of::<DspValue<'static>>()
+pub(super) fn value_storage_bytes(parameters: &[AudioEffectParameterInfo]) -> usize {
+    parameters.len() * size_of::<AudioEffectParameterValue<'static>>()
         + parameters
             .iter()
-            .map(|parameter| match parameter.kind {
-                DspParamKind::Data { max_bytes, .. } => max_bytes,
+            .map(|parameter| match parameter.shape {
+                AudioEffectParameterShape::Data { max_bytes, .. } => max_bytes,
                 _ => 0,
             })
             .sum::<usize>()
 }
 
-pub(super) fn initial_values(parameters: &[DspParam]) -> Vec<DspValue<'static>> {
+pub(super) fn initial_values(parameters: &[AudioEffectParameterInfo]) -> Vec<AudioEffectParameterValue<'static>> {
     parameters
         .iter()
-        .map(|parameter| match &parameter.kind {
-            DspParamKind::Data { max_bytes, default } => {
+        .map(|parameter| match &parameter.shape {
+            AudioEffectParameterShape::Data { max_bytes, default } => {
                 let mut data = Vec::with_capacity(*max_bytes);
                 data.extend_from_slice(default);
-                DspValue::Data(Cow::Owned(data))
+                AudioEffectParameterValue::Data(Cow::Owned(data))
             }
             _ => parameter.default_value().into_owned(),
         })
         .collect()
 }
 
-pub(super) fn copy_value(destination: &mut DspValue<'static>, value: DspValue<'_>) {
+pub(super) fn copy_value(destination: &mut AudioEffectParameterValue<'static>, value: AudioEffectParameterValue<'_>) {
     match (destination, value) {
-        (DspValue::Data(Cow::Owned(storage)), DspValue::Data(bytes)) => {
+        (AudioEffectParameterValue::Data(Cow::Owned(storage)), AudioEffectParameterValue::Data(bytes)) => {
             storage.clear();
             storage.extend_from_slice(&bytes);
         }
@@ -164,7 +166,7 @@ pub(super) fn copy_value(destination: &mut DspValue<'static>, value: DspValue<'_
     }
 }
 
-pub(super) fn to_ffi(value: &DspValue<'_>) -> sdk::FfiAudioProcessorValue {
+pub(super) fn to_ffi(value: &AudioEffectParameterValue<'_>) -> sdk::FfiAudioProcessorValue {
     let mut result = sdk::FfiAudioProcessorValue {
         kind: 0,
         float_value: 0.0,
@@ -174,16 +176,16 @@ pub(super) fn to_ffi(value: &DspValue<'_>) -> sdk::FfiAudioProcessorValue {
         data_len: 0,
     };
     match value {
-        DspValue::Float(value) => result.float_value = *value,
-        DspValue::Integer(value) => {
+        AudioEffectParameterValue::Float(value) => result.float_value = *value,
+        AudioEffectParameterValue::Integer(value) => {
             result.kind = 1;
             result.int_value = *value;
         }
-        DspValue::Boolean(value) => {
+        AudioEffectParameterValue::Boolean(value) => {
             result.kind = 2;
             result.bool_value = u8::from(*value);
         }
-        DspValue::Data(value) => {
+        AudioEffectParameterValue::Data(value) => {
             result.kind = 3;
             result.data = value.as_ptr();
             result.data_len = value.len() as u32;

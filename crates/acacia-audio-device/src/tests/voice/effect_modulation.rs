@@ -2,7 +2,7 @@ use crate::AudioState;
 use acacia_audio_clock::SendTap;
 use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::{BusId, VoiceId, clip::AudioClip};
-use acacia_audio_effects::{dsp::AudioEffectKind, dsp::DspEffectConfig};
+use acacia_audio_effects::{dsp::AudioEffectConfig, dsp::AudioEffectKind};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
@@ -46,7 +46,7 @@ fn saw() -> ModulatorSource {
 }
 
 impl Harness {
-    fn new(samples: &[f32], looping: bool, effects: Vec<DspEffectConfig>, mods: Vec<Modulator>) -> Self {
+    fn new(samples: &[f32], looping: bool, effects: Vec<AudioEffectConfig>, mods: Vec<Modulator>) -> Self {
         let config = AudioConfig {
             mix_layout: Some(acacia_audio_core::SpeakerLayout::mono()),
             sample_rate: 1000,
@@ -113,7 +113,7 @@ fn effect_modulation_sums_offsets_per_sample_and_preserves_base_values() {
         let mut h = Harness::new(
             &[0.1; 4],
             true,
-            vec![DspEffectConfig::Gain { gain_db: 3.0 }],
+            vec![AudioEffectConfig::Gain { gain_db: 3.0 }],
             vec![gain(3.0, constant(-1.0)), gain(6.0, saw())],
         );
         let handle = h.audio.effect_handle(h.voice, 0).unwrap();
@@ -148,7 +148,7 @@ fn gate_hold_survives_callback_boundaries_with_modulated_parameters() {
         let mut h = Harness::new(
             &samples,
             false,
-            vec![DspEffectConfig::Gate {
+            vec![AudioEffectConfig::Gate {
                 threshold_db: -6.0,
                 attack_ms: 0.0,
                 release_ms: 0.0,
@@ -182,7 +182,7 @@ fn live_base_edits_and_removing_modulators_restore_the_latest_base() {
     let mut h = Harness::new(
         &[0.1; 4],
         true,
-        vec![DspEffectConfig::Gain { gain_db: 1.0 }],
+        vec![AudioEffectConfig::Gain { gain_db: 1.0 }],
         vec![gain(2.0, constant(1.0)), gain(3.0, constant(1.0))],
     );
     let handle = h.audio.effect_handle(h.voice, 0).unwrap();
@@ -205,7 +205,7 @@ fn dormant_and_bypassed_effects_keep_phase_while_voice_and_bus_pause_freeze_it()
     assert_eq!(h.sample(), 0.1);
     let handle = h
         .audio
-        .add_effect(h.voice, &DspEffectConfig::Gain { gain_db: 1.0 })
+        .add_effect(h.voice, &AudioEffectConfig::Gain { gain_db: 1.0 })
         .unwrap();
     assert!((h.sample() - 0.1 * db(3.0)).abs() < 1e-6);
     h.audio.pause(h.voice).unwrap();
@@ -232,11 +232,14 @@ fn dormant_and_bypassed_effects_keep_phase_while_voice_and_bus_pause_freeze_it()
     assert!((h.sample() - 0.1 * db(3.0)).abs() < 1e-6);
     h.audio.remove_effect(handle).unwrap();
     assert_eq!(h.audio.modulator_handle(h.voice, 0).unwrap(), None);
-    let other = h.audio.add_effect(h.voice, &DspEffectConfig::Pan { pan: 0.0 }).unwrap();
+    let other = h
+        .audio
+        .add_effect(h.voice, &AudioEffectConfig::Pan { pan: 0.0 })
+        .unwrap();
     assert_eq!(h.sample(), 0.1);
     h.audio.remove_effect(other).unwrap();
     h.audio
-        .add_effect(h.voice, &DspEffectConfig::Gain { gain_db: -1.0 })
+        .add_effect(h.voice, &AudioEffectConfig::Gain { gain_db: -1.0 })
         .unwrap();
     assert!((h.sample() - 0.1 * db(-1.0)).abs() < 1e-6);
 }
@@ -257,7 +260,7 @@ fn delay_modulation_preserves_the_echo_and_extends_an_active_tail_on_edit() {
             let mut h = Harness::new(
                 &[1.0],
                 false,
-                vec![DspEffectConfig::Delay {
+                vec![AudioEffectConfig::Delay {
                     time_ms: 1.0,
                     feedback: 0.0,
                     mix: 1.0,
@@ -290,7 +293,7 @@ fn effect_modulation_clamps_large_offsets_and_rejects_invalid_targets() {
     let mut h = Harness::new(
         &[0.1; 4],
         true,
-        vec![DspEffectConfig::Gain { gain_db: 0.0 }],
+        vec![AudioEffectConfig::Gain { gain_db: 0.0 }],
         vec![gain(f32::MAX, constant(16.0)), gain(f32::MAX, constant(16.0))],
     );
     assert!((h.sample() - 0.1 * db(acacia_audio_effects::dsp::Gain::PARAMS[0].float_bounds().unwrap().1)).abs() < 1e-5);

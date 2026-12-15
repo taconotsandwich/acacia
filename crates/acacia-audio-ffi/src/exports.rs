@@ -506,6 +506,8 @@ sync::with_sync_exports! {
     acacia_audio_mixer_set_latency_compensation,
     acacia_audio_mixer_get_latency_compensation,
     acacia_audio_play,
+    acacia_audio_play_soundfield,
+    acacia_audio_rotate_soundfield,
     acacia_audio_set_master_volume,
     acacia_audio_set_paused,
     acacia_audio_set_default_spatializer,

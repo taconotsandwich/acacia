@@ -37,7 +37,10 @@ fn processor_factory_admission_precedes_metadata_copies_and_context_ownership() 
     let retained = factory.clone();
     drop(factory);
     assert_eq!(retained.name(), "budgeted");
-    assert_eq!(retained.parameters()[3].default_value(), DspValue::from(&[1][..]));
+    assert_eq!(
+        retained.parameters()[3].default_value(),
+        AudioEffectParameterValue::from(&[1][..])
+    );
     assert_eq!(memory.usage(None).reserved_bytes, reserved);
     assert_eq!(counts.released.load(Ordering::Relaxed), 0);
     drop(retained);
@@ -75,7 +78,7 @@ fn processor_instance_uses_its_runtime_budget_before_foreign_creation() {
     let mut effect = effect.unwrap();
     runtime.set_limit(None, reserved).unwrap();
     let operations = measure_memory_operations(|| {
-        assert!(effect.set_param(3, DspValue::from(&[2; 8][..])));
+        assert!(effect.set_param(3, AudioEffectParameterValue::from(&[2; 8][..])));
         effect.process(&mut [1.0; 32], 16, 2, 48_000, None);
         effect.reset();
     });

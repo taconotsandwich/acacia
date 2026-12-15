@@ -1,6 +1,6 @@
 use super::*;
 use acacia_audio_clock::Quantization;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
 #[cfg(feature = "dimension-3d")]
@@ -31,9 +31,9 @@ fn authored_listener_selection_roundtrips_and_can_be_cleared() {
         blend: ListenerBlend::Weighted,
     });
     let encoded = acacia_binary::to_value(&data).unwrap();
-    assert_eq!(AudioEventDefinition::from_value(encoded).unwrap(), data);
+    assert_eq!(AudioEvent::from_value(encoded).unwrap(), data);
     assert_eq!(
-        toml::from_str::<AudioEventDefinition>(&toml::to_string(&data).unwrap()).unwrap(),
+        toml::from_str::<AudioEvent>(&toml::to_string(&data).unwrap()).unwrap(),
         data
     );
     let mut h = Harness::new(8);

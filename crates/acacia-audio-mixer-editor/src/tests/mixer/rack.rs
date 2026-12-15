@@ -3,8 +3,8 @@
 //! the PCM of a real mixer.
 
 use acacia_audio::{
-    AudioEffectKind, AudioEventDefinition, AudioInspection, AudioProcessorInspection, AudioProcessorsInspection,
-    DspEffectConfig, DspParam, DspParamKind, DspValue,
+    AudioEffectConfig, AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterShape, AudioEffectParameterValue,
+    AudioEvent, AudioInspection, AudioProcessorInspection, AudioProcessorsInspection,
 };
 use acacia_audio_mixer::{processor::registry::AudioProcessorId, processor::registry::AudioProcessorKind};
 
@@ -49,9 +49,9 @@ fn assert_plays(game: &Game, expected: f32) {
 }
 
 /// A value inside `param`, which is not its default.
-fn inside(param: &DspParam) -> f64 {
-    match param.kind {
-        DspParamKind::Float { min, max, .. } => f64::from(min) + f64::from(max - min) * 0.375,
+fn inside(param: &AudioEffectParameterInfo) -> f64 {
+    match param.shape {
+        AudioEffectParameterShape::Float { min, max, .. } => f64::from(min) + f64::from(max - min) * 0.375,
         ref other => panic!("{} is {other:?}", param.name),
     }
 }
@@ -101,7 +101,7 @@ fn every_descriptor_a_rack_writes_reaches_the_runtime_config() {
             let Some(effect) = config_with(kind, &param.name, value) else {
                 continue;
             };
-            let config: DspEffectConfig = toml::Value::Table(effect)
+            let config: AudioEffectConfig = toml::Value::Table(effect)
                 .try_into()
                 .unwrap_or_else(|error| panic!("{} {}: {error}", kind.name(), param.name));
             assert_eq!(config.kind(), kind);
@@ -354,8 +354,8 @@ fn a_value_out_of_range_never_goes_to_the_game() {
 
 #[test]
 fn a_whole_number_parameter_takes_only_whole_numbers_in_its_range() {
-    let steps = DspParam::integer("steps", 0, 4, 1);
-    assert_eq!(parameter_value(&steps, 3.0), Ok(DspValue::Integer(3)));
+    let steps = AudioEffectParameterInfo::integer("steps", 0, 4, 1);
+    assert_eq!(parameter_value(&steps, 3.0), Ok(AudioEffectParameterValue::Integer(3)));
     let fraction = parameter_value(&steps, 2.5).unwrap_err();
     assert!(fraction.contains("steps runs from 0 to 4, and 2.5"), "{fraction}");
     assert!(parameter_value(&steps, 5.0).is_err());
@@ -387,7 +387,7 @@ fn registered(fault_count: u64) -> AudioProcessorsInspection {
             kind: AudioProcessorKind::Dsp,
             live_instances: 2,
             fault_count,
-            parameters: vec![DspParam::new("time", 0.0, 2.0, 1.0)],
+            parameters: vec![AudioEffectParameterInfo::new("time", 0.0, 2.0, 1.0)],
         }],
         plugins: Vec::new(),
     }
@@ -409,7 +409,7 @@ const EVENT: &str = "type = \"acacia.audio.audioevent\"\nname = \"footstep\"\nbu
 
 #[track_caller]
 fn event_chain(text: &str) -> Vec<acacia_audio::EffectPreset> {
-    toml::from_str::<AudioEventDefinition>(text).unwrap().effects
+    toml::from_str::<AudioEvent>(text).unwrap().effects
 }
 
 #[test]

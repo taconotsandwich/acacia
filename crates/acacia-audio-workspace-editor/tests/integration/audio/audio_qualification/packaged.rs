@@ -8,7 +8,7 @@
 use std::time::{Duration, Instant};
 
 use acacia_asset::{ImportTarget, ProjectImportStore};
-use acacia_audio::{AudioEventDefinition, AudioEvents, Quantization};
+use acacia_audio::{AudioEvent, AudioEvents, Quantization};
 use acacia_core::AssetId;
 use acacia_loader::{AssetServer, development::mount_project_imports};
 
@@ -42,11 +42,7 @@ pub(super) fn ship(flow: &mut Flow, gain: f32) {
     .unwrap();
 
     let id: AssetId = flow.asset_id(EVENT_PATH).parse().unwrap();
-    let event = stage
-        .app
-        .world
-        .resource::<AssetServer>()
-        .load::<AudioEventDefinition>(id);
+    let event = stage.app.world.resource::<AssetServer>().load::<AudioEvent>(id);
     let deadline = Instant::now() + LOADING;
     let definition = loop {
         stage.app.update();

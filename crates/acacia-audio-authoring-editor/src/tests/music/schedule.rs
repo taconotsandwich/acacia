@@ -2,7 +2,7 @@
 //! off its output. The DSP clock schedules these; the document only says what to.
 
 use acacia_audio::{
-    AudioEventDefinition, EventLayer, Instrument, ParameterDefinition, ParameterFlags, ParameterKind, SelectionMode,
+    AudioEvent, EventLayer, Instrument, ParameterDefinition, ParameterFlags, ParameterKind, SelectionMode,
     TransitionPhase,
 };
 use acacia_audio_event_model::{sequence::SequenceMode, sequence::SequenceSettings};
@@ -20,7 +20,7 @@ const CLIP_FRAMES: u32 = 32_000;
 const LEAD: usize = 4_800;
 
 /// A stage with a clip and a document that plays it, after `edit`.
-fn saved(edit: impl FnOnce(&mut AudioEventDefinition)) -> (Stage, String) {
+fn saved(edit: impl FnOnce(&mut AudioEvent)) -> (Stage, String) {
     let stage = Stage::new();
     let clip = stage.ramp("segment", CLIP_FRAMES);
     let text = authored(&event_playing(&clip), edit);
@@ -40,7 +40,7 @@ fn global(name: &str) -> ParameterDefinition {
 }
 
 /// The rows of a jump to a marker later than every boundary the tests wait for.
-fn jump_to_chorus(event: &mut AudioEventDefinition, at: &str) {
+fn jump_to_chorus(event: &mut AudioEvent, at: &str) {
     apply_text(event, MARKERS, "0.6 chorus\n0.1 intro").unwrap();
     apply_text(event, REGIONS, "0..0.5 verse").unwrap();
     let row = format!("to-chorus -> marker chorus, at={at}, from=verse, fade=0");
@@ -90,7 +90,7 @@ fn a_marker_a_jump_lands_on_fires_on_the_boundary() {
 
 #[test]
 fn a_saved_transition_fires_only_where_its_region_and_conditions_allow() {
-    let eligible = |event: &mut AudioEventDefinition| {
+    let eligible = |event: &mut AudioEvent| {
         event.parameters.push(global("mode"));
         apply_text(event, MARKERS, "0.6 chorus").unwrap();
         apply_text(event, REGIONS, "0..0.25 verse").unwrap();
@@ -389,7 +389,7 @@ fn a_saved_playback_tempo_moves_the_markers_it_plays_past() {
 
 #[test]
 fn a_cancelled_drag_leaves_the_engine_where_a_finished_one_moves_it() {
-    let place = |event: &mut AudioEventDefinition| apply_text(event, MARKERS, "0.1 cue").unwrap();
+    let place = |event: &mut AudioEvent| apply_text(event, MARKERS, "0.1 cue").unwrap();
     let (mut stage, text) = saved(place);
     let event = parse(&text);
     let (domain, points) = marker_curve(&event).unwrap();

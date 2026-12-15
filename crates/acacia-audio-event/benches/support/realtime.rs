@@ -1,7 +1,7 @@
 use acacia_audio_clock::Fade;
 use acacia_audio_codec::stream::source::StreamSource;
 use acacia_audio_core::{BusId, ChannelMixMatrix, SpeakerLayout, VoiceId};
-use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 use acacia_audio_mixer::command::{AudioCommand, VoiceStart};
 use acacia_audio_mixer::config::{AudioConfig, BusConfig, MasterConfig};
 use acacia_audio_mixer::mixer::{
@@ -31,22 +31,22 @@ fn config() -> AudioConfig {
         master: MasterConfig {
             volume_db: 0.0,
             effects: vec![
-                DspEffectConfig::LowPass {
+                AudioEffectConfig::LowPass {
                     cutoff: 12_000.0,
                     q: 0.707,
                 },
-                DspEffectConfig::Compressor {
+                AudioEffectConfig::Compressor {
                     threshold_db: -12.0,
                     ratio: 2.0,
                     attack_ms: 10.0,
                     release_ms: 100.0,
                     makeup_db: 0.0,
                 },
-                DspEffectConfig::Tremolo {
+                AudioEffectConfig::Tremolo {
                     rate_hz: 2.5,
                     depth: 0.2,
                 },
-                DspEffectConfig::Limiter {
+                AudioEffectConfig::Limiter {
                     ceiling_db: -1.0,
                     lookahead_ms: 1.0,
                     release_ms: 50.0,
@@ -58,20 +58,20 @@ fn config() -> AudioConfig {
             name: "Acceptance".into(),
             id: Some(1),
             effects: vec![
-                DspEffectConfig::HighPass { cutoff: 20.0, q: 0.707 },
-                DspEffectConfig::Delay {
+                AudioEffectConfig::HighPass { cutoff: 20.0, q: 0.707 },
+                AudioEffectConfig::Delay {
                     time_ms: 25.0,
                     feedback: 0.15,
                     mix: 0.1,
                 },
-                DspEffectConfig::Reverb {
+                AudioEffectConfig::Reverb {
                     room_size: 0.5,
                     damping: 0.5,
                     pre_delay_ms: 3.0,
                     mix: 0.1,
                     decay_seconds: 0.3,
                 },
-                DspEffectConfig::Gain { gain_db: -1.0 },
+                AudioEffectConfig::Gain { gain_db: -1.0 },
             ],
             ..BusConfig::default()
         }],

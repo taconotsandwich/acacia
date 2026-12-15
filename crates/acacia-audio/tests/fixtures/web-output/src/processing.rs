@@ -1,14 +1,14 @@
 use std::cell::Cell;
 
 use acacia_audio::{
-    AudioClip, AudioState, DspEffectConfig, EffectHandle, Fade, AudioPlayOptions, TimeStretchOptions,
+    AudioClip, AudioState, AudioEffectConfig, AudioEffect, Fade, AudioPlayOptions, TimeStretchOptions,
     TimeStretchQuality, VoiceId,
 };
 use wasm_bindgen::prelude::*;
 
 thread_local! {
     static VOICE: Cell<Option<VoiceId>> = const { Cell::new(None) };
-    static EFFECT: Cell<Option<EffectHandle>> = const { Cell::new(None) };
+    static EFFECT: Cell<Option<AudioEffect>> = const { Cell::new(None) };
 }
 
 pub(super) fn remember(voice: VoiceId) {
@@ -65,7 +65,7 @@ pub fn start_processing(quality: u8, effect: bool) -> Result<u32, JsValue> {
             let handle = state
                 .add_effect(
                     voice,
-                    &DspEffectConfig::PitchShift {
+                    &AudioEffectConfig::PitchShift {
                         semitones: 12.0,
                         mix: 1.0,
                     },

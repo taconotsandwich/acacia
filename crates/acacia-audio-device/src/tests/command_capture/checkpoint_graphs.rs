@@ -7,7 +7,7 @@ use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_core::clip::AudioCodec;
 use acacia_audio_core::clip::Waveform;
-use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_source_graph::GraphPin;
 use acacia_audio_source_graph::GraphSignal;
@@ -40,7 +40,7 @@ pub(super) fn source(kind: SourceGraphNodeKind, channels: u16, clip: &Arc<AudioC
         .node(
             4,
             SourceGraphNodeKind::Effect {
-                effect: DspEffectConfig::Delay {
+                effect: AudioEffectConfig::Delay {
                     time_ms: 3.7,
                     feedback: 0.3,
                     mix: 0.7,

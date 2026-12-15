@@ -11,8 +11,9 @@
 ///
 /// The invoking module imports what the component's fields and signatures
 /// name: `AssetRef`, `Handle`, `ParticleEffect`, `ParticleSeedMode`,
-/// `ParticleFinishedAction`, `ParticleParameters`, `Value`, `EmitterCore`,
-/// `ParticleSystemState`, `ParticleBackend`, `ParticleStopBehavior`, `ParticleEmitParams`,
+/// `ParticleFinishedAction`, `ParticleParameterOverrides`, `ParticleParameters`,
+/// `ParticleParametersMut`, `EmitterCore`, `ParticleSystemState`,
+/// `ParticleBackend`, `ParticleStopBehavior`, `ParticleEmitParams`,
 /// `ParticleSystemComponent` and, for a CPU system, `Particle`,
 /// `ParticleDeathEvent` and `ParticleCollisionEvent`.
 #[doc(hidden)]
@@ -91,7 +92,7 @@ macro_rules! define_particle_system {
                     simulation_speed: authored.simulation_speed,
                     sorting_order: authored.sorting_order,
                     finished_action: authored.finished_action,
-                    parameters: authored.parameters,
+                    parameter_overrides: authored.parameters,
                     clock: authored.clock,
                     ..Self::from_authored(
                         authored.effect,
@@ -147,10 +148,16 @@ macro_rules! define_particle_system {
             /// What happens to the emitter's node when the emitter finishes.
             #[serde(default)]
             pub finished_action: ParticleFinishedAction,
-            /// This instance's values for the parameters its effect declares.
-            /// Set them with [`set_parameter`](Self::set_parameter).
-            #[serde(default, skip_serializing_if = "ParticleParameters::is_empty")]
-            pub parameters: ParticleParameters,
+            /// This instance's stored overrides for the parameters its effect
+            /// declares. Read and update running values through
+            /// [`parameters`](Self::parameters) and
+            /// [`parameters_mut`](Self::parameters_mut).
+            #[serde(
+                rename = "parameters",
+                default,
+                skip_serializing_if = "ParticleParameterOverrides::is_empty"
+            )]
+            pub parameter_overrides: ParticleParameterOverrides,
 
             /// Clock domain driving this emitter (`"game"` by default).
             #[serde(default = "default_clock")]
@@ -223,20 +230,20 @@ macro_rules! define_particle_system {
                 self.finished_action = fields.finished_action;
             }
 
-            fn parameters(&self) -> &ParticleParameters {
-                &self.parameters
+            fn parameter_overrides(&self) -> &ParticleParameterOverrides {
+                &self.parameter_overrides
             }
 
-            fn parameters_mut(&mut self) -> &mut ParticleParameters {
-                &mut self.parameters
+            fn parameter_overrides_mut(&mut self) -> &mut ParticleParameterOverrides {
+                &mut self.parameter_overrides
             }
 
             fn core(&self) -> &EmitterCore<$vec, $events> {
                 &self.core
             }
 
-            fn parts_mut(&mut self) -> (&ParticleParameters, &mut EmitterCore<$vec, $events>) {
-                (&self.parameters, &mut self.core)
+            fn parts_mut(&mut self) -> (&mut ParticleParameterOverrides, &mut EmitterCore<$vec, $events>) {
+                (&mut self.parameter_overrides, &mut self.core)
             }
         }
 
@@ -266,7 +273,7 @@ macro_rules! define_particle_system {
                     simulation_speed: 1.0,
                     sorting_order: 0,
                     finished_action: ParticleFinishedAction::None,
-                    parameters: ParticleParameters::new(),
+                    parameter_overrides: ParticleParameterOverrides::new(),
                     clock: $crate::unstable::component_kit::ClockId::GAME,
                     core: $crate::unstable::component_kit::system::new_core(seed, auto_play),
                 }
@@ -416,30 +423,16 @@ macro_rules! define_particle_system {
                 $crate::unstable::component_kit::system::playback_time(self)
             }
 
-            /// Override the effect parameter `name` for this instance. The
-            /// value must have the declared type; an override the effect does
-            /// not declare with that type is ignored with a warning.
-            pub fn set_parameter(&mut self, name: &str, value: acacia_value::Value) {
-                $crate::unstable::component_kit::system::set_parameter(self, name, value);
+            /// Read-only view of this system's effect parameters: each
+            /// parameter's valid override when set, otherwise the effect's
+            /// default.
+            pub fn parameters(&self) -> ParticleParameters<'_> {
+                $crate::unstable::component_kit::system::parameters(self)
             }
 
-            /// The value parameter `name` runs with: this instance's override
-            /// when it applies, else the effect's default. `None` when the
-            /// effect does not declare `name`, or has not loaded yet.
-            pub fn parameter(&self, name: &str) -> Option<acacia_value::Value> {
-                $crate::unstable::component_kit::system::parameter(self, name)
-            }
-
-            /// Whether the effect declares parameter `name`. `false` until the
-            /// effect has loaded.
-            pub fn has_parameter(&self, name: &str) -> bool {
-                $crate::unstable::component_kit::system::has_parameter(self, name)
-            }
-
-            /// Drop this instance's override of `name`, so the effect's
-            /// default applies again. Returns whether there was one.
-            pub fn reset_parameter(&mut self, name: &str) -> bool {
-                $crate::unstable::component_kit::system::reset_parameter(self, name)
+            /// Mutable view of this system's effect parameters.
+            pub fn parameters_mut(&mut self) -> ParticleParametersMut<'_> {
+                $crate::unstable::component_kit::system::parameters_mut(self)
             }
 
             /// Advance this emitter by `dt` seconds of frame time (scaled by

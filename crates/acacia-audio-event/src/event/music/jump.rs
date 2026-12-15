@@ -22,16 +22,14 @@ use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioState;
 use acacia_audio_device::ConcurrencyPlayback;
-use acacia_audio_event_model::{
-    AudioEventDefinition, EventTransition, Instrument, TransitionDestination, stinger::MusicSync,
-};
+use acacia_audio_event_model::{AudioEvent, EventTransition, Instrument, TransitionDestination, stinger::MusicSync};
 use acacia_audio_mixer::{event::TransitionLatePolicy, event::transition_status::TransitionPhase};
 
 /// The part of a pending transition that is specific to an event destination.
 pub(in crate::event) struct EventJump {
     /// Index of the transition in the source's timeline.
     transition: usize,
-    pending: Option<Handle<AudioEventDefinition>>,
+    pending: Option<Handle<AudioEvent>>,
     /// The started destination, until it takes over. It stays outside the
     /// source's `ChildSet` so nothing projects it onto the source yet.
     held: Option<AudioEventId>,
@@ -75,7 +73,7 @@ pub(in crate::event) struct MusicEntry<'a> {
 /// plus the offset. Resolved before anything starts so a bad name leaves the
 /// source playing.
 pub(in crate::event) fn entry_seconds(
-    definition: &AudioEventDefinition,
+    definition: &AudioEvent,
     marker: Option<&str>,
     offset_seconds: f64,
 ) -> Result<f64, AudioError> {
@@ -245,7 +243,7 @@ impl AudioEvents {
         &mut self,
         owner_id: AudioEventId,
         owner: &EventInstance,
-        definition: Arc<AudioEventDefinition>,
+        definition: Arc<AudioEvent>,
         entry: MusicEntry<'_>,
         parameters: &BTreeMap<String, f32>,
     ) -> Result<AudioEventId, AudioError> {
@@ -443,7 +441,7 @@ impl AudioEvents {
         &mut self,
         id: AudioEventId,
         instance: &mut EventInstance,
-        definition: Arc<AudioEventDefinition>,
+        definition: Arc<AudioEvent>,
         entry: MusicEntry<'_>,
     ) -> Result<AudioEventId, AudioError> {
         let growth = instance.nested.children.retiring.prepare_growth(1, &self.memory)?;

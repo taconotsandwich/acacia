@@ -5,7 +5,7 @@ fn snapshot_instrument_uses_event_lifecycle_and_named_mix_queries_through_ffi() 
     let (mut world, receiver) = audio_world();
     let events = AudioEvents::new(&world.resource::<AudioState>(), 512, 0x6163_6163_6961).unwrap();
     world.insert_resource(events);
-    let definition: AudioEventDefinition = toml::from_str(
+    let definition: AudioEvent = toml::from_str(
         r#"
 name = "duck-event"
 bus = "Master"

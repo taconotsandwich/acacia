@@ -3,8 +3,8 @@
 use std::f32::consts::FRAC_PI_4;
 
 use super::{
-    AudioEffectKind, DspEffect, DspParam, DspSnapshotError, clamp_param, db_to_gain, defaults, flush_non_finite,
-    input_samples, snapshot,
+    AudioEffectKind, AudioEffectParameterInfo, DspEffect, DspSnapshotError, clamp_param, db_to_gain, defaults,
+    flush_non_finite, input_samples, snapshot,
 };
 
 pub struct Gain {
@@ -14,7 +14,8 @@ pub struct Gain {
 
 impl Gain {
     pub const GAIN_DB: usize = 0;
-    pub const PARAMS: &'static [DspParam] = &[DspParam::new("gain_db", -80.0, 24.0, 0.0)];
+    pub const PARAMS: &'static [AudioEffectParameterInfo] =
+        &[AudioEffectParameterInfo::new("gain_db", -80.0, 24.0, 0.0)];
 
     pub fn new() -> Self {
         let mut gain = Self {
@@ -78,7 +79,7 @@ impl DspEffect for Gain {
         0
     }
 
-    fn set_param(&mut self, index: usize, value: crate::dsp::DspValue<'_>) -> bool {
+    fn set_param(&mut self, index: usize, value: crate::dsp::AudioEffectParameterValue<'_>) -> bool {
         let Some(value) = clamp_param(Self::PARAMS, index, value) else {
             return false;
         };
@@ -87,11 +88,11 @@ impl DspEffect for Gain {
         true
     }
 
-    fn param(&self, index: usize) -> Option<crate::dsp::DspValue<'_>> {
+    fn param(&self, index: usize) -> Option<crate::dsp::AudioEffectParameterValue<'_>> {
         (self.values.get(index).copied()).map(Into::into)
     }
 
-    fn params(&self) -> &'static [DspParam] {
+    fn params(&self) -> &'static [AudioEffectParameterInfo] {
         Self::PARAMS
     }
 
@@ -113,7 +114,7 @@ pub struct Pan {
 
 impl Pan {
     pub const PAN: usize = 0;
-    pub const PARAMS: &'static [DspParam] = &[DspParam::new("pan", -1.0, 1.0, 0.0)];
+    pub const PARAMS: &'static [AudioEffectParameterInfo] = &[AudioEffectParameterInfo::new("pan", -1.0, 1.0, 0.0)];
 
     pub fn new() -> Self {
         let mut pan = Self {
@@ -184,7 +185,7 @@ impl DspEffect for Pan {
         0
     }
 
-    fn set_param(&mut self, index: usize, value: crate::dsp::DspValue<'_>) -> bool {
+    fn set_param(&mut self, index: usize, value: crate::dsp::AudioEffectParameterValue<'_>) -> bool {
         let Some(value) = clamp_param(Self::PARAMS, index, value) else {
             return false;
         };
@@ -193,11 +194,11 @@ impl DspEffect for Pan {
         true
     }
 
-    fn param(&self, index: usize) -> Option<crate::dsp::DspValue<'_>> {
+    fn param(&self, index: usize) -> Option<crate::dsp::AudioEffectParameterValue<'_>> {
         (self.values.get(index).copied()).map(Into::into)
     }
 
-    fn params(&self) -> &'static [DspParam] {
+    fn params(&self) -> &'static [AudioEffectParameterInfo] {
         Self::PARAMS
     }
 

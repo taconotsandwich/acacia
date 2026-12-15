@@ -41,7 +41,7 @@ pub extern "C" fn acacia_audio_voice_add_effect(
             Err(status) => return status,
         };
         let result = change(|state| {
-            let config = DspEffectConfig::for_kind(AudioEffectKind::try_from(kind)?)?;
+            let config = AudioEffectConfig::for_kind(AudioEffectKind::try_from(kind)?)?;
             state.add_effect(VoiceId(voice), &config).map(IntoFfi::into_ffi)
         });
         value::write(out, result)

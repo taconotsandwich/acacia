@@ -2,11 +2,11 @@ use crate::*;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal;
 
 use acacia_audio_core::{BusId, clip::AudioClip};
-use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 
-fn limiter(frames: f32) -> DspEffectConfig {
-    DspEffectConfig::Limiter {
+fn limiter(frames: f32) -> AudioEffectConfig {
+    AudioEffectConfig::Limiter {
         ceiling_db: 0.0,
         lookahead_ms: frames,
         release_ms: 0.0,
@@ -50,7 +50,7 @@ fn bus_and_voice_latency_follow_rendered_parameters_and_bypass() {
     let intentional_echo = audio
         .add_effect(
             voice,
-            &DspEffectConfig::Delay {
+            &AudioEffectConfig::Delay {
                 time_ms: 50.0,
                 feedback: 0.0,
                 mix: 0.0,
@@ -84,7 +84,7 @@ fn bus_and_voice_latency_follow_rendered_parameters_and_bypass() {
 
 #[test]
 fn pitch_shift_reports_its_priming_delay_through_the_effect_trait() {
-    let effect = DspEffectConfig::PitchShift {
+    let effect = AudioEffectConfig::PitchShift {
         semitones: 0.0,
         mix: 1.0,
     }

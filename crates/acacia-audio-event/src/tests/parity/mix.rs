@@ -2,7 +2,7 @@
 //! loud events moving it and every event under it following.
 
 use super::*;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::config::AudioConfig;
@@ -32,7 +32,7 @@ fn project() -> AudioConfig {
 
 /// An event on the SFX bus playing a 0.5 tone at `volume`, which is the level
 /// the window reads for it.
-fn on_sfx(h: &mut Harness, path: &str, volume: f32) -> Arc<AudioEventDefinition> {
+fn on_sfx(h: &mut Harness, path: &str, volume: f32) -> Arc<AudioEvent> {
     tone(h, path, 0.5);
     let layer = EventLayer {
         clip: path.into(),

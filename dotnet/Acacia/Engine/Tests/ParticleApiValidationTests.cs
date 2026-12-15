@@ -97,6 +97,7 @@ public class ParticleApiValidationTests
         Assert.Equal("rate", rate.Name);
         Assert.Equal(new ParticleParameter("rate"), rate);
         Assert.Throws<InvalidOperationException>(() => default(ParticleParameters).Has("rate"));
+        Assert.Throws<InvalidOperationException>(() => default(ParticleParameters).Clear());
         Assert.Throws<InvalidOperationException>(
             () => new CpuParticleSystem3D(TestEntity(62)).Parameters.Has(default(ParticleParameter)));
     }

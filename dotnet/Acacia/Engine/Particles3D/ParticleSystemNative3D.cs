@@ -58,6 +58,9 @@ internal sealed class ParticleSystemNative3D : ParticleSystemNative
     internal override StatusCode NativeResetParameter(nint name, int length, nint removed) =>
         NativeMethods.acacia_particle_system3d_reset_parameter(Entity, Backend, name, length, removed);
 
+    internal override StatusCode NativeClearParameters() =>
+        NativeMethods.acacia_particle_system3d_clear_parameters(Entity, Backend);
+
     internal override StatusCode NativeGetParticles(nint destination, int capacity, nint live) =>
         NativeMethods.acacia_particle_system3d_get_particles(Entity, Backend, destination, capacity, live);
 

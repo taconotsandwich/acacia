@@ -4,12 +4,12 @@ use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioBankAsset;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::stinger::MusicSync;
 use acacia_audio_mixer::event::transition_status::TransitionPhase;
 
-fn chain_event(clip: &str, next: &str) -> AudioEventDefinition {
+fn chain_event(clip: &str, next: &str) -> AudioEvent {
     let mut data = definition(Instrument::Single { clip: clip.into() });
     data.timeline.transitions = vec![jump_to(next, MusicSync::NextBeat, Quantization::Immediate)];
     data
@@ -129,7 +129,7 @@ fn bank_closure_over_a_cycle_terminates_and_retains_both_events() {
     let second = Handle::new(AssetId::new());
     first.set_loading();
     second.set_loading();
-    let cycle = |next: &Handle<AudioEventDefinition>| {
+    let cycle = |next: &Handle<AudioEvent>| {
         let mut data = definition(Instrument::Single {
             clip: tone.id().to_string(),
         });

@@ -1,7 +1,7 @@
 //! Every table reads back what it shows, and leaves the rest of a document alone.
 
 use acacia_audio::{
-    AudioEventDefinition, EventCommand, EventLayer, EventTransition, Fade, FadeShape, Instrument, Quantization,
+    AudioEvent, EventCommand, EventLayer, EventTransition, Fade, FadeShape, Instrument, Quantization,
     TimeStretchQuality, TransitionDestination, TransitionLatePolicy,
 };
 use acacia_audio_event_model::stinger::MusicSync;
@@ -226,8 +226,8 @@ fn the_panels_touch_only_what_they_model() {
     });
     assert!(text.contains("# Authored by hand.\n"), "{text}");
     assert!(text.contains("# The local grid.\n"), "{text}");
-    let before: AudioEventDefinition = toml::from_str(&original).unwrap();
-    let after: AudioEventDefinition = toml::from_str(&text).unwrap();
+    let before: AudioEvent = toml::from_str(&original).unwrap();
+    let after: AudioEvent = toml::from_str(&text).unwrap();
     assert_eq!(after.timeline.tempo, before.timeline.tempo);
     assert_eq!(after.timeline.cues, before.timeline.cues);
     assert_eq!(after.timeline.stingers, before.timeline.stingers);

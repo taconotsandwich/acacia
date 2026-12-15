@@ -1,11 +1,10 @@
 use acacia_audio_effects::CurveShape;
 use acacia_audio_event_model::{
-    AudioEventDefinition, EventLayer, EventTransition, Instrument, SelectionMode, StealingMode, Timeline,
-    TransitionDestination, child_options::ChildOptions, dialogue::DIALOGUE_WILDCARD, dialogue::DialogueEntry,
-    dialogue::DialogueEvent, layer_crossfade::LayerCrossfade, music_switch::MusicRuleMatch,
-    music_switch::MusicSwitchContainer, music_switch::MusicTransitionRule, playlist::MusicPlaylist,
-    playlist::PlaylistItem, stinger::MusicSync, stinger::Stinger, stinger::StingerTable, switch::SwitchCase,
-    switch::SwitchContainer,
+    AudioEvent, EventLayer, EventTransition, Instrument, SelectionMode, StealingMode, Timeline, TransitionDestination,
+    child_options::ChildOptions, dialogue::DIALOGUE_WILDCARD, dialogue::DialogueEntry, dialogue::DialogueEvent,
+    layer_crossfade::LayerCrossfade, music_switch::MusicRuleMatch, music_switch::MusicSwitchContainer,
+    music_switch::MusicTransitionRule, playlist::MusicPlaylist, playlist::PlaylistItem, stinger::MusicSync,
+    stinger::Stinger, stinger::StingerTable, switch::SwitchCase, switch::SwitchContainer,
 };
 
 use acacia_audio_mixer::{
@@ -54,8 +53,8 @@ fn assert_invalid(result: Result<(), AudioError>, expected: &str) {
     assert!(!text.contains("invalid audio"), "nested error in: {text}");
 }
 
-fn event(instrument: Instrument) -> AudioEventDefinition {
-    AudioEventDefinition {
+fn event(instrument: Instrument) -> AudioEvent {
+    AudioEvent {
         listeners: None,
         time_stretch: Default::default(),
         concurrency: Vec::new(),
@@ -77,7 +76,7 @@ fn event(instrument: Instrument) -> AudioEventDefinition {
     }
 }
 
-fn single() -> AudioEventDefinition {
+fn single() -> AudioEvent {
     event(Instrument::Single {
         clip: "audio://clip".into(),
     })
@@ -217,13 +216,13 @@ fn dialogue() -> DialogueEvent {
     }
 }
 
-fn surface_event(instrument: Instrument) -> AudioEventDefinition {
+fn surface_event(instrument: Instrument) -> AudioEvent {
     let mut definition = event(instrument);
     definition.parameters = vec![labeled("surface", &["wood", "metal", "grass"])];
     definition
 }
 
-fn dialogue_event(instrument: Instrument) -> AudioEventDefinition {
+fn dialogue_event(instrument: Instrument) -> AudioEvent {
     let mut definition = event(instrument);
     definition.parameters = vec![
         labeled("speaker", &["hero", "villain"]),

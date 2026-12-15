@@ -1,6 +1,6 @@
 use super::{
-    AudioEffectKind, DspEffect, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults, input_samples,
-    snapshot,
+    AudioEffectKind, AudioEffectParameterInfo, DspEffect, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults,
+    input_samples, snapshot,
 };
 use crate::time_pitch::TimePitchProcessor;
 use acacia_audio_core::memory::buffer::DspBuffer;
@@ -22,9 +22,9 @@ pub struct PitchShift {
 impl PitchShift {
     pub const SEMITONES: usize = 0;
     pub const MIX: usize = 1;
-    pub const PARAMS: &'static [DspParam] = &[
-        DspParam::new("semitones", -24.0, 24.0, 0.0),
-        DspParam::new("mix", 0.0, 1.0, 1.0),
+    pub const PARAMS: &'static [AudioEffectParameterInfo] = &[
+        AudioEffectParameterInfo::new("semitones", -24.0, 24.0, 0.0),
+        AudioEffectParameterInfo::new("mix", 0.0, 1.0, 1.0),
     ];
 
     pub fn new(channels: usize, sample_rate: u32, memory: &AudioMemory) -> Result<Self, AudioError> {
@@ -92,17 +92,17 @@ impl DspEffect for PitchShift {
     fn tail_samples(&self) -> usize {
         self.latency_frames() + crate::time_pitch::WINDOW * 4
     }
-    fn set_param(&mut self, index: usize, value: crate::dsp::DspValue<'_>) -> bool {
+    fn set_param(&mut self, index: usize, value: crate::dsp::AudioEffectParameterValue<'_>) -> bool {
         let Some(value) = clamp_param(Self::PARAMS, index, value) else {
             return false;
         };
         self.values[index] = value;
         true
     }
-    fn param(&self, index: usize) -> Option<crate::dsp::DspValue<'_>> {
+    fn param(&self, index: usize) -> Option<crate::dsp::AudioEffectParameterValue<'_>> {
         self.values.get(index).copied().map(Into::into)
     }
-    fn params(&self) -> &'static [DspParam] {
+    fn params(&self) -> &'static [AudioEffectParameterInfo] {
         Self::PARAMS
     }
     fn name(&self) -> &str {

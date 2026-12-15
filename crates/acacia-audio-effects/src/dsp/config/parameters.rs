@@ -1,12 +1,12 @@
 use super::*;
 
-impl DspEffectConfig {}
+impl AudioEffectConfig {}
 
-pub trait DspEffectConfigInternal: Sized {
+pub trait AudioEffectConfigInternal: Sized {
     fn with_parameters<T>(&self, visit: impl FnOnce(&[f32]) -> T) -> T;
 }
 
-impl DspEffectConfigInternal for DspEffectConfig {
+impl AudioEffectConfigInternal for AudioEffectConfig {
     fn with_parameters<T>(&self, visit: impl FnOnce(&[f32]) -> T) -> T {
         match self {
             Self::MultibandDynamics {

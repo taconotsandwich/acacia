@@ -39,7 +39,7 @@ public sealed partial class UiCanvas
     /// goes, in place of what its document says it draws.
     /// </summary>
     /// <remarks>
-    /// The texture must be <see cref="RuntimeTexture.TextureFormat.RGBA8Srgb"/>, as
+    /// The texture must be <see cref="RuntimeTextureFormat.RGBA8Srgb"/>, as
     /// <see cref="RuntimeTexture.FromImage"/> makes it by default, and applied while
     /// a GPU is present, so it has a GPU texture. The element is scaled into
     /// its box the way any image is and draws what the texture held at the end

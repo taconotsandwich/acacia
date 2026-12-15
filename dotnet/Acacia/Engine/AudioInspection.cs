@@ -130,17 +130,21 @@ public sealed record AudioEffectInspection(
     AudioEffect Handle, AudioEffectKind Kind, bool Bypass, AudioEffectLoadState LoadState,
     string? LoadError, ulong LatencyFrames, AudioCpuCost Cost,
     IReadOnlyList<AudioEffectParameterInspection> Parameters, AudioBusId? Sidechain);
-public sealed record AudioEffectParameterInspection(AudioEffectParameterInfo Descriptor, AudioEffectValue Value);
+public sealed record AudioEffectParameterInspection(
+    AudioEffectParameterInfo Descriptor, AudioEffectParameterValue Value);
 
-public abstract record AudioEffectValue
+public abstract record AudioEffectParameterValue
 {
-    public static implicit operator AudioEffectValue(float value) => new Float(value);
-    public static implicit operator AudioEffectValue(int value) => new Integer(value);
-    public static implicit operator AudioEffectValue(bool value) => new Boolean(value);
-    public sealed record Float(float Value) : AudioEffectValue;
-    public sealed record Integer(int Value) : AudioEffectValue;
-    public sealed record Boolean(bool Value) : AudioEffectValue;
-    public sealed record Data(ReadOnlyMemory<byte> Value) : AudioEffectValue;
+    private AudioEffectParameterValue() { }
+
+    public static implicit operator AudioEffectParameterValue(float value) => new Float(value);
+    public static implicit operator AudioEffectParameterValue(int value) => new Integer(value);
+    public static implicit operator AudioEffectParameterValue(bool value) => new Boolean(value);
+
+    public sealed record Float(float Value) : AudioEffectParameterValue;
+    public sealed record Integer(int Value) : AudioEffectParameterValue;
+    public sealed record Boolean(bool Value) : AudioEffectParameterValue;
+    public sealed record Data(ReadOnlyMemory<byte> Value) : AudioEffectParameterValue;
 }
 
 public sealed record AudioEventsInspection(

@@ -7,12 +7,12 @@ use super::{AudioEvents, EventInstance};
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::parameter_value::invalid;
 use acacia_audio_mixer::event::parameter::ParameterFlags;
 
 /// Refuse to nest an event under itself.
-pub(super) fn refuse_cycle(source: &EventInstance, definition: &Arc<AudioEventDefinition>) -> Result<(), AudioError> {
+pub(super) fn refuse_cycle(source: &EventInstance, definition: &Arc<AudioEvent>) -> Result<(), AudioError> {
     if Arc::ptr_eq(definition, &source.definition)
         || source
             .nested
@@ -29,7 +29,7 @@ impl AudioEvents {
     pub(super) fn start_referenced(
         &mut self,
         source: &EventInstance,
-        definition: Arc<AudioEventDefinition>,
+        definition: Arc<AudioEvent>,
         reference: &str,
         parameters: &BTreeMap<String, f32>,
         start_at: Option<acacia_audio_clock::ScheduledTime>,
@@ -44,7 +44,7 @@ impl AudioEvents {
     pub(super) fn start_reference(
         &mut self,
         source: &EventInstance,
-        definition: Arc<AudioEventDefinition>,
+        definition: Arc<AudioEvent>,
         reference: &str,
         parameters: &BTreeMap<String, f32>,
         start_at: Option<acacia_audio_clock::ScheduledTime>,

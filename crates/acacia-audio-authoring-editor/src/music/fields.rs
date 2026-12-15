@@ -2,7 +2,7 @@
 //! edit reaches the document. Tables are rows of text, one element per line, so
 //! an edit stays one field.
 
-use acacia_audio::{AudioEventDefinition, Instrument, Quantization, SelectionMode};
+use acacia_audio::{AudioEvent, Instrument, Quantization, SelectionMode};
 use acacia_audio_event_model::{sequence::SequenceMode, sequence::SequenceSettings, stinger::MusicSync};
 
 use crate::event::instrument_kind;
@@ -92,7 +92,7 @@ pub(super) fn sync_text(sync: &MusicSync) -> String {
 }
 
 /// An event without voices of its own holds no timeline: the runtime refuses one.
-pub(super) fn may_hold_timeline(event: &AudioEventDefinition) -> Result<(), Diagnostic> {
+pub(super) fn may_hold_timeline(event: &AudioEvent) -> Result<(), Diagnostic> {
     if holds_voices(&event.instrument) {
         return Ok(());
     }
@@ -134,7 +134,7 @@ pub(super) fn plays_own_clips(instrument: &Instrument) -> bool {
 
 /// What the runtime would say to the event as it stands, or nothing. The author
 /// reads it at once, and the save refuses for the same reason.
-pub(super) fn refusal(event: &AudioEventDefinition) -> String {
+pub(super) fn refusal(event: &AudioEvent) -> String {
     event
         .validate()
         .err()

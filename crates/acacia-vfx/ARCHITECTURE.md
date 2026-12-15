@@ -22,7 +22,7 @@ Package: `acacia-rendering`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `effect`, `value`, `parameters` | The `ParticleEffect` document: sections, varying values (`ParticleValue`, `ParticleColor`), named parameters and `ParticleParameters`; `src/effect/schema.rs` reads and writes documents |
+| `effect`, `value`, `parameters` | The `ParticleEffect` document: sections, varying values (`ParticleValue`, `ParticleColor`), named parameters, `ParticleParameterOverrides` and the `ParticleParameters`/`ParticleParametersMut` views; `src/effect/schema.rs` reads and writes documents |
 | `validate` | `validate_effect` and `validate_effect_for`; `src/validate/capability.rs` holds `CAPABILITIES` and `ValidationTarget` |
 | `loader` | `ParticleEffectLoader`: decodes the importer's binary value, resolves dependencies, refuses an effect with errors |
 | `compiled` | `CompiledEffect`, what both backends run: curve tables (`lut`), ops in authored order (`ops`), shapes, values, buffer layout; `CompiledEffectCache` |

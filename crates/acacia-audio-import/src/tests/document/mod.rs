@@ -10,14 +10,14 @@ use acacia_asset::{
 use acacia_audio_clock::{BeatClock, Quantization};
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::{AudioMixer, AudioState};
-use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 use acacia_audio_event::AudioEvents;
-use acacia_audio_event_model::definition::AudioEventLoader;
+use acacia_audio_event_model::event::AudioEventLoader;
 use acacia_audio_event_model::schema::{
     AudioConversionProfile, AudioConversionProfileLoader, AudioReflectSettingsLoader, AudioStateGroup,
     AudioStateGroupLoader, AudioSurfaceMaterialLoader,
 };
-use acacia_audio_event_model::{AudioEventDefinition, Instrument};
+use acacia_audio_event_model::{AudioEvent, Instrument};
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::config::MasterConfig;
@@ -191,7 +191,7 @@ fn document_types_match_their_runtime_assets() {
     let mut type_names: Vec<_> = importers().iter().map(|importer| importer.type_name()).collect();
     type_names.sort_unstable();
     let mut expected = vec![
-        AudioEventDefinition::TYPE_NAME,
+        AudioEvent::TYPE_NAME,
         SnapshotData::TYPE_NAME,
         AudioStateGroup::TYPE_NAME,
         AudioSurfaceMaterial::TYPE_NAME,
@@ -266,7 +266,7 @@ fn a_source_moved_to_acaciadata_keeps_its_identity_and_references() {
     // extension leaves everything naming the ID intact.
     let mut registry = AssetRegistry::new();
     let id = registry
-        .register_authored_source("assets/event.toml", AudioEventDefinition::TYPE_NAME)
+        .register_authored_source("assets/event.toml", AudioEvent::TYPE_NAME)
         .unwrap();
     registry.retarget_project_source(id, "assets/event.acaciadata").unwrap();
     let entry = registry.lookup_by_path("assets/event.acaciadata").unwrap();
@@ -345,7 +345,7 @@ fn converted_snapshot_fixture_applies_to_the_mix() {
 
     let config = AudioConfig {
         master: MasterConfig {
-            effects: vec![DspEffectConfig::Gain { gain_db: 0.0 }],
+            effects: vec![AudioEffectConfig::Gain { gain_db: 0.0 }],
             ..Default::default()
         },
         ..Default::default()

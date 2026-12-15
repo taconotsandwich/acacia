@@ -10,7 +10,7 @@ use super::{AudioEvents, EventInstance, EventState};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_event_model::parameter_value::{ParameterValue, invalid};
-use acacia_audio_event_model::{AudioEventDefinition, EventCommand};
+use acacia_audio_event_model::{AudioEvent, EventCommand};
 use acacia_audio_mixer::event::parameter::ParameterFlags;
 
 impl AudioEvents {
@@ -68,7 +68,7 @@ impl AudioEvents {
         &mut self,
         instance: &mut EventInstance,
         command: &EventCommand,
-        definition: Option<Arc<AudioEventDefinition>>,
+        definition: Option<Arc<AudioEvent>>,
         start_at: Option<acacia_audio_clock::ScheduledTime>,
     ) -> Result<(), AudioError> {
         if let EventCommand::StartEvent { event, parameters } = command {

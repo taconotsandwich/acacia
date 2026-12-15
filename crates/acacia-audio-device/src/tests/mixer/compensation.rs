@@ -9,7 +9,7 @@ use acacia_audio_core::{AudioError, BusId, VoiceId, channels::SpeakerLayout, cli
 
 use acacia_audio_clock::{AutomationPoint, ClockAutomationTarget};
 use acacia_audio_core::RenderLimits;
-use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_mixer::state::options::AudioPlacement;
@@ -84,8 +84,8 @@ struct Harness {
     receiver: crossbeam_channel::Receiver<AudioCommand>,
 }
 
-fn limiter(frames: f32) -> DspEffectConfig {
-    DspEffectConfig::Limiter {
+fn limiter(frames: f32) -> AudioEffectConfig {
+    AudioEffectConfig::Limiter {
         ceiling_db: 0.0,
         lookahead_ms: frames,
         release_ms: 0.0,

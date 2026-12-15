@@ -9,14 +9,17 @@ pub use spatializer::NativeSpatializerFactory;
 mod tests;
 
 use acacia_audio_core::AudioError;
-use acacia_audio_effects::{AudioEffectKind, DspEffect, DspParam, DspSidechain, DspValue, validate_processor_name};
+use acacia_audio_effects::{
+    AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterValue, DspEffect, DspSidechain,
+    validate_processor_name,
+};
 
 use native::{Instance, Registration};
 use std::sync::{Arc, atomic::Ordering};
 
 struct DspDefinition {
     name: String,
-    parameters: Box<[DspParam]>,
+    parameters: Box<[AudioEffectParameterInfo]>,
     native: Arc<Registration>,
     _storage: acacia_audio_core::memory::MemoryReservation,
 }
@@ -46,7 +49,7 @@ impl NativeDspFactory {
     pub fn name(&self) -> &str {
         &self.0.name
     }
-    pub fn parameters(&self) -> &[DspParam] {
+    pub fn parameters(&self) -> &[AudioEffectParameterInfo] {
         &self.0.parameters
     }
     /// Failed creations plus transitions into a faulted state. A faulted
@@ -92,7 +95,7 @@ impl NativeDspFactory {
 struct NativeDsp {
     definition: Arc<DspDefinition>,
     instance: Instance,
-    values: Vec<DspValue<'static>>,
+    values: Vec<AudioEffectParameterValue<'static>>,
     _storage: acacia_audio_core::memory::MemoryReservation,
 }
 
@@ -124,7 +127,7 @@ impl DspEffect for NativeDsp {
         self.instance
             .frames(self.instance.registration.callbacks.latency_frames)
     }
-    fn set_param(&mut self, index: usize, value: DspValue<'_>) -> bool {
+    fn set_param(&mut self, index: usize, value: AudioEffectParameterValue<'_>) -> bool {
         let Some(parameter) = self.definition.parameters.get(index) else {
             return false;
         };
@@ -137,10 +140,10 @@ impl DspEffect for NativeDsp {
         parameters::copy_value(&mut self.values[index], value);
         true
     }
-    fn param(&self, index: usize) -> Option<DspValue<'_>> {
-        self.values.get(index).map(DspValue::borrowed)
+    fn param(&self, index: usize) -> Option<AudioEffectParameterValue<'_>> {
+        self.values.get(index).map(AudioEffectParameterValue::borrowed)
     }
-    fn params(&self) -> &[DspParam] {
+    fn params(&self) -> &[AudioEffectParameterInfo] {
         &self.definition.parameters
     }
     fn name(&self) -> &str {

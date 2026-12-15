@@ -4,7 +4,7 @@ use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioState;
 use acacia_audio_device::source_graph::SourceGraphDefinition;
 use acacia_audio_device::source_graph::SourceGraphNodeKind;
-use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
@@ -80,7 +80,7 @@ pub(super) fn prepare((channels, voices, processors): (u16, u32, bool)) -> Workl
             5,
             SourceGraphNodeKind::Effect {
                 channels,
-                effect: DspEffectConfig::LowPass {
+                effect: AudioEffectConfig::LowPass {
                     cutoff: 8_000.0,
                     q: 0.707,
                 }

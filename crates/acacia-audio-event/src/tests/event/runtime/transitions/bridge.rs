@@ -2,12 +2,12 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
 use acacia_audio_device::AudioNotice;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::event::transition_status::TransitionPhase;
 
-fn authored() -> AudioEventDefinition {
+fn authored() -> AudioEvent {
     let mut data = with_transition(false);
     let transition = &mut data.timeline.transitions[0];
     transition.instrument = Some(EventLayer {
@@ -144,7 +144,7 @@ fn a_bridge_requires_an_instrument_and_a_positive_finite_duration() {
     assert!(data.validate().is_err());
     let data = authored();
     assert_eq!(
-        toml::from_str::<AudioEventDefinition>(&toml::to_string(&data).unwrap()).unwrap(),
+        toml::from_str::<AudioEvent>(&toml::to_string(&data).unwrap()).unwrap(),
         data
     );
 }

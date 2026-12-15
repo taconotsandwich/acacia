@@ -2,10 +2,10 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioNotice;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 
-fn idle(name: &str) -> AudioEventDefinition {
+fn idle(name: &str) -> AudioEvent {
     let mut data = definition(Instrument::Programmer { name: name.into() });
     data.name = name.into();
     data
@@ -32,8 +32,8 @@ fn event_table_refusal_is_atomic_and_update_reuses_admitted_slots() {
     let retained = memory.usage(None).reserved_bytes;
     assert_eq!(
         retained - baseline,
-        2 * (size_of::<(AudioEventId, crate::event::EventInstance)>()
-            + size_of::<(AudioEventId, Arc<AudioEventDefinition>)>()) as u64
+        2 * (size_of::<(AudioEventId, crate::event::EventInstance)>() + size_of::<(AudioEventId, Arc<AudioEvent>)>())
+            as u64
     );
     let next = h.events.next_id;
     memory.set_limit(None, retained).unwrap();

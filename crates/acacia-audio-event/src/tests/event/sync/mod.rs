@@ -7,7 +7,7 @@ use acacia_audio_core::AudioEventId;
 use acacia_audio_core::{AudioError, clip::AudioClip};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_event_model::Timeline;
-use acacia_audio_event_model::{AudioEventDefinition, Instrument, StealingMode};
+use acacia_audio_event_model::{AudioEvent, Instrument, StealingMode};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
@@ -37,7 +37,7 @@ struct Harness {
     beat: BeatClock,
     receiver: crossbeam_channel::Receiver<AudioCommand>,
     clips: HashMap<String, Handle<AudioClip>>,
-    definitions: HashMap<String, Handle<AudioEventDefinition>>,
+    definitions: HashMap<String, Handle<AudioEvent>>,
     snapshots: HashMap<String, Handle<SnapshotData>>,
 }
 
@@ -120,7 +120,7 @@ impl Harness {
     }
 
     /// Starts a looping-free instance of `definition` bound to `owner`.
-    fn start(&mut self, definition: &Arc<AudioEventDefinition>, owner: AudioOwnerId) -> AudioEventId {
+    fn start(&mut self, definition: &Arc<AudioEvent>, owner: AudioOwnerId) -> AudioEventId {
         let id = self.events.create(Arc::clone(definition)).unwrap();
         self.events.set_audio_owner(id, owner).unwrap();
         self.events.start(id, Quantization::Immediate).unwrap();
@@ -157,8 +157,8 @@ fn continuous(name: &str, flags: ParameterFlags, default: f32) -> ParameterDefin
     }
 }
 
-fn event(instrument: Instrument) -> AudioEventDefinition {
-    AudioEventDefinition {
+fn event(instrument: Instrument) -> AudioEvent {
+    AudioEvent {
         listeners: None,
         time_stretch: Default::default(),
         concurrency: Vec::new(),
@@ -181,7 +181,7 @@ fn event(instrument: Instrument) -> AudioEventDefinition {
 }
 
 /// A tone whose volume follows `gain`, a parameter with `flags`.
-fn gain_event(flags: ParameterFlags) -> Arc<AudioEventDefinition> {
+fn gain_event(flags: ParameterFlags) -> Arc<AudioEvent> {
     let mut definition = event(Instrument::Single { clip: "tone".into() });
     definition.parameters = vec![continuous("gain", flags, 1.0)];
     definition.automation =

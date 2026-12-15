@@ -2,8 +2,8 @@ use std::f32::consts::TAU;
 use std::marker::PhantomData;
 
 use super::{
-    AudioEffectKind, DspEffect, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults, flush_non_finite,
-    input_samples, snapshot,
+    AudioEffectKind, AudioEffectParameterInfo, DspEffect, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults,
+    flush_non_finite, input_samples, snapshot,
 };
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::{AudioError, AudioMemory};
@@ -13,7 +13,7 @@ pub type Flanger = ModulatedDelay<FlangerMode>;
 
 pub trait DelayMode: Send + 'static {
     const KIND: AudioEffectKind;
-    const PARAMS: &'static [DspParam];
+    const PARAMS: &'static [AudioEffectParameterInfo];
 }
 
 pub struct ChorusMode;
@@ -21,23 +21,23 @@ pub struct FlangerMode;
 
 impl DelayMode for ChorusMode {
     const KIND: AudioEffectKind = AudioEffectKind::Chorus;
-    const PARAMS: &'static [DspParam] = &[
-        DspParam::new("rate_hz", 0.01, 10.0, 0.8),
-        DspParam::new("depth_ms", 0.0, 20.0, 5.0),
-        DspParam::new("delay_ms", 1.0, 80.0, 20.0),
-        DspParam::new("feedback", -0.95, 0.95, 0.0),
-        DspParam::new("mix", 0.0, 1.0, 0.5),
+    const PARAMS: &'static [AudioEffectParameterInfo] = &[
+        AudioEffectParameterInfo::new("rate_hz", 0.01, 10.0, 0.8),
+        AudioEffectParameterInfo::new("depth_ms", 0.0, 20.0, 5.0),
+        AudioEffectParameterInfo::new("delay_ms", 1.0, 80.0, 20.0),
+        AudioEffectParameterInfo::new("feedback", -0.95, 0.95, 0.0),
+        AudioEffectParameterInfo::new("mix", 0.0, 1.0, 0.5),
     ];
 }
 
 impl DelayMode for FlangerMode {
     const KIND: AudioEffectKind = AudioEffectKind::Flanger;
-    const PARAMS: &'static [DspParam] = &[
-        DspParam::new("rate_hz", 0.01, 10.0, 0.3),
-        DspParam::new("depth_ms", 0.0, 10.0, 2.0),
-        DspParam::new("delay_ms", 0.1, 20.0, 2.5),
-        DspParam::new("feedback", -0.95, 0.95, 0.5),
-        DspParam::new("mix", 0.0, 1.0, 0.5),
+    const PARAMS: &'static [AudioEffectParameterInfo] = &[
+        AudioEffectParameterInfo::new("rate_hz", 0.01, 10.0, 0.3),
+        AudioEffectParameterInfo::new("depth_ms", 0.0, 10.0, 2.0),
+        AudioEffectParameterInfo::new("delay_ms", 0.1, 20.0, 2.5),
+        AudioEffectParameterInfo::new("feedback", -0.95, 0.95, 0.5),
+        AudioEffectParameterInfo::new("mix", 0.0, 1.0, 0.5),
     ];
 }
 
@@ -68,7 +68,7 @@ impl<M: DelayMode> ModulatedDelay<M> {
     pub const DELAY_MS: usize = 2;
     pub const FEEDBACK: usize = 3;
     pub const MIX: usize = 4;
-    pub const PARAMS: &'static [DspParam] = M::PARAMS;
+    pub const PARAMS: &'static [AudioEffectParameterInfo] = M::PARAMS;
 
     pub fn new(channels: usize, sample_rate: u32, memory: &AudioMemory) -> Result<Self, AudioError> {
         let invalid_capacity = || AudioError::InvalidParameter {
@@ -180,17 +180,17 @@ impl<M: DelayMode> DspEffect for ModulatedDelay<M> {
         self.capacity
             .saturating_mul(super::tail::decay_repeats(low.abs().max(high.abs())))
     }
-    fn set_param(&mut self, index: usize, value: crate::dsp::DspValue<'_>) -> bool {
+    fn set_param(&mut self, index: usize, value: crate::dsp::AudioEffectParameterValue<'_>) -> bool {
         let Some(value) = clamp_param(M::PARAMS, index, value) else {
             return false;
         };
         self.values[index] = value;
         true
     }
-    fn param(&self, index: usize) -> Option<crate::dsp::DspValue<'_>> {
+    fn param(&self, index: usize) -> Option<crate::dsp::AudioEffectParameterValue<'_>> {
         (self.values.get(index).copied()).map(Into::into)
     }
-    fn params(&self) -> &'static [DspParam] {
+    fn params(&self) -> &'static [AudioEffectParameterInfo] {
         M::PARAMS
     }
     fn name(&self) -> &'static str {

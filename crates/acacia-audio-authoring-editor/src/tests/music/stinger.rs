@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use acacia_audio::{AudioBankAsset, AudioEventDefinition, AudioState, Instrument};
+use acacia_audio::{AudioBankAsset, AudioEvent, AudioState, Instrument};
 use acacia_audio_event_model::{stinger::MusicSync, stinger::Stinger, stinger::StingerTable};
 use acacia_script_rs::editor::AssetId;
 
@@ -154,9 +154,9 @@ fn the_defaults_stay_out_of_the_rows() {
 #[test]
 fn the_panel_edits_the_table_the_runtime_reads_on_each_instrument() {
     let base = parse(&event_playing("one"));
-    let mut events: Vec<AudioEventDefinition> = every_instrument()
+    let mut events: Vec<AudioEvent> = every_instrument()
         .into_iter()
-        .map(|instrument| AudioEventDefinition {
+        .map(|instrument| AudioEvent {
             instrument,
             ..base.clone()
         })

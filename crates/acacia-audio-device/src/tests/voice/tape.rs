@@ -2,7 +2,7 @@ use crate::*;
 use acacia_audio_clock::Fade;
 
 use acacia_audio_core::{VoiceId, clip::AudioClip};
-use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_voice::{
@@ -185,7 +185,7 @@ fn tape_hold_keeps_effect_tails_and_survives_a_clip_seek() {
     h.audio
         .add_effect(
             h.voice,
-            &DspEffectConfig::Delay {
+            &AudioEffectConfig::Delay {
                 time_ms: 1.0,
                 feedback: 0.0,
                 mix: 1.0,

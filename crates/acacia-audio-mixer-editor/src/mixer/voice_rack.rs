@@ -2,7 +2,7 @@
 //! Everything an edit does not name stays as written, a processor that is not
 //! registered and keys this editor does not know among them.
 
-use acacia_audio::{AudioProcessorsInspection, DspValue};
+use acacia_audio::{AudioEffectParameterValue, AudioProcessorsInspection};
 
 use acacia_audio_session_editor::document::merge_document;
 
@@ -110,7 +110,7 @@ pub fn voice_set_bypass(text: &str, index: usize, bypass: bool) -> Result<String
 fn set_builtin(effect: &mut toml::Table, index: usize, name: &str, value: f64) -> Result<(), String> {
     let kind = editable_kind(effect, index)?;
     let number = match parameter_value(descriptor(kind, name)?, value)? {
-        DspValue::Float(number) => toml::Value::Float(f64::from(number)),
+        AudioEffectParameterValue::Float(number) => toml::Value::Float(f64::from(number)),
         _ => return Err(format!("{name} is not a number this chain writes.")),
     };
     let band = |key: &str, band: &mut toml::Table| {
@@ -144,19 +144,19 @@ fn set_builtin(effect: &mut toml::Table, index: usize, name: &str, value: f64) -
 }
 
 /// One authored value of a registered processor.
-fn dsp_value_toml(value: &DspValue<'_>) -> Result<toml::Value, String> {
+fn dsp_value_toml(value: &AudioEffectParameterValue<'_>) -> Result<toml::Value, String> {
     let mut row = toml::Table::new();
     match value {
-        DspValue::Float(number) => {
+        AudioEffectParameterValue::Float(number) => {
             row.insert("Float".to_string(), toml::Value::Float(f64::from(*number)));
         }
-        DspValue::Integer(number) => {
+        AudioEffectParameterValue::Integer(number) => {
             row.insert("Integer".to_string(), toml::Value::Integer(i64::from(*number)));
         }
-        DspValue::Boolean(on) => {
+        AudioEffectParameterValue::Boolean(on) => {
             row.insert("Boolean".to_string(), toml::Value::Boolean(*on));
         }
-        DspValue::Data(_) => return Err("Data is not written from a number.".to_string()),
+        AudioEffectParameterValue::Data(_) => return Err("Data is not written from a number.".to_string()),
     }
     Ok(toml::Value::Table(row))
 }

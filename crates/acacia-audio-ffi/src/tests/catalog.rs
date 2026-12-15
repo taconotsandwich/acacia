@@ -12,7 +12,7 @@ use acacia_scripting_ffi::ffi::asset::acacia_asset_type_compatible_ref;
 fn every_request_id_is_the_id_its_rust_type_declares() {
     crate::register();
     assert_requestable::<acacia_audio_core::clip::AudioClip>();
-    assert_requestable::<acacia_audio_event_model::AudioEventDefinition>();
+    assert_requestable::<acacia_audio_event_model::AudioEvent>();
     assert_requestable::<acacia_audio_mixer::event::snapshot::SnapshotData>();
     assert_requestable::<acacia_audio_spatial::schema::AudioSurfaceMaterial>();
     assert_requestable::<acacia_audio_device::source_graph::SourceGraphDefinition>();

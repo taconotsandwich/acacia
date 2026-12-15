@@ -4,7 +4,9 @@
 //! A chain is read raw, so an effect or a key this editor does not know is shown
 //! and stays as written. Bypass has no key in the file: it acts on the game.
 
-use acacia_audio::{AudioEffectKind, DspEffectConfig, DspParam, DspParamKind, DspValue};
+use acacia_audio::{
+    AudioEffectConfig, AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterShape, AudioEffectParameterValue,
+};
 use acacia_audio_mixer::event::automation::MASTER_BUS;
 
 use acacia_audio_session_editor::document::{FieldEdit, MIXER_SETTINGS_PATH};
@@ -67,7 +69,7 @@ pub fn param_place(kind: AudioEffectKind, name: &str) -> ParamPlace {
 }
 
 /// The descriptor `name` of `kind`.
-pub(super) fn descriptor(kind: AudioEffectKind, name: &str) -> Result<&'static DspParam, String> {
+pub(super) fn descriptor(kind: AudioEffectKind, name: &str) -> Result<&'static AudioEffectParameterInfo, String> {
     kind.params().iter().find(|param| param.name == name).ok_or_else(|| {
         let names = kind
             .params()
@@ -80,47 +82,50 @@ pub(super) fn descriptor(kind: AudioEffectKind, name: &str) -> Result<&'static D
 }
 
 /// `value` as the parameter `param` takes it, when its range allows it.
-pub(super) fn parameter_value(param: &DspParam, value: f64) -> Result<DspValue<'static>, String> {
+pub(super) fn parameter_value(
+    param: &AudioEffectParameterInfo,
+    value: f64,
+) -> Result<AudioEffectParameterValue<'static>, String> {
     let name = &param.name;
     let outside = |min: String, max: String| format!("{name} runs from {min} to {max}, and {value} is outside it.");
-    match &param.kind {
-        DspParamKind::Float { min, max, .. } => {
+    match &param.shape {
+        AudioEffectParameterShape::Float { min, max, .. } => {
             let number = value as f32;
             if !(*min..=*max).contains(&number) {
                 return Err(outside(min.to_string(), max.to_string()));
             }
-            Ok(DspValue::Float(number))
+            Ok(AudioEffectParameterValue::Float(number))
         }
-        DspParamKind::Integer { min, max, .. } => {
+        AudioEffectParameterShape::Integer { min, max, .. } => {
             let number = value as i32;
             if f64::from(number) != value || !(*min..=*max).contains(&number) {
                 return Err(outside(min.to_string(), max.to_string()));
             }
-            Ok(DspValue::Integer(number))
+            Ok(AudioEffectParameterValue::Integer(number))
         }
-        DspParamKind::Boolean { .. } => {
+        AudioEffectParameterShape::Boolean { .. } => {
             if value == 0.0 || value == 1.0 {
-                Ok(DspValue::Boolean(value == 1.0))
+                Ok(AudioEffectParameterValue::Boolean(value == 1.0))
             } else {
                 Err(format!("{name} is on or off: 1 or 0, not {value}."))
             }
         }
-        DspParamKind::Data { .. } => Err(format!("{name} holds data no control here writes.")),
+        AudioEffectParameterShape::Data { .. } => Err(format!("{name} holds data no control here writes.")),
     }
 }
 
 /// One descriptor's control range, for the page.
-pub(super) fn descriptor_text(param: &DspParam) -> String {
+pub(super) fn descriptor_text(param: &AudioEffectParameterInfo) -> String {
     let name = &param.name;
-    match &param.kind {
-        DspParamKind::Float { min, max, default } => {
+    match &param.shape {
+        AudioEffectParameterShape::Float { min, max, default } => {
             format!("{name}: {min} to {max}, default {default}")
         }
-        DspParamKind::Integer { min, max, default } => {
+        AudioEffectParameterShape::Integer { min, max, default } => {
             format!("{name}: whole {min} to {max}, default {default}")
         }
-        DspParamKind::Boolean { default } => format!("{name}: 1 or 0, default {default}"),
-        DspParamKind::Data { max_bytes, .. } => format!("{name}: data up to {max_bytes} bytes"),
+        AudioEffectParameterShape::Boolean { default } => format!("{name}: 1 or 0, default {default}"),
+        AudioEffectParameterShape::Data { max_bytes, .. } => format!("{name}: data up to {max_bytes} bytes"),
     }
 }
 
@@ -258,7 +263,7 @@ pub fn bus_chain(text: &str, bus: &str) -> Result<BusChain, String> {
 
 /// Check the mixer with `change` made to the chain of `bus`. A file the runtime
 /// cannot read yet has nothing to check against, and keeps what it holds.
-fn check_chain(text: &str, bus: &str, change: impl FnOnce(&mut Vec<DspEffectConfig>)) -> Result<(), String> {
+fn check_chain(text: &str, bus: &str, change: impl FnOnce(&mut Vec<AudioEffectConfig>)) -> Result<(), String> {
     let Ok(mut config) = load_mixer(text) else {
         return Ok(());
     };
@@ -282,7 +287,7 @@ pub fn plan_add_effect(text: &str, bus: &str, kind: &str, impulse: &str) -> Resu
     if !impulse.is_empty() {
         effect.insert("ir".to_string(), impulse.into());
     }
-    let config: DspEffectConfig = toml::Value::Table(effect)
+    let config: AudioEffectConfig = toml::Value::Table(effect)
         .try_into()
         .map_err(|error| format!("{} cannot start empty: {error}", kind.name()))?;
     check_chain(text, bus, |effects| effects.push(config))?;

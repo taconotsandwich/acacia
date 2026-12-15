@@ -1,6 +1,6 @@
 use super::*;
 
-impl DspEffectConfig {
+impl AudioEffectConfig {
     pub fn for_kind(kind: AudioEffectKind) -> Result<Self, acacia_audio_core::AudioError> {
         Ok(match kind {
             AudioEffectKind::MultibandDynamics => Self::MultibandDynamics {

@@ -2,7 +2,8 @@ use crate::voice::routing::VoiceSend;
 use acacia_audio_core::AudioError;
 use acacia_audio_effects::dsp::{MAX_DSP_DATA_BYTES, MAX_DSP_PARAMETERS};
 use acacia_audio_effects::{
-    AudioEffectKind, DspEffectConfig, DspEffectConfigInternal, DspParam, DspValue, validate_processor_name,
+    AudioEffectConfig, AudioEffectConfigInternal, AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterValue,
+    validate_processor_name,
 };
 
 use serde::{Deserialize, Serialize};
@@ -10,7 +11,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum EffectDefinition {
-    BuiltIn(DspEffectConfig),
+    BuiltIn(AudioEffectConfig),
     Registered { processor: String },
 }
 
@@ -22,7 +23,7 @@ impl EffectDefinition {
         }
     }
 
-    pub fn builtin(&self) -> Option<&DspEffectConfig> {
+    pub fn builtin(&self) -> Option<&AudioEffectConfig> {
         match self {
             Self::BuiltIn(config) => Some(config),
             Self::Registered { .. } => None,
@@ -30,8 +31,8 @@ impl EffectDefinition {
     }
 }
 
-impl From<DspEffectConfig> for EffectDefinition {
-    fn from(config: DspEffectConfig) -> Self {
+impl From<AudioEffectConfig> for EffectDefinition {
+    fn from(config: AudioEffectConfig) -> Self {
         Self::BuiltIn(config)
     }
 }
@@ -40,13 +41,13 @@ impl From<DspEffectConfig> for EffectDefinition {
 pub struct EffectPreset {
     pub effect: EffectDefinition,
     #[serde(default)]
-    pub parameters: Vec<(usize, DspValue<'static>)>,
+    pub parameters: Vec<(usize, AudioEffectParameterValue<'static>)>,
     #[serde(default)]
     pub bypass: bool,
 }
 
-impl From<DspEffectConfig> for EffectPreset {
-    fn from(effect: DspEffectConfig) -> Self {
+impl From<AudioEffectConfig> for EffectPreset {
+    fn from(effect: AudioEffectConfig) -> Self {
         Self {
             effect: effect.into(),
             parameters: Vec::new(),
@@ -65,10 +66,10 @@ impl EffectPreset {
                 return Err(invalid("parameter index must be below 64"));
             }
             match value {
-                DspValue::Float(value) if !value.is_finite() => {
+                AudioEffectParameterValue::Float(value) if !value.is_finite() => {
                     return Err(invalid("float parameters must be finite"));
                 }
-                DspValue::Data(value) if value.len() > MAX_DSP_DATA_BYTES => {
+                AudioEffectParameterValue::Data(value) if value.len() > MAX_DSP_DATA_BYTES => {
                     return Err(invalid("parameter data exceeds the supported byte limit"));
                 }
                 _ => {}
@@ -88,7 +89,7 @@ impl EffectPreset {
         }
     }
 
-    pub fn validate_parameters(&self, parameters: &[DspParam]) -> Result<(), AudioError> {
+    pub fn validate_parameters(&self, parameters: &[AudioEffectParameterInfo]) -> Result<(), AudioError> {
         for (index, value) in &self.parameters {
             parameters
                 .get(*index)
@@ -124,7 +125,7 @@ impl EffectDefinitionInternal for EffectDefinition {
         match self {
             Self::Registered { processor } => processor.len(),
             #[cfg(feature = "convolution")]
-            Self::BuiltIn(DspEffectConfig::ConvolutionReverb { ir, .. }) => ir.len(),
+            Self::BuiltIn(AudioEffectConfig::ConvolutionReverb { ir, .. }) => ir.len(),
             _ => 0,
         }
     }

@@ -872,9 +872,9 @@ internal struct FfiAudioGraphClip
 }
 
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiAudioDspParam
+internal struct FfiAudioEffectParameterInfo
 {
-    public uint Kind;
+    public uint Shape;
     public float FloatMin;
     public float FloatMax;
     public float FloatDefault;
@@ -1228,7 +1228,7 @@ internal struct FfiAudioProcessorValue
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioProcessorParameter
 {
-    public FfiAudioDspParam Info;
+    public FfiAudioEffectParameterInfo Info;
     public IntPtr Name;
     public uint NameLen;
     public IntPtr DataDefault;

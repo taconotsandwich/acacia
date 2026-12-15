@@ -14,7 +14,7 @@ use crate::device::processors::acacia_audio_voice_add_processor;
 use crate::device::processors::parameters::acacia_audio_processor_get_param_data_default;
 use crate::device::processors::parameters::acacia_audio_processor_get_param_info;
 use crate::device::processors::parameters::acacia_audio_processor_get_param_name;
-use crate::ffi_types::FfiAudioDspParam;
+use crate::ffi_types::FfiAudioEffectParameterInfo;
 use crate::ffi_types::{FfiAudioEffectHandle, FfiAudioProcessorInfo};
 use acacia_audio_core::AudioClip;
 use acacia_audio_device::processor::AudioProcessors;
@@ -38,8 +38,8 @@ const BLANK_INFO: FfiAudioProcessorInfo = FfiAudioProcessorInfo {
     parameter_count: u32::MAX,
 };
 
-const BLANK_PARAM: FfiAudioDspParam = FfiAudioDspParam {
-    kind: u32::MAX,
+const BLANK_PARAM: FfiAudioEffectParameterInfo = FfiAudioEffectParameterInfo {
+    shape: u32::MAX,
     float_min: 0.0,
     float_max: 0.0,
     float_default: 0.0,

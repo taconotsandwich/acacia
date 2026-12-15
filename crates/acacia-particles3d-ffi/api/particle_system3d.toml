@@ -193,6 +193,17 @@ params = [
 doc = "Drop an instance override so the parameter reads its effect default."
 
 [[functions]]
+name = "acacia_particle_system3d_clear_parameters"
+package = "acacia-particles3d"
+ffi_mode = "command_write"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "backend", type = "u8" },
+]
+doc = "Drop every instance parameter override so every parameter reads its effect default."
+
+[[functions]]
 name = "acacia_particle_system3d_get_particles"
 package = "acacia-particles3d"
 ffi_mode = "snapshot_read"

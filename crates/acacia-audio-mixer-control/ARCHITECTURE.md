@@ -29,7 +29,7 @@ Package: `acacia-audio`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `control` | `AudioMixer`, `MixerParts`, `BusInfo`, `VcaInfo`; bus and VCA volume, mute, solo and pause |
-| `control::effect_control`, `control::handles`, `control::effects` | `EffectControl`, `EffectParameters`, `EffectLoadState`; add, move, remove, bypass and cost queries by `EffectHandle`; slot replacement |
+| `control::effect_control`, `control::handles`, `control::effects` | `EffectControl`, `EffectParameters`, `EffectLoadState`; add, move, remove, bypass and cost queries by `AudioEffect`; slot replacement |
 | `control::impulse_response`, `control::preset` | `PendingImpulse` and `update_impulse_responses` (`convolution`); `apply_preset` and its asset `loading` |
 | `control::routing`, `control::modulation`, `control::automation` | Sends and `Sidechain` settings; bus modulators; `AutomationHost` and the curve scheduling it shares with device voice state |
 | `control::snapshots`, `control::compensation` | Snapshot registration, activation and `update_snapshots`; `set_latency_compensation` |

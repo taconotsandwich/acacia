@@ -48,13 +48,13 @@ impl DspEffect for DropNotice {
     fn tail_samples(&self) -> usize {
         0
     }
-    fn set_param(&mut self, _: usize, _: acacia_audio_effects::dsp::DspValue<'_>) -> bool {
+    fn set_param(&mut self, _: usize, _: acacia_audio_effects::dsp::AudioEffectParameterValue<'_>) -> bool {
         false
     }
-    fn param(&self, _: usize) -> Option<acacia_audio_effects::dsp::DspValue<'_>> {
+    fn param(&self, _: usize) -> Option<acacia_audio_effects::dsp::AudioEffectParameterValue<'_>> {
         None
     }
-    fn params(&self) -> &'static [acacia_audio_effects::dsp::DspParam] {
+    fn params(&self) -> &'static [acacia_audio_effects::dsp::AudioEffectParameterInfo] {
         &[]
     }
     fn name(&self) -> &'static str {

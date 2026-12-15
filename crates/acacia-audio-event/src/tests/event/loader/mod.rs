@@ -1,4 +1,4 @@
-use acacia_audio_event_model::{AudioEventDefinition, Instrument, StealingMode, Timeline};
+use acacia_audio_event_model::{AudioEvent, Instrument, StealingMode, Timeline};
 use acacia_audio_mixer::event::snapshot::SnapshotData;
 
 use acacia_app::App;
@@ -11,7 +11,7 @@ use crate::AudioPlugin;
 
 #[test]
 fn audio_plugin_registers_event_and_snapshot_loaders() {
-    let event = AudioEventDefinition {
+    let event = AudioEvent {
         listeners: None,
         time_stretch: Default::default(),
         concurrency: Vec::new(),
@@ -49,7 +49,7 @@ fn audio_plugin_registers_event_and_snapshot_loaders() {
     app.add_plugin(AudioPlugin::without_output());
 
     let server = app.world.resource::<AssetServer>();
-    let event_handle = server.load_from_bytes::<AudioEventDefinition>(AssetId::new(), &event_bytes);
+    let event_handle = server.load_from_bytes::<AudioEvent>(AssetId::new(), &event_bytes);
     let snapshot_handle = server.load_from_bytes::<SnapshotData>(AssetId::new(), &snapshot_bytes);
 
     assert_eq!(event_handle.state(), AssetState::Loaded);

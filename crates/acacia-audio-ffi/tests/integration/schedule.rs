@@ -1,5 +1,5 @@
 use acacia_app::App;
-use acacia_audio::{AudioConfig, AudioEventDefinition, AudioPlugin, AudioRenderState, AudioState, VoiceId};
+use acacia_audio::{AudioConfig, AudioEvent, AudioPlugin, AudioRenderState, AudioState, VoiceId};
 use acacia_audio_ffi::*;
 use acacia_core::AssetId;
 use acacia_loader::{AssetLoaderPlugin, Handle, UntypedHandle};
@@ -171,7 +171,7 @@ fn quantized_schedule_drives_playback_after_handle_release_and_tempo_edit() {
 fn quantized_programmer_event_follows_tempo_through_the_runtime_and_existing_abi() {
     let mut app = app();
     app.world.resource::<AudioState>().render(1).unwrap();
-    let definition: AudioEventDefinition = toml::from_str(
+    let definition: AudioEvent = toml::from_str(
         r#"
 name = "quantized"
 bus = "Master"

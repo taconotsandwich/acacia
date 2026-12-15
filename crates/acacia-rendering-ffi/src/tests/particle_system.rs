@@ -10,7 +10,8 @@ use acacia_scripting_core::{
 use acacia_vfx::unstable::component_kit::{EmitterCore, ParticleSystemComponent};
 use acacia_vfx::{
     ParameterDecl, Particle, ParticleBackend, ParticleEffect, ParticleEmitParams, ParticleFinishedAction,
-    ParticleParameters, ParticleSeedMode, ParticleStopBehavior, ParticleSystemState,
+    ParticleParameterOverrides, ParticleParameters, ParticleParametersMut, ParticleSeedMode, ParticleStopBehavior,
+    ParticleSystemState,
 };
 use glam::{Quat, Vec3};
 
@@ -298,6 +299,25 @@ fn particle_system_get_parameter_encodes_declared_float_values() {
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(out.kind, SHAPE_FLOAT);
         assert_eq!(out.x, 3.5);
+
+        assert_eq!(
+            particle_system_clear_parameters::<TestCpuSystem, TestGpuSystem>(&m, entity, CPU),
+            StatusCode::Ok
+        );
+        // SAFETY: `name` holds `name.len()` readable UTF-8 bytes.
+        let status = unsafe {
+            particle_system_get_parameter::<TestCpuSystem, TestGpuSystem>(
+                &m,
+                entity,
+                CPU,
+                name.as_ptr(),
+                name.len() as i32,
+                Out::from(&mut out),
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(out.kind, SHAPE_FLOAT);
+        assert_eq!(out.x, 1.25);
     })
     .expect("no world is bound");
 }

@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use acacia_audio::{
-    AudioBusBindings, AudioEventDefinition, AudioStateGroup, EventCommand, EventLayer, Instrument, ParameterKind,
+    AudioBusBindings, AudioEvent, AudioStateGroup, EventCommand, EventLayer, Instrument, ParameterKind,
 };
 use acacia_audio_event_model::{
     dialogue::DIALOGUE_WILDCARD, music_switch::MusicRuleMatch, stinger::StingerTable, switch::SwitchCase,
@@ -20,7 +20,7 @@ const CHILD: &str = "instrument.child.parameters";
 
 /// Every parameter name an event holds. The match is exhaustive so a new instrument
 /// has to say what it names.
-pub(super) fn visit_parameters(event: &mut AudioEventDefinition, visit: &mut Visit<'_>) {
+pub(super) fn visit_parameters(event: &mut AudioEvent, visit: &mut Visit<'_>) {
     for (index, parameter) in event.parameters.iter_mut().enumerate() {
         visit(format!("parameters[{index}].name"), &mut parameter.name);
     }
@@ -119,7 +119,7 @@ fn visit_overrides(field: &str, overrides: &mut BTreeMap<String, f32>, visit: &m
 }
 
 /// Every label an event holds for `parameter`. A dialogue's wildcard is not a label.
-pub(super) fn visit_labels(event: &mut AudioEventDefinition, parameter: &str, visit: &mut Visit<'_>) {
+pub(super) fn visit_labels(event: &mut AudioEvent, parameter: &str, visit: &mut Visit<'_>) {
     for (index, definition) in event.parameters.iter_mut().enumerate() {
         let ParameterKind::Labeled { labels, .. } = &mut definition.kind else {
             continue;
@@ -171,7 +171,7 @@ fn visit_cases(cases: &mut [SwitchCase], visit: &mut Visit<'_>) {
 }
 
 /// Every stinger trigger an event holds.
-pub(super) fn visit_triggers(event: &mut AudioEventDefinition, visit: &mut Visit<'_>) {
+pub(super) fn visit_triggers(event: &mut AudioEvent, visit: &mut Visit<'_>) {
     visit_table("timeline.stingers", &mut event.timeline.stingers, visit);
     match &mut event.instrument {
         Instrument::MusicSwitch(music) => {
@@ -231,7 +231,7 @@ impl SyncTarget {
     }
 
     /// Visit each site in `event` that holds this name.
-    pub(super) fn visit_event(&self, event: &mut AudioEventDefinition, visit: &mut Visit<'_>) {
+    pub(super) fn visit_event(&self, event: &mut AudioEvent, visit: &mut Visit<'_>) {
         let old = self.name();
         let mut matching = |site: String, name: &mut String| {
             if name == old {
@@ -285,7 +285,7 @@ impl SyncTarget {
         edits
     }
 
-    pub(super) fn rename_event(&self, event: &mut AudioEventDefinition, name: &str) {
+    pub(super) fn rename_event(&self, event: &mut AudioEvent, name: &str) {
         self.visit_event(event, &mut |_, held| *held = name.to_string());
     }
 

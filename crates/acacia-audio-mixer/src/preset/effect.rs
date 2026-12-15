@@ -3,7 +3,7 @@ use crate::dsp::chain::preparation::PreparedEffectInternal;
 use acacia_audio_source_graph::{DspLookup, EffectPresetDefinitionInternal, PresetParameters};
 
 use acacia_audio_core::{AudioError, AudioMemory, RenderLimits};
-use acacia_audio_effects::DspEffectConfigInternal;
+use acacia_audio_effects::AudioEffectConfigInternal;
 use acacia_audio_voice::voice::preset::{EffectDefinition, EffectPreset};
 
 fn invalid(reason: &'static str) -> AudioError {

@@ -1,19 +1,29 @@
 namespace Acacia.Engine;
 
-public abstract record AudioEffectParameterInfo(string Name)
+public sealed record AudioEffectParameterInfo(string Name, AudioEffectParameterShape Shape)
 {
-    public sealed record Float(string Name, float Min, float Max, float Default) : AudioEffectParameterInfo(Name);
-    public sealed record Integer(string Name, int Min, int Max, int Default) : AudioEffectParameterInfo(Name);
-    public sealed record Boolean(string Name, bool Default) : AudioEffectParameterInfo(Name);
-    public sealed record Data(string Name, int MaxBytes, ReadOnlyMemory<byte> Default) : AudioEffectParameterInfo(Name);
+    internal static AudioEffectParameterInfo FromNative(
+        string name, in FfiAudioEffectParameterInfo info, ReadOnlyMemory<byte> data) =>
+        new(name, AudioEffectParameterShape.FromNative(in info, data));
+}
 
-    internal static AudioEffectParameterInfo FromNative(string name, in FfiAudioDspParam info, ReadOnlyMemory<byte> data) => info.Kind switch
+public abstract record AudioEffectParameterShape
+{
+    private AudioEffectParameterShape() { }
+
+    public sealed record Float(float Min, float Max, float Default) : AudioEffectParameterShape;
+    public sealed record Integer(int Min, int Max, int Default) : AudioEffectParameterShape;
+    public sealed record Boolean(bool Default) : AudioEffectParameterShape;
+    public sealed record Data(int MaxBytes, ReadOnlyMemory<byte> Default) : AudioEffectParameterShape;
+
+    internal static AudioEffectParameterShape FromNative(
+        in FfiAudioEffectParameterInfo info, ReadOnlyMemory<byte> data) => info.Shape switch
     {
-        0 => new Float(name, info.FloatMin, info.FloatMax, info.FloatDefault),
-        1 => new Integer(name, info.IntMin, info.IntMax, info.IntDefault),
-        2 => new Boolean(name, info.BoolDefault != 0),
-        3 => new Data(name, checked((int)info.DataMaxBytes), data),
-        _ => throw new InvalidOperationException("Unknown audio parameter type."),
+        0 => new Float(info.FloatMin, info.FloatMax, info.FloatDefault),
+        1 => new Integer(info.IntMin, info.IntMax, info.IntDefault),
+        2 => new Boolean(info.BoolDefault != 0),
+        3 => new Data(checked((int)info.DataMaxBytes), data),
+        _ => throw new InvalidOperationException("Unknown audio parameter shape."),
     };
 }
 
@@ -34,12 +44,13 @@ public readonly partial record struct AudioEffect
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);
         var handle = RequireHandle();
-        FfiAudioDspParam info;
+        FfiAudioEffectParameterInfo info;
         AudioInterop.Check(NativeMethods.acacia_audio_effect_get_param_info(handle, (uint)index, (IntPtr)(&info)),
             "Audio parameter description read failed");
         string name = AudioInterop.ReadText(handle.TargetId, (_, buffer, capacity) =>
             NativeMethods.acacia_audio_effect_get_param_name(handle, (uint)index, buffer, capacity));
-        return AudioEffectParameterInfo.FromNative(name, in info, info.Kind == 3 ? GetDataParameter(index, true) : default);
+        return AudioEffectParameterInfo.FromNative(
+            name, in info, info.Shape == 3 ? GetDataParameter(index, true) : default);
     }
 
     public void SetIntegerParameter(int index, int value)

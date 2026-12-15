@@ -2,12 +2,12 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_device::AudioNotice;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::Marker;
 use acacia_audio_event_model::Region;
 
-fn loop_definition() -> AudioEventDefinition {
+fn loop_definition() -> AudioEvent {
     let mut definition = definition(Instrument::Single { clip: "tone".into() });
     definition.timeline.loop_region = Some(Region {
         name: "sustain".into(),
@@ -123,7 +123,7 @@ fn key_off_before_the_first_voice_skips_the_sustain_loop() {
     assert_eq!(markers(&mut h), [(0, 0), (1, 96), (2, 144), (3, 192), (4, 288)]);
 }
 
-fn marked_definition(positions: &[f32]) -> AudioEventDefinition {
+fn marked_definition(positions: &[f32]) -> AudioEvent {
     let mut definition = definition(Instrument::Single { clip: "tone".into() });
     definition.timeline.markers = positions
         .iter()

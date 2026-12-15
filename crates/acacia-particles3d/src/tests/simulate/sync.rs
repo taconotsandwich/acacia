@@ -30,7 +30,7 @@ fn a_system_that_does_not_simulate_reads_its_effect_parameters() {
     ] {
         let emitter = emitter_3d(&world, entity);
         assert_eq!(
-            emitter.parameter("scale"),
+            emitter.parameters().get("scale"),
             Some(acacia_value::Value::from_f32(2.0)),
             "{name}"
         );

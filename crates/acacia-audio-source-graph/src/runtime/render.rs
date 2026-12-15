@@ -173,16 +173,16 @@ fn execute(
             let mut pin = 1;
             for index in 0..effect.params().len() {
                 if matches!(
-                    effect.params()[index].kind,
-                    acacia_audio_effects::DspParamKind::Data { .. }
+                    effect.params()[index].shape,
+                    acacia_audio_effects::AudioEffectParameterShape::Data { .. }
                 ) {
                     continue;
                 }
                 if let Some(input) = node.inputs[pin] {
                     let target = match values[input] {
-                        Sample::Float(value) => acacia_audio_effects::DspValue::Float(value),
-                        Sample::Integer(value) => acacia_audio_effects::DspValue::Integer(value),
-                        Sample::Boolean(value) => acacia_audio_effects::DspValue::Boolean(value),
+                        Sample::Float(value) => acacia_audio_effects::AudioEffectParameterValue::Float(value),
+                        Sample::Integer(value) => acacia_audio_effects::AudioEffectParameterValue::Integer(value),
+                        Sample::Boolean(value) => acacia_audio_effects::AudioEffectParameterValue::Boolean(value),
                         _ => unreachable!("validated scalar effect pin"),
                     };
                     if let Ok(target) = effect.params()[index].clamp(target)

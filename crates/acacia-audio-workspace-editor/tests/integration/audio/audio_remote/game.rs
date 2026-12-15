@@ -6,8 +6,8 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 
 use acacia_audio::{
-    AudioClip, AudioEventDefinition, AudioEventId, AudioEvents, AudioInspection, AudioMixer, AudioPlayOptions,
-    AudioPlugin, AudioState, VoiceId,
+    AudioClip, AudioEvent, AudioEventId, AudioEvents, AudioInspection, AudioMixer, AudioPlayOptions, AudioPlugin,
+    AudioState, VoiceId,
 };
 use acacia_audio_session_editor::catalog::load_mixer;
 use acacia_audio_session_editor::document::parse_document;
@@ -124,7 +124,7 @@ impl Game {
 
     /// An instance of the event a document declares.
     pub(super) fn event(&mut self, document: &str) -> AudioEventId {
-        let definition: AudioEventDefinition = parse_document(document).unwrap();
+        let definition: AudioEvent = parse_document(document).unwrap();
         self.run
             .app
             .world

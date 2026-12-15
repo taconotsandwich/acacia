@@ -7,7 +7,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
-use acacia_audio::{AudioConfig, AudioEventDefinition, EventCommand, Fade, FadeShape, Instrument, TimelineAction};
+use acacia_audio::{AudioConfig, AudioEvent, EventCommand, Fade, FadeShape, Instrument, TimelineAction};
 
 use super::super::instrument_edit::{
     KIND_COMMAND, KIND_MULTI, KIND_NESTED, KIND_PROGRAMMER, KIND_SINGLE, KIND_SNAPSHOT, SENDS, apply_click, apply_text,
@@ -18,13 +18,13 @@ use super::super::variants::*;
 use super::{EVENT, authored, parse, wav};
 use acacia_audio_session_editor::output::PreviewOutput;
 
-fn with(instrument: Instrument) -> AudioEventDefinition {
+fn with(instrument: Instrument) -> AudioEvent {
     let mut event = parse(EVENT);
     event.instrument = instrument;
     event
 }
 
-fn nested(reference: &str) -> AudioEventDefinition {
+fn nested(reference: &str) -> AudioEvent {
     with(Instrument::Nested {
         event: reference.to_owned(),
         parameters: BTreeMap::new(),
@@ -236,7 +236,7 @@ fn dependencies_name_nested_events_command_targets_and_snapshots() {
     assert_eq!(dependency_rows(&global, known), "");
 }
 
-fn programmer() -> AudioEventDefinition {
+fn programmer() -> AudioEvent {
     with(Instrument::Programmer {
         name: "line".to_owned(),
     })

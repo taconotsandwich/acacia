@@ -21,9 +21,9 @@ fn c_processor_descriptors_match_the_standalone_rust_sdk() {
         }};
     }
     layout!(
-        FfiAudioDspParam,
-        "acacia_audio_dsp_param",
-        kind,
+        FfiAudioEffectParameterInfo,
+        "acacia_audio_effect_parameter_info",
+        shape,
         float_min,
         float_max,
         float_default,

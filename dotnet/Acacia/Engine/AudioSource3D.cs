@@ -39,7 +39,7 @@ public sealed partial class AudioSource3D : Component3D
     public AudioVoice Play(in AudioPlayOptions options = default) => Core.Play(in options);
 
     /// <summary>Assign the default sound used by <see cref="Play"/>.</summary>
-    public void SetSound(AudioAsset sound) => Core.SetSound(sound);
+    public void SetSound(AudioClipAsset sound) => Core.SetSound(sound);
 
     /// <summary>Clear the default sound used by <see cref="Play"/>.</summary>
     public void ClearSound() => Core.ClearSound();

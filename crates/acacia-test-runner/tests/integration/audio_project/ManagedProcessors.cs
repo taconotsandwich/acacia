@@ -59,7 +59,7 @@ internal static class ManagedProcessors
             var definition = new AudioSourceGraphDefinition()
                 .Node(1, AudioSourceGraphNode.Clip("input", 2, looping: true))
                 .Node(2, AudioSourceGraphNode.Effect(new AudioEffectPreset(name) {
-                    Parameters = [new(3, new AudioEffectValue.Data(payload))],
+                    Parameters = [new(3, new AudioEffectParameterValue.Data(payload))],
                 }, 2))
                 .Node(3, AudioSourceGraphNode.Constant(new AudioGraphValue(0.5f)))
                 .Node(4, AudioSourceGraphNode.Constant(new AudioGraphValue(3)))
@@ -115,13 +115,15 @@ internal static class ManagedProcessors
             WeakReference rejected = ProcessorFactory.RejectDuplicate(name, counts);
             Collect();
             Expect.False(rejected.IsAlive);
-            Expect.Equal(new AudioEffectParameterInfo.Integer("steps", 1, 4, 1), processor.GetParameterInfo(1));
+            Expect.Equal(
+                new AudioEffectParameterInfo("steps", new AudioEffectParameterShape.Integer(1, 4, 1)),
+                processor.GetParameterInfo(1));
             if (cycle % 2 == 0) {
                 byte[] payload = [1];
                 var preset = new AudioPreset {
                     Effects = [new AudioEffectPreset(name) {
                         Parameters = [new(0, 1f), new(1, 1), new(2, true),
-                            new(3, new AudioEffectValue.Data(payload))],
+                            new(3, new AudioEffectParameterValue.Data(payload))],
                     }],
                 };
                 AudioMixer.MasterBus.ApplyPreset(preset);

@@ -1,6 +1,6 @@
 use super::*;
 use acacia_audio_clock::clock::beat_clock::BeatClockInternal;
-use acacia_audio_event_model::AudioEventDefinition;
+use acacia_audio_event_model::AudioEvent;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::stinger::MusicSync;
 use acacia_audio_mixer::event::automation::Automation;
@@ -23,7 +23,7 @@ fn continuous(name: &str, default: f32) -> ParameterDefinition {
 
 /// A switch that passes "weight" on and sets "fixed" itself. Each segment plays at
 /// the volume its "weight" names, and at none by its own default.
-fn inheriting(h: &mut Harness) -> AudioEventDefinition {
+fn inheriting(h: &mut Harness) -> AudioEvent {
     for name in ["grass", "stone", "water"] {
         let mut data = segment(name);
         data.parameters.push(continuous("weight", 0.0));

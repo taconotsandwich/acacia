@@ -1,7 +1,7 @@
 use super::*;
 
 fn round_trip(effect: &dyn DspEffect) -> Box<dyn DspEffect> {
-    let mut restored = DspEffectConfig::for_kind(effect.kind())
+    let mut restored = AudioEffectConfig::for_kind(effect.kind())
         .unwrap()
         .build(64, 2, 1000, &acacia_audio_core::AudioMemory::default())
         .unwrap();
@@ -18,7 +18,7 @@ fn processor_snapshots_preserve_dynamics_and_phase_instead_of_restarting_them() 
         AudioEffectKind::Normalize,
         AudioEffectKind::Tremolo,
     ] {
-        let mut original = DspEffectConfig::for_kind(kind)
+        let mut original = AudioEffectConfig::for_kind(kind)
             .unwrap()
             .build(64, 2, 1000, &acacia_audio_core::AudioMemory::default())
             .unwrap();

@@ -7,8 +7,10 @@ use acacia_audio_core::AudioRenderState;
 use acacia_audio_device::{
     AudioBankAsset, AudioMixer, AudioState, source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind,
 };
-use acacia_audio_effects::{dsp::AudioEffectKind, dsp::DspEffectConfig, dsp::DspParamKind, dsp::DspValue};
-use acacia_audio_event_model::{AudioEventDefinition, Instrument, StealingMode, Timeline};
+use acacia_audio_effects::{
+    dsp::AudioEffectConfig, dsp::AudioEffectKind, dsp::AudioEffectParameterShape, dsp::AudioEffectParameterValue,
+};
+use acacia_audio_event_model::{AudioEvent, Instrument, StealingMode, Timeline};
 use acacia_audio_mixer::{
     config::AudioConfig, event::parameter::ParameterDefinition, event::parameter::ParameterFlags,
     event::parameter::ParameterKind, state::options::AudioPlayOptions,
@@ -31,14 +33,16 @@ fn inspection_owns_values_preserves_effect_order_and_does_not_send_commands() {
         .unwrap();
     audio.set_effect_param(effect, 3, &[3, 7][..]).unwrap();
     let first = mixer
-        .add_effect(BusId(0), &DspEffectConfig::Gain { gain_db: 0.0 })
+        .add_effect(BusId(0), &AudioEffectConfig::Gain { gain_db: 0.0 })
         .unwrap();
-    let second = mixer.add_effect(BusId(0), &DspEffectConfig::Pan { pan: 0.0 }).unwrap();
+    let second = mixer
+        .add_effect(BusId(0), &AudioEffectConfig::Pan { pan: 0.0 })
+        .unwrap();
     mixer.move_effect(second, 0).unwrap();
     let detector = mixer
         .add_effect(
             BusId(0),
-            &DspEffectConfig::for_kind(AudioEffectKind::MultibandDynamics).unwrap(),
+            &AudioEffectConfig::for_kind(AudioEffectKind::MultibandDynamics).unwrap(),
         )
         .unwrap();
     mixer.set_effect_sidechain(detector, Some(BusId(0))).unwrap();
@@ -83,10 +87,10 @@ fn inspection_owns_values_preserves_effect_order_and_does_not_send_commands() {
     );
     assert_eq!(snapshot.buses[0].effects[2].sidechain, Some(BusId(0)));
     let parameters = &snapshot.voices[0].effects[0].parameters;
-    assert_eq!(parameters[3].value, DspValue::Data(vec![3, 7].into()));
+    assert_eq!(parameters[3].value, AudioEffectParameterValue::Data(vec![3, 7].into()));
     assert!(matches!(
-        parameters[3].descriptor.kind,
-        DspParamKind::Data { max_bytes: 16, .. }
+        parameters[3].descriptor.shape,
+        AudioEffectParameterShape::Data { max_bytes: 16, .. }
     ));
     audio.set_effect_param(effect, 3, &[9][..]).unwrap();
     audio.banks().unload(bank).unwrap();
@@ -104,7 +108,7 @@ fn inspection_owns_values_preserves_effect_order_and_does_not_send_commands() {
             .bank_assets
             .is_empty()
     );
-    assert_eq!(parameters[3].value, DspValue::Data(vec![3, 7].into()));
+    assert_eq!(parameters[3].value, AudioEffectParameterValue::Data(vec![3, 7].into()));
     let decoded = AudioInspection::from_json(&snapshot.to_json().unwrap()).unwrap();
     assert_eq!(decoded.sample_memory.limit_bytes, u64::MAX);
     assert_eq!(decoded.voices[0].effects[0].handle, effect);
@@ -119,7 +123,7 @@ fn inspection_discovers_event_definitions_globals_readonly_and_clock_without_con
     let audio = AudioState::new(tx, &config);
     let mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
     let mut events = AudioEvents::new(&audio, 8, 42).unwrap();
-    let mut definition = AudioEventDefinition {
+    let mut definition = AudioEvent {
         listeners: None,
         time_stretch: Default::default(),
         concurrency: Vec::new(),

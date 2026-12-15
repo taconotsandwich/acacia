@@ -6,7 +6,7 @@ use acacia_audio_core::{BusId, VoiceId, clip::AudioClip};
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_spatial::SpatialParams;
 
-use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::delivery::MixerDeliveryInternal;
@@ -286,7 +286,7 @@ fn a_voice_effect_moves_the_meter_and_not_the_gain() {
     let voice = mix.hold(0.5, Default::default());
     mix.render(BLOCK);
     mix.audio
-        .add_effect(voice, &DspEffectConfig::Gain { gain_db: -6.0 })
+        .add_effect(voice, &AudioEffectConfig::Gain { gain_db: -6.0 })
         .unwrap();
     mix.render(BLOCK);
     let output = mix.render(BLOCK);

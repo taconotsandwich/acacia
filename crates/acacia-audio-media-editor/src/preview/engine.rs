@@ -12,7 +12,7 @@ use std::sync::{Arc, Weak};
 use std::thread;
 use std::time::Duration;
 
-use acacia_audio::{AudioEventDefinition, Instrument};
+use acacia_audio::{AudioEvent, Instrument};
 
 use super::NO_CLIP;
 use super::audition::{Audition, AuditionStatus, Engine, Selected, Started, Transport};
@@ -307,9 +307,7 @@ impl Auditions {
     fn open_event(&mut self, open: Open, file: &Path) {
         let definition = std::fs::read_to_string(file)
             .map_err(|error| format!("{}: {error}", open.path))
-            .and_then(|text| {
-                parse_document::<AudioEventDefinition>(&text).map_err(|error| format!("{}: {error}", open.path))
-            });
+            .and_then(|text| parse_document::<AudioEvent>(&text).map_err(|error| format!("{}: {error}", open.path)));
         let definition = match definition {
             Ok(definition) => definition,
             Err(error) => return self.fail(open.request, error),

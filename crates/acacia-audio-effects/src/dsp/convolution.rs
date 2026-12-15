@@ -9,8 +9,8 @@ use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::{AudioError, AudioMemory};
 
 use super::{
-    AudioEffectKind, DspEffect, DspParam, DspSnapshotError, clamp_param, db_to_gain, defaults, flush_non_finite,
-    input_samples, snapshot,
+    AudioEffectKind, AudioEffectParameterInfo, DspEffect, DspSnapshotError, clamp_param, db_to_gain, defaults,
+    flush_non_finite, input_samples, snapshot,
 };
 
 mod state;
@@ -43,9 +43,9 @@ pub struct ConvolutionReverb {
 impl ConvolutionReverb {
     pub const MIX: usize = 0;
     pub const GAIN_DB: usize = 1;
-    pub const PARAMS: &'static [DspParam] = &[
-        DspParam::new("mix", 0.0, 1.0, 0.5),
-        DspParam::new("gain_db", -80.0, 24.0, 0.0),
+    pub const PARAMS: &'static [AudioEffectParameterInfo] = &[
+        AudioEffectParameterInfo::new("mix", 0.0, 1.0, 0.5),
+        AudioEffectParameterInfo::new("gain_db", -80.0, 24.0, 0.0),
     ];
 
     pub fn new(max_frames: usize, channels: usize, memory: &AudioMemory) -> Result<Self, AudioError> {
@@ -324,7 +324,7 @@ impl DspEffect for ConvolutionReverb {
         self.ir_frames
     }
 
-    fn set_param(&mut self, index: usize, value: crate::dsp::DspValue<'_>) -> bool {
+    fn set_param(&mut self, index: usize, value: crate::dsp::AudioEffectParameterValue<'_>) -> bool {
         let Some(value) = clamp_param(Self::PARAMS, index, value) else {
             return false;
         };
@@ -333,11 +333,11 @@ impl DspEffect for ConvolutionReverb {
         true
     }
 
-    fn param(&self, index: usize) -> Option<crate::dsp::DspValue<'_>> {
+    fn param(&self, index: usize) -> Option<crate::dsp::AudioEffectParameterValue<'_>> {
         (self.values.get(index).copied()).map(Into::into)
     }
 
-    fn params(&self) -> &'static [DspParam] {
+    fn params(&self) -> &'static [AudioEffectParameterInfo] {
         Self::PARAMS
     }
 

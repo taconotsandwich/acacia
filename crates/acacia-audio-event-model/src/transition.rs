@@ -1,4 +1,4 @@
-use super::{AudioEventDefinition, Timeline};
+use super::{AudioEvent, Timeline};
 use crate::instrument::InstrumentInternal as _;
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::Quantization;
@@ -94,7 +94,7 @@ fn jump_fade() -> Fade {
 }
 
 impl Timeline {
-    pub(super) fn validate_transitions(&self, definition: &AudioEventDefinition) -> Result<(), AudioError> {
+    pub(super) fn validate_transitions(&self, definition: &AudioEvent) -> Result<(), AudioError> {
         let invalid = |message: String| AudioError::InvalidEvent(format!("timeline.transitions: {message}"));
         if self.transitions.len() > 64 {
             return Err(invalid("at most 64 transitions are supported".into()));

@@ -12,7 +12,7 @@ use crate::ParameterDefinition;
 use crate::ParameterFlags;
 use crate::ParameterKind;
 use crate::config::{AudioConfig, BusConfig, RetiredBusConfig, SendConfig, SendTap, SidechainConfig, VcaConfig};
-use acacia_audio_effects::DspEffectConfig;
+use acacia_audio_effects::AudioEffectConfig;
 
 fn global(name: &str, kind: ParameterKind) -> ParameterDefinition {
     ParameterDefinition {
@@ -115,7 +115,7 @@ fn the_schema_declares_every_field_a_mixer_stores() {
         .into_iter()
         .filter_map(|kind| toml::from_str(&format!("type = \"{}\"\nir = \"x\"", kind.name())).ok())
         .chain([toml::from_str("type = \"MultibandDynamics\"\n[top_band]\n").unwrap()])
-        .collect::<Vec<DspEffectConfig>>();
+        .collect::<Vec<AudioEffectConfig>>();
     assert!(every_effect.len() >= 25, "{}", every_effect.len());
     let mut buses = vec![
         BusConfig {

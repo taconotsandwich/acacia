@@ -319,7 +319,7 @@ internal sealed class AudioSourceCore(EntityRef entityRef, AudioSourceVtable vta
         }
     }
 
-    internal void SetSound(AudioAsset sound)
+    internal void SetSound(AudioClipAsset sound)
     {
         ArgumentNullException.ThrowIfNull(sound);
         if (sound.Id.IsEmpty)

@@ -11,7 +11,7 @@ use acacia_audio_clock::ScheduledTime;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_event_model::parameter_value::invalid;
-use acacia_audio_event_model::{AudioEventDefinition, Instrument};
+use acacia_audio_event_model::{AudioEvent, Instrument};
 use acacia_audio_mixer::state::options::AudioPlacement;
 
 mod layers;
@@ -66,10 +66,10 @@ pub(super) struct NestedState {
     pub parent: Option<AudioEventId>,
     pub reference: String,
     pub children: ChildSet,
-    pub ancestors: acacia_audio_core::memory::buffer::DspBuffer<Arc<AudioEventDefinition>>,
-    pub pending: Option<Handle<AudioEventDefinition>>,
+    pub ancestors: acacia_audio_core::memory::buffer::DspBuffer<Arc<AudioEvent>>,
+    pub pending: Option<Handle<AudioEvent>>,
     /// The assets of the layers naming an event, in layer order, while they load.
-    pub pending_layers: acacia_audio_core::memory::vector::DspVec<Handle<AudioEventDefinition>>,
+    pub pending_layers: acacia_audio_core::memory::vector::DspVec<Handle<AudioEvent>>,
     pub selection: ChildSelection,
     /// Fade of the first voice this event starts, in place of its own `fade_in`,
     /// when its parent brings it in through a crossfade.
@@ -129,7 +129,7 @@ impl AudioEvents {
         &mut self,
         id: AudioEventId,
         instance: &EventInstance,
-        definition: Arc<AudioEventDefinition>,
+        definition: Arc<AudioEvent>,
         event: &str,
         parameters: &BTreeMap<String, f32>,
     ) -> Result<AudioEventId, AudioError> {
@@ -143,7 +143,7 @@ impl AudioEvents {
         &mut self,
         id: AudioEventId,
         instance: &EventInstance,
-        definition: Arc<AudioEventDefinition>,
+        definition: Arc<AudioEvent>,
         event: &str,
         parameters: &BTreeMap<String, f32>,
         at: Option<ScheduledTime>,

@@ -13,8 +13,8 @@ use acacia_audio_mixer::{
     event::parameter::ParameterDefinition, event::parameter::ParameterFlags, event::parameter::ParameterKind,
 };
 
-fn definition(instrument: Instrument, parameters: Vec<ParameterDefinition>) -> AudioEventDefinition {
-    AudioEventDefinition {
+fn definition(instrument: Instrument, parameters: Vec<ParameterDefinition>) -> AudioEvent {
+    AudioEvent {
         listeners: None,
         time_stretch: Default::default(),
         concurrency: Vec::new(),
@@ -49,7 +49,7 @@ fn weight(flags: ParameterFlags) -> ParameterDefinition {
 }
 
 /// An event of its own, with `parameters` for an override to set.
-fn segment(parameters: Vec<ParameterDefinition>) -> AudioEventDefinition {
+fn segment(parameters: Vec<ParameterDefinition>) -> AudioEvent {
     definition(
         Instrument::Single {
             clip: "clip.wav".into(),

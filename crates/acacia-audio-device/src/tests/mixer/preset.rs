@@ -10,7 +10,7 @@ use acacia_audio_mixer_control::control::EffectLoadState;
 
 use acacia_audio_clock::{AutomationPoint, ClockAutomationTarget};
 use acacia_audio_core::{AudioError, BusId, RenderLimits, channels::SpeakerLayout, clip::AudioClip};
-use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::AudioEffectConfig;
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig, state::options::AudioPlayOptions};
 use acacia_audio_voice::{
     voice::modulation::LfoWaveform, voice::modulation::Modulator, voice::modulation::ModulatorSource,
@@ -87,7 +87,7 @@ impl Harness {
 
     fn gain(&self) -> AudioPreset {
         AudioPreset {
-            effects: vec![DspEffectConfig::Gain { gain_db: -6.0206 }.into()],
+            effects: vec![AudioEffectConfig::Gain { gain_db: -6.0206 }.into()],
             sends: vec![VoiceSend {
                 bus: self.wet,
                 level: 0.25,
@@ -215,7 +215,7 @@ fn room() -> AudioPreset {
         effects: ["first", "second"]
             .into_iter()
             .map(|ir| {
-                DspEffectConfig::ConvolutionReverb {
+                AudioEffectConfig::ConvolutionReverb {
                     ir: ir.into(),
                     mix: 1.0,
                     gain_db: 0.0,
@@ -326,7 +326,7 @@ fn bus_preset_uses_snapshot_values_at_installation_and_restores_its_own_base() {
     h.mixer.apply_preset(h.dry, &h.gain()).unwrap();
     h.drain();
     let mut preset = room();
-    preset.effects[0] = DspEffectConfig::Gain { gain_db: 0.0 }.into();
+    preset.effects[0] = AudioEffectConfig::Gain { gain_db: 0.0 }.into();
     h.mixer.apply_preset(h.dry, &preset).unwrap();
     h.mixer
         .register_snapshot(&SnapshotData {
