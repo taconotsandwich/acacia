@@ -211,7 +211,7 @@ fn the_terrain_lod_overlay_draws_into_a_render_texture_of_another_format() {
     app.world
         .get_component_mut::<Camera3D>(camera3d)
         .unwrap()
-        .target_texture = render_texture.to_bits();
+        .target_texture = render_texture.value();
 
     app.run_frame(FrameExecution::UpdateAndRender);
 

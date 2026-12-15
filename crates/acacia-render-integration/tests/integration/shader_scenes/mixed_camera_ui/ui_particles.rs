@@ -135,19 +135,19 @@ fn ui_particles_runtime_refuses_without_vfx_plugin_and_tracks_camera_targets() {
         .resource_mut::<RenderTextureRegistry>()
         .create(32, 32, RenderTextureFormat::Default)
         .unwrap()
-        .to_bits();
+        .value();
     let rt_b = app
         .world
         .resource_mut::<RenderTextureRegistry>()
         .create(32, 32, RenderTextureFormat::Default)
         .unwrap()
-        .to_bits();
+        .value();
     let rt_hdr = app
         .world
         .resource_mut::<RenderTextureRegistry>()
         .create(32, 32, RenderTextureFormat::RGBA16Float)
         .unwrap()
-        .to_bits();
+        .value();
 
     let cam_a = app.world.spawn();
     app.world.add_component(cam_a, Name::new("particles_cam"));
@@ -361,7 +361,7 @@ fn vfx_view_presents_rendered_2d_particles_from_camera_render_texture() {
             culling_mask: 1 << 1,
             clear_mode: CameraClearMode::SolidColor as u8,
             background_color: [0.0, 0.0, 0.0, 0.0],
-            target_texture: particle_target.to_bits(),
+            target_texture: particle_target.value(),
             ..Default::default()
         },
     );

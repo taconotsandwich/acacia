@@ -36,7 +36,7 @@ fn separated_outputs(gpu: &GpuDevice) -> (App, FrameTarget, GpuTextureId, Entity
         .expect("secondary terrain target");
     let texture = render_textures.get(render_texture).unwrap().color_texture.unwrap();
     app.world.insert_resource(render_textures);
-    camera.target_texture = render_texture.to_bits();
+    camera.target_texture = render_texture.value();
     let secondary = app.world.spawn();
     app.world.add_component(secondary, camera);
     app.world.add_component(secondary, transform);

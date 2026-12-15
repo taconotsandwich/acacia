@@ -431,7 +431,7 @@ fn transparent_multi_view_cameras_composite_opposing_orders_billboards_and_ties_
         extra_cam,
         Camera3D {
             priority: 0,
-            target_texture: extra_rt.to_bits(),
+            target_texture: extra_rt.value(),
             projection: Projection::Orthographic {
                 left: -3.0,
                 right: 3.0,

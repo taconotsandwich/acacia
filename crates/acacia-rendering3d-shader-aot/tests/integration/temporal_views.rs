@@ -302,7 +302,7 @@ impl TemporalApp {
     }
 
     fn texture_bits(&self) -> u64 {
-        self.render_texture.to_bits()
+        self.render_texture.value()
     }
 
     /// Render one frame of `outputs`.

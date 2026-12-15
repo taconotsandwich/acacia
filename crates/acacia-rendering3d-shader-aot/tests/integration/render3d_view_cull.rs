@@ -166,7 +166,7 @@ fn check_extra_camera_gpu_cull(gpu: &GpuDevice) {
     let extra_camera_cfg = Camera3D {
         priority: 0,
         culling_mask: (1 << 1) | (1 << 2),
-        target_texture: extra_rt.to_bits(),
+        target_texture: extra_rt.value(),
         clear_mode: CameraClearMode::SolidColor,
         clear_color: [0.0, 0.0, 0.0, 1.0],
         projection: Projection::Orthographic {
