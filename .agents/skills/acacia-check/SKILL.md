@@ -178,8 +178,14 @@ For the paths `--covering` names on stderr, run `just check` with
 ## Single-crate clippy
 
 ```bash
-cargo clippy -p <crate> --all-targets --locked -- -D warnings
+sh -c '. ./.config/just/local-env && acacia_local_env "$PWD" && exec cargo clippy -p <crate> --all-targets --locked -- -D warnings'
 ```
+
+Run it from the worktree root. The just recipes load local/'s pinned tools
+(cmake, nasm, ffmpeg, pkgconf, libclang, clang) through
+.config/just/local-env; a bare cargo command skips them, and crates that
+build video by default then fail with nasm or C header errors. The same
+wrapper applies to any bare cargo test or build outside a recipe.
 
 A composition root whose `default` turns on every engine package is linted
 at the change's engine profile instead, with `--no-default-features` and
