@@ -1,7 +1,6 @@
 use super::*;
 use acacia_rendering2d_ffi::sprite_renderer::{
-    acacia_render2d_sprite_renderer_add, acacia_render2d_sprite_renderer_remove,
-    acacia_render2d_sprite_renderer_set_color,
+    acacia_sprite_renderer_add, acacia_sprite_renderer_remove, acacia_sprite_renderer_set_color,
 };
 
 #[test]
@@ -14,21 +13,18 @@ fn runtime_sprites_grow_beyond_authored_pool_and_remove_independently() {
         for _ in 0..100 {
             let entity = acacia_entity_create();
             assert_eq!(
-                acacia_render2d_sprite_renderer_add(entity, Some(sprite.uuid().as_bytes())),
+                acacia_sprite_renderer_add(entity, Some(sprite.uuid().as_bytes())),
                 StatusCode::Ok
             );
             assert_eq!(
-                acacia_render2d_sprite_renderer_add(entity, Some(sprite.uuid().as_bytes())),
+                acacia_sprite_renderer_add(entity, Some(sprite.uuid().as_bytes())),
                 StatusCode::AlreadyExists
             );
             entities.push(entity);
         }
         for entity in entities {
-            assert_eq!(acacia_render2d_sprite_renderer_remove(entity), StatusCode::Ok);
-            assert_eq!(
-                acacia_render2d_sprite_renderer_remove(entity),
-                StatusCode::ComponentNotFound
-            );
+            assert_eq!(acacia_sprite_renderer_remove(entity), StatusCode::Ok);
+            assert_eq!(acacia_sprite_renderer_remove(entity), StatusCode::ComponentNotFound);
             scope.with_mut(|world| {
                 assert!(world.is_alive(entity.into()));
                 assert!(world.get_component::<SpriteRenderer>(entity.into()).is_none());
@@ -50,64 +46,49 @@ fn deferred_add_write_remove_and_readd_have_immediate_script_visibility() {
         let first = AssetId::new();
         let second = AssetId::new();
         assert_eq!(
-            acacia_render2d_sprite_renderer_add(entity, Some(first.uuid().as_bytes())),
+            acacia_sprite_renderer_add(entity, Some(first.uuid().as_bytes())),
             StatusCode::Ok
         );
         scope.with_mut(|world| assert!(world.get_component::<SpriteRenderer>(e).is_none()));
         assert_eq!(sprite_of(entity), Ok(*first.uuid().as_bytes()));
+        assert_eq!(acacia_sprite_renderer_set_flip_x(entity, FfiBool::TRUE), StatusCode::Ok);
+        assert_eq!(acacia_sprite_renderer_set_flip_y(entity, FfiBool::TRUE), StatusCode::Ok);
         assert_eq!(
-            acacia_render2d_sprite_renderer_set_flip_x(entity, FfiBool::TRUE),
+            acacia_sprite_renderer_set_visible(entity, FfiBool::FALSE),
             StatusCode::Ok
         );
-        assert_eq!(
-            acacia_render2d_sprite_renderer_set_flip_y(entity, FfiBool::TRUE),
-            StatusCode::Ok
-        );
-        assert_eq!(
-            acacia_render2d_sprite_renderer_set_visible(entity, FfiBool::FALSE),
-            StatusCode::Ok
-        );
-        assert_eq!(
-            acacia_render2d_sprite_renderer_set_sorting_order(entity, 42),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_sprite_renderer_set_sorting_order(entity, 42), StatusCode::Ok);
         let color = Color {
             r: 1.0,
             g: 0.0,
             b: 0.0,
             a: 0.25,
         };
+        assert_eq!(acacia_sprite_renderer_set_color(entity, Some(&color)), StatusCode::Ok);
+        assert_eq!(acacia_sprite_renderer_get_flip_y(entity), FfiBool::TRUE);
+        assert_eq!(acacia_sprite_renderer_get_sorting_order(entity), 42);
+        assert_eq!(acacia_sprite_renderer_remove(entity), StatusCode::Ok);
+        assert_eq!(acacia_sprite_renderer_get_visible(entity), FFI_ERROR_BOOL);
+        assert_eq!(acacia_sprite_renderer_get_sorting_order(entity), FFI_ERROR_I32);
         assert_eq!(
-            acacia_render2d_sprite_renderer_set_color(entity, Some(&color)),
-            StatusCode::Ok
-        );
-        assert_eq!(acacia_render2d_sprite_renderer_get_flip_y(entity), FfiBool::TRUE);
-        assert_eq!(acacia_render2d_sprite_renderer_get_sorting_order(entity), 42);
-        assert_eq!(acacia_render2d_sprite_renderer_remove(entity), StatusCode::Ok);
-        assert_eq!(acacia_render2d_sprite_renderer_get_visible(entity), FFI_ERROR_BOOL);
-        assert_eq!(acacia_render2d_sprite_renderer_get_sorting_order(entity), FFI_ERROR_I32);
-        assert_eq!(
-            acacia_render2d_sprite_renderer_set_flip_x(entity, FfiBool::FALSE),
+            acacia_sprite_renderer_set_flip_x(entity, FfiBool::FALSE),
             StatusCode::ComponentNotFound
         );
         assert_eq!(
-            acacia_render2d_sprite_renderer_set_sprite(entity, Some(second.uuid().as_bytes())),
+            acacia_sprite_renderer_set_sprite(entity, Some(second.uuid().as_bytes())),
             StatusCode::ComponentNotFound
         );
         assert_eq!(
-            acacia_render2d_sprite_renderer_add(entity, Some(second.uuid().as_bytes())),
+            acacia_sprite_renderer_add(entity, Some(second.uuid().as_bytes())),
             StatusCode::Ok
         );
-        assert_eq!(acacia_render2d_sprite_renderer_get_flip_x(entity), FfiBool::FALSE);
-        assert_eq!(acacia_render2d_sprite_renderer_get_flip_y(entity), FfiBool::FALSE);
-        assert_eq!(acacia_render2d_sprite_renderer_get_visible(entity), FfiBool::TRUE);
-        assert_eq!(acacia_render2d_sprite_renderer_get_sorting_order(entity), 0);
+        assert_eq!(acacia_sprite_renderer_get_flip_x(entity), FfiBool::FALSE);
+        assert_eq!(acacia_sprite_renderer_get_flip_y(entity), FfiBool::FALSE);
+        assert_eq!(acacia_sprite_renderer_get_visible(entity), FfiBool::TRUE);
+        assert_eq!(acacia_sprite_renderer_get_sorting_order(entity), 0);
         let out = color_of(entity).expect("the re-added renderer has a colour");
         assert_eq!([out.r, out.g, out.b, out.a], [1.0; 4]);
-        assert_eq!(
-            acacia_render2d_sprite_renderer_set_color(entity, Some(&color)),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_sprite_renderer_set_color(entity, Some(&color)), StatusCode::Ok);
         end_script_overlay();
         exit_deferred();
         scope.with_mut(flush_core_commands);
@@ -133,27 +114,24 @@ fn creation_rejects_empty_ids_dead_entities_and_missing_world() {
         let entity = acacia_entity_create();
         let empty = [0; 16];
         assert_eq!(
-            acacia_render2d_sprite_renderer_add(entity, Some(&empty)),
+            acacia_sprite_renderer_add(entity, Some(&empty)),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "sprite id must not be empty");
-        assert_eq!(
-            acacia_render2d_sprite_renderer_add(entity, None),
-            StatusCode::InvalidArgument
-        );
+        assert_eq!(acacia_sprite_renderer_add(entity, None), StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "asset_id_ptr: null pointer");
         let sprite = AssetId::new();
         scope.with_mut(|world| world.despawn(entity.into()));
         assert_eq!(
-            acacia_render2d_sprite_renderer_add(entity, Some(sprite.uuid().as_bytes())),
+            acacia_sprite_renderer_add(entity, Some(sprite.uuid().as_bytes())),
             StatusCode::EntityDead
         );
-        assert_eq!(acacia_render2d_sprite_renderer_remove(entity), StatusCode::EntityDead);
+        assert_eq!(acacia_sprite_renderer_remove(entity), StatusCode::EntityDead);
         (entity, sprite)
     })
     .expect("no world is bound");
     assert_eq!(
-        acacia_render2d_sprite_renderer_add(entity, Some(sprite.uuid().as_bytes())),
+        acacia_sprite_renderer_add(entity, Some(sprite.uuid().as_bytes())),
         StatusCode::InternalError
     );
 }

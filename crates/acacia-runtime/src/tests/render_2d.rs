@@ -256,7 +256,7 @@ fn ffi_export_retention_routes_through_bindgen_and_package_ffi() {
         #[cfg(feature = "acacia-audio")]
         &["acacia_audio_play"],
         #[cfg(feature = "acacia-rendering2d")]
-        &["acacia_render2d_sprite_renderer_set_flip_x"],
+        &["acacia_sprite_renderer_set_flip_x"],
         #[cfg(feature = "acacia-particles2d")]
         &["acacia_particle_system2d_play"],
         #[cfg(feature = "acacia-terrain3d")]

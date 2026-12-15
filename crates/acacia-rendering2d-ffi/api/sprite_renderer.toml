@@ -1,5 +1,5 @@
 [[functions]]
-name = "acacia_render2d_sprite_renderer_set_sprite"
+name = "acacia_sprite_renderer_set_sprite"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -8,7 +8,7 @@ params = [
 doc = "Replace the Sprite handle on an entity's SpriteRenderer component."
 
 [[functions]]
-name = "acacia_render2d_sprite_renderer_get_sprite"
+name = "acacia_sprite_renderer_get_sprite"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -17,7 +17,7 @@ params = [
 doc = "Read the current Sprite asset id from an entity's SpriteRenderer component."
 
 [[functions]]
-name = "acacia_render2d_sprite_renderer_set_color"
+name = "acacia_sprite_renderer_set_color"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -26,7 +26,7 @@ params = [
 doc = "Set the sprite's sRGB tint and alpha multiplier; each channel must be finite in 0..1."
 
 [[functions]]
-name = "acacia_render2d_sprite_renderer_get_color"
+name = "acacia_sprite_renderer_get_color"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -35,7 +35,7 @@ params = [
 doc = "Read the sprite's sRGB tint and alpha multiplier."
 
 [[functions]]
-name = "acacia_render2d_sprite_renderer_set_fill"
+name = "acacia_sprite_renderer_set_fill"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -44,7 +44,7 @@ params = [
 doc = "Set the sprite's sRGB fill colour; alpha is the fill amount and each channel must be finite in 0..1."
 
 [[functions]]
-name = "acacia_render2d_sprite_renderer_get_fill"
+name = "acacia_sprite_renderer_get_fill"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -53,7 +53,7 @@ params = [
 doc = "Read the sprite's sRGB fill colour and fill amount."
 
 [[functions]]
-name = "acacia_render2d_sprite_renderer_add"
+name = "acacia_sprite_renderer_add"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -62,13 +62,13 @@ params = [
 doc = "Add a SpriteRenderer at runtime. Duplicate components return AlreadyExists."
 
 [[functions]]
-name = "acacia_render2d_sprite_renderer_remove"
+name = "acacia_sprite_renderer_remove"
 returns = "StatusCode"
 params = [{ name = "entity", type = "Entity" }]
 doc = "Remove a SpriteRenderer at runtime. Missing components return ComponentNotFound."
 
 [[functions]]
-name = "acacia_render2d_sprite_renderer_set_flip_x"
+name = "acacia_sprite_renderer_set_flip_x"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -76,12 +76,12 @@ params = [
 ]
 
 [[functions]]
-name = "acacia_render2d_sprite_renderer_get_flip_x"
+name = "acacia_sprite_renderer_get_flip_x"
 returns = "u8"
 params = [{ name = "entity", type = "Entity" }]
 
 [[functions]]
-name = "acacia_render2d_sprite_renderer_set_flip_y"
+name = "acacia_sprite_renderer_set_flip_y"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -89,12 +89,12 @@ params = [
 ]
 
 [[functions]]
-name = "acacia_render2d_sprite_renderer_get_flip_y"
+name = "acacia_sprite_renderer_get_flip_y"
 returns = "u8"
 params = [{ name = "entity", type = "Entity" }]
 
 [[functions]]
-name = "acacia_render2d_sprite_renderer_set_visible"
+name = "acacia_sprite_renderer_set_visible"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -102,12 +102,12 @@ params = [
 ]
 
 [[functions]]
-name = "acacia_render2d_sprite_renderer_get_visible"
+name = "acacia_sprite_renderer_get_visible"
 returns = "u8"
 params = [{ name = "entity", type = "Entity" }]
 
 [[functions]]
-name = "acacia_render2d_sprite_renderer_set_sorting_order"
+name = "acacia_sprite_renderer_set_sorting_order"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -115,6 +115,6 @@ params = [
 ]
 
 [[functions]]
-name = "acacia_render2d_sprite_renderer_get_sorting_order"
+name = "acacia_sprite_renderer_get_sorting_order"
 returns = "i32"
 params = [{ name = "entity", type = "Entity" }]

@@ -1,6 +1,6 @@
 //! FFI exports for the `SpriteRenderer` 2D component.
 //!
-//! Scripts use `acacia_render2d_sprite_renderer_set_sprite` to swap the
+//! Scripts use `acacia_sprite_renderer_set_sprite` to swap the
 //! displayed sprite each frame (the typical animation-driven path), and the
 //! flag entry points to drive flip, visibility and sort order. The sprite
 //! setter routes through the world's [`AssetServer`] so the component's
@@ -72,17 +72,16 @@ mod properties;
 mod sprite;
 mod state;
 
-pub use lifecycle::{acacia_render2d_sprite_renderer_add, acacia_render2d_sprite_renderer_remove};
+pub use lifecycle::{acacia_sprite_renderer_add, acacia_sprite_renderer_remove};
 use state::{read_sprite_renderer, update_sprite_renderer};
 
 pub use color::{
-    acacia_render2d_sprite_renderer_get_color, acacia_render2d_sprite_renderer_get_fill,
-    acacia_render2d_sprite_renderer_set_color, acacia_render2d_sprite_renderer_set_fill,
+    acacia_sprite_renderer_get_color, acacia_sprite_renderer_get_fill, acacia_sprite_renderer_set_color,
+    acacia_sprite_renderer_set_fill,
 };
 pub use properties::{
-    acacia_render2d_sprite_renderer_get_flip_x, acacia_render2d_sprite_renderer_get_flip_y,
-    acacia_render2d_sprite_renderer_get_sorting_order, acacia_render2d_sprite_renderer_get_visible,
-    acacia_render2d_sprite_renderer_set_flip_x, acacia_render2d_sprite_renderer_set_flip_y,
-    acacia_render2d_sprite_renderer_set_sorting_order, acacia_render2d_sprite_renderer_set_visible,
+    acacia_sprite_renderer_get_flip_x, acacia_sprite_renderer_get_flip_y, acacia_sprite_renderer_get_sorting_order,
+    acacia_sprite_renderer_get_visible, acacia_sprite_renderer_set_flip_x, acacia_sprite_renderer_set_flip_y,
+    acacia_sprite_renderer_set_sorting_order, acacia_sprite_renderer_set_visible,
 };
-pub use sprite::{acacia_render2d_sprite_renderer_get_sprite, acacia_render2d_sprite_renderer_set_sprite};
+pub use sprite::{acacia_sprite_renderer_get_sprite, acacia_sprite_renderer_set_sprite};

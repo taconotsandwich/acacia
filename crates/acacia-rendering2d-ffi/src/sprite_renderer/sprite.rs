@@ -12,7 +12,7 @@ use super::{read_sprite_renderer, sprite_id, write_sprite_renderer_sprite};
 /// `asset_id_ptr` holds the UUID bytes in RFC 4122 byte order.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_render2d_sprite_renderer_set_sprite(entity: FfiEntity, asset_id_ptr: IdIn<'_>) -> StatusCode {
+pub extern "C" fn acacia_sprite_renderer_set_sprite(entity: FfiEntity, asset_id_ptr: IdIn<'_>) -> StatusCode {
     let id = match sprite_id(asset_id_ptr) {
         Ok(id) => id,
         Err(status) => return status,
@@ -38,10 +38,7 @@ pub extern "C" fn acacia_render2d_sprite_renderer_set_sprite(entity: FfiEntity, 
 /// Read the sprite ID, including writes and component creation pending in this script.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_render2d_sprite_renderer_get_sprite(
-    entity: FfiEntity,
-    out_asset_id_ptr: IdOut<'_>,
-) -> StatusCode {
+pub extern "C" fn acacia_sprite_renderer_get_sprite(entity: FfiEntity, out_asset_id_ptr: IdOut<'_>) -> StatusCode {
     if out_asset_id_ptr.is_null() {
         return report("out_asset_id_ptr", ArgError::Null { len: None });
     }

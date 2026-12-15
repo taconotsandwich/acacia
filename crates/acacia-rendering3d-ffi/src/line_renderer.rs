@@ -40,13 +40,13 @@ where
 
 mod points;
 pub use points::{
-    acacia_line_renderer3d_get_position, acacia_line_renderer3d_set_point_count, acacia_line_renderer3d_set_position,
-    acacia_line_renderer3d_set_positions,
+    acacia_line_renderer_get_position, acacia_line_renderer_set_point_count, acacia_line_renderer_set_position,
+    acacia_line_renderer_set_positions,
 };
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_line_renderer3d_set_start_width(entity: FfiEntity, width: f32) -> StatusCode {
+pub extern "C" fn acacia_line_renderer_set_start_width(entity: FfiEntity, width: f32) -> StatusCode {
     let width = match require_finite_nonnegative(width, "start_width") {
         Ok(value) => value,
         Err(status) => return status,
@@ -60,7 +60,7 @@ pub extern "C" fn acacia_line_renderer3d_set_start_width(entity: FfiEntity, widt
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_line_renderer3d_set_end_width(entity: FfiEntity, width: f32) -> StatusCode {
+pub extern "C" fn acacia_line_renderer_set_end_width(entity: FfiEntity, width: f32) -> StatusCode {
     let width = match require_finite_nonnegative(width, "end_width") {
         Ok(value) => value,
         Err(status) => return status,
@@ -74,7 +74,7 @@ pub extern "C" fn acacia_line_renderer3d_set_end_width(entity: FfiEntity, width:
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_line_renderer3d_set_start_color(
+pub extern "C" fn acacia_line_renderer_set_start_color(
     entity: FfiEntity,
     r: f32,
     g: f32,
@@ -106,13 +106,7 @@ pub extern "C" fn acacia_line_renderer3d_set_start_color(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_line_renderer3d_set_end_color(
-    entity: FfiEntity,
-    r: f32,
-    g: f32,
-    b: f32,
-    a: f32,
-) -> StatusCode {
+pub extern "C" fn acacia_line_renderer_set_end_color(entity: FfiEntity, r: f32, g: f32, b: f32, a: f32) -> StatusCode {
     let r = match require_unit(r, "end_color.r") {
         Ok(value) => value,
         Err(status) => return status,
@@ -138,7 +132,7 @@ pub extern "C" fn acacia_line_renderer3d_set_end_color(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_line_renderer3d_set_corner_vertices(entity: FfiEntity, count: i32) -> StatusCode {
+pub extern "C" fn acacia_line_renderer_set_corner_vertices(entity: FfiEntity, count: i32) -> StatusCode {
     if count < 0 {
         set_last_error("corner vertex count cannot be negative");
         return StatusCode::InvalidArgument;
@@ -153,7 +147,7 @@ pub extern "C" fn acacia_line_renderer3d_set_corner_vertices(entity: FfiEntity, 
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_line_renderer3d_set_end_cap_vertices(entity: FfiEntity, count: i32) -> StatusCode {
+pub extern "C" fn acacia_line_renderer_set_end_cap_vertices(entity: FfiEntity, count: i32) -> StatusCode {
     if count < 0 {
         set_last_error("end cap vertex count cannot be negative");
         return StatusCode::InvalidArgument;
@@ -168,7 +162,7 @@ pub extern "C" fn acacia_line_renderer3d_set_end_cap_vertices(entity: FfiEntity,
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_line_renderer3d_set_use_world_space(entity: FfiEntity, use_world: u8) -> StatusCode {
+pub extern "C" fn acacia_line_renderer_set_use_world_space(entity: FfiEntity, use_world: u8) -> StatusCode {
     let use_world = match bool_from_u8(use_world, "use_world_space") {
         Ok(value) => value,
         Err(status) => return status,
@@ -182,7 +176,7 @@ pub extern "C" fn acacia_line_renderer3d_set_use_world_space(entity: FfiEntity, 
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_line_renderer3d_set_alignment(entity: FfiEntity, alignment: i32) -> StatusCode {
+pub extern "C" fn acacia_line_renderer_set_alignment(entity: FfiEntity, alignment: i32) -> StatusCode {
     let Some(alignment) = LineAlignment::from_i32(alignment) else {
         set_last_error("invalid alignment value");
         return StatusCode::InvalidArgument;
@@ -196,7 +190,7 @@ pub extern "C" fn acacia_line_renderer3d_set_alignment(entity: FfiEntity, alignm
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_line_renderer3d_set_texture_mode(entity: FfiEntity, mode: i32) -> StatusCode {
+pub extern "C" fn acacia_line_renderer_set_texture_mode(entity: FfiEntity, mode: i32) -> StatusCode {
     let Some(mode) = TextureMode::from_i32(mode) else {
         set_last_error("invalid texture mode value");
         return StatusCode::InvalidArgument;

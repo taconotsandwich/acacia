@@ -285,12 +285,12 @@ fn shadow_caster2d_round_trip() {
             FfiVec2 { x: 0.5, y: 1.0 },
         ];
         // SAFETY: `verts` holds `verts.len()` readable vertices.
-        let status = unsafe { acacia_shadow_caster2d_set(entity, verts.as_ptr(), verts.len()) };
+        let status = unsafe { acacia_shadow_caster_set(entity, verts.as_ptr(), verts.len()) };
         assert_eq!(status, StatusCode::Ok);
 
         let mut out = [FfiVec2 { x: 0.0, y: 0.0 }; 8];
         // SAFETY: `out` holds `out.len()` writable vertices.
-        let count = unsafe { acacia_shadow_caster2d_get(entity, out.as_mut_ptr(), out.len()) };
+        let count = unsafe { acacia_shadow_caster_get(entity, out.as_mut_ptr(), out.len()) };
         assert_eq!(count, 3);
         assert_eq!(out[0].x, 0.0);
         assert_eq!(out[1].x, 1.0);
@@ -314,11 +314,11 @@ fn shadow_caster2d_clear() {
             );
         });
 
-        let status = acacia_shadow_caster2d_clear(entity);
+        let status = acacia_shadow_caster_clear(entity);
         assert_eq!(status, StatusCode::Ok);
 
         // SAFETY: a null buffer is a size query; nothing is written.
-        let count = unsafe { acacia_shadow_caster2d_get(entity, std::ptr::null_mut(), 0) };
+        let count = unsafe { acacia_shadow_caster_get(entity, std::ptr::null_mut(), 0) };
         assert_eq!(count, 0);
     })
     .expect("no world is bound");
@@ -339,7 +339,7 @@ fn shadow_caster2d_get_query_only_cap_zero() {
         });
 
         // SAFETY: a null buffer is a size query; nothing is written.
-        let count = unsafe { acacia_shadow_caster2d_get(entity, std::ptr::null_mut(), 0) };
+        let count = unsafe { acacia_shadow_caster_get(entity, std::ptr::null_mut(), 0) };
         assert_eq!(count, 5);
     })
     .expect("no world is bound");

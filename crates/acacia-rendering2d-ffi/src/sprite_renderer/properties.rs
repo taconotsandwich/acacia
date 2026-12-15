@@ -11,7 +11,7 @@ use super::{FFI_ERROR_BOOL, FFI_ERROR_I32, bool_from_ffi, read_sprite_renderer, 
 /// Change horizontal UV orientation without moving the sprite's world anchor.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_render2d_sprite_renderer_set_flip_x(entity: FfiEntity, flip: FfiBool) -> StatusCode {
+pub extern "C" fn acacia_sprite_renderer_set_flip_x(entity: FfiEntity, flip: FfiBool) -> StatusCode {
     let flip = match bool_from_ffi(flip, "flip_x") {
         Ok(value) => value,
         Err(status) => return status,
@@ -26,7 +26,7 @@ pub extern "C" fn acacia_render2d_sprite_renderer_set_flip_x(entity: FfiEntity, 
 /// Return horizontal flip, or the error sentinel for an absent/dead renderer.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_render2d_sprite_renderer_get_flip_x(entity: FfiEntity) -> FfiBool {
+pub extern "C" fn acacia_sprite_renderer_get_flip_x(entity: FfiEntity) -> FfiBool {
     read_sprite_renderer(entity)
         .map(|renderer| FfiBool::from(renderer.flip_x()))
         .unwrap_or(FFI_ERROR_BOOL)
@@ -35,7 +35,7 @@ pub extern "C" fn acacia_render2d_sprite_renderer_get_flip_x(entity: FfiEntity) 
 /// Change vertical UV orientation without moving the sprite's world anchor.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_render2d_sprite_renderer_set_flip_y(entity: FfiEntity, flip: FfiBool) -> StatusCode {
+pub extern "C" fn acacia_sprite_renderer_set_flip_y(entity: FfiEntity, flip: FfiBool) -> StatusCode {
     let flip = match bool_from_ffi(flip, "flip_y") {
         Ok(value) => value,
         Err(status) => return status,
@@ -50,7 +50,7 @@ pub extern "C" fn acacia_render2d_sprite_renderer_set_flip_y(entity: FfiEntity, 
 /// Return vertical flip, or the error sentinel for an absent/dead renderer.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_render2d_sprite_renderer_get_flip_y(entity: FfiEntity) -> FfiBool {
+pub extern "C" fn acacia_sprite_renderer_get_flip_y(entity: FfiEntity) -> FfiBool {
     read_sprite_renderer(entity)
         .map(|renderer| FfiBool::from(renderer.flip_y()))
         .unwrap_or(FFI_ERROR_BOOL)
@@ -59,7 +59,7 @@ pub extern "C" fn acacia_render2d_sprite_renderer_get_flip_y(entity: FfiEntity) 
 /// Control sprite emission without disabling the entity or its other components.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_render2d_sprite_renderer_set_visible(entity: FfiEntity, visible: FfiBool) -> StatusCode {
+pub extern "C" fn acacia_sprite_renderer_set_visible(entity: FfiEntity, visible: FfiBool) -> StatusCode {
     let visible = match bool_from_ffi(visible, "visible") {
         Ok(value) => value,
         Err(status) => return status,
@@ -74,7 +74,7 @@ pub extern "C" fn acacia_render2d_sprite_renderer_set_visible(entity: FfiEntity,
 /// Return visibility, or the error sentinel for an absent/dead renderer.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_render2d_sprite_renderer_get_visible(entity: FfiEntity) -> FfiBool {
+pub extern "C" fn acacia_sprite_renderer_get_visible(entity: FfiEntity) -> FfiBool {
     read_sprite_renderer(entity)
         .map(|renderer| FfiBool::from(renderer.is_visible()))
         .unwrap_or(FFI_ERROR_BOOL)
@@ -83,7 +83,7 @@ pub extern "C" fn acacia_render2d_sprite_renderer_get_visible(entity: FfiEntity)
 /// Set sorting order within the sprite's layer.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_render2d_sprite_renderer_set_sorting_order(entity: FfiEntity, order: i32) -> StatusCode {
+pub extern "C" fn acacia_sprite_renderer_set_sorting_order(entity: FfiEntity, order: i32) -> StatusCode {
     let Ok(order) = i16::try_from(order) else {
         set_last_error("sorting order must fit in i16");
         return StatusCode::InvalidArgument;
@@ -98,7 +98,7 @@ pub extern "C" fn acacia_render2d_sprite_renderer_set_sorting_order(entity: FfiE
 /// Return sorting order, or the error sentinel for an absent/dead renderer.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_render2d_sprite_renderer_get_sorting_order(entity: FfiEntity) -> i32 {
+pub extern "C" fn acacia_sprite_renderer_get_sorting_order(entity: FfiEntity) -> i32 {
     read_sprite_renderer(entity)
         .map(|renderer| i32::from(renderer.order_in_layer))
         .unwrap_or(FFI_ERROR_I32)

@@ -28,7 +28,7 @@ public sealed class SpriteAsset : Asset
         get
         {
             byte* idBytes = stackalloc byte[16];
-            StatusCode status = NativeMethods.acacia_render2d_atlas_id(Handle, (IntPtr)idBytes);
+            StatusCode status = NativeMethods.acacia_sprite_atlas_id(Handle, (IntPtr)idBytes);
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(
                     NativeErrors.Describe("Sprite is not loaded", status));
@@ -41,7 +41,7 @@ public sealed class SpriteAsset : Asset
     {
         get
         {
-            float value = NativeMethods.acacia_render2d_pixels_per_unit(Handle);
+            float value = NativeMethods.acacia_sprite_pixels_per_unit(Handle);
             if (!float.IsFinite(value) || value <= 0f)
                 throw new InvalidOperationException("Sprite is not loaded.");
             return value;

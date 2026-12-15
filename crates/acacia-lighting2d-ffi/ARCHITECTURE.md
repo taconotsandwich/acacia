@@ -10,8 +10,8 @@ Package: `acacia-lighting2d`. Zone: runtime.
 
 - Exports `acacia_light2d_get` and `acacia_light2d_set`, which move any
   of the three 2D lights through one `FfiLight2D` record, and
-  `acacia_shadow_caster2d_get`, `acacia_shadow_caster2d_set` and
-  `acacia_shadow_caster2d_clear` for `ShadowCaster` vertices.
+  `acacia_shadow_caster_get`, `acacia_shadow_caster_set` and
+  `acacia_shadow_caster_clear` for `ShadowCaster` vertices.
 - Registers the deferred `Lighting2dCommand` and the component probe for
   the four components.
 - Owns the descriptor `api/lighting2d.toml`, from which `acacia-bindgen`
@@ -45,7 +45,7 @@ Package: `acacia-lighting2d`. Zone: runtime.
    buffered command checks again when it applies.
 2. In a deferred callback a write records an overlay, so a later read in
    the same callback sees it, and applies at the flush.
-3. `acacia_shadow_caster2d_get` with no buffer returns the vertex count;
+3. `acacia_shadow_caster_get` with no buffer returns the vertex count;
    it returns `usize::MAX` on error, with the reason as the last error.
 
 ## Dependencies

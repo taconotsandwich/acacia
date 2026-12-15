@@ -12,13 +12,13 @@ public sealed partial class SpotLight : Component3D
     private unsafe FfiLight ReadData()
     {
         FfiLight data;
-        ThrowIfFailed(NativeMethods.acacia_light_get(Entity.Inner, (nint)(&data)));
+        ThrowIfFailed(NativeMethods.acacia_light3d_get(Entity.Inner, (nint)(&data)));
         return data;
     }
 
     private unsafe void WriteData(FfiLight data)
     {
-        ThrowIfFailed(NativeMethods.acacia_light_set(Entity.Inner, (nint)(&data)));
+        ThrowIfFailed(NativeMethods.acacia_light3d_set(Entity.Inner, (nint)(&data)));
     }
 
     public Color Color

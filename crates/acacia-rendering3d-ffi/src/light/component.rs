@@ -278,7 +278,7 @@ pub(crate) fn write_light(world: &mut acacia_ecs::World, entity: acacia_core::En
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_light_get(entity: FfiEntity, out: Out<'_, FfiLight>) -> StatusCode {
+pub extern "C" fn acacia_light3d_get(entity: FfiEntity, out: Out<'_, FfiLight>) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
@@ -307,7 +307,7 @@ pub extern "C" fn acacia_light_get(entity: FfiEntity, out: Out<'_, FfiLight>) ->
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_light_set(entity: FfiEntity, data: In<'_, FfiLight>) -> StatusCode {
+pub extern "C" fn acacia_light3d_set(entity: FfiEntity, data: In<'_, FfiLight>) -> StatusCode {
     let mut ffi_light = match required(data) {
         Ok(data) => *data,
         Err(err) => return report("data", err),

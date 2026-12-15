@@ -36,7 +36,7 @@ fn write_shape(shape: &[Vec2], out: &mut [MaybeUninit<FfiVec2>]) -> usize {
 /// `buf` is null for a size query, or points to `cap` writable `FfiVec2` slots.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_shadow_caster2d_get(entity: FfiEntity, buf: *mut FfiVec2, cap: usize) -> usize {
+pub unsafe extern "C" fn acacia_shadow_caster_get(entity: FfiEntity, buf: *mut FfiVec2, cap: usize) -> usize {
     // SAFETY: C# passes `buf` as `cap` writable vertices, or null to query the count.
     let out = match unsafe { query_out_slice(buf, cap) } {
         Ok(out) => out,
@@ -74,7 +74,7 @@ pub unsafe extern "C" fn acacia_shadow_caster2d_get(entity: FfiEntity, buf: *mut
 
 /// Replace the polygon vertices of a `ShadowCaster` component.
 ///
-/// If `len == 0` this is equivalent to `acacia_shadow_caster2d_clear`.
+/// If `len == 0` this is equivalent to `acacia_shadow_caster_clear`.
 /// The component must already exist on the entity; this does not add it.
 ///
 /// # Safety
@@ -82,11 +82,7 @@ pub unsafe extern "C" fn acacia_shadow_caster2d_get(entity: FfiEntity, buf: *mut
 /// `verts` points to `len` readable `FfiVec2` values, or `len` is 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_shadow_caster2d_set(
-    entity: FfiEntity,
-    verts: *const FfiVec2,
-    len: usize,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_shadow_caster_set(entity: FfiEntity, verts: *const FfiVec2, len: usize) -> StatusCode {
     // SAFETY: C# passes `verts` as `len` readable vertices.
     let verts = match unsafe { slice(verts, len) } {
         Ok(verts) => verts,
@@ -135,7 +131,7 @@ pub unsafe extern "C" fn acacia_shadow_caster2d_set(
 /// the component from the entity. An empty shape disables shadow casting.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_shadow_caster2d_clear(entity: FfiEntity) -> StatusCode {
+pub extern "C" fn acacia_shadow_caster_clear(entity: FfiEntity) -> StatusCode {
     if acacia_scripting_core::script_commands::is_deferred() {
         let e = acacia_core::Entity::from(entity);
         crate::overlays::overlay_record_shadow_caster(e, Vec::new());

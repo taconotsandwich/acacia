@@ -16,14 +16,14 @@ fn directional_atmosphere_roles_round_trip_and_validate() {
             FfiAtmosphereLight::NONE,
         ] {
             data.atmosphere_light = role;
-            assert_eq!(acacia_light_set(entity.into(), Some(&data)), StatusCode::Ok);
+            assert_eq!(acacia_light3d_set(entity.into(), Some(&data)), StatusCode::Ok);
             data = get_light(entity.into());
             assert_eq!(data.atmosphere_light, role);
             assert_eq!(data.angular_diameter, 0.53);
         }
         data.atmosphere_light = FfiAtmosphereLight(255);
         assert_eq!(
-            acacia_light_set(entity.into(), Some(&data)),
+            acacia_light3d_set(entity.into(), Some(&data)),
             StatusCode::InvalidArgument
         );
     })

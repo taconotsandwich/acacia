@@ -39,7 +39,7 @@ fn overlay_points(entity: acacia_core::Entity) -> Option<Vec<glam::Vec3>> {
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_line_renderer3d_set_point_count(entity: FfiEntity, count: i32) -> StatusCode {
+pub extern "C" fn acacia_line_renderer_set_point_count(entity: FfiEntity, count: i32) -> StatusCode {
     if count < 0 {
         set_last_error("point count cannot be negative");
         return StatusCode::InvalidArgument;
@@ -82,7 +82,7 @@ pub extern "C" fn acacia_line_renderer3d_set_point_count(entity: FfiEntity, coun
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_line_renderer3d_set_position(
+pub extern "C" fn acacia_line_renderer_set_position(
     entity: FfiEntity,
     index: i32,
     x: f32,
@@ -143,7 +143,7 @@ pub extern "C" fn acacia_line_renderer3d_set_position(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_line_renderer3d_get_position(
+pub extern "C" fn acacia_line_renderer_get_position(
     entity: FfiEntity,
     index: i32,
     out_x: Out<'_, f32>,
@@ -209,7 +209,7 @@ pub extern "C" fn acacia_line_renderer3d_get_position(
 /// When `count` is above zero, `ptr` must point to `count * 3` readable `f32`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_line_renderer3d_set_positions(
+pub unsafe extern "C" fn acacia_line_renderer_set_positions(
     entity: FfiEntity,
     ptr: *const f32,
     count: i32,

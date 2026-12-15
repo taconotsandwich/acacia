@@ -14,12 +14,12 @@ fn shadow_caster2d_set_null_with_length_names_the_buffer() {
         });
 
         // SAFETY: the buffer is null, and the export rejects it before reading.
-        let status = unsafe { acacia_shadow_caster2d_set(entity, std::ptr::null(), 3) };
+        let status = unsafe { acacia_shadow_caster_set(entity, std::ptr::null(), 3) };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "verts: null pointer with length 3");
 
         // SAFETY: a null buffer is a size query; nothing is written.
-        let count = unsafe { acacia_shadow_caster2d_get(entity, std::ptr::null_mut(), 0) };
+        let count = unsafe { acacia_shadow_caster_get(entity, std::ptr::null_mut(), 0) };
         assert_eq!(count, 1);
     })
     .expect("no world is bound");
