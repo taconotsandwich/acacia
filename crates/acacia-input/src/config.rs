@@ -123,7 +123,7 @@ pub enum InputConfigError {
     #[error("processor parse error: {0}")]
     ProcessorError(String),
     #[error("interaction parse error: {0}")]
-    InteractionError(String),
+    InteractionError(#[from] crate::interaction::InteractionParseError),
     #[error("binding has none of path, usage and composite")]
     EmptyBinding,
     #[error("binding has more than one of path, usage and composite")]

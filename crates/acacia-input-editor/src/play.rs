@@ -39,7 +39,7 @@ impl PlaySessionExtension for Input {
             PlayInput::Keys(keys) => queue_keyboard_held(session, keys),
             PlayInput::Text(text) => queue_keyboard_text(session, text),
             PlayInput::KeyText { key, text } => (|| {
-                controls::validate_key(key).map_err(PlayError::backend)?;
+                controls::validate_key(key).map_err(|error| PlayError::backend(error.to_string()))?;
                 ensure_input_resource(session, "this play session has no input state")?;
                 session.domain_mut::<PendingInput>().queue_key_text(key, text);
                 Ok(())
@@ -81,7 +81,7 @@ impl PlaySessionExtension for Input {
 pub(crate) fn set_key_labels(session: &mut PlaySession, labels: Vec<(String, String)>) -> Result<(), PlayError> {
     {
         for (key, _) in &labels {
-            controls::validate_key(key).map_err(PlayError::backend)?;
+            controls::validate_key(key).map_err(|error| PlayError::backend(error.to_string()))?;
         }
         if let Some(queue) = session.world().get_resource::<InputQueue>() {
             queue.set_key_labels(labels);
@@ -184,7 +184,7 @@ pub(crate) fn queue_keyboard_held(session: &mut PlaySession, keys: &[String]) ->
     for key in keys {
         match controls::validate_key(key) {
             Ok(()) => known.push(key.clone()),
-            Err(error) => unknown.push(error),
+            Err(error) => unknown.push(error.to_string()),
         }
     }
     session.domain_mut::<PendingInput>().queue_keyboard_held(&known);
@@ -242,7 +242,7 @@ pub(crate) fn queue_pointer_held(
     {
         let (world, pending) = session.world_and_domain::<PendingInput>();
         controls::validate_pointer(pending, world.get_resource::<InputResource>().as_deref(), [x, y])
-            .map_err(PlayError::backend)?;
+            .map_err(|error| PlayError::backend(error.to_string()))?;
     }
     for button in buttons {
         canonical_mouse_button_name(button)?;
@@ -256,7 +256,8 @@ pub(crate) fn queue_pointer_held(
 }
 
 pub(crate) fn queue_scroll(session: &mut PlaySession, delta: [f32; 2]) -> Result<(), PlayError> {
-    controls::validate_scroll(session.domain_mut::<PendingInput>(), delta).map_err(PlayError::backend)?;
+    controls::validate_scroll(session.domain_mut::<PendingInput>(), delta)
+        .map_err(|error| PlayError::backend(error.to_string()))?;
     ensure_input_resource(
         session,
         "this play session has no input state (only scripted sessions accept input)",
@@ -266,7 +267,8 @@ pub(crate) fn queue_scroll(session: &mut PlaySession, delta: [f32; 2]) -> Result
 }
 
 pub(crate) fn queue_mouse_motion(session: &mut PlaySession, delta: [f32; 2]) -> Result<(), PlayError> {
-    controls::validate_motion(session.domain_mut::<PendingInput>(), delta).map_err(PlayError::backend)?;
+    controls::validate_motion(session.domain_mut::<PendingInput>(), delta)
+        .map_err(|error| PlayError::backend(error.to_string()))?;
     ensure_input_resource(
         session,
         "this play session has no input state (only scripted sessions accept input)",
@@ -283,12 +285,12 @@ pub(crate) fn queue_gamepad(
     value: acacia_editor_play::PlayGamepadValue,
 ) -> Result<(), PlayError> {
     use acacia_editor_play::PlayGamepadValue;
-    controls::validate_gamepad_device(pad).map_err(PlayError::backend)?;
+    controls::validate_gamepad_device(pad).map_err(|error| PlayError::backend(error.to_string()))?;
     match value {
         PlayGamepadValue::Button(_) => controls::validate_gamepad_button(control),
         PlayGamepadValue::Axis(value) => controls::validate_gamepad_axis(control, value),
     }
-    .map_err(PlayError::backend)?;
+    .map_err(|error| PlayError::backend(error.to_string()))?;
     ensure_input_resource(
         session,
         "this play session has no input state (only scripted sessions accept input)",
@@ -322,7 +324,7 @@ fn sorted_control_names<'a>(
 }
 
 fn canonical_mouse_button_name(button: &str) -> Result<(), PlayError> {
-    controls::validate_mouse_button(button).map_err(PlayError::backend)
+    controls::validate_mouse_button(button).map_err(|error| PlayError::backend(error.to_string()))
 }
 
 #[cfg(test)]

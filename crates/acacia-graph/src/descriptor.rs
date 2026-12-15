@@ -451,6 +451,23 @@ pub fn exact_type_connection(output: ConnectionEnd<'_>, input: ConnectionEnd<'_>
     }
 }
 
+/// Error returned when resolving sourced property choices for a graph domain.
+#[derive(Debug, thiserror::Error)]
+pub enum PropertyChoicesError {
+    #[error("this domain offers no choices from '{name}'")]
+    UnsupportedSource { name: String },
+    #[error("cannot read {}: {source}", path.display())]
+    ReadAsset {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+    #[error("cannot read {}: {detail}", path.display())]
+    ParseAsset { path: PathBuf, detail: String },
+    #[error("{0}")]
+    Domain(String),
+}
+
 /// A graph domain as its editor declares it: the schema it offers authors,
 /// and the rules data cannot state.
 pub trait GraphSchemaProvider: Send + Sync {
@@ -479,8 +496,10 @@ pub trait GraphSchemaProvider: Send + Sync {
         source: &str,
         _filter: Option<&str>,
         _files: &[PathBuf],
-    ) -> Result<Vec<GraphChoice>, String> {
-        Err(format!("this domain offers no choices from '{source}'"))
+    ) -> Result<Vec<GraphChoice>, PropertyChoicesError> {
+        Err(PropertyChoicesError::UnsupportedSource {
+            name: source.to_string(),
+        })
     }
 }
 

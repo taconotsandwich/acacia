@@ -157,5 +157,9 @@ fn a_source_the_graph_does_not_know_is_an_error() {
 
     let error = graph_choices(&builder.graph, "bones", None).unwrap_err();
 
-    assert!(error.contains("bones"), "{error}");
+    assert_eq!(
+        error,
+        crate::graph::authoring::AnimationGraphChoicesError::UnknownSource("bones".to_owned())
+    );
+    assert!(error.to_string().contains("bones"), "{error}");
 }

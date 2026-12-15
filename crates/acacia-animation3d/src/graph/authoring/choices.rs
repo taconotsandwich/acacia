@@ -10,17 +10,30 @@ use super::lower::lower;
 use super::values::string_or;
 use crate::graph::descriptor::AnimationNodeDescriptor;
 
+/// Error returned when resolving authoring choices from an Animation Graph.
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum AnimationGraphChoicesError {
+    #[error("an Animation Graph offers no '{0}'")]
+    UnknownSource(String),
+    #[error("{0}")]
+    InvalidGraph(String),
+}
+
 /// What `source` offers in `graph`, narrowed by `filter`. Sources are
 /// `parameters`, filtered by kind (`float`, `bool`, `int`, `vector3`, `trigger`);
 /// `slots`; `tags`; `channels`; and `states`, filtered by channel id.
-pub fn graph_choices(graph: &GraphDocument, source: &str, filter: Option<&str>) -> Result<Vec<GraphChoice>, String> {
+pub fn graph_choices(
+    graph: &GraphDocument,
+    source: &str,
+    filter: Option<&str>,
+) -> Result<Vec<GraphChoice>, AnimationGraphChoicesError> {
     match source {
         "parameters" => Ok(parameters(graph, filter)),
         "slots" => Ok(slots(graph)),
         "tags" => tags(graph),
         "channels" => channels(graph),
         "states" => states(graph, filter),
-        other => Err(format!("an Animation Graph offers no '{other}'")),
+        other => Err(AnimationGraphChoicesError::UnknownSource(other.to_owned())),
     }
 }
 
@@ -75,11 +88,12 @@ fn slots(graph: &GraphDocument) -> Vec<GraphChoice> {
 }
 
 /// Every tag a channel's states declare.
-fn tags(graph: &GraphDocument) -> Result<Vec<GraphChoice>, String> {
+fn tags(graph: &GraphDocument) -> Result<Vec<GraphChoice>, AnimationGraphChoicesError> {
     let mut names = Vec::new();
     for node in &graph.nodes {
         if node.kind.key.as_str() == Keys::NODE_PLAYBACK_CHANNEL {
-            let states = complex::states(node).map_err(|error| error.message)?;
+            let states =
+                complex::states(node).map_err(|error| AnimationGraphChoicesError::InvalidGraph(error.message))?;
             names.extend(states.into_iter().flat_map(|state| state.tags));
         }
     }
@@ -90,8 +104,8 @@ fn tags(graph: &GraphDocument) -> Result<Vec<GraphChoice>, String> {
 
 /// Channel ids exist only once the graph lowers, so a graph that does not lower
 /// cannot say which it has.
-fn channels(graph: &GraphDocument) -> Result<Vec<GraphChoice>, String> {
-    let lowered = lower(graph).map_err(|failure| failure.message)?;
+fn channels(graph: &GraphDocument) -> Result<Vec<GraphChoice>, AnimationGraphChoicesError> {
+    let lowered = lower(graph).map_err(|failure| AnimationGraphChoicesError::InvalidGraph(failure.message))?;
     Ok(lowered
         .descriptor
         .nodes
@@ -104,8 +118,8 @@ fn channels(graph: &GraphDocument) -> Result<Vec<GraphChoice>, String> {
         .collect())
 }
 
-fn states(graph: &GraphDocument, channel: Option<&str>) -> Result<Vec<GraphChoice>, String> {
-    let lowered = lower(graph).map_err(|failure| failure.message)?;
+fn states(graph: &GraphDocument, channel: Option<&str>) -> Result<Vec<GraphChoice>, AnimationGraphChoicesError> {
+    let lowered = lower(graph).map_err(|failure| AnimationGraphChoicesError::InvalidGraph(failure.message))?;
     let Some(channel) = channel else {
         return Ok(Vec::new());
     };

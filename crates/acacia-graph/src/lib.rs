@@ -32,8 +32,8 @@ pub use compiler::{
 pub use descriptor::{
     ConnectionDecision, ConnectionEnd, DynamicPortPolicy, EdgeKindDescriptor, GraphCapabilities, GraphChoice,
     GraphSchemaProvider, GraphTypeDescriptor, NodeCapabilities, NodeInstantiateError, NodeKindDescriptor,
-    PortDescriptor, PortFlags, PortOrientation, PropertyChoice, PropertyChoiceSource, PropertyDescriptor, descriptor,
-    exact_type_connection, refuse_self_connection,
+    PortDescriptor, PortFlags, PortOrientation, PropertyChoice, PropertyChoiceSource, PropertyChoicesError,
+    PropertyDescriptor, descriptor, exact_type_connection, refuse_self_connection,
 };
 pub use diagnostics::{GRAPH_REQUIRED_PROPERTY, GraphDiagnostic, GraphDiagnostics, GraphQuickFix};
 pub use document::{
