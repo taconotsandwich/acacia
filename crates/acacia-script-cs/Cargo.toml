@@ -55,5 +55,9 @@ insta.workspace = true
 uuid.workspace = true
 tempfile.workspace = true
 
+[[test]]
+name = "script_lifecycle"
+required-features = ["test-harness"]
+
 [lints]
 workspace = true

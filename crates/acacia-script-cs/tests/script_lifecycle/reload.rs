@@ -140,7 +140,7 @@ fn position_trace_snapshot() {
     // fixed field bytes the woven getter reads from ManagedScriptStore.
     let tid = managed_script_type_id("ScriptTestAssembly.PlayerMover");
     register_script_type(&mut world, tid, "PlayerMover", CallbackMask::ALL);
-    add_script_slot(
+    attach_script_slot(
         &mut world,
         entity,
         tid,
@@ -149,7 +149,7 @@ fn position_trace_snapshot() {
         false,
         true,
     );
-    add_script_field_blob(&mut world, entity, tid, &speed.to_le_bytes(), 4);
+    attach_script_field_blob(&mut world, entity, tid, &speed.to_le_bytes(), 4);
 
     let mut x_positions: Vec<f32> = Vec::with_capacity(frames as usize);
 
@@ -292,7 +292,7 @@ fn hot_reload_preserves_state_and_applies_new_speed() {
     // initial value (the mover instance itself carries no field state).
     let tid_mover = managed_script_type_id("ScriptTestAssembly.PlayerMover");
     register_script_type(&mut world, tid_mover, "PlayerMover", CallbackMask::ALL);
-    add_script_slot(
+    attach_script_slot(
         &mut world,
         entity_mover,
         tid_mover,
@@ -301,7 +301,7 @@ fn hot_reload_preserves_state_and_applies_new_speed() {
         false,
         true,
     );
-    add_script_field_blob(
+    attach_script_field_blob(
         &mut world,
         entity_mover,
         tid_mover,
@@ -312,7 +312,7 @@ fn hot_reload_preserves_state_and_applies_new_speed() {
     let entity_counter = world.spawn();
     let tid_counter = managed_script_type_id("ScriptTestAssembly.StartCounter");
     register_script_type(&mut world, tid_counter, "StartCounter", CallbackMask::ALL);
-    add_script_slot(
+    attach_script_slot(
         &mut world,
         entity_counter,
         tid_counter,

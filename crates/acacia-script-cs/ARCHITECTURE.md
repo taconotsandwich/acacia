@@ -110,7 +110,7 @@ pointers with `re_resolve_callbacks`, and restores the state.
 
 - `tests/dotnet_hosting.rs` builds `tests/fixtures/TestAssembly` with the
   pinned SDK and hosts it.
-- `tests/script_lifecycle.rs` runs core C# scripts from
+- `tests/script_lifecycle.rs` (requires `test-harness`) runs core C# scripts from
   `tests/fixtures/ScriptTestAssembly` and
   `tests/fixtures/ScriptPackageAssembly`. Package-specific CoreCLR tests
   live in each owning package crate and link `test_harness`.

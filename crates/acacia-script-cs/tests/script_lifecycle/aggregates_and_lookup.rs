@@ -412,7 +412,7 @@ fn end_to_end_component_lookup_is_unified_for_scripts_and_native_components() {
         .resource_mut::<ScriptTypeMap>()
         .set_execution_order(probe_type, 10);
 
-    add_script_slot(
+    attach_script_slot(
         &mut world,
         entity,
         target_type,
@@ -421,7 +421,7 @@ fn end_to_end_component_lookup_is_unified_for_scripts_and_native_components() {
         false,
         true,
     );
-    add_script_slot(
+    attach_script_slot(
         &mut world,
         entity,
         probe_type,
@@ -492,7 +492,7 @@ fn player_mover_60_frames() {
     // loader would.
     let tid = managed_script_type_id("ScriptTestAssembly.PlayerMover");
     register_script_type(&mut world, tid, "PlayerMover", CallbackMask::ALL);
-    add_script_slot(
+    attach_script_slot(
         &mut world,
         entity,
         tid,
@@ -501,7 +501,7 @@ fn player_mover_60_frames() {
         false,
         true,
     );
-    add_script_field_blob(&mut world, entity, tid, &speed.to_le_bytes(), 4);
+    attach_script_field_blob(&mut world, entity, tid, &speed.to_le_bytes(), 4);
 
     for _ in 0..frames {
         script_update(&mut world, delta_time);

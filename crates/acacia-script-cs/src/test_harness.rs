@@ -23,11 +23,11 @@ use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{FfiNodeSpawnOptions, ManagedScriptEntry, ManagedScriptStore};
 
-use acacia_script_cs::StatusCode;
-use acacia_script_cs::hosting::abi::ManagedHostKind;
-use acacia_script_cs::hosting::bridge::CoreClrHost;
-use acacia_script_cs::hosting::runtime::{CoreClrRuntime, ScriptingError};
-use acacia_script_cs::types::{FfiBool, FfiEntity, FfiScriptTypeId};
+use crate::StatusCode;
+use crate::hosting::abi::ManagedHostKind;
+use crate::hosting::bridge::CoreClrHost;
+use crate::hosting::runtime::{CoreClrRuntime, ScriptingError};
+use crate::types::{FfiBool, FfiEntity, FfiScriptTypeId};
 
 const TEST_LAYOUT_FINGERPRINT: u64 = 0x889b_f4eb_3dbf_c7f3;
 
@@ -103,38 +103,35 @@ pub fn retain_core_ffi_exports() {
     // Sentinel probed by the managed NativeLibraryResolver to confirm this
     // process image carries the live FFI surface whose WORLD_CONTEXT this test
     // binary binds.
-    std::hint::black_box(acacia_script_cs::acacia_ffi_main_program_marker as extern "C" fn() -> u32);
-    std::hint::black_box(acacia_script_cs::acacia_error_get_last as unsafe extern "C" fn(*mut u8, i32) -> i32);
-    std::hint::black_box(acacia_script_cs::acacia_error_clear as extern "C" fn());
-    std::hint::black_box(acacia_script_cs::ffi::entity::acacia_entity_is_alive as extern "C" fn(FfiEntity) -> FfiBool);
+    std::hint::black_box(crate::acacia_ffi_main_program_marker as extern "C" fn() -> u32);
+    std::hint::black_box(crate::acacia_error_get_last as unsafe extern "C" fn(*mut u8, i32) -> i32);
+    std::hint::black_box(crate::acacia_error_clear as extern "C" fn());
+    std::hint::black_box(crate::ffi::entity::acacia_entity_is_alive as extern "C" fn(FfiEntity) -> FfiBool);
     std::hint::black_box(
-        acacia_script_cs::ffi::name::acacia_entity_get_name as unsafe extern "C" fn(FfiEntity, *mut u8, i32) -> i32,
+        crate::ffi::name::acacia_entity_get_name as unsafe extern "C" fn(FfiEntity, *mut u8, i32) -> i32,
     );
     std::hint::black_box(
-        acacia_script_cs::ffi::component_probe::acacia_component_exists as extern "C" fn(FfiEntity, u32) -> StatusCode,
+        crate::ffi::component_probe::acacia_component_exists as extern "C" fn(FfiEntity, u32) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_script_cs::ffi::component_probe::acacia_component_get_enabled
+        crate::ffi::component_probe::acacia_component_get_enabled
             as extern "C" fn(FfiEntity, u32, Out<'_, FfiBool>) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_script_cs::ffi::component_probe::acacia_component_set_enabled
+        crate::ffi::component_probe::acacia_component_set_enabled
             as extern "C" fn(FfiEntity, u32, FfiBool) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_script_cs::ffi::node::acacia_node_get_dimension as extern "C" fn(FfiEntity, Out<'_, u8>) -> StatusCode,
+        crate::ffi::node::acacia_node_get_dimension as extern "C" fn(FfiEntity, Out<'_, u8>) -> StatusCode,
     );
+    std::hint::black_box(crate::ffi::node::acacia_node_get_id as extern "C" fn(FfiEntity, IdOut<'_>) -> StatusCode);
     std::hint::black_box(
-        acacia_script_cs::ffi::node::acacia_node_get_id as extern "C" fn(FfiEntity, IdOut<'_>) -> StatusCode,
-    );
-    std::hint::black_box(
-        acacia_script_cs::ffi::node::acacia_node_find_by_id
-            as extern "C" fn(IdIn<'_>, Out<'_, FfiEntity>) -> StatusCode,
+        crate::ffi::node::acacia_node_find_by_id as extern "C" fn(IdIn<'_>, Out<'_, FfiEntity>) -> StatusCode,
     );
     #[cfg(feature = "dimension-3d")]
     {
+        use crate::types::{FfiTransform3D, FfiVec3};
         use acacia_ffi_abi::In;
-        use acacia_script_cs::types::{FfiTransform3D, FfiVec3};
         std::hint::black_box(
             acacia_scripting_core::ffi::transform3d::local::acacia_transform3d_get
                 as extern "C" fn(FfiEntity, Out<'_, FfiTransform3D>) -> StatusCode,
@@ -166,28 +163,26 @@ pub fn retain_core_ffi_exports() {
     }
     #[cfg(feature = "dimension-2d")]
     {
+        use crate::types::FfiTransform2D;
         use acacia_ffi_abi::In;
-        use acacia_script_cs::types::FfiTransform2D;
         std::hint::black_box(
-            acacia_script_cs::ffi::transform2d::world::acacia_transform2d_get_world
+            crate::ffi::transform2d::world::acacia_transform2d_get_world
                 as extern "C" fn(FfiEntity, Out<'_, FfiTransform2D>) -> StatusCode,
         );
         std::hint::black_box(
-            acacia_script_cs::ffi::transform2d::local::acacia_transform2d_set
+            crate::ffi::transform2d::local::acacia_transform2d_set
                 as extern "C" fn(FfiEntity, In<'_, FfiTransform2D>) -> StatusCode,
         );
     }
     std::hint::black_box(
-        acacia_script_cs::ffi::hierarchy::acacia_entity_set_parent as extern "C" fn(FfiEntity, FfiEntity) -> StatusCode,
+        crate::ffi::hierarchy::acacia_entity_set_parent as extern "C" fn(FfiEntity, FfiEntity) -> StatusCode,
+    );
+    std::hint::black_box(crate::ffi::hierarchy::acacia_entity_get_parent as extern "C" fn(FfiEntity) -> FfiEntity);
+    std::hint::black_box(
+        crate::ffi::active::acacia_entity_set_active as extern "C" fn(FfiEntity, FfiBool) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_script_cs::ffi::hierarchy::acacia_entity_get_parent as extern "C" fn(FfiEntity) -> FfiEntity,
-    );
-    std::hint::black_box(
-        acacia_script_cs::ffi::active::acacia_entity_set_active as extern "C" fn(FfiEntity, FfiBool) -> StatusCode,
-    );
-    std::hint::black_box(
-        acacia_script_cs::ffi::node::acacia_node_clone
+        crate::ffi::node::acacia_node_clone
             as extern "C" fn(
                 FfiEntity,
                 FfiEntity,
@@ -203,35 +198,25 @@ pub fn retain_core_ffi_exports() {
                 Out<'_, FfiEntity>,
             ) -> StatusCode,
     );
+    std::hint::black_box(crate::ffi::data_asset::acacia_data_load_ref as extern "C" fn(IdIn<'_>) -> StatusCode);
+    std::hint::black_box(crate::ffi::node_asset::acacia_node_asset_load_ref as extern "C" fn(IdIn<'_>) -> u64);
+    std::hint::black_box(crate::ffi::node_asset::acacia_node_asset_unload as extern "C" fn(u64) -> StatusCode);
     std::hint::black_box(
-        acacia_script_cs::ffi::data_asset::acacia_data_load_ref as extern "C" fn(IdIn<'_>) -> StatusCode,
+        crate::ffi::node_asset::acacia_node_asset_root_dimension as extern "C" fn(u64, Out<'_, u8>) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_script_cs::ffi::node_asset::acacia_node_asset_load_ref as extern "C" fn(IdIn<'_>) -> u64,
+        crate::ffi::node_asset::acacia_node_asset_instantiate as extern "C" fn(u64, FfiNodeSpawnOptions) -> FfiEntity,
+    );
+    std::hint::black_box(crate::ffi::asset::acacia_asset_handle_state as extern "C" fn(u64) -> u8);
+    std::hint::black_box(crate::ffi::asset::acacia_asset_handle_progress as extern "C" fn(u64) -> f32);
+    std::hint::black_box(
+        crate::ffi::asset::acacia_asset_handle_error as unsafe extern "C" fn(u64, *mut u8, i32) -> i32,
     );
     std::hint::black_box(
-        acacia_script_cs::ffi::node_asset::acacia_node_asset_unload as extern "C" fn(u64) -> StatusCode,
-    );
-    std::hint::black_box(
-        acacia_script_cs::ffi::node_asset::acacia_node_asset_root_dimension
-            as extern "C" fn(u64, Out<'_, u8>) -> StatusCode,
-    );
-    std::hint::black_box(
-        acacia_script_cs::ffi::node_asset::acacia_node_asset_instantiate
-            as extern "C" fn(u64, FfiNodeSpawnOptions) -> FfiEntity,
-    );
-    std::hint::black_box(acacia_script_cs::ffi::asset::acacia_asset_handle_state as extern "C" fn(u64) -> u8);
-    std::hint::black_box(acacia_script_cs::ffi::asset::acacia_asset_handle_progress as extern "C" fn(u64) -> f32);
-    std::hint::black_box(
-        acacia_script_cs::ffi::asset::acacia_asset_handle_error as unsafe extern "C" fn(u64, *mut u8, i32) -> i32,
-    );
-    std::hint::black_box(
-        acacia_script_cs::ffi::script::acacia_script_report_engine_access_fatal
+        crate::ffi::script::acacia_script_report_engine_access_fatal
             as unsafe extern "C" fn(u64, u64, u32, *const u8, i32),
     );
-    std::hint::black_box(
-        acacia_script_cs::ffi::script::acacia_script_exchange as unsafe extern "C" fn(*mut u8, u32) -> u32,
-    );
+    std::hint::black_box(crate::ffi::script::acacia_script_exchange as unsafe extern "C" fn(*mut u8, u32) -> u32);
     std::hint::black_box(
         acacia_scripting_ffi::ffi::script::acacia_script_fixed_arena_page_address
             as unsafe extern "C" fn(u16, *mut u64) -> StatusCode,
@@ -252,57 +237,50 @@ pub fn retain_core_ffi_exports() {
         acacia_scripting_ffi::ffi::script::acacia_script_fixed_fields_publish
             as unsafe extern "C" fn(*const u64, u32) -> StatusCode,
     );
+    std::hint::black_box(crate::ffi::script::acacia_script_registration_begin as extern "C" fn() -> StatusCode);
+    std::hint::black_box(crate::ffi::script::acacia_script_registration_commit as extern "C" fn() -> StatusCode);
     std::hint::black_box(
-        acacia_script_cs::ffi::script::acacia_script_registration_begin as extern "C" fn() -> StatusCode,
-    );
-    std::hint::black_box(
-        acacia_script_cs::ffi::script::acacia_script_registration_commit as extern "C" fn() -> StatusCode,
-    );
-    std::hint::black_box(
-        acacia_script_cs::ffi::script::acacia_script_register_type
+        crate::ffi::script::acacia_script_register_type
             as unsafe extern "C" fn(FfiScriptTypeId, u64, *const u8, i32, u16) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_script_cs::ffi::script::acacia_script_set_execution_order
-            as extern "C" fn(FfiScriptTypeId, i32) -> StatusCode,
+        crate::ffi::script::acacia_script_set_execution_order as extern "C" fn(FfiScriptTypeId, i32) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_script_cs::ffi::script::acacia_script_set_required_components
+        crate::ffi::script::acacia_script_set_required_components
             as unsafe extern "C" fn(FfiScriptTypeId, *const u64, i32) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_script_cs::ffi::script::acacia_script_set_lifecycle_descriptor
+        crate::ffi::script::acacia_script_set_lifecycle_descriptor
             as unsafe extern "C" fn(FfiScriptTypeId, u16, u8, *const u64, i32, *const u64, i32) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_script_cs::ffi::script::acacia_script_register_network_contract
+        crate::ffi::script::acacia_script_register_network_contract
             as extern "C" fn(FfiScriptTypeId, u64) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_script_cs::ffi::script::acacia_script_register_rpc
+        crate::ffi::script::acacia_script_register_rpc
             as extern "C" fn(FfiScriptTypeId, u64, u64, u8, u8, u8) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_script_cs::ffi::script::acacia_script_set_enabled
+        crate::ffi::script::acacia_script_set_enabled
             as extern "C" fn(FfiEntity, FfiScriptTypeId, u64, FfiBool) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_script_cs::ffi::script::acacia_script_field_map_load
-            as unsafe extern "C" fn(*const u8, i32) -> StatusCode,
+        crate::ffi::script::acacia_script_field_map_load as unsafe extern "C" fn(*const u8, i32) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_script_cs::ffi::data_asset::acacia_data_register_type
-            as unsafe extern "C" fn(u64, *const u8, i32) -> StatusCode,
+        crate::ffi::data_asset::acacia_data_register_type as unsafe extern "C" fn(u64, *const u8, i32) -> StatusCode,
     );
-    std::hint::black_box(acacia_script_cs::ffi::script::acacia_script_overlay_begin as extern "C" fn());
-    std::hint::black_box(acacia_script_cs::ffi::script::acacia_script_overlay_end as extern "C" fn());
+    std::hint::black_box(crate::ffi::script::acacia_script_overlay_begin as extern "C" fn());
+    std::hint::black_box(crate::ffi::script::acacia_script_overlay_end as extern "C" fn());
     std::hint::black_box(
-        acacia_script_cs::ffi::script::acacia_script_collect_handles
+        crate::ffi::script::acacia_script_collect_handles
             as unsafe extern "C" fn(FfiEntity, *mut u64, i32, *mut i32) -> StatusCode,
     );
-    std::hint::black_box(acacia_script_cs::ffi::events::acacia_events_drain as *const ());
+    std::hint::black_box(crate::ffi::events::acacia_events_drain as *const ());
     {
-        use acacia_script_cs::ffi::time;
+        use crate::ffi::time;
         std::hint::black_box(acacia_scripting_ffi::ffi::application::acacia_application_is_exited as *const ());
         std::hint::black_box(time::acacia_time_get_elapsed as *const ());
         std::hint::black_box(time::acacia_time_get_unscaled_elapsed as *const ());
@@ -337,8 +315,8 @@ pub fn install_fixture_world(world: &mut World, dispatcher: ScriptDispatcher) {
     if world.get_resource::<ScriptTypeMap>().is_none() {
         world.insert_resource(ScriptTypeMap::new());
     }
-    acacia_script_cs::systems::install_script_teardown_observer(world);
-    acacia_script_cs::systems::install_script_activity_observer(world);
+    crate::systems::install_script_teardown_observer(world);
+    crate::systems::install_script_activity_observer(world);
 }
 
 /// Compute the script type id the generated managed bootstrap derives for a

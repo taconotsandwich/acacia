@@ -1,4 +1,4 @@
-#![cfg(feature = "dotnet")]
+#![cfg(not(target_arch = "wasm32"))]
 
 use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
 
@@ -24,14 +24,10 @@ use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore};
 
-#[allow(dead_code)]
-#[path = "../src/test_harness.rs"]
-mod test_harness;
-
 #[cfg(feature = "dimension-3d")]
-use test_harness::attach_script_field_blob as add_script_field_blob;
-use test_harness::{
-    CoreClrTestHost, attach_script_slot as add_script_slot, bind_script_attachments, insert_script_field_metadata,
+use acacia_script_cs::test_harness::attach_script_field_blob;
+use acacia_script_cs::test_harness::{
+    CoreClrTestHost, attach_script_slot, bind_script_attachments, insert_script_field_metadata, install_fixture_world,
     managed_script_type_id, register_script_type,
 };
 
@@ -106,7 +102,7 @@ fn proxy_dispatcher(_runtime: &CoreClrRuntime, assembly_dll: &Path) -> ScriptDis
 }
 
 fn insert_dispatcher(world: &mut World, dispatcher: ScriptDispatcher) {
-    test_harness::install_fixture_world(world, dispatcher);
+    install_fixture_world(world, dispatcher);
 }
 
 include!("script_lifecycle/support.rs");

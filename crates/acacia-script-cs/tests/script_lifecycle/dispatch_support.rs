@@ -9,7 +9,7 @@ fn retain_managed_pinvoke_exports() {
         ffi_retain::retain_generated_ffi_exports();
     }
 
-    test_harness::retain_core_ffi_exports();
+    acacia_script_cs::test_harness::retain_core_ffi_exports();
 }
 
 /// Allocate a live managed StartCounter and return its GCHandle value.

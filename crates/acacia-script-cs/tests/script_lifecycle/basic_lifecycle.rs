@@ -243,7 +243,7 @@ fn start_called_once_across_frames() {
     let entity = world.spawn();
     let tid = ScriptTypeId::from_raw_unchecked(1);
     register_script_type(&mut world, tid, "Test", CallbackMask::ALL);
-    add_script_slot(&mut world, entity, tid, handle, CallbackMask::ALL, false, true);
+    attach_script_slot(&mut world, entity, tid, handle, CallbackMask::ALL, false, true);
 
     script_update(&mut world, 0.016);
     script_update(&mut world, 0.016);
@@ -260,7 +260,7 @@ fn disabled_script_skips_start_and_update() {
     let entity = world.spawn();
     let tid = ScriptTypeId::from_raw_unchecked(2);
     register_script_type(&mut world, tid, "Test", CallbackMask::ALL);
-    add_script_slot(&mut world, entity, tid, 0, CallbackMask::ALL, false, false);
+    attach_script_slot(&mut world, entity, tid, 0, CallbackMask::ALL, false, false);
 
     script_update(&mut world, 0.016);
 
@@ -281,8 +281,8 @@ fn multiple_scripts_per_entity_all_started() {
     let tid2 = ScriptTypeId::from_raw_unchecked(4);
     register_script_type(&mut world, tid1, "TestA", CallbackMask::ALL);
     register_script_type(&mut world, tid2, "TestB", CallbackMask::ALL);
-    add_script_slot(&mut world, entity, tid1, handle1, CallbackMask::ALL, false, true);
-    add_script_slot(&mut world, entity, tid2, handle2, CallbackMask::ALL, false, true);
+    attach_script_slot(&mut world, entity, tid1, handle1, CallbackMask::ALL, false, true);
+    attach_script_slot(&mut world, entity, tid2, handle2, CallbackMask::ALL, false, true);
 
     script_update(&mut world, 0.016);
 
@@ -302,7 +302,7 @@ fn despawn_removes_scripts() {
     let entity = world.spawn();
     let tid = ScriptTypeId::from_raw_unchecked(5);
     register_script_type(&mut world, tid, "Test", CallbackMask::ALL);
-    add_script_slot(&mut world, entity, tid, 0, CallbackMask::ALL, false, true);
+    attach_script_slot(&mut world, entity, tid, 0, CallbackMask::ALL, false, true);
     assert!(has_script(&world, entity, tid));
 
     world.despawn(entity);
@@ -318,7 +318,7 @@ fn already_started_script_skips_on_start() {
     let entity = world.spawn();
     let tid = ScriptTypeId::from_raw_unchecked(6);
     register_script_type(&mut world, tid, "Test", CallbackMask::ALL);
-    add_script_slot(&mut world, entity, tid, 0, CallbackMask::ALL, true, true);
+    attach_script_slot(&mut world, entity, tid, 0, CallbackMask::ALL, true, true);
 
     script_update(&mut world, 0.016);
 
@@ -344,9 +344,9 @@ fn multiple_entities_all_get_started() {
     register_script_type(&mut world, tid1, "A", CallbackMask::ALL);
     register_script_type(&mut world, tid2, "B", CallbackMask::ALL);
     register_script_type(&mut world, tid3, "C", CallbackMask::ALL);
-    add_script_slot(&mut world, e1, tid1, h1, CallbackMask::ALL, false, true);
-    add_script_slot(&mut world, e2, tid2, h2, CallbackMask::ALL, false, true);
-    add_script_slot(&mut world, e3, tid3, h3, CallbackMask::ALL, false, true);
+    attach_script_slot(&mut world, e1, tid1, h1, CallbackMask::ALL, false, true);
+    attach_script_slot(&mut world, e2, tid2, h2, CallbackMask::ALL, false, true);
+    attach_script_slot(&mut world, e3, tid3, h3, CallbackMask::ALL, false, true);
 
     script_update(&mut world, 0.016);
 
@@ -432,7 +432,7 @@ fn end_to_end_start_counter_with_real_gc_handle() {
     let gc_handle_value2 = create_fn();
     let tid = ScriptTypeId::from_raw_unchecked(99);
     register_script_type(&mut world, tid, "StartCounter", CallbackMask::ALL);
-    add_script_slot(
+    attach_script_slot(
         &mut world,
         entity,
         tid,

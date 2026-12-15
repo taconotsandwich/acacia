@@ -87,7 +87,7 @@ fn activity_scene() -> (MutexGuard<'static, ()>, ActivityScene) {
     let mut attached = Vec::new();
     for (entity, kind) in [(t, 0), (p, 1), (c, 1), (o, 1), (p, 2), (c, 2)] {
         let (type_id, mask) = types[kind as usize];
-        add_script_slot(
+        attach_script_slot(
             &mut world,
             entity,
             type_id,

@@ -1,5 +1,3 @@
-extern crate self as acacia_script_cs;
-
 // --- Core re-exports (explicit to avoid module name conflicts) ---
 pub use acacia_script_time::time;
 pub use acacia_scripting_core::bootstrap_error;

@@ -34,7 +34,7 @@ fn managed_teleport_refusal_preserves_cache_and_can_retry_next_frame() {
         "TeleportProbeScript",
         CallbackMask(CallbackMask::CB_UPDATE),
     );
-    add_script_slot(
+    attach_script_slot(
         &mut world,
         entity,
         tid,
