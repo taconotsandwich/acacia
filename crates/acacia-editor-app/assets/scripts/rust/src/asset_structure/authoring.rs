@@ -78,13 +78,13 @@ impl Authoring {
             return None;
         }
         let Some(target) = self.target.take() else {
-            return Some(Err(crate::actions::ShellActionError::message(
+            return Some(Err(crate::actions::ShellActionError::refused(
                 "The asset structure menu has no editable target.",
             )));
         };
         let snapshot = session.read().snapshot;
         if snapshot.project_path != target.project || snapshot.selected_asset_id != target.asset {
-            return Some(Err(crate::actions::ShellActionError::message(
+            return Some(Err(crate::actions::ShellActionError::refused(
                 "The selected asset changed; the menu action was discarded.",
             )));
         }

@@ -104,7 +104,7 @@ impl TweenControls {
             .as_ref()
             .filter(|view| view.is_tween && view.revision == self.revision)
         else {
-            return Some(Err(ShellActionError::message(
+            return Some(Err(ShellActionError::refused(
                 "The tween changed. Use the refreshed controls.",
             )));
         };
@@ -163,7 +163,7 @@ fn seconds(text: &str) -> Result<f64, ShellActionError> {
     text.parse::<f64>()
         .ok()
         .filter(|value| value.is_finite() && *value >= 0.)
-        .ok_or_else(|| ShellActionError::message("Enter a finite, nonnegative time in seconds."))
+        .ok_or_else(|| ShellActionError::refused("Enter a finite, nonnegative time in seconds."))
 }
 pub(super) fn sample(session: &SessionHandle, revision: &str, time: f64) -> Result<(), ShellActionError> {
     let revision = revision.to_owned();

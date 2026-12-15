@@ -18,11 +18,7 @@ fn invoke_tool_pointer(
         ExtensionProvider::CoreClr => Ok(managed_editor::tool_pointer(pointer)?),
         provider => {
             let payload = serde_json::to_value(pointer)?;
-            let value = services
-                .call_rust_editor(provider, "toolPointer", payload)
-                .map_err(|error| {
-                    ExtensionServiceError::Rust(crate::managed_editor::RustEditorCallError::Call(error))
-                })?;
+            let value = services.call_rust_editor_typed(provider, "toolPointer", payload)?;
             response(value)
         }
     }
@@ -85,9 +81,7 @@ impl EditorServices {
             ExtensionProvider::CoreClr => Ok(managed_editor::tool_key(key, pressed, keys)?),
             provider => {
                 let modifiers = serde_json::to_value(keys)?;
-                let value = services_call_key(self, provider, key, pressed, modifiers).map_err(|error| {
-                    ExtensionServiceError::Rust(crate::managed_editor::RustEditorCallError::Call(error))
-                })?;
+                let value = services_call_key(self, provider, key, pressed, modifiers)?;
                 response(value)
             }
         }
@@ -116,8 +110,8 @@ fn services_call_key(
     key: &str,
     pressed: bool,
     modifiers: Value,
-) -> Result<Value, String> {
-    services.call_rust_editor(
+) -> Result<Value, crate::managed_editor::RustEditorCallError> {
+    services.call_rust_editor_typed(
         provider,
         "toolKey",
         json!({"key": key, "pressed": pressed, "modifiers": modifiers}),

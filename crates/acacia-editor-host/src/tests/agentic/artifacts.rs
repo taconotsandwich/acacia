@@ -14,7 +14,7 @@ fn start_on(root: &std::path::Path) -> SessionThread {
         let mut state = EditorState::default();
         state.set_project("Artifacts", root, "Loaded");
         state.new_world("assets/worlds/main.acacia");
-        Rc::try_unwrap(fixture_with(state)).map_err(|_| "Fixture retained the services")
+        Rc::try_unwrap(fixture_with(state)).map_err(|_| "Fixture retained the services".into())
     })
     .unwrap()
 }

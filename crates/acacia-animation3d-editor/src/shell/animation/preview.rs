@@ -122,7 +122,7 @@ impl ReferenceTarget for FrameSprite {
         let value = value.to_owned();
         let result = session
             .command(move |session| session.set_animation_frame_sprite(&stamp, &value))
-            .ok_or_else(|| acacia_editor_ui::actions::ShellActionError::message("The editor session stopped."))?;
+            .ok_or_else(|| acacia_editor_ui::actions::ShellActionError::refused("The editor session stopped."))?;
         acacia_editor_ui::actions::result(result)
     }
 }

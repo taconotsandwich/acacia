@@ -60,7 +60,7 @@ pub fn open_project_with_progress(
     let mut session =
         EditorSession::from_project(state, import_service).with_settings_categories(project_settings_categories());
     report_native_script_refresh(&mut session, refresh);
-    session.set_component_manifest_resolver(build_project_component_manifest);
+    session.set_component_manifest_resolver(|path| build_project_component_manifest(path).map_err(Into::into));
     session.set_component_manifest(build_project_component_manifest(project_root)?);
     Ok((EditorHost::new(), session))
 }
@@ -99,7 +99,7 @@ pub fn empty_editor() -> Result<(EditorHost, EditorSession), ProjectOpenError> {
     #[cfg(test)]
     crate::initialize_editor_registry();
     let mut session = EditorSession::new().with_settings_categories(project_settings_categories());
-    session.set_component_manifest_resolver(build_project_component_manifest);
+    session.set_component_manifest_resolver(|path| build_project_component_manifest(path).map_err(Into::into));
     session.set_component_manifest(build_builtin_manifest()?);
     Ok((EditorHost::new(), session))
 }

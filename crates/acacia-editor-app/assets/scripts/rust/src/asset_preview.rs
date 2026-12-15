@@ -168,7 +168,7 @@ impl AssetPreview {
             return session
                 .command(move |session| session.select_asset_structure_row(&id))
                 .map(crate::actions::result)
-                .unwrap_or_else(|| Err(crate::actions::ShellActionError::message("Editor session has stopped.")));
+                .unwrap_or_else(|| Err(crate::actions::ShellActionError::refused("Editor session has stopped.")));
         }
         Ok(())
     }

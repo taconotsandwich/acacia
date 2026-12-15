@@ -5,8 +5,8 @@ use crate::play::PlayError;
 pub enum FrameSlotExportError {
     #[error("the editor cannot share a frame texture: {0}")]
     ShareTexture(#[source] Box<dyn std::error::Error + Send + Sync>),
-    #[error("{0}")]
-    Failed(String),
+    #[error("the device cannot export memory")]
+    DeviceCannotExport,
 }
 
 /// Failure validating a key name sent to a play session.

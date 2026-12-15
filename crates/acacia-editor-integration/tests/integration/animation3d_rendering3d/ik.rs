@@ -85,6 +85,7 @@ impl Panel {
                 }),
                 logs,
             })
+            .map_err(Into::into)
         })
         .unwrap();
         let (mut app, thread, entity) = fixture_from(thread);

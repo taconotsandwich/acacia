@@ -101,7 +101,7 @@ impl Hierarchy {
         }
         let target = self.target.take()?;
         if !target.matches(&session.read().snapshot) {
-            return Some(Err(crate::actions::ShellActionError::message(
+            return Some(Err(crate::actions::ShellActionError::refused(
                 "The hierarchy selection changed; the menu action was discarded.",
             )));
         }
@@ -118,7 +118,7 @@ impl Hierarchy {
             }
             "hierarchy-rename" => {
                 let [node] = target.selection.as_slice() else {
-                    return Some(Err(crate::actions::ShellActionError::message(
+                    return Some(Err(crate::actions::ShellActionError::refused(
                         "Select one node to rename.",
                     )));
                 };

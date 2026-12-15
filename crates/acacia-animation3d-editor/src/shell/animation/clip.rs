@@ -110,7 +110,7 @@ impl ReferenceTarget for SelectedClip {
             })
             .map(acacia_editor_ui::actions::result)
             .unwrap_or_else(|| {
-                Err(acacia_editor_ui::actions::ShellActionError::message(
+                Err(acacia_editor_ui::actions::ShellActionError::refused(
                     "Editor session has stopped.",
                 ))
             })

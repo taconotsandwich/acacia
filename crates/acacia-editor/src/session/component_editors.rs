@@ -76,8 +76,16 @@ pub struct ComponentEditorOutcome {
 /// Failure running an installed component editor hook.
 #[derive(Debug, thiserror::Error)]
 pub enum ComponentEditorHookError {
-    #[error("{0}")]
-    Failed(String),
+    #[error("The component editor has no provider")]
+    MissingProvider,
+    #[error("The Rust component editor code is unavailable")]
+    RustUnavailable,
+    #[error("The component's values could not be encoded: {0}")]
+    EncodeRequest(#[source] serde_json::Error),
+    #[error("The component editor reply is invalid: {0}.")]
+    ParseReplyJson(#[source] serde_json::Error),
+    #[error("The component editor reply is invalid: {0}.")]
+    InvalidReplyField(String),
     #[error("{0}")]
     Source(#[source] Box<dyn std::error::Error + Send + Sync>),
 }

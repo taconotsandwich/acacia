@@ -18,7 +18,7 @@ use acacia_editor::session::EditorSession;
 const LAMP: &str = "acacia.test.Lamp";
 const BRIGHTNESS_DEFAULT: f64 = 0.75;
 
-fn lamp_manifest(_project: &Path) -> Result<DescriptorManifest, String> {
+fn lamp_manifest(_project: &Path) -> Result<DescriptorManifest, Box<dyn std::error::Error + Send + Sync>> {
     let mut lamp = acacia_api_desc::component_descriptor!(
         DescriptorKey::new(LAMP).unwrap(),
         "Lamp",

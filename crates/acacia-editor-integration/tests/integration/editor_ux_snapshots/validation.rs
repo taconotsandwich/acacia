@@ -40,7 +40,7 @@ fn validation_failure_ux_contract_snapshot() {
 
     let snapshot = json!({
         "malformedSessionLine": serde_json::from_str::<Value>(&malformed_session_line).unwrap(),
-        "replayFormatError": format_replay_error,
+        "replayFormatError": format_replay_error.to_string(),
         "nonStrictReplayMismatch": {
             "replayedSteps": mismatch_report.replayed_steps,
             "mismatchCount": mismatch_report.mismatches.len(),

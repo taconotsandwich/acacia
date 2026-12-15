@@ -472,7 +472,7 @@ impl Graph {
                 )
             })
             .unwrap_or_else(|| {
-                Err(acacia_editor_ui::actions::ShellActionError::message(
+                Err(acacia_editor_ui::actions::ShellActionError::refused(
                     "Graph services are unavailable",
                 ))
             })
@@ -495,7 +495,7 @@ impl Graph {
                 zoom_graph_at(session, zoom * step, point).map_or(Ok(()), acacia_editor_ui::actions::result)
             })
             .unwrap_or_else(|| {
-                Err(acacia_editor_ui::actions::ShellActionError::message(
+                Err(acacia_editor_ui::actions::ShellActionError::refused(
                     "Graph services are unavailable",
                 ))
             })

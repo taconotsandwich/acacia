@@ -436,7 +436,9 @@ impl Documents {
                     .find(|asset| asset.path == owned)
                     .cloned()
                     .ok_or_else(|| format!("no asset at {owned}"))?;
-                services.open_asset_in_extension_window(&asset)
+                services
+                    .open_asset_in_extension_window(&asset)
+                    .map_err(|error| error.to_string())
             })
             .unwrap();
         assert_eq!(opened, Ok(true), "the window takes {path}");

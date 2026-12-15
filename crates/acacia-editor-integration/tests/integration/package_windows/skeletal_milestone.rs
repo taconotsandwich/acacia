@@ -219,7 +219,7 @@ fn an_imported_character_blends_runs_its_behavior_and_shows_an_interrupted_monta
     let (character, locomotion, behavior, strike, flinch) = {
         let mut session = services.session().borrow_mut();
         // What the editor's startup gives a session it opens, and `services` does not.
-        session.set_component_manifest_resolver(build_project_component_manifest);
+        session.set_component_manifest_resolver(|path| build_project_component_manifest(path).map_err(Into::into));
         session.set_component_manifest(build_project_component_manifest(&project).unwrap());
         let character = import_character(&mut session, &project);
 

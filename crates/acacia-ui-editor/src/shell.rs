@@ -207,7 +207,7 @@ impl ShellPanel for GameUi {
                                     )
                                 });
                             if !result.is_success() {
-                                return Some(Err(ShellActionError::CommandFailed(result.message)));
+                                return Some(Err(ShellActionError::CommandRejected(result.message)));
                             }
                         }
                         Some(Ok(()))
@@ -458,11 +458,11 @@ impl GameUi {
             }
             Some(result) => {
                 self.pending_commit = None;
-                Err(ShellActionError::CommandFailed(result.message))
+                Err(ShellActionError::CommandRejected(result.message))
             }
             None => {
                 self.pending_commit = None;
-                Err(ShellActionError::message("Editor session has stopped."))
+                Err(ShellActionError::refused("Editor session has stopped."))
             }
         }
     }

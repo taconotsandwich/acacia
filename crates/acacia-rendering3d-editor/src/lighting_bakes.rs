@@ -7,7 +7,7 @@ use acacia_editor::session::{
     EditorSession,
 };
 use acacia_editor_host::lighting_bakes::{LightingBakeJobs, LightingBakeProvider};
-use acacia_editor_host::render_coordinator::{NO_WORLD_VIEW, RenderCoordinator};
+use acacia_editor_host::render_coordinator::RenderCoordinator;
 use acacia_editor_protocol::routes::LightingBakeAction;
 use acacia_light3d::{LightingBakeProfile, ReflectionProbeData};
 use acacia_lightbake::{BakeControl, BakeProgress, SceneBake};

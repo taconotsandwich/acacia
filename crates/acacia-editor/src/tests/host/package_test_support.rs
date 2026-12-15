@@ -1,7 +1,9 @@
 use super::*;
 
-pub(super) fn package_aware_manifest(project_root: &Path) -> Result<DescriptorManifest, String> {
-    let manifest = std::fs::read_to_string(project_root.join("acacia.toml")).map_err(|error| error.to_string())?;
+pub(super) fn package_aware_manifest(
+    project_root: &Path,
+) -> Result<DescriptorManifest, Box<dyn std::error::Error + Send + Sync>> {
+    let manifest = std::fs::read_to_string(project_root.join("acacia.toml"))?;
     if manifest.contains(r#""acacia-import-obj""#) {
         Ok(audio_listener_manifest())
     } else {
@@ -9,19 +11,15 @@ pub(super) fn package_aware_manifest(project_root: &Path) -> Result<DescriptorMa
     }
 }
 
-pub(super) fn reject_after_staged_registry_refresh(project_root: &Path) -> Result<DescriptorManifest, String> {
+pub(super) fn reject_after_staged_registry_refresh(
+    project_root: &Path,
+) -> Result<DescriptorManifest, Box<dyn std::error::Error + Send + Sync>> {
     let staging = project_root.join("caches/imports/staging");
-    let staged_writes = std::fs::read_dir(&staging)
-        .map_err(|error| format!("candidate registry write was not staged: {error}"))?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|error| error.to_string())?;
+    let staged_writes = std::fs::read_dir(&staging)?.collect::<Result<Vec<_>, _>>()?;
     if staged_writes.len() != 1 || !staged_writes[0].path().is_dir() {
-        return Err(format!(
-            "expected one staged registry write, found {}",
-            staged_writes.len()
-        ));
+        return Err(format!("expected one staged registry write, found {}", staged_writes.len()).into());
     }
-    Err("candidate manifest rejected after staged registry refresh".to_string())
+    Err("candidate manifest rejected after staged registry refresh".into())
 }
 
 pub(super) fn import_store_tree(project_root: &Path) -> Vec<(String, Option<Vec<u8>>)> {

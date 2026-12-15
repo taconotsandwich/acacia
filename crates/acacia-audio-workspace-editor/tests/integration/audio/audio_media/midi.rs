@@ -59,7 +59,9 @@ fn open_document(editor: &mut Documents) {
                 .find(|asset| asset.path == DOCUMENT)
                 .cloned()
                 .ok_or_else(|| format!("no asset at {DOCUMENT}"))?;
-            services.open_asset_in_extension_window(&asset)
+            services
+                .open_asset_in_extension_window(&asset)
+                .map_err(|error| error.to_string())
         })
         .unwrap();
     assert_eq!(opened, Ok(true));

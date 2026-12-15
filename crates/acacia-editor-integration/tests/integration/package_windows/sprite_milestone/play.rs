@@ -103,10 +103,9 @@ fn routed(route: &str, arguments: Value, session: &mut EditorSession) -> Result<
         });
     let response = EditorHost::new().dispatch(session, request);
     if let Some(error) = response.error {
-        return Err(InspectorRouteError::Invoke(error.message));
+        return Err(InspectorRouteError::ReplyMessage(error.message));
     }
-    serde_json::to_value(response.value.unwrap_or(EditorHostValue::Null))
-        .map_err(|error| InspectorRouteError::Invoke(error.to_string()))
+    serde_json::to_value(response.value.unwrap_or(EditorHostValue::Null)).map_err(InspectorRouteError::EncodeResponse)
 }
 
 /// The project opened as the editor opens it, with its component manifest.

@@ -87,7 +87,7 @@ impl Graph {
                     let view = session
                         .graphs()
                         .graph_snapshot()
-                        .ok_or_else(|| acacia_editor_ui::actions::ShellActionError::message("No graph is selected"))?
+                        .ok_or_else(|| acacia_editor_ui::actions::ShellActionError::refused("No graph is selected"))?
                         .view;
                     services.domain::<GraphSurfaceState>().paste_at(
                         &mut session,

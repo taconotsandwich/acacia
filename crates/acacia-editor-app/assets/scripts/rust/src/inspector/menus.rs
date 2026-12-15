@@ -192,7 +192,7 @@ impl Menus {
             Some(Target::Component { .. }) => COMPONENT,
             Some(Target::Overrides) => OVERRIDES,
             Some(Target::More) => MORE,
-            None => return Err(ShellActionError::message("The inspector menu has no target.")),
+            None => return Err(ShellActionError::refused("The inspector menu has no target.")),
         };
         let enabled = self.menu(&snapshot, popup).is_some_and(|menu| {
             menu.entries
@@ -201,7 +201,7 @@ impl Menus {
         });
         let target = self.target.take().unwrap();
         if !enabled {
-            return Err(ShellActionError::message(
+            return Err(ShellActionError::refused(
                 "The inspector target changed; the menu action was discarded.",
             ));
         }
@@ -212,14 +212,14 @@ impl Menus {
                     session
                         .command(move |session| session.set_inspector_locked(locked))
                         .map(actions::result)
-                        .unwrap_or_else(|| Err(ShellActionError::message("Editor session has stopped.")))
+                        .unwrap_or_else(|| Err(ShellActionError::refused("Editor session has stopped.")))
                 }
                 "inspector-more-debug" => {
                     let debug = !snapshot.inspector_debug;
                     session
                         .command(move |session| session.set_inspector_debug(debug))
                         .map(actions::result)
-                        .unwrap_or_else(|| Err(ShellActionError::message("Editor session has stopped.")))
+                        .unwrap_or_else(|| Err(ShellActionError::refused("Editor session has stopped.")))
                 }
                 "inspector-more-add-component" => {
                     self.add_component = true;
@@ -261,7 +261,7 @@ impl Menus {
                 session.act_on_inspector_node(&target.stamp, action)
             })
             .map(actions::result)
-            .unwrap_or_else(|| Err(ShellActionError::message("Editor session has stopped.")))
+            .unwrap_or_else(|| Err(ShellActionError::refused("Editor session has stopped.")))
     }
 }
 

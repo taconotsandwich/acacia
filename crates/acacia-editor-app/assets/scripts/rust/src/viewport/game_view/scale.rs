@@ -56,7 +56,7 @@ impl ScaleControl {
                                 .set_game_view_scale(GameViewScale::Fit)
                                 .map_err(ShellActionError::source)
                         })
-                        .unwrap_or_else(|| Err(ShellActionError::message("Editor session has stopped"))),
+                        .unwrap_or_else(|| Err(ShellActionError::refused("Editor session has stopped"))),
                 );
             }
             ("game-scale", (UiEventId::Input, UiEventPhase::End), Some(UiActionPayloadData::Value(value)))
@@ -77,7 +77,7 @@ impl ScaleControl {
                         .with_session(move |session| {
                             session.set_game_view_scale(scale).map_err(ShellActionError::source)
                         })
-                        .unwrap_or_else(|| Err(ShellActionError::message("Editor session has stopped"))),
+                        .unwrap_or_else(|| Err(ShellActionError::refused("Editor session has stopped"))),
                 );
             }
             (
@@ -171,5 +171,5 @@ pub(super) fn pan(
             view.pan = [view.pan[0] + delta[0], view.pan[1] + delta[1]];
             view.pan = geometry(view, player, stage).pan;
         })
-        .ok_or_else(|| crate::actions::ShellActionError::message("Editor session has stopped"))
+        .ok_or_else(|| crate::actions::ShellActionError::refused("Editor session has stopped"))
 }

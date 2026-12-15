@@ -83,5 +83,5 @@ pub(super) fn commit(session: &SessionHandle, draft: Draft) -> Result<(), crate:
             result
         })
         .map(actions::result)
-        .unwrap_or_else(|| Err(crate::actions::ShellActionError::message("Editor session has stopped.")))
+        .unwrap_or_else(|| Err(crate::actions::ShellActionError::refused("Editor session has stopped.")))
 }

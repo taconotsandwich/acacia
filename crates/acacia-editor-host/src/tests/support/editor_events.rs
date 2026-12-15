@@ -74,7 +74,9 @@ impl EditorCode for Recorder {
         let mode = self.session.borrow().play_session_state().editor_mode_name();
         self.heard.borrow_mut().push(format!("hook {} in {mode}", hook.name()));
         if self.fail {
-            return Err(crate::editor_events::EditorCodeError::Other("the hook threw".into()));
+            return Err(crate::editor_events::EditorCodeError::ExtensionMessage(
+                "the hook threw".into(),
+            ));
         }
         Ok(())
     }
@@ -82,7 +84,7 @@ impl EditorCode for Recorder {
     fn raise(&self, event: &EditorEvent) -> Result<(), crate::editor_events::EditorCodeError> {
         self.heard.borrow_mut().push(event.to_json());
         if self.fail {
-            return Err(crate::editor_events::EditorCodeError::Other(
+            return Err(crate::editor_events::EditorCodeError::ExtensionMessage(
                 "the session is gone".into(),
             ));
         }
@@ -92,7 +94,9 @@ impl EditorCode for Recorder {
     fn disabled_commands(&self) -> Result<Vec<String>, crate::editor_events::EditorCodeError> {
         self.menu_reads.set(self.menu_reads.get() + 1);
         if self.fail {
-            return Err(crate::editor_events::EditorCodeError::Other("a validator threw".into()));
+            return Err(crate::editor_events::EditorCodeError::ExtensionMessage(
+                "a validator threw".into(),
+            ));
         }
         Ok(self.disabled.borrow().clone())
     }
@@ -102,7 +106,7 @@ impl EditorCode for Recorder {
         heard["jobs"] = self.jobs();
         self.heard.borrow_mut().push(heard.to_string());
         if self.fail {
-            return Err(crate::editor_events::EditorCodeError::Other(
+            return Err(crate::editor_events::EditorCodeError::ExtensionMessage(
                 "the session is gone".into(),
             ));
         }
@@ -120,7 +124,7 @@ impl EditorCode for Recorder {
         });
         self.heard.borrow_mut().push(heard.to_string());
         if self.fail {
-            return Err(crate::editor_events::EditorCodeError::Other(
+            return Err(crate::editor_events::EditorCodeError::ExtensionMessage(
                 "the session is gone".into(),
             ));
         }

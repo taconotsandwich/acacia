@@ -165,7 +165,7 @@ fn extension_commands_stay_enabled_and_removed_commands_cannot_reach_coreclr() {
     assert!(
         matches!(
             &error,
-            acacia_editor_ui::actions::ShellActionError::CommandFailed(message)
+            acacia_editor_ui::actions::ShellActionError::CommandRejected(message)
                 if message.contains("no executable Rust command handler")
         ),
         "{error}"
@@ -184,7 +184,7 @@ fn extension_commands_stay_enabled_and_removed_commands_cannot_reach_coreclr() {
     assert!(
         matches!(
             &error,
-            acacia_editor_ui::actions::ShellActionError::CommandFailed(message)
+            acacia_editor_ui::actions::ShellActionError::CommandRejected(message)
                 if message.contains("not registered")
         ),
         "{error}"

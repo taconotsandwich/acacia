@@ -51,14 +51,11 @@ impl ExtensionDomain {
         self.component_manifest_fallback = manifest;
     }
 
-    pub(super) fn set_component_manifest_resolver<F, E>(&mut self, resolver: F)
+    pub(super) fn set_component_manifest_resolver<F>(&mut self, resolver: F)
     where
-        F: Fn(&Path) -> Result<DescriptorManifest, E> + Send + Sync + 'static,
-        E: Into<Box<dyn std::error::Error + Send + Sync>>,
+        F: Fn(&Path) -> Result<DescriptorManifest, Box<dyn std::error::Error + Send + Sync>> + Send + Sync + 'static,
     {
-        self.component_manifest_resolver = Some(ManifestResolver(Box::new(move |path| {
-            resolver(path).map_err(Into::into)
-        })));
+        self.component_manifest_resolver = Some(ManifestResolver(Box::new(resolver)));
     }
 
     pub(super) fn resolve_component_manifest(

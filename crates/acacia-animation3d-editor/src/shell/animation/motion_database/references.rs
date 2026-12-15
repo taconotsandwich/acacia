@@ -137,7 +137,7 @@ impl ReferenceTarget for MotionDatabaseReference {
             slot.commit(session, &stamp, &value)
         })
         .unwrap_or_else(|| {
-            Err(acacia_editor_ui::actions::ShellActionError::message(
+            Err(acacia_editor_ui::actions::ShellActionError::refused(
                 "Editor session has stopped.",
             ))
         })

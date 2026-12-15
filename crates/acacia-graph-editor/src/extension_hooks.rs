@@ -67,7 +67,9 @@ fn install_graph_schemas(
 }
 
 fn read_schemas(editor: &RustEditor) -> Result<(Vec<GraphSchema>, Vec<String>), String> {
-    let reply = editor.call("graphSchemas", Value::Null)?;
+    let reply = editor
+        .call("graphSchemas", Value::Null)
+        .map_err(|error| error.to_string())?;
     let schemas = serde_json::from_value(reply["schemas"].clone()).map_err(|error| error.to_string())?;
     let failures = serde_json::from_value(reply["failures"].clone()).map_err(|error| error.to_string())?;
     Ok((schemas, failures))
@@ -107,7 +109,7 @@ impl GraphSchemaHooks for ExtensionGraphSchemas {
                 "graphConnections",
                 json!({"domain": domain, "graph": graph, "proposals": proposals}),
             )
-            .map_err(GraphSchemaHookError::EditorCall)?;
+            .map_err(|error| GraphSchemaHookError::EditorCall(error.to_string()))?;
         Ok(serde_json::from_value(reply)?)
     }
 
@@ -115,7 +117,7 @@ impl GraphSchemaHooks for ExtensionGraphSchemas {
         let reply = self
             .editor(domain)?
             .call("graphValidate", json!({"domain": domain, "graph": graph}))
-            .map_err(GraphSchemaHookError::EditorCall)?;
+            .map_err(|error| GraphSchemaHookError::EditorCall(error.to_string()))?;
         Ok(serde_json::from_value(reply)?)
     }
 
@@ -131,7 +133,7 @@ impl GraphSchemaHooks for ExtensionGraphSchemas {
                     "files": request.files,
                 }),
             )
-            .map_err(GraphSchemaHookError::EditorCall)?;
+            .map_err(|error| GraphSchemaHookError::EditorCall(error.to_string()))?;
         Ok(serde_json::from_value(reply)?)
     }
 }

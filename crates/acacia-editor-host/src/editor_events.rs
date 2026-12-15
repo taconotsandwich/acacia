@@ -160,7 +160,7 @@ pub enum EditorCodeError {
     Joined(#[from] acacia_editor_protocol::JoinedFailuresError),
 
     #[error("{0}")]
-    Other(String),
+    ExtensionMessage(String),
 }
 
 #[derive(Debug, thiserror::Error)]

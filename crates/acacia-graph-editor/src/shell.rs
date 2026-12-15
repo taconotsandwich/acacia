@@ -67,13 +67,13 @@ impl Graph {
         session: &SessionHandle,
     ) -> Result<(), ShellActionError> {
         if self.menus.current != Some(popup) {
-            return Err(ShellActionError::message(
+            return Err(ShellActionError::refused(
                 "The graph menu changed; the action was discarded.",
             ));
         }
         self.menus
             .choose_context(command, session, self.bounds)
-            .unwrap_or_else(|| Err(ShellActionError::message("Unknown graph menu command.")))
+            .unwrap_or_else(|| Err(ShellActionError::refused("Unknown graph menu command.")))
     }
 
     pub(crate) fn cancel_native_menu(&mut self, session: &SessionHandle) {

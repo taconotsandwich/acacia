@@ -85,7 +85,7 @@ impl AssetActions {
             && self.menu(&snapshot).item(key).is_some_and(|item| item.enabled);
         self.target = None;
         if !allowed {
-            return Err(crate::actions::ShellActionError::message(
+            return Err(crate::actions::ShellActionError::refused(
                 "The asset context changed; the menu action was discarded.",
             ));
         }
@@ -206,7 +206,7 @@ pub(crate) fn execute(
             let selection = session
                 .with_session(|session| FileSelection::move_asset(session))
                 .flatten()
-                .ok_or_else(|| crate::actions::ShellActionError::message("The asset source is unavailable."))?;
+                .ok_or_else(|| crate::actions::ShellActionError::refused("The asset source is unavailable."))?;
             Ok(Some(PlatformRequest::MoveAsset(selection)))
         }
         "import-asset" => Ok(Some(PlatformRequest::ImportAsset)),
@@ -214,7 +214,7 @@ pub(crate) fn execute(
             let list = key == "asset-list";
             session
                 .with_session(move |session| session.presentation_mut().assets.set_list(list))
-                .ok_or_else(|| crate::actions::ShellActionError::message("The editor session stopped."))?;
+                .ok_or_else(|| crate::actions::ShellActionError::refused("The editor session stopped."))?;
             Ok(None)
         }
         "asset-instantiate" | "asset-reimport" | "asset-delete" => {
@@ -226,12 +226,12 @@ pub(crate) fn execute(
                         "asset-delete" => session.delete_selected_asset(),
                         _ => session.reimport_asset(&session.snapshot().selected_asset_id),
                     })
-                    .ok_or_else(|| crate::actions::ShellActionError::message("The editor session stopped."))?,
+                    .ok_or_else(|| crate::actions::ShellActionError::refused("The editor session stopped."))?,
             )?;
             Ok(None)
         }
         _ => authoring::execute(key, session)
-            .unwrap_or_else(|| Err(crate::actions::ShellActionError::message("Unknown asset action.")))
+            .unwrap_or_else(|| Err(crate::actions::ShellActionError::refused("Unknown asset action.")))
             .map(|()| None),
     }
 }

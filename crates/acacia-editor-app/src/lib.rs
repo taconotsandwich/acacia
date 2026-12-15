@@ -90,9 +90,10 @@ fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), 
     let sources = surfaces::SurfaceSources::default();
     let published = sources.clone();
     let services_startup = startup.clone();
-    let thread =
-        SessionThread::spawn_services(move || services::create(&project, receiver, &services_startup, gpu, published))
-            .map_err(|error| error.to_string())?;
+    let thread = SessionThread::spawn_services(move || {
+        services::create(&project, receiver, &services_startup, gpu, published).map_err(Into::into)
+    })
+    .map_err(|error| error.to_string())?;
     let extensions_startup = startup.clone();
     thread
         .handle()

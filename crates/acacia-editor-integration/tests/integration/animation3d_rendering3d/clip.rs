@@ -38,7 +38,7 @@ impl SkeletalClipFixture {
                 let imported = session.import_asset(&format!("assets/{name}.gltf"));
                 assert!(imported.is_success(), "{imported:?}");
             }
-            EditorServices::headless(session)
+            EditorServices::headless(session).map_err(Into::into)
         })
         .unwrap();
         let (app, thread, entity) = fixture_from(thread);

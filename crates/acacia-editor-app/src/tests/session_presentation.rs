@@ -69,6 +69,7 @@ fn live_session(temp: &tempfile::TempDir) -> (SessionThread, acacia_console::Log
             }),
             logs: receiver,
         })
+        .map_err(Into::into)
     })
     .expect("spawn the live session thread");
     (thread, logs)

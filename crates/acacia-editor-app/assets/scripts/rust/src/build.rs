@@ -189,12 +189,12 @@ pub fn command(
         return None;
     };
     if workflow.is_building || session.read().snapshot.play_session_state.is_active() {
-        return Some(Err(ShellActionError::message(
+        return Some(Err(ShellActionError::refused(
             "Stop Play and wait for the current build before starting another build.",
         )));
     }
     if run && !BuildPanel::from_snapshot(&session.read().snapshot).run_supported {
-        return Some(Err(ShellActionError::message(
+        return Some(Err(ShellActionError::refused(
             "Build & Run is unavailable for this target.",
         )));
     }
@@ -204,6 +204,6 @@ pub fn command(
             workflow.is_building |= start.worker_started;
             crate::actions::result(start.result)
         }
-        None => Err(ShellActionError::message("Editor build services are unavailable.")),
+        None => Err(ShellActionError::refused("Editor build services are unavailable.")),
     })
 }

@@ -67,7 +67,7 @@ impl GameView {
                             {
                                 Ok(())
                             } else {
-                                Err(crate::actions::ShellActionError::message("Unknown Game View profile"))
+                                Err(crate::actions::ShellActionError::refused("Unknown Game View profile"))
                             }
                         })
                         .unwrap_or(Err(crate::actions::ShellActionError::ViewportServicesUnavailable)),

@@ -45,7 +45,7 @@ impl LiveRouteServices for Editor {
             .push((callback.to_owned(), request.api.clone()));
         self.answer
             .clone()
-            .map_err(acacia_editor::host::package_routes::ManagedToolQueryError::Failed)
+            .map_err(acacia_editor::host::package_routes::ManagedToolQueryError::QueryReplyMessage)
     }
 
     fn request_viewport_frame(&self) {

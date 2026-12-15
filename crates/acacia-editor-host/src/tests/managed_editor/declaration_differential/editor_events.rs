@@ -5,15 +5,15 @@ use acacia_editor_protocol::routes::PlayAction;
 
 /// Services over a world the test backend can play, with that backend in
 /// place of the play child the services start with.
-pub(super) fn playable_services() -> Result<crate::editor_services::EditorServices, String> {
+pub(super) fn playable_services()
+-> Result<crate::editor_services::EditorServices, Box<dyn std::error::Error + Send + Sync>> {
     let services = crate::editor_services::fixture::services_for_session(acacia_editor::test_play_backend::session(
         Backend::default(),
     ));
     services
         .session()
         .borrow_mut()
-        .install_play_backend(Backend::default())
-        .map_err(|error| error.to_string())?;
+        .install_play_backend(Backend::default())?;
     std::rc::Rc::try_unwrap(services).map_err(|_| "unexpected fixture service owner".into())
 }
 

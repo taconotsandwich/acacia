@@ -355,7 +355,7 @@ fn finish_scrub(session: &SessionHandle) -> Result<(), ShellActionError> {
                 .restore_error
         })
         .flatten();
-    error.map_or(Ok(()), |error| Err(ShellActionError::message(error)))
+    error.map_or(Ok(()), |error| Err(ShellActionError::TimelineRestoreMessage(error)))
 }
 
 fn clip_key(track: &str, clip: &str) -> String {

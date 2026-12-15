@@ -46,12 +46,11 @@ public static class LiveLifecycleHooks {{
     write(&assembly_list, &format!("{}\n", published.display()));
     let project_path = project.path().to_path_buf();
     let thread = SessionThread::spawn_services(move || {
-        let prepared =
-            crate::startup::prepare_editor(&project_path, true, None, &|_| {}).map_err(|error| error.to_string())?;
+        let prepared = crate::startup::prepare_editor(&project_path, true, None, &|_| {})?;
         // Preparation must not run editor code before the services exist.
         assert!(!project_path.join("lifecycle.txt").exists());
         std::rc::Rc::try_unwrap(crate::editor_services::fixture::services_for_session(prepared.session))
-            .map_err(|_| "unexpected fixture service owner".to_owned())
+            .map_err(|_| "unexpected fixture service owner".into())
     })
     .unwrap();
     let handle = thread.handle();

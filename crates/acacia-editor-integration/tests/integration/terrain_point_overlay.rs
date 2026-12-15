@@ -179,6 +179,7 @@ impl PointEditor {
             .map(|services| {
                 services.with_linked_editors(std::rc::Rc::new(acacia_editor_rs::LinkedEditorSession::default()))
             })
+            .map_err(Into::into)
         })
         .unwrap();
         let (app, thread, _) = fixture_from(thread);

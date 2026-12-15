@@ -226,7 +226,7 @@ pub(super) fn commit_edit(
                 .graph_snapshot()
                 .is_some_and(|snapshot| target.current(&snapshot))
             {
-                return Err(ShellActionError::message(
+                return Err(ShellActionError::refused(
                     "The graph changed; the property edit was discarded.",
                 ));
             }
@@ -234,5 +234,5 @@ pub(super) fn commit_edit(
             services.render().refresh_editor(&mut session, &result.refresh_hints);
             acacia_editor_ui::actions::result(result)
         })
-        .unwrap_or_else(|| Err(ShellActionError::message("Graph services are unavailable")))
+        .unwrap_or_else(|| Err(ShellActionError::refused("Graph services are unavailable")))
 }

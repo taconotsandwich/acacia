@@ -62,7 +62,7 @@ fn command(
     session
         .command(edit)
         .map(actions::result)
-        .unwrap_or_else(|| Err(crate::actions::ShellActionError::message("Editor session has stopped.")))
+        .unwrap_or_else(|| Err(crate::actions::ShellActionError::refused("Editor session has stopped.")))
 }
 
 #[derive(Clone)]
@@ -484,12 +484,12 @@ pub(super) fn handle(
         let snapshot = session.read().snapshot;
         if !current.matches(&snapshot) {
             *picker = None;
-            return Some(Err(ShellActionError::message(
+            return Some(Err(ShellActionError::refused(
                 "The picker target changed; the selection was discarded.",
             )));
         }
         if !current.has_combo_value(chosen) {
-            return Some(Err(ShellActionError::message("The option is no longer available.")));
+            return Some(Err(ShellActionError::refused("The option is no longer available.")));
         }
         let Target::Field(row, _) = current.target.clone() else {
             return None;
@@ -515,12 +515,12 @@ pub(super) fn handle(
     let snapshot = session.read().snapshot;
     if !current.matches(&snapshot) {
         *picker = None;
-        return Some(Err(ShellActionError::message(
+        return Some(Err(ShellActionError::refused(
             "The picker target changed; the selection was discarded.",
         )));
     }
     if !current.options(&snapshot).iter().any(|row| row.key == key) {
-        return Some(Err(ShellActionError::message("The option is no longer available.")));
+        return Some(Err(ShellActionError::refused("The option is no longer available.")));
     }
     let (kind, value) = key.split_once('\n')?;
     if kind == "folder" {

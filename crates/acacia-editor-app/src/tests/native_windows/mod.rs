@@ -140,6 +140,7 @@ fn an_unchanged_frame_does_not_ask_the_session_for_the_dock() {
             }),
             logs,
         })
+        .map_err(Into::into)
     })
     .unwrap();
     let handle = thread.handle();

@@ -262,7 +262,7 @@ impl Menus {
                 .map(|graph| (graph.asset_id, graph.revision))
         {
             self.cancel(session);
-            return Some(Err(ShellActionError::message(
+            return Some(Err(ShellActionError::refused(
                 "The graph changed; the menu edit was discarded.",
             )));
         }
@@ -290,7 +290,7 @@ impl Menus {
                 .graph_snapshot()
                 .filter(|graph| (graph.asset_id, graph.revision) == context)
             else {
-                return Err(ShellActionError::message(
+                return Err(ShellActionError::refused(
                     "The graph changed; the menu edit was discarded.",
                 ));
             };
@@ -329,7 +329,7 @@ impl Menus {
         let owner = self
             .owner
             .clone()
-            .ok_or_else(|| ShellActionError::message("The graph window closed"))?;
+            .ok_or_else(|| ShellActionError::refused("The graph window closed"))?;
         let current = self.current.take();
         session
             .with_services(move |services| {
@@ -350,7 +350,7 @@ impl Menus {
                 services.render().refresh_editor(&mut session, &result.refresh_hints);
                 acacia_editor_ui::actions::result(result)
             })
-            .unwrap_or_else(|| Err(ShellActionError::message("Graph services are unavailable")))
+            .unwrap_or_else(|| Err(ShellActionError::refused("Graph services are unavailable")))
     }
 
     pub fn keyboard(

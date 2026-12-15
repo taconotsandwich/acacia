@@ -35,10 +35,10 @@ impl ReferenceTarget for IkReference {
             .extensions
             .get::<IkPanelView>()
             .filter(|view| stamp(view) == self.stamp)
-            .ok_or_else(|| ShellActionError::message("The graph changed while this list was open."))?;
+            .ok_or_else(|| ShellActionError::refused("The graph changed while this list was open."))?;
         let node = view
             .node
-            .ok_or_else(|| ShellActionError::message("Select an inverse kinematics node."))?;
+            .ok_or_else(|| ShellActionError::refused("Select an inverse kinematics node."))?;
         let path = self.path.clone();
         let value = value.to_owned();
         let outcome = run(session, move |session| {
@@ -48,7 +48,7 @@ impl ReferenceTarget for IkReference {
             };
             Ok(session.edit_ik_field(node, edit))
         });
-        outcome.unwrap_or_else(|| Err(ShellActionError::message("Editor session has stopped.")))
+        outcome.unwrap_or_else(|| Err(ShellActionError::refused("Editor session has stopped.")))
     }
 
     fn options(&self, snapshot: &EditorPanelSnapshot) -> Option<Vec<ReferenceOptionRow>> {

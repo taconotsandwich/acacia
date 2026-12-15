@@ -38,17 +38,27 @@ impl EditorServices {
             .collect()
     }
 
+    pub(super) fn call_rust_editor_typed(
+        &self,
+        provider: ExtensionProvider,
+        operation: &str,
+        arguments: Value,
+    ) -> Result<Value, crate::managed_editor::RustEditorCallError> {
+        let editor = self.rust_editor(provider).ok_or(match provider {
+            ExtensionProvider::Linked => crate::managed_editor::RustEditorCallError::LinkedSessionNotRunning,
+            _ => crate::managed_editor::RustEditorCallError::ImageNotLoaded,
+        })?;
+        editor.call(operation, arguments)
+    }
+
     pub(crate) fn call_rust_editor(
         &self,
         provider: ExtensionProvider,
         operation: &str,
         arguments: Value,
     ) -> Result<Value, String> {
-        let editor = self.rust_editor(provider).ok_or(match provider {
-            ExtensionProvider::Linked => "No package editor session is running",
-            _ => "No Rust editor image is loaded",
-        })?;
-        editor.call(operation, arguments).map_err(|error| error.to_string())
+        self.call_rust_editor_typed(provider, operation, arguments)
+            .map_err(|error| error.to_string())
     }
 
     /// What the package editors the open project runs declare, for the next
@@ -117,26 +127,31 @@ impl EditorServices {
         &self,
         image: Option<&acacia_project::native_plugins::editor_image::EditorImage>,
         document: &ManagedEditorDeclarations,
-    ) -> Result<Option<Rc<acacia_editor_rs::LoadedEditorImage>>, String> {
+    ) -> Result<Option<Rc<acacia_editor_rs::LoadedEditorImage>>, crate::managed_editor::RustEditorCallError> {
+        use crate::managed_editor::RustEditorCallError;
         let Some(image) = image else {
             return Ok(None);
         };
         // SAFETY: The editor builder publishes these immutable images with
         // the generated C ABI, excluding project game crates.
-        let loaded = unsafe { acacia_editor_rs::LoadedEditorImage::load(&image.library) }?;
-        let declarations = loaded.call("declarations", Value::Null, None)?;
-        let declarations: ManagedEditorDeclarations =
-            serde_json::from_value(declarations).map_err(|error| error.to_string())?;
+        let loaded = unsafe { acacia_editor_rs::LoadedEditorImage::load(&image.library) }
+            .map_err(RustEditorCallError::EditorCallMessage)?;
+        let declarations = loaded
+            .call("declarations", Value::Null, None)
+            .map_err(RustEditorCallError::EditorCallMessage)?;
+        let declarations: ManagedEditorDeclarations = serde_json::from_value(declarations)?;
         for hook in &declarations.hooks {
             if !document.hooks.contains(hook) {
-                return Err("The Rust editor image does not match its declaration artifact".into());
+                return Err(RustEditorCallError::DeclarationArtifactMismatch);
             }
         }
-        let sidecar = std::fs::read_to_string(&image.declarations).map_err(|error| error.to_string())?;
-        if declarations
-            != acacia_script_manifest::editor::parse_declarations(&sidecar).map_err(|error| error.to_string())?
-        {
-            return Err("The Rust editor image does not match its declaration artifact".into());
+        let sidecar =
+            std::fs::read_to_string(&image.declarations).map_err(|source| RustEditorCallError::ReadDeclarations {
+                path: image.declarations.clone(),
+                source,
+            })?;
+        if declarations != acacia_script_manifest::editor::parse_declarations(&sidecar)? {
+            return Err(RustEditorCallError::DeclarationArtifactMismatch);
         }
         Ok(Some(Rc::new(loaded)))
     }

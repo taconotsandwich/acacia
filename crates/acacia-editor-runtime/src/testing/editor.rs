@@ -47,7 +47,9 @@ impl EditorTestHost {
                 })
                 .collect(),
         );
-        session.set_component_manifest_resolver(acacia_editor_manifest::build_project_component_manifest);
+        session.set_component_manifest_resolver(|path| {
+            acacia_editor_manifest::build_project_component_manifest(path).map_err(Into::into)
+        });
         session.set_component_manifest(
             acacia_editor_manifest::build_project_component_manifest(project.path()).map_err(setup)?,
         );

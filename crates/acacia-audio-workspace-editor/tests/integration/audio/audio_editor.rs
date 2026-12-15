@@ -49,6 +49,7 @@ fn audio_editor(packages: &str) -> (tempfile::TempDir, App, SessionThread, acaci
         .map(|services| {
             services.with_linked_editors(std::rc::Rc::new(acacia_editor_rs::LinkedEditorSession::default()))
         })
+        .map_err(Into::into)
     })
     .unwrap();
     let (mut app, thread, entity) = fixture_from(thread);

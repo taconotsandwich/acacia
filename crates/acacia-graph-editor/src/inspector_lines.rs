@@ -9,20 +9,30 @@ use acacia_editor_rs::{
 };
 
 /// Failure invoking an editor route from an inspector model.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug)]
 pub enum InspectorRouteError {
-    Invoke(String),
+    EditorCallMessage(String),
+    ReplyMessage(String),
+    EncodeResponse(serde_json::Error),
 }
 
 impl std::fmt::Display for InspectorRouteError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Invoke(message) => write!(f, "{message}"),
+            Self::EditorCallMessage(message) | Self::ReplyMessage(message) => write!(f, "{message}"),
+            Self::EncodeResponse(source) => write!(f, "{source}"),
         }
     }
 }
 
-impl std::error::Error for InspectorRouteError {}
+impl std::error::Error for InspectorRouteError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::EncodeResponse(source) => Some(source),
+            Self::EditorCallMessage(_) | Self::ReplyMessage(_) => None,
+        }
+    }
+}
 
 pub type InspectorRoutes<'a> = &'a dyn Fn(&str, Value) -> Result<Value, InspectorRouteError>;
 
@@ -125,8 +135,11 @@ impl<W: EditorWindow, M: InspectorModel> InspectorWindowCore<W, M> {
         render_lines: impl FnOnce(&M) -> Vec<(String, String)>,
     ) -> Result<(), String> {
         let context = EditorContext::current()?;
-        let routes =
-            |route: &str, arguments: Value| context.invoke(route, arguments).map_err(InspectorRouteError::Invoke);
+        let routes = |route: &str, arguments: Value| {
+            context
+                .invoke(route, arguments)
+                .map_err(InspectorRouteError::EditorCallMessage)
+        };
         if let Err(error) = act(&mut self.inspection, &routes) {
             self.inspection.report_error(error.to_string());
         }

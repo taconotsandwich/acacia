@@ -18,7 +18,7 @@ impl LiveRouteServices for NoServices {
         callback: &str,
         _request: &EditorHostRequest,
     ) -> Result<EditorHostValue, ManagedToolQueryError> {
-        Err(ManagedToolQueryError::Failed(format!(
+        Err(ManagedToolQueryError::QueryReplyMessage(format!(
             "no managed tool answers {callback}"
         )))
     }

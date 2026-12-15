@@ -30,9 +30,6 @@ pub enum GizmoDrawError {
 
     #[error(transparent)]
     Json(#[from] serde_json::Error),
-
-    #[error("{0}")]
-    Other(String),
 }
 
 /// Runs a batch's drawers in the code that declared them.

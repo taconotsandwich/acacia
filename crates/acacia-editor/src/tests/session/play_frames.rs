@@ -188,9 +188,7 @@ impl FrameSlotExporter for Exporter {
         let (width, height) = (descriptor.width(), descriptor.height());
         self.exports.lock().unwrap().push((width, height));
         if self.fail {
-            return Err(crate::session::FrameSlotExportError::Failed(
-                "the device cannot export memory".to_owned(),
-            ));
+            return Err(crate::session::FrameSlotExportError::DeviceCannotExport);
         }
         Ok(Vec::new())
     }

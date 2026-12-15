@@ -67,8 +67,10 @@ pub(crate) fn component_manifest_for_project(project: Option<&Path>) -> Result<D
     acacia_editor_manifest::build_builtin_manifest().map_err(|error| CliError::Other(error.to_string()))
 }
 
-fn resolve_component_manifest_for_project(project: &Path) -> Result<DescriptorManifest, String> {
-    component_manifest_for_project(Some(project)).map_err(|err| err.to_string())
+fn resolve_component_manifest_for_project(
+    project: &Path,
+) -> Result<DescriptorManifest, Box<dyn std::error::Error + Send + Sync>> {
+    component_manifest_for_project(Some(project)).map_err(Into::into)
 }
 
 /// The editor session every verb of this CLI runs against.

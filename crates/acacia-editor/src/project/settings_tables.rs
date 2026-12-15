@@ -12,9 +12,6 @@ use super::paths::open_project_dir_from_state;
 use super::{EditorProjectError, SettingsFileRewrite};
 use crate::state::{EditorState, InspectorField};
 
-/// Boxed error returned by a package's [`SettingsTableEditor`] callbacks.
-pub type SettingsTableError = Box<dyn std::error::Error + Send + Sync>;
-
 /// A package's own editor for some tables of one settings category.
 pub struct SettingsTableEditor {
     /// The settings category the tables sit in, such as `input`.
@@ -25,9 +22,14 @@ pub struct SettingsTableEditor {
     pub rows: fn(source: &str) -> Vec<InspectorField>,
     /// Apply the edit of `field` to `value` to the category's settings
     /// `document`, and name it.
-    pub edit: fn(document: &mut DocumentMut, field: &str, value: &str) -> Result<String, SettingsTableError>,
+    #[allow(clippy::type_complexity)]
+    pub edit: fn(
+        document: &mut DocumentMut,
+        field: &str,
+        value: &str,
+    ) -> Result<String, Box<dyn std::error::Error + Send + Sync>>,
     /// Check the category's settings once edited, as the package reads them.
-    pub validate: fn(table: &acacia_binary::Table) -> Result<(), SettingsTableError>,
+    pub validate: fn(table: &acacia_binary::Table) -> Result<(), Box<dyn std::error::Error + Send + Sync>>,
 }
 
 /// The editors of the tables of the settings category `category`.

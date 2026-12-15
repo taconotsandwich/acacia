@@ -34,10 +34,10 @@ pub(crate) fn start(project: Option<&Path>) -> Result<SessionThread, EditorCliEr
                         .with_argument("path", project.display().to_string().into()),
                 );
                 if let Some(error) = response.error {
-                    return Err(error.message);
+                    return Err(error.message.into());
                 }
             }
-            EditorServices::headless(session).map_err(|error| error.to_string())
+            EditorServices::headless(session).map_err(Into::into)
         })
         .map_err(|error| EditorCliError::Other(error.to_string()))?
     };

@@ -14,7 +14,7 @@ fn a_headless_session_lists_and_draws_its_frames_with_no_window() {
     let owner = SessionThread::spawn_services(|| {
         let mut state = EditorState::default();
         state.new_world("assets/worlds/main.acacia");
-        EditorServices::headless(EditorSession::from_state(state))
+        EditorServices::headless(EditorSession::from_state(state)).map_err(Into::into)
     })
     .unwrap();
     let services = owner.handle();

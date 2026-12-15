@@ -51,7 +51,7 @@ pub(super) fn query(
 #[derive(Debug, thiserror::Error)]
 pub enum ManagedToolQueryError {
     #[error("{0}")]
-    Failed(String),
+    QueryReplyMessage(String),
     #[error("{0}")]
     Source(#[source] Box<dyn std::error::Error + Send + Sync>),
 }

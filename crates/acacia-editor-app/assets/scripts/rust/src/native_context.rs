@@ -196,7 +196,7 @@ impl crate::EditorShell {
                     if self.run_menu_command(&command, cx, session, Some(window), None) {
                         Ok(())
                     } else {
-                        Err(crate::actions::ShellActionError::message(
+                        Err(crate::actions::ShellActionError::refused(
                             "Unknown project switcher command.",
                         ))
                     }
@@ -217,7 +217,9 @@ impl crate::EditorShell {
                             }
                         }
                     }
-                    result.map(|_| ()).map_err(crate::actions::ShellActionError::message)
+                    result
+                        .map(|_| ())
+                        .map_err(crate::actions::ShellActionError::ContextMenuMessage)
                 }
             };
             if self.hierarchy.take_component_picker() || self.inspector.menus.take_add_component() {
@@ -243,11 +245,11 @@ impl crate::EditorShell {
             "hierarchy-menu" => self
                 .hierarchy
                 .choose(command, session)
-                .unwrap_or_else(|| Err(ShellActionError::message("The hierarchy menu has no target."))),
+                .unwrap_or_else(|| Err(ShellActionError::refused("The hierarchy menu has no target."))),
             "structure-menu" => self
                 .structure_authoring
                 .choose(command, session)
-                .unwrap_or_else(|| Err(ShellActionError::message("Unknown asset structure command."))),
+                .unwrap_or_else(|| Err(ShellActionError::refused("Unknown asset structure command."))),
             "inspector-component-menu" | "inspector-overrides-menu" | "inspector-more-menu" => {
                 self.inspector.menus.choose(command, session)
             }
@@ -262,7 +264,7 @@ impl crate::EditorShell {
                 .panels
                 .iter_mut()
                 .find_map(|panel| panel.choose_context(popup, command, session))
-                .unwrap_or_else(|| Err(ShellActionError::message("Unknown context menu."))),
+                .unwrap_or_else(|| Err(ShellActionError::refused("Unknown context menu."))),
         }
     }
 }

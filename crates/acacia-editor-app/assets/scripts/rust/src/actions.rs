@@ -3,11 +3,14 @@ use acacia_ui_api::UiActionId;
 
 #[derive(Debug)]
 pub enum ShellActionError {
-    CommandFailed(String),
+    CommandRejected(String),
+    RouteRejected(String),
     ServicesUnavailable,
     ViewportServicesUnavailable,
+    ContextMenuMessage(String),
+    TimelineRestoreMessage(String),
+    ActionRefused(String),
     Source(Box<dyn std::error::Error + Send + Sync>),
-    Message(String),
 }
 
 impl ShellActionError {
@@ -15,15 +18,19 @@ impl ShellActionError {
         Self::Source(Box::new(error))
     }
 
-    pub fn message(message: impl Into<String>) -> Self {
-        Self::Message(message.into())
+    pub fn refused(reason: impl Into<String>) -> Self {
+        Self::ActionRefused(reason.into())
     }
 }
 
 impl std::fmt::Display for ShellActionError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::CommandFailed(message) | Self::Message(message) => f.write_str(message),
+            Self::CommandRejected(message)
+            | Self::RouteRejected(message)
+            | Self::ContextMenuMessage(message)
+            | Self::TimelineRestoreMessage(message)
+            | Self::ActionRefused(message) => f.write_str(message),
             Self::ServicesUnavailable => f.write_str("The editor services are unavailable."),
             Self::ViewportServicesUnavailable => f.write_str("Editor viewport services are unavailable"),
             Self::Source(source) => write!(f, "{source}"),
@@ -35,10 +42,13 @@ impl std::error::Error for ShellActionError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Source(source) => Some(source.as_ref()),
-            Self::CommandFailed(_)
+            Self::CommandRejected(_)
+            | Self::RouteRejected(_)
             | Self::ServicesUnavailable
             | Self::ViewportServicesUnavailable
-            | Self::Message(_) => None,
+            | Self::ContextMenuMessage(_)
+            | Self::TimelineRestoreMessage(_)
+            | Self::ActionRefused(_) => None,
         }
     }
 }
@@ -49,7 +59,7 @@ impl std::error::Error for ShellActionError {
 pub fn result(result: acacia_editor::session::EditorCommandResult) -> Result<(), ShellActionError> {
     use acacia_editor::session::EditorCommandStatus;
     match result.status {
-        EditorCommandStatus::Failed => Err(ShellActionError::CommandFailed(result.message)),
+        EditorCommandStatus::Failed => Err(ShellActionError::CommandRejected(result.message)),
         EditorCommandStatus::Succeeded | EditorCommandStatus::NoOp => Ok(()),
     }
 }
@@ -73,7 +83,7 @@ pub fn execute(
         // A failed command's words are in its error, not in its message.
         return Some(match session.dispatch(request).error {
             None => Ok(()),
-            Some(error) => Err(ShellActionError::CommandFailed(error.message)),
+            Some(error) => Err(ShellActionError::RouteRejected(error.message)),
         });
     }
     if action == UiActionId::from_name("--clear-recent") {

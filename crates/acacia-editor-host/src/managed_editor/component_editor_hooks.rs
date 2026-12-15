@@ -44,23 +44,20 @@ impl ComponentEditorHooks for ExtensionComponentEditors {
         match *self
             .providers
             .get(target.component_type)
-            .ok_or_else(|| ComponentEditorHookError::Failed("The component editor has no provider".into()))?
+            .ok_or(ComponentEditorHookError::MissingProvider)?
         {
             ExtensionProvider::CoreClr => ManagedComponentEditors.run(hook, target),
             provider => {
-                let request =
-                    super::component_editors::request_json(hook, target).map_err(ComponentEditorHookError::Failed)?;
+                let request = super::component_editors::request_json(hook, target)?;
                 let value = serde_json::from_str(&request)
                     .map_err(|error| ComponentEditorHookError::Source(Box::new(error)))?;
                 let reply = self
                     .rust
                     .get(&provider)
-                    .ok_or_else(|| {
-                        ComponentEditorHookError::Failed("The Rust component editor code is unavailable".into())
-                    })?
+                    .ok_or(ComponentEditorHookError::RustUnavailable)?
                     .call("componentHook", value)
                     .map_err(|error| ComponentEditorHookError::Source(Box::new(error)))?;
-                super::component_editors::parse_reply(&reply.to_string()).map_err(ComponentEditorHookError::Failed)
+                super::component_editors::parse_reply(&reply.to_string())
             }
         }
     }

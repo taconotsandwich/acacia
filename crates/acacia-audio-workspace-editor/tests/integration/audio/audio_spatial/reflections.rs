@@ -141,7 +141,9 @@ fn opening_the_asset_comes_to_this_window() {
                 .find(|asset| asset.path == PATH)
                 .cloned()
                 .ok_or_else(|| format!("no asset at {PATH}"))?;
-            services.open_asset_in_extension_window(&asset)
+            services
+                .open_asset_in_extension_window(&asset)
+                .map_err(|error| error.to_string())
         })
         .unwrap();
     assert_eq!(opened, Ok(true));

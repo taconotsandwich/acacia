@@ -91,7 +91,7 @@ impl Gate {
             state.new_world("assets/worlds/main.acacia");
             let services = fixture_with(state);
             services.background().set_platform_builder(Arc::new(builder));
-            Rc::try_unwrap(services).map_err(|_| "Fixture retained the services")
+            Rc::try_unwrap(services).map_err(|_| "Fixture retained the services".into())
         })
         .unwrap();
         owner

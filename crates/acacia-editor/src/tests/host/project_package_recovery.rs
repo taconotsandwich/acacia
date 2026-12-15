@@ -118,13 +118,14 @@ fn package_routes_fail_closed_when_pending_recovery_conflicts_with_external_edit
     );
 }
 
-fn edit_manifest_and_reject(project_root: &Path) -> Result<DescriptorManifest, String> {
+fn edit_manifest_and_reject(
+    project_root: &Path,
+) -> Result<DescriptorManifest, Box<dyn std::error::Error + Send + Sync>> {
     std::fs::write(
         project_root.join("acacia.toml"),
         b"[project]\nname = \"external-edit\"\n",
-    )
-    .map_err(|error| format!("write external manifest edit: {error}"))?;
-    Err("injected component manifest rejection after external edit".to_string())
+    )?;
+    Err("injected component manifest rejection after external edit".into())
 }
 
 #[test]

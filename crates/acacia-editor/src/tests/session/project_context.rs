@@ -101,7 +101,7 @@ impl PlayModeBackend for ReplacementBackend {
     }
 }
 
-fn replacement_manifest(_project_root: &Path) -> Result<DescriptorManifest, String> {
+fn replacement_manifest(_project_root: &Path) -> Result<DescriptorManifest, Box<dyn std::error::Error + Send + Sync>> {
     let descriptor = acacia_api_desc::component_descriptor!(
         DescriptorKey::new("test.replacement.Marker").unwrap(),
         "ReplacementMarker",
@@ -115,8 +115,8 @@ fn replacement_manifest(_project_root: &Path) -> Result<DescriptorManifest, Stri
     Ok(manifest)
 }
 
-fn failing_manifest(_project_root: &Path) -> Result<DescriptorManifest, String> {
-    Err("resolver refused candidate".to_string())
+fn failing_manifest(_project_root: &Path) -> Result<DescriptorManifest, Box<dyn std::error::Error + Send + Sync>> {
+    Err("resolver refused candidate".into())
 }
 
 #[test]

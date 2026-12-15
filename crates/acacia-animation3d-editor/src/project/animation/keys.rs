@@ -75,7 +75,7 @@ pub(crate) fn animation_clip3d_edit_key(
                 limit,
                 minimum: 1,
             };
-            selected = apply_key_edit(curve, &rules, edit).map_err(invalid)?;
+            selected = apply_key_edit(curve, &rules, edit).map_err(|error| invalid(error.to_string()))?;
             Ok(())
         },
     )?;

@@ -205,11 +205,7 @@ impl EditorServices {
             return Err(super::ExtensionServiceError::AgenticPending);
         }
         self.add_native_commands(&mut loaded);
-        let rust_image = self
-            .prepare_rust_editor(loaded.rust_image.as_ref(), &loaded.document)
-            .map_err(|error| {
-                super::ExtensionServiceError::Rust(crate::managed_editor::RustEditorCallError::Call(error))
-            })?;
+        let rust_image = self.prepare_rust_editor(loaded.rust_image.as_ref(), &loaded.document)?;
         self.retire_rust_editor_for_reload()?;
         self.session
             .borrow_mut()
@@ -339,11 +335,9 @@ impl EditorServices {
                     .run_native_command(id)
                     .map_err(super::ExtensionServiceError::NativePlugin),
                 provider => self
-                    .call_rust_editor(provider, "command", id.into())
+                    .call_rust_editor_typed(provider, "command", id.into())
                     .map(|_| ())
-                    .map_err(|error| {
-                        super::ExtensionServiceError::Rust(crate::managed_editor::RustEditorCallError::Call(error))
-                    }),
+                    .map_err(Into::into),
             }
         };
         self.editor_events.invalidate_menu_state();

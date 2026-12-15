@@ -42,7 +42,7 @@ impl CustomEditor {
                 let (width, height, aspect) = match entry.size {
                     GameViewSize::Aspect { width, height } => (width, height, true),
                     GameViewSize::Fixed { width, height } => (width, height, false),
-                    _ => return Some(Err(ShellActionError::message("This Game View size cannot be edited"))),
+                    _ => return Some(Err(ShellActionError::refused("This Game View size cannot be edited"))),
                 };
                 self.draft = Some(Draft {
                     index: Some(index),
@@ -59,7 +59,7 @@ impl CustomEditor {
                         .with_session(move |session| {
                             session.remove_game_view_custom(index).map_err(ShellActionError::source)
                         })
-                        .unwrap_or_else(|| Err(ShellActionError::message("Editor session has stopped"))),
+                        .unwrap_or_else(|| Err(ShellActionError::refused("Editor session has stopped"))),
                 );
             }
             _ => return None,

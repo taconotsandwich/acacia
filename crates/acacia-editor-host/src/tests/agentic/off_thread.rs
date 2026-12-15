@@ -20,7 +20,7 @@ fn exchange(stream: &mut UnixStream, api: &str, arguments: Value) -> Value {
 #[test]
 fn a_stuck_session_still_observes_and_cancels_over_its_socket() {
     let owner =
-        SessionThread::spawn_services(|| Rc::try_unwrap(fixture()).map_err(|_| "Fixture retained the services"))
+        SessionThread::spawn_services(|| Rc::try_unwrap(fixture()).map_err(|_| "Fixture retained the services".into()))
             .unwrap();
     let handle = owner.handle();
     let temp = tempfile::tempdir().unwrap();
@@ -177,7 +177,7 @@ fn session_status_says_when_the_session_can_take_work() {
 #[test]
 fn a_session_is_idle_only_with_no_request_and_no_work() {
     let owner =
-        SessionThread::spawn_services(|| Rc::try_unwrap(fixture()).map_err(|_| "Fixture retained the services"))
+        SessionThread::spawn_services(|| Rc::try_unwrap(fixture()).map_err(|_| "Fixture retained the services".into()))
             .unwrap();
     let handle = owner.handle();
     let temp = tempfile::tempdir().unwrap();
