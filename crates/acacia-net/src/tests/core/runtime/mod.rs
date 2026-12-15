@@ -20,7 +20,7 @@ impl<'de> Deserialize<'de> for DecodeProbe {
 
 impl NetMessage for DecodeProbe {
     fn type_id() -> MessageTypeId {
-        MessageTypeId(0xDEC0_DE01)
+        MessageTypeId::from_raw_unchecked(0xDEC0_DE01)
     }
 
     fn type_name() -> &'static str {
@@ -336,7 +336,7 @@ fn tap_byte_budget_drops_oldest_and_reports_encoded_bytes() {
     let queue = Arc::new(Mutex::new(VecDeque::new()));
     let full = RawInbound {
         from: ConnectionId(1),
-        type_id: MessageTypeId(1),
+        type_id: MessageTypeId::from_raw_unchecked(1),
         channel: ChannelKind::ReliableOrdered,
         bytes: Bytes::from(vec![0u8; TAP_QUEUE_BYTE_CAPACITY]),
     };
@@ -344,7 +344,7 @@ fn tap_byte_budget_drops_oldest_and_reports_encoded_bytes() {
 
     let newest = RawInbound {
         from: ConnectionId(2),
-        type_id: MessageTypeId(2),
+        type_id: MessageTypeId::from_raw_unchecked(2),
         channel: ChannelKind::ReliableOrdered,
         bytes: Bytes::from_static(b"x"),
     };

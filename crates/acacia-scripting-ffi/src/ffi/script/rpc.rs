@@ -13,7 +13,10 @@ pub extern "C" fn acacia_script_register_network_contract(
 ) -> StatusCode {
     acacia_scripting_core::abi::guard(|| {
         match write_resource_optional::<ScriptTypeMap, _>(|types| {
-            types.register_network_contract(acacia_scripting_core::ScriptTypeId(script_type.0), network_type)
+            types.register_network_contract(
+                acacia_scripting_core::ScriptTypeId::from_raw_unchecked(script_type.0),
+                network_type,
+            )
         }) {
             Some(Some(Ok(()))) => StatusCode::Ok,
             Some(Some(Err(error))) => {

@@ -22,7 +22,7 @@ use {
 use super::{detach_from_bound_world, detach_from_world};
 use crate::systems::index::ensure_dispatch_index;
 
-const TYPE_ID: ScriptTypeId = ScriptTypeId(42);
+const TYPE_ID: ScriptTypeId = ScriptTypeId::from_raw_unchecked(42);
 const GC_HANDLE: u64 = 0xdead;
 static TEST_LOCK: Mutex<()> = Mutex::new(());
 static CALLBACK_WORLD_ACCESS: AtomicBool = AtomicBool::new(false);
@@ -152,7 +152,7 @@ fn bound_world_detach_releases_borrow_before_teardown_callbacks() {
     let (mut world, entity) = test_world();
     enter_world(&mut world, |_| {
         assert_eq!(
-            detach_from_bound_world(FfiEntity::from(entity), FfiScriptTypeId(TYPE_ID.0), true,),
+            detach_from_bound_world(FfiEntity::from(entity), FfiScriptTypeId(TYPE_ID.get()), true,),
             StatusCode::Ok
         );
     })
@@ -169,13 +169,18 @@ fn managed_play_reservation_fences_bound_detach_and_authorizes_administrative_de
         .expect("reserve managed play teardown target");
     enter_world(&mut world, |_| {
         assert_eq!(
-            detach_from_bound_world(FfiEntity::from(entity), FfiScriptTypeId(TYPE_ID.0), true),
+            detach_from_bound_world(FfiEntity::from(entity), FfiScriptTypeId(TYPE_ID.get()), true),
             StatusCode::ScriptNotFound
         );
     })
     .expect("no world is bound");
     assert_eq!(
-        detach_from_world(&mut world, FfiEntity::from(entity), FfiScriptTypeId(TYPE_ID.0), true,),
+        detach_from_world(
+            &mut world,
+            FfiEntity::from(entity),
+            FfiScriptTypeId(TYPE_ID.get()),
+            true,
+        ),
         StatusCode::Ok
     );
     crate::systems::end_managed_play_teardown(&mut world);
@@ -191,7 +196,12 @@ fn detach_flushes_destroy_commands_after_native_cleanup() {
     QUEUE_POST_CLEANUP_CHECK.store(true, Ordering::Release);
 
     assert_eq!(
-        detach_from_world(&mut world, FfiEntity::from(entity), FfiScriptTypeId(TYPE_ID.0), true,),
+        detach_from_world(
+            &mut world,
+            FfiEntity::from(entity),
+            FfiScriptTypeId(TYPE_ID.get()),
+            true,
+        ),
         StatusCode::Ok
     );
 
@@ -210,7 +220,12 @@ fn detach_inside_an_outer_deferred_scope_leaves_the_flush_to_the_scope_owner() {
     let scope = script_commands::DeferredCommandScope::enter_without_write_access(&world);
 
     assert_eq!(
-        detach_from_world(&mut world, FfiEntity::from(entity), FfiScriptTypeId(TYPE_ID.0), true,),
+        detach_from_world(
+            &mut world,
+            FfiEntity::from(entity),
+            FfiScriptTypeId(TYPE_ID.get()),
+            true,
+        ),
         StatusCode::Ok
     );
     assert!(
@@ -235,7 +250,7 @@ fn fatal_teardown_cleans_store_index_and_owner_once_before_resuming() {
     QUEUE_POST_CLEANUP_CHECK.store(true, Ordering::Release);
     enter_world(&mut world, |_| {
         let result = catch_unwind(AssertUnwindSafe(|| {
-            detach_from_bound_world(FfiEntity::from(entity), FfiScriptTypeId(TYPE_ID.0), true)
+            detach_from_bound_world(FfiEntity::from(entity), FfiScriptTypeId(TYPE_ID.get()), true)
         }));
         assert!(result.is_err());
     })
@@ -253,7 +268,7 @@ fn fatal_teardown_cleans_store_index_and_owner_once_before_resuming() {
     FAIL_TEARDOWN.store(false, Ordering::Release);
     enter_world(&mut world, |_| {
         assert_eq!(
-            detach_from_bound_world(FfiEntity::from(entity), FfiScriptTypeId(TYPE_ID.0), true,),
+            detach_from_bound_world(FfiEntity::from(entity), FfiScriptTypeId(TYPE_ID.get()), true,),
             StatusCode::ScriptNotFound
         );
     })
@@ -268,7 +283,12 @@ fn reload_detach_preserves_neutralized_native_fields() {
     let (mut world, entity) = test_world();
 
     assert_eq!(
-        detach_from_world(&mut world, FfiEntity::from(entity), FfiScriptTypeId(TYPE_ID.0), false,),
+        detach_from_world(
+            &mut world,
+            FfiEntity::from(entity),
+            FfiScriptTypeId(TYPE_ID.get()),
+            false,
+        ),
         StatusCode::Ok
     );
 
@@ -290,7 +310,12 @@ fn active_dispatch_hides_retiring_attachment_until_deferred_detach_completes() {
     world.insert_resource(ActiveManagedDispatchSerial::new(7).expect("test dispatch serial is nonzero"));
 
     assert_eq!(
-        detach_from_world(&mut world, FfiEntity::from(entity), FfiScriptTypeId(TYPE_ID.0), true,),
+        detach_from_world(
+            &mut world,
+            FfiEntity::from(entity),
+            FfiScriptTypeId(TYPE_ID.get()),
+            true,
+        ),
         StatusCode::Ok
     );
     assert_eq!(world.resource::<ActiveManagedDispatchSerial>().get(), 7);

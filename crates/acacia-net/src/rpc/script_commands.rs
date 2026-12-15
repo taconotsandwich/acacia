@@ -29,11 +29,11 @@ impl ScriptRpcRequest {
         }
         #[cfg(feature = "native-script-replication")]
         if let Some((script_type, attachment)) = self.native_attachment
-            && (super::dispatch::attachment_identity(world, self.entity, script_type.0) != Some(attachment)
+            && (super::dispatch::attachment_identity(world, self.entity, script_type.get()) != Some(attachment)
                 || world
                     .get_resource::<super::ScriptRpcInbox>()
                     .and_then(|inbox| inbox.method(self.method))
-                    .is_none_or(|method| method.script_type != script_type.0))
+                    .is_none_or(|method| method.script_type != script_type.get()))
         {
             return Err(ScriptRpcError::UnknownEntity);
         }
@@ -46,7 +46,7 @@ impl ScriptRpcRequest {
                 || world
                     .get_resource::<super::ScriptRpcInbox>()
                     .and_then(|inbox| inbox.method(self.method))
-                    .is_none_or(|method| method.script_type != script_type.0))
+                    .is_none_or(|method| method.script_type != script_type.get()))
         {
             return Err(ScriptRpcError::UnknownEntity);
         }

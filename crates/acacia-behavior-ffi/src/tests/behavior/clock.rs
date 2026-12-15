@@ -59,7 +59,7 @@ fn resume_running(identity: Identity, handle: u64) -> FfiBehaviorYield {
 fn native_abi_owns_the_clock_and_queues_feedback() {
     let mut world = World::new();
     let (_, ffi_entity, script_type_id, attachment_identity) = attach_script(&mut world);
-    let identity = (ffi_entity, script_type_id.0, attachment_identity);
+    let identity = (ffi_entity, script_type_id.get(), attachment_identity);
 
     enter_world(&mut world, |_| {
         let handle = create_behavior(ffi_entity, script_type_id, attachment_identity, &task_graph());

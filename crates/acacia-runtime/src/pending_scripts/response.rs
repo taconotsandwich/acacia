@@ -58,7 +58,7 @@ pub(super) fn classify_pending_script_omission(
     request: &PendingScriptAttachKey,
     script_types: &acacia_scripting_core::ScriptTypeMap,
 ) -> PendingScriptOmission {
-    match script_types.type_name(acacia_scripting_core::ScriptTypeId(request.type_id)) {
+    match script_types.type_name(acacia_scripting_core::ScriptTypeId::from_raw_unchecked(request.type_id)) {
         None => PendingScriptOmission::MissingFactory,
         Some(registered_name) if registered_name == request.script_name => PendingScriptOmission::RegisteredFactory,
         Some(registered_name) => PendingScriptOmission::RegistryIdentityMismatch {
@@ -133,7 +133,7 @@ pub(super) fn validate_managed_play_response_records(
             ));
         };
         let registered_name = script_types
-            .type_name(acacia_scripting_core::ScriptTypeId(type_id))
+            .type_name(acacia_scripting_core::ScriptTypeId::from_raw_unchecked(type_id))
             .ok_or_else(|| {
                 format!(
                     "managed play enter returned unregistered script type {type_id:#x} for {} on entity {entity_bits:#x}",
@@ -160,7 +160,7 @@ pub(super) fn validate_managed_play_response_records(
             ));
         }
         let expected_callback_mask = script_types
-            .callback_mask(acacia_scripting_core::ScriptTypeId(type_id))
+            .callback_mask(acacia_scripting_core::ScriptTypeId::from_raw_unchecked(type_id))
             .expect("registered script name must have callback metadata")
             .0;
         let returned_callback_mask = u16::from_le_bytes(chunk[24..26].try_into().unwrap());

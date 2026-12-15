@@ -4,7 +4,9 @@ use acacia_script_time::time::TimeResource;
 
 fn position(app: &App, entity: Entity, registry: &NativeScriptRegistry) -> f32 {
     let component = registry
-        .get(ScriptTypeId(ActorMirror::rpc_methods()[0].script_type))
+        .get(ScriptTypeId::from_raw_unchecked(
+            ActorMirror::rpc_methods()[0].script_type,
+        ))
         .unwrap()
         .component_type_id()
         .unwrap();
@@ -61,7 +63,9 @@ pub(super) fn managed_client(
         client.update();
     }
     let component = registry
-        .get(ScriptTypeId(ActorMirror::rpc_methods()[0].script_type))
+        .get(ScriptTypeId::from_raw_unchecked(
+            ActorMirror::rpc_methods()[0].script_type,
+        ))
         .unwrap()
         .component_type_id()
         .unwrap();

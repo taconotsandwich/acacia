@@ -230,7 +230,7 @@ pub(super) fn validate_script_attachment(world: &World, owner: OwnerKey) -> Pack
     let store = world.get_resource::<ManagedScriptStore>();
     let Some(entry) = store
         .as_deref()
-        .and_then(|store| store.get(entity, ScriptTypeId(owner.concrete_type_id)))
+        .and_then(|store| store.get(entity, ScriptTypeId::from_raw_unchecked(owner.concrete_type_id)))
         .filter(|entry| entry.slot().gc_handle != 0)
     else {
         return Ok(());

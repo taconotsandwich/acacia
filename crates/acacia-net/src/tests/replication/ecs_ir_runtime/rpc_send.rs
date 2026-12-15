@@ -19,12 +19,15 @@ fn fixture() -> (App, acacia_core::Entity, u64) {
     store
         .insert(
             entity,
-            ScriptTypeId(2),
+            ScriptTypeId::from_raw_unchecked(2),
             ManagedScriptEntry::new(ScriptSlot::new(GCHandle(77), bits, CallbackMask::NONE), Vec::new()),
             0,
         )
         .unwrap();
-    let attachment = store.get(entity, ScriptTypeId(2)).unwrap().attachment_identity();
+    let attachment = store
+        .get(entity, ScriptTypeId::from_raw_unchecked(2))
+        .unwrap()
+        .attachment_identity();
     (client, entity, attachment)
 }
 
@@ -76,7 +79,7 @@ fn deferred_managed_rpc_rechecks_method_ownership_after_registration_changes() {
         target: None,
         payload: vec![],
         generation,
-        managed_attachment: Some((ScriptTypeId(2), attachment)),
+        managed_attachment: Some((ScriptTypeId::from_raw_unchecked(2), attachment)),
         #[cfg(feature = "native-script-replication")]
         native_attachment: None,
     };

@@ -147,7 +147,7 @@ fn prepare_detach(
         entry: DispatchLifecycleEntry {
             gc_handle,
             entity_bits,
-            script_type_id: script_type_id.0,
+            script_type_id: script_type_id.get(),
         },
         was_lifecycle_active,
         remove_native_fields,
@@ -275,7 +275,7 @@ fn cleanup_detached_storage(world: &mut World, plan: &DetachPlan) -> StatusCode 
     if let Err(error) = super::super::super::packet::script_owner_removed(
         world,
         plan.entry.entity_bits,
-        plan.script_type_id.0,
+        plan.script_type_id.get(),
         plan.attachment_identity,
     ) {
         let message = format!("script storage epoch exhausted during detach: {error}");
@@ -283,7 +283,7 @@ fn cleanup_detached_storage(world: &mut World, plan: &DetachPlan) -> StatusCode 
         acacia_scripting_core::script_fatal::report(EngineAccessFatal {
             violation: EngineAccessViolation::Unknown,
             entity_bits: plan.entry.entity_bits,
-            script_type_id: plan.script_type_id.0,
+            script_type_id: plan.script_type_id.get(),
             message,
         });
         return StatusCode::InternalError;

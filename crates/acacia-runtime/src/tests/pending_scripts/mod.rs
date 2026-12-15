@@ -73,7 +73,7 @@ fn response_omissions_are_classified_against_exact_registry_identity() {
     };
     let mut script_types = ScriptTypeMap::new();
     script_types.register(
-        ScriptTypeId(registered_type_id),
+        ScriptTypeId::from_raw_unchecked(registered_type_id),
         registered_name.to_owned(),
         0x889b_f4eb_3dbf_c7f3,
         CallbackMask::NONE,
@@ -103,7 +103,7 @@ fn managed_play_response_records_reject_mask_and_reserved_byte_changes() {
     let callback_mask = CallbackMask(CallbackMask::CB_AWAKE | CallbackMask::CB_UPDATE);
     let mut script_types = ScriptTypeMap::new();
     script_types.register(
-        ScriptTypeId(type_id),
+        ScriptTypeId::from_raw_unchecked(type_id),
         script_name.to_string(),
         0x889b_f4eb_3dbf_c7f3,
         callback_mask,
@@ -152,7 +152,7 @@ fn managed_play_response_records_reject_zero_and_duplicate_handles() {
     let second_entity = 0x1000_0002b;
     let mut script_types = ScriptTypeMap::new();
     script_types.register(
-        ScriptTypeId(type_id),
+        ScriptTypeId::from_raw_unchecked(type_id),
         script_name.to_string(),
         0x889b_f4eb_3dbf_c7f3,
         CallbackMask::NONE,

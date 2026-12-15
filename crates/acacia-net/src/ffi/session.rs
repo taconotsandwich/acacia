@@ -49,7 +49,7 @@ pub extern "C" fn acacia_net_session_status(out_status: Out<'_, FfiSessionStatus
                     role: FfiSessionRole::from(status.role) as u8,
                     state: FfiSessionState::from(status.state) as u8,
                     _pad0: [0; 6],
-                    generation: status.generation.0,
+                    generation: status.generation.get(),
                     engine_events_dropped: net.engine_events_dropped(),
                 })
             }) {

@@ -36,14 +36,14 @@ impl Fixture {
 
         let mut types = ScriptTypeMap::new();
         types.register(
-            ScriptTypeId(TYPE_A),
+            ScriptTypeId::from_raw_unchecked(TYPE_A),
             "Packet.TestA".to_owned(),
             layout_fingerprint(TYPE_A),
             CallbackMask::NONE,
         );
         if two_scripts {
             types.register(
-                ScriptTypeId(TYPE_B),
+                ScriptTypeId::from_raw_unchecked(TYPE_B),
                 "Packet.TestB".to_owned(),
                 layout_fingerprint(TYPE_B),
                 CallbackMask::NONE,
@@ -51,12 +51,12 @@ impl Fixture {
         }
         world.insert_resource(types);
         assert_eq!(
-            register_field_blob_layout(&mut world, ScriptTypeId(TYPE_A), 8, 8),
+            register_field_blob_layout(&mut world, ScriptTypeId::from_raw_unchecked(TYPE_A), 8, 8),
             StatusCode::Ok
         );
         if two_scripts {
             assert_eq!(
-                register_field_blob_layout(&mut world, ScriptTypeId(TYPE_B), 8, 8),
+                register_field_blob_layout(&mut world, ScriptTypeId::from_raw_unchecked(TYPE_B), 8, 8),
                 StatusCode::Ok
             );
         }
@@ -75,7 +75,7 @@ impl Fixture {
             .resource_mut::<ManagedScriptStore>()
             .insert(
                 entity,
-                ScriptTypeId(TYPE_A),
+                ScriptTypeId::from_raw_unchecked(TYPE_A),
                 ManagedScriptEntry::new(
                     ScriptSlot::new(GCHandle(1), entity_bits, CallbackMask::NONE),
                     vec![0; 8],
@@ -83,13 +83,18 @@ impl Fixture {
                 8,
             )
             .unwrap();
-        acacia_scripting_core::managed_component::attach(&mut world, entity, ScriptTypeId(TYPE_A), true);
+        acacia_scripting_core::managed_component::attach(
+            &mut world,
+            entity,
+            ScriptTypeId::from_raw_unchecked(TYPE_A),
+            true,
+        );
         if two_scripts {
             world
                 .resource_mut::<ManagedScriptStore>()
                 .insert(
                     entity,
-                    ScriptTypeId(TYPE_B),
+                    ScriptTypeId::from_raw_unchecked(TYPE_B),
                     ManagedScriptEntry::new(
                         ScriptSlot::new(GCHandle(2), entity_bits, CallbackMask::NONE),
                         vec![0; 8],
@@ -97,17 +102,22 @@ impl Fixture {
                     8,
                 )
                 .unwrap();
-            acacia_scripting_core::managed_component::attach(&mut world, entity, ScriptTypeId(TYPE_B), true);
+            acacia_scripting_core::managed_component::attach(
+                &mut world,
+                entity,
+                ScriptTypeId::from_raw_unchecked(TYPE_B),
+                true,
+            );
         }
         let attachment_a = world
             .resource::<ManagedScriptStore>()
-            .get(entity, ScriptTypeId(TYPE_A))
+            .get(entity, ScriptTypeId::from_raw_unchecked(TYPE_A))
             .unwrap()
             .attachment_identity();
         let attachment_b = two_scripts.then(|| {
             world
                 .resource::<ManagedScriptStore>()
-                .get(entity, ScriptTypeId(TYPE_B))
+                .get(entity, ScriptTypeId::from_raw_unchecked(TYPE_B))
                 .unwrap()
                 .attachment_identity()
         });
@@ -128,7 +138,7 @@ impl Fixture {
             .resource_mut::<ManagedScriptStore>()
             .insert(
                 entity,
-                ScriptTypeId(TYPE_A),
+                ScriptTypeId::from_raw_unchecked(TYPE_A),
                 ManagedScriptEntry::new(
                     ScriptSlot::new(GCHandle(3), entity_bits, CallbackMask::NONE),
                     vec![0; 8],
@@ -136,7 +146,12 @@ impl Fixture {
                 8,
             )
             .unwrap();
-        acacia_scripting_core::managed_component::attach(&mut self.world, entity, ScriptTypeId(TYPE_A), true);
+        acacia_scripting_core::managed_component::attach(
+            &mut self.world,
+            entity,
+            ScriptTypeId::from_raw_unchecked(TYPE_A),
+            true,
+        );
         OwnerKey::script(
             entity_bits,
             TYPE_A,
@@ -146,7 +161,7 @@ impl Fixture {
                 .unwrap(),
             self.world
                 .resource::<ManagedScriptStore>()
-                .get(entity, ScriptTypeId(TYPE_A))
+                .get(entity, ScriptTypeId::from_raw_unchecked(TYPE_A))
                 .unwrap()
                 .attachment_identity(),
         )
@@ -156,7 +171,7 @@ impl Fixture {
     pub(crate) fn fixed_a(&self) -> Vec<u8> {
         self.world
             .resource::<ManagedScriptStore>()
-            .get(self.entity, ScriptTypeId(TYPE_A))
+            .get(self.entity, ScriptTypeId::from_raw_unchecked(TYPE_A))
             .unwrap()
             .fixed_fields()
             .to_vec()
@@ -166,7 +181,7 @@ impl Fixture {
         assert_eq!(bytes.len(), 8);
         self.world
             .resource_mut::<ManagedScriptStore>()
-            .fixed_fields_mut(self.entity, ScriptTypeId(TYPE_A))
+            .fixed_fields_mut(self.entity, ScriptTypeId::from_raw_unchecked(TYPE_A))
             .unwrap()
             .copy_from_slice(bytes);
     }

@@ -49,7 +49,7 @@ fn validate_and_commit_registration_set(world: &mut acacia_ecs::World, field_map
     let quarantined = match field_map.triage_runtime_registrations(
         registrations
             .iter()
-            .map(|(type_id, name, fingerprint)| (name.as_str(), type_id.0, *fingerprint)),
+            .map(|(type_id, name, fingerprint)| (name.as_str(), type_id.get(), *fingerprint)),
     ) {
         Ok(quarantined) => quarantined,
         Err(error) => {

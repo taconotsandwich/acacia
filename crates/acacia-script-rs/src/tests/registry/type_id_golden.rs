@@ -221,7 +221,7 @@ fn pinned(name: &str) -> u64 {
 fn from_name_matches_every_pinned_id() {
     for entry in GOLDEN {
         assert_eq!(
-            ScriptTypeId::from_name(entry.name).0,
+            ScriptTypeId::from_name(entry.name).get(),
             entry.id,
             "{:?} no longer hashes to its pinned id",
             entry.name
@@ -231,7 +231,7 @@ fn from_name_matches_every_pinned_id() {
 
 #[test]
 fn empty_name_anchors_the_hash_space() {
-    assert_eq!(ScriptTypeId::from_name("").0, 0xEF46_DB37_51D8_E999);
+    assert_eq!(ScriptTypeId::from_name("").get(), 0xEF46_DB37_51D8_E999);
     // An anchor for the hash only: it is not a legal script name.
     assert_eq!(ScriptName::parse("").unwrap_err(), ScriptNameError::Empty);
 }
@@ -242,17 +242,17 @@ fn derived_rust_names_match_their_pinned_ids() {
         let expected = pinned(name);
         let from_parts = ScriptName::from_parts(crate_name, type_ident).unwrap();
         assert_eq!(from_parts.as_str(), *name);
-        assert_eq!(from_parts.type_id().0, expected, "from_parts {name:?}");
+        assert_eq!(from_parts.type_id().get(), expected, "from_parts {name:?}");
 
         let parsed = ScriptName::parse(name).unwrap();
-        assert_eq!(parsed.type_id().0, expected, "parse {name:?}");
+        assert_eq!(parsed.type_id().get(), expected, "parse {name:?}");
     }
 }
 
 #[test]
 fn cs_names_hash_here_but_never_parse_as_rust_names() {
     for name in CS_NAMES {
-        assert_eq!(ScriptTypeId::from_name(name).0, pinned(name), "{name:?}");
+        assert_eq!(ScriptTypeId::from_name(name).get(), pinned(name), "{name:?}");
         assert_eq!(
             ScriptName::parse(name).unwrap_err(),
             ScriptNameError::CsSeparator,
@@ -264,7 +264,7 @@ fn cs_names_hash_here_but_never_parse_as_rust_names() {
 #[test]
 fn cs_generated_names_hash_here_and_parse_as_pinned() {
     for (name, error) in CS_GENERATED {
-        assert_eq!(ScriptTypeId::from_name(name).0, pinned(name), "{name:?}");
+        assert_eq!(ScriptTypeId::from_name(name).get(), pinned(name), "{name:?}");
         assert_eq!(&ScriptName::parse(name).unwrap_err(), error, "{name:?}");
     }
 }
@@ -274,7 +274,7 @@ fn cs_global_names_parse_with_their_pinned_ids() {
     for name in CS_GLOBAL {
         let parsed = ScriptName::parse(name).unwrap();
         assert_eq!(parsed.as_str(), *name);
-        assert_eq!(parsed.type_id().0, pinned(name), "{name:?}");
+        assert_eq!(parsed.type_id().get(), pinned(name), "{name:?}");
     }
 }
 
@@ -283,8 +283,8 @@ fn rust_and_cs_forms_of_one_type_differ() {
     for (rust_name, cs_name) in CROSS_LANGUAGE_PAIRS {
         let rust_id = pinned(rust_name);
         let cs_id = pinned(cs_name);
-        assert_eq!(ScriptTypeId::from_name(rust_name).0, rust_id);
-        assert_eq!(ScriptTypeId::from_name(cs_name).0, cs_id);
+        assert_eq!(ScriptTypeId::from_name(rust_name).get(), rust_id);
+        assert_eq!(ScriptTypeId::from_name(cs_name).get(), cs_id);
         assert_ne!(rust_id, cs_id, "{rust_name:?} and {cs_name:?} collide");
     }
 }

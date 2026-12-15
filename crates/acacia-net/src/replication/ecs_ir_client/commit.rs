@@ -166,16 +166,25 @@ fn commit_entity_plan(
                 .resource::<super::super::script::NativeScriptReplication>()
                 .registry
                 .clone();
-            acacia_script_rs::detach_native_script(world, &registry, entity, ScriptTypeId(removal.script_type_id))
-                .expect("native script removal failed after commit preflight");
+            acacia_script_rs::detach_native_script(
+                world,
+                &registry,
+                entity,
+                ScriptTypeId::from_raw_unchecked(removal.script_type_id),
+            )
+            .expect("native script removal failed after commit preflight");
             continue;
         }
         fire_script_teardown(world, entity, removal.script_type_id);
         world
             .resource_mut::<ManagedScriptStore>()
-            .remove(entity, ScriptTypeId(removal.script_type_id))
+            .remove(entity, ScriptTypeId::from_raw_unchecked(removal.script_type_id))
             .expect("removed script storage disappeared after commit preflight");
-        acacia_scripting_core::managed_component::remove(world, entity, ScriptTypeId(removal.script_type_id));
+        acacia_scripting_core::managed_component::remove(
+            world,
+            entity,
+            ScriptTypeId::from_raw_unchecked(removal.script_type_id),
+        );
     }
     for storage in entity_plan.storage_writes {
         let (fixed_fields, callback_mask) = match storage.value {
@@ -191,7 +200,7 @@ fn commit_entity_plan(
                 callback_mask,
             } => (fixed_fields, callback_mask),
         };
-        let script_type_id = ScriptTypeId(storage.script_type_id);
+        let script_type_id = ScriptTypeId::from_raw_unchecked(storage.script_type_id);
         if storage.insert {
             acacia_scripting_core::managed_component::attach(world, entity, script_type_id, storage.enabled);
         }

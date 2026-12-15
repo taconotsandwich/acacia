@@ -16,7 +16,7 @@ fn registration_commit_applies_staged_storage_and_preserves_field_map() {
             register_type_with_metadata(FfiScriptTypeId(entry.type_id), name, entry.layout_fingerprint,),
             StatusCode::Ok
         );
-        let type_id = ScriptTypeId(entry.type_id);
+        let type_id = ScriptTypeId::from_raw_unchecked(entry.type_id);
         scope.with_mut(|world| {
             assert!(world.resource::<ScriptTypeMap>().active_info(type_id).is_none());
         });
@@ -82,7 +82,7 @@ fn registration_commit_without_staged_set_preserves_active_state() {
         );
         assert_eq!(acacia_script_registration_commit(), StatusCode::Ok);
 
-        let type_id = ScriptTypeId(entry.type_id);
+        let type_id = ScriptTypeId::from_raw_unchecked(entry.type_id);
         let active_info = scope.with_mut(|world| {
             world
                 .resource::<ScriptTypeMap>()
@@ -154,7 +154,7 @@ fn registration_commit_quarantines_a_layout_mismatch_and_keeps_authored_fields()
         );
         assert_eq!(acacia_script_registration_commit(), StatusCode::Ok);
 
-        let type_id = ScriptTypeId(entry.type_id);
+        let type_id = ScriptTypeId::from_raw_unchecked(entry.type_id);
         let entity = scope.with_mut(|world| world.spawn());
         let authored = authored_fields("value = 7");
         let mut pending = PendingScriptFields::default();
@@ -275,11 +275,15 @@ fn registration_commit_registers_the_healthy_subset_beside_a_quarantined_type() 
         scope.with_mut(|world| {
             let script_types = world.resource::<ScriptTypeMap>();
             let healthy_info = script_types
-                .active_info(ScriptTypeId(healthy.type_id))
+                .active_info(ScriptTypeId::from_raw_unchecked(healthy.type_id))
                 .expect("the healthy script registers beside a quarantined one");
             assert_eq!(healthy_info.user_field_size, healthy.blob_size as usize);
             assert_eq!(healthy_info.field_blob_size, healthy.blob_size as usize);
-            assert!(script_types.active_info(ScriptTypeId(refused.type_id)).is_none());
+            assert!(
+                script_types
+                    .active_info(ScriptTypeId::from_raw_unchecked(refused.type_id))
+                    .is_none()
+            );
         });
         scope.with_mut(|world| {
             let quarantine = world.resource::<ScriptQuarantine>();
@@ -322,7 +326,7 @@ fn registration_commit_registers_the_healthy_subset_beside_a_quarantined_type() 
             assert!(
                 world
                     .resource::<ScriptTypeMap>()
-                    .active_info(ScriptTypeId(refused.type_id))
+                    .active_info(ScriptTypeId::from_raw_unchecked(refused.type_id))
                     .is_some(),
                 "the reload that repairs a mismatch registers the quarantined type again"
             );

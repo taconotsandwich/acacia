@@ -134,7 +134,7 @@ pub fn script(input: &ScriptInput) -> TokenStream {
                 #requires_assign
                 __acacia_record.former_names = &[#(#former_names),*];
                 __acacia_record.network_type_id =
-                    ::acacia_script_rs::ScriptTypeId::from_name(#network_name).0;
+                    ::acacia_script_rs::ScriptTypeId::from_name(#network_name).get();
                 let (__acacia_rpc_methods, __acacia_rpc_thunk) =
                     (&::acacia_script_rs::__private::Probe::<#ident>(::core::marker::PhantomData)).rpc_slot();
                 __acacia_record.rpc_methods = __acacia_rpc_methods;

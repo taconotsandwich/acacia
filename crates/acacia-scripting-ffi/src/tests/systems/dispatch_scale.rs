@@ -44,7 +44,8 @@ fn practical_mixed_script_workloads_dispatch_deterministically_at_product_scale(
 
         let mut script_types = Vec::with_capacity(TYPE_COUNT);
         for type_index in 0..TYPE_COUNT {
-            let script_type_id = ScriptTypeId(10_000 + u64::try_from(type_index).expect("mixed script type index"));
+            let script_type_id =
+                ScriptTypeId::from_raw_unchecked(10_000 + u64::try_from(type_index).expect("mixed script type index"));
             register_script_type(
                 &mut world,
                 script_type_id,
@@ -207,7 +208,7 @@ fn script_update_skips_when_mask_missing_update_bit() {
 
     let mut world = setup_world_with_dispatcher();
     let entity = world.spawn();
-    let tid = ScriptTypeId(100);
+    let tid = ScriptTypeId::from_raw_unchecked(100);
     let mask = CallbackMask(CallbackMask::CB_FIXED);
     register_script_type(&mut world, tid, "NoUpdate", mask);
     add_script(&mut world, entity, tid, 1000, mask, false, true);
@@ -228,7 +229,7 @@ fn script_fixed_update_skips_when_mask_missing_fixed_bit() {
 
     let mut world = setup_world_with_dispatcher();
     let entity = world.spawn();
-    let tid = ScriptTypeId(101);
+    let tid = ScriptTypeId::from_raw_unchecked(101);
     let mask = CallbackMask(CallbackMask::CB_UPDATE);
     register_script_type(&mut world, tid, "NoFixed", mask);
     add_script(&mut world, entity, tid, 1010, mask, true, true);
@@ -244,7 +245,7 @@ fn script_late_update_skips_when_mask_missing_late_bit() {
 
     let mut world = setup_world_with_dispatcher();
     let entity = world.spawn();
-    let tid = ScriptTypeId(102);
+    let tid = ScriptTypeId::from_raw_unchecked(102);
     let mask = CallbackMask(CallbackMask::CB_UPDATE);
     register_script_type(&mut world, tid, "NoLate", mask);
     add_script(&mut world, entity, tid, 1020, mask, true, true);

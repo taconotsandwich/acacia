@@ -96,7 +96,7 @@ fn handle_teardown_dispatch(packet: &mut [u8]) -> u32 {
                         .map(|store| {
                             store
                                 .scripts_for_entity(entity)
-                                .map(|(script_type_id, _)| script_type_id.0)
+                                .map(|(script_type_id, _)| script_type_id.get())
                                 .collect::<Vec<_>>()
                         })
                         .unwrap_or_default()
@@ -163,7 +163,7 @@ fn insert_managed_script(
 ) {
     let callback_mask = world
         .resource::<ScriptTypeMap>()
-        .callback_mask(ScriptTypeId(script_type_id))
+        .callback_mask(ScriptTypeId::from_raw_unchecked(script_type_id))
         .unwrap();
     let fixed_size = fixed_fields.len();
     let slot = ScriptSlot::new(gc_handle, super::entity_bits(entity), callback_mask);
@@ -171,18 +171,23 @@ fn insert_managed_script(
         .resource_mut::<ManagedScriptStore>()
         .insert(
             entity,
-            ScriptTypeId(script_type_id),
+            ScriptTypeId::from_raw_unchecked(script_type_id),
             ManagedScriptEntry::new(slot, fixed_fields),
             fixed_size,
         )
         .unwrap();
-    acacia_scripting_core::managed_component::attach(world, entity, ScriptTypeId(script_type_id), true);
+    acacia_scripting_core::managed_component::attach(
+        world,
+        entity,
+        ScriptTypeId::from_raw_unchecked(script_type_id),
+        true,
+    );
 }
 
 fn managed_fixed_fields(world: &World, entity: Entity, script_type_id: u64) -> Vec<u8> {
     world
         .resource::<ManagedScriptStore>()
-        .get(entity, ScriptTypeId(script_type_id))
+        .get(entity, ScriptTypeId::from_raw_unchecked(script_type_id))
         .unwrap()
         .fixed_fields()
         .to_vec()
@@ -191,5 +196,5 @@ fn managed_fixed_fields(world: &World, entity: Entity, script_type_id: u64) -> V
 fn has_managed_script(world: &World, entity: Entity, script_type_id: u64) -> bool {
     world
         .resource::<ManagedScriptStore>()
-        .contains(entity, ScriptTypeId(script_type_id))
+        .contains(entity, ScriptTypeId::from_raw_unchecked(script_type_id))
 }

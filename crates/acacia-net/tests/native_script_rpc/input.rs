@@ -3,7 +3,7 @@ use acacia_net::prediction::InputSeq;
 use acacia_net::replication::{NetworkInputAck, network_input_ack, set_network_owner};
 
 fn acknowledgment(fixture: &Fixture, entity: Entity) -> Option<NetworkInputAck> {
-    network_input_ack(&fixture.app.world, entity, ScriptTypeId::from_name(SCRIPT).0)
+    network_input_ack(&fixture.app.world, entity, ScriptTypeId::from_name(SCRIPT).get())
 }
 
 #[test]

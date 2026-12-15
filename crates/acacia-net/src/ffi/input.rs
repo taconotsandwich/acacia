@@ -57,7 +57,7 @@ pub extern "C" fn acacia_net_input_ack(
                     .get_resource::<ManagedScriptStore>()
                     .and_then(|store| {
                         store
-                            .get(entity, ScriptTypeId(script_type))
+                            .get(entity, ScriptTypeId::from_raw_unchecked(script_type))
                             .map(|entry| entry.attachment_identity() == attachment && entry.slot().gc_handle != 0)
                     })
                     .unwrap_or(false);

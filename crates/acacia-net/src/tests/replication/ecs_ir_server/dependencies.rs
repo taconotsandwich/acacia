@@ -464,11 +464,32 @@ fn live_required_storage_validation_follows_nonreplicated_transitive_requirement
     const LEAF: u64 = 0x1003;
 
     let mut script_types = ScriptTypeMap::new();
-    script_types.register(ScriptTypeId(ROOT), "Game.Root".to_owned(), 1, CallbackMask::NONE);
-    script_types.register(ScriptTypeId(HELPER), "Game.Helper".to_owned(), 2, CallbackMask::NONE);
-    script_types.register(ScriptTypeId(LEAF), "Game.Leaf".to_owned(), 3, CallbackMask::NONE);
-    script_types.set_required_components(ScriptTypeId(ROOT), vec![ScriptTypeId(HELPER)]);
-    script_types.set_required_components(ScriptTypeId(HELPER), vec![ScriptTypeId(LEAF)]);
+    script_types.register(
+        ScriptTypeId::from_raw_unchecked(ROOT),
+        "Game.Root".to_owned(),
+        1,
+        CallbackMask::NONE,
+    );
+    script_types.register(
+        ScriptTypeId::from_raw_unchecked(HELPER),
+        "Game.Helper".to_owned(),
+        2,
+        CallbackMask::NONE,
+    );
+    script_types.register(
+        ScriptTypeId::from_raw_unchecked(LEAF),
+        "Game.Leaf".to_owned(),
+        3,
+        CallbackMask::NONE,
+    );
+    script_types.set_required_components(
+        ScriptTypeId::from_raw_unchecked(ROOT),
+        vec![ScriptTypeId::from_raw_unchecked(HELPER)],
+    );
+    script_types.set_required_components(
+        ScriptTypeId::from_raw_unchecked(HELPER),
+        vec![ScriptTypeId::from_raw_unchecked(LEAF)],
+    );
 
     let mut world = World::new();
     world.insert_resource(ManagedScriptStore::new());
@@ -477,12 +498,17 @@ fn live_required_storage_validation_follows_nonreplicated_transitive_requirement
     let helper = ScriptSlot::new(GCHandle(2), entity_bits(entity), CallbackMask::NONE);
     let scripts = world.resource_mut::<ManagedScriptStore>();
     scripts
-        .insert(entity, ScriptTypeId(ROOT), ManagedScriptEntry::new(root, Vec::new()), 0)
+        .insert(
+            entity,
+            ScriptTypeId::from_raw_unchecked(ROOT),
+            ManagedScriptEntry::new(root, Vec::new()),
+            0,
+        )
         .unwrap();
     scripts
         .insert(
             entity,
-            ScriptTypeId(HELPER),
+            ScriptTypeId::from_raw_unchecked(HELPER),
             ManagedScriptEntry::new(helper, Vec::new()),
             0,
         )
@@ -513,7 +539,7 @@ pub(super) fn chunk_catalog(count: usize) -> ScriptReplicationCatalog {
     let mut types = ScriptTypeMap::new();
     for entry in &entries {
         types.register(
-            ScriptTypeId(entry.type_id),
+            ScriptTypeId::from_raw_unchecked(entry.type_id),
             format!("Game.Type{}", entry.type_id),
             entry.layout_fingerprint,
             CallbackMask::NONE,

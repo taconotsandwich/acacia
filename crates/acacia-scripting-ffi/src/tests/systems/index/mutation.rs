@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn delayed_placeholder_adoption_keeps_store_order_after_rebuild() {
-    let script_type = ScriptTypeId(22);
+    let script_type = ScriptTypeId::from_raw_unchecked(22);
     let mask = CallbackMask(CallbackMask::CB_UPDATE);
     let mut world = World::new();
     world.register_component::<Disabled>("Disabled");
@@ -56,7 +56,7 @@ fn delayed_placeholder_adoption_keeps_store_order_after_rebuild() {
 
 #[test]
 fn enable_remove_and_entity_lookup_are_incremental() {
-    let script_type = ScriptTypeId(3);
+    let script_type = ScriptTypeId::from_raw_unchecked(3);
     let mut map = ScriptTypeMap::new();
     register(&mut map, script_type, CallbackMask::ALL);
     let mut world = World::new();
@@ -115,10 +115,10 @@ fn enable_remove_and_entity_lookup_are_incremental() {
 #[test]
 fn phase_indexes_skip_unrelated_started_scripts() {
     let mut map = ScriptTypeMap::new();
-    let update_type = ScriptTypeId(10);
-    let fixed_type = ScriptTypeId(11);
-    let late_type = ScriptTypeId(12);
-    let idle_type = ScriptTypeId(13);
+    let update_type = ScriptTypeId::from_raw_unchecked(10);
+    let fixed_type = ScriptTypeId::from_raw_unchecked(11);
+    let late_type = ScriptTypeId::from_raw_unchecked(12);
+    let idle_type = ScriptTypeId::from_raw_unchecked(13);
     register(&mut map, update_type, CallbackMask(CallbackMask::CB_UPDATE));
     register(&mut map, fixed_type, CallbackMask(CallbackMask::CB_FIXED));
     register(&mut map, late_type, CallbackMask(CallbackMask::CB_LATE));
@@ -167,7 +167,7 @@ fn phase_indexes_skip_unrelated_started_scripts() {
 
 #[test]
 fn started_start_only_script_leaves_update_phase_index() {
-    let script_type = ScriptTypeId(14);
+    let script_type = ScriptTypeId::from_raw_unchecked(14);
     let mask = CallbackMask(CallbackMask::CB_START);
     let mut map = ScriptTypeMap::new();
     register(&mut map, script_type, mask);

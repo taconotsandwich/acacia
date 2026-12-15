@@ -32,7 +32,7 @@ fn attach_renamed_fields_script_and_save(
         // as the `# Safety` section of `acacia_script_register_type` requires.
         let status = unsafe {
             acacia_script_cs::ffi::script::acacia_script_register_type(
-                acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+                acacia_script_cs::types::FfiScriptTypeId(type_id.get()),
                 fingerprint,
                 RENAMED_FIELDS_SCRIPT.as_ptr(),
                 RENAMED_FIELDS_SCRIPT.len() as i32,
@@ -57,7 +57,7 @@ fn attach_renamed_fields_script_and_save(
             assert_ne!(handle, 0);
             let status = acacia_script_cs::ffi::script::acacia_script_attach(
                 acacia_script_cs::types::FfiEntity(*bits),
-                acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+                acacia_script_cs::types::FfiScriptTypeId(type_id.get()),
                 acacia_script_cs::types::FfiGCHandle(handle),
             );
             assert_eq!(status, acacia_script_cs::StatusCode::Ok);
@@ -78,7 +78,7 @@ fn attach_renamed_fields_script_and_save(
         for bits in &entity_bits {
             let status = acacia_script_cs::ffi::script::acacia_script_detach(
                 acacia_script_cs::types::FfiEntity(*bits),
-                acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+                acacia_script_cs::types::FfiScriptTypeId(type_id.get()),
             );
             assert_eq!(status, acacia_script_cs::StatusCode::Ok);
         }
@@ -98,7 +98,7 @@ fn renamed_native_fields_read_their_former_keys_and_save_the_current_ones() {
     let field_map = acacia_script_fields::field_map::load_named_field_map(&metadata_dir)
         .expect("paired field metadata emitted for the woven fixture must load");
     let entry = field_map
-        .get_by_id(type_id.0)
+        .get_by_id(type_id.get())
         .expect("real Weaver output must contain RenamedFieldsScript");
     let former = |name: &str| -> Vec<String> {
         entry

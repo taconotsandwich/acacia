@@ -37,7 +37,8 @@ Package: `acacia-core`. Zone: runtime.
 ## Key types
 
 - `ScriptTypeId`: the xxh64 of a script's fully-qualified name, one id
-  space for every language.
+  space for every language (`from_name`, `from_raw_unchecked` for wire or
+  FFI ids, `get` for the raw hash).
 - `CoreCommand`: a structural world change (despawn, parent, component
   insert or remove, active, recursive clone) queued during dispatch.
   `WorldCommand` carries a domain closure.

@@ -13,7 +13,7 @@ const GATE: u64 = 8;
 fn world_with_methods() -> World {
     let mut methods = NativeScriptMethods::new(Arc::new(|world, entity, script_type, method| {
         assert!(world.is_alive(entity));
-        assert_eq!(script_type, ScriptTypeId(DOOR));
+        assert_eq!(script_type, ScriptTypeId::from_raw_unchecked(DOOR));
         match method {
             "open" => Ok(()),
             "missing_script" => Err(NativeMethodFailure::MissingScript),
@@ -22,9 +22,17 @@ fn world_with_methods() -> World {
             _ => Err(NativeMethodFailure::Faulted),
         }
     }));
-    methods.register("game::Door", ScriptTypeId(DOOR), vec!["open".into()]);
-    methods.register("game::Gate", ScriptTypeId(GATE), vec!["lift".into()]);
-    methods.register("other::Gate", ScriptTypeId(9), vec!["lift".into()]);
+    methods.register(
+        "game::Door",
+        ScriptTypeId::from_raw_unchecked(DOOR),
+        vec!["open".into()],
+    );
+    methods.register(
+        "game::Gate",
+        ScriptTypeId::from_raw_unchecked(GATE),
+        vec!["lift".into()],
+    );
+    methods.register("other::Gate", ScriptTypeId::from_raw_unchecked(9), vec!["lift".into()]);
     let mut world = World::new();
     world.insert_resource(methods);
     world

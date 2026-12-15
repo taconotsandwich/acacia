@@ -24,7 +24,7 @@ pub fn register() {
         |world, entity, script_type_id, attachment_identity| {
             remove_owner_instances(
                 world,
-                acacia_behavior::BehaviorOwner::new(entity, script_type_id.0, attachment_identity),
+                acacia_behavior::BehaviorOwner::new(entity, script_type_id.get(), attachment_identity),
             );
         },
     );

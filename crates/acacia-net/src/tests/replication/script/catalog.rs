@@ -38,7 +38,7 @@ fn catalog_requires_exact_committed_type_and_layout_sets() {
 
     let mut wrong = ScriptTypeMap::new();
     wrong.register(
-        ScriptTypeId(SCRIPT_TYPE_ID),
+        ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE_ID),
         "Wrong".to_owned(),
         entry.layout_fingerprint + 1,
         CallbackMask::NONE,
@@ -49,7 +49,12 @@ fn catalog_requires_exact_committed_type_and_layout_sets() {
     ));
 
     let mut extra = type_map(std::slice::from_ref(&entry));
-    extra.register(ScriptTypeId(99), "Extra".to_owned(), 1, CallbackMask::NONE);
+    extra.register(
+        ScriptTypeId::from_raw_unchecked(99),
+        "Extra".to_owned(),
+        1,
+        CallbackMask::NONE,
+    );
     assert_eq!(
         discover_script_replication_catalog(&field_map, &extra),
         Err(ScriptReplicationError::MissingMetadataScript { script_type_id: 99 })
@@ -77,7 +82,10 @@ fn catalog_schema_binds_the_transitive_required_script_composition() {
     let without_requirement = discover_script_replication_catalog(&field_map, &without_requirement).unwrap();
 
     let mut with_requirement = type_map(&[root, required]);
-    with_requirement.set_required_components(ScriptTypeId(SCRIPT_TYPE_ID), vec![ScriptTypeId(SCRIPT_TYPE_ID + 1)]);
+    with_requirement.set_required_components(
+        ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE_ID),
+        vec![ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE_ID + 1)],
+    );
     let with_requirement = discover_script_replication_catalog(&field_map, &with_requirement).unwrap();
 
     assert_ne!(
@@ -96,8 +104,14 @@ fn catalog_projects_replicated_dependencies_through_local_requirements() {
     let helper = script_entry(SCRIPT_TYPE_ID + 1, false);
     let leaf = script_entry(SCRIPT_TYPE_ID + 2, true);
     let mut types = type_map(&[root.clone(), helper.clone(), leaf.clone()]);
-    types.set_required_components(ScriptTypeId(root.type_id), vec![ScriptTypeId(helper.type_id)]);
-    types.set_required_components(ScriptTypeId(helper.type_id), vec![ScriptTypeId(leaf.type_id)]);
+    types.set_required_components(
+        ScriptTypeId::from_raw_unchecked(root.type_id),
+        vec![ScriptTypeId::from_raw_unchecked(helper.type_id)],
+    );
+    types.set_required_components(
+        ScriptTypeId::from_raw_unchecked(helper.type_id),
+        vec![ScriptTypeId::from_raw_unchecked(leaf.type_id)],
+    );
     let field_map = FieldMapResource::from_entries(vec![root.clone(), helper, leaf.clone()]);
 
     let catalog = discover_script_replication_catalog(&field_map, &types).unwrap();
@@ -289,7 +303,10 @@ fn catalog_rejects_missing_and_cyclic_required_script_graphs() {
     let field_map = FieldMapResource::from_entries(vec![root.clone(), required.clone()]);
 
     let mut missing = type_map(&[root.clone(), required.clone()]);
-    missing.set_required_components(ScriptTypeId(SCRIPT_TYPE_ID), vec![ScriptTypeId(SCRIPT_TYPE_ID + 2)]);
+    missing.set_required_components(
+        ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE_ID),
+        vec![ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE_ID + 2)],
+    );
     assert!(matches!(
         discover_script_replication_catalog(&field_map, &missing),
         Err(ScriptReplicationError::InvalidMetadata(message))
@@ -297,8 +314,14 @@ fn catalog_rejects_missing_and_cyclic_required_script_graphs() {
     ));
 
     let mut cyclic = type_map(&[root, required]);
-    cyclic.set_required_components(ScriptTypeId(SCRIPT_TYPE_ID), vec![ScriptTypeId(SCRIPT_TYPE_ID + 1)]);
-    cyclic.set_required_components(ScriptTypeId(SCRIPT_TYPE_ID + 1), vec![ScriptTypeId(SCRIPT_TYPE_ID)]);
+    cyclic.set_required_components(
+        ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE_ID),
+        vec![ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE_ID + 1)],
+    );
+    cyclic.set_required_components(
+        ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE_ID + 1),
+        vec![ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE_ID)],
+    );
     assert!(matches!(
         discover_script_replication_catalog(&field_map, &cyclic),
         Err(ScriptReplicationError::InvalidMetadata(message))

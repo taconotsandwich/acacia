@@ -65,7 +65,9 @@ fn entry_bootstrap_registers_referenced_package_script_in_one_metadata_set() {
             .world
             .resource::<acacia_scripting_core::script_type_map::ScriptTypeMap>();
         let registration = script_types
-            .get(acacia_scripting_core::script_host::ScriptTypeId(expected_type_id))
+            .get(acacia_scripting_core::script_host::ScriptTypeId::from_raw_unchecked(
+                expected_type_id,
+            ))
             .expect("entry bootstrap must register the referenced package script");
         assert_eq!(registration.name, PACKAGE_SCRIPT);
         assert_eq!(registration.layout_fingerprint, expected_layout_fingerprint);

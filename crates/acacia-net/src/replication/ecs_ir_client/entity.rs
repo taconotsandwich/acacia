@@ -383,7 +383,7 @@ pub(super) fn prepare_entity(
                     }
                     let store = world.resource::<ManagedScriptStore>();
                     store
-                        .get(entity, ScriptTypeId(script_type_id))
+                        .get(entity, ScriptTypeId::from_raw_unchecked(script_type_id))
                         .map(ManagedScriptEntry::attachment_identity)
                 })
                 .filter(|identity| *identity != 0);

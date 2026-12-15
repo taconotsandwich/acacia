@@ -7,7 +7,7 @@
 /// and Rust scripts use `::`-separated names (`my_game::PlayerController`); the
 /// two never collide because they hash distinct byte strings.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub struct ScriptTypeId(pub u64);
+pub struct ScriptTypeId(u64);
 
 impl ScriptTypeId {
     /// Derive the id for a script from its fully-qualified name.
@@ -18,6 +18,17 @@ impl ScriptTypeId {
     /// always yields the same id.
     pub fn from_name(name: &str) -> Self {
         Self(xxhash_rust::xxh64::xxh64(name.as_bytes(), 0))
+    }
+
+    /// Wrap a pre-hashed script type id read from FFI, a field map or wire data
+    /// without verifying that it matches a script name hash.
+    pub const fn from_raw_unchecked(raw: u64) -> Self {
+        Self(raw)
+    }
+
+    /// Return the underlying `xxh64` hash value.
+    pub const fn get(self) -> u64 {
+        self.0
     }
 }
 

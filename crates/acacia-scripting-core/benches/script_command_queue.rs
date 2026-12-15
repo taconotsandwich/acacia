@@ -227,7 +227,7 @@ fn fixed_fields(entity: Entity) -> Vec<u8> {
 }
 
 fn managed_attach_remove_empty(fixture: &mut StructuralFixture) {
-    let script_type_id = ScriptTypeId(1);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(1);
     for entity in fixture.entities.iter().copied() {
         fixture
             .scripts
@@ -249,7 +249,7 @@ fn managed_attach_remove_empty(fixture: &mut StructuralFixture) {
 }
 
 fn managed_attach_remove_fixed(fixture: &mut StructuralFixture) {
-    let script_type_id = ScriptTypeId(1);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(1);
     for entity in fixture.entities.iter().copied() {
         fixture
             .scripts
@@ -271,8 +271,8 @@ fn managed_attach_remove_fixed(fixture: &mut StructuralFixture) {
 }
 
 fn managed_attach_two_remove_two(fixture: &mut StructuralFixture) {
-    let first_type_id = ScriptTypeId(1);
-    let second_type_id = ScriptTypeId(2);
+    let first_type_id = ScriptTypeId::from_raw_unchecked(1);
+    let second_type_id = ScriptTypeId::from_raw_unchecked(2);
     for entity in fixture.entities.iter().copied() {
         fixture
             .scripts

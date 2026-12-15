@@ -86,7 +86,8 @@ extern "C" fn attach_batch_awake(_gc_handle: u64, entity_bits: u64) {
 
     let collected = acacia_script_cs::ffi::access::write_world(|world| {
         let entity = acacia_core::Entity::from(acacia_scripting_core::FfiEntity(entity_bits));
-        let script_type = acacia_scripting_core::ScriptTypeId(script_type_id_from_name(ATTACH_BATCH_SCRIPT_A));
+        let script_type =
+            acacia_scripting_core::ScriptTypeId::from_raw_unchecked(script_type_id_from_name(ATTACH_BATCH_SCRIPT_A));
         world
             .resource_mut::<acacia_scripting_core::ManagedScriptStore>()
             .fixed_fields_mut(entity, script_type)
@@ -218,8 +219,10 @@ fn setup_attach_batch_reference_world() -> (acacia_ecs::World, acacia_core::Enti
     ATTACH_BATCH_REJECT_COLLECTION.store(false, Ordering::SeqCst);
     ATTACH_BATCH_COLLECTED.lock().unwrap().clear();
 
-    let script_a = acacia_scripting_core::ScriptTypeId(script_type_id_from_name(ATTACH_BATCH_SCRIPT_A));
-    let script_b = acacia_scripting_core::ScriptTypeId(script_type_id_from_name(ATTACH_BATCH_SCRIPT_B));
+    let script_a =
+        acacia_scripting_core::ScriptTypeId::from_raw_unchecked(script_type_id_from_name(ATTACH_BATCH_SCRIPT_A));
+    let script_b =
+        acacia_scripting_core::ScriptTypeId::from_raw_unchecked(script_type_id_from_name(ATTACH_BATCH_SCRIPT_B));
     let mut world = acacia_ecs::World::new();
     world.insert_resource(acacia_scripting_core::dispatch::ManagedPlayDispatcher {
         enter: attach_batch_enter,

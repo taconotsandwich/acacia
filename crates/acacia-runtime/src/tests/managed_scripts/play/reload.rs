@@ -38,7 +38,7 @@ fn reload_staging_is_empty_without_live_scripts() {
 fn reload_staging_rejects_live_storage_without_type_registry() {
     let mut world = acacia_ecs::World::new();
     let entity = world.spawn();
-    let script_type_id = ScriptTypeId(77);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(77);
     let mut store = ManagedScriptStore::new();
     store
         .insert(
@@ -75,7 +75,7 @@ fn reload_staging_rejects_live_storage_without_type_registry() {
 fn reload_intent_collection_is_read_only_until_staging_is_committed() {
     let mut world = acacia_ecs::World::new();
     let entity = world.spawn();
-    let script_type_id = ScriptTypeId(1);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(1);
     let mut script_types = ScriptTypeMap::new();
     script_types.register(
         script_type_id,
@@ -109,7 +109,7 @@ fn reload_intent_collection_is_read_only_until_staging_is_committed() {
 fn reload_staging_rejects_live_unregistered_storage() {
     let mut world = acacia_ecs::World::new();
     let entity = world.spawn();
-    let script_type_id = ScriptTypeId(77);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(77);
     let mut store = ManagedScriptStore::new();
     store
         .insert(
@@ -141,7 +141,7 @@ fn reload_staging_preserves_multiple_scripts_on_one_entity() {
     let mut script_types = ScriptTypeMap::new();
     let mut store = ManagedScriptStore::new();
     for (type_id, name, handle) in [(2, "Game.Beta", 22), (1, "Game.Alpha", 11)] {
-        let script_type_id = ScriptTypeId(type_id);
+        let script_type_id = ScriptTypeId::from_raw_unchecked(type_id);
         script_types.register(
             script_type_id,
             name.to_string(),
@@ -184,8 +184,8 @@ fn reload_staging_orders_entities_then_canonical_script_names() {
     let mut world = acacia_ecs::World::new();
     let first_entity = world.spawn();
     let second_entity = world.spawn();
-    let alpha = ScriptTypeId(1);
-    let beta = ScriptTypeId(2);
+    let alpha = ScriptTypeId::from_raw_unchecked(1);
+    let beta = ScriptTypeId::from_raw_unchecked(2);
     let mut script_types = ScriptTypeMap::new();
     script_types.register(
         beta,
@@ -241,8 +241,8 @@ fn reload_detach_preflight_rejects_stale_intent_before_mutation() {
     const TEST_LAYOUT_FINGERPRINT: u64 = 0x889b_f4eb_3dbf_c7f3;
     let mut world = acacia_ecs::World::new();
     let entity = world.spawn();
-    let attached = ScriptTypeId(1);
-    let missing = ScriptTypeId(2);
+    let attached = ScriptTypeId::from_raw_unchecked(1);
+    let missing = ScriptTypeId::from_raw_unchecked(2);
     let mut script_types = ScriptTypeMap::new();
     for (script_type_id, name) in [(attached, "Game.Attached"), (missing, "Game.Missing")] {
         script_types.register(
@@ -310,7 +310,7 @@ fn reload_detach_rejects_same_key_attachment_replacement_inside_dispatch_scope()
     const TEST_LAYOUT_FINGERPRINT: u64 = 0x889b_f4eb_3dbf_c7f3;
     let mut world = acacia_ecs::World::new();
     let entity = world.spawn();
-    let script_type_id = ScriptTypeId(1);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(1);
     let mut script_types = ScriptTypeMap::new();
     script_types.register(
         script_type_id,
@@ -360,7 +360,7 @@ fn rollback_failed_managed_reload_preserves_error_and_restores_retry_fields() {
     let mut world = acacia_ecs::World::new();
     super::session::start_test_generation(&mut world);
     let entity = world.spawn();
-    let script_type_id = ScriptTypeId(41);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(41);
     super::session::register_generation_test_script(&mut world, script_type_id);
     super::session::attach_generation_test_script(&mut world, entity, script_type_id, 505);
 

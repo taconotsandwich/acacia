@@ -54,7 +54,7 @@ fn complete_entity(
     let mut unvisited = items.iter().map(|item| item.id).collect::<Vec<_>>();
     let mut visited = BTreeSet::new();
     while let Some(id) = unvisited.pop() {
-        if !visited.insert(id.0) {
+        if !visited.insert(id.get()) {
             continue;
         }
         let Some(dependent) = registry.get(id) else {

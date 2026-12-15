@@ -49,7 +49,7 @@ fn managed_awake_reads_authored_fixed_and_default_dynamic_native_fields() {
     world.insert_resource(FieldMapResource::from_entries(vec![
         acacia_script_fields::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
             network_schema_id: 0,
-            type_id: type_id.0,
+            type_id: type_id.get(),
             layout_fingerprint: 0,
             blob_size: 4,
             blob_alignment: 4,
@@ -100,7 +100,7 @@ fn managed_awake_reads_authored_fixed_and_default_dynamic_native_fields() {
         // registry copies the name.
         let register_status = unsafe {
             acacia_script_cs::ffi::script::acacia_script_register_type(
-                acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+                acacia_script_cs::types::FfiScriptTypeId(type_id.get()),
                 fingerprint,
                 type_name.as_ptr(),
                 type_name.len() as i32,
@@ -115,7 +115,7 @@ fn managed_awake_reads_authored_fixed_and_default_dynamic_native_fields() {
         let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
         let attach_status = acacia_script_cs::ffi::script::acacia_script_attach(
             acacia_script_cs::types::FfiEntity(entity_bits),
-            acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+            acacia_script_cs::types::FfiScriptTypeId(type_id.get()),
             acacia_script_cs::types::FfiGCHandle(gc_handle),
         );
         assert_eq!(attach_status, acacia_script_cs::StatusCode::Ok);
@@ -124,7 +124,7 @@ fn managed_awake_reads_authored_fixed_and_default_dynamic_native_fields() {
 
         let detach_status = acacia_script_cs::ffi::script::acacia_script_detach(
             acacia_script_cs::types::FfiEntity(entity_bits),
-            acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+            acacia_script_cs::types::FfiScriptTypeId(type_id.get()),
         );
         assert_eq!(detach_status, acacia_script_cs::StatusCode::Ok);
     })
@@ -176,7 +176,7 @@ fn managed_rmw_preserves_reentrant_siblings_and_updates_array_element_once() {
     world.insert_resource(FieldMapResource::from_entries(vec![
         acacia_script_fields::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
             network_schema_id: 0,
-            type_id: type_id.0,
+            type_id: type_id.get(),
             layout_fingerprint: 0,
             blob_size: 12,
             blob_alignment: 4,
@@ -218,7 +218,7 @@ fn managed_rmw_preserves_reentrant_siblings_and_updates_array_element_once() {
         // `acacia_script_register_type` asks for.
         let register_status = unsafe {
             acacia_script_cs::ffi::script::acacia_script_register_type(
-                acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+                acacia_script_cs::types::FfiScriptTypeId(type_id.get()),
                 fingerprint,
                 type_name.as_ptr(),
                 type_name.len() as i32,
@@ -233,7 +233,7 @@ fn managed_rmw_preserves_reentrant_siblings_and_updates_array_element_once() {
         let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
         let attach_status = acacia_script_cs::ffi::script::acacia_script_attach(
             acacia_script_cs::types::FfiEntity(entity_bits),
-            acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+            acacia_script_cs::types::FfiScriptTypeId(type_id.get()),
             acacia_script_cs::types::FfiGCHandle(gc_handle),
         );
         assert_eq!(attach_status, acacia_script_cs::StatusCode::Ok);
@@ -251,7 +251,7 @@ fn managed_rmw_preserves_reentrant_siblings_and_updates_array_element_once() {
     acacia_script_cs::ffi::world_ptr::enter_world(&mut world, |_| {
         let detach_status = acacia_script_cs::ffi::script::acacia_script_detach(
             acacia_script_cs::types::FfiEntity(entity_bits),
-            acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+            acacia_script_cs::types::FfiScriptTypeId(type_id.get()),
         );
         assert_eq!(detach_status, acacia_script_cs::StatusCode::Ok);
     })
@@ -314,7 +314,7 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
     world.insert_resource(FieldMapResource::from_entries(vec![
         acacia_script_fields::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
             network_schema_id: 0,
-            type_id: type_id.0,
+            type_id: type_id.get(),
             layout_fingerprint: 0,
             blob_size: 0,
             blob_alignment: 1,
@@ -400,7 +400,7 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
         // and the registry copies the name.
         let register_status = unsafe {
             acacia_script_cs::ffi::script::acacia_script_register_type(
-                acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+                acacia_script_cs::types::FfiScriptTypeId(type_id.get()),
                 fingerprint,
                 type_name.as_ptr(),
                 type_name.len() as i32,
@@ -415,7 +415,7 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
         let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
         let attach_status = acacia_script_cs::ffi::script::acacia_script_attach(
             acacia_script_cs::types::FfiEntity(entity_bits),
-            acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+            acacia_script_cs::types::FfiScriptTypeId(type_id.get()),
             acacia_script_cs::types::FfiGCHandle(gc_handle),
         );
         assert_eq!(attach_status, acacia_script_cs::StatusCode::Ok);
@@ -428,7 +428,7 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
     let rotations = &store
         .dynamic_fields(entity)
         .expect("dynamic script fields must be present")
-        .get(type_id.0, "Rotations")
+        .get(type_id.get(), "Rotations")
         .expect("rotation dictionary must be present")
         .bytes;
     assert_eq!(rotations.len(), 4 + 8 + 16);
@@ -447,7 +447,7 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
     acacia_script_cs::ffi::world_ptr::enter_world(&mut world, |_| {
         let detach_status = acacia_script_cs::ffi::script::acacia_script_detach(
             acacia_script_cs::types::FfiEntity(entity_bits),
-            acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+            acacia_script_cs::types::FfiScriptTypeId(type_id.get()),
         );
         assert_eq!(detach_status, acacia_script_cs::StatusCode::Ok);
     })

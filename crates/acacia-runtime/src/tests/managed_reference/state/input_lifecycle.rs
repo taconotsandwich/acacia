@@ -188,7 +188,7 @@ fn script_i32(
 ) -> i32 {
     let store = world.resource::<acacia_scripting_core::ManagedScriptStore>();
     let entry = store
-        .get(entity, acacia_scripting_core::ScriptTypeId(layout.type_id))
+        .get(entity, acacia_scripting_core::ScriptTypeId::from_raw_unchecked(layout.type_id))
         .expect("managed script storage");
     let offset = usize::from(
         layout

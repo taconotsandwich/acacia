@@ -2,7 +2,7 @@ use super::*;
 use alloc::vec::Vec;
 
 fn comp_id(n: usize) -> ComponentTypeId {
-    ComponentTypeId(n)
+    ComponentTypeId::from_raw_unchecked(n)
 }
 
 fn res_id<T: 'static>() -> TypeId {
@@ -213,14 +213,14 @@ fn access_set_snapshot() {
     b.add_resource_read(res_id::<ResA>());
     b.add_resource_write(res_id::<ResB>());
 
-    let mut reads_a: Vec<usize> = a.component_reads().iter().map(|id| id.0).collect();
+    let mut reads_a: Vec<usize> = a.component_reads().iter().map(|id| id.raw()).collect();
     reads_a.sort_unstable();
-    let mut writes_a: Vec<usize> = a.component_writes().iter().map(|id| id.0).collect();
+    let mut writes_a: Vec<usize> = a.component_writes().iter().map(|id| id.raw()).collect();
     writes_a.sort_unstable();
 
-    let mut reads_b: Vec<usize> = b.component_reads().iter().map(|id| id.0).collect();
+    let mut reads_b: Vec<usize> = b.component_reads().iter().map(|id| id.raw()).collect();
     reads_b.sort_unstable();
-    let mut writes_b: Vec<usize> = b.component_writes().iter().map(|id| id.0).collect();
+    let mut writes_b: Vec<usize> = b.component_writes().iter().map(|id| id.raw()).collect();
     writes_b.sort_unstable();
 
     let mut settings = insta::Settings::clone_current();

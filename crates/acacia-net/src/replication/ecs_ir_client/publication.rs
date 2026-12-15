@@ -208,12 +208,12 @@ fn active_script_storage_on_entity(world: &World, entity: Entity) -> Result<Vec<
         let packet_layout_id = field_map
             .as_ref()
             .ok_or(EcsIrClientApplyError::MissingFieldMap)?
-            .script_packet_layout_id(script_type_id.0)
+            .script_packet_layout_id(script_type_id.get())
             .map_err(|_| EcsIrClientApplyError::MissingScriptPacketLayout {
-                script_type_id: script_type_id.0,
+                script_type_id: script_type_id.get(),
             })?;
         active.push(TouchedScript {
-            script_type_id: script_type_id.0,
+            script_type_id: script_type_id.get(),
             packet_layout_id,
             attachment_identity: Some(attachment_identity),
             removed: true,
@@ -226,7 +226,7 @@ fn active_script_storage_on_entity(world: &World, entity: Entity) -> Result<Vec<
             let Some(attachment) = world.component_added_at(entity, component) else {
                 continue;
             };
-            let script_type_id = entry.type_id().0;
+            let script_type_id = entry.type_id().get();
             let packet_layout_id = native
                 .field_map
                 .script_packet_layout_id(script_type_id)

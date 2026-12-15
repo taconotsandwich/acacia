@@ -37,7 +37,7 @@ fn fatal_report_halts_dispatch_before_next_callback() {
 
     let mut world = setup_world_with_dispatcher();
     HOOK_UPDATE.with(|h| h.set(Some(hook_update_reports_fatal)));
-    let tid = ScriptTypeId(1);
+    let tid = ScriptTypeId::from_raw_unchecked(1);
     register_script_type(&mut world, tid, "FatalTest", CallbackMask(CallbackMask::CB_UPDATE));
     let a = world.spawn();
     let b = world.spawn();
@@ -98,7 +98,7 @@ fn fatal_during_start_leaves_scripts_unstarted() {
 
     let mut world = setup_world_with_dispatcher();
     HOOK_START.with(|h| h.set(Some(hook_start_reports_fatal)));
-    let tid = ScriptTypeId(2);
+    let tid = ScriptTypeId::from_raw_unchecked(2);
     register_script_type(&mut world, tid, "FatalStart", CallbackMask::ALL);
     let entity = world.spawn();
     add_script(&mut world, entity, tid, 200, CallbackMask::ALL, false, true);

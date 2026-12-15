@@ -151,7 +151,7 @@ fn native_abi_lifecycle_executes_against_live_ecs_owner() {
         assert_eq!(
             acacia_behavior_tick(
                 ffi_entity,
-                script_type_id.0,
+                script_type_id.get(),
                 attachment_identity,
                 handle,
                 0.0,
@@ -167,7 +167,7 @@ fn native_abi_lifecycle_executes_against_live_ecs_owner() {
         assert_eq!(
             acacia_behavior_resume_condition(
                 ffi_entity,
-                script_type_id.0,
+                script_type_id.get(),
                 attachment_identity,
                 handle,
                 1,
@@ -182,7 +182,7 @@ fn native_abi_lifecycle_executes_against_live_ecs_owner() {
         assert_eq!(
             acacia_behavior_get_state(
                 ffi_entity,
-                script_type_id.0,
+                script_type_id.get(),
                 attachment_identity,
                 handle,
                 Out::from(&mut state),
@@ -196,7 +196,7 @@ fn native_abi_lifecycle_executes_against_live_ecs_owner() {
         assert_eq!(
             acacia_behavior_snapshot_len(
                 ffi_entity,
-                script_type_id.0,
+                script_type_id.get(),
                 attachment_identity,
                 handle,
                 Out::from(&mut snapshot_len),
@@ -210,7 +210,7 @@ fn native_abi_lifecycle_executes_against_live_ecs_owner() {
             unsafe {
                 acacia_behavior_snapshot_copy(
                     ffi_entity,
-                    script_type_id.0,
+                    script_type_id.get(),
                     attachment_identity,
                     handle,
                     snapshot.as_mut_ptr(),
@@ -228,7 +228,7 @@ fn native_abi_lifecycle_executes_against_live_ecs_owner() {
             unsafe {
                 acacia_behavior_snapshot_copy(
                     ffi_entity,
-                    script_type_id.0,
+                    script_type_id.get(),
                     attachment_identity,
                     handle,
                     std::ptr::null_mut(),
@@ -241,14 +241,14 @@ fn native_abi_lifecycle_executes_against_live_ecs_owner() {
         assert_eq!(peek_last_error(), "behavior snapshot buffer is too small");
 
         assert_eq!(
-            acacia_behavior_destroy(ffi_entity, script_type_id.0, attachment_identity, handle),
+            acacia_behavior_destroy(ffi_entity, script_type_id.get(), attachment_identity, handle),
             StatusCode::Ok
         );
         let mut stale_state = blank_state();
         assert_eq!(
             acacia_behavior_get_state(
                 ffi_entity,
-                script_type_id.0,
+                script_type_id.get(),
                 attachment_identity,
                 handle,
                 Out::from(&mut stale_state),
@@ -326,7 +326,7 @@ fn null_empty_values_reach_the_vm_like_live_empty_values() {
     let (_, entity, script_type_id, attachment_identity) = attach_script(&mut world);
     enter_world(&mut world, |_| {
         let handle = create_condition_behavior(entity, script_type_id, attachment_identity);
-        let script_type_id = script_type_id.0;
+        let script_type_id = script_type_id.get();
         let pointers = [std::ptr::null(), b"Root".as_ptr()];
 
         let Err(vm_error) = condition_vm().begin_force_state("", "") else {
@@ -405,7 +405,7 @@ fn attach_script(world: &mut World) -> (Entity, FfiEntity, ScriptTypeId, u64) {
     world.register_component::<BehaviorRuntimeSet>("BehaviorRuntimeSet");
     let entity = world.spawn();
     let ffi_entity = FfiEntity::from(entity);
-    let script_type_id = ScriptTypeId(41);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(41);
     let slot = ScriptSlot::new(GCHandle(73), ffi_entity.0, CallbackMask::ALL);
     let mut store = ManagedScriptStore::new();
     store
@@ -432,7 +432,7 @@ fn create_behavior(entity: FfiEntity, script_type_id: ScriptTypeId, attachment_i
         unsafe {
             acacia_behavior_create(
                 entity,
-                script_type_id.0,
+                script_type_id.get(),
                 attachment_identity,
                 graph.as_ptr(),
                 graph.len() as i32,

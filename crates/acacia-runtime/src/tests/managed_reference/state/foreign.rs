@@ -251,7 +251,10 @@ impl ForeignPlay {
     fn state(&self, entity: acacia_core::Entity) -> (i32, i32, i32) {
         let store = self.app.world.resource::<acacia_scripting_core::ManagedScriptStore>();
         let entry = store
-            .get(entity, acacia_scripting_core::ScriptTypeId(self.script_layout.type_id))
+            .get(
+                entity,
+                acacia_scripting_core::ScriptTypeId::from_raw_unchecked(self.script_layout.type_id),
+            )
             .expect("ForeignReferenceScript managed storage");
         let fixed = entry.fixed_fields();
         let read = |name: &str| i32_at(fixed, field_offset(&self.script_layout, name));
@@ -262,7 +265,10 @@ impl ForeignPlay {
     fn observed(&self, entity: acacia_core::Entity) -> (i32, [f32; 3]) {
         let store = self.app.world.resource::<acacia_scripting_core::ManagedScriptStore>();
         let entry = store
-            .get(entity, acacia_scripting_core::ScriptTypeId(self.script_layout.type_id))
+            .get(
+                entity,
+                acacia_scripting_core::ScriptTypeId::from_raw_unchecked(self.script_layout.type_id),
+            )
             .expect("ForeignReferenceScript managed storage");
         let fixed = entry.fixed_fields();
         (

@@ -218,7 +218,7 @@ pub(super) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<V
         world
             .resource_mut::<ScriptPacketRevisionStore>()
             .apply_prepared(revisions);
-        let script_type_id = ScriptTypeId(identity.type_id);
+        let script_type_id = ScriptTypeId::from_raw_unchecked(identity.type_id);
         let store = world.resource_mut::<ManagedScriptStore>();
         let fixed_fields = store
             .fixed_fields_mut(entity, script_type_id)
@@ -342,11 +342,11 @@ fn preflight_live(world: &mut World, entry: &PreparedEntry) -> PacketResult<()> 
             let fixed_length = {
                 let types = world.resource::<ScriptTypeMap>();
                 let info = types
-                    .get(ScriptTypeId(identity.type_id))
+                    .get(ScriptTypeId::from_raw_unchecked(identity.type_id))
                     .ok_or_else(|| revision_conflict("script source registration vanished"))?;
                 info.field_blob_size
             };
-            let script_type_id = ScriptTypeId(identity.type_id);
+            let script_type_id = ScriptTypeId::from_raw_unchecked(identity.type_id);
             let store = world.resource::<ManagedScriptStore>();
             let attached = store.topology_revision() == *topology_revision
                 && store.get(entity, script_type_id).is_some_and(|entry| {
@@ -406,9 +406,11 @@ fn preflight_targets(world: &mut World, entry: &PreparedEntry) -> PacketResult<C
         } = script.as_ref();
         let store = world.resource::<ManagedScriptStore>();
         let attached = store.topology_revision() == *topology_revision
-            && store.get(entity, ScriptTypeId(identity.type_id)).is_some_and(|entry| {
-                entry.slot().gc_handle != 0 && entry.attachment_identity() == *attachment_identity
-            });
+            && store
+                .get(entity, ScriptTypeId::from_raw_unchecked(identity.type_id))
+                .is_some_and(|entry| {
+                    entry.slot().gc_handle != 0 && entry.attachment_identity() == *attachment_identity
+                });
         if !attached {
             return Err(revision_conflict("script storage vanished before COMMIT"));
         }

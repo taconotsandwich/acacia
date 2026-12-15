@@ -171,19 +171,19 @@ fn test_world() -> acacia_ecs::World {
     let mask = CallbackMask(CallbackMask::CB_AWAKE | CallbackMask::CB_ON_ENABLE);
     let mut types = ScriptTypeMap::new();
     types.register(
-        ScriptTypeId(script_type_id_from_name(TYPE_A)),
+        ScriptTypeId::from_raw_unchecked(script_type_id_from_name(TYPE_A)),
         TYPE_A.to_owned(),
         41,
         mask,
     );
     types.register(
-        ScriptTypeId(script_type_id_from_name(TYPE_B)),
+        ScriptTypeId::from_raw_unchecked(script_type_id_from_name(TYPE_B)),
         TYPE_B.to_owned(),
         42,
         mask,
     );
-    types.set_execution_order(ScriptTypeId(script_type_id_from_name(TYPE_A)), 100);
-    types.set_execution_order(ScriptTypeId(script_type_id_from_name(TYPE_B)), -100);
+    types.set_execution_order(ScriptTypeId::from_raw_unchecked(script_type_id_from_name(TYPE_A)), 100);
+    types.set_execution_order(ScriptTypeId::from_raw_unchecked(script_type_id_from_name(TYPE_B)), -100);
     world.insert_resource(types);
     acacia_script_fields::PendingScriptFields::register(&mut world);
     world
@@ -241,7 +241,7 @@ fn pending_batch_rolls_back_storage_and_keeps_response_handles_owned_on_failure(
     add_pending(&mut world, first, TYPE_A);
     add_pending(&mut world, second, TYPE_B);
     let second_bits = (u64::from(second.generation()) << 32) | u64::from(second.index());
-    let type_b = ScriptTypeId(script_type_id_from_name(TYPE_B));
+    let type_b = ScriptTypeId::from_raw_unchecked(script_type_id_from_name(TYPE_B));
     world
         .resource_mut::<ManagedScriptStore>()
         .insert(
@@ -260,7 +260,10 @@ fn pending_batch_rolls_back_storage_and_keeps_response_handles_owned_on_failure(
 
     assert_eq!((report.attached, report.failed), (0, 2));
     let store = world.resource::<ManagedScriptStore>();
-    assert!(!store.contains(first, ScriptTypeId(script_type_id_from_name(TYPE_A))));
+    assert!(!store.contains(
+        first,
+        ScriptTypeId::from_raw_unchecked(script_type_id_from_name(TYPE_A))
+    ));
     assert_eq!(store.get(second, type_b).unwrap().slot().gc_handle, 999);
     assert_eq!(*FREED_HANDLES.lock().unwrap(), vec![1000, 1001]);
     assert!(OBSERVED.lock().unwrap().is_empty());
@@ -291,8 +294,14 @@ fn pending_batch_rolls_back_storage_and_handles_after_lifecycle_panic() {
 
     assert!(result.is_err());
     let store = world.resource::<ManagedScriptStore>();
-    assert!(!store.contains(entity, ScriptTypeId(script_type_id_from_name(TYPE_A))));
-    assert!(!store.contains(entity, ScriptTypeId(script_type_id_from_name(TYPE_B))));
+    assert!(!store.contains(
+        entity,
+        ScriptTypeId::from_raw_unchecked(script_type_id_from_name(TYPE_A))
+    ));
+    assert!(!store.contains(
+        entity,
+        ScriptTypeId::from_raw_unchecked(script_type_id_from_name(TYPE_B))
+    ));
     assert_eq!(*FREED_HANDLES.lock().unwrap(), vec![1000, 1001]);
     assert!(
         world
@@ -316,8 +325,14 @@ fn pending_batch_response_releases_every_handle_after_partial_bind_fatal() {
 
     assert!(result.is_err());
     let store = world.resource::<ManagedScriptStore>();
-    assert!(!store.contains(entity, ScriptTypeId(script_type_id_from_name(TYPE_A))));
-    assert!(!store.contains(entity, ScriptTypeId(script_type_id_from_name(TYPE_B))));
+    assert!(!store.contains(
+        entity,
+        ScriptTypeId::from_raw_unchecked(script_type_id_from_name(TYPE_A))
+    ));
+    assert!(!store.contains(
+        entity,
+        ScriptTypeId::from_raw_unchecked(script_type_id_from_name(TYPE_B))
+    ));
     assert_eq!(*FREED_HANDLES.lock().unwrap(), vec![1000, 1001]);
     assert!(
         world
@@ -360,8 +375,8 @@ fn register_listener(world: &mut acacia_ecs::World) {
 fn runtime_attach_adds_a_missing_required_script() {
     let _guard = TEST_LOCK.lock().unwrap();
     let mut world = test_world();
-    let a = ScriptTypeId(script_type_id_from_name(TYPE_A));
-    let b = ScriptTypeId(script_type_id_from_name(TYPE_B));
+    let a = ScriptTypeId::from_raw_unchecked(script_type_id_from_name(TYPE_A));
+    let b = ScriptTypeId::from_raw_unchecked(script_type_id_from_name(TYPE_B));
     world
         .resource_mut::<ScriptTypeMap>()
         .set_required_components(b, vec![a]);
@@ -386,7 +401,7 @@ fn runtime_attach_adds_a_missing_required_native_component() {
     let _guard = TEST_LOCK.lock().unwrap();
     let mut world = test_world();
     register_listener(&mut world);
-    let b = ScriptTypeId(script_type_id_from_name(TYPE_B));
+    let b = ScriptTypeId::from_raw_unchecked(script_type_id_from_name(TYPE_B));
     world
         .resource_mut::<ScriptTypeMap>()
         .set_required_native_components(b, vec![LISTENER_KEY.to_owned()]);
@@ -406,7 +421,7 @@ fn runtime_attach_fails_a_script_whose_requirement_cannot_be_added() {
     let _guard = TEST_LOCK.lock().unwrap();
     let mut world = test_world();
     register_listener(&mut world);
-    let b = ScriptTypeId(script_type_id_from_name(TYPE_B));
+    let b = ScriptTypeId::from_raw_unchecked(script_type_id_from_name(TYPE_B));
     world
         .resource_mut::<ScriptTypeMap>()
         .set_required_native_components(b, vec!["acacia.component.Missing".to_owned()]);

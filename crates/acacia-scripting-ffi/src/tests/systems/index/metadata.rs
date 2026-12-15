@@ -6,12 +6,20 @@ fn replacing_or_removing_type_map_rebuilds_the_index() {
     world.register_component::<Disabled>("Disabled");
 
     let mut original_map = ScriptTypeMap::new();
-    register(&mut original_map, ScriptTypeId(10), CallbackMask::ALL);
+    register(
+        &mut original_map,
+        ScriptTypeId::from_raw_unchecked(10),
+        CallbackMask::ALL,
+    );
     world.insert_resource(original_map);
     assert!(ensure_dispatch_index(&mut world));
 
     let mut replacement_map = ScriptTypeMap::new();
-    register(&mut replacement_map, ScriptTypeId(20), CallbackMask::ALL);
+    register(
+        &mut replacement_map,
+        ScriptTypeId::from_raw_unchecked(20),
+        CallbackMask::ALL,
+    );
     world.insert_resource(replacement_map);
     assert!(ensure_dispatch_index(&mut world));
 
@@ -20,15 +28,19 @@ fn replacing_or_removing_type_map_rebuilds_the_index() {
     assert!(world.get_resource::<ScriptDispatchIndex>().is_none());
 
     let mut restored_map = ScriptTypeMap::new();
-    register(&mut restored_map, ScriptTypeId(30), CallbackMask::ALL);
+    register(
+        &mut restored_map,
+        ScriptTypeId::from_raw_unchecked(30),
+        CallbackMask::ALL,
+    );
     world.insert_resource(restored_map);
     assert!(ensure_dispatch_index(&mut world));
 }
 
 #[test]
 fn metadata_revision_reorders_without_rebuilding() {
-    let type_a = ScriptTypeId(1);
-    let type_b = ScriptTypeId(2);
+    let type_a = ScriptTypeId::from_raw_unchecked(1);
+    let type_b = ScriptTypeId::from_raw_unchecked(2);
     let mut map = ScriptTypeMap::new();
     register(&mut map, type_a, CallbackMask::ALL);
     register(&mut map, type_b, CallbackMask::ALL);
@@ -99,7 +111,7 @@ fn metadata_revision_reorders_without_rebuilding() {
 
 #[test]
 fn metadata_sync_readds_live_storage_when_type_is_reregistered() {
-    let script_type = ScriptTypeId(21);
+    let script_type = ScriptTypeId::from_raw_unchecked(21);
     let mut world = World::new();
     world.register_component::<Disabled>("Disabled");
     let mut map = ScriptTypeMap::new();
@@ -146,7 +158,7 @@ fn metadata_sync_readds_live_storage_when_type_is_reregistered() {
 
 #[test]
 fn full_rebuild_uses_registered_callback_mask_instead_of_stale_slot_mask() {
-    let script_type = ScriptTypeId(22);
+    let script_type = ScriptTypeId::from_raw_unchecked(22);
     let mut world = World::new();
     world.register_component::<Disabled>("Disabled");
     let mut map = ScriptTypeMap::new();

@@ -38,12 +38,12 @@ fn replicated_pair() -> (App, App, acacia_core::Entity, NetworkEntityId) {
             .insert_resource(FieldMapResource::from_entries(vec![entry.clone()]));
         let types = app.world.resource_mut::<ScriptTypeMap>();
         types.register(
-            ScriptTypeId(2),
+            ScriptTypeId::from_raw_unchecked(2),
             "Game.Health".into(),
             entry.layout_fingerprint,
             CallbackMask::NONE,
         );
-        types.register_field_blob(ScriptTypeId(2), 4, 4, 4);
+        types.register_field_blob(ScriptTypeId::from_raw_unchecked(2), 4, 4, 4);
         register(app, ScriptRpcDirection::Client);
     }
     pump(&mut server, &mut client);
@@ -54,7 +54,7 @@ fn replicated_pair() -> (App, App, acacia_core::Entity, NetworkEntityId) {
         .resource_mut::<ManagedScriptStore>()
         .insert(
             entity,
-            ScriptTypeId(2),
+            ScriptTypeId::from_raw_unchecked(2),
             ManagedScriptEntry::new(ScriptSlot::new(GCHandle(9), bits, CallbackMask::NONE), vec![0; 4]),
             4,
         )
@@ -153,7 +153,7 @@ fn register(app: &mut App, direction: ScriptRpcDirection) {
         })
         .unwrap();
         app.world.resource_mut::<ScriptTypeMap>().register(
-            ScriptTypeId(2),
+            ScriptTypeId::from_raw_unchecked(2),
             "Game.RpcOnly".into(),
             entry.layout_fingerprint,
             CallbackMask::NONE,

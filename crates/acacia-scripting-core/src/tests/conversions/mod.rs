@@ -53,7 +53,7 @@ fn transform_round_trip() {
 
 #[test]
 fn component_type_id_round_trip() {
-    let id = ComponentTypeId(42);
+    let id = ComponentTypeId::from_raw_unchecked(42);
     let ffi: FfiComponentTypeId = id.into();
     let back: ComponentTypeId = ffi.into();
     assert_eq!(id, back);
@@ -61,7 +61,7 @@ fn component_type_id_round_trip() {
 
 #[test]
 fn script_type_id_round_trip() {
-    let id = ScriptTypeId(999);
+    let id = ScriptTypeId::from_raw_unchecked(999);
     let ffi: FfiScriptTypeId = id.into();
     let back: ScriptTypeId = ffi.into();
     assert_eq!(id, back);

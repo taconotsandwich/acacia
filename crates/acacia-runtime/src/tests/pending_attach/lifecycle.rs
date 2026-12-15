@@ -149,7 +149,7 @@ fn run_pending_destroy_attach_case(mode: u8) {
 
     let mut script_types = acacia_scripting_core::ScriptTypeMap::new();
     script_types.register(
-        acacia_scripting_core::ScriptTypeId(type_id),
+        acacia_scripting_core::ScriptTypeId::from_raw_unchecked(type_id),
         PENDING_DESTROY_SCRIPT_NAME.to_owned(),
         TEST_LAYOUT_FINGERPRINT,
         acacia_scripting_core::CallbackMask::ALL,

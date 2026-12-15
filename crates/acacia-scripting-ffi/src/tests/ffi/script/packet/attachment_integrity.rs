@@ -23,27 +23,29 @@ fn commit_rejects_a_replaced_managed_attachment_with_unchanged_payload() {
     let original_attachment = fixture
         .world
         .resource::<ManagedScriptStore>()
-        .get(fixture.entity, ScriptTypeId(TYPE_A))
+        .get(fixture.entity, ScriptTypeId::from_raw_unchecked(TYPE_A))
         .unwrap()
         .attachment_identity();
     fixture
         .world
         .resource_mut::<ManagedScriptStore>()
-        .neutralize(fixture.entity, ScriptTypeId(TYPE_A))
+        .neutralize(fixture.entity, ScriptTypeId::from_raw_unchecked(TYPE_A))
         .unwrap();
     fixture
         .world
         .resource_mut::<ManagedScriptStore>()
         .adopt_neutralized(
             fixture.entity,
-            ScriptTypeId(TYPE_A),
+            ScriptTypeId::from_raw_unchecked(TYPE_A),
             ScriptSlot::new(GCHandle(99), FfiEntity::from(fixture.entity).0, CallbackMask::NONE),
             8,
         )
         .unwrap();
     {
         let store = fixture.world.resource::<ManagedScriptStore>();
-        let replacement = store.get(fixture.entity, ScriptTypeId(TYPE_A)).unwrap();
+        let replacement = store
+            .get(fixture.entity, ScriptTypeId::from_raw_unchecked(TYPE_A))
+            .unwrap();
         assert_ne!(replacement.attachment_identity(), original_attachment);
         assert_eq!(replacement.fixed_fields(), initial_fixed);
     }
@@ -75,7 +77,7 @@ fn commit_rejects_a_replaced_managed_attachment_with_unchanged_payload() {
         fixture
             .world
             .resource::<ManagedScriptStore>()
-            .get(fixture.entity, ScriptTypeId(TYPE_A))
+            .get(fixture.entity, ScriptTypeId::from_raw_unchecked(TYPE_A))
             .unwrap()
             .slot()
             .gc_handle,
@@ -96,7 +98,7 @@ fn commit_rejects_sibling_attachment_topology_changes_after_prepare() {
     fixture
         .world
         .resource_mut::<ManagedScriptStore>()
-        .neutralize(fixture.entity, ScriptTypeId(TYPE_B))
+        .neutralize(fixture.entity, ScriptTypeId::from_raw_unchecked(TYPE_B))
         .unwrap();
 
     let prepare = exchange(&mut fixture.world, prepare_packet(fixture.owner_a, 1, 17, 512));
@@ -119,7 +121,7 @@ fn commit_rejects_sibling_attachment_topology_changes_after_prepare() {
         .resource_mut::<ManagedScriptStore>()
         .adopt_neutralized(
             fixture.entity,
-            ScriptTypeId(TYPE_B),
+            ScriptTypeId::from_raw_unchecked(TYPE_B),
             ScriptSlot::new(GCHandle(22), FfiEntity::from(fixture.entity).0, CallbackMask::NONE),
             8,
         )
@@ -163,7 +165,7 @@ fn prepare_preserves_reference_entries_while_a_sibling_script_is_pending() {
     fixture
         .world
         .resource_mut::<ManagedScriptStore>()
-        .remove(fixture.entity, ScriptTypeId(TYPE_B))
+        .remove(fixture.entity, ScriptTypeId::from_raw_unchecked(TYPE_B))
         .unwrap();
     PendingScriptFields::register(&mut fixture.world);
     let mut pending = PendingScriptFields::default();
@@ -213,13 +215,13 @@ fn prepare_preserves_roots_from_a_neutral_managed_script_entry() {
     fixture
         .world
         .resource_mut::<ManagedScriptStore>()
-        .fixed_fields_mut(fixture.entity, ScriptTypeId(TYPE_B))
+        .fixed_fields_mut(fixture.entity, ScriptTypeId::from_raw_unchecked(TYPE_B))
         .unwrap()
         .copy_from_slice(&retained.reference_id.to_le_bytes());
     fixture
         .world
         .resource_mut::<ManagedScriptStore>()
-        .neutralize(fixture.entity, ScriptTypeId(TYPE_B))
+        .neutralize(fixture.entity, ScriptTypeId::from_raw_unchecked(TYPE_B))
         .unwrap();
 
     let graph_revision = fixture
@@ -265,11 +267,13 @@ fn prepare_rejects_unattached_script_sources() {
     fixture
         .world
         .resource_mut::<ManagedScriptStore>()
-        .neutralize(fixture.entity, ScriptTypeId(TYPE_A))
+        .neutralize(fixture.entity, ScriptTypeId::from_raw_unchecked(TYPE_A))
         .unwrap();
     {
         let store = fixture.world.resource::<ManagedScriptStore>();
-        let neutralized = store.get(fixture.entity, ScriptTypeId(TYPE_A)).unwrap();
+        let neutralized = store
+            .get(fixture.entity, ScriptTypeId::from_raw_unchecked(TYPE_A))
+            .unwrap();
         assert_eq!(neutralized.slot().gc_handle, 0);
         assert_eq!(neutralized.attachment_identity(), 0);
     }
@@ -285,7 +289,7 @@ fn prepare_rejects_unattached_script_sources() {
         .resource_mut::<ManagedScriptStore>()
         .insert(
             placeholder_entity,
-            ScriptTypeId(TYPE_A),
+            ScriptTypeId::from_raw_unchecked(TYPE_A),
             ManagedScriptEntry::new(
                 ScriptSlot::new(GCHandle(0), placeholder_bits, CallbackMask::NONE),
                 vec![0; 8],

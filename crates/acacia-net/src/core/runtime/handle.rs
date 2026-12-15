@@ -129,8 +129,7 @@ impl NetRuntimeHandle {
             reset_session_event_queues(&self.inner);
             self.inner.authoritative_client_id.store(0, Ordering::Release);
             let previous = *status;
-            let next = status.generation.0.wrapping_add(1).max(1);
-            let generation = SessionGeneration(next);
+            let generation = status.generation.next();
             let client_conn = (role == SessionRole::Client).then(|| {
                 let raw = self
                     .inner

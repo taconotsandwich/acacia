@@ -302,7 +302,7 @@ pub fn encode<T: NetMessage>(channel: ChannelKind, msg: &T) -> Result<Bytes, Net
     let mut frame = BytesMut::with_capacity(frame_bytes);
     frame.put_u8(flags);
     frame.put_u8(channel.as_u8());
-    frame.put_u64(T::type_id().0);
+    frame.put_u64(T::type_id().raw());
     frame.put_u32(payload_bytes.len() as u32);
     frame.extend_from_slice(&payload_bytes);
     Ok(frame.freeze())
@@ -375,7 +375,7 @@ pub fn try_decode_frame(buf: &mut Bytes) -> Result<Option<DecodedFrame>, NetErro
         header: FrameHeader {
             flags,
             channel,
-            type_id: MessageTypeId(type_id_raw),
+            type_id: MessageTypeId::from_raw_unchecked(type_id_raw),
             payload_len: payload_len as u32,
         },
         payload,

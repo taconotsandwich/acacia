@@ -122,13 +122,13 @@ impl core::fmt::Display for RegistryError {
                 f,
                 "two Rust scripts collide on script id {}: `{first}` and `{second}` \
                  hash to the same id",
-                id.0
+                id.get()
             ),
             Self::DuplicateDataType { id, first, second } => write!(
                 f,
                 "two Rust data types collide on script id {}: `{first}` and `{second}` \
                  hash to the same id",
-                id.0
+                id.get()
             ),
             Self::CrossKindCollision {
                 id,
@@ -138,7 +138,7 @@ impl core::fmt::Display for RegistryError {
                 f,
                 "Rust script `{script_name}` and Rust data type `{data_name}` collide: \
                  both claim script id {}",
-                id.0
+                id.get()
             ),
             Self::ForeignCollision {
                 id,
@@ -149,7 +149,7 @@ impl core::fmt::Display for RegistryError {
                 f,
                 "Rust script `{rust_name}` collides with {foreign_language} script \
                  `{foreign_name}`: both claim script id {}",
-                id.0
+                id.get()
             ),
             Self::ClaimedFormerName { script, former } => write!(
                 f,
@@ -157,7 +157,7 @@ impl core::fmt::Display for RegistryError {
                  script already has or claims"
             ),
             Self::NotRegistered { id } => {
-                write!(f, "no Rust script registered for script id {}", id.0)
+                write!(f, "no Rust script registered for script id {}", id.get())
             }
         }
     }

@@ -24,7 +24,7 @@ fn script(name: &str, icon: Option<&str>) -> ScriptBehaviorEntry {
     let mut entry = ScriptBehaviorEntry::managed(
         format!("Game.{name}"),
         name,
-        acacia_scripting_core::ScriptTypeId::from_name(name).0,
+        acacia_scripting_core::ScriptTypeId::from_name(name).get(),
         0,
         NodeDimension::General,
     )

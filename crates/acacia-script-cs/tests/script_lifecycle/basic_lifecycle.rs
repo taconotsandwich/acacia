@@ -156,7 +156,7 @@ dimension = "general"
         // the `# Safety` section of `acacia_script_register_type` requires.
         let register_status = unsafe {
             acacia_script_cs::ffi::script::acacia_script_register_type(
-                acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+                acacia_script_cs::types::FfiScriptTypeId(type_id.get()),
                 fingerprint,
                 type_name.as_ptr(),
                 type_name.len() as i32,
@@ -169,7 +169,7 @@ dimension = "general"
         let gc_handle = create();
         let attach_status = acacia_script_cs::ffi::script::acacia_script_attach(
             acacia_script_cs::types::FfiEntity(entity_bits),
-            acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+            acacia_script_cs::types::FfiScriptTypeId(type_id.get()),
             acacia_script_cs::types::FfiGCHandle(gc_handle),
         );
         assert_eq!(attach_status, acacia_script_cs::StatusCode::Ok);
@@ -223,7 +223,7 @@ dimension = "general"
         });
         let detach_status = acacia_script_cs::ffi::script::acacia_script_detach(
             acacia_script_cs::types::FfiEntity(entity_bits),
-            acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+            acacia_script_cs::types::FfiScriptTypeId(type_id.get()),
         );
         assert_eq!(detach_status, acacia_script_cs::StatusCode::Ok);
 
@@ -241,7 +241,7 @@ fn start_called_once_across_frames() {
     let (_serial, mut world) = setup_world_with_fixture_dispatcher(&assembly_dll);
     let handle = create_start_counter_handle(&assembly_dll);
     let entity = world.spawn();
-    let tid = ScriptTypeId(1);
+    let tid = ScriptTypeId::from_raw_unchecked(1);
     register_script_type(&mut world, tid, "Test", CallbackMask::ALL);
     add_script_slot(&mut world, entity, tid, handle, CallbackMask::ALL, false, true);
 
@@ -258,7 +258,7 @@ fn start_called_once_across_frames() {
 fn disabled_script_skips_start_and_update() {
     let (_serial, mut world) = setup_world_with_managed_dispatcher();
     let entity = world.spawn();
-    let tid = ScriptTypeId(2);
+    let tid = ScriptTypeId::from_raw_unchecked(2);
     register_script_type(&mut world, tid, "Test", CallbackMask::ALL);
     add_script_slot(&mut world, entity, tid, 0, CallbackMask::ALL, false, false);
 
@@ -277,8 +277,8 @@ fn multiple_scripts_per_entity_all_started() {
     let handle1 = create_start_counter_handle(&assembly_dll);
     let handle2 = create_start_counter_handle(&assembly_dll);
     let entity = world.spawn();
-    let tid1 = ScriptTypeId(3);
-    let tid2 = ScriptTypeId(4);
+    let tid1 = ScriptTypeId::from_raw_unchecked(3);
+    let tid2 = ScriptTypeId::from_raw_unchecked(4);
     register_script_type(&mut world, tid1, "TestA", CallbackMask::ALL);
     register_script_type(&mut world, tid2, "TestB", CallbackMask::ALL);
     add_script_slot(&mut world, entity, tid1, handle1, CallbackMask::ALL, false, true);
@@ -300,7 +300,7 @@ fn multiple_scripts_per_entity_all_started() {
 fn despawn_removes_scripts() {
     let (_serial, mut world) = setup_world_with_managed_dispatcher();
     let entity = world.spawn();
-    let tid = ScriptTypeId(5);
+    let tid = ScriptTypeId::from_raw_unchecked(5);
     register_script_type(&mut world, tid, "Test", CallbackMask::ALL);
     add_script_slot(&mut world, entity, tid, 0, CallbackMask::ALL, false, true);
     assert!(has_script(&world, entity, tid));
@@ -316,7 +316,7 @@ fn despawn_removes_scripts() {
 fn already_started_script_skips_on_start() {
     let (_serial, mut world) = setup_world_with_managed_dispatcher();
     let entity = world.spawn();
-    let tid = ScriptTypeId(6);
+    let tid = ScriptTypeId::from_raw_unchecked(6);
     register_script_type(&mut world, tid, "Test", CallbackMask::ALL);
     add_script_slot(&mut world, entity, tid, 0, CallbackMask::ALL, true, true);
 
@@ -338,9 +338,9 @@ fn multiple_entities_all_get_started() {
     let e1 = world.spawn();
     let e2 = world.spawn();
     let e3 = world.spawn();
-    let tid1 = ScriptTypeId(10);
-    let tid2 = ScriptTypeId(11);
-    let tid3 = ScriptTypeId(12);
+    let tid1 = ScriptTypeId::from_raw_unchecked(10);
+    let tid2 = ScriptTypeId::from_raw_unchecked(11);
+    let tid3 = ScriptTypeId::from_raw_unchecked(12);
     register_script_type(&mut world, tid1, "A", CallbackMask::ALL);
     register_script_type(&mut world, tid2, "B", CallbackMask::ALL);
     register_script_type(&mut world, tid3, "C", CallbackMask::ALL);
@@ -430,7 +430,7 @@ fn end_to_end_start_counter_with_real_gc_handle() {
 
     let entity = world.spawn();
     let gc_handle_value2 = create_fn();
-    let tid = ScriptTypeId(99);
+    let tid = ScriptTypeId::from_raw_unchecked(99);
     register_script_type(&mut world, tid, "StartCounter", CallbackMask::ALL);
     add_script_slot(
         &mut world,

@@ -151,7 +151,8 @@ impl ScriptTypeMap {
         }
         let staged = self.staged.is_some();
         let types = self.staged.as_mut().map_or(&mut self.type_map, |set| &mut set.type_map);
-        if !types.contains_key(&ScriptTypeId(method.script_type)) {
+        let script_type = ScriptTypeId::from_raw_unchecked(method.script_type);
+        if !types.contains_key(&script_type) {
             return Err("script type must be registered before its RPC methods");
         }
         if let Some(existing) = types
@@ -168,7 +169,7 @@ impl ScriptTypeMap {
         if types.values().map(|info| info.rpc_methods.len()).sum::<usize>() >= 4096 {
             return Err("script RPC method capacity exceeded");
         }
-        let info = types.get_mut(&ScriptTypeId(method.script_type)).unwrap();
+        let info = types.get_mut(&script_type).unwrap();
         info.rpc_methods.push(method);
         info.rpc_methods.sort_by_key(|method| method.id);
         if !staged {
@@ -299,7 +300,7 @@ impl ScriptTypeMap {
                     user_field_size,
                     required_components: Vec::new(),
                     required_native_components: Vec::new(),
-                    network_type_id: script_type_id.0,
+                    network_type_id: script_type_id.get(),
                     rpc_methods: Vec::new(),
                 },
             );
@@ -331,7 +332,7 @@ impl ScriptTypeMap {
                     user_field_size: 0,
                     required_components: Vec::new(),
                     required_native_components: Vec::new(),
-                    network_type_id: script_type_id.0,
+                    network_type_id: script_type_id.get(),
                     rpc_methods: Vec::new(),
                 },
             );

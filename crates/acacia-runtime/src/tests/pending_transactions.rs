@@ -32,7 +32,7 @@ fn attach_pending_managed_scripts_rejects_missing_dispatch_scope_before_managed_
     });
     world.insert_resource(acacia_scripting_core::ManagedScriptStore::new());
 
-    let type_id = acacia_scripting_core::ScriptTypeId(script_type_id_from_name(SCRIPT_NAME));
+    let type_id = acacia_scripting_core::ScriptTypeId::from_raw_unchecked(script_type_id_from_name(SCRIPT_NAME));
     let mut script_types = acacia_scripting_core::ScriptTypeMap::new();
     script_types.register(
         type_id,

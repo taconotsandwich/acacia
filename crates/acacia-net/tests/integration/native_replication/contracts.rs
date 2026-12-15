@@ -7,7 +7,7 @@ fn shared_contract_replicates_between_native_and_managed_storage_with_different_
     let native_entry = native.registry.iter().next().unwrap();
     let mut metadata = script_field_metadata(native_entry).unwrap();
     let wire_type = native_entry.network_type_id();
-    metadata.type_id = MANAGED.0;
+    metadata.type_id = MANAGED.get();
     metadata.fields[0].ecs_offset = 8;
     metadata.fields.push(FieldEntry {
         former_names: Vec::new(),
@@ -44,11 +44,11 @@ fn shared_contract_replicates_between_native_and_managed_storage_with_different_
     managed.register_component::<acacia_net::authority::NetworkOwner>("NetworkOwner");
     let catalog = discover_world_script_replication_catalog(&managed).unwrap();
     assert_eq!(native.catalog.schema(), catalog.schema());
-    let native_local_type = native.registry.iter().next().unwrap().type_id().0;
-    assert_ne!(native_local_type, MANAGED.0);
+    let native_local_type = native.registry.iter().next().unwrap().type_id().get();
+    assert_ne!(native_local_type, MANAGED.get());
     assert_ne!(
         native.catalog.record(native_local_type).unwrap().layout_id(),
-        catalog.record(MANAGED.0).unwrap().layout_id()
+        catalog.record(MANAGED.get()).unwrap().layout_id()
     );
 
     let entity = native.spawn(120, false);

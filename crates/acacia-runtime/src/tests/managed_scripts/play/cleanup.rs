@@ -92,9 +92,9 @@ fn failed_reload_neutralizes_initial_handles_and_removes_new_attachments() {
     let live_entity = world.spawn();
     let placeholder_entity = world.spawn();
     let added_entity = world.spawn();
-    let live_type = ScriptTypeId(1);
-    let placeholder_type = ScriptTypeId(2);
-    let added_type = ScriptTypeId(3);
+    let live_type = ScriptTypeId::from_raw_unchecked(1);
+    let placeholder_type = ScriptTypeId::from_raw_unchecked(2);
+    let added_type = ScriptTypeId::from_raw_unchecked(3);
     let mut store = ManagedScriptStore::new();
     for (entity, script_type_id, handle) in [(live_entity, live_type, 11), (placeholder_entity, placeholder_type, 0)] {
         store
@@ -151,7 +151,7 @@ fn failed_reload_neutralizes_initial_handles_and_removes_new_attachments() {
 fn failed_reload_restores_original_after_same_key_replacement() {
     let mut world = acacia_ecs::World::new();
     let entity = world.spawn();
-    let script_type_id = ScriptTypeId(1);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(1);
     let mut store = ManagedScriptStore::new();
     store
         .insert(
@@ -196,7 +196,7 @@ fn failed_reload_restores_original_after_same_key_replacement() {
 fn failed_reload_does_not_restore_storage_for_despawned_entity() {
     let mut world = acacia_ecs::World::new();
     let entity = world.spawn();
-    let script_type_id = ScriptTypeId(1);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(1);
     let mut store = ManagedScriptStore::new();
     store
         .insert(
@@ -227,7 +227,7 @@ fn failed_reload_does_not_restore_storage_for_despawned_entity() {
 fn reload_detach_panic_restores_neutralized_retry_storage() {
     let mut world = acacia_ecs::World::new();
     let entity = world.spawn();
-    let script_type_id = ScriptTypeId(1);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(1);
     let mut store = ManagedScriptStore::new();
     store
         .insert(

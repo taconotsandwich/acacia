@@ -182,7 +182,7 @@ fn attach_script_storage(
     let has_dynamic_fields = script_has_dynamic_fields(world, tid);
     let has_field_map_entry = world
         .get_resource::<acacia_script_fields::field_map::FieldMapResource>()
-        .is_some_and(|field_map| field_map.get_by_id(tid.0).is_some());
+        .is_some_and(|field_map| field_map.get_by_id(tid.get()).is_some());
     let resolved_fields = if fixed_blob_size.is_some() || has_dynamic_fields || has_field_map_entry {
         Some(resolve_pending_script_fields(
             world,
@@ -259,7 +259,7 @@ fn attach_script_storage(
         type_id: tid,
         bits,
         gc,
-        script_type_id: tid.0,
+        script_type_id: tid.get(),
         attachment_identity,
         enabled,
         fixed_blob,

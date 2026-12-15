@@ -144,7 +144,7 @@ fn required_component_change_advances_revision_and_rebuilds_client_plan() {
     fixture
         .world
         .resource_mut::<ScriptTypeMap>()
-        .set_required_components(ScriptTypeId(DEPENDENT_SCRIPT_TYPE_ID), Vec::new());
+        .set_required_components(ScriptTypeId::from_raw_unchecked(DEPENDENT_SCRIPT_TYPE_ID), Vec::new());
     let next_catalog = discover_script_replication_catalog(
         &fixture.world.resource::<FieldMapResource>(),
         &*fixture.world.resource::<ScriptTypeMap>(),
@@ -180,10 +180,10 @@ fn required_script_cycle_is_rejected_before_world_mutation() {
     let mut fixture = RequiredFixture::new();
     {
         let types = fixture.world.resource_mut::<ScriptTypeMap>();
-        types.set_required_components(ScriptTypeId(DEPENDENT_SCRIPT_TYPE_ID), Vec::new());
+        types.set_required_components(ScriptTypeId::from_raw_unchecked(DEPENDENT_SCRIPT_TYPE_ID), Vec::new());
         types.set_required_components(
-            ScriptTypeId(REQUIRED_SCRIPT_TYPE_ID),
-            vec![ScriptTypeId(REQUIRED_SCRIPT_TYPE_ID)],
+            ScriptTypeId::from_raw_unchecked(REQUIRED_SCRIPT_TYPE_ID),
+            vec![ScriptTypeId::from_raw_unchecked(REQUIRED_SCRIPT_TYPE_ID)],
         );
     }
     let catalog = discover_script_replication_catalog(
@@ -211,11 +211,11 @@ fn required_script_cycle_is_rejected_before_world_mutation() {
 #[test]
 fn unknown_required_script_is_rejected_before_world_mutation() {
     let mut fixture = RequiredFixture::new();
-    let unknown = ScriptTypeId(0xdead_beef_dead_beef);
+    let unknown = ScriptTypeId::from_raw_unchecked(0xdead_beef_dead_beef);
     {
         let types = fixture.world.resource_mut::<ScriptTypeMap>();
-        types.set_required_components(ScriptTypeId(DEPENDENT_SCRIPT_TYPE_ID), Vec::new());
-        types.set_required_components(ScriptTypeId(REQUIRED_SCRIPT_TYPE_ID), vec![unknown]);
+        types.set_required_components(ScriptTypeId::from_raw_unchecked(DEPENDENT_SCRIPT_TYPE_ID), Vec::new());
+        types.set_required_components(ScriptTypeId::from_raw_unchecked(REQUIRED_SCRIPT_TYPE_ID), vec![unknown]);
     }
     let catalog = discover_script_replication_catalog(
         &fixture.world.resource::<FieldMapResource>(),

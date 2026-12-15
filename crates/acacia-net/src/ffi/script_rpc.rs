@@ -84,7 +84,7 @@ pub unsafe extern "C" fn acacia_net_script_rpc_send(
                 if descriptor.script_type != script_type
                     || world.get_resource::<ManagedScriptStore>().and_then(|store| {
                         store
-                            .get(entity, ScriptTypeId(script_type))
+                            .get(entity, ScriptTypeId::from_raw_unchecked(script_type))
                             .map(|entry| entry.slot().gc_handle != 0 && entry.attachment_identity() == attachment)
                     }) != Some(true)
                 {
@@ -98,7 +98,7 @@ pub unsafe extern "C" fn acacia_net_script_rpc_send(
                     target,
                     payload: bytes,
                     generation,
-                    managed_attachment: Some((ScriptTypeId(script_type), attachment)),
+                    managed_attachment: Some((ScriptTypeId::from_raw_unchecked(script_type), attachment)),
                     #[cfg(feature = "native-script-replication")]
                     native_attachment: None,
                 })

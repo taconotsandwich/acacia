@@ -35,7 +35,7 @@ pub extern "C" fn acacia_net_register_send(type_id: u64, channel: u8) -> u32 {
                 return status_invalid("invalid channel kind");
             };
             match with_net(|net| {
-                net.register_raw_send(MessageTypeId(type_id), channel.into())
+                net.register_raw_send(MessageTypeId::from_raw_unchecked(type_id), channel.into())
                     .map_err(map_net_error)
             }) {
                 Ok(()) => status_ok(),
@@ -59,12 +59,12 @@ pub extern "C" fn acacia_net_register_recv(type_id: u64, channel: u8) -> u32 {
                 return status_invalid("invalid channel kind");
             };
             match with_net(|net| {
-                net.register_raw_wire(MessageTypeId(type_id), channel.into())
+                net.register_raw_wire(MessageTypeId::from_raw_unchecked(type_id), channel.into())
                     .map_err(map_net_error)?;
-                if net.has_raw_inbox(MessageTypeId(type_id)) {
+                if net.has_raw_inbox(MessageTypeId::from_raw_unchecked(type_id)) {
                     return Ok(());
                 }
-                net.register_raw_recv(MessageTypeId(type_id), channel.into())
+                net.register_raw_recv(MessageTypeId::from_raw_unchecked(type_id), channel.into())
                     .map(|_queue| ())
                     .map_err(map_net_error)
             }) {
@@ -169,8 +169,13 @@ pub unsafe extern "C" fn acacia_net_send_bytes(
                 Err(err) => return bad_arg("bytes_ptr", err),
             };
             match with_net(|net| {
-                net.send_raw(ConnectionId(conn), MessageTypeId(type_id), channel.into(), payload)
-                    .map_err(map_net_error)
+                net.send_raw(
+                    ConnectionId(conn),
+                    MessageTypeId::from_raw_unchecked(type_id),
+                    channel.into(),
+                    payload,
+                )
+                .map_err(map_net_error)
             }) {
                 Ok(()) => status_ok(),
                 Err(c) => c,
@@ -211,7 +216,7 @@ pub unsafe extern "C" fn acacia_net_broadcast_bytes(
                 Err(err) => return bad_arg("bytes_ptr", err),
             };
             match with_net(|net| {
-                net.broadcast_raw(MessageTypeId(type_id), channel.into(), payload)
+                net.broadcast_raw(MessageTypeId::from_raw_unchecked(type_id), channel.into(), payload)
                     .map_err(map_net_error)
             }) {
                 Ok(()) => status_ok(),
@@ -276,7 +281,10 @@ pub unsafe extern "C" fn acacia_net_inbox_drain(
             };
 
             match with_net(|net| {
-                let Some(queue) = net.runtime().raw_inbox_handle(MessageTypeId(type_id)) else {
+                let Some(queue) = net
+                    .runtime()
+                    .raw_inbox_handle(MessageTypeId::from_raw_unchecked(type_id))
+                else {
                     // No inbox registered means no messages to drain.
                     out_count.write(0);
                     out_payload_used.write(0);
@@ -333,7 +341,10 @@ pub extern "C" fn acacia_net_inbox_len(type_id: u64, out_len: Out<'_, i32>) -> u
                 return bad_arg("out_len", ArgError::Null { len: None });
             }
             match with_net(|net| {
-                let Some(queue) = net.runtime().raw_inbox_handle(MessageTypeId(type_id)) else {
+                let Some(queue) = net
+                    .runtime()
+                    .raw_inbox_handle(MessageTypeId::from_raw_unchecked(type_id))
+                else {
                     return Ok(0);
                 };
                 let len = queue
@@ -369,7 +380,10 @@ pub extern "C" fn acacia_net_inbox_next_payload_len(type_id: u64, out_len: Out<'
                 return bad_arg("out_len", ArgError::Null { len: None });
             }
             match with_net(|net| {
-                let Some(queue) = net.runtime().raw_inbox_handle(MessageTypeId(type_id)) else {
+                let Some(queue) = net
+                    .runtime()
+                    .raw_inbox_handle(MessageTypeId::from_raw_unchecked(type_id))
+                else {
                     return Ok(0);
                 };
                 let len = queue
@@ -453,7 +467,7 @@ pub unsafe extern "C" fn acacia_net_rpc_send(
             // assumes RPCs preserve issue order; see `RpcTarget` in
             // `dotnet/Acacia/Engine/NetworkingAttributes.cs`.
             let channel = ChannelKind::ReliableOrdered;
-            let type_id = MessageTypeId(type_id);
+            let type_id = MessageTypeId::from_raw_unchecked(type_id);
 
             match target_kind {
         0 /* Single */ => {

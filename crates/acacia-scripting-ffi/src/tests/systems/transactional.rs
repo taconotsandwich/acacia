@@ -51,7 +51,7 @@ fn update_node_destroy_flushes_after_reverse_dispatch_and_then_fires_teardown() 
     let mut world = setup_world_with_dispatcher();
     acacia_node::register_node_runtime_components(&mut world);
     install_script_teardown_observer(&mut world);
-    let script_type = ScriptTypeId(581);
+    let script_type = ScriptTypeId::from_raw_unchecked(581);
     register_script_type(
         &mut world,
         script_type,
@@ -90,8 +90,8 @@ fn update_enabled_transitions_queue_fifo_without_nested_reverse_dispatch() {
     UPDATE_TOGGLE_STATUSES.with(|statuses| statuses.borrow_mut().clear());
 
     let mut world = setup_world_with_dispatcher();
-    let controller_type = ScriptTypeId(582);
-    let target_type = ScriptTypeId(583);
+    let controller_type = ScriptTypeId::from_raw_unchecked(582);
+    let target_type = ScriptTypeId::from_raw_unchecked(583);
     register_script_type(
         &mut world,
         controller_type,
@@ -125,7 +125,7 @@ fn update_enabled_transitions_queue_fifo_without_nested_reverse_dispatch() {
         true,
     );
     UPDATE_TOGGLE_TARGET.with(|value| {
-        value.set(Some((FfiEntity::from(target), FfiScriptTypeId(target_type.0))));
+        value.set(Some((FfiEntity::from(target), FfiScriptTypeId(target_type.get()))));
     });
     HOOK_UPDATE.with(|hook| hook.set(Some(hook_update_toggles_script)));
 
@@ -274,7 +274,7 @@ fn accepted_teleport_crossing_the_seal_fails_update_before_domain_effects() {
     let entity = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
     world.propagate_transforms_3d();
     let overlay = world.spawn();
-    let tid = ScriptTypeId(586);
+    let tid = ScriptTypeId::from_raw_unchecked(586);
     register_script_type(
         &mut world,
         tid,

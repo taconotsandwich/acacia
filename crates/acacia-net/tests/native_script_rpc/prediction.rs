@@ -33,7 +33,7 @@ fn authoritative_correction_replays_only_unacknowledged_inputs_across_sequence_w
         ]
     );
     assert_eq!(
-        network_input_ack(&client.app.world, replica, ScriptTypeId::from_name(SCRIPT).0)
+        network_input_ack(&client.app.world, replica, ScriptTypeId::from_name(SCRIPT).get())
             .unwrap()
             .sequence
             .0,
@@ -165,7 +165,7 @@ fn predicted_sends_in_consecutive_steps_both_apply() {
     pump(&mut server, &mut client);
     assert_eq!(server.read(entity).calls, 2);
     assert_eq!(server.read(entity).number, 12);
-    let script = ScriptTypeId::from_name(SCRIPT).0;
+    let script = ScriptTypeId::from_name(SCRIPT).get();
     let ack = network_input_ack(&client.app.world, replica, script).unwrap();
     assert_eq!(ack.sequence.0, 302);
 }
@@ -207,7 +207,7 @@ fn script_rpc_uses_each_scheduled_fixed_step() {
 
     assert_eq!(server.read(entity).calls, 2);
     assert_eq!(server.read(entity).number, 302);
-    let script = ScriptTypeId::from_name(SCRIPT).0;
+    let script = ScriptTypeId::from_name(SCRIPT).get();
     let ack = network_input_ack(&client.app.world, replica, script).unwrap();
     assert_eq!(ack.sequence.0, 302);
 }

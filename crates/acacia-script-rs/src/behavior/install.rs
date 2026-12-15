@@ -47,7 +47,7 @@ pub fn install_behavior_systems(schedule: &mut Schedule, registry: Arc<NativeScr
         for entry in declared_entries(&registry) {
             schedule.upsert_boxed_system(
                 phase,
-                ScheduleNodeKey::new(NAMESPACE + 1 + behavior_phase as u64, entry.type_id().0),
+                ScheduleNodeKey::new(NAMESPACE + 1 + behavior_phase as u64, entry.type_id().get()),
                 DECLARED,
                 ExecutionPlacement::AnyWorker,
                 Box::new(BehaviorSystem::new(entry, registry.clone())),

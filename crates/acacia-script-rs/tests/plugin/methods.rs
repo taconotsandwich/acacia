@@ -94,7 +94,7 @@ fn installed_table_resolves_names_and_invokes_the_live_instance() {
         Err(NativeMethodFailure::MissingScript)
     );
     assert_eq!(
-        invoke(&mut world, entity, ScriptTypeId(1), "open"),
+        invoke(&mut world, entity, ScriptTypeId::from_raw_unchecked(1), "open"),
         Err(NativeMethodFailure::UnknownScript)
     );
 }

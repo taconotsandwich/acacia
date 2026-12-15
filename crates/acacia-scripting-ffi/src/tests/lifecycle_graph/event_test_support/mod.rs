@@ -220,11 +220,11 @@ pub(super) fn reset_capture() {
 }
 
 pub(super) fn register_type(world: &mut World, type_id: u64, order: i32, callbacks: &[u16], declared: bool) {
-    let type_id = ScriptTypeId(type_id);
+    let type_id = ScriptTypeId::from_raw_unchecked(type_id);
     world.resource_mut::<ScriptTypeMap>().register(
         type_id,
-        format!("Game.Script{}", type_id.0),
-        0x8195_4b12_0000_0000 | type_id.0,
+        format!("Game.Script{}", type_id.get()),
+        0x8195_4b12_0000_0000 | type_id.get(),
         CallbackMask(callbacks.iter().fold(0, |mask, callback| mask | callback)),
     );
     world
@@ -234,7 +234,7 @@ pub(super) fn register_type(world: &mut World, type_id: u64, order: i32, callbac
         let descriptor = if declared {
             ManagedLifecycleDescriptor::declared(
                 Vec::new(),
-                vec![LogicalAccessKey::new(MANAGED_SCRIPT_STATE_DOMAIN, type_id.0)],
+                vec![LogicalAccessKey::new(MANAGED_SCRIPT_STATE_DOMAIN, type_id.get())],
             )
             .expect("unique test access key")
         } else {

@@ -224,7 +224,7 @@ pub(super) fn collect_script_roots(
     for type_id in stored {
         let blob = world
             .resource::<FieldMapResource>()
-            .get_by_id(type_id.0)
+            .get_by_id(type_id.get())
             .cloned()
             .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "attached script metadata is absent"))?;
         let payload = if replacement

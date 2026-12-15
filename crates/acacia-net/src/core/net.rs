@@ -92,7 +92,23 @@ pub enum SessionState {
 
 /// Monotonically increasing identity for one start/stop lifetime.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-pub struct SessionGeneration(pub u64);
+pub struct SessionGeneration(u64);
+
+impl SessionGeneration {
+    /// The initial generation before any session has started.
+    pub const INITIAL: Self = Self(0);
+
+    /// Return the raw monotonic counter value.
+    pub const fn get(self) -> u64 {
+        self.0
+    }
+
+    /// Advance to the next non-zero session generation.
+    pub(crate) const fn next(self) -> Self {
+        let next = self.0.wrapping_add(1);
+        Self(if next == 0 { 1 } else { next })
+    }
+}
 
 /// Cheap snapshot of the session lifecycle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

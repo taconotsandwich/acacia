@@ -130,7 +130,7 @@ pub(in crate::registry) fn build_entry(record: &ScriptRecord) -> Result<ScriptTy
         || record
             .rpc_methods
             .iter()
-            .any(|method| !method.is_valid() || method.script_type != type_id.0 || !method_ids.insert(method.id))
+            .any(|method| !method.is_valid() || method.script_type != type_id.get() || !method_ids.insert(method.id))
     {
         return Err(RegistryError::MalformedManifest {
             reason: alloc::format!(

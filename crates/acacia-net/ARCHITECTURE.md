@@ -43,13 +43,14 @@ Package: `acacia-networking`. Zone: runtime.
 ## Key types
 
 - `NetworkSession`: the World's session resource. `start_client`,
-  `start_server`, `start_host` and `stop` drive it; each start is one
-  `SessionGeneration`.
+  `start_server`, `start_host` and `stop` drive it; each start advances
+  `SessionGeneration` (private counter, read via `get`).
 - `NetPlugin`: the builder. `transport`, `auth`, `same_thread`, and
   `send`, `recv` or `bidir` per message type.
-- `NetMessage`, `MessageTypeId`: a message and its id, xxh64 of the
-  module path and name (`from_path`) or of a C# type name
-  (`from_type_name`).
+- `NetMessage`, `MessageTypeId`: a message and its id (private field),
+  xxh64 of the module path and name (`from_path`) or of a C# type name
+  (`from_type_name`), with `from_raw_unchecked` for wire and FFI ids and
+  `raw` to read the hash.
 - `NetInbox<T>` and `Sender<T>`: the per-type receive resource and the
   cloneable send handle, which encodes on the engine thread.
 - `ChannelKind`: `ReliableOrdered`, `ReliableUnordered`, `Unreliable`.

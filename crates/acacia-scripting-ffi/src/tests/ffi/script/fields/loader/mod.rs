@@ -32,27 +32,27 @@ fn failed_storage_preflight_does_not_mutate_active_metadata() {
     let second = fixed_i32_entry(2, "Second");
     let mut script_types = ScriptTypeMap::new();
     script_types.register(
-        ScriptTypeId(first.type_id),
+        ScriptTypeId::from_raw_unchecked(first.type_id),
         "Game.First".to_owned(),
         first.layout_fingerprint,
         CallbackMask::NONE,
     );
     script_types.register(
-        ScriptTypeId(second.type_id),
+        ScriptTypeId::from_raw_unchecked(second.type_id),
         "Game.Second".to_owned(),
         second.layout_fingerprint,
         CallbackMask::NONE,
     );
-    script_types.register_field_blob(ScriptTypeId(second.type_id), 8, 8, 8);
+    script_types.register_field_blob(ScriptTypeId::from_raw_unchecked(second.type_id), 8, 8, 8);
 
     let registrations = vec![
         (
-            ScriptTypeId(first.type_id),
+            ScriptTypeId::from_raw_unchecked(first.type_id),
             "Game.First".to_owned(),
             first.layout_fingerprint,
         ),
         (
-            ScriptTypeId(second.type_id),
+            ScriptTypeId::from_raw_unchecked(second.type_id),
             "Game.Second".to_owned(),
             second.layout_fingerprint,
         ),
@@ -63,10 +63,16 @@ fn failed_storage_preflight_does_not_mutate_active_metadata() {
 
     assert!(prepare_registration_storage(&world, &registrations, &field_map).is_err());
     let script_types = world.resource::<ScriptTypeMap>();
-    assert_eq!(script_types.field_blob_size(ScriptTypeId(1)), 0);
-    assert_eq!(script_types.field_blob_alignment(ScriptTypeId(1)), 1);
-    assert_eq!(script_types.user_field_size(ScriptTypeId(1)), 0);
-    assert_eq!(script_types.field_blob_size(ScriptTypeId(2)), 8);
-    assert_eq!(script_types.field_blob_alignment(ScriptTypeId(2)), 8);
-    assert_eq!(script_types.user_field_size(ScriptTypeId(2)), 8);
+    assert_eq!(script_types.field_blob_size(ScriptTypeId::from_raw_unchecked(1)), 0);
+    assert_eq!(
+        script_types.field_blob_alignment(ScriptTypeId::from_raw_unchecked(1)),
+        1
+    );
+    assert_eq!(script_types.user_field_size(ScriptTypeId::from_raw_unchecked(1)), 0);
+    assert_eq!(script_types.field_blob_size(ScriptTypeId::from_raw_unchecked(2)), 8);
+    assert_eq!(
+        script_types.field_blob_alignment(ScriptTypeId::from_raw_unchecked(2)),
+        8
+    );
+    assert_eq!(script_types.user_field_size(ScriptTypeId::from_raw_unchecked(2)), 8);
 }

@@ -53,7 +53,7 @@ pub fn fire_entity_script_teardown(world: &mut World, entity: Entity) {
 }
 
 pub fn fire_script_teardown(world: &mut World, entity: Entity, script_type_id: u64) {
-    let script_type_id = crate::ScriptTypeId(script_type_id);
+    let script_type_id = crate::ScriptTypeId::from_raw_unchecked(script_type_id);
     let stored = {
         let Some(store) = world.get_resource::<ManagedScriptStore>() else {
             return;
@@ -64,7 +64,7 @@ pub fn fire_script_teardown(world: &mut World, entity: Entity, script_type_id: u
                 DispatchLifecycleEntry {
                     gc_handle: slot.gc_handle,
                     entity_bits: slot.entity_bits,
-                    script_type_id: script_type_id.0,
+                    script_type_id: script_type_id.get(),
                 },
                 stored.attachment_identity(),
                 stored.is_lifecycle_active(),
@@ -129,7 +129,7 @@ pub fn collect_entity_script_teardown(world: &World, entity: Entity) -> EntitySc
             pending.push(TeardownSlot {
                 gc_handle: slot.gc_handle,
                 entity_bits: slot.entity_bits,
-                script_type_id: script_type_id.0,
+                script_type_id: script_type_id.get(),
                 was_lifecycle_active: entry.is_lifecycle_active(),
                 execution_order: type_map.execution_order(*script_type_id),
                 registration_index: type_map
@@ -149,7 +149,7 @@ pub fn collect_entity_script_teardown(world: &World, entity: Entity) -> EntitySc
         pending.push(TeardownSlot {
             gc_handle: slot.gc_handle,
             entity_bits: slot.entity_bits,
-            script_type_id: script_type_id.0,
+            script_type_id: script_type_id.get(),
             was_lifecycle_active: entry.is_lifecycle_active(),
             execution_order: 0,
             registration_index: u32::MAX,

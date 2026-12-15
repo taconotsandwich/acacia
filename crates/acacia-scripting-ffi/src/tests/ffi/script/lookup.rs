@@ -255,7 +255,10 @@ fn collect_handles_skips_raw_removed_script_before_phase_refresh() {
             assert!(
                 world
                     .resource_mut::<ManagedScriptStore>()
-                    .remove(acacia_core::Entity::from(entity), ScriptTypeId(TYPE_ID.0),)
+                    .remove(
+                        acacia_core::Entity::from(entity),
+                        ScriptTypeId::from_raw_unchecked(TYPE_ID.0),
+                    )
                     .is_some()
             );
         });

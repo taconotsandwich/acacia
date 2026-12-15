@@ -266,7 +266,7 @@ pub unsafe extern "C" fn acacia_script_register_type(
                 set_last_error(&format!(
                     "C# script `{name}` collides with Rust script `{rust_name}`: \
                  both claim script id {}",
-                    tid.0
+                    tid.get()
                 ));
                 return StatusCode::InvalidArgument;
             }
@@ -448,7 +448,7 @@ pub unsafe extern "C" fn acacia_script_set_required_components(
             Ok(slice) => slice,
             Err(err) => return acacia_scripting_core::report("component_ids", err),
         };
-        let ids: Vec<ScriptTypeId> = slice.iter().map(|&id| ScriptTypeId(id)).collect();
+        let ids: Vec<ScriptTypeId> = slice.iter().map(|&id| ScriptTypeId::from_raw_unchecked(id)).collect();
 
         match write_resource_optional::<ScriptTypeMap, _>(|stm| {
             let tid = ScriptTypeId::from(type_id);

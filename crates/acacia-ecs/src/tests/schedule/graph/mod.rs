@@ -2,7 +2,7 @@ use super::*;
 use acacia_core::ComponentTypeId;
 
 fn comp_id(n: usize) -> ComponentTypeId {
-    ComponentTypeId(n)
+    ComponentTypeId::from_raw_unchecked(n)
 }
 
 #[test]

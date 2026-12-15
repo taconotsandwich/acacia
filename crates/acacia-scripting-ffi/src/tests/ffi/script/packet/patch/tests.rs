@@ -20,14 +20,14 @@ fn mixed_patch_invalid_dynamic_payload_keeps_fixed_storage_unchanged() {
     let entity = world.spawn();
     let mut types = ScriptTypeMap::new();
     types.register(
-        ScriptTypeId(TYPE_ID),
+        ScriptTypeId::from_raw_unchecked(TYPE_ID),
         "Game.PacketAtomic".to_owned(),
         TEST_LAYOUT_FINGERPRINT,
         CallbackMask::NONE,
     );
     world.insert_resource(types);
     assert_eq!(
-        register_field_blob_layout(&mut world, ScriptTypeId(TYPE_ID), 4, 4),
+        register_field_blob_layout(&mut world, ScriptTypeId::from_raw_unchecked(TYPE_ID), 4, 4),
         acacia_scripting_core::StatusCode::Ok
     );
     let initial_fixed = 7i32.to_le_bytes();
@@ -35,7 +35,7 @@ fn mixed_patch_invalid_dynamic_payload_keeps_fixed_storage_unchanged() {
     store
         .insert(
             entity,
-            ScriptTypeId(TYPE_ID),
+            ScriptTypeId::from_raw_unchecked(TYPE_ID),
             ManagedScriptEntry::new(
                 ScriptSlot::new(GCHandle(1), FfiEntity::from(entity).0, CallbackMask::NONE),
                 initial_fixed.to_vec(),
@@ -85,7 +85,7 @@ fn mixed_patch_invalid_dynamic_payload_keeps_fixed_storage_unchanged() {
 
     let attachment_identity = world
         .resource::<ManagedScriptStore>()
-        .get(entity, ScriptTypeId(TYPE_ID))
+        .get(entity, ScriptTypeId::from_raw_unchecked(TYPE_ID))
         .unwrap()
         .attachment_identity();
     let owner = OwnerKey::script(FfiEntity::from(entity).0, TYPE_ID, layout_id, attachment_identity).unwrap();
@@ -132,7 +132,7 @@ fn mixed_patch_invalid_dynamic_payload_keeps_fixed_storage_unchanged() {
     assert_eq!(
         world
             .resource::<ManagedScriptStore>()
-            .get(entity, ScriptTypeId(TYPE_ID))
+            .get(entity, ScriptTypeId::from_raw_unchecked(TYPE_ID))
             .unwrap()
             .fixed_fields(),
         initial_fixed

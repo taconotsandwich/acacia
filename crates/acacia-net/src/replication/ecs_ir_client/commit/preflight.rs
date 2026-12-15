@@ -197,7 +197,8 @@ fn preflight_entity_plan(
             }
             ScriptStorageValue::Managed { fixed_fields, .. } => fixed_fields,
         };
-        let existing = target_entity.and_then(|entity| store.get(entity, ScriptTypeId(storage.script_type_id)));
+        let existing = target_entity
+            .and_then(|entity| store.get(entity, ScriptTypeId::from_raw_unchecked(storage.script_type_id)));
         if storage.insert {
             if existing.is_some() {
                 return Err(EcsIrClientApplyError::CommitInvariant(
@@ -217,7 +218,7 @@ fn preflight_entity_plan(
             ));
         };
         let present = removal.native_component.map_or_else(
-            || store.contains(entity, ScriptTypeId(removal.script_type_id)),
+            || store.contains(entity, ScriptTypeId::from_raw_unchecked(removal.script_type_id)),
             |component| world.component_added_at(entity, component).is_some(),
         );
         if !present {

@@ -9,7 +9,7 @@ fn save_scripts_from_active_managed_script_store() {
     let entity = spawn_3d(&mut world, Transform3D::default());
     world.assign_id(entity);
 
-    let script_type_id = ScriptTypeId(0xA11CE);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(0xA11CE);
     let field_entry = canonical_field_blob(FieldBlobEntry {
         network_schema_id: 0,
         type_id: script_type_id.0,

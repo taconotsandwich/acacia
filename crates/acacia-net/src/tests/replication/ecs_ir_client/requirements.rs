@@ -99,7 +99,7 @@ fn removing_direct_script_prunes_orphaned_automatic_requirements() {
             fixture
                 .world
                 .resource_mut::<ManagedScriptStore>()
-                .adopt_neutralized(entity, ScriptTypeId(script_type_id), slot, 4)
+                .adopt_neutralized(entity, ScriptTypeId::from_raw_unchecked(script_type_id), slot, 4)
                 .unwrap()
         );
     }
@@ -351,7 +351,12 @@ fn final_physical_despawn_tears_down_retained_local_script_once() {
     fixture
         .world
         .resource_mut::<ManagedScriptStore>()
-        .adopt_neutralized(entity, ScriptTypeId(REQUIRED_SCRIPT_TYPE_ID), slot, 4)
+        .adopt_neutralized(
+            entity,
+            ScriptTypeId::from_raw_unchecked(REQUIRED_SCRIPT_TYPE_ID),
+            slot,
+            4,
+        )
         .unwrap();
     let despawn = EcsIrSnapshotBatch::new(
         NonZeroU64::new(2).unwrap(),

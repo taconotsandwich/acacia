@@ -2,14 +2,11 @@ use super::*;
 
 #[test]
 fn script_type_id_from_name_matches_inline_xxh64() {
-    // The rest of the codebase derives ids inline as
-    // `ScriptTypeId(xxh64(name, 0))`; `from_name` must be byte-identical so
-    // it is a safe single source of truth for the shared hash space.
     for name in ["MyGame.PlayerController", "my_game::PlayerController", ""] {
-        assert_eq!(
-            ScriptTypeId::from_name(name),
-            ScriptTypeId(xxhash_rust::xxh64::xxh64(name.as_bytes(), 0)),
-        );
+        let expected = xxhash_rust::xxh64::xxh64(name.as_bytes(), 0);
+        let id = ScriptTypeId::from_name(name);
+        assert_eq!(id.get(), expected);
+        assert_eq!(id, ScriptTypeId::from_raw_unchecked(expected));
     }
 }
 

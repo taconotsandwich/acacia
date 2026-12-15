@@ -19,7 +19,7 @@ impl NativeScriptReplication {
             .collect::<Result<Vec<_>, _>>()?;
         let field_map = FieldMapResource::from_entries(entries);
         for entry in registry.iter() {
-            field_map.script_packet_layout_id(entry.type_id().0)?;
+            field_map.script_packet_layout_id(entry.type_id().get())?;
             if entry.component_type_id().is_none() {
                 return Err(format!(
                     "native script {} has no registered column",

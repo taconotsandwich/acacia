@@ -16,7 +16,7 @@ fn ack_progression_advances_baseline() {
 
     // Simulate the server having sent tick 1.
     let e = acacia_core::Entity::new(0, 1);
-    let tid = acacia_core::ComponentTypeId(99);
+    let tid = acacia_core::ComponentTypeId::from_raw_unchecked(99);
     state.insert_pending(e, tid, 1, vec![1; 8]);
 
     // Ack tick 1: baseline becomes tick-1 bytes, pending shrinks.

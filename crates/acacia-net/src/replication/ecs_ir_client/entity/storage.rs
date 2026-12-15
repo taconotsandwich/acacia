@@ -43,7 +43,7 @@ fn script_present(world: &World, entity: Entity, script: &ScriptMetadata) -> boo
     }
     world
         .get_resource::<ManagedScriptStore>()
-        .is_some_and(|store| store.contains(entity, ScriptTypeId(script.field_map.type_id)))
+        .is_some_and(|store| store.contains(entity, ScriptTypeId::from_raw_unchecked(script.field_map.type_id)))
         || world
             .get_component::<PendingScriptFields>(entity)
             .and_then(|pending| pending_origin(&pending, &script.type_name))
@@ -87,13 +87,12 @@ pub(super) fn read_fixed_blob(
                 entity: network_id,
                 script_type_id,
             })?;
-        let entry =
-            store
-                .get(entity, ScriptTypeId(script_type_id))
-                .ok_or(EcsIrClientApplyError::MissingFixedStorage {
-                    entity: network_id,
-                    script_type_id,
-                })?;
+        let entry = store
+            .get(entity, ScriptTypeId::from_raw_unchecked(script_type_id))
+            .ok_or(EcsIrClientApplyError::MissingFixedStorage {
+                entity: network_id,
+                script_type_id,
+            })?;
         entry.fixed_fields().to_vec()
     };
     if bytes.len() != info.blob_size {

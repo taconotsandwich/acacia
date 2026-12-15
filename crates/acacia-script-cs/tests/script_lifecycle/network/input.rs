@@ -156,7 +156,7 @@ pub(super) fn verify_compiled_input_rpc(source: &mut World, probe: &Probe) {
     }
     let method = ActorMirror::rpc_methods()[0];
     let component = registry
-        .get(ScriptTypeId(method.script_type))
+        .get(ScriptTypeId::from_raw_unchecked(method.script_type))
         .unwrap()
         .component_type_id()
         .unwrap();
@@ -231,7 +231,9 @@ fn verify_compiled_client_prediction(
     let peer = server.world.resource::<NetworkSession>().connections()[0];
     let upstream = client.world.resource::<NetworkSession>().connections()[0];
     let method = ActorMirror::rpc_methods()[0];
-    let entry = registry.get(ScriptTypeId(method.script_type)).unwrap();
+    let entry = registry
+        .get(ScriptTypeId::from_raw_unchecked(method.script_type))
+        .unwrap();
     let entity = server.world.spawn();
     let mut pending = acacia_script_fields::PendingScriptFields::default();
     pending.scripts.insert(
@@ -255,7 +257,7 @@ fn verify_compiled_client_prediction(
         .unwrap()
         .unwrap();
     let handle = attach(&mut client.world, replica, probe);
-    let managed_type = managed_script_type_id(ACTOR).0;
+    let managed_type = managed_script_type_id(ACTOR).get();
     for (step, predicted, authoritative) in [(u64::from(u32::MAX), 100, 60), (1 << 32, 52, 52)] {
         let tick = step as u32;
         at_fixed_step(client, step);

@@ -169,7 +169,7 @@ pub struct FfiByteSlice {
 
 impl From<FfiMessageTypeId> for MessageTypeId {
     fn from(m: FfiMessageTypeId) -> Self {
-        MessageTypeId(m.0)
+        MessageTypeId::from_raw_unchecked(m.0)
     }
 }
 

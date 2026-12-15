@@ -53,7 +53,7 @@ pub unsafe extern "C" fn acacia_native_script_method_lookup(
         .flatten();
         if let Some(found) = found {
             out_match.write(found.matched as u32);
-            out_script_type.write(found.script_type.map_or(0, |id| id.0));
+            out_script_type.write(found.script_type.map_or(0, |id| id.get()));
             out_has_method.write(u8::from(found.has_method));
         }
         StatusCode::Ok
@@ -93,7 +93,7 @@ pub unsafe extern "C" fn acacia_native_script_invoke_method(
             else {
                 return Err((StatusCode::ScriptNotFound, "no Rust script methods are installed"));
             };
-            invoke(world, entity, ScriptTypeId(script_type.0), method).map_err(failure)
+            invoke(world, entity, ScriptTypeId::from_raw_unchecked(script_type.0), method).map_err(failure)
         });
         let (status, message) = match outcome {
             Some(Ok(())) => return StatusCode::Ok,

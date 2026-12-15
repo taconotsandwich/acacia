@@ -124,7 +124,7 @@ pub(super) fn collect_managed_detach_intents(world: &acacia_ecs::World) -> Optio
             .and_then(|script_types| script_types.dispatch_registration_index(intent.script_type_id))
         {
             Some(index) => (false, u64::from(index), 0),
-            None => (true, 0, intent.script_type_id.0),
+            None => (true, 0, intent.script_type_id.get()),
         }
     });
     Some(intents)
@@ -140,7 +140,8 @@ pub(super) fn preflight_live_managed_scripts(
         if !seen.insert((topology.entity, topology.script_type_id)) {
             return Err(format!(
                 "duplicate managed script detach entity={:#x} type={:#x}",
-                topology.entity_bits, topology.script_type_id.0
+                topology.entity_bits,
+                topology.script_type_id.get()
             ));
         }
         validate_managed_script_topology(world, topology, require_registered)?;
@@ -156,13 +157,15 @@ pub(super) fn validate_managed_script_topology(
     if topology.entity_bits != managed_entity_bits(topology.entity) {
         return Err(format!(
             "managed script detach entity identity changed for entity={:#x} type={:#x}",
-            topology.entity_bits, topology.script_type_id.0
+            topology.entity_bits,
+            topology.script_type_id.get()
         ));
     }
     if !world.is_alive(topology.entity) {
         return Err(format!(
             "managed script detach entity is dead entity={:#x} type={:#x}",
-            topology.entity_bits, topology.script_type_id.0
+            topology.entity_bits,
+            topology.script_type_id.get()
         ));
     }
     if require_registered {
@@ -172,7 +175,7 @@ pub(super) fn validate_managed_script_topology(
         if !script_types.is_registered(topology.script_type_id) {
             return Err(format!(
                 "live managed script type {:#x} is not registered",
-                topology.script_type_id.0
+                topology.script_type_id.get()
             ));
         }
     }
@@ -181,19 +184,22 @@ pub(super) fn validate_managed_script_topology(
         .ok_or_else(|| {
             format!(
                 "managed script disappeared before detach entity={:#x} type={:#x}",
-                topology.entity_bits, topology.script_type_id.0
+                topology.entity_bits,
+                topology.script_type_id.get()
             )
         })?;
     let entry = store.get(topology.entity, topology.script_type_id).ok_or_else(|| {
         format!(
             "managed script disappeared before detach entity={:#x} type={:#x}",
-            topology.entity_bits, topology.script_type_id.0
+            topology.entity_bits,
+            topology.script_type_id.get()
         )
     })?;
     if entry.slot().entity_bits != topology.entity_bits {
         return Err(format!(
             "managed script slot entity mismatch before detach entity={:#x} type={:#x}",
-            topology.entity_bits, topology.script_type_id.0
+            topology.entity_bits,
+            topology.script_type_id.get()
         ));
     }
     match topology.identity {
@@ -201,13 +207,15 @@ pub(super) fn validate_managed_script_topology(
             if entry.slot().gc_handle == 0 {
                 return Err(format!(
                     "managed script is no longer live before detach entity={:#x} type={:#x}",
-                    topology.entity_bits, topology.script_type_id.0
+                    topology.entity_bits,
+                    topology.script_type_id.get()
                 ));
             }
             if attachment_identity == 0 || entry.attachment_identity() != attachment_identity {
                 return Err(format!(
                     "managed script attachment identity changed before detach entity={:#x} type={:#x}",
-                    topology.entity_bits, topology.script_type_id.0
+                    topology.entity_bits,
+                    topology.script_type_id.get()
                 ));
             }
         }
@@ -215,13 +223,15 @@ pub(super) fn validate_managed_script_topology(
             if entry.slot().gc_handle != 0 {
                 return Err(format!(
                     "managed script placeholder became live before cleanup entity={:#x} type={:#x}",
-                    topology.entity_bits, topology.script_type_id.0
+                    topology.entity_bits,
+                    topology.script_type_id.get()
                 ));
             }
             if insertion_sequence == 0 || entry.insertion_sequence() != insertion_sequence {
                 return Err(format!(
                     "managed script placeholder identity changed before cleanup entity={:#x} type={:#x}",
-                    topology.entity_bits, topology.script_type_id.0
+                    topology.entity_bits,
+                    topology.script_type_id.get()
                 ));
             }
         }
@@ -238,7 +248,7 @@ fn ensure_no_live_managed_script_slots(world: &acacia_ecs::World) -> Result<(), 
             return Err(format!(
                 "managed play teardown left a live script slot entity={:#x} type={:#x}",
                 managed_entity_bits(entity),
-                script_type_id.0
+                script_type_id.get()
             ));
         }
     }
@@ -273,13 +283,13 @@ pub(super) fn detach_all_managed_scripts(world: &mut acacia_ecs::World) -> Resul
                 acacia_script_cs::ffi::script::acacia_script_detach_from_world(
                     world,
                     acacia_script_cs::types::FfiEntity(intent.entity_bits),
-                    acacia_script_cs::types::FfiScriptTypeId(intent.script_type_id.0),
+                    acacia_script_cs::types::FfiScriptTypeId(intent.script_type_id.get()),
                 )
             } else {
                 acacia_script_cs::ffi::script::acacia_script_remove_placeholder_from_world(
                     world,
                     acacia_script_cs::types::FfiEntity(intent.entity_bits),
-                    acacia_script_cs::types::FfiScriptTypeId(intent.script_type_id.0),
+                    acacia_script_cs::types::FfiScriptTypeId(intent.script_type_id.get()),
                 )
             };
             if status == acacia_script_cs::StatusCode::Ok {
@@ -287,7 +297,8 @@ pub(super) fn detach_all_managed_scripts(world: &mut acacia_ecs::World) -> Resul
             } else {
                 Err(format!(
                     "failed to detach managed script entity={:#x} type={:#x}: {status:?}",
-                    intent.entity_bits, intent.script_type_id.0
+                    intent.entity_bits,
+                    intent.script_type_id.get()
                 ))
             }
         });
@@ -333,14 +344,15 @@ pub(super) fn detach_managed_script_topologies(
             let status = acacia_script_cs::ffi::script::acacia_script_detach_for_reload_from_world(
                 world,
                 acacia_script_cs::types::FfiEntity(topology.entity_bits),
-                acacia_script_cs::types::FfiScriptTypeId(topology.script_type_id.0),
+                acacia_script_cs::types::FfiScriptTypeId(topology.script_type_id.get()),
             );
             if status == acacia_script_cs::StatusCode::Ok {
                 Ok(())
             } else {
                 Err(format!(
                     "failed to detach managed script entity={:#x} type={:#x}: {status:?}",
-                    topology.entity_bits, topology.script_type_id.0
+                    topology.entity_bits,
+                    topology.script_type_id.get()
                 ))
             }
         });

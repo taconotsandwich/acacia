@@ -42,7 +42,14 @@ pub unsafe extern "C" fn acacia_tween_binding_register(
             return StatusCode::InvalidArgument;
         };
         write_world(|world| {
-            typed_binding::register_bytes(world, ComponentTypeId(component as usize), path, offset, shape).map_or_else(
+            typed_binding::register_bytes(
+                world,
+                ComponentTypeId::from_raw_unchecked(component as usize),
+                path,
+                offset,
+                shape,
+            )
+            .map_or_else(
                 |error| {
                     super::error::status(error);
                     StatusCode::InvalidArgument
@@ -76,15 +83,16 @@ pub unsafe extern "C" fn acacia_tween_binding_resolve(
         let (Some(path), Some(shape)) = (unsafe { path(bytes, length) }, crate::value_shape(value_shape)) else {
             return StatusCode::InvalidArgument;
         };
-        read_world(
-            |world| match typed_binding::resolve(world, ComponentTypeId(component as usize), path, shape) {
+        read_world(|world| {
+            let component = ComponentTypeId::from_raw_unchecked(component as usize);
+            match typed_binding::resolve(world, component, path, shape) {
                 Ok(field) => {
                     output.write(field.byte_offset);
                     StatusCode::Ok
                 }
                 Err(error) => super::error::status(error),
-            },
-        )
+            }
+        })
         .unwrap_or(StatusCode::InternalError)
     })
 }

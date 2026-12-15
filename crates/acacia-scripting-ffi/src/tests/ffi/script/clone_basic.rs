@@ -322,7 +322,7 @@ fn clone_with_missing_script_type_map_preserves_neutralized_storage() {
     PendingScriptFields::register(&mut world);
     let source = world.spawn();
     let removed_type_name = "MissingMap.Script";
-    let script_type_id = ScriptTypeId(xxhash_rust::xxh64::xxh64(removed_type_name.as_bytes(), 0));
+    let script_type_id = ScriptTypeId::from_raw_unchecked(xxhash_rust::xxh64::xxh64(removed_type_name.as_bytes(), 0));
     world
         .resource_mut::<ManagedScriptStore>()
         .insert(
@@ -370,7 +370,7 @@ fn clone_reshell_replaces_pending_fields_authored_under_the_type_id_name() {
     world.insert_resource(ManagedScriptStore::new());
     PendingScriptFields::register(&mut world);
     let authored_name = "Legacy.Script";
-    let script_type_id = ScriptTypeId(xxhash_rust::xxh64::xxh64(authored_name.as_bytes(), 0));
+    let script_type_id = ScriptTypeId::from_raw_unchecked(xxhash_rust::xxh64::xxh64(authored_name.as_bytes(), 0));
     let mut types = ScriptTypeMap::new();
     types.register(
         script_type_id,

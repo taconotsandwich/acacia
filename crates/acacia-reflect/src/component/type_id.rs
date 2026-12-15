@@ -110,6 +110,14 @@ fn component_type_id_is_dynamic(id: ComponentTypeId) -> bool {
     id.0 % 2 == 1 && id.0 < NEXT_DYNAMIC_COMPONENT_ID.load(Ordering::Relaxed)
 }
 
+fn component_type_id_is_issued(raw: usize) -> bool {
+    if raw.is_multiple_of(2) {
+        raw < NEXT_TYPED_COMPONENT_ID.load(Ordering::Relaxed)
+    } else {
+        raw < NEXT_DYNAMIC_COMPONENT_ID.load(Ordering::Relaxed)
+    }
+}
+
 // ---------------------------------------------------------------------------
 // ComponentTypeId
 // ---------------------------------------------------------------------------
@@ -120,7 +128,7 @@ fn component_type_id_is_dynamic(id: ComponentTypeId) -> bool {
 /// handed out by its own atomic counter, so IDs are unique within one image but
 /// are NOT stable across restarts or shared between processes.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, PartialOrd, Ord)]
-pub struct ComponentTypeId(pub usize);
+pub struct ComponentTypeId(usize);
 
 impl ComponentTypeId {
     /// Return the unique `ComponentTypeId` for the concrete type `T`.
@@ -138,6 +146,26 @@ impl ComponentTypeId {
     /// that exist only as type-erased blobs in archetype storage.
     pub fn next_dynamic() -> ComponentTypeId {
         ComponentTypeId(NEXT_DYNAMIC_COMPONENT_ID.fetch_add(2, Ordering::Relaxed))
+    }
+
+    /// Reconstruct a `ComponentTypeId` from a raw value if it was issued in
+    /// this process by [`Self::of`] or [`Self::next_dynamic`].
+    pub fn from_raw(raw: usize) -> Option<Self> {
+        component_type_id_is_issued(raw).then_some(Self(raw))
+    }
+
+    /// Reconstruct a `ComponentTypeId` from a raw value without checking that
+    /// this process issued it.
+    ///
+    /// Intended for FFI or wire boundaries that forward an untrusted raw id
+    /// into a world or registry lookup that rejects unknown ids.
+    pub const fn from_raw_unchecked(raw: usize) -> Self {
+        Self(raw)
+    }
+
+    /// Return the raw numeric identifier.
+    pub const fn raw(self) -> usize {
+        self.0
     }
 
     /// Whether this id was issued by [`Self::next_dynamic`].

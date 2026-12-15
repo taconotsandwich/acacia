@@ -140,13 +140,13 @@ fn rpc_admission_uses_the_shared_contract_instead_of_local_script_identity() {
         };
         let mut types = ScriptTypeMap::new();
         types.register(
-            ScriptTypeId(local_id),
+            ScriptTypeId::from_raw_unchecked(local_id),
             format!("Local.Actor{local_id}"),
             entry.layout_fingerprint,
             CallbackMask::NONE,
         );
         types
-            .register_network_contract(ScriptTypeId(local_id), u64::MAX)
+            .register_network_contract(ScriptTypeId::from_raw_unchecked(local_id), u64::MAX)
             .unwrap();
         types.register_rpc(method).unwrap();
         let catalog =

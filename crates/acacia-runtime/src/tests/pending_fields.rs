@@ -147,7 +147,7 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_managed_storag
     world.insert_resource(acacia_scripting_core::ManagedScriptStore::new());
     install_test_script_dispatch_scope(&mut world);
 
-    let type_id = acacia_scripting_core::ScriptTypeId(script_type_id_from_name(SCRIPT_NAME));
+    let type_id = acacia_scripting_core::ScriptTypeId::from_raw_unchecked(script_type_id_from_name(SCRIPT_NAME));
     let mut script_types = acacia_scripting_core::ScriptTypeMap::new();
     script_types.register(
         type_id,
@@ -367,7 +367,8 @@ fn attach_pending_managed_scripts_names_native_attach_failures() {
 
     let entity = world.spawn();
     let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
-    let type_id = acacia_scripting_core::ScriptTypeId(script_type_id_from_name("Game.Scripts.Spawned"));
+    let type_id =
+        acacia_scripting_core::ScriptTypeId::from_raw_unchecked(script_type_id_from_name("Game.Scripts.Spawned"));
     let mut script_types = acacia_scripting_core::ScriptTypeMap::new();
     script_types.register(
         type_id,

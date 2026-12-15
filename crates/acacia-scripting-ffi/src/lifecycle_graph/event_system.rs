@@ -29,7 +29,11 @@ impl ManagedDeclaredEventSystem {
             access.add_logical_write(*key);
         }
         Self {
-            name: format!("managed::event::{:?}::{:#018x}", node.control, node.script_type_id.0),
+            name: format!(
+                "managed::event::{:?}::{:#018x}",
+                node.control,
+                node.script_type_id.get()
+            ),
             node,
             access,
             packet: ManagedControlPacket::default(),

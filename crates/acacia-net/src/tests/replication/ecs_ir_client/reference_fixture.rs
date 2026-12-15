@@ -87,12 +87,12 @@ impl ReferenceFixture {
         let mut types = ScriptTypeMap::new();
         for (entry, name) in [(&entries[0], "Game.ReferenceA"), (&entries[1], "Game.ReferenceB")] {
             types.register(
-                ScriptTypeId(entry.type_id),
+                ScriptTypeId::from_raw_unchecked(entry.type_id),
                 name.to_owned(),
                 entry.layout_fingerprint,
                 CallbackMask::NONE,
             );
-            types.register_field_blob(ScriptTypeId(entry.type_id), 8, 8, 8);
+            types.register_field_blob(ScriptTypeId::from_raw_unchecked(entry.type_id), 8, 8, 8);
         }
         let catalog = discover_script_replication_catalog(&field_map, &types).unwrap();
         let mut world = World::new();
@@ -213,7 +213,7 @@ impl ReferenceFixture {
         let slot = ScriptSlot::new(GCHandle(0xcafe), super::entity_bits(entity), CallbackMask::NONE);
         self.world
             .resource_mut::<ManagedScriptStore>()
-            .adopt_neutralized(entity, ScriptTypeId(REFERENCE_SCRIPT_A), slot, 8)
+            .adopt_neutralized(entity, ScriptTypeId::from_raw_unchecked(REFERENCE_SCRIPT_A), slot, 8)
             .unwrap();
         entity
     }

@@ -13,7 +13,7 @@ use {
 pub(crate) fn attachment_identity(world: &World, entity: Entity, script_type: u64) -> Option<u64> {
     #[cfg(feature = "native-script-replication")]
     if let Some(native) = world.get_resource::<crate::replication::script::NativeScriptReplication>()
-        && let Some(entry) = native.registry.get(ScriptTypeId(script_type))
+        && let Some(entry) = native.registry.get(ScriptTypeId::from_raw_unchecked(script_type))
     {
         let cid = entry.component_type_id()?;
         return world
@@ -23,7 +23,7 @@ pub(crate) fn attachment_identity(world: &World, entity: Entity, script_type: u6
     }
     world
         .get_resource::<ManagedScriptStore>()?
-        .get(entity, ScriptTypeId(script_type))
+        .get(entity, ScriptTypeId::from_raw_unchecked(script_type))
         .map(|entry| entry.insertion_sequence())
 }
 
@@ -37,7 +37,7 @@ enum Target {
 
 fn resolve_target(world: &World, invocation: &ScriptRpcInvocation) -> Target {
     let entity = invocation.context.entity;
-    let script_type = ScriptTypeId(invocation.method.script_type);
+    let script_type = ScriptTypeId::from_raw_unchecked(invocation.method.script_type);
     #[cfg(feature = "native-script-replication")]
     if let Some(native) = world.get_resource::<crate::replication::script::NativeScriptReplication>()
         && let Some(entry) = native.registry.get(script_type)
@@ -78,7 +78,7 @@ fn resolve_target(world: &World, invocation: &ScriptRpcInvocation) -> Target {
         return Target::Managed(DispatchMethodTarget {
             gc_handle: entry.slot().gc_handle,
             entity_bits: entry.slot().entity_bits,
-            script_type_id: script_type.0,
+            script_type_id: script_type.get(),
             attachment_identity: entry.attachment_identity(),
             method_id: invocation.method.id,
         });
@@ -188,7 +188,7 @@ fn invoke(world: &mut World, invocation: &ScriptRpcInvocation, target: Target) -
             world,
             &registry,
             invocation.context.entity,
-            ScriptTypeId(invocation.method.script_type),
+            ScriptTypeId::from_raw_unchecked(invocation.method.script_type),
             invocation.method.id,
             &invocation.payload,
         ),

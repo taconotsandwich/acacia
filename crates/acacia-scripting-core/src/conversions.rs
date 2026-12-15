@@ -98,13 +98,13 @@ impl From<FfiTransform3D> for acacia_ecs::transform3d::Transform3D {
 
 impl From<ComponentTypeId> for FfiComponentTypeId {
     fn from(id: ComponentTypeId) -> Self {
-        FfiComponentTypeId(id.0)
+        FfiComponentTypeId(id.raw())
     }
 }
 
 impl From<FfiComponentTypeId> for ComponentTypeId {
     fn from(id: FfiComponentTypeId) -> Self {
-        ComponentTypeId(id.0)
+        ComponentTypeId::from_raw_unchecked(id.0)
     }
 }
 
@@ -112,13 +112,13 @@ impl From<FfiComponentTypeId> for ComponentTypeId {
 
 impl From<ScriptTypeId> for FfiScriptTypeId {
     fn from(id: ScriptTypeId) -> Self {
-        FfiScriptTypeId(id.0)
+        FfiScriptTypeId(id.get())
     }
 }
 
 impl From<FfiScriptTypeId> for ScriptTypeId {
     fn from(id: FfiScriptTypeId) -> Self {
-        ScriptTypeId(id.0)
+        ScriptTypeId::from_raw_unchecked(id.0)
     }
 }
 

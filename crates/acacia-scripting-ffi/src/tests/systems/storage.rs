@@ -31,7 +31,7 @@ fn fixed_blob_storage_is_not_part_of_batch_dispatch() {
     reset_counts();
 
     let mut world = setup_world_with_dispatcher();
-    let tid = ScriptTypeId(300);
+    let tid = ScriptTypeId::from_raw_unchecked(300);
     register_script_type(&mut world, tid, "NativeBlob", CallbackMask::ALL);
     let blob_size = register_field_blob(&mut world, tid, 8);
     let entity = world.spawn();

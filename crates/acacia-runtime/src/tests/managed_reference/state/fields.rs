@@ -121,7 +121,7 @@ fn managed_authored_fields_match_native_storage_and_reject_invalid_boundaries() 
         "production setup must consume pending authored fields"
     );
 
-    let type_id = ScriptTypeId(expected_layout.type_id);
+    let type_id = ScriptTypeId::from_raw_unchecked(expected_layout.type_id);
     assert_eq!(
         decode_managed_field_observation(&evidence_path),
         (AUTHORED_HEALTH, AUTHORED_SPEED.to_bits(), AUTHORED_LABEL.to_owned())

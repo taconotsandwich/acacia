@@ -36,8 +36,8 @@ fn declared_managed_and_native_callbacks_share_fixed_ticks_after_graph_rebuild()
     app.world.insert_resource(fixed);
     let mask = CallbackMask(CallbackMask::CB_START | CallbackMask::CB_FIXED);
     for (id, declared) in [(1, true), (2, true), (3, false)] {
-        register_type(&mut app, ScriptTypeId(id), mask, declared);
-        attach(&mut app, ScriptTypeId(id), id + 10);
+        register_type(&mut app, ScriptTypeId::from_raw_unchecked(id), mask, declared);
+        attach(&mut app, ScriptTypeId::from_raw_unchecked(id), id + 10);
     }
     reconcile_managed_lifecycle_graph(&mut app);
     app.update();

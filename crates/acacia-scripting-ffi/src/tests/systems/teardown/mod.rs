@@ -142,7 +142,7 @@ unsafe extern "C" fn teardown_dispatch(packet_ptr: *mut u8, packet_len: u32) -> 
 
 fn queue_order_observation(entry: DispatchLifecycleEntry) {
     let entity = entity_from_bits(entry.entity_bits);
-    let script_type = ScriptTypeId(entry.script_type_id);
+    let script_type = ScriptTypeId::from_raw_unchecked(entry.script_type_id);
     script_commands::push_world_command(move |world| {
         let store_entry_was_absent = world
             .get_resource::<ManagedScriptStore>()
@@ -272,7 +272,7 @@ fn setup_world() -> (World, Entity, ScriptTypeId) {
     install_script_teardown_observer(&mut world);
 
     let entity = world.spawn();
-    let script_type = ScriptTypeId(0x4153_5049_5245);
+    let script_type = ScriptTypeId::from_raw_unchecked(0x4153_5049_5245);
     world.resource_mut::<ScriptTypeMap>().register(
         script_type,
         "DespawnTeardownTest".to_owned(),

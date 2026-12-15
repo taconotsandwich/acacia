@@ -8,11 +8,13 @@ fn stale_script_attachment_owner_is_rejected_by_fetch_patch_and_prepare() {
     let entity_bits = FfiEntity::from(fixture.entity).0;
     {
         let store = fixture.world.resource_mut::<ManagedScriptStore>();
-        store.remove(fixture.entity, ScriptTypeId(TYPE_A)).unwrap();
+        store
+            .remove(fixture.entity, ScriptTypeId::from_raw_unchecked(TYPE_A))
+            .unwrap();
         store
             .insert(
                 fixture.entity,
-                ScriptTypeId(TYPE_A),
+                ScriptTypeId::from_raw_unchecked(TYPE_A),
                 ManagedScriptEntry::new(
                     ScriptSlot::new(GCHandle(0xbeef), entity_bits, CallbackMask::NONE),
                     replacement_fixed.clone(),
@@ -24,7 +26,7 @@ fn stale_script_attachment_owner_is_rejected_by_fetch_patch_and_prepare() {
     let replacement_identity = fixture
         .world
         .resource::<ManagedScriptStore>()
-        .get(fixture.entity, ScriptTypeId(TYPE_A))
+        .get(fixture.entity, ScriptTypeId::from_raw_unchecked(TYPE_A))
         .unwrap()
         .attachment_identity();
     assert_ne!(replacement_identity, stale_owner.table_owner_id);
@@ -45,7 +47,9 @@ fn stale_script_attachment_owner_is_rejected_by_fetch_patch_and_prepare() {
     assert_eq!(prepared.header().status, PacketStatus::IdentityMismatch);
 
     let store = fixture.world.resource::<ManagedScriptStore>();
-    let replacement = store.get(fixture.entity, ScriptTypeId(TYPE_A)).unwrap();
+    let replacement = store
+        .get(fixture.entity, ScriptTypeId::from_raw_unchecked(TYPE_A))
+        .unwrap();
     assert_eq!(replacement.attachment_identity(), replacement_identity);
     assert_eq!(replacement.fixed_fields(), replacement_fixed);
     assert_eq!(replacement.slot().gc_handle, 0xbeef);

@@ -104,7 +104,7 @@ pub(super) fn prepare_script_application(
         {
             return Err(PlayError::backend(format!(
                 "live script type {:#018x} is no longer registered",
-                existing.type_id.0
+                existing.type_id.get()
             )));
         }
         if let Some(desired) = desired_by_type.get(&existing.type_id) {
@@ -174,7 +174,7 @@ pub(super) fn apply_script_application(
             for script in removals.iter().filter(|script| script.gc_handle != 0) {
                 let status = acacia_scripting_ffi::ffi::script::acacia_script_detach(
                     FfiEntity::from(entity),
-                    FfiScriptTypeId(script.type_id.0),
+                    FfiScriptTypeId(script.type_id.get()),
                 );
                 require_script_status(status, "detach", script.type_id)?;
             }
@@ -186,7 +186,7 @@ pub(super) fn apply_script_application(
         let status = acacia_scripting_ffi::ffi::script::acacia_script_remove_placeholder_from_world(
             world,
             FfiEntity::from(entity),
-            FfiScriptTypeId(script.type_id.0),
+            FfiScriptTypeId(script.type_id.get()),
         );
         require_script_status(status, "remove placeholder", script.type_id)?;
     }
@@ -221,13 +221,13 @@ pub(super) fn apply_script_application(
             store
                 .dynamic_fields_mut(entity)
                 .expect("managed script entity owns dynamic fields")
-                .remove_script(desired.type_id.0);
+                .remove_script(desired.type_id.get());
             let dynamic = store
                 .dynamic_fields_mut(entity)
                 .expect("managed script entity owns dynamic fields");
             for (name, bytes) in &desired.dynamic_fields {
                 dynamic.set(
-                    desired.type_id.0,
+                    desired.type_id.get(),
                     name.clone(),
                     acacia_script_fields::DynamicFieldValue::binary(bytes.clone()),
                 );
@@ -272,7 +272,7 @@ pub(super) fn apply_script_application(
             for (type_id, attachment_identity, enabled) in enable_updates {
                 let status = acacia_scripting_ffi::ffi::script::acacia_script_set_enabled(
                     FfiEntity::from(entity),
-                    FfiScriptTypeId(type_id.0),
+                    FfiScriptTypeId(type_id.get()),
                     attachment_identity,
                     FfiBool::from(enabled),
                 );
@@ -300,7 +300,7 @@ pub(super) fn validate_script_application_state(
             .ok_or_else(|| {
                 PlayError::backend(format!(
                     "script type {:#018x} changed while applying the live node",
-                    expected.type_id.0
+                    expected.type_id.get()
                 ))
             })?;
         if entry.slot().gc_handle != expected.gc_handle
@@ -310,7 +310,7 @@ pub(super) fn validate_script_application_state(
         {
             return Err(PlayError::backend(format!(
                 "script type {:#018x} changed while applying the live node",
-                expected.type_id.0
+                expected.type_id.get()
             )));
         }
     }
@@ -332,6 +332,6 @@ fn require_script_status(status: StatusCode, operation: &str, type_id: ScriptTyp
     }
     Err(PlayError::backend(format!(
         "failed to {operation} script type {:#018x}: {status:?}",
-        type_id.0
+        type_id.get()
     )))
 }

@@ -29,8 +29,8 @@ fn phase_activity_world(target_initially_active: bool) -> (World, Entity) {
     reset_counts();
     let mut world = setup_world_with_dispatcher();
     world.register_component::<acacia_ecs::Disabled>("Disabled");
-    let update_type = ScriptTypeId(575);
-    let late_type = ScriptTypeId(576);
+    let update_type = ScriptTypeId::from_raw_unchecked(575);
+    let late_type = ScriptTypeId::from_raw_unchecked(576);
     register_script_type(
         &mut world,
         update_type,
@@ -100,7 +100,7 @@ fn update_command_activation_enables_late_update_and_preserves_enable_transition
 fn managed_script_removal_prunes_live_entity_from_dispatch_index() {
     reset_counts();
     let mut world = setup_world_with_dispatcher();
-    let script_type = ScriptTypeId(577);
+    let script_type = ScriptTypeId::from_raw_unchecked(577);
     register_script_type(
         &mut world,
         script_type,
@@ -145,7 +145,7 @@ fn batched_callbacks_can_borrow_world_mut_through_ffi() {
     HOOK_UPDATE.with(|h| h.set(Some(hook_update_with_world_mut)));
 
     for i in 0..8u64 {
-        let tid = ScriptTypeId(580 + i);
+        let tid = ScriptTypeId::from_raw_unchecked(580 + i);
         let name = format!("WorldMut{i}");
         register_script_type(&mut world, tid, &name, CallbackMask::ALL);
         let entity = world.spawn();
@@ -167,7 +167,7 @@ fn fixed_and_late_reuse_dispatch_scratch() {
 
     let mut world = setup_world_with_dispatcher();
     for i in 0..8u64 {
-        let tid = ScriptTypeId(590 + i);
+        let tid = ScriptTypeId::from_raw_unchecked(590 + i);
         let name = format!("Scratch{i}");
         register_script_type(&mut world, tid, &name, CallbackMask::ALL);
         let entity = world.spawn();

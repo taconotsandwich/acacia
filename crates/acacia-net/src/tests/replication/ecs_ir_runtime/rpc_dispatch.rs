@@ -28,7 +28,7 @@ fn queued_calls(handle: u64) -> (App, acacia_core::Entity) {
         .resource_mut::<ManagedScriptStore>()
         .insert(
             entity,
-            ScriptTypeId(2),
+            ScriptTypeId::from_raw_unchecked(2),
             ManagedScriptEntry::new(slot(entity, handle), Vec::new()),
             0,
         )
@@ -64,7 +64,7 @@ fn generated_rpcs_wait_for_hydration_then_dispatch_in_order_with_host_context() 
     server
         .world
         .resource_mut::<ManagedScriptStore>()
-        .adopt_neutralized(entity, ScriptTypeId(2), slot(entity, 77), 0)
+        .adopt_neutralized(entity, ScriptTypeId::from_raw_unchecked(2), slot(entity, 77), 0)
         .unwrap();
     crate::rpc::dispatch::dispatch_script_rpcs(&mut server.world);
     assert_eq!(server.world.resource::<ScriptRpcInbox>().pending_len(), 0);
@@ -89,11 +89,11 @@ fn generated_rpcs_wait_for_hydration_then_dispatch_in_order_with_host_context() 
 fn replacing_a_script_attachment_discards_calls_received_for_the_previous_instance() {
     let (mut server, entity) = queued_calls(77);
     let store = server.world.resource_mut::<ManagedScriptStore>();
-    store.remove(entity, ScriptTypeId(2));
+    store.remove(entity, ScriptTypeId::from_raw_unchecked(2));
     store
         .insert(
             entity,
-            ScriptTypeId(2),
+            ScriptTypeId::from_raw_unchecked(2),
             ManagedScriptEntry::new(slot(entity, 88), Vec::new()),
             0,
         )

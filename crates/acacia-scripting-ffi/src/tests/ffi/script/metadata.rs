@@ -71,8 +71,8 @@ fn set_required_components_success() {
                 .unwrap_or_default()
         });
         assert_eq!(required.len(), 2);
-        assert_eq!(required[0], ScriptTypeId(100));
-        assert_eq!(required[1], ScriptTypeId(200));
+        assert_eq!(required[0], ScriptTypeId::from_raw_unchecked(100));
+        assert_eq!(required[1], ScriptTypeId::from_raw_unchecked(200));
     })
     .expect("no world is bound");
 }

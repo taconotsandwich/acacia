@@ -96,7 +96,7 @@ pub fn send<T: Component + ScriptRpcMethods>(
     if ctx.resource::<ScriptRpcInbox>().and_then(|inbox| inbox.method(method)) != Some(*expected) {
         return Err(ScriptRpcError::UnknownMethod);
     }
-    let script_type = acacia_scripting_core::ScriptTypeId(expected.script_type);
+    let script_type = acacia_scripting_core::ScriptTypeId::from_raw_unchecked(expected.script_type);
     let component = ctx
         .resource::<NativeScriptReplication>()
         .and_then(|native| {

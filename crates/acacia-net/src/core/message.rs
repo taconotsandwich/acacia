@@ -45,7 +45,7 @@ use crate::core::net::ConnectionId;
 /// must be invariant across builds, optimization levels, and host platforms.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[repr(transparent)]
-pub struct MessageTypeId(pub u64);
+pub struct MessageTypeId(u64);
 
 impl MessageTypeId {
     /// Construct from a path + name using the canonical identity scheme.
@@ -59,7 +59,13 @@ impl MessageTypeId {
         Self(type_name_hash(name))
     }
 
-    pub fn raw(self) -> u64 {
+    /// Wrap a pre-hashed wire or FFI message type id without verifying that it
+    /// was hashed from a type name.
+    pub const fn from_raw_unchecked(raw: u64) -> Self {
+        Self(raw)
+    }
+
+    pub const fn raw(self) -> u64 {
         self.0
     }
 }
