@@ -83,7 +83,8 @@ runtime_features=
 for feature in acacia-navigation2d acacia-ui acacia-rendering2d acacia-animation2d acacia-animation3d acacia-rendering3d \
     acacia-physics2d acacia-physics3d acacia-terrain3d acacia-terrain2d acacia-collections acacia-navigation3d \
     acacia-video acacia-environment3d acacia-water acacia-tilemap acacia-tilemap3d acacia-tweening \
-    acacia-http-server test-fixtures; do
+    acacia-http-server acacia-persistence acacia-graph acacia-compute acacia-particles2d acacia-particles3d \
+    acacia-behavior acacia-cloth acacia-lighting2d acacia-networking test-fixtures; do
     runtime_features=${runtime_features:+$runtime_features,}acacia-runtime/$feature
 done
 
