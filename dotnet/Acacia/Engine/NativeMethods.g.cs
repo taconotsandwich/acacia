@@ -29897,6 +29897,54 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
+    /// <summary>Read the navmesh generation observed when the entity's NavMeshAgent3D path was computed. Returns 1 on success, 255 on invalid runtime state.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent3d_get_path_generation")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_nav_agent3d_get_path_generation_native(Entity entity, IntPtr @out);
+
+    internal static byte acacia_nav_agent3d_get_path_generation(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_agent3d_get_path_generation_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_agent3d_get_path_generation_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent3d_get_path_generation", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
+    /// <summary>Read the tiled-navmesh generation observed when the entity's NavMeshAgent3D path was computed. Returns 1 on success, 255 on invalid runtime state.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent3d_get_last_tiled_generation")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_nav_agent3d_get_last_tiled_generation_native(Entity entity, IntPtr @out);
+
+    internal static byte acacia_nav_agent3d_get_last_tiled_generation(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_agent3d_get_last_tiled_generation_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_agent3d_get_last_tiled_generation_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent3d_get_last_tiled_generation", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
     /// <summary>Set a new destination on the entity's NavMeshAgent2D. Returns 1 if the destination changed, 0 if unchanged, 255 for invalid runtime state.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent2d_set_destination")]
@@ -30181,6 +30229,30 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent2d_get_path", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
+    /// <summary>Read the navmesh generation observed when the entity's NavMeshAgent2D path was computed. Returns 1 on success, 255 on invalid runtime state.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent2d_get_path_generation")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_nav_agent2d_get_path_generation_native(Entity entity, IntPtr @out);
+
+    internal static byte acacia_nav_agent2d_get_path_generation(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_agent2d_get_path_generation_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_agent2d_get_path_generation_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent2d_get_path_generation", __ffiStart);
         }
     }
 

@@ -155,6 +155,30 @@ internal static class NavigationGuards
         return tcs.Task;
     }
 
+    internal static unsafe uint ReadUInt32(
+        Func<Entity, IntPtr, byte> query,
+        Entity entity,
+        string name)
+    {
+        uint value = 0;
+        byte ok = query(entity, (IntPtr)(&value));
+        if (!ReadBoolByte(ok, name))
+            throw new InvalidOperationException(NativeErrors.Describe($"{name} read failed"));
+        return value;
+    }
+
+    internal static unsafe ulong ReadUInt64(
+        Func<Entity, IntPtr, byte> query,
+        Entity entity,
+        string name)
+    {
+        ulong value = 0;
+        byte ok = query(entity, (IntPtr)(&value));
+        if (!ReadBoolByte(ok, name))
+            throw new InvalidOperationException(NativeErrors.Describe($"{name} read failed"));
+        return value;
+    }
+
     internal static unsafe Vector2 ReadVec2(
         Func<Entity, IntPtr, byte> query,
         Entity entity,

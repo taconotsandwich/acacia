@@ -369,6 +369,24 @@ params = [
 doc = "Copy the current path of the entity's NavMeshAgent3D into the caller buffer."
 
 [[functions]]
+name = "acacia_nav_agent3d_get_path_generation"
+returns = "u8"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut u32" },
+]
+doc = "Read the navmesh generation observed when the entity's NavMeshAgent3D path was computed. Returns 1 on success, 255 on invalid runtime state."
+
+[[functions]]
+name = "acacia_nav_agent3d_get_last_tiled_generation"
+returns = "u8"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut u64" },
+]
+doc = "Read the tiled-navmesh generation observed when the entity's NavMeshAgent3D path was computed. Returns 1 on success, 255 on invalid runtime state."
+
+[[functions]]
 name = "acacia_nav_agent2d_set_destination"
 returns = "u8"
 params = [
@@ -474,6 +492,15 @@ params = [
     { name = "out_total_length", type = "*mut f32" },
 ]
 doc = "Copy the current path of the entity's NavMeshAgent2D into the caller buffer."
+
+[[functions]]
+name = "acacia_nav_agent2d_get_path_generation"
+returns = "u8"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut u32" },
+]
+doc = "Read the navmesh generation observed when the entity's NavMeshAgent2D path was computed. Returns 1 on success, 255 on invalid runtime state."
 
 # ---------------------------------------------------------------------------
 # 2D world queries.

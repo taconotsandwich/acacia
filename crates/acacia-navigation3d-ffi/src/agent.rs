@@ -224,6 +224,20 @@ pub extern "C" fn acacia_nav_agent3d_get_destination(entity: FfiEntity, out: Out
     })
 }
 
+/// Read the navmesh generation observed when the agent's cached path was computed.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_nav_agent3d_get_path_generation(entity: FfiEntity, out: Out<'_, u32>) -> u8 {
+    read_agent_out::<NavMeshAgent3D, _>(entity, out, MISSING_AGENT, NavMeshAgent3D::path_generation)
+}
+
+/// Read the tiled-navmesh generation observed when the agent's cached path was computed.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_nav_agent3d_get_last_tiled_generation(entity: FfiEntity, out: Out<'_, u64>) -> u8 {
+    read_agent_out::<NavMeshAgent3D, _>(entity, out, MISSING_AGENT, NavMeshAgent3D::last_tiled_generation)
+}
+
 /// Distance from the next waypoint through the remaining path on `NavMeshAgent3D`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]

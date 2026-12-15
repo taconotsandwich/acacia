@@ -261,8 +261,15 @@ public class NavMeshTests
         Assert.NotNull(t.GetProperty("CurrentOffMeshLink"));
         Assert.NotNull(t.GetProperty("HasReachedDestination"));
         Assert.NotNull(t.GetProperty("Destination"));
+        Assert.NotNull(t.GetProperty("PathGeneration"));
+        Assert.NotNull(t.GetProperty("LastTiledGeneration"));
         Assert.NotNull(t.GetProperty("RemainingDistance"));
         Assert.NotNull(t.GetProperty("Path"));
+
+        var twoAgent = typeof(NavMeshAgent2D);
+        Assert.Equal(typeof(uint), twoAgent.GetProperty("PathGeneration")?.PropertyType);
+        Assert.Equal(typeof(uint), t.GetProperty("PathGeneration")?.PropertyType);
+        Assert.Equal(typeof(ulong), t.GetProperty("LastTiledGeneration")?.PropertyType);
     }
 
     [Fact]

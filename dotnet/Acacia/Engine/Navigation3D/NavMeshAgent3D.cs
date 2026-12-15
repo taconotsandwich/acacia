@@ -217,6 +217,20 @@ public sealed partial class NavMeshAgent3D : Component3D
         nameof(Destination),
         "NavMeshAgent3D destination is not set.");
 
+    /// <summary>Navmesh generation observed when this agent's cached path was last computed.</summary>
+    [HideInInspector]
+    public uint PathGeneration => NavigationGuards.ReadUInt32(
+        NativeMethods.acacia_nav_agent3d_get_path_generation,
+        Entity.Inner,
+        nameof(PathGeneration));
+
+    /// <summary>Tiled-navmesh generation observed when this agent's cached path was last computed.</summary>
+    [HideInInspector]
+    public ulong LastTiledGeneration => NavigationGuards.ReadUInt64(
+        NativeMethods.acacia_nav_agent3d_get_last_tiled_generation,
+        Entity.Inner,
+        nameof(LastTiledGeneration));
+
     /// <summary>Distance from the next waypoint through the remaining path.</summary>
     [HideInInspector]
     public float RemainingDistance

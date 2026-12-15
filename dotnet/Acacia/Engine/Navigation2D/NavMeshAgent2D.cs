@@ -134,6 +134,12 @@ public sealed partial class NavMeshAgent2D : Component2D
         "NavMeshAgent2D destination is not set.");
 
     [HideInInspector]
+    public uint PathGeneration => NavigationGuards.ReadUInt32(
+        NativeMethods.acacia_nav_agent2d_get_path_generation,
+        Entity.Inner,
+        nameof(PathGeneration));
+
+    [HideInInspector]
     public float RemainingDistance
     {
         get
