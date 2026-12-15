@@ -13,14 +13,14 @@ use acacia_behavior::{
     LeafKind, LeafResult, VmYield,
 };
 use acacia_binary::value::Value;
-use acacia_binary::{binary_value, typed_payload};
+use acacia_binary::{BinaryError, binary_value, typed_payload};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
 use acacia_graph::{
     DescriptorKey, DescriptorRef, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext, GraphCompiler,
     GraphDocument, GraphId, GraphSchema, GraphSchemaProvider, GraphTargetProfile, GraphValue, NodeId, descriptor,
 };
-use acacia_inspection::{GraphRevision, InspectionProvider, InspectionRecord};
+use acacia_inspection::{GraphRevision, InspectionProvider, InspectionProviderError, InspectionRecord};
 use base64::Engine;
 use uuid::Uuid;
 
@@ -359,10 +359,20 @@ fn a_command_that_finds_no_brain_says_what_it_missed() {
     let revision = authored_revision(&settled.document);
     let (ready, _) = ready_leaf(&running.capture());
 
-    let not_json = inspector()
+    let not_command = inspector()
         .command(&mut running.world, b"\xff")
         .expect_err("not a command");
-    assert!(not_json.to_string().contains("not a behavior command"), "{not_json}");
+    assert!(
+        matches!(not_command, InspectionProviderError::InvalidCommand(_)),
+        "expected InvalidCommand, got {not_command:?}"
+    );
+    let source = std::error::Error::source(&not_command)
+        .and_then(|err| err.downcast_ref::<BinaryError>())
+        .expect("InvalidCommand must expose its BinaryError source");
+    assert!(
+        matches!(source, BinaryError::Deserialize(_)),
+        "expected BinaryError::Deserialize source, got {source:?}"
+    );
 
     let elsewhere = typed_payload::encode(
         BEHAVIOR_COMMAND_PAYLOAD,
