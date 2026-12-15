@@ -1,5 +1,5 @@
-use acacia_scripting_core::FfiVec3;
 use acacia_scripting_core::error_buffer::peek_last_error;
+use acacia_scripting_core::{FfiBool, FfiVec3};
 
 use crate::bake_tiled::FfiNavMeshBakeSettings3D;
 use crate::navigation_builder::{
@@ -111,16 +111,38 @@ fn add_off_mesh_link_rejects_invalid_radius() {
     let h = acacia_nav3d_builder_create();
     let start = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
     let end = FfiVec3 { x: 1.0, y: 0.0, z: 0.0 };
-    assert!(!acacia_nav3d_builder_add_off_mesh_link(h, start, end, 0.0, false, 2));
+    assert!(!acacia_nav3d_builder_add_off_mesh_link(
+        h,
+        start,
+        end,
+        0.0,
+        FfiBool::FALSE,
+        2
+    ));
     assert!(!acacia_nav3d_builder_add_off_mesh_link(
         h,
         start,
         end,
         f32::NAN,
-        false,
+        FfiBool::FALSE,
         2
     ));
-    assert!(acacia_nav3d_builder_add_off_mesh_link(h, start, end, 0.5, true, 2));
+    assert!(acacia_nav3d_builder_add_off_mesh_link(
+        h,
+        start,
+        end,
+        0.5,
+        FfiBool::TRUE,
+        2
+    ));
+    assert!(acacia_nav3d_builder_add_off_mesh_link(
+        h,
+        start,
+        end,
+        0.5,
+        FfiBool(2),
+        2
+    ));
     assert!(acacia_nav3d_builder_destroy(h));
 }
 
