@@ -2424,11 +2424,15 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav3d_tiled_get_agent_type_id();
         #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_tiled_get_bounds();
+        #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav3d_tiled_get_generation();
         #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav3d_tiled_get_tile();
         #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav3d_tiled_get_tile_size();
+        #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_tiled_has_streaming_config();
         #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav3d_tiled_is_loaded();
         #[cfg(feature = "acacia-navigation3d")]
@@ -2437,6 +2441,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_nav3d_tiled_loaded_tile_count();
         #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav3d_tiled_loaded_tiles();
+        #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_tiled_pending_streaming_tiles();
         #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav3d_tiled_query_create();
         #[cfg(feature = "acacia-navigation3d")]
@@ -6244,11 +6250,15 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav3d_tiled_get_agent_type_id as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_tiled_get_bounds as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav3d_tiled_get_generation as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav3d_tiled_get_tile as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav3d_tiled_get_tile_size as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_tiled_has_streaming_config as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav3d_tiled_is_loaded as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
@@ -6257,6 +6267,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_nav3d_tiled_loaded_tile_count as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav3d_tiled_loaded_tiles as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_tiled_pending_streaming_tiles as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav3d_tiled_query_create as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]

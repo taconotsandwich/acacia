@@ -3,12 +3,14 @@
 use super::{ERROR_INVALID_ARG, ERROR_INVALID_HANDLE, FFI_ERROR, FFI_FALSE, FFI_TRUE};
 use acacia_navigation3d_ffi::{
     FfiTileCoord, acacia_nav3d_tile_destroy, acacia_nav3d_tile_from_bytes, acacia_nav3d_tiled_create,
-    acacia_nav3d_tiled_destroy, acacia_nav3d_tiled_get_agent_type_id, acacia_nav3d_tiled_get_generation,
-    acacia_nav3d_tiled_get_tile, acacia_nav3d_tiled_get_tile_size, acacia_nav3d_tiled_is_loaded,
-    acacia_nav3d_tiled_load_tile, acacia_nav3d_tiled_loaded_tile_count, acacia_nav3d_tiled_loaded_tiles,
+    acacia_nav3d_tiled_destroy, acacia_nav3d_tiled_get_agent_type_id, acacia_nav3d_tiled_get_bounds,
+    acacia_nav3d_tiled_get_generation, acacia_nav3d_tiled_get_tile, acacia_nav3d_tiled_get_tile_size,
+    acacia_nav3d_tiled_has_streaming_config, acacia_nav3d_tiled_is_loaded, acacia_nav3d_tiled_load_tile,
+    acacia_nav3d_tiled_loaded_tile_count, acacia_nav3d_tiled_loaded_tiles, acacia_nav3d_tiled_pending_streaming_tiles,
     acacia_nav3d_tiled_query_create, acacia_nav3d_tiled_query_destroy, acacia_nav3d_tiled_query_find_nearest_poly,
     acacia_nav3d_tiled_query_find_path, acacia_nav3d_tiled_query_get_area_cost, acacia_nav3d_tiled_query_set_area_cost,
-    acacia_nav3d_tiled_query_tiles_in_aabb, acacia_nav3d_tiled_unload_tile,
+    acacia_nav3d_tiled_query_tiles_in_aabb, acacia_nav3d_tiled_set_filesystem_source,
+    acacia_nav3d_tiled_set_streaming_policy, acacia_nav3d_tiled_unload_tile,
 };
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::{FfiVec3, StatusCode};
@@ -209,6 +211,20 @@ fn tiled_inspectors_and_query_operations_round_trip() {
     assert_eq!(gen_before, 1);
     assert_eq!(count_before, 0);
     assert_eq!(acacia_nav3d_tiled_is_loaded(h, 0, 0), FFI_FALSE);
+    let mut bmin = ZERO;
+    let mut bmax = ZERO;
+    assert_eq!(
+        acacia_nav3d_tiled_get_bounds(h, Out::from(&mut bmin), Out::from(&mut bmax)),
+        FFI_FALSE
+    );
+    assert_eq!(acacia_nav3d_tiled_has_streaming_config(h), FFI_FALSE);
+    let mut pending_required = 99_u32;
+    // SAFETY: null buffer with zero capacity queries only the count.
+    let pending_st = unsafe {
+        acacia_nav3d_tiled_pending_streaming_tiles(h, std::ptr::null_mut(), 0, Out::from(&mut pending_required))
+    };
+    assert_eq!(pending_st, StatusCode::Ok);
+    assert_eq!(pending_required, 0);
 
     let bytes = grid_tile_bytes();
     // SAFETY: `bytes` holds `bytes.len()` readable bytes.
@@ -238,6 +254,17 @@ fn tiled_inspectors_and_query_operations_round_trip() {
     assert_eq!(gen_after, gen_before + 1);
     assert_eq!(count_after, 1);
     assert_eq!(acacia_nav3d_tiled_is_loaded(h, 0, 0), FFI_TRUE);
+    assert_eq!(
+        acacia_nav3d_tiled_get_bounds(h, Out::from(&mut bmin), Out::from(&mut bmax)),
+        FFI_TRUE
+    );
+    assert!(bmax.x > bmin.x && bmax.z > bmin.z);
+    assert!(acacia_nav3d_tiled_set_streaming_policy(h, 0.0, 0.0, 0.0, 10.0, 4));
+    assert_eq!(acacia_nav3d_tiled_has_streaming_config(h), FFI_FALSE);
+    let dir = std::ffi::CString::new("/tmp/acacia-nav-nonexistent").unwrap();
+    // SAFETY: `dir` is a valid NUL-terminated UTF-8 string.
+    assert!(unsafe { acacia_nav3d_tiled_set_filesystem_source(h, dir.as_ptr(), std::ptr::null()) });
+    assert_eq!(acacia_nav3d_tiled_has_streaming_config(h), FFI_TRUE);
 
     let mut loaded = [FfiTileCoord { x: -1, z: -1 }; 4];
     let mut required = 0_u32;

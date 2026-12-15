@@ -62,6 +62,21 @@ fn load_and_unload_advance_generation() {
 }
 
 #[test]
+fn load_tile_from_bytes_decodes_and_loads_tile() {
+    let tiled = TiledNavMesh::new(10.0, 0);
+    let coord = TileCoord::new(2, -1);
+    let tile = NavMeshTile::empty(coord, (Vec3::new(20.0, 0.0, -10.0), Vec3::new(30.0, 1.0, 0.0)));
+    let bytes = write_tile(&tile);
+    let loaded_coord = tiled.load_tile_from_bytes(&bytes).expect("decode and load");
+    assert_eq!(loaded_coord, coord);
+    assert!(tiled.is_loaded(coord));
+    assert_eq!(
+        tiled.bounds(),
+        Some((Vec3::new(20.0, 0.0, -10.0), Vec3::new(30.0, 1.0, 0.0)))
+    );
+}
+
+#[test]
 fn write_then_read_tile_envelope_round_trips() {
     let mut tile = NavMeshTile::empty(TileCoord::new(1, -2), (Vec3::ZERO, Vec3::new(10.0, 0.0, 10.0)));
     tile.portals.push(TilePortal {

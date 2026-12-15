@@ -213,10 +213,8 @@ impl TiledNavMesh {
         self.bump_generation();
     }
 
-    /// Convenience wrapper: parse an ATIL blob and load the resulting tile.
-    /// The tile's recorded coord overrides the argument when nonzero; passing
-    /// `TileCoord::new(0, 0)` accepts whatever the blob carries.
-    pub fn load_tile_from_bytes(&self, bytes: &[u8]) -> Result<TileCoord, TileDeserializeError> {
+    /// Internal helper: parse an ATIL blob and load the resulting tile.
+    pub(crate) fn load_tile_from_bytes(&self, bytes: &[u8]) -> Result<TileCoord, TileDeserializeError> {
         let tile = read_tile(bytes)?;
         let coord = tile.coord;
         self.load_tile(coord, tile);

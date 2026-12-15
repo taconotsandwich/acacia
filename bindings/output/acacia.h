@@ -4308,6 +4308,9 @@ acacia_status_code acacia_nav3d_tiled_loaded_tiles(uint64_t handle, acacia_tile_
 uint8_t acacia_nav3d_tiled_is_loaded(uint64_t handle, int32_t x, int32_t z);
 acacia_status_code acacia_nav3d_tiled_get_tile(uint64_t handle, int32_t x, int32_t z, uint64_t* out_tile_handle, uint32_t* out_polygon_count);
 acacia_status_code acacia_nav3d_tiled_query_tiles_in_aabb(uint64_t handle, acacia_vec3 min, acacia_vec3 max, acacia_tile_coord_ffi* out_coords, uint32_t out_capacity, uint32_t* out_required);
+uint8_t acacia_nav3d_tiled_get_bounds(uint64_t handle, acacia_vec3* out_min, acacia_vec3* out_max);
+uint8_t acacia_nav3d_tiled_has_streaming_config(uint64_t handle);
+acacia_status_code acacia_nav3d_tiled_pending_streaming_tiles(uint64_t handle, acacia_tile_coord_ffi* out_coords, uint32_t out_capacity, uint32_t* out_required);
 uint64_t acacia_nav3d_tiled_query_create(uint64_t tiled_handle);
 void acacia_nav3d_tiled_query_destroy(uint64_t query_handle);
 uint8_t acacia_nav3d_tiled_query_set_area_cost(uint64_t query_handle, uint8_t area, float cost);

@@ -761,6 +761,35 @@ params = [
 doc = "Copy coordinates of all loaded tiles overlapping [min, max] into `out_coords` and write the total count to `out_required`."
 
 [[functions]]
+name = "acacia_nav3d_tiled_get_bounds"
+returns = "u8"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_min", type = "*mut Vec3" },
+    { name = "out_max", type = "*mut Vec3" },
+]
+doc = "Read the world-space bounds of all loaded tiles. Returns 1 when non-empty, 0 when empty, 255 on error."
+
+[[functions]]
+name = "acacia_nav3d_tiled_has_streaming_config"
+returns = "u8"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Whether the tiled navmesh has both a streaming source and streaming policy configured. Returns 1, 0, or 255 on invalid handle."
+
+[[functions]]
+name = "acacia_nav3d_tiled_pending_streaming_tiles"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_coords", type = "*mut TileCoordFfi" },
+    { name = "out_capacity", type = "u32" },
+    { name = "out_required", type = "*mut u32" },
+]
+doc = "Copy coordinates of all tiles currently pending streaming loads into `out_coords` and write the total count to `out_required`."
+
+[[functions]]
 name = "acacia_nav3d_tiled_query_create"
 returns = "u64"
 params = [

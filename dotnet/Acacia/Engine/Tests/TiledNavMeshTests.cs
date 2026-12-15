@@ -176,6 +176,9 @@ public class TiledNavMeshTests
         ulong genBefore = mesh.Generation;
         Assert.Equal(0u, mesh.LoadedTileCount);
         Assert.Empty(mesh.LoadedTiles);
+        Assert.Null(mesh.Bounds);
+        Assert.False(mesh.HasStreamingConfig);
+        Assert.Empty(mesh.PendingStreamingTiles);
         Assert.False(mesh.IsLoaded(new TileCoord(0, 0)));
         Assert.Null(mesh.Tile(new TileCoord(0, 0)));
 
@@ -187,6 +190,7 @@ public class TiledNavMeshTests
         Assert.True(mesh.Generation > genBefore);
         Assert.Equal(1u, mesh.LoadedTileCount);
         Assert.Equal(new[] { new TileCoord(0, 0) }, mesh.LoadedTiles);
+        Assert.NotNull(mesh.Bounds);
         Assert.True(mesh.IsLoaded(new TileCoord(0, 0)));
         using var fetched = mesh.Tile(new TileCoord(0, 0));
         Assert.NotNull(fetched);

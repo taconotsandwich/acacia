@@ -335,6 +335,97 @@ pub unsafe extern "C" fn acacia_nav3d_tiled_query_tiles_in_aabb(
     })
 }
 
+/// Read the world-space bounds of all loaded tiles in `handle`.
+/// Returns `1` and writes `out_min` / `out_max` when at least one tile is
+/// loaded, `0` when empty, or `255` on invalid handle or null out pointers.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_nav3d_tiled_get_bounds(
+    handle: u64,
+    out_min: Out<'_, FfiVec3>,
+    out_max: Out<'_, FfiVec3>,
+) -> u8 {
+    acacia_scripting_core::abi::guard(|| {
+        if out_min.is_null() {
+            report("out_min", ArgError::Null { len: None });
+            return FFI_ERROR;
+        }
+        if out_max.is_null() {
+            report("out_max", ArgError::Null { len: None });
+            return FFI_ERROR;
+        }
+        let Some(tiled) = registry::tiled(handle) else {
+            set_last_error("tiled navmesh handle not found");
+            return FFI_ERROR;
+        };
+        let Some((min, max)) = tiled.bounds() else {
+            return FFI_FALSE;
+        };
+        out_min.write(vec3_to_ffi(min));
+        out_max.write(vec3_to_ffi(max));
+        FFI_TRUE
+    })
+}
+
+/// Whether `handle` has both a streaming source and streaming policy configured.
+/// Returns `1` if configured, `0` if not, `255` on invalid handle.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_nav3d_tiled_has_streaming_config(handle: u64) -> u8 {
+    acacia_scripting_core::abi::guard(|| {
+        let Some(tiled) = registry::tiled(handle) else {
+            set_last_error("tiled navmesh handle not found");
+            return FFI_ERROR;
+        };
+        ffi_bool(tiled.has_streaming_config())
+    })
+}
+
+/// Copy coordinates of all tiles currently pending streaming loads into
+/// `out_coords` and write the total count into `out_required`. A null
+/// `out_coords` queries only the count.
+///
+/// # Safety
+///
+/// `out_coords` points to `out_capacity` writable `FfiTileCoord` slots, or is
+/// null to ask only for the count.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_nav3d_tiled_pending_streaming_tiles(
+    handle: u64,
+    out_coords: *mut FfiTileCoord,
+    out_capacity: u32,
+    out_required: Out<'_, u32>,
+) -> StatusCode {
+    acacia_scripting_core::abi::guard(|| {
+        if out_required.is_null() {
+            return report("out_required", ArgError::Null { len: None });
+        }
+        // SAFETY: C# passes `out_coords` as `out_capacity` writable slots, or null.
+        let out_coords = match unsafe { query_out_slice(out_coords, out_capacity) } {
+            Ok(out) => out,
+            Err(err) => return report("out_coords", err),
+        };
+        let mut out_required = out_required;
+        out_required.reborrow().write(0);
+        let Some(tiled) = registry::tiled(handle) else {
+            set_last_error("tiled navmesh handle not found");
+            return StatusCode::InvalidHandle;
+        };
+        let coords: Vec<FfiTileCoord> = tiled
+            .pending_streaming_tiles()
+            .into_iter()
+            .map(FfiTileCoord::from)
+            .collect();
+        let Ok(total) = u32::try_from(copy_truncating(out_coords, &coords).required) else {
+            set_last_error("pending streaming tile count exceeds u32");
+            return StatusCode::InternalError;
+        };
+        out_required.write(total);
+        StatusCode::Ok
+    })
+}
+
 /// Load a decoded [`NavMeshTile`] handle into the tiled navmesh `handle`.
 /// When `use_coord_override` is non-zero, loads the tile at
 /// `(override_x, override_z)` instead of its embedded coordinate.

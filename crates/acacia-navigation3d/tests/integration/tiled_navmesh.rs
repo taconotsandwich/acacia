@@ -287,7 +287,8 @@ fn per_tile_anav_round_trip_preserves_path() {
 
     let rebuilt = TiledNavMesh::new(tile_size, 0);
     for (_coord, bytes) in &serialized {
-        let _ = rebuilt.load_tile_from_bytes(bytes).expect("tile blob must round-trip");
+        let tile = read_tile(bytes).expect("tile blob must round-trip");
+        rebuilt.load_tile(tile.coord(), tile);
     }
     assert_eq!(rebuilt.loaded_tile_count(), 4);
 

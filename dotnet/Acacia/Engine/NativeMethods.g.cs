@@ -30789,6 +30789,78 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
+    /// <summary>Read the world-space bounds of all loaded tiles. Returns 1 when non-empty, 0 when empty, 255 on error.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_tiled_get_bounds")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_nav3d_tiled_get_bounds_native(ulong handle, IntPtr out_min, IntPtr out_max);
+
+    internal static byte acacia_nav3d_tiled_get_bounds(ulong handle, IntPtr out_min, IntPtr out_max)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav3d_tiled_get_bounds_native(handle, out_min, out_max);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav3d_tiled_get_bounds_native(handle, out_min, out_max);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav3d_tiled_get_bounds", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
+    /// <summary>Whether the tiled navmesh has both a streaming source and streaming policy configured. Returns 1, 0, or 255 on invalid handle.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_tiled_has_streaming_config")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_nav3d_tiled_has_streaming_config_native(ulong handle);
+
+    internal static byte acacia_nav3d_tiled_has_streaming_config(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav3d_tiled_has_streaming_config_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav3d_tiled_has_streaming_config_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav3d_tiled_has_streaming_config", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
+    /// <summary>Copy coordinates of all tiles currently pending streaming loads into `out_coords` and write the total count to `out_required`.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_tiled_pending_streaming_tiles")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_nav3d_tiled_pending_streaming_tiles_native(ulong handle, IntPtr out_coords, uint out_capacity, IntPtr out_required);
+
+    internal static StatusCode acacia_nav3d_tiled_pending_streaming_tiles(ulong handle, IntPtr out_coords, uint out_capacity, IntPtr out_required)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav3d_tiled_pending_streaming_tiles_native(handle, out_coords, out_capacity, out_required);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav3d_tiled_pending_streaming_tiles_native(handle, out_coords, out_capacity, out_required);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav3d_tiled_pending_streaming_tiles", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Allocate an independent TiledNavMeshQuery handle over `tiled_handle`. Returns 0 on error.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_tiled_query_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

@@ -1,6 +1,7 @@
 #nullable enable
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using Acacia.Engine.Mathematics;
 using Acacia.Engine.Navigation;
 
 namespace Acacia.Engine.Navigation3D;
@@ -168,6 +169,51 @@ public sealed class TiledNavMesh : IDisposable
                 cap,
                 req),
             "acacia_nav3d_tiled_query_tiles_in_aabb failed");
+    }
+
+    /// <summary>World-space bounds of all loaded tiles, or <c>null</c> when empty.</summary>
+    public Aabb3D? Bounds
+    {
+        get
+        {
+            ThrowIfDisposed();
+            unsafe
+            {
+                Vec3 min = default;
+                Vec3 max = default;
+                byte hasBounds = NativeMethods.acacia_nav3d_tiled_get_bounds(
+                    _handle,
+                    (IntPtr)(&min),
+                    (IntPtr)(&max));
+                if (!NavigationGuards.ReadBoolByte(hasBounds, nameof(Bounds)))
+                    return null;
+                return new Aabb3D(new Vector3(min.X, min.Y, min.Z), new Vector3(max.X, max.Y, max.Z));
+            }
+        }
+    }
+
+    /// <summary>Whether both a streaming source and a streaming policy have been configured.</summary>
+    public bool HasStreamingConfig
+    {
+        get
+        {
+            ThrowIfDisposed();
+            return NavigationGuards.ReadBoolByte(
+                NativeMethods.acacia_nav3d_tiled_has_streaming_config(_handle),
+                nameof(HasStreamingConfig));
+        }
+    }
+
+    /// <summary>Snapshot of tile coordinates currently pending streaming loads.</summary>
+    public TileCoord[] PendingStreamingTiles
+    {
+        get
+        {
+            ThrowIfDisposed();
+            return ReadTileCoords(
+                (ptr, cap, req) => NativeMethods.acacia_nav3d_tiled_pending_streaming_tiles(_handle, ptr, cap, req),
+                "acacia_nav3d_tiled_pending_streaming_tiles failed");
+        }
     }
 
     private static TileCoord[] ReadTileCoords(
