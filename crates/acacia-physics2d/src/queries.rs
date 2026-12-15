@@ -28,7 +28,7 @@ pub enum QueryTriggerMode2D {
     Only,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PhysicsHit2D {
     pub entity: Entity,
     pub point: Vec2,
