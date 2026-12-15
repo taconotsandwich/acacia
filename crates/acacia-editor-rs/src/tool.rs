@@ -27,9 +27,8 @@ impl ToolDrawContext {
     /// Draw for the view `{viewProjection, size}`: the column-major world
     /// view-projection and the viewport's size in logical pixels.
     #[cfg(feature = "plugin")]
-    pub(crate) fn new(view: &serde_json::Value) -> Result<Self, String> {
-        let view: ToolView =
-            serde_json::from_value(view.clone()).map_err(|error| format!("Invalid tool view: {error}"))?;
+    pub(crate) fn new(view: &serde_json::Value) -> Result<Self, serde_json::Error> {
+        let view: ToolView = serde_json::from_value(view.clone())?;
         Ok(Self {
             view_projection: glam::Mat4::from_cols_array(&view.view_projection),
             size: view.size,

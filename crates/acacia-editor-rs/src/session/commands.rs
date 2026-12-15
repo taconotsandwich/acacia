@@ -2,7 +2,7 @@ use acacia_script_rs::editor::EditorDeclarationKind;
 use serde_json::{Value, json};
 
 use super::{EditorPluginSession, catch_callback, invoke_callback};
-use crate::plugins::PluginScope;
+use crate::{EditorSessionError, plugins::PluginScope};
 
 impl EditorPluginSession {
     pub(super) fn has_command(&self, id: &str) -> bool {
@@ -53,32 +53,43 @@ fn has_command(plugins: &PluginScope, id: &str) -> bool {
             == 1
 }
 
-pub(super) fn execute(plugins: &PluginScope, context: &Value) -> Result<Value, String> {
+pub(super) fn execute(plugins: &PluginScope, context: &Value) -> Result<Value, EditorSessionError> {
     let id = context
         .as_str()
         .or_else(|| context["commandId"].as_str())
-        .ok_or("Missing command id")?;
+        .ok_or(EditorSessionError::MissingArgument { name: "command id" })?;
     if !has_command(plugins, id) {
-        return Err(format!("No executable Rust command handler for '{id}'"));
+        return Err(EditorSessionError::MissingHandler {
+            kind: "command",
+            id: id.to_owned(),
+        });
     }
     let arguments = if context.is_string() {
         json!({"commandId": id, "arguments": {}})
     } else {
         context.clone()
     };
-    invoke_callback(plugins, "command", "", id, &arguments.to_string())?;
+    invoke_callback(plugins, "command", "", id, &arguments.to_string()).map_err(|detail| {
+        EditorSessionError::CommandCallbackFailed {
+            id: id.to_owned(),
+            detail,
+        }
+    })?;
     Ok(Value::Null)
 }
 
 pub(crate) fn dispatch(plugins: &PluginScope, route: &str, arguments: &Value) -> Option<Result<Value, String>> {
     match route.strip_prefix("Acacia.Editor.Windows.EditorCommands.")? {
-        "Execute" => Some(execute(
-            plugins,
-            arguments
-                .get("context")
-                .filter(|context| context.is_object())
-                .unwrap_or(&arguments["commandId"]),
-        )),
+        "Execute" => Some(
+            execute(
+                plugins,
+                arguments
+                    .get("context")
+                    .filter(|context| context.is_object())
+                    .unwrap_or(&arguments["commandId"]),
+            )
+            .map_err(|error| error.to_string()),
+        ),
         method @ ("GetRegisteredCommands" | "Search" | "GetRegisteredMenuItems" | "GetRegisteredShortcuts") => {
             Some(query(plugins, method, arguments))
         }

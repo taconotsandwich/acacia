@@ -413,22 +413,20 @@ impl EditorWindow for AssetWindow {
 fn an_open_window_receives_the_asset_and_a_closed_one_refuses_it() {
     let session = EditorPluginSession::new(|_, _| Ok(Value::Null));
     let opened = json!({"id": "asset.window", "asset": "asset-1", "path": "assets/a.acaciadata"});
-    assert_eq!(
-        session.call("windowAssetOpened", &opened).unwrap_err(),
-        "Editor window 'asset.window' is not open"
-    );
+    assert!(matches!(
+        session.call("windowAssetOpened", &opened),
+        Err(crate::EditorSessionError::WindowNotOpen { id }) if id == "asset.window"
+    ));
     session.call("windowOpen", &json!("asset.window")).unwrap();
     session.call("windowAssetOpened", &opened).unwrap();
     assert_eq!(
         OPENED_ASSETS.with_borrow(Clone::clone),
         [("asset-1".to_owned(), "assets/a.acaciadata".to_owned())]
     );
-    assert!(
-        session
-            .call("windowAssetOpened", &json!({"id": "asset.window"}))
-            .unwrap_err()
-            .contains("Missing asset id")
-    );
+    assert!(matches!(
+        session.call("windowAssetOpened", &json!({"id": "asset.window"})),
+        Err(crate::EditorSessionError::MissingArgument { name: "asset id" })
+    ));
     session.call("windowRetire", &json!("asset.window")).unwrap();
 }
 

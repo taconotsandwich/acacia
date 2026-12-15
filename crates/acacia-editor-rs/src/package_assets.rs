@@ -45,12 +45,13 @@ macro_rules! package_asset {
 }
 
 /// The embedded asset `uri` names among the assets of the admitted plugins.
-pub(crate) fn find(plugins: &crate::plugins::PluginScope, uri: &str) -> Result<&'static [u8], String> {
-    let (package, path) =
-        package_asset_path(uri).ok_or_else(|| format!("'{uri}' does not name a package://<package>/<path> asset"))?;
+pub(crate) fn find(plugins: &crate::plugins::PluginScope, uri: &str) -> Result<&'static [u8], crate::PackageAssetError> {
+    let (package, path) = package_asset_path(uri).ok_or_else(|| crate::PackageAssetError::InvalidUri {
+        uri: uri.to_owned(),
+    })?;
     EDITOR_PACKAGE_ASSETS
         .iter()
         .find(|asset| plugins.admits(asset.plugin) && asset.package == package && asset.path == path)
         .map(|asset| asset.bytes)
-        .ok_or_else(|| format!("No package editor this project runs embeds '{uri}'"))
+        .ok_or_else(|| crate::PackageAssetError::NotEmbedded { uri: uri.to_owned() })
 }

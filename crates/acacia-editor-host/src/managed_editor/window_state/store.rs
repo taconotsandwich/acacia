@@ -46,7 +46,7 @@ pub(crate) fn read(location: &EditorWindowStateLocation, provider: &str) -> Resu
             metadata["fields"] = json!(fields);
             let saved: acacia_editor_rs::native::SavedWindow =
                 serde_json::from_value(metadata.clone()).map_err(|error| error.to_string())?;
-            saved.validate()?;
+            saved.validate().map_err(|error| error.to_string())?;
             Ok(metadata)
         })();
         match result {

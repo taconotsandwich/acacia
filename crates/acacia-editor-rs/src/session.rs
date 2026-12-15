@@ -3,7 +3,7 @@ use std::{cell::Cell, rc::Rc};
 use acacia_script_rs::editor::EditorDeclarationKind;
 use serde_json::Value;
 
-use crate::{EditorContext, EditorEvent, EditorEventKind, plugins::PluginScope};
+use crate::{EditorContext, EditorEvent, EditorEventKind, EditorSessionError, plugins::PluginScope};
 
 pub(crate) mod commands;
 pub(crate) mod previews;
@@ -79,7 +79,7 @@ impl EditorPluginSession {
         project: Option<&std::path::Path>,
         host: impl Fn(crate::native::HostRequest) -> Result<Value, String> + 'static,
         state: &Value,
-    ) -> Result<Rc<Self>, String> {
+    ) -> Result<Rc<Self>, EditorSessionError> {
         let windows = crate::native::SavedWindow::decode_state(state)?;
         let session = Rc::new(Self::scoped(plugins, project, host));
         session.context.with(|| session.windows.stage(windows))?;
@@ -152,9 +152,9 @@ impl EditorPluginSession {
         failures
     }
 
-    pub fn call(&self, operation: &str, arguments: &Value) -> Result<Value, String> {
+    pub fn call(&self, operation: &str, arguments: &Value) -> Result<Value, EditorSessionError> {
         if !self.active.get() || self.stopping.get() {
-            return Err("The Rust editor session has unloaded".into());
+            return Err(EditorSessionError::SessionUnloaded);
         }
         self.context.with(|| match operation {
             "agenticList" | "agenticStart" | "agenticPoll" | "agenticCancel" | "agenticAbandon" => self.agentic.call(self.context.plugins(), operation, arguments),
@@ -173,14 +173,23 @@ impl EditorPluginSession {
             #[cfg(feature = "graph")]
             "graphPropertyChoices" => crate::graph_schemas::property_choices(self.context.plugins(), arguments),
             "hooks" => Ok(serde_json::json!(
-                self.run_hooks(arguments.as_str().ok_or("Missing hook kind")?)
+                self.run_hooks(
+                    arguments
+                        .as_str()
+                        .ok_or(EditorSessionError::MissingArgument { name: "hook kind" })?
+                )
             )),
             "event" => {
                 let mut failures = self.windows.event(arguments);
-                let kind = arguments["kind"]
+                let kind_str = arguments["kind"]
                     .as_str()
-                    .and_then(EditorEventKind::from_wire)
-                    .ok_or("Unknown editor event kind")?;
+                    .ok_or(EditorSessionError::MissingArgument {
+                        name: "editor event kind",
+                    })?;
+                let kind = EditorEventKind::from_wire(kind_str).ok_or_else(|| EditorSessionError::InvalidArgument {
+                    name: "editor event kind",
+                    value: kind_str.to_owned(),
+                })?;
                 failures.extend(self.context.events.raise(&EditorEvent {
                     kind,
                     data: arguments.clone(),
@@ -188,19 +197,29 @@ impl EditorPluginSession {
                 Ok(serde_json::json!(failures))
             }
             "hasCommand" => Ok(serde_json::json!(
-                self.has_command(arguments.as_str().ok_or("Missing command id")?)
+                self.has_command(
+                    arguments
+                        .as_str()
+                        .ok_or(EditorSessionError::MissingArgument { name: "command id" })?
+                )
             )),
             "command" => commands::execute(self.context.plugins(), arguments),
             "disabledCommands" => Ok(self.disabled_commands()),
-            "hasTool" => Ok(serde_json::json!(self
-                .tools
-                .contains(arguments.as_str().ok_or("Missing tool id")?))),
-            "toolAvailable" => Ok(serde_json::json!(self
-                .tools
-                .available(arguments.as_str().ok_or("Missing tool id")?)?)),
-            "activateTool" => Ok(serde_json::json!(self
-                .tools
-                .activate(arguments.as_str().ok_or("Missing tool id")?)?)),
+            "hasTool" => Ok(serde_json::json!(self.tools.contains(
+                arguments
+                    .as_str()
+                    .ok_or(EditorSessionError::MissingArgument { name: "tool id" })?
+            ))),
+            "toolAvailable" => Ok(serde_json::json!(self.tools.available(
+                arguments
+                    .as_str()
+                    .ok_or(EditorSessionError::MissingArgument { name: "tool id" })?
+            )?)),
+            "activateTool" => Ok(serde_json::json!(self.tools.activate(
+                arguments
+                    .as_str()
+                    .ok_or(EditorSessionError::MissingArgument { name: "tool id" })?
+            )?)),
             "toolPointer" => self.tools.pointer(arguments),
             "toolKey" => self.tools.key(arguments),
             "drawTool" => self.tools.draw(arguments),
@@ -209,7 +228,9 @@ impl EditorPluginSession {
             operation if operation.starts_with("assetPreview") => {
                 self.previews.call(self.context.plugins(), operation, arguments)
             }
-            _ => Err(format!("Unknown Rust editor operation '{operation}'")),
+            _ => Err(EditorSessionError::UnknownOperation {
+                operation: operation.to_owned(),
+            }),
         })
     }
 
@@ -221,10 +242,10 @@ impl EditorPluginSession {
     }
 }
 
-fn reported(result: Result<Value, String>) -> Vec<String> {
+fn reported(result: Result<Value, EditorSessionError>) -> Vec<String> {
     match result {
         Ok(value) => serde_json::from_value(value).unwrap_or_else(|error| vec![error.to_string()]),
-        Err(error) => vec![error],
+        Err(error) => vec![error.to_string()],
     }
 }
 
@@ -247,14 +268,22 @@ fn invoke_callback(
     catch_callback(|| (callback.invoke)(arguments))
 }
 
-pub(crate) fn catch_callback<T>(callback: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+pub(crate) fn catch_panic<T, E>(
+    callback: impl FnOnce() -> Result<T, E>,
+    on_panic: impl FnOnce(String) -> E,
+) -> Result<T, E> {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(callback)).map_err(|panic| {
-        panic
+        let message = panic
             .downcast_ref::<String>()
             .cloned()
             .or_else(|| panic.downcast_ref::<&str>().map(|text| (*text).to_owned()))
-            .unwrap_or_else(|| "The callback panicked".to_owned())
+            .unwrap_or_else(|| "The callback panicked".to_owned());
+        on_panic(message)
     })?
+}
+
+pub(crate) fn catch_callback<T>(callback: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    catch_panic(callback, std::convert::identity)
 }
 
 impl Drop for EditorPluginSession {

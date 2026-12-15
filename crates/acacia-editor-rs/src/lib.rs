@@ -35,6 +35,8 @@ pub use panels::{EditorOverlay, EditorOverlayDeclaration, EditorOverlayRegistry,
 mod window;
 #[cfg(feature = "plugin")]
 mod window_state;
+#[cfg(feature = "plugin")]
+pub use window_state::WindowStateError;
 pub use acacia_script_manifest::editor::EditorWindowOpens;
 #[cfg(feature = "plugin")]
 pub use acacia_script_rs::editor::editor_window;
@@ -56,6 +58,8 @@ pub use window::{
 mod gizmos;
 #[cfg(feature = "plugin")]
 pub use acacia_script_rs::editor::{GizmoType, draw_gizmo};
+#[cfg(feature = "plugin")]
+pub use build::BuildProcessorError;
 pub use build::{
     BuildConfiguration, BuildOptions, BuildPipeline, BuildProcessor, BuildProfile, BuildProfileId, BuildReport,
     BuildResultKind, BuildTarget,
@@ -71,7 +75,7 @@ pub use acacia_core::AssetId;
 #[cfg(feature = "plugin")]
 pub use acacia_editor_protocol::assets::{AssetChangeEvent, AssetChangeKind, AssetChanges};
 #[cfg(feature = "plugin")]
-pub use assets::AssetPostprocessor;
+pub use assets::{AssetPostprocessor, AssetPostprocessorError};
 mod tool;
 mod viewport;
 #[cfg(feature = "plugin")]
@@ -97,20 +101,56 @@ pub mod native;
 #[cfg(feature = "host")]
 mod host;
 #[cfg(feature = "host")]
-pub use host::{EditorHostCallback, LoadedEditorImage};
+pub use host::{EditorHostCallback, EditorImageError, LoadedEditorImage};
+
+/// Why collecting an editor image's static declarations failed.
+#[cfg(feature = "plugin")]
+#[derive(Debug)]
+pub enum EditorDeclarationsError {
+    ContainsGameScriptCallbacks,
+    MultiEditCallbackPanicked(String),
+    Encode(serde_json::Error),
+}
 
 #[cfg(feature = "plugin")]
-pub fn declarations() -> Result<String, String> {
+impl std::fmt::Display for EditorDeclarationsError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::ContainsGameScriptCallbacks => {
+                f.write_str("An editor image cannot contain game script callbacks")
+            }
+            Self::MultiEditCallbackPanicked(panic) => f.write_str(panic),
+            Self::Encode(error) => std::fmt::Display::fmt(error, f),
+        }
+    }
+}
+
+#[cfg(feature = "plugin")]
+impl std::error::Error for EditorDeclarationsError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Encode(error) => Some(error),
+            Self::ContainsGameScriptCallbacks | Self::MultiEditCallbackPanicked(_) => None,
+        }
+    }
+}
+
+#[cfg(feature = "plugin")]
+pub fn declarations() -> Result<String, EditorDeclarationsError> {
     if !acacia_script_rs::__private::SCRIPT_RECORD_BUILDERS.is_empty() {
-        return Err("An editor image cannot contain game script callbacks".into());
+        return Err(EditorDeclarationsError::ContainsGameScriptCallbacks);
     }
     let mut document = acacia_script_rs::editor::document::declarations_from(
         &acacia_script_rs::editor::EDITOR_DECLARATIONS,
         acacia_script_manifest::editor::DeclarationLevel::Project,
     );
-    inspectors::apply_multi_edit_declarations(&mut document, |_| true)?;
-    serde_json::to_string(&document).map_err(|error| error.to_string())
+    inspectors::apply_multi_edit_declarations(&mut document, |_| true)
+        .map_err(EditorDeclarationsError::MultiEditCallbackPanicked)?;
+    serde_json::to_string(&document).map_err(EditorDeclarationsError::Encode)
 }
+
+mod session_error;
+pub use session_error::{EditorSessionError, LinkedEditorError, PackageAssetError};
 
 #[cfg(feature = "plugin")]
 mod session;

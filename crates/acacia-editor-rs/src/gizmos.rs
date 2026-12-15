@@ -335,8 +335,12 @@ fn collect(draw: impl FnOnce() -> Result<(), String>) -> Result<Vec<GizmoShape>,
     Ok(scope.drawing.take())
 }
 
-pub(crate) fn draw_batch(plugins: &crate::plugins::PluginScope, arguments: &Value) -> Result<Value, String> {
-    let batch: GizmoBatch = serde_json::from_value(arguments.clone()).map_err(|error| error.to_string())?;
+pub(crate) fn draw_batch(
+    plugins: &crate::plugins::PluginScope,
+    arguments: &Value,
+) -> Result<Value, crate::EditorSessionError> {
+    let batch: GizmoBatch =
+        serde_json::from_value(arguments.clone()).map_err(crate::EditorSessionError::DecodeArguments)?;
     let mut shapes = Vec::new();
     let mut errors = Vec::new();
     for run in batch.runs {
@@ -356,7 +360,10 @@ pub(crate) fn draw_batch(plugins: &crate::plugins::PluginScope, arguments: &Valu
             })
         });
         for index in run.targets {
-            let target = batch.targets.get(index).ok_or("Gizmo target index is out of range")?;
+            let target = batch
+                .targets
+                .get(index)
+                .ok_or(crate::EditorSessionError::GizmoTargetOutOfRange { index })?;
             let result = collect(|| {
                 let (_, drawer) = declaration.ok_or("The gizmo drawer is not declared in this editor image")?;
                 if if target.selected {
@@ -394,7 +401,7 @@ pub(crate) fn draw_batch(plugins: &crate::plugins::PluginScope, arguments: &Valu
             }
         }
     }
-    serde_json::to_value(GizmoBatchResult { shapes, errors }).map_err(|error| error.to_string())
+    serde_json::to_value(GizmoBatchResult { shapes, errors }).map_err(crate::EditorSessionError::EncodeResponse)
 }
 
 fn fields(value: &Value) -> Result<AuthoredScriptFields, String> {

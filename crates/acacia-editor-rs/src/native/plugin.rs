@@ -122,7 +122,10 @@ fn plugin_function_from_host(plugin: &str, function: &str) -> Option<acacia_dyli
 fn handle(request: Value, host: Option<HostDispatch>) -> Result<Value, String> {
     let operation = request["operation"].as_str().ok_or("Missing Rust editor operation")?;
     match operation {
-        "declarations" => serde_json::from_str(&crate::declarations()?).map_err(|error| error.to_string()),
+        "declarations" => {
+            let text = crate::declarations().map_err(|error| error.to_string())?;
+            serde_json::from_str(&text).map_err(|error| error.to_string())
+        }
         "initialize" => {
             let host = host.ok_or("Missing Rust editor host")?;
             if session().is_some() {
@@ -143,7 +146,7 @@ fn handle(request: Value, host: Option<HostDispatch>) -> Result<Value, String> {
                     };
                     // SAFETY: host implements the two-phase exchange ABI and
                     // retains its response until the following copy call.
-                    let bytes = unsafe { super::exchange(&request, dispatch) }?;
+                    let bytes = unsafe { super::exchange(&request, dispatch) }.map_err(|error| error.to_string())?;
                     let response: Value = serde_json::from_slice(&bytes).map_err(|error| error.to_string())?;
                     if !response["error"].is_null() {
                         return Err(response["error"]["message"]
@@ -154,7 +157,8 @@ fn handle(request: Value, host: Option<HostDispatch>) -> Result<Value, String> {
                     Ok(response["value"].clone())
                 },
                 &arguments["state"],
-            )?;
+            )
+            .map_err(|error| error.to_string())?;
             SESSION.with(|current| current.set(Rc::into_raw(Rc::clone(&session))));
             Ok(json!(session.start()))
         }
@@ -165,7 +169,9 @@ fn handle(request: Value, host: Option<HostDispatch>) -> Result<Value, String> {
         }
         _ => {
             let session = session().ok_or("No Rust editor session is loaded")?;
-            session.call(operation, &request["arguments"])
+            session
+                .call(operation, &request["arguments"])
+                .map_err(|error| error.to_string())
         }
     }
 }

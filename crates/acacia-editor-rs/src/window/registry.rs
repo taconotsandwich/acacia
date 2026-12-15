@@ -1,4 +1,5 @@
 use super::*;
+use crate::{EditorSessionError, session::catch_panic};
 use std::collections::BTreeMap;
 
 pub(super) type Creator = Rc<dyn Fn(WindowHandle, Rc<GuiState>) -> Box<dyn WindowInstance>>;
@@ -93,17 +94,20 @@ impl Windows {
             failures: Default::default(),
         }
     }
-    pub(super) fn token(&self) -> Result<u64, String> {
+    pub(super) fn token(&self) -> Result<u64, EditorSessionError> {
         self.context
-            .transport(crate::native::HostRequest::ClaimToken)?
+            .transport(crate::native::HostRequest::ClaimToken)
+            .map_err(EditorSessionError::HostRejected)?
             .as_u64()
             .filter(|id| *id != 0)
-            .ok_or_else(|| "Invalid window token".into())
+            .ok_or(EditorSessionError::WindowInvalidToken)
     }
-    pub(super) fn ensure_running(&self) -> Result<(), String> {
-        self.context.check_active()?;
+    pub(super) fn ensure_running(&self) -> Result<(), EditorSessionError> {
+        self.context
+            .check_active()
+            .map_err(|_| EditorSessionError::SessionUnloaded)?;
         if self.retiring.get() {
-            Err("The Rust window session is retiring".into())
+            Err(EditorSessionError::WindowRetiring)
         } else {
             Ok(())
         }
@@ -115,7 +119,7 @@ impl Windows {
         has_update: bool,
         create: Creator,
     ) -> Result<(), String> {
-        self.ensure_running()?;
+        self.ensure_running().map_err(|error| error.to_string())?;
         acacia_script_manifest::editor::validate_declarations(
             &acacia_script_manifest::editor::ManagedEditorDeclarations {
                 windows: vec![descriptor.clone()],
@@ -194,13 +198,16 @@ impl Windows {
         Ok(matching[0].descriptor.id.clone())
     }
 
-    pub(super) fn construct(&self, id: String, declaration: &str) -> Result<Rc<Entry>, String> {
+    pub(super) fn construct(&self, id: String, declaration: &str) -> Result<Rc<Entry>, EditorSessionError> {
         let (has_update, create) = self
             .registrations
             .borrow()
             .get(declaration)
             .map(|registration| (registration.has_update, registration.create.clone()))
-            .ok_or_else(|| format!("No executable Rust editor window handler for '{declaration}'"))?;
+            .ok_or_else(|| EditorSessionError::MissingHandler {
+                kind: "editor window",
+                id: declaration.to_owned(),
+            })?;
         let handle = WindowHandle(Rc::new(Handle {
             id,
             instance: self.token()?,
@@ -211,7 +218,10 @@ impl Windows {
             close_requested: Cell::new(false),
         }));
         let gui = Rc::new(GuiState::default());
-        let code = catch_callback(|| Ok(create(handle.clone(), gui.clone())))?;
+        let code = catch_panic(
+            || Ok(create(handle.clone(), gui.clone())),
+            EditorSessionError::CallbackPanicked,
+        )?;
         Ok(Rc::new(Entry {
             declaration: declaration.into(),
             handle,
@@ -225,7 +235,7 @@ impl Windows {
             failures: self.failures.clone(),
         }))
     }
-    pub(super) fn open(&self, declaration: &str, create_new: bool) -> Result<WindowHandle, String> {
+    pub(super) fn open(&self, declaration: &str, create_new: bool) -> Result<WindowHandle, EditorSessionError> {
         self.ensure_running()?;
         self.restore_registered();
         if !create_new && let Some(open) = self.get(declaration) {
@@ -235,12 +245,17 @@ impl Windows {
             .registrations
             .borrow()
             .get(declaration)
-            .ok_or_else(|| format!("No executable Rust editor window handler for '{declaration}'"))?
+            .ok_or_else(|| EditorSessionError::MissingHandler {
+                kind: "editor window",
+                id: declaration.to_owned(),
+            })?
             .descriptor
             .instances;
         let existing = self.find(declaration);
         if create_new && existing.is_some() && policy == EditorWindowInstances::Single {
-            return Err("This editor window allows only one open instance".into());
+            return Err(EditorSessionError::WindowSingleInstanceOnly {
+                id: declaration.to_owned(),
+            });
         }
         let id = if self.get(declaration).is_some() {
             loop {
@@ -263,7 +278,7 @@ impl Windows {
         };
         self.show(entry)
     }
-    pub(super) fn show(&self, entry: Rc<Entry>) -> Result<WindowHandle, String> {
+    pub(super) fn show(&self, entry: Rc<Entry>) -> Result<WindowHandle, EditorSessionError> {
         self.open.borrow_mut().insert(entry.handle.id().into(), entry.clone());
         if self.initializing.get() {
             return Ok(entry.handle.clone());
@@ -271,7 +286,7 @@ impl Windows {
         self.enable(&entry)?;
         Ok(entry.handle.clone())
     }
-    pub(super) fn enable(&self, entry: &Rc<Entry>) -> Result<(), String> {
+    pub(super) fn enable(&self, entry: &Rc<Entry>) -> Result<(), EditorSessionError> {
         if !self.current(entry) || entry.enabled.replace(true) {
             return Ok(());
         }
@@ -284,35 +299,40 @@ impl Windows {
         });
         if let Err(error) = result {
             self.close_open(entry, false);
-            return Err(format!(
-                "Rust editor window '{}' failed to open: {error}",
-                entry.handle.id()
-            ));
+            return Err(EditorSessionError::WindowOpenFailed {
+                id: entry.handle.id().to_owned(),
+                source: Box::new(error),
+            });
         }
         Ok(())
     }
 
-    pub(super) fn invoke(&self, entry: &Entry, callback: &str) -> Result<(), String> {
+    pub(super) fn invoke(&self, entry: &Entry, callback: &str) -> Result<(), EditorSessionError> {
         self.with_code(entry, |code| code.invoke(callback))
     }
     pub(super) fn with_code<T>(
         &self,
         entry: &Entry,
-        callback: impl FnOnce(&mut dyn WindowInstance) -> Result<T, String>,
-    ) -> Result<T, String> {
+        callback: impl FnOnce(&mut dyn WindowInstance) -> Result<T, EditorSessionError>,
+    ) -> Result<T, EditorSessionError> {
         self.depth.set(self.depth.get() + 1);
-        let result = catch_callback(|| {
-            let mut code = entry
-                .code
-                .try_borrow_mut()
-                .map_err(|_| "The editor window callback cannot reenter this instance")?;
-            callback(code.as_deref_mut().ok_or("The window instance has retired")?)
-        });
+        let result = catch_panic(
+            || {
+                let mut code = entry.code.try_borrow_mut().map_err(|_| {
+                    EditorSessionError::CallbackReentered {
+                        kind: "editor window",
+                        id: entry.handle.id().to_owned(),
+                    }
+                })?;
+                callback(code.as_deref_mut().ok_or(EditorSessionError::WindowRetired)?)
+            },
+            EditorSessionError::CallbackPanicked,
+        );
         self.depth.set(self.depth.get() - 1);
         self.flush();
         result
     }
-    pub(super) fn record(&self, entry: &Entry, result: Result<(), String>) {
+    pub(super) fn record<E: std::fmt::Display>(&self, entry: &Entry, result: Result<(), E>) {
         if let Err(error) = result {
             self.failures.borrow_mut().push(format!(
                 "Rust editor window '{}' callback failed: {error}",

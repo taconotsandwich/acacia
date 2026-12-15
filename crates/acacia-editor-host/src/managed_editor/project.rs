@@ -22,9 +22,7 @@ impl LinkedDeclarations {
         if plugins.is_empty() {
             return Ok(Self::default());
         }
-        let document = editors
-            .declarations(&plugins)
-            .map_err(ManagedEditorLoadError::Project)?;
+        let document = editors.declarations(&plugins)?;
         let document =
             serde_json::from_value(document).map_err(|error| ManagedEditorLoadError::Project(error.to_string()))?;
         Ok(Self { plugins, document })
@@ -91,17 +89,12 @@ pub fn load_project_startup_declarations(
                 .startup_declarations(None, None, &[], &|_| Ok(()))?;
         // SAFETY: The separate editor builder publishes this image and its
         // generated C ABI. Validate its document before retiring old code.
-        let executable = unsafe { acacia_editor_rs::LoadedEditorImage::load(&image.library) }
-            .map_err(ManagedEditorLoadError::Project)?;
-        let actual = executable
-            .call("declarations", serde_json::Value::Null, None)
-            .map_err(ManagedEditorLoadError::Project)?;
+        let executable = unsafe { acacia_editor_rs::LoadedEditorImage::load(&image.library) }?;
+        let actual = executable.call("declarations", serde_json::Value::Null, None)?;
         let actual: ManagedEditorDeclarations =
             serde_json::from_value(actual).map_err(|error| ManagedEditorLoadError::Project(error.to_string()))?;
         if actual != editor {
-            return Err(ManagedEditorLoadError::Project(
-                "The Rust editor image does not match its declaration artifact".into(),
-            ));
+            return Err(ManagedEditorLoadError::DeclarationArtifactMismatch);
         }
         rust.append(editor, "Rust game metadata", "Rust editor code")?;
     }

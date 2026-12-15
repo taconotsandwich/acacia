@@ -2,7 +2,9 @@ use std::{cell::RefCell, collections::BTreeSet, rc::Rc};
 
 use serde_json::{Value, json};
 
-use crate::{EditorPluginSession, LinkedEditors, native::HostRequest, plugins::PluginScope};
+use crate::{
+    EditorPluginSession, LinkedEditorError, LinkedEditors, PackageAssetError, native::HostRequest, plugins::PluginScope,
+};
 
 /// Runs the editor extensions linked into the editor itself, such as package
 /// editor crates, inside the editor's process. It keeps the lifecycle a loaded
@@ -21,12 +23,13 @@ impl LinkedEditors for LinkedEditorSession {
         crate::plugins::linked_plugins()
     }
 
-    fn declarations(&self, plugins: &BTreeSet<String>) -> Result<Value, String> {
+    fn declarations(&self, plugins: &BTreeSet<String>) -> Result<Value, LinkedEditorError> {
         let scope = PluginScope::only(plugins);
         let mut document =
             acacia_script_rs::editor::document::declarations_from(&scope.declaration_values(), scope.level());
-        crate::inspectors::apply_multi_edit_declarations(&mut document, |plugin| scope.admits(plugin))?;
-        serde_json::to_value(&document).map_err(|error| error.to_string())
+        crate::inspectors::apply_multi_edit_declarations(&mut document, |plugin| scope.admits(plugin))
+            .map_err(LinkedEditorError::MultiEditCallbackPanicked)?;
+        serde_json::to_value(&document).map_err(LinkedEditorError::EncodeDeclarations)
     }
 
     fn initialize(
@@ -35,9 +38,9 @@ impl LinkedEditors for LinkedEditorSession {
         project: Option<&std::path::Path>,
         state: &Value,
         host: Box<dyn Fn(HostRequest) -> Result<Value, String>>,
-    ) -> Result<Value, String> {
+    ) -> Result<Value, LinkedEditorError> {
         if self.session.borrow().is_some() {
-            return Err("The linked Rust editor session is already initialized".into());
+            return Err(LinkedEditorError::AlreadyInitialized);
         }
         let session = EditorPluginSession::stage(PluginScope::only(plugins), project, host, state)?;
         *self.session.borrow_mut() = Some(Rc::clone(&session));
@@ -50,16 +53,16 @@ impl LinkedEditors for LinkedEditorSession {
 
     /// The session is released from the cell first, so an extension that
     /// calls back into the editor can re-enter.
-    fn call(&self, operation: &str, arguments: &Value) -> Result<Value, String> {
+    fn call(&self, operation: &str, arguments: &Value) -> Result<Value, LinkedEditorError> {
         let session = self
             .session
             .borrow()
             .clone()
-            .ok_or("No linked Rust editor session is running")?;
-        session.call(operation, arguments)
+            .ok_or(LinkedEditorError::NotRunning)?;
+        session.call(operation, arguments).map_err(LinkedEditorError::Session)
     }
 
-    fn package_asset(&self, plugins: &BTreeSet<String>, uri: &str) -> Result<&'static [u8], String> {
+    fn package_asset(&self, plugins: &BTreeSet<String>, uri: &str) -> Result<&'static [u8], PackageAssetError> {
         crate::package_assets::find(&PluginScope::only(plugins), uri)
     }
 

@@ -207,7 +207,10 @@ fn a_section_must_list_its_own_node_first() {
             &json!([{"id": "shared", "node": "a", "nodes": ["b", "a"], "componentType": SHARED}]),
         )
         .unwrap_err();
-    assert!(error.contains("'shared' must list its node first"), "{error}");
+    assert!(
+        matches!(error, crate::EditorSessionError::InspectorInvalidSection { ref id } if id == "shared"),
+        "{error}"
+    );
     assert!(calls.borrow().is_empty());
     let error = session
         .call(
@@ -215,7 +218,10 @@ fn a_section_must_list_its_own_node_first() {
             &json!([{"id": "shared", "node": "a", "nodes": [], "componentType": SHARED}]),
         )
         .unwrap_err();
-    assert!(error.contains("must list its node first"), "{error}");
+    assert!(
+        matches!(error, crate::EditorSessionError::InspectorInvalidSection { ref id } if id == "shared"),
+        "{error}"
+    );
 }
 
 #[test]

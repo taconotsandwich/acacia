@@ -1,16 +1,19 @@
 use super::{registry::Entry, *};
+use crate::EditorSessionError;
 
 impl Windows {
     pub(super) fn request_close(&self, entry: &Entry) {
         if !self.current(entry) || entry.pending_close.borrow().is_some() {
             return;
         }
-        let result = (|| {
+        let result: Result<(), String> = (|| {
             if !entry.handle.properties()?.has_unsaved_changes {
                 self.close_open(entry, true);
                 return Ok(());
             }
-            let message = self.with_code(entry, |code| Ok(code.close_message()))?;
+            let message = self
+                .with_code(entry, |code| Ok(code.close_message()))
+                .map_err(|error| error.to_string())?;
             if !self.current(entry) {
                 return Ok(());
             }
@@ -20,8 +23,9 @@ impl Windows {
             } else {
                 title
             };
+            let request = self.token().map_err(|error| error.to_string())?;
             *entry.pending_close.borrow_mut() = Some(
-                json!({"id": entry.handle.id(), "instance": entry.handle.instance(), "request": self.token()?, "title": title, "message": if message.trim().is_empty() { "Save your changes before closing?" } else { &message } }),
+                json!({"id": entry.handle.id(), "instance": entry.handle.instance(), "request": request, "title": title, "message": if message.trim().is_empty() { "Save your changes before closing?" } else { &message } }),
             );
             Ok(())
         })();
@@ -51,10 +55,15 @@ impl Windows {
         entry.handle.0.active.set(false);
         self.failures.borrow_mut().extend(entry.gui.clear());
     }
-    pub(super) fn complete_close(&self, arguments: &Value) -> Result<(), String> {
-        let decision = arguments["decision"].as_str().ok_or("Missing close decision")?;
+    pub(super) fn complete_close(&self, arguments: &Value) -> Result<(), EditorSessionError> {
+        let decision = arguments["decision"]
+            .as_str()
+            .ok_or(EditorSessionError::MissingArgument { name: "close decision" })?;
         if !matches!(decision, "save" | "discard" | "cancel") {
-            return Err("Unknown window close decision".into());
+            return Err(EditorSessionError::InvalidArgument {
+                name: "window close decision",
+                value: decision.to_owned(),
+            });
         }
         let Some(entry) = arguments["id"].as_str().and_then(|id| self.get(id)) else {
             return Ok(());
@@ -72,7 +81,11 @@ impl Windows {
         }
         let result = self.invoke(&entry, decision);
         if result.is_err() && self.current(&entry) {
-            entry.handle.properties_mut()?.has_unsaved_changes = true;
+            entry
+                .handle
+                .properties_mut()
+                .map_err(|_| EditorSessionError::WindowPropertiesBorrowed)?
+                .has_unsaved_changes = true;
         }
         result?;
         self.close_open(&entry, true);
@@ -114,16 +127,22 @@ impl Windows {
             self.record(&entry, self.invoke(&entry, "focus"));
         }
     }
-    pub(super) fn update(&self, now: f64) -> Result<bool, String> {
+    pub(super) fn update(&self, now: f64) -> Result<bool, EditorSessionError> {
         if !now.is_finite() || now < 0.0 {
-            return Err("Window update time must be finite and nonnegative".into());
+            return Err(EditorSessionError::WindowInvalidUpdateTime);
         }
         let mut updated = false;
         for entry in self.entries() {
             if !self.current(&entry) || !entry.visible.get() || !entry.has_update {
                 continue;
             }
-            let interval = entry.handle.properties()?.update_interval().as_secs_f64() * 1000.0;
+            let interval = entry
+                .handle
+                .properties()
+                .map_err(|_| EditorSessionError::WindowPropertiesBorrowed)?
+                .update_interval()
+                .as_secs_f64()
+                * 1000.0;
             let Some(next) = entry.next_update.get() else {
                 entry.next_update.set(Some(now + interval));
                 continue;
@@ -136,7 +155,13 @@ impl Windows {
             if !self.current(&entry) {
                 continue;
             }
-            let interval = entry.handle.properties()?.update_interval().as_secs_f64() * 1000.0;
+            let interval = entry
+                .handle
+                .properties()
+                .map_err(|_| EditorSessionError::WindowPropertiesBorrowed)?
+                .update_interval()
+                .as_secs_f64()
+                * 1000.0;
             entry.next_update.set(Some(now + interval));
         }
         Ok(updated)

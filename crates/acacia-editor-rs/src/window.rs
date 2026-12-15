@@ -203,11 +203,11 @@ impl WindowHandle {
 
 #[doc(hidden)]
 pub trait WindowInstance {
-    fn invoke(&mut self, callback: &str) -> Result<(), String>;
-    fn asset_opened(&mut self, asset: &str, path: &str) -> Result<(), String>;
+    fn invoke(&mut self, callback: &str) -> Result<(), crate::EditorSessionError>;
+    fn asset_opened(&mut self, asset: &str, path: &str) -> Result<(), crate::EditorSessionError>;
     fn action(&mut self, action: UiActionEvent<'_>) -> Result<(), String>;
-    fn capture(&mut self) -> Result<Vec<u8>, String>;
-    fn restore(&mut self, value: &[u8]) -> Result<(), String>;
+    fn capture(&mut self) -> Result<Vec<u8>, crate::EditorSessionError>;
+    fn restore(&mut self, value: &[u8]) -> Result<(), crate::EditorSessionError>;
     fn close_message(&self) -> String;
 }
 
@@ -217,7 +217,7 @@ struct Instance<T: EditorWindow> {
 }
 
 impl<T: EditorWindow> WindowInstance for Instance<T> {
-    fn invoke(&mut self, callback: &str) -> Result<(), String> {
+    fn invoke(&mut self, callback: &str) -> Result<(), crate::EditorSessionError> {
         let window = self.gui.window();
         let result = match callback {
             "enable" => self.value.on_enable(window),
@@ -234,23 +234,32 @@ impl<T: EditorWindow> WindowInstance for Instance<T> {
             "save" => self.value.save_changes(window),
             "discard" => self.value.discard_changes(window),
             "closed" => self.value.on_closed(window),
-            _ => return Err("Unknown editor window callback".into()),
+            _ => {
+                return Err(crate::EditorSessionError::InvalidArgument {
+                    name: "editor window callback",
+                    value: callback.to_owned(),
+                });
+            }
         };
-        result.map_err(|error| error.to_string())
+        result.map_err(crate::EditorSessionError::CallbackFailed)
     }
-    fn asset_opened(&mut self, asset: &str, path: &str) -> Result<(), String> {
+    fn asset_opened(&mut self, asset: &str, path: &str) -> Result<(), crate::EditorSessionError> {
         self.value
             .on_asset_opened(self.gui.window(), asset, path)
-            .map_err(|error| error.to_string())
+            .map_err(crate::EditorSessionError::CallbackFailed)
     }
     fn action(&mut self, action: UiActionEvent<'_>) -> Result<(), String> {
         self.gui.dispatch(&mut self.value, action)
     }
-    fn capture(&mut self) -> Result<Vec<u8>, String> {
-        self.value.capture_fields().map_err(|error| error.to_string())
+    fn capture(&mut self) -> Result<Vec<u8>, crate::EditorSessionError> {
+        self.value
+            .capture_fields()
+            .map_err(crate::EditorSessionError::CallbackFailed)
     }
-    fn restore(&mut self, value: &[u8]) -> Result<(), String> {
-        self.value.restore_fields(value).map_err(|error| error.to_string())
+    fn restore(&mut self, value: &[u8]) -> Result<(), crate::EditorSessionError> {
+        self.value
+            .restore_fields(value)
+            .map_err(crate::EditorSessionError::CallbackFailed)
     }
     fn close_message(&self) -> String {
         self.value.save_changes_message()
@@ -290,11 +299,15 @@ impl EditorWindows {
         if let Some(window) = windows.find_type::<T>() {
             return Ok(window);
         }
-        windows.open(&windows.declaration::<T>()?, false)
+        windows
+            .open(&windows.declaration::<T>()?, false)
+            .map_err(|error| error.to_string())
     }
     pub fn open_new<T: EditorWindow>() -> Result<WindowHandle, String> {
         let windows = EditorContext::current()?.windows()?;
-        windows.open(&windows.declaration::<T>()?, true)
+        windows
+            .open(&windows.declaration::<T>()?, true)
+            .map_err(|error| error.to_string())
     }
     pub fn try_find<T: EditorWindow>() -> Result<Option<WindowHandle>, String> {
         Ok(EditorContext::current()?.windows()?.find_type::<T>())

@@ -103,24 +103,24 @@ fn a_provider_answers_each_operation_in_the_host_s_terms() {
         json!({ "request": 7, "status": "ready", "detail": "Kick", "message": "48 kHz" })
     );
     assert_eq!(session.call("assetPreviewRelease", &request).unwrap(), Value::Null);
-    assert_eq!(
-        session.call("assetPreviewPoll", &request).unwrap_err(),
-        "Nothing is open for 7"
-    );
+    assert!(matches!(
+        session.call("assetPreviewPoll", &request),
+        Err(crate::EditorSessionError::CallbackFailed(error)) if error.to_string() == "Nothing is open for 7"
+    ));
     assert!(session.shutdown().is_empty());
 }
 
 #[test]
 fn a_failing_provider_answers_an_error_and_keeps_working() {
     let session = session();
-    assert_eq!(
-        session.call("assetPreviewOpen", &open("fails")).unwrap_err(),
-        "no decoder"
-    );
-    assert_eq!(
-        session.call("assetPreviewOpen", &open("panics")).unwrap_err(),
-        "decoder panicked"
-    );
+    assert!(matches!(
+        session.call("assetPreviewOpen", &open("fails")),
+        Err(crate::EditorSessionError::CallbackFailed(error)) if error.to_string() == "no decoder"
+    ));
+    assert!(matches!(
+        session.call("assetPreviewOpen", &open("panics")),
+        Err(crate::EditorSessionError::CallbackPanicked(message)) if message == "decoder panicked"
+    ));
     assert!(session.call("assetPreviewOpen", &open("kick")).is_ok());
     assert!(session.shutdown().is_empty());
 }
@@ -128,36 +128,39 @@ fn a_failing_provider_answers_an_error_and_keeps_working() {
 #[test]
 fn a_call_a_provider_cannot_answer_is_an_error() {
     let session = session();
-    assert!(
-        session
-            .call(
-                "assetPreviewOpen",
-                &json!({ "provider": "fixture.missing", "request": 1 })
-            )
-            .unwrap_err()
-            .contains("fixture.missing")
-    );
-    assert!(session.call("assetPreviewOpen", &json!({ "request": 1 })).is_err());
-    assert!(
-        session
-            .call("assetPreviewOpen", &json!({ "provider": "fixture.wave", "request": 1 }))
-            .unwrap_err()
-            .contains("Invalid asset preview request")
-    );
-    assert!(
-        session
-            .call("assetPreviewPoll", &json!({ "provider": "fixture.wave" }))
-            .is_err()
-    );
-    assert!(
-        session
-            .call(
-                "assetPreviewUnknown",
-                &json!({ "provider": "fixture.wave", "request": 1 })
-            )
-            .unwrap_err()
-            .contains("assetPreviewUnknown")
-    );
+    assert!(matches!(
+        session.call(
+            "assetPreviewOpen",
+            &json!({ "provider": "fixture.missing", "request": 1 })
+        ),
+        Err(crate::EditorSessionError::MissingHandler {
+            kind: "asset preview provider",
+            id,
+        }) if id == "fixture.missing"
+    ));
+    assert!(matches!(
+        session.call("assetPreviewOpen", &json!({ "request": 1 })),
+        Err(crate::EditorSessionError::MissingArgument {
+            name: "asset preview provider"
+        })
+    ));
+    assert!(matches!(
+        session.call("assetPreviewOpen", &json!({ "provider": "fixture.wave", "request": 1 })),
+        Err(crate::EditorSessionError::DecodeArguments(_))
+    ));
+    assert!(matches!(
+        session.call("assetPreviewPoll", &json!({ "provider": "fixture.wave" })),
+        Err(crate::EditorSessionError::MissingArgument {
+            name: "asset preview request"
+        })
+    ));
+    assert!(matches!(
+        session.call(
+            "assetPreviewUnknown",
+            &json!({ "provider": "fixture.wave", "request": 1 })
+        ),
+        Err(crate::EditorSessionError::UnknownOperation { operation }) if operation == "assetPreviewUnknown"
+    ));
     assert!(session.shutdown().is_empty());
 }
 

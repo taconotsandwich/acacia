@@ -57,6 +57,41 @@ impl BuildPipeline {
     }
 }
 
+/// Why running a Rust [`BuildProcessor`] callback failed.
+#[cfg(feature = "plugin")]
+#[derive(Debug)]
+pub enum BuildProcessorError {
+    DecodeRequest(serde_json::Error),
+    UnknownTarget { target: String },
+    UnknownProfile { profile: String },
+    UnknownResult { result: String },
+    ProcessorFailed(Box<dyn std::error::Error + Send + Sync>),
+}
+
+#[cfg(feature = "plugin")]
+impl std::fmt::Display for BuildProcessorError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::DecodeRequest(error) => std::fmt::Display::fmt(error, f),
+            Self::UnknownTarget { target } => write!(f, "Unknown build target '{target}'"),
+            Self::UnknownProfile { profile } => write!(f, "Unknown build profile '{profile}'"),
+            Self::UnknownResult { result } => write!(f, "Unknown build result '{result}'"),
+            Self::ProcessorFailed(error) => std::fmt::Display::fmt(error, f),
+        }
+    }
+}
+
+#[cfg(feature = "plugin")]
+impl std::error::Error for BuildProcessorError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::DecodeRequest(error) => Some(error),
+            Self::ProcessorFailed(error) => Some(error.as_ref()),
+            Self::UnknownTarget { .. } | Self::UnknownProfile { .. } | Self::UnknownResult { .. } => None,
+        }
+    }
+}
+
 /// A player build as the native editor sends it.
 #[cfg(feature = "plugin")]
 #[derive(Deserialize)]
@@ -72,13 +107,15 @@ struct NativeBuild {
 
 #[cfg(feature = "plugin")]
 impl NativeBuild {
-    fn profile(self) -> Result<BuildProfile, String> {
-        let target =
-            BuildTarget::from_token(&self.target).ok_or_else(|| format!("Unknown build target '{}'", self.target))?;
+    fn profile(self) -> Result<BuildProfile, BuildProcessorError> {
+        let target = BuildTarget::from_token(&self.target)
+            .ok_or_else(|| BuildProcessorError::UnknownTarget { target: self.target })?;
         let configuration = match self.profile.as_str() {
             "dev" => BuildConfiguration::Debug,
             "release" => BuildConfiguration::Release,
-            _ => return Err(format!("Unknown build profile '{}'", self.profile)),
+            _ => {
+                return Err(BuildProcessorError::UnknownProfile { profile: self.profile });
+            }
         };
         Ok(BuildProfile {
             output_path: self.output_path,
@@ -90,20 +127,20 @@ impl NativeBuild {
 }
 
 #[cfg(feature = "plugin")]
-pub fn run_preprocessor<T: BuildProcessor + Default>(arguments: &str) -> Result<String, String> {
+pub fn run_preprocessor<T: BuildProcessor + Default>(arguments: &str) -> Result<String, BuildProcessorError> {
     #[derive(Deserialize)]
     struct Request {
         build: NativeBuild,
     }
-    let request: Request = serde_json::from_str(arguments).map_err(|error| error.to_string())?;
+    let request: Request = serde_json::from_str(arguments).map_err(BuildProcessorError::DecodeRequest)?;
     T::default()
         .on_preprocess_build(&request.build.profile()?)
-        .map_err(|error| error.to_string())?;
+        .map_err(BuildProcessorError::ProcessorFailed)?;
     Ok(String::new())
 }
 
 #[cfg(feature = "plugin")]
-pub fn run_postprocessor<T: BuildProcessor + Default>(arguments: &str) -> Result<String, String> {
+pub fn run_postprocessor<T: BuildProcessor + Default>(arguments: &str) -> Result<String, BuildProcessorError> {
     #[derive(Deserialize)]
     #[serde(rename_all = "camelCase")]
     struct Request {
@@ -112,9 +149,10 @@ pub fn run_postprocessor<T: BuildProcessor + Default>(arguments: &str) -> Result
         duration_ms: u64,
         errors: Vec<String>,
     }
-    let request: Request = serde_json::from_str(arguments).map_err(|error| error.to_string())?;
-    let result = BuildResultKind::from_wire(&request.result)
-        .ok_or_else(|| format!("Unknown build result '{}'", request.result))?;
+    let request: Request = serde_json::from_str(arguments).map_err(BuildProcessorError::DecodeRequest)?;
+    let result = BuildResultKind::from_wire(&request.result).ok_or_else(|| BuildProcessorError::UnknownResult {
+        result: request.result,
+    })?;
     let profile = request.build.profile()?;
     let report = BuildReport {
         profile: profile.id,
@@ -128,6 +166,6 @@ pub fn run_postprocessor<T: BuildProcessor + Default>(arguments: &str) -> Result
     };
     T::default()
         .on_postprocess_build(&report)
-        .map_err(|error| error.to_string())?;
+        .map_err(BuildProcessorError::ProcessorFailed)?;
     Ok(String::new())
 }

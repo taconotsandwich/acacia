@@ -93,12 +93,10 @@ fn settings_pages_reuse_values_with_a_fresh_gui_and_ignore_old_showings() {
 #[test]
 fn failed_settings_gui_deactivates_and_drops_actions_before_retrying() {
     let (session, log) = session(true);
-    assert!(
-        session
-            .call("settingsShow", &json!("Tests/Retained"))
-            .unwrap_err()
-            .contains("page GUI failed")
-    );
+    assert!(matches!(
+        session.call("settingsShow", &json!("Tests/Retained")),
+        Err(crate::EditorSessionError::PanelFailures(failures)) if failures.to_string().contains("page GUI failed")
+    ));
     assert!(session.call("settingsSnapshot", &Value::Null).unwrap().is_null());
     session.call("command", &json!("menu:Tests/Retired Page GUI")).unwrap();
     assert!(session.call("settingsShow", &json!("Tests/Retained")).is_err());
@@ -152,12 +150,10 @@ fn register_panels() {
 fn overlay_panels_construct_in_order_keep_successes_and_destroy_in_reverse() {
     let (session, log) = session(false);
     session.call("command", &json!("menu:Tests/Register Panels")).unwrap();
-    assert!(
-        session
-            .call("overlayOpen", &json!("viewport"))
-            .unwrap_err()
-            .contains("broken overlay GUI")
-    );
+    assert!(matches!(
+        session.call("overlayOpen", &json!("viewport")),
+        Err(crate::EditorSessionError::PanelFailures(failures)) if failures.to_string().contains("broken overlay GUI")
+    ));
     assert_eq!(
         session
             .call("overlaySnapshot", &Value::Null)

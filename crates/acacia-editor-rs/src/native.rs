@@ -1,8 +1,42 @@
+use std::fmt;
+
 use acacia_editor_protocol::callback::{ExchangeError, exchange_bytes};
 use serde_json::Value;
 
 mod window_state;
-pub use window_state::SavedWindow;
+pub use window_state::{SavedWindow, SavedWindowError};
+
+/// Why a two-phase native byte exchange across the editor image ABI failed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EditorExchangeError {
+    RequestTooLarge,
+    InvalidResponseSize(i32),
+    ResponseChangedDuringCopy(i32),
+}
+
+impl fmt::Display for EditorExchangeError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::RequestTooLarge => f.write_str("Editor request is too large"),
+            Self::InvalidResponseSize(size) => write!(f, "Editor callback returned an invalid response size ({size})"),
+            Self::ResponseChangedDuringCopy(size) => {
+                write!(f, "Editor callback response changed during copy ({size})")
+            }
+        }
+    }
+}
+
+impl std::error::Error for EditorExchangeError {}
+
+impl From<ExchangeError> for EditorExchangeError {
+    fn from(error: ExchangeError) -> Self {
+        match error {
+            ExchangeError::RequestTooLarge => Self::RequestTooLarge,
+            ExchangeError::InvalidSize(size) => Self::InvalidResponseSize(size),
+            ExchangeError::ChangedDuringCopy(size) => Self::ResponseChangedDuringCopy(size),
+        }
+    }
+}
 
 #[cfg(all(windows, target_env = "msvc"))]
 #[doc(hidden)]
@@ -63,13 +97,9 @@ pub type PluginDispatch = unsafe extern "C" fn(*const u8, i32, *mut u8, i32, Opt
 pub unsafe fn exchange(
     request: &[u8],
     dispatch: impl Fn(*const u8, i32, *mut u8, i32) -> i32,
-) -> Result<Vec<u8>, String> {
+) -> Result<Vec<u8>, EditorExchangeError> {
     // SAFETY: Caller guarantees `dispatch` upholds the two-phase exchange contract.
-    unsafe { exchange_bytes(request, dispatch) }.map_err(|error| match error {
-        ExchangeError::RequestTooLarge => "Editor request is too large".into(),
-        ExchangeError::InvalidSize(_) => "Editor callback returned an invalid response size".into(),
-        ExchangeError::ChangedDuringCopy(_) => "Editor callback response changed during copy".into(),
-    })
+    unsafe { exchange_bytes(request, dispatch) }.map_err(EditorExchangeError::from)
 }
 
 #[cfg(feature = "plugin")]

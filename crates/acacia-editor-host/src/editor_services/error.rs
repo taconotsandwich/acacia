@@ -88,8 +88,8 @@ pub enum ExtensionServiceError {
     #[error("This editor runs no package editors")]
     NoPackageEditors,
 
-    #[error("{0}")]
-    PackageAsset(String),
+    #[error(transparent)]
+    PackageAsset(#[from] acacia_editor_rs::PackageAssetError),
 
     #[error("The native plugin that added the editor command '{id}' has unloaded.")]
     NativeCommandUnloaded { id: String },

@@ -1,8 +1,9 @@
 use super::*;
+use crate::EditorSessionError;
 pub(super) use crate::native::SavedWindow;
 
 impl Windows {
-    pub(crate) fn stage(&self, windows: Vec<SavedWindow>) -> Result<(), String> {
+    pub(crate) fn stage(&self, windows: Vec<SavedWindow>) -> Result<(), EditorSessionError> {
         self.ensure_running()?;
         self.initializing.set(true);
         self.restoration_ready.set(false);
@@ -11,9 +12,13 @@ impl Windows {
         Ok(())
     }
 
-    pub(crate) fn call(&self, operation: &str, arguments: &Value) -> Result<Value, String> {
+    pub(crate) fn call(&self, operation: &str, arguments: &Value) -> Result<Value, EditorSessionError> {
         self.ensure_running()?;
-        let id = || arguments.as_str().ok_or_else(|| "Missing window id".to_owned());
+        let id = || {
+            arguments
+                .as_str()
+                .ok_or(EditorSessionError::MissingArgument { name: "window id" })
+        };
         match operation {
             "windowStage" => {
                 self.stage(SavedWindow::decode_state(arguments)?)?;
@@ -40,7 +45,7 @@ impl Windows {
             }
             "windowClose" => {
                 if let Some(entry) = self.get(id()?) {
-                    entry.handle.close()?;
+                    entry.handle.close().map_err(|_| EditorSessionError::WindowRetired)?;
                 }
                 Ok(Value::Null)
             }
@@ -55,18 +60,24 @@ impl Windows {
                 Ok(Value::Null)
             }
             "windowAssetOpened" => {
-                let window = arguments["id"].as_str().ok_or("Missing window id")?;
-                let asset = arguments["asset"].as_str().ok_or("Missing asset id")?;
-                let path = arguments["path"].as_str().ok_or("Missing asset path")?;
+                let window = arguments["id"]
+                    .as_str()
+                    .ok_or(EditorSessionError::MissingArgument { name: "window id" })?;
+                let asset = arguments["asset"]
+                    .as_str()
+                    .ok_or(EditorSessionError::MissingArgument { name: "asset id" })?;
+                let path = arguments["path"]
+                    .as_str()
+                    .ok_or(EditorSessionError::MissingArgument { name: "asset path" })?;
                 let entry = self
                     .get(window)
-                    .ok_or_else(|| format!("Editor window '{window}' is not open"))?;
+                    .ok_or_else(|| EditorSessionError::WindowNotOpen { id: window.to_owned() })?;
                 self.with_code(&entry, |code| code.asset_opened(asset, path))?;
                 Ok(Value::Null)
             }
             "windowVisibility" => {
-                let ids =
-                    serde_json::from_value::<Vec<String>>(arguments.clone()).map_err(|error| error.to_string())?;
+                let ids = serde_json::from_value::<Vec<String>>(arguments.clone())
+                    .map_err(EditorSessionError::DecodeArguments)?;
                 self.visibility(&ids);
                 Ok(Value::Null)
             }
@@ -75,7 +86,13 @@ impl Windows {
                 Ok(Value::Null)
             }
             "windowUpdate" => self
-                .update(arguments.as_f64().ok_or("Missing window update time")?)
+                .update(
+                    arguments
+                        .as_f64()
+                        .ok_or(EditorSessionError::MissingArgument {
+                            name: "window update time",
+                        })?,
+                )
                 .map(|value| json!(value)),
             "windowPresent" => {
                 self.present(arguments)?;
@@ -105,7 +122,7 @@ impl Windows {
                         })
                         && let Err(error) = self.show(entry)
                     {
-                        self.failures.borrow_mut().push(error);
+                        self.failures.borrow_mut().push(error.to_string());
                     }
                 }
                 if self.initializing.replace(false) {
@@ -114,19 +131,21 @@ impl Windows {
                     entries.sort_by_key(|entry| entry.handle.instance());
                     for entry in entries {
                         if let Err(error) = self.enable(&entry) {
-                            self.failures.borrow_mut().push(error);
+                            self.failures.borrow_mut().push(error.to_string());
                         }
                     }
                 }
                 Ok(json!(std::mem::take(&mut *self.failures.borrow_mut())))
             }
-            _ => Err(format!("Unknown Rust window operation '{operation}'")),
+            _ => Err(EditorSessionError::UnknownOperation {
+                operation: operation.to_owned(),
+            }),
         }
     }
 
-    fn present(&self, arguments: &Value) -> Result<(), String> {
+    fn present(&self, arguments: &Value) -> Result<(), EditorSessionError> {
         let canvases: std::collections::BTreeMap<String, u64> =
-            serde_json::from_value(arguments.clone()).map_err(|error| error.to_string())?;
+            serde_json::from_value(arguments.clone()).map_err(EditorSessionError::DecodeArguments)?;
         for (id, canvas) in canvases {
             let Some(entry) = self.get(&id) else {
                 continue;
@@ -135,7 +154,7 @@ impl Windows {
                 entry.gui.cursor.set(None);
             }
             if canvas == 0 {
-                self.record(&entry, Err("The editor UI canvas is not mounted".into()));
+                self.record(&entry, Err("The editor UI canvas is not mounted"));
                 continue;
             }
             let failures = crate::gui::read_actions(
@@ -150,7 +169,12 @@ impl Windows {
                     .map_err(|error| error.to_string())
                 },
                 || self.current(&entry) && entry.gui.canvas.get() == canvas,
-                |action| self.with_code(&entry, |code| code.action(action)),
+                |action| {
+                    self.with_code(&entry, |code| {
+                        code.action(action).map_err(|error| EditorSessionError::CallbackFailed(error.into()))
+                    })
+                    .map_err(|error| error.to_string())
+                },
             );
             for failure in failures {
                 self.record(&entry, Err(failure));
@@ -159,15 +183,18 @@ impl Windows {
         Ok(())
     }
 
-    fn capture(&self) -> Result<Value, String> {
+    fn capture(&self) -> Result<Value, EditorSessionError> {
         let mut windows = vec![];
         for entry in self.entries() {
             let fields = self.with_code(&entry, |code| code.capture())?;
-            let properties = entry.handle.properties()?;
+            let properties = entry
+                .handle
+                .properties()
+                .map_err(|_| EditorSessionError::WindowPropertiesBorrowed)?;
             if !properties.min_size.iter().all(|value| value.is_finite())
                 || properties.max_size.iter().any(|value| value.is_nan())
             {
-                return Err("Window sizes cannot be captured because they are invalid".into());
+                return Err(EditorSessionError::WindowInvalidSizes);
             }
             let saved = SavedWindow {
                 id: entry.handle.id().into(),
@@ -187,10 +214,10 @@ impl Windows {
         Ok(json!({"windows": windows, "failures": std::mem::take(&mut *self.failures.borrow_mut())}))
     }
 
-    fn restore(&self, arguments: &Value) -> Result<(), String> {
+    fn restore(&self, arguments: &Value) -> Result<(), EditorSessionError> {
         if !arguments.is_null() {
-            *self.deferred.borrow_mut() =
-                serde_json::from_value(arguments["windows"].clone()).map_err(|error| error.to_string())?;
+            *self.deferred.borrow_mut() = serde_json::from_value(arguments["windows"].clone())
+                .map_err(EditorSessionError::DecodeArguments)?;
         }
         self.restore_registered();
         Ok(())
@@ -232,9 +259,12 @@ impl Windows {
                 }
                 let entry = match existing {
                     Some(entry) => entry,
-                    None => self.construct(window.id, &window.declaration_id)?,
+                    None => self
+                        .construct(window.id, &window.declaration_id)
+                        .map_err(|error| error.to_string())?,
                 };
-                self.with_code(&entry, |code| code.restore(&window.fields))?;
+                self.with_code(&entry, |code| code.restore(&window.fields))
+                    .map_err(|error| error.to_string())?;
                 {
                     let mut properties = entry.handle.properties_mut()?;
                     properties.title = window.title;

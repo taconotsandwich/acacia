@@ -156,12 +156,10 @@ fn tool_instances_run_lifecycle_pointer_key_draw_and_availability() {
             .unwrap(),
         "ignored"
     );
-    assert!(
-        session
-            .call("drawTool", &json!(null))
-            .unwrap_err()
-            .contains("Invalid tool view")
-    );
+    assert!(matches!(
+        session.call("drawTool", &json!(null)),
+        Err(crate::EditorSessionError::DecodeArguments(_))
+    ));
     assert_eq!(
         session.call("drawTool", &view()).unwrap(),
         json!([{
@@ -202,12 +200,10 @@ fn a_tool_that_fails_enable_has_no_executable_instance() {
     assert_eq!(failures.len(), 1);
     assert!(failures[0].contains("enable refused"));
     assert_eq!(session.call("hasTool", &json!("fixture.paint")).unwrap(), false);
-    assert!(
-        session
-            .call("activateTool", &json!("fixture.paint"))
-            .unwrap_err()
-            .contains("not enabled")
-    );
+    assert!(matches!(
+        session.call("activateTool", &json!("fixture.paint")),
+        Err(crate::EditorSessionError::ToolNotEnabled { id }) if id == "fixture.paint"
+    ));
     assert!(session.shutdown().is_empty());
 }
 

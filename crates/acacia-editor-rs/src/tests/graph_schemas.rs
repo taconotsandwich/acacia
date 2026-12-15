@@ -252,14 +252,17 @@ fn a_proposal_names_ports_of_its_graph() {
         )
         .unwrap_err();
 
-    assert!(error.contains("has no port"), "{error}");
+    assert!(matches!(error, crate::EditorSessionError::GraphPortNotFound { .. }), "{error}");
     let unknown = session()
         .call(
             "graphConnections",
             &json!({"domain": "test.editor.rs.unknown", "graph": graph(Vec::new()), "proposals": []}),
         )
         .unwrap_err();
-    assert!(unknown.contains("test.editor.rs.unknown"), "{unknown}");
+    assert!(
+        matches!(unknown, crate::EditorSessionError::GraphSchemaNotFound { ref domain } if domain == "test.editor.rs.unknown"),
+        "{unknown}"
+    );
 }
 
 #[test]
@@ -297,7 +300,17 @@ fn a_property_choice_reaches_the_provider_of_its_domain_or_says_why_not() {
             &json!({"domain": "test.editor.rs.graph", "source": "names", "files": []}),
         )
         .unwrap_err();
-    assert!(refused.contains("names"), "{refused}");
+    assert!(
+        matches!(
+            refused,
+            crate::EditorSessionError::CallbackFailed(ref error)
+                if error.downcast_ref::<acacia_graph::PropertyChoicesError>().is_some_and(|e| matches!(
+                    e,
+                    acacia_graph::PropertyChoicesError::UnsupportedSource { name } if name == "names"
+                ))
+        ),
+        "{refused}"
+    );
 
     let unknown = session
         .call(
@@ -305,7 +318,10 @@ fn a_property_choice_reaches_the_provider_of_its_domain_or_says_why_not() {
             &json!({"domain": "absent", "source": "names", "files": []}),
         )
         .unwrap_err();
-    assert!(unknown.contains("absent"), "{unknown}");
+    assert!(
+        matches!(unknown, crate::EditorSessionError::GraphSchemaNotFound { ref domain } if domain == "absent"),
+        "{unknown}"
+    );
 
     let unnamed = session
         .call(
@@ -313,5 +329,8 @@ fn a_property_choice_reaches_the_provider_of_its_domain_or_says_why_not() {
             &json!({"domain": "test.editor.rs.graph", "files": []}),
         )
         .unwrap_err();
-    assert!(unnamed.contains("source"), "{unnamed}");
+    assert!(
+        matches!(unnamed, crate::EditorSessionError::MissingArgument { name: "choice source" }),
+        "{unnamed}"
+    );
 }

@@ -162,7 +162,7 @@ pub trait InspectorGuiInstance {
 pub trait ComponentInstance {
     fn enable(&self) -> Result<(), String>;
     fn disable(&self) -> Result<(), String>;
-    fn run(&self, request: &Value) -> Result<Value, String>;
+    fn run(&self, request: &Value) -> Result<Value, crate::EditorSessionError>;
     fn gui(
         self: Rc<Self>,
         surface: Rc<Surface>,
@@ -178,35 +178,50 @@ impl<T: ComponentEditor> ComponentInstance for T {
     fn disable(&self) -> Result<(), String> {
         self.on_disable().map_err(|error| error.to_string())
     }
-    fn run(&self, request: &Value) -> Result<Value, String> {
-        let mut target = InspectorTarget::new(request["values"].clone())?;
+    fn run(&self, request: &Value) -> Result<Value, crate::EditorSessionError> {
+        let mut target = InspectorTarget::new(request["values"].clone())
+            .map_err(|_| crate::EditorSessionError::ComponentValuesNotObject)?;
         let changed = request["changed"].as_str().unwrap_or_default();
         let mut refusal = Value::Null;
         let mut bounds = None;
-        match request["hook"].as_str().ok_or("Missing component editor hook")? {
-            "added" => self.on_added(&mut target).map_err(|error| error.to_string())?,
+        let hook = request["hook"]
+            .as_str()
+            .ok_or(crate::EditorSessionError::MissingArgument {
+                name: "component editor hook",
+            })?;
+        match hook {
+            "added" => self
+                .on_added(&mut target)
+                .map_err(crate::EditorSessionError::CallbackFailed)?,
             "changed" => self
                 .on_changed(&mut target, changed)
-                .map_err(|error| error.to_string())?,
+                .map_err(crate::EditorSessionError::CallbackFailed)?,
             "validate" => {
                 if let ValidationResult::Refuse { message, fix } = self
                     .validate(&target, changed)
-                    .map_err(|error| error.to_string())?
+                    .map_err(crate::EditorSessionError::CallbackFailed)?
                 {
                     if message.trim().is_empty() {
-                        return Err("A validation refusal needs a message".into());
+                        return Err(crate::EditorSessionError::EmptyValidationRefusalMessage);
                     }
                     let fixed = fix.is_some();
                     if let Some(fix) = fix {
-                        fix(&mut target).map_err(|error| error.to_string())?;
+                        fix(&mut target).map_err(crate::EditorSessionError::CallbackFailed)?;
                     }
                     refusal = json!({"message": message, "fixed": fixed});
                 }
             }
             "frameBounds" => {
-                bounds = self.frame_bounds(&target).map_err(|error| error.to_string())?;
+                bounds = self
+                    .frame_bounds(&target)
+                    .map_err(crate::EditorSessionError::CallbackFailed)?;
             }
-            _ => return Err("Unknown component editor hook".into()),
+            _ => {
+                return Err(crate::EditorSessionError::InvalidArgument {
+                    name: "component editor hook",
+                    value: hook.to_owned(),
+                });
+            }
         }
         Ok(json!({"edits": target.edits, "refusal": refusal, "frameBounds": bounds}))
     }

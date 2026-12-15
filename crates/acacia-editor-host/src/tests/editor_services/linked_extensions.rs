@@ -161,7 +161,7 @@ impl LinkedEditors for StubLinkedEditors {
         self.plugins.clone()
     }
 
-    fn declarations(&self, _: &BTreeSet<String>) -> Result<serde_json::Value, String> {
+    fn declarations(&self, _: &BTreeSet<String>) -> Result<serde_json::Value, acacia_editor_rs::LinkedEditorError> {
         unreachable!("declarations are not queried by project_linked_plugins")
     }
 
@@ -171,7 +171,7 @@ impl LinkedEditors for StubLinkedEditors {
         _: Option<&std::path::Path>,
         _: &serde_json::Value,
         _: Box<dyn Fn(acacia_editor_rs::native::HostRequest) -> Result<serde_json::Value, String>>,
-    ) -> Result<serde_json::Value, String> {
+    ) -> Result<serde_json::Value, acacia_editor_rs::LinkedEditorError> {
         unreachable!("initialize is not called by project_linked_plugins")
     }
 
@@ -179,11 +179,11 @@ impl LinkedEditors for StubLinkedEditors {
         false
     }
 
-    fn call(&self, _: &str, _: &serde_json::Value) -> Result<serde_json::Value, String> {
+    fn call(&self, _: &str, _: &serde_json::Value) -> Result<serde_json::Value, acacia_editor_rs::LinkedEditorError> {
         unreachable!("call is not invoked by project_linked_plugins")
     }
 
-    fn package_asset(&self, _: &BTreeSet<String>, _: &str) -> Result<&'static [u8], String> {
+    fn package_asset(&self, _: &BTreeSet<String>, _: &str) -> Result<&'static [u8], acacia_editor_rs::PackageAssetError> {
         unreachable!("package_asset is not invoked by project_linked_plugins")
     }
 

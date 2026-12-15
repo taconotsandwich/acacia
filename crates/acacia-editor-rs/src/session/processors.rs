@@ -1,13 +1,24 @@
 use super::{EditorPluginSession, catch_callback};
+use crate::EditorSessionError;
 use acacia_script_rs::editor::EditorDeclarationKind;
 use serde_json::{Value, json};
 
 impl EditorPluginSession {
-    pub(super) fn build_processors(&self, arguments: &Value) -> Result<Value, String> {
-        let (kind, stop) = match arguments["stage"].as_str() {
-            Some("preprocess") => ("buildPreprocess", true),
-            Some("postprocess") => ("buildPostprocess", false),
-            _ => return Err("Unknown build processor stage".into()),
+    pub(super) fn build_processors(&self, arguments: &Value) -> Result<Value, EditorSessionError> {
+        let stage = arguments["stage"]
+            .as_str()
+            .ok_or(EditorSessionError::MissingArgument {
+                name: "build processor stage",
+            })?;
+        let (kind, stop) = match stage {
+            "preprocess" => ("buildPreprocess", true),
+            "postprocess" => ("buildPostprocess", false),
+            _ => {
+                return Err(EditorSessionError::InvalidArgument {
+                    name: "build processor stage",
+                    value: stage.to_owned(),
+                });
+            }
         };
         Ok(self.processors(kind, arguments, stop))
     }
