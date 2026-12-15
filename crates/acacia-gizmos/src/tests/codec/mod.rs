@@ -3,8 +3,8 @@ use glam::{Mat4, Quat, Vec2, Vec3};
 
 use crate::{
     GizmoCap, GizmoCodecError, GizmoCommandDecoder, GizmoCommandEncoder, GizmoConfigStore, GizmoDepthMode, GizmoGroup,
-    GizmoLineStyle, GizmoMarkerShape, GizmoPrimitiveBatch, GizmoStyle, Gizmos2D, Gizmos3D, unpack_depth_mode_tag,
-    unpack_line_style,
+    GizmoLineStyle, GizmoMarkerShape, GizmoOpcode, GizmoPrimitiveBatch, GizmoStyle, Gizmos2D, Gizmos3D,
+    unpack_depth_mode_tag, unpack_line_style,
 };
 
 #[test]
@@ -138,4 +138,50 @@ fn decoder_accepts_marker_3d_opcode() {
     let mut g3 = Gizmos3D::new();
     GizmoCommandDecoder::decode_3d(&bytes, &mut g3).expect("marker3d decodes");
     assert_eq!(g3.marker_count(), 1);
+}
+
+fn push_f32s(bytes: &mut Vec<u8>, values: &[f32]) {
+    for value in values {
+        bytes.extend_from_slice(&value.to_le_bytes());
+    }
+}
+
+#[test]
+fn decoder_accepts_bezier_3d_opcode() {
+    let mut bytes = GizmoCommandEncoder::new(false).into_bytes();
+    bytes.push(GizmoOpcode::Bezier3D as u8);
+    push_f32s(
+        &mut bytes,
+        &[0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 10.0, 0.0, 0.0],
+    );
+    bytes.extend_from_slice(&4_u32.to_le_bytes());
+    push_f32s(&mut bytes, &[1.0, 1.0, 1.0, 1.0]);
+
+    let mut g3 = Gizmos3D::new();
+    GizmoCommandDecoder::decode_3d(&bytes, &mut g3).expect("bezier3d decodes");
+    let mut batch = GizmoPrimitiveBatch::default();
+    g3.collect_into(&GizmoConfigStore::new(), &mut batch);
+    assert_eq!(batch.segments.len(), 4);
+    assert_eq!(&batch.segments[0].a[..3], &[0.0, 0.0, 0.0]);
+    assert_eq!(&batch.segments[3].b[..3], &[10.0, 0.0, 0.0]);
+}
+
+#[test]
+fn decoder_accepts_grid_2d_opcode() {
+    let mut bytes = GizmoCommandEncoder::new(true).into_bytes();
+    bytes.push(GizmoOpcode::Grid2D as u8);
+    push_f32s(&mut bytes, &[10.0, 20.0, 2.0, 3.0]);
+    bytes.extend_from_slice(&2_u32.to_le_bytes());
+    bytes.extend_from_slice(&3_u32.to_le_bytes());
+    push_f32s(&mut bytes, &[1.0, 1.0, 1.0, 1.0]);
+
+    let mut g2 = Gizmos2D::new();
+    GizmoCommandDecoder::decode_2d(&bytes, &mut g2).expect("grid2d decodes");
+    let mut batch = GizmoPrimitiveBatch::default();
+    g2.collect_into(&GizmoConfigStore::new(), &mut batch);
+    assert_eq!(batch.segments.len(), 7);
+    for seg in &batch.segments {
+        assert!((8.0..=12.0).contains(&seg.a[0]) && (8.0..=12.0).contains(&seg.b[0]));
+        assert!((15.5..=24.5).contains(&seg.a[1]) && (15.5..=24.5).contains(&seg.b[1]));
+    }
 }

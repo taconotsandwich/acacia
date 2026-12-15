@@ -5,10 +5,10 @@ use glam::camera::rh::proj::directx::orthographic;
 use glam::{Quat, Vec2, Vec3};
 
 use crate::{
-    GizmoAsset2D, GizmoAsset3D, GizmoCap, GizmoConfigStore, GizmoDepthMode, GizmoGroup, GizmoLineJoin, GizmoLineStyle,
-    GizmoMarker, GizmoMarkerShape, GizmoPrimitiveBatch, GizmoSegment, GizmoStyle, GizmoTriangle, Gizmos2D, Gizmos3D,
-    pack_style_flags, unpack_cap, unpack_depth_mode_tag, unpack_is_2d, unpack_join, unpack_line_style,
-    unpack_occluded_alpha,
+    GizmoAsset2D, GizmoAsset3D, GizmoBatchTransform, GizmoCap, GizmoConfigStore, GizmoDepthMode, GizmoGroup,
+    GizmoGroupConfig, GizmoLineJoin, GizmoLineStyle, GizmoMarker, GizmoMarkerShape, GizmoPrimitiveBatch, GizmoSegment,
+    GizmoStyle, GizmoTriangle, Gizmos2D, Gizmos3D, pack_style_flags, unpack_cap, unpack_depth_mode_tag, unpack_is_2d,
+    unpack_join, unpack_line_style, unpack_occluded_alpha,
 };
 
 #[test]
@@ -221,5 +221,195 @@ fn tessellation_preserves_arc_lengths_caps_offsets_and_shapes() {
         assert!(seg.b[0] >= 8.9 && seg.b[0] <= 11.1);
         assert!((seg.b[1] - 20.0).abs() < 1e-4);
         assert!(seg.b[2] >= 28.9 && seg.b[2] <= 31.1);
+    }
+}
+
+#[test]
+fn gizmos_2d_is_empty_reflects_every_primitive_and_timed_bucket() {
+    let mut g = Gizmos2D::new();
+    assert!(g.is_empty());
+
+    g.line(Vec2::ZERO, Vec2::X, Color::WHITE);
+    assert!(!g.is_empty());
+    g.clear_all();
+    assert!(g.is_empty());
+
+    g.triangle(Vec2::ZERO, Vec2::X, Vec2::Y, Color::WHITE);
+    assert!(!g.is_empty());
+    g.clear_all();
+
+    g.marker(Vec2::ZERO, 8.0, GizmoMarkerShape::Dot, Color::WHITE);
+    assert!(!g.is_empty());
+    g.clear_all();
+
+    {
+        let mut timed = g.with_duration(1.0);
+        timed.icon(
+            Vec2::ZERO,
+            AssetId::from_stable_name("test://timed-icon"),
+            16.0,
+            Color::WHITE,
+        );
+    }
+    assert!(!g.is_empty());
+    g.clear_all();
+    assert!(g.is_empty());
+}
+
+#[test]
+fn gizmos_3d_circle_and_circle_filled_tessellate_in_normal_plane() {
+    let center = Vec3::new(1.0, 2.0, 3.0);
+    let radius = 1.5;
+    let mut g = Gizmos3D::new();
+    g.circle(center, Vec3::Y, radius, Color::CYAN);
+
+    let mut batch = GizmoPrimitiveBatch::default();
+    g.collect_into(&GizmoConfigStore::new(), &mut batch);
+    assert_eq!(batch.segments.len(), 36);
+    for seg in &batch.segments {
+        let a = Vec3::from_slice(&seg.a[..3]);
+        let b = Vec3::from_slice(&seg.b[..3]);
+        assert!((a.y - center.y).abs() < 1e-5);
+        assert!((b.y - center.y).abs() < 1e-5);
+        assert!((a.distance(center) - radius).abs() < 1e-5);
+        assert!((b.distance(center) - radius).abs() < 1e-5);
+    }
+
+    let mut filled = Gizmos3D::new();
+    filled.circle_filled(Vec3::ZERO, Vec3::Z, 1.0, Color::RED);
+    assert_eq!(filled.triangle_count(), 24);
+}
+
+#[test]
+fn unpack_cap_and_depth_mode_decode_all_variants() {
+    for cap in [
+        GizmoCap::None,
+        GizmoCap::Arrow,
+        GizmoCap::Dot,
+        GizmoCap::Tick,
+        GizmoCap::Diamond,
+    ] {
+        let flags = pack_style_flags(GizmoStyle::default().with_cap(cap), false);
+        assert_eq!(unpack_cap(flags), cap);
+    }
+
+    assert_eq!(GizmoDepthMode::from_raw(0, 1.0), Some(GizmoDepthMode::DepthTested));
+    assert_eq!(GizmoDepthMode::from_raw(1, 0.35), Some(GizmoDepthMode::Occluded(0.35)));
+    assert_eq!(GizmoDepthMode::from_raw(1, 2.5), Some(GizmoDepthMode::Occluded(1.0)));
+    assert_eq!(GizmoDepthMode::from_raw(2, 1.0), Some(GizmoDepthMode::Overlay));
+    assert_eq!(GizmoDepthMode::from_raw(1, -0.1), None);
+    assert_eq!(GizmoDepthMode::from_raw(3, 0.5), None);
+}
+
+#[test]
+fn extend_filtered_skips_zero_opacity_non_empty_batch() {
+    let mut g = Gizmos2D::new();
+    g.line(Vec2::ZERO, Vec2::X, Color::WHITE);
+    let mut src = GizmoPrimitiveBatch::default();
+    g.collect_into(&GizmoConfigStore::new(), &mut src);
+    assert!(!src.is_empty());
+
+    let mut out = GizmoPrimitiveBatch::default();
+    out.extend_filtered(
+        &src,
+        &GizmoBatchTransform {
+            group: GizmoGroupConfig {
+                enabled: true,
+                opacity: 0.0,
+                ..Default::default()
+            },
+            ..Default::default()
+        },
+    );
+    assert!(out.is_empty());
+}
+
+#[test]
+fn tick_cap_places_symmetric_perpendicular_endpoints() {
+    let mut g = Gizmos3D::new();
+    {
+        let mut s = g.with_cap(GizmoCap::Tick);
+        s.line(Vec3::ZERO, Vec3::X * 2.0, Color::WHITE);
+    }
+    let mut out = GizmoPrimitiveBatch::default();
+    g.collect_into(&GizmoConfigStore::new(), &mut out);
+    assert_eq!(out.segments.len(), 2);
+    let tick_a = Vec3::from_slice(&out.segments[1].a[..3]);
+    let tick_b = Vec3::from_slice(&out.segments[1].b[..3]);
+    assert!(tick_a.abs_diff_eq(Vec3::new(2.0, 0.0, 0.15), 1e-5));
+    assert!(tick_b.abs_diff_eq(Vec3::new(2.0, 0.0, -0.15), 1e-5));
+}
+
+#[test]
+fn arc_and_circle_tessellation_step_count_scales_with_sweep() {
+    let mut arc_g = Gizmos3D::new();
+    arc_g.arc(Vec3::ZERO, Vec3::Y, Vec3::X, 1.0, core::f32::consts::PI, Color::WHITE);
+    assert_eq!(arc_g.segment_count(), 12);
+
+    let mut circ_g = Gizmos3D::new();
+    circ_g.circle(Vec3::ZERO, Vec3::Y, 1.0, Color::WHITE);
+    assert_eq!(circ_g.segment_count(), 24);
+}
+
+#[test]
+fn annulus_2d_inner_rim_vertices_offset_from_center() {
+    let mut g = Gizmos2D::new();
+    g.annulus(Vec2::new(5.0, 7.0), 1.0, 2.0, 0.0, 1.5, Color::WHITE);
+    let mut out = GizmoPrimitiveBatch::default();
+    g.collect_into(&GizmoConfigStore::new(), &mut out);
+    assert_eq!(out.triangles.len(), 24);
+    let a1 = 1.5_f32 / 12.0;
+    let expected_i1 = Vec3::new(5.0 + a1.cos(), 7.0 + a1.sin(), 0.0);
+    assert!(Vec3::from_slice(&out.triangles[1].p2[..3]).abs_diff_eq(expected_i1, 1e-4));
+}
+
+#[test]
+fn sphere_filled_stacks_sweep_from_south_pole_to_north_pole() {
+    let mut g = Gizmos3D::new();
+    g.sphere_filled(Vec3::ZERO, 1.0, Color::BLUE);
+    let mut out = GizmoPrimitiveBatch::default();
+    g.collect_into(&GizmoConfigStore::new(), &mut out);
+    assert_eq!(out.triangles.len(), 320);
+
+    let phi1 = core::f32::consts::PI * 0.1 - core::f32::consts::FRAC_PI_2;
+    let expected_p10 = Vec3::new(phi1.cos(), phi1.sin(), 0.0);
+    assert!(Vec3::from_slice(&out.triangles[0].p0[..3]).abs_diff_eq(Vec3::NEG_Y, 1e-5));
+    assert!(Vec3::from_slice(&out.triangles[0].p1[..3]).abs_diff_eq(expected_p10, 1e-5));
+}
+
+#[test]
+fn cylinder_3d_side_struts_span_from_negative_to_positive_half_height() {
+    let mut g = Gizmos3D::new();
+    g.cylinder(NodePose3D::IDENTITY, 1.0, 2.0, Color::WHITE);
+    let mut out = GizmoPrimitiveBatch::default();
+    g.collect_into(&GizmoConfigStore::new(), &mut out);
+    assert_eq!(out.segments.len(), 52);
+
+    let expected = [
+        (Vec3::new(1.0, -2.0, 0.0), Vec3::new(1.0, 2.0, 0.0)),
+        (Vec3::new(-1.0, -2.0, 0.0), Vec3::new(-1.0, 2.0, 0.0)),
+        (Vec3::new(0.0, -2.0, 1.0), Vec3::new(0.0, 2.0, 1.0)),
+        (Vec3::new(0.0, -2.0, -1.0), Vec3::new(0.0, 2.0, -1.0)),
+    ];
+    for (idx, (exp_a, exp_b)) in expected.iter().enumerate() {
+        let seg = &out.segments[48 + idx];
+        assert!(Vec3::from_slice(&seg.a[..3]).abs_diff_eq(*exp_a, 1e-5));
+        assert!(Vec3::from_slice(&seg.b[..3]).abs_diff_eq(*exp_b, 1e-5));
+    }
+}
+
+#[test]
+fn grid_3d_places_both_endpoints_on_grid_plane() {
+    let mut g = Gizmos3D::new();
+    g.grid(Vec3::new(10.0, 20.0, 30.0), Vec3::Y, Vec2::ONE, [2, 2], Color::WHITE);
+    let mut out = GizmoPrimitiveBatch::default();
+    g.collect_into(&GizmoConfigStore::new(), &mut out);
+    assert_eq!(out.segments.len(), 6);
+    for seg in &out.segments {
+        for pt in [seg.a, seg.b] {
+            assert!((8.9..=11.1).contains(&pt[0]));
+            assert!((pt[1] - 20.0).abs() < 1e-4);
+            assert!((28.9..=31.1).contains(&pt[2]));
+        }
     }
 }

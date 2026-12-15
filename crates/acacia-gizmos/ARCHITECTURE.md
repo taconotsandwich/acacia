@@ -112,8 +112,8 @@ Package: `acacia-rendering`. Zone: runtime.
 
 - `src/tests/` mirrors the modules: codec round trips and rejection,
   record sizes and flag packing, scopes, timed expiry, group filtering,
-  retained assets, the plugin, projection and hit tests, the transform
-  gizmo and handles.
+  retained assets, tessellation, the plugin, projection and hit tests, the
+  transform gizmo and handles.
 - Steps: `breadth.acacia-gizmos`.
 
 ## Entry points
