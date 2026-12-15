@@ -26,6 +26,8 @@ pub use audition::{Audition, AuditionClip, AuditionSettings, AuditionStatus, Tra
 pub use counters::{PreviewCounters, SharedCounters};
 use engine::{Command, Open, PreviewWorker, Report, Subject};
 
+pub(crate) const NO_CLIP: &str = "Select a sound file or an event with the Asset Preview panel showing.";
+
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
 use acacia_audio_session_editor::output::{follow_play, preview_output};
 
@@ -200,4 +202,4 @@ impl Drop for AudioPreview {
 
 #[cfg(test)]
 #[path = "../tests/preview.rs"]
-mod tests;
+pub(crate) mod tests;

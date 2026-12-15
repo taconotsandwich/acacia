@@ -86,18 +86,33 @@ pub(super) fn audition(flow: &mut Flow) {
     assert_eq!(flow.editor.shown("audition-position"), "Stopped at 0.000 s");
     assert!(preview(flow).1.is_idle(), "selecting plays nothing");
 
-    // A loop of it, so that the voice outlasts anything this waits for.
+    // Loop before playing so the voice outlasts everything the waits check.
     flow.editor.type_into("audition-from", "0.25");
     flow.editor.type_into("audition-to", "0.75");
     flow.editor.click("audition-select");
-    flow.editor.click("audition-play");
-    flow.editor.settle("the sound playing", |editor| {
-        editor.shown("audition-position").starts_with("Playing")
-    });
     flow.editor.click("audition-loop");
     flow.editor.settle("the sound looping", |editor| {
         editor.shown("audition-position").contains("looping 0.250 to 0.750 s")
+            || !editor.shown("audition-message").is_empty()
     });
+    assert!(
+        flow.editor
+            .shown("audition-position")
+            .contains("looping 0.250 to 0.750 s"),
+        "expected loop region before Play, got position {:?}, message {:?}",
+        flow.editor.shown("audition-position"),
+        flow.editor.shown("audition-message"),
+    );
+    flow.editor.click("audition-play");
+    flow.editor.settle("the sound playing", |editor| {
+        editor.shown("audition-position").starts_with("Playing") || !editor.shown("audition-message").is_empty()
+    });
+    let position = flow.editor.shown("audition-position");
+    let message = flow.editor.shown("audition-message");
+    assert!(
+        position.starts_with("Playing") && position.contains("looping 0.250 to 0.750 s"),
+        "expected audition playing in loop, got position {position:?}, message {message:?}",
+    );
     let (status, counters) = preview(flow);
     assert_eq!(status.transport, Transport::Playing, "{status:?}");
     assert_eq!(

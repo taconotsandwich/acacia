@@ -18,7 +18,7 @@ const SHORT: u32 = 64;
 /// What the panel says of a clip that is ready.
 const READY: &str = "Play it from the Clip Audition window.";
 
-pub(super) fn wav(frames: u32) -> Vec<u8> {
+pub(crate) fn wav(frames: u32) -> Vec<u8> {
     let data = frames * 2;
     let mut bytes = Vec::new();
     bytes.extend_from_slice(b"RIFF");
@@ -493,4 +493,123 @@ fn a_thread_that_dies_says_so_and_holds_nothing() {
         !preview.worker().send(Command::Release(1)),
         "A dead thread refuses, so the provider knows to start another"
     );
+}
+
+#[test]
+fn play_while_waiting_or_released_explains_why() {
+    let mut preview = Preview::new();
+    preview.write(
+        "assets/step.acaciadata",
+        &event("[instrument]\ntype = \"single\"\nclip = \"the-id\"\n"),
+    );
+
+    let request = preview.open("assets/step.acaciadata", Subject::Event, PreviewOutput::Manual);
+    assert_eq!(
+        preview.report(),
+        Report::Resolve {
+            request,
+            reference: "the-id".to_owned(),
+        }
+    );
+    preview.play();
+    preview.barrier();
+    let waiting = preview.status();
+    assert!(waiting.clip.is_none(), "{waiting:?}");
+    assert_eq!(waiting.transport, Transport::Stopped);
+    assert!(!waiting.message.is_empty(), "Play while resolving must say why");
+    assert_eq!(preview.counters().auditions, 0);
+
+    assert!(preview.worker().send(Command::Resolved {
+        request,
+        path: Ok("assets/long.wav".to_owned()),
+    }));
+    preview.ready();
+    let ready = preview.status();
+    assert!(ready.clip.is_some(), "{ready:?}");
+    assert_eq!(ready.message, "", "Selecting clears any prior notice");
+
+    assert!(preview.worker().send(Command::Release(request)));
+    preview.play();
+    preview.barrier();
+    let released = preview.status();
+    assert!(released.clip.is_none(), "{released:?}");
+    assert_eq!(released.transport, Transport::Stopped);
+    assert!(!released.message.is_empty(), "Play after release must say why");
+    assert_eq!(preview.counters().auditions, 0);
+
+    preview.write("assets/broken.wav", b"not a sound file");
+    preview.clip("assets/broken.wav");
+    preview.failure();
+    assert_eq!(preview.status(), AuditionStatus::default());
+    preview.play();
+    preview.barrier();
+    let failed = preview.status();
+    assert!(failed.clip.is_none(), "{failed:?}");
+    assert!(
+        failed.message.contains("broken.wav"),
+        "Play after open failure must surface why: {failed:?}"
+    );
+}
+
+#[test]
+fn play_just_as_a_finished_engine_awaits_cleanup_starts_a_new_voice() {
+    let project = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(project.path().join("assets")).unwrap();
+    std::fs::write(project.path().join("assets/short.wav"), wav(SHORT)).unwrap();
+    let counters = Arc::new(SharedCounters::default());
+    let playing = Arc::new(AtomicBool::new(false));
+    let (report_tx, _reports) = std::sync::mpsc::channel();
+    let mut auditions = super::engine::Auditions::new(report_tx, counters.clone(), playing);
+
+    auditions.handle(Command::Open(Open {
+        request: 1,
+        project: project.path().to_owned(),
+        path: "assets/short.wav".to_owned(),
+        subject: Subject::Clip,
+        output: PreviewOutput::Manual,
+    }));
+    auditions.handle(Command::Audition(Audition::Play));
+    assert_eq!(counters.read().auditions, 1);
+
+    // Finish the short clip directly before look_after() runs so self.engine
+    // still holds a stopped voice when the next Play arrives.
+    let engine = auditions.engine.as_mut().unwrap();
+    let deadline = Instant::now() + PATIENCE;
+    while engine.transport() != Transport::Stopped {
+        assert!(Instant::now() < deadline, "short voice did not finish");
+        let _ = engine.render(512);
+    }
+
+    auditions.handle(Command::Audition(Audition::Play));
+    auditions.look_after();
+    assert_eq!(counters.read().auditions, 2);
+    assert_eq!(auditions.status().transport, Transport::Playing);
+}
+
+#[test]
+fn releasing_only_clears_a_matching_unopened_reason() {
+    let mut preview = Preview::new();
+    preview.write("assets/broken.wav", b"not a sound file");
+
+    let first = preview.clip("assets/long.wav");
+    preview.ready();
+    let failed = preview.clip("assets/broken.wav");
+    preview.failure();
+
+    assert!(preview.worker().send(Command::Release(first)));
+    preview.play();
+    preview.barrier();
+    let kept = preview.status();
+    assert!(kept.clip.is_none(), "{kept:?}");
+    assert!(
+        kept.message.contains("broken.wav"),
+        "releasing another request keeps the failure reason: {kept:?}"
+    );
+
+    assert!(preview.worker().send(Command::Release(failed)));
+    preview.play();
+    preview.barrier();
+    let cleared = preview.status();
+    assert!(cleared.clip.is_none(), "{cleared:?}");
+    assert_eq!(cleared.message, crate::preview::NO_CLIP);
 }

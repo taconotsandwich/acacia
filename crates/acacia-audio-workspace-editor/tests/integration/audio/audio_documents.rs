@@ -292,10 +292,16 @@ impl Documents {
         while !done(self) {
             assert!(
                 start.elapsed() < std::time::Duration::from_secs(20),
-                "{what}: status {:?}, diagnostics {:?}, source {:?}, console {:?}",
+                concat!(
+                    "{}: status {:?}, diagnostics {:?}, source {:?}, ",
+                    "audition-position {:?}, audition-message {:?}, console {:?}",
+                ),
+                what,
                 self.shown(STATUS),
                 self.shown(DIAGNOSTICS),
                 self.shown(SOURCE),
+                self.shown("audition-position"),
+                self.shown("audition-message"),
                 self.thread.handle().read().snapshot.console_entries
             );
             std::thread::sleep(std::time::Duration::from_millis(10));

@@ -14,6 +14,7 @@ use std::time::Duration;
 
 use acacia_audio::{AudioEventDefinition, Instrument};
 
+use super::NO_CLIP;
 use super::audition::{Audition, AuditionStatus, Engine, Selected, Started, Transport};
 use super::counters::SharedCounters;
 use acacia_audio_session_editor::document::parse_document;
@@ -27,6 +28,8 @@ const STOP_WAIT: Duration = Duration::from_secs(2);
 
 /// What Play gets while the game has the output.
 const WAITING_FOR_GAME: &str = "Previews wait while the game plays.";
+/// What Play gets while an event is still resolving its clip reference.
+const LOADING_CLIP: &str = "Opening the clip to audition; play again once it loads.";
 
 /// What to audition.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -103,15 +106,7 @@ impl PreviewWorker {
             .name("acacia-audio-preview".to_owned())
             .spawn(move || {
                 let _alive = alive;
-                Auditions {
-                    reports: report_tx,
-                    counters,
-                    playing,
-                    engine: None,
-                    waiting: None,
-                    selected: None,
-                }
-                .run(command_rx);
+                Auditions::new(report_tx, counters, playing).run(command_rx);
             })
             .map_err(|error| format!("Could not start the audio preview thread: {error}"))?;
         Ok(Self {
@@ -196,16 +191,33 @@ struct Clip<'a> {
     note: String,
 }
 
-struct Auditions {
+pub(super) struct Auditions {
     reports: Sender<Report>,
     counters: Arc<SharedCounters>,
     playing: Arc<AtomicBool>,
-    engine: Option<Engine>,
+    pub(super) engine: Option<Engine>,
     waiting: Option<Waiting>,
     selected: Option<Selected>,
+    /// Why a failed open left nothing selected; shown if auditioned next.
+    unopened_reason: Option<(u64, String)>,
+    /// Why an audition action did nothing when no clip is selected.
+    message: String,
 }
 
 impl Auditions {
+    pub(super) fn new(reports: Sender<Report>, counters: Arc<SharedCounters>, playing: Arc<AtomicBool>) -> Self {
+        Self {
+            reports,
+            counters,
+            playing,
+            engine: None,
+            waiting: None,
+            selected: None,
+            unopened_reason: None,
+            message: String::new(),
+        }
+    }
+
     fn run(mut self, commands: Receiver<Command>) {
         loop {
             let command = if self.engine.is_some() {
@@ -221,6 +233,7 @@ impl Auditions {
                 }
             };
             if let Some(command) = command {
+                self.retire_if_stopped();
                 self.handle(command);
             }
             self.look_after();
@@ -228,7 +241,7 @@ impl Auditions {
         }
     }
 
-    fn handle(&mut self, command: Command) {
+    pub(super) fn handle(&mut self, command: Command) {
         match command {
             Command::Open(open) => self.open(open),
             Command::Resolved { request, path } => {
@@ -252,7 +265,14 @@ impl Auditions {
             Command::Release(request) => {
                 self.waiting.take_if(|waiting| waiting.request == request);
                 self.engine.take_if(|engine| engine.request == request);
-                self.selected.take_if(|selected| selected.clip.request == request);
+                self.unopened_reason.take_if(|(failed, _)| *failed == request);
+                if self
+                    .selected
+                    .take_if(|selected| selected.clip.request == request)
+                    .is_some()
+                {
+                    self.message.clear();
+                }
             }
             #[cfg(test)]
             Command::Panic => panic!("the test asked for this"),
@@ -268,6 +288,8 @@ impl Auditions {
         self.engine = None;
         self.waiting = None;
         self.selected = None;
+        self.unopened_reason = None;
+        self.message.clear();
         let file = open.project.join(&open.path);
         match open.subject {
             Subject::Clip => {
@@ -294,7 +316,10 @@ impl Auditions {
         };
         let (reference, note) = match audition_clip(&definition.instrument) {
             Ok(audition) => audition,
-            Err(reason) => return self.ready(open.request, definition.name, reason.to_owned()),
+            Err(reason) => {
+                self.unopened_reason = Some((open.request, reason.to_owned()));
+                return self.ready(open.request, definition.name, reason.to_owned());
+            }
         };
         match clip_reference(reference) {
             ClipReference::Project(path) => {
@@ -313,36 +338,35 @@ impl Auditions {
                     note,
                     output: open.output,
                 });
+                self.publish();
                 let _ = self.reports.send(Report::Resolve {
                     request: open.request,
                     reference: id.to_owned(),
                 });
             }
-            ClipReference::Elsewhere => self.ready(
-                open.request,
-                definition.name,
-                format!("'{reference}' is not in this project, so it cannot be auditioned here."),
-            ),
+            ClipReference::Elsewhere => {
+                let reason = format!("'{reference}' is not in this project, so it cannot be auditioned here.");
+                self.unopened_reason = Some((open.request, reason.clone()));
+                self.ready(open.request, definition.name, reason);
+            }
         }
     }
 
     /// Open the clip for the Clip Audition window, and tell the panel what it is.
     fn select(&mut self, request: u64, clip: Clip<'_>, output: PreviewOutput) {
         if self.playing.load(Ordering::Acquire) {
-            self.ready(
-                request,
-                String::new(),
-                format!("{WAITING_FOR_GAME} Select this asset again after Stop."),
-            );
+            let reason = format!("{WAITING_FOR_GAME} Select this asset again after Stop.");
+            self.unopened_reason = Some((request, reason.clone()));
+            self.ready(request, String::new(), reason);
             return;
         }
         match Engine::describe(request, clip.file, clip.path, output) {
             Ok(described) => {
                 let selected = Selected::new(described, output);
                 let detail = selected.detail();
+                self.unopened_reason = None;
+                self.message.clear();
                 self.selected = Some(selected);
-                // Before the report, so that whoever hears it sees the clip.
-                self.publish();
                 let message = if clip.note.is_empty() {
                     "Play it from the Clip Audition window.".to_owned()
                 } else {
@@ -356,6 +380,15 @@ impl Auditions {
 
     fn audition(&mut self, action: Audition) {
         let Some(selected) = self.selected.as_mut() else {
+            if matches!(action, Audition::Stop) {
+                self.message.clear();
+            } else if self.waiting.is_some() {
+                self.message = LOADING_CLIP.to_owned();
+            } else if let Some((_, reason)) = &self.unopened_reason {
+                self.message = reason.clone();
+            } else {
+                self.message = NO_CLIP.to_owned();
+            }
             return;
         };
         selected.message.clear();
@@ -377,6 +410,7 @@ impl Auditions {
     }
 
     fn play(&mut self) {
+        self.retire_if_stopped();
         let Some(selected) = self.selected.as_mut() else {
             return;
         };
@@ -403,18 +437,32 @@ impl Auditions {
         }
     }
 
+    fn retire_if_stopped(&mut self) {
+        if self
+            .engine
+            .as_ref()
+            .is_some_and(|engine| engine.transport() == Transport::Stopped)
+        {
+            self.retire_stopped_engine();
+        }
+    }
+
+    fn retire_stopped_engine(&mut self) {
+        self.engine = None;
+        if let Some(selected) = self.selected.as_mut() {
+            selected.settings.start = 0.0;
+        }
+    }
+
     /// Give up the output while the game plays, and the engine once its voice
     /// has played out, which puts the clip back at its start.
-    fn look_after(&mut self) {
+    pub(super) fn look_after(&mut self) {
         if self.playing.load(Ordering::Acquire) {
             self.engine = None;
             return;
         }
         if self.engine.as_mut().is_some_and(|engine| !engine.pump()) {
-            self.engine = None;
-            if let Some(selected) = self.selected.as_mut() {
-                selected.settings.start = 0.0;
-            }
+            self.retire_stopped_engine();
         }
     }
 
@@ -422,9 +470,12 @@ impl Auditions {
         self.counters.publish(self.engine.as_ref(), self.status());
     }
 
-    fn status(&self) -> AuditionStatus {
+    pub(super) fn status(&self) -> AuditionStatus {
         let Some(selected) = &self.selected else {
-            return AuditionStatus::default();
+            return AuditionStatus {
+                message: self.message.clone(),
+                ..AuditionStatus::default()
+            };
         };
         let (transport, position) = match &self.engine {
             Some(engine) => (engine.transport(), engine.position()),
@@ -440,6 +491,8 @@ impl Auditions {
     }
 
     fn ready(&self, request: u64, detail: String, message: String) {
+        // Publish before sending the report so readers see the updated status.
+        self.publish();
         let _ = self.reports.send(Report::Ready {
             request,
             detail,
@@ -447,7 +500,9 @@ impl Auditions {
         });
     }
 
-    fn fail(&self, request: u64, error: String) {
+    fn fail(&mut self, request: u64, error: String) {
+        self.unopened_reason = Some((request, error.clone()));
+        self.publish();
         let _ = self.reports.send(Report::Failed { request, error });
     }
 }

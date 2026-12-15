@@ -15,7 +15,7 @@ use acacia_editor_rs::{EditorContext, EditorEventKind, EditorGui, EditorWindow, 
 
 use super::controls::{on_click, on_field};
 use super::waveform::{Peaks, WaveformView, Waveforms};
-use crate::preview::{Audition, AuditionClip, AuditionStatus, Transport, audition, audition_status};
+use crate::preview::{Audition, AuditionClip, AuditionStatus, NO_CLIP, Transport, audition, audition_status};
 
 acacia_editor_rs::package_asset!("media/audition.html");
 
@@ -23,8 +23,6 @@ const DOCUMENT: &str = "package://acacia-audio/media/audition.html";
 /// The size of the authored surface the paths draw on.
 const WIDTH: f32 = 640.0;
 const HEIGHT: f32 = 160.0;
-
-const NO_CLIP: &str = "Select a sound file or an event with the Asset Preview panel showing.";
 
 /// Where a field's text waits to be applied.
 type Field = fn(&mut ClipAuditionWindow) -> &mut String;
@@ -81,8 +79,8 @@ impl EditorWindow for ClipAuditionWindow {
             ("audition-pause", Audition::Pause),
             ("audition-stop", Audition::Stop),
         ] {
-            on_click(gui, id, move |_| {
-                audition(action.clone());
+            on_click(gui, id, move |window| {
+                window.ask(action.clone());
             })?;
         }
         on_click(gui, "audition-loop", Self::toggle_loop)?;
@@ -176,7 +174,9 @@ impl ClipAuditionWindow {
             self.wave = None;
             self.selection = None;
             self.view = WaveformView::default();
-            self.note.clear();
+            if clip.is_some() {
+                self.note.clear();
+            }
         }
         self.clip = request;
         match clip {
@@ -194,12 +194,30 @@ impl ClipAuditionWindow {
         self.wave = None;
     }
 
+    fn ask(&mut self, action: Audition) {
+        let stop = matches!(action, Audition::Stop);
+        if audition(action) || (stop && self.clip.is_none()) {
+            self.note.clear();
+        } else {
+            self.note = if self.clip.is_some() {
+                "The audio preview stopped unexpectedly.".to_owned()
+            } else {
+                NO_CLIP.to_owned()
+            };
+        }
+    }
+
     fn toggle_loop(&mut self) {
         let status = audition_status();
         let Some(clip) = status.clip else {
+            self.note = if status.message.is_empty() {
+                NO_CLIP.to_owned()
+            } else {
+                status.message
+            };
             return;
         };
-        audition(Audition::Loop(match status.settings.looped {
+        self.ask(Audition::Loop(match status.settings.looped {
             Some(_) => None,
             None => Some(self.selection.clone().unwrap_or(0.0..clip.duration as f32)),
         }));
@@ -208,8 +226,7 @@ impl ClipAuditionWindow {
     fn seek(&mut self) {
         match self.seek_at.trim().parse() {
             Ok(seconds) => {
-                self.note.clear();
-                audition(Audition::Seek(seconds));
+                self.ask(Audition::Seek(seconds));
             }
             Err(_) => self.note = format!("'{}' is not a time.", self.seek_at),
         }
@@ -230,15 +247,14 @@ impl ClipAuditionWindow {
         self.selection = selection.clone();
         let status = audition_status();
         if let (Some(_), Some(clip)) = (status.settings.looped, status.clip) {
-            audition(Audition::Loop(Some(selection.unwrap_or(0.0..clip.duration as f32))));
+            self.ask(Audition::Loop(Some(selection.unwrap_or(0.0..clip.duration as f32))));
         }
     }
 
     fn set_rate(&mut self) {
         match self.rate.trim().parse() {
             Ok(rate) => {
-                self.note.clear();
-                audition(Audition::Rate(rate));
+                self.ask(Audition::Rate(rate));
             }
             Err(_) => self.note = format!("'{}' is not a rate.", self.rate),
         }
@@ -255,8 +271,7 @@ impl ClipAuditionWindow {
     fn set_stretch(&mut self) {
         match (self.tempo.trim().parse(), self.transpose.trim().parse()) {
             (Ok(tempo), Ok(transpose_semitones)) => {
-                self.note.clear();
-                audition(Audition::Stretch(TimeStretchOptions {
+                self.ask(Audition::Stretch(TimeStretchOptions {
                     tempo,
                     transpose_semitones,
                     quality: self.quality,
@@ -314,9 +329,15 @@ impl ClipAuditionWindow {
     fn shown_for(&mut self, status: &AuditionStatus) -> Shown {
         let channel = self.view.channel_label();
         let quality = format!("{:?}", self.quality);
+        let message = if status.message.is_empty() {
+            self.note.clone()
+        } else {
+            status.message.clone()
+        };
         let Some(clip) = &status.clip else {
             return Shown {
                 clip: NO_CLIP.to_owned(),
+                message,
                 channel,
                 quality,
                 ..Shown::default()
@@ -331,11 +352,6 @@ impl ClipAuditionWindow {
         let looped = match &settings.looped {
             Some(seconds) => format!(", looping {:.3} to {:.3} s", seconds.start, seconds.end),
             None => String::new(),
-        };
-        let message = if status.message.is_empty() {
-            self.note.clone()
-        } else {
-            status.message.clone()
         };
         let frame = |seconds: f64| (seconds * f64::from(clip.sample_rate)).round() as u64;
         let selection = self.selection.as_ref().map(|seconds| {
