@@ -1654,7 +1654,6 @@ dotnet/Acacia/Engine/World.cs	-	3
 dotnet/Acacia/PackageContract/CompilerContext.cs	-	5
 dotnet/Acacia/PackageContract/ContractCheck.cs	-	9
 dotnet/Acacia/PackageContract/ContractTests.cs	-	9
-dotnet/Acacia/PackageContract/Program.cs	-	2
 dotnet/Acacia/SourceGenerator/AnimationPropertyGenerator.cs	-	18
 dotnet/Acacia/SourceGenerator/BehaviourInfo.cs	-	1
 dotnet/Acacia/SourceGenerator/BehaviourRegistrationGenerator.Agentic.cs	-	18

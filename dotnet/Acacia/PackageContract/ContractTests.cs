@@ -1,5 +1,7 @@
 using Microsoft.CodeAnalysis.CSharp;
 
+namespace Acacia.PackageContract;
+
 internal static class ContractTests
 {
     public static void Run()
