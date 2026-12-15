@@ -71,7 +71,7 @@ pub unsafe extern "C" fn acacia_audio_midi_scheduler_schedule(
             scheduler(id, |scheduler| {
                 scheduler
                     .schedule_bytes(time, bytes)
-                    .map(MidiScheduleId::raw)
+                    .map(MidiScheduleId::value)
                     .map_err(status_from_audio_error)
             })
         });
@@ -144,7 +144,7 @@ pub unsafe extern "C" fn acacia_audio_midi_scheduler_read(
             if let Some(dispatch) = dispatch {
                 let copied = abi::copy_exact(out, dispatch.message.as_bytes());
                 info.write(FfiMidiDispatchInfo {
-                    id: dispatch.id.raw(),
+                    id: dispatch.id.value(),
                     scheduled_sample: dispatch.scheduled_sample,
                     actual_sample: dispatch.actual_sample,
                     byte_count: copied.written as u32,

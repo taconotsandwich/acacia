@@ -12,7 +12,7 @@ use acacia_audio_midi::message::MidiMessage;
 pub struct MidiScheduleId(pub(crate) u64);
 
 impl MidiScheduleId {
-    pub fn raw(self) -> u64 {
+    pub fn value(self) -> u64 {
         self.0
     }
 }
