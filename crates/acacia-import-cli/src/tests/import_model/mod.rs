@@ -75,16 +75,25 @@ fn staging_rejects_missing_unsafe_and_colliding_dependencies() {
     let source = source.canonicalize().expect("source canonical");
 
     let missing = vec![model_dependency("missing.png", &external.path().join("missing.png"))];
-    assert!(stage_external_model_with_dependencies(project.path(), &source, &missing).is_err());
+    assert!(matches!(
+        stage_external_model_with_dependencies(project.path(), &source, &missing),
+        Err(ImportCliError::ModelDependencyNotFound { .. })
+    ));
 
     let unsafe_reference = vec![model_dependency("../first.png", &first)];
-    assert!(stage_external_model_with_dependencies(project.path(), &source, &unsafe_reference).is_err());
+    assert!(matches!(
+        stage_external_model_with_dependencies(project.path(), &source, &unsafe_reference),
+        Err(ImportCliError::EscapingDependencyReference { .. })
+    ));
 
     let collision = vec![
         model_dependency("textures/image.png", &collision_source),
         model_dependency("textures//image.png", &collision_source),
     ];
-    assert!(stage_external_model_with_dependencies(project.path(), &source, &collision).is_err());
+    assert!(matches!(
+        stage_external_model_with_dependencies(project.path(), &source, &collision),
+        Err(ImportCliError::StagedPathCollision { .. })
+    ));
 }
 
 #[test]
@@ -92,7 +101,10 @@ fn dependency_references_outside_the_source_directory_are_rejected() {
     let source_dir = tempfile::tempdir().expect("source tempdir");
     let outside = tempfile::tempdir().expect("outside tempdir");
 
-    assert!(source_relative_path(source_dir.path(), &outside.path().join("image.png")).is_err());
+    assert!(matches!(
+        source_relative_path(source_dir.path(), &outside.path().join("image.png")),
+        Err(ImportCliError::DependencyOutsideSourceDirectory { .. })
+    ));
 }
 
 #[test]
@@ -104,10 +116,10 @@ fn stage_external_model_rejects_unsupported_extension() {
 
     let error = stage_external_model(project.path(), &source).expect_err("a non-model extension must be rejected");
 
-    assert_eq!(
-        error.to_string(),
-        format!("expected a .fbx, .gltf, .glb, or .obj file: {}", source.display())
-    );
+    let ImportCliError::UnsupportedModelFormat { path } = error else {
+        panic!("expected UnsupportedModelFormat, got {error:?}");
+    };
+    assert_eq!(path, source);
 }
 
 #[test]
@@ -209,7 +221,7 @@ fn import_model_rejects_a_service_for_another_project() {
     let error = cmd_import_model_with_service(requested_project.path(), &source, &import_service)
         .expect_err("a service for another project must be rejected");
 
-    assert!(error.to_string().contains("service project root"));
+    assert!(matches!(error, ImportCliError::ServiceProjectMismatch { .. }));
 }
 
 #[test]

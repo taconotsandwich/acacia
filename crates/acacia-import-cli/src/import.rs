@@ -69,13 +69,11 @@ pub fn cmd_import_report(
     .entered();
     let asset_dir = project.join("assets");
     if !asset_dir.exists() {
-        return Err(ImportCliError::Other(format!(
-            "no assets/ directory under {}",
-            project.display()
-        )));
+        return Err(ImportCliError::MissingAssetsDirectory {
+            project: project.to_path_buf(),
+        });
     }
-    let target =
-        ImportTarget::for_role(target_platform, role).map_err(|error| ImportCliError::Other(error.to_string()))?;
+    let target = ImportTarget::for_role(target_platform, role)?;
     let import_service = ProjectImportService::open_with_registry_validation_mode(
         project,
         host_plugin_role(role),

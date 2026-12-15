@@ -27,9 +27,12 @@ impl ModelFormat {
     }
 
     pub(super) fn dependencies(self, source: &Path) -> Result<Vec<ModelDependency>, ImportCliError> {
-        let source_dir = source.parent().ok_or_else(|| {
-            ImportCliError::Other(format!("model source has no parent directory: {}", source.display()))
-        })?;
+        let source_dir = source
+            .parent()
+            .ok_or_else(|| ImportCliError::MissingModelSourceComponent {
+                path: source.to_path_buf(),
+                component: "parent directory",
+            })?;
         let discovered: Vec<(String, PathBuf, bool)> = match self {
             #[cfg(feature = "acacia-import-fbx")]
             Self::Fbx => discovered(acacia_fbx::fbx_model_dependencies(source, source_dir)),
@@ -91,9 +94,9 @@ fn discovered(
     feature = "acacia-import-gltf",
     feature = "acacia-import-obj"
 )))]
-fn uncompiled_format(source: &Path, package: &str) -> ImportCliError {
-    ImportCliError::Other(format!(
-        "{} needs the {package} engine package, which this build does not compile",
-        source.display()
-    ))
+fn uncompiled_format(source: &Path, package: &'static str) -> ImportCliError {
+    ImportCliError::UncompiledModelFormat {
+        path: source.to_path_buf(),
+        package,
+    }
 }
