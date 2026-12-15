@@ -34,6 +34,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `automation`, `parameter_value`, `time_stretch` | Automation target checks against the instrument and bus; `ParameterValue` (set, glide toward the target, read); time-stretch option checks |
 | `selection` | `Random`, `SelectionState` and `Selections`, the selection state the runtime keeps per container, in `AudioMemory` |
 | `schema` | `AudioStateGroup`, `AudioConversionProfile` (`CONVERSION_TARGETS`), `AudioLanguageVariants`, `MidiSamplerDocument`; `src/schema/loaders.rs` holds the document loaders |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -120,3 +121,4 @@ Package: `acacia-audio`. Zone: runtime.
 
 - `AudioEventLoader` and the `schema` loaders, registered with the
   `AssetServer` by `AudioPlugin` in `acacia-audio-event`.
+- `script`: opt-in script surface re-exporting audio event asset and mode types.

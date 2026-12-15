@@ -86,6 +86,8 @@ pub use types::{
 };
 pub use ui_port_sync::{sync_world_ui_context_and_cursor, sync_world_ui_input_port, ui_context_and_cursor_sync_system};
 
+pub mod script;
+
 #[cfg(all(test, feature = "action-maps"))]
 #[path = "tests/provider/mod.rs"]
 mod provider_tests;

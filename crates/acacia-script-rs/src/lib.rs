@@ -68,6 +68,8 @@ pub use acacia_api_desc::EditorIcons;
 #[cfg(all(test, not(feature = "std")))]
 extern crate std;
 
+pub mod script;
+
 #[cfg(all(test, not(feature = "std")))]
 #[path = "tests/test_prelude/mod.rs"]
 mod test_prelude;

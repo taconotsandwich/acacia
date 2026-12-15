@@ -274,6 +274,8 @@ impl Plugin for MeshPlugin {
     }
 }
 
+pub mod script;
+
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]
 mod tests;

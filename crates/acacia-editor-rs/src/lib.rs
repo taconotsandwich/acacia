@@ -205,6 +205,8 @@ pub mod __private {
     pub use crate::window_state::{capture_window, restore_window};
 }
 
+pub mod script;
+
 #[cfg(all(test, feature = "plugin"))]
 extern crate self as acacia_editor_rs;
 

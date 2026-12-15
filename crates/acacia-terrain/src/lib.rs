@@ -442,3 +442,5 @@ pub const TERRAIN_SHADER_VARIANTS: &[acacia_shader::ShaderVariantSet] = &[
         define_sets: &[&[]],
     },
 ];
+
+pub mod script;

@@ -46,3 +46,5 @@ pub use node_descriptors::register_animator_2d_descriptor;
 pub use plugin::{
     ANIMATOR2D_OVERRIDE_ID, AnimationPlugin2D, animator_2d_effective_sprite, register_animator_2d_effective_sprite,
 };
+
+pub mod script;

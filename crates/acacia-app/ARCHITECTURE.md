@@ -42,6 +42,7 @@ Package: `acacia-core`. Zone: runtime.
 | `layer_settings`, `tag_settings` | Layer, collision and tag settings |
 | `console_plugin` (`console`) | `ConsolePlugin`, `collect_logs_since` |
 | `profiler_plugin` (`profiler`) | `ProfilerPlugin`, `ProfilerConfigRes`, `ProfilerStateRes` |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -130,3 +131,4 @@ calls `shutdown`.
 - `App::new`, `App::add_plugins`, `App::update`, `App::shutdown`.
 - `DefaultPlugins`, `MinimalPlugins`, `ServerPlugins`.
 - `load_all_settings` and `FrameDemand::take_work`.
+- `script`: opt-in script surface re-exporting application time, signal, window and settings types.

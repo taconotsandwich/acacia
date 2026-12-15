@@ -81,6 +81,9 @@ pub fn retain_cdylib_exports() {
     #[cfg(feature = "script-bridge")]
     ffi::retain_managed_exports();
 }
+
+pub mod script;
+
 #[cfg(test)]
 #[path = "tests/test_dispatch/mod.rs"]
 mod test_dispatch;

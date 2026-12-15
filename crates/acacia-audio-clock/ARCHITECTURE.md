@@ -34,6 +34,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `transport` | `RuntimeSender`, `RuntimeReceiver`, `runtime_channel` over `rtrb`; `Mailbox` |
 | `ports` | `DeadlineSink`, `ScheduleHost`, `SpatializerHost`, `SpatializerInsertion`; `src/ports/host.rs` holds `ControlHost` and the uninhabited `NoState` |
 | `fade`, `fade_shape`, `audio_effect`, `send_tap`, `session` | `Fade` and `FadeInternal`; `FadeShape` over `acacia-curve` easing; `AudioEffect`, `EffectTarget`; `SendTap`; `AudioSessionState` |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -115,4 +116,4 @@ bars, ticks and subscribed subdivisions since the last poll.
 
 ## Entry points
 
-None.
+- `script`: opt-in script surface re-exporting audio clock, quantization, fade and session types.

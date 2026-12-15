@@ -28,6 +28,7 @@ Package: `acacia-core`. Zone: runtime.
 | `curve` | `Curve<T>`, `CurveKey`, `CurveInterpolation`, `CurveBacking`, `MAX_CURVE_KEYS`; segment search, sampling, `bake`, serde |
 | `curve::value` | `CurveValue` and its impls for `f32`, `f64`, the glam vectors, `Quat`, `Color`, `Length` and `Value`; `hermite_coefficients` |
 | `error` | `CurveError` |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -105,4 +106,4 @@ storage.
 
 ## Entry points
 
-None.
+- `script`: opt-in script surface re-exporting `Curve`, `CurveKey`, `Ease` and their enums.

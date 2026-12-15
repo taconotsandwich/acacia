@@ -42,6 +42,7 @@ Package: `acacia-rendering2d`. Zone: runtime.
 | `camera_jobs` | `render_2d_pipeline_system`, Camera2D jobs and output preparation |
 | `plugin`, `render_plugin` | `SpritePlugin`; `RenderPlugin2D`, `SpriteRenderPrepPlugin`, `InterleavedCamera2DPlugin` |
 | `light2d_viewport`, `ui_integration` | `LightViewport2D` updates (`lighting-2d`); sprites as UI images (`ui-integration`) |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -142,3 +143,4 @@ Package: `acacia-rendering2d`. Zone: runtime.
 - `SpritePlugin`, `RenderPlugin2D` and `InterleavedCamera2DPlugin`, added
   by `acacia-runtime` for the `acacia-rendering2d` package.
 - `register_authored_feature_constructors` and `render_2d_pipeline_system`.
+- `script`: opt-in script surface re-exporting `Camera2D`, `Sprite`, `SpriteRenderer` and `TextureAtlas`.

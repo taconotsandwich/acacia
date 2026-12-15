@@ -39,6 +39,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `voice::routing`, `voice::preset`, `voice::group` | `VoiceSend`, `update_send`; `AudioPreset`, `EffectPreset`, `EffectDefinition`; `GroupStart`, `MAX_GROUP_VOICES` |
 | `voice::monitor` | `VoiceMonitor`, `VoiceStatus`, `VoiceContribution`; `delivery` (`DeliveryQueue`) and `timeline` |
 | `drift` | `AudioInputDriftOptions`, `AudioInputDriftStatus`, `DriftMeter` |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -127,4 +128,4 @@ and sends, and meters the result into the `VoiceMonitor`.
 
 ## Entry points
 
-None.
+- `script`: opt-in script surface re-exporting voice preset, diagnostics and input drift types.

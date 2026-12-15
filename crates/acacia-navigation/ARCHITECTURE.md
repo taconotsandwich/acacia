@@ -30,6 +30,7 @@ Package: `acacia-navigation`. Zone: runtime.
 | `rvo` | `RvoSimulation` and `RvoAgentParams`; `orca` builds half-planes, `linear_program` solves them, `kdtree` finds neighbours through `kiddo`; `RvoAgentRegistry` |
 | `debug` | `NavDebugFlags`, `NavDebugConfig`, `NavDebugDrawBuffer` and its primitives (`DebugTri`, `DebugLine`, `DebugPoint`, `DebugArc`), `NavDebugPlane`, and draw helpers such as `push_agent_debug` |
 | `runtime` | The set names (`NAV_CONFIG_INIT_SET`, `NAV_OBSTACLE_CARVE_SET`, `NAV_AGENT_UPDATE_SET`, `NAV_RVO_STEP_SET`, `NAV_DEBUG_DRAW_SET`), `install_navigation_runtime`, `NavigationPluginError` |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -114,3 +115,4 @@ Package: `acacia-navigation`. Zone: runtime.
 
 - `install_navigation_runtime`, called from the plugins of
   `acacia-navigation2d` and `acacia-navigation3d`.
+- `script`: opt-in script surface re-exporting `NavAreaCosts`, `NavDebugConfig` and `NavDebugFlags`.

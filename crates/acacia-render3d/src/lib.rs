@@ -98,3 +98,5 @@ pub use static_instances::{
 };
 pub use systems::frustum_cull_system;
 pub use visibility::{VisibilityBitset3D, bounding_sphere, render_bounding_sphere};
+
+pub mod script;

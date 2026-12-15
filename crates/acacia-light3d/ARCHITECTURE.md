@@ -39,6 +39,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `ibl_filter`, `ibl_prefilter`, `environment_lighting` | The prefilter compute pass and its mip chain; `EnvironmentLighting` (sky cube plus L2 harmonics), `AtmosphereTransmittance` |
 | `cloud_shadow`, `scene_light_buffer` | Frame resources shared with other crates: `CloudShadowSun`, `GpuCloudShadow`, `CloudShadowView`, `SceneLightBuffer` |
 | `shader_registry` | `VARIANT_SETS` for the BRDF and prefilter kernels (`shader-authoring`) |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -121,3 +122,4 @@ Package: `acacia-rendering3d`. Zone: runtime.
   `register_probe_volume_descriptor`.
 - `shader_registry::VARIANT_SETS`, collected by
   `acacia-rendering3d-shader-aot`.
+- `script`: opt-in script surface re-exporting 3D light, probe, shadow and baked lighting asset types.

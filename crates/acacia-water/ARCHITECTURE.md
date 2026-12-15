@@ -38,6 +38,7 @@ Package: `acacia-water`. Zone: runtime.
 | `plugin` | `WaterPlugin` |
 | `gpu` | `WaterGpuFields`, `update_gpu_water`, the cascade, scene-copy and surface pipelines, `WaterFeature`, motion vectors |
 | `shader_registry` | `variant_sets`: `water_cascades`, `water_scene`, `water_surface` |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -129,3 +130,4 @@ Package: `acacia-water`. Zone: runtime.
   called by `acacia-build`.
 - `Water`, `WaterSurfaces` and `SurfaceWaves` for gameplay queries;
   `shader_registry::variant_sets` for `acacia-water-shader-aot`.
+- `script`: opt-in script surface re-exporting `Water`, `WaterSurface`, `WaterSample`, `WaterKind` and `Buoyancy`.

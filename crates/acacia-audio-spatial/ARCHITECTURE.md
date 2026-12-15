@@ -40,6 +40,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `reverb_send`, `reverb_snapshot`, `reverb_inspect` | `AudioReverbSend`, `AudioZoneBindings`, `ZoneOverrides`, `MAX_REVERB_BUSES`; `compile_audio_reverb_zones`, `PreparedAudioReverbZones`, `RecordedAudioReverbZones`, `ZoneMix`; `ListenerReverbInspection` |
 | `geometry`, `ambisonic` | `GeometryOcclusionOptions`, `GeometryOcclusionState`, `GeometryDimension`; `AmbisonicOptions`, `AmbisonicSpace` |
 | `spatial_params`, `spatial::prepared_attenuation` | `SpatialParams`, `PreparedSpatialParams`; `PreparedAttenuation`, attenuation admitted into reserved storage |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -127,4 +128,4 @@ voice's spatializer, and mixes the reverb sends from `ZoneMix`.
 
 ## Entry points
 
-None.
+- `script`: opt-in script surface re-exporting audio listener, room, portal and zone override types.

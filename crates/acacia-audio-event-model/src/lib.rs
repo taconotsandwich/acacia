@@ -42,3 +42,5 @@ pub use switch::{SwitchCase, SwitchContainer};
 pub use tempo::{SegmentCues, TimelineTempo};
 pub use timeline::{Marker, Region, Timeline, TimelineAction};
 pub use transition::{EventTransition, TransitionCondition, TransitionDestination};
+
+pub mod script;

@@ -45,6 +45,7 @@ Package: `acacia-core`. Zone: runtime.
 | `graphics`, `physics`, `graph`, `cursor`, `compression` | Shared enums: backend and device preferences, `ShaderBackend`, texture and gizmo modes; `BodyType`, `CombineMode`, `PhysicsEventPhase`; graph ports and `DiagnosticSeverity`; `CursorLockMode`; `PackCompression` |
 | `persistence` | `PersistenceError`, `SaveDocument`, `SaveSlotInfo`, `SaveMetadata`, `SaveReadResult`, `SaveStorageAvailability`, `SaveStorageStatus`, `AutoSaveConfig`, `SaveTask`, `OptionsChangedHandle`, `PersistenceFieldSchema`, `PersistenceTypeSchema` |
 | `playback` | `PlaybackTable` and its handle, owner, result and status types; `src/playback/inspection.rs` holds `PlaybackRow` and `PlaybackHistory` |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -137,14 +138,9 @@ can tell an inspector how it ended. Animators report their tables as
 - `breadth.acacia-core` runs the default build;
   `breadth.acacia-core.fresh-ids` runs the integration tests with
   `--no-default-features`.
-- Named steps run single `playback` tests by name:
-  `animation.playback.retained-results.core`,
-  `animation.identity.stale-completion.passed-over`,
-  `animation.identity.invalidated-handle.foreign`, and the
-  `animation.inspection.playback.*` and `animation.inspection.history.*`
-  steps. Renaming such a test breaks its step.
+- Named steps run single `playback` tests by name: `animation.playback.retained-results.core`, `animation.identity.stale-completion.passed-over`, `animation.identity.invalidated-handle.foreign`, and `animation.inspection.{playback,history}.*`; renaming breaks them.
 
 ## Entry points
 
-- `set_fresh_id_seed`: a bare-metal host calls it once at boot with
-  entropy, before drawing ids (`Host::boot` in `acacia-boot`).
+- `set_fresh_id_seed`: bare-metal boot entropy (`Host::boot` in `acacia-boot`).
+- `script`: opt-in script surface re-exporting core value, persistence and playback types.

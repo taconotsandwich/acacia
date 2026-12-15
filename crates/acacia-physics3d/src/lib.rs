@@ -29,3 +29,5 @@ pub use systems::{
     physics_cleanup_3d, physics_debug_draw, physics_publish_events_3d, physics_step_3d, physics_sync_3d,
     physics_writeback_3d,
 };
+
+pub mod script;

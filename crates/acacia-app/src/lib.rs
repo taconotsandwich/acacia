@@ -124,6 +124,8 @@ fn add_fixed_timestep(app: &mut App) {
     app.add_system(Phase::EarlyUpdate, sync_fixed_timestep_system);
 }
 
+pub mod script;
+
 #[cfg(test)]
 #[path = "tests/plugin_group_tests/mod.rs"]
 mod plugin_group_tests;

@@ -28,6 +28,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `sampler` | `Sampler` and its `engine` (note slots, voice choice), `channel` controller state, `note` and `envelope` playback, the scheduled live-input `queue`, `MidiSamplerMonitor` |
 | `queue_options` | `MidiQueueOptions`, the capacity and byte bounds of a live-input queue |
 | `*/recording` | Serde snapshots (`RecordedBank`, `RecordedMidiSampler`, `RecordedQueue`, ...) for command capture and replay |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -126,3 +127,4 @@ decoder; the file's end turns every note off and clears the queue.
 - `SamplerInternal::new`, called by `acacia-audio-device` when it
   prepares a MIDI voice; `MidiSampleBank::new` and `from_dls`,
   `MidiFile::parse`.
+- `script`: opt-in script surface re-exporting MIDI file, bank, decoder, message and sampler types.

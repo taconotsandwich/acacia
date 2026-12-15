@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+pub mod script;
+
 #[cfg(all(test, feature = "runtime"))]
 #[path = "tests/authored_ledger/mod.rs"]
 mod authored_ledger;

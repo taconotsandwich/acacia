@@ -17,6 +17,8 @@ pub use observation::Observation;
 pub use recording::{InputRecording, InputRecordingError, RecordedInput};
 pub use result::{FailureKind, TestEvent, TestFailure, TestLog, TestResult, TestStatus};
 
+pub mod script;
+
 #[cfg(test)]
 #[path = "tests/mod.rs"]
 mod tests;

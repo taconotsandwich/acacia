@@ -135,3 +135,5 @@ mod packed_lifecycle;
 
 #[cfg(any(test, feature = "benchmarks"))]
 pub mod workloads;
+
+pub mod script;

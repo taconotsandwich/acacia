@@ -32,6 +32,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `codec` | `GizmoCommandEncoder`, `GizmoOpcode`, `GizmoCodecError`; `src/codec/decoder.rs` holds `GizmoCommandDecoder` |
 | `transform_gizmo`, `handles`, `math` | `TransformGizmoState`, its draw and hit-test functions and `GizmoCameraView`; `Handles2D`, `Handles3D`, `HandleState`; axis hit tests and mouse-to-axis or plane projection |
 | `plugin` | `GizmosPlugin` and the `COLLECT_GIZMOS_SET` and `ADVANCE_GIZMOS_SET` system sets |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -122,3 +123,4 @@ Package: `acacia-rendering`. Zone: runtime.
   `acacia-runtime` for the `acacia-rendering` package, and by the editor
   viewport world in `acacia-rendering-editor`.
 - `COLLECT_GIZMOS_SET`: overlay systems order themselves before it.
+- `script`: opt-in script surface re-exporting 2D/3D gizmo resources, scopes, assets, renderers and styles.

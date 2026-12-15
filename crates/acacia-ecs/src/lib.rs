@@ -8,6 +8,8 @@
 
 extern crate alloc;
 
+pub mod script;
+
 #[cfg(all(test, not(feature = "std")))]
 #[macro_use]
 extern crate std;

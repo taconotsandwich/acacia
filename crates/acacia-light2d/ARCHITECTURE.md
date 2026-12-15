@@ -31,6 +31,7 @@ Package: `acacia-lighting2d`. Zone: runtime.
 | `shadow`, `shadow_pass` | `prepare_shadow_frame` and `ShadowPreparedFrame`; the `shadow2d` compute pass, `ShadowMap2D` |
 | `render_feature` | `LightRenderFeature2D`; its pipeline cache (`src/render_feature/resources.rs`) |
 | `shader_package`, `shader_registry` | Baked shader lookup; `VARIANT_SETS`, with `shader-authoring` |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -119,3 +120,4 @@ Package: `acacia-lighting2d`. Zone: runtime.
 - `add_light_2d_render_features`, called by `acacia-render2d`'s
   `InterleavedCamera2DPlugin`.
 - `prepare_lights_2d`, called by `acacia-render2d` per output.
+- `script`: opt-in script surface re-exporting 2D light and shadow caster components.

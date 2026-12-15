@@ -207,3 +207,5 @@ const TILEMAP_LIT_VARIANT: acacia_shader::ShaderVariantSet = acacia_shader::Shad
     includes: TILEMAP_INCLUDES,
     define_sets: &[&["LIT_TARGET"]],
 };
+
+pub mod script;

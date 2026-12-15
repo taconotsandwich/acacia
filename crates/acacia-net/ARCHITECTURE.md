@@ -39,6 +39,7 @@ Package: `acacia-networking`. Zone: runtime.
 | `rpc` | `RpcPlugin`, `RpcTarget`, `send_rpc`, owner checks, script RPCs |
 | `ffi` | The C ABI: session, messaging, ECS-IR bridge, interest, authority, clock, a standalone host |
 | `inspection`, `plugins` | The `acacia.net` inspection provider, which `NetPlugin` registers; `AllPlugins` |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -144,7 +145,5 @@ Package: `acacia-networking`. Zone: runtime.
 
 ## Entry points
 
-- `NetPlugin` or `AllPlugins` and the module plugins on the App, then
-  `NetworkSession` from the World.
-- The `acacia_net_*` exports listed in `api/net.toml`, kept linked by
-  `retain_managed_exports` and by `bindings/output/ffi_retain.rs`.
+- `NetPlugin`, `AllPlugins`, module plugins, `NetworkSession`; `acacia_net_*` exports in `api/net.toml`.
+- `script`: opt-in script surface re-exporting net errors, auth/QUIC, replication, RPC and derive macros.

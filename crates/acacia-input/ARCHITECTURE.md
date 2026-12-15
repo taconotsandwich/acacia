@@ -32,6 +32,7 @@ Package: `acacia-input`. Zone: runtime.
 | `injection` | `InputQueue`, the handle to a queued provider that play sessions and tests fill from `PendingInput`; injected-control validators |
 | `gesture`, `multi_tap`, `ui_port_sync`, `ui_actions`, `text_edit_keys` | Tap, pan and pinch recognition, which a cancelled contact ends without a tap; click counts within the platform's double-click limits; the `UIInputPort` bridge (wheel units, cancelled presses, the context-menu key); the default "UI" map; keys a text claim keeps |
 | `provider_gilrs`, `provider_conformance` | `GilrsProvider`; descriptor checks any provider can run |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -134,3 +135,4 @@ sends action, scheme, unpaired-use and rebind events.
 - `InputPlugin`, which `acacia-runtime` installs, and `input_poll`.
 - `sync_world_ui_input_port`, `sync_world_ui_context_and_cursor`.
 - `InputQueue::install` for injection; the `controls` attribute macro.
+- `script`: opt-in script surface re-exporting input action, map, context, rebind and settings types.

@@ -124,3 +124,5 @@ pub use registry::{DefaultFn, SerializeFn};
 pub use save::{save_node, to_toml_string, write_node_file};
 
 pub use plugin::preparation::ScenePreparers;
+
+pub mod script;

@@ -170,6 +170,8 @@ impl Plugin for TweenPlugin {
     }
 }
 
+pub mod script;
+
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]
 mod tests;

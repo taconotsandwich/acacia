@@ -328,6 +328,9 @@
 //! tests decode each one and validate it on the targets it names.
 
 #![forbid(unsafe_code)]
+
+pub mod script;
+
 #[cfg(test)]
 #[path = "tests/authored_ledger/mod.rs"]
 mod authored_ledger;

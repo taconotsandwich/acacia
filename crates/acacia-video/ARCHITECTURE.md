@@ -30,6 +30,7 @@ Package: `acacia-video`. Zone: runtime.
 | `events`, `error` | `VideoEvent`, `VideoEventQueue`, `flush_video_events`; `PlaybackError`, `VideoErrorCategory`, `VideoPresentationError` |
 | `ui`, `authoring` | `VideoUIExtension` and `video_ui_bind_pump` (`ui`); `video_authoring_fragment` |
 | `contract`, `workloads` | The media contract, docs only; benchmark workloads (`benchmarks`, tests) |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -144,7 +145,5 @@ only tests call `install_backends`, so playback decodes with rav1d.
 
 ## Entry points
 
-- `VideoPlugin`, which registers `VideoUIExtension`, `video_ui_bind_pump`
-  and the `video-playback` shutdown hook; `install_backends`.
-- Examples `release-workload`, `audio-sync-device`, `resource-soak`,
-  `decoder-shutdown`, `clip-allocations`.
+- `VideoPlugin` (`VideoUIExtension`, `video_ui_bind_pump`, `video-playback` shutdown), `install_backends`; benchmark examples.
+- `script`: opt-in script surface re-exporting `VideoClip`, `VideoSurface`, `VideoSnapshot`, events and error/fit enums.

@@ -46,6 +46,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `backend`, `buffering`, `output_mode`, `input` | `AudioBackend`, `AudioBackendInfo`, `AudioBackendError`, `host_for`, `phase` (`PhaseLoadError` on Apple); `AudioStreamBuffering`; `AudioOutputMode`; `CaptureWriter`, `CaptureReader`, `AudioInputOptions`, input processing |
 | `channels`, `spatial`, `graph_runtime` | `PreparedAmbisonic` soundfield decoding; `SpatialVoiceState`; `instantiate_source_graph` |
 | `components`, `node_descriptors` | `AudioSourceSettings`, `AudioSource2D`, `AudioSource3D`, `AudioSourceComponent`; descriptor registration (dimension features) |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -138,13 +139,8 @@ dropped off the audio thread.
   graph memory, mixer state (command limits, reclaims, bus presets, HDR
   windows, reverb zones, tape progress, time stretch), spatial rendering,
   streams and voices; `benches/constant_q.rs` (`analysis`, `test-support`).
-- Steps: `breadth.acacia-audio-mixer.full`,
-  `isolation.audio-backend-tests-check`,
-  `formal.reachability.benchmark-workloads`, and the
-  `isolation.audio-default-lint`, `isolation.audio-2d-lint`,
-  `isolation.audio-3d-lint`, `isolation.audio-ffi-lint` and
-  `isolation.audio-wasm-lint` lints.
+- Steps: `breadth.acacia-audio-mixer.full`, `isolation.audio-backend-tests-check`, `formal.reachability.benchmark-workloads`, and `isolation.audio-{default,2d,3d,ffi,wasm}-lint`.
 
 ## Entry points
 
-None.
+- `script`: opt-in script surface re-exporting audio source, backend, input and playback option types.

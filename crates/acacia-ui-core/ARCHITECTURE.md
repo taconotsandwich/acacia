@@ -36,6 +36,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/css_loader.rs` | `CssLoader`, `CascadingStyleSheets` |
 | `src/vector.rs` | `UIVectorImage`, `UIVectorShape`, `UIVectorImageLoader` |
 | `src/authoring.rs` | `core_authoring_fragment`, `BIND_STYLE_ATTRIBUTE`, element roles |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 | `compiled/declarations.txt` | `COMPILED_UI_DECLARATIONS`, the stored shape of every declaration |
 
 ## Key types
@@ -117,3 +118,4 @@ Package: `acacia-ui`. Zone: runtime.
   registered in `crates/acacia-ui/src/plugin.rs`.
 - `core_authoring_fragment`, merged by `assemble_authoring_manifest`
   in `acacia-ui-compiler`.
+- `script`: opt-in script surface re-exporting `CascadingStyleSheets` and `CompiledUIDocument`.

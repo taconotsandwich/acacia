@@ -89,3 +89,5 @@ pub use texture_pool::{TextureAliasScope, TexturePool};
 pub use texture_store::TextureStore;
 pub use timestamp_query::TimestampQueryPool;
 pub use upload_snapshot::{UploadSnapshot, grow_capacity_pow2};
+
+pub mod script;

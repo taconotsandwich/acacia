@@ -32,6 +32,7 @@ Package: `acacia-core`. Zone: runtime.
 | `methods`, `rpc`, `replication` | `invoke_native_method` for timeline clips; `ScriptRpcMethods` and `invoke_native_rpc`; `script_field_metadata`, the canonical C# field metadata (`ScriptFieldReplicationError`) |
 | `ui` | Per-canvas `UIPresentation` (`ScriptCtx::ui_presentation`), bound script methods (`UIListener`) and their per-world callback table for the linked Rust image |
 | `manifest_json`, `editor`, `diagnostics`, `profiler`, `reference` | Manifest renderers; `EDITOR_DECLARATIONS`, `EDITOR_CALLBACKS`; `install_fault_observer`; `Profiler`; `NodeRef`, `NodePath` |
+| `src/script.rs` | Explicit opt-in script API re-exports (including `script::editor` attributes) |
 
 ## Key types
 
@@ -141,10 +142,7 @@ Package: `acacia-core`. Zone: runtime.
 
 ## Entry points
 
-- Macros `script`, `data`, `script_methods`, `serializable`, `options`,
-  `inspector_attribute`, and the editor attributes through `editor`.
-- Boot: `register_linked_native`, `register_script_components`,
-  `resolve_script_access`, `attach_pending_native_scripts`, the runners,
-  `install_declared_script_nodes`, `install_native_script_teardown_observer`,
-  `install_native_script_activity_observer`, `install_behavior_systems`.
+- Macros `script`, `data`, `script_methods`, `serializable`, `options`, `inspector_attribute`, and editor attributes through `editor`.
+- Boot: `register_linked_native`, `register_script_components`, `resolve_script_access`, `attach_pending_native_scripts`, runners, observers, `install_behavior_systems`.
 - Manifest: `render_manifest_from_registry`, `render_manifest_from_registries`.
+- `script`: opt-in script surface re-exporting lifecycle traits, context handles, `options` and `script::editor` attributes.

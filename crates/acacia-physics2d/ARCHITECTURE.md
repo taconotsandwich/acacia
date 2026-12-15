@@ -29,6 +29,7 @@ Package: `acacia-physics2d`. Zone: runtime.
 | `systems` | cleanup, sync (scheduled and exclusive), step, joints, writeback, publish, character |
 | `app_ext` | `AppPhysicsExt2D` (script-driven stepping) |
 | `node_descriptors` | `register_rigidbody_descriptor_2d` and the collider, collider-props and character-controller descriptors |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -124,3 +125,4 @@ force routing, step, writeback and publish once at the given dt.
   `acacia-physics2d-rapier`.
 - `register_rigidbody_descriptor_2d` and its sibling descriptor
   functions, for a node component registry.
+- `script`: opt-in script surface re-exporting 2D physics components, events and query types.

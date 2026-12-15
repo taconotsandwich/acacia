@@ -155,6 +155,8 @@ fn require_depth(value: &Value, depth: usize) -> Result<(), TreeError> {
     }
 }
 
+pub mod script;
+
 #[cfg(test)]
 #[path = "tests/lib.rs"]
 mod tests;

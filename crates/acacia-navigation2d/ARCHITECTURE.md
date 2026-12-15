@@ -32,6 +32,7 @@ Package: `acacia-navigation2d`. Zone: runtime.
 | `systems` | Auto bake, area-cost sync, obstacles, agents, the RVO step and integration, debug draw |
 | `physics` | `collect_collider_obstacles`, compiled with `physics-2d` |
 | `plugin` | `NavigationPlugin2D`, `register_navigation_2d_components`, `register_navigation_2d_node_descriptors` |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -119,3 +120,4 @@ Package: `acacia-navigation2d`. Zone: runtime.
   re-exports the crate as `navigation2d`.
 - `NavigationWorld2D::bake_scene` bakes a world's scene for one agent
   type on demand; `acacia-navigation2d-ffi` exposes it to scripts.
+- `script`: opt-in script surface re-exporting 2D navigation components, bake and query types.

@@ -41,6 +41,7 @@ Package: `acacia-core`. Zone: runtime.
 | `hierarchy`, `disable`, `multi_instance`, `node_guard` | Parent links, activity, extra component instances, the node hooks |
 | `tags`, `layers` | `Tags`, `TagRegistry`, `TagQuery`, `TagError`, `Name`; `CollisionFilter`, `RenderLayers` |
 | `transform2d` (`dimension-2d`), `transform3d` (`dimension-3d`), `transform_propagation`, `transform_depth`, `transform_motion` | Transform components, propagation, teleport resets |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 | `src/proofs/` | Kani proofs of the activity, layer, policy and tag bit rules, compiled only under `cfg(kani)` |
 
 ## Key types
@@ -139,12 +140,10 @@ each barrier; otherwise systems run in order on the calling thread.
   It covers change detection, phase gating (`insta`), 2D transforms
   (`dimension-2d`), and trybuild clone diagnostics (`component_diagnostics`).
 - `fast.ecs-tests` runs with `dimension-2d` (`NAMED_STEP_PACKAGES`).
-- `formal.reachability.ecs-schedule`,
-  `formal.reachability.ecs-transform-scale` and
-  `formal.reachability.benchmark-workloads` compile the benches;
-  `kani.classification` runs the `src/proofs/` harnesses.
+- `formal.reachability.{ecs-schedule,ecs-transform-scale,benchmark-workloads}`
+  compile the benches; `kani.classification` runs `src/proofs/`.
 
 ## Entry points
 
-- `World::new`, `Schedule::new`, `Schedule::add_system`, `run_frame`;
-  `Query`, `Commands`, `Res`, `ResMut`; the `Component` derive.
+- `World::new`, `Schedule::new`, `Schedule::add_system`, `run_frame`; `Query`, `Commands`, `Res`, `ResMut`; `Component` derive.
+- `script`: opt-in script surface re-exporting ECS, tag, filter and transform types.

@@ -31,6 +31,7 @@ Package: `acacia-terrain2d`, `acacia-terrain3d`. Zone: runtime.
 | `gpu_storage`, `upload`, `upload_system`, `layer_upload`, `render`, `forward`, `pipeline`, `render_resources`, `grid_mesh`, `view_buffer`, `debug`, `render_plugin` | `TerrainGpuStorage` (texture arrays and slot map per terrain), tile and layer uploads; forward, G-buffer, shadow and debug LOD features and pipelines, `ClipmapGridMesh`, per-view uniforms, `TerrainRenderSettings`, `TerrainRenderPlugin3D` |
 | `terrain2d` | `Terrain2D`, `ShapePoint`, `outline`, `ShapeProfile` and `ShapeProfileLoader`, `ShapeMesh` (fill, edges, corners), `ShapeMeshCache`, the collider sync, `TerrainRenderPlugin2D`, `SHAPE_SHADER_VARIANTS` |
 | `src/shaders/` | `terrain/*.wgsl` (3D) and `terrain2d.wgsl`; `build.rs` minifies them and the shared `shaders/` modules they include into `OUT_DIR` |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -142,9 +143,6 @@ Package: `acacia-terrain2d`, `acacia-terrain3d`. Zone: runtime.
 
 ## Entry points
 
-- `TerrainPlugin3D`, `TerrainRenderPlugin3D`, `terrain2d::TerrainPlugin2D`
-  and `terrain2d::TerrainRenderPlugin2D`, added by `acacia-runtime`, the
-  editor manifest and the terrain World View stage.
-- `register_terrain_descriptor` and `terrain2d::register_terrain_2d_descriptor`
-  (also called by `acacia-build`).
-- `TERRAIN_SHADER_VARIANTS`, `terrain2d::SHAPE_SHADER_VARIANTS` (`-shader-aot`).
+- `TerrainPlugin3D`, `TerrainRenderPlugin3D`, `terrain2d::{TerrainPlugin2D,TerrainRenderPlugin2D}` (`acacia-runtime`, editor manifest).
+- `register_terrain_descriptor`, `terrain2d::register_terrain_2d_descriptor` (`acacia-build`); `TERRAIN_SHADER_VARIANTS`, `terrain2d::SHAPE_SHADER_VARIANTS`.
+- `script`: opt-in script surface re-exporting 2D and 3D terrain components, assets and streaming types.

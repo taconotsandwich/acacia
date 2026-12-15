@@ -34,6 +34,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `decal_feature`, `contact_shadows`, `subsurface`, `diffusion_profile`, `scene_color`, `object_motion` | Screen-space and per-surface effects; the scene-color pyramid the transmissive pass samples; motion vectors |
 | `camera_uniforms`, `binding_layouts`, `vertex_media`, `gpu_init`, `retarget`, `warmup` | Camera uniforms, shared layouts, `init_gpu_pipeline_resources`, pipelines that follow the target settings, `warm_scene`, `SceneWarmupError` |
 | `shader_registry`, `shader_package`, `authored_features`, `zone_overrides` | WGSL variant sets; baked package lookup; authored feature constructors; the contact-shadow zone override |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -141,9 +142,6 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 ## Entry points
 
-- `UnlitPlugin`, `LitPlugin`, `PbrPlugin`, added in that order by
-  `acacia-runtime` for the `acacia-rendering3d` package; the opt-in
-  `AdvancedRenderingPlugin` (decal, depth-copy, SSAO, contact-shadow, SSR).
-- `warm_scene`, a `ScenePreparers` hook; `init_gpu_pipeline_resources`,
-  also called by `acacia-rendering3d-ffi`.
-- `SHADER_VARIANT_SETS`, read by `acacia-rendering3d-shader-aot`.
+- `UnlitPlugin`, `LitPlugin`, `PbrPlugin` (`acacia-runtime`); opt-in `AdvancedRenderingPlugin`.
+- `warm_scene`, `init_gpu_pipeline_resources` (`acacia-rendering3d-ffi`), `SHADER_VARIANT_SETS` (`-shader-aot`).
+- `script`: opt-in script surface re-exporting `Material`, built-in material kinds, PBR lobes and shading enums.

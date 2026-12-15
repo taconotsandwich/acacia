@@ -38,6 +38,7 @@ Package: `acacia-environment3d`. Zone: runtime.
 | `environment_capture` | `EnvironmentCapture`: the drawn sky into a cube, prefiltered and projected to spherical harmonics |
 | `fog_render`, `sky_cubemap_render` | `prepare_fog` into `VolumetricMedium`; `author_sky_cubemap` into `AuthoredSkyCubemap` |
 | `shader_registry` | `variant_sets`: the sky, atmosphere and cloud WGSL modules with their includes |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -141,9 +142,6 @@ With `runtime-render`, in `PreRender`:
 
 ## Entry points
 
-- `EnvironmentPlugin`, added by `acacia-runtime` when the project has the
-  `acacia-environment3d` package, by `acacia-editor-manifest` and by the
-  World View in `acacia-environment-editor`.
-- `acacia-build` calls the atmosphere, sky cubemap, clouds and fog
-  descriptor registrations and registers both zone schemas.
-- `shader_registry::variant_sets`, read by `acacia-environment-shader-aot`.
+- `EnvironmentPlugin` (`acacia-runtime`, `acacia-editor-manifest`, `acacia-environment-editor`); `acacia-build` registers descriptors and zone schemas.
+- `shader_registry::variant_sets` (`acacia-environment-shader-aot`).
+- `script`: opt-in script surface re-exporting atmosphere, cloud, fog, sky and zone override types.

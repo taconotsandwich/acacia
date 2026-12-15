@@ -22,6 +22,8 @@ pub use fade_shape::FadeShape;
 pub use send_tap::SendTap;
 pub use session::AudioSessionState;
 
+pub mod script;
+
 #[cfg(test)]
 #[global_allocator]
 static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =

@@ -29,3 +29,5 @@ pub use trail_renderer::{
     trail_renderer_rebuild_meshes, trail_renderer_update,
 };
 pub use types::{LineAlignment, TextureMode};
+
+pub mod script;
