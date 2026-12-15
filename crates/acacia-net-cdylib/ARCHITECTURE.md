@@ -11,13 +11,14 @@ Package: `acacia-networking`. Zone: runtime.
   into one shared library, named `acacia_net` (`[lib] name`), the same
   name as the `acacia-net` rlib.
 - Holds no logic and no unsafe code: `src/lib.rs` is
-  `#![forbid(unsafe_code)]` plus a glob re-export of `acacia_net`.
+  `#![forbid(unsafe_code)]` plus a `#[used]` reference to
+  `acacia_net::retain_cdylib_exports`.
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs` | `pub use acacia_net::*`, the only item |
+| `src/lib.rs` | `RETAIN_NET_EXPORTS` referencing `acacia_net::retain_cdylib_exports` |
 
 ## Key types
 

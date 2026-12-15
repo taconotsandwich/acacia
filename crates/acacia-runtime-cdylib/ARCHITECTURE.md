@@ -17,7 +17,7 @@ Package: none. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs` | Re-exports the whole `acacia_runtime` surface |
+| `src/lib.rs` | `RETAIN_RUNTIME_EXPORTS` referencing `acacia_runtime::retain_cdylib_exports` |
 | `build.rs` | Android-only link arguments |
 
 ## Key types

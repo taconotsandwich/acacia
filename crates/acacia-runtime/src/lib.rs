@@ -535,6 +535,30 @@ pub fn profiler_frame_count(world: &acacia_ecs::World) -> usize {
         .map_or(0, |state| state.0.len())
 }
 
+/// Keep the runtime's C and WebAssembly entry points and managed P/Invoke
+/// exports reachable from `acacia-runtime-cdylib`.
+pub fn retain_cdylib_exports() {
+    #[cfg(feature = "scripting")]
+    retain_managed_pinvoke_exports();
+    #[cfg(not(target_arch = "wasm32"))]
+    std::hint::black_box(acacia_runtime_entry as *const () as usize);
+    #[cfg(all(not(target_os = "android"), not(target_arch = "wasm32"), feature = "internal-window"))]
+    std::hint::black_box(acacia_runtime_run_native as *const () as usize);
+    #[cfg(all(target_os = "android", feature = "internal-window"))]
+    std::hint::black_box(android_main as *const () as usize);
+    #[cfg(all(
+        target_arch = "wasm32",
+        feature = "acacia-rendering",
+        feature = "internal-window",
+        not(feature = "server")
+    ))]
+    {
+        std::hint::black_box(acacia_runtime_run_web as *const () as usize);
+        std::hint::black_box(acacia_web_bridge_alloc as *const () as usize);
+        std::hint::black_box(acacia_web_bridge_free as *const () as usize);
+    }
+}
+
 #[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "tests/mod.rs"]
 mod tests;
