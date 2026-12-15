@@ -192,19 +192,10 @@ pub fn write_dotnet_global_json(project_dir: &Path) -> Result<(), ProjectError> 
         Ok(contents) => match classify_project_dotnet_sdk_pin(&contents) {
             ProjectDotnetSdkPin::Current => return Ok(()),
             ProjectDotnetSdkPin::Newer { project, pinned } => {
-                return Err(ProjectError::Other(format!(
-                    "{} pins .NET SDK {project}, newer than this engine's {pinned}: \
-                     the project was pinned by a newer engine",
-                    path.display()
-                )));
+                return Err(ProjectError::NewerDotnetSdkPin { path, project, pinned });
             }
             ProjectDotnetSdkPin::Foreign => {
-                return Err(ProjectError::Other(format!(
-                    "existing {} does not match Acacia's pinned .NET SDK \
-                     configuration; expected:\n{}",
-                    path.display(),
-                    expected.trim_end()
-                )));
+                return Err(ProjectError::ForeignDotnetSdkPin { path, expected });
             }
         },
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}

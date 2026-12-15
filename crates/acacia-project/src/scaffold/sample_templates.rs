@@ -9,10 +9,10 @@ use serde::Deserialize;
 
 use super::ProjectError;
 
-const CATALOG_FILE: &str = "catalog.toml";
+pub(super) const CATALOG_FILE: &str = "catalog.toml";
 const CATALOG_SCHEMA: u32 = 0;
-const SAMPLES_DIR_ENV: &str = "ACACIA_SAMPLES_DIR";
-const CANONICAL_SAMPLE_IDS: [&str; 5] = [
+pub(super) const SAMPLES_DIR_ENV: &str = "ACACIA_SAMPLES_DIR";
+pub(super) const CANONICAL_SAMPLE_IDS: [&str; 5] = [
     "sample-core",
     "sample-2d-minimal",
     "sample-3d-minimal",
@@ -88,8 +88,7 @@ pub fn default_template_id() -> Result<String, ProjectError> {
 
 pub fn template_project_packages(id: &str) -> Result<Vec<String>, ProjectError> {
     let template = resolve_template(id)?;
-    let manifest = crate::manifest::ProjectManifest::load(&template.source_dir)
-        .map_err(|err| ProjectError::Other(err.to_string()))?;
+    let manifest = crate::manifest::ProjectManifest::load(&template.source_dir)?;
     Ok(manifest.engine.packages.enabled)
 }
 
@@ -103,12 +102,7 @@ pub(super) fn resolve_template(id: &str) -> Result<SampleTemplate, ProjectError>
         .templates
         .into_iter()
         .find(|template| template.id == id)
-        .ok_or_else(|| {
-            ProjectError::Other(format!(
-                "unknown template '{id}'. Valid templates: {}",
-                CANONICAL_SAMPLE_IDS.join(", ")
-            ))
-        })
+        .ok_or_else(|| ProjectError::UnknownTemplate { id: id.to_owned() })
 }
 
 fn load_catalog() -> Result<TemplateCatalog, ProjectError> {
@@ -121,26 +115,28 @@ fn load_catalog() -> Result<TemplateCatalog, ProjectError> {
         return load_catalog_from_root(root);
     }
 
-    Err(ProjectError::Other(format!(
-        "samples directory not found; set {SAMPLES_DIR_ENV} to the directory containing {CATALOG_FILE}"
-    )))
+    Err(ProjectError::SamplesDirectoryNotFound)
 }
 
 fn load_catalog_from_root(root: PathBuf) -> Result<TemplateCatalog, ProjectError> {
     let catalog_path = root.join(CATALOG_FILE);
-    let text = std::fs::read_to_string(&catalog_path)
-        .map_err(|err| ProjectError::Other(format!("read {}: {err}", catalog_path.display())))?;
-    let file = toml::from_str::<CatalogFile>(&text)
-        .map_err(|err| ProjectError::Other(format!("parse {}: {err}", catalog_path.display())))?;
+    let text = std::fs::read_to_string(&catalog_path).map_err(|source| ProjectError::ReadCatalog {
+        path: catalog_path.clone(),
+        source,
+    })?;
+    let file = toml::from_str::<CatalogFile>(&text).map_err(|source| ProjectError::ParseCatalog {
+        path: catalog_path,
+        source: Box::new(source),
+    })?;
     validate_catalog(root, file)
 }
 
 fn validate_catalog(root: PathBuf, file: CatalogFile) -> Result<TemplateCatalog, ProjectError> {
     if file.schema != CATALOG_SCHEMA {
-        return Err(ProjectError::Other(format!(
-            "sample catalog schema {} is unsupported; expected {CATALOG_SCHEMA}",
-            file.schema
-        )));
+        return Err(ProjectError::UnsupportedCatalogSchema {
+            actual: file.schema,
+            expected: CATALOG_SCHEMA,
+        });
     }
 
     let canonical_ids = CANONICAL_SAMPLE_IDS.iter().copied().collect::<HashSet<_>>();
@@ -150,16 +146,10 @@ fn validate_catalog(root: PathBuf, file: CatalogFile) -> Result<TemplateCatalog,
         .map(|sample| sample.id.as_str())
         .collect::<HashSet<_>>();
     if file.samples.len() != CANONICAL_SAMPLE_IDS.len() || declared_ids != canonical_ids {
-        return Err(ProjectError::Other(format!(
-            "sample catalog must declare exactly: {}",
-            CANONICAL_SAMPLE_IDS.join(", ")
-        )));
+        return Err(ProjectError::CatalogSampleSetMismatch);
     }
     if !canonical_ids.contains(file.default.as_str()) {
-        return Err(ProjectError::Other(format!(
-            "sample catalog default '{}' is not canonical",
-            file.default
-        )));
+        return Err(ProjectError::NonCanonicalCatalogDefault { default: file.default });
     }
 
     let mut orders = HashMap::new();
@@ -171,17 +161,15 @@ fn validate_catalog(root: PathBuf, file: CatalogFile) -> Result<TemplateCatalog,
             ("icon", &sample.icon),
         ] {
             if value.trim().is_empty() {
-                return Err(ProjectError::Other(format!(
-                    "sample '{}' has an empty {field}",
-                    sample.id
-                )));
+                return Err(ProjectError::EmptySampleField { id: sample.id, field });
             }
         }
-        if let Some(previous) = orders.insert(sample.order, sample.id.clone()) {
-            return Err(ProjectError::Other(format!(
-                "samples '{previous}' and '{}' both use order {}",
-                sample.id, sample.order
-            )));
+        if let Some(first) = orders.insert(sample.order, sample.id.clone()) {
+            return Err(ProjectError::DuplicateSampleOrder {
+                first,
+                second: sample.id,
+                order: sample.order,
+            });
         }
 
         let source_dir = root.join(&sample.id);
@@ -208,44 +196,49 @@ fn validate_catalog(root: PathBuf, file: CatalogFile) -> Result<TemplateCatalog,
 
 fn validate_sample_project(source_dir: &Path, id: &str) -> Result<(), ProjectError> {
     if source_dir.file_name().and_then(|name| name.to_str()) != Some(id) {
-        return Err(ProjectError::Other(format!(
-            "sample id '{id}' does not match directory {}",
-            source_dir.display()
-        )));
+        return Err(ProjectError::SampleIdDirectoryMismatch {
+            id: id.to_owned(),
+            path: source_dir.to_path_buf(),
+        });
     }
     let manifest_path = source_dir.join("acacia.toml");
     if !manifest_path.is_file() {
-        return Err(ProjectError::Other(format!(
-            "sample '{id}' is missing {}",
-            manifest_path.display()
-        )));
+        return Err(ProjectError::SampleMissingManifest {
+            id: id.to_owned(),
+            path: manifest_path,
+        });
     }
-    let store = acacia_asset::ProjectImportStore::open_immutable(source_dir)
-        .map_err(|error| ProjectError::Other(format!("sample '{id}' import store: {error}")))?;
+    let store = acacia_asset::ProjectImportStore::open_immutable(source_dir).map_err(|source| {
+        ProjectError::SampleImportStore {
+            id: id.to_owned(),
+            source: Box::new(source),
+        }
+    })?;
     if store.generation_sha256().is_none() {
-        return Err(ProjectError::Other(format!(
-            "sample '{id}' has no active project import generation"
-        )));
+        return Err(ProjectError::SampleMissingImportGeneration { id: id.to_owned() });
     }
 
-    let manifest = crate::manifest::ProjectManifest::load(source_dir)
-        .map_err(|err| ProjectError::Other(format!("sample '{id}': {err}")))?;
+    let manifest =
+        crate::manifest::ProjectManifest::load(source_dir).map_err(|source| ProjectError::SampleManifest {
+            id: id.to_owned(),
+            source: Box::new(source),
+        })?;
     if manifest.project.name != id {
-        return Err(ProjectError::Other(format!(
-            "sample '{id}' project name must also be '{id}', found '{}'",
-            manifest.project.name
-        )));
+        return Err(ProjectError::SampleProjectNameMismatch {
+            id: id.to_owned(),
+            actual: manifest.project.name,
+        });
     }
     let startup_world = manifest
         .build
         .startup_world
-        .ok_or_else(|| ProjectError::Other(format!("sample '{id}' must declare build.startup_world")))?;
+        .ok_or_else(|| ProjectError::SampleMissingStartupWorld { id: id.to_owned() })?;
     let startup_path = source_dir.join(&startup_world);
     if !startup_path.is_file() {
-        return Err(ProjectError::Other(format!(
-            "sample '{id}' startup world does not exist: {}",
-            startup_path.display()
-        )));
+        return Err(ProjectError::SampleMissingStartupWorldFile {
+            id: id.to_owned(),
+            path: startup_path,
+        });
     }
     Ok(())
 }
@@ -260,15 +253,12 @@ fn validate_sample_directories(root: &Path, canonical_ids: &HashSet<&str>) -> Re
         let name = entry
             .file_name()
             .into_string()
-            .map_err(|_| ProjectError::Other("sample directory name is not UTF-8".to_string()))?;
+            .map_err(|_| ProjectError::NonUtf8SampleDirectoryName { path: entry.path() })?;
         directories.insert(name);
     }
     let expected = canonical_ids.iter().map(|id| (*id).to_string()).collect::<HashSet<_>>();
     if directories != expected {
-        return Err(ProjectError::Other(format!(
-            "samples directory must contain exactly: {}",
-            CANONICAL_SAMPLE_IDS.join(", ")
-        )));
+        return Err(ProjectError::SamplesDirectoryMismatch);
     }
     Ok(())
 }

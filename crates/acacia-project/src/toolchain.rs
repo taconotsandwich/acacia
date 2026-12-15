@@ -27,8 +27,41 @@ pub fn editor_process_command(executable: &Path, project_path: &Path) -> Command
 pub enum ToolchainError {
     #[error(transparent)]
     Io(#[from] std::io::Error),
-    #[error("{0}")]
-    Other(String),
+    #[error("audio_asio CLANG_PATH={} does not name a compiler executable", path.display())]
+    InvalidClangPath { path: PathBuf },
+    #[error(
+        "audio_asio cannot find clang beside {}; set CLANG_PATH to the clang executable from that LLVM installation",
+        library_dir.display()
+    )]
+    MissingClangBesideLibclang { library_dir: PathBuf },
+    #[error(
+        "audio_asio could not locate Windows headers through {}; install the complete MinGW-w64 toolchain",
+        compiler.display()
+    )]
+    MissingMinGwWindowsHeaders { compiler: PathBuf },
+    #[error("audio_asio Windows header path must be UTF-8 for bindgen")]
+    NonUtf8WindowsHeaderPath { path: PathBuf },
+    #[error(
+        "audio_asio requires the ASIO SDK. Set CPAL_ASIO_DIR to its root directory; {} is missing {}",
+        path.display(),
+        missing.join(", ")
+    )]
+    MissingAsioSdk { path: PathBuf, missing: Vec<&'static str> },
+    #[error(
+        "audio_asio cannot find libclang at LIBCLANG_PATH={}; set it to the LLVM directory containing libclang",
+        path.display()
+    )]
+    InvalidLibclangPath { path: PathBuf },
+    #[error(
+        "audio_asio requires LLVM/libclang. Install LLVM and set LIBCLANG_PATH to its library directory \
+         (LLVM/bin on Windows)."
+    )]
+    MissingLibclang,
+    #[error(
+        "Windows cross-build requires the MinGW-w64 toolchain: `{name}` was not found on PATH or in the common \
+         Homebrew bin directories. Install it with `brew install mingw-w64`."
+    )]
+    MissingMinGwTool { name: String },
 }
 
 const SDK_FILES: &[&str] = &[
@@ -64,11 +97,8 @@ fn clang_executable(explicit: Option<&Path>, library: &Path) -> Result<PathBuf, 
             .is_file()
             .then(|| path.canonicalize().ok())
             .flatten()
-            .ok_or_else(|| {
-                ToolchainError::Other(format!(
-                    "audio_asio CLANG_PATH={} does not name a compiler executable",
-                    path.display()
-                ))
+            .ok_or_else(|| ToolchainError::InvalidClangPath {
+                path: path.to_path_buf(),
             });
     }
     // Bindgen probes the clang executable for built-in header paths. Mixing
@@ -76,10 +106,9 @@ fn clang_executable(explicit: Option<&Path>, library: &Path) -> Result<PathBuf, 
     let directories = [library.to_path_buf(), library.join("../bin")];
     acacia_fs::find_executable_in("clang", directories.iter().map(PathBuf::as_path))
         .and_then(|path| path.canonicalize().ok())
-        .ok_or_else(|| ToolchainError::Other(format!(
-            "audio_asio cannot find clang beside {}; set CLANG_PATH to the clang executable from that LLVM installation",
-            library.display()
-        )))
+        .ok_or_else(|| ToolchainError::MissingClangBesideLibclang {
+            library_dir: library.to_path_buf(),
+        })
 }
 
 fn configure_mingw_headers(command: &mut Command, target: &str) -> Result<(), ToolchainError> {
@@ -94,12 +123,7 @@ fn configure_mingw_headers(command: &mut Command, target: &str) -> Result<(), To
         .success()
         .then(|| windows_headers(&String::from_utf8_lossy(&output.stderr)))
         .flatten()
-        .ok_or_else(|| {
-            ToolchainError::Other(format!(
-                "audio_asio could not locate Windows headers through {}; install the complete MinGW-w64 toolchain",
-                compiler.display()
-            ))
-        })?;
+        .ok_or(ToolchainError::MissingMinGwWindowsHeaders { compiler })?;
     let key = format!("BINDGEN_EXTRA_CLANG_ARGS_{target}");
     let inherited = std::env::var(&key)
         .or_else(|_| std::env::var(format!("BINDGEN_EXTRA_CLANG_ARGS_{}", target.replace('-', "_"))))
@@ -122,9 +146,9 @@ fn windows_headers(search: &str) -> Option<PathBuf> {
 }
 
 fn include_args(inherited: &str, path: &Path) -> Result<String, ToolchainError> {
-    let path = path
-        .to_str()
-        .ok_or_else(|| ToolchainError::Other("audio_asio Windows header path must be UTF-8 for bindgen".into()))?;
+    let path = path.to_str().ok_or_else(|| ToolchainError::NonUtf8WindowsHeaderPath {
+        path: path.to_path_buf(),
+    })?;
     // Bindgen tokenizes this value as shell words; no shell executes it.
     let quoted = path.replace('\\', "\\\\").replace('"', "\\\"");
     Ok(format!("{inherited} -isystem \"{quoted}\""))
@@ -132,29 +156,30 @@ fn include_args(inherited: &str, path: &Path) -> Result<String, ToolchainError> 
 
 fn sdk_directory(explicit: Option<&Path>, cached: &Path) -> Result<PathBuf, ToolchainError> {
     let path = explicit.unwrap_or(cached);
-    let missing: Vec<_> = SDK_FILES.iter().filter(|file| !path.join(file).is_file()).collect();
+    let missing: Vec<_> = SDK_FILES
+        .iter()
+        .copied()
+        .filter(|file| !path.join(file).is_file())
+        .collect();
     if !missing.is_empty() {
-        return Err(ToolchainError::Other(format!(
-            "audio_asio requires the ASIO SDK. Set CPAL_ASIO_DIR to its root directory; {} is missing {}",
-            path.display(),
-            missing.into_iter().copied().collect::<Vec<_>>().join(", ")
-        )));
+        return Err(ToolchainError::MissingAsioSdk {
+            path: path.to_path_buf(),
+            missing,
+        });
     }
     Ok(path.canonicalize()?)
 }
 
 fn libclang_directory(explicit: Option<&Path>, candidates: &[PathBuf]) -> Result<PathBuf, ToolchainError> {
     if let Some(path) = explicit {
-        return library_directory(path).ok_or_else(|| {
-            ToolchainError::Other(format!(
-                "audio_asio cannot find libclang at LIBCLANG_PATH={}; set it to the LLVM directory containing libclang",
-                path.display()
-            ))
+        return library_directory(path).ok_or_else(|| ToolchainError::InvalidLibclangPath {
+            path: path.to_path_buf(),
         });
     }
-    candidates.iter().find_map(|path| library_directory(path)).ok_or_else(|| ToolchainError::Other(
-        "audio_asio requires LLVM/libclang. Install LLVM and set LIBCLANG_PATH to its library directory (LLVM/bin on Windows).".into()
-    ))
+    candidates
+        .iter()
+        .find_map(|path| library_directory(path))
+        .ok_or(ToolchainError::MissingLibclang)
 }
 
 fn library_directory(path: &Path) -> Option<PathBuf> {
@@ -225,11 +250,7 @@ pub fn resolve_mingw_tool(name: &str) -> Result<PathBuf, ToolchainError> {
     for extra in ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"] {
         dirs.push(PathBuf::from(extra));
     }
-    acacia_fs::find_executable_in(name, dirs).ok_or_else(|| {
-        ToolchainError::Other(format!(
-            "Windows cross-build requires the MinGW-w64 toolchain: `{name}` was not found on PATH or in the common Homebrew bin directories. Install it with `brew install mingw-w64`."
-        ))
-    })
+    acacia_fs::find_executable_in(name, dirs).ok_or_else(|| ToolchainError::MissingMinGwTool { name: name.to_owned() })
 }
 
 #[cfg(test)]
