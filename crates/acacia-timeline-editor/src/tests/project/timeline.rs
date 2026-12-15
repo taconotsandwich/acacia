@@ -3,7 +3,7 @@ mod timeline_tracks;
 
 #[test]
 fn sample_timeline_table_weight_blends_same_component_tracks() {
-    // Two TransformPosition tracks drive the same node's position. At t=2 the
+    // Two Transform3DPosition tracks drive the same node's position. At t=2 the
     // first samples y=2, the second y=4, both at weight 1. The runtime's
     // TimelineBlendCoordinator weight-averages them (y=3); the preview must
     // match that rather than last-write-wins (which would show y=4).
@@ -15,7 +15,7 @@ duration = 4.0
 [[tracks]]
 id = "t-a"
 name = "Lift A"
-type = "TransformPosition"
+type = "Transform3DPosition"
 binding = "Cube"
 
 [[tracks.clips]]
@@ -28,7 +28,7 @@ keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0] }, { time = 4.0, value = [0.0
 [[tracks]]
 id = "t-b"
 name = "Lift B"
-type = "TransformPosition"
+type = "Transform3DPosition"
 binding = "Cube"
 
 [[tracks.clips]]
@@ -174,7 +174,7 @@ fn timeline_add_track_and_clip_round_trip() {
         &mut state,
         &asset_id,
         "Hero Move",
-        "TransformPosition",
+        "Transform3DPosition",
     )
     .unwrap();
     assert!(op.has_effect());
@@ -182,7 +182,7 @@ fn timeline_add_track_and_clip_round_trip() {
     assert_eq!(tracks.len(), 1);
     assert_eq!(tracks[0].id, track_id);
     assert_eq!(tracks[0].name, "Hero Move");
-    assert_eq!(tracks[0].type_name, "TransformPosition");
+    assert_eq!(tracks[0].type_name, "Transform3DPosition");
     assert!(!tracks[0].muted);
     assert!(!tracks[0].locked);
 
@@ -234,7 +234,7 @@ fn timeline_add_clip_writes_what_a_non_transform_track_needs() {
 fn timeline_move_and_trim_clip_update_timing() {
     let (_temp, mut state, service, asset_id, source_file) = project_with_empty_timeline();
     let (_op, track_id) =
-        timeline_add_track(&service, &mut state, &asset_id, "Cam", "TransformPosition").unwrap();
+        timeline_add_track(&service, &mut state, &asset_id, "Cam", "Transform3DPosition").unwrap();
     let (_op, clip_id) =
         timeline_add_clip(&service, &mut state, &asset_id, &track_id, 1.0, 2.0).unwrap();
 
@@ -256,7 +256,7 @@ fn timeline_move_and_trim_clip_update_timing() {
 fn timeline_remove_clip_and_track() {
     let (_temp, mut state, service, asset_id, source_file) = project_with_empty_timeline();
     let (_op, track_id) =
-        timeline_add_track(&service, &mut state, &asset_id, "A", "TransformPosition").unwrap();
+        timeline_add_track(&service, &mut state, &asset_id, "A", "Transform3DPosition").unwrap();
     let (_op, clip_a) =
         timeline_add_clip(&service, &mut state, &asset_id, &track_id, 0.0, 1.0).unwrap();
     let (_op, clip_b) =
@@ -340,7 +340,7 @@ fn timeline_add_marker_rejects_empty_type() {
 fn timeline_clip_edit_undo_and_redo_restore_bytes() {
     let (_temp, mut state, service, asset_id, source_file) = project_with_empty_timeline();
     let (_op, track_id) =
-        timeline_add_track(&service, &mut state, &asset_id, "A", "TransformPosition").unwrap();
+        timeline_add_track(&service, &mut state, &asset_id, "A", "Transform3DPosition").unwrap();
     let (_op, clip_id) =
         timeline_add_clip(&service, &mut state, &asset_id, &track_id, 1.0, 2.0).unwrap();
 
@@ -383,7 +383,7 @@ fn timeline_add_track_preserves_existing_tracks_and_comments() {
          [[tracks]]\n\
          id = \"t0\"\n\
          name = \"Existing\"\n\
-         type = \"TransformPosition\"\n\
+         type = \"Transform3DPosition\"\n\
          muted = false\n\
          locked = false\n\n\
          [[tracks.clips]]\n\
@@ -418,7 +418,7 @@ fn timeline_add_track_preserves_existing_tracks_and_comments() {
 fn timeline_edits_reject_invalid_targets_and_values() {
     let (_temp, mut state, service, asset_id, _source) = project_with_empty_timeline();
     let (_op, track_id) =
-        timeline_add_track(&service, &mut state, &asset_id, "A", "TransformPosition").unwrap();
+        timeline_add_track(&service, &mut state, &asset_id, "A", "Transform3DPosition").unwrap();
 
     let err =
         timeline_add_clip(&service, &mut state, &asset_id, "missing-track", 0.0, 1.0).unwrap_err();
@@ -455,7 +455,7 @@ fn timeline_edits_reject_invalid_targets_and_values() {
 fn timeline_move_clip_to_same_start_is_no_op() {
     let (_temp, mut state, service, asset_id, _source) = project_with_empty_timeline();
     let (_op, track_id) =
-        timeline_add_track(&service, &mut state, &asset_id, "A", "TransformPosition").unwrap();
+        timeline_add_track(&service, &mut state, &asset_id, "A", "Transform3DPosition").unwrap();
     let (_op, clip_id) =
         timeline_add_clip(&service, &mut state, &asset_id, &track_id, 2.0, 1.0).unwrap();
 

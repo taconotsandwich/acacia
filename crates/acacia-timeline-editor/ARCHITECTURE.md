@@ -12,7 +12,7 @@ Package: `acacia-timeline`. Zone: tooling.
 - Creates and edits timeline assets: `.acaciadata` documents with the
   `TimelineAsset` type header and schema `acacia.timeline`, the shape
   the C# `TimelineTomlLoader` reads, across the supported built-in
-  track set (`Transform*`, `Transform2D*`, `AnimationOverride`,
+  track set (`Transform3D*`, `Transform2D*`, `AnimationOverride`,
   `Activation`, `Audio`, `MethodCall`, `Control`, `NestedTimeline`,
   `CameraCut`, `CameraBlend`, `Playable`).
 - Holds, as data, what the runtime loader accepts of each track type,

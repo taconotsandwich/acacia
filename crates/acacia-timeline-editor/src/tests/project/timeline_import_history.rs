@@ -7,7 +7,7 @@ fn timeline_edits_publish_before_journaling_and_survive_watcher_reimports() {
             set_project_asset_field_journaled(&service, &mut state, &asset_id, "duration", "12.25")
                 .unwrap()
         } else {
-            timeline_add_track(&service, &mut state, &asset_id, "Move", "TransformPosition")
+            timeline_add_track(&service, &mut state, &asset_id, "Move", "Transform3DPosition")
                 .unwrap()
                 .0
         };

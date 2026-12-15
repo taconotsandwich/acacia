@@ -43,7 +43,7 @@ public sealed class TimelineEditorDocumentTests : IDisposable
     public void EditorDocument_KeepsTheTimingAndKeysThePanelWrote()
     {
         var clip = Assert.IsType<TimelineCurveClip<Vector3>>(
-            OnlyClip(LoadFixture(), BuiltinTrackTypeId.TransformPosition.AsHandle()));
+            OnlyClip(LoadFixture(), BuiltinTrackTypeId.Transform3DPosition.AsHandle()));
 
         Assert.Equal(2f, clip.SpeedMultiplier);
         Assert.Equal(0.25f, clip.BlendInDuration);

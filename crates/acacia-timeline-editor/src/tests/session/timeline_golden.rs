@@ -65,7 +65,7 @@ fn authored() -> String {
                 set(&mut session, "track.component", "Door");
                 set(&mut session, "track.method", "Open");
             }
-            "TransformPosition" => {
+            "Transform3DPosition" => {
                 set(&mut session, "clip.speed", "2");
                 set(&mut session, "clip.blend_in", "0.25");
                 set(&mut session, "clip.blend_in_curve", "InOutSine");

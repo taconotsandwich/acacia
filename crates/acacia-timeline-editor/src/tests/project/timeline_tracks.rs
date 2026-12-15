@@ -181,7 +181,7 @@ fn a_refused_payload_edit_leaves_the_document_alone() {
         timeline_add_track(&service, &mut state, &asset_id, "Cues", "TestCueRefusal").unwrap();
     let (_op, clip) = timeline_add_clip(&service, &mut state, &asset_id, &cues, 1.0, 2.0).unwrap();
     let (_op, moves) =
-        timeline_add_track(&service, &mut state, &asset_id, "Move", "TransformPosition").unwrap();
+        timeline_add_track(&service, &mut state, &asset_id, "Move", "Transform3DPosition").unwrap();
     let (_op, moved) =
         timeline_add_clip(&service, &mut state, &asset_id, &moves, 1.0, 2.0).unwrap();
     let before = std::fs::read(&source).unwrap();
@@ -240,9 +240,9 @@ fn a_descriptor_cannot_write_what_the_timeline_owns() {
     }
 
     for taken in [
-        "TransformPosition",
-        "TransformScale",
-        "TransformRotation",
+        "Transform3DPosition",
+        "Transform3DScale",
+        "Transform3DRotation",
         "TestEmpty",
     ] {
         assert!(
@@ -365,7 +365,7 @@ duration = 8.0
 
 [[tracks]]
 id = "lift"
-type = "TransformPosition"
+type = "Transform3DPosition"
 binding = "Cube"
 
 [[tracks.clips]]
@@ -588,7 +588,7 @@ fn adding_a_registered_track_selects_it() {
         assert!(session.timeline_add_default_track().is_success());
     }
     let view = session.snapshot().timeline_panel.unwrap();
-    assert_eq!(view.tracks[1].type_name, "TransformPosition");
+    assert_eq!(view.tracks[1].type_name, "Transform3DPosition");
     let first = track_at(&session, 0);
     assert_eq!(selected(&session), first);
 

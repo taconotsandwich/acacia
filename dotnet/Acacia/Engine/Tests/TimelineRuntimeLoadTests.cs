@@ -30,7 +30,7 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
 
         Assert.Equal(4f, runtime.Duration);
         Assert.Equal(
-            new[] { "TransformPosition", "TransformRotation", "TransformScale" },
+            new[] { "Transform3DPosition", "Transform3DRotation", "Transform3DScale" },
             runtime.Tracks.Select(track => ((BuiltinTrackTypeId)track.TypeId.Value).ToString()));
         var rotation = Assert.IsType<TimelineCurveClip<Quaternion>>(Assert.Single(runtime.Tracks[1].Clips));
         Assert.Equal(new Quaternion(0f, 0.70710677f, 0f, 0.70710677f), rotation.Curve.Keys[^1].Value);
@@ -96,7 +96,7 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
     [Theory]
     [InlineData("Acacia.Engine.Tests.LampOffsetTrack", "[1.0, 2.0, 3.0]", 2)]
     [InlineData("Acacia.Engine.Tests.LampDriftTrack", "[1.0, 2.0]", 3)]
-    [InlineData("TransformPosition", "[1.0, 2.0, 3.0, 4.0]", 3)]
+    [InlineData("Transform3DPosition", "[1.0, 2.0, 3.0, 4.0]", 3)]
     [InlineData("Acacia.Engine.Tests.LampChannelsTrack", "[1.0, 2.0, 3.0]", 4)]
     [InlineData("Acacia.Engine.Tests.LampSpinTrack", "[0.0, 0.0, 1.0]", 4)]
     [InlineData("Acacia.Engine.Tests.LampTintTrack", "[1.0, 0.5, 0.25]", 4)]

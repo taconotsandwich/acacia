@@ -174,11 +174,11 @@ public class AnimationPropertyGeneratorTests
             using Acacia.Engine.Timeline;
             public class Lamp : AcaciaScript { public float Intensity; }
             [AnimationProperty(typeof(Lamp), nameof(Lamp.Intensity))]
-            public sealed partial class TransformPosition { }
+            public sealed partial class Transform3DPosition { }
             """, out _);
         var error = Assert.Single(result.Diagnostics);
         Assert.Equal("ACACIA901", error.Id);
-        Assert.Contains("'TransformPosition' is a built-in timeline track type name", error.GetMessage());
+        Assert.Contains("'Transform3DPosition' is a built-in timeline track type name", error.GetMessage());
         Assert.Empty(result.GeneratedSources);
     }
 

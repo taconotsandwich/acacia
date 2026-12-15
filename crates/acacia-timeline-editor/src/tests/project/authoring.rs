@@ -91,7 +91,7 @@ fn selected_timeline_view_parses_tracks_and_clips() {
          [[tracks]]\n\
          id = \"t0\"\n\
          name = \"Hero Move\"\n\
-         type = \"TransformPosition\"\n\
+         type = \"Transform3DPosition\"\n\
          binding = \"Hero\"\n\
          muted = true\n\n\
          [[tracks.clips]]\n\
@@ -115,7 +115,7 @@ fn selected_timeline_view_parses_tracks_and_clips() {
     assert_eq!(view.tracks.len(), 1);
     assert_eq!(view.tracks[0].id, "t0");
     assert_eq!(view.tracks[0].name, "Hero Move");
-    assert_eq!(view.tracks[0].type_name, "TransformPosition");
+    assert_eq!(view.tracks[0].type_name, "Transform3DPosition");
     assert_eq!(view.tracks[0].binding, "Hero");
     assert_eq!(view.tracks[0].binding_label, "Bound: Hero");
     assert!(view.tracks[0].muted);
@@ -231,7 +231,7 @@ bindings = [{ id = "Cube", kind = "Entity", required = true }]
 [[tracks]]
 id = "t-pos"
 name = "Move"
-type = "TransformPosition"
+type = "Transform3DPosition"
 binding = "Cube"
 
 [[tracks.clips]]
@@ -284,7 +284,7 @@ duration = 2.0
 [[tracks]]
 id = "t-muted"
 name = "Muted"
-type = "TransformPosition"
+type = "Transform3DPosition"
 binding = "Cube"
 muted = true
 
@@ -297,7 +297,7 @@ keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0] }, { time = 2.0, value = [1.0
 [[tracks]]
 id = "t-unbound"
 name = "Unbound"
-type = "TransformScale"
+type = "Transform3DScale"
 
 [[tracks.clips]]
 id = "c1"
@@ -322,7 +322,7 @@ duration = 2.0
 [[tracks]]
 id = "t-rot"
 name = "Spin"
-type = "TransformRotation"
+type = "Transform3DRotation"
 binding = "Cube"
 
 [[tracks.clips]]

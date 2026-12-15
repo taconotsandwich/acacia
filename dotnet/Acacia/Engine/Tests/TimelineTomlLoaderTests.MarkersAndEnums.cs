@@ -63,7 +63,7 @@ public partial class TimelineTomlLoaderTests
                 Tbl(
                     ("id", "T"),
                     ("name", "T"),
-                    ("type", "TransformPosition"),
+                    ("type", "Transform3DPosition"),
                     ("binding", "Root"),
                     ("clips", new List<object>
                     {
@@ -138,13 +138,13 @@ public partial class TimelineTomlLoaderTests
                 Tbl(
                     ("id", "T"),
                     ("name", "T"),
-                    ("type", "TransformPosition"),
+                    ("type", "Transform3DPosition"),
                     ("clips", new List<object> { Tbl(("id", "Move"), ("start", 0.0), ("duration", 0.0)) })),
             }))));
     }
 
     [Fact]
-    public void Load_TransformPositionTrack_RejectsUnknownTrackKey()
+    public void Load_Transform3DPositionTrack_RejectsUnknownTrackKey()
     {
         Assert.Throws<FormatException>(() => TimelineTomlLoader.Load(Timeline(
             ("duration", 1.0),
@@ -153,7 +153,7 @@ public partial class TimelineTomlLoaderTests
                 Tbl(
                     ("id", "T"),
                     ("name", "T"),
-                    ("type", "TransformPosition"),
+                    ("type", "Transform3DPosition"),
                     ("binding", "Root"),
                     ("unexpected_track_key", "."),
                     ("clips", new List<object> { Tbl(("id", "Move"), ("start", 0.0), ("duration", 0.0)) })),
@@ -253,7 +253,7 @@ public partial class TimelineTomlLoaderTests
     }
 
     [Fact]
-    public void Load_TransformPositionTrack_RejectsUnknownClipObjectKey()
+    public void Load_Transform3DPositionTrack_RejectsUnknownClipObjectKey()
     {
         Assert.Throws<FormatException>(() => TimelineTomlLoader.Load(Timeline(
             ("duration", 1.0),
@@ -262,7 +262,7 @@ public partial class TimelineTomlLoaderTests
                 Tbl(
                     ("id", "T"),
                     ("name", "T"),
-                    ("type", "TransformPosition"),
+                    ("type", "Transform3DPosition"),
                     ("binding", "Root"),
                     ("clips", new List<object>
                     {
@@ -318,7 +318,7 @@ public partial class TimelineTomlLoaderTests
 
     [Theory]
     [InlineData("1")]
-    [InlineData("TransformPosition, TransformRotation")]
+    [InlineData("Transform3DPosition, Transform3DRotation")]
     public void Load_TrackTypeThatIsNotABuiltInName_Throws(string type)
     {
         var ex = Assert.Throws<FormatException>(() => TimelineTomlLoader.Load(MoveTimeline(type, [])));
@@ -337,7 +337,7 @@ public partial class TimelineTomlLoaderTests
     }
 
     private static Dictionary<string, object?> MoveTimeline(params (string Key, object? Value)[] clipEntries) =>
-        MoveTimeline("TransformPosition", clipEntries);
+        MoveTimeline("Transform3DPosition", clipEntries);
 
     private static Dictionary<string, object?> MoveTimeline(string trackType, (string Key, object? Value)[] clipEntries)
     {
@@ -379,7 +379,7 @@ public partial class TimelineTomlLoaderTests
             [[tracks]]
             id = "T"
             name = "T"
-            type = "TransformPosition"
+            type = "Transform3DPosition"
             binding = "Root"
 
             [[tracks.clips]]

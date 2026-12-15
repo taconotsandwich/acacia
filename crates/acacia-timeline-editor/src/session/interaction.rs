@@ -95,7 +95,7 @@ impl TimelineGestures for EditorSession {
         self.timeline_add_track(
             &view.asset_id,
             &format!("Track {}", view.tracks.len() + 1),
-            "TransformPosition",
+            "Transform3DPosition",
         )
     }
 

@@ -42,9 +42,9 @@ const MARKER_TYPES: &[&str] = &["Signal"];
 /// The track types the panel offers by name. A property track is named by its
 /// class, which only the managed assembly knows, so it is typed in.
 pub const BUILTIN_TRACK_TYPES: &[&str] = &[
-    "TransformPosition",
-    "TransformRotation",
-    "TransformScale",
+    "Transform3DPosition",
+    "Transform3DRotation",
+    "Transform3DScale",
     "Transform2DPosition",
     "Transform2DRotation",
     "Transform2DScale",
@@ -268,8 +268,8 @@ fn builtin_track_schema(type_name: &str) -> TrackSchema {
     use CurveValueKind::{Float, Vector};
     use TrackTarget::{AnyNode, Nodes2D, Nodes3D};
     match type_name {
-        "TransformPosition" | "TransformScale" => curve(Vector(3), Nodes3D),
-        "TransformRotation" => curve(Vector(4), Nodes3D),
+        "Transform3DPosition" | "Transform3DScale" => curve(Vector(3), Nodes3D),
+        "Transform3DRotation" => curve(Vector(4), Nodes3D),
         "Transform2DPosition" | "Transform2DScale" => curve(Vector(2), Nodes2D),
         "Transform2DRotation" => curve(Float, Nodes2D),
         "AnimationOverride" => TrackSchema {

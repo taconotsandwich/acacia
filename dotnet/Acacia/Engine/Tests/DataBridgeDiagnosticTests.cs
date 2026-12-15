@@ -24,7 +24,7 @@ public sealed class DataBridgeDiagnosticTests : IDisposable
         var original = DataBridge.GetCached(id);
         byte[] name = Encoding.UTF8.GetBytes(id.ToString());
         byte[] payload = TimelineAuthoredDocuments.Bake(
-            TimelineAuthoredDocuments.OneKeyframe("TransformPosition", "[1.0, 2.0]"));
+            TimelineAuthoredDocuments.OneKeyframe("Transform3DPosition", "[1.0, 2.0]"));
         int result;
         fixed (byte* namePointer = name)
         fixed (byte* payloadPointer = payload)

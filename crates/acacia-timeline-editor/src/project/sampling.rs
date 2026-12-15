@@ -137,7 +137,7 @@ fn timeline_parse_vec3_clip(clip: &acacia_binary::Table, components: usize) -> O
     })
 }
 
-/// Parse a `TransformRotation` clip into a quaternion sample clip.
+/// Parse a `Transform3DRotation` clip into a quaternion sample clip.
 fn timeline_parse_quat_clip(clip: &acacia_binary::Table) -> Option<TimelineSampleClip<Quat>> {
     let keyframes_array = clip.get("keyframes")?.as_array()?;
     let mut keyframes = Vec::new();
@@ -410,12 +410,12 @@ pub(in crate::project) fn sample_timeline_table(table: &acacia_binary::Table, ti
             continue;
         };
         match type_name {
-            "TransformPosition" => timeline_pool_vec3(&mut positions, node, clips, time, 3),
-            "TransformScale" => timeline_pool_vec3(&mut scales, node, clips, time, 3),
+            "Transform3DPosition" => timeline_pool_vec3(&mut positions, node, clips, time, 3),
+            "Transform3DScale" => timeline_pool_vec3(&mut scales, node, clips, time, 3),
             "Transform2DPosition" => timeline_pool_vec3(&mut positions_2d, node, clips, time, 2),
             "Transform2DRotation" => timeline_pool_vec3(&mut rotations_2d, node, clips, time, 1),
             "Transform2DScale" => timeline_pool_vec3(&mut scales_2d, node, clips, time, 2),
-            "TransformRotation" => {
+            "Transform3DRotation" => {
                 let pool = timeline_pool_for(&mut rotations, node);
                 for (value, weight) in timeline_quat_contributions(clips, time) {
                     pool.add(value, weight);

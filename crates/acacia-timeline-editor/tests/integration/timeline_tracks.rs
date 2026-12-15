@@ -208,11 +208,11 @@ fn a_registered_track_goes_from_the_picker_to_a_reopened_project() {
 
     // Transform tracks work as they did: the first type on offer is what `+ Track`
     // adds.
-    assert_eq!(panel(&thread).track_types[0], "TransformPosition");
-    assert_eq!(text_of(&app, entity, "timeline-track-type"), "TransformPosition");
+    assert_eq!(panel(&thread).track_types[0], "Transform3DPosition");
+    assert_eq!(text_of(&app, entity, "timeline-track-type"), "Transform3DPosition");
     click(&mut app, entity, "timeline-add-track");
     let view = panel(&thread);
-    assert_eq!(view.tracks[0].type_name, "TransformPosition");
+    assert_eq!(view.tracks[0].type_name, "Transform3DPosition");
     let transform_only = std::fs::read(&source).unwrap();
 
     // The picker steps through the built-in tracks, then the registered type.

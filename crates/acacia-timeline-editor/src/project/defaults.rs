@@ -10,18 +10,18 @@ use super::document::timeline_array_of_tables;
 use super::fields::TimelineSceneNodes;
 use super::schema::TrackTarget;
 
-/// How far a default-authored `TransformPosition` clip lifts its node along +Y
+/// How far a default-authored `Transform3DPosition` clip lifts its node along +Y
 /// over the clip duration. A track/clip added through the editor's `+ Track` /
 /// `+ Clip` buttons is otherwise value-less; a visible default ramp makes the
 /// new clip immediately previewable when the playhead scrubs across it.
 const TIMELINE_DEFAULT_POSITION_RISE: f32 = 2.0;
 
-/// Uniform scale a default-authored `TransformScale` clip grows to over its
+/// Uniform scale a default-authored `Transform3DScale` clip grows to over its
 /// duration from the node's authored scale.
 const TIMELINE_DEFAULT_SCALE_FACTOR: f32 = 1.5;
 
 /// A quarter turn about +Y (x, y, z, w), the end pose of a default-authored
-/// `TransformRotation` clip. `sin(45deg) = cos(45deg) = 1/sqrt(2)`.
+/// `Transform3DRotation` clip. `sin(45deg) = cos(45deg) = 1/sqrt(2)`.
 const TIMELINE_DEFAULT_ROTATION_END: [f32; 4] = [
     0.0,
     std::f32::consts::FRAC_1_SQRT_2,
@@ -196,7 +196,7 @@ fn timeline_keyframe_inline(time: f64, value: &[f32]) -> toml_edit::Value {
 }
 
 /// A two-keyframe ramp `[{time=t0,value=v0}, {time=t1,value=v1}]` as an inline
-/// array, the curve payload a `TransformPosition`/`Scale`/`Rotation` clip needs.
+/// array, the curve payload a `Transform3DPosition`/`Scale`/`Rotation` clip needs.
 fn timeline_ramp_keyframes(t0: f64, v0: &[f32], t1: f64, v1: &[f32]) -> toml_edit::Item {
     let mut keyframes = toml_edit::Array::new();
     keyframes.push(timeline_keyframe_inline(t0, v0));
@@ -232,13 +232,13 @@ pub(super) fn timeline_apply_default_payload(
     let target = binding.unwrap_or("target").to_string();
     let mut slots = Vec::new();
     match track_type {
-        "TransformPosition" => {
+        "Transform3DPosition" => {
             let start = base.map_or([0.0, 0.0, 0.0], |transform| transform.position.to_array());
             let end = [start[0], start[1] + TIMELINE_DEFAULT_POSITION_RISE, start[2]];
             clip["interpolation"] = toml_edit::value("Linear");
             clip["keyframes"] = timeline_ramp_keyframes(0.0, &start, duration, &end);
         }
-        "TransformScale" => {
+        "Transform3DScale" => {
             let start = base.map_or([1.0, 1.0, 1.0], |transform| transform.scale.to_array());
             let end = [
                 start[0] * TIMELINE_DEFAULT_SCALE_FACTOR,
@@ -248,7 +248,7 @@ pub(super) fn timeline_apply_default_payload(
             clip["interpolation"] = toml_edit::value("Linear");
             clip["keyframes"] = timeline_ramp_keyframes(0.0, &start, duration, &end);
         }
-        "TransformRotation" => {
+        "Transform3DRotation" => {
             let start = base.map_or([0.0, 0.0, 0.0, 1.0], |transform| transform.rotation.to_array());
             clip["interpolation"] = toml_edit::value("Linear");
             clip["keyframes"] = timeline_ramp_keyframes(0.0, &start, duration, &TIMELINE_DEFAULT_ROTATION_END);

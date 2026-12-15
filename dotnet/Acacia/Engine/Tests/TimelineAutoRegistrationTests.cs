@@ -34,8 +34,8 @@ public class TimelineAutoRegistrationTests
         TimelineRegistry.Reset();
         InvokeGeneratedRegister();
 
-        var first = TimelineRegistry.TryCreate(BuiltinTrackTypeId.TransformPosition.AsHandle(), out var a);
-        var second = TimelineRegistry.TryCreate(BuiltinTrackTypeId.TransformPosition.AsHandle(), out var b);
+        var first = TimelineRegistry.TryCreate(BuiltinTrackTypeId.Transform3DPosition.AsHandle(), out var a);
+        var second = TimelineRegistry.TryCreate(BuiltinTrackTypeId.Transform3DPosition.AsHandle(), out var b);
         Assert.True(first);
         Assert.True(second);
         Assert.NotNull(a);
@@ -71,7 +71,7 @@ public class TimelineAutoRegistrationTests
     {
         var customId = new TrackTypeId(60_002);
         Assert.Throws<ArgumentException>(() =>
-            TimelineRegistry.Register("TransformPosition", customId, static () => new MethodCallBinder()));
+            TimelineRegistry.Register("Transform3DPosition", customId, static () => new MethodCallBinder()));
         Assert.Throws<ArgumentException>(() =>
             TimelineRegistry.RegisterMarker("Signal", new MarkerTypeId(60_002), static () => new NoMarkerHandler()));
         try

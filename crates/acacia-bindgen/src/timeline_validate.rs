@@ -200,9 +200,9 @@ fn is_supported_codegen_track(track: &crate::timeline_loader::TrackTypeDef) -> b
             track.target_component.as_deref(),
             track.target_property.as_deref()
         ),
-        ("TransformPosition", Some("Transform3D"), Some("translation"))
-            | ("TransformRotation", Some("Transform3D"), Some("rotation"))
-            | ("TransformScale", Some("Transform3D"), Some("scale"))
+        ("Transform3DPosition", Some("Transform3D"), Some("translation"))
+            | ("Transform3DRotation", Some("Transform3D"), Some("rotation"))
+            | ("Transform3DScale", Some("Transform3D"), Some("scale"))
             | ("Transform2DPosition", Some("Transform2D"), Some("translation"))
             | ("Transform2DRotation", Some("Transform2D"), Some("rotation"))
             | ("Transform2DScale", Some("Transform2D"), Some("scale"))

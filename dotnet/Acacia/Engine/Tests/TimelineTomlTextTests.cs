@@ -214,7 +214,7 @@ public class TimelineTomlTextTests
             [[timeline.tracks]]
             id = "CameraPosition"
             name = "CameraPosition"
-            type = "TransformPosition"
+            type = "Transform3DPosition"
             binding = "Root"
 
             [[timeline.tracks.clips]]
@@ -301,7 +301,7 @@ public class TimelineTomlTextTests
             [[tracks]]
             id = "track-1"
             name = "Hero Move"
-            type = "TransformPosition"
+            type = "Transform3DPosition"
             binding = "Root"
             muted = false
             locked = false

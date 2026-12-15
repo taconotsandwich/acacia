@@ -172,7 +172,7 @@ crates/acacia-bench/src/tests/registry/cargo.rs	-	2
 crates/acacia-bindgen/src/emit_csharp/packages.rs	-	3
 crates/acacia-bindgen/src/emit_editor_routes.rs	-	1
 crates/acacia-bindgen/src/emit_material.rs	-	8
-crates/acacia-bindgen/src/emit_timeline.rs	-	8
+crates/acacia-bindgen/src/emit_timeline.rs	-	7
 crates/acacia-bindgen/src/emit_ui_contract.rs	-	4
 crates/acacia-bindgen/src/emit_web_bridge/audio_processors.rs	-	1
 crates/acacia-bindgen/src/emit_web_bridge/runtime.rs	-	5
@@ -1500,7 +1500,7 @@ dotnet/Acacia/Engine/Tilemap3D/TileData3D.cs	-	3
 dotnet/Acacia/Engine/Tilemap3D/Tilemap3D.cs	-	3
 dotnet/Acacia/Engine/Timeline/CallbackFailures.cs	-	1
 dotnet/Acacia/Engine/Timeline/ControlTrackBinder.Checkpoints.cs	-	1
-dotnet/Acacia/Engine/Timeline/Generated/TrackBinders.g.cs	-	20
+dotnet/Acacia/Engine/Timeline/Generated/TrackBinders.g.cs	-	18
 dotnet/Acacia/Engine/Timeline/MethodCallBinder.cs	-	1
 dotnet/Acacia/Engine/Timeline/TimelineAdvancedBinders.cs	-	2
 dotnet/Acacia/Engine/Timeline/TimelineAudioClip.cs	-	1

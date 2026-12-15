@@ -126,7 +126,7 @@ fn field_of<'a>(
 #[test]
 fn keys_run_in_the_clip_own_time_and_stay_in_order() {
     let mut shot = Shot::new();
-    let clip = shot.add_clip("TransformPosition");
+    let clip = shot.add_clip("Transform3DPosition");
     assert_eq!(clip.keys.len(), 2, "a new transform clip is a ramp");
     assert!(clip.curve);
     assert!(!clip.discrete);
@@ -182,7 +182,7 @@ fn keys_run_in_the_clip_own_time_and_stay_in_order() {
 fn a_clip_of_every_declared_kind_holds_keys_of_that_kind() {
     let mut shot = Shot::new();
     for (type_name, value, bad) in [
-        ("TransformRotation", "[0, 0, 0, 1]", "[0, 0, 1]"),
+        ("Transform3DRotation", "[0, 0, 0, 1]", "[0, 0, 1]"),
         ("Transform2DPosition", "[4, 5]", "[4, 5, 6]"),
         ("Transform2DScale", "[2, 2]", "2"),
         ("Transform2DRotation", "1.5", "[1, 2]"),
@@ -267,7 +267,7 @@ fn a_property_track_takes_its_kind_from_its_first_key() {
 #[test]
 fn a_binding_names_a_slot_and_a_slot_goes_with_the_last_thing_naming_it() {
     let mut shot = Shot::new();
-    shot.add_clip("TransformPosition");
+    shot.add_clip("Transform3DPosition");
     let track = shot.session.snapshot().timeline_selection.track;
     let first = field_of(&shot.view().tracks[0].fields, "binding").value.clone();
     assert_eq!(shot.slot_ids(), vec![first.clone()]);
@@ -278,7 +278,7 @@ fn a_binding_names_a_slot_and_a_slot_goes_with_the_last_thing_naming_it() {
         session.timeline_edit_field("track.binding", "")
     });
 
-    shot.add_clip("TransformScale");
+    shot.add_clip("Transform3DScale");
     shot.set("track.binding", "Hero");
     assert_eq!(shot.slot_ids(), ["Hero"]);
     shot.set("track.binding", "Friend");
@@ -299,7 +299,7 @@ fn a_binding_names_a_slot_and_a_slot_goes_with_the_last_thing_naming_it() {
 #[test]
 fn a_field_takes_only_what_the_runtime_reads() {
     let mut shot = Shot::new();
-    shot.add_clip("TransformPosition");
+    shot.add_clip("Transform3DPosition");
     shot.refused("nope", |session| session.timeline_edit_field("clip.nope", "1"));
     shot.refused("Sideways", |session| {
         session.timeline_edit_field("clip.post_extrapolation", "Sideways")
@@ -450,7 +450,7 @@ fn field_target_requires_selected_marker_and_add_key_uses_clip_local_time() {
         session.timeline_edit_field("marker.time", "1.0")
     });
 
-    let clip = shot.add_clip("TransformPosition");
+    let clip = shot.add_clip("Transform3DPosition");
     assert!(shot.session.timeline_edit_field("clip.start", "2.0").is_success());
     assert!(shot.session.timeline_edit_field("clip.duration", "4.0").is_success());
     let track = clip.track_id;
@@ -468,12 +468,12 @@ fn field_target_requires_selected_marker_and_add_key_uses_clip_local_time() {
 #[test]
 fn timeline_add_track_of_type_selects_only_registered_tracks() {
     let mut shot = Shot::new();
-    let clip = shot.add_clip("TransformPosition");
+    let clip = shot.add_clip("Transform3DPosition");
     let before = shot.session.snapshot().timeline_selection;
     assert_eq!(before.track, clip.track_id);
     assert_eq!(before.clip, clip.id);
 
-    let added = shot.session.timeline_add_track_of_type("TransformPosition");
+    let added = shot.session.timeline_add_track_of_type("Transform3DPosition");
     assert!(added.is_success(), "{added:?}");
     assert_eq!(shot.view().tracks.len(), 2);
 

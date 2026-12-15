@@ -16,6 +16,6 @@ fn timeline_edit_rejects_non_timeline_asset() {
     assert!(project_dir.join(&relative_path).exists());
     let asset_id = asset_id.to_string();
 
-    let err = timeline_add_track(&service, &mut state, &asset_id, "X", "TransformPosition").unwrap_err();
+    let err = timeline_add_track(&service, &mut state, &asset_id, "X", "Transform3DPosition").unwrap_err();
     assert!(matches!(err, EditorProjectError::NotEditableDataAsset(_)));
 }
