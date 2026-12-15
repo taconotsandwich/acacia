@@ -26,12 +26,12 @@ pub use environment::{EnvVarError, drop_cargo_run_environment, positive_env_usiz
 pub use workspace_metadata::{WorkspaceMetadataError, workspace_metadata};
 
 #[derive(Debug)]
-pub enum SimpleTaskError<E> {
+pub enum SimpleTaskError {
     Args(ParseArgsError),
-    Run(E),
+    Run(Box<dyn std::error::Error + Send + Sync>),
 }
 
-impl<E: fmt::Display> fmt::Display for SimpleTaskError<E> {
+impl fmt::Display for SimpleTaskError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Args(source) => fmt::Display::fmt(source, f),
@@ -40,12 +40,18 @@ impl<E: fmt::Display> fmt::Display for SimpleTaskError<E> {
     }
 }
 
-impl<E: std::error::Error + 'static> std::error::Error for SimpleTaskError<E> {
+impl std::error::Error for SimpleTaskError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Args(source) => Some(source),
-            Self::Run(source) => Some(source),
+            Self::Run(source) => Some(source.as_ref()),
         }
+    }
+}
+
+impl From<ParseArgsError> for SimpleTaskError {
+    fn from(source: ParseArgsError) -> Self {
+        Self::Args(source)
     }
 }
 
@@ -126,14 +132,14 @@ struct HelpOptions {
 }
 
 /// A task with no options of its own: prints its help, or runs.
-pub fn simple_task<E>(
+pub fn simple_task(
     command: &str,
     description: &str,
     args: Vec<String>,
-    run: impl FnOnce() -> Result<(), E>,
-) -> Result<(), SimpleTaskError<E>> {
+    run: impl FnOnce() -> Result<(), Box<dyn std::error::Error + Send + Sync>>,
+) -> Result<(), SimpleTaskError> {
     let args = prepare_clap_args(&args, &[]);
-    let options: HelpOptions = parse_clap(command, &args).map_err(SimpleTaskError::Args)?;
+    let options: HelpOptions = parse_clap(command, &args)?;
     if options.help {
         println!("Usage: just {command}\n\n{description}\n\n  -h, --help  Show this help");
         Ok(())
