@@ -100,7 +100,7 @@ impl SessionGeneration {
     pub const INITIAL: Self = Self(0);
 
     /// Return the raw monotonic counter value.
-    pub const fn get(self) -> u64 {
+    pub const fn value(self) -> u64 {
         self.0
     }
 
@@ -293,7 +293,7 @@ fn encode_raw_frame(type_id: MessageTypeId, channel: ChannelKind, payload: &[u8]
     let mut frame = BytesMut::with_capacity(frame_bytes);
     frame.put_u8(0); // flags: raw bytes are never compressed in this path
     frame.put_u8(channel.as_u8());
-    frame.put_u64(type_id.raw());
+    frame.put_u64(type_id.value());
     frame.put_u32(payload.len() as u32);
     frame.extend_from_slice(payload);
     Ok(frame.freeze())

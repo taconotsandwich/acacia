@@ -398,7 +398,7 @@ fn placed_script(full_name: &str, display: &str, category: ComponentCategory, or
     let mut entry = ScriptBehaviorEntry::managed(
         full_name.to_string(),
         simple.to_string(),
-        acacia_scripting_core::ScriptTypeId::from_name(full_name).get(),
+        acacia_scripting_core::ScriptTypeId::from_name(full_name).value(),
         0,
         crate::state::NodeDimension::General,
     )

@@ -9,7 +9,7 @@ const LAYOUT_FINGERPRINT: u64 = 0x8ee7_c751_4d9b_fa62;
 fn register(map: &mut ScriptTypeMap, script_type_id: ScriptTypeId, mask: CallbackMask) {
     map.register(
         script_type_id,
-        format!("RevisionScript{}", script_type_id.get()),
+        format!("RevisionScript{}", script_type_id.value()),
         LAYOUT_FINGERPRINT,
         mask,
     );

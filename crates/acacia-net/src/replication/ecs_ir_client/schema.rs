@@ -64,7 +64,7 @@ impl CompiledRequirementPlan {
             let required = script
                 .required
                 .iter()
-                .map(|required| required.get())
+                .map(|required| required.value())
                 .collect::<BTreeSet<_>>()
                 .into_iter()
                 .collect::<Vec<_>>();
@@ -202,24 +202,22 @@ pub(super) fn snapshot_metadata(
         .flat_map(|types| types.iter_script_types().map(|id| (id, types.active_info(*id))))
     {
         let info = info.ok_or(EcsIrClientApplyError::MissingScriptMetadata {
-            script_type_id: script_type_id.get(),
+            script_type_id: script_type_id.value(),
         })?;
         let field_map = field_map.as_ref().ok_or(EcsIrClientApplyError::MissingFieldMap)?;
-        let entry =
-            field_map
-                .get_by_id(script_type_id.get())
-                .cloned()
-                .ok_or(EcsIrClientApplyError::MissingScriptFieldMap {
-                    script_type_id: script_type_id.get(),
-                })?;
-        validate_storage_metadata(script_type_id.get(), info, &entry)?;
-        let packet_layout_id = field_map.script_packet_layout_id(script_type_id.get()).map_err(|_| {
+        let entry = field_map.get_by_id(script_type_id.value()).cloned().ok_or(
+            EcsIrClientApplyError::MissingScriptFieldMap {
+                script_type_id: script_type_id.value(),
+            },
+        )?;
+        validate_storage_metadata(script_type_id.value(), info, &entry)?;
+        let packet_layout_id = field_map.script_packet_layout_id(script_type_id.value()).map_err(|_| {
             EcsIrClientApplyError::MissingScriptPacketLayout {
-                script_type_id: script_type_id.get(),
+                script_type_id: script_type_id.value(),
             }
         })?;
         scripts.insert(
-            script_type_id.get(),
+            script_type_id.value(),
             ScriptMetadata {
                 type_name: info.name.clone(),
                 packet_layout_id,
@@ -234,7 +232,7 @@ pub(super) fn snapshot_metadata(
     #[cfg(feature = "native-script-replication")]
     if let Some(native) = native.as_ref() {
         for entry in native.registry.iter() {
-            let script_type_id = entry.type_id().get();
+            let script_type_id = entry.type_id().value();
             let field_map = native
                 .field_map
                 .get_by_id(script_type_id)

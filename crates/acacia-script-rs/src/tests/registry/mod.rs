@@ -66,7 +66,7 @@ fn bare_record(name: &'static str) -> ScriptRecord {
         on_application_quit: None,
         on_application_focus_gained: None,
         on_application_focus_lost: None,
-        network_type_id: acacia_scripting_core::ScriptTypeId::from_name(name).get(),
+        network_type_id: acacia_scripting_core::ScriptTypeId::from_name(name).value(),
         rpc_methods: &[],
         invoke_rpc: None,
         methods: &[],

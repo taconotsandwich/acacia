@@ -156,7 +156,7 @@ dimension = "general"
         // the `# Safety` section of `acacia_script_register_type` requires.
         let register_status = unsafe {
             acacia_script_cs::ffi::script::acacia_script_register_type(
-                acacia_script_cs::types::FfiScriptTypeId(type_id.get()),
+                acacia_script_cs::types::FfiScriptTypeId(type_id.value()),
                 fingerprint,
                 type_name.as_ptr(),
                 type_name.len() as i32,
@@ -169,7 +169,7 @@ dimension = "general"
         let gc_handle = create();
         let attach_status = acacia_script_cs::ffi::script::acacia_script_attach(
             acacia_script_cs::types::FfiEntity(entity_bits),
-            acacia_script_cs::types::FfiScriptTypeId(type_id.get()),
+            acacia_script_cs::types::FfiScriptTypeId(type_id.value()),
             acacia_script_cs::types::FfiGCHandle(gc_handle),
         );
         assert_eq!(attach_status, acacia_script_cs::StatusCode::Ok);
@@ -223,7 +223,7 @@ dimension = "general"
         });
         let detach_status = acacia_script_cs::ffi::script::acacia_script_detach(
             acacia_script_cs::types::FfiEntity(entity_bits),
-            acacia_script_cs::types::FfiScriptTypeId(type_id.get()),
+            acacia_script_cs::types::FfiScriptTypeId(type_id.value()),
         );
         assert_eq!(detach_status, acacia_script_cs::StatusCode::Ok);
 

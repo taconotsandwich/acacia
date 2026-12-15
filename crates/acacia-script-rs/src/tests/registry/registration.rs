@@ -157,7 +157,7 @@ fn duplicate_in_one_manifest_names_both() {
     assert!(registry.is_empty());
     let msg = err.to_string();
     assert!(
-        msg.contains("test_game::Mover") && msg.contains(&id.get().to_string()),
+        msg.contains("test_game::Mover") && msg.contains(&id.value().to_string()),
         "{msg}"
     );
 }

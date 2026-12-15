@@ -176,7 +176,7 @@ fn script_json(entry: &ScriptTypeEntry) -> ScriptJson {
     layout_claims.sort_by(|left, right| left.axis.cmp(&right.axis).then(left.name.cmp(&right.name)));
     ScriptJson {
         name: entry.name().as_str().to_owned(),
-        type_id: entry.type_id().get(),
+        type_id: entry.type_id().value(),
         callback_mask: entry.callback_mask().0,
         execution_order: entry.execution_order(),
         size: entry.size(),
@@ -202,7 +202,7 @@ fn script_json(entry: &ScriptTypeEntry) -> ScriptJson {
 fn data_json(entry: &DataTypeEntry) -> DataJson {
     DataJson {
         name: entry.name().as_str().to_owned(),
-        type_id: entry.type_id().get(),
+        type_id: entry.type_id().value(),
         size: entry.size(),
         align: entry.align(),
         fields: entry.fields().iter().map(field_json).collect(),

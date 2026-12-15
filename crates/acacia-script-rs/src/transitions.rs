@@ -195,7 +195,7 @@ fn settle_subtree(world: &mut World, registry: &NativeScriptRegistry, root: Enti
         .iter()
         .filter_map(|entry| Some((entry, entry.component_type_id()?)))
         .collect();
-    types.sort_by_key(|(entry, _)| (entry.execution_order(), entry.type_id().get()));
+    types.sort_by_key(|(entry, _)| (entry.execution_order(), entry.type_id().value()));
     let (seams, timing) = (registry.seams(), FrameTiming::read(world));
     for (entry, cid) in types {
         let transitions = ColumnTransitions::of(entry);

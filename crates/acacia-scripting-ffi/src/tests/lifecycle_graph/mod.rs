@@ -150,12 +150,12 @@ fn register_type(app: &mut App, type_id: ScriptTypeId, mask: CallbackMask, decla
     }
     app.world.resource_mut::<ScriptTypeMap>().register(
         type_id,
-        format!("Game.Script{}", type_id.get()),
-        0x97d6_34c2_e8ab_1000 | type_id.get(),
+        format!("Game.Script{}", type_id.value()),
+        0x97d6_34c2_e8ab_1000 | type_id.value(),
         mask,
     );
     if declared {
-        let key = acacia_ecs::LogicalAccessKey::new(MANAGED_SCRIPT_STATE_DOMAIN, type_id.get());
+        let key = acacia_ecs::LogicalAccessKey::new(MANAGED_SCRIPT_STATE_DOMAIN, type_id.value());
         for callback_bit in [
             CallbackMask::CB_START,
             CallbackMask::CB_UPDATE,

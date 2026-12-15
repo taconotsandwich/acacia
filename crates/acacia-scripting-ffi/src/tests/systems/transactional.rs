@@ -125,7 +125,7 @@ fn update_enabled_transitions_queue_fifo_without_nested_reverse_dispatch() {
         true,
     );
     UPDATE_TOGGLE_TARGET.with(|value| {
-        value.set(Some((FfiEntity::from(target), FfiScriptTypeId(target_type.get()))));
+        value.set(Some((FfiEntity::from(target), FfiScriptTypeId(target_type.value()))));
     });
     HOOK_UPDATE.with(|hook| hook.set(Some(hook_update_toggles_script)));
 

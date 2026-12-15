@@ -182,7 +182,7 @@ fn live_apply_replaces_fixed_dynamic_and_enabled_script_state() {
     ));
     let dynamic = store
         .dynamic_fields(entity)
-        .and_then(|fields| fields.get(type_id.get(), "Label"))
+        .and_then(|fields| fields.get(type_id.value(), "Label"))
         .unwrap();
     assert_eq!(
         dynamic_binary_to_value(&dynamic.bytes, &entry.dynamic_fields[0])

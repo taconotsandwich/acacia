@@ -21,13 +21,13 @@ fn message_type_id_is_stable_snapshot() {
     let id = SnapMsg::type_id();
     // Print so a developer can update the locked value on intentional
     // changes (then update the assertion).
-    eprintln!("SnapMsg::type_id() = 0x{:016x}", id.raw());
+    eprintln!("SnapMsg::type_id() = 0x{:016x}", id.value());
     // The exact value depends on the consumer's `module_path!()`. We
     // assert non-zero stability properties: id is reproducible across
     // calls in this process (stronger checks live in the lib tests where
     // the path is fully controlled).
     assert_eq!(SnapMsg::type_id(), SnapMsg::type_id());
-    assert_ne!(SnapMsg::type_id().raw(), 0);
+    assert_ne!(SnapMsg::type_id().value(), 0);
 }
 
 #[test]
@@ -42,7 +42,7 @@ fn generated_namespace_matches_the_managed_wire_identity_and_codec() {
         ok: u8,
     }
 
-    assert_eq!(Ack::type_id().raw(), 0x5bdd_17cf_1146_69f2);
+    assert_eq!(Ack::type_id().value(), 0x5bdd_17cf_1146_69f2);
     let message = Ack { seq: 0xCAFEF00D, ok: 1 };
     let mut bytes = acacia_net::core::codec::encode(ChannelKind::ReliableOrdered, &message).unwrap();
     let frame = acacia_net::core::codec::try_decode_frame(&mut bytes).unwrap().unwrap();

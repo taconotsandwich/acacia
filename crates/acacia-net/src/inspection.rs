@@ -192,7 +192,7 @@ impl InspectionProvider for NetInspectionProvider {
             snapshot.has_session = true;
             snapshot.session_role = status.role.into();
             snapshot.session_state = status.state.into();
-            snapshot.generation = status.generation.get();
+            snapshot.generation = status.generation.value();
             snapshot.connected_peers = session.connections().len() as u64;
             snapshot.engine_events_dropped = session.engine_events_dropped();
             snapshot.stats = Some(session.stats().into());

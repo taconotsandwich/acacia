@@ -252,7 +252,7 @@ fn get_component_on_dead_entity_returns_entity_dead() {
 
         // Attempt to get the component from the dead entity.
         let type_id =
-            FfiComponentTypeId(acacia_core::ComponentTypeId::of::<acacia_ecs::transform3d::Transform3D>().raw());
+            FfiComponentTypeId(acacia_core::ComponentTypeId::of::<acacia_ecs::transform3d::Transform3D>().value());
         let mut buf = [0u8; 256];
         // SAFETY: `acacia_entity_get_component` requires `out_buf` to have at least `buf_len`
         // writable bytes. `buf` is a live 256-byte stack array and its own length, 256, is the

@@ -129,7 +129,7 @@ fn collect_nodes(
             node.execution_order,
             node.registration_index,
             control_code(node.id.control),
-            node.id.script_type_id.get(),
+            node.id.script_type_id.value(),
         )
     });
     let entries = grouped

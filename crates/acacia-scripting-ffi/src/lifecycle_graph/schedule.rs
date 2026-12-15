@@ -230,7 +230,7 @@ fn install_type_nodes(
         if stage_groups.last() != Some(&label) {
             stage_groups.push(label.clone());
         }
-        let key = ScheduleNodeKey::new(TYPE_NODE_NAMESPACE ^ node.stage.code(), node.script_type_id.get());
+        let key = ScheduleNodeKey::new(TYPE_NODE_NAMESPACE ^ node.stage.code(), node.script_type_id.value());
         match node.descriptor.access_mode() {
             ManagedLifecycleAccessMode::Declared => {
                 app.schedule.upsert_boxed_system(

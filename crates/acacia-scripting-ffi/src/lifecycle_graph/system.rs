@@ -36,7 +36,7 @@ impl ManagedDeclaredSystem {
             access.add_logical_write(*key);
         }
         Self {
-            name: format!("managed::{:?}::{:#018x}", stage, script_type_id.get()),
+            name: format!("managed::{:?}::{:#018x}", stage, script_type_id.value()),
             script_type_id,
             stage,
             access,

@@ -191,7 +191,7 @@ fn single_root_node_file(name: &str) -> NodeFile {
 
 fn live_script_entry(type_id: ScriptTypeId) -> FieldBlobEntry {
     seal_script_layout_fingerprint(FieldBlobEntry {
-        type_id: type_id.get(),
+        type_id: type_id.value(),
         layout_fingerprint: 0,
         network_schema_id: 0,
         blob_size: 4,
@@ -229,7 +229,7 @@ fn setup_live_script_world(attach: bool) -> (World, Entity, Uuid, ScriptTypeId, 
     let type_id = ScriptTypeId::from_raw_unchecked(0xA11C_E001);
     let entry = live_script_entry(type_id);
     let mut field_map = FieldMapResource::from_entries(vec![entry.clone()]);
-    field_map.register_name("Game.LiveScript".to_string(), type_id.get());
+    field_map.register_name("Game.LiveScript".to_string(), type_id.value());
     world.insert_resource(field_map);
     let mut script_types = ScriptTypeMap::new();
     script_types.register(

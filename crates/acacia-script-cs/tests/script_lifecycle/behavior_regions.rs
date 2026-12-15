@@ -152,7 +152,7 @@ fn agent_brain_runs_gameplay_and_body_regions_in_parallel() {
     assert_eq!(
         brain.within_world(|brain| acacia_script_cs::ffi::script::acacia_script_detach(
             FfiEntity::from(brain.entity),
-            FfiScriptTypeId(brain.type_id.get()),
+            FfiScriptTypeId(brain.type_id.value()),
         )),
         acacia_script_cs::StatusCode::Ok
     );

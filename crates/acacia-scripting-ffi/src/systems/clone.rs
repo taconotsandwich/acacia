@@ -107,11 +107,11 @@ fn remove_cloned_pending_script(
                     let authored_type_id = xxhash_rust::xxh64::xxh64(name.as_bytes(), 0);
                     type_name.is_some_and(|type_name| {
                         name.as_str() == type_name || name.as_str() == type_name.rsplit('.').next().unwrap_or(type_name)
-                    }) || authored_type_id == script_type_id.get()
+                    }) || authored_type_id == script_type_id.value()
                         || field_map
                             .as_deref()
                             .and_then(|field_map| field_map.get_by_id(authored_type_id))
-                            .is_some_and(|entry| entry.type_id == script_type_id.get())
+                            .is_some_and(|entry| entry.type_id == script_type_id.value())
                 })
                 .cloned()
                 .collect::<Vec<_>>()

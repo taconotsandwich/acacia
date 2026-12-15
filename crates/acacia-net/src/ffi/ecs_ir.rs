@@ -11,7 +11,7 @@ use super::{FfiReplicationBridgeDisconnectLease, FfiReplicationBridgeLease};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_ecs_ir_message_type_id() -> u64 {
-    acacia_scripting_core::abi::guard(|| crate::replication::native_transport::message_type_id().raw())
+    acacia_scripting_core::abi::guard(|| crate::replication::native_transport::message_type_id().value())
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]

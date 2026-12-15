@@ -367,7 +367,7 @@ fn execution_order_beats_the_type_id_tiebreak() {
     // sort consults the authored order before the id.
     let one_id = ScriptTypeId::from_name("test_game::ExecOne");
     let two_id = ScriptTypeId::from_name("test_game::ExecTwo");
-    let (one_order, two_order, expect_first) = if one_id.get() > two_id.get() {
+    let (one_order, two_order, expect_first) = if one_id.value() > two_id.value() {
         (-1, 0, b'1')
     } else {
         (0, -1, b'2')

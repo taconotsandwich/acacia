@@ -52,11 +52,11 @@ pub(super) fn collect_pending_managed_script_entries(
                 .iter_script_types()
                 .map(|type_id| {
                     (
-                        type_id.get(),
+                        type_id.value(),
                         types
                             .required_components(*type_id)
                             .iter()
-                            .map(|required| required.get())
+                            .map(|required| required.value())
                             .collect::<Vec<_>>(),
                     )
                 })

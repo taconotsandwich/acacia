@@ -164,7 +164,7 @@ impl ComponentTypeId {
     }
 
     /// Return the raw numeric identifier.
-    pub const fn raw(self) -> usize {
+    pub const fn value(self) -> usize {
         self.0
     }
 

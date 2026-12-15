@@ -79,7 +79,7 @@ impl core::error::Error for ScriptFieldReplicationError {
 /// Compile native declarations into the same canonical field metadata used by C#.
 pub fn script_field_metadata(entry: &ScriptTypeEntry) -> Result<FieldBlobEntry, ScriptFieldReplicationError> {
     let mut metadata = FieldBlobEntry {
-        type_id: entry.type_id().get(),
+        type_id: entry.type_id().value(),
         layout_fingerprint: 0,
         network_schema_id: 0,
         blob_size: 0,

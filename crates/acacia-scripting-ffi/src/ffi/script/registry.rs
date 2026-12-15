@@ -266,7 +266,7 @@ pub unsafe extern "C" fn acacia_script_register_type(
                 set_last_error(&format!(
                     "C# script `{name}` collides with Rust script `{rust_name}`: \
                  both claim script id {}",
-                    tid.get()
+                    tid.value()
                 ));
                 return StatusCode::InvalidArgument;
             }

@@ -40,10 +40,10 @@ pub(super) fn complete_pending_requirements(world: &mut acacia_ecs::World) -> Ve
             .filter_map(|id| {
                 let requires = Requires {
                     name: types.type_name(*id)?.to_owned(),
-                    scripts: types.required_components(*id).iter().map(|id| id.get()).collect(),
+                    scripts: types.required_components(*id).iter().map(|id| id.value()).collect(),
                     native: types.required_native_components(*id).to_vec(),
                 };
-                Some((id.get(), requires))
+                Some((id.value(), requires))
             })
             .collect::<BTreeMap<_, _>>()
     }) else {

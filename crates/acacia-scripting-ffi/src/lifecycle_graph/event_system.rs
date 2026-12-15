@@ -32,7 +32,7 @@ impl ManagedDeclaredEventSystem {
             name: format!(
                 "managed::event::{:?}::{:#018x}",
                 node.control,
-                node.script_type_id.get()
+                node.script_type_id.value()
             ),
             node,
             access,

@@ -57,16 +57,16 @@ pub(super) fn validate_live_required_script_storage(
             runtime_types
                 .active_info(*required)
                 .ok_or(EcsIrServerError::MissingRuntimeScript {
-                    script_type_id: required.get(),
+                    script_type_id: required.value(),
                 })?;
             if !scripts.contains(entity, *required) {
                 return Err(EcsIrServerError::MissingLiveRequiredScript {
                     entity,
                     script_type_id: root_script_type_id,
-                    required_type_id: required.get(),
+                    required_type_id: required.value(),
                 });
             }
-            pending.push((entity, root_script_type_id, required.get()));
+            pending.push((entity, root_script_type_id, required.value()));
         }
     }
     Ok(())
@@ -103,11 +103,11 @@ pub(super) fn collect_current_scripts(
                 .as_ref()
                 .and_then(|types| types.active_info(type_id))
                 .ok_or(EcsIrServerError::MissingRuntimeScript {
-                    script_type_id: type_id.get(),
+                    script_type_id: type_id.value(),
                 })?;
             if runtime.field_blob_size != schema.fixed_blob_size() {
                 return Err(EcsIrServerError::RuntimeBlobSizeMismatch {
-                    script_type_id: type_id.get(),
+                    script_type_id: type_id.value(),
                     expected: schema.fixed_blob_size(),
                     actual: runtime.field_blob_size,
                 });
@@ -116,17 +116,17 @@ pub(super) fn collect_current_scripts(
         let scripts = world.get_resource::<ManagedScriptStore>();
         let mut attached = Vec::new();
         for (entity, script_type_id, entry) in scripts.iter().flat_map(|scripts| scripts.iter()) {
-            let Some(schema) = catalog.record(script_type_id.get()) else {
+            let Some(schema) = catalog.record(script_type_id.value()) else {
                 continue;
             };
             if entry.fixed_fields().len() != schema.fixed_blob_size() {
                 return Err(EcsIrServerError::RuntimeBlobSizeMismatch {
-                    script_type_id: script_type_id.get(),
+                    script_type_id: script_type_id.value(),
                     expected: schema.fixed_blob_size(),
                     actual: entry.fixed_fields().len(),
                 });
             }
-            attached.push((entity, script_type_id.get(), entry.attachment_identity()));
+            attached.push((entity, script_type_id.value(), entry.attachment_identity()));
         }
         if let (Some(runtime_types), Some(scripts)) = (runtime_types.as_ref(), scripts.as_ref()) {
             validate_live_required_script_storage(runtime_types, scripts, &attached)?;
@@ -137,7 +137,7 @@ pub(super) fn collect_current_scripts(
             for entry in native
                 .registry
                 .iter()
-                .filter(|entry| catalog.record(entry.type_id().get()).is_some())
+                .filter(|entry| catalog.record(entry.type_id().value()).is_some())
             {
                 let component = entry.component_type_id().expect("registered native column");
                 for change in world.iter_component_changes_by_id(component, read) {
@@ -145,7 +145,7 @@ pub(super) fn collect_current_scripts(
                         .component_added_at(change.entity, component)
                         .expect("present native column")
                         .get();
-                    attached.push((change.entity, entry.type_id().get(), identity));
+                    attached.push((change.entity, entry.type_id().value(), identity));
                 }
             }
         }
@@ -261,7 +261,7 @@ pub(super) fn collect_native_dirty_scripts(
     for entry in native.registry.iter() {
         let component = entry.component_type_id().expect("registered native column");
         for change in world.iter_component_changes_by_id(component, read) {
-            if let Some(key) = current.local_keys.get(&(change.entity, entry.type_id().get())) {
+            if let Some(key) = current.local_keys.get(&(change.entity, entry.type_id().value())) {
                 dirty.insert(*key);
             }
         }

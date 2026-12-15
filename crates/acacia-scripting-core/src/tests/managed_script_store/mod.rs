@@ -18,7 +18,7 @@ fn set_dynamic(store: &mut ManagedScriptStore, entity: Entity, script_type_id: S
         .dynamic_fields_mut(entity)
         .expect("script entity has dynamic storage")
         .set(
-            script_type_id.get(),
+            script_type_id.value(),
             "value".to_string(),
             DynamicFieldValue::binary(vec![value]),
         );
@@ -27,7 +27,7 @@ fn set_dynamic(store: &mut ManagedScriptStore, entity: Entity, script_type_id: S
 fn dynamic_value(store: &ManagedScriptStore, entity: Entity, script_type_id: ScriptTypeId) -> u8 {
     store
         .dynamic_fields(entity)
-        .and_then(|fields| fields.get(script_type_id.get(), "value"))
+        .and_then(|fields| fields.get(script_type_id.value(), "value"))
         .and_then(|value| value.bytes.first())
         .copied()
         .expect("dynamic test value is present")

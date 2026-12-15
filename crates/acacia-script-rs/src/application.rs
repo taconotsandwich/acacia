@@ -132,7 +132,7 @@ fn collect_signal_plan<'a>(world: &World, registry: &'a NativeScriptRegistry, cb
         .iter()
         .filter_map(|e| Some((e, e.callback(cb)?, e.component_type_id()?)))
         .collect();
-    types.sort_by_key(|(e, _, _)| (e.execution_order(), e.type_id().get()));
+    types.sort_by_key(|(e, _, _)| (e.execution_order(), e.type_id().value()));
 
     let states = world.get_resource::<NativeScriptStates>();
     types

@@ -257,7 +257,7 @@ impl NetRuntimeHandle {
                             tracing::warn!(
                                 target: "acacia_net",
                                 "decode failed for type 0x{:016x}: {}",
-                                header.type_id.raw(),
+                                header.type_id.value(),
                                 e
                             );
                             return DecodeOutcome::DecodeError;

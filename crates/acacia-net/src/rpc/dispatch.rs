@@ -78,7 +78,7 @@ fn resolve_target(world: &World, invocation: &ScriptRpcInvocation) -> Target {
         return Target::Managed(DispatchMethodTarget {
             gc_handle: entry.slot().gc_handle,
             entity_bits: entry.slot().entity_bits,
-            script_type_id: script_type.get(),
+            script_type_id: script_type.value(),
             attachment_identity: entry.attachment_identity(),
             method_id: invocation.method.id,
         });

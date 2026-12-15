@@ -345,7 +345,7 @@ impl ScriptTypeMap {
                     user_field_size,
                     required_components: Vec::new(),
                     required_native_components: Vec::new(),
-                    network_type_id: script_type_id.get(),
+                    network_type_id: script_type_id.value(),
                     rpc_methods: Vec::new(),
                 },
             );
@@ -377,7 +377,7 @@ impl ScriptTypeMap {
                     user_field_size: 0,
                     required_components: Vec::new(),
                     required_native_components: Vec::new(),
-                    network_type_id: script_type_id.get(),
+                    network_type_id: script_type_id.value(),
                     rpc_methods: Vec::new(),
                 },
             );

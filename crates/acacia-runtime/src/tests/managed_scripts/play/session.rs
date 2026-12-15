@@ -110,7 +110,7 @@ pub(super) fn attach_generation_test_script(
     let status = acacia_script_cs::ffi::world_ptr::enter_world(world, |_| {
         acacia_script_cs::ffi::script::acacia_script_attach(
             acacia_script_cs::types::FfiEntity(entity_bits(entity)),
-            acacia_script_cs::types::FfiScriptTypeId(script_type_id.get()),
+            acacia_script_cs::types::FfiScriptTypeId(script_type_id.value()),
             acacia_script_cs::types::FfiGCHandle(gc_handle),
         )
     })

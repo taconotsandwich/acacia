@@ -53,7 +53,7 @@ pub unsafe extern "C" fn acacia_native_script_method_lookup(
         .flatten();
         if let Some(found) = found {
             out_match.write(found.matched as u32);
-            out_script_type.write(found.script_type.map_or(0, |id| id.get()));
+            out_script_type.write(found.script_type.map_or(0, |id| id.value()));
             out_has_method.write(u8::from(found.has_method));
         }
         StatusCode::Ok

@@ -18,7 +18,7 @@ pub(super) fn declared_entries(registry: &NativeScriptRegistry) -> Vec<&ScriptTy
         .iter()
         .filter(|entry| entry.resolved_access().is_some() && entry.component_type_id().is_some())
         .collect();
-    entries.sort_by_key(|entry| (entry.execution_order(), entry.type_id().get()));
+    entries.sort_by_key(|entry| (entry.execution_order(), entry.type_id().value()));
     entries
 }
 

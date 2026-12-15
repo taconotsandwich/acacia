@@ -162,7 +162,7 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_managed_storag
         acacia_script_fields::field_map::reflection::seal_script_layout_fingerprint(
             acacia_script_fields::field_map::FieldBlobEntry {
                 network_schema_id: 0,
-                type_id: type_id.get(),
+                type_id: type_id.value(),
                 layout_fingerprint: 0,
                 blob_size: 16,
                 blob_alignment: 16,
@@ -180,7 +180,7 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_managed_storag
         )
         .expect("seal canonical v1 field-map fixture"),
     ]);
-    field_map.register_name(SCRIPT_NAME.to_string(), type_id.get());
+    field_map.register_name(SCRIPT_NAME.to_string(), type_id.value());
     world.insert_resource(field_map);
 
     install_test_managed_lifecycle_dispatcher(&mut world);

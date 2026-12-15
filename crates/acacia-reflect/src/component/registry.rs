@@ -44,7 +44,7 @@ impl ComponentRegistry {
         let id = info.type_id;
 
         if self.by_type.contains_key(&id) {
-            panic!("component type '{}' (id={}) is already registered", name, id.raw());
+            panic!("component type '{}' (id={}) is already registered", name, id.value());
         }
 
         let index = self.infos.len();
@@ -74,7 +74,7 @@ impl ComponentRegistry {
         assert!(
             id.is_dynamic(),
             "component id {} is not a dynamic id: register_by_id accepts only ids from ComponentTypeId::next_dynamic",
-            id.raw()
+            id.value()
         );
         if let Some(drop_fn) = &drop_fn {
             assert_eq!(
@@ -91,7 +91,7 @@ impl ComponentRegistry {
             );
         }
         if self.by_type.contains_key(&id) {
-            panic!("component type '{}' (id={}) is already registered", name, id.raw());
+            panic!("component type '{}' (id={}) is already registered", name, id.value());
         }
 
         let index = self.infos.len();
@@ -123,7 +123,7 @@ impl ComponentRegistry {
         assert!(
             !self.by_type.contains_key(&id),
             "component type '{name}' (id={}) is already registered",
-            id.raw()
+            id.value()
         );
         let mut info = ComponentInfo::of::<T>(name, CloneBehavior::Copy);
         info.type_id = id;
@@ -238,7 +238,7 @@ impl ComponentRegistry {
         assert!(
             id.is_dynamic(),
             "component id {} is not a dynamic id: register_by_id accepts only ids from ComponentTypeId::next_dynamic",
-            id.raw()
+            id.value()
         );
         if self.by_type.contains_key(&id) {
             assert_eq!(

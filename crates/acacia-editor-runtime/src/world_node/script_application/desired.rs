@@ -36,13 +36,13 @@ pub(super) fn prepare_desired_scripts(
         if !type_ids.insert(type_id) {
             return Err(PlayError::backend(format!(
                 "multiple script names resolve to type {:#018x}",
-                type_id.get()
+                type_id.value()
             )));
         }
         let info = script_types
             .get(type_id)
             .ok_or_else(|| PlayError::backend(format!("script '{canonical_name}' is not registered")))?;
-        let packet_layout = field_map.script_packet_layout_id(type_id.get()).map_err(|error| {
+        let packet_layout = field_map.script_packet_layout_id(type_id.value()).map_err(|error| {
             PlayError::backend(format!(
                 "script '{canonical_name}' has invalid packet metadata: {error}"
             ))

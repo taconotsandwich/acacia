@@ -34,9 +34,9 @@ fn replicated_type_id_is_deterministic() {
 #[test]
 fn replication_message_is_a_net_message() {
     // Sanity: ensure NetMessage impls compile + the wire id is stable.
-    assert_ne!(ReplicationMessage::type_id().raw(), 0);
-    assert_ne!(ReplicationAck::type_id().raw(), 0);
-    assert_ne!(ReplicationMessage::type_id().raw(), ReplicationAck::type_id().raw());
+    assert_ne!(ReplicationMessage::type_id().value(), 0);
+    assert_ne!(ReplicationAck::type_id().value(), 0);
+    assert_ne!(ReplicationMessage::type_id().value(), ReplicationAck::type_id().value());
     assert_eq!(
         ReplicationMessage::type_id(),
         crate::MessageTypeId::from_path("acacia_net::replication::wire", "ReplicationMessage",)

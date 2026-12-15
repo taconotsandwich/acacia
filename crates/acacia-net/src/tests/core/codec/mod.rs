@@ -51,7 +51,7 @@ fn authoritative_client_identity_uses_reserved_control_lane() {
     let mut bytes = encode_assign_client_id(42);
     let frame = try_decode_frame(&mut bytes).unwrap().expect("control frame");
     assert_eq!(frame.header.channel, ChannelKind::ReliableOrdered);
-    assert_eq!(frame.header.type_id.raw(), 0);
+    assert_eq!(frame.header.type_id.value(), 0);
     assert_eq!(
         decode_internal_control(&frame.header, &frame.payload).unwrap(),
         Some(InternalControlFrame::AssignClientId(42))

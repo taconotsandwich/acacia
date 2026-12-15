@@ -5,7 +5,7 @@ fn script_type_id_from_name_matches_inline_xxh64() {
     for name in ["MyGame.PlayerController", "my_game::PlayerController", ""] {
         let expected = xxhash_rust::xxh64::xxh64(name.as_bytes(), 0);
         let id = ScriptTypeId::from_name(name);
-        assert_eq!(id.get(), expected);
+        assert_eq!(id.value(), expected);
         assert_eq!(id, ScriptTypeId::from_raw_unchecked(expected));
     }
 }

@@ -51,7 +51,7 @@ impl NativeScriptReplication {
         let field_map = FieldMapResource::from_entries(entries);
         for entry in registry.iter() {
             field_map
-                .script_packet_layout_id(entry.type_id().get())
+                .script_packet_layout_id(entry.type_id().value())
                 .map_err(NativeScriptReplicationError::LayoutLookup)?;
             if entry.component_type_id().is_none() {
                 return Err(NativeScriptReplicationError::MissingColumn {

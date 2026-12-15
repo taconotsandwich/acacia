@@ -221,7 +221,7 @@ impl ScriptDispatchIndex {
                         key.script_type_id,
                     )),
                     started: slot.started,
-                    script_type_id: key.script_type_id.get(),
+                    script_type_id: key.script_type_id.value(),
                     active_in_hierarchy,
                     phase_active_in_hierarchy: active_in_hierarchy,
                     fixed_blob,

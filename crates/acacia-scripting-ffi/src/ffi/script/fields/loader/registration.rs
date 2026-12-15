@@ -98,7 +98,7 @@ pub(super) fn prepare_registration_storage(
         let Some(info) = script_types.registration_info(*type_id) else {
             return Err(registration_error(format!(
                 "registration set lost script type {:#018x}",
-                type_id.get()
+                type_id.value()
             )));
         };
         if let Some(active) = script_types.active_info(*type_id)
@@ -106,7 +106,7 @@ pub(super) fn prepare_registration_storage(
         {
             return Err(registration_error(format!(
                 "script type {:#018x} changed its woven layout fingerprint during live reload ({:#018x} to {:#018x})",
-                type_id.get(),
+                type_id.value(),
                 active.layout_fingerprint,
                 info.layout_fingerprint
             )));
@@ -114,17 +114,17 @@ pub(super) fn prepare_registration_storage(
     }
 
     for (type_id, _, _) in registrations {
-        let Some(entry) = field_map.get_by_id(type_id.get()) else {
+        let Some(entry) = field_map.get_by_id(type_id.value()) else {
             return Err(registration_error(format!(
                 "validated field map lost script type {:#018x}",
-                type_id.get()
+                type_id.value()
             )));
         };
         let requested_alignment = entry.blob_alignment as usize;
         if requested_alignment == 0 || !requested_alignment.is_power_of_two() {
             return Err(registration_error(format!(
                 "script type {:#018x} has invalid blob alignment {}",
-                type_id.get(),
+                type_id.value(),
                 requested_alignment
             )));
         }
@@ -132,7 +132,7 @@ pub(super) fn prepare_registration_storage(
         let Some(total_blob_size) = align_up(user_field_size, requested_alignment) else {
             return Err(registration_error(format!(
                 "script type {:#018x} blob layout overflows",
-                type_id.get()
+                type_id.value()
             )));
         };
         let info = world
@@ -148,7 +148,7 @@ pub(super) fn prepare_registration_storage(
             if !matches {
                 return Err(registration_error(format!(
                     "script type {:#018x} changed its live native field-blob layout during reload",
-                    type_id.get()
+                    type_id.value()
                 )));
             }
             continue;
@@ -222,13 +222,13 @@ pub(super) fn preflight_removed_script_storage(
             let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
             return Err(registration_error(format!(
                 "cannot remove script type {:#018x} while a live instance remains attached to entity {entity_bits:#018x}",
-                script_type_id.get()
+                script_type_id.value()
             )));
         }
         let Some(type_name) = script_types.type_name(script_type_id) else {
             return Err(registration_error(format!(
                 "removed script type {:#018x} has no canonical name",
-                script_type_id.get()
+                script_type_id.value()
             )));
         };
         neutralized.push(RemovedNeutralizedScript {

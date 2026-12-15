@@ -154,7 +154,7 @@ pub struct FfiMessageTypeId(pub u64);
 
 impl From<MessageTypeId> for FfiMessageTypeId {
     fn from(m: MessageTypeId) -> Self {
-        Self(m.raw())
+        Self(m.value())
     }
 }
 

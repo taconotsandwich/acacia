@@ -167,7 +167,7 @@ fn fire_native_entity_teardown(
     if let Some(component) = component {
         instances.retain(|record| record.cid == component);
     }
-    instances.sort_by_key(|record| record.entry.type_id().get());
+    instances.sort_by_key(|record| record.entry.type_id().value());
 
     // Sub-pass 1 - `OnDisable`, only for lifecycle-active instances, BEFORE any
     // `OnDestroy` (the managed `disable` list). The bit is read at dispatch,

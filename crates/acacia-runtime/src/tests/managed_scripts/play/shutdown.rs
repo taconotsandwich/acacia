@@ -256,7 +256,7 @@ fn poisoned_managed_play_teardown_discards_live_scripts_and_clears_poison() {
             acacia_scripting_core::script_fatal::report(acacia_scripting_core::script_fatal::EngineAccessFatal {
                 violation: acacia_scripting_core::script_fatal::EngineAccessViolation::NoActiveWorld,
                 entity_bits: super::entity_bits(entity),
-                script_type_id: script_type_id.get(),
+                script_type_id: script_type_id.value(),
                 message: "poisoned shutdown test fatal".to_string(),
             });
         })

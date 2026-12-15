@@ -96,7 +96,7 @@ fn handle_teardown_dispatch(packet: &mut [u8]) -> u32 {
                         .map(|store| {
                             store
                                 .scripts_for_entity(entity)
-                                .map(|(script_type_id, _)| script_type_id.get())
+                                .map(|(script_type_id, _)| script_type_id.value())
                                 .collect::<Vec<_>>()
                         })
                         .unwrap_or_default()

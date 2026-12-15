@@ -82,7 +82,7 @@ pub(crate) fn decode_authentication_frame(mut bytes: Bytes) -> Result<zeroize::Z
     if !bytes.is_empty()
         || frame.header.flags != FLAG_INTERNAL_CONTROL
         || frame.header.channel != ChannelKind::ReliableOrdered
-        || frame.header.type_id.raw() != 0
+        || frame.header.type_id.value() != 0
         || frame.payload.first() != Some(&CONTROL_AUTHENTICATE)
         || !(crate::core::join_ticket::MIN_JOIN_TICKET_BYTES..=crate::core::join_ticket::MAX_JOIN_TICKET_BYTES)
             .contains(&frame.payload.len().saturating_sub(1))
@@ -105,7 +105,7 @@ pub(crate) fn decode_internal_control(
     if header.flags != FLAG_INTERNAL_CONTROL {
         return Err(NetError::Codec("internal control frame has incompatible flags".into()));
     }
-    if header.channel != ChannelKind::ReliableOrdered || header.type_id.raw() != 0 {
+    if header.channel != ChannelKind::ReliableOrdered || header.type_id.value() != 0 {
         return Err(NetError::Codec(
             "internal control frame has invalid channel or type id".into(),
         ));
@@ -343,7 +343,7 @@ pub fn encode<T: NetMessage>(channel: ChannelKind, msg: &T) -> Result<Bytes, Net
     let mut frame = BytesMut::with_capacity(frame_bytes);
     frame.put_u8(flags);
     frame.put_u8(channel.as_u8());
-    frame.put_u64(T::type_id().raw());
+    frame.put_u64(T::type_id().value());
     frame.put_u32(payload_bytes.len() as u32);
     frame.extend_from_slice(&payload_bytes);
     Ok(frame.freeze())

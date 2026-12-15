@@ -28,9 +28,9 @@ fn maximum_application_payload_produces_deliverable_transport_frame() {
 #[test]
 fn session_generation_advances_monotonically_and_skips_zero_on_wrap() {
     let initial = SessionGeneration::INITIAL;
-    assert_eq!(initial.get(), 0);
+    assert_eq!(initial.value(), 0);
     assert_eq!(initial, SessionGeneration::default());
-    assert_eq!(initial.next().get(), 1);
-    assert_eq!(initial.next().next().get(), 2);
-    assert_eq!(SessionGeneration(u64::MAX).next().get(), 1);
+    assert_eq!(initial.next().value(), 1);
+    assert_eq!(initial.next().next().value(), 2);
+    assert_eq!(SessionGeneration(u64::MAX).next().value(), 1);
 }

@@ -26,7 +26,7 @@ fn restore_preserves_retry_data_and_neutralizes_handles() {
         .insert(entity, script_type, ManagedScriptEntry::new(slot, vec![1, 2, 3]), 3)
         .unwrap();
     store.dynamic_fields_mut(entity).unwrap().set(
-        script_type.get(),
+        script_type.value(),
         "Label".to_string(),
         DynamicFieldValue::binary(vec![9, 8]),
     );
@@ -64,7 +64,7 @@ fn restore_preserves_retry_data_and_neutralizes_handles() {
             .resource::<ManagedScriptStore>()
             .dynamic_fields(entity)
             .unwrap()
-            .get(script_type.get(), "Label")
+            .get(script_type.value(), "Label")
             .unwrap()
             .bytes,
         [9, 8]

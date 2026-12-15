@@ -79,7 +79,7 @@ pub(super) fn register_field_blob_layout(
 
 pub(super) fn script_has_dynamic_fields(world: &acacia_ecs::World, type_id: ScriptTypeId) -> bool {
     world.get_resource::<FieldMapResource>().is_some_and(|fmr| {
-        fmr.get_by_id(type_id.get())
+        fmr.get_by_id(type_id.value())
             .is_some_and(|entry| !entry.dynamic_fields.is_empty())
     })
 }
@@ -149,7 +149,7 @@ pub(super) fn validate_existing_native_script_storage(
     let field_map = world.get_resource::<FieldMapResource>();
     let Some(field_entry) = field_map
         .as_deref()
-        .and_then(|field_map| field_map.get_by_id(script_type_id.get()))
+        .and_then(|field_map| field_map.get_by_id(script_type_id.value()))
     else {
         set_last_error("existing-native reload intent has no field-map entry");
         return Err(StatusCode::InternalError);
@@ -178,7 +178,7 @@ pub(super) fn validate_existing_native_script_storage(
     let store = world.get_resource::<ManagedScriptStore>();
     if let Some(fields) = store.as_deref().and_then(|store| store.dynamic_fields(entity)) {
         for field in &field_entry.dynamic_fields {
-            if let Some(value) = fields.get(script_type_id.get(), &field.name) {
+            if let Some(value) = fields.get(script_type_id.value(), &field.name) {
                 dynamic.insert(field.name.clone(), value.bytes.clone());
             }
         }
@@ -190,7 +190,7 @@ pub(super) fn validate_existing_native_script_storage(
         .expect("field map was checked above")
         .reference_schema();
     let targets = schema
-        .present_owner_reference_targets(SerializedTypeOwnerKind::Script, script_type_id.get(), &payload)
+        .present_owner_reference_targets(SerializedTypeOwnerKind::Script, script_type_id.value(), &payload)
         .map_err(|error| {
             set_last_error(&format!(
                 "existing-native reload intent has invalid native field storage: {error}"
@@ -257,7 +257,10 @@ pub(super) fn resolve_pending_script_fields(
     };
 
     let field_map = world.get_resource::<FieldMapResource>();
-    let Some(entry) = field_map.as_deref().and_then(|fmr| fmr.get_by_id(script_type_id.get())) else {
+    let Some(entry) = field_map
+        .as_deref()
+        .and_then(|fmr| fmr.get_by_id(script_type_id.value()))
+    else {
         set_last_error("registered script fields have no field-map entry");
         return Err(StatusCode::InternalError);
     };
@@ -359,12 +362,12 @@ pub(super) fn hydrate_resolved_dynamic_fields_value(
     resolved: ResolvedDynamicFields,
 ) {
     for (name, bytes) in resolved.defaults {
-        if fields.get(script_type_id.get(), &name).is_none() {
-            fields.set(script_type_id.get(), name, DynamicFieldValue::binary(bytes));
+        if fields.get(script_type_id.value(), &name).is_none() {
+            fields.set(script_type_id.value(), name, DynamicFieldValue::binary(bytes));
         }
     }
 
     for (name, bytes) in resolved.overlays {
-        fields.set(script_type_id.get(), name, DynamicFieldValue::binary(bytes));
+        fields.set(script_type_id.value(), name, DynamicFieldValue::binary(bytes));
     }
 }

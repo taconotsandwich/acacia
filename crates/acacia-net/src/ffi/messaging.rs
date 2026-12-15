@@ -127,7 +127,7 @@ pub unsafe extern "C" fn acacia_net_message_type_id_from_path(
             // The whole name is hashed as given: a Rust caller passes
             // `module_path!() + "::" + type_name`, a C# caller its canonical name.
             let id = MessageTypeId::from_type_name(path);
-            out_id.write(id.raw());
+            out_id.write(id.value());
             status_ok()
         },
     )

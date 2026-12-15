@@ -270,8 +270,8 @@ fn component_enable_bits_gate_each_script_and_defer_inactive_lifecycle() {
     let first = ScriptTypeId::from_raw_unchecked(50);
     let second = ScriptTypeId::from_raw_unchecked(51);
     for tid in [first, second] {
-        register_script_type(&mut world, tid, &format!("Script{}", tid.get()), CallbackMask::ALL);
-        add_script(&mut world, entity, tid, tid.get(), CallbackMask::ALL, true, true);
+        register_script_type(&mut world, tid, &format!("Script{}", tid.value()), CallbackMask::ALL);
+        add_script(&mut world, entity, tid, tid.value(), CallbackMask::ALL, true, true);
     }
     script_active_transitions(&mut world);
     let id = acacia_scripting_core::managed_component::component_id(&world, first).unwrap();

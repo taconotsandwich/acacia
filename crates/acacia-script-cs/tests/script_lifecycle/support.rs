@@ -41,7 +41,7 @@ fn woven_fixture_emits_complete_weaver_metadata() {
 fn script_layout_fingerprint(world: &World, type_id: ScriptTypeId) -> u64 {
     world
         .resource::<FieldMapResource>()
-        .get_by_id(type_id.get())
+        .get_by_id(type_id.value())
         .expect("registered script field metadata")
         .layout_fingerprint
 }
@@ -84,7 +84,7 @@ fn script_storage_snapshot(
             (
                 entry.name.clone(),
                 fields
-                    .and_then(|values| values.get(type_id.get(), &entry.name))
+                    .and_then(|values| values.get(type_id.value(), &entry.name))
                     .map(|value| value.bytes.clone()),
             )
         })

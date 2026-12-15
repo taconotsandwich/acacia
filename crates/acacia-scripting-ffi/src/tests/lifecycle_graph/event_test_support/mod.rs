@@ -223,8 +223,8 @@ pub(super) fn register_type(world: &mut World, type_id: u64, order: i32, callbac
     let type_id = ScriptTypeId::from_raw_unchecked(type_id);
     world.resource_mut::<ScriptTypeMap>().register(
         type_id,
-        format!("Game.Script{}", type_id.get()),
-        0x8195_4b12_0000_0000 | type_id.get(),
+        format!("Game.Script{}", type_id.value()),
+        0x8195_4b12_0000_0000 | type_id.value(),
         CallbackMask(callbacks.iter().fold(0, |mask, callback| mask | callback)),
     );
     world
@@ -234,7 +234,7 @@ pub(super) fn register_type(world: &mut World, type_id: u64, order: i32, callbac
         let descriptor = if declared {
             ManagedLifecycleDescriptor::declared(
                 Vec::new(),
-                vec![LogicalAccessKey::new(MANAGED_SCRIPT_STATE_DOMAIN, type_id.get())],
+                vec![LogicalAccessKey::new(MANAGED_SCRIPT_STATE_DOMAIN, type_id.value())],
             )
             .expect("unique test access key")
         } else {

@@ -201,7 +201,7 @@ pub fn make_record<T: Default + Clone + Send + Sync + 'static>(
         on_application_quit: slots[8],
         on_application_focus_gained: slots[9],
         on_application_focus_lost: slots[10],
-        network_type_id: acacia_scripting_core::ScriptTypeId::from_name(name).get(),
+        network_type_id: acacia_scripting_core::ScriptTypeId::from_name(name).value(),
         rpc_methods: &[],
         invoke_rpc: None,
         methods: &[],

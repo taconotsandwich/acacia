@@ -7,7 +7,7 @@ use super::*;
 fn native_abi_stop_pause_and_cleanup_follow_the_execution_contract() {
     let mut world = World::new();
     let (entity, ffi_entity, script_type_id, attachment_identity) = attach_script(&mut world);
-    let identity = (ffi_entity, script_type_id.get(), attachment_identity);
+    let identity = (ffi_entity, script_type_id.value(), attachment_identity);
 
     enter_world(&mut world, |_| {
         let handle = create_behavior(ffi_entity, script_type_id, attachment_identity, &task_graph());
@@ -87,7 +87,7 @@ fn native_abi_stop_pause_and_cleanup_follow_the_execution_contract() {
 
     let released = remove_owner_instances(
         &mut world,
-        BehaviorOwner::new(entity, script_type_id.get(), attachment_identity),
+        BehaviorOwner::new(entity, script_type_id.value(), attachment_identity),
     );
     assert_eq!(released.instances, 1);
     assert!(released.exits.is_empty());

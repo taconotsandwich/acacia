@@ -91,7 +91,7 @@ fn fixture(
     );
     let actor_fields = fields.get_by_name(ACTOR).unwrap().clone();
     let mut selected_fields = FieldMapResource::from_entries(vec![actor_fields]);
-    selected_fields.register_name(ACTOR.to_owned(), managed_script_type_id(ACTOR).get());
+    selected_fields.register_name(ACTOR.to_owned(), managed_script_type_id(ACTOR).value());
     insert_script_field_metadata(&mut world, selected_fields);
     acacia_node::ensure_node_runtime(&mut world);
     acacia_script_fields::PendingScriptFields::register(&mut world);
@@ -109,7 +109,7 @@ fn fixture(
         let fingerprint = scope.with_mut(|world| script_layout_fingerprint(world, type_id));
         assert_eq!(
             (probe.register)(
-                type_id.get(),
+                type_id.value(),
                 fingerprint,
                 CallbackMask::CB_AWAKE | CallbackMask::CB_UPDATE,
             ),
@@ -132,7 +132,7 @@ fn attach(world: &mut World, entity: Entity, probe: &Probe) -> u64 {
         assert_ne!(handle, 0);
         let status = acacia_script_cs::ffi::script::acacia_script_attach(
             acacia_script_cs::types::FfiEntity(entity_bits(entity)),
-            acacia_script_cs::types::FfiScriptTypeId(managed_script_type_id(ACTOR).get()),
+            acacia_script_cs::types::FfiScriptTypeId(managed_script_type_id(ACTOR).value()),
             acacia_script_cs::types::FfiGCHandle(handle),
         );
         assert_eq!(status, acacia_script_cs::StatusCode::Ok);

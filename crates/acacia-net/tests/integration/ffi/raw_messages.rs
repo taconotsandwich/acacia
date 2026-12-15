@@ -11,7 +11,7 @@ fn message_type_id_round_trips_through_ffi() {
     let mut out: u64 = 0;
     let st = call_message_type_id_from_path(path.as_bytes(), &mut out);
     assert_eq!(st, StatusCode::Ok as u32);
-    assert_eq!(out, ProbeMsg::type_id().raw());
+    assert_eq!(out, ProbeMsg::type_id().value());
 }
 
 #[test]
@@ -183,7 +183,7 @@ fn send_recv_raw_bytes_round_trip() {
         .start_server(addr(2201))
         .unwrap();
 
-    let type_id = ProbeMsg::type_id().raw();
+    let type_id = ProbeMsg::type_id().value();
     let channel = ChannelKind::ReliableOrdered as u8;
 
     // Register recv on the server side via the FFI.

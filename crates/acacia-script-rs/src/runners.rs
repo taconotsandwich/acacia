@@ -310,7 +310,7 @@ fn collect_update_plan<'a>(world: &World, registry: &'a NativeScriptRegistry) ->
         // so this world-exclusive runner must skip it or it would run twice.
         .filter(|e| needs_update_pass(e) && e.component_type_id().is_some() && e.resolved_access().is_none())
         .collect();
-    types.sort_by_key(|e| (e.execution_order(), e.type_id().get()));
+    types.sort_by_key(|e| (e.execution_order(), e.type_id().value()));
 
     let states = world.get_resource::<NativeScriptStates>();
     types
@@ -360,7 +360,7 @@ fn collect_tick_plan<'a>(world: &World, registry: &'a NativeScriptRegistry, cb: 
         .filter(|e| e.resolved_access().is_none())
         .filter_map(|e| Some((e, e.callback(cb)?, e.component_type_id()?)))
         .collect();
-    types.sort_by_key(|(e, _, _)| (e.execution_order(), e.type_id().get()));
+    types.sort_by_key(|(e, _, _)| (e.execution_order(), e.type_id().value()));
 
     let states = world.get_resource::<NativeScriptStates>();
     types

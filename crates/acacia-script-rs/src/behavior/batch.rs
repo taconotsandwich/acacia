@@ -54,7 +54,7 @@ pub(super) fn prepare(world: &mut World, registry: &NativeScriptRegistry, phase:
         let entry = registry
             .iter()
             .find(|entry| entry.component_type_id() == Some(task.owner));
-        let order = entry.map_or((0, 0), |entry| (entry.execution_order(), entry.type_id().get()));
+        let order = entry.map_or((0, 0), |entry| (entry.execution_order(), entry.type_id().value()));
         (order, entity.index(), entity.generation(), task.sequence)
     });
     let batch = world.get_resource_mut::<BehaviorBatch>().unwrap();

@@ -151,7 +151,7 @@ fn mock_dispatcher_parity() {
             world.resource_mut::<acacia_scripting_core::ScriptTypeMap>().register(
                 script_type_id,
                 format!("Script{i}"),
-                0xA11C_E000_0000_0000 | script_type_id.get(),
+                0xA11C_E000_0000_0000 | script_type_id.value(),
                 mask,
             );
 

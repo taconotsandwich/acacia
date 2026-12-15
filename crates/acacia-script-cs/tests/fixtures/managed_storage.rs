@@ -14,7 +14,7 @@ fn register_script_type(
         .get_resource::<FieldMapResource>()
         .and_then(|field_map| {
             field_map
-                .get_by_id(script_type_id.get())
+                .get_by_id(script_type_id.value())
                 .map(|entry| entry.layout_fingerprint)
         })
         // Only synthetic fieldless bookkeeping tests omit shipped metadata;
@@ -82,7 +82,7 @@ fn bind_script_attachments(
                 acacia_scripting_core::script_packet::DispatchAttachmentEntry {
                     gc_handle: entry.slot().gc_handle,
                     entity_bits: entry.slot().entity_bits,
-                    script_type_id: script_type_id.get(),
+                    script_type_id: script_type_id.value(),
                     attachment_identity: entry.attachment_identity(),
                     enabled: u8::from(acacia_scripting_core::managed_component::is_enabled(world, entity, script_type_id)),
                     fixed_blob: entry.fixed_fields_slot().into(),

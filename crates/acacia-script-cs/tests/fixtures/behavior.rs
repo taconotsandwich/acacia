@@ -61,7 +61,7 @@ impl Brain {
         let type_id = managed_script_type_id(BRAIN);
         let fields = woven_field_map_entries(assembly_dll)
             .into_iter()
-            .find(|entry| entry.type_id == type_id.get())
+            .find(|entry| entry.type_id == type_id.value())
             .expect("the woven brain must have a field map entry");
         let mask = CallbackMask(
             CallbackMask::CB_UPDATE

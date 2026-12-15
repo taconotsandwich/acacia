@@ -114,7 +114,7 @@ fn native_sessions_drive_script_state_rpc_and_reconnect_without_a_managed_pump()
     tick(&mut server, &mut client);
     assert_eq!(server.read(entity).number, 27);
     assert_eq!(client.read(replica).number, 27);
-    let script = ScriptTypeId::from_name(SCRIPT).get();
+    let script = ScriptTypeId::from_name(SCRIPT).value();
     assert_eq!(
         network_input_ack(&client.app.world, replica, script)
             .unwrap()

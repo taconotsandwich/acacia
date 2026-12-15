@@ -174,14 +174,14 @@ fn teardown_uses_execution_order_and_disables_before_destroying() {
         assert_eq!(
             *capture.borrow(),
             vec![
-                (ScriptDispatchControl::Disable, third.get(), 33),
-                (ScriptDispatchControl::Disable, second.get(), 22),
-                (ScriptDispatchControl::Disable, orphan.get(), 99),
-                (ScriptDispatchControl::Disable, first.get(), 11),
-                (ScriptDispatchControl::Destroy, third.get(), 33),
-                (ScriptDispatchControl::Destroy, second.get(), 22),
-                (ScriptDispatchControl::Destroy, orphan.get(), 99),
-                (ScriptDispatchControl::Destroy, first.get(), 11),
+                (ScriptDispatchControl::Disable, third.value(), 33),
+                (ScriptDispatchControl::Disable, second.value(), 22),
+                (ScriptDispatchControl::Disable, orphan.value(), 99),
+                (ScriptDispatchControl::Disable, first.value(), 11),
+                (ScriptDispatchControl::Destroy, third.value(), 33),
+                (ScriptDispatchControl::Destroy, second.value(), 22),
+                (ScriptDispatchControl::Destroy, orphan.value(), 99),
+                (ScriptDispatchControl::Destroy, first.value(), 11),
             ]
         );
     });
@@ -204,8 +204,8 @@ fn teardown_does_not_require_the_current_registered_disable_mask() {
         assert_eq!(
             *capture.borrow(),
             vec![
-                (ScriptDispatchControl::Disable, type_id.get(), 77),
-                (ScriptDispatchControl::Destroy, type_id.get(), 77),
+                (ScriptDispatchControl::Disable, type_id.value(), 77),
+                (ScriptDispatchControl::Destroy, type_id.value(), 77),
             ]
         );
     });
@@ -225,8 +225,8 @@ fn callback_free_teardown_dispatches_disable_before_release_destroy() {
         assert_eq!(
             *capture.borrow(),
             vec![
-                (ScriptDispatchControl::Disable, type_id.get(), 88),
-                (ScriptDispatchControl::Destroy, type_id.get(), 88),
+                (ScriptDispatchControl::Disable, type_id.value(), 88),
+                (ScriptDispatchControl::Destroy, type_id.value(), 88),
             ]
         );
     });
@@ -243,14 +243,14 @@ fn single_script_teardown_targets_only_the_requested_type() {
     insert_script(&mut world, entity, first, 88, CallbackMask::NONE);
     insert_script(&mut world, entity, second, 99, CallbackMask::NONE);
 
-    fire_script_teardown(&mut world, entity, first.get());
+    fire_script_teardown(&mut world, entity, first.value());
 
     LIFECYCLE.with(|capture| {
         assert_eq!(
             *capture.borrow(),
             vec![
-                (ScriptDispatchControl::Disable, first.get(), 88),
-                (ScriptDispatchControl::Destroy, first.get(), 88),
+                (ScriptDispatchControl::Disable, first.value(), 88),
+                (ScriptDispatchControl::Destroy, first.value(), 88),
             ]
         );
     });
@@ -271,8 +271,8 @@ fn teardown_without_type_registry_does_not_require_a_stored_disable_mask() {
         assert_eq!(
             *capture.borrow(),
             vec![
-                (ScriptDispatchControl::Disable, type_id.get(), 99),
-                (ScriptDispatchControl::Destroy, type_id.get(), 99),
+                (ScriptDispatchControl::Disable, type_id.value(), 99),
+                (ScriptDispatchControl::Destroy, type_id.value(), 99),
             ]
         );
     });
@@ -296,7 +296,7 @@ fn teardown_does_not_disable_an_already_inactive_lifecycle() {
     LIFECYCLE.with(|capture| {
         assert_eq!(
             *capture.borrow(),
-            vec![(ScriptDispatchControl::Destroy, type_id.get(), 100)]
+            vec![(ScriptDispatchControl::Destroy, type_id.value(), 100)]
         );
     });
 }

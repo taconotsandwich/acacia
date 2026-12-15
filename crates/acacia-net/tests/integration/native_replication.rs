@@ -104,7 +104,7 @@ impl Fixture {
         world.insert_resource(NetworkEntityMappings::new());
         if mixed {
             let metadata = FieldBlobEntry {
-                type_id: MANAGED.get(),
+                type_id: MANAGED.value(),
                 layout_fingerprint: 0,
                 network_schema_id: 0,
                 blob_size: 4,
@@ -497,7 +497,7 @@ fn malformed_native_field_rejects_mixed_spawn_without_publishing_storage() {
     let mut client = EcsIrClientReplication::default();
     emit(&mut server, &mut source, &bridge);
     let batch = take_batch(&bridge);
-    let native_id = source.registry.iter().next().unwrap().type_id().get();
+    let native_id = source.registry.iter().next().unwrap().type_id().value();
     let scripts = batch
         .scripts()
         .iter()

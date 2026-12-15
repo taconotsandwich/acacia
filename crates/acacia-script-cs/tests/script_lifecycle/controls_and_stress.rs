@@ -123,7 +123,7 @@ fn enabled_setter_defers_reentrant_controls_and_preserves_hierarchy_enable_token
         assert_eq!(
             acacia_script_cs::ffi::script::acacia_script_detach(
                 acacia_script_cs::types::FfiEntity::from(entity),
-                acacia_script_cs::types::FfiScriptTypeId(type_id.get()),
+                acacia_script_cs::types::FfiScriptTypeId(type_id.value()),
             ),
             acacia_script_cs::StatusCode::Ok
         );

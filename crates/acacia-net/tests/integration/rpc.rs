@@ -321,9 +321,9 @@ fn server_rpc_message_type_id_stable() {
     let id_a = RequestFire::type_id();
     let id_b = RequestFire::type_id();
     assert_eq!(id_a, id_b);
-    assert_ne!(id_a.raw(), 0);
+    assert_ne!(id_a.value(), 0);
     // Distinguishable from the ClientRpc.
-    assert_ne!(RequestFire::type_id().raw(), PlayMuzzleFlash::type_id().raw());
+    assert_ne!(RequestFire::type_id().value(), PlayMuzzleFlash::type_id().value());
 }
 
 #[test]
@@ -331,7 +331,7 @@ fn client_rpc_message_type_id_stable() {
     let id_a = PlayMuzzleFlash::type_id();
     let id_b = PlayMuzzleFlash::type_id();
     assert_eq!(id_a, id_b);
-    assert_ne!(id_a.raw(), 0);
+    assert_ne!(id_a.value(), 0);
     assert_eq!(PlayMuzzleFlash::type_name(), "PlayMuzzleFlash");
 }
 

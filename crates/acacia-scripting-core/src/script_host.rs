@@ -27,7 +27,7 @@ impl ScriptTypeId {
     }
 
     /// Return the underlying `xxh64` hash value.
-    pub const fn get(self) -> u64 {
+    pub const fn value(self) -> u64 {
         self.0
     }
 }

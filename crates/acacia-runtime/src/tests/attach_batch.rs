@@ -238,8 +238,8 @@ fn setup_attach_batch_reference_world() -> (acacia_ecs::World, acacia_core::Enti
     world.insert_resource(acacia_scripting_core::script_packet::ScriptStorageEpoch::default());
     world.insert_resource(acacia_scripting_core::managed_dispatch::ManagedDispatchState::default());
     world.insert_resource(acacia_scripting_core::ManagedScriptStore::new());
-    let script_a_blob = attach_batch_field_blob(script_a.get());
-    let script_b_blob = attach_batch_field_blob(script_b.get());
+    let script_a_blob = attach_batch_field_blob(script_a.value());
+    let script_b_blob = attach_batch_field_blob(script_b.value());
     let mut script_types = acacia_scripting_core::ScriptTypeMap::new();
     script_types.register(
         script_a,
@@ -278,14 +278,14 @@ fn setup_attach_batch_reference_world() -> (acacia_ecs::World, acacia_core::Enti
     let bindings = vec![
         acacia_script_fields::field_map::ReferenceBinding {
             owner_kind: acacia_script_fields::field_map::SerializedTypeOwnerKind::Script,
-            owner_type_id: script_a.get(),
+            owner_type_id: script_a.value(),
             field_name: "Root".to_owned(),
             role: acacia_script_fields::field_map::ReferenceFieldRole::Fixed,
             contract_id: acacia_script_fields::field_map::ReferenceContractId(0),
         },
         acacia_script_fields::field_map::ReferenceBinding {
             owner_kind: acacia_script_fields::field_map::SerializedTypeOwnerKind::Script,
-            owner_type_id: script_b.get(),
+            owner_type_id: script_b.value(),
             field_name: "Root".to_owned(),
             role: acacia_script_fields::field_map::ReferenceFieldRole::Fixed,
             contract_id: acacia_script_fields::field_map::ReferenceContractId(0),
@@ -313,8 +313,8 @@ fn setup_attach_batch_reference_world() -> (acacia_ecs::World, acacia_core::Enti
         )
         .expect("seal attach-batch reference metadata"),
     );
-    field_map.register_name(ATTACH_BATCH_SCRIPT_A.to_owned(), script_a.get());
-    field_map.register_name(ATTACH_BATCH_SCRIPT_B.to_owned(), script_b.get());
+    field_map.register_name(ATTACH_BATCH_SCRIPT_A.to_owned(), script_a.value());
+    field_map.register_name(ATTACH_BATCH_SCRIPT_B.to_owned(), script_b.value());
     let schema = field_map.reference_schema();
     world.insert_resource(field_map);
 

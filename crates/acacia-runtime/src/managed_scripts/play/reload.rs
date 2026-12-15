@@ -266,7 +266,7 @@ pub(super) fn collect_managed_reload_intents(world: &acacia_ecs::World) -> Resul
             let Some(name) = script_types.type_name(*script_type_id) else {
                 return Err(format!(
                     "registered script type {:#x} has no canonical name",
-                    script_type_id.get()
+                    script_type_id.value()
                 ));
             };
             names.insert(*script_type_id, name.to_owned());
@@ -283,14 +283,14 @@ pub(super) fn collect_managed_reload_intents(world: &acacia_ecs::World) -> Resul
             let Some(script_type_name) = script_names.get(&script_type_id) else {
                 return Err(format!(
                     "live managed script type {:#x} is not registered",
-                    script_type_id.get()
+                    script_type_id.value()
                 ));
             };
             let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
             intents.push(ManagedReloadIntent {
                 entity,
                 entity_bits,
-                script_type_id: script_type_id.get(),
+                script_type_id: script_type_id.value(),
                 attachment_identity: entry.attachment_identity(),
                 script_type_name: script_type_name.clone(),
                 enabled: acacia_scripting_core::managed_component::is_enabled(world, entity, script_type_id),

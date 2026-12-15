@@ -257,7 +257,7 @@ fn verify_compiled_client_prediction(
         .unwrap()
         .unwrap();
     let handle = attach(&mut client.world, replica, probe);
-    let managed_type = managed_script_type_id(ACTOR).get();
+    let managed_type = managed_script_type_id(ACTOR).value();
     for (step, predicted, authoritative) in [(u64::from(u32::MAX), 100, 60), (1 << 32, 52, 52)] {
         let tick = step as u32;
         at_fixed_step(client, step);
