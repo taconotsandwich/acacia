@@ -377,7 +377,7 @@ fn replace_canvas_state_document_skips_identical_runtime_snapshot() {
     {
         let store = world.get_resource_mut::<UiDocumentStore>().unwrap();
         let state = store.get_mut(entity).unwrap();
-        replace_canvas_state_document(state, &same_document);
+        let _ = replace_canvas_state_document(state, &same_document);
         assert_eq!(
             state.measure_cache.len(),
             cache_len_before,
@@ -397,7 +397,7 @@ fn replace_canvas_state_document_skips_identical_runtime_snapshot() {
     {
         let store = world.get_resource_mut::<UiDocumentStore>().unwrap();
         let state = store.get_mut(entity).unwrap();
-        replace_canvas_state_document(state, &changed_document);
+        let _ = replace_canvas_state_document(state, &changed_document);
         assert!(
             state.measure_cache.is_empty(),
             "changed runtime snapshots rebuild state and clear stale measure cache"

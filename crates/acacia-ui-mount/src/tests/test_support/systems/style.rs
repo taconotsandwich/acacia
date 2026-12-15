@@ -39,7 +39,7 @@ pub fn changed_linked_document_replacement_reuses_key_and_requests_relative_css(
     let changed = crate::test_support::document(
         r#"<html><head><link rel="stylesheet" href="theme.css"></head><body>changed</body></html>"#,
     );
-    replace_canvas_state_document(&mut state, &changed);
+    let _ = replace_canvas_state_document(&mut state, &changed);
 
     assert_eq!(state.pending_css_keys, vec!["ui/theme.css".to_string()]);
     assert_eq!(state.external_css_keys, state.pending_css_keys);

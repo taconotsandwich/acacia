@@ -40,7 +40,7 @@ fn native_control_state_resets_on_document_reload() {
     // the new mount starts from what the author wrote.
     let reloaded =
         crate::test_support::document(&TOGGLE_DOC.replace("</body>", "<div id=\"added\"></div></body>"));
-    replace_canvas_state_document(&mut state, &reloaded);
+    let _ = replace_canvas_state_document(&mut state, &reloaded);
     let t = state.dom().query_selector("#t").unwrap();
     assert!(
         !state.is_checked(t),

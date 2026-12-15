@@ -131,13 +131,14 @@ fn a_remount_makes_the_handles_it_replaced_stale() {
     let before = element(&world, canvas, "caption");
 
     let replacement = acacia_ui_mount::test_support::document(CONTROLS.replace("old", "fresh").as_str());
-    acacia_ui_mount::systems::canvas_sync::replace_canvas_state_document(
+    let retired = acacia_ui_mount::systems::canvas_sync::replace_canvas_state_document(
         world
             .resource_mut::<UiDocumentStore>()
             .get_mut(canvas)
             .expect("the canvas is mounted"),
         &replacement,
     );
+    acacia_ui_mount::systems::canvas_sync::notify_retired_listeners(&mut world, &retired);
 
     let read = queue(&mut world, |commands| commands.get_text(before));
     frame(&mut world);

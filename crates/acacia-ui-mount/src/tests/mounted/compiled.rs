@@ -631,7 +631,7 @@ fn a_binding_table_change_remounts_even_when_nodes_and_rules_are_identical() {
     let after = document(parts);
     assert_eq!(before.nodes(), after.nodes());
     assert_eq!(before.rules(), after.rules());
-    crate::systems::replace_canvas_state_document(&mut mounted, &after);
+    let _ = crate::systems::replace_canvas_state_document(&mut mounted, &after);
     assert!(mounted.resolve(handle).is_err());
     assert!(crate::set_presentation_binding(&mut mounted, old, crate::UiBindingValue::boolean(true)).is_err());
     assert!(crate::set_presentation_binding(&mut mounted, new, crate::UiBindingValue::boolean(false)).unwrap());

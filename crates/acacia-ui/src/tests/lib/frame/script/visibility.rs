@@ -93,13 +93,14 @@ fn visibility_binding_reload_hides_until_the_new_source_is_written() {
                 .replace("shown", source)
                 .replace("plain", plain),
         );
-        acacia_ui_mount::systems::canvas_sync::replace_canvas_state_document(
+        let retired = acacia_ui_mount::systems::canvas_sync::replace_canvas_state_document(
             world
                 .resource_mut::<UiDocumentStore>()
                 .get_mut(canvas)
                 .unwrap(),
             &replacement,
         );
+        acacia_ui_mount::systems::canvas_sync::notify_retired_listeners(&mut world, &retired);
         let screen = element(&world, canvas, "screen");
         queue(&mut world, |commands| commands.declare_access(screen));
         frame(&mut world);

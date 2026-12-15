@@ -358,7 +358,9 @@ fn canvas_unmount_and_document_replacement_release_listener_slots_and_notify_hos
 
     // Direct document replacement retires the old document's listener slots.
     let reloaded_doc = crate::test_support::document(r#"<html><body><div id="a2"></div></body></html>"#);
-    crate::systems::canvas_sync::replace_canvas_state_document(store.get_mut(canvas_a).unwrap(), &reloaded_doc);
+    let retired =
+        crate::systems::canvas_sync::replace_canvas_state_document(store.get_mut(canvas_a).unwrap(), &reloaded_doc);
+    assert_eq!(retired, vec![(UiListenerHostKind::Rust, id_a)]);
     assert!(!store.owns_listener(canvas_a, a, UiListenerHostKind::Rust, id_a));
 
     // Registering on canvas_b reuses the retired slot at the next generation.
@@ -417,4 +419,90 @@ fn canvas_unmount_and_document_replacement_release_listener_slots_and_notify_hos
         .unwrap();
     assert_eq!(id_c.get() as u32, id_b.get() as u32);
     assert_eq!((id_c.get() >> 32) as u32, ((id_b.get() >> 32) as u32) + 1);
+}
+
+#[test]
+fn replacing_a_document_directly_notifies_listener_hosts() {
+    struct RecordingHost(Arc<Mutex<Vec<UiListenerId>>>);
+
+    impl UiListenerHost for RecordingHost {
+        fn dispatch(&self, _world: &mut World, _calls: &[UiListenerCall<'_>], _outcome: &mut UiDispatchOutcome) {}
+
+        fn remove(&self, _world: &mut World, listener: UiListenerId) {
+            self.0.lock().unwrap().push(listener);
+        }
+    }
+
+    let mut world = World::new();
+    let rust_removed = Arc::new(Mutex::new(Vec::new()));
+    let managed_removed = Arc::new(Mutex::new(Vec::new()));
+    let mut hosts = UiListenerHosts::default();
+    hosts.set(UiListenerHostKind::Rust, RecordingHost(Arc::clone(&rust_removed)));
+    hosts.set(UiListenerHostKind::Managed, RecordingHost(Arc::clone(&managed_removed)));
+    world.insert_resource(hosts);
+
+    let mut store = crate::UiDocumentStore::new();
+    let canvas = world.spawn();
+    store.insert(canvas, mounted(r#"<html><body><div id="target"></div></body></html>"#));
+    let initial_doc = store.get(canvas).unwrap().document.as_ref().clone();
+    let target = store.get(canvas).unwrap().element_handle("target").unwrap();
+    let rust_id = store
+        .get_mut(canvas)
+        .unwrap()
+        .add_event_listener(UiCommandListener {
+            command: UiCommandId::new(1),
+            element: target,
+            listener: UiListenerId::ZERO,
+            event: UiEventId::Click,
+            phase: UiEventPhase::End,
+            host: UiListenerHostKind::Rust,
+            options: UiListenerOptions {
+                capture: UiBool::FALSE,
+                passive: UiBool::FALSE,
+                once: UiBool::FALSE,
+            },
+        })
+        .unwrap();
+    let managed_id = store
+        .get_mut(canvas)
+        .unwrap()
+        .add_event_listener(UiCommandListener {
+            command: UiCommandId::new(2),
+            element: target,
+            listener: UiListenerId::ZERO,
+            event: UiEventId::Click,
+            phase: UiEventPhase::End,
+            host: UiListenerHostKind::Managed,
+            options: UiListenerOptions {
+                capture: UiBool::FALSE,
+                passive: UiBool::FALSE,
+                once: UiBool::FALSE,
+            },
+        })
+        .unwrap();
+    world.insert_resource(store);
+
+    // Replacing with an identical document keeps listeners intact and notifies no host.
+    let retired = crate::systems::replace_canvas_state_document(
+        world.resource_mut::<crate::UiDocumentStore>().get_mut(canvas).unwrap(),
+        &initial_doc,
+    );
+    crate::systems::notify_retired_listeners(&mut world, &retired);
+    assert!(retired.is_empty());
+    assert!(rust_removed.lock().unwrap().is_empty());
+    assert!(managed_removed.lock().unwrap().is_empty());
+
+    // Replacing with a changed document retires slots and notifies each host.
+    let changed_doc = crate::test_support::document(r#"<html><body><div id="replaced"></div></body></html>"#);
+    let retired = crate::systems::replace_canvas_state_document(
+        world.resource_mut::<crate::UiDocumentStore>().get_mut(canvas).unwrap(),
+        &changed_doc,
+    );
+    crate::systems::notify_retired_listeners(&mut world, &retired);
+
+    assert_eq!(*rust_removed.lock().unwrap(), vec![rust_id]);
+    assert_eq!(*managed_removed.lock().unwrap(), vec![managed_id]);
+    let store = world.resource::<crate::UiDocumentStore>();
+    assert!(!store.owns_listener(canvas, target, UiListenerHostKind::Rust, rust_id));
+    assert!(!store.owns_listener(canvas, target, UiListenerHostKind::Managed, managed_id));
 }

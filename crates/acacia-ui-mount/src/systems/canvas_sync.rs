@@ -385,25 +385,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
         }
         scratch.mounted_documents.retain(|entity, _| store.contains(*entity));
     }
-    if !retired_listeners.is_empty() {
-        let hosts = world.get_resource::<UiListenerHosts>().map(|hosts| {
-            (
-                hosts.get(UiListenerHostKind::Rust),
-                hosts.get(UiListenerHostKind::Managed),
-            )
-        });
-        if let Some((rust_host, managed_host)) = hosts {
-            for (kind, listener) in retired_listeners {
-                let host = match kind {
-                    UiListenerHostKind::Rust => rust_host.as_ref(),
-                    UiListenerHostKind::Managed => managed_host.as_ref(),
-                };
-                if let Some(host) = host {
-                    host.remove(world, listener);
-                }
-            }
-        }
-    }
+    notify_retired_listeners(world, &retired_listeners);
     if !cleared_canvases.is_empty() || !synced_clocks.is_empty() {
         let host = world
             .get_resource::<UiMotionPort>()
@@ -600,10 +582,44 @@ pub fn build_canvas_state_from_shared(
     state
 }
 
-pub fn replace_canvas_state_document(state: &mut MountedUiInstance, doc: &acacia_ui_core::CompiledUiDocument) {
+/// Notify registered listener hosts that `listeners` were retired so they drop
+/// their callback entries. Call outside any `UiDocumentStore` borrow.
+pub fn notify_retired_listeners(world: &mut World, listeners: &[(UiListenerHostKind, UiListenerId)]) {
+    if listeners.is_empty() {
+        return;
+    }
+    let hosts = world.get_resource::<UiListenerHosts>().map(|hosts| {
+        (
+            hosts.get(UiListenerHostKind::Rust),
+            hosts.get(UiListenerHostKind::Managed),
+        )
+    });
+    if let Some((rust_host, managed_host)) = hosts {
+        for &(kind, listener) in listeners {
+            let host = match kind {
+                UiListenerHostKind::Rust => rust_host.as_ref(),
+                UiListenerHostKind::Managed => managed_host.as_ref(),
+            };
+            if let Some(host) = host {
+                host.remove(world, listener);
+            }
+        }
+    }
+}
+
+/// Replace `state`'s document in place when `doc` differs, retiring any
+/// listeners installed on the old document and returning them so the caller
+/// passes them to [`notify_retired_listeners`] once its `UiDocumentStore`
+/// borrow ends.
+#[must_use]
+pub fn replace_canvas_state_document(
+    state: &mut MountedUiInstance,
+    doc: &acacia_ui_core::CompiledUiDocument,
+) -> Vec<(UiListenerHostKind, UiListenerId)> {
     let document_key = state.document_key.clone();
     let mut retired = Vec::new();
     replace_canvas_state_document_with_key(state, doc, document_key.as_deref(), &mut retired);
+    retired
 }
 
 pub(super) fn replace_canvas_state_document_with_key(
