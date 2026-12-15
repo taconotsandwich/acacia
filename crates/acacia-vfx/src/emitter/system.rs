@@ -8,14 +8,14 @@ use crate::effect::ParticleEffect;
 use crate::events::kit::ParticleEvents;
 use acacia_value::Value;
 
-use crate::parameters::{ParameterId, is_valid_parameter_value};
+use crate::parameters::{ParticleParameter, is_valid_parameter_value};
 use crate::random::fold_seed;
 use crate::simulate::core::StepInputs;
 use crate::space::{EmitterTransform, SimVec};
 
-use super::EmitterState;
+use super::ParticleSystemState;
 use super::access::Particle;
-use super::control::{EmitParams, StopBehavior, draw_random_seed};
+use super::control::{ParticleEmitParams, ParticleStopBehavior, draw_random_seed};
 use super::core::EmitterCore;
 use super::playback::RunState;
 use super::runtime::{ParticleSystemComponent, ParticleSystemExt};
@@ -44,7 +44,7 @@ pub fn pause<C: ParticleSystemComponent>(system: &mut C) {
     system.core_mut().pause();
 }
 
-pub fn stop_with<C: ParticleSystemComponent>(system: &mut C, behavior: StopBehavior) {
+pub fn stop_with<C: ParticleSystemComponent>(system: &mut C, behavior: ParticleStopBehavior) {
     system.core_mut().stop(behavior);
 }
 
@@ -74,7 +74,7 @@ pub fn emit<C: ParticleSystemComponent>(system: &mut C, count: u32) {
     system.core_mut().emit(count);
 }
 
-pub fn emit_with<C: ParticleSystemComponent>(system: &mut C, count: u32, params: EmitParams<C::Vec>) {
+pub fn emit_with<C: ParticleSystemComponent>(system: &mut C, count: u32, params: ParticleEmitParams<C::Vec>) {
     reseed_if_stopped(system);
     system.core_mut().emit_with(count, params);
 }
@@ -83,7 +83,7 @@ pub fn pending_emit<C: ParticleSystemComponent>(system: &C) -> u32 {
     system.core().queued_emits()
 }
 
-pub fn state<C: ParticleSystemComponent>(system: &C) -> EmitterState {
+pub fn state<C: ParticleSystemComponent>(system: &C) -> ParticleSystemState {
     system.core().playback.state()
 }
 
@@ -126,7 +126,7 @@ pub fn has_parameter<C: ParticleSystemComponent>(system: &C, name: &str) -> bool
 }
 
 pub fn reset_parameter<C: ParticleSystemComponent>(system: &mut C, name: &str) -> bool {
-    system.parameters_mut().remove(ParameterId::from_name(name))
+    system.parameters_mut().remove(ParticleParameter::from_name(name))
 }
 
 pub fn simulate_step<C: ParticleSystemComponent>(
@@ -161,7 +161,7 @@ pub fn live_particles<C: ParticleSystemComponent>(system: &C) -> impl ExactSizeI
     system.core().live_particles()
 }
 
-pub fn write_particles_from<C, I>(system: &mut C, particles: I) -> u32
+pub fn set_particles_from<C, I>(system: &mut C, particles: I) -> u32
 where
     C: ParticleSystemComponent,
     I: IntoIterator<Item = Particle<C::Vec>>,
@@ -173,5 +173,5 @@ where
         .effect_max
         .filter(|_| core.resolved_effect == Some(system.effect_ref().id()))
         .map_or(0, |effect_max| system.capacity_for(effect_max));
-    system.core_mut().write_particles(particles, seed, capacity)
+    system.core_mut().set_particles(particles, seed, capacity)
 }

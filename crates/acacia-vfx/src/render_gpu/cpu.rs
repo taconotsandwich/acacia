@@ -16,7 +16,7 @@ use crate::buffer::{MAX_PARTICLE_CAPACITY, ParticleBuffer, ParticleVec, TRAIL_SA
 use crate::compiled::{CompiledEffect, CompiledEffectCache};
 use crate::effect::RenderMode;
 use crate::emitter::runtime::{ParticleSystemComponent, ParticleSystemExt};
-use crate::emitter::{EmitterState, ParticleBackend};
+use crate::emitter::{ParticleBackend, ParticleSystemState};
 use crate::gpu::{BufferPool, GpuDrawEmitter, GpuParticle, GpuProgram, PoolLayout, sort_mode};
 use crate::mesh_source::VfxMeshSource;
 use crate::render::view::{emitter_on_camera_layers, try_resolve_effect_ref};
@@ -230,7 +230,7 @@ pub(super) fn collect_cpu_dimension<C: ParticleSystemComponent>(
 ) {
     let mask = (executor.camera_mask)(world);
     world.query_each::<(Entity, &C), IncludeInactive, ()>(|(activity, (entity, emitter))| {
-        if crate::emitter::system::state(emitter) == EmitterState::Stopped {
+        if crate::emitter::system::state(emitter) == ParticleSystemState::Stopped {
             return;
         }
         let core = emitter.core();

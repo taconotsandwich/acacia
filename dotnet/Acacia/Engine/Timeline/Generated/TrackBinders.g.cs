@@ -12,7 +12,7 @@ namespace Acacia.Engine.Timeline;
 /// Drives <c>Transform3D.LocalPosition</c> on the resolved target. Sampled from the
 /// active clip's <c>TimelineCurveClip&lt;Vector3&gt;</c> in <c>Evaluate</c>.
 /// </summary>
-public sealed class TransformPositionBinder : ITrackBinder<Vector3>, ITimelineCheckpointBinder
+public sealed class Transform3DPositionBinder : ITrackBinder<Vector3>, ITimelineCheckpointBinder
 {
     public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless;
     /// <summary>Blend pool key: any binder targeting <c>Transform3D.LocalPosition</c>
@@ -22,7 +22,9 @@ public sealed class TransformPositionBinder : ITrackBinder<Vector3>, ITimelineCh
     public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
     {
         if (clip is not TimelineCurveClip<Vector3> typed)
-            throw new ArgumentException("TransformPositionBinder requires a TimelineCurveClip<Vector3>.", nameof(clip));
+            throw new ArgumentException(
+                "Transform3DPositionBinder requires a TimelineCurveClip<Vector3>.",
+                nameof(clip));
         Apply(entity, typed.Curve.Sample(localTime));
     }
 
@@ -53,7 +55,7 @@ public sealed class TransformPositionBinder : ITrackBinder<Vector3>, ITimelineCh
 /// Drives <c>Transform3D.LocalRotation</c> on the resolved target. Sampled from the
 /// active clip's <c>TimelineCurveClip&lt;Quaternion&gt;</c> in <c>Evaluate</c>.
 /// </summary>
-public sealed class TransformRotationBinder : ITrackBinder<Quaternion>, ITimelineCheckpointBinder
+public sealed class Transform3DRotationBinder : ITrackBinder<Quaternion>, ITimelineCheckpointBinder
 {
     public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless;
     /// <summary>Blend pool key: any binder targeting <c>Transform3D.LocalRotation</c>
@@ -63,7 +65,9 @@ public sealed class TransformRotationBinder : ITrackBinder<Quaternion>, ITimelin
     public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
     {
         if (clip is not TimelineCurveClip<Quaternion> typed)
-            throw new ArgumentException("TransformRotationBinder requires a TimelineCurveClip<Quaternion>.", nameof(clip));
+            throw new ArgumentException(
+                "Transform3DRotationBinder requires a TimelineCurveClip<Quaternion>.",
+                nameof(clip));
         Apply(entity, typed.Curve.Sample(localTime));
     }
 
@@ -94,7 +98,7 @@ public sealed class TransformRotationBinder : ITrackBinder<Quaternion>, ITimelin
 /// Drives <c>Transform3D.LocalScale</c> on the resolved target. Sampled from the
 /// active clip's <c>TimelineCurveClip&lt;Vector3&gt;</c> in <c>Evaluate</c>.
 /// </summary>
-public sealed class TransformScaleBinder : ITrackBinder<Vector3>, ITimelineCheckpointBinder
+public sealed class Transform3DScaleBinder : ITrackBinder<Vector3>, ITimelineCheckpointBinder
 {
     public ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context) => TimelineTrackCheckpoint.Stateless;
     /// <summary>Blend pool key: any binder targeting <c>Transform3D.LocalScale</c>
@@ -104,7 +108,9 @@ public sealed class TransformScaleBinder : ITrackBinder<Vector3>, ITimelineCheck
     public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
     {
         if (clip is not TimelineCurveClip<Vector3> typed)
-            throw new ArgumentException("TransformScaleBinder requires a TimelineCurveClip<Vector3>.", nameof(clip));
+            throw new ArgumentException(
+                "Transform3DScaleBinder requires a TimelineCurveClip<Vector3>.",
+                nameof(clip));
         Apply(entity, typed.Curve.Sample(localTime));
     }
 
@@ -207,7 +213,9 @@ public sealed class Transform2DPositionBinder : ITrackBinder<Vector2>, ITimeline
     public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
     {
         if (clip is not TimelineCurveClip<Vector2> typed)
-            throw new ArgumentException("Transform2DPositionBinder requires a TimelineCurveClip<Vector2>.", nameof(clip));
+            throw new ArgumentException(
+                "Transform2DPositionBinder requires a TimelineCurveClip<Vector2>.",
+                nameof(clip));
         Apply(entity, typed.Curve.Sample(localTime));
     }
 
@@ -248,7 +256,9 @@ public sealed class Transform2DRotationBinder : ITrackBinder<float>, ITimelineCh
     public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
     {
         if (clip is not TimelineCurveClip<float> typed)
-            throw new ArgumentException("Transform2DRotationBinder requires a TimelineCurveClip<float>.", nameof(clip));
+            throw new ArgumentException(
+                "Transform2DRotationBinder requires a TimelineCurveClip<float>.",
+                nameof(clip));
         Apply(entity, typed.Curve.Sample(localTime));
     }
 
@@ -289,7 +299,9 @@ public sealed class Transform2DScaleBinder : ITrackBinder<Vector2>, ITimelineChe
     public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
     {
         if (clip is not TimelineCurveClip<Vector2> typed)
-            throw new ArgumentException("Transform2DScaleBinder requires a TimelineCurveClip<Vector2>.", nameof(clip));
+            throw new ArgumentException(
+                "Transform2DScaleBinder requires a TimelineCurveClip<Vector2>.",
+                nameof(clip));
         Apply(entity, typed.Curve.Sample(localTime));
     }
 
@@ -328,9 +340,9 @@ internal static class GeneratedTrackBinders
     [ModuleInitializer]
     internal static void Register()
     {
-        TimelineRegistry.Register<TransformPositionBinder>(BuiltinTrackTypeId.TransformPosition.AsHandle());
-        TimelineRegistry.Register<TransformRotationBinder>(BuiltinTrackTypeId.TransformRotation.AsHandle());
-        TimelineRegistry.Register<TransformScaleBinder>(BuiltinTrackTypeId.TransformScale.AsHandle());
+        TimelineRegistry.Register<Transform3DPositionBinder>(BuiltinTrackTypeId.Transform3DPosition.AsHandle());
+        TimelineRegistry.Register<Transform3DRotationBinder>(BuiltinTrackTypeId.Transform3DRotation.AsHandle());
+        TimelineRegistry.Register<Transform3DScaleBinder>(BuiltinTrackTypeId.Transform3DScale.AsHandle());
         TimelineRegistry.Register<ActivationBinder>(BuiltinTrackTypeId.Activation.AsHandle());
         TimelineRegistry.Register<ControlTrackBinder>(BuiltinTrackTypeId.Control.AsHandle());
         TimelineRegistry.Register<NestedTimelineTrackBinder>(BuiltinTrackTypeId.NestedTimeline.AsHandle());

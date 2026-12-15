@@ -8,7 +8,7 @@ use acacia_ecs::{IntoSystem, System, World, WorldTransform3D};
 use acacia_loader::AssetServer;
 use acacia_render3d::Camera3D;
 use acacia_vfx::unstable::component_kit::CompiledEffectCache;
-use acacia_vfx::{FinishedAction, ParticleEffect, ParticleValue};
+use acacia_vfx::{ParticleEffect, ParticleFinishedAction, ParticleValue};
 use glam::Vec3;
 
 fn point_effect(rate: f32, lifetime: f32) -> ParticleEffect {

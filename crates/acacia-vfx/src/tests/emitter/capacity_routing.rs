@@ -1,5 +1,5 @@
 use super::*;
-use crate::emitter::control::StopBehavior;
+use crate::emitter::control::ParticleStopBehavior;
 use crate::emitter::runtime::ParticleSystemExt;
 
 fn effect_with_cap(max_particles: u32) -> ParticleEffect {
@@ -61,7 +61,7 @@ fn every_clear_moves_the_clear_generation_on() {
     let start = emitter.clear_generation();
     emitter.clear();
     assert_eq!(emitter.clear_generation(), start.wrapping_add(1));
-    emitter.stop_with(StopBehavior::StopEmittingAndClear);
+    emitter.stop_with(ParticleStopBehavior::StopEmittingAndClear);
     assert_eq!(emitter.clear_generation(), start.wrapping_add(2));
     // A restart clears, then plays from a fresh spawn count.
     emitter.restart(false);
@@ -88,19 +88,19 @@ fn a_write_keeps_the_first_capped_particles() {
         .map(|i| TestParticle::new(Vec3::new(i as f32, 0.0, 0.0), Vec3::ZERO, 50.0))
         .collect();
     assert_eq!(
-        emitter.write_particles(&particles),
+        emitter.set_particles(&particles),
         0,
         "nothing is kept before the effect is known"
     );
     emitter.simulate_step(&effect, 0.016, Vec3::ZERO, Quat::IDENTITY);
-    assert_eq!(emitter.write_particles(&particles), 10, "the effect's cap");
+    assert_eq!(emitter.set_particles(&particles), 10, "the effect's cap");
     let mut kept = Vec::new();
-    emitter.read_particles(&mut kept);
+    emitter.get_particles(&mut kept);
     let xs: Vec<f32> = kept.iter().map(|particle| particle.position.x).collect();
     assert_eq!(xs, (0..10).map(|i| i as f32).collect::<Vec<_>>());
 
     emitter.max_particles = 3;
-    assert_eq!(emitter.write_particles(&particles), 3, "the system's own cap wins");
+    assert_eq!(emitter.set_particles(&particles), 3, "the system's own cap wins");
 }
 
 #[test]

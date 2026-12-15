@@ -7,8 +7,8 @@ use acacia_vfx::unstable::component_kit::{
     EmitterCore, ParticleSystemComponent, ParticleSystemDescriptor, register_particle_system_descriptor,
 };
 use acacia_vfx::{
-    EmitParams, EmitterState, FinishedAction, ParameterOverrides, Particle, ParticleBackend, ParticleEffect, SeedMode,
-    StopBehavior,
+    Particle, ParticleBackend, ParticleEffect, ParticleEmitParams, ParticleFinishedAction, ParticleParameters,
+    ParticleSeedMode, ParticleStopBehavior, ParticleSystemState,
 };
 
 use crate::events::ParticleEvents3D;
@@ -18,8 +18,8 @@ use crate::{ParticleCollisionEvent3D, ParticleDeathEvent3D};
 /// A [`Particle`] of a 3D particle system.
 pub type Particle3D = Particle<Vec3>;
 
-/// [`EmitParams`] for a 3D particle system.
-pub type EmitParams3D = EmitParams<Vec3>;
+/// [`ParticleEmitParams`] for a 3D particle system.
+pub type ParticleEmitParams3D = ParticleEmitParams<Vec3>;
 
 pub(crate) fn node_pose_3d(world: &acacia_ecs::world::World, entity: acacia_ecs::Entity) -> (Vec3, Quat) {
     world

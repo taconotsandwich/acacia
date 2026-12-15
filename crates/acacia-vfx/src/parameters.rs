@@ -17,7 +17,7 @@
 //! default = { color = { r = 1.0, g = 0.5, b = 0.2, a = 1.0 } }
 //! ```
 //!
-//! Parameters are addressed by name or by [`ParameterId`], a stable 64-bit
+//! Parameters are addressed by name or by [`ParticleParameter`], a stable 64-bit
 //! FNV-1a hash of the name that scripts can cache.
 
 use acacia_value::{Value, ValueShape};
@@ -77,9 +77,9 @@ pub(crate) fn value_to_vec4(value: &Value) -> Vec4 {
 /// UTF-8 bytes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(transparent)]
-pub struct ParameterId(u64);
+pub struct ParticleParameter(u64);
 
-impl ParameterId {
+impl ParticleParameter {
     /// The id of `name`.
     pub const fn from_name(name: &str) -> Self {
         const OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
@@ -128,8 +128,8 @@ impl ParameterDecl {
     }
 
     /// The parameter's id.
-    pub fn id(&self) -> ParameterId {
-        ParameterId::from_name(&self.name)
+    pub fn id(&self) -> ParticleParameter {
+        ParticleParameter::from_name(&self.name)
     }
 
     /// The parameter's value shape.
@@ -140,15 +140,15 @@ impl ParameterDecl {
 
 /// Per-instance parameter values overriding an effect's defaults.
 ///
-/// Keyed by [`ParameterId`] so overrides authored on a node survive even if its
+/// Keyed by [`ParticleParameter`] so overrides authored on a node survive even if its
 /// effect is replaced or not yet loaded; unused overrides are simply ignored.
 ///
 /// ```toml
 /// parameters = [{ name = "intensity", value = { float = 2.0 } }]
 /// ```
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct ParameterOverrides {
-    entries: Vec<(ParameterId, String, Value)>,
+pub struct ParticleParameters {
+    entries: Vec<(ParticleParameter, String, Value)>,
 }
 
 /// One serialized override.
@@ -159,7 +159,7 @@ struct OverrideEntry {
     value: Value,
 }
 
-impl Serialize for ParameterOverrides {
+impl Serialize for ParticleParameters {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeSeq;
         let mut seq = serializer.serialize_seq(Some(self.entries.len()))?;
@@ -173,7 +173,7 @@ impl Serialize for ParameterOverrides {
     }
 }
 
-impl<'de> Deserialize<'de> for ParameterOverrides {
+impl<'de> Deserialize<'de> for ParticleParameters {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         use serde::de::Error;
         let mut overrides = Self::new();
@@ -190,7 +190,7 @@ impl<'de> Deserialize<'de> for ParameterOverrides {
     }
 }
 
-impl ParameterOverrides {
+impl ParticleParameters {
     /// No overrides.
     pub const fn new() -> Self {
         Self { entries: Vec::new() }
@@ -198,7 +198,7 @@ impl ParameterOverrides {
 
     /// Override `name` with `value`, replacing any earlier override.
     pub fn set(&mut self, name: &str, value: Value) {
-        let id = ParameterId::from_name(name);
+        let id = ParticleParameter::from_name(name);
         match self.entries.iter_mut().find(|(entry, _, _)| *entry == id) {
             Some(entry) => entry.2 = value,
             None => self.entries.push((id, name.to_owned(), value)),
@@ -206,7 +206,7 @@ impl ParameterOverrides {
     }
 
     /// The override for `id`, if any.
-    pub fn get(&self, id: ParameterId) -> Option<Value> {
+    pub fn get(&self, id: ParticleParameter) -> Option<Value> {
         self.entries
             .iter()
             .find(|(entry, _, _)| *entry == id)
@@ -214,7 +214,7 @@ impl ParameterOverrides {
     }
 
     /// Remove the override for `id`. Returns whether there was one.
-    pub fn remove(&mut self, id: ParameterId) -> bool {
+    pub fn remove(&mut self, id: ParticleParameter) -> bool {
         let before = self.entries.len();
         self.entries.retain(|(entry, _, _)| *entry != id);
         self.entries.len() != before
@@ -256,7 +256,7 @@ pub(crate) enum OverrideIssue {
 /// the values and every override that was ignored.
 pub(crate) fn resolve_parameters(
     decls: &[ParameterDecl],
-    overrides: &ParameterOverrides,
+    overrides: &ParticleParameters,
     out: &mut Vec<Vec4>,
 ) -> Vec<OverrideIssue> {
     out.clear();

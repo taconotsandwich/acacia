@@ -5,7 +5,7 @@ namespace Acacia.Engine.Particles;
 
 /// <summary>
 /// The named parameters of one particle system: the values its
-/// <see cref="ParticleEffect"/> declares, overridden per instance.
+/// <see cref="ParticleEffectAsset"/> declares, overridden per instance.
 /// </summary>
 /// <remarks>
 /// <para>

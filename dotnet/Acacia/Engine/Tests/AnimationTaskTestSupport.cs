@@ -12,7 +12,7 @@ namespace Acacia.Engine.Tests;
 internal static class AnimationTaskNodes
 {
     internal static BtNode PlaySprite(
-        AssetRef<SpriteAnimationClip> clip,
+        AssetRef<SpriteAnimationClipAsset> clip,
         uint key = 0,
         AnimationTaskCompletion completion = AnimationTaskCompletion.WhenFinished,
         SpriteReplacement replacement = SpriteReplacement.Interrupt,

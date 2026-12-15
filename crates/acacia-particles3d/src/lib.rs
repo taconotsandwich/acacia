@@ -14,7 +14,7 @@ mod shape;
 mod simulate;
 mod view;
 
-pub use components::{CpuParticleSystem3D, EmitParams3D, GpuParticleSystem3D, Particle3D};
+pub use components::{CpuParticleSystem3D, GpuParticleSystem3D, Particle3D, ParticleEmitParams3D};
 pub use events::{ParticleCollisionEvent3D, ParticleDeathEvent3D, ParticleSystemFinishedEvent3D};
 pub use plugin::{ParticlePlugin3D, ParticleRenderPlugin3D};
 

@@ -8,7 +8,7 @@ use acacia_core::AssetId;
 use glam::{Quat, Vec2, Vec3};
 
 use crate::effect::{Burst, SubEmitterEventDesc};
-use crate::emitter::control::StopBehavior;
+use crate::emitter::control::ParticleStopBehavior;
 use crate::emitter::runtime::{ParticleSystemComponent, ParticleSystemExt};
 use crate::events::{CollisionMode, CollisionProvider};
 use crate::test_support::components::{TestCpuSystem, TestGpuSystem};
@@ -283,7 +283,7 @@ fn stopping_the_emitter_clears_released_children() {
     release_children(&mut emitter, &parent, &[Some(&child)]);
     assert_eq!(emitter.sub_emitter_particle_count(), 6);
 
-    emitter.stop_with(StopBehavior::StopEmittingAndClear);
+    emitter.stop_with(ParticleStopBehavior::StopEmittingAndClear);
     assert_eq!(emitter.sub_emitter_particle_count(), 0);
     assert_eq!(emitter.birth_points().len(), 0);
 }
@@ -521,10 +521,10 @@ fn empty_sub_emitter_reports_no_live_particles_and_finishes() {
     assert_eq!(emitter.sub_emitter_particle_count(), 0);
     assert!(!emitter.core().sub_emitters.is_empty());
     assert!(!emitter.core().has_live_particles());
-    assert_eq!(emitter.state(), crate::EmitterState::Finishing);
+    assert_eq!(emitter.state(), crate::ParticleSystemState::Finishing);
 
     step(&mut emitter, &parent);
-    assert_eq!(emitter.state(), crate::EmitterState::Stopped);
+    assert_eq!(emitter.state(), crate::ParticleSystemState::Stopped);
     assert!(!emitter.is_alive());
     assert!(emitter.take_finished());
 }

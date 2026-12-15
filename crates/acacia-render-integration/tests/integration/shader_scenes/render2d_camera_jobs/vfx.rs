@@ -327,7 +327,7 @@ fn assert_particle_order(on_gpu: bool) {
         (-2.0, Vec4::new(1.0, 0.0, 0.0, 0.5)),
         (2.0, Vec4::new(0.0, 0.0, 1.0, 0.5)),
     ] {
-        let params = acacia_particles2d::EmitParams2D::new()
+        let params = acacia_particles2d::ParticleEmitParams2D::new()
             .with_position(Vec2::new(x, 0.0))
             .with_color(color);
         if on_gpu {

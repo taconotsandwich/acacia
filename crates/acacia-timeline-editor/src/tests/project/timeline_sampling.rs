@@ -148,7 +148,7 @@ duration = 4.0
 [[tracks]]
 id = "t-a"
 name = "Base"
-type = "TransformPosition"
+type = "Transform3DPosition"
 binding = "Cube"
 
 [[tracks.clips]]
@@ -161,7 +161,7 @@ keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0] }, { time = 4.0, value = [0.0
 [[tracks]]
 id = "t-b"
 name = "BlendIn"
-type = "TransformPosition"
+type = "Transform3DPosition"
 binding = "Cube"
 
 [[tracks.clips]]
@@ -200,7 +200,7 @@ duration = 4.0
 [[tracks]]
 id = "rotation"
 name = "Rotation"
-type = "TransformRotation"
+type = "Transform3DRotation"
 binding = "Cube"
 [[tracks.clips]]
 id = "r0"
@@ -215,7 +215,7 @@ keyframes = [
 [[tracks]]
 id = "scale"
 name = "Scale"
-type = "TransformScale"
+type = "Transform3DScale"
 binding = "Cube"
 [[tracks.clips]]
 id = "s0"

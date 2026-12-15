@@ -33,7 +33,7 @@ pub struct TimelineTrackView {
     pub id: String,
     pub name: String,
     /// The track's `type`: one of the bindgen-emitted built-in track types such
-    /// as `TransformPosition`, or a registered one; empty when the document omits
+    /// as `Transform3DPosition`, or a registered one; empty when the document omits
     /// it.
     pub type_name: String,
     /// The authored timeline binding slot this track targets. Empty means the
@@ -209,11 +209,11 @@ pub struct AnimationPreviewView {
 /// curve units the runtime applies.
 #[derive(Clone, Debug, PartialEq)]
 pub enum TimelineSampleValue {
-    /// Local position `[x, y, z]` (a `TransformPosition` track).
+    /// Local position `[x, y, z]` (a `Transform3DPosition` track).
     Position([f32; 3]),
-    /// Local rotation quaternion `[x, y, z, w]` (a `TransformRotation` track).
+    /// Local rotation quaternion `[x, y, z, w]` (a `Transform3DRotation` track).
     Rotation([f32; 4]),
-    /// Local scale `[x, y, z]` (a `TransformScale` track).
+    /// Local scale `[x, y, z]` (a `Transform3DScale` track).
     Scale([f32; 3]),
     /// Local 2D position `[x, y]` (a `Transform2DPosition` track).
     Position2D([f32; 2]),

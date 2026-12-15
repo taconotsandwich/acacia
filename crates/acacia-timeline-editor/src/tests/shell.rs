@@ -30,7 +30,7 @@ fn publish_clamps_extreme_negative_clip_start_to_finite_pixels() {
         tracks: vec![TimelineTrackView {
             id: "t0".into(),
             name: "Track".into(),
-            type_name: "TransformPosition".into(),
+            type_name: "Transform3DPosition".into(),
             binding: "Cube".into(),
             binding_label: "Cube".into(),
             muted: false,

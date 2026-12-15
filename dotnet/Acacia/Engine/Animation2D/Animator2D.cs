@@ -12,7 +12,7 @@ public readonly record struct Animator2DFinishedEvent(Node? Entity, AssetId Clip
 /// <remarks>
 /// The native tick system advances playback every frame and the 2D render
 /// feature overrides the entity's <see cref="SpriteRenderer"/> sprite at draw
-/// time, so binding a clip with <see cref="Play(AssetRef{SpriteAnimationClip})"/> is all a script needs to do
+/// time, so binding a clip with <see cref="Play(AssetRef{SpriteAnimationClipAsset})"/> is all a script needs to do
 /// to start animation. The authored renderer sprite is not mutated.
 /// </remarks>
 public sealed partial class Animator2D : Component2D
@@ -26,7 +26,7 @@ public sealed partial class Animator2D : Component2D
             : throw new InvalidOperationException("Entity does not have an Animator2D component.");
 
     /// <summary>
-    /// Bind a <see cref="SpriteAnimationClip"/> and start playback from the
+    /// Bind a <see cref="SpriteAnimationClipAsset"/> and start playback from the
     /// first frame.
     /// </summary>
     /// <remarks>
@@ -35,7 +35,7 @@ public sealed partial class Animator2D : Component2D
     /// pre-load the clip to keep it alive; the animator holds the reference
     /// once set.
     /// </remarks>
-    public unsafe void Play(AssetRef<SpriteAnimationClip> clip)
+    public unsafe void Play(AssetRef<SpriteAnimationClipAsset> clip)
     {
         if (clip.IsEmpty)
             throw new ArgumentException("Animation clip reference must not be empty.", nameof(clip));

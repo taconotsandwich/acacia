@@ -42,7 +42,7 @@ fn session_undo_redo_timeline_track_and_clip_edits() {
         (track_count, clip_count)
     };
 
-    let added_track = session.timeline_add_track(&asset_id, "Hero", "TransformPosition");
+    let added_track = session.timeline_add_track(&asset_id, "Hero", "Transform3DPosition");
     assert_eq!(added_track.status, EditorCommandStatus::Succeeded);
     assert!(added_track.refresh_hints.contains(&EditorRefreshHint::History));
     assert_eq!(counts(&source), (1, 0));
@@ -91,7 +91,7 @@ fn session_asset_undo_and_redo_leave_an_externally_edited_source_alone() {
         .clone();
     let source = project_dir.join(&path);
     let before = std::fs::read(&source).unwrap();
-    let added = session.timeline_add_track(&asset_id, "Hero", "TransformPosition");
+    let added = session.timeline_add_track(&asset_id, "Hero", "Transform3DPosition");
     assert_eq!(added.status, EditorCommandStatus::Succeeded);
     let after = std::fs::read(&source).unwrap();
 

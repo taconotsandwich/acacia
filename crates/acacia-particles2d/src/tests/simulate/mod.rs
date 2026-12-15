@@ -11,7 +11,7 @@ use acacia_core::AssetRef;
 use acacia_core::AssetState;
 use acacia_ecs::{IntoSystem, System, World};
 
-use acacia_vfx::{FinishedAction, LodConfig, ParticleEffect, ParticleValue};
+use acacia_vfx::{LodConfig, ParticleEffect, ParticleFinishedAction, ParticleValue};
 
 fn point_effect(rate: f32, lifetime: f32) -> ParticleEffect {
     let mut effect = ParticleEffect::default();

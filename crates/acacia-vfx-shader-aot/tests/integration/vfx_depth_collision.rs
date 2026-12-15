@@ -6,7 +6,7 @@ use acacia_gpu::GpuDevice;
 use acacia_loader::AssetServer;
 use acacia_material::{MaterialStore, PbrMaterial};
 use acacia_mesh::primitives::cube_mesh;
-use acacia_particles3d::{EmitParams3D, GpuParticleSystem3D};
+use acacia_particles3d::{GpuParticleSystem3D, ParticleEmitParams3D};
 use acacia_render::{RenderGraph, RenderPipeline};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
 use acacia_shader_test_support::loaded;
@@ -111,7 +111,7 @@ fn check_response(bounce: f32, dampen: f32, expected_velocity: f32) {
         .unwrap()
         .emit_with(
             1,
-            EmitParams3D::new()
+            ParticleEmitParams3D::new()
                 .with_position(Vec3::new(0.0, 0.0, SURFACE_Z - 0.2))
                 .with_velocity(Vec3::new(0.0, 0.0, 3.0)),
         );

@@ -59,12 +59,12 @@ public class TimelineLiveEngineTests
         TimelineBlendCoordinator.ResetForTests();
         TimelineRegistry.Reset();
 
-        // Use the built-in TransformPosition track type so the loader builds typed
+        // Use the built-in Transform3DPosition track type so the loader builds typed
         // TimelineCurveClip<Vector3> clips for us. Override the auto-registered Transform
         // binder with our capturing mock for the same TrackTypeId; this lets the test
         // exercise the full pipeline without the real binder writing through FFI.
         var binder = new IntegrationVec3Binder();
-        var transformPosId = BuiltinTrackTypeId.TransformPosition.AsHandle();
+        var transformPosId = BuiltinTrackTypeId.Transform3DPosition.AsHandle();
         TimelineRegistry.Register(transformPosId, () => binder);
 
         const string toml = """
@@ -80,7 +80,7 @@ public class TimelineLiveEngineTests
             [[timeline.tracks]]
             id = "Position"
             name = "Position"
-            type = "TransformPosition"
+            type = "Transform3DPosition"
             binding = "Root"
 
             [[timeline.tracks.clips]]
@@ -167,8 +167,8 @@ public class TimelineLiveEngineTests
         InvokeGeneratedRegister();
 
         // Future work: when this test runs in a process that hosts acacia_ffi, the body below
-        // spawns a Node, attaches a TimelinePlayer with the generated TransformPositionBinder
-        // (via the registered BuiltinTrackTypeId.TransformPosition factory), ticks for one
+        // spawns a Node, attaches a TimelinePlayer with the generated Transform3DPositionBinder
+        // (via the registered BuiltinTrackTypeId.Transform3DPosition factory), ticks for one
         // frame, and asserts the resolved entity's LocalPosition was written through the FFI.
         //
         // The setup details (NodeAsset construction, world initialization, asset loading) are
@@ -179,9 +179,9 @@ public class TimelineLiveEngineTests
         // Transform binder contract, AND the FFI symbol the binder would call is actually
         // resolvable from the loaded acacia_ffi dylib.
         Assert.True(
-            TimelineRegistry.TryCreate(BuiltinTrackTypeId.TransformPosition.AsHandle(), out var b)
+            TimelineRegistry.TryCreate(BuiltinTrackTypeId.Transform3DPosition.AsHandle(), out var b)
                 && b is ITrackBinder<Vector3>,
-            "TransformPositionBinder must be registered and implement ITrackBinder<Vector3>");
+            "Transform3DPositionBinder must be registered and implement ITrackBinder<Vector3>");
     }
 
     private static void InvokeGeneratedRegister()

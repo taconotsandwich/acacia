@@ -66,7 +66,7 @@ public partial class TimelineTomlLoaderTests
     // ---------------------------------------------------------------------
 
     [Fact]
-    public void Load_TransformPositionTrack_BuildsCurveClipWithVec3Keyframes()
+    public void Load_Transform3DPositionTrack_BuildsCurveClipWithVec3Keyframes()
     {
         var keyframes = new List<object>
         {
@@ -82,7 +82,7 @@ public partial class TimelineTomlLoaderTests
         var track = Tbl(
             ("id", "CameraPosition"),
             ("name", "CameraPosition"),
-            ("type", "TransformPosition"),
+            ("type", "Transform3DPosition"),
             ("binding", "Root"),
             ("clips", new List<object> { clip }));
 
@@ -318,7 +318,7 @@ public partial class TimelineTomlLoaderTests
                 Tbl(
                     ("id", "T"),
                     ("name", "T"),
-                    ("type", "TransformPosition"),
+                    ("type", "Transform3DPosition"),
                     ("binding", "Root"),
                     ("clips", new List<object>
                     {

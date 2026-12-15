@@ -18,7 +18,7 @@ fn snapshot() -> EditorPanelSnapshot {
         tracks: vec![TimelineTrackView {
             id: "track".into(),
             name: "Track".into(),
-            type_name: "TransformPosition".into(),
+            type_name: "Transform3DPosition".into(),
             binding: String::new(),
             binding_label: "Unbound".into(),
             muted: false,

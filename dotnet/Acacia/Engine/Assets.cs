@@ -75,7 +75,7 @@ public static partial class Assets
         RegisterAssetServerAsset<Sprite>("acacia.render2d.sprite", static (id, handle) => new Sprite(id, handle));
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-        RegisterAssetServerAsset<SpriteAnimationClip>("acacia.animation2d.spriteanimationclip", static (id, handle) => new SpriteAnimationClip(id, handle));
+        RegisterAssetServerAsset<SpriteAnimationClipAsset>("acacia.animation2d.spriteanimationclip", static (id, handle) => new SpriteAnimationClipAsset(id, handle));
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
         RegisterCatalogType<Terrain2D.ShapeProfileAsset>("acacia.terrain.shapeprofile");
@@ -94,7 +94,7 @@ public static partial class Assets
         RegisterCatalogType<Tilemap3D.TileDataAsset3D>("acacia.tilemap.tiledata3d");
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED||ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D||ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
-        RegisterCatalogType<Particles.ParticleEffect>("acacia.vfx.particleeffect");
+        RegisterCatalogType<Particles.ParticleEffectAsset>("acacia.vfx.particleeffect");
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
         RegisterDataAssetType<Behavior.BehaviorGraphAsset>("BehaviorGraphAsset");

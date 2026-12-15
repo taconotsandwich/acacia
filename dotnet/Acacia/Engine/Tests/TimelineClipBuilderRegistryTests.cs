@@ -114,7 +114,7 @@ public class TimelineClipBuilderRegistryTests
         TimelineRegistry.Reset();
         Assert.Throws<ArgumentException>(() =>
             TimelineRegistry.RegisterTrack<TimelineClip, CustomVec3Binder>(
-                "TransformPosition",
+                "Transform3DPosition",
                 CustomVec3TrackId,
                 static (id, start, duration, _, _) => new TimelineClip(id, start, duration)));
     }
@@ -124,7 +124,7 @@ public class TimelineClipBuilderRegistryTests
     {
         TimelineRegistry.Reset();
 
-        // No builder registered for "TransformPosition"; the built-in switch handles it.
+        // No builder registered for "Transform3DPosition"; the built-in switch handles it.
         var asset = TimelineTomlText.LoadAsset("""
             [timeline]
             schema = "acacia.timeline"
@@ -138,7 +138,7 @@ public class TimelineClipBuilderRegistryTests
             [[timeline.tracks]]
             id = "position"
             name = "P"
-            type = "TransformPosition"
+            type = "Transform3DPosition"
             binding = "Root"
 
             [[timeline.tracks.clips]]

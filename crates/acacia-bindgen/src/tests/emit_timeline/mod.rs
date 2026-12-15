@@ -8,11 +8,11 @@ fn sample_api() -> TimelineApi {
         namespace = "Acacia.Engine.Timeline"
 
         [[track_types]]
-        name = "TransformPosition"
+        name = "Transform3DPosition"
         target_component = "Transform3D"
         target_property = "translation"
         value_type = "Vec3"
-        binder = "TransformPositionBinder"
+        binder = "Transform3DPositionBinder"
 
         [[track_types]]
         name = "Activation"
@@ -39,7 +39,7 @@ fn track_type_ids_assign_one_based_values_in_declared_order() {
     let api = sample_api();
     let files = emit(&api);
     let ids = &files.iter().find(|(p, _)| p == "TrackTypeIds.g.cs").unwrap().1;
-    assert!(ids.contains("TransformPosition = 1"));
+    assert!(ids.contains("Transform3DPosition = 1"));
     assert!(ids.contains("Activation = 2"));
     assert!(!ids.contains(" = 0"));
 }
@@ -206,7 +206,7 @@ fn register_entry_calls_register_for_every_track_type() {
     assert!(binders.contains("[ModuleInitializer]"));
     assert!(binders.contains("using System.Runtime.CompilerServices;"));
     assert!(binders.contains(
-        "TimelineRegistry.Register<TransformPositionBinder>(BuiltinTrackTypeId.TransformPosition.AsHandle())"
+        "TimelineRegistry.Register<Transform3DPositionBinder>(BuiltinTrackTypeId.Transform3DPosition.AsHandle())"
     ));
     assert!(binders.contains("TimelineRegistry.Register<ActivationBinder>(BuiltinTrackTypeId.Activation.AsHandle())"));
 }

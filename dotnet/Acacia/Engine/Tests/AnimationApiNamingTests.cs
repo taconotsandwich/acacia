@@ -34,7 +34,7 @@ public class AnimationApiNamingTests
     {
         var id = AssetId.FromStableName("clip:test");
 
-        var spriteClip = new SpriteAnimationClip(id, handle: 1);
+        var spriteClip = new SpriteAnimationClipAsset(id, handle: 1);
         var clip3D = new AnimationClipAsset(id, handle: 2);
 
         Assert.Equal(id, spriteClip.Id);
@@ -42,7 +42,7 @@ public class AnimationApiNamingTests
 
         (Type Type, string Namespace)[] movedTypes =
         {
-            (typeof(SpriteAnimationClip), "Acacia.Engine.Animation2D"),
+            (typeof(SpriteAnimationClipAsset), "Acacia.Engine.Animation2D"),
             (typeof(Animator2D), "Acacia.Engine.Animation2D"),
             (typeof(Animator3D), "Acacia.Engine.Animation3D"),
             (typeof(AnimationGraph), "Acacia.Engine.Animation3D"),

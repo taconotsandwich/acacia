@@ -29,7 +29,7 @@ internal static class TimelineAuthoredDocuments
         [[tracks]]
         id = "track-1a2b3c4d"
         name = "Position"
-        type = "TransformPosition"
+        type = "Transform3DPosition"
         binding = "Cube"
         muted = false
         locked = false
@@ -44,7 +44,7 @@ internal static class TimelineAuthoredDocuments
         [[tracks]]
         id = "track-2b3c4d5e"
         name = "Rotation"
-        type = "TransformRotation"
+        type = "Transform3DRotation"
         binding = "Cube"
         muted = false
         locked = false
@@ -59,7 +59,7 @@ internal static class TimelineAuthoredDocuments
         [[tracks]]
         id = "track-3c4d5e6f"
         name = "Scale"
-        type = "TransformScale"
+        type = "Transform3DScale"
         binding = "Cube"
         muted = false
         locked = false
@@ -110,7 +110,7 @@ internal static class TimelineAuthoredDocuments
         [[tracks]]
         id = "track-1a2b3c4d"
         name = "Position"
-        type = "TransformPosition"
+        type = "Transform3DPosition"
         binding = "Cube"
         muted = false
         locked = false
@@ -130,7 +130,7 @@ internal static class TimelineAuthoredDocuments
         [[tracks]]
         id = "track-2b3c4d5e"
         name = "Rotation"
-        type = "TransformRotation"
+        type = "Transform3DRotation"
         binding = "Cube"
         muted = true
         locked = true

@@ -72,7 +72,7 @@ required = true
 [[tracks]]
 id = "track-position"
 name = "Position"
-type = "TransformPosition"
+type = "Transform3DPosition"
 binding = "Cube"
 muted = false
 locked = false
@@ -415,7 +415,7 @@ required = true
 [[tracks]]
 id = "track-position"
 name = "Position"
-type = "TransformPosition"
+type = "Transform3DPosition"
 
 [[tracks.clips]]
 id = "clip-main"
@@ -441,7 +441,7 @@ required = true
 [[tracks]]
 id = "track-pos"
 name = "Position"
-type = "TransformPosition"
+type = "Transform3DPosition"
 binding = "Cube"
 
 [[tracks.clips]]

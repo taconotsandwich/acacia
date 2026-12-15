@@ -9,13 +9,13 @@ fn spawn_finishing_emitter_2d(
     world: &mut World,
     effect_id: AssetId,
     count: u32,
-    action: FinishedAction,
+    action: ParticleFinishedAction,
 ) -> Entity {
     let entity = spawn_emitter_2d(world, effect_id, Vec2::ZERO);
     let emitter = world
         .get_component_mut::<CpuParticleSystem2D>(entity)
         .expect("emitter component");
-    emitter.stop_with(acacia_vfx::StopBehavior::StopEmittingAndClear);
+    emitter.stop_with(acacia_vfx::ParticleStopBehavior::StopEmittingAndClear);
     emitter.finished_action = action;
     emitter.emit(count);
     entity
@@ -36,7 +36,7 @@ fn simulate_2d_names_the_emitter_in_its_events_and_reports_it_finished() {
     let mut effect = point_effect(0.0, DT);
     effect.events.death = true;
     let mut world = world_2d(id, &effect, None);
-    let entity = spawn_finishing_emitter_2d(&mut world, id, 2, FinishedAction::None);
+    let entity = spawn_finishing_emitter_2d(&mut world, id, 2, ParticleFinishedAction::None);
 
     // The particles spawn and live exactly one step.
     run_simulate_2d_with_commands(&mut world);
@@ -63,11 +63,11 @@ fn simulate_2d_names_the_emitter_in_its_events_and_reports_it_finished() {
     assert_eq!(finished, [ParticleSystemFinishedEvent2D::new(entity)]);
     assert_eq!(
         emitter_2d(&world, entity).state(),
-        acacia_vfx::EmitterState::Stopped
+        acacia_vfx::ParticleSystemState::Stopped
     );
     assert!(
         world.is_alive(entity),
-        "FinishedAction::None keeps the node"
+        "ParticleFinishedAction::None keeps the node"
     );
 }
 
@@ -76,7 +76,7 @@ fn simulate_2d_destroys_a_finished_emitter_that_asks_for_it() {
     let id = AssetId::new();
     let effect = point_effect(0.0, DT);
     let mut world = world_2d(id, &effect, None);
-    let entity = spawn_finishing_emitter_2d(&mut world, id, 1, FinishedAction::Destroy);
+    let entity = spawn_finishing_emitter_2d(&mut world, id, 1, ParticleFinishedAction::Destroy);
     run_simulate_2d_with_commands(&mut world);
     assert!(world.is_alive(entity));
     run_simulate_2d_with_commands(&mut world);
@@ -88,7 +88,7 @@ fn simulate_2d_deactivates_a_finished_emitter_that_asks_for_it() {
     let id = AssetId::new();
     let effect = point_effect(0.0, DT);
     let mut world = world_2d(id, &effect, None);
-    let entity = spawn_finishing_emitter_2d(&mut world, id, 1, FinishedAction::Disable);
+    let entity = spawn_finishing_emitter_2d(&mut world, id, 1, ParticleFinishedAction::Disable);
     run_simulate_2d_with_commands(&mut world);
     run_simulate_2d_with_commands(&mut world);
     assert!(world.is_alive(entity));

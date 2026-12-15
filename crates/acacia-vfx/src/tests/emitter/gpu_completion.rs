@@ -23,14 +23,14 @@ fn skipped_device_steps_cannot_finish_retained_particles_or_release_their_budget
         let plan = gpu_plan(&mut emitter, &effect, 0.1, true, None);
         emitter.return_gpu_plan(plan);
     }
-    assert_eq!(emitter.state(), EmitterState::Finishing);
+    assert_eq!(emitter.state(), ParticleSystemState::Finishing);
     assert!(!emitter.is_emitting(), "completion waits after emission ended");
     assert_eq!(emitter.core().budget_count(), 5);
     for _ in 0..10 {
         let plan = gpu_plan(&mut emitter, &effect, 0.1, true, None);
         submit(&mut emitter, plan);
     }
-    assert_eq!(emitter.state(), EmitterState::Stopped);
+    assert_eq!(emitter.state(), ParticleSystemState::Stopped);
 }
 
 #[test]
@@ -50,7 +50,7 @@ fn a_nonzero_readback_cannot_prevent_lifetime_completion_after_readbacks_stop() 
         let plan = gpu_plan(&mut emitter, &effect, 0.1, true, None);
         submit(&mut emitter, plan);
     }
-    assert_eq!(emitter.state(), EmitterState::Stopped);
+    assert_eq!(emitter.state(), ParticleSystemState::Stopped);
 }
 
 #[test]
@@ -81,7 +81,7 @@ fn seeking_the_parent_does_not_expire_its_paused_children() {
     emitter.return_gpu_plan(plan);
     emitter.play();
     emitter.simulate_compiled(&effect, 0.1, inputs());
-    assert_eq!(emitter.state(), EmitterState::Finishing);
+    assert_eq!(emitter.state(), ParticleSystemState::Finishing);
     assert_eq!(emitter.core().gpu.child_admissions.count(), 1);
 }
 

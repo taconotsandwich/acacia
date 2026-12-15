@@ -11,14 +11,14 @@ use crate::events::kit::ParticleEvents;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::gpu::AliveSample;
 use crate::gpu::{GpuChildStep, GpuFramePlan, GpuRunner};
-use crate::parameters::ParameterOverrides;
+use crate::parameters::ParticleParameters;
 use crate::random::fold_seed;
 use crate::simulate::core::{StepInputs, drive_emitter, sanitize_dt, simulate_emitter};
 use crate::space::{EmitterTransform, SimVec};
 use crate::sub_emitter::{SubEmitterState, TriggerSources, advance, release, sub_emitter_seed, sync_states};
 
 use super::ParticleBackend;
-use super::control::{FinishedAction, SeedMode, draw_random_seed};
+use super::control::{ParticleFinishedAction, ParticleSeedMode, draw_random_seed};
 use super::core::EmitterCore;
 use super::playback::RunState;
 
@@ -49,7 +49,7 @@ pub struct AuthoredParticleSystem {
     #[serde(default)]
     pub seed: u64,
     #[serde(default)]
-    pub seed_mode: SeedMode,
+    pub seed_mode: ParticleSeedMode,
     #[serde(default)]
     pub max_particles: u32,
     #[serde(default = "default_true")]
@@ -59,9 +59,9 @@ pub struct AuthoredParticleSystem {
     #[serde(default)]
     pub sorting_order: i32,
     #[serde(default)]
-    pub finished_action: FinishedAction,
+    pub finished_action: ParticleFinishedAction,
     #[serde(default)]
-    pub parameters: ParameterOverrides,
+    pub parameters: ParticleParameters,
     #[serde(default = "default_clock")]
     pub clock: acacia_core::ClockId,
 }
@@ -75,9 +75,9 @@ pub struct ParticleSystemAuthored {
     pub max_particles: u32,
     pub sorting_order: i32,
     pub simulation_speed: f32,
-    pub seed_mode: SeedMode,
+    pub seed_mode: ParticleSeedMode,
     pub auto_play: bool,
-    pub finished_action: FinishedAction,
+    pub finished_action: ParticleFinishedAction,
 }
 
 /// What the engine needs from a particle system component: its authored
@@ -92,13 +92,13 @@ pub trait ParticleSystemComponent: acacia_ecs::Component + acacia_ecs::Enableabl
     const BACKEND: ParticleBackend;
     fn effect_ref(&self) -> AssetRef<ParticleEffect>;
     fn authored_seed(&self) -> u64;
-    fn seed_mode(&self) -> SeedMode;
+    fn seed_mode(&self) -> ParticleSeedMode;
     fn max_particles(&self) -> u32;
     fn simulation_speed(&self) -> f32;
     fn clock(&self) -> acacia_core::ClockId;
     fn set_clock(&mut self, clock: acacia_core::ClockId);
     fn sorting_order(&self) -> i32;
-    fn finished_action(&self) -> FinishedAction;
+    fn finished_action(&self) -> ParticleFinishedAction;
     fn auto_play(&self) -> bool {
         true
     }
@@ -115,11 +115,11 @@ pub trait ParticleSystemComponent: acacia_ecs::Component + acacia_ecs::Enableabl
         }
     }
     fn apply_authored_fields(&mut self, _fields: ParticleSystemAuthored) {}
-    fn parameters(&self) -> &ParameterOverrides;
-    fn parameters_mut(&mut self) -> &mut ParameterOverrides;
+    fn parameters(&self) -> &ParticleParameters;
+    fn parameters_mut(&mut self) -> &mut ParticleParameters;
     fn core(&self) -> &EmitterCore<Self::Vec, Self::Events>;
     /// The parameter overrides and the runtime state, borrowed together.
-    fn parts_mut(&mut self) -> (&ParameterOverrides, &mut EmitterCore<Self::Vec, Self::Events>);
+    fn parts_mut(&mut self) -> (&ParticleParameters, &mut EmitterCore<Self::Vec, Self::Events>);
 
     fn core_mut(&mut self) -> &mut EmitterCore<Self::Vec, Self::Events> {
         self.parts_mut().1
@@ -142,15 +142,15 @@ pub(crate) trait ParticleSystemExt: ParticleSystemComponent {
     }
 
     /// The seed this play runs with: the authored seed for
-    /// [`SeedMode::Fixed`], the play's drawn seed for [`SeedMode::Random`].
+    /// [`ParticleSeedMode::Fixed`], the play's drawn seed for [`ParticleSeedMode::Random`].
     fn active_seed(&self) -> u64 {
         match self.seed_mode() {
-            SeedMode::Fixed => self.authored_seed(),
-            SeedMode::Random => self.core().random_seed,
+            ParticleSeedMode::Fixed => self.authored_seed(),
+            ParticleSeedMode::Random => self.core().random_seed,
         }
     }
 
-    /// Draw the seed a [`SeedMode::Random`] emitter's next play uses.
+    /// Draw the seed a [`ParticleSeedMode::Random`] emitter's next play uses.
     fn reseed(&mut self) {
         let seed = self.authored_seed();
         self.core_mut().random_seed = draw_random_seed(seed);

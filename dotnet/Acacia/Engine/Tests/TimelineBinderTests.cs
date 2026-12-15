@@ -7,7 +7,7 @@ namespace Acacia.Engine.Tests;
 /// <summary>
 /// Tests for the binder layer: typed clip subclasses, the <see cref="TimelineRegistry"/>
 /// lookup, and the player's resolution + clip-lifecycle dispatch. Concrete generated binders
-/// (TransformPositionBinder, ActivationBinder, etc.) touch the engine's Node/Transform FFI
+/// (Transform3DPositionBinder, ActivationBinder, etc.) touch the engine's Node/Transform FFI
 /// and are covered by integration tests; here we use a mock binder so we can assert
 /// dispatch order and arguments without standing up a live engine.
 /// </summary>
@@ -152,7 +152,7 @@ public class TimelineBinderTests
     {
         TimelineRegistry.Reset();
         Assert.Throws<ArgumentException>(() =>
-            TimelineRegistry.Register<RecordingBinder>("TransformPosition", new TrackTypeId(78)));
+            TimelineRegistry.Register<RecordingBinder>("Transform3DPosition", new TrackTypeId(78)));
     }
 
     [Fact]
@@ -174,11 +174,13 @@ public class TimelineBinderTests
         var taken = Assert.Throws<ArgumentException>(() =>
             TimelineRegistry.Register<RecordingBinder>("Game.Pulse", id));
         var builtIn = Assert.Throws<ArgumentException>(() =>
-            TimelineRegistry.Register<RecordingBinder>("Game.Pulse", BuiltinTrackTypeId.TransformPosition.AsHandle()));
+            TimelineRegistry.Register<RecordingBinder>(
+                "Game.Pulse",
+                BuiltinTrackTypeId.Transform3DPosition.AsHandle()));
 
         Assert.Contains("'Game.Fade'", taken.Message);
         Assert.Contains("'Game.Pulse'", taken.Message);
-        Assert.Contains("'TransformPosition'", builtIn.Message);
+        Assert.Contains("'Transform3DPosition'", builtIn.Message);
         Assert.Contains("'Game.Pulse'", builtIn.Message);
         Assert.False(TimelineRegistry.TryResolveTrackType("Game.Pulse", out _));
     }

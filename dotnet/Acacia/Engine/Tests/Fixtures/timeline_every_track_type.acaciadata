@@ -46,7 +46,7 @@ required = true
 [[tracks]]
 id = "track-1"
 name = "Track 1"
-type = "TransformPosition"
+type = "Transform3DPosition"
 binding = "Root"
 muted = false
 locked = false
@@ -69,7 +69,7 @@ post_extrapolation = "Hold"
 [[tracks]]
 id = "track-2"
 name = "Track 2"
-type = "TransformRotation"
+type = "Transform3DRotation"
 binding = "Root"
 muted = false
 locked = false
@@ -84,7 +84,7 @@ keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0, 1.0] }, { time = 1.0, value =
 [[tracks]]
 id = "track-3"
 name = "Track 3"
-type = "TransformScale"
+type = "Transform3DScale"
 binding = "Root"
 muted = false
 locked = false

@@ -176,7 +176,7 @@ fn each_dimension_publishes_its_own_event_type() {
     let mut planar = CpuParticleSystem2D::from_ref(AssetRef::new(id));
     planar.emit_with(
         1,
-        acacia_particles2d::EmitParams2D::new()
+        acacia_particles2d::ParticleEmitParams2D::new()
             .with_position(Vec2::ONE)
             .with_velocity(Vec2::ZERO)
             .with_lifetime(0.25),
@@ -184,7 +184,7 @@ fn each_dimension_publishes_its_own_event_type() {
     let mut spatial = CpuParticleSystem3D::from_ref(AssetRef::new(id));
     spatial.emit_with(
         1,
-        acacia_particles3d::EmitParams3D::new()
+        acacia_particles3d::ParticleEmitParams3D::new()
             .with_position(Vec3::ONE)
             .with_velocity(Vec3::ZERO)
             .with_lifetime(0.5),
@@ -247,7 +247,7 @@ fn both_components_on_one_node_draw_in_the_existing_dimension_and_sorting_order(
     let mut cpu3 = CpuParticleSystem3D::from_ref(AssetRef::new(red_id));
     cpu3.emit_with(
         1,
-        acacia_particles3d::EmitParams3D::new()
+        acacia_particles3d::ParticleEmitParams3D::new()
             .with_position(Vec3::new(0.0, 0.0, 5.0))
             .with_velocity(Vec3::ZERO),
     );
@@ -255,7 +255,7 @@ fn both_components_on_one_node_draw_in_the_existing_dimension_and_sorting_order(
     let mut cpu2 = CpuParticleSystem2D::from_ref(AssetRef::new(green_id));
     cpu2.emit_with(
         1,
-        acacia_particles2d::EmitParams2D::new()
+        acacia_particles2d::ParticleEmitParams2D::new()
             .with_position(Vec2::ZERO)
             .with_velocity(Vec2::ZERO),
     );

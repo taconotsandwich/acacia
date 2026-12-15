@@ -7,7 +7,7 @@ use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_loader::AssetServer;
 use acacia_mesh::{Mesh, MeshLoader, encode_mesh};
-use acacia_particles3d::{CpuParticleSystem3D, EmitParams3D, GpuParticleSystem3D};
+use acacia_particles3d::{CpuParticleSystem3D, GpuParticleSystem3D, ParticleEmitParams3D};
 use acacia_vfx::{
     Curve, MeshRef, ParticleBackend, ParticleEffect, ParticleValue, RenderMode, SimulationSpace, SortMode,
 };
@@ -79,7 +79,7 @@ fn emit_particle(
     emitter: acacia_ecs::Entity,
     backend: ParticleBackend,
     count: u32,
-    params: EmitParams3D,
+    params: ParticleEmitParams3D,
 ) {
     match backend {
         ParticleBackend::Cpu => {
@@ -145,7 +145,7 @@ fn a_gpu_emitter_draws_its_billboards_into_the_frame() {
         .unwrap()
         .emit_with(
             1,
-            EmitParams3D::new()
+            ParticleEmitParams3D::new()
                 .with_position(Vec3::new(0.0, 0.0, 5.0))
                 .with_velocity(Vec3::ZERO)
                 .with_size(2.0)
@@ -194,7 +194,7 @@ fn cpu_and_gpu_billboards_and_stretched_billboards_draw_the_same_pixels() {
                 emitter,
                 backend,
                 1,
-                EmitParams3D::new()
+                ParticleEmitParams3D::new()
                     .with_position(Vec3::new(0.0, 0.0, 5.0))
                     .with_velocity(Vec3::new(1.5, 0.5, 0.0))
                     .with_size(1.5)
@@ -235,7 +235,7 @@ fn cpu_and_gpu_meshes_draw_the_same_pixels() {
             emitter,
             backend,
             1,
-            EmitParams3D::new()
+            ParticleEmitParams3D::new()
                 .with_position(Vec3::new(0.0, 0.0, 5.0))
                 .with_velocity(Vec3::ZERO)
                 .with_size(2.0)
@@ -277,7 +277,7 @@ fn cpu_and_gpu_trails_draw_the_same_pixels() {
             emitter,
             backend,
             1,
-            EmitParams3D::new()
+            ParticleEmitParams3D::new()
                 .with_position(Vec3::new(-1.5, -0.5, 5.0))
                 .with_velocity(Vec3::new(6.0, 2.0, 0.0))
                 .with_size(1.2)
@@ -324,7 +324,7 @@ fn cpu_and_gpu_sorted_and_local_emitters_draw_the_same_pixels() {
             emitter,
             backend,
             1,
-            EmitParams3D::new()
+            ParticleEmitParams3D::new()
                 .with_position(Vec3::new(0.0, 0.0, 6.0))
                 .with_velocity(Vec3::ZERO)
                 .with_size(2.5)
@@ -335,7 +335,7 @@ fn cpu_and_gpu_sorted_and_local_emitters_draw_the_same_pixels() {
             emitter,
             backend,
             1,
-            EmitParams3D::new()
+            ParticleEmitParams3D::new()
                 .with_position(Vec3::new(0.25, -0.25, 4.5))
                 .with_velocity(Vec3::ZERO)
                 .with_size(1.6)

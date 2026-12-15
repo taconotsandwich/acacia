@@ -3,7 +3,7 @@ using Acacia.Engine.Particles;
 namespace Acacia.Engine.Particles3D;
 
 /// <summary>
-/// Plays a <see cref="ParticleEffect"/> on a 3D node: the parent of
+/// Plays a <see cref="ParticleEffectAsset"/> on a 3D node: the parent of
 /// <see cref="CpuParticleSystem3D"/> and <see cref="GpuParticleSystem3D"/>.
 /// </summary>
 /// <remarks>
@@ -54,7 +54,7 @@ public abstract partial class ParticleSystem3D : Component3D
     /// system without an effect spawns nothing. Assign
     /// <see cref="AssetRef{T}.Empty"/> to clear it.
     /// </remarks>
-    public AssetRef<ParticleEffect> Effect
+    public AssetRef<ParticleEffectAsset> Effect
     {
         get => Native.Effect;
         set => Native.Effect = value;

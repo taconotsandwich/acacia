@@ -5,14 +5,14 @@ use crate::budget::{VfxBudget, should_simulate_while_culled};
 use crate::buffer::{MAX_PARTICLE_CAPACITY, ParticleInit};
 use crate::compiled::CompiledEffect;
 use crate::compiled::values::EvalContext;
-use crate::emitter::control::EmitParams;
+use crate::emitter::control::ParticleEmitParams;
 use crate::emitter::core::EmitterCore;
 use crate::emitter::playback::{PlanInputs, RunState};
 use crate::events::CollisionProvider;
 use crate::events::kit::ParticleEvents;
 use crate::lod::lod_spawn_scale;
 use crate::mesh_source::SurfaceSamples;
-use crate::parameters::ParameterOverrides;
+use crate::parameters::ParticleParameters;
 use crate::random::{ParticleRandom, channel, fold_seed, particle_seed};
 use crate::space::{EmitterTransform, SimFrame, SimVec};
 use crate::sub_emitter::TriggerPoint;
@@ -195,7 +195,7 @@ pub(crate) fn simulate_emitter<V: SimVec, E: ParticleEvents>(
     core: &mut EmitterCore<V, E>,
     effect: &CompiledEffect,
     inputs: StepInputs<'_, V>,
-    overrides: &ParameterOverrides,
+    overrides: &ParticleParameters,
     dt: f32,
 ) {
     drive_emitter(core, effect, inputs, overrides, dt, &mut CpuRunner);
@@ -208,7 +208,7 @@ pub(crate) fn drive_emitter<V: SimVec, E: ParticleEvents, R: StepRunner<V, E>>(
     core: &mut EmitterCore<V, E>,
     effect: &CompiledEffect,
     mut inputs: StepInputs<'_, V>,
-    overrides: &ParameterOverrides,
+    overrides: &ParticleParameters,
     dt: f32,
     runner: &mut R,
 ) {
@@ -402,7 +402,7 @@ fn spawn_batch<V: SimVec, E: ParticleEvents>(
     ctx: StepContext<'_, V>,
     x: f32,
     count: u32,
-    params: Option<&EmitParams<V>>,
+    params: Option<&ParticleEmitParams<V>>,
 ) {
     let effect = ctx.effect;
     let eval = EvalContext {
@@ -444,7 +444,7 @@ fn spawn_batch<V: SimVec, E: ParticleEvents>(
 /// local-space effect.
 fn apply_emit_params<V: SimVec>(
     init: &mut ParticleInit<V>,
-    params: &EmitParams<V>,
+    params: &ParticleEmitParams<V>,
     frame: SimFrame<V>,
     shape_position: V,
 ) {

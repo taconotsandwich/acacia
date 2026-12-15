@@ -5,11 +5,11 @@ const FULL_SAMPLE: &str = r#"
     namespace = "Acacia.Engine.Timeline"
 
     [[track_types]]
-    name = "TransformPosition"
+    name = "Transform3DPosition"
     target_component = "Transform3D"
     target_property = "translation"
     value_type = "Vec3"
-    binder = "TransformPositionBinder"
+    binder = "Transform3DPositionBinder"
 
     [[track_types]]
     name = "Activation"
@@ -25,11 +25,11 @@ fn parses_typed_and_builtin_tracks() {
     assert_eq!(api.track_types.len(), 2);
 
     let pos = &api.track_types[0];
-    assert_eq!(pos.name, "TransformPosition");
+    assert_eq!(pos.name, "Transform3DPosition");
     assert_eq!(pos.target_component.as_deref(), Some("Transform3D"));
     assert_eq!(pos.target_property.as_deref(), Some("translation"));
     assert_eq!(pos.value_type.as_deref(), Some("Vec3"));
-    assert_eq!(pos.binder, "TransformPositionBinder");
+    assert_eq!(pos.binder, "Transform3DPositionBinder");
     assert!(!pos.builtin);
 
     let act = &api.track_types[1];
@@ -75,6 +75,6 @@ fn shipped_timeline_toml_parses() {
     let path = std::path::Path::new(crate_root).join("api/timeline/timeline.toml");
     let api = load(&path).expect("shipped timeline.toml must parse");
     assert!(api.track_types.len() >= 7, "expected at least 7 built-in track types");
-    assert!(api.track_types.iter().any(|t| t.name == "TransformPosition"));
+    assert!(api.track_types.iter().any(|t| t.name == "Transform3DPosition"));
     assert!(api.track_types.iter().any(|t| t.name == "Audio"));
 }

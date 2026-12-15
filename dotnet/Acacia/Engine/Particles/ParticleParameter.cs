@@ -1,7 +1,7 @@
 namespace Acacia.Engine.Particles;
 
 /// <summary>
-/// The name of a parameter a <see cref="ParticleEffect"/> declares, encoded
+/// The name of a parameter a <see cref="ParticleEffectAsset"/> declares, encoded
 /// once for the native boundary.
 /// </summary>
 /// <remarks>

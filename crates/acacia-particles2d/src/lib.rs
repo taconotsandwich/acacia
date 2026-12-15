@@ -11,7 +11,7 @@ mod providers;
 mod simulate;
 mod view;
 
-pub use components::{CpuParticleSystem2D, EmitParams2D, GpuParticleSystem2D, Particle2D};
+pub use components::{CpuParticleSystem2D, GpuParticleSystem2D, Particle2D, ParticleEmitParams2D};
 pub use events::{ParticleCollisionEvent2D, ParticleDeathEvent2D, ParticleSystemFinishedEvent2D};
 pub use plugin::{ParticlePlugin2D, ParticleRenderPlugin2D};
 

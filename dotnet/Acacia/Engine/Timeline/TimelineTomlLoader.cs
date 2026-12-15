@@ -148,9 +148,9 @@ public static partial class TimelineTomlLoader
         {
             clip = trackTypeName switch
             {
-                "TransformPosition" or "TransformScale" =>
+                "Transform3DPosition" or "Transform3DScale" =>
                     BuildCurveClip<Vector3>(TimelineTomlReaders.ReadVector3, id, startTime, duration, clipEntry),
-                "TransformRotation" =>
+                "Transform3DRotation" =>
                     BuildCurveClip<Quaternion>(TimelineTomlReaders.ReadQuaternion, id, startTime, duration, clipEntry),
                 "Transform2DPosition" or "Transform2DScale" =>
                     BuildCurveClip<Vector2>(TimelineTomlReaders.ReadVector2, id, startTime, duration, clipEntry),

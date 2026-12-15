@@ -14,25 +14,25 @@ namespace = "Acacia.Engine.Timeline"
 # -- Transform tracks -------------------------------------------------------
 
 [[track_types]]
-name = "TransformPosition"
+name = "Transform3DPosition"
 target_component = "Transform3D"
 target_property = "translation"
 value_type = "Vec3"
-binder = "TransformPositionBinder"
+binder = "Transform3DPositionBinder"
 
 [[track_types]]
-name = "TransformRotation"
+name = "Transform3DRotation"
 target_component = "Transform3D"
 target_property = "rotation"
 value_type = "Quat"
-binder = "TransformRotationBinder"
+binder = "Transform3DRotationBinder"
 
 [[track_types]]
-name = "TransformScale"
+name = "Transform3DScale"
 target_component = "Transform3D"
 target_property = "scale"
 value_type = "Vec3"
-binder = "TransformScaleBinder"
+binder = "Transform3DScaleBinder"
 
 # -- Activation -------------------------------------------------------------
 

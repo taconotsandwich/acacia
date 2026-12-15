@@ -10,7 +10,10 @@ use acacia_scripting_core::{
 };
 use acacia_value::{Value, ValueShape};
 use acacia_vfx::unstable::component_kit::{ParticleSystemAuthored, ParticleSystemComponent, ParticleVec, system};
-use acacia_vfx::{EmitParams, EmitterState, FinishedAction, Particle, ParticleEffect, SeedMode, StopBehavior};
+use acacia_vfx::{
+    Particle, ParticleEffect, ParticleEmitParams, ParticleFinishedAction, ParticleSeedMode, ParticleStopBehavior,
+    ParticleSystemState,
+};
 use glam::{Vec2, Vec3, Vec4};
 
 const CPU: u8 = 1;
@@ -80,40 +83,40 @@ fn invalid(message: &str) -> StatusCode {
     StatusCode::InvalidArgument
 }
 
-fn seed_mode_code(mode: SeedMode) -> u8 {
+fn seed_mode_code(mode: ParticleSeedMode) -> u8 {
     match mode {
-        SeedMode::Fixed => 0,
+        ParticleSeedMode::Fixed => 0,
         _ => 1,
     }
 }
 
-fn finished_action_code(action: FinishedAction) -> u8 {
+fn finished_action_code(action: ParticleFinishedAction) -> u8 {
     match action {
-        FinishedAction::None => 0,
-        FinishedAction::Disable => 1,
+        ParticleFinishedAction::None => 0,
+        ParticleFinishedAction::Disable => 1,
         _ => 2,
     }
 }
 
-fn state_code(state: EmitterState) -> u8 {
+fn state_code(state: ParticleSystemState) -> u8 {
     match state {
-        EmitterState::Playing => 0,
-        EmitterState::Paused => 1,
-        EmitterState::Stopped => 2,
+        ParticleSystemState::Playing => 0,
+        ParticleSystemState::Paused => 1,
+        ParticleSystemState::Stopped => 2,
         _ => 3,
     }
 }
 
 fn decode_authored(data: &FfiParticleSystem) -> Result<ParticleSystemAuthored, StatusCode> {
     let seed_mode = match data.seed_mode {
-        0 => SeedMode::Fixed,
-        1 => SeedMode::Random,
+        0 => ParticleSeedMode::Fixed,
+        1 => ParticleSeedMode::Random,
         _ => return Err(invalid("seed_mode must be 0 (Fixed) or 1 (Random)")),
     };
     let finished_action = match data.finished_action {
-        0 => FinishedAction::None,
-        1 => FinishedAction::Disable,
-        2 => FinishedAction::Destroy,
+        0 => ParticleFinishedAction::None,
+        1 => ParticleFinishedAction::Disable,
+        2 => ParticleFinishedAction::Destroy,
         _ => return Err(invalid("finished_action must be 0 (None), 1 (Disable) or 2 (Destroy)")),
     };
     let auto_play = match data.auto_play {
@@ -200,7 +203,7 @@ pub fn particle_system_get_status<Cpu: ParticleSystemComponent, Gpu: ParticleSys
             playback_time: system::playback_time(system),
             state: state_code(system::state(system)),
             emitting: u8::from(system::is_emitting(system)),
-            alive: u8::from(system::state(system) != EmitterState::Stopped),
+            alive: u8::from(system::state(system) != ParticleSystemState::Stopped),
         });
         StatusCode::Ok
     })
@@ -444,7 +447,7 @@ pub unsafe fn particle_system_set_particles<Cpu: ParticleSystemComponent>(
         Err(err) => return report("particles", err),
     };
     dispatch_cpu(meta, entity, backend, write_component_or_report, |system: &mut Cpu| {
-        let written = system::write_particles_from(system, written.iter().map(decode_particle::<Cpu::Vec>));
+        let written = system::set_particles_from(system, written.iter().map(decode_particle::<Cpu::Vec>));
         out_written.write(i32::try_from(written).unwrap_or(i32::MAX));
         StatusCode::Ok
     })
@@ -479,8 +482,8 @@ pub fn particle_system_stop<Cpu: ParticleSystemComponent, Gpu: ParticleSystemCom
     behavior: u8,
 ) -> StatusCode {
     let behavior = match behavior {
-        0 => StopBehavior::StopEmitting,
-        1 => StopBehavior::StopEmittingAndClear,
+        0 => ParticleStopBehavior::StopEmitting,
+        1 => ParticleStopBehavior::StopEmittingAndClear,
         _ => return invalid("behavior must be 0 (StopEmitting) or 1 (StopEmittingAndClear)"),
     };
     dispatch_system!(meta, write_component_or_report, Cpu, Gpu, entity, backend, |system| {
@@ -542,9 +545,9 @@ pub fn particle_system_emit<Cpu: ParticleSystemComponent, Gpu: ParticleSystemCom
     })
 }
 
-fn decode_emit_params<V: ParticleVec>(params: &FfiParticleEmitParams) -> EmitParams<V> {
+fn decode_emit_params<V: ParticleVec>(params: &FfiParticleEmitParams) -> ParticleEmitParams<V> {
     let set = |bit: u32| params.flags & bit != 0;
-    let mut emit = EmitParams::new();
+    let mut emit = ParticleEmitParams::new();
     emit.position = set(EMIT_POSITION).then(|| V::from_vec3(params.position));
     emit.velocity = set(EMIT_VELOCITY).then(|| V::from_vec3(params.velocity));
     emit.lifetime = set(EMIT_LIFETIME).then_some(params.lifetime);

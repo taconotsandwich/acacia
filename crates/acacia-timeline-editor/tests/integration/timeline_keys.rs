@@ -22,9 +22,9 @@ fn near(left: f64, right: f64) -> bool {
 #[test]
 fn the_toolbar_names_the_next_track_type_and_the_details_bind_the_track() {
     let mut panel = Panel::new();
-    assert_eq!(panel.text("timeline-track-type"), "TransformPosition");
+    assert_eq!(panel.text("timeline-track-type"), "Transform3DPosition");
     panel.press("timeline-track-type-next");
-    assert_eq!(panel.text("timeline-track-type"), "TransformRotation");
+    assert_eq!(panel.text("timeline-track-type"), "Transform3DRotation");
     panel.fill("timeline-track-type", "Transform2DPosition");
     panel.add_first_clip();
 

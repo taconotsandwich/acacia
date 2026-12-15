@@ -11,7 +11,7 @@ use crate::buffer::TRAIL_SAMPLES;
 use crate::compiled::{CompiledEffect, CompiledEffectCache};
 use crate::effect::{RenderMode, SubEmitterEventDesc};
 use crate::emitter::runtime::{ParticleSystemComponent, ParticleSystemExt};
-use crate::emitter::{EmitterState, ParticleBackend};
+use crate::emitter::{ParticleBackend, ParticleSystemState};
 use crate::events::ParticleDimension;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::gpu::AliveSample;
@@ -262,7 +262,7 @@ fn collect_cpu_dimension_skips_stopped_and_inactive_draw_data() {
     playing.simulate_compiled(&effect, 0.1, inputs);
     let hidden = playing.clone();
     let mut stopped = playing.clone();
-    stopped.stop_with(crate::StopBehavior::StopEmittingAndClear);
+    stopped.stop_with(crate::ParticleStopBehavior::StopEmittingAndClear);
 
     let drawn_entity = world.spawn();
     world.add_component(drawn_entity, playing);

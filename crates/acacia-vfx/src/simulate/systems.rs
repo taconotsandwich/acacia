@@ -8,7 +8,7 @@ use crate::budget::VfxBudget;
 use crate::compiled::{CompiledEffect, CompiledEffectCache};
 use crate::effect::ParticleEffect;
 use crate::emitter::ParticleBackend;
-use crate::emitter::control::FinishedAction;
+use crate::emitter::control::ParticleFinishedAction;
 use crate::emitter::runtime::{ParticleSystemComponent, ParticleSystemExt};
 use crate::events::ParticleDimension;
 use crate::events::kit::ParticleEvents;
@@ -134,23 +134,23 @@ pub type ParticleOutputs<'w, E> = (
     Option<ResMut<'w, acacia_events::EngineEventQueue>>,
 );
 
-/// Report a finished emitter and carry out its [`FinishedAction`].
+/// Report a finished emitter and carry out its [`ParticleFinishedAction`].
 fn report_finished<E: ParticleEvents>(
     commands: &mut Commands<'_>,
     writer: &mut EventWriter<'_, E::Finished>,
     engine_events: &mut Option<ResMut<'_, acacia_events::EngineEventQueue>>,
     entity: Entity,
     dimension: ParticleDimension,
-    action: FinishedAction,
+    action: ParticleFinishedAction,
 ) {
     writer.send(E::finished(entity, dimension));
     if let Some(queue) = engine_events.as_deref_mut() {
         crate::events::publish_finished_to_engine_queue(queue, dimension, entity);
     }
     match action {
-        FinishedAction::None => {}
-        FinishedAction::Disable => commands.set_active(entity, false),
-        FinishedAction::Destroy => commands.despawn_recursive(entity),
+        ParticleFinishedAction::None => {}
+        ParticleFinishedAction::Disable => commands.set_active(entity, false),
+        ParticleFinishedAction::Destroy => commands.despawn_recursive(entity),
     }
 }
 

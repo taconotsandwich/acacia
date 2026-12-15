@@ -13,7 +13,7 @@ use crate::space::EmitterTransform;
 use crate::sub_emitter::TriggerPoint;
 use crate::test_support::events::{TestCollisionEvent, TestDeathEvent};
 
-use super::control::StopBehavior;
+use super::control::ParticleStopBehavior;
 use super::runtime::{ParticleSystemComponent, ParticleSystemExt};
 use super::*;
 
@@ -76,7 +76,7 @@ fn planned_spawns(plan: &GpuFramePlan) -> u32 {
 
 #[test]
 fn emitter_state_default_is_playing() {
-    assert_eq!(EmitterState::default(), EmitterState::Playing);
+    assert_eq!(ParticleSystemState::default(), ParticleSystemState::Playing);
 }
 
 #[test]
@@ -188,9 +188,9 @@ fn state_machine_play_pause_stop_restart() {
 
     // An immediate stop: not playing, particles cleared and pending queue
     // reset.
-    emitter.stop_with(StopBehavior::StopEmittingAndClear);
+    emitter.stop_with(ParticleStopBehavior::StopEmittingAndClear);
     assert!(!emitter.is_playing());
-    assert_eq!(emitter.state(), EmitterState::Stopped);
+    assert_eq!(emitter.state(), ParticleSystemState::Stopped);
     assert_eq!(emitter.particle_count(), 0);
     assert_eq!(emitter.pending_emit(), 0);
 
@@ -198,7 +198,7 @@ fn state_machine_play_pause_stop_restart() {
     // its own emission.
     emitter.emit(4);
     assert_eq!(emitter.pending_emit(), 4);
-    assert_eq!(emitter.state(), EmitterState::Finishing);
+    assert_eq!(emitter.state(), ParticleSystemState::Finishing);
 
     // restart -> playing again, the queue dropped.
     emitter.restart(false);
@@ -212,10 +212,10 @@ fn state_machine_play_pause_stop_restart() {
 #[test]
 fn emit_while_stopped_runs_the_emitter_until_its_particles_die() {
     let mut emitter = Emitter::new(Handle::new(AssetId::new()));
-    emitter.stop_with(StopBehavior::StopEmittingAndClear);
+    emitter.stop_with(ParticleStopBehavior::StopEmittingAndClear);
     emitter.emit(4);
     assert_eq!(emitter.pending_emit(), 4);
-    assert_eq!(emitter.state(), EmitterState::Finishing);
+    assert_eq!(emitter.state(), ParticleSystemState::Finishing);
     assert!(!emitter.is_emitting());
     assert!(emitter.is_alive());
 }
@@ -251,7 +251,7 @@ fn emitter_serde_round_trip_authored_fields() {
     // deserializes to a Stopped (non-playing) emitter, not Playing.
     assert_eq!(parsed.particle_count(), 0);
     assert!(!parsed.is_playing());
-    assert_eq!(parsed.state(), EmitterState::Stopped);
+    assert_eq!(parsed.state(), ParticleSystemState::Stopped);
 }
 
 #[test]
@@ -260,7 +260,7 @@ fn auto_play_true_default_starts_playing() {
     let emitter = Emitter::default();
     assert!(emitter.auto_play);
     assert!(emitter.is_playing());
-    assert_eq!(emitter.state(), EmitterState::Playing);
+    assert_eq!(emitter.state(), ParticleSystemState::Playing);
 }
 
 /// Round-trip an emitter through JSON with `auto_play` set as requested.
@@ -281,7 +281,7 @@ fn auto_play_false_deserializes_to_non_playing() {
     let emitter = deserialize_emitter_with_auto_play(false);
     assert!(!emitter.auto_play);
     assert!(!emitter.is_playing());
-    assert_eq!(emitter.state(), EmitterState::Stopped);
+    assert_eq!(emitter.state(), ParticleSystemState::Stopped);
 }
 
 #[test]
@@ -572,7 +572,7 @@ fn a_stale_readback_does_not_finish_a_gpu_system() {
         children: 0,
     });
     gpu_plan(&mut emitter, &effect, 0.1, true, None);
-    assert_ne!(emitter.state(), EmitterState::Stopped);
+    assert_ne!(emitter.state(), ParticleSystemState::Stopped);
     // One taken after it, counting none, does.
     emitter.record_gpu_sample(AliveSample {
         clear_generation: emitter.clear_generation(),
@@ -581,7 +581,7 @@ fn a_stale_readback_does_not_finish_a_gpu_system() {
         children: 0,
     });
     gpu_plan(&mut emitter, &effect, 0.1, true, None);
-    assert_eq!(emitter.state(), EmitterState::Stopped);
+    assert_eq!(emitter.state(), ParticleSystemState::Stopped);
 }
 
 mod access;

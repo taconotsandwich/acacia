@@ -5,8 +5,8 @@ use glam::{Quat, Vec3};
 
 use crate::unstable::component_kit::{EmitterCore, ParticleSystemComponent};
 use crate::{
-    EmitParams, EmitterState, FinishedAction, ParameterOverrides, Particle, ParticleBackend, ParticleEffect, SeedMode,
-    StopBehavior,
+    Particle, ParticleBackend, ParticleEffect, ParticleEmitParams, ParticleFinishedAction, ParticleParameters,
+    ParticleSeedMode, ParticleStopBehavior, ParticleSystemState,
 };
 
 crate::define_particle_system! {
@@ -22,7 +22,7 @@ crate::define_particle_system! {
 }
 
 pub(crate) type TestParticle = Particle<Vec3>;
-pub(crate) type TestEmitParams = EmitParams<Vec3>;
+pub(crate) type TestEmitParams = ParticleEmitParams<Vec3>;
 
 pub(crate) fn register_gpu_executor(world: &mut acacia_ecs::World) {
     crate::unstable::component_kit::register_gpu_particle_system::<TestCpuSystem, TestGpuSystem>(
@@ -69,7 +69,7 @@ macro_rules! planar_fixture {
             pub(crate) max_particles: u32,
             pub(crate) sorting_order: i32,
             clock: acacia_core::ClockId,
-            parameters: ParameterOverrides,
+            parameters: ParticleParameters,
             core: EmitterCore<glam::Vec2, TestEvents>,
         }
 
@@ -81,7 +81,7 @@ macro_rules! planar_fixture {
                     max_particles: 0,
                     sorting_order: 0,
                     clock: acacia_core::ClockId::GAME,
-                    parameters: ParameterOverrides::default(),
+                    parameters: ParticleParameters::default(),
                     core: EmitterCore::default(),
                 }
             }
@@ -98,8 +98,8 @@ macro_rules! planar_fixture {
             fn authored_seed(&self) -> u64 {
                 self.seed
             }
-            fn seed_mode(&self) -> SeedMode {
-                SeedMode::Fixed
+            fn seed_mode(&self) -> ParticleSeedMode {
+                ParticleSeedMode::Fixed
             }
             fn max_particles(&self) -> u32 {
                 self.max_particles
@@ -116,19 +116,19 @@ macro_rules! planar_fixture {
             fn sorting_order(&self) -> i32 {
                 self.sorting_order
             }
-            fn finished_action(&self) -> FinishedAction {
-                FinishedAction::None
+            fn finished_action(&self) -> ParticleFinishedAction {
+                ParticleFinishedAction::None
             }
-            fn parameters(&self) -> &ParameterOverrides {
+            fn parameters(&self) -> &ParticleParameters {
                 &self.parameters
             }
-            fn parameters_mut(&mut self) -> &mut ParameterOverrides {
+            fn parameters_mut(&mut self) -> &mut ParticleParameters {
                 &mut self.parameters
             }
             fn core(&self) -> &EmitterCore<Self::Vec, Self::Events> {
                 &self.core
             }
-            fn parts_mut(&mut self) -> (&ParameterOverrides, &mut EmitterCore<Self::Vec, Self::Events>) {
+            fn parts_mut(&mut self) -> (&ParticleParameters, &mut EmitterCore<Self::Vec, Self::Events>) {
                 (&self.parameters, &mut self.core)
             }
         }

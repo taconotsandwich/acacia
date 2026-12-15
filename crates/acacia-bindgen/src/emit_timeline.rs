@@ -104,13 +104,13 @@ fn emit_binder_class(track: &TrackTypeDef) -> String {
         track.target_component.as_deref(),
         track.target_property.as_deref(),
     ) {
-        ("TransformPosition", Some("Transform3D"), Some("translation")) => {
+        ("Transform3DPosition", Some("Transform3D"), Some("translation")) => {
             transform_value_binder(class_name, "Transform3D", "Vector3", "LocalPosition")
         }
-        ("TransformRotation", Some("Transform3D"), Some("rotation")) => {
+        ("Transform3DRotation", Some("Transform3D"), Some("rotation")) => {
             transform_value_binder(class_name, "Transform3D", "Quaternion", "LocalRotation")
         }
-        ("TransformScale", Some("Transform3D"), Some("scale")) => {
+        ("Transform3DScale", Some("Transform3D"), Some("scale")) => {
             transform_value_binder(class_name, "Transform3D", "Vector3", "LocalScale")
         }
         ("Transform2DPosition", Some("Transform2D"), Some("translation")) => {
@@ -146,7 +146,9 @@ fn transform_value_binder(class_name: &str, component: &str, value_type: &str, p
          \x20   public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)\n\
          \x20   {{\n\
          \x20       if (clip is not TimelineCurveClip<{value_type}> typed)\n\
-         \x20           throw new ArgumentException(\"{class_name} requires a TimelineCurveClip<{value_type}>.\", nameof(clip));\n\
+         \x20           throw new ArgumentException(\n\
+         \x20               \"{class_name} requires a TimelineCurveClip<{value_type}>.\",\n\
+         \x20               nameof(clip));\n\
          \x20       Apply(entity, typed.Curve.Sample(localTime));\n\
          \x20   }}\n\
          \n\
