@@ -30,32 +30,99 @@ fn mutant(name: &str, summary: &str) -> Outcome {
 #[test]
 fn summary_names_all_outcomes_and_missed_report() {
     let outcomes = MutationOutcomes {
-        total_mutants: 14,
+        total_mutants: 15,
         caught: 6,
         missed: 2,
         timeout: 2,
         unviable: 3,
         uncounted: vec![
             ("src/lib.rs:1:1: replace f with ()".to_string(), Category::Equivalent),
-            ("src/lib.rs:2:1: replace g with ()".to_string(), Category::Device),
-            ("src/lib.rs:3:1: replace h with ()".to_string(), Category::Device),
+            ("src/lib.rs:2:1: replace g with ()".to_string(), Category::Gpu),
+            ("src/lib.rs:3:1: replace h with ()".to_string(), Category::Gpu),
+            ("src/lib.rs:5:1: replace a with ()".to_string(), Category::AudioDevice),
         ],
         not_compiled: vec!["src/lib.rs:4:1: replace k with ()".to_string()],
         ..MutationOutcomes::default()
     };
     // A timed-out mutant counts as caught, and is still named on its own.
-    // The line names the engine profile the run's steps were scoped to.
+    // The line names both the engine profile and whether GPU tests ran for this package.
     assert_eq!(
         summary_line(
             &outcomes,
             Path::new("target/mutants/game/mutants.out/missed.txt"),
-            "2d (given, 23 packages)"
+            "2d (given, 23 packages)",
+            &PackageGpu::NoHostGpu,
         )
         .unwrap(),
-        "==> Mutation outcomes: 6 caught, 2 missed, 2 timeout, 3 unviable, 1 not compiled, 3 uncounted (1 \
-         equivalent, 0 production, 2 device), score 80.00%; engine profile 2d (given, 23 packages); \
+        "==> Mutation outcomes: 6 caught, 2 missed, 2 timeout, 3 unviable, 1 not compiled, 4 uncounted (1 \
+         equivalent, 0 production, 2 gpu, 1 audio-device), score 80.00%; engine profile 2d (given, 23 packages); \
+         gpu tests off (no usable GPU); target/mutants/game/mutants.out/missed.txt"
+    );
+    let adapter = "'AMD Radeon RX 9070 XT (RADV GFX1201)' on Vulkan, driver 109060100, class Discrete";
+    let ran = PackageGpu::Ran {
+        adapter: adapter.to_string(),
+        steps: vec!["gpu.game-pass".to_string()],
+    };
+    assert_eq!(
+        summary_line(
+            &outcomes,
+            Path::new("target/mutants/game/mutants.out/missed.txt"),
+            "2d (given, 23 packages)",
+            &ran,
+        )
+        .unwrap(),
+        "==> Mutation outcomes: 6 caught, 2 missed, 2 timeout, 3 unviable, 1 not compiled, 4 uncounted (1 \
+         equivalent, 0 production, 2 gpu, 1 audio-device), score 80.00%; engine profile 2d (given, 23 packages); \
+         gpu tests on 'AMD Radeon RX 9070 XT (RADV GFX1201)' on Vulkan, driver 109060100, class Discrete; \
          target/mutants/game/mutants.out/missed.txt"
     );
+    let none_for_package = PackageGpu::NoneForPackage {
+        adapter: adapter.to_string(),
+        has_gpu_entries: true,
+    };
+    assert_eq!(
+        summary_line(
+            &outcomes,
+            Path::new("target/mutants/game/mutants.out/missed.txt"),
+            "2d (given, 23 packages)",
+            &none_for_package,
+        )
+        .unwrap(),
+        "==> Mutation outcomes: 6 caught, 2 missed, 2 timeout, 3 unviable, 1 not compiled, 4 uncounted (1 \
+         equivalent, 0 production, 2 gpu, 1 audio-device), score 80.00%; engine profile 2d (given, 23 packages); \
+         gpu tests off (no gpu-tier step for package; gpu entries uncounted; host 'AMD Radeon RX 9070 XT (RADV \
+         GFX1201)' on Vulkan, driver 109060100, class Discrete); target/mutants/game/mutants.out/missed.txt"
+    );
+
+    let output = tempfile::tempdir().unwrap();
+    let missed_path = output.path().join("missed.txt");
+    let summary = summary_line(&outcomes, &missed_path, "2d (given, 23 packages)", &ran).unwrap();
+    write_report(&outcomes, &missed_path, "2d (given, 23 packages)", &ran, &summary).unwrap();
+    let report: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(output.path().join("report.json")).unwrap()).unwrap();
+    assert_eq!(report["gpu_tests"], true);
+    assert_eq!(report["gpu_status"], "ran");
+    assert_eq!(report["gpu_adapter"], adapter);
+    assert_eq!(report["gpu_steps"], serde_json::json!(["gpu.game-pass"]));
+    assert_eq!(report["uncounted"]["gpu"], 2);
+    assert_eq!(report["uncounted"]["audio_device"], 1);
+    assert_eq!(report["summary"], summary);
+
+    let summary = summary_line(&outcomes, &missed_path, "2d (given, 23 packages)", &none_for_package).unwrap();
+    write_report(
+        &outcomes,
+        &missed_path,
+        "2d (given, 23 packages)",
+        &none_for_package,
+        &summary,
+    )
+    .unwrap();
+    let report: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(output.path().join("report.json")).unwrap()).unwrap();
+    assert_eq!(report["gpu_tests"], false);
+    assert_eq!(report["gpu_status"], "no-gpu-step-uncounted");
+    assert_eq!(report["gpu_adapter"], adapter);
+    assert_eq!(report["gpu_steps"], serde_json::json!([]));
 }
 
 #[test]

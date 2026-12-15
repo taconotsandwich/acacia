@@ -104,6 +104,7 @@ fn profile_gate() -> Gate {
         vec!["host".to_string()],
         vec!["web".to_string()],
         profile(),
+        GpuStatus::Unavailable,
     )
 }
 
@@ -187,6 +188,7 @@ fn gate() -> Gate {
         vec!["host".to_string()],
         vec!["web".to_string()],
         profile(),
+        GpuStatus::Unavailable,
     )
 }
 
@@ -222,6 +224,7 @@ fn variant_gate() -> Gate {
         vec!["host".to_string()],
         vec!["web".to_string()],
         profile(),
+        GpuStatus::Unavailable,
     )
 }
 
@@ -314,6 +317,7 @@ fn a_package_is_built_with_what_each_of_its_breadth_steps_turns_on() {
         vec!["host".to_string()],
         vec!["web".to_string()],
         profile(),
+        GpuStatus::Unavailable,
     );
     let steps = gate.step_features("audio");
     assert_eq!(steps.len(), 2);
@@ -371,6 +375,7 @@ fn plan_with(named: &str) -> Gate {
         vec!["host".to_string()],
         vec!["web".to_string()],
         profile(),
+        GpuStatus::Unavailable,
     )
 }
 
@@ -461,6 +466,7 @@ fn a_package_whose_single_package_steps_need_other_hosts_is_left_out() {
         vec!["host".to_string()],
         vec!["web".to_string()],
         profile(),
+        GpuStatus::Unavailable,
     );
     assert_eq!(
         gate.package("solo"),
@@ -508,6 +514,7 @@ fn a_step_without_command_or_list_reads_its_group_features() {
         vec!["host".to_string()],
         vec!["web".to_string()],
         profile(),
+        GpuStatus::Unavailable,
     );
     let steps = gate.step_features("acacia-dev-fixtures");
     assert_eq!(
@@ -575,6 +582,7 @@ fn a_breadth_package_also_builds_features_from_its_unprobed_nextest_steps() {
         vec!["host".to_string()],
         vec!["web".to_string()],
         profile(),
+        GpuStatus::Unavailable,
     );
     assert_eq!(gate.package_steps("tilemap", &[]), ["breadth.tilemap"]);
     let steps = gate.step_features("tilemap");
@@ -617,6 +625,7 @@ fn baseline_matches_features_only_when_one_baseline_step_builds_the_exact_union(
         vec!["host".to_string()],
         vec!["web".to_string()],
         profile(),
+        GpuStatus::Unavailable,
     );
     let declared = BTreeSet::from(["default", "nav", "render"]);
     let nav_only = vec![
@@ -646,6 +655,7 @@ fn baseline_matches_features_only_when_one_baseline_step_builds_the_exact_union(
         vec!["host".to_string()],
         vec!["web".to_string()],
         profile(),
+        GpuStatus::Unavailable,
     );
     let nav_and_render = vec![
         "--no-default-features".to_string(),
@@ -672,6 +682,7 @@ fn baseline_matches_features_only_when_one_baseline_step_builds_the_exact_union(
         vec!["host".to_string()],
         vec!["web".to_string()],
         profile(),
+        GpuStatus::Unavailable,
     );
     assert!(!split_named.baseline_matches_features(
         &split_named.package_steps("pkg", &[]),
@@ -693,6 +704,7 @@ fn baseline_matches_features_only_when_one_baseline_step_builds_the_exact_union(
         vec!["host".to_string()],
         vec!["web".to_string()],
         profile(),
+        GpuStatus::Unavailable,
     );
     assert!(superset_named.baseline_matches_features(
         &superset_named.package_steps("pkg", &[]),
@@ -705,4 +717,218 @@ fn baseline_matches_features_only_when_one_baseline_step_builds_the_exact_union(
         &[("pkg", declared.clone()), ("other", declared)],
         &nav_only,
     ));
+}
+
+#[test]
+fn gpu_tier_steps_join_selection_only_when_host_has_a_usable_gpu() {
+    let plan_json = br#"{
+        "steps": [
+            {"id": "breadth.ui-paint", "tiers": ["any"], "kind": "libtest",
+             "group": "ui-paint[default]",
+             "command": ["cargo", "test", "-p", "ui-paint", "--locked"]},
+            {"id": "gpu.ui-layer-graph", "tiers": ["gpu", "host"], "kind": "libtest",
+             "group": "ui-paint[default,shader-authoring]",
+             "probe": ["gpu-adapter-any"],
+             "env": {"ACACIA_REQUIRE_GPU": "1", "ACACIA_GPU_TEST_ADAPTER": "any", "LP_NUM_THREADS": "0"},
+             "list": ["cargo", "test", "--package", "ui-paint", "--features", "shader-authoring", "--no-run"]},
+            {"id": "gpu.ui-view-slots", "tiers": ["gpu", "dev-only-host"], "kind": "libtest",
+             "group": "ui-paint[default]",
+             "probe": ["gpu-adapter-any"],
+             "env": {"ACACIA_REQUIRE_GPU": "1", "ACACIA_GPU_TEST_ADAPTER": "any", "LP_NUM_THREADS": "0"}},
+            {"id": "fast.ui-non-gpu", "tiers": ["fast", "host"], "kind": "libtest",
+             "group": "ui-paint[fast-only]"},
+            {"id": "gpu.fixture", "tiers": ["gpu", "dev-only-host"], "kind": null, "group": null}
+        ],
+        "left_out": [
+            {"id": "gpu.ui-profile-excluded", "tiers": ["gpu", "dev-only-host"], "kind": "libtest",
+             "group": "ui-paint[extra]", "missing_hosts": [], "profile_reason": "full only"},
+            {"id": "gpu.ui-other-host", "tiers": ["gpu", "macos"], "kind": "libtest",
+             "group": "ui-paint[macos-only]", "missing_hosts": ["macos-aarch64"]}
+        ]
+    }"#;
+
+    let without_gpu = Gate::from_plan(
+        parse_plan(plan_json).unwrap(),
+        vec!["host".to_string()],
+        vec!["web".to_string()],
+        profile(),
+        GpuStatus::Unavailable,
+    );
+    assert_eq!(without_gpu.package("ui-paint"), PackageGate::In);
+    assert_eq!(without_gpu.package_steps("ui-paint", &[]), ["breadth.ui-paint"]);
+    let features = without_gpu.step_features("ui-paint");
+    assert_eq!(features.len(), 1);
+    assert!(features[0].default && features[0].listed.is_empty());
+    assert!(without_gpu.left_out_by_profile("ui-paint").is_empty());
+    assert!(
+        without_gpu
+            .gpu_environment(&["ui-paint".to_string()])
+            .unwrap()
+            .is_empty()
+    );
+
+    let with_gpu = Gate::from_plan(
+        parse_plan(plan_json).unwrap(),
+        vec!["host".to_string()],
+        vec!["web".to_string()],
+        profile(),
+        GpuStatus::Available("'RX 9070 XT' on Vulkan, driver 1, class Discrete".to_string()),
+    );
+    assert_eq!(with_gpu.package("ui-paint"), PackageGate::In);
+    assert_eq!(
+        with_gpu.package_steps("ui-paint", &[]),
+        ["breadth.ui-paint", "gpu.ui-layer-graph", "gpu.ui-view-slots"]
+    );
+    let declared = BTreeSet::from(["default", "shader-authoring", "fast-only", "extra", "macos-only"]);
+    let enabled = features::enabled("ui-paint", &declared, &with_gpu.step_features("ui-paint"));
+    assert_eq!(
+        enabled.iter().map(String::as_str).collect::<Vec<_>>(),
+        ["ui-paint/default", "ui-paint/shader-authoring"]
+    );
+    assert_eq!(
+        with_gpu.left_out_by_profile("ui-paint"),
+        [("gpu.ui-profile-excluded", "full only")]
+    );
+    assert_eq!(
+        with_gpu.gpu_environment(&["ui-paint".to_string()]).unwrap(),
+        BTreeMap::from([
+            ("ACACIA_GPU_TEST_ADAPTER".to_string(), "any".to_string()),
+            ("ACACIA_REQUIRE_GPU".to_string(), "1".to_string()),
+            ("LP_NUM_THREADS".to_string(), "0".to_string()),
+        ])
+    );
+}
+
+#[test]
+fn a_gpu_step_sorting_before_breadth_still_admits_the_package_as_breadth() {
+    let gate = Gate::from_plan(
+        parse_plan(
+            br#"{
+                "steps": [
+                    {"id": "a.gpu-test", "tiers": ["gpu"], "kind": "libtest", "group": "pkg[default]"},
+                    {"id": "breadth.pkg", "tiers": ["any"], "kind": "libtest", "group": "pkg[default]"}
+                ],
+                "left_out": []
+            }"#,
+        )
+        .unwrap(),
+        vec!["host".to_string()],
+        vec!["web".to_string()],
+        profile(),
+        GpuStatus::Available("'GPU' on Vulkan, driver 1, class Discrete".to_string()),
+    );
+    assert_eq!(gate.package("pkg"), PackageGate::In);
+    assert_eq!(gate.package_steps("pkg", &[]), ["a.gpu-test", "breadth.pkg"]);
+}
+
+#[test]
+fn adapter_policy_merge_narrows_any_to_required_policy_and_refuses_conflicts() {
+    let step = |id: &str, adapter: &str, optional: bool| PlanStep {
+        id: id.to_string(),
+        env: BTreeMap::from([
+            ("ACACIA_REQUIRE_GPU".to_string(), "1".to_string()),
+            ("ACACIA_GPU_TEST_ADAPTER".to_string(), adapter.to_string()),
+        ]),
+        optional,
+        ..PlanStep::default()
+    };
+
+    let merged = merge_environment(&[step("breadth.vfx", "hardware", false), step("gpu.vfx", "any", false)]).unwrap();
+    assert_eq!(merged["ACACIA_GPU_TEST_ADAPTER"], "hardware");
+
+    let merged = merge_environment(&[step("gpu.vfx", "any", false), step("breadth.vfx", "hardware", false)]).unwrap();
+    assert_eq!(merged["ACACIA_GPU_TEST_ADAPTER"], "hardware");
+
+    let merged = merge_environment(&[step("gpu.decode", "any", false), step("gpu.av1", "hardware", true)]).unwrap();
+    assert_eq!(merged["ACACIA_GPU_TEST_ADAPTER"], "any");
+
+    let merged = merge_environment(&[step("gpu.av1", "hardware", true), step("gpu.decode", "any", false)]).unwrap();
+    assert_eq!(merged["ACACIA_GPU_TEST_ADAPTER"], "any");
+
+    let merged = merge_environment(&[step("gpu.sw", "software", false), step("gpu.any", "any", false)]).unwrap();
+    assert_eq!(merged["ACACIA_GPU_TEST_ADAPTER"], "software");
+
+    let error = merge_environment(&[step("gpu.hw", "hardware", false), step("gpu.sw", "software", false)]).unwrap_err();
+    assert!(error.contains("ACACIA_GPU_TEST_ADAPTER"), "{error}");
+    assert!(error.contains("gpu.hw") && error.contains("gpu.sw"), "{error}");
+}
+
+#[test]
+fn package_gpu_distinguishes_packages_with_and_without_gpu_tier_steps() {
+    let plan_json = br#"{
+        "steps": [
+            {"id": "breadth.with-gpu", "tiers": ["any"], "kind": "libtest", "group": "with-gpu[default]"},
+            {"id": "gpu.with-gpu-pass", "tiers": ["gpu", "host"], "kind": "libtest", "group": "with-gpu[default]"},
+            {"id": "breadth.no-gpu-step", "tiers": ["any"], "kind": "libtest", "group": "no-gpu-step[default]"},
+            {"id": "gpu.named-only", "tiers": ["gpu", "host"], "kind": "libtest", "group": "named-only[default]"}
+        ],
+        "left_out": []
+    }"#;
+    let adapter = "'RX 9070 XT' on Vulkan, driver 1, class Discrete";
+    let gpu_entry = ledger::Entry {
+        package: "no-gpu-step".to_string(),
+        mutant: "src/lib.rs:1:1: replace f with ()".to_string(),
+        category: Category::Gpu,
+        reason: "needs GPU".to_string(),
+    };
+    let equiv_entry = ledger::Entry {
+        package: "no-gpu-step".to_string(),
+        mutant: "src/lib.rs:2:1: replace g with ()".to_string(),
+        category: Category::Equivalent,
+        reason: "equivalent".to_string(),
+    };
+
+    let with_gpu = Gate::from_plan(
+        parse_plan(plan_json).unwrap(),
+        vec!["host".to_string()],
+        vec!["web".to_string()],
+        profile(),
+        GpuStatus::Available(adapter.to_string()),
+    );
+    assert_eq!(
+        with_gpu.package_gpu(&["with-gpu".to_string()], &[&gpu_entry]),
+        PackageGpu::Ran {
+            adapter: adapter.to_string(),
+            steps: vec!["gpu.with-gpu-pass".to_string()],
+        }
+    );
+    assert_eq!(
+        with_gpu.package_gpu(&["no-gpu-step".to_string()], &[&gpu_entry]),
+        PackageGpu::NoneForPackage {
+            adapter: adapter.to_string(),
+            has_gpu_entries: true,
+        }
+    );
+    assert_eq!(
+        with_gpu.package_gpu(&["no-gpu-step".to_string()], &[&equiv_entry]),
+        PackageGpu::NoneForPackage {
+            adapter: adapter.to_string(),
+            has_gpu_entries: false,
+        }
+    );
+    assert_eq!(
+        with_gpu.package_gpu(&["named-only".to_string()], &[]),
+        PackageGpu::Ran {
+            adapter: adapter.to_string(),
+            steps: vec!["gpu.named-only".to_string()],
+        }
+    );
+
+    let without_gpu = Gate::from_plan(
+        parse_plan(plan_json).unwrap(),
+        vec!["host".to_string()],
+        vec!["web".to_string()],
+        profile(),
+        GpuStatus::Unavailable,
+    );
+    assert!(without_gpu.gpu_steps_for(&["with-gpu".to_string()]).is_empty());
+    assert!(without_gpu.gpu_steps_for(&["named-only".to_string()]).is_empty());
+    assert_eq!(
+        without_gpu.package_gpu(&["with-gpu".to_string()], &[&gpu_entry]),
+        PackageGpu::NoHostGpu
+    );
+    assert_eq!(
+        without_gpu.package_gpu(&["named-only".to_string()], &[&gpu_entry]),
+        PackageGpu::NoHostGpu
+    );
 }

@@ -170,6 +170,9 @@ printf '%s\n' "$@" > "$MUTATION_CALLER/mutants-args"
 pwd -P > "$MUTATION_CALLER/source-path"
 printf '%s' "$CARGO_TARGET_DIR" > "$MUTATION_CALLER/target-dir"
 printf '%s' "${MUTATION_FIXTURE-unset}" > "$MUTATION_CALLER/fixture-env"
+printf '%s|%s|%s' \
+    "${ACACIA_REQUIRE_GPU-unset}" "${ACACIA_GPU_TEST_ADAPTER-unset}" "${LP_NUM_THREADS-unset}" \
+    > "$MUTATION_CALLER/gpu-env"
 if [ -n "${MUTATION_FREE_FOLDER-}" ]; then
     if flock -n -x "$MUTATION_FREE_FOLDER.lock" true; then
         printf 'free' > "$MUTATION_CALLER/lock-in-mutants"
@@ -222,6 +225,18 @@ exit 7
         r#"#!/bin/bash
 printf '%s\n' "$*" >> "$MUTATION_CALLER/just-calls"
 case "$1" in
+probe::gpu-adapter-any)
+    if [ -n "${MUTATION_GPU_PROBE_STATUS-}" ]; then
+        printf '%s\n' "${MUTATION_GPU_PROBE_STDERR-probe failed}" >&2
+        exit "$MUTATION_GPU_PROBE_STATUS"
+    fi
+    if [ -n "${MUTATION_GPU_ADAPTER-}" ]; then
+        printf 'gpu adapter: %s\n' "$MUTATION_GPU_ADAPTER" >&2
+        exit 0
+    fi
+    printf 'required gpu-adapter capability is unavailable\n' >&2
+    exit 77
+    ;;
 plan)
     printf '%s\n' "$@" > "$MUTATION_CALLER/plan-args"
     printf '%s\n' "$MUTATION_PLAN"

@@ -13,6 +13,7 @@ use acacia_dev_support::{
 
 mod features;
 mod gate;
+mod gpu;
 mod host_files;
 mod ledger;
 mod locks;
@@ -266,8 +267,6 @@ fn run_package(
     }
     let packages = [package.to_string()];
     let uncounted = uncounted_mutants(root, ledger, &packages)?;
-    let memory = memory::arguments(root)?;
-    let baseline = Baseline::run(root, &gate, package, &options.test_package, &output)?;
     // cargo-mutants runs the test packages' tests in place of the package's
     // own, so their cargo commands select only the test packages.
     let selected = if options.test_package.is_empty() {
@@ -275,6 +274,12 @@ fn run_package(
     } else {
         &options.test_package[..]
     };
+    let package_gpu = gate.package_gpu(selected, &uncounted);
+    if let Some(line) = package_gpu.announce_for(package) {
+        println!("{line}");
+    }
+    let memory = memory::arguments(root)?;
+    let baseline = Baseline::run(root, &gate, package, &options.test_package, &output)?;
     let scratch = Scratch::prepare(root, &std::env::temp_dir())?;
     run_scope(
         &scratch,
@@ -289,6 +294,7 @@ fn run_package(
             baseline: Some(&baseline),
             memory: &memory,
             uncounted: &uncounted,
+            package_gpu: &package_gpu,
             none: None,
         },
     )
@@ -299,15 +305,21 @@ fn run_render(root: &Path, options: &MutationOptions, ledger: &[ledger::Entry]) 
     let profile = engine_profile(root, options, profile::Scope::Files(&RENDER_FILES))?;
     let gate = gate::Gate::load(root, &options.host_tiers, &options.cross_tiers, profile)?;
     gate.require_package("acacia-render")?;
-    let uncounted = uncounted_mutants(root, ledger, &["acacia-render".to_string()])?;
+    let render_packages = ["acacia-render".to_string()];
+    let uncounted = uncounted_mutants(root, ledger, &render_packages)?;
+    let package_gpu = gate.package_gpu(&render_packages, &uncounted);
+    if let Some(line) = package_gpu.announce_for("acacia-render") {
+        println!("{line}");
+    }
     let output = root.join("target/mutants");
     require_mutants()?;
     let memory = memory::arguments(root)?;
     let scratch = Scratch::prepare(root, &std::env::temp_dir())?;
     let mut command = cargo_subcommand_command("mutants");
     configure_mutants(&mut command, &scratch, &output)?;
+    command.envs(gate.gpu_environment(&render_packages)?);
     let metadata = host_files::metadata(&command)?;
-    let render = host_files::named_packages(&metadata, &["acacia-render".to_string()])?;
+    let render = host_files::named_packages(&metadata, &render_packages)?;
     let status = command
         .args(["--package", "acacia-render"])
         .args(RENDER_FILES.iter().flat_map(|file| ["--file", *file]))
@@ -330,7 +342,14 @@ fn run_render(root: &Path, options: &MutationOptions, ledger: &[ledger::Entry]) 
         features: &[],
     };
     let (outcomes, missed_path) = outcomes::read_outcomes(&output)?;
-    outcomes::judge(outcomes, &missed_path, &uncounted, &build, &gate.profile().describe())
+    outcomes::judge(
+        outcomes,
+        &missed_path,
+        &uncounted,
+        &build,
+        &gate.profile().describe(),
+        &package_gpu,
+    )
 }
 
 fn scoped_packages(root: &Path, gate: &gate::Gate, changed: Option<&[PathBuf]>) -> Result<Vec<String>, String> {
@@ -447,6 +466,16 @@ fn run_each(
     };
     let mut tested = false;
     for package in packages {
+        let names = std::slice::from_ref(package);
+        let uncounted: Vec<_> = uncounted
+            .iter()
+            .copied()
+            .filter(|entry| entry.package == *package)
+            .collect();
+        let package_gpu = gate.package_gpu(names, &uncounted);
+        if let Some(line) = package_gpu.announce_for(package) {
+            println!("{line}");
+        }
         let baseline = if scope.gated_baseline {
             match Baseline::run(root, gate, package, &[], &scope.output.join(package)) {
                 Ok(baseline) => Some(baseline),
@@ -459,12 +488,6 @@ fn run_each(
             None
         };
         println!("==> Mutating {package}");
-        let names = std::slice::from_ref(package);
-        let uncounted: Vec<_> = uncounted
-            .iter()
-            .copied()
-            .filter(|entry| entry.package == *package)
-            .collect();
         let output = scope.output.join(package);
         let run = ScopeRun {
             scope: scope.args,
@@ -476,6 +499,7 @@ fn run_each(
             baseline: baseline.as_ref(),
             memory: &memory,
             uncounted: &uncounted,
+            package_gpu: &package_gpu,
             none: Some(scope.none),
         };
         let result = match &shared {
@@ -517,6 +541,9 @@ struct ScopeRun<'a> {
     /// The ledger's entries for the mutated packages: they run, and their
     /// misses are not counted.
     uncounted: &'a [&'a ledger::Entry],
+    /// Whether `gpu`-tier test steps cover this package's run, and on which
+    /// host adapter.
+    package_gpu: &'a gpu::PackageGpu,
     /// What a scope that holds no mutant prints, and then passes; with a
     /// baseline, so does a scope whose every mutant is unviable. Without it,
     /// a scope that finds none tests nothing, and fails.
@@ -536,7 +563,10 @@ fn run_scope(scratch: &Scratch, gate: &gate::Gate, run: ScopeRun<'_>) -> Result<
                 scratch.link_staged(&baseline.targets)?,
             ))
         }
-        None => None,
+        None => {
+            command.envs(gate.gpu_environment(run.selected)?);
+            None
+        }
     };
     let metadata = host_files::metadata(&command)?;
     let packages = host_files::named_packages(&metadata, run.package_names)?;
@@ -630,6 +660,7 @@ fn run_scope(scratch: &Scratch, gate: &gate::Gate, run: ScopeRun<'_>) -> Result<
         run.uncounted,
         &build,
         &gate.profile().describe(),
+        run.package_gpu,
     )
     .map(|()| true)
 }

@@ -21,13 +21,21 @@ pub(super) enum Category {
     /// cannot inject, an editor host, a guard no dependency reaches, or a
     /// known bug.
     Production,
-    /// Only tests that need a GPU or an audio device reach it, and the host
-    /// gate runs none.
-    Device,
+    /// Only GPU tests reach it: uncounted on a host without a GPU, and
+    /// judged like any other mutant when the run includes GPU tests.
+    Gpu,
+    /// Only tests that need an audio device reach it, and the gate runs
+    /// none.
+    AudioDevice,
 }
 
 impl Category {
-    pub(super) const ALL: [Category; 3] = [Category::Equivalent, Category::Production, Category::Device];
+    pub(super) const ALL: [Category; 4] = [
+        Category::Equivalent,
+        Category::Production,
+        Category::Gpu,
+        Category::AudioDevice,
+    ];
 
     fn parse(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|category| category.to_string() == name)
@@ -39,7 +47,8 @@ impl fmt::Display for Category {
         formatter.write_str(match self {
             Category::Equivalent => "equivalent",
             Category::Production => "production",
-            Category::Device => "device",
+            Category::Gpu => "gpu",
+            Category::AudioDevice => "audio-device",
         })
     }
 }
@@ -172,7 +181,15 @@ pub(super) fn applicable<'a>(
 /// Leaves the outcomes of `entries` out of `outcomes`: a missed entry no
 /// longer counts as missed. Returns each entry the tests caught or timed out
 /// on, which is wrong or stale; an unviable one stays unviable.
-pub(super) fn score_out(outcomes: &mut MutationOutcomes, entries: &[&Entry]) -> Result<Vec<String>, String> {
+///
+/// When `gpu_tests` is true, `Category::Gpu` entries are judged like any
+/// other mutant: caught or timed out is not stale, and missed counts as
+/// missed.
+pub(super) fn score_out(
+    outcomes: &mut MutationOutcomes,
+    entries: &[&Entry],
+    gpu_tests: bool,
+) -> Result<Vec<String>, String> {
     let mut uncounted = Vec::new();
     let mut told_apart = Vec::new();
     for outcome in &outcomes.outcomes {
@@ -185,6 +202,9 @@ pub(super) fn score_out(outcomes: &mut MutationOutcomes, entries: &[&Entry]) -> 
         else {
             continue;
         };
+        if gpu_tests && entry.category == Category::Gpu {
+            continue;
+        }
         match outcome.summary.as_str() {
             "MissedMutant" => uncounted.push((name.clone(), entry.category)),
             "CaughtMutant" => told_apart.push(format!("  {package}\t{name} (caught)")),

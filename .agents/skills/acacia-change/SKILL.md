@@ -62,8 +62,8 @@ A refactor leaves no trace of the old layout:
 ## Tests
 
 - A mutant no host test can catch goes under Decisions in your report,
-  with why and its category: `equivalent`, `production` or `device`, as
-  the ledger in the acacia-prove skill defines them
+  with why and its category: `equivalent`, `production`, `gpu` or
+  `audio-device`, as the ledger in the acacia-prove skill defines them
   (`.agents/skills/acacia-prove/SKILL.md`).
 - Editor checks assert state (revisions, document contents, selection),
   not pixels. Comparing two captures of the editor UI breaks on every
