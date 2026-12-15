@@ -57,7 +57,7 @@ pub unsafe extern "C" fn acacia_behavior_create(
         });
         match result {
             Ok(handle) => {
-                out_handle.write(handle.to_bits());
+                out_handle.write(handle.value());
                 StatusCode::Ok
             }
             Err(status) => status,

@@ -136,7 +136,7 @@ impl BehaviorVm {
     pub(super) fn forced_condition(&self, leaf: crate::LeafId) -> Option<bool> {
         self.forced_conditions
             .iter()
-            .find(|(held, _)| *held as usize == leaf.index())
+            .find(|(held, _)| *held as usize == leaf.value())
             .map(|(_, value)| *value)
     }
 
@@ -190,7 +190,7 @@ impl BehaviorVm {
                 }
                 for (node, execution) in self.arena.bt_active_tasks(runtime_id) {
                     let leaf = runtime.node_leaf(node).map_or_else(String::new, |leaf| {
-                        graph.required_leaves()[leaf.index()].name().to_owned()
+                        graph.required_leaves()[leaf.value()].name().to_owned()
                     });
                     out.tasks.push(InspectedTask {
                         region: region.name().to_owned(),
@@ -226,7 +226,7 @@ fn history_entry(record: &HistoryRecord) -> BehaviorHistoryEntry {
     let graph = &*record.graph;
     let source = graph.source();
     let region_name = |region: RegionId| graph.region(region).name().to_owned();
-    let leaf_name = |leaf: crate::LeafId| graph.required_leaves()[leaf.index()].name().to_owned();
+    let leaf_name = |leaf: crate::LeafId| graph.required_leaves()[leaf.value()].name().to_owned();
     let (event, execution, element) = match record.event {
         HistoryEvent::TaskStarted {
             region,

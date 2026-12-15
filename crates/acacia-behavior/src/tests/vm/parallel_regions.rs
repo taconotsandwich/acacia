@@ -144,14 +144,10 @@ fn runs_of(driver: &Driver, task: &str) -> Vec<(ExecutionId, bool)> {
 }
 
 pub(super) fn assert_one_exit_per_activation(driver: &Driver, exits: &[TaskExit]) {
-    let mut activated: Vec<u64> = driver
-        .tasks
-        .iter()
-        .map(|(_, execution, _)| execution.to_bits())
-        .collect();
+    let mut activated: Vec<u64> = driver.tasks.iter().map(|(_, execution, _)| execution.value()).collect();
     activated.sort_unstable();
     activated.dedup();
-    let mut exited: Vec<u64> = exits.iter().map(|exit| exit.execution.to_bits()).collect();
+    let mut exited: Vec<u64> = exits.iter().map(|exit| exit.execution.value()).collect();
     exited.sort_unstable();
     assert_eq!(exited, activated);
 }

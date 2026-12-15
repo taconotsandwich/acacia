@@ -337,5 +337,5 @@ impl Continuation {
 }
 
 pub(super) fn leaf_index(leaf: crate::LeafId) -> Result<u32, VmError> {
-    u32::try_from(leaf.index()).map_err(|_| VmError::RuntimeInvariant("leaf index exceeds the VM wire range"))
+    u32::try_from(leaf.value()).map_err(|_| VmError::RuntimeInvariant("leaf index exceeds the VM wire range"))
 }

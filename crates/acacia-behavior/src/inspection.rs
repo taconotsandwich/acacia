@@ -98,7 +98,7 @@ fn brain_records(
     instance: BehaviorInstanceId,
     brain: &BehaviorInstance,
 ) -> Result<Vec<InspectionRecord>, acacia_inspection::InspectionProviderError> {
-    identified_records(instance.to_bits(), &brain.vm().inspect())
+    identified_records(instance.value(), &brain.vm().inspect())
         .into_iter()
         .map(|identified| {
             Ok(InspectionRecord {
@@ -208,7 +208,7 @@ pub fn identified_records(instance: u64, inspection: &BehaviorInspection) -> Vec
     }];
     records.extend(inspection.states.iter().map(|state| IdentifiedRecord {
         graph: current,
-        execution: state.execution.map(|execution| execution.to_bits()),
+        execution: state.execution.map(|execution| execution.value()),
         source: state.source,
         record: BehaviorRecord::State {
             instance,
@@ -218,7 +218,7 @@ pub fn identified_records(instance: u64, inspection: &BehaviorInspection) -> Vec
     }));
     records.extend(inspection.tasks.iter().map(|task| IdentifiedRecord {
         graph: current,
-        execution: Some(task.execution.to_bits()),
+        execution: Some(task.execution.value()),
         source: task.source,
         record: BehaviorRecord::Task {
             instance,
@@ -243,7 +243,7 @@ pub fn identified_records(instance: u64, inspection: &BehaviorInspection) -> Vec
         let (event, detail, status, cause) = describe(&entry.event);
         IdentifiedRecord {
             graph: entry.graph,
-            execution: entry.execution.map(|execution| execution.to_bits()),
+            execution: entry.execution.map(|execution| execution.value()),
             source: entry.source,
             record: BehaviorRecord::History {
                 instance,

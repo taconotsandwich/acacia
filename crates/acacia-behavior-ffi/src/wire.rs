@@ -40,29 +40,29 @@ pub(super) fn encode_yield(vm: &BehaviorVm, yielded: VmYield) -> Result<FfiBehav
                 return Err(wire_leaf_kind_error(request.index));
             }
             wire.just_entered = u8::from(request.just_entered);
-            wire.execution = request.execution.map_or(0, ExecutionId::to_bits);
+            wire.execution = request.execution.map_or(0, ExecutionId::value);
             wire.exit_action = u8::from(request.exit_action);
         }
         VmYield::StateChanged(change) => {
             wire.kind = YIELD_STATE_CHANGED;
-            wire.region_index = wire_u32_index(change.region.index(), "region")?;
-            wire.from_state = wire_optional_i32_index(change.from.map(|id| id.index()), "state")?;
-            wire.to_state = wire_u32_index(change.to.index(), "state")?;
+            wire.region_index = wire_u32_index(change.region.value(), "region")?;
+            wire.from_state = wire_optional_i32_index(change.from.map(|id| id.value()), "state")?;
+            wire.to_state = wire_u32_index(change.to.value(), "state")?;
             wire.priority = change.priority;
             wire.forced = u8::from(change.forced);
-            wire.execution = change.execution.to_bits();
+            wire.execution = change.execution.value();
         }
         VmYield::TaskExited(exit) => {
             wire.kind = YIELD_TASK_EXITED;
             wire.leaf_index = exit.index;
             wire.leaf_kind = wire_leaf_kind(vm, exit.index)?;
-            wire.execution = exit.execution.to_bits();
+            wire.execution = exit.execution.value();
             wire.status = exit.status as u8;
             wire.cause = exit.cause as u8;
         }
         VmYield::Feedback(feedback) => {
             wire.kind = YIELD_FEEDBACK;
-            wire.execution = feedback.execution.to_bits();
+            wire.execution = feedback.execution.value();
             wire.outcome_kind = feedback.outcome.kind;
             wire.outcome_value = feedback.outcome.value;
         }
@@ -77,8 +77,8 @@ pub(super) fn encode_yield(vm: &BehaviorVm, yielded: VmYield) -> Result<FfiBehav
 pub(super) fn encode_state(vm: &BehaviorVm) -> Result<FfiBehaviorState, StatusCode> {
     Ok(FfiBehaviorState {
         graph_revision: vm.graph_revision(),
-        current_state: wire_optional_i32_index(vm.current_state().map(|id| id.index()), "state")?,
-        previous_state: wire_optional_i32_index(vm.previous_state().map(|id| id.index()), "state")?,
+        current_state: wire_optional_i32_index(vm.current_state().map(|id| id.value()), "state")?,
+        previous_state: wire_optional_i32_index(vm.previous_state().map(|id| id.value()), "state")?,
         tick_interval: vm.tick_interval(),
         tick_phase: vm.tick_phase(),
         rejected_ticks: vm.rejected_ticks(),

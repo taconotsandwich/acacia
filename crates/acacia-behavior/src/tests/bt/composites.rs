@@ -34,7 +34,7 @@ fn sequence_and_selector_short_circuit_and_reactivate_from_zero() {
     let mut evaluated = Vec::new();
     let (status, _) = tick(&mut sequence_runtime, 0.1, |request| match request {
         BtRequest::Condition { leaf, .. } => {
-            evaluated.push(leaf.index());
+            evaluated.push(leaf.value());
             BtResponse::Condition(false)
         }
         _ => panic!("unexpected request: {request:?}"),
@@ -44,7 +44,7 @@ fn sequence_and_selector_short_circuit_and_reactivate_from_zero() {
 
     let (status, _) = tick(&mut sequence_runtime, 0.1, |request| match request {
         BtRequest::Condition { leaf, .. } => {
-            evaluated.push(leaf.index());
+            evaluated.push(leaf.value());
             BtResponse::Condition(false)
         }
         _ => panic!("unexpected request: {request:?}"),
@@ -56,7 +56,7 @@ fn sequence_and_selector_short_circuit_and_reactivate_from_zero() {
     let mut evaluated = Vec::new();
     let (status, _) = tick(&mut selector_runtime, 0.1, |request| match request {
         BtRequest::Condition { leaf, .. } => {
-            evaluated.push(leaf.index());
+            evaluated.push(leaf.value());
             BtResponse::Condition(true)
         }
         _ => panic!("unexpected request: {request:?}"),
@@ -121,8 +121,8 @@ fn parallel_policies_resolve_only_after_the_full_visit() {
         let mut visited = Vec::new();
         let (status, _) = tick(&mut runtime, 0.1, |request| match request {
             BtRequest::Condition { leaf, .. } => {
-                visited.push(leaf.index());
-                BtResponse::Condition(values[leaf.index()])
+                visited.push(leaf.value());
+                BtResponse::Condition(values[leaf.value()])
             }
             _ => panic!("unexpected request: {request:?}"),
         });
@@ -139,11 +139,11 @@ fn parallel_does_not_retick_completed_children() {
     let mut second_calls = 0;
 
     let (status, _) = tick(&mut runtime, 0.1, |request| match request {
-        BtRequest::Task { leaf, .. } if leaf.index() == 0 => {
+        BtRequest::Task { leaf, .. } if leaf.value() == 0 => {
             first_calls += 1;
             BtResponse::Task(LayerStatus::Success)
         }
-        BtRequest::Task { leaf, .. } if leaf.index() == 1 => {
+        BtRequest::Task { leaf, .. } if leaf.value() == 1 => {
             second_calls += 1;
             BtResponse::Task(LayerStatus::Running)
         }
@@ -152,7 +152,7 @@ fn parallel_does_not_retick_completed_children() {
     assert_eq!(status, LayerStatus::Running);
 
     let (status, _) = tick(&mut runtime, 0.1, |request| match request {
-        BtRequest::Task { leaf, .. } if leaf.index() == 1 => {
+        BtRequest::Task { leaf, .. } if leaf.value() == 1 => {
             second_calls += 1;
             BtResponse::Task(LayerStatus::Success)
         }
@@ -171,7 +171,7 @@ fn parallel_reactivation_clears_completed_children() {
     for _ in 0..2 {
         let (status, _) = tick(&mut runtime, 0.1, |request| match request {
             BtRequest::Condition { leaf, .. } => {
-                visited.push(leaf.index());
+                visited.push(leaf.value());
                 BtResponse::Condition(true)
             }
             _ => panic!("unexpected request: {request:?}"),

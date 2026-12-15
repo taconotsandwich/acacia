@@ -85,7 +85,7 @@ fn editor_play_consumes_runtime_behavior_provider_through_transport_port() {
         BEHAVIOR_COMMAND_PAYLOAD,
         &BehaviorCommand::ForceCondition {
             entity: entity_id.to_string(),
-            instance: instance.to_bits(),
+            instance: instance.value(),
             revision: None,
             leaf: brain[0].leaf,
             value: Some(true),

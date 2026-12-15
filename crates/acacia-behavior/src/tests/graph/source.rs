@@ -63,7 +63,7 @@ fn a_source_section_maps_each_region_and_member_to_its_id() {
     assert_eq!(source.graph(), GRAPH);
     assert_eq!(source.revision(), REVISION);
     let tree = graph.region_id("Tree").expect("tree region");
-    let table = (tree.index() as u128 + 1) << 32;
+    let table = (tree.value() as u128 + 1) << 32;
     assert_eq!(source.region(tree), table);
     assert_eq!(source.node(tree, 0), table | 1);
     assert_eq!(source.node(tree, 2), table | 3);

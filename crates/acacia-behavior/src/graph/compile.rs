@@ -431,7 +431,7 @@ fn visit_region(graph: &BehaviorGraph, id: RegionId, marks: &mut [u8], depth: us
     if depth >= MAX_REFERENCE_DEPTH {
         return Err(GraphError::LimitExceeded("region reference depth"));
     }
-    match marks[id.index()] {
+    match marks[id.value()] {
         2 => return Ok(()),
         1 => {
             return Err(invalid(format!(
@@ -441,13 +441,13 @@ fn visit_region(graph: &BehaviorGraph, id: RegionId, marks: &mut [u8], depth: us
         }
         _ => {}
     }
-    marks[id.index()] = 1;
+    marks[id.value()] = 1;
     let mut references = Vec::new();
     collect_region_references(graph.region(id), &mut references);
     for reference in references {
         visit_region(graph, reference, marks, depth + 1)?;
     }
-    marks[id.index()] = 2;
+    marks[id.value()] = 2;
     Ok(())
 }
 

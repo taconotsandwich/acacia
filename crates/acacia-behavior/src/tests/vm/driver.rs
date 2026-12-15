@@ -47,7 +47,7 @@ impl Driver {
                 VmYield::Complete(status) => return status,
                 VmYield::StateChanged(change) => {
                     self.states.push(change.execution);
-                    self.trace.push(format!("state:{}", change.to.index()));
+                    self.trace.push(format!("state:{}", change.to.value()));
                     self.vm.continue_event().expect("state change delivered")
                 }
                 VmYield::TaskExited(exit) => {
