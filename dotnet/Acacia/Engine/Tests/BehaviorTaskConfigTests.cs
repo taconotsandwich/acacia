@@ -18,7 +18,7 @@ public class BehaviorTaskConfigTests
         .With("Int", BehaviorTaskValue.Int(-7))
         .With("Float", BehaviorTaskValue.Float(1.5f))
         .With("String", BehaviorTaskValue.String("héllo"))
-        .With("Enum", BehaviorTaskValue.Enum("Fast"))
+        .With("Enum", BehaviorTaskValue.Choice("Fast"))
         .With("Asset", BehaviorTaskValue.AssetRef(Asset))
         .With("Identifier", BehaviorTaskValue.Identifier(42));
 

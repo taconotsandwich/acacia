@@ -121,7 +121,7 @@ fn probe_volume_asset_values_preserve_dimensions_half_bits_and_buffer_bounds() {
     assert_eq!(status, -1);
     assert_eq!(too_small, [0xbeef]);
     assert_eq!(
-        acacia_scripting_ffi::ffi::asset::acacia_handle_release(handle),
+        acacia_scripting_ffi::ffi::asset::acacia_asset_handle_release(handle),
         StatusCode::Ok
     );
 }

@@ -143,7 +143,7 @@ public sealed partial class AudioClipAsset
         }
         catch
         {
-            NativeMethods.acacia_handle_release(handle);
+            NativeMethods.acacia_asset_handle_release(handle);
             throw;
         }
     }

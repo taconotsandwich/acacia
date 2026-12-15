@@ -244,8 +244,8 @@ fn ffi_export_retention_routes_through_bindgen_and_package_ffi() {
     let imports: &[&[&str]] = &[
         &[
             "acacia_ffi_main_program_marker",
-            "acacia_get_last_error",
-            "acacia_clear_error",
+            "acacia_error_get_last",
+            "acacia_error_clear",
             "acacia_application_native_library_directory",
             "acacia_application_native_resource_directory",
             "acacia_script_quarantine_count",

@@ -4,13 +4,13 @@ using Acacia.Engine.Zones;
 namespace Acacia.Engine;
 
 [AssetCatalogType("acacia.zone.zoneprofile")]
-public sealed class ZoneProfile : Asset, IDisposable
+public sealed class ZoneProfileAsset : Asset, IDisposable
 {
     public const string TypeName = "acacia.zone.zoneprofile";
     private ulong _handle;
     private readonly ulong _assetHandle;
     private bool _disposed;
-    public ZoneProfile()
+    public ZoneProfileAsset()
     {
         Zones.Zones.Install();
         unsafe
@@ -20,9 +20,9 @@ public sealed class ZoneProfile : Asset, IDisposable
             _handle = handle;
         }
     }
-    private ZoneProfile(ulong handle) { _handle = handle; }
-    internal ZoneProfile(AssetId id, ulong assetHandle) { Id = id; _assetHandle = assetHandle; }
-    public static ZoneProfile Default => new();
+    private ZoneProfileAsset(ulong handle) { _handle = handle; }
+    internal ZoneProfileAsset(AssetId id, ulong assetHandle) { Id = id; _assetHandle = assetHandle; }
+    public static ZoneProfileAsset Default => new();
     private ulong Handle
     {
         get
@@ -45,7 +45,7 @@ public sealed class ZoneProfile : Asset, IDisposable
         _ = Handle;
         if (_assetHandle != 0) throw new InvalidOperationException("Clone the loaded profile before editing it.");
     }
-    public ZoneProfile With<T>(ZoneType<T> type, T value)
+    public ZoneProfileAsset With<T>(ZoneType<T> type, T value)
     {
         var clone = Clone();
         try { clone.Insert(type, value); return clone; }
@@ -102,7 +102,7 @@ public sealed class ZoneProfile : Asset, IDisposable
     public void Validate() => ZoneNative.Check(NativeMethods.acacia_zone_profile_validate(Handle));
     public byte[] Encode() => ZoneNative.Read((buffer, capacity, required) =>
         NativeMethods.acacia_zone_profile_encode(Handle, buffer, capacity, required));
-    public static unsafe ZoneProfile Decode(ReadOnlySpan<byte> bytes)
+    public static unsafe ZoneProfileAsset Decode(ReadOnlySpan<byte> bytes)
     {
         Zones.Zones.Install();
         ulong handle;
@@ -111,15 +111,15 @@ public sealed class ZoneProfile : Asset, IDisposable
             ZoneNative.Check(NativeMethods.acacia_zone_profile_decode(
                 (IntPtr)ptr, checked((uint)bytes.Length), (IntPtr)(&handle)));
         }
-        return new ZoneProfile(handle);
+        return new ZoneProfileAsset(handle);
     }
-    public unsafe ZoneProfile Clone()
+    public unsafe ZoneProfileAsset Clone()
     {
         ulong handle;
         ZoneNative.Check(NativeMethods.acacia_zone_profile_clone(Handle, (IntPtr)(&handle)));
-        return new ZoneProfile(handle);
+        return new ZoneProfileAsset(handle);
     }
-    public static unsafe AssetRef<ZoneProfile> Load(AssetId assetId)
+    public static unsafe AssetRef<ZoneProfileAsset> Load(AssetId assetId)
     {
         Zones.Zones.Install();
         byte* id = stackalloc byte[16];
@@ -128,7 +128,7 @@ public sealed class ZoneProfile : Asset, IDisposable
         ZoneNative.Check(NativeMethods.acacia_zone_profile_load((IntPtr)id, (IntPtr)result));
         return new(new AssetId(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(result, 16))));
     }
-    public unsafe AssetRef<ZoneProfile> Publish(AssetId assetId)
+    public unsafe AssetRef<ZoneProfileAsset> Publish(AssetId assetId)
     {
         byte* id = stackalloc byte[16];
         byte* result = stackalloc byte[16];

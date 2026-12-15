@@ -94,7 +94,7 @@ fn parse_function_with_params() {
 fn default_returns_is_void() {
     let toml_str = r#"
         [[functions]]
-        name = "acacia_clear_error"
+        name = "acacia_error_clear"
         params = []
     "#;
     let file: ApiFile = toml::from_str(toml_str).unwrap();

@@ -457,7 +457,7 @@ namespace Acacia.SourceGenerator
                 parameter.Name,
                 "enum",
                 !parameter.HasExplicitDefaultValue,
-                $"{TaskFieldType}.Enum({name}, {requiredArgument}, new string[] {{ {memberList} }}{defaultArgument})",
+                $"{TaskFieldType}.Choice({name}, {requiredArgument}, new string[] {{ {memberList} }}{defaultArgument})",
                 $"reader.EnumName({name}) switch {{ {arms}, _ => throw new global::System.InvalidOperationException({GeneratorStrings.Quote("Unknown member of " + type.Name + ".")}) }}",
                 $"\"enumType\":{GeneratorStrings.JsonString(DisplayName(type))},\"values\":[{values}]",
                 defaultName == null ? "null" : GeneratorStrings.JsonString(defaultName));

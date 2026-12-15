@@ -4,7 +4,7 @@ use super::*;
 #[test]
 #[cfg(feature = "quic")]
 fn quic_host_ffi_starts_host_without_self_dial() {
-    acacia_clear_error();
+    acacia_error_clear();
 
     let mut app = App::new();
     app.add_plugin(NetPlugin::new().same_thread());
@@ -66,13 +66,13 @@ fn quic_host_ffi_starts_host_without_self_dial() {
     assert_ne!(restarted.generation, first_generation);
 
     stop(&mut app.world, validator_lease);
-    acacia_clear_error();
+    acacia_error_clear();
 }
 
 #[test]
 #[cfg(feature = "quic")]
 fn quic_ffi_has_no_credentialless_server_or_client_path() {
-    acacia_clear_error();
+    acacia_error_clear();
     let mut app = App::new();
     app.add_plugin(NetPlugin::new().same_thread());
     enter_world(&mut app.world, |_| {
@@ -99,13 +99,13 @@ fn quic_ffi_has_no_credentialless_server_or_client_path() {
         assert_eq!(connection, 0);
     })
     .expect("no world is bound");
-    acacia_clear_error();
+    acacia_error_clear();
 }
 
 #[test]
 #[cfg(feature = "quic")]
 fn quic_authority_ffi_reports_bind_failure_before_returning() {
-    acacia_clear_error();
+    acacia_error_clear();
 
     let occupied = std::net::UdpSocket::bind("127.0.0.1:0").expect("reserve UDP port");
     let occupied_addr = occupied.local_addr().expect("occupied address");
@@ -149,7 +149,7 @@ fn quic_authority_ffi_reports_bind_failure_before_returning() {
     })
     .expect("no world is bound");
     drop(occupied);
-    acacia_clear_error();
+    acacia_error_clear();
 }
 
 #[test]
@@ -189,5 +189,5 @@ fn local_development_identity_ffi_is_bounded_and_persistable() {
         .expect("exported DER identity must be reusable");
     acacia_net::QuicClientTrust::pinned_certificate("localhost", certificate)
         .expect("exported certificate must be pinnable");
-    acacia_clear_error();
+    acacia_error_clear();
 }

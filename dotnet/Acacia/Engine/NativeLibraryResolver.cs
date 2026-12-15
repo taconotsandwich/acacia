@@ -51,8 +51,8 @@ internal static class NativeLibraryResolver
         "acacia_net_standalone_tick",
         "acacia_net_standalone_destroy",
         "acacia_events_drain",
-        "acacia_get_last_error",
-        "acacia_clear_error",
+        "acacia_error_get_last",
+        "acacia_error_clear",
     ];
     private const uint HttpAbi = 0;
     private const string HttpAbiMarker = "acacia_http_server_abi";
@@ -73,8 +73,8 @@ internal static class NativeLibraryResolver
         "acacia_http_server_request_copy",
         "acacia_http_server_aborted_drain",
         "acacia_http_server_complete",
-        "acacia_get_last_error",
-        "acacia_clear_error",
+        "acacia_error_get_last",
+        "acacia_error_clear",
     ];
     private static readonly object Gate = new();
     private static readonly Dictionary<string, string> PluginLibraryMap = new(StringComparer.Ordinal);
@@ -100,10 +100,10 @@ internal static class NativeLibraryResolver
     // `retain_managed_pinvoke_exports` so the linker keeps it in the
     // dynamic symbol table. See crates/acacia-scripting-core/src/host_marker.rs.
     //
-    // Previously we probed `acacia_get_last_error`, which worked for the
+    // Previously we probed `acacia_error_get_last`, which worked for the
     // production runtime binary but failed for Rust integration tests:
     // the test binary statically linked the FFI but did not reference
-    // `acacia_get_last_error` from any retained code path, so the linker
+    // `acacia_error_get_last` from any retained code path, so the linker
     // DCE'd it. The resolver then fell back to `libacacia_net.dylib` in
     // `target/debug/`, which has its own copy of `WORLD_CONTEXT` that the
     // test never sets. Every FFI call needing the world returned

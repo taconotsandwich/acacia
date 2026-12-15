@@ -125,14 +125,16 @@ pub use loading::{acacia_asset_load, acacia_asset_load_ref, acacia_asset_reload_
 
 mod group;
 pub use group::{
-    acacia_asset_load_group, acacia_asset_load_label, acacia_asset_preload, acacia_group_dispose,
-    acacia_group_error_count, acacia_group_error_id, acacia_group_error_message, acacia_group_failed_count,
-    acacia_group_has_failed, acacia_group_is_complete, acacia_group_loaded_count, acacia_group_total_count,
+    acacia_asset_group_dispose, acacia_asset_group_error_count, acacia_asset_group_error_id,
+    acacia_asset_group_error_message, acacia_asset_group_failed_count, acacia_asset_group_has_failed,
+    acacia_asset_group_is_complete, acacia_asset_group_loaded_count, acacia_asset_group_total_count,
+    acacia_asset_load_group, acacia_asset_load_label, acacia_asset_preload,
 };
 
 mod handle_ops;
 pub use handle_ops::{
-    acacia_handle_add_ref, acacia_handle_error, acacia_handle_progress, acacia_handle_release, acacia_handle_state,
+    acacia_asset_handle_add_ref, acacia_asset_handle_error, acacia_asset_handle_progress, acacia_asset_handle_release,
+    acacia_asset_handle_state,
 };
 
 pub mod loaded;

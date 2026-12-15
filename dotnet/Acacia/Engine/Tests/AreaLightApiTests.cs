@@ -13,7 +13,7 @@ public class AreaLightApiTests
                 "lighting3d.area-range",
                 "acacia_test_world_install", "acacia_test_world_uninstall",
                 "acacia_entity_create", "acacia_light_get",
-                "acacia_get_last_error", "acacia_clear_error"))
+                "acacia_error_get_last", "acacia_error_clear"))
             return;
 
         ulong worldHandle = NativeTestFixtures.acacia_test_world_install();

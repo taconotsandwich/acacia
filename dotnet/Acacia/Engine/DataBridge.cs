@@ -7,12 +7,12 @@ using Acacia.Engine.Serialization;
 namespace Acacia.Engine;
 
 /// <summary>
-/// Bridge between Rust asset pipeline and managed AcaciaData instances.
+/// Bridge between Rust asset pipeline and managed AcaciaDataAsset instances.
 /// </summary>
 [EditorBrowsable(EditorBrowsableState.Never)]
 public static class DataBridge
 {
-    private static readonly Dictionary<AssetId, AcaciaData> _cache = new();
+    private static readonly Dictionary<AssetId, AcaciaDataAsset> _cache = new();
     private static readonly Dictionary<AssetId, DataAssetSource> _sources = new();
     private static readonly Dictionary<ulong, DataTypeRegistration> _typesById = new();
     private static readonly Dictionary<string, DataTypeRegistration> _typesByName = new(StringComparer.Ordinal);
@@ -28,8 +28,8 @@ public static class DataBridge
         ulong typeId,
         string typeName,
         Type dataType,
-        Func<AcaciaData> create,
-        Action<AcaciaData, Dictionary<string, object>> populate)
+        Func<AcaciaDataAsset> create,
+        Action<AcaciaDataAsset, Dictionary<string, object>> populate)
     {
         RuntimeReferenceGuards.RequireName(typeName, nameof(typeName));
         ArgumentNullException.ThrowIfNull(dataType);
@@ -169,14 +169,14 @@ public static class DataBridge
     /// <summary>
     /// C#-side cache lookup of loaded data assets, behind <see cref="Assets"/> lookups and project settings.
     /// </summary>
-    internal static AcaciaData? GetCached(AssetId assetId)
+    internal static AcaciaDataAsset? GetCached(AssetId assetId)
     {
         if (assetId.IsEmpty)
             return null;
         return _cache.TryGetValue(assetId, out var data) ? data : null;
     }
 
-    internal static T? GetCached<T>(AssetRef<T> asset) where T : AcaciaData =>
+    internal static T? GetCached<T>(AssetRef<T> asset) where T : AcaciaDataAsset =>
         GetCached(asset.Id) as T;
 
     /// <summary>
@@ -185,7 +185,7 @@ public static class DataBridge
     /// <see cref="Asset.Id"/> is set to <paramref name="assetId"/> so a subsequent
     /// <see cref="Assets.Load{T}"/> returns this same instance.
     /// </summary>
-    internal static void CacheManaged(AssetId assetId, AcaciaData asset)
+    internal static void CacheManaged(AssetId assetId, AcaciaDataAsset asset)
     {
         RuntimeReferenceGuards.RequireAssetId(assetId, nameof(assetId));
         ArgumentNullException.ThrowIfNull(asset);
@@ -268,7 +268,7 @@ public static class DataBridge
     }
 
     private static int ApplyReload(
-        AcaciaData instance,
+        AcaciaDataAsset instance,
         AssetId assetId,
         string typeName,
         Dictionary<string, object> fields,
@@ -329,7 +329,7 @@ public static class DataBridge
     private static bool TryCreateSpecialDataAsset(
         string typeName,
         Dictionary<string, object> fields,
-        out AcaciaData asset)
+        out AcaciaDataAsset asset)
     {
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
         if (IsBehaviorGraphAssetType(typeName))
@@ -351,7 +351,7 @@ public static class DataBridge
     }
 
     private static bool TryReloadSpecialDataAsset(
-        AcaciaData instance,
+        AcaciaDataAsset instance,
         string typeName,
         Dictionary<string, object> fields)
     {
@@ -393,8 +393,8 @@ public static class DataBridge
     private sealed record DataTypeRegistration(
         ulong TypeId,
         Type DataType,
-        Func<AcaciaData> Create,
-        Action<AcaciaData, Dictionary<string, object>> Populate,
+        Func<AcaciaDataAsset> Create,
+        Action<AcaciaDataAsset, Dictionary<string, object>> Populate,
         AssemblyLoadContext? Owner);
 
     private readonly record struct DataAssetSource(ulong TypeId, byte[] Payload);

@@ -27,7 +27,7 @@ public sealed class HttpRoute
     public string Pattern => Definition.Pattern.Template;
     public bool UsesWorld => Definition.WorldHandler is not null;
 
-    public HttpRoute Use(HttpMiddleware middleware)
+    public HttpRoute UseMiddleware(HttpMiddleware middleware)
     {
         ArgumentNullException.ThrowIfNull(middleware);
         _server.MutateRoutes(Definition.RouteEpoch, () => Definition.Middleware.Add(middleware));
@@ -56,7 +56,7 @@ public sealed class HttpRouteGroup
         return new HttpRouteGroup(_server, definition);
     }
 
-    public HttpRouteGroup Use(HttpMiddleware middleware)
+    public HttpRouteGroup UseMiddleware(HttpMiddleware middleware)
     {
         ArgumentNullException.ThrowIfNull(middleware);
         _server.MutateRoutes(Definition.RouteEpoch, () => Definition.Middleware.Add(middleware));

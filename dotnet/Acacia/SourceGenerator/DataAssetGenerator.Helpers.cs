@@ -1,4 +1,4 @@
-// Roslyn incremental source generator that discovers concrete AcaciaData
+// Roslyn incremental source generator that discovers concrete AcaciaDataAsset
 // subclasses and emits managed/native data type registration.
 
 using System.Collections.Generic;
@@ -63,7 +63,7 @@ namespace Acacia.SourceGenerator
 
         /// <summary>
         /// The fields the manifest describes: <see cref="GeneratorFields"/> over the type and its
-        /// bases below <c>AcaciaData</c>, less those code outside the type cannot reach.
+        /// bases below <c>AcaciaDataAsset</c>, less those code outside the type cannot reach.
         /// </summary>
         private static IEnumerable<IFieldSymbol> GetDataFields(INamedTypeSymbol symbol, Compilation compilation) =>
             GeneratorFields.Collect(symbol, compilation.Assembly, type => GeneratorTypes.IsExactEngineType(type, DataBaseName))

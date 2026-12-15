@@ -60,7 +60,7 @@ public class DataValueReaderAssetRefTests
     }
 }
 
-public class AssetRefDataAsset : AcaciaData
+public class AssetRefDataAsset : AcaciaDataAsset
 {
     public AssetRef<TextureAsset> icon;
 }

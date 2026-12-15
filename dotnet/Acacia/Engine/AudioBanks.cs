@@ -189,7 +189,7 @@ public readonly record struct AudioBank(ulong Id)
         }
         catch
         {
-            NativeMethods.acacia_handle_release(handle);
+            NativeMethods.acacia_asset_handle_release(handle);
             throw;
         }
     }

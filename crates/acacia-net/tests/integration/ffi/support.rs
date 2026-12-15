@@ -297,7 +297,7 @@ pub(super) fn boot_app(port: u16, fabric: &LoopbackFabric) -> App {
 pub(super) fn read_error() -> String {
     let mut buf = vec![0u8; 512];
     // SAFETY: `buf` is writable for exactly the checked capacity and outlives the call.
-    let len = unsafe { acacia_get_last_error(buf.as_mut_ptr(), ffi_len(buf.len())) };
+    let len = unsafe { acacia_error_get_last(buf.as_mut_ptr(), ffi_len(buf.len())) };
     if len <= 1 {
         return String::new();
     }

@@ -35,6 +35,6 @@ public sealed class DataBridgeRegistrationTests
         Register(0x5EED_0000_0000_0003UL, name, typeof(TestDataAsset), static () => new TestDataAsset());
     }
 
-    private static void Register(ulong typeId, string name, Type dataType, Func<AcaciaData> create) =>
+    private static void Register(ulong typeId, string name, Type dataType, Func<AcaciaDataAsset> create) =>
         DataBridge.RegisterDataType(typeId, name, dataType, create, static (_, _) => { });
 }

@@ -62,7 +62,7 @@ fn raycast_without_physics_world_returns_false() {
 
 #[test]
 fn raycast_null_out_returns_false() {
-    acacia_scripting_core::error_buffer::acacia_clear_error();
+    acacia_scripting_core::error_buffer::acacia_error_clear();
     let result = acacia_physics_raycast(origin(), direction(), 100.0, query(), Out::null());
     assert_eq!(result, FfiBool::FALSE);
     assert_eq!(peek_last_error(), "out_hit: null pointer");
@@ -72,19 +72,19 @@ fn raycast_null_out_returns_false() {
 fn invalid_query_values_set_last_error_and_return_empty() {
     let mut hit = blank_hit();
 
-    acacia_scripting_core::error_buffer::acacia_clear_error();
+    acacia_scripting_core::error_buffer::acacia_error_clear();
     let mut invalid_query = query();
     invalid_query.trigger_mode = 255;
     let result = acacia_physics_raycast(origin(), direction(), 100.0, invalid_query, Out::from(&mut hit));
     assert_eq!(result, FfiBool::FALSE);
     assert!(peek_last_error().contains("invalid QueryTriggerMode"));
 
-    acacia_scripting_core::error_buffer::acacia_clear_error();
+    acacia_scripting_core::error_buffer::acacia_error_clear();
     let result = acacia_physics_spherecast(origin(), 0.0, direction(), 100.0, query(), Out::from(&mut hit));
     assert_eq!(result, FfiBool::FALSE);
     assert!(peek_last_error().contains("spherecast radius"));
 
-    acacia_scripting_core::error_buffer::acacia_clear_error();
+    acacia_scripting_core::error_buffer::acacia_error_clear();
     // SAFETY: the length is zero, so the null buffer is never written.
     let count = unsafe {
         acacia_physics_overlap_box(
@@ -128,7 +128,7 @@ fn raycast_all_without_physics_world_returns_zero() {
 
 #[test]
 fn raycast_all_null_buf_returns_zero() {
-    acacia_scripting_core::error_buffer::acacia_clear_error();
+    acacia_scripting_core::error_buffer::acacia_error_clear();
     // SAFETY: the buffer is null, which the export refuses before writing.
     let count = unsafe { acacia_physics_raycast_all(origin(), direction(), 100.0, query(), std::ptr::null_mut(), 8) };
     assert_eq!(count, 0);
@@ -294,7 +294,7 @@ fn raycast_trigger_mode_collide_and_capsulecast_pose_hit_expected_targets() {
 #[test]
 fn point_inside_invalid_query_sets_last_error_and_returns_zero() {
     let mut buf = [FfiEntity(0); 8];
-    acacia_scripting_core::error_buffer::acacia_clear_error();
+    acacia_scripting_core::error_buffer::acacia_error_clear();
     let mut invalid_query = query();
     invalid_query.trigger_mode = 255;
     // SAFETY: `buf` holds `buf.len()` writable entities.
@@ -306,7 +306,7 @@ fn point_inside_invalid_query_sets_last_error_and_returns_zero() {
 #[test]
 fn point_inside_non_finite_point_sets_last_error_and_returns_zero() {
     let mut buf = [FfiEntity(0); 8];
-    acacia_scripting_core::error_buffer::acacia_clear_error();
+    acacia_scripting_core::error_buffer::acacia_error_clear();
     let bad_point = FfiVec3 {
         x: f32::NAN,
         y: 0.0,

@@ -17,8 +17,8 @@ public sealed class DataBridgeDiagnosticTests : IDisposable
         if (!NativeFfiFixture.IsAvailable(
                 "data.load-error",
                 "acacia_data_report_load_error",
-                "acacia_get_last_error",
-                "acacia_clear_error"))
+                "acacia_error_get_last",
+                "acacia_error_clear"))
             return;
         AssetId id = TimelineAuthoredDocuments.Cache(TimelineAuthoredDocuments.EditorAuthored);
         var original = DataBridge.GetCached(id);

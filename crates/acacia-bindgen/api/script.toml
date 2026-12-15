@@ -224,7 +224,7 @@ params = [
 doc = "Set the native components a script type requires, as newline-separated UTF-8 descriptor keys."
 
 [[functions]]
-name = "acacia_field_map_load"
+name = "acacia_script_field_map_load"
 returns = "StatusCode"
 params = [
     { name = "path_ptr", type = "*const u8" },

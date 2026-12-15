@@ -14,7 +14,7 @@ public enum EquipmentSlotType
     [FormerlyNamed("Hand")] Weapon,
 }
 
-public sealed class EquipmentData : AcaciaData
+public sealed class EquipmentData : AcaciaDataAsset
 {
     public int armor;
 }

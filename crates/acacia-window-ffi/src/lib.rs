@@ -146,7 +146,7 @@ pub fn bool_from_u8(value: u8, name: &str) -> Result<bool, StatusCode> {
 #[path = "window/lifecycle.rs"]
 mod lifecycle;
 pub use lifecycle::{
-    acacia_window_create, acacia_window_exists, acacia_window_primary_id, acacia_windows_count, acacia_windows_get_ids,
+    acacia_window_count, acacia_window_create, acacia_window_exists, acacia_window_get_ids, acacia_window_primary_id,
 };
 
 #[path = "window/properties.rs"]
@@ -174,10 +174,12 @@ pub fn register() {
 acacia_scripting_core::domain_ffi_exports! {
     domain: "acacia-window-ffi",
     exports: [
+        acacia_window_count,
         acacia_window_create,
         acacia_window_exists,
         acacia_window_get_cursor_lock_mode_by_id,
         acacia_window_get_height_by_id,
+        acacia_window_get_ids,
         acacia_window_get_mode_by_id,
         acacia_window_get_presentation_wait_seconds_by_id,
         acacia_window_get_scale_factor_by_id,
@@ -200,8 +202,6 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_window_set_size_by_id,
         acacia_window_set_title_by_id,
         acacia_window_set_vsync_by_id,
-        acacia_windows_count,
-        acacia_windows_get_ids,
     ],
 }
 

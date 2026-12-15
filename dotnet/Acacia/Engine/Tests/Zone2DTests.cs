@@ -94,8 +94,8 @@ public class Zone2DTests
                 "acacia_zone2d_get",
                 "acacia_zone2d_get_points",
                 "acacia_zone2d_set",
-                "acacia_get_last_error",
-                "acacia_clear_error"))
+                "acacia_error_get_last",
+                "acacia_error_clear"))
             return; // Fresh checkout without a built runtime: nothing to probe.
 
         var zone = new Zone2D(TestEntity(693));

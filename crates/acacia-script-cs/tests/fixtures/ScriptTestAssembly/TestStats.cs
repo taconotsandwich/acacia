@@ -1,6 +1,6 @@
 using Acacia.Engine;
 
-public class TestStats : AcaciaData
+public class TestStats : AcaciaDataAsset
 {
     public float Damage = 10.0f;
     public int Level = 1;

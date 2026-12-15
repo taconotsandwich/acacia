@@ -4778,7 +4778,7 @@ params = [
     { name = "out_id", type = "*mut u8" },
     { name = "out_handle", type = "*mut u64" },
 ]
-doc = "Create a source graph asset from the common binary definition. Release the returned handle with acacia_handle_release."
+doc = "Create a source graph asset from the common binary definition. Release the returned handle with acacia_asset_handle_release."
 
 [[functions]]
 name = "acacia_audio_source_graph_read"

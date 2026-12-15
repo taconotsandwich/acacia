@@ -104,14 +104,14 @@ public readonly partial struct VideoSurface : IEquatable<VideoSurface>
 public readonly struct VideoEvent
 {
     internal VideoEvent(
-        VideoEventType type,
+        VideoEventKind kind,
         EntityRef entity,
         VideoSurface surface,
         bool surfaceIsStable,
         uint generation,
         VideoPlaybackError? error)
     {
-        Type = type;
+        Kind = kind;
         Entity = entity;
         Surface = surface;
         SurfaceIsStable = surfaceIsStable;
@@ -119,7 +119,7 @@ public readonly struct VideoEvent
         Error = error;
     }
 
-    public VideoEventType Type { get; }
+    public VideoEventKind Kind { get; }
 
     /// <summary>The canvas the surface lives on.</summary>
     public EntityRef Entity { get; }
@@ -143,7 +143,7 @@ public readonly struct VideoEvent
     public uint Generation { get; }
 
     /// <summary>
-    /// The failure, when <see cref="Type"/> is <see cref="VideoEventType.Error"/>.
+    /// The failure, when <see cref="Kind"/> is <see cref="VideoEventKind.Error"/>.
     /// Null for every other event.
     /// </summary>
     public VideoPlaybackError? Error { get; }
@@ -156,12 +156,12 @@ public static class VideoEvents
 {
     internal static void DispatchEngineEvent(in FfiEngineEvent evt, ReadOnlySpan<byte> payload)
     {
-        VideoEventType type = MapEventType(evt.EventId);
-        VideoPlaybackError? error = type == VideoEventType.Error
+        VideoEventKind kind = MapEventKind(evt.EventId);
+        VideoPlaybackError? error = kind == VideoEventKind.Error
             ? DecodeError(in evt, payload)
             : null;
         Events.Send(new VideoEvent(
-            type,
+            kind,
             new EntityRef(new Entity { Bits = evt.SourceEntity }),
             new VideoSurface(evt.SourceId),
             evt.Flags != 0,
@@ -169,19 +169,19 @@ public static class VideoEvents
             error));
     }
 
-    private static VideoEventType MapEventType(ushort eventId) => eventId switch
+    private static VideoEventKind MapEventKind(ushort eventId) => eventId switch
     {
-        EngineEventId.VideoSourceLoading => VideoEventType.SourceLoading,
-        EngineEventId.VideoSourceReplaced => VideoEventType.SourceReplaced,
-        EngineEventId.VideoReady => VideoEventType.Ready,
-        EngineEventId.VideoStarted => VideoEventType.Started,
-        EngineEventId.VideoPaused => VideoEventType.Paused,
-        EngineEventId.VideoStopped => VideoEventType.Stopped,
-        EngineEventId.VideoSeekCompleted => VideoEventType.SeekCompleted,
-        EngineEventId.VideoEnded => VideoEventType.Ended,
-        EngineEventId.VideoLooped => VideoEventType.Looped,
-        EngineEventId.VideoStalled => VideoEventType.Stalled,
-        EngineEventId.VideoError => VideoEventType.Error,
+        EngineEventId.VideoSourceLoading => VideoEventKind.SourceLoading,
+        EngineEventId.VideoSourceReplaced => VideoEventKind.SourceReplaced,
+        EngineEventId.VideoReady => VideoEventKind.Ready,
+        EngineEventId.VideoStarted => VideoEventKind.Started,
+        EngineEventId.VideoPaused => VideoEventKind.Paused,
+        EngineEventId.VideoStopped => VideoEventKind.Stopped,
+        EngineEventId.VideoSeekCompleted => VideoEventKind.SeekCompleted,
+        EngineEventId.VideoEnded => VideoEventKind.Ended,
+        EngineEventId.VideoLooped => VideoEventKind.Looped,
+        EngineEventId.VideoStalled => VideoEventKind.Stalled,
+        EngineEventId.VideoError => VideoEventKind.Error,
         _ => throw new InvalidOperationException($"Unknown video engine event id 0x{eventId:X4}."),
     };
 

@@ -6,7 +6,7 @@ namespace Acacia.Engine;
 /// <summary>Project-wide 2D physics configuration such as gravity, solver iterations, and material defaults.</summary>
 [IgnoreUnknownKeys]
 [ProjectSettings("physics2d")]
-public class PhysicsSettings2D : AcaciaData
+public class PhysicsSettings2D : AcaciaDataAsset
 {
     /// <summary>Global 2D gravity vector applied to all dynamic rigid bodies.</summary>
     public Vector2 gravity = new(0f, -9.81f);

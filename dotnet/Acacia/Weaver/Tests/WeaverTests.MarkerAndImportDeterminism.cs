@@ -314,7 +314,7 @@ public sealed partial class WeaverTests
                 reference.Name == "Acacia.Engine");
             var dataBase = new TypeReference(
                 "Acacia.Engine",
-                "AcaciaData",
+                "AcaciaDataAsset",
                 assembly.MainModule,
                 engine);
             assembly.MainModule.Types.Add(new TypeDefinition(
@@ -346,7 +346,7 @@ public sealed partial class WeaverTests
                 reference.Name == "Acacia.Engine");
             var dataBase = new TypeReference(
                 "Acacia.Engine",
-                "AcaciaData",
+                "AcaciaDataAsset",
                 module,
                 engine);
             var host = new TypeDefinition(
@@ -368,7 +368,7 @@ public sealed partial class WeaverTests
             Weaver.Run(new WeaveOptions(dll, ReferencePaths, Import: true)));
 
         Assert.Contains("ACACIAIMPORT002", error.Message, StringComparison.Ordinal);
-        Assert.Contains("AcaciaData", error.Message, StringComparison.Ordinal);
+        Assert.Contains("AcaciaDataAsset", error.Message, StringComparison.Ordinal);
         Assert.Null(Weaver.Inspect(dll));
     }
 

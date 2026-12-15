@@ -1,6 +1,6 @@
 use acacia_scripting_core::abi::{Out, out_value};
 use acacia_scripting_ffi::ffi::asset::{
-    acacia_handle_release, acacia_material_asset_metallic, acacia_material_asset_roughness,
+    acacia_asset_handle_release, acacia_material_asset_metallic, acacia_material_asset_roughness,
     acacia_material_diffusion_profile_values,
 };
 
@@ -43,7 +43,7 @@ fn diffusion_profile_values_copy_every_field_in_order() {
 
     assert_eq!(status, StatusCode::Ok);
     assert_eq!(values, [1.0, 0.4, 0.25, 0.004, 0.9, 0.3, 0.2, 1.33, 0.001, 0.01]);
-    assert_eq!(acacia_handle_release(handle), StatusCode::Ok);
+    assert_eq!(acacia_asset_handle_release(handle), StatusCode::Ok);
 }
 
 #[test]
@@ -62,7 +62,7 @@ fn diffusion_profile_values_refuse_other_handles_and_a_null_output() {
     assert_eq!(status, StatusCode::InvalidArgument);
     assert_eq!(values, [0.0; 10], "a refused call writes nothing");
 
-    acacia_handle_release(text);
+    acacia_asset_handle_release(text);
 }
 
 #[test]
@@ -84,7 +84,7 @@ fn diffusion_profile_values_refuse_pending_and_released_profiles() {
     );
     assert_eq!(values, [42.0; 10]);
     assert!(typed.set_loaded(DiffusionProfile::default()));
-    assert_eq!(acacia_handle_release(handle), StatusCode::Ok);
+    assert_eq!(acacia_asset_handle_release(handle), StatusCode::Ok);
     assert_eq!(
         acacia_material_diffusion_profile_values(handle, Out::from(&mut values)),
         StatusCode::InvalidArgument

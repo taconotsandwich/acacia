@@ -41,7 +41,7 @@ public sealed class TreeRenamed
     [Reference] public ITreeCharm<int>? charm;
 }
 
-public sealed class TreeSpellBook : AcaciaData
+public sealed class TreeSpellBook : AcaciaDataAsset
 {
     [Reference] public ITreeSpell? spell;
 }

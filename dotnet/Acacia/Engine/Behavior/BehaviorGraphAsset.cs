@@ -18,7 +18,7 @@ namespace Acacia.Engine.Behavior;
 /// <see cref="FromRuntimeBytes"/>, and provides an in-memory constructor for code and tests.
 /// </para>
 /// </remarks>
-public sealed class BehaviorGraphAsset : AcaciaData
+public sealed class BehaviorGraphAsset : AcaciaDataAsset
 {
     /// <summary>The <c>type</c> value used by runtime behavior graph <c>.acaciadata</c> envelopes.</summary>
     public const string AcaciaDataTypeName = "BehaviorGraphAsset";

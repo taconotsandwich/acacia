@@ -33,7 +33,7 @@ pub(super) fn call_standalone_destroy(handle: &mut u64) -> u32 {
 fn read_last_error(buffer: &mut [u8]) -> usize {
     let capacity = i32::try_from(buffer.len()).expect("last-error buffer exceeds i32 capacity");
     // SAFETY: `buffer` is writable for exactly `capacity` bytes and outlives the synchronous call.
-    let len = unsafe { acacia_scripting_core::error_buffer::acacia_get_last_error(buffer.as_mut_ptr(), capacity) };
+    let len = unsafe { acacia_scripting_core::error_buffer::acacia_error_get_last(buffer.as_mut_ptr(), capacity) };
     usize::try_from(len).expect("last-error length must be non-negative")
 }
 
@@ -191,7 +191,7 @@ fn session_stats_exports_every_counter_and_rejects_null_output() {
     let null_error = peek_last_error();
     app.shutdown().expect("network test app shutdown");
     reset_standalone_test_state();
-    acacia_scripting_core::error_buffer::acacia_clear_error();
+    acacia_scripting_core::error_buffer::acacia_error_clear();
 
     assert_eq!(actual, expected_ffi);
     assert_eq!(null_status, StatusCode::InvalidArgument as u32);
@@ -440,7 +440,7 @@ fn standalone_create_world_pointer_conflict_cleans_up_before_returning() {
         assert!(peek_last_error().contains("thread-local world pointer is already active"));
     })
     .expect("no world is bound");
-    acacia_scripting_core::error_buffer::acacia_clear_error();
+    acacia_scripting_core::error_buffer::acacia_error_clear();
 }
 
 #[test]
@@ -488,7 +488,7 @@ fn standalone_destroy_consumes_session_after_fallible_and_panicking_hooks() {
         StatusCode::InvalidArgument as u32
     );
     assert_ne!(stale_handle, 0);
-    acacia_scripting_core::error_buffer::acacia_clear_error();
+    acacia_scripting_core::error_buffer::acacia_error_clear();
 }
 
 #[test]
@@ -517,7 +517,7 @@ fn destroy_all_consumes_session_after_shutdown_failure() {
     assert!(with_world(|_| ()).is_none());
     assert_eq!(call_standalone_destroy(&mut handle), StatusCode::InvalidArgument as u32);
     assert_ne!(handle, 0);
-    acacia_scripting_core::error_buffer::acacia_clear_error();
+    acacia_scripting_core::error_buffer::acacia_error_clear();
 }
 
 #[test]

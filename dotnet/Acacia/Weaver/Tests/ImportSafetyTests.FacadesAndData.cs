@@ -71,7 +71,7 @@ public sealed partial class ImportSafetyTests
                 Path.Combine(cacheDir, "metadata.txt"))));
 
         Assert.Contains("ACACIAIMPORT002", error.Message, StringComparison.Ordinal);
-        Assert.Contains("AcaciaData", error.Message, StringComparison.Ordinal);
+        Assert.Contains("AcaciaDataAsset", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -277,7 +277,7 @@ public sealed partial class ImportSafetyTests
         module.AssemblyReferences.Add(engineReference);
         var dataBase = new TypeReference(
             "Acacia.Engine",
-            "AcaciaData",
+            "AcaciaDataAsset",
             module,
             engineReference);
         TypeAttributes dataAttributes = TypeAttributes.Class |

@@ -104,7 +104,7 @@ public class AsyncTests : IDisposable
 
         RunAsync(async () =>
         {
-            await global::Acacia.Engine.Acacia.While(() => running);
+            await global::Acacia.Engine.Acacia.During(() => running);
             resumed = true;
         });
 
@@ -122,7 +122,7 @@ public class AsyncTests : IDisposable
         Assert.Throws<ArgumentNullException>(
             () => global::Acacia.Engine.Acacia.Until(null!, TestContext.Current.CancellationToken));
         Assert.Throws<ArgumentNullException>(
-            () => global::Acacia.Engine.Acacia.While(null!, TestContext.Current.CancellationToken));
+            () => global::Acacia.Engine.Acacia.During(null!, TestContext.Current.CancellationToken));
     }
 
     [Fact]

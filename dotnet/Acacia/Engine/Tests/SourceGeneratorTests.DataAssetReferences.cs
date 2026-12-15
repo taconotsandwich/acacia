@@ -27,7 +27,7 @@ public partial class SourceGeneratorTests
         string source = AbilitySource(AbilityActions, """
             [Serializable] public sealed class Step { [Reference] public AbilityAction? Action; }
 
-            public sealed class AbilityData : AcaciaData
+            public sealed class AbilityData : AcaciaDataAsset
             {
                 [Reference] public List<AbilityAction> actions = new();
                 public List<Step> steps = new();
@@ -50,7 +50,7 @@ public partial class SourceGeneratorTests
         string source = AbilitySource(AbilityActions, """
             [Serializable] public sealed class Step { [Reference] public AbilityAction? Action; }
 
-            public sealed class AbilityData : AcaciaData
+            public sealed class AbilityData : AcaciaDataAsset
             {
                 public Step step = new();
             }
@@ -82,7 +82,7 @@ public partial class SourceGeneratorTests
             "[Serializable] public abstract class AbilityAction { }\n" +
             "[Serializable] public sealed class Rename : AbilityAction { public string type = \"\"; }",
             """
-            public sealed class AbilityData : AcaciaData
+            public sealed class AbilityData : AcaciaDataAsset
             {
                 [Reference] public AbilityAction? action;
             }
@@ -104,7 +104,7 @@ public partial class SourceGeneratorTests
         string source = AbilitySource(
             "[Serializable] public sealed class DamageTypeRule { public string type = \"\"; public float multiplier = 1f; }",
             """
-            public sealed class CombatRulesConfig : AcaciaData
+            public sealed class CombatRulesConfig : AcaciaDataAsset
             {
                 public List<DamageTypeRule> rules = new();
             }
@@ -122,7 +122,7 @@ public partial class SourceGeneratorTests
             "[Serializable] public abstract class AbilityAction { }\n" +
             "[Serializable] public sealed class ApplyHealAction : AbilityAction { public float amount; }",
             """
-            public sealed class AbilityData : AcaciaData
+            public sealed class AbilityData : AcaciaDataAsset
             {
                 [Reference] public List<AbilityAction> actions = new();
             }
@@ -143,7 +143,7 @@ public partial class SourceGeneratorTests
         """;
 
     private const string OnHit = """
-        public sealed class AbilityData : AcaciaData
+        public sealed class AbilityData : AcaciaDataAsset
         {
             [Reference] public List<IEffect<Fire>> onHit = new();
         }
@@ -205,7 +205,7 @@ public partial class SourceGeneratorTests
             "[Serializable] public sealed class ApplyHealAction : AbilityAction { public float amount; }\n" +
             Effects,
             """
-            public sealed class AbilityData : AcaciaData
+            public sealed class AbilityData : AcaciaDataAsset
             {
                 [Reference] public AbilityAction? action;
                 [Reference] public List<IEffect<Fire>> onHit = new();

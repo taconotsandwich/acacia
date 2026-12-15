@@ -72,7 +72,7 @@ public static partial class SaveSystem
 
         if (status == StatusCode.ComponentNotFound)
         {
-            global::Acacia.Engine.NativeMethods.acacia_clear_error();
+            global::Acacia.Engine.NativeMethods.acacia_error_clear();
             return NativeSaveResult.Missing;
         }
         ThrowIfFailed(status, "Failed to read save slot");
@@ -103,7 +103,7 @@ public static partial class SaveSystem
 
             if (status == StatusCode.ComponentNotFound)
             {
-                global::Acacia.Engine.NativeMethods.acacia_clear_error();
+                global::Acacia.Engine.NativeMethods.acacia_error_clear();
                 return NativeSaveResult.Missing;
             }
             ThrowIfFailed(status, "Failed to read save slot");
@@ -390,7 +390,7 @@ public static partial class SaveSystem
 
             if (status == StatusCode.ComponentNotFound)
             {
-                global::Acacia.Engine.NativeMethods.acacia_clear_error();
+                global::Acacia.Engine.NativeMethods.acacia_error_clear();
                 return NativeSaveResult.Missing;
             }
             if (status != StatusCode.Ok)
@@ -420,7 +420,7 @@ public static partial class SaveSystem
 
             if (status == StatusCode.ComponentNotFound)
             {
-                global::Acacia.Engine.NativeMethods.acacia_clear_error();
+                global::Acacia.Engine.NativeMethods.acacia_error_clear();
                 return NativeSaveResult.Missing;
             }
             if (status != StatusCode.Ok)

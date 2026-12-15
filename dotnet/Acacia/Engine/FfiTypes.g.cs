@@ -2893,7 +2893,7 @@ internal struct FfiVideoSnapshot
     public ulong AudioUnderrunFrames;
 }
 
-public enum VideoEventType : byte
+public enum VideoEventKind : byte
 {
     Started = 0,
     Ended = 1,

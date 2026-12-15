@@ -17,7 +17,7 @@ pub use acacia_scripting_core::ScriptDispatcher;
 pub use acacia_scripting_core::StatusCode;
 pub use acacia_scripting_core::acacia_ffi_main_program_marker;
 pub use acacia_scripting_core::types::*;
-pub use acacia_scripting_core::{acacia_clear_error, acacia_get_last_error};
+pub use acacia_scripting_core::{acacia_error_clear, acacia_error_get_last};
 
 // --- Domain FFI re-exports ---
 pub use acacia_scripting_ffi::domain_commands;

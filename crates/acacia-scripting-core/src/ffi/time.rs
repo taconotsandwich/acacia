@@ -8,7 +8,7 @@ use crate::error_buffer::{report, set_last_error};
 use crate::ffi::access;
 use crate::ffi::clock::parse_clock_id;
 use crate::status::StatusCode;
-use crate::types::FfiClockState;
+use crate::types::{FfiBool, FfiClockState};
 
 fn read_time_snapshot<T>(read: impl FnOnce(&TimeResource) -> T) -> T {
     let time = acacia_script_time::time::script_time_snapshot()
@@ -153,8 +153,8 @@ pub extern "C" fn acacia_time_get_paused() -> bool {
 /// Pause or unpause the `"game"` clock.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_time_set_paused(paused: bool) -> StatusCode {
-    match access::write_resource::<Time, _>(|time| time.set_paused(paused)) {
+pub extern "C" fn acacia_time_set_paused(paused: FfiBool) -> StatusCode {
+    match access::write_resource::<Time, _>(|time| time.set_paused(bool::from(paused))) {
         Ok(()) => StatusCode::Ok,
         Err(_) => {
             set_last_error("no world pointer or Time resource set");
@@ -315,13 +315,17 @@ pub unsafe extern "C" fn acacia_time_set_clock_scale(name_ptr: *const u8, name_l
 /// `name_ptr` must point to `name_len` valid UTF-8 bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_time_set_clock_paused(name_ptr: *const u8, name_len: i32, paused: bool) -> StatusCode {
+pub unsafe extern "C" fn acacia_time_set_clock_paused(
+    name_ptr: *const u8,
+    name_len: i32,
+    paused: FfiBool,
+) -> StatusCode {
     // SAFETY: Caller upholds `name_ptr` pointing to `name_len` readable bytes.
     let id = match unsafe { parse_clock_id(name_ptr, name_len) } {
         Ok(id) => id,
         Err(status) => return status,
     };
-    match access::write_resource::<Time, _>(|time| time.set_clock_paused(id, paused)) {
+    match access::write_resource::<Time, _>(|time| time.set_clock_paused(id, bool::from(paused))) {
         Ok(Ok(())) => StatusCode::Ok,
         Ok(Err(err)) => map_clock_error(err),
         Err(_) => {

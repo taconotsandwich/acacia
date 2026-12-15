@@ -41,7 +41,7 @@ public sealed class CameraEffectOverrideTests
             using var contact = ZoneOverrideRegistry.Register<ContactShadowOverride>();
             using var exposure = ZoneOverrideRegistry.Register<ExposureOverride>();
 
-            using var empty = new ZoneProfile();
+            using var empty = new ZoneProfileAsset();
             using var p1 = empty.With(contact, new ContactShadowOverride
             {
                 Length = ZoneValue<float>.Set(1.0f),
@@ -93,7 +93,7 @@ public sealed class CameraEffectOverrideTests
             using var blur = postBatch.Register<MotionBlurOverride>();
             postBatch.Commit();
 
-            using var profile = new ZoneProfile();
+            using var profile = new ZoneProfileAsset();
             foreach (float radius in new[] { -1f, float.NaN })
             {
                 var err = Assert.Throws<ZoneError>(() => profile.Insert(dof, new DepthOfFieldOverride

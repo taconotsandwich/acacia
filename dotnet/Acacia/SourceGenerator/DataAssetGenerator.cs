@@ -1,4 +1,4 @@
-// Roslyn incremental source generator that discovers concrete AcaciaData
+// Roslyn incremental source generator that discovers concrete AcaciaDataAsset
 // subclasses and emits managed/native data type registration.
 
 using System.Collections.Generic;
@@ -14,7 +14,7 @@ namespace Acacia.SourceGenerator
     [Generator]
     public partial class DataAssetGenerator : IIncrementalGenerator
     {
-        private const string DataBaseName = "AcaciaData";
+        private const string DataBaseName = "AcaciaDataAsset";
         private const int DataManifestSchema = 0;
 
         public void Initialize(IncrementalGeneratorInitializationContext context)

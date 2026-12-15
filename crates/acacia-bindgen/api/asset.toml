@@ -132,7 +132,7 @@ params = [
 doc = "Load all assets with a label. Returns a group handle via out_handle."
 
 [[functions]]
-name = "acacia_handle_state"
+name = "acacia_asset_handle_state"
 returns = "u8"
 params = [
     { name = "handle", type = "u64" },
@@ -140,7 +140,7 @@ params = [
 doc = "Get the loading state of an asset handle."
 
 [[functions]]
-name = "acacia_handle_progress"
+name = "acacia_asset_handle_progress"
 returns = "f32"
 params = [
     { name = "handle", type = "u64" },
@@ -148,7 +148,7 @@ params = [
 doc = "Get the loading progress of a group handle (0.0 to 1.0)."
 
 [[functions]]
-name = "acacia_handle_error"
+name = "acacia_asset_handle_error"
 returns = "i32"
 params = [
     { name = "handle", type = "u64" },
@@ -399,7 +399,7 @@ params = [
 doc = "Pixels-per-unit baked into a loaded Sprite."
 
 [[functions]]
-name = "acacia_handle_release"
+name = "acacia_asset_handle_release"
 returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },
@@ -407,7 +407,7 @@ params = [
 doc = "Release an asset handle, decrementing its reference count."
 
 [[functions]]
-name = "acacia_handle_add_ref"
+name = "acacia_asset_handle_add_ref"
 returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },
@@ -415,7 +415,7 @@ params = [
 doc = "Add a reference to an asset handle."
 
 [[functions]]
-name = "acacia_group_is_complete"
+name = "acacia_asset_group_is_complete"
 returns = "i32"
 params = [
     { name = "handle", type = "u64" },
@@ -423,7 +423,7 @@ params = [
 doc = "Check if all assets in a group are loaded. Returns 1 if complete."
 
 [[functions]]
-name = "acacia_group_has_failed"
+name = "acacia_asset_group_has_failed"
 returns = "i32"
 params = [
     { name = "handle", type = "u64" },
@@ -431,7 +431,7 @@ params = [
 doc = "Check if any asset in a group has failed. Returns 1 if failed."
 
 [[functions]]
-name = "acacia_group_total_count"
+name = "acacia_asset_group_total_count"
 returns = "i32"
 params = [
     { name = "handle", type = "u64" },
@@ -439,7 +439,7 @@ params = [
 doc = "Number of assets in a group."
 
 [[functions]]
-name = "acacia_group_loaded_count"
+name = "acacia_asset_group_loaded_count"
 returns = "i32"
 params = [
     { name = "handle", type = "u64" },
@@ -447,7 +447,7 @@ params = [
 doc = "Number of successfully loaded assets in a group."
 
 [[functions]]
-name = "acacia_group_failed_count"
+name = "acacia_asset_group_failed_count"
 returns = "i32"
 params = [
     { name = "handle", type = "u64" },
@@ -455,7 +455,7 @@ params = [
 doc = "Number of failed assets in a group."
 
 [[functions]]
-name = "acacia_group_error_count"
+name = "acacia_asset_group_error_count"
 returns = "i32"
 params = [
     { name = "handle", type = "u64" },
@@ -463,7 +463,7 @@ params = [
 doc = "Number of detailed errors currently available for a group."
 
 [[functions]]
-name = "acacia_group_error_id"
+name = "acacia_asset_group_error_id"
 returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },
@@ -473,7 +473,7 @@ params = [
 doc = "Copy the failed asset ID for a group error into a 16-byte UUID buffer."
 
 [[functions]]
-name = "acacia_group_error_message"
+name = "acacia_asset_group_error_message"
 returns = "i32"
 params = [
     { name = "handle", type = "u64" },
@@ -484,7 +484,7 @@ params = [
 doc = "Get the loading error message for a failed asset in a group."
 
 [[functions]]
-name = "acacia_group_dispose"
+name = "acacia_asset_group_dispose"
 returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },

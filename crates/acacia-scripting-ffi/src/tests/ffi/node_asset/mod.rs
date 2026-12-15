@@ -145,7 +145,10 @@ fn node_asset_load_ref_uses_asset_server_handle() {
     enter_world(&mut world, |_| {
         let handle = acacia_node_asset_load_ref(Some(id.uuid().as_bytes()));
         assert_ne!(handle, 0);
-        assert_eq!(crate::ffi::asset::acacia_handle_state(handle), AssetState::Loaded as u8);
+        assert_eq!(
+            crate::ffi::asset::acacia_asset_handle_state(handle),
+            AssetState::Loaded as u8
+        );
         assert_eq!(acacia_node_asset_unload(handle), StatusCode::Ok);
     })
     .expect("no world is bound");
@@ -246,7 +249,7 @@ fn node_asset_instantiate_general_root_with_transform_rejected() {
     assert_eq!(entity, FfiEntity(0), "root placement on a general root is rejected");
     let mut buf = [0u8; 256];
     // SAFETY: `buf` is `buf.len()` writable bytes.
-    let len = unsafe { acacia_scripting_core::error_buffer::acacia_get_last_error(buf.as_mut_ptr(), buf.len() as i32) };
+    let len = unsafe { acacia_scripting_core::error_buffer::acacia_error_get_last(buf.as_mut_ptr(), buf.len() as i32) };
     assert!(len > 0, "a descriptive error is set on rejection");
     let detail = std::str::from_utf8(&buf[..len as usize]).expect("error is valid utf8");
     assert!(

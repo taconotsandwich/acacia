@@ -6,7 +6,7 @@
   <ItemGroup>
     <Compile Include="Acacia.cs" />
     <Compile Include="AcaciaAwaitable.cs" />
-    <Compile Include="AcaciaData.cs" />
+    <Compile Include="AcaciaDataAsset.cs" />
     <Compile Include="AcaciaScript.AggregateFields.cs" />
     <Compile Include="AcaciaScript.AggregateRootCollections.cs" />
     <Compile Include="AcaciaScript.AggregateRootValues.cs" />
@@ -233,7 +233,7 @@
     <Compile Include="Enablement/Zone3D.g.cs" />
     <Compile Include="ZoneInterop.cs" />
     <Compile Include="ZoneLayerMask.cs" />
-    <Compile Include="ZoneProfile.cs" />
+    <Compile Include="ZoneProfileAsset.cs" />
     <Compile Include="ZoneShapes.cs" />
     <Compile Include="Zones/ZoneValue.cs" />
     <Compile Include="Zones/ZoneFieldValue.cs" />

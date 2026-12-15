@@ -7,7 +7,7 @@ internal static class ManagedTypeNames
     internal const string SerializationNamespacePrefix =
         EngineNamespacePrefix + "Serialization.";
 
-    internal const string AcaciaData = EngineNamespacePrefix + "AcaciaData";
+    internal const string AcaciaDataAsset = EngineNamespacePrefix + "AcaciaDataAsset";
     internal const string AcaciaReferenceAggregateDecoder =
         SerializationNamespacePrefix + "AcaciaReferenceAggregateDecoder`1";
     internal const string AcaciaReferenceObject =

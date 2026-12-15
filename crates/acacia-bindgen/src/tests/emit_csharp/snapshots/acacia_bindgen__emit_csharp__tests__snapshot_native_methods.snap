@@ -64,24 +64,24 @@ internal static partial class NativeMethods
         }
     }
 
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_get_last_error")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_error_get_last")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_get_last_error_native(IntPtr buf, int buf_len);
+    private static partial int acacia_error_get_last_native(IntPtr buf, int buf_len);
 
-    internal static int acacia_get_last_error(IntPtr buf, int buf_len)
+    internal static int acacia_error_get_last(IntPtr buf, int buf_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_get_last_error_native(buf, buf_len);
+            return acacia_error_get_last_native(buf, buf_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_get_last_error_native(buf, buf_len);
+            return acacia_error_get_last_native(buf, buf_len);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_get_last_error", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_error_get_last", __ffiStart);
         }
     }
 

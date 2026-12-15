@@ -539,7 +539,7 @@ namespace Acacia.Generated
                 return TreeWriter.Null();
             long id;
             if (w.TryGetId(value, out id))
-                return TreeWriter.Ref(id);
+                return TreeWriter.Reference(id);
             if (value.GetType() == typeof(global::SnapshotTree.Burn))
             {
                 id = w.AddId(value);

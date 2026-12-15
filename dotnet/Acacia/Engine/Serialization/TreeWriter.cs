@@ -84,7 +84,7 @@ public sealed class TreeWriter
     }
 
     /// <summary>A later occurrence of a <c>[Reference]</c> object.</summary>
-    public static Dictionary<string, object> Ref(long id) => new(1) { [RefKey] = id };
+    public static Dictionary<string, object> Reference(long id) => new(1) { [RefKey] = id };
 
     /// <summary>Null, for a reference, a string, a collection or a <see cref="Nullable{T}"/>.</summary>
     public static Dictionary<string, object> Null() => new(1) { [NullKey] = true };

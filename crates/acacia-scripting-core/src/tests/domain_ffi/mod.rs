@@ -111,8 +111,8 @@ fn a_crate_scan_reports_the_exports_a_table_omits() {
         .expect("scripting-core sources are readable");
 
     for expected in [
-        "acacia_clear_error",
-        "acacia_get_last_error",
+        "acacia_error_clear",
+        "acacia_error_get_last",
         "acacia_ffi_main_program_marker",
     ] {
         assert!(

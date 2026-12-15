@@ -142,7 +142,7 @@ public partial class SourceGeneratorTests
             var assetId = AssetId.New();
             Assert.Equal(0, DataBridge.CacheDataAsset(assetId, TestDataPayload.Encode(
                 "type = \"EditorContextData\"\nValue = 37")));
-            var data = Assert.IsAssignableFrom<AcaciaData>(DataBridge.GetCached(assetId));
+            var data = Assert.IsAssignableFrom<AcaciaDataAsset>(DataBridge.GetCached(assetId));
             Assert.Same(gameplayAssembly, data.GetType().Assembly);
             Assert.Equal(37, data.GetType().GetField("Value")!.GetValue(data));
             Assert.Same(optionsSchema, PersistenceRegistry.GetOptionsSchemas().Single(schema =>
@@ -194,7 +194,7 @@ public partial class SourceGeneratorTests
                     type == typeof(EditorContextPayload) ? payload : null!;
             }
 
-            public sealed class EditorContextData : AcaciaData
+            public sealed class EditorContextData : AcaciaDataAsset
             {
                 public int Value;
             }

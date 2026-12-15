@@ -30,7 +30,7 @@ use acacia_net::{ChannelKind, ConnectionId, MessageTypeId, NetError, NetMessage,
 #[cfg(feature = "quic")]
 use acacia_net::{QuicLocalDevelopmentIdentity, SessionRole, SessionState};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::error_buffer::{acacia_clear_error, acacia_get_last_error};
+use acacia_scripting_core::error_buffer::{acacia_error_clear, acacia_error_get_last};
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use serde::{Deserialize, Serialize};
 

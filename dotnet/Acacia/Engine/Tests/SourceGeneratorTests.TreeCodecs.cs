@@ -78,7 +78,7 @@ public partial class SourceGeneratorTests
             public Range<int> Levels;
         }
 
-        public sealed class WeaponData : AcaciaData
+        public sealed class WeaponData : AcaciaDataAsset
         {
             [FormerlyNamed("Power")] public int Damage;
             public string @class = "";
@@ -189,7 +189,7 @@ public partial class SourceGeneratorTests
 
     [Theory]
     [InlineData("[Serializable, Version(-1)] public sealed class Stat { public int value; }", "Stat", "a value tree")]
-    [InlineData("[Version(-2)] public sealed class Weapon : AcaciaData { public int Level; }", "Weapon", "a data asset")]
+    [InlineData("[Version(-2)] public sealed class Weapon : AcaciaDataAsset { public int Level; }", "Weapon", "a data asset")]
     public void TreeCodecs_AVersionBelowOneIsAnErrorAtTheType(string declaration, string type, string storage)
     {
         string source = $$"""

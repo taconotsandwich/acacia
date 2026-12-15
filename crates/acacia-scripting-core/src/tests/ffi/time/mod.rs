@@ -210,7 +210,7 @@ fn clock_table_ffi_manages_builtin_and_custom_clocks() {
         );
         assert_eq!(
             // SAFETY: `b"real"` points to 4 readable bytes.
-            unsafe { acacia_time_set_clock_paused(b"real".as_ptr(), 4, true) },
+            unsafe { acacia_time_set_clock_paused(b"real".as_ptr(), 4, FfiBool::TRUE) },
             StatusCode::InvalidArgument
         );
         assert_eq!(
@@ -226,7 +226,11 @@ fn clock_table_ffi_manages_builtin_and_custom_clocks() {
             StatusCode::Ok
         );
         assert_eq!(acacia_time_set_scale(0.0), StatusCode::Ok);
-        assert_eq!(acacia_time_set_paused(true), StatusCode::Ok);
+        assert_eq!(acacia_time_set_paused(FfiBool::TRUE), StatusCode::Ok);
+        assert!(acacia_time_get_paused());
+        assert_eq!(acacia_time_set_paused(FfiBool::FALSE), StatusCode::Ok);
+        assert!(!acacia_time_get_paused());
+        assert_eq!(acacia_time_set_paused(FfiBool(2)), StatusCode::Ok);
         assert!(acacia_time_get_paused());
         assert_eq!(
             // SAFETY: `b"cutscene"` points to 8 readable bytes.

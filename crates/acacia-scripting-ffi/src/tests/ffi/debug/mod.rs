@@ -1,4 +1,4 @@
-use acacia_scripting_core::error_buffer::{acacia_clear_error, acacia_get_last_error, peek_last_error};
+use acacia_scripting_core::error_buffer::{acacia_error_clear, acacia_error_get_last, peek_last_error};
 
 use super::*;
 
@@ -46,14 +46,14 @@ fn debug_log_error_level() {
 
 #[test]
 fn debug_log_unknown_level_sets_last_error() {
-    acacia_clear_error();
+    acacia_error_clear();
     // SAFETY: `log_simple` passes this static literal with its exact length, and level 99 is
     // refused before any pointer is read.
     unsafe { log_simple(99, b"unknown level") };
     let mut buf = [0u8; 128];
     // SAFETY: `buf` is a live 128-byte array on this frame and `buf.len()` is passed, meeting
-    // `acacia_get_last_error`'s at-least-`buf_len`-writable-bytes contract.
-    let len = unsafe { acacia_get_last_error(buf.as_mut_ptr(), buf.len() as i32) };
+    // `acacia_error_get_last`'s at-least-`buf_len`-writable-bytes contract.
+    let len = unsafe { acacia_error_get_last(buf.as_mut_ptr(), buf.len() as i32) };
     let error = std::str::from_utf8(&buf[..len as usize - 1]).unwrap();
     assert!(error.contains("debug log level"), "error: {error}");
 }

@@ -40,7 +40,7 @@ public partial class SourceGeneratorTests
                 [Serializable]
                 public sealed class Upgrade { internal Upgrade() { } public int Level; }
 
-                public sealed class Weapon : AcaciaData
+                public sealed class Weapon : AcaciaDataAsset
                 {
                     public Upgrade Next = new();
                 }

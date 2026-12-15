@@ -5,7 +5,7 @@ use acacia_core::AssetId;
 use acacia_loader::handle::{Handle, UntypedHandle};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::assets::alloc_asset_handle;
-use acacia_scripting_ffi::ffi::asset::acacia_handle_release;
+use acacia_scripting_ffi::ffi::asset::acacia_asset_handle_release;
 use acacia_scripting_ffi::ffi::asset::loaded::acacia_audio_clip_load_type;
 
 fn make_loaded_audio_clip_handle(clip: AudioClip) -> u64 {
@@ -27,7 +27,7 @@ fn audio_clip_load_type_reports_buffer() {
     ));
 
     assert_eq!(acacia_audio_clip_load_type(handle), 0);
-    assert_eq!(acacia_handle_release(handle), StatusCode::Ok);
+    assert_eq!(acacia_asset_handle_release(handle), StatusCode::Ok);
 }
 
 #[test]
@@ -43,5 +43,5 @@ fn audio_clip_load_type_reports_streaming() {
     ));
 
     assert_eq!(acacia_audio_clip_load_type(handle), 1);
-    assert_eq!(acacia_handle_release(handle), StatusCode::Ok);
+    assert_eq!(acacia_asset_handle_release(handle), StatusCode::Ok);
 }

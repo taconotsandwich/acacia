@@ -3,7 +3,7 @@ namespace Acacia.Engine.Tests.Abilities;
 // The plan's AbilityData example: a data asset whose [Reference] fields name their
 // implementation with the TOML `type` key.
 
-public sealed class AbilityData : AcaciaData
+public sealed class AbilityData : AcaciaDataAsset
 {
     public string abilityName = "";
     public Range<float> cooldown;

@@ -192,12 +192,12 @@ public partial class SourceGeneratorTests
 
             namespace FalseBase
             {
-                public class AcaciaData { }
+                public class AcaciaDataAsset { }
             }
 
             namespace Spoof
             {
-                public abstract class AcaciaData : global::Acacia.Engine.AcaciaData
+                public abstract class AcaciaDataAsset : global::Acacia.Engine.AcaciaDataAsset
                 {
                     public int Inherited;
                 }
@@ -205,13 +205,13 @@ public partial class SourceGeneratorTests
 
             namespace Game
             {
-                public sealed class Ignored : FalseBase.AcaciaData
+                public sealed class Ignored : FalseBase.AcaciaDataAsset
                 {
                     public int Value;
                 }
 
                 [global::Acacia.Engine.ProjectSettings("spoof-settings")]
-                public sealed class Imported : Spoof.AcaciaData
+                public sealed class Imported : Spoof.AcaciaDataAsset
                 {
                     [global::Acacia.Engine.SerializeField] internal int Hidden;
                     public int Visible;
@@ -258,7 +258,7 @@ public partial class SourceGeneratorTests
             namespace Game;
 
             [ProjectSettings("exact-settings")]
-            public sealed class ExactData : AcaciaData
+            public sealed class ExactData : AcaciaDataAsset
             {
                 [SerializeField] internal int Internal;
                 public int Public;

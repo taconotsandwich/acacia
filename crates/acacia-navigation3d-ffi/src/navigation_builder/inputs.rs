@@ -3,7 +3,7 @@ use acacia_navigation3d::bake::{BakeAreaModifier, BakeSurface};
 use acacia_navigation3d::off_mesh_link::OffMeshLink;
 use acacia_scripting_core::abi::slice;
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::{FfiVec3, report};
+use acacia_scripting_core::{FfiBool, FfiVec3, report};
 use glam::{Quat, Vec3};
 
 use super::registry;
@@ -155,7 +155,7 @@ pub extern "C" fn acacia_nav3d_builder_add_off_mesh_link(
     start: FfiVec3,
     end: FfiVec3,
     radius: f32,
-    bidirectional: bool,
+    bidirectional: FfiBool,
     area_id: u8,
 ) -> bool {
     if handle == 0 {
@@ -169,7 +169,7 @@ pub extern "C" fn acacia_nav3d_builder_add_off_mesh_link(
         entry.add_off_mesh_link(OffMeshLink {
             start: vec3_from_ffi(start),
             end: vec3_from_ffi(end),
-            bidirectional,
+            bidirectional: bool::from(bidirectional),
             area: area_id,
             // OffMeshLink's `width` is the agent-radius threshold for who can
             // use the link (per the field doc: "agents wider than this cannot

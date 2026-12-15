@@ -104,7 +104,7 @@ public class Terrain2DTests
         if (!NativeFfiFixture.IsAvailable(
                 "terrain2d.outline",
                 "acacia_shape_outline_split", "acacia_shape_outline_evaluate",
-                "acacia_get_last_error", "acacia_clear_error"))
+                "acacia_error_get_last", "acacia_error_clear"))
             return;
 
         ShapePoint start = AuthoredPoints()[0];
@@ -163,7 +163,7 @@ public class Terrain2DTests
         {
             "acacia_test_world_install", "acacia_test_world_uninstall",
             "acacia_terrain2d_test_world_attach", "acacia_entity_create",
-            "acacia_component_exists", "acacia_get_last_error", "acacia_clear_error",
+            "acacia_component_exists", "acacia_error_get_last", "acacia_error_clear",
         };
         if (!NativeFfiFixture.IsAvailable("terrain2d.component", fixtureExports.Concat(exports).ToArray()))
             return;

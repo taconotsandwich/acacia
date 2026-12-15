@@ -48,7 +48,7 @@ public partial class SourceGeneratorTests
             {
                 {{types}}
 
-                public sealed class Weapon : AcaciaData
+                public sealed class Weapon : AcaciaDataAsset
                 {
                     {{members}}
                 }
@@ -71,7 +71,7 @@ public partial class SourceGeneratorTests
 
             namespace Game
             {
-                public sealed class Weapon : AcaciaData
+                public sealed class Weapon : AcaciaDataAsset
                 {
                     private Weapon() { }
                     public int Level;
@@ -101,7 +101,7 @@ public partial class SourceGeneratorTests
                 [Serializable]
                 public sealed class Upgrade { public int Level; }
 
-                public sealed class Weapon : AcaciaData
+                public sealed class Weapon : AcaciaDataAsset
                 {
                     public Upgrade Next = new();
                 }
@@ -124,7 +124,7 @@ public partial class SourceGeneratorTests
 
             namespace Game
             {
-                public sealed class Weapon : AcaciaData
+                public sealed class Weapon : AcaciaDataAsset
                 {
                     public int Level;
                 }

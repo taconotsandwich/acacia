@@ -60,7 +60,7 @@ public class RuntimeReferenceApiValidationTests
 
         var valid = new NodePath("Root/Child");
         Assert.Equal("Root/Child", valid.Value);
-        Assert.True(NodePath.Self.IsSelf);
+        Assert.True(NodePath.This.IsSelf);
     }
 
     [Fact]
@@ -93,7 +93,7 @@ public class RuntimeReferenceApiValidationTests
         Assert.Throws<ArgumentException>(
             () => World.CreateNode(NodeDimension.D2, new SpawnOptions { Pose3D = identityPose }));
         Assert.Throws<ArgumentException>(() => World.GetNode(default));
-        Assert.Throws<ArgumentException>(() => World.GetNode(NodePath.Self));
+        Assert.Throws<ArgumentException>(() => World.GetNode(NodePath.This));
         Assert.False(World.TryGetNode(NodeId.Empty, out _));
         Assert.Throws<ArgumentException>(() => World.FindTags(new TagQuery(new[] { "" }, TagQueryMode.Any), ActivityPolicy.Active));
         Assert.Throws<ArgumentNullException>(() => World.FindByName(null!));

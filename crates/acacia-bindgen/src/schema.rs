@@ -153,7 +153,7 @@ pub struct FunctionDesc {
 
 impl FunctionDesc {
     /// Canonical exported C symbol name for this import (`entry_point` when
-    /// aliasing a shared symbol such as `acacia_get_last_error`, otherwise `name`).
+    /// aliasing a shared symbol such as `acacia_error_get_last`, otherwise `name`).
     pub fn symbol(&self) -> &str {
         if self.entry_point.is_empty() {
             &self.name

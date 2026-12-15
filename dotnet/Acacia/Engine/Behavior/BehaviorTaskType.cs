@@ -60,14 +60,14 @@ public sealed class BehaviorTaskField
             defaultValue is null ? null : BehaviorTaskValue.String(defaultValue));
 
     /// <summary>Declares an enum field by its member names.</summary>
-    public static BehaviorTaskField Enum(string name, bool required, string[] members, string? defaultValue = null)
+    public static BehaviorTaskField Choice(string name, bool required, string[] members, string? defaultValue = null)
     {
         ArgumentNullException.ThrowIfNull(members);
         return new(
             name,
             BehaviorTaskValueKind.Enum,
             required,
-            defaultValue is null ? null : BehaviorTaskValue.Enum(defaultValue),
+            defaultValue is null ? null : BehaviorTaskValue.Choice(defaultValue),
             enumMembers: members);
     }
 

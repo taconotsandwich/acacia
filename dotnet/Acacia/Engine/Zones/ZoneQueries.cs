@@ -14,7 +14,7 @@ public enum ZoneDimension
 
 public sealed record ZoneContribution<T>(
     EntityRef Source,
-    AssetRef<ZoneProfile> Profile,
+    AssetRef<ZoneProfileAsset> Profile,
     int Priority,
     bool IsGlobal,
     float Factor,
@@ -617,9 +617,9 @@ internal static unsafe class ZoneQueryWire
             ZoneFieldBlock block = ZoneFieldBlock.Decode(schema, blockBytes);
             T value = type.Decode(block);
             Guid profileGuid = header.ProfileId.ToGuid();
-            AssetRef<ZoneProfile> profile = profileGuid == Guid.Empty
-                ? AssetRef<ZoneProfile>.Empty
-                : AssetRef<ZoneProfile>.From(profileGuid);
+            AssetRef<ZoneProfileAsset> profile = profileGuid == Guid.Empty
+                ? AssetRef<ZoneProfileAsset>.Empty
+                : AssetRef<ZoneProfileAsset>.From(profileGuid);
 
             result[i] = new ZoneContribution<T>(
                 new EntityRef(header.Source),

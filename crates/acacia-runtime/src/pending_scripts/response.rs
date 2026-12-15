@@ -209,10 +209,10 @@ pub(super) fn take_pending_script_key(
 
 pub(super) fn acacia_last_error_detail() -> String {
     let mut buffer = vec![0u8; 1024];
-    // SAFETY: `acacia_get_last_error` requires `buf` to point to at least `buf_len` writable bytes.
+    // SAFETY: `acacia_error_get_last` requires `buf` to point to at least `buf_len` writable bytes.
     // `buffer` is a live, zero-initialized 1024-byte `Vec` owned by this frame, and its own length
     // (1024, which fits `i32`) is passed as `buf_len`.
-    let len = unsafe { acacia_script_cs::acacia_get_last_error(buffer.as_mut_ptr(), buffer.len() as i32) };
+    let len = unsafe { acacia_script_cs::acacia_error_get_last(buffer.as_mut_ptr(), buffer.len() as i32) };
     if len <= 1 {
         return String::new();
     }

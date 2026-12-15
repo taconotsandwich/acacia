@@ -32,7 +32,7 @@ public partial class SourceGeneratorTests
             [Reference] public Shapes.IPair<int, string>? Pair;
         }
 
-        public sealed class ShapeData : AcaciaData { public int Value; }
+        public sealed class ShapeData : AcaciaDataAsset { public int Value; }
 
         [NetMessage]
         public struct ShapeMessage : INetMessage { public int Value; }
@@ -53,7 +53,7 @@ public partial class SourceGeneratorTests
                 [Serializable]
                 public sealed class Ability : IAbility { public int Power; }
 
-                public sealed class Data : AcaciaData { public int Value; }
+                public sealed class Data : AcaciaDataAsset { public int Value; }
 
                 [NetMessage]
                 public struct Message : INetMessage { public int Value; }
@@ -68,7 +68,7 @@ public partial class SourceGeneratorTests
                 [Reference] public IAbility? Ability;
             }
 
-            public sealed class @string : AcaciaData { public int Value; }
+            public sealed class @string : AcaciaDataAsset { public int Value; }
 
             [NetMessage]
             public struct @struct : INetMessage { public int Value; }

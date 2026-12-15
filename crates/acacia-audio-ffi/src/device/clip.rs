@@ -11,7 +11,7 @@ use crate::value;
 use acacia_audio_core::{AudioClip, Waveform};
 
 /// Copies complete interleaved PCM frames into a loaded clip. The returned
-/// asset handle owns the clip until released with `acacia_handle_release`.
+/// asset handle owns the clip until released with `acacia_asset_handle_release`.
 ///
 /// # Safety
 ///
@@ -56,7 +56,7 @@ pub unsafe extern "C" fn acacia_audio_clip_buffered(
     publish_audio_clip(clip, out_id, out_handle)
 }
 
-/// The returned asset handle owns the clip until released with `acacia_handle_release`.
+/// The returned asset handle owns the clip until released with `acacia_asset_handle_release`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clip_generated(

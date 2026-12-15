@@ -226,7 +226,7 @@ params = [
 [[functions]]
 name = "acacia_http_get_last_error"
 returns = "i32"
-entry_point = "acacia_get_last_error"
+entry_point = "acacia_error_get_last"
 params = [
     { name = "output", type = "*mut u8" },
     { name = "capacity", type = "i32" },
@@ -235,5 +235,5 @@ params = [
 [[functions]]
 name = "acacia_http_clear_error"
 returns = "void"
-entry_point = "acacia_clear_error"
+entry_point = "acacia_error_clear"
 params = []

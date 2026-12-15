@@ -42,7 +42,7 @@ public class AssetRefTests
     {
         using var handle = Assets.Load<TestAsset>(AssetRef<TestAsset>.Empty);
 
-        Assert.Equal(AssetRef<TestAsset>.Empty, handle.Ref);
+        Assert.Equal(AssetRef<TestAsset>.Empty, handle.AssetRef);
         Assert.Equal(AssetState.Missing, handle.State);
         Assert.False(handle.IsLoaded);
         Assert.True(handle.IsDone);
@@ -55,7 +55,7 @@ public class AssetRefTests
     {
         using var handle = Assets.Load<TextureAsset>(AssetRef<TextureAsset>.Empty);
 
-        Assert.Equal(AssetRef<TextureAsset>.Empty, handle.Ref);
+        Assert.Equal(AssetRef<TextureAsset>.Empty, handle.AssetRef);
         Assert.Equal(AssetState.Missing, handle.State);
         Assert.True(handle.IsDone);
         Assert.True(handle.HasFailed);
@@ -81,7 +81,7 @@ public class AssetRefTests
 
         using var handle = Assets.Load<TestAsset>(AssetRef<TestAsset>.From(id));
 
-        Assert.Equal(AssetRef<TestAsset>.From(id), handle.Ref);
+        Assert.Equal(AssetRef<TestAsset>.From(id), handle.AssetRef);
         Assert.Equal(AssetState.Failed, handle.State);
         Assert.True(handle.IsDone);
         Assert.True(handle.HasFailed);
@@ -108,8 +108,8 @@ public class AssetRefTests
         if (!NativeFfiFixture.IsAvailable(
                 "assets.resident-count",
                 "acacia_asset_resident_count",
-                "acacia_get_last_error",
-                "acacia_clear_error"))
+                "acacia_error_get_last",
+                "acacia_error_clear"))
             return; // Fresh checkout without a built runtime: nothing to probe.
 
         Assert.Throws<InvalidOperationException>(() => Assets.ResidentCount<MeshAsset>());
@@ -120,7 +120,7 @@ public class AssetRefTests
     {
         using var handle = Assets.Load<NodeAsset>(AssetRef<NodeAsset>.Empty);
 
-        Assert.Equal(AssetRef<NodeAsset>.Empty, handle.Ref);
+        Assert.Equal(AssetRef<NodeAsset>.Empty, handle.AssetRef);
         Assert.Equal(AssetState.Missing, handle.State);
         Assert.False(handle.IsLoaded);
         Assert.True(handle.IsDone);

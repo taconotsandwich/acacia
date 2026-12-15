@@ -197,7 +197,7 @@ public readonly record struct AcaciaRenderPipelineFeatureInfo(
 /// <summary>Project-level Acacia render pipeline asset.</summary>
 [IgnoreUnknownKeys]
 [ProjectSettings("render_pipeline")]
-public class AcaciaRenderPipelineAsset : AcaciaData
+public class AcaciaRenderPipelineAsset : AcaciaDataAsset
 {
     [SerializeField]
     [InspectorName("Default Camera3D Renderer")]

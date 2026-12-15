@@ -26,19 +26,19 @@ public class VideoApiTests
     /// bytes, so the four that were here first keep the values they had.
     /// </summary>
     [Fact]
-    public void VideoEventTypes_HaveStableDiscriminants()
+    public void VideoEventKinds_HaveStableDiscriminants()
     {
-        Assert.Equal((byte)0, (byte)VideoEventType.Started);
-        Assert.Equal((byte)1, (byte)VideoEventType.Ended);
-        Assert.Equal((byte)2, (byte)VideoEventType.Looped);
-        Assert.Equal((byte)3, (byte)VideoEventType.Error);
-        Assert.Equal((byte)4, (byte)VideoEventType.SourceLoading);
-        Assert.Equal((byte)5, (byte)VideoEventType.SourceReplaced);
-        Assert.Equal((byte)6, (byte)VideoEventType.Ready);
-        Assert.Equal((byte)7, (byte)VideoEventType.Paused);
-        Assert.Equal((byte)8, (byte)VideoEventType.Stopped);
-        Assert.Equal((byte)9, (byte)VideoEventType.SeekCompleted);
-        Assert.Equal((byte)10, (byte)VideoEventType.Stalled);
+        Assert.Equal((byte)0, (byte)VideoEventKind.Started);
+        Assert.Equal((byte)1, (byte)VideoEventKind.Ended);
+        Assert.Equal((byte)2, (byte)VideoEventKind.Looped);
+        Assert.Equal((byte)3, (byte)VideoEventKind.Error);
+        Assert.Equal((byte)4, (byte)VideoEventKind.SourceLoading);
+        Assert.Equal((byte)5, (byte)VideoEventKind.SourceReplaced);
+        Assert.Equal((byte)6, (byte)VideoEventKind.Ready);
+        Assert.Equal((byte)7, (byte)VideoEventKind.Paused);
+        Assert.Equal((byte)8, (byte)VideoEventKind.Stopped);
+        Assert.Equal((byte)9, (byte)VideoEventKind.SeekCompleted);
+        Assert.Equal((byte)10, (byte)VideoEventKind.Stalled);
     }
 
     [Fact]
@@ -73,7 +73,7 @@ public class VideoApiTests
 
         var events = Events.Read<VideoEvent>();
         Assert.Equal(1, events.Count);
-        Assert.Equal(VideoEventType.Looped, events[0].Type);
+        Assert.Equal(VideoEventKind.Looped, events[0].Kind);
         Assert.Equal(new EntityRef(entity), events[0].Entity);
         Assert.Equal(0x00AB_CDEF_0000_0001UL, events[0].Surface.Id);
         Assert.True(events[0].SurfaceIsStable);

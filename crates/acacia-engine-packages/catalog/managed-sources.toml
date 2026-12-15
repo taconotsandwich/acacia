@@ -23,7 +23,7 @@ requirements = []
 files = [
   "Acacia.cs",
   "AcaciaAwaitable.cs",
-  "AcaciaData.cs",
+  "AcaciaDataAsset.cs",
   "AcaciaScript.AggregateFields.cs",
   "AcaciaScript.AggregateRootCollections.cs",
   "AcaciaScript.AggregateRootValues.cs",
@@ -250,7 +250,7 @@ files = [
   "Enablement/Zone3D.g.cs",
   "ZoneInterop.cs",
   "ZoneLayerMask.cs",
-  "ZoneProfile.cs",
+  "ZoneProfileAsset.cs",
   "ZoneShapes.cs",
   "Zones/ZoneValue.cs",
   "Zones/ZoneFieldValue.cs",

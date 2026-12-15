@@ -177,8 +177,8 @@ public class MeshApiTests
         if (!NativeFfiFixture.IsAvailable(
                 "rendering.mesh-create",
                 "acacia_mesh_create_from_data",
-                "acacia_get_last_error",
-                "acacia_clear_error"))
+                "acacia_error_get_last",
+                "acacia_error_clear"))
             return; // Fresh checkout without a built runtime: nothing to probe.
 
         // MeshData is a ref struct, so it cannot be captured by an Assert.Throws

@@ -136,7 +136,7 @@ public sealed partial class Animator3D
         AnimationGraph.RequireFinite(speed, nameof(speed));
         var handle = montage.Handle;
         if (handle == 0)
-            throw new InvalidOperationException($"Montage asset '{montage.Ref}' is not loaded.");
+            throw new InvalidOperationException($"Montage asset '{montage.AssetRef}' is not loaded.");
 
         unsafe
         {
@@ -167,7 +167,7 @@ public sealed partial class Animator3D
         AnimationGraph.RequireFinite(speed, nameof(speed));
         var handle = montage.Handle;
         if (handle == 0)
-            throw new InvalidOperationException($"Montage asset '{montage.Ref}' is not loaded.");
+            throw new InvalidOperationException($"Montage asset '{montage.AssetRef}' is not loaded.");
 
         unsafe
         {

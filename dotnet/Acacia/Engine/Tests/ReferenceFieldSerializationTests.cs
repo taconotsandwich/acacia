@@ -54,7 +54,7 @@ namespace Acacia.Engine
     public sealed class Node { public NodeId Id => default; public bool IsAlive => true; }
     public readonly record struct AssetId(System.Guid Value);
     public abstract class Asset { public AssetId Id { get; init; } }
-    public abstract class AcaciaData : Asset {}
+    public abstract class AcaciaDataAsset : Asset {}
     public sealed class NodeAsset : Asset {}
     public readonly record struct AssetRef<T>(AssetId Id) where T : Asset
     {

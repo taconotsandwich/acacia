@@ -245,7 +245,7 @@ fn concrete_data_type_ref_matches_its_own_type_name() {
 
 #[test]
 fn acacia_data_ref_matches_all_data_assets() {
-    // `AssetRef<AcaciaData>` is the base data reference: it accepts BOTH a
+    // `AssetRef<AcaciaDataAsset>` is the base data reference: it accepts BOTH a
     // path-inferred "acacia.asset.data" asset and a concrete typed one (data_type_name set),
     // but not a non-data asset.
     let assets = vec![
@@ -254,7 +254,7 @@ fn acacia_data_ref_matches_all_data_assets() {
             .with_data_type_name("WeaponStatsData"),
         AssetEntry::new("tex", "Hero", "acacia.image.texture", "art/hero.png"),
     ];
-    assert_eq!(filtered_ids(&assets, "AcaciaData"), vec!["plain", "typed"]);
+    assert_eq!(filtered_ids(&assets, "AcaciaDataAsset"), vec!["plain", "typed"]);
 }
 
 #[test]

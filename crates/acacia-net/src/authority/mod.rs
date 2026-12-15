@@ -33,9 +33,9 @@ mod validator;
 pub use baseline::ValidationBaseline;
 pub use components::{Health, Velocity};
 #[cfg(feature = "dimension-2d")]
-pub use defaults::LocalTransformValidator2D;
+pub use defaults::TransformValidator2D;
 #[cfg(feature = "dimension-3d")]
-pub use defaults::LocalTransformValidator3D;
+pub use defaults::TransformValidator3D;
 pub use defaults::{HealthValidator, VelocityValidator, register_default_validators};
 pub use owner::{NetworkAuthorityScope, NetworkOwner};
 pub use pipeline::{AuthorityPlugin, NET_VALIDATE_SET, net_authority_handle_disconnect, run_validation_once};

@@ -67,7 +67,7 @@ public sealed partial class AudioSourceGraphDefinition
             var id = AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16)));
             return new AssetHandle<AudioSourceGraphAsset>(AssetRef<AudioSourceGraphAsset>.From(id), handle, new AudioSourceGraphAsset(id, handle));
         }
-        catch { NativeMethods.acacia_handle_release(handle); throw; }
+        catch { NativeMethods.acacia_asset_handle_release(handle); throw; }
     }
 
     private static unsafe AudioGraphLayout ValidateBytes(byte[] bytes, uint sampleRate, IReadOnlyDictionary<string, AudioClipAsset>? clips)

@@ -38,7 +38,7 @@ public class BehaviorTaskBindingTests
     private static BehaviorTaskConfig RequiredValues() => BehaviorTaskConfig.Empty
         .With("Graph", BehaviorTaskValue.AssetRef(Cached()))
         .With("Slot", BehaviorTaskValue.Identifier(1))
-        .With("Mode", BehaviorTaskValue.Enum("Slow"))
+        .With("Mode", BehaviorTaskValue.Choice("Slow"))
         .With("Label", BehaviorTaskValue.String("x"))
         .With("Flag", BehaviorTaskValue.Bool(false))
         .With("Rate", BehaviorTaskValue.Float(0f));
@@ -119,11 +119,11 @@ public class BehaviorTaskBindingTests
     public static TheoryData<string, BehaviorTaskValue> IncompatibleValues() => new()
     {
         { "Limit", BehaviorTaskValue.Float(1f) },
-        { "Label", BehaviorTaskValue.Enum("Fast") },
+        { "Label", BehaviorTaskValue.Choice("Fast") },
         { "Speed", BehaviorTaskValue.Int(1) },
         { "Loop", BehaviorTaskValue.Int(1) },
         { "Mode", BehaviorTaskValue.String("Fast") },
-        { "Mode", BehaviorTaskValue.Enum("Sideways") },
+        { "Mode", BehaviorTaskValue.Choice("Sideways") },
         { "Slot", BehaviorTaskValue.Int(1) },
         { "Graph", BehaviorTaskValue.String("00112233-4455-6677-8899-aabbccddeeff") },
     };

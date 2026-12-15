@@ -141,7 +141,7 @@ public static class Options
 
         if (status == StatusCode.ComponentNotFound)
         {
-            global::Acacia.Engine.NativeMethods.acacia_clear_error();
+            global::Acacia.Engine.NativeMethods.acacia_error_clear();
             options = new T();
             return false;
         }
@@ -163,7 +163,7 @@ public static class Options
 
             if (status == StatusCode.ComponentNotFound)
             {
-                global::Acacia.Engine.NativeMethods.acacia_clear_error();
+                global::Acacia.Engine.NativeMethods.acacia_error_clear();
                 options = new T();
                 return false;
             }

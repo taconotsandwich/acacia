@@ -7,7 +7,7 @@ public sealed class TreeScriptAsset : Asset
 {
 }
 
-public sealed class TreeScriptData : AcaciaData
+public sealed class TreeScriptData : AcaciaDataAsset
 {
 }
 

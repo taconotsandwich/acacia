@@ -16,14 +16,16 @@ public static partial class Assets
 {
     static Assets()
     {
-        RegisterDataAssetType<AcaciaData>("AcaciaData");
+        RegisterDataAssetType<AcaciaDataAsset>("AcaciaDataAsset");
         RegisterLoader(new NodeAssetLoader());
         RegisterCatalogType<NodeAsset>("acacia.node.nodeasset");
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_GRAPH
         RegisterCatalogType<GraphViewAsset>("acacia.graphview.graphview");
 #endif
         RegisterAssetServerAsset<BytesAsset>("acacia.loader.bytes", static (id, handle) => new BytesAsset(id, handle));
-        RegisterAssetServerAsset<ZoneProfile>(ZoneProfile.TypeName, static (id, handle) => new ZoneProfile(id, handle));
+        RegisterAssetServerAsset<ZoneProfileAsset>(
+            ZoneProfileAsset.TypeName,
+            static (id, handle) => new ZoneProfileAsset(id, handle));
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
         RegisterCatalogType<UI.CascadingStyleSheetsAsset>("acacia.uicore.cascadingstylesheets");
         RegisterCatalogType<UI.CompiledUiDocumentAsset>("acacia.uicore.compileduidocument");

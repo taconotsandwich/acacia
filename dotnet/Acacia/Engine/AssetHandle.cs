@@ -21,7 +21,7 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
         Func<float>? progress = null,
         Func<string?>? error = null)
     {
-        Ref = asset;
+        AssetRef = asset;
         _handle = handle == 0 ? null : new AssetHandleState(handle, release);
         _ownsHandle = ownsHandle;
         _value = value;
@@ -30,7 +30,7 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
         _error = error;
     }
 
-    public AssetRef<T> Ref { get; }
+    public AssetRef<T> AssetRef { get; }
 
     internal ulong RawHandle => _handle?.Handle ?? 0;
 
@@ -46,7 +46,7 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
                 : Handle == 0
                     ? AssetState.Missing
                     : AssetRuntimeGuards.RequireState(
-                        NativeMethods.acacia_handle_state(Handle),
+                        NativeMethods.acacia_asset_handle_state(Handle),
                         "native asset handle state");
         }
     }
@@ -57,7 +57,7 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
         {
             EnsureNotDisposed();
             return AssetRuntimeGuards.RequireProgress(
-                _progress?.Invoke() ?? (Handle == 0 ? 0f : NativeMethods.acacia_handle_progress(Handle)),
+                _progress?.Invoke() ?? (Handle == 0 ? 0f : NativeMethods.acacia_asset_handle_progress(Handle)),
                 "asset load progress");
         }
     }
@@ -83,7 +83,7 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
         {
             EnsureNotDisposed();
             if (_value == null)
-                throw new InvalidOperationException($"Asset '{Ref}' has no managed instance.");
+                throw new InvalidOperationException($"Asset '{AssetRef}' has no managed instance.");
             return _value;
         }
     }
@@ -124,8 +124,8 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
         var error = Error;
         throw new InvalidOperationException(
             error == null
-                ? $"Asset '{Ref}' finished with state {state}."
-                : $"Asset '{Ref}' finished with state {state}: {error}");
+                ? $"Asset '{AssetRef}' finished with state {state}."
+                : $"Asset '{AssetRef}' finished with state {state}: {error}");
     }
 
     private unsafe string? GetNativeError()
@@ -134,7 +134,7 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
         if (handle == 0)
             return null;
 
-        int len = NativeMethods.acacia_handle_error(handle, IntPtr.Zero, 0);
+        int len = NativeMethods.acacia_asset_handle_error(handle, IntPtr.Zero, 0);
         if (len == 0)
             return null;
         if (len < 0)
@@ -143,7 +143,7 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
         byte[] bytes = new byte[len];
         fixed (byte* ptr = bytes)
         {
-            int required = NativeMethods.acacia_handle_error(handle, (IntPtr)ptr, bytes.Length);
+            int required = NativeMethods.acacia_asset_handle_error(handle, (IntPtr)ptr, bytes.Length);
             if (required != bytes.Length)
                 throw new InvalidOperationException(NativeErrors.Describe("Asset error buffer contract was violated."));
         }
@@ -173,7 +173,7 @@ internal sealed class AssetHandleState : IDisposable
         if (handle == 0)
             throw new ArgumentException("Asset handle must not be zero.", nameof(handle));
         Handle = handle;
-        _release = release ?? NativeMethods.acacia_handle_release;
+        _release = release ?? NativeMethods.acacia_asset_handle_release;
     }
 
     internal ulong Handle { get; }

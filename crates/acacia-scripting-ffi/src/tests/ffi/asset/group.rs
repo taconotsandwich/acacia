@@ -9,9 +9,10 @@ use acacia_scripting_core::abi::Out;
 use super::support::with_bound_world;
 
 use crate::ffi::asset::{
-    acacia_asset_load_group, acacia_asset_load_label, acacia_asset_preload, acacia_group_dispose,
-    acacia_group_error_count, acacia_group_error_id, acacia_group_error_message, acacia_group_failed_count,
-    acacia_group_has_failed, acacia_group_is_complete, acacia_group_loaded_count, acacia_group_total_count,
+    acacia_asset_group_dispose, acacia_asset_group_error_count, acacia_asset_group_error_id,
+    acacia_asset_group_error_message, acacia_asset_group_failed_count, acacia_asset_group_has_failed,
+    acacia_asset_group_is_complete, acacia_asset_group_loaded_count, acacia_asset_group_total_count,
+    acacia_asset_load_group, acacia_asset_load_label, acacia_asset_preload,
 };
 use acacia_scripting_core::abi::out_value;
 
@@ -61,53 +62,53 @@ fn asset_load_label_no_world_returns_error() {
 
 #[test]
 fn group_is_complete_invalid_returns_negative() {
-    let complete = acacia_group_is_complete(99999);
+    let complete = acacia_asset_group_is_complete(99999);
     assert_eq!(complete, -1);
 }
 
 #[test]
 fn group_has_failed_invalid_returns_negative() {
-    let failed = acacia_group_has_failed(99999);
+    let failed = acacia_asset_group_has_failed(99999);
     assert_eq!(failed, -1);
 }
 
 #[test]
 fn group_counts_invalid_return_negative() {
-    assert_eq!(acacia_group_total_count(99999), -1);
-    assert_eq!(acacia_group_loaded_count(99999), -1);
-    assert_eq!(acacia_group_failed_count(99999), -1);
-    assert_eq!(acacia_group_error_count(99999), -1);
+    assert_eq!(acacia_asset_group_total_count(99999), -1);
+    assert_eq!(acacia_asset_group_loaded_count(99999), -1);
+    assert_eq!(acacia_asset_group_failed_count(99999), -1);
+    assert_eq!(acacia_asset_group_error_count(99999), -1);
 }
 
 #[test]
 fn group_error_invalid_returns_error() {
-    let (status, _) = out_value(|out| acacia_group_error_id(99999, 0, out));
+    let (status, _) = out_value(|out| acacia_asset_group_error_id(99999, 0, out));
     assert_eq!(status, StatusCode::InvalidArgument);
 
     let mut bytes = [0u8; 16];
     // SAFETY: `bytes` is `bytes.len()` writable bytes.
-    let len = unsafe { acacia_group_error_message(99999, 0, bytes.as_mut_ptr(), bytes.len() as i32) };
+    let len = unsafe { acacia_asset_group_error_message(99999, 0, bytes.as_mut_ptr(), bytes.len() as i32) };
     assert_eq!(len, -1);
 
     // SAFETY: the export rejects the negative length before writing `bytes`.
-    let len = unsafe { acacia_group_error_message(99999, 0, bytes.as_mut_ptr(), -1) };
+    let len = unsafe { acacia_asset_group_error_message(99999, 0, bytes.as_mut_ptr(), -1) };
     assert_eq!(len, -1);
 }
 
 #[test]
 fn group_error_negative_index_returns_error() {
-    let (status, _) = out_value(|out| acacia_group_error_id(99999, -1, out));
+    let (status, _) = out_value(|out| acacia_asset_group_error_id(99999, -1, out));
     assert_eq!(status, StatusCode::InvalidArgument);
 
     let mut bytes = [0u8; 16];
     // SAFETY: `bytes` is `bytes.len()` writable bytes.
-    let len = unsafe { acacia_group_error_message(99999, -1, bytes.as_mut_ptr(), bytes.len() as i32) };
+    let len = unsafe { acacia_asset_group_error_message(99999, -1, bytes.as_mut_ptr(), bytes.len() as i32) };
     assert_eq!(len, -1);
 }
 
 #[test]
 fn group_dispose_invalid_returns_error() {
-    let status = acacia_group_dispose(99999);
+    let status = acacia_asset_group_dispose(99999);
     assert_eq!(status, StatusCode::InvalidArgument);
 }
 
@@ -184,23 +185,23 @@ fn a_label_group_reports_its_unloadable_asset_as_error_zero() {
     assert_eq!(status, StatusCode::Ok);
 
     let counts = [
-        acacia_group_total_count(handle),
-        acacia_group_failed_count(handle),
-        acacia_group_error_count(handle),
+        acacia_asset_group_total_count(handle),
+        acacia_asset_group_failed_count(handle),
+        acacia_asset_group_error_count(handle),
     ];
     assert_eq!(counts, [1, 1, 1]);
     assert_eq!(
-        out_value(|out| acacia_group_error_id(handle, 0, out)),
+        out_value(|out| acacia_asset_group_error_id(handle, 0, out)),
         (StatusCode::Ok, *entry.asset_id.uuid().as_bytes())
     );
     for index in [-1, 1] {
-        let (status, _) = out_value(|out| acacia_group_error_id(handle, index, out));
+        let (status, _) = out_value(|out| acacia_asset_group_error_id(handle, index, out));
         assert_eq!(status, StatusCode::InvalidArgument, "error {index}");
     }
     let mut message = [0_u8; 512];
     // SAFETY: `message` is `message.len()` writable bytes.
-    let length = unsafe { acacia_group_error_message(handle, 0, message.as_mut_ptr(), message.len() as i32) };
+    let length = unsafe { acacia_asset_group_error_message(handle, 0, message.as_mut_ptr(), message.len() as i32) };
     let text = std::str::from_utf8(&message[..length as usize]).unwrap();
     assert!(text.contains(type_name), "{text}");
-    assert_eq!(acacia_group_dispose(handle), StatusCode::Ok);
+    assert_eq!(acacia_asset_group_dispose(handle), StatusCode::Ok);
 }

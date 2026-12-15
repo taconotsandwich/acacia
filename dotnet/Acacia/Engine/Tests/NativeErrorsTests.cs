@@ -5,7 +5,7 @@ namespace Acacia.Engine.Tests;
 
 /// <summary>
 /// <see cref="NativeErrors"/> reads the runtime's last error through
-/// <c>acacia_get_last_error</c>; the message is set here with
+/// <c>acacia_error_get_last</c>; the message is set here with
 /// <c>acacia_data_report_load_error</c>, which stores any text as the last error.
 /// </summary>
 public sealed class NativeErrorsTests
@@ -15,7 +15,7 @@ public sealed class NativeErrorsTests
     {
         if (!NativeLastErrorAvailable())
             return;
-        NativeMethods.acacia_clear_error();
+        NativeMethods.acacia_error_clear();
 
         Assert.Null(NativeErrors.TakeLastError());
         Assert.Equal("Read failed: InvalidArgument", NativeErrors.Describe("Read failed", StatusCode.InvalidArgument));
@@ -49,7 +49,7 @@ public sealed class NativeErrorsTests
     {
         if (!NativeLastErrorAvailable())
             return;
-        NativeMethods.acacia_clear_error();
+        NativeMethods.acacia_error_clear();
 
         Assert.Null(NativeErrors.TakeLastError());
         Assert.Equal("operation failed", NativeErrors.Describe("operation failed"));
@@ -84,12 +84,12 @@ public sealed class NativeErrorsTests
     private static bool NativeLastErrorAvailable() => NativeFfiFixture.IsAvailable(
         "native.last-error",
         "acacia_data_report_load_error",
-        "acacia_get_last_error",
-        "acacia_clear_error");
+        "acacia_error_get_last",
+        "acacia_error_clear");
 
     private static bool NativeGraphErrorsAvailable() => NativeFfiFixture.IsAvailable(
         "native.last-error.audio-source-graph",
         "acacia_audio_source_graph_validate",
-        "acacia_get_last_error",
-        "acacia_clear_error");
+        "acacia_error_get_last",
+        "acacia_error_clear");
 }

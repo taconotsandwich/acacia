@@ -235,7 +235,7 @@ fn run_quarantine_control(
 ) {
     let before = project_native_state(world, entity, type_id, Some(SCRIPT_NAME));
     acacia_script_cs::ffi::world_ptr::enter_world(world, |_| {
-        acacia_script_cs::acacia_clear_error();
+        acacia_script_cs::acacia_error_clear();
         assert_eq!(
             acacia_script_cs::ffi::script::acacia_script_registration_begin(),
             StatusCode::Ok
@@ -637,7 +637,7 @@ fn project_native_state(
 #[cfg(not(target_arch = "wasm32"))]
 fn public_last_error_length() -> i32 {
     // SAFETY: Null `buf` queries the required buffer size without writing.
-    unsafe { acacia_script_cs::acacia_get_last_error(ptr::null_mut(), 0) }
+    unsafe { acacia_script_cs::acacia_error_get_last(ptr::null_mut(), 0) }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -647,7 +647,7 @@ fn read_public_last_error() -> String {
     let mut bytes = vec![0_u8; required as usize];
     // SAFETY: `bytes` owns `required` writable bytes matching `buf_len`.
     let written = unsafe {
-        acacia_script_cs::acacia_get_last_error(
+        acacia_script_cs::acacia_error_get_last(
             bytes.as_mut_ptr(),
             i32::try_from(bytes.len()).expect("error buffer length"),
         )
