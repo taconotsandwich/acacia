@@ -103,18 +103,28 @@ impl PackageManifest {
     }
 }
 
-pub fn validate_package_name(name: &str) -> Result<(), String> {
+#[derive(Clone, Copy, Debug, Eq, PartialEq, thiserror::Error)]
+pub enum PackageNameError {
+    #[error("must not be empty")]
+    Empty,
+    #[error("must not have leading or trailing whitespace")]
+    SurroundingWhitespace,
+    #[error("must contain only ASCII letters, digits, hyphen, underscore, or dot")]
+    InvalidCharacters,
+}
+
+pub fn validate_package_name(name: &str) -> Result<(), PackageNameError> {
     if name.trim().is_empty() {
-        return Err("must not be empty".to_string());
+        return Err(PackageNameError::Empty);
     }
     if name != name.trim() {
-        return Err("must not have leading or trailing whitespace".to_string());
+        return Err(PackageNameError::SurroundingWhitespace);
     }
     if !name
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
     {
-        return Err("must contain only ASCII letters, digits, hyphen, underscore, or dot".to_string());
+        return Err(PackageNameError::InvalidCharacters);
     }
     Ok(())
 }
