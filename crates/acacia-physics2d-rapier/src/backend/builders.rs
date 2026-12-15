@@ -209,11 +209,13 @@ fn polygon_signed_area_x2(vertices: &[Vec2]) -> f64 {
 
 fn polygon_is_convex(vertices: &[Vec2], area: f64) -> bool {
     let n = vertices.len();
+    let ccw = area.is_sign_positive();
     (0..n).all(|i| {
         let a = vertices[i].as_dvec2();
         let b = vertices[(i + 1) % n].as_dvec2();
         let c = vertices[(i + 2) % n].as_dvec2();
-        (b - a).perp_dot(c - b) * area >= 0.0
+        let cross = (b - a).perp_dot(c - b);
+        if ccw { cross >= 0.0 } else { cross <= 0.0 }
     })
 }
 

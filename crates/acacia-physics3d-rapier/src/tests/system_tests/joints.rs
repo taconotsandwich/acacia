@@ -1,9 +1,12 @@
 use crate::backend::RapierBackend3D;
 use crate::backend::builders::build_rapier_joint;
 use acacia_core::Entity;
+use acacia_ecs::GlobalTransform3D;
 use acacia_physics_core::JointMotor;
-use acacia_physics3d::{Joint3D, JointType3D, PhysicsBackend3D};
-use glam::Vec3;
+use acacia_physics3d::{
+    Collider3D, ForceEntry3D, Joint3D, JointAxesMask3D, JointType3D, PhysicsBackend3D, PhysicsConfig3D, Rigidbody3D,
+};
+use glam::{Quat, Vec3};
 use rapier3d::prelude::*;
 
 fn make_world_with_two_dynamic_bodies() -> (RapierBackend3D, Entity, Entity) {
@@ -467,4 +470,237 @@ fn prismatic_joint_limits_constrain_translation() {
     step_world(&mut world, 60);
 
     assert!(world.has_joint(joint_entity));
+}
+
+#[test]
+fn generic_joint_sync_locks_requested_axes_and_constrains_motion() {
+    let mut world = RapierBackend3D::new();
+    let ea = Entity::new(1, 1);
+    let eb = Entity::new(2, 1);
+    let config = PhysicsConfig3D {
+        gravity: Vec3::ZERO,
+        ..PhysicsConfig3D::default()
+    };
+    let rb = Rigidbody3D {
+        gravity_scale: 0.0,
+        ..Rigidbody3D::default()
+    };
+    let tf_a = GlobalTransform3D {
+        position: Vec3::ZERO,
+        rotation: Quat::IDENTITY,
+        scale: Vec3::ONE,
+    };
+    let tf_b = GlobalTransform3D {
+        position: Vec3::new(2.0, 0.0, 0.0),
+        rotation: Quat::IDENTITY,
+        scale: Vec3::ONE,
+    };
+    let sphere = Collider3D::sphere(0.4);
+    world.sync_entity(ea, &rb, &tf_a, Some(&sphere), None, &config);
+    world.sync_entity(eb, &rb, &tf_b, Some(&sphere), None, &config);
+
+    let joint_entity = Entity::new(10, 1);
+    let locked = JointAxesMask3D::LIN_X | JointAxesMask3D::LIN_Y | JointAxesMask3D::LIN_Z;
+    let mut joint = make_joint(
+        ea,
+        eb,
+        JointType3D::Generic {
+            locked_axes: locked,
+            linear_limits: [None; 3],
+            angular_limits: [None; 3],
+            motors: Default::default(),
+        },
+    );
+    joint.anchor_a = Vec3::new(1.0, 0.0, 0.0);
+    joint.anchor_b = Vec3::new(-1.0, 0.0, 0.0);
+    world.sync_joint(joint_entity, ea, eb, &joint);
+
+    let handle = world.lookup_joint(joint_entity).expect("joint inserted");
+    let rapier_joint = world.core.impulse_joint_set.get(handle).expect("rapier joint");
+    assert_eq!(
+        rapier_joint.data.locked_axes,
+        JointAxesMask::LIN_X | JointAxesMask::LIN_Y | JointAxesMask::LIN_Z
+    );
+
+    world.set_velocity(ea, Vec3::new(10.0, 0.0, 0.0));
+    for _ in 0..10 {
+        world.step(&config);
+    }
+    let pos_b = world.body_pose(eb).expect("body b pose").0;
+    assert!(
+        pos_b.x > 2.1,
+        "locked linear axes should drag body_b along +X, got x={}",
+        pos_b.x
+    );
+}
+
+#[test]
+fn get_mass_reflects_non_unit_mass_and_missing_entity() {
+    let mut world = RapierBackend3D::new();
+    assert_eq!(world.get_mass(Entity::new(99, 1)), None);
+
+    let entity = Entity::new(1, 1);
+    let rb = Rigidbody3D {
+        mass_override: Some(5.0),
+        ..Rigidbody3D::default()
+    };
+    let tf = GlobalTransform3D {
+        position: Vec3::ZERO,
+        rotation: Quat::IDENTITY,
+        scale: Vec3::ONE,
+    };
+    world.sync_entity(
+        entity,
+        &rb,
+        &tf,
+        Some(&Collider3D::sphere(1.0)),
+        None,
+        &PhysicsConfig3D::default(),
+    );
+    let mass = world.get_mass(entity).expect("synced body should report mass");
+    assert!((mass - 5.0).abs() < 1e-4, "expected mass 5.0, got {mass}");
+}
+
+#[test]
+fn joint_break_magnitudes_scales_impulses_by_inv_dt_and_returns_none_for_missing() {
+    let mut world = RapierBackend3D::new();
+    assert_eq!(world.joint_break_magnitudes(Entity::new(99, 1), 60.0), None);
+
+    let ea = Entity::new(1, 1);
+    let eb = Entity::new(2, 1);
+    let config = PhysicsConfig3D {
+        gravity: Vec3::ZERO,
+        fixed_timestep: 1.0 / 60.0,
+        ..PhysicsConfig3D::default()
+    };
+    let rb_static = Rigidbody3D {
+        body_type: acacia_core::BodyType::Static,
+        ..Rigidbody3D::default()
+    };
+    let rb_dynamic = Rigidbody3D {
+        gravity_scale: 0.0,
+        ..Rigidbody3D::default()
+    };
+    let tf_a = GlobalTransform3D {
+        position: Vec3::ZERO,
+        rotation: Quat::IDENTITY,
+        scale: Vec3::ONE,
+    };
+    let tf_b = GlobalTransform3D {
+        position: Vec3::new(2.0, 0.0, 0.0),
+        rotation: Quat::IDENTITY,
+        scale: Vec3::ONE,
+    };
+    let sphere = Collider3D::sphere(0.5);
+    world.sync_entity(ea, &rb_static, &tf_a, Some(&sphere), None, &config);
+    world.sync_entity(eb, &rb_dynamic, &tf_b, Some(&sphere), None, &config);
+
+    let joint_entity = Entity::new(10, 1);
+    let mut joint = make_joint(ea, eb, JointType3D::Fixed);
+    joint.anchor_a = Vec3::new(1.0, 0.0, 0.0);
+    joint.anchor_b = Vec3::new(-1.0, 0.0, 0.0);
+    world.sync_joint(joint_entity, ea, eb, &joint);
+
+    for _ in 0..10 {
+        world.apply_force_entry(&ForceEntry3D::Force {
+            entity: eb,
+            force: Vec3::new(0.0, 1000.0, 0.0),
+        });
+        world.apply_force_entry(&ForceEntry3D::Torque {
+            entity: eb,
+            torque: Vec3::new(0.0, 0.0, 1000.0),
+        });
+        world.step(&config);
+    }
+
+    let (force_60, torque_60) = world
+        .joint_break_magnitudes(joint_entity, 60.0)
+        .expect("joint break magnitudes should exist");
+    let (force_120, _) = world
+        .joint_break_magnitudes(joint_entity, 120.0)
+        .expect("joint break magnitudes should exist");
+    let (force_0, torque_0) = world
+        .joint_break_magnitudes(joint_entity, 0.0)
+        .expect("joint break magnitudes should exist");
+
+    assert!(
+        force_60 > 1.0,
+        "expected positive joint force magnitude, got {force_60}"
+    );
+    assert!(
+        torque_60 >= 0.0,
+        "expected non-negative joint torque magnitude, got {torque_60}"
+    );
+    assert!(
+        (force_120 - 2.0 * force_60).abs() < 1e-3,
+        "force magnitude should scale linearly with inv_dt: 60={force_60}, 120={force_120}"
+    );
+    assert!(
+        force_0.abs() < 1e-6 && torque_0.abs() < 1e-6,
+        "zero inv_dt must yield zero magnitudes, got ({force_0}, {torque_0})"
+    );
+}
+
+#[test]
+fn a_spherical_joint_carries_force_and_no_torque() {
+    // A spherical joint without limits locks only the linear axes, so a
+    // pull on the jointed body loads the joint with force alone.
+    let mut world = RapierBackend3D::new();
+    let ea = Entity::new(1, 1);
+    let eb = Entity::new(2, 1);
+    let config = PhysicsConfig3D {
+        gravity: Vec3::ZERO,
+        fixed_timestep: 1.0 / 60.0,
+        ..PhysicsConfig3D::default()
+    };
+    let rb_static = Rigidbody3D {
+        body_type: acacia_core::BodyType::Static,
+        ..Rigidbody3D::default()
+    };
+    let rb_dynamic = Rigidbody3D {
+        gravity_scale: 0.0,
+        ..Rigidbody3D::default()
+    };
+    let at = |position| GlobalTransform3D {
+        position,
+        rotation: Quat::IDENTITY,
+        scale: Vec3::ONE,
+    };
+    let sphere = Collider3D::sphere(0.5);
+    world.sync_entity(ea, &rb_static, &at(Vec3::ZERO), Some(&sphere), None, &config);
+    world.sync_entity(
+        eb,
+        &rb_dynamic,
+        &at(Vec3::new(2.0, 0.0, 0.0)),
+        Some(&sphere),
+        None,
+        &config,
+    );
+
+    let joint_entity = Entity::new(10, 1);
+    let mut joint = make_joint(
+        ea,
+        eb,
+        JointType3D::Spherical {
+            swing_limit: None,
+            twist_limits: None,
+        },
+    );
+    joint.anchor_a = Vec3::new(1.0, 0.0, 0.0);
+    joint.anchor_b = Vec3::new(-1.0, 0.0, 0.0);
+    world.sync_joint(joint_entity, ea, eb, &joint);
+
+    for _ in 0..10 {
+        world.apply_force_entry(&ForceEntry3D::Force {
+            entity: eb,
+            force: Vec3::new(-1000.0, 0.0, 0.0),
+        });
+        world.step(&config);
+    }
+
+    let (force, torque) = world
+        .joint_break_magnitudes(joint_entity, 60.0)
+        .expect("the joint is present");
+    assert!(force > 1.0, "the pull loads the joint with force, got {force}");
+    assert_eq!(torque, 0.0, "a joint with free rotation carries no torque");
 }

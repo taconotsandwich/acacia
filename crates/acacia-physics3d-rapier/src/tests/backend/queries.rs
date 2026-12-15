@@ -260,6 +260,48 @@
     }
 
     #[test]
+    fn shapecast_query_computes_hit_point_and_distance() {
+        let (world, entity) = make_query_world();
+        let shape = QueryShape3D::Sphere { radius: 0.5 };
+        let hit = world
+            .shapecast_query(
+                &shape,
+                Vec3::ZERO,
+                Quat::IDENTITY,
+                Vec3::Z,
+                100.0,
+                PhysicsQueryFilter3D::default(),
+            )
+            .expect("expected a shapecast hit");
+        assert_eq!(hit.entity, entity);
+        assert!(
+            (hit.distance - 8.5).abs() < 1e-4,
+            "expected distance 8.5, got {}",
+            hit.distance
+        );
+        assert!(
+            (hit.point - Vec3::new(0.0, 0.0, 8.5)).length() < 1e-4,
+            "expected hit point (0, 0, 8.5), got {:?}",
+            hit.point
+        );
+    }
+
+    #[test]
+    fn trait_overlap_sphere_query_returns_hits() {
+        let (world, entity) = make_query_world();
+        let hits = PhysicsBackend3D::overlap_sphere_query(
+            &world,
+            Vec3::new(0.0, 0.0, 10.0),
+            0.5,
+            PhysicsQueryFilter3D::default(),
+        );
+        assert!(
+            hits.iter().any(|hit| hit.entity == entity),
+            "expected PhysicsBackend3D::overlap_sphere_query to return the overlapping entity"
+        );
+    }
+
+    #[test]
     fn overlap_sphere_finds_body() {
         let (world, entity) = make_query_world();
         let hits = world.overlap_sphere(Vec3::new(0.0, 0.0, 10.0), 0.5, u32::MAX);
