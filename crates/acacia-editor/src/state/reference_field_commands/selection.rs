@@ -144,11 +144,11 @@ impl EditorState {
                 let rid = lowest_unused_rid(&next_node.refs, reserved)
                     .map_err(|message| owner.invalid(field, &selected_value, message))?;
                 let entry = SerializedReferenceEntry::new(type_id, defaults.fixed.clone(), defaults.dynamic.clone())
-                    .map_err(|message| owner.invalid(field, &selected_value, message))?;
+                    .map_err(|error| owner.invalid(field, &selected_value, error.to_string()))?;
                 next_node
                     .refs
                     .insert(rid, entry)
-                    .map_err(|message| owner.invalid(field, &selected_value, message))?;
+                    .map_err(|error| owner.invalid(field, &selected_value, error.to_string()))?;
                 ReferenceRoleReplacement::Reference {
                     id: ReferenceId::new(rid)
                         .map_err(|error| owner.invalid(field, &selected_value, error.to_string()))?,

@@ -88,10 +88,10 @@ impl NodeValidator {
             for (component_key, value) in &node.components {
                 let payload = match acacia_node::file::try_decode_component_payload(component_key, value) {
                     Ok(payload) => payload,
-                    Err(message) => {
+                    Err(error) => {
                         let error = acacia_node::NodeError::ComponentDeserialize {
                             component: component_key.clone(),
-                            message,
+                            message: error.to_string(),
                         };
                         issues.push(format!("node '{}': {error}", node.name));
                         continue;
@@ -102,12 +102,12 @@ impl NodeValidator {
                     issues.push(format!("node '{}': {error}", node.name));
                     continue;
                 };
-                if let Err(message) =
+                if let Err(error) =
                     acacia_node::file::decode_component_fields(&descriptor.component_descriptor, &payload.fields)
                 {
                     let error = acacia_node::NodeError::ComponentDeserialize {
                         component: descriptor.name.to_string(),
-                        message,
+                        message: error.to_string(),
                     };
                     issues.push(format!("node '{}': {error}", node.name));
                 }

@@ -422,7 +422,7 @@ impl InputConfig {
     #[cfg(any(feature = "authoring", test))]
     pub fn from_toml(source: &str) -> Result<Self, InputConfigError> {
         let table = acacia_app::settings::decode_authored_settings_table(source.as_bytes())
-            .map_err(InputConfigError::InvalidSchemes)?;
+            .map_err(|error| InputConfigError::InvalidSchemes(error.to_string()))?;
         Self::project_from_table(table)
     }
     pub fn from_value(value: acacia_binary::Value) -> Result<Self, InputConfigError> {

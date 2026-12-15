@@ -60,7 +60,7 @@ mod tests;
 
 /// Install a controlled schedule clock after project settings have been loaded.
 pub fn apply_controlled_clock(app: &mut App, clock: acacia_app::ControlledClock) -> Result<(), String> {
-    clock.validate()?;
+    clock.validate().map_err(|error| error.to_string())?;
     if let Some(fixed_delta_secs) = clock.fixed_delta_secs {
         #[cfg(feature = "acacia-physics3d")]
         if let Some(config) = app.world.get_resource_mut::<acacia_physics3d::PhysicsConfig3D>() {
@@ -72,5 +72,5 @@ pub fn apply_controlled_clock(app: &mut App, clock: acacia_app::ControlledClock)
         }
         let _ = fixed_delta_secs;
     }
-    clock.install(app)
+    clock.install(app).map_err(|error| error.to_string())
 }

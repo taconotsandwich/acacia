@@ -56,9 +56,9 @@ pub use file::transforms::TransformData2D;
 #[cfg(feature = "dimension-3d")]
 pub use file::transforms::TransformData3D;
 pub use file::{
-    COMPONENT_ENABLED_FIELD, COMPONENT_METADATA_TABLE, MAX_SERIALIZED_REFERENCE_ID, NODE_FILE_FORMAT, NodeData,
-    NodeFile, NodeHeader, NodeSettings, SerializedReferenceEntry, SerializedReferenceTable, stable_component_payload,
-    stable_node_uuid,
+    COMPONENT_ENABLED_FIELD, COMPONENT_METADATA_TABLE, ComponentPayloadError, MAX_SERIALIZED_REFERENCE_ID,
+    NODE_FILE_FORMAT, NodeData, NodeFile, NodeHeader, NodeSettings, SerializedReferenceEntry, SerializedReferenceError,
+    SerializedReferenceTable, stable_component_payload, stable_node_uuid,
 };
 pub use instance::{NodeAsset, NodeAssetLoader, NodeInstanceSource};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]

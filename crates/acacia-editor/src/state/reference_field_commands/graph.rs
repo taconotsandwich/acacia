@@ -383,7 +383,7 @@ impl EditorState {
             .collect::<Vec<_>>();
         let mut swept = SerializedReferenceTable::new();
         for (rid, entry) in retained {
-            swept.insert(rid, entry)?;
+            swept.insert(rid, entry).map_err(|error| error.to_string())?;
         }
         node.refs = swept;
         Ok(())

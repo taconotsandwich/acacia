@@ -220,16 +220,16 @@ fn decode_canonical_component(
     value: &acacia_binary::Value,
 ) -> Result<(), NodeError> {
     let payload =
-        try_decode_component_payload(component_key, value).map_err(|message| NodeError::ComponentDeserialize {
+        try_decode_component_payload(component_key, value).map_err(|error| NodeError::ComponentDeserialize {
             component: component_key.to_string(),
-            message,
+            message: error.to_string(),
         })?;
     let descriptor = resolve_component_for_payload(registry, &payload)?;
     validate_component_enablement(app, descriptor, value)?;
-    let fields = decode_component_fields(&descriptor.component_descriptor, &payload.fields).map_err(|message| {
+    let fields = decode_component_fields(&descriptor.component_descriptor, &payload.fields).map_err(|error| {
         NodeError::ComponentDeserialize {
             component: descriptor.name.to_string(),
-            message,
+            message: error.to_string(),
         }
     })?;
     (descriptor.deserialize_fn)(&mut app.world, entity, &acacia_binary::Value::Table(fields))?;

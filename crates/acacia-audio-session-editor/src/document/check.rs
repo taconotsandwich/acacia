@@ -198,8 +198,8 @@ pub fn project_bus_names() -> Result<Vec<String>, super::DocumentError> {
     let root = context.project_root().ok_or(super::DocumentError::NoProjectOpen)?;
     let config = match std::fs::read(root.join(MIXER_SETTINGS_PATH)) {
         Ok(bytes) => {
-            let table =
-                acacia_app::decode_authored_settings_table(&bytes).map_err(super::DocumentError::SettingsTable)?;
+            let table = acacia_app::decode_authored_settings_table(&bytes)
+                .map_err(|error| super::DocumentError::SettingsTable(error.to_string()))?;
             AudioConfig::from_settings_table(&table)?
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => AudioConfig::default(),

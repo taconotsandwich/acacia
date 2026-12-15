@@ -5,15 +5,16 @@ use alloc::vec::Vec;
 use acacia_api_desc::{ComponentDescriptor, FieldDescriptor, FieldId, FieldType};
 use acacia_core::__private::collections::HashSet;
 
+use super::ComponentPayloadError;
+
 pub(super) fn encode_component_fields(
     descriptor: &ComponentDescriptor,
     fields: &acacia_binary::Value,
-) -> Result<acacia_binary::Table, String> {
+) -> Result<acacia_binary::Table, ComponentPayloadError> {
     let Some(table) = fields.as_table() else {
-        return Err(format!(
-            "component '{}' serialized value must be a table",
-            descriptor.name
-        ));
+        return Err(ComponentPayloadError::ComponentValueMustBeTable {
+            component: descriptor.name.clone(),
+        });
     };
 
     let mut encoded = acacia_binary::Table::new();
@@ -27,7 +28,7 @@ fn encode_field_table(
     prefix: Vec<String>,
     table: &acacia_binary::Table,
     encoded: &mut acacia_binary::Table,
-) -> Result<(), String> {
+) -> Result<(), ComponentPayloadError> {
     let mut declared = HashSet::new();
     for field in field_descriptors {
         declared.insert(field.name.as_str());
@@ -44,11 +45,10 @@ fn encode_field_table(
         match &field.ty {
             FieldType::Table { fields } => {
                 let Some(child_table) = value.as_table() else {
-                    return Err(format!(
-                        "component '{}' field '{}' must be a table",
-                        descriptor.name,
-                        path.join(".")
-                    ));
+                    return Err(ComponentPayloadError::FieldMustBeTable {
+                        component: descriptor.name.clone(),
+                        field: path.join("."),
+                    });
                 };
                 encode_field_table(descriptor, fields, path, child_table, encoded)?;
             }
@@ -66,10 +66,10 @@ fn encode_field_table(
             } else {
                 format!("{}.{}", prefix.join("."), key)
             };
-            return Err(format!(
-                "component '{}' serialized undeclared field '{}'",
-                descriptor.name, path
-            ));
+            return Err(ComponentPayloadError::UndeclaredField {
+                component: descriptor.name.clone(),
+                field: path,
+            });
         }
     }
 
@@ -109,10 +109,8 @@ pub(super) fn set_nested_value(
     table: &mut acacia_binary::Table,
     path: &[String],
     value: acacia_binary::Value,
-) -> Result<(), String> {
-    let (last, parents) = path
-        .split_last()
-        .ok_or_else(|| "field path must not be empty".to_string())?;
+) -> Result<(), ComponentPayloadError> {
+    let (last, parents) = path.split_last().ok_or(ComponentPayloadError::EmptyFieldPath)?;
     let mut current = table;
     for segment in parents {
         let entry = current
@@ -120,7 +118,9 @@ pub(super) fn set_nested_value(
             .or_insert_with(|| acacia_binary::Value::Table(acacia_binary::Table::new()));
         current = entry
             .as_table_mut()
-            .ok_or_else(|| format!("field path segment '{}' is not a table", segment))?;
+            .ok_or_else(|| ComponentPayloadError::FieldPathSegmentNotTable {
+                segment: segment.clone(),
+            })?;
     }
     current.insert(last.clone(), value);
     Ok(())

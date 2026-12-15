@@ -8,8 +8,10 @@ fn install_refuses_an_invalid_clock_before_touching_the_app() {
         fixed_delta_secs: None,
     };
 
+    let error = too_long.install(&mut app).unwrap_err();
+    assert_eq!(error, ControlledClockError::InvalidFrameDelta { value: 0.5 });
     assert_eq!(
-        too_long.install(&mut app).unwrap_err(),
+        error.to_string(),
         "controlled runtime frame delta must be finite and between 0.00001 and 0.1 seconds, found 0.5"
     );
     assert!(app.world.get_resource::<Time>().is_none());

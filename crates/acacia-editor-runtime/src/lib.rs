@@ -163,7 +163,9 @@ impl RuntimePlayBackend {
         if self.session.is_some() {
             return Err(PlayError::AlreadyActive);
         }
-        clock.validate().map_err(PlayError::backend)?;
+        clock
+            .validate()
+            .map_err(|error| PlayError::backend(error.to_string()))?;
         self.controlled_clock = Some(clock);
         Ok(())
     }

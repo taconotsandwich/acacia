@@ -164,7 +164,7 @@ impl Importer for TiledMapImporter {
                     ),
                 ],
             )
-            .map_err(AssetRegistryError::Import)?;
+            .map_err(|error| AssetRegistryError::Import(error.to_string()))?;
 
             let mut components = acacia_binary::Table::new();
             components.insert(tilemap_key, tilemap_payload);
@@ -252,7 +252,7 @@ impl Importer for TiledMapImporter {
                 if let Some(fields) = collider_fields {
                     let (collider_key, collider_payload) =
                         stable_component_payload("acacia.physics2d.Collider2D", &fields)
-                            .map_err(AssetRegistryError::Import)?;
+                            .map_err(|error| AssetRegistryError::Import(error.to_string()))?;
                     components.insert(collider_key, collider_payload);
                 }
 

@@ -66,10 +66,12 @@ impl EditorState {
         let mut mapping = BTreeMap::new();
         for rid in conflicts {
             let replacement = lowest_unused_rid(&occupied, Some(baseline))?;
-            occupied.insert(
-                replacement,
-                before.refs.get(rid).expect("a conflict holds an entry").clone(),
-            )?;
+            occupied
+                .insert(
+                    replacement,
+                    before.refs.get(rid).expect("a conflict holds an entry").clone(),
+                )
+                .map_err(|error| error.to_string())?;
             mapping.insert(rid, replacement);
         }
         let remap = |id: ReferenceId| ReferenceId::new(mapping.get(&id.get()).copied().unwrap_or(id.get()));
@@ -80,12 +82,15 @@ impl EditorState {
                 .remap_owner_payload_references(SerializedTypeOwnerKind::Reference, entry.type_id(), &payload, remap)
                 .map_err(|error| error.to_string())?;
             let entry =
-                SerializedReferenceEntry::new(entry.type_id(), payload.fixed().to_vec(), payload.dynamic().clone())?;
-            refs.insert(mapping.get(&rid).copied().unwrap_or(rid), entry)?;
+                SerializedReferenceEntry::new(entry.type_id(), payload.fixed().to_vec(), payload.dynamic().clone())
+                    .map_err(|error| error.to_string())?;
+            refs.insert(mapping.get(&rid).copied().unwrap_or(rid), entry)
+                .map_err(|error| error.to_string())?;
         }
         for rid in needed {
             if refs.get(rid).is_none() {
-                refs.insert(rid, baseline.get(rid).expect("the source graph was traversed").clone())?;
+                refs.insert(rid, baseline.get(rid).expect("the source graph was traversed").clone())
+                    .map_err(|error| error.to_string())?;
             }
         }
         node.refs = refs;

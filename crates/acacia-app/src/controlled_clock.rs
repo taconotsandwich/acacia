@@ -1,7 +1,14 @@
 use crate::{App, Time};
 use acacia_ecs::FixedTimestep;
-use alloc::{format, string::String};
 use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Copy, Debug, PartialEq, thiserror::Error)]
+pub enum ControlledClockError {
+    #[error("controlled runtime frame delta must be finite and between 0.00001 and 0.1 seconds, found {value}")]
+    InvalidFrameDelta { value: f32 },
+    #[error("controlled runtime fixed delta must be finite and between 0.00001 and 0.1 seconds, found {value}")]
+    InvalidFixedDelta { value: f32 },
+}
 
 /// Clock overrides for a controlled runtime session.
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize, Serialize)]
@@ -14,25 +21,23 @@ pub struct ControlledClock {
 }
 
 impl ControlledClock {
-    pub fn validate(self) -> Result<(), String> {
-        for (name, value) in [
-            ("frame delta", Some(self.frame_delta_secs)),
-            ("fixed delta", self.fixed_delta_secs),
-        ] {
-            if let Some(value) = value
-                && (!value.is_finite() || !(1.0e-5..=0.1).contains(&value))
-            {
-                return Err(format!(
-                    "controlled runtime {name} must be finite and between 0.00001 and 0.1 seconds, found {value}"
-                ));
-            }
+    pub fn validate(self) -> Result<(), ControlledClockError> {
+        if !self.frame_delta_secs.is_finite() || !(1.0e-5..=0.1).contains(&self.frame_delta_secs) {
+            return Err(ControlledClockError::InvalidFrameDelta {
+                value: self.frame_delta_secs,
+            });
+        }
+        if let Some(value) = self.fixed_delta_secs
+            && (!value.is_finite() || !(1.0e-5..=0.1).contains(&value))
+        {
+            return Err(ControlledClockError::InvalidFixedDelta { value });
         }
         Ok(())
     }
 }
 
 impl ControlledClock {
-    pub fn install(self, app: &mut App) -> Result<(), String> {
+    pub fn install(self, app: &mut App) -> Result<(), ControlledClockError> {
         self.validate()?;
         if app.world.get_resource::<Time>().is_none() {
             app.world.insert_resource(Time::new());

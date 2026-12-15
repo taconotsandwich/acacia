@@ -1,10 +1,7 @@
-#[cfg(feature = "node-references")]
-use alloc::string::String;
-
 use uuid::Uuid;
 
 #[cfg(feature = "node-references")]
-use crate::file::MAX_SERIALIZED_REFERENCE_ID;
+use crate::file::{MAX_SERIALIZED_REFERENCE_ID, SerializedReferenceError};
 
 use core::fmt;
 
@@ -82,7 +79,7 @@ pub(super) enum ReferenceFault<'a> {
     Validation {
         at: usize,
         rid: u64,
-        error: String,
+        error: SerializedReferenceError,
     },
     TrailingBytes {
         at: usize,
