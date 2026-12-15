@@ -70,11 +70,11 @@ impl BitOrAssign for CameraEffects {
 
 /// Error decoding a [`CameraEffects`] bitmask that sets unknown bits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum InvalidCameraEffectsError {
+pub enum CameraEffectsError {
     UnknownBits(u8),
 }
 
-impl std::fmt::Display for InvalidCameraEffectsError {
+impl std::fmt::Display for CameraEffectsError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::UnknownBits(bits) => write!(f, "camera effects {bits:#04x} name no effect"),
@@ -82,13 +82,13 @@ impl std::fmt::Display for InvalidCameraEffectsError {
     }
 }
 
-impl std::error::Error for InvalidCameraEffectsError {}
+impl std::error::Error for CameraEffectsError {}
 
 impl TryFrom<u8> for CameraEffects {
-    type Error = InvalidCameraEffectsError;
+    type Error = CameraEffectsError;
 
-    fn try_from(bits: u8) -> Result<Self, InvalidCameraEffectsError> {
-        Self::from_bits(bits).ok_or(InvalidCameraEffectsError::UnknownBits(bits))
+    fn try_from(bits: u8) -> Result<Self, CameraEffectsError> {
+        Self::from_bits(bits).ok_or(CameraEffectsError::UnknownBits(bits))
     }
 }
 

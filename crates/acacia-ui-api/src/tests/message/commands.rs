@@ -1,7 +1,7 @@
 //! A command batch is refused whole when a property value or selector it
 //! carries points outside the message.
 
-use crate::abi::AbiError;
+use crate::abi::AbiDecodeError;
 use crate::arena::{UiSliceRef, UiStringRef};
 use crate::command::{
     UiCommandFindAll, UiCommandStateName, UiCommandTargetValue, UiPresentationCommand, UiPresentationCommandData,
@@ -56,7 +56,7 @@ fn find_all(build: impl FnOnce(&mut UiMessageWriter) -> UiStringRef) -> Vec<u8> 
     })
 }
 
-fn validated(bytes: &[u8]) -> Result<usize, AbiError> {
+fn validated(bytes: &[u8]) -> Result<usize, AbiDecodeError> {
     UiMessage::parse(bytes)?
         .presentation_commands()
         .map(|commands| commands.len())
@@ -200,7 +200,7 @@ fn a_batch_holds_up_to_the_command_limit_and_not_one_more() {
     assert_eq!(validated(&many(limit)), Ok(UI_ABI_MAX_COMMAND_COUNT as usize));
     assert_eq!(
         validated(&many(limit + 1)),
-        Err(AbiError::LimitExceeded {
+        Err(AbiDecodeError::LimitExceeded {
             what: "commands",
             count: limit + 1,
             limit: UI_ABI_MAX_COMMAND_COUNT,

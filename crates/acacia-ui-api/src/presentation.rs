@@ -2,7 +2,7 @@
 //! shared across Rust UI producers and editor plugins.
 
 use crate::{
-    AbiError, UiActionEvent as WireActionEvent, UiBindingId, UiBindingUpdate,
+    AbiDecodeError, UiActionEvent as WireActionEvent, UiBindingId, UiBindingUpdate,
     UiCollectionChange as WireCollectionChange, UiCollectionChangeData, UiCollectionFieldId, UiCollectionFieldValue,
     UiCollectionInsert, UiCollectionKey as WireCollectionKey, UiCollectionMove,
     UiCollectionRecord as WireCollectionRecord, UiCollectionUpdate, UiMessage, UiMessageWriter, UiOptionCollectionKey,
@@ -15,7 +15,7 @@ pub enum UiPresentationEncodeError {
     #[error("A presentation number must be finite")]
     NonFiniteNumber,
     #[error(transparent)]
-    Abi(#[from] AbiError),
+    Abi(#[from] AbiDecodeError),
 }
 
 /// A semantic UI action and its validated wire arena, borrowed for a callback.
@@ -27,7 +27,7 @@ pub struct UiActionEvent<'a> {
 
 impl UiActionEvent<'_> {
     /// Authored element id that emitted the action, decoded from its arena.
-    pub fn authored_id(&self) -> Result<&str, AbiError> {
+    pub fn authored_id(&self) -> Result<&str, AbiDecodeError> {
         self.message.string(self.event.authored_id)
     }
 }
@@ -59,7 +59,7 @@ impl From<String> for UiCollectionKey {
 
 impl UiCollectionKey {
     /// Encodes this key into `writer`.
-    pub fn write(&self, writer: &mut UiMessageWriter) -> Result<WireCollectionKey, AbiError> {
+    pub fn write(&self, writer: &mut UiMessageWriter) -> Result<WireCollectionKey, AbiDecodeError> {
         Ok(match self {
             Self::Integer(value) => WireCollectionKey::integer(*value),
             Self::Text(value) => WireCollectionKey::text(push_str(writer, value)?),
@@ -67,7 +67,7 @@ impl UiCollectionKey {
     }
 
     /// Encodes an optional collection key into `writer`.
-    pub fn write_option(key: Option<&Self>, writer: &mut UiMessageWriter) -> Result<UiOptionCollectionKey, AbiError> {
+    pub fn write_option(key: Option<&Self>, writer: &mut UiMessageWriter) -> Result<UiOptionCollectionKey, AbiDecodeError> {
         Ok(match key {
             Some(key) => UiOptionCollectionKey::some(key.write(writer)?),
             None => UiOptionCollectionKey::none(),
@@ -273,7 +273,7 @@ fn write_fields(
 }
 
 /// Pushes a UTF-8 string into `writer`.
-pub fn push_str(writer: &mut UiMessageWriter, text: &str) -> Result<UiStringRef, AbiError> {
+pub fn push_str(writer: &mut UiMessageWriter, text: &str) -> Result<UiStringRef, AbiDecodeError> {
     writer.push_str(text)
 }
 

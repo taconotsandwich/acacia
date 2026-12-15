@@ -3,7 +3,7 @@
 
 use core::marker::PhantomData;
 
-use crate::abi::{AbiError, AbiFieldDesc, AbiRecord, AbiType};
+use crate::abi::{AbiDecodeError, AbiFieldDesc, AbiRecord, AbiType};
 
 crate::abi_record! {
     /// UTF-8 text stored in the owning message arena.
@@ -17,7 +17,7 @@ crate::abi_record! {
     }
     validate(this) {
         if this.byte_len == 0 && this.offset != 0 {
-            return Err(AbiError::OutOfRange {
+            return Err(AbiDecodeError::OutOfRange {
                 record: "UiStringRef",
                 field: "offset",
             });
@@ -80,8 +80,8 @@ impl<T: AbiType> UiSliceRef<T> {
     }
 
     /// Total byte length of the referenced elements, rejecting overflow.
-    pub fn byte_len(self) -> Result<u32, AbiError> {
-        self.count.checked_mul(T::ABI_SIZE).ok_or(AbiError::LimitExceeded {
+    pub fn byte_len(self) -> Result<u32, AbiDecodeError> {
+        self.count.checked_mul(T::ABI_SIZE).ok_or(AbiDecodeError::LimitExceeded {
             what: "UiSliceRef.count",
             count: u64::from(self.count),
             limit: u32::MAX / T::ABI_SIZE.max(1),
@@ -127,12 +127,12 @@ impl<T: AbiType> AbiType for UiSliceRef<T> {
         self.count.abi_write(&mut out[4..8]);
     }
 
-    fn abi_read(input: &[u8]) -> Result<Self, AbiError> {
+    fn abi_read(input: &[u8]) -> Result<Self, AbiDecodeError> {
         crate::abi::abi_require_len(Self::ABI_NAME, input, Self::ABI_SIZE)?;
         let offset = u32::abi_read(&input[0..4])?;
         let count = u32::abi_read(&input[4..8])?;
         if count == 0 && offset != 0 {
-            return Err(AbiError::OutOfRange {
+            return Err(AbiDecodeError::OutOfRange {
                 record: "UiSliceRef",
                 field: "offset",
             });

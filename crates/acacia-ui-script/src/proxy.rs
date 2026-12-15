@@ -45,7 +45,7 @@ use acacia_events::{ThreadEventProxyReader, set_thread_event_proxy};
 
 use acacia_core::Entity;
 use acacia_ui_api::{
-    AbiError, UiActionCursor, UiCommandError, UiCommandFindElement, UiCommandResult, UiCommandResultValue,
+    AbiDecodeError, UiActionCursor, UiCommandError, UiCommandFindElement, UiCommandResult, UiCommandResultValue,
     UiCommandResultValueData, UiDocumentInstanceId, UiElementId, UiMessage, UiPresentationCommandData,
     UiPresentationCommandKind,
 };
@@ -91,7 +91,7 @@ struct PresentedDocument {
 #[derive(Debug, Clone, PartialEq)]
 pub enum UiProxyError {
     /// The batch does not decode.
-    Message(AbiError),
+    Message(AbiDecodeError),
     /// The batch reads the live presentation, which only the thread holding
     /// the canvas's world can answer.
     NeedsWorld(UiPresentationCommandKind),
@@ -112,8 +112,8 @@ impl fmt::Display for UiProxyError {
 
 impl std::error::Error for UiProxyError {}
 
-impl From<AbiError> for UiProxyError {
-    fn from(error: AbiError) -> Self {
+impl From<AbiDecodeError> for UiProxyError {
+    fn from(error: AbiDecodeError) -> Self {
         Self::Message(error)
     }
 }
@@ -215,7 +215,7 @@ impl UiPresentationProxy {
 
     /// Read the forwarded actions of `canvas` from `cursor` as one
     /// `ActionBatch` message, as the owning world's stream would answer it.
-    pub fn read_actions(&self, cursor: UiActionCursor, canvas: Option<Entity>) -> Result<Vec<u8>, AbiError> {
+    pub fn read_actions(&self, cursor: UiActionCursor, canvas: Option<Entity>) -> Result<Vec<u8>, AbiDecodeError> {
         self.0.borrow().actions.read(cursor, canvas)
     }
 
@@ -343,7 +343,7 @@ impl ForwardedActions {
         }
     }
 
-    fn read(&self, cursor: UiActionCursor, canvas: Option<Entity>) -> Result<Vec<u8>, AbiError> {
+    fn read(&self, cursor: UiActionCursor, canvas: Option<Entity>) -> Result<Vec<u8>, AbiDecodeError> {
         action_batch(
             self.window,
             cursor,

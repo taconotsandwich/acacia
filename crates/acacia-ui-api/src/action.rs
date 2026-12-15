@@ -16,7 +16,7 @@ pub use payload::{
     UiActionPinch, UiActionPopup, UiActionScroll, UiActionWheel,
 };
 
-use crate::abi::{AbiError, AbiPayload8, AbiType, UiReserved32};
+use crate::abi::{AbiDecodeError, AbiPayload8, AbiType, UiReserved32};
 use crate::arena::{UiSliceRef, UiStringRef};
 use crate::ids::{UiActionCursor, UiElementId, UiPropertyId};
 use crate::input::UiActionModifiers;
@@ -65,10 +65,10 @@ crate::abi_record! {
     }
     validate(this) {
         if this.collection_view.is_present() != this.collection_key.is_present() {
-            return Err(AbiError::OutOfRange { record: "UiActionEvent", field: "collection_key" });
+            return Err(AbiDecodeError::OutOfRange { record: "UiActionEvent", field: "collection_key" });
         }
         if this.event.payload_kind(this.phase) != Some(this.payload.kind()) {
-            return Err(AbiError::PayloadKindMismatch {
+            return Err(AbiDecodeError::PayloadKindMismatch {
                 union_name: "UiActionPayload",
                 kind: this.event.to_u32(),
                 payload: <UiActionPayload as AbiType>::ABI_NAME,
@@ -79,7 +79,7 @@ crate::abi_record! {
             && let UiActionPayloadData::Pointer(facts) = this.payload.data()?
             && (facts.delta_x != 0.0 || facts.delta_y != 0.0)
         {
-            return Err(AbiError::OutOfRange {
+            return Err(AbiDecodeError::OutOfRange {
                 record: "UiActionEvent",
                 field: "payload",
             });
@@ -184,7 +184,7 @@ crate::abi_record! {
     }
     validate(this) {
         if this.error.is_present() && !this.events.is_empty() {
-            return Err(AbiError::OutOfRange {
+            return Err(AbiDecodeError::OutOfRange {
                 record: "UiActionBatch",
                 field: "events",
             });

@@ -22,7 +22,7 @@ pub use manifest::{
     UiPresentationCommandData, UiPresentationCommandKind,
 };
 
-use crate::abi::{AbiError, AbiPayload8, UiBool};
+use crate::abi::{AbiDecodeError, AbiPayload8, UiBool};
 use crate::arena::UiSliceRef;
 use crate::binding::UiBindingReadback;
 use crate::geometry::UiHitTestResult;
@@ -110,7 +110,7 @@ crate::abi_record! {
     }
     validate(this) {
         if this.error.is_present() && this.value.kind() != UiCommandResultValueKind::None {
-            return Err(AbiError::OutOfRange {
+            return Err(AbiDecodeError::OutOfRange {
                 record: "UiCommandResult",
                 field: "value",
             });

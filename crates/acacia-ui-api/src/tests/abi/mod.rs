@@ -1,7 +1,7 @@
 //! Codec, layout, and validation behaviour of the ABI spine.
 
 use crate::abi::{
-    ABI_OPTION_RECORD_LIMIT, ABI_OPTION_VALUE_LIMIT, AbiEnum, AbiError, AbiRecord, AbiType, AbiUnion, UiBool, UiBool8,
+    ABI_OPTION_RECORD_LIMIT, ABI_OPTION_VALUE_LIMIT, AbiEnum, AbiDecodeError, AbiRecord, AbiType, AbiUnion, UiBool, UiBool8,
     UiExtent, UiReserved32, UiUnitScalar, abi_align_up, abi_is_zeroed, abi_max, abi_max_align,
 };
 use crate::arena::{UiSliceRef, UiStringRef};
@@ -47,7 +47,7 @@ fn scalars_round_trip_little_endian() {
 fn a_truncated_buffer_is_rejected_before_decoding() {
     assert_eq!(
         u32::abi_read(&[0, 0, 0]),
-        Err(AbiError::Truncated {
+        Err(AbiDecodeError::Truncated {
             record: "u32",
             needed: 4,
             available: 3,
@@ -58,29 +58,29 @@ fn a_truncated_buffer_is_rejected_before_decoding() {
 #[test]
 fn non_finite_floats_are_rejected() {
     let bytes = f32::NAN.to_le_bytes();
-    assert!(matches!(f32::abi_read(&bytes), Err(AbiError::NonFinite { .. })));
+    assert!(matches!(f32::abi_read(&bytes), Err(AbiDecodeError::NonFinite { .. })));
     let bytes = f64::INFINITY.to_le_bytes();
-    assert!(matches!(f64::abi_read(&bytes), Err(AbiError::NonFinite { .. })));
+    assert!(matches!(f64::abi_read(&bytes), Err(AbiDecodeError::NonFinite { .. })));
 }
 
 #[test]
 fn constrained_scalars_reject_values_outside_their_range() {
     assert!(matches!(
         UiBool::abi_read(&2u32.to_le_bytes()),
-        Err(AbiError::NotBoolean { .. })
+        Err(AbiDecodeError::NotBoolean { .. })
     ));
-    assert!(matches!(UiBool8::abi_read(&[2]), Err(AbiError::NotBoolean { .. })));
+    assert!(matches!(UiBool8::abi_read(&[2]), Err(AbiDecodeError::NotBoolean { .. })));
     assert!(matches!(
         UiReserved32::abi_read(&1u32.to_le_bytes()),
-        Err(AbiError::ReservedNotZero { .. })
+        Err(AbiDecodeError::ReservedNotZero { .. })
     ));
     assert!(matches!(
         UiExtent::abi_read(&(-1.0f32).to_le_bytes()),
-        Err(AbiError::OutOfRange { .. })
+        Err(AbiDecodeError::OutOfRange { .. })
     ));
     assert!(matches!(
         UiUnitScalar::abi_read(&1.5f32.to_le_bytes()),
-        Err(AbiError::OutOfRange { .. })
+        Err(AbiDecodeError::OutOfRange { .. })
     ));
     assert_eq!(UiUnitScalar::abi_read(&1.0f32.to_le_bytes()), Ok(UiUnitScalar::ONE));
 }
@@ -128,7 +128,7 @@ fn a_record_rejects_an_unknown_discriminant_in_a_field() {
     bytes[0] = 9;
     assert_eq!(
         UiCollectionKey::abi_read(&bytes),
-        Err(AbiError::UnknownDiscriminant {
+        Err(AbiDecodeError::UnknownDiscriminant {
             enumeration: "UiCollectionKeyKind",
             value: 9,
         })
@@ -145,7 +145,7 @@ fn a_collection_key_rejects_a_populated_inactive_field() {
     let bytes = encoded(&key);
     assert!(matches!(
         UiCollectionKey::abi_read(&bytes),
-        Err(AbiError::ReservedNotZero { field: "text", .. })
+        Err(AbiDecodeError::ReservedNotZero { field: "text", .. })
     ));
 }
 
@@ -199,7 +199,7 @@ fn a_union_rejects_a_dirty_payload_tail() {
     bytes[tail] = 1;
     assert!(matches!(
         UiValue::abi_read(&bytes),
-        Err(AbiError::ReservedNotZero { field: "payload", .. })
+        Err(AbiDecodeError::ReservedNotZero { field: "payload", .. })
     ));
 }
 
@@ -209,7 +209,7 @@ fn a_union_rejects_an_unknown_discriminant() {
     bytes[0] = 40;
     assert!(matches!(
         UiValue::abi_read(&bytes),
-        Err(AbiError::UnknownDiscriminant { .. })
+        Err(AbiDecodeError::UnknownDiscriminant { .. })
     ));
 }
 
@@ -295,7 +295,7 @@ fn an_absent_option_carrying_a_value_is_rejected() {
     let bytes = encoded(&absent);
     assert!(matches!(
         UiOptionI64::abi_read(&bytes),
-        Err(AbiError::ReservedNotZero { field: "value", .. })
+        Err(AbiDecodeError::ReservedNotZero { field: "value", .. })
     ));
 }
 
@@ -315,11 +315,11 @@ fn an_empty_reference_must_sit_at_offset_zero() {
     64u32.abi_write(&mut bytes[0..4]);
     assert!(matches!(
         UiSliceRef::<UiCollectionKey>::abi_read(&bytes),
-        Err(AbiError::OutOfRange { .. })
+        Err(AbiDecodeError::OutOfRange { .. })
     ));
     assert!(matches!(
         UiStringRef::abi_read(&bytes),
-        Err(AbiError::OutOfRange { .. })
+        Err(AbiDecodeError::OutOfRange { .. })
     ));
 }
 

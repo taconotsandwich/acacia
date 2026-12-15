@@ -319,7 +319,7 @@ impl UiPresentationCommand {
     ///
     /// Every command payload record starts with its `UiCommandId`, which the
     /// assertions below hold to.
-    pub fn command(&self) -> Result<UiCommandId, crate::abi::AbiError> {
+    pub fn command(&self) -> Result<UiCommandId, crate::abi::AbiDecodeError> {
         UiCommandId::abi_read(self.payload_bytes())
     }
 }

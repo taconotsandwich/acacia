@@ -6,7 +6,7 @@
 //! offset is fixed by the root kind alone, so a reference handed out while the
 //! arena is still growing is already final.
 
-use crate::abi::{AbiError, AbiType, abi_align_up};
+use crate::abi::{AbiDecodeError, AbiType, abi_align_up};
 use crate::arena::{UiSliceRef, UiStringRef};
 
 use super::{
@@ -44,7 +44,7 @@ impl UiMessageWriter {
     ///
     /// The empty string is the canonical empty reference and consumes no
     /// arena bytes.
-    pub fn push_str(&mut self, text: &str) -> Result<UiStringRef, AbiError> {
+    pub fn push_str(&mut self, text: &str) -> Result<UiStringRef, AbiDecodeError> {
         if text.is_empty() {
             return Ok(UiStringRef::EMPTY);
         }
@@ -60,12 +60,12 @@ impl UiMessageWriter {
     ///
     /// The empty list is the canonical empty reference and consumes no arena
     /// bytes.
-    pub fn push_list<T: AbiType>(&mut self, items: &[T]) -> Result<UiSliceRef<T>, AbiError> {
+    pub fn push_list<T: AbiType>(&mut self, items: &[T]) -> Result<UiSliceRef<T>, AbiDecodeError> {
         if items.is_empty() {
             return Ok(UiSliceRef::EMPTY);
         }
         if items.len() as u64 > u64::from(UI_ABI_MAX_LIST_COUNT) {
-            return Err(AbiError::LimitExceeded {
+            return Err(AbiDecodeError::LimitExceeded {
                 what: "list element count",
                 count: items.len() as u64,
                 limit: UI_ABI_MAX_LIST_COUNT,
@@ -83,15 +83,15 @@ impl UiMessageWriter {
 
     /// Write the message. `root` must be the record the writer's root kind
     /// names.
-    pub fn finish<T: AbiType>(self, root: &T) -> Result<Vec<u8>, AbiError> {
+    pub fn finish<T: AbiType>(self, root: &T) -> Result<Vec<u8>, AbiDecodeError> {
         if T::ABI_SIZE != self.root_kind.root_byte_len() {
-            return Err(AbiError::MalformedHeader {
+            return Err(AbiDecodeError::MalformedHeader {
                 reason: "root record type does not match the declared root kind",
             });
         }
         let header = UiAbiMessageHeader::new(self.root_kind, self.arena.len() as u32);
         if !self.arena.is_empty() && header.arena_offset != self.arena_offset {
-            return Err(AbiError::MalformedHeader {
+            return Err(AbiDecodeError::MalformedHeader {
                 reason: "arena moved after its references were issued",
             });
         }
@@ -107,20 +107,20 @@ impl UiMessageWriter {
 
     /// Grow the arena to `align` and answer the message-relative offset the
     /// next `len` bytes will occupy.
-    fn reserve(&mut self, len: usize, align: u32) -> Result<u32, AbiError> {
+    fn reserve(&mut self, len: usize, align: u32) -> Result<u32, AbiDecodeError> {
         let padded = abi_align_up(self.arena_offset + self.arena.len() as u32, align.max(1)) - self.arena_offset;
         self.arena.resize(padded as usize, 0);
         let end = self.arena.len() as u64 + len as u64;
         let total = u64::from(self.arena_offset) + end;
         if end > u64::from(UI_ABI_MAX_ARENA_BYTES) {
-            return Err(AbiError::LimitExceeded {
+            return Err(AbiDecodeError::LimitExceeded {
                 what: "arena byte length",
                 count: end,
                 limit: UI_ABI_MAX_ARENA_BYTES,
             });
         }
         if total > u64::from(UI_ABI_MAX_MESSAGE_BYTES) {
-            return Err(AbiError::LimitExceeded {
+            return Err(AbiDecodeError::LimitExceeded {
                 what: "message byte length",
                 count: total,
                 limit: UI_ABI_MAX_MESSAGE_BYTES,

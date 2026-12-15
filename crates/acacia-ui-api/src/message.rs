@@ -12,7 +12,7 @@ mod writer;
 pub use view::UiMessage;
 pub use writer::UiMessageWriter;
 
-use crate::abi::{AbiError, AbiType, UI_ABI_SCHEMA_VERSION, UiReserved32};
+use crate::abi::{AbiDecodeError, AbiType, UI_ABI_SCHEMA_VERSION, UiReserved32};
 use crate::action::UiActionBatch;
 use crate::command::{UiDirectResult, UiPresentationCommands};
 use crate::snapshot::UiPresentationSnapshot;
@@ -116,43 +116,43 @@ impl UiAbiMessageHeader {
     }
 
     /// Check the header against the externally supplied message length.
-    pub fn validate(&self, message_byte_len: usize) -> Result<(), AbiError> {
+    pub fn validate(&self, message_byte_len: usize) -> Result<(), AbiDecodeError> {
         if self.schema_version != UI_ABI_SCHEMA_VERSION {
-            return Err(AbiError::UnsupportedVersion {
+            return Err(AbiDecodeError::UnsupportedVersion {
                 actual: self.schema_version,
             });
         }
         if message_byte_len < Self::BYTE_LEN as usize {
-            return Err(AbiError::MalformedHeader {
+            return Err(AbiDecodeError::MalformedHeader {
                 reason: "message is shorter than its header",
             });
         }
         if message_byte_len > UI_ABI_MAX_MESSAGE_BYTES as usize {
-            return Err(AbiError::LimitExceeded {
+            return Err(AbiDecodeError::LimitExceeded {
                 what: "message byte length",
                 count: message_byte_len as u64,
                 limit: UI_ABI_MAX_MESSAGE_BYTES,
             });
         }
         if u64::from(self.total_byte_len) != message_byte_len as u64 {
-            return Err(AbiError::MalformedHeader {
+            return Err(AbiDecodeError::MalformedHeader {
                 reason: "total_byte_len does not match the supplied byte length",
             });
         }
         if self.root_byte_len != self.root_kind.root_byte_len() {
-            return Err(AbiError::MalformedHeader {
+            return Err(AbiDecodeError::MalformedHeader {
                 reason: "root_byte_len is not the declared size of the root record",
             });
         }
         if self.arena_byte_len > UI_ABI_MAX_ARENA_BYTES {
-            return Err(AbiError::LimitExceeded {
+            return Err(AbiDecodeError::LimitExceeded {
                 what: "arena byte length",
                 count: u64::from(self.arena_byte_len),
                 limit: UI_ABI_MAX_ARENA_BYTES,
             });
         }
         if self.arena_byte_len == 0 && self.arena_offset != 0 {
-            return Err(AbiError::MalformedHeader {
+            return Err(AbiDecodeError::MalformedHeader {
                 reason: "an empty arena must have a zero offset",
             });
         }
@@ -163,7 +163,7 @@ impl UiAbiMessageHeader {
         }
         let arena_end = check_range("arena", self.arena_offset, self.arena_byte_len, self)?;
         if self.root_offset < arena_end && self.arena_offset < root_end {
-            return Err(AbiError::MalformedHeader {
+            return Err(AbiDecodeError::MalformedHeader {
                 reason: "root and arena ranges overlap",
             });
         }
@@ -172,12 +172,12 @@ impl UiAbiMessageHeader {
 }
 
 /// Check one range against the header, returning its exclusive end.
-fn check_range(what: &'static str, offset: u32, len: u32, header: &UiAbiMessageHeader) -> Result<u32, AbiError> {
+fn check_range(what: &'static str, offset: u32, len: u32, header: &UiAbiMessageHeader) -> Result<u32, AbiDecodeError> {
     if offset < UiAbiMessageHeader::BYTE_LEN {
-        return Err(AbiError::ArenaOutOfBounds { what, offset, len });
+        return Err(AbiDecodeError::ArenaOutOfBounds { what, offset, len });
     }
     if !offset.is_multiple_of(UI_ABI_MESSAGE_ALIGN) {
-        return Err(AbiError::Misaligned {
+        return Err(AbiDecodeError::Misaligned {
             what,
             offset,
             align: UI_ABI_MESSAGE_ALIGN,
@@ -185,9 +185,9 @@ fn check_range(what: &'static str, offset: u32, len: u32, header: &UiAbiMessageH
     }
     let end = offset
         .checked_add(len)
-        .ok_or(AbiError::ArenaOutOfBounds { what, offset, len })?;
+        .ok_or(AbiDecodeError::ArenaOutOfBounds { what, offset, len })?;
     if end > header.total_byte_len {
-        return Err(AbiError::ArenaOutOfBounds { what, offset, len });
+        return Err(AbiDecodeError::ArenaOutOfBounds { what, offset, len });
     }
     Ok(end)
 }

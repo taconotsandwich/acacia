@@ -1,6 +1,6 @@
 //! Presentation command and result rules.
 
-use crate::abi::{AbiError, AbiType, AbiUnion, UiBool};
+use crate::abi::{AbiDecodeError, AbiType, AbiUnion, UiBool};
 use crate::arena::UiStringRef;
 use crate::command::{
     UiCommandError, UiCommandResult, UiCommandResultValue, UiCommandResultValueData, UiCommandResultValueKind,
@@ -100,7 +100,7 @@ fn a_command_argument_rejects_an_unknown_enum_value() {
     bytes[direction] = 200;
     assert!(matches!(
         UiPresentationCommand::abi_read(&bytes),
-        Err(AbiError::UnknownDiscriminant { .. })
+        Err(AbiDecodeError::UnknownDiscriminant { .. })
     ));
 }
 
@@ -150,7 +150,7 @@ fn a_refused_command_carries_no_value() {
     };
     assert!(matches!(
         UiCommandResult::abi_read(&encoded(&contradictory)),
-        Err(AbiError::OutOfRange { field: "value", .. })
+        Err(AbiDecodeError::OutOfRange { field: "value", .. })
     ));
 }
 

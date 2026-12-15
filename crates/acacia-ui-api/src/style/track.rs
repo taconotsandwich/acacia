@@ -1,7 +1,7 @@
 //! Grid track sizing. Tracks live in one bounded flat list; composite kinds
 //! reference their children by index into that same list instead of nesting.
 
-use crate::abi::{AbiError, AbiPayload4, abi_is_zeroed};
+use crate::abi::{AbiDecodeError, AbiPayload4, abi_is_zeroed};
 
 use super::units::UiLengthPercentage;
 
@@ -85,44 +85,44 @@ crate::abi_record! {
         let uses_repeat = matches!(this.kind, UiTrackKind::Repeat);
 
         if !uses_value && !abi_is_zeroed(&this.value) {
-            return Err(AbiError::ReservedNotZero {
+            return Err(AbiDecodeError::ReservedNotZero {
                 record: "UiTrack",
                 field: "value",
             });
         }
         if !uses_scalar && this.scalar != 0.0 {
-            return Err(AbiError::ReservedNotZero {
+            return Err(AbiDecodeError::ReservedNotZero {
                 record: "UiTrack",
                 field: "scalar",
             });
         }
         if !uses_children && (this.first_child != 0 || this.child_count != 0) {
-            return Err(AbiError::ReservedNotZero {
+            return Err(AbiDecodeError::ReservedNotZero {
                 record: "UiTrack",
                 field: "first_child",
             });
         }
         if !uses_repeat && !abi_is_zeroed(&this.repeat) {
-            return Err(AbiError::ReservedNotZero {
+            return Err(AbiDecodeError::ReservedNotZero {
                 record: "UiTrack",
                 field: "repeat",
             });
         }
         if matches!(this.kind, UiTrackKind::MinMax) && this.child_count != 2 {
-            return Err(AbiError::OutOfRange {
+            return Err(AbiDecodeError::OutOfRange {
                 record: "UiTrack",
                 field: "child_count",
             });
         }
         if uses_repeat {
             if this.child_count == 0 {
-                return Err(AbiError::OutOfRange {
+                return Err(AbiDecodeError::OutOfRange {
                     record: "UiTrack",
                     field: "child_count",
                 });
             }
             if this.repeat.data()? == UiTrackRepeatData::Count(0) {
-                return Err(AbiError::OutOfRange {
+                return Err(AbiDecodeError::OutOfRange {
                     record: "UiTrack",
                     field: "repeat",
                 });

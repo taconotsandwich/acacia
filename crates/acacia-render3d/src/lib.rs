@@ -37,7 +37,7 @@ pub mod static_instances;
 pub mod systems;
 pub mod visibility;
 
-pub use camera_effects::{CameraEffects, InvalidCameraEffectsError};
+pub use camera_effects::{CameraEffects, CameraEffectsError};
 pub use camera_lens::CameraLens;
 pub use camera_selection3d::{
     CaptureCamera3D, ExclusiveCamera3D, active_camera_frustum, main_camera_3d, render_camera_3d,

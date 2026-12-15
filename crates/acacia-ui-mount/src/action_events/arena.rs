@@ -1,5 +1,5 @@
 use acacia_ui_api::{
-    AbiError, AbiType, UiActionCommand, UiActionDrag, UiActionPayload, UiActionPayloadData, UiCollectionKey,
+    AbiDecodeError, AbiType, UiActionCommand, UiActionDrag, UiActionPayload, UiActionPayloadData, UiCollectionKey,
     UiOptionValue, UiSliceRef, UiStringRef, UiValue, UiValueData,
 };
 
@@ -51,22 +51,22 @@ pub(super) fn slice_bytes<'a>(
     offset: u32,
     len: u32,
     what: &'static str,
-) -> Result<&'a [u8], AbiError> {
+) -> Result<&'a [u8], AbiDecodeError> {
     let start = offset as usize;
     let end = start
         .checked_add(len as usize)
-        .ok_or(AbiError::ArenaOutOfBounds { what, offset, len })?;
+        .ok_or(AbiDecodeError::ArenaOutOfBounds { what, offset, len })?;
     arena
         .get(start..end)
-        .ok_or(AbiError::ArenaOutOfBounds { what, offset, len })
+        .ok_or(AbiDecodeError::ArenaOutOfBounds { what, offset, len })
 }
 
-pub(super) fn slice_str(arena: &[u8], text: UiStringRef) -> Result<&str, AbiError> {
+pub(super) fn slice_str(arena: &[u8], text: UiStringRef) -> Result<&str, AbiDecodeError> {
     if text.is_empty() {
         return Ok("");
     }
     let bytes = slice_bytes(arena, text.offset, text.byte_len, "action text")?;
-    core::str::from_utf8(bytes).map_err(|_| AbiError::InvalidUtf8 { what: "action text" })
+    core::str::from_utf8(bytes).map_err(|_| AbiDecodeError::InvalidUtf8 { what: "action text" })
 }
 
 pub(super) fn copy_collection_key(

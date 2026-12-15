@@ -37,7 +37,7 @@ macro_rules! abi_record {
                 })+
             }
 
-            fn abi_read(input: &[u8]) -> ::core::result::Result<Self, $crate::abi::AbiError> {
+            fn abi_read(input: &[u8]) -> ::core::result::Result<Self, $crate::abi::AbiDecodeError> {
                 $crate::abi::abi_require_len(
                     <Self as $crate::abi::AbiType>::ABI_NAME,
                     input,
@@ -115,9 +115,9 @@ macro_rules! abi_enum {
                 $crate::abi::AbiType::abi_write(&self.to_u32(), out);
             }
 
-            fn abi_read(input: &[u8]) -> ::core::result::Result<Self, $crate::abi::AbiError> {
+            fn abi_read(input: &[u8]) -> ::core::result::Result<Self, $crate::abi::AbiDecodeError> {
                 let value = <u32 as $crate::abi::AbiType>::abi_read(input)?;
-                Self::from_u32(value).ok_or($crate::abi::AbiError::UnknownDiscriminant {
+                Self::from_u32(value).ok_or($crate::abi::AbiDecodeError::UnknownDiscriminant {
                     enumeration: <Self as $crate::abi::AbiType>::ABI_NAME,
                     value,
                 })
@@ -179,7 +179,7 @@ macro_rules! abi_id {
                 $crate::abi::AbiType::abi_write(&self.0, out);
             }
 
-            fn abi_read(input: &[u8]) -> ::core::result::Result<Self, $crate::abi::AbiError> {
+            fn abi_read(input: &[u8]) -> ::core::result::Result<Self, $crate::abi::AbiDecodeError> {
                 ::core::result::Result::Ok(Self(<$repr as $crate::abi::AbiType>::abi_read(input)?))
             }
         }
@@ -242,9 +242,9 @@ macro_rules! abi_mask {
                 $crate::abi::AbiType::abi_write(&self.0, out);
             }
 
-            fn abi_read(input: &[u8]) -> ::core::result::Result<Self, $crate::abi::AbiError> {
+            fn abi_read(input: &[u8]) -> ::core::result::Result<Self, $crate::abi::AbiDecodeError> {
                 let bits = <u32 as $crate::abi::AbiType>::abi_read(input)?;
-                Self::from_bits(bits).ok_or($crate::abi::AbiError::OutOfRange {
+                Self::from_bits(bits).ok_or($crate::abi::AbiDecodeError::OutOfRange {
                     record: <Self as $crate::abi::AbiType>::ABI_NAME,
                     field: "bits",
                 })
