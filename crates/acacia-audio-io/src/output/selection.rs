@@ -1,11 +1,11 @@
-use super::{requested_stream_buffer_size, should_retry_with_default, warm_callback_frames};
+use super::{OutputError, requested_stream_buffer_size, should_retry_with_default, warm_callback_frames};
 
 pub(super) fn build_selected<T>(
     selected: cpal::SupportedStreamConfig,
     frames: u32,
-    mut default: impl FnMut() -> Result<cpal::SupportedStreamConfig, String>,
+    mut default: impl FnMut() -> Result<cpal::SupportedStreamConfig, OutputError>,
     mut build: impl FnMut(cpal::StreamConfig, cpal::SampleFormat, usize) -> Result<T, cpal::Error>,
-) -> Result<(T, cpal::SupportedStreamConfig), String> {
+) -> Result<(T, cpal::SupportedStreamConfig), OutputError> {
     let mut attempt = |selected: cpal::SupportedStreamConfig| {
         let supported = *selected.buffer_size();
         let buffer = requested_stream_buffer_size(frames, supported);
@@ -37,15 +37,29 @@ pub(super) fn build_selected<T>(
         error.kind(),
         cpal::ErrorKind::UnsupportedConfig | cpal::ErrorKind::DeviceNotAvailable
     ) {
-        return Err(error.to_string());
+        return Err(OutputError::Stream(error));
     }
-    let fallback =
-        default().map_err(|fallback| format!("{error}; reading the device's current format failed: {fallback}"))?;
+    let fallback = match default() {
+        Ok(fallback) => fallback,
+        Err(fallback) => {
+            return Err(OutputError::CurrentFormatReadFailed {
+                primary: error,
+                fallback: Box::new(fallback),
+            });
+        }
+    };
     if fallback == selected {
-        return Err(error.to_string());
+        return Err(OutputError::Stream(error));
     }
-    let value = attempt(fallback)
-        .map_err(|fallback| format!("{error}; the device's current format also failed: {fallback}"))?;
+    let value = match attempt(fallback) {
+        Ok(value) => value,
+        Err(fallback) => {
+            return Err(OutputError::CurrentFormatOpenFailed {
+                primary: error,
+                fallback,
+            });
+        }
+    };
     eprintln!(
         "audio output could not open at {} Hz ({error}); using the device's current {} Hz format",
         selected.sample_rate(),

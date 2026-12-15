@@ -16,7 +16,7 @@ use crate::live::views::{Refresh, Shown};
 use acacia_audio_session_editor::document::action_text;
 use acacia_audio_session_editor::live::LiveLink;
 
-pub use file::{LooksFile, ProfileLook, captures_dir, newest_capture};
+pub use file::{LooksFile, ProfileLook, RecordingError, captures_dir, newest_capture};
 pub use model::{LOG_PATIENCE, MAX_LOOKS, RecordingText, RecordingView};
 pub use replay::{Pass, Reading};
 pub use show::MAX_ROWS;
@@ -53,10 +53,10 @@ impl EditorWindow for AudioCaptureWindow {
         self.gui = Some(gui.clone());
         let context = EditorContext::current()?;
         self.project = context.project_root().map(ToOwned::to_owned);
-        self.live = Some(LiveLink::shared()?);
+        self.live = Some(LiveLink::shared().map_err(|error| error.to_string())?);
         gui.load(DOCUMENT)?;
         gui.on_action("recording-file", |window, _, action| {
-            if let Some(text) = action_text(&action)? {
+            if let Some(text) = action_text(&action).map_err(|error| error.to_string())? {
                 window.view.file_field = text;
             }
             Ok(())
@@ -98,14 +98,16 @@ impl EditorWindow for AudioCaptureWindow {
             return Ok(());
         };
         let text = self.view.text(now);
-        self.shown.write(
-            &gui,
-            &[
-                ("recording_status", &text.status),
-                ("recording_verdict", &text.verdict),
-                ("recording_detail", &text.detail),
-            ],
-        )
+        self.shown
+            .write(
+                &gui,
+                &[
+                    ("recording_status", &text.status),
+                    ("recording_verdict", &text.verdict),
+                    ("recording_detail", &text.detail),
+                ],
+            )
+            .map_err(|error| error.to_string())
     }
 
     fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), String> {

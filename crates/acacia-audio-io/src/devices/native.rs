@@ -1,4 +1,5 @@
 use acacia_audio_mixer::backend::AudioBackendInternal;
+use std::fmt;
 use std::str::FromStr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -10,6 +11,48 @@ use cpal::traits::{DeviceTrait, HostTrait};
 
 use super::{AudioDeviceInfo, AudioDeviceKind, DeviceCache};
 use acacia_audio_core::AudioError;
+
+/// Failure when locating a native CPAL audio device.
+#[derive(Debug)]
+pub enum DeviceLookupError {
+    InvalidDeviceId {
+        kind: AudioDeviceKind,
+        device: String,
+        source: cpal::Error,
+    },
+    NoDefaultDevice(AudioDeviceKind),
+    NotFound {
+        kind: AudioDeviceKind,
+        device: String,
+    },
+}
+
+impl fmt::Display for DeviceLookupError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let label = |kind| match kind {
+            AudioDeviceKind::Input => "input",
+            AudioDeviceKind::Output => "output",
+        };
+        match self {
+            Self::InvalidDeviceId { kind, device, source } => {
+                write!(f, "{} device {device:?}: {source}", label(*kind))
+            }
+            Self::NoDefaultDevice(kind) => write!(f, "no default audio {} device found", label(*kind)),
+            Self::NotFound { kind, device } => {
+                write!(f, "{} device {device:?} is not present", label(*kind))
+            }
+        }
+    }
+}
+
+impl std::error::Error for DeviceLookupError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::InvalidDeviceId { source, .. } => Some(source),
+            Self::NoDefaultDevice(_) | Self::NotFound { .. } => None,
+        }
+    }
+}
 /// The default configuration of one direction of a device.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Direction {
@@ -130,28 +173,36 @@ fn probe_device(device: cpal::Device) -> Option<DeviceProbe> {
             .then(|| direction(device.default_output_config())),
     })
 }
-pub fn find_device(host: &cpal::Host, kind: AudioDeviceKind, requested: Option<&str>) -> Result<cpal::Device, String> {
-    let label = match kind {
-        AudioDeviceKind::Input => "input",
-        AudioDeviceKind::Output => "output",
-    };
+pub fn find_device(
+    host: &cpal::Host,
+    kind: AudioDeviceKind,
+    requested: Option<&str>,
+) -> Result<cpal::Device, DeviceLookupError> {
     let parsed = requested
-        .map(|id| cpal::DeviceId::from_str(id).map_err(|error| format!("{label} device {id:?}: {error}")))
+        .map(|id| {
+            cpal::DeviceId::from_str(id).map_err(|source| DeviceLookupError::InvalidDeviceId {
+                kind,
+                device: id.to_owned(),
+                source,
+            })
+        })
         .transpose()?;
     let default = match kind {
         AudioDeviceKind::Input => host.default_input_device(),
         AudioDeviceKind::Output => host.default_output_device(),
     };
     let Some(parsed) = parsed else {
-        return default.ok_or_else(|| format!("no default audio {label} device found"));
+        return default.ok_or(DeviceLookupError::NoDefaultDevice(kind));
     };
     if let Some(default) = default
         && default.id().is_ok_and(|id| id == parsed)
     {
         return Ok(default);
     }
-    host.device_by_id(&parsed)
-        .ok_or_else(|| format!("{label} device {:?} is not present", requested.unwrap()))
+    host.device_by_id(&parsed).ok_or_else(|| DeviceLookupError::NotFound {
+        kind,
+        device: requested.unwrap().to_owned(),
+    })
 }
 
 pub(super) fn enumerate() -> Result<Vec<AudioDeviceInfo>, AudioError> {

@@ -32,10 +32,10 @@ pub struct AudioProfilerWindow {
 impl EditorWindow for AudioProfilerWindow {
     fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
         self.gui = Some(gui.clone());
-        self.live = Some(LiveLink::shared()?);
+        self.live = Some(LiveLink::shared().map_err(|error| error.to_string())?);
         gui.load(DOCUMENT)?;
         gui.on_action("profiler-follow", |window, _, action| {
-            if let Some(text) = action_text(&action)? {
+            if let Some(text) = action_text(&action).map_err(|error| error.to_string())? {
                 window.view.follow(&text);
                 window.refresh.hurry();
             }
@@ -56,23 +56,25 @@ impl EditorWindow for AudioProfilerWindow {
             return Ok(());
         };
         let text = self.view.text(now);
-        self.shown.write(
-            &gui,
-            &[
-                ("profiler_status", &text.status),
-                ("profiler_summary", &text.summary),
-                ("profiler_followed", &text.followed),
-                ("profiler_render", &text.render),
-                ("profiler_trouble", &text.trouble),
-                ("profiler_memory", &text.memory),
-                ("profiler_buses", &text.buses),
-                ("profiler_effects", &text.effects),
-                ("profiler_voices", &text.voices),
-                ("profiler_events", &text.events),
-                ("profiler_banks", &text.banks),
-                ("profiler_spatial", &text.spatial),
-            ],
-        )
+        self.shown
+            .write(
+                &gui,
+                &[
+                    ("profiler_status", &text.status),
+                    ("profiler_summary", &text.summary),
+                    ("profiler_followed", &text.followed),
+                    ("profiler_render", &text.render),
+                    ("profiler_trouble", &text.trouble),
+                    ("profiler_memory", &text.memory),
+                    ("profiler_buses", &text.buses),
+                    ("profiler_effects", &text.effects),
+                    ("profiler_voices", &text.voices),
+                    ("profiler_events", &text.events),
+                    ("profiler_banks", &text.banks),
+                    ("profiler_spatial", &text.spatial),
+                ],
+            )
+            .map_err(|error| error.to_string())
     }
 
     fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), String> {

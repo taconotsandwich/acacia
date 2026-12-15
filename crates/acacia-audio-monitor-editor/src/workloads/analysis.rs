@@ -8,7 +8,7 @@ use acacia_audio::{
 };
 
 use crate::live::views::{
-    LiveSource,
+    LiveSource, LiveSourceError,
     analysis::{AnalysisText, AnalysisView, GRAPH_COLUMNS, MAX_ROWS},
 };
 use acacia_audio_session_editor::live::{LiveCommandState, LiveObservation, LiveStatus};
@@ -139,7 +139,7 @@ impl LiveSource for ReadingSource {
         Some(self.observation.clone())
     }
 
-    fn send(&mut self, _: AudioLiveEdit) -> Result<Self::CommandId, String> {
+    fn send(&mut self, _: AudioLiveEdit) -> Result<Self::CommandId, LiveSourceError> {
         self.commands += 1;
         Ok(self.commands)
     }

@@ -46,8 +46,9 @@ Package: `acacia-audio`. Zone: tooling.
 - `Selected`, `Attached`, `WorldNode`: the node the tool works on and the
   components it holds, as `INSPECTION_INSPECTOR_INSPECT` returns them.
 - `SpatialDiagnostic`, `SpatialDiagnosticKind`,
-  `SpatialDiagnosticSeverity`, `SpatialRoomDimension`: the public result
-  of `diagnose_open_world`.
+  `SpatialDiagnosticSeverity`, `SpatialRoomDimension`,
+  `SpatialDiagnosticsError`: the public result and error of
+  `diagnose_open_world`.
 
 ## Flow
 

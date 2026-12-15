@@ -75,7 +75,8 @@ fn load_clip(app: &App, file: &Path) -> Result<AudioClip, String> {
         file,
         AudioClipLoadType::Streaming,
         SCAN_FRAMES,
-    )?;
+    )
+    .map_err(|error| error.to_string())?;
     Ok(AudioClip::clone(&clip))
 }
 

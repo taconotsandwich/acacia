@@ -11,7 +11,7 @@ use acacia_editor_rs::ui::{UiActionPayloadData, UiEventId, UiEventPhase, UiPrope
 use acacia_editor_rs::{EditorGui, EditorWindow};
 
 use acacia_audio_session_editor::audio_panel;
-use acacia_audio_session_editor::document::{AudioPanel, PanelHost, action_text};
+use acacia_audio_session_editor::document::{AudioPanel, PanelError, PanelHost, action_text};
 
 use super::console::{BusSwitch, Console, LiveMix, MixSource, Strip};
 use acacia_audio_session_editor::catalog::MIXER_DATA_TYPE;
@@ -78,7 +78,7 @@ pub(super) fn page_source(held: &mut Option<Rc<dyn MixSource>>) -> Result<Rc<dyn
     if let Some(source) = injected_source().or_else(|| held.clone()) {
         return Ok(source);
     }
-    let link: Rc<dyn MixSource> = Rc::new(LiveMix::shared()?);
+    let link: Rc<dyn MixSource> = Rc::new(LiveMix::shared().map_err(|error| error.to_string())?);
     *held = Some(link.clone());
     Ok(link)
 }
@@ -88,7 +88,7 @@ impl ConsoleBench {
         if let Some(source) = self.injected.clone().or_else(|| self.link.clone()) {
             return Ok(source);
         }
-        let link: Rc<dyn MixSource> = Rc::new(LiveMix::shared()?);
+        let link: Rc<dyn MixSource> = Rc::new(LiveMix::shared().map_err(|error| error.to_string())?);
         self.link = Some(link.clone());
         Ok(link)
     }
@@ -197,13 +197,27 @@ impl ConsolePanel {
     }
 
     /// Set the fader to the open gesture on its strip, or else to the file.
-    fn show_fader(host: &PanelHost<'_>, id: &str, strip: &Strip, open: Option<f32>) -> Result<Option<String>, String> {
-        let (volume_db, problem) = match open.map_or_else(|| strip.authored_db(host.document.text()), Ok) {
+    fn show_fader(
+        host: &PanelHost<'_>,
+        id: &str,
+        strip: &Strip,
+        open: Option<f32>,
+    ) -> Result<Option<String>, PanelError> {
+        let (volume_db, problem) = match open.map_or_else(
+            || {
+                strip
+                    .authored_db(host.document.text())
+                    .map_err(|error| error.to_string())
+            },
+            Ok,
+        ) {
             Ok(volume_db) => (volume_db, None),
             Err(problem) => (0.0, Some(problem)),
         };
-        if let Some(element) = host.presentation.find_element(id)? {
-            host.presentation.set_number(element, f64::from(volume_db))?;
+        if let Some(element) = host.presentation.find_element(id).map_err(PanelError::Ui)? {
+            host.presentation
+                .set_number(element, f64::from(volume_db))
+                .map_err(PanelError::Ui)?;
         }
         Ok(problem)
     }
@@ -214,25 +228,32 @@ impl ConsolePanel {
         };
         BENCH.with_borrow_mut(|bench| {
             let source = bench.source()?;
-            bench.console.send_switch(&*source, &bus, switch)
+            bench
+                .console
+                .send_switch(&*source, &bus, switch)
+                .map_err(|error| error.to_string())
         })
     }
 
-    fn click(&mut self, host: &mut PanelHost<'_>, id: &str) -> Result<(), String> {
+    fn click(&mut self, host: &mut PanelHost<'_>, id: &str) -> Result<(), PanelError> {
         match id {
             APPLY => {
-                let plan = BENCH.with_borrow(|bench| bench.console.plan_apply(host.document.text()))?;
+                let plan = BENCH
+                    .with_borrow(|bench| bench.console.plan_apply(host.document.text()))
+                    .map_err(|error| PanelError::InvalidInput(error.to_string()))?;
                 if let Some((label, edits)) = plan
                     && host.document.edit_fields(&label, &edits)?
                 {
                     BENCH.with_borrow_mut(|bench| bench.console.applied());
                 }
             }
-            CANCEL => BENCH.with_borrow_mut(ConsoleBench::cancel)?,
+            CANCEL => BENCH
+                .with_borrow_mut(ConsoleBench::cancel)
+                .map_err(PanelError::InvalidInput)?,
             CLEAR_CLIPS => BENCH.with_borrow_mut(|bench| bench.console.clear_clips()),
-            MUTE => self.switch(BusSwitch::Mute)?,
-            SOLO => self.switch(BusSwitch::Solo)?,
-            PAUSE => self.switch(BusSwitch::Pause)?,
+            MUTE => self.switch(BusSwitch::Mute).map_err(PanelError::InvalidInput)?,
+            SOLO => self.switch(BusSwitch::Solo).map_err(PanelError::InvalidInput)?,
+            PAUSE => self.switch(BusSwitch::Pause).map_err(PanelError::InvalidInput)?,
             _ => {}
         }
         self.present(host)
@@ -240,7 +261,7 @@ impl ConsolePanel {
 }
 
 impl AudioPanel for ConsolePanel {
-    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         let gesture = BENCH.with_borrow(|bench| bench.console.gesture().cloned());
         let open_on = |strip: &Strip| {
             gesture
@@ -263,8 +284,8 @@ impl AudioPanel for ConsolePanel {
         host.set_text(STATUS, &status)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
-        let id = action.authored_id()?.to_string();
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
+        let id = action.authored_id().map_err(PanelError::Ui)?.to_string();
         let subject = action.event.subject;
         match action.event.what() {
             (UiEventId::Input, UiEventPhase::End) if subject == UiPropertyId::TEXT.get() => {
@@ -285,14 +306,18 @@ impl AudioPanel for ConsolePanel {
                 let Some(volume_db) = action_number(&action) else {
                     return Ok(());
                 };
-                strip.authored_db(host.document.text())?;
-                let status = BENCH.with_borrow_mut(|bench| {
-                    let source = bench.source()?;
-                    bench.console.move_fader(&*source, strip, volume_db as f32);
-                    let status = bench.console.status(source.refusal());
-                    bench.status.clone_from(&status);
-                    Ok::<_, String>(status)
-                })?;
+                strip
+                    .authored_db(host.document.text())
+                    .map_err(|error| PanelError::InvalidInput(error.to_string()))?;
+                let status = BENCH
+                    .with_borrow_mut(|bench| {
+                        let source = bench.source()?;
+                        bench.console.move_fader(&*source, strip, volume_db as f32);
+                        let status = bench.console.status(source.refusal());
+                        bench.status.clone_from(&status);
+                        Ok::<_, String>(status)
+                    })
+                    .map_err(PanelError::InvalidInput)?;
                 host.set_text(STATUS, &status)
             }
             (UiEventId::Click, UiEventPhase::End) => self.click(host, &id),

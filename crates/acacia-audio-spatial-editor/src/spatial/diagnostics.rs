@@ -2,6 +2,7 @@
 //! co-located `Zone2D` / `Zone3D` bounds.
 
 use std::collections::HashMap;
+use std::fmt;
 
 use acacia_zone::{ZoneGeometry2D, ZoneGeometry3D, ZoneShape2D, ZoneShape3D};
 
@@ -67,9 +68,27 @@ pub(crate) struct SpatialNodeRecord {
     pub(crate) attached: Vec<Attached>,
 }
 
+/// Failure while reading the active open editor world to diagnose spatial audio nodes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SpatialDiagnosticsError {
+    ReadWorld(String),
+    ReadWorldPose { node_id: String, reason: String },
+}
+
+impl fmt::Display for SpatialDiagnosticsError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::ReadWorld(message) => write!(f, "{message}"),
+            Self::ReadWorldPose { reason, .. } => write!(f, "{reason}"),
+        }
+    }
+}
+
+impl std::error::Error for SpatialDiagnosticsError {}
+
 /// Validates all `AudioRoom` and `AudioPortal` nodes in the active open editor world.
-pub fn diagnose_open_world() -> Result<Vec<SpatialDiagnostic>, String> {
-    let world_nodes = scene::world()?;
+pub fn diagnose_open_world() -> Result<Vec<SpatialDiagnostic>, SpatialDiagnosticsError> {
+    let world_nodes = scene::world().map_err(SpatialDiagnosticsError::ReadWorld)?;
     let mut records = Vec::with_capacity(world_nodes.len());
     for node in world_nodes {
         let relevant = node
@@ -77,7 +96,10 @@ pub fn diagnose_open_world() -> Result<Vec<SpatialDiagnostic>, String> {
             .iter()
             .any(|attached| attached.component == ROOM || attached.component == PORTAL);
         let pose = if relevant {
-            scene::world_pose_of(&node.node)?
+            scene::world_pose_of(&node.node).map_err(|reason| SpatialDiagnosticsError::ReadWorldPose {
+                node_id: node.node.clone(),
+                reason,
+            })?
         } else {
             None
         };

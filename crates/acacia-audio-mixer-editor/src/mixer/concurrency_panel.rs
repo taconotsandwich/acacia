@@ -7,7 +7,7 @@ use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::catalog::project_events;
 use acacia_audio_session_editor::document::{
-    AudioPanel, DocumentSession, FormAudioPanel, FormInputs, PanelHost, form_action,
+    AudioPanel, DocumentSession, FormAudioPanel, FormInputs, PanelError, PanelHost, form_action,
 };
 
 use super::concurrency::{
@@ -71,13 +71,13 @@ impl ConcurrencyPanel {
 
     /// Parse the field `id` over `value`. A field left blank keeps what it holds.
     fn overlay<T: std::str::FromStr>(&self, id: &str, value: &mut T) -> Result<(), String> {
-        self.inputs.overlay_parse(id, value)
+        self.inputs.overlay_parse(id, value).map_err(|error| error.to_string())
     }
 
     /// The group's settings with what is typed over them. A field left blank keeps
     /// what the file holds, or the runtime's default.
     fn candidate(&self, text: &str, name: &str) -> Result<ConcurrencySettings, String> {
-        let mut settings = group_settings(&load_mixer(text)?, name);
+        let mut settings = group_settings(&load_mixer(text).map_err(|error| error.to_string())?, name);
         self.overlay(MAX_COUNT, &mut settings.max_count)?;
         self.overlay(OWNER, &mut settings.limit_to_owner)?;
         self.overlay(RETRIGGER, &mut settings.retrigger_seconds)?;
@@ -87,13 +87,13 @@ impl ConcurrencyPanel {
         self.overlay(DUCK_RECOVERY, &mut settings.ducking.recovery_seconds)?;
         self.overlay(DUCK_RECOVERS, &mut settings.ducking.can_recover)?;
         if !self.typed(RULE).is_empty() {
-            settings.rule = parse_rule(self.typed(RULE))?;
+            settings.rule = parse_rule(self.typed(RULE)).map_err(|error| error.to_string())?;
         }
         if !self.typed(SHAPE).is_empty() {
-            settings.steal_fade.shape = parse_steal_shape(self.typed(SHAPE))?;
+            settings.steal_fade.shape = parse_steal_shape(self.typed(SHAPE)).map_err(|error| error.to_string())?;
         }
         if !self.typed(DUCK_MODE).is_empty() {
-            settings.ducking.mode = parse_ducking_mode(self.typed(DUCK_MODE))?;
+            settings.ducking.mode = parse_ducking_mode(self.typed(DUCK_MODE)).map_err(|error| error.to_string())?;
         }
         Ok(settings)
     }
@@ -103,13 +103,17 @@ impl ConcurrencyPanel {
             SET => {
                 let name = self.name()?;
                 let settings = self.candidate(document.text(), name)?;
-                let edits = plan_set_group(document.text(), name, settings)?;
-                document.edit_fields(&format!("Set the concurrency group {name}"), &edits)?;
+                let edits = plan_set_group(document.text(), name, settings).map_err(|error| error.to_string())?;
+                document
+                    .edit_fields(&format!("Set the concurrency group {name}"), &edits)
+                    .map_err(|error| error.to_string())?;
             }
             REMOVE => {
                 let name = self.name()?;
-                let edits = plan_remove_group(document.text(), name)?;
-                document.edit_fields(&format!("Remove the concurrency group {name}"), &edits)?;
+                let edits = plan_remove_group(document.text(), name).map_err(|error| error.to_string())?;
+                document
+                    .edit_fields(&format!("Remove the concurrency group {name}"), &edits)
+                    .map_err(|error| error.to_string())?;
             }
             _ => {}
         }
@@ -118,7 +122,7 @@ impl ConcurrencyPanel {
 }
 
 impl AudioPanel for ConcurrencyPanel {
-    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         host.set_text(GROUPS, &groups_text(host.document.text()))?;
         let problems = match load_mixer(host.document.text()) {
             Ok(config) => {
@@ -132,18 +136,18 @@ impl AudioPanel for ConcurrencyPanel {
         host.set_text(PROBLEMS, &problems)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
         form_action(self, host, action)
     }
 }
 
 impl FormAudioPanel for ConcurrencyPanel {
-    fn form_input(&mut self, _host: &mut PanelHost<'_>, id: &str, value: String) -> Result<bool, String> {
+    fn form_input(&mut self, _host: &mut PanelHost<'_>, id: &str, value: String) -> Result<bool, PanelError> {
         self.inputs.insert(id.to_owned(), value);
         Ok(false)
     }
 
-    fn form_command(&mut self, host: &mut PanelHost<'_>, id: &str) -> Result<(), String> {
-        self.command(host.document, id)
+    fn form_command(&mut self, host: &mut PanelHost<'_>, id: &str) -> Result<(), PanelError> {
+        self.command(host.document, id).map_err(PanelError::InvalidInput)
     }
 }

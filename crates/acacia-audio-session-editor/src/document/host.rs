@@ -5,15 +5,24 @@ use acacia_editor_protocol::routes::api;
 use acacia_editor_rs::{EditorContext, Value, json};
 use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 
-fn invoke(route: &str, arguments: Value) -> Result<Value, String> {
-    EditorContext::current()?.invoke(route, arguments)
+use super::DocumentError;
+
+fn invoke(route: &str, arguments: Value) -> Result<Value, DocumentError> {
+    EditorContext::current()
+        .map_err(DocumentError::Editor)?
+        .invoke(route, arguments)
+        .map_err(DocumentError::Editor)
 }
 
-fn text_reply(route: &str, reply: Value) -> Result<String, String> {
+fn text_reply(route: &'static str, reply: Value) -> Result<String, DocumentError> {
     reply
         .as_str()
         .map(ToString::to_string)
-        .ok_or_else(|| format!("Route '{route}' did not answer with text: {reply}"))
+        .ok_or_else(|| DocumentError::UnexpectedReply {
+            route,
+            expected: "text",
+            reply: reply.to_string(),
+        })
 }
 
 /// What the editor knows about one imported asset.
@@ -34,17 +43,17 @@ fn asset_reply(reply: Value) -> Option<AssetInfo> {
 }
 
 /// The asset `id`, or `None` when the project has no such asset.
-pub fn asset(id: &str) -> Result<Option<AssetInfo>, String> {
+pub fn asset(id: &str) -> Result<Option<AssetInfo>, DocumentError> {
     invoke(api::ASSETS_EDITOR_ASSETS_GET_ASSET, json!({ "id": id })).map(asset_reply)
 }
 
 /// The asset imported from the project-relative `path`, if there is one.
-pub fn asset_at_path(path: &str) -> Result<Option<AssetInfo>, String> {
+pub fn asset_at_path(path: &str) -> Result<Option<AssetInfo>, DocumentError> {
     invoke(api::ASSETS_EDITOR_ASSETS_GET_ASSET_AT_PATH, json!({ "path": path })).map(asset_reply)
 }
 
 /// The assets anywhere under the project folder `folder`.
-pub fn assets_under(folder: &str) -> Result<Vec<AssetInfo>, String> {
+pub fn assets_under(folder: &str) -> Result<Vec<AssetInfo>, DocumentError> {
     let reply = invoke(
         api::ASSETS_EDITOR_ASSETS_SEARCH,
         json!({ "query": { "folder": folder } }),
@@ -56,18 +65,18 @@ pub fn assets_under(folder: &str) -> Result<Vec<AssetInfo>, String> {
 }
 
 /// The whole source of the asset `id`.
-pub fn read_bytes(id: &str) -> Result<Vec<u8>, String> {
+pub fn read_bytes(id: &str) -> Result<Vec<u8>, DocumentError> {
     let route = api::ASSETS_EDITOR_ASSETS_READ_BYTES;
     let encoded = text_reply(route, invoke(route, json!({ "id": id }))?)?;
     BASE64
         .decode(encoded)
-        .map_err(|error| format!("Route '{route}' answered bad base64: {error}"))
+        .map_err(|source| DocumentError::InvalidBase64 { route, source })
 }
 
 /// Replace the file at the project-relative `path` under `assets/` and import
 /// it, as one undo step labelled `label`. A failed import leaves the file as
 /// it was. Returns the asset's id.
-pub fn write_bytes(path: &str, bytes: &[u8], label: &str) -> Result<String, String> {
+pub fn write_bytes(path: &str, bytes: &[u8], label: &str) -> Result<String, DocumentError> {
     let route = api::ASSETS_EDITOR_ASSETS_WRITE_BYTES;
     let reply = invoke(
         route,
@@ -77,13 +86,13 @@ pub fn write_bytes(path: &str, bytes: &[u8], label: &str) -> Result<String, Stri
 }
 
 /// The revision of the asset's source file: the digest of its bytes.
-pub fn source_revision(id: &str) -> Result<String, String> {
+pub fn source_revision(id: &str) -> Result<String, DocumentError> {
     let route = api::ASSETS_EDITOR_ASSETS_GET_SOURCE_REVISION;
     text_reply(route, invoke(route, json!({ "id": id }))?)
 }
 
 /// The revision of the settings file of `category`.
-pub fn settings_revision(category: &str) -> Result<String, String> {
+pub fn settings_revision(category: &str) -> Result<String, DocumentError> {
     let route = api::SETTINGS_SETTINGS_PAGE_GET_REVISION;
     text_reply(route, invoke(route, json!({ "category": category }))?)
 }
@@ -125,7 +134,7 @@ impl FieldEdit {
 
 /// Apply `edits` to the settings of `category` as one undo step, refused
 /// unless the file still holds `revision`.
-pub fn edit_settings(category: &str, revision: &str, label: &str, edits: &[FieldEdit]) -> Result<(), String> {
+pub fn edit_settings(category: &str, revision: &str, label: &str, edits: &[FieldEdit]) -> Result<(), DocumentError> {
     let edits: Vec<Value> = edits.iter().map(FieldEdit::to_route).collect();
     invoke(
         api::SETTINGS_SETTINGS_PAGE_EDIT_FIELDS,
@@ -134,11 +143,11 @@ pub fn edit_settings(category: &str, revision: &str, label: &str, edits: &[Field
     .map(|_| ())
 }
 
-pub fn undo() -> Result<(), String> {
+pub fn undo() -> Result<(), DocumentError> {
     invoke(api::UNDO_EDITOR_UNDO_UNDO, json!({})).map(|_| ())
 }
 
-pub fn redo() -> Result<(), String> {
+pub fn redo() -> Result<(), DocumentError> {
     invoke(api::UNDO_EDITOR_UNDO_REDO, json!({})).map(|_| ())
 }
 
@@ -150,20 +159,22 @@ pub struct UndoGroup {
 }
 
 impl UndoGroup {
-    pub fn begin(label: &str) -> Result<Self, String> {
+    pub fn begin(label: &str) -> Result<Self, DocumentError> {
         let route = api::UNDO_EDITOR_UNDO_BEGIN_OPERATION_SCOPE;
         let reply = invoke(route, json!({ "label": label }))?;
-        let id = reply
-            .as_u64()
-            .ok_or_else(|| format!("Route '{route}' did not answer with a scope id: {reply}"))?;
+        let id = reply.as_u64().ok_or_else(|| DocumentError::UnexpectedReply {
+            route,
+            expected: "a scope id",
+            reply: reply.to_string(),
+        })?;
         Ok(Self { id: Some(id) })
     }
 
-    pub fn end(mut self) -> Result<(), String> {
+    pub fn end(mut self) -> Result<(), DocumentError> {
         self.finish()
     }
 
-    fn finish(&mut self) -> Result<(), String> {
+    fn finish(&mut self) -> Result<(), DocumentError> {
         match self.id.take() {
             Some(id) => invoke(api::UNDO_EDITOR_UNDO_END_OPERATION_SCOPE, json!({ "id": id })).map(|_| ()),
             None => Ok(()),

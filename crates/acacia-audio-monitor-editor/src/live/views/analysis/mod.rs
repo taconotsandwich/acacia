@@ -16,7 +16,7 @@ use acacia_audio_session_editor::document::action_text;
 use acacia_audio_session_editor::live::LiveLink;
 
 pub use clip::ClipReading;
-pub use model::{AnalysisText, AnalysisView, HELD_AFTER, SpectrumFields};
+pub use model::{AnalysisText, AnalysisView, HELD_AFTER, SpectrumAnalysisError, SpectrumFields};
 pub use show::{GRAPH_COLUMNS, GRAPH_SIZE, MAX_ROWS, Units};
 
 acacia_editor_rs::package_asset!("live/analysis.html");
@@ -36,7 +36,7 @@ pub struct AudioAnalysisWindow {
 impl AudioAnalysisWindow {
     fn bind_field(gui: &EditorGui<Self>, id: &str, field: fn(&mut AnalysisView) -> &mut String) -> Result<(), String> {
         gui.on_action(id, move |window, _, action| {
-            if let Some(text) = action_text(&action)? {
+            if let Some(text) = action_text(&action).map_err(|error| error.to_string())? {
                 *field(&mut window.view) = text;
             }
             Ok(())
@@ -91,7 +91,7 @@ impl EditorWindow for AudioAnalysisWindow {
         self.gui = Some(gui.clone());
         let context = EditorContext::current()?;
         self.project = context.project_root().map(ToOwned::to_owned);
-        self.live = Some(LiveLink::shared()?);
+        self.live = Some(LiveLink::shared().map_err(|error| error.to_string())?);
         gui.load(DOCUMENT)?;
         Self::bind_field(gui, "analysis-bus", |view| &mut view.bus_field)?;
         Self::bind_field(gui, "analysis-clip", |view| &mut view.clip_field)?;
@@ -120,17 +120,19 @@ impl EditorWindow for AudioAnalysisWindow {
             return Ok(());
         };
         let text = self.view.text(now);
-        self.shown.write(
-            &gui,
-            &[
-                ("analysis_status", &text.status),
-                ("analysis_buses", &text.buses),
-                ("analysis_levels", &text.levels),
-                ("analysis_loudness", &text.loudness),
-                ("analysis_spectrum", &text.spectrum),
-                ("analysis_graph", &text.graph),
-            ],
-        )
+        self.shown
+            .write(
+                &gui,
+                &[
+                    ("analysis_status", &text.status),
+                    ("analysis_buses", &text.buses),
+                    ("analysis_levels", &text.levels),
+                    ("analysis_loudness", &text.loudness),
+                    ("analysis_spectrum", &text.spectrum),
+                    ("analysis_graph", &text.graph),
+                ],
+            )
+            .map_err(|error| error.to_string())
     }
 
     fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), String> {

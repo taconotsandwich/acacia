@@ -5,7 +5,9 @@ use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
 use acacia_audio_session_editor::audio_panel;
-use acacia_audio_session_editor::document::{AudioPanel, PanelHost, action_text, asset_reference_diagnostics};
+use acacia_audio_session_editor::document::{
+    AudioPanel, PanelError, PanelHost, action_text, asset_reference_diagnostics,
+};
 
 use super::fields::{edit_event, effect_row, fade_text, layer_row, send_row, show_part};
 use super::instrument_edit::*;
@@ -62,7 +64,7 @@ struct InstrumentPanel {
 }
 
 impl InstrumentPanel {
-    fn audition(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn audition(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         self.preview = None;
         let draft: AudioEvent = host.document.read()?;
         match ProgrammerPreview::start(draft, &self.binding) {
@@ -74,13 +76,13 @@ impl InstrumentPanel {
 }
 
 impl AudioPanel for InstrumentPanel {
-    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         let event: AudioEvent = host.document.read()?;
         show(host, &event)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
-        let id = action.authored_id()?;
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
+        let id = action.authored_id().map_err(PanelError::Ui)?;
         let text = action_text(&action)?;
         let clicked = action.event.what() == (UiEventId::Click, UiEventPhase::End);
         if text.is_none() && !clicked {
@@ -122,12 +124,12 @@ impl AudioPanel for InstrumentPanel {
     }
 }
 
-fn show_dependencies(host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), String> {
+fn show_dependencies(host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), PanelError> {
     let rows = dependency_rows(event, |reference| asset_reference_diagnostics([reference]).is_empty());
     host.set_text(DEPENDENCIES, &rows)
 }
 
-fn show(host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), String> {
+fn show(host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), PanelError> {
     let instrument = &event.instrument;
     host.set_text(KIND, instrument_kind(instrument))?;
     host.set_text(NOTE, &read_only_note(instrument).unwrap_or_default())?;
@@ -146,7 +148,7 @@ fn show(host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), String> {
     show_dependencies(host, event)
 }
 
-fn show_instrument(host: &PanelHost<'_>, instrument: &Instrument) -> Result<(), String> {
+fn show_instrument(host: &PanelHost<'_>, instrument: &Instrument) -> Result<(), PanelError> {
     let clips = match instrument {
         Instrument::Single { clip } => Some(clip.clone()),
         Instrument::Multi { clips, .. } | Instrument::Scatterer { clips, .. } => Some(clips.join("\n")),

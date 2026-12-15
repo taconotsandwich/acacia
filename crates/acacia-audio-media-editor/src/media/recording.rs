@@ -70,7 +70,8 @@ impl RecordingForm {
 
 /// The sound files of the project.
 fn clips() -> Result<Vec<String>, String> {
-    let mut clips: Vec<String> = host::assets_under("assets")?
+    let mut clips: Vec<String> = host::assets_under("assets")
+        .map_err(|error| error.to_string())?
         .into_iter()
         .map(|asset| asset.path)
         .filter(|path| codec_of(Path::new(path)).is_ok())
@@ -184,7 +185,7 @@ impl EditorWindow for RecordingWindow {
         on_click(gui, "record-export", Self::export)?;
         on_field(gui, "record-seconds", |window| &mut window.form.seconds)?;
         on_field(gui, "record-name", |window| &mut window.form.name)?;
-        self.play_subscription = Some(follow_play(&self.playing)?);
+        self.play_subscription = Some(follow_play(&self.playing).map_err(|error| error.to_string())?);
         self.worker = Some(spawn_recording(self.playing.clone())?);
         self.refresh();
         Ok(())

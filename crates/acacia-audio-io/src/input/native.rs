@@ -187,9 +187,9 @@ pub(super) fn open(
             let watch = session.watch();
             session.ensure_platform()?;
             if session.suspended() {
-                return Err(AudioError::Device(
+                return Err(Box::new(AudioError::Device(
                     "cannot open capture while the audio session is suspended".into(),
-                ));
+                )));
             }
             #[cfg(target_os = "ios")]
             let processing = super::ios::processing::Lease::open(options.processing, watch.sender(), &session)?;
@@ -218,8 +218,14 @@ pub(super) fn open(
         },
         |_, (): ()| {},
         |input, _| input.service(),
-        AudioError::Device,
-    )?;
+    )
+    .map_err(|error| match error {
+        crate::output::ThreadOwnerError::Initialize(inner) => match inner.downcast::<AudioError>() {
+            Ok(audio_error) => *audio_error,
+            Err(other) => AudioError::Device(other.to_string()),
+        },
+        other => AudioError::Device(other.to_string()),
+    })?;
     Ok(Opened { owner, reader, device })
 }
 
@@ -263,9 +269,10 @@ fn select_device(
     options: &AudioInputOptions,
     sample_rate: u32,
 ) -> Result<(cpal::Device, DeviceFormat, cpal::StreamConfig, cpal::SampleFormat), AudioError> {
-    let host = acacia_audio_mixer::backend::host_for(None, options.device.as_deref()).map_err(AudioError::Device)?;
+    let host = acacia_audio_mixer::backend::host_for(None, options.device.as_deref())
+        .map_err(|error| AudioError::Device(error.to_string()))?;
     let device = crate::devices::find_native_device(&host, crate::AudioDeviceKind::Input, options.device.as_deref())
-        .map_err(AudioError::Device)?;
+        .map_err(|error| AudioError::Device(error.to_string()))?;
     let id = device.id().map(|id| id.to_string()).map_err(device_error)?;
     let name = device
         .description()

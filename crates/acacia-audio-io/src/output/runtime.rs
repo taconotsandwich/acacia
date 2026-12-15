@@ -29,18 +29,18 @@ pub(super) fn prepare(
     diagnostics: AudioDiagnostics,
     control: AudioRuntimeControl,
     clock: Option<Arc<DspClock>>,
-) -> Result<PreparedRuntime, String> {
+) -> Result<PreparedRuntime, OutputError> {
     let mut config = config.clone();
     if let Some(clock) = &clock {
         config.sample_rate = clock.sample_rate();
     }
-    config.validate().map_err(|error| error.to_string())?;
+    config
+        .validate()
+        .map_err(|error| OutputError::InvalidConfig(Box::new(error)))?;
     let channels = config.resolved_mix_layout(device_channels).channels();
     let (commands, receiver) = runtime_channel(config.command_queue_capacity);
-    let (reclaim, reclaims) =
-        reclaim_channel(config.virtual_voices as usize, &control.memory).map_err(|error| error.to_string())?;
-    let mut mixer = MixerEngine::new_realtime(&config, diagnostics.clone(), reclaim, &control.memory)
-        .map_err(|error| error.to_string())?;
+    let (reclaim, reclaims) = reclaim_channel(config.virtual_voices as usize, &control.memory)?;
+    let mut mixer = MixerEngine::new_realtime(&config, diagnostics.clone(), reclaim, &control.memory)?;
     if let Some(clock) = clock {
         mixer.clock = clock;
     }
@@ -70,8 +70,7 @@ pub(super) fn prepare(
         block_frames,
         max_frames,
         channels,
-    )
-    .map_err(|error| error.to_string())?;
+    )?;
     let consumer = device::DeviceConsumer::new(
         consumer,
         acacia_audio_pcm::AudioPcmFormat {
@@ -81,9 +80,8 @@ pub(super) fn prepare(
         diagnostics,
         crate::session::Session::for_clock(&clock).clone(),
         &control.memory,
-    )
-    .map_err(|error| error.to_string())?;
-    let access = OutputAccess::new(producer, consumer, clock).map_err(|error| error.to_string())?;
+    )?;
+    let access = OutputAccess::new(producer, consumer, clock)?;
     Ok(PreparedRuntime {
         access,
         commands,

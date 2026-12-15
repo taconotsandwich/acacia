@@ -105,11 +105,14 @@ fn apply_output_rows(world: &World, previous: &AudioConfig, next: &AudioConfig) 
         if previous.secondary_outputs.contains(row) {
             continue;
         }
-        let opened = row.output_config().and_then(|output| {
-            state
-                .open_secondary_output(&mut mixer, &output)
-                .map_err(|error| error.to_string())
-        });
+        let opened = row
+            .output_config()
+            .map_err(|error| error.to_string())
+            .and_then(|output| {
+                state
+                    .open_secondary_output(&mut mixer, &output)
+                    .map_err(|error| error.to_string())
+            });
         if let Err(error) = opened {
             eprintln!("warning: audio secondary output '{}' refused: {error}", row.name);
         }

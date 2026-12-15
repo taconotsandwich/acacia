@@ -1,10 +1,13 @@
 //! The snapshot document's panel and its checks.
 
+use std::fmt;
+use std::num::ParseFloatError;
+
 use acacia_audio::SnapshotData;
 use acacia_editor_rs::ui::presentation::UiActionEvent;
 
 use acacia_audio_session_editor::document::{
-    AudioPanel, Diagnostic, PanelHost, action_text, bus_reference_diagnostics, parse_valid,
+    AudioPanel, Diagnostic, PanelError, PanelHost, action_text, bus_reference_diagnostics, parse_valid,
 };
 use acacia_audio_session_editor::{audio_panel, document_check};
 
@@ -55,18 +58,48 @@ pub fn format_bus_volumes(volumes: &[(String, f32)]) -> String {
         .join(", ")
 }
 
-pub fn parse_bus_volumes(text: &str) -> Result<Vec<(String, f32)>, String> {
+/// Failure when parsing a `bus=volume` list for a snapshot document.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum BusVolumeParseError {
+    MissingSeparator { entry: String },
+    InvalidVolume { entry: String, source: ParseFloatError },
+}
+
+impl fmt::Display for BusVolumeParseError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::MissingSeparator { entry } => write!(f, "'{entry}' is not bus=volume."),
+            Self::InvalidVolume { entry, .. } => write!(f, "'{entry}' does not give a volume in dB."),
+        }
+    }
+}
+
+impl std::error::Error for BusVolumeParseError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::InvalidVolume { source, .. } => Some(source),
+            Self::MissingSeparator { .. } => None,
+        }
+    }
+}
+
+pub fn parse_bus_volumes(text: &str) -> Result<Vec<(String, f32)>, BusVolumeParseError> {
     text.split(',')
         .map(str::trim)
         .filter(|entry| !entry.is_empty())
         .map(|entry| {
             let (bus, volume) = entry
                 .split_once('=')
-                .ok_or_else(|| format!("'{entry}' is not bus=volume."))?;
+                .ok_or_else(|| BusVolumeParseError::MissingSeparator {
+                    entry: entry.to_owned(),
+                })?;
             let volume = volume
                 .trim()
                 .parse::<f32>()
-                .map_err(|_| format!("'{entry}' does not give a volume in dB."))?;
+                .map_err(|source| BusVolumeParseError::InvalidVolume {
+                    entry: entry.to_owned(),
+                    source,
+                })?;
             Ok((bus.trim().to_string(), volume))
         })
         .collect()
@@ -75,7 +108,7 @@ pub fn parse_bus_volumes(text: &str) -> Result<Vec<(String, f32)>, String> {
 struct SnapshotPanel;
 
 impl AudioPanel for SnapshotPanel {
-    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         let snapshot: SnapshotData = host.document.read()?;
         host.set_text(NAME, &snapshot.name)?;
         host.set_text(PRIORITY, &snapshot.priority.to_string())?;
@@ -84,14 +117,14 @@ impl AudioPanel for SnapshotPanel {
         host.set_text(BUS_VOLUMES, &format_bus_volumes(&snapshot.bus_volumes))
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
         let Some(text) = action_text(&action)? else {
             return Ok(());
         };
-        let id = action.authored_id()?;
+        let id = action.authored_id().map_err(PanelError::Ui)?;
         let edit = parse_edit(id, &text);
         match edit {
-            Ok(Some(edit)) => host.document.stage(edit),
+            Ok(Some(edit)) => Ok(host.document.stage(edit)?),
             Ok(None) => Ok(()),
             Err(message) => {
                 host.document.report(Diagnostic::error(Some(id), message));
@@ -128,7 +161,7 @@ fn parse_edit(id: &str, text: &str) -> Result<Option<SnapshotEdit>, String> {
             Box::new(move |snapshot| snapshot.fade_out_seconds = fade)
         }
         BUS_VOLUMES => {
-            let volumes = parse_bus_volumes(text)?;
+            let volumes = parse_bus_volumes(text).map_err(|error| error.to_string())?;
             Box::new(move |snapshot| snapshot.bus_volumes = volumes)
         }
         _ => return Ok(None),

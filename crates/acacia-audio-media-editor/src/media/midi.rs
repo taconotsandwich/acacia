@@ -109,11 +109,11 @@ impl Keyboard {
 /// The file a reference names, which the sampler reads with no asset database.
 fn referenced_file(reference: &str) -> Result<PathBuf, String> {
     let info = match reference.strip_prefix("project://") {
-        Some(key) => host::asset_at_path(key.split('#').next().unwrap_or(key))?,
+        Some(key) => host::asset_at_path(key.split('#').next().unwrap_or(key)).map_err(|error| error.to_string())?,
         None if reference.contains("://") => {
             return Err(format!("'{reference}' cannot be auditioned here."));
         }
-        None => host::asset(reference)?,
+        None => host::asset(reference).map_err(|error| error.to_string())?,
     };
     let info = info.ok_or_else(|| format!("'{reference}' names no asset in this project."))?;
     let context = EditorContext::current()?;
@@ -209,7 +209,9 @@ impl EditorWindow for MidiSamplerWindow {
     fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
         self.gui = Some(gui.clone());
         gui.load(HOME)?;
-        self.deck.attach(gui, Some(HOME), |window| &mut window.deck)?;
+        self.deck
+            .attach(gui, Some(HOME), |window| &mut window.deck)
+            .map_err(|error| error.to_string())?;
         on_field(gui, "midi-new-name", |window| &mut window.new_name)?;
         on_click(gui, "midi-new", Self::create_document)?;
         on_click(gui, "midi-load", Self::load)?;
@@ -245,7 +247,7 @@ impl EditorWindow for MidiSamplerWindow {
         on_field(gui, "midi-velocity", |window| &mut window.keyboard.velocity)?;
         on_field(gui, "midi-program-value", |window| &mut window.keyboard.program)?;
         on_field(gui, "midi-render-seconds", |window| &mut window.keyboard.seconds)?;
-        self.play_subscription = Some(follow_play(&self.playing)?);
+        self.play_subscription = Some(follow_play(&self.playing).map_err(|error| error.to_string())?);
         self.worker = Some(spawn_sampler(self.playing.clone())?);
         self.send(MidiCommand::Refresh);
         Ok(())
@@ -253,14 +255,16 @@ impl EditorWindow for MidiSamplerWindow {
 
     fn on_asset_opened(&mut self, _window: &WindowHandle, asset: &str, path: &str) -> Result<(), String> {
         let gui = self.gui.clone().ok_or("The MIDI sampler window has no GUI")?;
-        self.deck.open_asset(&gui, asset, path)
+        self.deck
+            .open_asset(&gui, asset, path)
+            .map_err(|error| error.to_string())
     }
 
     fn on_update(&mut self, window: &WindowHandle) -> Result<(), String> {
         let Some(gui) = self.gui.clone() else {
             return Ok(());
         };
-        self.deck.update(&gui, window)?;
+        self.deck.update(&gui, window).map_err(|error| error.to_string())?;
         self.follow_open_document();
         let status = self.status();
         let port = self.port.as_ref().map(|id| {
@@ -276,7 +280,7 @@ impl EditorWindow for MidiSamplerWindow {
     }
 
     fn save_changes(&mut self, window: &WindowHandle) -> Result<(), String> {
-        self.deck.save_changes()?;
+        self.deck.save_changes().map_err(|error| error.to_string())?;
         window.properties_mut()?.has_unsaved_changes = self.deck.is_dirty();
         Ok(())
     }
@@ -286,7 +290,7 @@ impl EditorWindow for MidiSamplerWindow {
         if let Some(subscription) = self.play_subscription.take() {
             EditorContext::current()?.events.unsubscribe(subscription);
         }
-        self.deck.detach()
+        self.deck.detach().map_err(|error| error.to_string())
     }
 }
 
@@ -320,17 +324,21 @@ impl MidiSamplerWindow {
 
     fn create_document(&mut self) {
         let name = self.new_name.trim().to_owned();
-        let opened = create_asset(&name, &sampler_template(&name), "New MIDI Sampler").and_then(|(id, path)| {
-            let gui = self.gui.clone().ok_or("The MIDI sampler window has no GUI")?;
-            self.deck.open_asset(&gui, &id, &path)
-        });
+        let opened = create_asset(&name, &sampler_template(&name), "New MIDI Sampler")
+            .map_err(|error| error.to_string())
+            .and_then(|(id, path)| {
+                let gui = self.gui.clone().ok_or("The MIDI sampler window has no GUI")?;
+                self.deck
+                    .open_asset(&gui, &id, &path)
+                    .map_err(|error| error.to_string())
+            });
         self.note = opened.err().unwrap_or_default();
     }
 
     /// The open document as it stands, saved or not, and the files it names.
     fn current(&self) -> Result<MidiLoad, String> {
         let session = self.deck.session().ok_or("Open a MIDI sampler document first.")?;
-        let document: MidiSamplerDocument = session.read()?;
+        let document: MidiSamplerDocument = session.read().map_err(|error| error.to_string())?;
         let samples = document
             .samples
             .iter()

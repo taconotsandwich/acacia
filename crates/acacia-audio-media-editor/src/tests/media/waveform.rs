@@ -199,11 +199,11 @@ fn cancelling_stops_the_work_part_way_and_gives_nothing() {
         after: 3,
         handed: 0,
     };
-    assert_eq!(compute(&mut decoder, &cancel), Ok(None));
+    assert!(matches!(compute(&mut decoder, &cancel), Ok(None)));
     assert_eq!(decoder.handed, 3, "No chunk is decoded after the cancel");
 }
 
-fn finish(waveforms: &mut Waveforms) -> Result<Arc<Peaks>, String> {
+fn finish(waveforms: &mut Waveforms) -> Result<Arc<Peaks>, WaveformError> {
     waveforms
         .job
         .as_ref()
@@ -278,7 +278,7 @@ fn a_cancelled_waveform_stays_discarded() {
     let retired = waveforms.job.as_mut().unwrap().stopped.take().unwrap();
     waveforms.cancel();
     wait_for_job_release(retired);
-    assert_eq!(waveforms.poll(), None);
+    assert!(waveforms.poll().is_none());
     assert_eq!(cached(&waveforms), 0);
 }
 
@@ -297,7 +297,7 @@ fn a_newer_request_replaces_the_one_before() {
     let peaks = finish(&mut waveforms).unwrap();
     assert_eq!(peaks.frames(), 8_000);
     wait_for_job_release(retired);
-    assert_eq!(waveforms.poll(), None, "Nothing else comes later");
+    assert!(waveforms.poll().is_none(), "Nothing else comes later");
     assert_eq!(cached(&waveforms), 1, "The replaced job left nothing");
 }
 
@@ -309,11 +309,20 @@ fn a_file_that_will_not_decode_says_so() {
     let mut waveforms = Waveforms::default();
     waveforms.request(&broken).unwrap();
     let error = finish(&mut waveforms).unwrap_err();
-    assert!(error.contains("broken.wav"), "{error}");
+    assert!(
+        matches!(error, WaveformError::OpenDecoder { ref path, .. } if path == &broken),
+        "{error}"
+    );
+    assert!(error.to_string().contains("broken.wav"), "{error}");
 
-    waveforms.request(&project.path().join("gone.wav")).unwrap();
+    let gone = project.path().join("gone.wav");
+    waveforms.request(&gone).unwrap();
     let error = finish(&mut waveforms).unwrap_err();
-    assert!(error.contains("gone.wav"), "{error}");
+    assert!(
+        matches!(error, WaveformError::ReadFile { ref path, .. } if path == &gone),
+        "{error}"
+    );
+    assert!(error.to_string().contains("gone.wav"), "{error}");
     assert_eq!(cached(&waveforms), 0);
 }
 

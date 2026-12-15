@@ -6,7 +6,7 @@ use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
 use acacia_audio_session_editor::document::{
-    AudioPanel, DocumentSession, FormAudioPanel, FormInputs, PanelHost, form_action,
+    AudioPanel, DocumentSession, FormAudioPanel, FormInputs, PanelError, PanelHost, form_action,
 };
 
 use super::console::{LiveMix, MixSource};
@@ -75,11 +75,13 @@ impl VoiceRackPanel {
     }
 
     fn position(&self, id: &str, what: &str) -> Result<usize, String> {
-        self.inputs.parse_usize(id, what)
+        self.inputs.parse_usize(id, what).map_err(|error| error.to_string())
     }
 
     fn number(&self, id: &str) -> Result<f64, String> {
-        self.inputs.parse_f64_as(id, "a value")
+        self.inputs
+            .parse_f64_as(id, "a value")
+            .map_err(|error| error.to_string())
     }
 
     /// The labelled text a command leaves the document with.
@@ -90,34 +92,39 @@ impl VoiceRackPanel {
                 let kind = self.typed(KIND);
                 (
                     format!("Add {kind} to the voice chain"),
-                    voice_add_builtin(text, kind, self.typed(IMPULSE))?,
+                    voice_add_builtin(text, kind, self.typed(IMPULSE)).map_err(|error| error.to_string())?,
                 )
             }
             ADD_REGISTERED => {
                 let processor = self.typed(PROCESSOR);
                 (
                     format!("Add {processor} to the voice chain"),
-                    voice_add_registered(text, processor)?,
+                    voice_add_registered(text, processor).map_err(|error| error.to_string())?,
                 )
             }
-            REMOVE => ("Remove a voice effect".to_string(), voice_remove(text, index()?)?),
+            REMOVE => (
+                "Remove a voice effect".to_string(),
+                voice_remove(text, index()?).map_err(|error| error.to_string())?,
+            ),
             MOVE => (
                 "Move a voice effect".to_string(),
-                voice_move(text, index()?, self.position(TO, "position to move to")?)?,
+                voice_move(text, index()?, self.position(TO, "position to move to")?)
+                    .map_err(|error| error.to_string())?,
             ),
             BYPASS => (
                 "Bypass a voice effect".to_string(),
-                voice_set_bypass(text, index()?, true)?,
+                voice_set_bypass(text, index()?, true).map_err(|error| error.to_string())?,
             ),
             ENABLE => (
                 "Enable a voice effect".to_string(),
-                voice_set_bypass(text, index()?, false)?,
+                voice_set_bypass(text, index()?, false).map_err(|error| error.to_string())?,
             ),
             SET => {
                 let name = self.typed(PARAMETER);
                 (
                     format!("Set {name} of a voice effect"),
-                    voice_set_parameter(text, index()?, name, self.number(VALUE)?, registered().as_ref())?,
+                    voice_set_parameter(text, index()?, name, self.number(VALUE)?, registered().as_ref())
+                        .map_err(|error| error.to_string())?,
                 )
             }
             _ => return Err(format!("{id} is not a voice rack command.")),
@@ -130,32 +137,33 @@ impl VoiceRackPanel {
         }
         let (label, text) = self.plan(document.text(), id)?;
         document.set_text(text);
-        document.save(&label)?;
+        document.save(&label).map_err(|error| error.to_string())?;
         Ok(())
     }
 }
 
 impl AudioPanel for VoiceRackPanel {
-    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
-        let chain = voice_chain_text(host.document.text(), registered().as_ref()).unwrap_or_else(|problem| problem);
+    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
+        let chain =
+            voice_chain_text(host.document.text(), registered().as_ref()).unwrap_or_else(|problem| problem.to_string());
         host.set_text(CHAIN, &chain)?;
         let descriptors = effect_kind(self.typed(KIND)).map(descriptors_text).unwrap_or_default();
         host.set_text(DESCRIPTORS, &descriptors)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
         form_action(self, host, action)
     }
 }
 
 impl FormAudioPanel for VoiceRackPanel {
-    fn form_input(&mut self, _host: &mut PanelHost<'_>, id: &str, value: String) -> Result<bool, String> {
+    fn form_input(&mut self, _host: &mut PanelHost<'_>, id: &str, value: String) -> Result<bool, PanelError> {
         self.inputs.insert(id.to_owned(), value);
         Ok(true)
     }
 
-    fn form_command(&mut self, host: &mut PanelHost<'_>, id: &str) -> Result<(), String> {
-        self.command(host.document, id)
+    fn form_command(&mut self, host: &mut PanelHost<'_>, id: &str) -> Result<(), PanelError> {
+        self.command(host.document, id).map_err(PanelError::InvalidInput)
     }
 }
 

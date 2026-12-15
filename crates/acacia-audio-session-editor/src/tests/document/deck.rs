@@ -43,8 +43,10 @@ struct DeckWindow {
 #[editor_window(id = "tests.audio-session-editor.deck")]
 impl EditorWindow for DeckWindow {
     fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
-        self.deck.attach(gui, None, |window| &mut window.deck)?;
-        self.deck.open_asset(gui, ID, PATH)?;
+        self.deck
+            .attach(gui, None, |window| &mut window.deck)
+            .map_err(|error| error.to_string())?;
+        self.deck.open_asset(gui, ID, PATH).map_err(|error| error.to_string())?;
         if let Some(session) = &mut self.deck.session {
             session.set_text(RUN.into());
         }
@@ -130,12 +132,15 @@ mod deck_edges {
     impl EditorWindow for EdgeDeckWindow {
         fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
             EDGE_GUI.set(Some(gui.clone()));
-            self.deck.attach(gui, None, |window| &mut window.deck)?;
-            self.deck.open_asset(gui, ID, PATH)?;
+            self.deck
+                .attach(gui, None, |window| &mut window.deck)
+                .map_err(|error| error.to_string())?;
+            self.deck.open_asset(gui, ID, PATH).map_err(|error| error.to_string())?;
             DocumentDeck::on_hub_button(gui, HUB_BTN, HUB_STATUS, |_, _| {
                 HUB_RAN.set(true);
                 Ok(())
-            })?;
+            })
+            .map_err(|error| error.to_string())?;
             gui.on_action(PROBE, |window, _, _| {
                 EDGE_DIRTY.set(Some(window.deck.is_dirty()));
                 Ok(())
@@ -146,7 +151,7 @@ mod deck_edges {
             let Some(gui) = EDGE_GUI.with(|kept| kept.borrow().clone()) else {
                 return Ok(());
             };
-            self.deck.update(&gui, window)
+            self.deck.update(&gui, window).map_err(|error| error.to_string())
         }
     }
 
@@ -155,10 +160,14 @@ mod deck_edges {
     }
 
     impl AudioPanel for PollPanel {
-        fn present(&mut self, _host: &mut PanelHost<'_>) -> Result<(), String> {
+        fn present(&mut self, _host: &mut PanelHost<'_>) -> Result<(), crate::document::PanelError> {
             Ok(())
         }
-        fn action(&mut self, _host: &mut PanelHost<'_>, _action: PresentedActionEvent<'_>) -> Result<(), String> {
+        fn action(
+            &mut self,
+            _host: &mut PanelHost<'_>,
+            _action: PresentedActionEvent<'_>,
+        ) -> Result<(), crate::document::PanelError> {
             Ok(())
         }
         fn poll(&mut self) -> Option<(&'static str, String)> {

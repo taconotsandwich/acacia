@@ -134,7 +134,7 @@ impl<Id: Copy> RecordingView<Id> {
         self.before = newest_capture(project);
         match mix_edit(json!({"operation": "start_capture"})).and_then(|edit| source.send(edit)) {
             Ok(command) => self.capture = Capture::Starting(command),
-            Err(problem) => self.problem = Some(problem),
+            Err(problem) => self.problem = Some(problem.to_string()),
         }
     }
 
@@ -147,7 +147,7 @@ impl<Id: Copy> RecordingView<Id> {
         }
         match mix_edit(json!({"operation": "stop_capture"})).and_then(|edit| source.send(edit)) {
             Ok(command) => self.capture = Capture::Stopping(command),
-            Err(problem) => self.problem = Some(problem),
+            Err(problem) => self.problem = Some(problem.to_string()),
         }
     }
 
@@ -216,7 +216,7 @@ impl<Id: Copy> RecordingView<Id> {
                     reading: Reading::Opening,
                 });
             }
-            Err(problem) => self.problem = Some(problem),
+            Err(problem) => self.problem = Some(problem.to_string()),
         }
     }
 

@@ -3,6 +3,7 @@
 
 use acacia_audio::{AudioStateGroup, Fade, FadeShape};
 
+use crate::mixer::MixerDocumentError;
 use crate::mixer::state_group::{
     parse_fade, plan_add_state, plan_map_snapshot, plan_remove_state, plan_remove_transition, plan_rename_state,
     plan_set_default_state, plan_set_default_transition, plan_set_transition, states_text, transitions_text,
@@ -103,7 +104,7 @@ fn a_name_that_would_dangle_is_refused() {
         ),
         (plan_remove_transition(GROUP, "calm", "alert"), "no transition"),
     ] {
-        let refused = refused.unwrap_err();
+        let refused = refused.unwrap_err().to_string();
         assert!(refused.contains(says), "{refused} does not say {says}");
     }
 }
@@ -127,9 +128,15 @@ fn a_fade_reads_each_shape_and_refuses_what_is_not_one() {
         assert_eq!(parse_fade("1", name).unwrap().shape, shape);
     }
     let refused = parse_fade("soon", "").unwrap_err();
-    assert!(refused.contains("not a time"), "{refused}");
+    assert!(
+        matches!(refused, MixerDocumentError::InvalidFadeSeconds { .. }),
+        "{refused}"
+    );
     let refused = parse_fade("1", "wobble").unwrap_err();
-    assert!(refused.contains("s_curve"), "{refused}");
+    assert!(
+        matches!(refused, MixerDocumentError::InvalidFadeShape { expected, .. } if expected.contains("s_curve")),
+        "{refused}"
+    );
 }
 
 /// The page's add button saves the state typed, as one undo step.

@@ -4,8 +4,8 @@
 pub mod spatial;
 #[cfg(feature = "shell")]
 pub use spatial::{
-    SpatialDiagnostic, SpatialDiagnosticKind, SpatialDiagnosticSeverity, SpatialRoomDimension, SpatialWindow,
-    diagnose_open_world,
+    SpatialDiagnostic, SpatialDiagnosticKind, SpatialDiagnosticSeverity, SpatialDiagnosticsError, SpatialRoomDimension,
+    SpatialWindow, diagnose_open_world,
 };
 
 pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {

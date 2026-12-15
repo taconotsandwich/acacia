@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
-use super::groups::{CatalogAsset, ContentGroup, DeliveryPlan, GroupClosure, content_groups};
-use super::residency::{Residency, memory_line, residency_lines};
+use super::groups::{CatalogAsset, ContentGroup, ContentGroupError, DeliveryPlan, GroupClosure, content_groups};
+use super::residency::{BankResidencyError, Residency, memory_line, residency_lines};
 
 const MANIFEST: &str = r#"
 [project]
@@ -123,7 +123,10 @@ fn a_group_closes_over_its_labels_and_their_dependencies_once_each() {
 
 #[test]
 fn a_manifest_that_does_not_parse_says_why() {
-    assert!(content_groups("[assets").is_err());
+    assert!(matches!(
+        content_groups("[assets"),
+        Err(ContentGroupError::ParseManifest(_))
+    ));
     assert_eq!(content_groups("").unwrap(), Vec::new());
     assert_eq!(
         DeliveryPlan::default().summary(),
@@ -207,9 +210,10 @@ fn an_unload_waits_for_every_active_reference() {
         "forest: 1 assets, pinned, 2 references, unloading"
     );
     assert_eq!(residency.memory().pcm_bytes, CLIP_BYTES);
+    let error = residency.retain("forest").unwrap_err();
     assert!(
-        residency.retain("forest").unwrap_err().contains("unload is pending"),
-        "a bank on its way out takes no new reference"
+        matches!(error, BankResidencyError::Audio(_)) && error.to_string().contains("unload is pending"),
+        "a bank on its way out takes no new reference: {error}"
     );
 
     residency.release("forest").unwrap();
@@ -219,8 +223,14 @@ fn an_unload_waits_for_every_active_reference() {
     residency.release("forest").unwrap();
     assert!(residency.banks().is_empty());
     assert_eq!(residency.memory().resident_bytes(), 0);
-    assert!(residency.release("forest").is_err());
-    assert!(residency.unload("forest").is_err());
+    assert!(matches!(
+        residency.release("forest"),
+        Err(BankResidencyError::NoReference { .. })
+    ));
+    assert!(matches!(
+        residency.unload("forest"),
+        Err(BankResidencyError::NotLoaded { .. })
+    ));
 }
 
 #[test]
@@ -282,9 +292,7 @@ fn a_clip_over_the_memory_limit_is_a_visible_failure() {
 fn a_clip_the_project_cannot_read_is_a_failure_of_its_group() {
     let mut residency = Residency::default();
     residency
-        .load(&single_clip_group("forest", "wind"), |_| {
-            Err("the file is gone".to_owned())
-        })
+        .load(&single_clip_group("forest", "wind"), |_| Err("the file is gone".into()))
         .unwrap();
     assert_eq!(residency.failure_lines(), "forest: wind: the file is gone");
 }

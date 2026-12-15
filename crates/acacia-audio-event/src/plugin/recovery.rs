@@ -1,9 +1,9 @@
 use acacia_audio_device::state::internal::AudioStateInternal as _;
-use acacia_audio_io::output::RecoveredOutput;
+use acacia_audio_io::output::{OutputError, RecoveredOutput};
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::{Duration, Instant};
 
-type Response = Receiver<Result<RecoveredOutput, String>>;
+type Response = Receiver<Result<RecoveredOutput, OutputError>>;
 
 pub(super) enum RecoveryEvent {
     Lost,
@@ -37,7 +37,7 @@ impl Recovery {
         &mut self,
         now: Instant,
         failed: bool,
-        begin: impl FnOnce() -> Result<Response, String>,
+        begin: impl FnOnce() -> Result<Response, OutputError>,
     ) -> Option<RecoveryEvent> {
         if let Some(response) = &self.pending {
             return match response.try_recv() {
@@ -45,7 +45,7 @@ impl Recovery {
                     self.reset();
                     Some(RecoveryEvent::Restored(output))
                 }
-                Ok(Err(error)) => Some(self.failure(now, error)),
+                Ok(Err(error)) => Some(self.failure(now, error.to_string())),
                 Err(TryRecvError::Empty) => None,
                 Err(TryRecvError::Disconnected) => {
                     Some(self.failure(now, "audio output owner stopped during recovery".into()))
@@ -61,7 +61,7 @@ impl Recovery {
         }
         match begin() {
             Ok(response) => self.pending = Some(response),
-            Err(error) => return Some(self.failure(now, error)),
+            Err(error) => return Some(self.failure(now, error.to_string())),
         }
         if self.reported {
             None

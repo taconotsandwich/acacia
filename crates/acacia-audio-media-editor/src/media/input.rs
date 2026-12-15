@@ -338,7 +338,7 @@ impl EditorWindow for AudioInputWindow {
         on_field(gui, "input-monitor-latency", |window| &mut window.form.monitor_latency)?;
         on_field(gui, "input-record-name", |window| &mut window.form.record_name)?;
         on_field(gui, "input-record-frames", |window| &mut window.form.record_frames)?;
-        self.play_subscription = Some(follow_play(&self.playing)?);
+        self.play_subscription = Some(follow_play(&self.playing).map_err(|error| error.to_string())?);
         self.worker = Some(spawn_input(|| Box::new(LiveInput), self.playing.clone())?);
         self.refresh();
         Ok(())

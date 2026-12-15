@@ -16,7 +16,7 @@ pub use manager::GameSyncWindow;
 
 use acacia_audio::AudioEvent;
 
-use acacia_audio_session_editor::document::DocumentSession;
+use acacia_audio_session_editor::document::{DocumentSession, PanelError};
 
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     automation::register_audio_panel(registry);
@@ -32,11 +32,11 @@ pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
 fn write_event(
     document: &mut DocumentSession,
     label: &str,
-    change: impl FnOnce(&mut AudioEvent) -> Result<(), String>,
-) -> Result<bool, String> {
+    change: impl FnOnce(&mut AudioEvent) -> Result<(), PanelError>,
+) -> Result<bool, PanelError> {
     let mut event: AudioEvent = document.read()?;
     change(&mut event)?;
-    document.write(label, event)
+    Ok(document.write(label, event)?)
 }
 
 #[cfg(test)]

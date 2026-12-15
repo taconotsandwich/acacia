@@ -33,9 +33,9 @@ mod output;
 pub use output::{AudioObjectInspection, HapticBusInspection, OutputInspection, SecondaryOutputInspection};
 mod provider;
 pub use provider::{
-    AUDIO_EDIT_RESULT_ENTITY, AUDIO_INSPECTION_DOMAIN, AUDIO_SNAPSHOT_ENTITY, AudioInspectionProvider,
-    AudioLiveCaptureResource, MAX_AUDIO_LIVE_EDIT_BYTES, STALE_AUDIO_RUNTIME_PREFIX, ScopedAudioEdit,
-    apply_audio_command_json, apply_audio_command_result, audio_inspection_provider, audio_runtime_id,
+    AUDIO_EDIT_RESULT_ENTITY, AUDIO_INSPECTION_DOMAIN, AUDIO_SNAPSHOT_ENTITY, AudioInspectionError,
+    AudioInspectionProvider, AudioLiveCaptureResource, MAX_AUDIO_LIVE_EDIT_BYTES, STALE_AUDIO_RUNTIME_PREFIX,
+    ScopedAudioEdit, apply_audio_command_json, apply_audio_command_result, audio_inspection_provider, audio_runtime_id,
     capture_audio_inspection, decode_audio_command_records, decode_audio_inspection_record, encode_audio_edit,
     encode_scoped_audio_edit, is_stale_audio_runtime_error,
 };

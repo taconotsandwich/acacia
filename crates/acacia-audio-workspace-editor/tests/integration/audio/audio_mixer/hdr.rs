@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use acacia_audio::{AudioInspection, AudioLiveEdit, AudioMixer, AudioPlugin, AudioState, HdrConfig, HdrReleaseMode};
-use acacia_audio_mixer_editor::mixer::{MixSource, set_mix_source};
+use acacia_audio_mixer_editor::mixer::{LiveMixError, MixSource, set_mix_source};
 use acacia_audio_session_editor::catalog::load_mixer;
 use acacia_audio_session_editor::live::LiveObservation;
 
@@ -179,7 +179,7 @@ impl MixSource for Source {
         }))
     }
 
-    fn send(&self, edit: AudioLiveEdit) -> Result<(), String> {
+    fn send(&self, edit: AudioLiveEdit) -> Result<(), LiveMixError> {
         self.0.sent.lock().unwrap().push(edit);
         Ok(())
     }

@@ -304,5 +304,5 @@ fn unanswered_edits_are_bounded() {
         assert!(sent <= 1024, "The queue never filled");
     }
     assert!(sent > 0);
-    assert!(client.send(volume()).unwrap_err().contains("not answering fast enough"));
+    assert!(matches!(client.send(volume()), Err(LiveError::TooManyPendingEdits)));
 }

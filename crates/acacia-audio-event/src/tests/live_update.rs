@@ -69,7 +69,7 @@ fn command_world(
             world,
         )
         .map_err(|unavailable| unavailable.to_string())?;
-    decode_audio_command_records(&reply.records)
+    decode_audio_command_records(&reply.records).map_err(|err| err.to_string())
 }
 
 #[test]

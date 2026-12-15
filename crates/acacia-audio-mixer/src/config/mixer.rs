@@ -5,19 +5,19 @@ use super::SecondaryOutputRow;
 use acacia_audio_clock::SendTap;
 use acacia_audio_effects::dsp::AudioEffectConfig;
 
-use crate::{AudioBackend, HdrConfig, SecondaryOutputConfig};
+use crate::{AudioBackend, AudioBackendError, HdrConfig, SecondaryOutputConfig};
 
 impl SecondaryOutputRow {
     /// What the engine's API takes for this row: blank is the default device or
     /// backend.
-    pub fn output_config(&self) -> Result<SecondaryOutputConfig, String> {
+    pub fn output_config(&self) -> Result<SecondaryOutputConfig, AudioBackendError> {
         let backend = match self.backend.as_str() {
             "" => None,
             id => Some(
                 AudioBackend::ALL
                     .into_iter()
                     .find(|backend| backend.id() == id)
-                    .ok_or_else(|| format!("'{id}' is not an audio backend."))?,
+                    .ok_or_else(|| AudioBackendError::UnknownBackend(id.to_owned()))?,
             ),
         };
         Ok(SecondaryOutputConfig {

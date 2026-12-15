@@ -14,6 +14,7 @@ use acacia_audio::{
 };
 use acacia_loader::AssetLoaderPlugin;
 
+use super::model::SpectrumAnalysisError;
 use crate::live::views::Mailbox;
 use acacia_audio_session_editor::output::load_single_clip;
 
@@ -49,7 +50,7 @@ pub struct ClipRun {
 }
 
 impl ClipRun {
-    pub fn start(path: PathBuf, options: SpectrumOptions) -> Result<Self, String> {
+    pub fn start(path: PathBuf, options: SpectrumOptions) -> Result<Self, SpectrumAnalysisError> {
         let mailbox = Arc::new(Mailbox::default());
         let stop = Arc::new(AtomicBool::new(false));
         let (worker_mailbox, worker_stop) = (Arc::clone(&mailbox), Arc::clone(&stop));
@@ -63,7 +64,7 @@ impl ClipRun {
                     });
                 }
             })
-            .map_err(|error| error.to_string())?;
+            .map_err(SpectrumAnalysisError::SpawnWorker)?;
         Ok(Self { mailbox, stop })
     }
 
@@ -155,7 +156,8 @@ fn open(path: &Path) -> Result<(App, AudioClip), String> {
     app.add_plugin(AudioPlugin::without_output());
     let clip = {
         let state = app.world.resource::<AudioState>();
-        load_single_clip(&state, BANK, CLIP, path, AudioClipLoadType::Streaming, SCAN_FRAMES)?
+        load_single_clip(&state, BANK, CLIP, path, AudioClipLoadType::Streaming, SCAN_FRAMES)
+            .map_err(|error| error.to_string())?
     };
     Ok((app, AudioClip::clone(&clip)))
 }

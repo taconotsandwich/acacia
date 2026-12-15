@@ -13,23 +13,24 @@ use acacia_loader::AssetLoaderPlugin;
 
 use acacia_audio_session_editor::document::{document_table, merge_document};
 
+use super::error::MixerDocumentError;
 use super::rack::{bus_chain, descriptor, editable_kind, parameter_value};
 use acacia_audio_session_editor::catalog::load_mixer;
 
 /// `text` with `edit` made to its snapshot. Only what `edit` changes reaches
 /// the text, so comments and keys the model does not hold stay.
-fn edited(text: &str, edit: impl FnOnce(&mut SnapshotData)) -> Result<String, String> {
-    let mut snapshot: SnapshotData = toml::from_str(text).map_err(|error| error.to_string())?;
+fn edited(text: &str, edit: impl FnOnce(&mut SnapshotData)) -> Result<String, MixerDocumentError> {
+    let mut snapshot: SnapshotData = toml::from_str(text)?;
     let before = document_table(&snapshot)?;
     edit(&mut snapshot);
-    snapshot.validate().map_err(|error| error.to_string())?;
+    snapshot.validate()?;
     let after = document_table(&snapshot)?;
-    merge_document(text, &before, &after)
+    Ok(merge_document(text, &before, &after)?)
 }
 
 /// Offset `bus` by `volume_db`, replacing what the snapshot gave it. The mixer
 /// must declare the bus.
-pub fn plan_set_bus_volume(text: &str, mixer: &str, bus: &str, volume_db: f32) -> Result<String, String> {
+pub fn plan_set_bus_volume(text: &str, mixer: &str, bus: &str, volume_db: f32) -> Result<String, MixerDocumentError> {
     if bus != MASTER_BUS {
         bus_chain(mixer, bus)?;
     }
@@ -41,10 +42,10 @@ pub fn plan_set_bus_volume(text: &str, mixer: &str, bus: &str, volume_db: f32) -
     })
 }
 
-pub fn plan_remove_bus_volume(text: &str, index: usize) -> Result<String, String> {
-    let snapshot: SnapshotData = toml::from_str(text).map_err(|error| error.to_string())?;
+pub fn plan_remove_bus_volume(text: &str, index: usize) -> Result<String, MixerDocumentError> {
+    let snapshot: SnapshotData = toml::from_str(text)?;
     if index >= snapshot.bus_volumes.len() {
-        return Err(format!("This snapshot has no bus volume {index}."));
+        return Err(MixerDocumentError::MissingBusVolume { index });
     }
     edited(text, |snapshot| {
         snapshot.bus_volumes.remove(index);
@@ -61,24 +62,34 @@ pub fn plan_set_effect_value(
     slot: usize,
     parameter: &str,
     value: f64,
-) -> Result<String, String> {
+) -> Result<String, MixerDocumentError> {
     let chain = bus_chain(mixer, bus)?;
     let effect = chain
         .effects
         .get(slot)
-        .ok_or_else(|| format!("{bus} has no effect {slot}."))?;
+        .ok_or_else(|| MixerDocumentError::MissingBusEffect {
+            bus: bus.to_owned(),
+            slot,
+        })?;
     let kind = editable_kind(effect, slot)?;
     let param = descriptor(kind, parameter)?;
     let number = parameter_value(param, value)?
         .float()
-        .ok_or_else(|| format!("{parameter} is not a number a snapshot can hold."))?;
+        .ok_or_else(|| MixerDocumentError::NonFloatParameter {
+            name: parameter.to_owned(),
+        })?;
     let index = kind
         .params()
         .iter()
         .position(|other| other.name == param.name)
         .and_then(|index| u8::try_from(index).ok())
-        .ok_or_else(|| format!("{parameter} has no place a snapshot can name."))?;
-    let slot = u8::try_from(slot).map_err(|_| format!("{bus} has no effect {slot}."))?;
+        .ok_or_else(|| MixerDocumentError::ParameterIndexOverflow {
+            name: parameter.to_owned(),
+        })?;
+    let slot = u8::try_from(slot).map_err(|_| MixerDocumentError::MissingBusEffect {
+        bus: bus.to_owned(),
+        slot,
+    })?;
     edited(text, |snapshot| {
         match snapshot
             .effect_params
@@ -91,10 +102,10 @@ pub fn plan_set_effect_value(
     })
 }
 
-pub fn plan_remove_effect_value(text: &str, index: usize) -> Result<String, String> {
-    let snapshot: SnapshotData = toml::from_str(text).map_err(|error| error.to_string())?;
+pub fn plan_remove_effect_value(text: &str, index: usize) -> Result<String, MixerDocumentError> {
+    let snapshot: SnapshotData = toml::from_str(text)?;
     if index >= snapshot.effect_params.len() {
-        return Err(format!("This snapshot has no effect value {index}."));
+        return Err(MixerDocumentError::MissingEffectValue { index });
     }
     edited(text, |snapshot| {
         snapshot.effect_params.remove(index);
@@ -105,13 +116,13 @@ pub fn plan_remove_effect_value(text: &str, index: usize) -> Result<String, Stri
 /// such an entry stays as written, and the runtime will refuse it.
 fn effect_entry_name(mixer: &str, bus: &str, slot: u8, index: u8) -> String {
     let named = || -> Result<String, String> {
-        let chain = bus_chain(mixer, bus)?;
+        let chain = bus_chain(mixer, bus).map_err(|error| error.to_string())?;
         let slot = usize::from(slot);
         let effect = chain
             .effects
             .get(slot)
             .ok_or_else(|| format!("{bus} has no effect {slot}"))?;
-        let kind = editable_kind(effect, slot)?;
+        let kind = editable_kind(effect, slot).map_err(|error| error.to_string())?;
         let param = kind
             .params()
             .get(usize::from(index))
@@ -122,8 +133,8 @@ fn effect_entry_name(mixer: &str, bus: &str, slot: u8, index: u8) -> String {
 }
 
 /// The snapshot's entries, each with the position its removal takes.
-pub fn entries_text(text: &str, mixer: &str) -> Result<String, String> {
-    let snapshot: SnapshotData = toml::from_str(text).map_err(|error| error.to_string())?;
+pub fn entries_text(text: &str, mixer: &str) -> Result<String, MixerDocumentError> {
+    let snapshot: SnapshotData = toml::from_str(text)?;
     let mut lines = vec![format!(
         "Fades in over {} s, out over {} s.",
         snapshot.fade_in_seconds, snapshot.fade_out_seconds
@@ -182,20 +193,17 @@ fn tone() -> AudioClip {
 
 /// The level leaving the mixer with the tone on `bus` and `layers` held at
 /// their weights: a fade of `reached / weight` is at that weight at `reached`.
-fn measure(app: &mut App, bus: &str, layers: &[Layer]) -> Result<f32, String> {
-    let message = |error: acacia_audio::AudioError| error.to_string();
+fn measure(app: &mut App, bus: &str, layers: &[Layer]) -> Result<f32, MixerDocumentError> {
     let reached = (BLOCKS * BLOCK) as f32 / RATE as f32;
     let id = {
         let mixer = app.world.resource_mut::<AudioMixer>();
         for layer in layers {
-            mixer.register_snapshot(&layer.snapshot).map_err(message)?;
-            mixer
-                .activate_snapshot(&layer.snapshot.name, Fade::linear(reached / layer.weight))
-                .map_err(message)?;
+            mixer.register_snapshot(&layer.snapshot)?;
+            mixer.activate_snapshot(&layer.snapshot.name, Fade::linear(reached / layer.weight))?;
         }
         mixer
             .find_bus(bus)
-            .ok_or_else(|| format!("The mixer declares no bus '{bus}'."))?
+            .ok_or_else(|| MixerDocumentError::MissingBus { bus: bus.to_owned() })?
     };
     let options = AudioPlayOptions {
         bus: id,
@@ -203,24 +211,18 @@ fn measure(app: &mut App, bus: &str, layers: &[Layer]) -> Result<f32, String> {
         looping: true,
         ..Default::default()
     };
-    app.world
-        .resource_mut::<AudioState>()
-        .play(&tone(), &options)
-        .map_err(message)?;
+    app.world.resource_mut::<AudioState>().play(&tone(), &options)?;
     let mut block = Vec::new();
     for _ in 0..BLOCKS {
-        app.world
-            .resource_mut::<AudioMixer>()
-            .update_snapshots()
-            .map_err(message)?;
-        block = app.world.resource::<AudioState>().render(BLOCK).map_err(message)?;
+        app.world.resource_mut::<AudioMixer>().update_snapshots()?;
+        block = app.world.resource::<AudioState>().render(BLOCK)?;
     }
     let energy: f32 = block.iter().map(|sample| sample * sample).sum();
     Ok((energy / BLOCK as f32).sqrt())
 }
 
 /// Render `mixer` as a game would, mono at the audition's rate.
-fn level(mixer: &str, bus: &str, layers: &[Layer]) -> Result<f32, String> {
+fn level(mixer: &str, bus: &str, layers: &[Layer]) -> Result<f32, MixerDocumentError> {
     let mut config = load_mixer(mixer)?;
     config.mix_layout = Some(SpeakerLayout::mono());
     config.sample_rate = RATE;
@@ -236,12 +238,9 @@ fn level(mixer: &str, bus: &str, layers: &[Layer]) -> Result<f32, String> {
 
 /// Each bus an entry of `layers` names, in the order they name it, measured
 /// through the mixer with and without them.
-pub fn audition(mixer: &str, layers: &[Layer]) -> Result<Vec<BusChange>, String> {
+pub fn audition(mixer: &str, layers: &[Layer]) -> Result<Vec<BusChange>, MixerDocumentError> {
     if let Some(layer) = layers.iter().find(|layer| !(layer.weight > 0.0 && layer.weight <= 1.0)) {
-        return Err(format!(
-            "A weight runs above 0 up to 1, and {} is outside it.",
-            layer.weight
-        ));
+        return Err(MixerDocumentError::InvalidAuditionWeight { weight: layer.weight });
     }
     let mut buses: Vec<&str> = Vec::new();
     for layer in layers {
@@ -254,7 +253,7 @@ pub fn audition(mixer: &str, layers: &[Layer]) -> Result<Vec<BusChange>, String>
         }
     }
     if buses.is_empty() {
-        return Err("Nothing to audition: these snapshots hold no entries.".to_string());
+        return Err(MixerDocumentError::EmptyAudition);
     }
     buses
         .into_iter()

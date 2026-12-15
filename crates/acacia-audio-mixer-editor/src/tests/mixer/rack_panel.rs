@@ -12,7 +12,7 @@ use acacia_audio_session_editor::live::LiveObservation;
 use acacia_loader::AssetLoaderPlugin;
 
 use super::{LIVE_ADD, LIVE_KIND, LIVE_TARGET, RackPanel};
-use crate::mixer::{MixSource, set_mix_source};
+use crate::mixer::{LiveMixError, MixSource, set_mix_source};
 
 const MIXER: &str = "type = \"AudioMixerSettings\"\n\n[[buses]]\nname = \"Music\"\nid = 1\n";
 
@@ -50,7 +50,7 @@ impl MixSource for Recorder {
         Some(self.seen.clone())
     }
 
-    fn send(&self, edit: AudioLiveEdit) -> Result<(), String> {
+    fn send(&self, edit: AudioLiveEdit) -> Result<(), LiveMixError> {
         self.sent.borrow_mut().push(edit);
         Ok(())
     }

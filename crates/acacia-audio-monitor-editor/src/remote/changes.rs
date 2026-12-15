@@ -2,6 +2,7 @@
 //! time, so undo and redo move it without telling it.
 
 use super::authored::authored;
+use super::error::RemoteMixError;
 use super::mapping::{RemoteTarget, RemoteValue};
 
 /// One value played on the game, not yet given up or known to be in the file.
@@ -30,9 +31,9 @@ pub enum Standing {
 
 impl RemoteChange {
     /// How this stands against `text`, the file it lives in.
-    pub fn standing(&self, text: Result<&str, String>) -> Standing {
+    pub fn standing(&self, text: Result<&str, RemoteMixError>) -> Standing {
         match text.and_then(|text| authored(&self.target, text)) {
-            Err(reason) => Standing::Blocked(reason),
+            Err(reason) => Standing::Blocked(reason.to_string()),
             Ok(now) if now.as_ref() == Some(&self.value) => Standing::Saved,
             Ok(now) if now == self.base => Standing::Pending,
             Ok(file) => Standing::Conflict { file },
@@ -68,10 +69,10 @@ pub(super) fn keep(
     target: RemoteTarget,
     value: RemoteValue,
     runtime: u64,
-    text: Result<&str, String>,
+    text: Result<&str, RemoteMixError>,
 ) {
     let held = text
-        .clone()
+        .as_ref()
         .ok()
         .and_then(|text| authored(&target, text).ok())
         .flatten();
@@ -92,7 +93,7 @@ pub(super) fn keep(
 }
 
 /// The rows a text names, counted from one. Blank means every row.
-pub fn parse_rows(text: &str, count: usize) -> Result<Vec<usize>, String> {
+pub fn parse_rows(text: &str, count: usize) -> Result<Vec<usize>, RemoteMixError> {
     let words: Vec<&str> = text
         .split(|c: char| c.is_whitespace() || c == ',')
         .filter(|word| !word.is_empty())
@@ -102,9 +103,12 @@ pub fn parse_rows(text: &str, count: usize) -> Result<Vec<usize>, String> {
     }
     let mut rows = Vec::new();
     for word in words {
-        let row: usize = word.parse().map_err(|_| format!("'{word}' is not a row number."))?;
+        let row: usize = word.parse().map_err(|source| RemoteMixError::InvalidRowNumber {
+            value: word.to_owned(),
+            source,
+        })?;
         if row == 0 || row > count {
-            return Err(format!("There is no row {row}."));
+            return Err(RemoteMixError::RowOutOfRange { row });
         }
         if !rows.contains(&(row - 1)) {
             rows.push(row - 1);

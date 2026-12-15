@@ -7,7 +7,7 @@ use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::catalog::SNAPSHOT_DATA_TYPE;
 use acacia_audio_session_editor::document::{
-    AudioPanel, DocumentSession, FormAudioPanel, FormInputs, PanelHost, form_action, host,
+    AudioPanel, DocumentSession, FormAudioPanel, FormInputs, PanelError, PanelHost, form_action, host,
 };
 
 use super::state_group::{
@@ -62,8 +62,10 @@ fn snapshot_reference(typed: &str) -> Result<String, String> {
     if path.is_empty() {
         return Err("Name the snapshot's path.".to_string());
     }
-    let asset = host::asset_at_path(path)?.ok_or_else(|| format!("No asset is at {path}."))?;
-    let document = DocumentSession::open_asset(&asset.id, &asset.path)?;
+    let asset = host::asset_at_path(path)
+        .map_err(|error| error.to_string())?
+        .ok_or_else(|| format!("No asset is at {path}."))?;
+    let document = DocumentSession::open_asset(&asset.id, &asset.path).map_err(|error| error.to_string())?;
     if document.data_type() != SNAPSHOT_DATA_TYPE {
         return Err(format!("{path} is not a snapshot."));
     }
@@ -84,40 +86,47 @@ impl StateGroupPanel {
     fn plan(&self, text: &str, id: &str) -> Result<(String, String), String> {
         let state = self.typed(STATE);
         let (from, to) = (self.typed(FROM), self.typed(TO));
-        let fade = || parse_fade(self.typed(SECONDS), self.typed(SHAPE));
+        let fade = || parse_fade(self.typed(SECONDS), self.typed(SHAPE)).map_err(|error| error.to_string());
         Ok(match id {
-            ADD => (format!("Add state {state}"), plan_add_state(text, state)?),
-            REMOVE => (format!("Remove state {state}"), plan_remove_state(text, state)?),
+            ADD => (
+                format!("Add state {state}"),
+                plan_add_state(text, state).map_err(|error| error.to_string())?,
+            ),
+            REMOVE => (
+                format!("Remove state {state}"),
+                plan_remove_state(text, state).map_err(|error| error.to_string())?,
+            ),
             RENAME => {
                 let name = self.typed(RENAME_TO);
                 (
                     format!("Rename state {state} to {name}"),
-                    plan_rename_state(text, state, name)?,
+                    plan_rename_state(text, state, name).map_err(|error| error.to_string())?,
                 )
             }
             MAKE_DEFAULT => (
                 format!("Make {state} the default state"),
-                plan_set_default_state(text, state)?,
+                plan_set_default_state(text, state).map_err(|error| error.to_string())?,
             ),
             MAP => (
                 format!("Map state {state} to a snapshot"),
-                plan_map_snapshot(text, state, Some(snapshot_reference(self.typed(SNAPSHOT))?))?,
+                plan_map_snapshot(text, state, Some(snapshot_reference(self.typed(SNAPSHOT))?))
+                    .map_err(|error| error.to_string())?,
             ),
             CLEAR_MAP => (
                 format!("Clear the snapshot of state {state}"),
-                plan_map_snapshot(text, state, None)?,
+                plan_map_snapshot(text, state, None).map_err(|error| error.to_string())?,
             ),
             SET_TRANSITION => (
                 format!("Set the fade from {from} to {to}"),
-                plan_set_transition(text, from, to, fade()?)?,
+                plan_set_transition(text, from, to, fade()?).map_err(|error| error.to_string())?,
             ),
             REMOVE_TRANSITION => (
                 format!("Remove the fade from {from} to {to}"),
-                plan_remove_transition(text, from, to)?,
+                plan_remove_transition(text, from, to).map_err(|error| error.to_string())?,
             ),
             SET_DEFAULT_FADE => (
                 "Set the default fade".to_string(),
-                plan_set_default_transition(text, fade()?)?,
+                plan_set_default_transition(text, fade()?).map_err(|error| error.to_string())?,
             ),
             _ => return Err(format!("{id} is not a state group command.")),
         })
@@ -125,7 +134,7 @@ impl StateGroupPanel {
 }
 
 impl AudioPanel for StateGroupPanel {
-    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         match host.document.read::<AudioStateGroup>() {
             Ok(group) => {
                 let states = states_text(&group, |reference| snapshot_reference(reference).err());
@@ -133,25 +142,25 @@ impl AudioPanel for StateGroupPanel {
                 host.set_text(TRANSITIONS, &transitions_text(&group))
             }
             Err(problem) => {
-                host.set_text(STATES, &problem)?;
+                host.set_text(STATES, &problem.to_string())?;
                 host.set_text(TRANSITIONS, "")
             }
         }
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
         form_action(self, host, action)
     }
 }
 
 impl FormAudioPanel for StateGroupPanel {
-    fn form_input(&mut self, _host: &mut PanelHost<'_>, id: &str, value: String) -> Result<bool, String> {
+    fn form_input(&mut self, _host: &mut PanelHost<'_>, id: &str, value: String) -> Result<bool, PanelError> {
         self.inputs.insert(id.to_owned(), value);
         Ok(false)
     }
 
-    fn form_command(&mut self, host: &mut PanelHost<'_>, id: &str) -> Result<(), String> {
-        let (label, text) = self.plan(host.document.text(), id)?;
+    fn form_command(&mut self, host: &mut PanelHost<'_>, id: &str) -> Result<(), PanelError> {
+        let (label, text) = self.plan(host.document.text(), id).map_err(PanelError::InvalidInput)?;
         host.document.set_text(text);
         host.document.save(&label)?;
         Ok(())

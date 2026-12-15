@@ -5,6 +5,7 @@ use acacia_audio::{
     AudioBackend, AudioConfig, AudioDeviceInfo, AudioDeviceKind, AudioOutputFormat, AudioStreamBuffering,
 };
 
+use crate::mixer::OutputHostError;
 use crate::mixer::output::{
     OutputChoice, OutputEntry, OutputHost, Trial, actual_text, buffering_text, devices_text, fallback_text,
     plan_output_settings, requested_text, try_output,
@@ -35,13 +36,18 @@ impl Scripted {
 }
 
 impl OutputHost for Scripted {
-    fn devices(&self) -> Result<Vec<AudioDeviceInfo>, String> {
+    fn devices(&self) -> Result<Vec<AudioDeviceInfo>, OutputHostError> {
         Ok(devices())
     }
 
-    fn open(&self, config: &AudioConfig) -> Result<AudioOutputFormat, String> {
+    fn open(&self, config: &AudioConfig) -> Result<AudioOutputFormat, OutputHostError> {
         self.asked.lock().unwrap().push(config.clone());
-        self.opens.lock().unwrap().pop_front().unwrap()
+        self.opens
+            .lock()
+            .unwrap()
+            .pop_front()
+            .unwrap()
+            .map_err(OutputHostError::Scripted)
     }
 }
 
@@ -165,12 +171,18 @@ fn a_rejected_choice_reaches_neither_the_device_nor_the_file() {
         backend: Some("glass".to_string()),
         ..OutputEntry::default()
     };
-    assert!(unknown.choice(&config()).unwrap_err().contains("glass"));
+    assert!(matches!(
+        unknown.choice(&config()),
+        Err(OutputHostError::UnknownBackend { ref value }) if value == "glass"
+    ));
     let rate = OutputEntry {
         sample_rate: Some("fast".to_string()),
         ..OutputEntry::default()
     };
-    assert!(rate.choice(&config()).unwrap_err().contains("fast"));
+    assert!(matches!(
+        rate.choice(&config()),
+        Err(OutputHostError::InvalidFrames { ref value, .. }) if value == "fast"
+    ));
 }
 
 #[test]

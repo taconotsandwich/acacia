@@ -120,8 +120,9 @@ fn both_failures_are_reported_when_the_current_rate_also_fails() {
         },
     );
     let error = result.unwrap_err();
-    assert!(error.contains("cannot open 48000 Hz"), "{error}");
-    assert!(error.contains("cannot open 24000 Hz"), "{error}");
+    assert!(matches!(error, OutputError::CurrentFormatOpenFailed { .. }), "{error}");
+    assert!(error.to_string().contains("cannot open 48000 Hz"), "{error}");
+    assert!(error.to_string().contains("cannot open 24000 Hz"), "{error}");
 }
 
 #[test]

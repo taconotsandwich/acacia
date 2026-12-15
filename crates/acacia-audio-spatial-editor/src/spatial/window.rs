@@ -38,22 +38,29 @@ impl EditorWindow for SpatialWindow {
     fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
         self.gui = Some(gui.clone());
         gui.load(HOME)?;
-        self.deck.attach(gui, Some(HOME), |window| &mut window.deck)?;
-        DocumentDeck::bind_text(gui, NEW_NAME, |window, text| window.new_name = text)?;
+        self.deck
+            .attach(gui, Some(HOME), |window| &mut window.deck)
+            .map_err(|error| error.to_string())?;
+        DocumentDeck::bind_text(gui, NEW_NAME, |window, text| window.new_name = text)
+            .map_err(|error| error.to_string())?;
         DocumentDeck::on_hub_button(gui, NEW_MATERIAL, STATUS, |window, gui| {
             let name = window.new_name.trim().to_string();
             let template = material_template(&name);
             window
                 .deck
-                .create_and_open(gui, &name, &template, "New Surface Material")
-        })?;
+                .create_and_open(gui, &name, &template, "New Surface Material")?;
+            Ok(())
+        })
+        .map_err(|error| error.to_string())?;
         DocumentDeck::on_hub_button(gui, OPEN_REFLECTIONS, STATUS, |window, gui| {
             let (id, path) = match host::asset_at_path(REFLECT_PATH)? {
                 Some(asset) => (asset.id, asset.path),
                 None => create_asset(REFLECT_NAME, &reflect_template(), "New Reflection Settings")?,
             };
-            window.deck.open_asset(gui, &id, &path)
-        })?;
+            window.deck.open_asset(gui, &id, &path)?;
+            Ok(())
+        })
+        .map_err(|error| error.to_string())?;
         DocumentDeck::on_hub_button(gui, CHECK_WORLD, DIAGNOSTICS, |_window, gui| {
             let report = format_diagnostics(&diagnose_open_world()?);
             let Some(presentation) = gui.presentation()? else {
@@ -64,25 +71,27 @@ impl EditorWindow for SpatialWindow {
             }
             Ok(())
         })
+        .map_err(|error| error.to_string())
     }
 
     fn on_asset_opened(&mut self, _window: &WindowHandle, asset: &str, path: &str) -> Result<(), String> {
         self.deck
             .open_asset_for(self.gui.as_ref(), "The spatial window has no GUI", asset, path)
+            .map_err(|error| error.to_string())
     }
 
     fn on_update(&mut self, window: &WindowHandle) -> Result<(), String> {
         if let Some(gui) = self.gui.clone() {
-            self.deck.update(&gui, window)?;
+            self.deck.update(&gui, window).map_err(|error| error.to_string())?;
         }
         Ok(())
     }
 
     fn save_changes(&mut self, window: &WindowHandle) -> Result<(), String> {
-        self.deck.save_and_mark(window)
+        self.deck.save_and_mark(window).map_err(|error| error.to_string())
     }
 
     fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), String> {
-        self.deck.detach()
+        self.deck.detach().map_err(|error| error.to_string())
     }
 }

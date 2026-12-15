@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use acacia_audio::{AudioEvent, EventCommand, Fade, Instrument};
 
-use acacia_audio_session_editor::document::{Diagnostic, PanelHost};
+use acacia_audio_session_editor::document::{Diagnostic, PanelError, PanelHost};
 
 use super::fields::{error, fade_text, number, parse_fade, show_part};
 
@@ -217,7 +217,7 @@ pub(crate) fn inherits_text(inherit_parameters: bool, inherit_bus: bool) -> &'st
     }
 }
 
-fn show_command(host: &PanelHost<'_>, command: &EventCommand) -> Result<(), String> {
+fn show_command(host: &PanelHost<'_>, command: &EventCommand) -> Result<(), PanelError> {
     let (kind, event, parameter, value, fade, parameters) = match command {
         EventCommand::StartEvent { event, parameters } => {
             ("start event", Some(event), None, None, None, Some(parameters))
@@ -248,7 +248,7 @@ fn show_command(host: &PanelHost<'_>, command: &EventCommand) -> Result<(), Stri
 }
 
 /// Show the parts of the panel this module edits.
-pub(super) fn show_variant(host: &PanelHost<'_>, instrument: &Instrument) -> Result<(), String> {
+pub(super) fn show_variant(host: &PanelHost<'_>, instrument: &Instrument) -> Result<(), PanelError> {
     show_part(host, NESTED_PART, matches!(instrument, Instrument::Nested { .. }))?;
     if let Instrument::Nested {
         event,

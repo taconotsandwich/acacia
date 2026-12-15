@@ -8,11 +8,12 @@ use acacia_audio_event_model::{dialogue::DIALOGUE_WILDCARD, dialogue::DialogueEn
 use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
+use super::DeliveryTemplateError;
 use crate::event::target_problem;
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
 use acacia_audio_session_editor::document::{
-    AudioPanel, Diagnostic, PanelHost, action_text, asset_reference_diagnostics, parse_valid,
+    AudioPanel, Diagnostic, PanelError, PanelHost, action_text, asset_reference_diagnostics, parse_valid,
 };
 
 mod resolver;
@@ -50,16 +51,16 @@ audio_panel! {
 /// has lines, or why it could not import. The engine starts a line as an event
 /// and stops on anything else when that line comes up, which a game should not
 /// be the first to find out.
-pub fn dialogue_template(name: &str, fallback: &str) -> Result<String, String> {
+pub fn dialogue_template(name: &str, fallback: &str) -> Result<String, DeliveryTemplateError> {
     let name = toml::Value::String(name.to_owned());
     let fallback = toml::Value::String(fallback.to_owned());
     let text = format!(
         "type = \"{EVENT_DATA_TYPE}\"\nname = {name}\nbus = \"Master\"\npriority = 128\nmax_instances = 4\nstealing = \"oldest\"\n\n[[parameters]]\nname = \"speaker\"\n\n[parameters.kind]\ntype = \"labeled\"\nlabels = [\"anyone\"]\ndefault = 0\n\n[instrument]\ntype = \"dialogue\"\narguments = [\"speaker\"]\nentries = []\nfallback = {fallback}\n"
     );
-    let event = parse_valid(&text, AudioEvent::validate).map_err(|diagnostic| diagnostic.message)?;
-    match asset_reference_diagnostics(event.asset_references()).first() {
-        Some(diagnostic) => Err(diagnostic.message.clone()),
-        None => target_problem(&event).map_or(Ok(text), Err),
+    let event = parse_valid(&text, AudioEvent::validate).map_err(DeliveryTemplateError::Validation)?;
+    match asset_reference_diagnostics(event.asset_references()).into_iter().next() {
+        Some(diagnostic) => Err(DeliveryTemplateError::AssetReference(diagnostic)),
+        None => target_problem(&event).map_or(Ok(text), |error| Err(DeliveryTemplateError::Target(error))),
     }
 }
 
@@ -297,7 +298,7 @@ fn test_labels(event: &AudioEvent, labels: &str, seed: &str) -> Result<String, S
         return Err(NOT_DIALOGUE.to_owned());
     };
     if let Some(problem) = target_problem(event) {
-        return Err(problem);
+        return Err(problem.to_string());
     }
     let labels = split_list(labels);
     if labels.len() != dialogue.arguments.len() {
@@ -323,7 +324,7 @@ struct DialoguePanel {
 }
 
 impl AudioPanel for DialoguePanel {
-    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         let event: AudioEvent = host.document.read()?;
         let (arguments, entries, fallback, tree) = match &event.instrument {
             Instrument::Dialogue(dialogue) => (
@@ -343,8 +344,8 @@ impl AudioPanel for DialoguePanel {
         host.set_text(RESULT, &self.result)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
-        let id = action.authored_id()?;
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
+        let id = action.authored_id().map_err(PanelError::Ui)?;
         if id == TEST {
             if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
                 let event: AudioEvent = host.document.read()?;

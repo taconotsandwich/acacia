@@ -358,7 +358,8 @@ impl OpenSound {
                 file,
                 AudioClipLoadType::Streaming,
                 u64::from(u32::MAX),
-            )?
+            )
+            .map_err(|error| error.to_string())?
         };
         output.open(&mut app).map_err(|error| error.to_string())?;
         let now = Instant::now();

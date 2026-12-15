@@ -77,7 +77,7 @@ pub struct AudioPreview {
 impl AudioPreview {
     fn follow_play(&mut self) -> Result<(), String> {
         if self.play_subscription.is_none() {
-            self.play_subscription = Some(follow_play(&self.playing)?);
+            self.play_subscription = Some(follow_play(&self.playing).map_err(|error| error.to_string())?);
         }
         Ok(())
     }
@@ -136,7 +136,7 @@ impl AudioPreview {
                 let path = match host::asset(&reference) {
                     Ok(Some(asset)) => Ok(asset.path),
                     Ok(None) => Err(format!("Reference '{reference}' names no asset.")),
-                    Err(error) => Err(error),
+                    Err(error) => Err(error.to_string()),
                 };
                 if let Some(worker) = &self.worker {
                     worker.send(Command::Resolved { request, path });

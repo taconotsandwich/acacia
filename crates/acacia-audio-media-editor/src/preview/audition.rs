@@ -233,7 +233,8 @@ impl Engine {
         let app = output.engine(AudioConfig::default());
         let clip = {
             let state = app.world.resource::<AudioState>();
-            load_single_clip(&state, BANK, CLIP, file, AudioClipLoadType::Streaming, SCAN_FRAMES)?
+            load_single_clip(&state, BANK, CLIP, file, AudioClipLoadType::Streaming, SCAN_FRAMES)
+                .map_err(|error| error.to_string())?
         };
         Ok((app, clip))
     }

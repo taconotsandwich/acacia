@@ -44,18 +44,22 @@ impl EditorWindow for AudioWindow {
     fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
         self.gui = Some(gui.clone());
         gui.load(HOME)?;
-        self.deck.attach(gui, Some(HOME), |window| &mut window.deck)?;
+        self.deck
+            .attach(gui, Some(HOME), |window| &mut window.deck)
+            .map_err(|error| error.to_string())?;
         gui.on_action(HUB_NAME, |window, _, action| {
-            if let Some(text) = document::action_text(&action)? {
+            if let Some(text) = document::action_text(&action).map_err(|error| error.to_string())? {
                 window.new_name = text;
             }
             Ok(())
         })?;
         hub_button(gui, "audio-new-event", |window, gui| {
-            window.create_document(gui, "New Audio Event", event::event_template)
+            window.create_document(gui, "New Audio Event", event::event_template)?;
+            Ok(())
         })?;
         hub_button(gui, "audio-new-snapshot", |window, gui| {
-            window.create_document(gui, "New Audio Snapshot", event::snapshot_template)
+            window.create_document(gui, "New Audio Snapshot", event::snapshot_template)?;
+            Ok(())
         })?;
         graph_buttons(gui)?;
         hub_opens::<AudioMixerWindow>(gui, "audio-open-mixer")?;
@@ -72,30 +76,31 @@ impl EditorWindow for AudioWindow {
         hub_opens::<media::RecordingWindow>(gui, "audio-open-recording")?;
         hub_opens::<media::MidiSamplerWindow>(gui, "audio-open-midi")?;
         hub_opens::<remote::AudioRemoteWindow>(gui, "audio-open-remote")?;
-        self.live = Some(LiveLink::shared()?);
+        self.live = Some(LiveLink::shared().map_err(|error| error.to_string())?);
         Ok(())
     }
 
     fn on_asset_opened(&mut self, _window: &WindowHandle, asset: &str, path: &str) -> Result<(), String> {
         self.deck
             .open_asset_for(self.gui.as_ref(), "The audio window has no GUI", asset, path)
+            .map_err(|error| error.to_string())
     }
 
     fn on_update(&mut self, window: &WindowHandle) -> Result<(), String> {
         if let Some(gui) = self.gui.clone() {
-            self.deck.update(&gui, window)?;
+            self.deck.update(&gui, window).map_err(|error| error.to_string())?;
             self.show_live(&gui)?;
         }
         Ok(())
     }
 
     fn save_changes(&mut self, window: &WindowHandle) -> Result<(), String> {
-        self.deck.save_and_mark(window)
+        self.deck.save_and_mark(window).map_err(|error| error.to_string())
     }
 
     fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), String> {
         self.live = None;
-        self.deck.detach()
+        self.deck.detach().map_err(|error| error.to_string())
     }
 }
 
@@ -120,7 +125,7 @@ impl AudioWindow {
         gui: &EditorGui<Self>,
         label: &str,
         template: fn(&str) -> String,
-    ) -> Result<(), String> {
+    ) -> Result<(), document::DocumentError> {
         let name = self.new_name.trim().to_string();
         self.deck.create_and_open(gui, &name, &template(&name), label)
     }
@@ -144,10 +149,12 @@ fn live_line(live: &LiveLink) -> String {
 #[cfg(feature = "graph")]
 fn graph_buttons(gui: &EditorGui<AudioWindow>) -> Result<(), String> {
     hub_button(gui, "audio-new-graph", |window, _| {
-        acacia_audio_media_editor::graph::create_graph(window.new_name.trim()).map(|_| ())
+        acacia_audio_media_editor::graph::create_graph(window.new_name.trim())?;
+        Ok(())
     })?;
     hub_button(gui, "audio-new-empty-graph", |window, _| {
-        acacia_audio_media_editor::graph::create_empty_graph(window.new_name.trim()).map(|_| ())
+        acacia_audio_media_editor::graph::create_empty_graph(window.new_name.trim())?;
+        Ok(())
     })?;
     hub_opens::<acacia_audio_media_editor::graph::AudioGraphWindow>(gui, "audio-open-graph")
 }
@@ -158,7 +165,7 @@ fn graph_buttons(gui: &EditorGui<AudioWindow>) -> Result<(), String> {
 fn graph_buttons(gui: &EditorGui<AudioWindow>) -> Result<(), String> {
     for id in ["audio-new-graph", "audio-new-empty-graph", "audio-open-graph"] {
         hub_button(gui, id, |_, _| {
-            Err("Audio graphs need an editor built with the Graph package.".to_owned())
+            Err("Audio graphs need an editor built with the Graph package.".into())
         })?;
     }
     Ok(())
@@ -166,14 +173,14 @@ fn graph_buttons(gui: &EditorGui<AudioWindow>) -> Result<(), String> {
 
 /// A hub button that opens the window `W`, or brings it forward.
 fn hub_opens<W: EditorWindow>(gui: &EditorGui<AudioWindow>, id: &str) -> Result<(), String> {
-    DocumentDeck::on_open_window::<AudioWindow, W>(gui, id, HUB_STATUS)
+    DocumentDeck::on_open_window::<AudioWindow, W>(gui, id, HUB_STATUS).map_err(|error| error.to_string())
 }
 
 /// A hub button whose failure shows in the hub's status line.
 fn hub_button(
     gui: &EditorGui<AudioWindow>,
     id: &str,
-    run: fn(&mut AudioWindow, &EditorGui<AudioWindow>) -> Result<(), String>,
+    run: document::HubButtonAction<AudioWindow>,
 ) -> Result<(), String> {
-    DocumentDeck::on_hub_button(gui, id, HUB_STATUS, run)
+    DocumentDeck::on_hub_button(gui, id, HUB_STATUS, run).map_err(|error| error.to_string())
 }

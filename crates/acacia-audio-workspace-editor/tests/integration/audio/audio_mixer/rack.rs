@@ -12,7 +12,7 @@ use acacia_audio::{
     AudioPlayOptions, AudioPlugin, AudioProcessorInspection, AudioProcessorsInspection, AudioState, SpeakerLayout,
 };
 use acacia_audio_mixer::processor::registry::{AudioProcessorId, AudioProcessorKind};
-use acacia_audio_mixer_editor::mixer::{MixSource, set_mix_source};
+use acacia_audio_mixer_editor::mixer::{LiveMixError, MixSource, set_mix_source};
 use acacia_audio_session_editor::catalog::load_mixer;
 use acacia_audio_session_editor::live::LiveObservation;
 
@@ -360,7 +360,7 @@ impl MixSource for Source {
         }))
     }
 
-    fn send(&self, edit: AudioLiveEdit) -> Result<(), String> {
+    fn send(&self, edit: AudioLiveEdit) -> Result<(), LiveMixError> {
         let effect = match &edit {
             AudioLiveEdit::EffectParameter { effect, .. }
             | AudioLiveEdit::EffectBypass { effect, .. }
@@ -374,7 +374,7 @@ impl MixSource for Source {
             bus.effects.iter().any(|playing| playing.handle == effect)
         });
         if !known {
-            return Err("that effect handle is stale".to_string());
+            return Err(LiveMixError::GameRefused("that effect handle is stale".to_string()));
         }
         self.0.sent.lock().unwrap().push(edit);
         Ok(())

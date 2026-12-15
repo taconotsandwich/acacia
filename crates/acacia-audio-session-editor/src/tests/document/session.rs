@@ -61,14 +61,18 @@ fn an_asset_document_takes_no_field_edits() {
     let error = session
         .edit_fields("Rename", &[FieldEdit::set("name", "run")])
         .unwrap_err();
-    assert_eq!(error, "Asset documents change through their text");
+    assert!(matches!(error, DocumentError::AssetsRequireTextSave), "{error}");
+    assert_eq!(error.to_string(), "Asset documents change through their text");
 }
 
 #[test]
 fn a_new_document_is_written_under_its_name_and_a_bad_name_is_refused() {
     for name in ["", "../escape", "step.acaciadata"] {
         let error = create_asset(name, "", "Create").unwrap_err();
-        assert!(error.contains("is not a document name"), "{name:?}: {error}");
+        assert!(
+            matches!(&error, DocumentError::InvalidDocumentName { name: bad } if bad == name),
+            "{name:?}: {error}"
+        );
     }
 
     let editor = Editor::new(|route, arguments| match route {
@@ -81,7 +85,7 @@ fn a_new_document_is_written_under_its_name_and_a_bad_name_is_refused() {
     });
     let created = editor.inside(|| create_asset("Rain Loop", "name = \"rain\"\n", "Create Rain Loop"));
     assert_eq!(
-        created,
-        Ok(("rain-loop".to_owned(), "assets/audio/Rain Loop.acaciadata".to_owned()))
+        created.unwrap(),
+        ("rain-loop".to_owned(), "assets/audio/Rain Loop.acaciadata".to_owned())
     );
 }

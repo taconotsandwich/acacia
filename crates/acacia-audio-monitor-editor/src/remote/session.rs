@@ -4,14 +4,15 @@
 use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 
-use acacia_audio::{AudioEventInspection, AudioLiveEdit};
+use acacia_audio::AudioLiveEdit;
 use acacia_inspection::{InspectToken, RemoteEndpoint};
 
 use crate::live::views::status_line;
 use acacia_audio_session_editor::live::{LiveClient, LiveCommandId, LiveCommandState, LiveObservation, LiveOptions};
 
 use super::changes::{RemoteChange, Standing, keep};
-use super::mapping::{Mapped, RemoteHome, map_edit};
+use super::error::RemoteMixError;
+use super::mapping::{EventAssetLookup, Mapped, RemoteHome, map_edit};
 
 const KEPT_NOTES: usize = 8;
 
@@ -19,18 +20,21 @@ const KEPT_NOTES: usize = 8;
 #[derive(Clone, Debug, Default)]
 pub struct Texts {
     pub mixer: String,
-    /// By asset id. An asset that could not be read says why.
-    pub assets: HashMap<String, Result<String, String>>,
+    /// By asset id. An asset that could not be read carries the error that stopped it.
+    pub assets: HashMap<String, Result<String, Arc<dyn std::error::Error + Send + Sync>>>,
 }
 
 impl Texts {
-    pub fn of(&self, home: &RemoteHome) -> Result<&str, String> {
+    pub fn of(&self, home: &RemoteHome) -> Result<&str, RemoteMixError> {
         match home {
             RemoteHome::Mixer => Ok(&self.mixer),
             RemoteHome::Asset(id) => match self.assets.get(id) {
                 Some(Ok(text)) => Ok(text),
-                Some(Err(reason)) => Err(reason.clone()),
-                None => Err(format!("Asset {id} has not been read.")),
+                Some(Err(source)) => Err(RemoteMixError::ReadAsset {
+                    id: id.clone(),
+                    source: Arc::clone(source),
+                }),
+                None => Err(RemoteMixError::AssetNotRead { id: id.clone() }),
             },
         }
     }
@@ -54,15 +58,16 @@ pub struct RemoteSession {
 impl RemoteSession {
     /// Connect to the game at `address`, in place of any connection now held. An
     /// address or token that cannot be used leaves that connection as it is.
-    pub fn connect(&mut self, address: &str, token: &str, options: LiveOptions) -> Result<(), String> {
-        let endpoint = RemoteEndpoint::parse(address)
-            .map_err(|_| format!("'{}' is not an inspection endpoint or address:port.", address.trim()))?;
+    pub fn connect(&mut self, address: &str, token: &str, options: LiveOptions) -> Result<(), RemoteMixError> {
+        let endpoint = RemoteEndpoint::parse(address).map_err(|source| RemoteMixError::InvalidEndpoint {
+            address: address.trim().to_owned(),
+            source,
+        })?;
         let trimmed_token = token.trim();
         if trimmed_token.is_empty() {
-            return Err("The game's inspect token is needed to connect.".to_owned());
+            return Err(RemoteMixError::MissingToken);
         }
-        let token = InspectToken::from_hex(trimmed_token)
-            .map_err(|err| format!("Invalid inspect token (expected 64 hex characters): {err}"))?;
+        let token = InspectToken::from_hex(trimmed_token).map_err(RemoteMixError::InvalidToken)?;
         let client = LiveClient::connect(endpoint, token, options)?;
         self.give_up_on_played();
         self.client = Some(client);
@@ -142,16 +147,9 @@ impl RemoteSession {
 
     /// Play `edit`, made from the newest report. A change is kept only once the
     /// game has taken it, so nothing it refused can reach the project.
-    pub fn play(
-        &mut self,
-        edit: AudioLiveEdit,
-        event_asset: &dyn Fn(&AudioEventInspection) -> Result<String, String>,
-    ) -> Result<(), String> {
-        let client = self.client.as_mut().ok_or("Not connected.")?;
-        let observation = client
-            .observation()
-            .ok_or("The game's audio has not been inspected yet.")?
-            .clone();
+    pub fn play(&mut self, edit: AudioLiveEdit, event_asset: &EventAssetLookup) -> Result<(), RemoteMixError> {
+        let client = self.client.as_mut().ok_or(RemoteMixError::NotConnected)?;
+        let observation = client.observation().ok_or(RemoteMixError::NotInspected)?.clone();
         let mapped = map_edit(&edit, &observation.snapshot, event_asset);
         let id = client.send(edit)?;
         self.played.push(Played {

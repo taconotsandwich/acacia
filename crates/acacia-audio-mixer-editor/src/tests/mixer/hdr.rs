@@ -4,11 +4,11 @@
 use acacia_audio::{HdrConfig, HdrReleaseMode};
 
 use super::console::{AUDITION, BLOCK, Game, NoGame};
-use crate::mixer::MixSource;
 use crate::mixer::hdr::{
-    NO_GAME, live_window_text, parse_release_mode, plan_remove_window, plan_set_window, send_window, window_of,
-    window_view, window_view_text, windows_text,
+    live_window_text, parse_release_mode, plan_remove_window, plan_set_window, send_window, window_of, window_view,
+    window_view_text, windows_text,
 };
+use crate::mixer::{LiveMixError, MixSource, MixerPlanError};
 use acacia_audio_session_editor::catalog::load_mixer;
 use acacia_audio_session_editor::document::FieldEdit;
 
@@ -84,7 +84,10 @@ fn removal_takes_the_window_and_refuses_what_is_not_there() {
     );
     assert_eq!(plan_remove_window(HELD, "Master").unwrap(), vec![set("master.hdr", "")],);
     let none = plan_remove_window(MIXER, "Music").unwrap_err();
-    assert!(none.contains("no HDR window"), "{none}");
+    assert!(
+        matches!(none, MixerPlanError::NoHdrWindow { ref bus } if bus == "Music"),
+        "{none}"
+    );
     assert!(plan_remove_window(MIXER, "Band").is_err());
     assert!(plan_set_window(MIXER, "Band", &WINDOW).is_err());
 }
@@ -107,8 +110,11 @@ fn the_file_reads_back_as_it_was_written() {
     assert!(load_mixer(broken).is_err());
     assert!(windows_text(broken).contains("ratio"), "{}", windows_text(broken));
 
-    assert_eq!(parse_release_mode("linear"), Ok(HdrReleaseMode::Linear));
-    assert!(parse_release_mode("sudden").is_err());
+    assert_eq!(parse_release_mode("linear").unwrap(), HdrReleaseMode::Linear);
+    assert!(matches!(
+        parse_release_mode("sudden"),
+        Err(MixerPlanError::InvalidReleaseMode { ref value }) if value == "sudden"
+    ));
 }
 
 #[test]
@@ -173,11 +179,17 @@ fn a_sent_window_moves_the_game_and_the_files_absence_takes_it_off() {
 
 #[test]
 fn a_window_goes_nowhere_without_a_game_or_its_bus() {
-    assert_eq!(send_window(&NoGame, HELD, "Music"), Err(NO_GAME.to_string()));
+    assert!(matches!(
+        send_window(&NoGame, HELD, "Music"),
+        Err(LiveMixError::NoGame { .. })
+    ));
 
     let game = playing(MIXER);
     let moved = "type = \"AudioMixerSettings\"\n\n[[buses]]\nname = \"Band\"\nid = 1\n";
     let refused = send_window(&game, moved, "Band").unwrap_err();
-    assert!(refused.contains("no bus 'Band'"), "{refused}");
+    assert!(
+        matches!(refused, LiveMixError::MissingBus { ref bus } if bus == "Band"),
+        "{refused}"
+    );
     assert_eq!(game.sent.get(), 0);
 }

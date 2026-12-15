@@ -15,6 +15,7 @@ use acacia_loader::AssetLoaderPlugin;
 use acacia_audio_session_editor::document::FieldEdit;
 
 use super::console::MixSource;
+use super::error::{LiveMixError, MixerPlanError};
 use super::plans::{bus_index, checked, declared_mixer};
 use acacia_audio_session_editor::catalog::load_mixer;
 
@@ -31,7 +32,7 @@ const VIEW_BUS: &str = "Window";
 const OFFSETS_DB: [f32; 5] = [-12.0, -6.0, 0.0, 6.0, 12.0];
 
 /// The window the mixer declares on `bus`, which may be Master.
-pub fn window_of(config: &AudioConfig, bus: &str) -> Result<Option<HdrConfig>, String> {
+pub fn window_of(config: &AudioConfig, bus: &str) -> Result<Option<HdrConfig>, MixerPlanError> {
     if bus == MASTER_BUS {
         return Ok(config.master.hdr);
     }
@@ -46,22 +47,23 @@ fn mode_text(mode: HdrReleaseMode) -> &'static str {
 }
 
 /// Parse a release mode, which is one of the file's names for it.
-pub fn parse_release_mode(text: &str) -> Result<HdrReleaseMode, String> {
+pub fn parse_release_mode(text: &str) -> Result<HdrReleaseMode, MixerPlanError> {
     match text {
         "exponential" => Ok(HdrReleaseMode::Exponential),
         "linear" => Ok(HdrReleaseMode::Linear),
-        _ => Err(format!("'{text}' is not a release mode: exponential or linear.")),
+        _ => Err(MixerPlanError::InvalidReleaseMode { value: text.to_owned() }),
     }
 }
 
 /// Give `bus` this window, which is one undo step however many values it takes.
-pub fn plan_set_window(text: &str, bus: &str, window: &HdrConfig) -> Result<Vec<FieldEdit>, String> {
+pub fn plan_set_window(text: &str, bus: &str, window: &HdrConfig) -> Result<Vec<FieldEdit>, MixerPlanError> {
     let mut edits = Vec::new();
     let mut config;
     let declared;
     let path = if bus == MASTER_BUS {
         config = load_mixer(text)?;
-        let table = acacia_app::decode_authored_settings_table(text.as_bytes())?;
+        let table =
+            acacia_app::decode_authored_settings_table(text.as_bytes()).map_err(MixerPlanError::DecodeSettings)?;
         if !table.contains_key("master") {
             edits.push(FieldEdit::set("master", "{}"));
         }
@@ -90,10 +92,10 @@ pub fn plan_set_window(text: &str, bus: &str, window: &HdrConfig) -> Result<Vec<
 }
 
 /// Take the window off `bus`.
-pub fn plan_remove_window(text: &str, bus: &str) -> Result<Vec<FieldEdit>, String> {
+pub fn plan_remove_window(text: &str, bus: &str) -> Result<Vec<FieldEdit>, MixerPlanError> {
     let config = load_mixer(text)?;
     if window_of(&config, bus)?.is_none() {
-        return Err(format!("Bus '{bus}' has no HDR window."));
+        return Err(MixerPlanError::NoHdrWindow { bus: bus.to_owned() });
     }
     let path = if bus == MASTER_BUS {
         "master.hdr".to_string()
@@ -118,7 +120,7 @@ fn describe(window: &HdrConfig) -> String {
 pub fn windows_text(text: &str) -> String {
     let config = match load_mixer(text) {
         Ok(config) => config,
-        Err(problem) => return problem,
+        Err(problem) => return problem.to_string(),
     };
     let lines = std::iter::once((MASTER_BUS, &config.master.hdr))
         .chain(config.buses.iter().map(|bus| (bus.name.as_str(), &bus.hdr)))
@@ -145,8 +147,7 @@ struct ViewMix {
 }
 
 impl ViewMix {
-    fn new() -> Result<Self, String> {
-        let error = |error: acacia_audio::AudioError| error.to_string();
+    fn new() -> Result<Self, MixerPlanError> {
         let mut app = App::new();
         app.add_plugin(AssetLoaderPlugin);
         app.add_resource(AudioConfig {
@@ -164,7 +165,7 @@ impl ViewMix {
             .world
             .resource::<AudioMixer>()
             .find_bus(VIEW_BUS)
-            .ok_or("The window's mix lost its bus.")?;
+            .ok_or(MixerPlanError::ViewMixMissingBus)?;
         let frames = BLOCK * 16;
         let clip = AudioClip::buffered(
             vec![CLIP_LEVEL; frames].into(),
@@ -178,40 +179,34 @@ impl ViewMix {
             looping: true,
             ..Default::default()
         };
-        let voice = app
-            .world
-            .resource_mut::<AudioState>()
-            .play(&clip, &options)
-            .map_err(error)?;
+        let voice = app.world.resource_mut::<AudioState>().play(&clip, &options)?;
         Ok(Self { app, bus, voice })
     }
 
-    fn level_db(&self) -> Result<f32, String> {
+    fn level_db(&self) -> Result<f32, MixerPlanError> {
         let state = self.app.world.resource::<AudioState>();
         let mut block = Vec::new();
         for _ in 0..SETTLE_BLOCKS {
-            block = state.render(BLOCK).map_err(|error| error.to_string())?;
+            block = state.render(BLOCK)?;
         }
         let energy: f32 = block.iter().map(|sample| sample * sample).sum();
         Ok(10.0 * (energy / block.len() as f32).log10())
     }
 
-    fn with_window(&mut self, window: Option<HdrConfig>) -> Result<f32, String> {
+    fn with_window(&mut self, window: Option<HdrConfig>) -> Result<f32, MixerPlanError> {
         self.app
             .world
             .resource_mut::<AudioState>()
-            .set_bus_hdr(self.bus, window)
-            .map_err(|error| error.to_string())?;
+            .set_bus_hdr(self.bus, window)?;
         self.level_db()
     }
 
-    fn point(&mut self, window: HdrConfig, input_db: f32) -> Result<WindowPoint, String> {
+    fn point(&mut self, window: HdrConfig, input_db: f32) -> Result<WindowPoint, MixerPlanError> {
         let gain = 10.0_f32.powf(input_db / 20.0);
         self.app
             .world
             .resource_mut::<AudioState>()
-            .set_volume(self.voice, gain, Fade::default())
-            .map_err(|error| error.to_string())?;
+            .set_volume(self.voice, gain, Fade::default())?;
         let open = self.with_window(None)?;
         let held = self.with_window(Some(window))?;
         let reduction_db = open - held;
@@ -225,8 +220,8 @@ impl ViewMix {
 
 /// Levels around the threshold, as the runtime holds them once `window` has
 /// settled. Attack and release shape only how it gets there.
-pub fn window_view(window: &HdrConfig) -> Result<Vec<WindowPoint>, String> {
-    window.validate().map_err(|error| error.to_string())?;
+pub fn window_view(window: &HdrConfig) -> Result<Vec<WindowPoint>, MixerPlanError> {
+    window.validate()?;
     let settled = HdrConfig {
         attack_seconds: 0.0,
         release_seconds: 0.0,
@@ -241,7 +236,7 @@ pub fn window_view(window: &HdrConfig) -> Result<Vec<WindowPoint>, String> {
     points
 }
 
-pub fn window_view_text(window: &HdrConfig) -> Result<String, String> {
+pub fn window_view_text(window: &HdrConfig) -> Result<String, MixerPlanError> {
     let mut lines = vec![describe(window), "Level in, held down by, level out:".to_string()];
     lines.extend(window_view(window)?.iter().map(|point| {
         format!(
@@ -253,24 +248,25 @@ pub fn window_view_text(window: &HdrConfig) -> Result<String, String> {
 }
 
 /// Send the file's window on `bus` to the game, so it holds without a restart.
-pub fn send_window(source: &dyn MixSource, text: &str, bus: &str) -> Result<(), String> {
+pub fn send_window(source: &dyn MixSource, text: &str, bus: &str) -> Result<(), LiveMixError> {
     let window = window_of(&load_mixer(text)?, bus)?;
     source.update();
-    let seen = source.observation().ok_or(NO_GAME)?;
+    let seen = source.observation().ok_or(LiveMixError::NoGame { detail: None })?;
     let id = seen
         .snapshot
         .buses
         .iter()
         .find(|running| running.path == bus)
         .map(|running| running.id)
-        .ok_or_else(|| format!("The game has no bus '{bus}'."))?;
+        .ok_or_else(|| LiveMixError::MissingBus { bus: bus.to_owned() })?;
     let edit: AudioLiveEdit = serde_json::from_value(serde_json::json!({
         "operation": "mix",
         "edit": { "operation": "bus_hdr", "bus": id, "config": window },
-    }))
-    .map_err(|error| error.to_string())?;
+    }))?;
     source.send(edit)?;
-    source.refusal().map_or(Ok(()), Err)
+    source
+        .refusal()
+        .map_or(Ok(()), |reason| Err(LiveMixError::GameRefused(reason)))
 }
 
 /// What the voices through `bus` render at, each window on their way included.

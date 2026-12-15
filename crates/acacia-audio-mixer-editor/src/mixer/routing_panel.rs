@@ -8,7 +8,7 @@ use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::catalog::{EVENT_DATA_TYPE, SNAPSHOT_DATA_TYPE};
 use acacia_audio_session_editor::document::{
-    AudioPanel, DocumentSession, FieldEdit, FormAudioPanel, FormInputs, PanelHost, form_action, host,
+    AudioPanel, DocumentSession, FieldEdit, FormAudioPanel, FormInputs, PanelError, PanelHost, form_action, host,
 };
 
 use super::plans::plan_remove_bus;
@@ -86,7 +86,7 @@ struct RoutingPanel {
 type Plan = (String, Vec<FieldEdit>);
 
 impl AudioPanel for RoutingPanel {
-    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         let text = host.document.text().to_string();
         let problems = routing_problems(&text);
         host.set_text(
@@ -109,20 +109,20 @@ impl AudioPanel for RoutingPanel {
         host.set_text(RETIRED, &routing.retired_text())
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
         form_action(self, host, action)
     }
 }
 
 impl FormAudioPanel for RoutingPanel {
-    fn form_input(&mut self, host: &mut PanelHost<'_>, id: &str, value: String) -> Result<bool, String> {
+    fn form_input(&mut self, host: &mut PanelHost<'_>, id: &str, value: String) -> Result<bool, PanelError> {
         self.inputs.insert(id.to_owned(), value);
         self.check = self.check_of(host.document.text(), id);
         Ok(true)
     }
 
-    fn form_command(&mut self, host: &mut PanelHost<'_>, id: &str) -> Result<(), String> {
-        self.command(host.document, id)
+    fn form_command(&mut self, host: &mut PanelHost<'_>, id: &str) -> Result<(), PanelError> {
+        self.command(host.document, id).map_err(PanelError::InvalidInput)
     }
 }
 
@@ -132,7 +132,9 @@ impl RoutingPanel {
     }
 
     fn number(&self, id: &str, what: &str, blank: f32) -> Result<f32, String> {
-        self.inputs.parse_or(id, blank, &format!("a {what}"))
+        self.inputs
+            .parse_or(id, blank, &format!("a {what}"))
+            .map_err(|error| error.to_string())
     }
 
     fn send_index(&self) -> Result<usize, String> {
@@ -147,7 +149,7 @@ impl RoutingPanel {
             source: self.typed(SEND_SOURCE).to_string(),
             target: self.typed(SEND_TARGET).to_string(),
             level: self.number(SEND_LEVEL, "send level", 1.0)?,
-            tap: parse_tap(self.typed(SEND_TAP))?,
+            tap: parse_tap(self.typed(SEND_TAP)).map_err(|error| error.to_string())?,
         })
     }
 
@@ -169,34 +171,45 @@ impl RoutingPanel {
         Ok(match id {
             SET_PARENT => (
                 format!("Route bus {bus}"),
-                plan_set_parent(text, bus, self.typed(PARENT))?,
+                plan_set_parent(text, bus, self.typed(PARENT)).map_err(|error| error.to_string())?,
             ),
             SET_VCA => (
                 format!("Set VCA of bus {bus}"),
-                plan_set_vca_member(text, bus, self.typed(VCA))?,
+                plan_set_vca_member(text, bus, self.typed(VCA)).map_err(|error| error.to_string())?,
             ),
-            ADD_SEND => ("Add send".to_string(), plan_add_send(text, &self.send()?)?),
+            ADD_SEND => (
+                "Add send".to_string(),
+                plan_add_send(text, &self.send()?).map_err(|error| error.to_string())?,
+            ),
             SET_SEND => (
                 "Edit send".to_string(),
-                plan_set_send(text, self.send_index()?, &self.send()?)?,
+                plan_set_send(text, self.send_index()?, &self.send()?).map_err(|error| error.to_string())?,
             ),
-            REMOVE_SEND => ("Remove send".to_string(), plan_remove_send(text, self.send_index()?)?),
+            REMOVE_SEND => (
+                "Remove send".to_string(),
+                plan_remove_send(text, self.send_index()?).map_err(|error| error.to_string())?,
+            ),
             SET_SIDECHAIN => (
                 format!("Set sidechain of bus {bus}"),
-                plan_set_sidechain(text, bus, &self.sidechain()?)?,
+                plan_set_sidechain(text, bus, &self.sidechain()?).map_err(|error| error.to_string())?,
             ),
             CLEAR_SIDECHAIN => (
                 format!("Clear sidechain of bus {bus}"),
-                plan_clear_sidechain(text, bus)?,
+                plan_clear_sidechain(text, bus).map_err(|error| error.to_string())?,
             ),
             ADD_VCA => (
                 format!("Add VCA {vca}"),
-                plan_add_vca(text, vca, self.number(VCA_VOLUME, "volume in dB", 0.0)?)?,
+                plan_add_vca(text, vca, self.number(VCA_VOLUME, "volume in dB", 0.0)?)
+                    .map_err(|error| error.to_string())?,
             ),
-            REMOVE_VCA => (format!("Remove VCA {vca}"), plan_remove_vca(text, vca)?),
+            REMOVE_VCA => (
+                format!("Remove VCA {vca}"),
+                plan_remove_vca(text, vca).map_err(|error| error.to_string())?,
+            ),
             REMOVE => (
                 format!("Remove bus {bus}"),
-                plan_remove_bus(text, &project_buses()?, bus)?,
+                plan_remove_bus(text, &project_buses().map_err(|error| error.to_string())?, bus)
+                    .map_err(|error| error.to_string())?,
             ),
             _ => return Err(format!("{id} is not a routing command.")),
         })
@@ -234,13 +247,16 @@ impl RoutingPanel {
         if id == REMOVE {
             self.removal.clear();
         }
-        document.edit_fields(&label, &edits)?;
+        document
+            .edit_fields(&label, &edits)
+            .map_err(|error| error.to_string())?;
         Ok(())
     }
 
     fn show_removal(&self, text: &str) -> Result<String, String> {
         let bus = self.typed(BUS);
-        let lines = removal_consequences(text, &project_buses()?, bus, &bus_uses(bus)?)?;
+        let buses = project_buses().map_err(|error| error.to_string())?;
+        let lines = removal_consequences(text, &buses, bus, &bus_uses(bus)?).map_err(|error| error.to_string())?;
         Ok(lines.join("\n"))
     }
 }
@@ -248,7 +264,7 @@ impl RoutingPanel {
 /// The events and snapshots of the project that name `bus`.
 fn bus_uses(bus: &str) -> Result<Vec<BusUse>, String> {
     let mut uses = Vec::new();
-    for asset in host::assets_under("assets")? {
+    for asset in host::assets_under("assets").map_err(|error| error.to_string())? {
         if !asset.path.ends_with(".acaciadata") {
             continue;
         }

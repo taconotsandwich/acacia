@@ -1,6 +1,8 @@
 //! A recording on disk: a game's command capture, which can replay, or the looks
 //! an editor took at a game, which can only be read.
 
+use std::fmt;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -102,28 +104,70 @@ pub enum Recording {
     Looks(LooksFile),
 }
 
+/// Failure when reading, writing, or opening an audio recording file.
+#[derive(Debug)]
+pub enum RecordingError {
+    ReadFile { path: PathBuf, source: io::Error },
+    InvalidRecording(serde_json::Error),
+    WriteLooks { path: PathBuf, source: io::Error },
+    SerializeLooks { path: PathBuf, source: serde_json::Error },
+    SpawnWorker(io::Error),
+}
+
+impl fmt::Display for RecordingError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::ReadFile { source, .. } => write!(f, "{source}"),
+            Self::InvalidRecording(error) => write!(f, "This is not a recording: {error}"),
+            Self::WriteLooks { path, source } => write!(f, "{}: {source}", path.display()),
+            Self::SerializeLooks { path, source } => write!(f, "{}: {source}", path.display()),
+            Self::SpawnWorker(error) => write!(f, "{error}"),
+        }
+    }
+}
+
+impl std::error::Error for RecordingError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::ReadFile { source, .. } | Self::WriteLooks { source, .. } | Self::SpawnWorker(source) => Some(source),
+            Self::InvalidRecording(error) => Some(error),
+            Self::SerializeLooks { source, .. } => Some(source),
+        }
+    }
+}
+
 /// The recording in a file. Whole files are read: this belongs on a worker.
-pub fn read(path: &Path) -> Result<Recording, String> {
-    let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
+pub fn read(path: &Path) -> Result<Recording, RecordingError> {
+    let bytes = std::fs::read(path).map_err(|source| RecordingError::ReadFile {
+        path: path.to_owned(),
+        source,
+    })?;
     if let Ok(looks) = serde_json::from_slice(&bytes) {
         return Ok(Recording::Looks(looks));
     }
     serde_json::from_slice(&bytes)
         .map(|log| Recording::Commands(Box::new(log)))
-        .map_err(|error| format!("This is not a recording: {error}"))
+        .map_err(RecordingError::InvalidRecording)
 }
 
 /// Save looks among the project's recordings, whole or not at all.
-pub fn write_looks(project_root: &Path, looks: &LooksFile) -> Result<PathBuf, String> {
+pub fn write_looks(project_root: &Path, looks: &LooksFile) -> Result<PathBuf, RecordingError> {
     let directory = captures_dir(project_root);
     let stamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.as_millis());
     let path = directory.join(format!("{LOOKS_PREFIX}{stamp}.{EXTENSION}"));
     let draft = path.with_extension("tmp");
+    let encoded = serde_json::to_vec(looks).map_err(|source| RecordingError::SerializeLooks {
+        path: path.clone(),
+        source,
+    })?;
     std::fs::create_dir_all(&directory)
-        .and_then(|()| std::fs::write(&draft, serde_json::to_vec(looks)?))
+        .and_then(|()| std::fs::write(&draft, encoded))
         .and_then(|()| std::fs::rename(&draft, &path))
-        .map_err(|error| format!("{}: {error}", path.display()))?;
+        .map_err(|source| RecordingError::WriteLooks {
+            path: path.clone(),
+            source,
+        })?;
     Ok(path)
 }

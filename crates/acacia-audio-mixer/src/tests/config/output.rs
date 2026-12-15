@@ -53,9 +53,20 @@ fn startup_and_recovery_only_change_backend_when_explicitly_configured() {
             assert_eq!(value, 42);
             assert_eq!(selected.output_backend, Some(AudioBackend::CoreAudio));
             assert!(selected.output_device.is_none());
-            assert!(original_error.unwrap().contains("framework unavailable"));
+            assert!(matches!(
+                original_error,
+                Some(OutputSelectionError::DefaultFailed { ref primary, ref default })
+                    if primary.to_string() == "framework unavailable"
+                        && default.to_string() == "framework unavailable"
+            ));
         } else {
-            assert!(output.is_err());
+            let error = output.unwrap_err();
+            assert!(matches!(
+                error,
+                OutputSelectionError::DefaultFailed { ref primary, ref default }
+                    if primary.to_string() == "framework unavailable"
+                        && default.to_string() == "framework unavailable"
+            ));
         }
         assert_eq!(attempts, expected);
     }
@@ -84,14 +95,16 @@ fn successful_outputs_and_invalid_selections_never_fall_back() {
         ..config
     };
     attempts = 0;
-    assert!(
-        config
-            .select_output::<()>(|_| {
-                attempts += 1;
-                Err("wrong backend".into())
-            })
-            .is_err()
-    );
+    let error = config
+        .select_output::<()>(|_| {
+            attempts += 1;
+            Err("wrong backend".into())
+        })
+        .unwrap_err();
+    assert!(matches!(
+        error,
+        OutputSelectionError::Primary(ref primary) if primary.to_string() == "wrong backend"
+    ));
     assert_eq!(attempts, 1);
 }
 
@@ -103,20 +116,34 @@ fn failed_fallback_reports_all_attempts_and_never_retries_the_same_backend() {
         ..Default::default()
     };
     let mut attempts = 0;
-    assert!(
-        config
-            .select_output::<()>(|_| {
-                attempts += 1;
-                Err("unavailable".into())
-            })
-            .is_err()
-    );
+    let error = config
+        .select_output::<()>(|_| {
+            attempts += 1;
+            Err("unavailable".into())
+        })
+        .unwrap_err();
+    assert!(matches!(
+        error,
+        OutputSelectionError::Primary(ref primary) if primary.to_string() == "unavailable"
+    ));
     assert_eq!(attempts, 1);
     config.output_fallback_backend = Some(AudioBackend::CoreAudio);
     let error = config
         .select_output::<()>(|requested| Err(requested.output_backend.unwrap().id().into()))
         .unwrap_err();
-    assert!(error.contains("phase") && error.contains("coreaudio"), "{error}");
+    assert!(matches!(
+        error,
+        OutputSelectionError::FallbackFailed {
+            ref primary,
+            default: None,
+            backend: AudioBackend::CoreAudio,
+            ref fallback,
+        } if primary.to_string() == "phase" && fallback.to_string() == "coreaudio"
+    ));
+    assert!(
+        error.to_string().contains("phase") && error.to_string().contains("coreaudio"),
+        "{error}"
+    );
 }
 
 #[test]
@@ -137,6 +164,6 @@ fn implicit_platform_default_is_not_reopened_as_a_backend_fallback() {
             })
             .unwrap_err();
         assert_eq!(attempts, expected_attempts);
-        assert!(!error.contains("fallback also failed"), "{error}");
+        assert!(!matches!(error, OutputSelectionError::FallbackFailed { .. }), "{error}");
     }
 }

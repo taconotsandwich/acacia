@@ -8,6 +8,7 @@ use acacia_audio_mixer::config::ConcurrencyGroupConfig;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
+use super::error::MixerPlanError;
 use super::plans::checked;
 use acacia_audio_session_editor::catalog::load_mixer;
 use acacia_audio_session_editor::document::{FieldEdit, MIXER_SETTINGS_PATH};
@@ -26,20 +27,23 @@ fn name_of(value: impl Serialize) -> String {
     }
 }
 
-fn named<T: DeserializeOwned>(text: &str, kind: &str, names: &str) -> Result<T, String> {
-    serde_json::from_value(serde_json::Value::String(text.to_string()))
-        .map_err(|_| format!("'{text}' is not {kind}: {names}."))
+fn named<T: DeserializeOwned>(text: &str, kind: &'static str, expected: &'static str) -> Result<T, MixerPlanError> {
+    serde_json::from_value(serde_json::Value::String(text.to_string())).map_err(|_| MixerPlanError::InvalidNamedValue {
+        value: text.to_owned(),
+        kind,
+        expected,
+    })
 }
 
-pub fn parse_rule(text: &str) -> Result<ConcurrencyRule, String> {
+pub fn parse_rule(text: &str) -> Result<ConcurrencyRule, MixerPlanError> {
     named(text, "a concurrency rule", RULES)
 }
 
-pub fn parse_steal_shape(text: &str) -> Result<FadeShape, String> {
+pub fn parse_steal_shape(text: &str) -> Result<FadeShape, MixerPlanError> {
     named(text, "a fade shape", SHAPES)
 }
 
-pub fn parse_ducking_mode(text: &str) -> Result<DuckingMode, String> {
+pub fn parse_ducking_mode(text: &str) -> Result<DuckingMode, MixerPlanError> {
     named(text, "a ducking mode", MODES)
 }
 
@@ -55,9 +59,9 @@ pub fn group_settings(config: &AudioConfig, name: &str) -> ConcurrencySettings {
 
 /// The tables a hand-written group leaves out, which an edit to one of their
 /// values needs to exist first.
-fn undeclared_tables(text: &str, index: usize) -> Result<Vec<FieldEdit>, String> {
+fn undeclared_tables(text: &str, index: usize) -> Result<Vec<FieldEdit>, MixerPlanError> {
     let path = format!("concurrency[{index}].settings");
-    let root: toml::Table = toml::from_str(text).map_err(|error| error.to_string())?;
+    let root: toml::Table = toml::from_str(text)?;
     let settings = root
         .get("concurrency")
         .and_then(toml::Value::as_array)
@@ -76,7 +80,7 @@ fn undeclared_tables(text: &str, index: usize) -> Result<Vec<FieldEdit>, String>
 
 /// Give the group `name` these settings, declaring it if the mixer does not. One
 /// undo step, however many values it takes.
-pub fn plan_set_group(text: &str, name: &str, settings: ConcurrencySettings) -> Result<Vec<FieldEdit>, String> {
+pub fn plan_set_group(text: &str, name: &str, settings: ConcurrencySettings) -> Result<Vec<FieldEdit>, MixerPlanError> {
     let mut config = load_mixer(text)?;
     let declared = config.concurrency.iter().position(|group| group.name == name);
     let index = declared.unwrap_or(config.concurrency.len());
@@ -121,13 +125,13 @@ pub fn plan_set_group(text: &str, name: &str, settings: ConcurrencySettings) -> 
 
 /// Take the group `name` out of the mixer. An event that still joins it shows as
 /// a problem, because the group is what it would name.
-pub fn plan_remove_group(text: &str, name: &str) -> Result<Vec<FieldEdit>, String> {
+pub fn plan_remove_group(text: &str, name: &str) -> Result<Vec<FieldEdit>, MixerPlanError> {
     let config = load_mixer(text)?;
     let index = config
         .concurrency
         .iter()
         .position(|group| group.name == name)
-        .ok_or_else(|| format!("The mixer declares no concurrency group '{name}'."))?;
+        .ok_or_else(|| MixerPlanError::MissingConcurrencyGroup { name: name.to_owned() })?;
     Ok(vec![FieldEdit::Remove {
         path: "concurrency".into(),
         index,
@@ -167,7 +171,7 @@ fn describe(group: &ConcurrencyGroupConfig) -> String {
 pub fn groups_text(text: &str) -> String {
     let config = match load_mixer(text) {
         Ok(config) => config,
-        Err(problem) => return problem,
+        Err(problem) => return problem.to_string(),
     };
     if config.concurrency.is_empty() {
         return "No concurrency groups.".to_string();

@@ -10,9 +10,11 @@ use acacia_editor_rs::{CurveEdit, CurvePoint};
 
 use crate::curve::{CurveOutcome, parameter_axis};
 use acacia_audio_session_editor::audio_panel;
-use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, DocumentSession, PanelHost, action_text};
+use acacia_audio_session_editor::document::{
+    AudioPanel, Diagnostic, DocumentSession, PanelError, PanelHost, action_text,
+};
 
-use super::blend_curve::{BlendCurve, crossfade_curve, crossfade_of};
+use super::blend_curve::{BlendCurve, BlendError, crossfade_curve, crossfade_of};
 use super::fields::show_part;
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
 
@@ -55,21 +57,19 @@ audio_panel! {
     make: || Box::new(BlendPanel::default()),
 }
 
-fn layer_mut(event: &mut AudioEvent, layer: usize) -> Result<&mut EventLayer, String> {
+fn layer_mut(event: &mut AudioEvent, layer: usize) -> Result<&mut EventLayer, BlendError> {
     match &mut event.instrument {
-        Instrument::Layered { layers } => layers
-            .get_mut(layer)
-            .ok_or_else(|| "This instrument has no such layer.".to_owned()),
-        _ => Err("Only a layered instrument blends.".to_owned()),
+        Instrument::Layered { layers } => layers.get_mut(layer).ok_or(BlendError::MissingLayer),
+        _ => Err(BlendError::NotLayered),
     }
 }
 
 /// Give the layer a crossfade over the whole range of `parameter`, or of the
 /// event's first parameter when none is named.
-pub(super) fn add_crossfade(event: &mut AudioEvent, layer: usize, parameter: &str) -> Result<(), String> {
+pub(super) fn add_crossfade(event: &mut AudioEvent, layer: usize, parameter: &str) -> Result<(), BlendError> {
     let parameter = match (parameter.trim(), event.parameters.first()) {
         ("", Some(first)) => first.name.clone(),
-        ("", None) => return Err("Name the parameter this layer fades over.".to_owned()),
+        ("", None) => return Err(BlendError::MissingParameter),
         (named, _) => named.to_owned(),
     };
     let [start, end] = parameter_axis(event, &parameter).range;
@@ -84,7 +84,7 @@ pub(super) fn add_crossfade(event: &mut AudioEvent, layer: usize, parameter: &st
     Ok(())
 }
 
-pub(super) fn remove_crossfade(event: &mut AudioEvent, layer: usize) -> Result<(), String> {
+pub(super) fn remove_crossfade(event: &mut AudioEvent, layer: usize) -> Result<(), BlendError> {
     layer_mut(event, layer)?.crossfade = None;
     Ok(())
 }
@@ -94,11 +94,11 @@ pub(super) fn write_points(
     event: &mut AudioEvent,
     layer: usize,
     points: &[CurvePoint<CurveShape>],
-) -> Result<(), String> {
+) -> Result<(), BlendError> {
     let crossfade = layer_mut(event, layer)?
         .crossfade
         .as_mut()
-        .ok_or("This layer has no crossfade.")?;
+        .ok_or(BlendError::MissingCrossfade)?;
     *crossfade = crossfade_of(&crossfade.parameter, points)?;
     Ok(())
 }
@@ -128,14 +128,14 @@ fn values_text(crossfade: &LayerCrossfade) -> String {
 fn write_event(
     document: &mut DocumentSession,
     label: &str,
-    change: impl FnOnce(&mut AudioEvent) -> Result<(), String>,
-) -> Result<bool, String> {
+    change: impl FnOnce(&mut AudioEvent) -> Result<(), BlendError>,
+) -> Result<bool, PanelError> {
     let mut event: AudioEvent = document.read()?;
     if let Err(reason) = change(&mut event) {
-        document.report(Diagnostic::error(Some("crossfade"), reason));
+        document.report(Diagnostic::error(Some("crossfade"), reason.to_string()));
         return Ok(false);
     }
-    document.write(label, event)
+    Ok(document.write(label, event)?)
 }
 
 #[derive(Default)]
@@ -147,21 +147,21 @@ struct BlendPanel {
 }
 
 impl BlendPanel {
-    fn show(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn show(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         let event: AudioEvent = host.document.read()?;
         let Instrument::Layered { layers } = &event.instrument else {
             show_part(host, FIELDS, false)?;
             host.set_text(NOTE, "Only a layered instrument blends.")?;
-            self.curve.show(None)?;
-            return self.curve.present(host.presentation);
+            self.curve.show(None).map_err(PanelError::Ui)?;
+            return self.curve.present(host.presentation).map_err(PanelError::Ui);
         };
         show_part(host, FIELDS, true)?;
         self.layer = self.layer.min(layers.len().saturating_sub(1));
         let Some(layer) = layers.get(self.layer) else {
             host.set_text(NOTE, "This instrument has no layers yet.")?;
             host.set_text(LAYER_NAME, "")?;
-            self.curve.show(None)?;
-            return self.curve.present(host.presentation);
+            self.curve.show(None).map_err(PanelError::Ui)?;
+            return self.curve.present(host.presentation).map_err(PanelError::Ui);
         };
         host.set_text(LAYER_NAME, &layer_text(self.layer, layers.len(), layer))?;
         if let Some(crossfade) = &layer.crossfade {
@@ -172,14 +172,15 @@ impl BlendPanel {
     }
 
     /// Everything but the fields, which may be being typed into.
-    fn show_curve(&mut self, host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), String> {
+    fn show_curve(&mut self, host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), PanelError> {
         let crossfade = match &event.instrument {
             Instrument::Layered { layers } => layers.get(self.layer).and_then(|layer| layer.crossfade.as_ref()),
             _ => None,
         };
         let refused = self
             .curve
-            .show(crossfade.map(|crossfade| crossfade_curve(event, crossfade)))?;
+            .show(crossfade.map(|crossfade| crossfade_curve(event, crossfade)))
+            .map_err(PanelError::Ui)?;
         let note = match (&refused, crossfade) {
             (Some(reason), _) => reason.as_str(),
             (None, None) => "This layer plays at full level whatever the parameter.",
@@ -187,10 +188,10 @@ impl BlendPanel {
         };
         host.set_text(NOTE, note)?;
         host.set_text(VALUES, &crossfade.map_or_else(String::new, values_text))?;
-        self.curve.present(host.presentation)
+        self.curve.present(host.presentation).map_err(PanelError::Ui)
     }
 
-    fn type_parameter(&mut self, host: &mut PanelHost<'_>, text: &str) -> Result<(), String> {
+    fn type_parameter(&mut self, host: &mut PanelHost<'_>, text: &str) -> Result<(), PanelError> {
         text.trim().clone_into(&mut self.parameter);
         let mut event: AudioEvent = host.document.read()?;
         let Ok(layer) = layer_mut(&mut event, self.layer) else {
@@ -205,7 +206,7 @@ impl BlendPanel {
         self.show_curve(host, &event)
     }
 
-    fn commit(&mut self, host: &mut PanelHost<'_>, edit: CurveEdit<CurveShape>) -> Result<(), String> {
+    fn commit(&mut self, host: &mut PanelHost<'_>, edit: CurveEdit<CurveShape>) -> Result<(), PanelError> {
         let layer = self.layer;
         host.document.clear_diagnostics();
         let written = write_event(host.document, edit.kind.label(), |event| {
@@ -214,11 +215,11 @@ impl BlendPanel {
         if written {
             return self.show(host);
         }
-        self.curve.restore(edit.previous)?;
-        self.curve.present(host.presentation)
+        self.curve.restore(edit.previous).map_err(PanelError::Ui)?;
+        self.curve.present(host.presentation).map_err(PanelError::Ui)
     }
 
-    fn click(&mut self, host: &mut PanelHost<'_>, id: &str) -> Result<(), String> {
+    fn click(&mut self, host: &mut PanelHost<'_>, id: &str) -> Result<(), PanelError> {
         let layer = self.layer;
         match id {
             LAYER_PREVIOUS => self.layer = self.layer.saturating_sub(1),
@@ -238,9 +239,9 @@ impl BlendPanel {
                 let Some((_, shape, _)) = SHAPES.iter().find(|(button, ..)| *button == id) else {
                     return Ok(());
                 };
-                return match self.curve.set_shape(*shape)? {
+                return match self.curve.set_shape(*shape).map_err(PanelError::Ui)? {
                     Some(edit) => self.commit(host, edit),
-                    None => self.curve.present(host.presentation),
+                    None => self.curve.present(host.presentation).map_err(PanelError::Ui),
                 };
             }
         }
@@ -249,17 +250,17 @@ impl BlendPanel {
 }
 
 impl AudioPanel for BlendPanel {
-    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         self.show(host)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
-        let id = action.authored_id()?;
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
+        let id = action.authored_id().map_err(PanelError::Ui)?;
         if let Some(text) = action_text(&action)? {
             return self.type_parameter(host, &text);
         }
-        match self.curve.action(id, &action)? {
-            CurveOutcome::Redraw => return self.curve.present(host.presentation),
+        match self.curve.action(id, &action).map_err(PanelError::Ui)? {
+            CurveOutcome::Redraw => return self.curve.present(host.presentation).map_err(PanelError::Ui),
             CurveOutcome::Edit(edit) => return self.commit(host, edit),
             CurveOutcome::Unrelated => {}
         }

@@ -167,11 +167,11 @@ impl DeviceConsumer {
         self.manual_suspended.store(false, Ordering::Release);
     }
 
-    pub(super) fn finish_suspend(&self) -> Result<bool, String> {
+    pub(super) fn finish_suspend(&self) -> Result<bool, OutputError> {
         match self.consumer.try_lock() {
             Ok(_) => Ok(true),
             Err(TryLockError::WouldBlock) => Ok(false),
-            Err(TryLockError::Poisoned(_)) => Err("audio output consumer failed".into()),
+            Err(TryLockError::Poisoned(_)) => Err(OutputError::ConsumerPoisoned),
         }
     }
 
@@ -279,23 +279,19 @@ impl DeviceStream {
             consumer.report_error(self.port);
         }
     }
-    pub(super) fn start(&self, consumer: &DeviceConsumer) -> Result<(), String> {
+    pub(super) fn start(&self, consumer: &DeviceConsumer) -> Result<(), OutputError> {
         let suspended = consumer.session.suspended();
         // A replacement browser context must start its clock before the
         // observer can confirm activation. Prepared PCM remains paused until then.
         #[cfg(target_arch = "wasm32")]
         let suspended = suspended && consumer.session.state() != acacia_audio_clock::AudioSessionState::Resuming;
         if self.epoch != consumer.session.device_epoch() || suspended {
-            return Err("audio session changed while opening output".into());
+            return Err(OutputError::SessionChangedDuringOpen);
         }
         #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
-        self.stream
-            .as_ref()
-            .ok_or("audio output has been retired")?
-            .play()
-            .map_err(|e| format!("failed to start audio stream: {e}"))?;
+        self.stream.as_ref().ok_or(OutputError::StreamRetired)?.play()?;
         if self.failure.failed.load(Ordering::Acquire) {
-            return Err("audio stream failed during startup".into());
+            return Err(OutputError::StreamFailedDuringStartup);
         }
         consumer.activate(self.port, self.epoch);
         if !consumer.manual_suspended.load(Ordering::Acquire) {
@@ -303,7 +299,7 @@ impl DeviceStream {
         }
         if self.failure.failed.load(Ordering::Acquire) {
             consumer.report_error(self.port);
-            return Err("audio stream failed during activation".into());
+            return Err(OutputError::StreamFailedDuringActivation);
         }
         Ok(())
     }
@@ -311,9 +307,9 @@ impl DeviceStream {
 
 #[cfg(target_arch = "wasm32")]
 impl AudioOutputStream {
-    pub(super) fn reopen_web(&mut self, config: &AudioConfig) -> Result<AudioOutputFormat, String> {
+    pub(super) fn reopen_web(&mut self, config: &AudioConfig) -> Result<AudioOutputFormat, OutputError> {
         if self.renderer.as_ref().is_some_and(RenderWorker::has_failed) {
-            return Err("browser audio renderer stopped; restart the audio runtime".into());
+            return Err(OutputError::BrowserRendererStopped);
         }
         let spec = DeviceSpec::select(config, Some(self.consumer.format))?;
         let stream = build_stream(
@@ -325,11 +321,10 @@ impl AudioOutputStream {
             },
             spec.selected.sample_format(),
             self.consumer.clone(),
-        )
-        .map_err(|error| format!("failed to reopen browser output: {error}"))?;
+        )?;
         stream.start(&self.consumer)?;
         if self.renderer.is_none() {
-            self.renderer = Some(RenderWorker::start(self.access.clone()).map_err(|error| error.to_string())?);
+            self.renderer = Some(RenderWorker::start(self.access.clone())?);
         }
         self.web_autoplay_resumed.store(false, Ordering::Release);
         self._stream = Some(stream);
@@ -342,34 +337,28 @@ impl AudioOutputStream {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl AudioOutputStream {
-    pub(super) fn switch_device(&mut self, config: &AudioConfig) -> Result<AudioOutputFormat, String> {
+    pub(super) fn switch_device(&mut self, config: &AudioConfig) -> Result<AudioOutputFormat, OutputError> {
         let spec = DeviceSpec::select(config, Some(self.consumer.format))?;
         self.replace_device(config, spec)
     }
 
-    fn replace_device(&mut self, config: &AudioConfig, spec: DeviceSpec) -> Result<AudioOutputFormat, String> {
+    fn replace_device(&mut self, config: &AudioConfig, spec: DeviceSpec) -> Result<AudioOutputFormat, OutputError> {
         let (stream, selected) = selection::build_selected(
             spec.selected,
             config.buffer_size,
             || spec.current_format(),
             |config, sample_format, _| build_stream(&spec.device, config, sample_format, self.consumer.clone()),
         )
-        .map_err(|error| format!("failed to build replacement audio output: {error}"))?;
+        .map_err(|error| OutputError::BuildReplacementFailed(Box::new(error)))?;
         let buffering = stream.buffering();
         if self.access.clock.manual_output() {
             {
-                let mut producer = self
-                    .access
-                    .producer
-                    .lock()
-                    .map_err(|_| "audio renderer failed".to_owned())?;
-                self.consumer
-                    .prepare_callback(&mut producer, stream.source_frames)
-                    .map_err(|error| error.to_string())?;
+                let mut producer = self.access.producer.lock().map_err(|_| OutputError::RendererPoisoned)?;
+                self.consumer.prepare_callback(&mut producer, stream.source_frames)?;
             }
             stream.start(&self.consumer)?;
             if self.renderer.is_none() {
-                self.renderer = Some(RenderWorker::start(self.access.clone()).map_err(|error| error.to_string())?);
+                self.renderer = Some(RenderWorker::start(self.access.clone())?);
             }
             self._stream = Some(stream);
             self.access.leave_manual();
@@ -385,7 +374,7 @@ impl AudioOutputStream {
         let prepared = self
             .renderer
             .as_ref()
-            .ok_or_else(|| "audio render worker is unavailable".to_owned())?
+            .ok_or(OutputError::RenderWorkerUnavailable)?
             .prepare_callback(self.consumer.clone(), stream.source_frames)
             .and_then(|()| stream.start(&self.consumer));
         if let Err(error) = prepared {

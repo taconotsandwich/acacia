@@ -12,7 +12,12 @@ fn failed_opens_back_off_and_exhaust_even_when_slow() {
     }
     recovery.failed("last failure".into(), now);
     let error = recovery.attempt(now + Duration::from_secs(10)).unwrap_err();
-    assert!(error.contains("last failure"));
+    assert_eq!(
+        error,
+        InputRecoveryError::Exhausted {
+            last_error: "last failure".into(),
+        }
+    );
 }
 
 #[test]

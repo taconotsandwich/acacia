@@ -187,6 +187,7 @@ pub use acacia_audio_event::AudioEventPlayOptions;
 pub use acacia_audio_event::AudioEvents;
 pub use acacia_audio_event::AudioEventsInspection;
 pub use acacia_audio_event::AudioInspection;
+pub use acacia_audio_event::AudioInspectionError;
 pub use acacia_audio_event::AudioInspectionProvider;
 pub use acacia_audio_event::AudioListenerInspection;
 pub use acacia_audio_event::AudioLiveCaptureHost;
@@ -577,9 +578,9 @@ pub use acacia_audio_event::switch_audio_output_mode;
 pub use acacia_audio_event_model::schema;
 pub use acacia_audio_io::input;
 pub use acacia_audio_io::output;
-pub use acacia_audio_io::probe_default_audio_output_device;
 #[cfg(all(not(test), target_os = "android"))]
 pub use acacia_audio_io::set_android_activity;
+pub use acacia_audio_io::{OutputProbeError, probe_default_audio_output_device};
 pub use acacia_audio_midi_io as midi;
 pub use acacia_audio_mixer::config;
 #[cfg(feature = "dimension-2d")]

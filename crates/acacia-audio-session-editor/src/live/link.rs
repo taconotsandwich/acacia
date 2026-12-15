@@ -97,17 +97,19 @@ pub struct LiveLink {
 
 impl LiveLink {
     /// The session's link, for use inside an editor callback.
-    pub fn shared() -> Result<Self, String> {
+    pub fn shared() -> Result<Self, super::LiveError> {
         if let Some(state) = SHARED.with(|shared| shared.borrow().upgrade()) {
             return Ok(Self { state });
         }
-        let context = EditorContext::current()?;
-        let _project = context.project_root().ok_or_else(|| "No project is open.".to_owned())?;
+        let context = EditorContext::current().map_err(super::LiveError::Editor)?;
+        let _project = context.project_root().ok_or(super::LiveError::NoProjectOpen)?;
         let state = Rc::new(LinkState {
             inner: RefCell::new(LinkInner::default()),
             subscription: Cell::new(None),
         });
-        let play = context.invoke(api::EDITOR_APPLICATION_PLAY_MODE_STATE, json!({}))?;
+        let play = context
+            .invoke(api::EDITOR_APPLICATION_PLAY_MODE_STATE, json!({}))
+            .map_err(super::LiveError::Editor)?;
         state.follow(play.as_str());
         let weak = Rc::downgrade(&state);
         let subscription = context
@@ -116,7 +118,8 @@ impl LiveLink {
                 if let Some(state) = weak.upgrade() {
                     state.follow(event.data.get("state").and_then(|state| state.as_str()));
                 }
-            })?;
+            })
+            .map_err(super::LiveError::Editor)?;
         state.subscription.set(Some(subscription));
         SHARED.with(|shared| *shared.borrow_mut() = Rc::downgrade(&state));
         Ok(Self { state })
@@ -148,7 +151,9 @@ impl LiveLink {
             Err(reason) => {
                 let mut inner = self.state.inner.borrow_mut();
                 inner.last_inspect_at = Some(Instant::now());
-                inner.status = Some(LiveStatus::Waiting { reason: Some(reason) });
+                inner.status = Some(LiveStatus::Waiting {
+                    reason: Some(reason.to_string()),
+                });
                 return;
             }
         };
@@ -166,7 +171,9 @@ impl LiveLink {
         let value = match result {
             Ok(value) => value,
             Err(reason) => {
-                inner.status = Some(LiveStatus::Waiting { reason: Some(reason) });
+                inner.status = Some(LiveStatus::Waiting {
+                    reason: Some(reason.to_string()),
+                });
                 return;
             }
         };
@@ -199,7 +206,9 @@ impl LiveLink {
                     inner.forget_old_answers();
                 }
                 Err(reason) => {
-                    inner.status = Some(LiveStatus::Waiting { reason: Some(reason) });
+                    inner.status = Some(LiveStatus::Waiting {
+                        reason: Some(reason.to_string()),
+                    });
                 }
             },
             Err(RouteUnavailable { clear_session, detail }) => {
@@ -211,17 +220,22 @@ impl LiveLink {
         }
     }
 
-    fn ensure_session(&self, context: &EditorContext) -> Result<Option<PlaySessionId>, String> {
+    fn ensure_session(&self, context: &EditorContext) -> Result<Option<PlaySessionId>, super::LiveError> {
         if let Some(session) = self.state.inner.borrow().session {
             return Ok(Some(session));
         }
-        let value = context.invoke(api::EDITOR_APPLICATION_PLAY_INSPECTION_SESSION, json!({}))?;
+        let value = context
+            .invoke(api::EDITOR_APPLICATION_PLAY_INSPECTION_SESSION, json!({}))
+            .map_err(super::LiveError::Editor)?;
         let Some(raw) = value.get("session").and_then(Value::as_str) else {
             return Ok(None);
         };
         let parsed = raw
             .parse::<PlaySessionId>()
-            .map_err(|err| format!("Invalid Play inspection session id '{raw}': {err}"))?;
+            .map_err(|source| super::LiveError::InvalidSessionId {
+                raw: raw.into(),
+                source,
+            })?;
         self.state.inner.borrow_mut().session = Some(parsed);
         Ok(Some(parsed))
     }
@@ -237,23 +251,23 @@ impl LiveLink {
     }
 
     /// Send an edit against the runtime of the latest observation.
-    pub fn send(&self, edit: AudioLiveEdit) -> Result<LiveCommandId, String> {
+    pub fn send(&self, edit: AudioLiveEdit) -> Result<LiveCommandId, super::LiveError> {
         static NEXT: AtomicU64 = AtomicU64::new(1);
         let runtime = {
             let inner = self.state.inner.borrow();
             if !inner.playing {
-                return Err("No game is playing.".to_owned());
+                return Err(super::LiveError::NotPlaying);
             }
             inner
                 .observation
                 .as_ref()
-                .ok_or_else(|| "The game's audio has not been inspected yet.".to_owned())?
+                .ok_or(super::LiveError::NotInspected)?
                 .runtime
         };
-        let context = EditorContext::current()?;
+        let context = EditorContext::current().map_err(super::LiveError::Editor)?;
         let session = self
             .ensure_session(&context)?
-            .ok_or_else(|| "The Play inspection session is unavailable.".to_owned())?;
+            .ok_or(super::LiveError::SessionUnavailable)?;
         let encoded = encode_scoped_audio_edit(runtime, &edit)?;
         let id = LiveCommandId(NEXT.fetch_add(1, Ordering::Relaxed));
         let response = context.invoke(
@@ -272,9 +286,9 @@ impl LiveLink {
                         inner.accepted_waiting_capture.push((id, result.clone()));
                         LiveCommandState::Accepted { result }
                     }
-                    Err(message) => LiveCommandState::Rejected {
+                    Err(error) => LiveCommandState::Rejected {
                         stale_runtime: false,
-                        message,
+                        message: error.to_string(),
                     },
                 },
                 Err(RouteUnavailable { clear_session, detail }) => {

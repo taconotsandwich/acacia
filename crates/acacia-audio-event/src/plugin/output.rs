@@ -55,7 +55,7 @@ fn switch_output(world: &mut World, device: Option<&str>, backend: Option<AudioB
             .as_ref()
             .ok_or_else(|| AudioError::Device("audio output owner stopped".into()))?
             .select_device(generation, device.map(str::to_owned), name)
-            .map_err(AudioError::Device)
+            .map_err(|error| AudioError::Device(error.to_string()))
     } else {
         process::select_web_output(&control, generation, device.map(str::to_owned), name).map_err(AudioError::Device)
     }
@@ -91,7 +91,7 @@ fn switch_output(world: &mut World, device: Option<&str>, backend: Option<AudioB
             .as_ref()
             .ok_or_else(|| AudioError::Device("audio output owner stopped".into()))?
             .switch_device(&config)
-            .map_err(AudioError::Device)
+            .map_err(|error| AudioError::Device(error.to_string()))
     });
     if let Some(result) = application_result {
         let format = result?;

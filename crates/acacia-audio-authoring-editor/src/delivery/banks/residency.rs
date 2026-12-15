@@ -3,11 +3,12 @@
 //! clips or what refuses to fit.
 
 use std::collections::BTreeMap;
+use std::fmt;
 use std::path::Path;
 
 use acacia_audio::{
     AudioBankAsset, AudioBankId, AudioBankInfo, AudioBankLease, AudioBankLoadOptions, AudioBanks, AudioClip,
-    AudioClipLoadType, AudioCodec, AudioMemoryCategory, AudioSampleMemory,
+    AudioClipLoadType, AudioCodec, AudioError, AudioMemoryCategory, AudioSampleMemory,
 };
 
 use acacia_audio_session_editor::output::codec_of;
@@ -17,8 +18,40 @@ use super::groups::{CatalogAsset, GroupClosure};
 /// Longest clip a rehearsal buffers: ten minutes at 48 kHz.
 const MAX_FRAMES: u64 = 48_000 * 600;
 
-fn message(error: impl std::fmt::Display) -> String {
-    error.to_string()
+/// Failure when loading, pinning, referencing, unloading, or limiting audio banks.
+#[derive(Debug)]
+pub enum BankResidencyError {
+    NotLoaded { group: String },
+    NoReference { group: String },
+    ReadAsset(Box<dyn std::error::Error + Send + Sync>),
+    Audio(AudioError),
+}
+
+impl From<AudioError> for BankResidencyError {
+    fn from(error: AudioError) -> Self {
+        Self::Audio(error)
+    }
+}
+
+impl fmt::Display for BankResidencyError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NotLoaded { group } => write!(f, "'{group}' is not loaded."),
+            Self::NoReference { group } => write!(f, "Nothing holds a reference on '{group}'."),
+            Self::ReadAsset(error) => write!(f, "{error}"),
+            Self::Audio(error) => write!(f, "{error}"),
+        }
+    }
+}
+
+impl std::error::Error for BankResidencyError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::ReadAsset(error) => Some(error.as_ref()),
+            Self::Audio(error) => Some(error),
+            Self::NotLoaded { .. } | Self::NoReference { .. } => None,
+        }
+    }
 }
 
 #[derive(Default)]
@@ -30,12 +63,14 @@ pub struct Residency {
 }
 
 impl Residency {
-    fn bank(&self, group: &str) -> Result<AudioBankId, String> {
+    fn bank(&self, group: &str) -> Result<AudioBankId, BankResidencyError> {
         self.loaded
             .get(group)
             .copied()
             .filter(|bank| self.banks.info(*bank).is_ok())
-            .ok_or_else(|| format!("'{group}' is not loaded."))
+            .ok_or_else(|| BankResidencyError::NotLoaded {
+                group: group.to_owned(),
+            })
     }
 
     /// The clips of the closure, each sharing the payload another bank already
@@ -44,10 +79,10 @@ impl Residency {
     pub fn load(
         &mut self,
         closure: &GroupClosure,
-        mut read: impl FnMut(&CatalogAsset) -> Result<Vec<u8>, String>,
-    ) -> Result<(), String> {
+        mut read: impl FnMut(&CatalogAsset) -> Result<Vec<u8>, Box<dyn std::error::Error + Send + Sync>>,
+    ) -> Result<(), BankResidencyError> {
         let group = closure.group.name.as_str();
-        let bank = self.banks.create(group).map_err(message)?;
+        let bank = self.banks.create(group)?;
         self.loaded.insert(group.to_owned(), bank);
         let mut failures: Vec<String> = closure
             .missing
@@ -71,62 +106,66 @@ impl Residency {
         bank: AudioBankId,
         asset: &CatalogAsset,
         codec: AudioCodec,
-        read: &mut impl FnMut(&CatalogAsset) -> Result<Vec<u8>, String>,
-    ) -> Result<(), String> {
+        read: &mut impl FnMut(&CatalogAsset) -> Result<Vec<u8>, Box<dyn std::error::Error + Send + Sync>>,
+    ) -> Result<(), BankResidencyError> {
         let resident = self
             .loaded
             .values()
             .find_map(|other| self.banks.asset::<AudioClip>(*other, &asset.id).ok());
         if let Some(resident) = resident {
-            let shared = AudioBankAsset::try_from(&resident).map_err(message)?;
-            return self.banks.insert(bank, &asset.id, shared).map_err(message);
+            let shared = AudioBankAsset::try_from(&resident)?;
+            self.banks.insert(bank, &asset.id, shared)?;
+            return Ok(());
         }
-        self.banks
-            .load_clip_bytes(
-                bank,
-                &asset.id,
-                &read(asset)?,
-                AudioBankLoadOptions {
-                    codec,
-                    load_type: AudioClipLoadType::Buffer,
-                    max_frames: MAX_FRAMES,
-                },
-            )
-            .map_err(message)
+        let bytes = read(asset).map_err(BankResidencyError::ReadAsset)?;
+        self.banks.load_clip_bytes(
+            bank,
+            &asset.id,
+            &bytes,
+            AudioBankLoadOptions {
+                codec,
+                load_type: AudioClipLoadType::Buffer,
+                max_frames: MAX_FRAMES,
+            },
+        )?;
+        Ok(())
     }
 
-    pub fn set_pinned(&self, group: &str, pinned: bool) -> Result<(), String> {
-        self.banks.set_pinned(self.bank(group)?, pinned).map_err(message)
+    pub fn set_pinned(&self, group: &str, pinned: bool) -> Result<(), BankResidencyError> {
+        self.banks.set_pinned(self.bank(group)?, pinned)?;
+        Ok(())
     }
 
     /// Hold an active reference on the group, the way a playing voice does.
-    pub fn retain(&mut self, group: &str) -> Result<(), String> {
-        let lease = self.banks.retain(self.bank(group)?).map_err(message)?;
+    pub fn retain(&mut self, group: &str) -> Result<(), BankResidencyError> {
+        let lease = self.banks.retain(self.bank(group)?)?;
         self.references.entry(group.to_owned()).or_default().push(lease);
         Ok(())
     }
 
     /// Let go of one reference, which ends a pending unload if it was the last.
-    pub fn release(&mut self, group: &str) -> Result<(), String> {
+    pub fn release(&mut self, group: &str) -> Result<(), BankResidencyError> {
         self.references
             .get_mut(group)
             .and_then(Vec::pop)
             .map(drop)
-            .ok_or_else(|| format!("Nothing holds a reference on '{group}'."))
+            .ok_or_else(|| BankResidencyError::NoReference {
+                group: group.to_owned(),
+            })
     }
 
     /// Unload the group, which waits for its references.
-    pub fn unload(&mut self, group: &str) -> Result<(), String> {
-        self.banks.unload(self.bank(group)?).map_err(message)?;
+    pub fn unload(&mut self, group: &str) -> Result<(), BankResidencyError> {
+        self.banks.unload(self.bank(group)?)?;
         self.failures.remove(group);
         Ok(())
     }
 
-    pub fn set_limit(&self, bytes: u64) -> Result<(), String> {
+    pub fn set_limit(&self, bytes: u64) -> Result<(), BankResidencyError> {
         self.banks
             .memory()
-            .set_limit(Some(AudioMemoryCategory::Samples), bytes)
-            .map_err(message)
+            .set_limit(Some(AudioMemoryCategory::Samples), bytes)?;
+        Ok(())
     }
 
     pub fn trim(&self, target_bytes: u64) -> AudioSampleMemory {

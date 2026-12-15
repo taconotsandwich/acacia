@@ -39,8 +39,8 @@ impl Controller {
                 session.complete_resume(revision, result);
                 None
             },
-            std::convert::identity::<String>,
-        )?;
+        )
+        .map_err(|error| error.to_string())?;
         Ok(Self {
             _owner: owner,
             requests,

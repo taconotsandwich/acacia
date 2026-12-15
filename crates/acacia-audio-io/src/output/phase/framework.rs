@@ -38,7 +38,7 @@ impl Stream {
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Self, String> {
         objc2::rc::autoreleasepool(|_| {
-            load()?;
+            load().map_err(|error| error.to_string())?;
             let pull = class(c"PHASEPullStreamNodeDefinition")?;
             // SAFETY: the format is immutable and is read on the output owner.
             if !unsafe { format.isStandard() } {

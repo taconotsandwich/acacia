@@ -4,7 +4,9 @@
 //! bytes does not.
 
 use std::collections::VecDeque;
+use std::fmt;
 use std::hash::{DefaultHasher, Hasher};
+use std::io;
 use std::iter::repeat_n;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
@@ -13,9 +15,53 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 
+use acacia_audio::AudioError;
 use acacia_audio_codec::stream::decoder::{AudioDecoder, open_bytes};
 
-use acacia_audio_session_editor::output::codec_of;
+use acacia_audio_session_editor::output::{PreviewOutputError, codec_of};
+
+/// Failure when computing, loading, or scheduling waveform peaks.
+#[derive(Debug)]
+pub enum WaveformError {
+    NoChannels,
+    Decode(AudioError),
+    ReadFile { path: PathBuf, source: io::Error },
+    Codec(PreviewOutputError),
+    OpenDecoder { path: PathBuf, source: AudioError },
+    SpawnWorker(io::Error),
+    WorkerStopped,
+}
+
+impl From<PreviewOutputError> for WaveformError {
+    fn from(error: PreviewOutputError) -> Self {
+        Self::Codec(error)
+    }
+}
+
+impl fmt::Display for WaveformError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NoChannels => write!(f, "The clip has no channels."),
+            Self::Decode(error) => write!(f, "{error}"),
+            Self::ReadFile { path, source } => write!(f, "{}: {source}", path.display()),
+            Self::Codec(error) => write!(f, "{error}"),
+            Self::OpenDecoder { path, source } => write!(f, "{}: {source}", path.display()),
+            Self::SpawnWorker(error) => write!(f, "Could not start on the waveform: {error}"),
+            Self::WorkerStopped => write!(f, "The waveform stopped unexpectedly."),
+        }
+    }
+}
+
+impl std::error::Error for WaveformError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Decode(error) | Self::OpenDecoder { source: error, .. } => Some(error),
+            Self::ReadFile { source, .. } | Self::SpawnWorker(source) => Some(source),
+            Self::Codec(error) => Some(error),
+            Self::NoChannels | Self::WorkerStopped => None,
+        }
+    }
+}
 
 /// How many frames to decode between looks at whether anyone still wants them.
 const CHUNK_FRAMES: usize = 4096;
@@ -123,10 +169,10 @@ impl Peaks {
 
 /// Work out the peaks of everything `decoder` holds, or nothing once `cancel`
 /// is set.
-pub fn compute(decoder: &mut dyn AudioDecoder, cancel: &AtomicBool) -> Result<Option<Peaks>, String> {
+pub fn compute(decoder: &mut dyn AudioDecoder, cancel: &AtomicBool) -> Result<Option<Peaks>, WaveformError> {
     let channels = usize::from(decoder.channels());
     if channels == 0 {
-        return Err("The clip has no channels.".to_owned());
+        return Err(WaveformError::NoChannels);
     }
     let mut peaks = Peaks::new(decoder.sample_rate(), channels);
     let mut chunk = vec![0.0; CHUNK_FRAMES * channels];
@@ -136,7 +182,7 @@ pub fn compute(decoder: &mut dyn AudioDecoder, cancel: &AtomicBool) -> Result<Op
         }
         let frames = decoder
             .decode(&mut chunk, CHUNK_FRAMES)
-            .map_err(|error| error.to_string())?;
+            .map_err(WaveformError::Decode)?;
         if frames == 0 {
             return Ok(Some(peaks));
         }
@@ -185,7 +231,7 @@ impl PeaksCache {
     }
 }
 
-type Generated = Result<(ContentId, Arc<Peaks>), String>;
+type Generated = Result<(ContentId, Arc<Peaks>), WaveformError>;
 
 struct Job {
     cancel: Arc<AtomicBool>,
@@ -204,7 +250,7 @@ pub struct Waveforms {
 
 impl Waveforms {
     /// Start on the waveform of `file`, abandoning whatever came before.
-    pub fn request(&mut self, file: &Path) -> Result<(), String> {
+    pub fn request(&mut self, file: &Path) -> Result<(), WaveformError> {
         self.cancel();
         let cancel = Arc::new(AtomicBool::new(false));
         let (send, finished) = mpsc::channel();
@@ -220,7 +266,7 @@ impl Waveforms {
                     let _ = send.send(generated);
                 }
             })
-            .map_err(|error| format!("Could not start on the waveform: {error}"))?;
+            .map_err(WaveformError::SpawnWorker)?;
         self.job = Some(Job {
             cancel,
             finished,
@@ -231,7 +277,7 @@ impl Waveforms {
     }
 
     /// The requested waveform, once it is there.
-    pub fn poll(&mut self) -> Option<Result<Arc<Peaks>, String>> {
+    pub fn poll(&mut self) -> Option<Result<Arc<Peaks>, WaveformError>> {
         let received = self.job.as_ref()?.finished.try_recv();
         let answer = match received {
             Ok(Ok((id, peaks))) => {
@@ -243,7 +289,7 @@ impl Waveforms {
             }
             Ok(Err(error)) => Err(error),
             Err(TryRecvError::Empty) => return None,
-            Err(TryRecvError::Disconnected) => Err("The waveform stopped unexpectedly.".to_owned()),
+            Err(TryRecvError::Disconnected) => Err(WaveformError::WorkerStopped),
         };
         self.job = None;
         Some(answer)
@@ -267,14 +313,21 @@ fn generate(
     file: &Path,
     cache: &Mutex<PeaksCache>,
     cancel: &AtomicBool,
-) -> Result<Option<(ContentId, Arc<Peaks>)>, String> {
-    let bytes = std::fs::read(file).map_err(|error| format!("{}: {error}", file.display()))?;
+) -> Result<Option<(ContentId, Arc<Peaks>)>, WaveformError> {
+    let bytes = std::fs::read(file).map_err(|source| WaveformError::ReadFile {
+        path: file.to_owned(),
+        source,
+    })?;
     let id = ContentId::of(&bytes);
     let known = cache.lock().unwrap_or_else(PoisonError::into_inner).get(id);
     if let Some(peaks) = known {
         return Ok(Some((id, peaks)));
     }
-    let mut decoder = open_bytes(codec_of(file)?, &bytes).map_err(|error| format!("{}: {error}", file.display()))?;
+    let codec = codec_of(file)?;
+    let mut decoder = open_bytes(codec, &bytes).map_err(|source| WaveformError::OpenDecoder {
+        path: file.to_owned(),
+        source,
+    })?;
     Ok(compute(decoder.as_mut(), cancel)?.map(|peaks| (id, Arc::new(peaks))))
 }
 

@@ -9,7 +9,8 @@ use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::catalog::SNAPSHOT_DATA_TYPE;
 use acacia_audio_session_editor::document::{
-    AudioPanel, DocumentSession, FormAudioPanel, FormInputs, MIXER_SETTINGS_PATH, PanelHost, form_action, host,
+    AudioPanel, DocumentSession, FormAudioPanel, FormInputs, MIXER_SETTINGS_PATH, PanelError, PanelHost, form_action,
+    host,
 };
 
 use super::snapshot_mix::{
@@ -55,7 +56,8 @@ audio_panel! {
 
 /// The project's mixer as it stands.
 fn mixer_text() -> Result<String, String> {
-    let mixer = DocumentSession::open_settings(MIXER_CATEGORY, MIXER_SETTINGS_PATH, MIXER_DATA_TYPE)?;
+    let mixer = DocumentSession::open_settings(MIXER_CATEGORY, MIXER_SETTINGS_PATH, MIXER_DATA_TYPE)
+        .map_err(|error| error.to_string())?;
     Ok(mixer.text().to_string())
 }
 
@@ -73,13 +75,15 @@ fn other_layers(text: &str) -> Result<Vec<Layer>, String> {
                 .parse()
                 .map_err(|_| format!("'{entry}' does not give a weight."))?;
             let path = path.trim();
-            let asset = host::asset_at_path(path)?.ok_or_else(|| format!("No asset is at {path}."))?;
-            let document = DocumentSession::open_asset(&asset.id, &asset.path)?;
+            let asset = host::asset_at_path(path)
+                .map_err(|error| error.to_string())?
+                .ok_or_else(|| format!("No asset is at {path}."))?;
+            let document = DocumentSession::open_asset(&asset.id, &asset.path).map_err(|error| error.to_string())?;
             if document.data_type() != SNAPSHOT_DATA_TYPE {
                 return Err(format!("{path} is not a snapshot."));
             }
             Ok(Layer {
-                snapshot: document.read()?,
+                snapshot: document.read().map_err(|error| error.to_string())?,
                 weight,
             })
         })
@@ -100,11 +104,13 @@ impl SnapshotMixPanel {
     }
 
     fn position(&self, id: &str, what: &str) -> Result<usize, String> {
-        self.inputs.parse_usize(id, what)
+        self.inputs.parse_usize(id, what).map_err(|error| error.to_string())
     }
 
     fn number(&self, id: &str) -> Result<f64, String> {
-        self.inputs.parse_f64_as(id, "a number")
+        self.inputs
+            .parse_f64_as(id, "a number")
+            .map_err(|error| error.to_string())
     }
 
     /// The labelled text a command leaves the document with.
@@ -115,12 +121,13 @@ impl SnapshotMixPanel {
                 let bus = self.typed(BUS);
                 (
                     format!("Set the snapshot's volume on {bus}"),
-                    plan_set_bus_volume(text, &mixer_text()?, bus, self.number(VOLUME)? as f32)?,
+                    plan_set_bus_volume(text, &mixer_text()?, bus, self.number(VOLUME)? as f32)
+                        .map_err(|error| error.to_string())?,
                 )
             }
             REMOVE_VOLUME => (
                 "Remove a snapshot volume".to_string(),
-                plan_remove_bus_volume(text, entry()?)?,
+                plan_remove_bus_volume(text, entry()?).map_err(|error| error.to_string())?,
             ),
             SET_EFFECT => {
                 let bus = self.typed(BUS);
@@ -134,12 +141,13 @@ impl SnapshotMixPanel {
                         self.position(SLOT, "effect position")?,
                         parameter,
                         self.number(VALUE)?,
-                    )?,
+                    )
+                    .map_err(|error| error.to_string())?,
                 )
             }
             REMOVE_EFFECT => (
                 "Remove a snapshot effect value".to_string(),
-                plan_remove_effect_value(text, entry()?)?,
+                plan_remove_effect_value(text, entry()?).map_err(|error| error.to_string())?,
             ),
             _ => return Err(format!("{id} is not a snapshot command.")),
         })
@@ -150,7 +158,9 @@ impl SnapshotMixPanel {
         let weight = self.number(WEIGHT)? as f32;
         let mut layers = other_layers(self.typed(LAYERS))?;
         layers.push(Layer { snapshot, weight });
-        Ok(audition_text(&audition(&mixer_text()?, &layers)?))
+        Ok(audition_text(
+            &audition(&mixer_text()?, &layers).map_err(|error| error.to_string())?,
+        ))
     }
 
     fn command(&mut self, document: &mut DocumentSession, id: &str) -> Result<(), String> {
@@ -161,16 +171,16 @@ impl SnapshotMixPanel {
         }
         let (label, text) = self.plan(document.text(), id)?;
         document.set_text(text);
-        document.save(&label)?;
+        document.save(&label).map_err(|error| error.to_string())?;
         Ok(())
     }
 }
 
 impl AudioPanel for SnapshotMixPanel {
-    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         let text = host.document.text().to_string();
         let entries = mixer_text()
-            .and_then(|mixer| entries_text(&text, &mixer))
+            .and_then(|mixer| entries_text(&text, &mixer).map_err(|error| error.to_string()))
             .unwrap_or_else(|problem| problem);
         host.set_text(ENTRIES, &entries)?;
         let result = match &self.auditioned {
@@ -180,18 +190,18 @@ impl AudioPanel for SnapshotMixPanel {
         host.set_text(RESULT, result)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
         form_action(self, host, action)
     }
 }
 
 impl FormAudioPanel for SnapshotMixPanel {
-    fn form_input(&mut self, _host: &mut PanelHost<'_>, id: &str, value: String) -> Result<bool, String> {
+    fn form_input(&mut self, _host: &mut PanelHost<'_>, id: &str, value: String) -> Result<bool, PanelError> {
         self.inputs.insert(id.to_owned(), value);
         Ok(false)
     }
 
-    fn form_command(&mut self, host: &mut PanelHost<'_>, id: &str) -> Result<(), String> {
-        self.command(host.document, id)
+    fn form_command(&mut self, host: &mut PanelHost<'_>, id: &str) -> Result<(), PanelError> {
+        self.command(host.document, id).map_err(PanelError::InvalidInput)
     }
 }

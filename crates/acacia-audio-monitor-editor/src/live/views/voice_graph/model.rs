@@ -1,6 +1,8 @@
 //! The voice graph view: the newest look at the mix, for every voice or the one
 //! the box names.
 
+use std::fmt;
+use std::num::ParseIntError;
 use std::sync::Arc;
 
 use acacia_audio::{GeometryDimension, VoiceId};
@@ -9,6 +11,35 @@ use acacia_zone_editor::debugger::report::{ZoneDebugDimension, ZoneDebugQueryReq
 use super::show::{listeners_text, reverb_sends_text, voices_text, windows_text};
 use crate::live::views::{LiveSource, status_line};
 use acacia_audio_session_editor::live::{LiveObservation, LiveStatus};
+
+/// Failure when resolving a listener zone debug query from the voice graph view.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum VoiceGraphQueryError {
+    NotConnected,
+    InvalidListenerIndex { value: String, source: ParseIntError },
+    InactiveListener { index: usize },
+    NoActiveListener,
+}
+
+impl fmt::Display for VoiceGraphQueryError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NotConnected => write!(f, "Connect to a playing game to inspect a listener zone query."),
+            Self::InvalidListenerIndex { value, .. } => write!(f, "'{value}' is not a listener slot index."),
+            Self::InactiveListener { index } => write!(f, "Listener slot {index} is not active."),
+            Self::NoActiveListener => write!(f, "No active audio listener is present."),
+        }
+    }
+}
+
+impl std::error::Error for VoiceGraphQueryError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::InvalidListenerIndex { source, .. } => Some(source),
+            Self::NotConnected | Self::InactiveListener { .. } | Self::NoActiveListener => None,
+        }
+    }
+}
 
 /// What the document shows, one value per binding.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -38,11 +69,8 @@ impl VoiceGraphView {
     }
 
     /// Builds a `Zone Query Debugger` query targeting the selected or first active listener.
-    pub fn selected_listener_query(&self) -> Result<ZoneDebugQueryRequest, String> {
-        let seen = self
-            .seen
-            .as_ref()
-            .ok_or_else(|| "Connect to a playing game to inspect a listener zone query.".to_owned())?;
+    pub fn selected_listener_query(&self) -> Result<ZoneDebugQueryRequest, VoiceGraphQueryError> {
+        let seen = self.seen.as_ref().ok_or(VoiceGraphQueryError::NotConnected)?;
         let typed = self.listener_field.trim();
         let requested_index = if typed.is_empty() {
             None
@@ -50,7 +78,10 @@ impl VoiceGraphView {
             Some(
                 typed
                     .parse::<usize>()
-                    .map_err(|_| format!("'{typed}' is not a listener slot index."))?,
+                    .map_err(|source| VoiceGraphQueryError::InvalidListenerIndex {
+                        value: typed.to_owned(),
+                        source,
+                    })?,
             )
         };
         if let Some(spatial) = &seen.snapshot.spatial {
@@ -59,13 +90,13 @@ impl VoiceGraphView {
                     .listeners
                     .iter()
                     .find(|entry| entry.index == idx && entry.enabled)
-                    .ok_or_else(|| format!("Listener slot {idx} is not active."))?
+                    .ok_or(VoiceGraphQueryError::InactiveListener { index: idx })?
             } else {
                 spatial
                     .listeners
                     .iter()
                     .find(|entry| entry.enabled)
-                    .ok_or_else(|| "No active audio listener is present.".to_owned())?
+                    .ok_or(VoiceGraphQueryError::NoActiveListener)?
             };
             return Ok(ZoneDebugQueryRequest {
                 dimension: Some(match entry.dimension {
@@ -82,13 +113,13 @@ impl VoiceGraphView {
                 .listeners
                 .iter()
                 .find(|entry| entry.index == idx && entry.listener.enabled)
-                .ok_or_else(|| format!("Listener slot {idx} is not active."))?
+                .ok_or(VoiceGraphQueryError::InactiveListener { index: idx })?
         } else {
             seen.snapshot
                 .listeners
                 .iter()
                 .find(|entry| entry.listener.enabled)
-                .ok_or_else(|| "No active audio listener is present.".to_owned())?
+                .ok_or(VoiceGraphQueryError::NoActiveListener)?
         };
         Ok(ZoneDebugQueryRequest {
             dimension: Some(ZoneDebugDimension::ThreeD),

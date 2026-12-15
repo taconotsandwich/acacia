@@ -27,7 +27,7 @@ fn recovery_is_nonblocking_deduplicated_and_backs_off_until_a_device_returns() {
     for _ in 0..100 {
         assert!(recovery.poll(now, true, || panic!("duplicate request")).is_none());
     }
-    reply.send(Err("disconnected".into())).unwrap();
+    reply.send(Err(OutputError::Platform("disconnected".into()))).unwrap();
     assert!(
         matches!(recovery.poll(now, true, || panic!()), Some(RecoveryEvent::Failed(error)) if error == "disconnected")
     );
@@ -63,7 +63,9 @@ fn backoff_is_bounded_and_a_manual_switch_discards_stale_automatic_results() {
     let mut now = Instant::now();
     for _ in 0..20 {
         assert!(matches!(
-            recovery.poll(now, true, || Err("owner unavailable".into())),
+            recovery.poll(now, true, || Err(OutputError::OwnerStopped {
+                operation: "owner unavailable",
+            })),
             Some(RecoveryEvent::Failed(_))
         ));
         let next = recovery.next_attempt.unwrap();

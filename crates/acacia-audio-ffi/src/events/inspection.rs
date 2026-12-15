@@ -72,7 +72,7 @@ pub unsafe extern "C" fn acacia_audio_inspection_command(
             };
             let encoded = write_world(|world| apply_audio_command_json(world, bytes))
                 .ok_or_else(|| value::invalid("audio world not found"))?
-                .map_err(|err| value::invalid(&err))?;
+                .map_err(|err| value::invalid(&err.to_string()))?;
             retain_bytes(encoded)
         })();
         value::write(out, result)

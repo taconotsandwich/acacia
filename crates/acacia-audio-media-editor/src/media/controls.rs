@@ -66,7 +66,7 @@ pub(super) fn on_field<W: 'static>(
     field: fn(&mut W) -> &mut String,
 ) -> Result<(), String> {
     gui.on_action(id, move |window, _, action| {
-        if let Some(text) = action_text(&action)? {
+        if let Some(text) = action_text(&action).map_err(|error| error.to_string())? {
             *field(window) = text;
         }
         Ok(())

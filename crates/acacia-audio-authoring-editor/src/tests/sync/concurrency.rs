@@ -18,10 +18,10 @@ fn form(groups: &str, max_instances: &str, priority: &str, stealing: &str) -> Co
 }
 
 /// `form` on the fixture event, held to what the runtime accepts.
-fn applied(form: &ConcurrencyForm) -> Result<AudioEvent, String> {
+fn applied(form: &ConcurrencyForm) -> Result<AudioEvent, acacia_audio_session_editor::document::PanelError> {
     let mut event = event();
     form.apply(&mut event)?;
-    event.validate().map_err(|error| error.to_string())?;
+    event.validate()?;
     Ok(event)
 }
 
@@ -78,7 +78,7 @@ fn the_form_shows_what_it_applies() {
 fn what_the_runtime_refuses_is_refused() {
     let refused = |typed: ConcurrencyForm, reason: &str| {
         let error = applied(&typed).unwrap_err();
-        assert!(error.contains(reason), "{error}");
+        assert!(error.to_string().contains(reason), "{error}");
     };
     refused(form("", "0", "128", "none"), "max_instances");
     refused(form("", "256", "128", "none"), "'256' is not a whole number");

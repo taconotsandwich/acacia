@@ -340,7 +340,7 @@ fn stopping_stops_what_it_costs_the_game() {
 
 #[test]
 fn the_boxes_set_how_it_analyzes() {
-    assert_eq!(SpectrumFields::default().parse(), Ok(SpectrumOptions::default()));
+    assert_eq!(SpectrumFields::default().parse().unwrap(), SpectrumOptions::default());
     let fields = SpectrumFields {
         window_size: " 4096 ".to_owned(),
         window: "Blackman".to_owned(),
@@ -349,14 +349,14 @@ fn the_boxes_set_how_it_analyzes() {
         max_hz: "2000.5".to_owned(),
     };
     assert_eq!(
-        fields.parse(),
-        Ok(SpectrumOptions {
+        fields.parse().unwrap(),
+        SpectrumOptions {
             window_size: 4096,
             window: SpectrumWindow::Blackman,
             hop_size: 512,
             min_hz: 100.0,
             max_hz: Some(2000.5),
-        })
+        }
     );
 
     let (mut view, mut link, start) = reading_master();

@@ -8,7 +8,7 @@ use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 use crate::event::relabel_cases;
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
-use acacia_audio_session_editor::document::{AudioPanel, PanelHost, action_text};
+use acacia_audio_session_editor::document::{AudioPanel, PanelError, PanelHost, action_text};
 
 use super::write_event;
 
@@ -231,7 +231,7 @@ struct ParameterPanel {
 }
 
 impl ParameterPanel {
-    fn show_form(&self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn show_form(&self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         host.set_text(NAME, &self.form.name)?;
         host.set_text(KIND, &self.form.kind)?;
         host.set_text(MIN, &self.form.min)?;
@@ -242,7 +242,7 @@ impl ParameterPanel {
         host.set_text(FLAGS, &self.form.flags)
     }
 
-    fn field(&mut self, host: &mut PanelHost<'_>, id: &str, text: String) -> Result<(), String> {
+    fn field(&mut self, host: &mut PanelHost<'_>, id: &str, text: String) -> Result<(), PanelError> {
         match id {
             NAME => {
                 let event: AudioEvent = host.document.read()?;
@@ -266,8 +266,8 @@ impl ParameterPanel {
         Ok(())
     }
 
-    fn set(&self, host: &mut PanelHost<'_>) -> Result<(), String> {
-        let definition = self.form.definition()?;
+    fn set(&self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
+        let definition = self.form.definition().map_err(PanelError::InvalidInput)?;
         write_event(host.document, "Set Parameter", |event| {
             match event.parameters.iter_mut().find(|known| known.name == definition.name) {
                 Some(known) => {
@@ -289,13 +289,15 @@ impl ParameterPanel {
         show_list(host)
     }
 
-    fn remove(&self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn remove(&self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         let name = &self.form.name;
         write_event(host.document, "Remove Parameter", |event| {
             let before = event.parameters.len();
             event.parameters.retain(|known| known.name != *name);
             if event.parameters.len() == before {
-                return Err(format!("This event has no parameter '{name}'."));
+                return Err(PanelError::InvalidInput(format!(
+                    "This event has no parameter '{name}'."
+                )));
             }
             Ok(())
         })?;
@@ -303,14 +305,14 @@ impl ParameterPanel {
     }
 }
 
-fn show_list(host: &mut PanelHost<'_>) -> Result<(), String> {
+fn show_list(host: &mut PanelHost<'_>) -> Result<(), PanelError> {
     let event: AudioEvent = host.document.read()?;
     let lines: Vec<String> = event.parameters.iter().map(parameter_line).collect();
     host.set_text(LIST, &lines.join("\n"))
 }
 
 impl AudioPanel for ParameterPanel {
-    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         let event: AudioEvent = host.document.read()?;
         self.form = event
             .parameters
@@ -324,8 +326,8 @@ impl AudioPanel for ParameterPanel {
         show_list(host)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
-        let id = action.authored_id()?;
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
+        let id = action.authored_id().map_err(PanelError::Ui)?;
         if let Some(text) = action_text(&action)? {
             return self.field(host, id, text);
         }

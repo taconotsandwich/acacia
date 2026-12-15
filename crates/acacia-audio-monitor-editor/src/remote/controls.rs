@@ -8,6 +8,7 @@ use acacia_audio::{
 };
 use acacia_audio_mixer::config::db_to_linear;
 
+use super::error::RemoteMixError;
 use crate::live::views::mix_edit;
 use acacia_audio_mixer_editor::mixer::parse_release_mode;
 
@@ -150,13 +151,13 @@ pub fn controls(mix: &AudioInspection) -> Vec<Control> {
     list
 }
 
-fn parsed<T: std::str::FromStr>(text: &str) -> Result<T, String> {
-    text.trim()
-        .parse()
-        .map_err(|_| format!("'{}' is not a value this takes.", text.trim()))
+fn parsed<T: std::str::FromStr>(text: &str) -> Result<T, RemoteMixError> {
+    text.trim().parse().map_err(|_| RemoteMixError::InvalidControlValue {
+        value: text.trim().to_owned(),
+    })
 }
 
-fn window_edit(bus: BusId, text: &str) -> Result<AudioLiveEdit, String> {
+fn window_edit(bus: BusId, text: &str) -> Result<AudioLiveEdit, RemoteMixError> {
     let words: Vec<&str> = text.split_whitespace().collect();
     let window = match words.as_slice() {
         ["off"] => None,
@@ -167,16 +168,18 @@ fn window_edit(bus: BusId, text: &str) -> Result<AudioLiveEdit, String> {
             release_seconds: parsed(release_seconds)?,
             release_mode: parse_release_mode(release_mode)?,
         }),
-        _ => {
-            return Err("Give threshold_db ratio attack_seconds release_seconds release_mode, or off.".to_owned());
-        }
+        _ => return Err(RemoteMixError::InvalidWindowSpec),
     };
-    mix_edit(serde_json::json!({ "operation": "bus_hdr", "bus": bus, "config": window }))
+    Ok(mix_edit(serde_json::json!({
+        "operation": "bus_hdr",
+        "bus": bus,
+        "config": window
+    }))?)
 }
 
 impl Control {
     /// The edit that plays `value` on this control.
-    pub fn edit(&self, value: &str) -> Result<AudioLiveEdit, String> {
+    pub fn edit(&self, value: &str) -> Result<AudioLiveEdit, RemoteMixError> {
         match &self.what {
             What::Bus(bus) => Ok(AudioLiveEdit::BusVolume {
                 bus: *bus,
@@ -203,21 +206,18 @@ impl Control {
                     AudioEffectParameterShape::Boolean { .. } => {
                         AudioEffectParameterValue::Boolean(value.trim() == "1")
                     }
-                    AudioEffectParameterShape::Data { .. } => {
-                        return Err("This holds data no control here plays.".to_owned());
-                    }
+                    AudioEffectParameterShape::Data { .. } => return Err(RemoteMixError::UnsupportedDataControl),
                 },
             }),
             What::Window(bus) => window_edit(*bus, value),
-            What::Output(name) => serde_json::from_value(serde_json::json!({
+            What::Output(name) => Ok(serde_json::from_value(serde_json::json!({
                 "operation": "output",
                 "edit": {
                     "operation": "secondary_volume",
                     "name": name,
                     "volume_db": parsed::<f32>(value)?,
                 },
-            }))
-            .map_err(|error| error.to_string()),
+            }))?),
             What::EventParameter { event, name } => Ok(AudioLiveEdit::EventParameter {
                 event: *event,
                 name: name.clone(),

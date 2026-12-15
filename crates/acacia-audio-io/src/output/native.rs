@@ -7,15 +7,15 @@ enum SwitchRequest {
     Mode {
         mode: AudioOutputMode,
         config: AudioConfig,
-        reply: std::sync::mpsc::SyncSender<Result<Option<OutputModeChange>, String>>,
+        reply: std::sync::mpsc::SyncSender<Result<Option<OutputModeChange>, OutputError>>,
     },
     Switch {
         config: AudioConfig,
-        reply: std::sync::mpsc::SyncSender<Result<AudioOutputFormat, String>>,
+        reply: std::sync::mpsc::SyncSender<Result<AudioOutputFormat, OutputError>>,
     },
     Recover {
         config: AudioConfig,
-        reply: std::sync::mpsc::SyncSender<Result<RecoveredOutput, String>>,
+        reply: std::sync::mpsc::SyncSender<Result<RecoveredOutput, OutputError>>,
     },
 }
 
@@ -56,7 +56,7 @@ impl NativeOutput {
         }
     }
 
-    fn switch_device(&mut self, config: &AudioConfig) -> Result<AudioOutputFormat, String> {
+    fn switch_device(&mut self, config: &AudioConfig) -> Result<AudioOutputFormat, OutputError> {
         let mut restore = false;
         if self.current_config.output_backend == Some(acacia_audio_mixer::backend::AudioBackend::Asio)
             && let Some(stream) = &mut self.stream._stream
@@ -73,7 +73,10 @@ impl NativeOutput {
             }
             Err(error) if restore => match self.stream.switch_device(&self.current_config) {
                 Ok(_) => Err(error),
-                Err(restore) => Err(format!("{error}; previous output also failed: {restore}")),
+                Err(restore) => Err(OutputError::SwitchAndRestoreFailed {
+                    primary: Box::new(error),
+                    restore: Box::new(restore),
+                }),
             },
             Err(error) => Err(error),
         }
@@ -95,7 +98,7 @@ impl OutputLifetime {
         diagnostics: AudioDiagnostics,
         control: AudioRuntimeControl,
         clock: Option<Arc<DspClock>>,
-    ) -> Result<(Self, OutputResources), String> {
+    ) -> Result<(Self, OutputResources), OutputError> {
         let (owner, (resources, consumer), requests) = ThreadOwner::spawn_event_service(
             "acacia-audio-output",
             move || {
@@ -103,7 +106,7 @@ impl OutputLifetime {
                 let consumer = output.consumer.clone();
                 let session = crate::session::Session::for_clock(&resources.clock).clone();
                 if config.output_mode == AudioOutputMode::Realtime {
-                    session.ensure_platform().map_err(|error| error.to_string())?;
+                    session.ensure_platform()?;
                 }
                 let events = consumer.watch.events.clone();
                 let current_config = resources
@@ -139,12 +142,12 @@ impl OutputLifetime {
                             AudioOutputMode::Realtime => output
                                 .session
                                 .ensure_platform()
-                                .map_err(|error| error.to_string())
+                                .map_err(OutputError::Audio)
                                 .and_then(|()| {
                                     if output.session.suspended() {
-                                        return Err(
-                                            "cannot open realtime output while the audio session is suspended".into()
-                                        );
+                                        return Err(OutputError::SessionSuspended {
+                                            operation: "open realtime output",
+                                        });
                                     }
                                     output
                                         .switch_device(&config)
@@ -157,10 +160,12 @@ impl OutputLifetime {
                         let result = output
                             .session
                             .ensure_platform()
-                            .map_err(|error| error.to_string())
+                            .map_err(OutputError::Audio)
                             .and_then(|()| {
                                 if output.session.suspended() {
-                                    Err("cannot switch output while the audio session is suspended".into())
+                                    Err(OutputError::SessionSuspended {
+                                        operation: "switch output",
+                                    })
                                 } else {
                                     output.switch_device(&config)
                                 }
@@ -169,7 +174,9 @@ impl OutputLifetime {
                     }
                     SwitchRequest::Recover { config, reply } => {
                         let result = if output.session.suspended() {
-                            Err("cannot recover output while the audio session is suspended".into())
+                            Err(OutputError::SessionSuspended {
+                                operation: "recover output",
+                            })
                         } else {
                             recover(&config, |config| output.switch_device(config))
                         };
@@ -182,8 +189,14 @@ impl OutputLifetime {
                 output.apply_session();
                 None
             },
-            std::convert::identity::<String>,
-        )?;
+        )
+        .map_err(|error| match error {
+            ThreadOwnerError::Initialize(inner) => match inner.downcast::<OutputError>() {
+                Ok(output_error) => *output_error,
+                Err(other) => OutputError::Owner(ThreadOwnerError::Initialize(other)),
+            },
+            other => OutputError::Owner(other),
+        })?;
         Ok((
             Self {
                 _owner: owner,
@@ -194,17 +207,19 @@ impl OutputLifetime {
         ))
     }
 
-    pub fn switch_device(&self, config: &AudioConfig) -> Result<AudioOutputFormat, String> {
+    pub fn switch_device(&self, config: &AudioConfig) -> Result<AudioOutputFormat, OutputError> {
         let (reply, response) = std::sync::mpsc::sync_channel(1);
         self.requests
             .send(SwitchRequest::Switch {
                 config: config.clone(),
                 reply,
             })
-            .map_err(|_| "audio output owner stopped".to_owned())?;
-        response
-            .recv()
-            .map_err(|_| "audio output owner stopped during device switch".to_owned())?
+            .map_err(|_| OutputError::OwnerStopped {
+                operation: "audio output owner stopped",
+            })?;
+        response.recv().map_err(|_| OutputError::OwnerStopped {
+            operation: "audio output owner stopped during device switch",
+        })?
     }
 
     pub fn current_route(&self) -> Option<acacia_audio_mixer::backend::DeviceRoute> {
@@ -213,7 +228,11 @@ impl OutputLifetime {
         response.recv().ok().flatten()
     }
 
-    pub fn set_mode(&self, mode: AudioOutputMode, config: &AudioConfig) -> Result<Option<OutputModeChange>, String> {
+    pub fn set_mode(
+        &self,
+        mode: AudioOutputMode,
+        config: &AudioConfig,
+    ) -> Result<Option<OutputModeChange>, OutputError> {
         let (reply, response) = std::sync::mpsc::sync_channel(1);
         self.requests
             .send(SwitchRequest::Mode {
@@ -221,10 +240,12 @@ impl OutputLifetime {
                 config: config.clone(),
                 reply,
             })
-            .map_err(|_| "audio output owner stopped".to_owned())?;
-        response
-            .recv()
-            .map_err(|_| "audio output owner stopped during mode change".to_owned())?
+            .map_err(|_| OutputError::OwnerStopped {
+                operation: "audio output owner stopped",
+            })?;
+        response.recv().map_err(|_| OutputError::OwnerStopped {
+            operation: "audio output owner stopped during mode change",
+        })?
     }
 
     pub fn has_error(&self) -> bool {
@@ -234,26 +255,32 @@ impl OutputLifetime {
     pub fn begin_recovery(
         &self,
         config: &AudioConfig,
-    ) -> Result<std::sync::mpsc::Receiver<Result<RecoveredOutput, String>>, String> {
+    ) -> Result<std::sync::mpsc::Receiver<Result<RecoveredOutput, OutputError>>, OutputError> {
         let (reply, response) = std::sync::mpsc::sync_channel(1);
         self.requests
             .try_send(SwitchRequest::Recover {
                 config: config.clone(),
                 reply,
             })
-            .map_err(|error| format!("could not queue output recovery: {error}"))?;
+            .map_err(|error| match error {
+                crossbeam_channel::TrySendError::Full(_) => OutputError::RecoveryQueueFull,
+                crossbeam_channel::TrySendError::Disconnected(_) => OutputError::RecoveryQueueDisconnected,
+            })?;
         Ok(response)
     }
 }
 
 fn recover(
     config: &AudioConfig,
-    open: impl FnMut(&AudioConfig) -> Result<AudioOutputFormat, String>,
-) -> Result<RecoveredOutput, String> {
-    config.select_output(open).map(|(format, selected, _)| RecoveredOutput {
-        format,
-        device: selected.output_device,
-    })
+    mut open: impl FnMut(&AudioConfig) -> Result<AudioOutputFormat, OutputError>,
+) -> Result<RecoveredOutput, OutputError> {
+    config
+        .select_output(|requested| open(requested).map_err(Into::into))
+        .map(|(format, selected, _)| RecoveredOutput {
+            format,
+            device: selected.output_device,
+        })
+        .map_err(|error| OutputError::RecoveryFailed(Box::new(error)))
 }
 
 #[cfg(test)]

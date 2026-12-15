@@ -52,7 +52,7 @@ fn bind_text(
     field: fn(&mut AudioRemoteWindow) -> &mut String,
 ) -> Result<(), String> {
     gui.on_action(id, move |window, _, action| {
-        if let Some(text) = action_text(&action)? {
+        if let Some(text) = action_text(&action).map_err(|error| error.to_string())? {
             *field(window) = text;
         }
         Ok(())
@@ -68,7 +68,9 @@ impl AudioRemoteWindow {
 
     fn connect(&mut self) -> Result<String, String> {
         let options = LiveOptions::default();
-        self.session.connect(&self.address, &self.token, options)?;
+        self.session
+            .connect(&self.address, &self.token, options)
+            .map_err(|error| error.to_string())?;
         Ok(format!("Connecting to {}.", self.address.trim()))
     }
 
@@ -88,13 +90,15 @@ impl AudioRemoteWindow {
         let list = controls(&observation.snapshot);
         let control = list.iter().find(|control| control.key == key);
         let control = control.ok_or_else(|| format!("The game has no control '{key}'."))?;
-        let edit = control.edit(&self.value)?;
-        self.session.play(edit, &event_asset)?;
+        let edit = control.edit(&self.value).map_err(|error| error.to_string())?;
+        self.session
+            .play(edit, &|instance| Ok(event_asset(instance)?))
+            .map_err(|error| error.to_string())?;
         Ok(format!("Played {key}."))
     }
 
     fn named_rows(&self) -> Result<Vec<usize>, String> {
-        parse_rows(&self.rows, self.session.changes().len())
+        parse_rows(&self.rows, self.session.changes().len()).map_err(|error| error.to_string())
     }
 
     fn save(&mut self) -> Result<String, String> {
@@ -112,12 +116,12 @@ impl AudioRemoteWindow {
     }
 
     fn undo(&mut self) -> Result<String, String> {
-        host::undo()?;
+        host::undo().map_err(|error| error.to_string())?;
         Ok("Undone.".to_owned())
     }
 
     fn redo(&mut self) -> Result<String, String> {
-        host::redo()?;
+        host::redo().map_err(|error| error.to_string())?;
         Ok("Redone.".to_owned())
     }
 
@@ -170,16 +174,18 @@ impl EditorWindow for AudioRemoteWindow {
         let (status, notes) = (self.session.status_text(), self.session.notes_text());
         let (rows, list) = (self.session.rows_text(&texts), self.controls_text());
         let result = self.result.clone();
-        self.shown.write(
-            &gui,
-            &[
-                ("remote_status", &status),
-                ("remote_result", &result),
-                ("remote_notes", &notes),
-                ("remote_changes", &rows),
-                ("remote_controls", &list),
-            ],
-        )
+        self.shown
+            .write(
+                &gui,
+                &[
+                    ("remote_status", &status),
+                    ("remote_result", &result),
+                    ("remote_notes", &notes),
+                    ("remote_changes", &rows),
+                    ("remote_controls", &list),
+                ],
+            )
+            .map_err(|error| error.to_string())
     }
 
     fn save_changes_message(&self) -> String {

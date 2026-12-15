@@ -9,38 +9,37 @@ use acacia_audio_mixer::{config::BusConfig, config::RetiredBusConfig};
 use acacia_bindgen::audio_bus_gen::{AudioBusEntry, next_available_project_bus_id};
 
 use super::bus_bindings::{names_in_bindings, rename_in_bindings};
+use super::error::MixerPlanError;
 use acacia_audio_session_editor::document::{FieldEdit, MIXER_SETTINGS_PATH};
 
 use acacia_audio_session_editor::catalog::load_mixer;
 
 /// A file with no `buses` key means the default buses, and an array can only
 /// be appended to as `[[buses]]` tables once the file holds some.
-pub(super) fn declared_mixer(text: &str) -> Result<AudioConfig, String> {
-    let table = acacia_app::decode_authored_settings_table(text.as_bytes())?;
+pub(super) fn declared_mixer(text: &str) -> Result<AudioConfig, MixerPlanError> {
+    let table = acacia_app::decode_authored_settings_table(text.as_bytes()).map_err(MixerPlanError::DecodeSettings)?;
     if !table.contains_key("buses") {
-        return Err(format!(
-            "{MIXER_SETTINGS_PATH} declares no [[buses]]. Declare one there to edit the mixer."
-        ));
+        return Err(MixerPlanError::NoBusesDeclared);
     }
-    load_mixer(text)
+    Ok(load_mixer(text)?)
 }
 
-pub(super) fn checked(config: &AudioConfig) -> Result<(), String> {
-    config.to_value_table().map(|_| ()).map_err(|error| error.to_string())
+pub(super) fn checked(config: &AudioConfig) -> Result<(), MixerPlanError> {
+    config.to_value_table().map(|_| ()).map_err(MixerPlanError::Settings)
 }
 
-pub(super) fn bus_index(config: &AudioConfig, bus: &str) -> Result<usize, String> {
+pub(super) fn bus_index(config: &AudioConfig, bus: &str) -> Result<usize, MixerPlanError> {
     config
         .buses
         .iter()
         .position(|declared| declared.name == bus)
-        .ok_or_else(|| format!("The mixer declares no bus '{bus}'."))
+        .ok_or_else(|| MixerPlanError::MissingBus { bus: bus.to_owned() })
 }
 
 /// Append the bus `name` under Master, with an id no bus has held.
-pub fn plan_add_bus(text: &str, name: &str) -> Result<Vec<FieldEdit>, String> {
+pub fn plan_add_bus(text: &str, name: &str) -> Result<Vec<FieldEdit>, MixerPlanError> {
     let mut config = declared_mixer(text)?;
-    let id = next_available_project_bus_id(text, MIXER_SETTINGS_PATH.to_string()).map_err(|error| error.to_string())?;
+    let id = next_available_project_bus_id(text, MIXER_SETTINGS_PATH.to_string())?;
     let index = config.buses.len();
     config.buses.push(acacia_audio_mixer::config::BusConfig {
         name: name.to_string(),
@@ -57,14 +56,15 @@ pub fn plan_add_bus(text: &str, name: &str) -> Result<Vec<FieldEdit>, String> {
 }
 
 /// Set the fader of `bus`, which may be Master.
-pub fn plan_set_volume(text: &str, bus: &str, volume_db: f32) -> Result<Vec<FieldEdit>, String> {
+pub fn plan_set_volume(text: &str, bus: &str, volume_db: f32) -> Result<Vec<FieldEdit>, MixerPlanError> {
     let mut config = load_mixer(text)?;
     if bus == MASTER_BUS {
-        let table = acacia_app::decode_authored_settings_table(text.as_bytes())?;
+        let table =
+            acacia_app::decode_authored_settings_table(text.as_bytes()).map_err(MixerPlanError::DecodeSettings)?;
         if !table.contains_key("master") {
-            return Err(format!(
-                "{MIXER_SETTINGS_PATH} declares no [master] table. Declare one there to set its volume."
-            ));
+            return Err(MixerPlanError::NoMasterDeclared {
+                action: "set its volume",
+            });
         }
         config.master.volume_db = volume_db;
         checked(&config)?;
@@ -81,13 +81,13 @@ pub fn plan_set_volume(text: &str, bus: &str, volume_db: f32) -> Result<Vec<Fiel
 }
 
 /// Set the volume of `vca`.
-pub fn plan_set_vca_volume(text: &str, vca: &str, volume_db: f32) -> Result<Vec<FieldEdit>, String> {
+pub fn plan_set_vca_volume(text: &str, vca: &str, volume_db: f32) -> Result<Vec<FieldEdit>, MixerPlanError> {
     let mut config = load_mixer(text)?;
     let index = config
         .vcas
         .iter()
         .position(|candidate| candidate.name == vca)
-        .ok_or_else(|| format!("The mixer declares no VCA '{vca}'."))?;
+        .ok_or_else(|| MixerPlanError::MissingVca { vca: vca.to_owned() })?;
     config.vcas[index].volume_db = volume_db;
     checked(&config)?;
     Ok(vec![FieldEdit::set(
@@ -99,7 +99,7 @@ pub fn plan_set_vca_volume(text: &str, vca: &str, volume_db: f32) -> Result<Vec<
 /// Rename `bus`, and every field of the mixer that names it. Its id stays, so
 /// what the game holds keeps routing to it. Documents that name the bus are
 /// not settings: the caller changes them with this, under one undo group.
-pub fn plan_rename_bus(text: &str, bus: &str, name: &str) -> Result<Vec<FieldEdit>, String> {
+pub fn plan_rename_bus(text: &str, bus: &str, name: &str) -> Result<Vec<FieldEdit>, MixerPlanError> {
     let mut config = declared_mixer(text)?;
     let index = bus_index(&config, bus)?;
     let mut edits = vec![FieldEdit::set(format!("buses[{index}].name"), name)];
@@ -174,12 +174,14 @@ pub(super) fn parent_of(bus: &BusConfig) -> &str {
 
 /// The id removing `declared` retires, and the bus its sound then goes to.
 /// `resolved` holds the ids the file gives its buses.
-pub(super) fn removal_of(declared: &BusConfig, resolved: &[AudioBusEntry]) -> Result<(u32, String), String> {
+pub(super) fn removal_of(declared: &BusConfig, resolved: &[AudioBusEntry]) -> Result<(u32, String), MixerPlanError> {
     let id = resolved
         .iter()
         .find(|entry| entry.name == declared.name)
         .map(|entry| entry.id)
-        .ok_or_else(|| format!("Bus '{}' resolves to no id.", declared.name))?;
+        .ok_or_else(|| MixerPlanError::UnresolvedBusId {
+            bus: declared.name.clone(),
+        })?;
     Ok((id, parent_of(declared).to_string()))
 }
 
@@ -187,11 +189,14 @@ pub(super) fn removal_of(declared: &BusConfig, resolved: &[AudioBusEntry]) -> Re
 /// `resolved` holds the ids the file gives its buses. Sound routed to the id
 /// goes where the bus fed. The last bus leaves an empty list behind, because a
 /// file with no list means the default buses.
-pub fn plan_remove_bus(text: &str, resolved: &[AudioBusEntry], bus: &str) -> Result<Vec<FieldEdit>, String> {
+pub fn plan_remove_bus(text: &str, resolved: &[AudioBusEntry], bus: &str) -> Result<Vec<FieldEdit>, MixerPlanError> {
     let mut config = declared_mixer(text)?;
     let index = bus_index(&config, bus)?;
     if let Some(by) = named_by(&config, bus).first() {
-        return Err(format!("Bus '{bus}' is still named by {by}."));
+        return Err(MixerPlanError::BusStillNamed {
+            bus: bus.to_owned(),
+            by: by.clone(),
+        });
     }
     let (id, replacement) = removal_of(&config.buses[index], resolved)?;
     config.buses.remove(index);

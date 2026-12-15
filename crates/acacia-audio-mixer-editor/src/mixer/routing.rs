@@ -10,6 +10,7 @@ use acacia_audio_mixer::{
 use acacia_bindgen::audio_bus_gen::AudioBusEntry;
 use serde::Deserialize;
 
+use super::error::MixerPlanError;
 use super::plans::{bus_index, checked, declared_mixer, named_by, parent_of, removal_of};
 use acacia_audio_session_editor::catalog::load_mixer;
 use acacia_audio_session_editor::document::FieldEdit;
@@ -35,17 +36,19 @@ impl SendChoice {
 }
 
 /// A send's tap from its text. Blank is the runtime's default.
-pub fn parse_tap(text: &str) -> Result<SendTap, String> {
+pub fn parse_tap(text: &str) -> Result<SendTap, MixerPlanError> {
     match text.trim() {
         "" | "PostFader" => Ok(SendTap::PostFader),
         "PreFader" => Ok(SendTap::PreFader),
-        other => Err(format!("'{other}' is not a send tap. Use PreFader or PostFader.")),
+        other => Err(MixerPlanError::InvalidSendTap {
+            value: other.to_owned(),
+        }),
     }
 }
 
 /// Feed `bus` into `parent`. Blank means Master, written out because a bus
 /// named with a slash would otherwise infer its parent from the name.
-pub fn plan_set_parent(text: &str, bus: &str, parent: &str) -> Result<Vec<FieldEdit>, String> {
+pub fn plan_set_parent(text: &str, bus: &str, parent: &str) -> Result<Vec<FieldEdit>, MixerPlanError> {
     let mut config = declared_mixer(text)?;
     let index = bus_index(&config, bus)?;
     let parent = match parent.trim() {
@@ -57,7 +60,7 @@ pub fn plan_set_parent(text: &str, bus: &str, parent: &str) -> Result<Vec<FieldE
     Ok(vec![FieldEdit::set(format!("buses[{index}].parent"), parent)])
 }
 
-pub fn plan_add_send(text: &str, send: &SendChoice) -> Result<Vec<FieldEdit>, String> {
+pub fn plan_add_send(text: &str, send: &SendChoice) -> Result<Vec<FieldEdit>, MixerPlanError> {
     let mut config = load_mixer(text)?;
     let index = config.sends.len();
     config.sends.push(send.config());
@@ -72,7 +75,7 @@ pub fn plan_add_send(text: &str, send: &SendChoice) -> Result<Vec<FieldEdit>, St
 }
 
 /// Change the send at `index`, editing only the fields that differ.
-pub fn plan_set_send(text: &str, index: usize, send: &SendChoice) -> Result<Vec<FieldEdit>, String> {
+pub fn plan_set_send(text: &str, index: usize, send: &SendChoice) -> Result<Vec<FieldEdit>, MixerPlanError> {
     let mut config = load_mixer(text)?;
     let current = send_at(&config, index)?.clone();
     config.sends[index] = send.config();
@@ -94,7 +97,7 @@ pub fn plan_set_send(text: &str, index: usize, send: &SendChoice) -> Result<Vec<
     Ok(edits)
 }
 
-pub fn plan_remove_send(text: &str, index: usize) -> Result<Vec<FieldEdit>, String> {
+pub fn plan_remove_send(text: &str, index: usize) -> Result<Vec<FieldEdit>, MixerPlanError> {
     let mut config = load_mixer(text)?;
     send_at(&config, index)?;
     config.sends.remove(index);
@@ -105,11 +108,8 @@ pub fn plan_remove_send(text: &str, index: usize) -> Result<Vec<FieldEdit>, Stri
     }])
 }
 
-fn send_at(config: &AudioConfig, index: usize) -> Result<&SendConfig, String> {
-    config
-        .sends
-        .get(index)
-        .ok_or_else(|| format!("The mixer has no send {index}."))
+fn send_at(config: &AudioConfig, index: usize) -> Result<&SendConfig, MixerPlanError> {
+    config.sends.get(index).ok_or(MixerPlanError::MissingSend { index })
 }
 
 fn tap_text(tap: SendTap) -> &'static str {
@@ -120,7 +120,11 @@ fn tap_text(tap: SendTap) -> &'static str {
 }
 
 /// Duck `bus` by `sidechain`, adding the table when the bus has none.
-pub fn plan_set_sidechain(text: &str, bus: &str, sidechain: &SidechainConfig) -> Result<Vec<FieldEdit>, String> {
+pub fn plan_set_sidechain(
+    text: &str,
+    bus: &str,
+    sidechain: &SidechainConfig,
+) -> Result<Vec<FieldEdit>, MixerPlanError> {
     let mut config = declared_mixer(text)?;
     let index = bus_index(&config, bus)?;
     let path = format!("buses[{index}].sidechain");
@@ -142,16 +146,16 @@ pub fn plan_set_sidechain(text: &str, bus: &str, sidechain: &SidechainConfig) ->
     Ok(edits)
 }
 
-pub fn plan_clear_sidechain(text: &str, bus: &str) -> Result<Vec<FieldEdit>, String> {
+pub fn plan_clear_sidechain(text: &str, bus: &str) -> Result<Vec<FieldEdit>, MixerPlanError> {
     let config = declared_mixer(text)?;
     let index = bus_index(&config, bus)?;
     if config.buses[index].sidechain.is_none() {
-        return Err(format!("Bus '{bus}' has no sidechain."));
+        return Err(MixerPlanError::NoSidechain { bus: bus.to_owned() });
     }
     Ok(vec![FieldEdit::set(format!("buses[{index}].sidechain"), "")])
 }
 
-pub fn plan_add_vca(text: &str, name: &str, volume_db: f32) -> Result<Vec<FieldEdit>, String> {
+pub fn plan_add_vca(text: &str, name: &str, volume_db: f32) -> Result<Vec<FieldEdit>, MixerPlanError> {
     let mut config = load_mixer(text)?;
     let index = config.vcas.len();
     config.vcas.push(VcaConfig {
@@ -167,15 +171,18 @@ pub fn plan_add_vca(text: &str, name: &str, volume_db: f32) -> Result<Vec<FieldE
 }
 
 /// Remove the VCA `name`, which no bus may still belong to.
-pub fn plan_remove_vca(text: &str, name: &str) -> Result<Vec<FieldEdit>, String> {
+pub fn plan_remove_vca(text: &str, name: &str) -> Result<Vec<FieldEdit>, MixerPlanError> {
     let mut config = load_mixer(text)?;
     let index = config
         .vcas
         .iter()
         .position(|vca| vca.name == name)
-        .ok_or_else(|| format!("The mixer declares no VCA '{name}'."))?;
+        .ok_or_else(|| MixerPlanError::MissingVca { vca: name.to_owned() })?;
     if let Some(member) = config.buses.iter().find(|bus| bus.vca.as_deref() == Some(name)) {
-        return Err(format!("VCA '{name}' still controls bus '{}'.", member.name));
+        return Err(MixerPlanError::VcaStillUsed {
+            vca: name.to_owned(),
+            bus: member.name.clone(),
+        });
     }
     config.vcas.remove(index);
     checked(&config)?;
@@ -186,7 +193,7 @@ pub fn plan_remove_vca(text: &str, name: &str) -> Result<Vec<FieldEdit>, String>
 }
 
 /// Put `bus` under the VCA `vca`, or under none when it is blank.
-pub fn plan_set_vca_member(text: &str, bus: &str, vca: &str) -> Result<Vec<FieldEdit>, String> {
+pub fn plan_set_vca_member(text: &str, bus: &str, vca: &str) -> Result<Vec<FieldEdit>, MixerPlanError> {
     let mut config = declared_mixer(text)?;
     let index = bus_index(&config, bus)?;
     let vca = vca.trim();
@@ -209,7 +216,7 @@ pub fn removal_consequences(
     resolved: &[AudioBusEntry],
     bus: &str,
     uses: &[BusUse],
-) -> Result<Vec<String>, String> {
+) -> Result<Vec<String>, MixerPlanError> {
     let config = declared_mixer(text)?;
     let declared = &config.buses[bus_index(&config, bus)?];
     let mut lines: Vec<String> = named_by(&config, bus)
@@ -258,8 +265,8 @@ fn default_buses() -> Vec<BusConfig> {
 }
 
 impl Routing {
-    pub fn of(text: &str) -> Result<Self, String> {
-        toml::from_str(text).map_err(|error| error.to_string())
+    pub fn of(text: &str) -> Result<Self, MixerPlanError> {
+        Ok(toml::from_str(text)?)
     }
 
     fn knows(&self, bus: &str) -> bool {
@@ -365,7 +372,7 @@ fn lines_or(lines: impl Iterator<Item = String>) -> String {
 pub fn routing_problems(text: &str) -> Vec<String> {
     let routing = match Routing::of(text) {
         Ok(routing) => routing,
-        Err(message) => return vec![message],
+        Err(error) => return vec![error.to_string()],
     };
     let mut problems = Vec::new();
     for bus in &routing.buses {
@@ -411,9 +418,9 @@ pub fn routing_problems(text: &str) -> Vec<String> {
         }
     }
     if problems.is_empty()
-        && let Err(message) = load_mixer(text)
+        && let Err(error) = load_mixer(text)
     {
-        problems.push(message);
+        problems.push(error.to_string());
     }
     problems
 }

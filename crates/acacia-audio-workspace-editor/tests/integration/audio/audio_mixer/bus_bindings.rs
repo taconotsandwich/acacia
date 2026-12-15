@@ -12,7 +12,7 @@ use acacia_audio::{
     AudioEvents, AudioInspection, AudioLiveContext, AudioLiveEdit, AudioMixer, AudioPlugin, AudioState,
     AutomationTarget, ParameterKind,
 };
-use acacia_audio_mixer_editor::mixer::{MixSource, set_mix_source};
+use acacia_audio_mixer_editor::mixer::{LiveMixError, MixSource, set_mix_source};
 use acacia_audio_session_editor::catalog::load_mixer;
 use acacia_audio_session_editor::live::LiveObservation;
 
@@ -280,7 +280,7 @@ impl MixSource for Running {
         }))
     }
 
-    fn send(&self, edit: AudioLiveEdit) -> Result<(), String> {
+    fn send(&self, edit: AudioLiveEdit) -> Result<(), LiveMixError> {
         let mut audio = self.audio.borrow_mut();
         let (audio, mixer, events) = &mut *audio;
         edit.apply(&mut AudioLiveContext {
@@ -293,7 +293,7 @@ impl MixSource for Running {
             capture: None,
         })
         .map(|_| ())
-        .map_err(|error| error.to_string())
+        .map_err(LiveMixError::Audio)
     }
 
     fn refusal(&self) -> Option<String> {

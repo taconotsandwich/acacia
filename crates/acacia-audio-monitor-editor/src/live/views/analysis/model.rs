@@ -3,6 +3,8 @@
 //! A game's bus reads through the link, a clip on a thread of its own. What the
 //! view shows always comes from the analyzers: nothing here measures anything.
 
+use std::fmt;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -16,6 +18,42 @@ use super::clip::{ClipReading, ClipRun};
 use super::show::{Units, graph_path, levels_text, loudness_text, spectrum_text};
 use crate::live::views::{LiveSource, mix_edit, status_line};
 use acacia_audio_session_editor::live::{LiveCommandId, LiveCommandState, LiveObservation, LiveStatus};
+
+/// Failure when parsing spectrum options or starting clip analysis.
+#[derive(Debug)]
+pub enum SpectrumAnalysisError {
+    InvalidNumber { field: &'static str, value: String },
+    InvalidWindow { value: String },
+    SpawnWorker(io::Error),
+}
+
+impl From<io::Error> for SpectrumAnalysisError {
+    fn from(error: io::Error) -> Self {
+        Self::SpawnWorker(error)
+    }
+}
+
+impl fmt::Display for SpectrumAnalysisError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidNumber { field, value } => write!(f, "{field} must be a number, not '{value}'."),
+            Self::InvalidWindow { value } => write!(
+                f,
+                "The window is rectangular, hann, hamming or blackman, not '{value}'."
+            ),
+            Self::SpawnWorker(error) => write!(f, "{error}"),
+        }
+    }
+}
+
+impl std::error::Error for SpectrumAnalysisError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::SpawnWorker(error) => Some(error),
+            Self::InvalidNumber { .. } | Self::InvalidWindow { .. } => None,
+        }
+    }
+}
 
 /// How long a reading goes without news before the view says it is held.
 pub const HELD_AFTER: Duration = Duration::from_secs(1);
@@ -33,7 +71,7 @@ pub struct SpectrumFields {
 impl SpectrumFields {
     /// The options as the analyzer takes them. Their ranges are the analyzer's
     /// to refuse; this only reads the words.
-    pub fn parse(&self) -> Result<SpectrumOptions, String> {
+    pub fn parse(&self) -> Result<SpectrumOptions, SpectrumAnalysisError> {
         let defaults = SpectrumOptions::default();
         Ok(SpectrumOptions {
             window_size: number("Window size", &self.window_size)?.unwrap_or(defaults.window_size),
@@ -45,26 +83,29 @@ impl SpectrumFields {
     }
 }
 
-fn number<T: std::str::FromStr>(name: &str, text: &str) -> Result<Option<T>, String> {
+fn number<T: std::str::FromStr>(field: &'static str, text: &str) -> Result<Option<T>, SpectrumAnalysisError> {
     let text = text.trim();
     if text.is_empty() {
         return Ok(None);
     }
     text.parse()
         .map(Some)
-        .map_err(|_| format!("{name} must be a number, not '{text}'."))
+        .map_err(|_| SpectrumAnalysisError::InvalidNumber {
+            field,
+            value: text.to_owned(),
+        })
 }
 
-fn window(text: &str) -> Result<Option<SpectrumWindow>, String> {
+fn window(text: &str) -> Result<Option<SpectrumWindow>, SpectrumAnalysisError> {
     match text.trim().to_ascii_lowercase().as_str() {
         "" => Ok(None),
         "rectangular" => Ok(Some(SpectrumWindow::Rectangular)),
         "hann" => Ok(Some(SpectrumWindow::Hann)),
         "hamming" => Ok(Some(SpectrumWindow::Hamming)),
         "blackman" => Ok(Some(SpectrumWindow::Blackman)),
-        other => Err(format!(
-            "The window is rectangular, hann, hamming or blackman, not '{other}'."
-        )),
+        other => Err(SpectrumAnalysisError::InvalidWindow {
+            value: other.to_owned(),
+        }),
     }
 }
 
@@ -257,7 +298,7 @@ impl<Id: Copy> AnalysisView<Id> {
     }
 
     fn try_analyze_bus(&mut self, source: &mut impl LiveSource<CommandId = Id>) -> Result<(), String> {
-        let options = self.fields.parse()?;
+        let options = self.fields.parse().map_err(|error| error.to_string())?;
         let seen = source
             .observation()
             .ok_or_else(|| "Play the game to read its buses.".to_owned())?;
@@ -293,7 +334,7 @@ impl<Id: Copy> AnalysisView<Id> {
     }
 
     fn try_analyze_clip(&mut self, project: Option<&Path>) -> Result<(), String> {
-        let options = self.fields.parse()?;
+        let options = self.fields.parse().map_err(|error| error.to_string())?;
         let typed = self.clip_field.trim();
         if typed.is_empty() {
             return Err("Name a clip file to read.".to_owned());
@@ -303,7 +344,7 @@ impl<Id: Copy> AnalysisView<Id> {
     }
 
     fn start_clip(&mut self, path: PathBuf, options: SpectrumOptions) -> Result<(), String> {
-        let run = ClipRun::start(path.clone(), options.clone())?;
+        let run = ClipRun::start(path.clone(), options.clone()).map_err(|error| error.to_string())?;
         self.target = Target::Clip {
             path,
             options,
@@ -338,8 +379,9 @@ impl<Id: Copy> AnalysisView<Id> {
         match &mut self.target {
             Target::Nothing => Ok(()),
             Target::Bus(watch) => {
-                let edit = mix_edit(json!({"operation": "reset_loudness", "bus": watch.bus}))?;
-                let id = source.send(edit)?;
+                let edit = mix_edit(json!({"operation": "reset_loudness", "bus": watch.bus}))
+                    .map_err(|error| error.to_string())?;
+                let id = source.send(edit).map_err(|error| error.to_string())?;
                 watch.loudness_gate.wait_for(id);
                 watch.loudness.restart();
                 watch.after_reset = true;
@@ -531,10 +573,16 @@ fn start_taps<Id: Copy>(watch: &mut BusWatch<Id>, source: &mut impl LiveSource<C
         "operation": "start_spectrum",
         "bus": watch.bus,
         "options": watch.options,
-    }))?;
-    let loudness = mix_edit(json!({"operation": "start_loudness", "bus": watch.bus}))?;
-    watch.spectrum_gate.wait_for(source.send(spectrum)?);
-    watch.loudness_gate.wait_for(source.send(loudness)?);
+    }))
+    .map_err(|error| error.to_string())?;
+    let loudness =
+        mix_edit(json!({"operation": "start_loudness", "bus": watch.bus})).map_err(|error| error.to_string())?;
+    watch
+        .spectrum_gate
+        .wait_for(source.send(spectrum).map_err(|error| error.to_string())?);
+    watch
+        .loudness_gate
+        .wait_for(source.send(loudness).map_err(|error| error.to_string())?);
     Ok(())
 }
 

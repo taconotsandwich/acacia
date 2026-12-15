@@ -260,7 +260,7 @@ fn a_curve_that_never_reaches_full_level_writes_nothing() {
         CurvePoint::new(1.0, 0.0, CurveShape::Linear),
     ];
     let reason = write_points(&mut event, 0, &silent).unwrap_err();
-    assert!(reason.contains("full level"), "{reason}");
+    assert!(reason.to_string().contains("full level"), "{reason}");
     assert_eq!(first_crossfade(&event), fade);
 }
 
@@ -331,7 +331,7 @@ fn adding_takes_the_parameters_range_and_removing_leaves_the_rest_of_the_documen
         layers: vec![EventLayer::default()],
     };
     let reason = add_crossfade(&mut unnamed, 0, " ").unwrap_err();
-    assert!(reason.contains("Name the parameter"), "{reason}");
+    assert!(reason.to_string().contains("Name the parameter"), "{reason}");
 }
 
 #[test]

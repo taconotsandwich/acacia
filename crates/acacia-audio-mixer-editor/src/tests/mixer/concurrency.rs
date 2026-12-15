@@ -5,6 +5,7 @@ use acacia_audio::{
 };
 use acacia_audio_mixer::config::ConcurrencyGroupConfig;
 
+use crate::mixer::MixerPlanError;
 use crate::mixer::concurrency::{
     event_group_problems, group_problems, group_settings, groups_text, parse_ducking_mode, parse_rule,
     parse_steal_shape, plan_remove_group, plan_set_group,
@@ -114,7 +115,10 @@ fn removing_needs_the_group_and_names_its_place() {
         }]
     );
     let refused = plan_remove_group(HELD, "Wind").unwrap_err();
-    assert!(refused.contains("no concurrency group 'Wind'"), "{refused}");
+    assert!(
+        matches!(refused, MixerPlanError::MissingConcurrencyGroup { ref name } if name == "Wind"),
+        "{refused}"
+    );
 }
 
 #[test]
@@ -147,13 +151,19 @@ fn the_names_the_page_takes_are_the_files() {
             ConcurrencyRule::StopLowestPriorityThenPreventNew,
         ),
     ] {
-        assert_eq!(parse_rule(text), Ok(rule));
+        assert_eq!(parse_rule(text).unwrap(), rule);
     }
-    assert!(parse_rule("sudden").unwrap_err().contains("stop_quietest"));
-    assert_eq!(parse_steal_shape("ease_out"), Ok(FadeShape::EaseOut));
-    assert!(parse_steal_shape("sudden").is_err());
-    assert_eq!(parse_ducking_mode("distance"), Ok(DuckingMode::Distance));
-    assert!(parse_ducking_mode("sudden").is_err());
+    assert!(parse_rule("sudden").unwrap_err().to_string().contains("stop_quietest"));
+    assert_eq!(parse_steal_shape("ease_out").unwrap(), FadeShape::EaseOut);
+    assert!(matches!(
+        parse_steal_shape("sudden"),
+        Err(MixerPlanError::InvalidNamedValue { .. })
+    ));
+    assert_eq!(parse_ducking_mode("distance").unwrap(), DuckingMode::Distance);
+    assert!(matches!(
+        parse_ducking_mode("sudden"),
+        Err(MixerPlanError::InvalidNamedValue { .. })
+    ));
 }
 
 fn group(settings: ConcurrencySettings) -> ConcurrencyGroupConfig {

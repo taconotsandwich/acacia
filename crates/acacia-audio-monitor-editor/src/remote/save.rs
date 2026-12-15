@@ -2,6 +2,8 @@
 //! step, planned against the files as they stand when it runs.
 
 use std::collections::HashMap;
+use std::io;
+use std::sync::Arc;
 
 use acacia_audio::{AudioEvent, AudioEventInspection};
 
@@ -11,6 +13,7 @@ use acacia_audio_session_editor::document::{DocumentSession, MIXER_SETTINGS_PATH
 
 use super::authored::{plan_mixer, set_event_default};
 use super::changes::{RemoteChange, Standing};
+use super::error::RemoteMixError;
 use super::mapping::{RemoteHome, RemoteTarget, RemoteValue};
 use super::session::{RemoteSession, Texts};
 
@@ -23,31 +26,42 @@ pub(super) struct Sources {
 impl Sources {
     pub(super) fn open() -> Result<Self, String> {
         Ok(Self {
-            mixer: DocumentSession::open_settings(MIXER_CATEGORY, MIXER_SETTINGS_PATH, MIXER_DATA_TYPE)?,
+            mixer: DocumentSession::open_settings(MIXER_CATEGORY, MIXER_SETTINGS_PATH, MIXER_DATA_TYPE)
+                .map_err(|error| error.to_string())?,
             assets: HashMap::new(),
         })
     }
 
-    fn asset(&mut self, id: &str) -> Result<&mut DocumentSession, String> {
+    fn asset(&mut self, id: &str) -> Result<&mut DocumentSession, Arc<dyn std::error::Error + Send + Sync>> {
         if !self.assets.contains_key(id) {
-            let asset = host::asset(id)?.ok_or_else(|| format!("Asset {id} is gone."))?;
-            let document = DocumentSession::open_asset(id, &asset.path)?;
+            let asset = host::asset(id)
+                .map_err(|error| Arc::new(error) as Arc<dyn std::error::Error + Send + Sync>)?
+                .ok_or_else(|| {
+                    Arc::new(io::Error::new(io::ErrorKind::NotFound, format!("Asset {id} is gone.")))
+                        as Arc<dyn std::error::Error + Send + Sync>
+                })?;
+            let document = DocumentSession::open_asset(id, &asset.path)
+                .map_err(|error| Arc::new(error) as Arc<dyn std::error::Error + Send + Sync>)?;
             self.assets.insert(id.to_owned(), document);
         }
-        let document = self.assets.get_mut(id);
-        document.ok_or_else(|| format!("Asset {id} is gone."))
+        self.assets.get_mut(id).ok_or_else(|| {
+            Arc::new(io::Error::new(io::ErrorKind::NotFound, format!("Asset {id} is gone.")))
+                as Arc<dyn std::error::Error + Send + Sync>
+        })
     }
 
     /// The files of `homes`, caught up with whatever happened to them.
     pub(super) fn texts(&mut self, homes: &[RemoteHome]) -> Result<Texts, String> {
-        self.mixer.sync()?;
+        self.mixer.sync().map_err(|error| error.to_string())?;
         let mut assets = HashMap::new();
         for home in homes {
             let RemoteHome::Asset(id) = home else {
                 continue;
             };
             let text = self.asset(id).and_then(|document| {
-                document.sync()?;
+                document
+                    .sync()
+                    .map_err(|error| Arc::new(error) as Arc<dyn std::error::Error + Send + Sync>)?;
                 Ok(document.text().to_owned())
             });
             assets.insert(id.clone(), text);
@@ -60,7 +74,7 @@ impl Sources {
 
     fn reload(&mut self) -> Result<(), String> {
         self.assets.clear();
-        self.mixer.reload()
+        self.mixer.reload().map_err(|error| error.to_string())
     }
 
     fn write(&mut self, row: &RemoteChange, label: &str) -> Result<(), String> {
@@ -68,18 +82,24 @@ impl Sources {
             let RemoteValue::Number(value) = row.value else {
                 return Err(format!("{} holds a number.", row.target.text()));
             };
-            let document = self.asset(asset)?;
-            document.stage(|event: &mut AudioEvent| {
-                set_event_default(event, parameter, value);
-            })?;
-            return if document.save(label)? {
+            let document = self.asset(asset).map_err(|error| error.to_string())?;
+            document
+                .stage(|event: &mut AudioEvent| {
+                    set_event_default(event, parameter, value);
+                })
+                .map_err(|error| error.to_string())?;
+            return if document.save(label).map_err(|error| error.to_string())? {
                 Ok(())
             } else {
                 Err(reasons(document))
             };
         }
         let edits = plan_mixer(&row.target, &row.value, self.mixer.text())?;
-        if self.mixer.edit_fields(label, &edits)? {
+        if self
+            .mixer
+            .edit_fields(label, &edits)
+            .map_err(|error| error.to_string())?
+        {
             Ok(())
         } else {
             Err(reasons(&self.mixer))
@@ -121,7 +141,7 @@ pub(super) fn save(session: &RemoteSession, sources: &mut Sources, rows: &[usize
         return Ok("Nothing to save.".to_owned());
     }
     let label = "Save changes from the game";
-    let group = UndoGroup::begin(label)?;
+    let group = UndoGroup::begin(label).map_err(|error| error.to_string())?;
     let mut written = false;
     let mut failure = None;
     for row in &writes {
@@ -133,12 +153,12 @@ pub(super) fn save(session: &RemoteSession, sources: &mut Sources, rows: &[usize
             }
         }
     }
-    group.end()?;
+    group.end().map_err(|error| error.to_string())?;
     let Some(reason) = failure else {
         return Ok(format!("Saved {} changes as one undo step.", writes.len()));
     };
     if written {
-        host::undo()?;
+        host::undo().map_err(|error| error.to_string())?;
     }
     sources.reload()?;
     Err(format!("Nothing was saved: {reason}"))
@@ -146,21 +166,17 @@ pub(super) fn save(session: &RemoteSession, sources: &mut Sources, rows: &[usize
 
 /// The asset an event instance plays. An instance carries the name of its
 /// definition and nothing more, so the project must hold that name once.
-pub(super) fn event_asset(instance: &AudioEventInspection) -> Result<String, String> {
+pub(super) fn event_asset(instance: &AudioEventInspection) -> Result<String, RemoteMixError> {
     let name = &instance.name;
     let (events, _) = project_events()?;
     let mut found = events.iter().filter(|(_, event)| event.name == *name);
     let Some((path, _)) = found.next() else {
-        return Err(format!(
-            "No event asset in the project is named '{name}', so this stays on the game."
-        ));
+        return Err(RemoteMixError::MissingEventAsset { name: name.clone() });
     };
     if found.next().is_some() {
-        return Err(format!(
-            "More than one event asset is named '{name}', so this stays on the game."
-        ));
+        return Err(RemoteMixError::AmbiguousEventAsset { name: name.clone() });
     }
     let asset = host::asset_at_path(path)?;
-    let asset = asset.ok_or_else(|| format!("Event asset {path} has no id."))?;
+    let asset = asset.ok_or_else(|| RemoteMixError::MissingEventAssetId { path: path.clone() })?;
     Ok(asset.id)
 }

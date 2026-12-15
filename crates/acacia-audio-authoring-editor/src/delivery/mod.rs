@@ -16,9 +16,44 @@ pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     output::register_audio_panel(registry);
 }
 
+use std::fmt;
+
+use acacia_audio::AudioError;
 use acacia_editor_rs::{EditorGui, EditorWindow, WindowHandle, editor_window};
 
-use acacia_audio_session_editor::document::DocumentDeck;
+use acacia_audio_session_editor::document::{Diagnostic, DocumentDeck};
+
+/// Failure when validating a newly generated delivery document template.
+#[derive(Debug)]
+pub enum DeliveryTemplateError {
+    Validation(Diagnostic),
+    AssetReference(Diagnostic),
+    Target(AudioError),
+}
+
+impl From<AudioError> for DeliveryTemplateError {
+    fn from(error: AudioError) -> Self {
+        Self::Target(error)
+    }
+}
+
+impl fmt::Display for DeliveryTemplateError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Validation(diagnostic) | Self::AssetReference(diagnostic) => write!(f, "{}", diagnostic.message),
+            Self::Target(error) => write!(f, "{error}"),
+        }
+    }
+}
+
+impl std::error::Error for DeliveryTemplateError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Target(error) => Some(error),
+            Self::Validation(_) | Self::AssetReference(_) => None,
+        }
+    }
+}
 
 acacia_editor_rs::package_asset!("delivery/delivery.html");
 
@@ -46,38 +81,44 @@ impl EditorWindow for AudioDeliveryWindow {
     fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
         self.gui = Some(gui.clone());
         gui.load(HOME)?;
-        self.deck.attach(gui, Some(HOME), |window| &mut window.deck)?;
-        DocumentDeck::bind_text(gui, NEW_NAME, |window, text| window.new_name = text)?;
-        DocumentDeck::bind_text(gui, NEW_REFERENCE, |window, text| window.new_reference = text)?;
+        self.deck
+            .attach(gui, Some(HOME), |window| &mut window.deck)
+            .map_err(|error| error.to_string())?;
+        DocumentDeck::bind_text(gui, NEW_NAME, |window, text| window.new_name = text)
+            .map_err(|error| error.to_string())?;
+        DocumentDeck::bind_text(gui, NEW_REFERENCE, |window, text| window.new_reference = text)
+            .map_err(|error| error.to_string())?;
         create_button(gui, "delivery-new-profile", "New Conversion Profile", |window| {
             Ok(conversion::conversion_template(window.new_name.trim()))
         })?;
         create_button(gui, "delivery-new-language", "New Language Document", |window| {
-            language::language_template(window.new_reference.trim())
+            language::language_template(window.new_reference.trim()).map_err(|error| error.to_string())
         })?;
         create_button(gui, "delivery-new-dialogue", "New Dialogue Event", |window| {
             dialogue::dialogue_template(window.new_name.trim(), window.new_reference.trim())
+                .map_err(|error| error.to_string())
         })
     }
 
     fn on_asset_opened(&mut self, _window: &WindowHandle, asset: &str, path: &str) -> Result<(), String> {
         self.deck
             .open_asset_for(self.gui.as_ref(), "The delivery window has no GUI", asset, path)
+            .map_err(|error| error.to_string())
     }
 
     fn on_update(&mut self, window: &WindowHandle) -> Result<(), String> {
         if let Some(gui) = self.gui.clone() {
-            self.deck.update(&gui, window)?;
+            self.deck.update(&gui, window).map_err(|error| error.to_string())?;
         }
         Ok(())
     }
 
     fn save_changes(&mut self, window: &WindowHandle) -> Result<(), String> {
-        self.deck.save_and_mark(window)
+        self.deck.save_and_mark(window).map_err(|error| error.to_string())
     }
 
     fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), String> {
-        self.deck.detach()
+        self.deck.detach().map_err(|error| error.to_string())
     }
 }
 
@@ -98,7 +139,12 @@ fn create_button(
             return Ok(());
         }
         let name = window.new_name.trim().to_owned();
-        let created = template(window).and_then(|text| window.deck.create_and_open(gui, &name, &text, label));
+        let created = template(window).and_then(|text| {
+            window
+                .deck
+                .create_and_open(gui, &name, &text, label)
+                .map_err(|error| error.to_string())
+        });
         let Some(presentation) = gui.presentation()? else {
             return Ok(());
         };

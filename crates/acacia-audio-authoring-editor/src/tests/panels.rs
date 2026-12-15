@@ -97,10 +97,11 @@ fn remove_takes_away_an_automation_added_while_the_list_could_not_show() {
         );
         ((document, automation), added)
     });
-    assert_eq!(
+    assert!(matches!(
         added,
-        Err("The presentation cannot show 'sync-automation-list'".to_string())
-    );
+        Err(acacia_audio_session_editor::document::PanelError::Ui(ref message))
+            if message == "The presentation cannot show 'sync-automation-list'"
+    ));
     assert_eq!(saved(&assets).automation.len(), before.len() + 1, "the add saved");
     editor.refuse_text(None);
     editor.inside(move || {

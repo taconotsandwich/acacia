@@ -96,8 +96,10 @@ fn switch_text(enabled: bool) -> &'static str {
 
 struct ReflectPanel;
 
+use acacia_audio_session_editor::document::PanelError;
+
 impl AudioPanel for ReflectPanel {
-    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         let settings: Authored = host.document.read()?;
         host.set_text(ENABLED, switch_text(settings.enabled))?;
         host.set_text(MAX_ORDER, &settings.max_order.to_string())?;
@@ -106,8 +108,8 @@ impl AudioPanel for ReflectPanel {
         host.set_text(LEVEL, &settings.level_db.to_string())
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
-        let id = action.authored_id()?.to_string();
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
+        let id = action.authored_id().map_err(PanelError::Ui)?.to_string();
         if let Some(text) = action_text(&action)? {
             return edit(host, &id, &text);
         }
@@ -123,7 +125,7 @@ impl AudioPanel for ReflectPanel {
     }
 }
 
-fn edit(host: &mut PanelHost<'_>, id: &str, text: &str) -> Result<(), String> {
+fn edit(host: &mut PanelHost<'_>, id: &str, text: &str) -> Result<(), PanelError> {
     let mut taken = false;
     host.document
         .stage(|settings: &mut Authored| taken = settings.take(id, text))?;

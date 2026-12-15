@@ -9,7 +9,7 @@ use acacia_audio_session_editor::catalog::{EVENT_DATA_TYPE, SNAPSHOT_DATA_TYPE};
 use acacia_audio_session_editor::document::host;
 use acacia_audio_session_editor::document::project_buses;
 use acacia_audio_session_editor::document::{
-    AudioPanel, Diagnostic, DocumentSession, FieldEdit, PanelHost, UndoGroup, action_text,
+    AudioPanel, Diagnostic, DocumentSession, FieldEdit, PanelError, PanelHost, UndoGroup, action_text,
 };
 
 use super::plans::{plan_add_bus, plan_remove_bus, plan_rename_bus, plan_set_volume};
@@ -48,7 +48,7 @@ struct MixerPanel {
 }
 
 impl AudioPanel for MixerPanel {
-    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         let config = load_mixer(host.document.text())?;
         let buses = std::iter::once(format!("Master {} dB", config.master.volume_db))
             .chain(config.buses.iter().map(|bus| {
@@ -63,8 +63,8 @@ impl AudioPanel for MixerPanel {
         host.set_text(BUSES, &buses)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
-        let id = action.authored_id()?.to_string();
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
+        let id = action.authored_id().map_err(PanelError::Ui)?.to_string();
         if let Some(text) = action_text(&action)? {
             match id.as_str() {
                 BUS_NAME => self.bus = text,
@@ -92,8 +92,10 @@ impl MixerPanel {
         let new_name = self.new_name.trim();
         match id {
             ADD => {
-                let edits = plan_add_bus(&text, new_name)?;
-                host.document.edit_fields(&format!("Add bus {new_name}"), &edits)?;
+                let edits = plan_add_bus(&text, new_name).map_err(|error| error.to_string())?;
+                host.document
+                    .edit_fields(&format!("Add bus {new_name}"), &edits)
+                    .map_err(|error| error.to_string())?;
             }
             SET_VOLUME => {
                 let volume = self
@@ -101,16 +103,21 @@ impl MixerPanel {
                     .trim()
                     .parse::<f32>()
                     .map_err(|_| format!("'{}' is not a volume in dB.", self.volume))?;
-                let edits = plan_set_volume(&text, bus, volume)?;
-                host.document.edit_fields(&format!("Set {bus} volume"), &edits)?;
+                let edits = plan_set_volume(&text, bus, volume).map_err(|error| error.to_string())?;
+                host.document
+                    .edit_fields(&format!("Set {bus} volume"), &edits)
+                    .map_err(|error| error.to_string())?;
             }
             RENAME => {
-                let edits = plan_rename_bus(&text, bus, new_name)?;
+                let edits = plan_rename_bus(&text, bus, new_name).map_err(|error| error.to_string())?;
                 rename_everywhere(host.document, bus, new_name, &edits)?;
             }
             REMOVE => {
-                let edits = plan_remove_bus(&text, &project_buses()?, bus)?;
-                host.document.edit_fields(&format!("Remove bus {bus}"), &edits)?;
+                let buses = project_buses().map_err(|error| error.to_string())?;
+                let edits = plan_remove_bus(&text, &buses, bus).map_err(|error| error.to_string())?;
+                host.document
+                    .edit_fields(&format!("Remove bus {bus}"), &edits)
+                    .map_err(|error| error.to_string())?;
             }
             _ => {}
         }
@@ -123,43 +130,47 @@ impl MixerPanel {
 /// project never holds a half-renamed bus.
 fn rename_everywhere(mixer: &mut DocumentSession, bus: &str, name: &str, edits: &[FieldEdit]) -> Result<(), String> {
     let label = format!("Rename bus {bus} to {name}");
-    let group = UndoGroup::begin(&label)?;
-    if !mixer.edit_fields(&label, edits)? {
-        return group.end();
+    let group = UndoGroup::begin(&label).map_err(|error| error.to_string())?;
+    if !mixer.edit_fields(&label, edits).map_err(|error| error.to_string())? {
+        return group.end().map_err(|error| error.to_string());
     }
     let renamed = rename_in_documents(bus, name, &label);
-    group.end()?;
+    group.end().map_err(|error| error.to_string())?;
     let Err(message) = renamed else {
         return Ok(());
     };
-    host::undo()?;
-    mixer.reload()?;
+    host::undo().map_err(|error| error.to_string())?;
+    mixer.reload().map_err(|error| error.to_string())?;
     Err(format!("The rename was undone: {message}"))
 }
 
 fn rename_in_documents(bus: &str, name: &str, label: &str) -> Result<(), String> {
-    for asset in host::assets_under("assets")? {
+    for asset in host::assets_under("assets").map_err(|error| error.to_string())? {
         if !asset.path.ends_with(".acaciadata") {
             continue;
         }
         let mut document = DocumentSession::open_asset(&asset.id, &asset.path)
             .map_err(|message| format!("{}: {message}", asset.path))?;
         match document.data_type() {
-            EVENT_DATA_TYPE => document.stage(|event: &mut AudioEvent| {
-                if event.bus == bus {
-                    event.bus = name.to_string();
-                }
-            })?,
-            SNAPSHOT_DATA_TYPE => document.stage(|snapshot: &mut SnapshotData| {
-                for (volume_bus, _) in &mut snapshot.bus_volumes {
-                    if volume_bus == bus {
-                        *volume_bus = name.to_string();
+            EVENT_DATA_TYPE => document
+                .stage(|event: &mut AudioEvent| {
+                    if event.bus == bus {
+                        event.bus = name.to_string();
                     }
-                }
-            })?,
+                })
+                .map_err(|error| error.to_string())?,
+            SNAPSHOT_DATA_TYPE => document
+                .stage(|snapshot: &mut SnapshotData| {
+                    for (volume_bus, _) in &mut snapshot.bus_volumes {
+                        if volume_bus == bus {
+                            *volume_bus = name.to_string();
+                        }
+                    }
+                })
+                .map_err(|error| error.to_string())?,
             _ => continue,
         }
-        if !document.save(label)? {
+        if !document.save(label).map_err(|error| error.to_string())? {
             let reasons = document
                 .diagnostics()
                 .iter()

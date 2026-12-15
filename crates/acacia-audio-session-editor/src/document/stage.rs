@@ -6,17 +6,19 @@ use serde::Serialize;
 use toml::{Table, Value};
 use toml_edit::{ArrayOfTables, DocumentMut, Item};
 
+use super::DocumentError;
+
 /// `document` as the table [`merge_document`] compares. The text serializer
 /// writes an `f32` at `f32` precision, where a direct conversion widens it:
 /// 0.35 would come back as 0.3499999940395355.
-pub fn document_table<D: Serialize + ?Sized>(document: &D) -> Result<Table, String> {
-    let text = toml::to_string(document).map_err(|error| error.to_string())?;
-    toml::from_str(&text).map_err(|error| error.to_string())
+pub fn document_table<D: Serialize + ?Sized>(document: &D) -> Result<Table, DocumentError> {
+    let text = toml::to_string(document)?;
+    Ok(toml::from_str(&text)?)
 }
 
 /// `source` with the difference between `before` and `after` applied.
-pub fn merge_document(source: &str, before: &Table, after: &Table) -> Result<String, String> {
-    let mut document = source.parse::<DocumentMut>().map_err(|error| error.to_string())?;
+pub fn merge_document(source: &str, before: &Table, after: &Table) -> Result<String, DocumentError> {
+    let mut document = source.parse::<DocumentMut>()?;
     merge_table(document.as_table_mut(), before, after);
     Ok(document.to_string())
 }

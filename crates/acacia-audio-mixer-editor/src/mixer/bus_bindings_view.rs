@@ -7,7 +7,7 @@ use acacia_audio::{
 
 use super::bus_bindings::{knows_bus, shape_text, target_problem};
 use super::console::MixSource;
-use super::hdr::NO_GAME;
+use super::error::LiveMixError;
 use acacia_audio_session_editor::catalog::load_mixer;
 
 pub(super) fn target_text(target: &AutomationTarget) -> String {
@@ -41,7 +41,7 @@ fn kind_text(kind: &ParameterKind) -> String {
 pub fn bindings_text(text: &str) -> String {
     let table = match load_mixer(text) {
         Ok(config) => config.bus_bindings,
-        Err(problem) => return problem,
+        Err(problem) => return problem.to_string(),
     };
     let mut lines = vec!["Global parameters:".to_string()];
     lines.extend(
@@ -114,18 +114,19 @@ pub fn global_conflicts(declared: &[ParameterDefinition], others: &[(String, Par
 }
 
 /// Send the file's table to the game, whose refusal comes back as the error.
-pub fn send_bindings(source: &dyn MixSource, text: &str) -> Result<(), String> {
+pub fn send_bindings(source: &dyn MixSource, text: &str) -> Result<(), LiveMixError> {
     let table = load_mixer(text)?.bus_bindings;
     source.update();
-    source.observation().ok_or(NO_GAME)?;
+    source.observation().ok_or(LiveMixError::NoGame { detail: None })?;
     let edit: AudioLiveEdit = serde_json::from_value(serde_json::json!({
         "operation": "sync",
         "edit": { "operation": "set_bus_bindings", "bindings": table },
-    }))
-    .map_err(|error| error.to_string())?;
+    }))?;
     source.send(edit)?;
     source.update();
-    source.refusal().map_or(Ok(()), Err)
+    source
+        .refusal()
+        .map_or(Ok(()), |reason| Err(LiveMixError::GameRefused(reason)))
 }
 
 /// What the game's table reads now, row by row.

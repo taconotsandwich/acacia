@@ -82,7 +82,9 @@ impl Controller {
                     }
                 }
             }))
-        })??;
+        })
+        .and_then(std::convert::identity)
+        .map_err(|error| error.to_string())?;
         Ok(Self { registration, object })
     }
 
@@ -100,9 +102,9 @@ impl Controller {
         if let Err(error) = &result {
             // Java normally publishes the failure. Cover JNI failures before
             // it is entered without overwriting a newer focus callback.
-            session.complete_resume(revision, Err(error.clone()));
+            session.complete_resume(revision, Err(error.to_string()));
         }
-        result.map_err(AudioError::Device)
+        result.map_err(|error| AudioError::Device(error.to_string()))
     }
 }
 

@@ -11,7 +11,9 @@ use acacia_editor_rs::ui::presentation::UiActionEvent;
 use crate::event::{instrument_kind, referenced_asset};
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
 use acacia_audio_session_editor::catalog::project_events;
-use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelHost, action_text, parse_document};
+use acacia_audio_session_editor::document::{
+    AudioPanel, Diagnostic, PanelError, PanelHost, action_text, parse_document,
+};
 use acacia_audio_session_editor::{audio_panel, document_check};
 
 use super::fields::{edit_event, error, holds_voices, number, parse_sync, refusal, rows, show_part, sync_text};
@@ -203,7 +205,7 @@ fn check_stingers(text: &str) -> Vec<Diagnostic> {
     }
 }
 
-fn show_note(host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), String> {
+fn show_note(host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), PanelError> {
     let note = match held_table(event) {
         Ok((field, _)) => format!(
             "This {} instrument keeps its stingers in {field}. {}",
@@ -218,7 +220,7 @@ fn show_note(host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), String> {
 struct StingerPanel;
 
 impl AudioPanel for StingerPanel {
-    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         let event: AudioEvent = host.document.read()?;
         let held = held_table(&event);
         show_part(host, FIELDS, held.is_ok())?;
@@ -227,7 +229,7 @@ impl AudioPanel for StingerPanel {
         show_note(host, &event)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
         let Some(text) = action_text(&action)? else {
             return Ok(());
         };

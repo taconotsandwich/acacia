@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;
 
+use super::PermissionError;
 use crate::input::web::{describe, stop_tracks};
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioInputPermission;
@@ -26,9 +27,9 @@ pub(in crate::input) struct Permission {
 }
 
 impl Permission {
-    pub(in crate::input) fn poll(&mut self) -> Result<AudioInputPermission, String> {
+    pub(in crate::input) fn poll(&mut self) -> Result<AudioInputPermission, PermissionError> {
         if let Some(error) = self.error.lock().unwrap_or_else(PoisonError::into_inner).take() {
-            return Err(error);
+            return Err(PermissionError::QueryFailed(error));
         }
         Ok(match self.state.load(Ordering::Acquire) {
             PENDING => AudioInputPermission::Pending,
@@ -39,7 +40,7 @@ impl Permission {
     }
 
     pub(in crate::input) fn request(&mut self) -> Result<(), AudioError> {
-        match self.poll().map_err(AudioError::Device)? {
+        match self.poll().map_err(|error| AudioError::Device(error.to_string()))? {
             AudioInputPermission::Granted | AudioInputPermission::Pending => return Ok(()),
             AudioInputPermission::Denied => {
                 return Err(AudioError::InputPermission(AudioInputPermission::Denied));

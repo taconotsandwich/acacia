@@ -464,11 +464,45 @@ fn a_missing_output_device_is_refused_by_id() {
     ) else {
         panic!("no such device");
     };
-    assert!(error.contains("acacia-test:no-such-device"), "{error}");
+    assert!(
+        matches!(
+            &error,
+            crate::devices::DeviceLookupError::InvalidDeviceId {
+                kind: crate::AudioDeviceKind::Output,
+                device,
+                ..
+            } if device == "acacia-test:no-such-device"
+        ),
+        "{error}"
+    );
+    let missing = format!("{}:no-such-device", host.id().name().to_ascii_lowercase());
+    let Err(error) = crate::devices::find_native_device(&host, crate::AudioDeviceKind::Output, Some(&missing)) else {
+        panic!("no such device on default host");
+    };
+    assert!(
+        matches!(
+            &error,
+            crate::devices::DeviceLookupError::NotFound {
+                kind: crate::AudioDeviceKind::Output,
+                device,
+            } if device == &missing
+        ),
+        "{error}"
+    );
     let Err(error) = crate::devices::find_native_device(&host, crate::AudioDeviceKind::Output, Some("no-colon")) else {
         panic!("an id without a host");
     };
-    assert!(error.contains("no-colon"), "{error}");
+    assert!(
+        matches!(
+            &error,
+            crate::devices::DeviceLookupError::InvalidDeviceId {
+                kind: crate::AudioDeviceKind::Output,
+                device,
+                ..
+            } if device == "no-colon"
+        ),
+        "{error}"
+    );
 }
 
 #[test]

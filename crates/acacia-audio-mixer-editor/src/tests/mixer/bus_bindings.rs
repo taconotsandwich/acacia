@@ -14,7 +14,6 @@ use acacia_audio_effects::CurveShape;
 use acacia_loader::AssetLoaderPlugin;
 
 use super::console::NoGame;
-use crate::mixer::MixSource;
 use crate::mixer::bus_bindings::{
     continuous_parameter, parse_points, parse_scope, parse_shape, parse_target, plan_remove_binding,
     plan_remove_binding_parameter, plan_remove_meter, plan_set_binding, plan_set_binding_parameter, plan_set_meter,
@@ -22,9 +21,9 @@ use crate::mixer::bus_bindings::{
 use crate::mixer::bus_bindings_view::{
     binding_problems, bindings_text, global_conflicts, live_bindings_text, send_bindings,
 };
-use crate::mixer::hdr::NO_GAME;
 use crate::mixer::plans::{plan_remove_bus, plan_rename_bus};
 use crate::mixer::rack::{plan_move_effect, plan_remove_effect};
+use crate::mixer::{LiveMixError, MixSource, MixerPlanError};
 use acacia_audio_session_editor::catalog::load_mixer;
 use acacia_audio_session_editor::document::FieldEdit;
 use acacia_audio_session_editor::live::LiveObservation;
@@ -95,23 +94,35 @@ fn on_voice(parameter: &str) -> Automation {
 
 #[test]
 fn only_a_global_parameter_can_be_bound() {
-    assert_eq!(parse_scope(""), Ok(ParameterFlags::GLOBAL));
-    assert_eq!(parse_scope("global"), Ok(ParameterFlags::GLOBAL));
+    assert_eq!(parse_scope("").unwrap(), ParameterFlags::GLOBAL);
+    assert_eq!(parse_scope("global").unwrap(), ParameterFlags::GLOBAL);
     for scope in ["instance", "owner"] {
         let refused = parse_scope(scope).unwrap_err();
-        assert!(refused.contains("must read a global parameter"), "{refused}");
+        assert!(
+            matches!(refused, MixerPlanError::NonGlobalBindingScope { scope: ref s } if s == scope),
+            "{refused}"
+        );
         assert!(continuous_parameter("X", scope, 0.0, 1.0, 0.0).is_err());
     }
-    assert!(parse_scope("sometimes").unwrap_err().contains("not a parameter scope"));
-    assert!(continuous_parameter("", "", 0.0, 1.0, 0.0).is_err());
+    assert!(matches!(
+        parse_scope("sometimes"),
+        Err(MixerPlanError::InvalidParameterScope { ref value }) if value == "sometimes"
+    ));
+    assert!(matches!(
+        continuous_parameter("", "", 0.0, 1.0, 0.0),
+        Err(MixerPlanError::EmptyParameterName)
+    ));
 
     // And a file written by hand is held to the same rule, on the page too.
     let scoped = bound().replacen("flags = \"GLOBAL\"", "flags = \"\"", 1);
-    let problem = load_mixer(&scoped).unwrap_err();
+    let problem = load_mixer(&scoped).unwrap_err().to_string();
     assert!(problem.contains("must read a global parameter"), "{problem}");
     assert!(bindings_text(&scoped).contains("must read a global parameter"));
     let scoped_again = plan_set_binding_parameter(&scoped, &level(1.0)).unwrap_err();
-    assert!(scoped_again.contains("must read a global parameter"), "{scoped_again}");
+    assert!(
+        scoped_again.to_string().contains("must read a global parameter"),
+        "{scoped_again}"
+    );
 }
 
 #[test]
@@ -154,7 +165,10 @@ fn a_range_the_page_cannot_write_is_shown_and_left_as_written() {
     );
     let steps = continuous_parameter("Steps", "", 0.0, 3.0, 1.0).unwrap();
     let refused = plan_set_binding_parameter(&text, &steps).unwrap_err();
-    assert!(refused.contains("stays as the file wrote it"), "{refused}");
+    assert!(
+        matches!(refused, MixerPlanError::NonContinuousParameter { name: Some(ref n) } if n == "Steps"),
+        "{refused}"
+    );
     let kept = load_mixer(&text).unwrap().bus_bindings.parameters[2].clone();
     assert!(matches!(
         kept.kind,
@@ -170,9 +184,21 @@ fn a_range_the_page_cannot_write_is_shown_and_left_as_written() {
 fn a_parameter_in_use_stays_and_a_free_one_goes() {
     let text = bound();
     let driving = plan_remove_binding_parameter(&text, "Level").unwrap_err();
-    assert!(driving.contains("still drives the volume of Music"), "{driving}");
+    assert!(
+        matches!(
+            driving,
+            MixerPlanError::BindingParameterDrivesTarget { ref target, .. } if target.contains("volume of Music")
+        ),
+        "{driving}"
+    );
     let fed = plan_remove_binding_parameter(&text, "Loudness").unwrap_err();
-    assert!(fed.contains("meter on 'Voice'"), "{fed}");
+    assert!(
+        matches!(
+            fed,
+            MixerPlanError::BindingParameterFedByMeter { ref bus, .. } if bus == "Voice"
+        ),
+        "{fed}"
+    );
     assert!(plan_remove_binding_parameter(&text, "Gone").is_err());
     assert_eq!(
         plan_remove_binding_parameter(&text, "Unused").unwrap(),
@@ -240,7 +266,7 @@ fn a_binding_is_planned_on_its_target_and_replaced_there() {
 fn a_binding_on_what_the_mix_lacks_is_refused() {
     let text = bound();
     let undeclared = plan_set_binding(&text, &on_voice("Mood")).unwrap_err();
-    assert!(undeclared.contains("Mood"), "{undeclared}");
+    assert!(undeclared.to_string().contains("Mood"), "{undeclared}");
 
     let refused = |target: AutomationTarget| {
         let binding = Automation::new("Level", target, vec![(0.0, 0.0)]).unwrap();
@@ -248,29 +274,41 @@ fn a_binding_on_what_the_mix_lacks_is_refused() {
     };
     let bus = |name: &str| name.to_string();
     let gone = refused(AutomationTarget::BusVolume { bus: bus("Band") });
-    assert!(gone.contains("no bus 'Band'"), "{gone}");
+    assert!(
+        matches!(gone, MixerPlanError::MissingBus { ref bus } if bus == "Band"),
+        "{gone}"
+    );
     let to_gone = refused(AutomationTarget::BusSendLevel {
         bus: bus("Music"),
         target_bus: bus("Band"),
     });
-    assert!(to_gone.contains("no bus 'Band'"), "{to_gone}");
+    assert!(
+        matches!(to_gone, MixerPlanError::MissingBus { ref bus } if bus == "Band"),
+        "{to_gone}"
+    );
     let to_itself = refused(AutomationTarget::BusSendLevel {
         bus: bus("Music"),
         target_bus: bus("Music"),
     });
-    assert!(to_itself.contains("send to itself"), "{to_itself}");
+    assert!(to_itself.to_string().contains("send to itself"), "{to_itself}");
     let empty = refused(AutomationTarget::BusEffectParam {
         bus: bus("Music"),
         slot: 7,
         index: 0,
     });
-    assert!(empty.contains("no effect at position 7"), "{empty}");
+    assert!(
+        matches!(empty, MixerPlanError::MissingBusEffect { ref bus, slot: 7 } if bus == "Music"),
+        "{empty}"
+    );
     let past = refused(AutomationTarget::BusEffectParam {
         bus: bus("Music"),
         slot: 0,
         index: 200,
     });
-    assert!(past.contains("no parameter 200"), "{past}");
+    assert!(
+        matches!(past, MixerPlanError::MissingEffectParameterIndex { index: 200, .. }),
+        "{past}"
+    );
 }
 
 #[test]
@@ -295,7 +333,7 @@ fn a_meter_feeds_a_continuous_parameter_one_to_a_bus() {
     assert_eq!(replaced[0], set("bus_bindings.meters[0].bus", "Voice"));
 
     let steps = plan_set_meter(&text, "Music", "Steps", 5.0, 50.0).unwrap_err();
-    assert!(steps.contains("must be continuous"), "{steps}");
+    assert!(steps.to_string().contains("must be continuous"), "{steps}");
     assert!(plan_set_meter(&text, "Band", "Unused", 5.0, 50.0).is_err());
     assert!(plan_remove_meter(&text, 0).is_ok());
     assert!(plan_remove_meter(&text, 4).is_err());
@@ -321,7 +359,13 @@ fn a_renamed_bus_takes_the_table_along_and_a_named_one_stays() {
     }
 
     let named = plan_remove_bus(&text, &[], "Voice").unwrap_err();
-    assert!(named.contains("still named by a binding on the send"), "{named}");
+    assert!(
+        matches!(
+            named,
+            MixerPlanError::BusStillNamed { ref by, .. } if by.contains("a binding on the send")
+        ),
+        "{named}"
+    );
 }
 
 #[test]
@@ -340,7 +384,13 @@ fn a_rename_leaves_the_bindings_of_other_buses_as_they_are() {
 fn a_chain_keeps_the_effects_a_binding_writes_where_they_are() {
     let text = bound();
     let shifts = plan_remove_effect(&text, "Music", 0).unwrap_err();
-    assert!(shifts.contains("writes effect 1 of 'Music'"), "{shifts}");
+    assert!(
+        matches!(
+            shifts,
+            MixerPlanError::EffectSlotBound { ref bus, slot: 1, .. } if bus == "Music"
+        ),
+        "{shifts}"
+    );
     assert!(plan_remove_effect(&text, "Music", 1).is_err());
     assert!(plan_remove_effect(&text, "Music", 2).is_ok());
     assert!(plan_move_effect(&text, "Music", 0, 2).is_err());
@@ -352,7 +402,13 @@ fn a_chain_keeps_the_effects_a_binding_writes_where_they_are() {
     let unknown = text.replacen("type = \"Gain\"", "type = \"FutureVerb\"", 1);
     assert!(load_mixer(&unknown).is_err());
     let shifts = plan_remove_effect(&unknown, "Music", 0).unwrap_err();
-    assert!(shifts.contains("writes effect 1 of 'Music'"), "{shifts}");
+    assert!(
+        matches!(
+            shifts,
+            MixerPlanError::EffectSlotBound { ref bus, slot: 1, .. } if bus == "Music"
+        ),
+        "{shifts}"
+    );
     assert!(plan_move_effect(&unknown, "Music", 2, 1).is_err());
     assert!(plan_remove_effect(&unknown, "Music", 2).is_ok());
     let free = BARE.replacen("type = \"Gain\"", "type = \"FutureVerb\"", 1);
@@ -361,27 +417,39 @@ fn a_chain_keeps_the_effects_a_binding_writes_where_they_are() {
 
 #[test]
 fn what_the_page_types_parses_or_says_why_not() {
-    assert_eq!(parse_points("0=0, 1 = 2.5,"), Ok(vec![(0.0, 0.0), (1.0, 2.5)]));
-    assert!(parse_points("0:0").is_err());
-    assert_eq!(parse_shape(""), Ok(CurveShape::Linear));
-    assert_eq!(parse_shape("s_curve"), Ok(CurveShape::SCurve));
-    assert!(parse_shape("wobbly").is_err());
+    assert_eq!(parse_points("0=0, 1 = 2.5,").unwrap(), vec![(0.0, 0.0), (1.0, 2.5)]);
+    assert!(matches!(
+        parse_points("0:0"),
+        Err(MixerPlanError::InvalidCurvePoint { .. })
+    ));
+    assert_eq!(parse_shape("").unwrap(), CurveShape::Linear);
+    assert_eq!(parse_shape("s_curve").unwrap(), CurveShape::SCurve);
+    assert!(matches!(
+        parse_shape("wobbly"),
+        Err(MixerPlanError::InvalidCurveShape { .. })
+    ));
     assert_eq!(
-        parse_target("volume", "Music", "", "", ""),
-        Ok(AutomationTarget::BusVolume {
+        parse_target("volume", "Music", "", "", "").unwrap(),
+        AutomationTarget::BusVolume {
             bus: "Music".to_string()
-        }),
+        },
     );
     assert_eq!(
-        parse_target("effect", "Music", "", "1", "2"),
-        Ok(AutomationTarget::BusEffectParam {
+        parse_target("effect", "Music", "", "1", "2").unwrap(),
+        AutomationTarget::BusEffectParam {
             bus: "Music".to_string(),
             slot: 1,
             index: 2
-        }),
+        },
     );
-    assert!(parse_target("effect", "Music", "", "first", "2").is_err());
-    assert!(parse_target("pan", "Music", "", "", "").is_err());
+    assert!(matches!(
+        parse_target("effect", "Music", "", "first", "2"),
+        Err(MixerPlanError::InvalidBindingIndex { .. })
+    ));
+    assert!(matches!(
+        parse_target("pan", "Music", "", "", ""),
+        Err(MixerPlanError::InvalidBindingTargetKind { .. })
+    ));
 }
 
 #[test]
@@ -483,7 +551,7 @@ impl MixSource for Running {
         }))
     }
 
-    fn send(&self, edit: AudioLiveEdit) -> Result<(), String> {
+    fn send(&self, edit: AudioLiveEdit) -> Result<(), LiveMixError> {
         let mut audio = self.audio.borrow_mut();
         let (audio, mixer, events) = &mut *audio;
         edit.apply(&mut AudioLiveContext {
@@ -496,7 +564,7 @@ impl MixSource for Running {
             capture: None,
         })
         .map(|_| ())
-        .map_err(|error| error.to_string())
+        .map_err(LiveMixError::Audio)
     }
 
     fn refusal(&self) -> Option<String> {
@@ -520,10 +588,13 @@ fn a_game_takes_the_table_and_refuses_a_conflicting_one() {
     let moved = text.replacen("max = 1.0", "max = 2.0", 1);
     let refused = send_bindings(&game, &moved).unwrap_err();
     assert!(
-        refused.contains("conflicting global parameter definitions"),
+        refused.to_string().contains("conflicting global parameter definitions"),
         "{refused}"
     );
     assert_eq!(game.held(), declared.bus_bindings);
 
-    assert_eq!(send_bindings(&NoGame, &text), Err(NO_GAME.to_string()));
+    assert!(matches!(
+        send_bindings(&NoGame, &text),
+        Err(LiveMixError::NoGame { .. })
+    ));
 }

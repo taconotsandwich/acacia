@@ -1,5 +1,35 @@
+use std::fmt;
 use std::sync::mpsc::sync_channel;
 use std::thread::JoinHandle;
+
+/// Failure when spawning a [`ThreadOwner`] or initializing its thread-bound state.
+#[derive(Debug)]
+pub enum ThreadOwnerError {
+    SpawnThread { name: String, source: std::io::Error },
+    StoppedDuringInit { name: String },
+    Initialize(Box<dyn std::error::Error + Send + Sync>),
+}
+
+impl fmt::Display for ThreadOwnerError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::SpawnThread { source, .. } => write!(f, "{source}"),
+            Self::StoppedDuringInit { name } => write!(f, "{name} owner stopped during initialization"),
+            Self::Initialize(error) => write!(f, "{error}"),
+        }
+    }
+}
+
+impl std::error::Error for ThreadOwnerError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::SpawnThread { source, .. } => Some(source),
+            Self::StoppedDuringInit { .. } => None,
+            Self::Initialize(error) => Some(error.as_ref()),
+        }
+    }
+}
+
 /// Owns a value that must stay on the thread that made it, such as a
 /// `cpal::Stream`, on a thread of its own. Dropping the owner stops that
 /// thread, which drops the value there.
@@ -14,8 +44,8 @@ impl ThreadOwner {
     #[cfg(test)]
     pub(crate) fn spawn<T: 'static, R: Send + 'static>(
         name: &str,
-        initialize: impl FnOnce() -> Result<(T, R), String> + Send + 'static,
-    ) -> Result<(Self, R), String> {
+        initialize: impl FnOnce() -> Result<(T, R), super::OutputError> + Send + 'static,
+    ) -> Result<(Self, R), ThreadOwnerError> {
         Self::spawn_service(name, initialize, |_: &mut T, (): ()| {})
             .map(|(owner, resources, _requests)| (owner, resources))
     }
@@ -23,31 +53,29 @@ impl ThreadOwner {
     #[cfg(test)]
     pub(crate) fn spawn_service<T: 'static, R: Send + 'static, Q: Send + 'static>(
         name: &str,
-        initialize: impl FnOnce() -> Result<(T, R), String> + Send + 'static,
+        initialize: impl FnOnce() -> Result<(T, R), super::OutputError> + Send + 'static,
         handle: impl FnMut(&mut T, Q) + Send + 'static,
-    ) -> Result<(Self, R, crossbeam_channel::Sender<Q>), String> {
+    ) -> Result<(Self, R, crossbeam_channel::Sender<Q>), ThreadOwnerError> {
         Self::spawn_event_service(
             name,
-            move || initialize().map(|(value, resources)| (value, resources, crossbeam_channel::never::<()>())),
+            move || {
+                let (value, resources) = initialize()?;
+                Ok((value, resources, crossbeam_channel::never::<()>()))
+            },
             handle,
             |_, _: Option<()>| None,
-            std::convert::identity::<String>,
         )
     }
 
-    pub fn spawn_event_service<
-        T: 'static,
-        R: Send + 'static,
-        Q: Send + 'static,
-        E: Send + 'static,
-        X: Send + 'static,
-    >(
+    pub fn spawn_event_service<T: 'static, R: Send + 'static, Q: Send + 'static, E: Send + 'static>(
         name: &str,
-        initialize: impl FnOnce() -> Result<(T, R, crossbeam_channel::Receiver<E>), X> + Send + 'static,
+        initialize: impl FnOnce()
+            -> Result<(T, R, crossbeam_channel::Receiver<E>), Box<dyn std::error::Error + Send + Sync>>
+        + Send
+        + 'static,
         mut handle: impl FnMut(&mut T, Q) + Send + 'static,
         mut event: impl FnMut(&mut T, Option<E>) -> Option<std::time::Instant> + Send + 'static,
-        owner_error: impl Fn(String) -> X,
-    ) -> Result<(Self, R, crossbeam_channel::Sender<Q>), X> {
+    ) -> Result<(Self, R, crossbeam_channel::Sender<Q>), ThreadOwnerError> {
         let (ready_tx, ready_rx) = sync_channel(1);
         let (stop, stopped) = crossbeam_channel::bounded(1);
         let (requests, mut incoming) = crossbeam_channel::bounded(8);
@@ -79,14 +107,18 @@ impl ThreadOwner {
                     let _ = ready_tx.send(Err(error));
                 }
             })
-            .map_err(|error| owner_error(error.to_string()))?;
+            .map_err(|source| ThreadOwnerError::SpawnThread {
+                name: name.to_owned(),
+                source,
+            })?;
         let owner = Self {
             stop: Some(stop),
             thread: Some(thread),
         };
         let resources = ready_rx
             .recv()
-            .map_err(|_| owner_error(format!("{name} owner stopped during initialization")))??;
+            .map_err(|_| ThreadOwnerError::StoppedDuringInit { name: name.to_owned() })?
+            .map_err(ThreadOwnerError::Initialize)?;
         Ok((owner, resources, requests))
     }
 }

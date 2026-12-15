@@ -8,8 +8,10 @@ use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 use serde::Deserialize;
 
+use super::DeliveryTemplateError;
 use acacia_audio_session_editor::document::{
-    AudioPanel, Diagnostic, PanelHost, action_text, asset_reference_diagnostics, host, parse_valid,
+    AudioPanel, Diagnostic, DocumentError, PanelError, PanelHost, action_text, asset_reference_diagnostics, host,
+    parse_valid,
 };
 use acacia_audio_session_editor::{audio_panel, document_check};
 
@@ -44,11 +46,15 @@ fn check_language(text: &str) -> Vec<Diagnostic> {
 
 /// The text of a new document that means `reference` in every language, or why
 /// it could not import.
-pub fn language_template(reference: &str) -> Result<String, String> {
+pub fn language_template(reference: &str) -> Result<String, DeliveryTemplateError> {
     let reference = toml::Value::String(reference.to_owned());
     let text = format!("type = \"{LANGUAGE_DATA_TYPE}\"\nreference = {reference}\n");
-    match check_language(&text).into_iter().next() {
-        Some(diagnostic) => Err(diagnostic.message),
+    let document = parse_valid(&text, AudioLanguageVariants::validate).map_err(DeliveryTemplateError::Validation)?;
+    match asset_reference_diagnostics(document.asset_references())
+        .into_iter()
+        .next()
+    {
+        Some(diagnostic) => Err(DeliveryTemplateError::AssetReference(diagnostic)),
         None => Ok(text),
     }
 }
@@ -138,7 +144,7 @@ struct Header {
     data_type: Option<String>,
 }
 
-fn read_project() -> Result<ProjectLanguages, String> {
+fn read_project() -> Result<ProjectLanguages, DocumentError> {
     let mut project = ProjectLanguages::default();
     for asset in host::assets_under("assets")? {
         if !asset.path.ends_with(".acaciadata") {
@@ -188,7 +194,7 @@ struct LanguagePanel {
 }
 
 impl AudioPanel for LanguagePanel {
-    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         let document: AudioLanguageVariants = host.document.read()?;
         host.set_text(REFERENCE, &document.reference)?;
         host.set_text(VARIANTS, &format_variants(&document.variants))?;
@@ -200,8 +206,8 @@ impl AudioPanel for LanguagePanel {
         host.set_text(REPORT, &report)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
-        let id = action.authored_id()?;
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
+        let id = action.authored_id().map_err(PanelError::Ui)?;
         if id == REFRESH {
             if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
                 self.project = None;

@@ -79,8 +79,8 @@ impl Controller {
                 driver.service();
                 None
             },
-            std::convert::identity::<String>,
-        )?;
+        )
+        .map_err(|error| error.to_string())?;
         Ok(Arc::new(Self {
             _owner: owner,
             requests,

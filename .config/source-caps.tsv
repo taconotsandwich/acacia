@@ -96,7 +96,6 @@ crates/acacia-audio-import/src/tests/document/mod.rs	-	7
 crates/acacia-audio-import/src/tests/document/nesting.rs	-	4
 crates/acacia-audio-import/src/tests/document/targets.rs	-	3
 crates/acacia-audio-io/src/lib.rs	-	1
-crates/acacia-audio-io/src/output.rs	-	1
 crates/acacia-audio-io/src/output/prepared.rs	-	1
 crates/acacia-audio-io/src/output/workload.rs	-	1
 crates/acacia-audio-io/src/tests/output/phase.rs	-	1
