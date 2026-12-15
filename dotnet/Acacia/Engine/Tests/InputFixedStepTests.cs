@@ -5,15 +5,6 @@ using Xunit;
 
 namespace Acacia.Engine.Tests;
 
-/// Records the Jump state of each fixed step it runs.
-internal sealed partial class InputFixedStepListenerScript : AcaciaScript
-{
-    internal List<string> Steps { get; } = new();
-
-    internal void OnStep(uint tick, InputButtonState jump, Vector2 move) =>
-        Steps.Add(InputFixedStepTests.Describe(jump, move));
-}
-
 /// FixedStep subscriptions driven through the test world's real bindings:
 /// Gameplay binds Jump to Space and Move to WASD, Menu binds Confirm to Space.
 /// Each step is a frame handler as the generator writes them, built by hand.

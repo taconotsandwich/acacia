@@ -1,47 +1,5 @@
 namespace Acacia.Engine;
 
-public readonly record struct AudioPcmStreamOptions
-{
-    public AudioConcurrencyOptions? Concurrency { get; init; }
-    public AudioAmbisonicOptions? Ambisonic { get; init; }
-    public AudioPcmStreamOptions() { }
-    public uint SampleRate { get; init; } = 48_000;
-    public ushort Channels { get; init; } = 2;
-    /// <summary>Ring capacity in milliseconds; playback starts at quarter-full or Finish.</summary>
-    public uint LatencyMs { get; init; } = 120;
-    public AudioBusId Bus { get; init; } = AudioBusId.Master;
-    public float Volume { get; init; } = 1f;
-    public byte Priority { get; init; } = 128;
-    public AudioFade FadeIn { get; init; } = AudioFade.Immediate;
-
-    internal FfiAudioPcmStreamOptions ToNative()
-    {
-        if (SampleRate == 0) throw new ArgumentOutOfRangeException(nameof(SampleRate));
-        if (Channels is 0 or > 64) throw new ArgumentOutOfRangeException(nameof(Channels));
-        if (Ambisonic is { } soundfield)
-        {
-            _ = soundfield.ToNative();
-            if (Channels != 4) throw new ArgumentException("Ambisonic PCM requires four channels.", nameof(Channels));
-        }
-        if (LatencyMs == 0) throw new ArgumentOutOfRangeException(nameof(LatencyMs));
-        ulong frames = ((ulong)SampleRate * LatencyMs + 999) / 1000;
-        if (frames > 1_048_576ul / Channels)
-            throw new ArgumentOutOfRangeException(nameof(LatencyMs), "PCM ring may hold at most 1048576 interleaved samples.");
-        AudioGuards.RequireNonNegative(Volume, nameof(Volume));
-        AudioGuards.RequireFade(FadeIn, nameof(FadeIn));
-        return new FfiAudioPcmStreamOptions {
-            SampleRate = SampleRate, Channels = Channels, LatencyMs = LatencyMs,
-            Bus = Bus.Value, Volume = Volume, Priority = Priority,
-            FadeInSeconds = FadeIn.Seconds, FadeShape = (byte)FadeIn.Shape,
-        };
-    }
-}
-
-public readonly record struct AudioStreamCursor(ulong Generation, ulong ConsumedFrames);
-public readonly record struct AudioPcmStreamStatus(
-    ulong CapacityFrames, ulong BufferedFrames, ulong WritableFrames, ulong UnderrunFrames,
-    ulong Generation, AudioStreamCursor? Cursor, bool Finished, bool VoiceFinished);
-
 /// <summary>A bounded PCM writer feeding a normal mixer voice. Dispose finishes the writer and lets queued audio drain.</summary>
 public sealed unsafe class AudioPcmStream : IDisposable
 {
@@ -112,20 +70,5 @@ public sealed unsafe class AudioPcmStream : IDisposable
     {
         if (Interlocked.Exchange(ref _disposed, 1) == 0)
             AudioInterop.Check(NativeMethods.acacia_audio_pcm_stream_release(_handle), "PCM stream release failed");
-    }
-}
-
-public static partial class Audio
-{
-    public static unsafe AudioPcmStream PlayPcmStream(AudioPcmStreamOptions? options = null)
-    {
-        AudioPcmStreamOptions resolved = options ?? new AudioPcmStreamOptions();
-        FfiAudioPcmStreamOptions native = resolved.ToNative();
-        using var concurrency = new AudioConcurrencyPins(resolved.Concurrency);
-        using var ambisonic = new AudioAmbisonicPins(resolved.Ambisonic);
-        ulong handle;
-        uint voice;
-        AudioInterop.Check(NativeMethods.acacia_audio_pcm_stream_open((IntPtr)(&native), concurrency.Pointer, ambisonic.Pointer, (IntPtr)(&handle), (IntPtr)(&voice)), "PCM stream creation failed");
-        return new AudioPcmStream(handle, voice, resolved);
     }
 }

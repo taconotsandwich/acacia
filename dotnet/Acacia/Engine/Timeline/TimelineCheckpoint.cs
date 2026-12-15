@@ -89,30 +89,3 @@ public sealed partial class TimelineCheckpoint
         t_busy = true;
     }
 }
-
-/// <summary>Explicit opt-in for a binder whose state can be checkpointed without firing lifecycle effects.</summary>
-public interface ITimelineCheckpointBinder
-{
-    ITimelineTrackCheckpoint CaptureCheckpoint(TimelineEvaluationContext context);
-}
-
-/// <summary>
-/// Opaque in-process binder state. Validate must not mutate; Restore must not fire
-/// gameplay callbacks and must not throw after validation. Never serialize live handles.
-/// </summary>
-public interface ITimelineTrackCheckpoint
-{
-    void Validate(TimelineEvaluationContext context);
-    void Restore(TimelineEvaluationContext context);
-}
-
-public static class TimelineTrackCheckpoint
-{
-    /// <summary>For binders with no mutable lifecycle state or effects beyond coordinated property writes.</summary>
-    public static ITimelineTrackCheckpoint Stateless { get; } = new Empty();
-    private sealed class Empty : ITimelineTrackCheckpoint
-    {
-        public void Validate(TimelineEvaluationContext context) { }
-        public void Restore(TimelineEvaluationContext context) { }
-    }
-}

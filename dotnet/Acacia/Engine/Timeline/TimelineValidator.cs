@@ -1,30 +1,6 @@
 namespace Acacia.Engine.Timeline;
 
 /// <summary>
-/// Severity of a <see cref="TimelineValidationDiagnostic"/>.
-/// </summary>
-public enum TimelineDiagnosticSeverity : byte
-{
-    /// <summary>Rule violation that breaks playback or evaluation. Should fail loud.</summary>
-    Error = 0,
-    /// <summary>Authoring smell that does not break playback but produces nothing useful.</summary>
-    Warning = 1,
-}
-
-/// <summary>
-/// A single validator finding with stable authored ids for scoped issues.
-/// </summary>
-public readonly record struct TimelineValidationDiagnostic(
-    TimelineDiagnosticSeverity Severity,
-    string Code,
-    string Message,
-    TimelineTrackId? TrackId = null,
-    TimelineClipId? ClipId = null,
-    TimelineBindingId? BindingId = null,
-    TimelineMarkerId? MarkerId = null,
-    TimelineGroupId? GroupId = null);
-
-/// <summary>
 /// Runtime-expressible checks for a <see cref="TimelineDefinition"/>. The generated
 /// <c>GeneratedTimelineValidator</c> delegates here for checks that don't need the
 /// component-API model; binding-validity and method-existence checks require build-pipeline

@@ -2,12 +2,6 @@ using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine;
 
-public enum ReparentMode
-{
-    KeepLocalPose = 0,
-    KeepWorldPose = 1,
-}
-
 /// <summary>A live node in the current world.</summary>
 public partial class Node : IEquatable<Node>
 {

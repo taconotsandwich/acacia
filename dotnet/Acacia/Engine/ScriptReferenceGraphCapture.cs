@@ -160,15 +160,3 @@ internal sealed class ScriptReferenceGraphCapture
             RuntimeHelpers.GetHashCode(value);
     }
 }
-
-internal sealed record ScriptReferenceCapturedNode(
-    int LocalReferenceId,
-    IAcaciaReferenceObject Reference,
-    ulong ConcreteTypeId,
-    byte[] FixedBlob,
-    ScriptReferenceCapturedDynamicField[] DynamicFields);
-
-internal sealed record ScriptReferenceCapturedGraph(
-    ulong EncodedRoot,
-    ulong ExternalTableOwnerId,
-    ScriptReferenceCapturedNode[] Nodes);

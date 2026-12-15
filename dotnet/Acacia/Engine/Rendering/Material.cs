@@ -5,14 +5,6 @@ using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine.Rendering;
 
-/// <summary>Discriminant for material alpha blending modes.</summary>
-public enum AlphaMode : byte
-{
-    Opaque = 0,
-    Cutoff = 1,
-    Blend = 2,
-}
-
 /// <summary>
 /// Abstract base class for materials. Wraps a material UUID stored in the
 /// Rust MaterialStore, accessed via lo/hi u64 halves across FFI.

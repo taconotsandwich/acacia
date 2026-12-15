@@ -59,8 +59,3 @@ public class DataValueReaderAssetRefTests
         Assert.Equal("icon: Expected an asset id, found the string 'Textures/icon.png'.", error.Message);
     }
 }
-
-public class AssetRefDataAsset : AcaciaDataAsset
-{
-    public AssetRef<TextureAsset> icon;
-}

@@ -7,61 +7,132 @@
     <Compile Include="Aabb2DTests.cs" />
     <Compile Include="Aabb3DTests.cs" />
     <Compile Include="AcaciaHttpCollection.cs" />
+    <Compile Include="AggregateRootWriteBatchHarness.cs" />
     <Compile Include="AggregateRootWriteBatchTests.cs" />
     <Compile Include="AnimationCurveValidationTests.cs" />
     <Compile Include="AnimationCurveVectorColorTests.cs" />
     <Compile Include="ApplicationApiTests.cs" />
+    <Compile Include="ApplicationPlayStateTests.cs" />
     <Compile Include="AssemblyInfo.cs" />
     <Compile Include="AssetKeyTests.cs" />
+    <Compile Include="AsyncDestroySchedulingScript.cs" />
     <Compile Include="AsyncTests.cs" />
     <Compile Include="BoundsIntTests.cs" />
     <Compile Include="CollectionsFfiAvailability.cs" />
     <Compile Include="CollisionFilterTests.cs" />
     <Compile Include="ColorTests.cs" />
-    <Compile Include="DataAssetReferenceTypes.cs" />
+    <Compile Include="Abilities/AbilityAction.cs" />
+    <Compile Include="Abilities/AbilityData.cs" />
+    <Compile Include="Abilities/ApplyDamageAction.cs" />
+    <Compile Include="Abilities/ApplyHealAction.cs" />
+    <Compile Include="Abilities/Burn.cs" />
+    <Compile Include="Abilities/CompareStatusAction.cs" />
+    <Compile Include="Abilities/ComparisonOperator.cs" />
+    <Compile Include="Abilities/DamageType.cs" />
+    <Compile Include="Abilities/Fire.cs" />
+    <Compile Include="Abilities/IEffect.cs" />
+    <Compile Include="Abilities/InputType.cs" />
+    <Compile Include="Abilities/Range.cs" />
+    <Compile Include="Abilities/ValueInput.cs" />
     <Compile Include="DebugProfilerApiValidationTests.cs" />
-    <Compile Include="DetachedScriptHarness.cs" />
+    <Compile Include="DetachedScripts.cs" />
     <Compile Include="EaseEvaluatorTests.cs" />
     <Compile Include="EngineAccessExceptionTests.cs" />
+    <Compile Include="EngineAccessProbeScript.cs" />
     <Compile Include="EntityFrameCacheTests.cs" />
     <Compile Include="FfiMetricsTests.cs" />
     <Compile Include="InterfaceMisuseDiagnosticTests.cs" />
     <Compile Include="LifecycleAmbientStateTests.cs" />
+    <Compile Include="ManagedHandleBindingFailureScript.cs" />
+    <Compile Include="ManagedHandleCallbackFreeScript.cs" />
+    <Compile Include="ManagedHandleDisableOnlyScript.cs" />
+    <Compile Include="ManagedHandleEnableOnlyScript.cs" />
+    <Compile Include="ManagedHandleEnterScript.cs" />
+    <Compile Include="ManagedHandleLifecycleCallbackScript.cs" />
     <Compile Include="ManagedHandleLifecycleTests.cs" />
+    <Compile Include="ManagedHandleThrowingFactoryScript.cs" />
     <Compile Include="ManagedServiceStartGateTests.cs" />
     <Compile Include="ManagedSha256Tests.cs" />
+    <Compile Include="MarshalHelperTestBehaviour.cs" />
     <Compile Include="MarshalHelperTests.cs" />
-    <Compile Include="MasterSaveTypes.cs" />
+    <Compile Include="Saves/DeliverQuest.cs" />
+    <Compile Include="Saves/EquipmentData.cs" />
+    <Compile Include="Saves/EquipmentSlotType.cs" />
+    <Compile Include="Saves/MasterSave.cs" />
+    <Compile Include="Saves/QuestState.cs" />
+    <Compile Include="Saves/SlayQuest.cs" />
     <Compile Include="NativeFfiFixture.cs" />
+    <Compile Include="NativeFfiProbeFailure.cs" />
+    <Compile Include="NativeFfiProbeResult.cs" />
     <Compile Include="NativeFfiRequirement.cs" />
+    <Compile Include="NativeFfiRequirementException.cs" />
     <Compile Include="NativeFfiRequirementTests.cs" />
+    <Compile Include="INativeLibraryProbe.cs" />
+    <Compile Include="NativeFfiLibraryLocation.cs" />
+    <Compile Include="NativeFfiLibraryLocator.cs" />
     <Compile Include="NativeFfiRuntimeProbe.cs" />
+    <Compile Include="NativeFfiRuntimeState.cs" />
+    <Compile Include="SystemNativeLibraryProbe.cs" />
     <Compile Include="NativePluginFixture.cs" />
     <Compile Include="NativePluginPInvokeTests.cs" />
     <Compile Include="NativeTestFixtures.Animation.cs" />
     <Compile Include="NativeTestFixtures.cs" />
     <Compile Include="NodeBatchApiTests.cs" />
     <Compile Include="NodeTests.cs" />
+    <Compile Include="ParitySampleMode.cs" />
     <Compile Include="ParityZoneOverride.cs" />
     <Compile Include="PlaneFrustumTests.cs" />
     <Compile Include="PlayModeEnterOmissionTests.cs" />
     <Compile Include="PluginErrorTests.cs" />
     <Compile Include="RectIntTests.cs" />
+    <Compile Include="IReloadPerk.cs" />
+    <Compile Include="ReloadGaitAfter.cs" />
+    <Compile Include="ReloadGaitBefore.cs" />
+    <Compile Include="ReloadKeptPerk.cs" />
     <Compile Include="ReloadLenientTests.cs" />
+    <Compile Include="ReloadMoverAfter.cs" />
+    <Compile Include="ReloadMoverBefore.cs" />
+    <Compile Include="ReloadNewerStateAfter.cs" />
+    <Compile Include="ReloadNewerStateBefore.cs" />
+    <Compile Include="ReloadStateAfter.cs" />
+    <Compile Include="ReloadStateBefore.cs" />
     <Compile Include="ReloadSnapshotTests.cs" />
+    <Compile Include="ManualScript.cs" />
+    <Compile Include="PackageManualScript.cs" />
     <Compile Include="ReloadTests.cs" />
+    <Compile Include="ScriptReloadCollection.cs" />
+    <Compile Include="ContainmentDimensionalScript.cs" />
+    <Compile Include="ContainmentGeneralScript.cs" />
     <Compile Include="ScriptBindContainmentTests.cs" />
+    <Compile Include="AggregateReferenceHarness.cs" />
+    <Compile Include="AggregateWireHarness.cs" />
     <Compile Include="ScriptCollectionCodecTests.cs" />
-    <Compile Include="ScriptCollectionLiveViewTests.Fakes.cs" />
+    <Compile Include="FakeCollectionScript.cs" />
+    <Compile Include="FakeCollectionStorageBackend.cs" />
+    <Compile Include="WholeAssignmentHarness.cs" />
     <Compile Include="ScriptCollectionLiveViewTests.cs" />
     <Compile Include="ScriptDispatchPacketTests.FailureHandling.cs" />
     <Compile Include="ScriptDispatchPacketTests.LifecycleControl.cs" />
+    <Compile Include="DispatchPacketMethodScript.cs" />
     <Compile Include="ScriptDispatchPacketTests.Methods.cs" />
     <Compile Include="ScriptDispatchPacketTests.PacketBuilders.cs" />
+    <Compile Include="DispatchPacketApplicationSignalScript.cs" />
+    <Compile Include="DispatchPacketAttachmentLifecycleScript.cs" />
+    <Compile Include="DispatchPacketAttachmentOnlyScript.cs" />
+    <Compile Include="DispatchPacketCountingScript.cs" />
+    <Compile Include="DispatchPacketFatalDestroyScript.cs" />
+    <Compile Include="DispatchPacketFatalDisableScript.cs" />
+    <Compile Include="DispatchPacketFatalScript.cs" />
+    <Compile Include="DispatchPacketNoopAwakeScript.cs" />
+    <Compile Include="DispatchPacketOrdinaryScript.cs" />
+    <Compile Include="DispatchPacketStartUpdateOrderScript.cs" />
+    <Compile Include="DispatchPacketThrowingDestroyScript.cs" />
+    <Compile Include="DispatchPacketUpdateStressScript.cs" />
     <Compile Include="ScriptDispatchPacketTests.cs" />
     <Compile Include="ScriptForeignReferenceTests.cs" />
     <Compile Include="ScriptImplicitWriteBatchTests.BoundaryResets.cs" />
     <Compile Include="ScriptImplicitWriteBatchTests.Exchange.cs" />
+    <Compile Include="FixedBlobReferenceScript.cs" />
     <Compile Include="ScriptImplicitWriteBatchTests.FixedBlob.cs" />
     <Compile Include="ScriptImplicitWriteBatchTests.References.cs" />
     <Compile Include="ScriptImplicitWriteBatchTests.ResolutionConflicts.cs" />
@@ -122,34 +193,81 @@
     <Compile Include="SourceGeneratorTests.WindowSerialization.cs" />
     <Compile Include="SourceGeneratorTests.ZoneOverrides.cs" />
     <Compile Include="TagQueryTests.cs" />
-    <Compile Include="TestDataAssets.cs" />
+    <Compile Include="AtlasGrid.cs" />
+    <Compile Include="BlockRecord.cs" />
+    <Compile Include="EnumDataAsset.cs" />
+    <Compile Include="HarvestedRarity.cs" />
+    <Compile Include="HarvestedSigned.cs" />
+    <Compile Include="HarvestedWide.cs" />
+    <Compile Include="NestedArrayDataAsset.cs" />
+    <Compile Include="NestedDataAsset.cs" />
+    <Compile Include="OreRule.cs" />
+    <Compile Include="TestDataAsset.cs" />
     <Compile Include="TestDataPayload.cs" />
     <Compile Include="TestEvent.cs" />
     <Compile Include="TimelineFfiAvailability.cs" />
     <Compile Include="Transform2DPoseTests.cs" />
     <Compile Include="TransformBatchApiTests.cs" />
     <Compile Include="TransformFrameCacheTests.cs" />
+    <Compile Include="TreeScriptAsset.cs" />
+    <Compile Include="TreeScriptData.cs" />
+    <Compile Include="TreeScriptRoot.cs" />
     <Compile Include="TreeScriptRootTests.cs" />
     <Compile Include="TreeSerializerTests.Callbacks.cs" />
     <Compile Include="TreeSerializerTests.Collections.cs" />
+    <Compile Include="ITreeCharm.cs" />
+    <Compile Include="ITreeSpell.cs" />
+    <Compile Include="TreeFlameBolt.cs" />
+    <Compile Include="TreeGlow.cs" />
+    <Compile Include="TreeRenamed.cs" />
     <Compile Include="TreeSerializerTests.FormerNames.cs" />
+    <Compile Include="TreeSpellBook.cs" />
+    <Compile Include="TreeWeather.cs" />
     <Compile Include="TreeSerializerTests.Reads.cs" />
     <Compile Include="TreeSerializerTests.References.cs" />
-    <Compile Include="TreeSerializerTests.Types.cs" />
+    <Compile Include="ITreeAbility.cs" />
+    <Compile Include="TreeAbilityBook.cs" />
+    <Compile Include="TreeAbilitySet.cs" />
+    <Compile Include="TreeAction.cs" />
+    <Compile Include="TreeBlink.cs" />
+    <Compile Include="TreeChain.cs" />
+    <Compile Include="TreeCollections.cs" />
+    <Compile Include="TreeDamage.cs" />
+    <Compile Include="TreeDash.cs" />
+    <Compile Include="TreeHolder.cs" />
+    <Compile Include="TreeInventory.cs" />
+    <Compile Include="TreeLink.cs" />
+    <Compile Include="TreeQuiet.cs" />
+    <Compile Include="TreeRange.cs" />
+    <Compile Include="TreeSecret.cs" />
+    <Compile Include="TreeStats.cs" />
+    <Compile Include="TreeTally.cs" />
+    <Compile Include="Stored.cs" />
+    <Compile Include="TreeHero.cs" />
+    <Compile Include="TreeKeeper.cs" />
+    <Compile Include="TreeLoose.cs" />
+    <Compile Include="TreeOddUpgrade.cs" />
     <Compile Include="TreeSerializerTests.Versions.cs" />
+    <Compile Include="TreeStat.cs" />
     <Compile Include="TrustedPlatformReferences.cs" />
+    <Compile Include="LookupScript.cs" />
+    <Compile Include="OtherLookupScript.cs" />
     <Compile Include="UnifiedComponentLookupTests.cs" />
     <Compile Include="Vector3IntTests.cs" />
     <Compile Include="VideoFfiAvailability.cs" />
     <Compile Include="Zone2DTests.cs" />
     <Compile Include="Zone3DTests.cs" />
     <Compile Include="ZoneGeometryTests.cs" />
+    <Compile Include="ZoneNativeCollectionDefinition.cs" />
     <Compile Include="ZoneOverrideRuntimeTests.World.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR;'))))">
     <Compile Include="AnimationTaskBindingTests.cs" />
-    <Compile Include="AnimationTaskTestSupport.cs" />
+    <Compile Include="AnimationTaskBrain.cs" />
+    <Compile Include="AnimationTaskNodes.cs" />
+    <Compile Include="PoseRig.cs" />
     <Compile Include="PlaybackTaskTests.cs" />
+    <Compile Include="BtNodeCase.cs" />
     <Compile Include="PoseParameterTaskTests.cs" />
     <Compile Include="PoseTaskTests.cs" />
     <Compile Include="SpriteTaskTests.cs" />
@@ -165,6 +283,11 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE;'))))">
     <Compile Include="EventTests.cs" />
+    <Compile Include="OtherEvent.cs" />
+    <Compile Include="ReferenceEvent.cs" />
+    <Compile Include="ReferenceEventHandler.cs" />
+    <Compile Include="TestEventHandler.cs" />
+    <Compile Include="ThrowingEventHandler.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
     <Compile Include="SourceGeneratorTests.MorphBindings.cs" />
@@ -179,6 +302,7 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D;'))))">
     <Compile Include="ComponentEnablementTests.cs" />
+    <Compile Include="EnablementUserScript.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
     <Compile Include="NativeComponentCacheTests.cs" />
@@ -245,11 +369,20 @@
     <Compile Include="Tier1FieldWeaveTests.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE;'))))">
-    <Compile Include="AgentBrainAuthoringTests.cs" />
+    <Compile Include="AgentBrainValidatorTests.cs" />
+    <Compile Include="BehaviorGraphAssetTests.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR;'))))">
-    <Compile Include="AgentBrainFixtures.cs" />
-    <Compile Include="AgentBrainSemanticTests.cs" />
+    <Compile Include="BrainMarker.cs" />
+    <Compile Include="BrainTestHarness.cs" />
+    <Compile Include="DetachedBrain.cs" />
+    <Compile Include="EnemyBrain.cs" />
+    <Compile Include="PatrolBrain.cs" />
+    <Compile Include="WorkerBrain.cs" />
+    <Compile Include="WrongKindBrain.cs" />
+    <Compile Include="AgentBrainIndependenceTests.cs" />
+    <Compile Include="AgentBrainScenarioTests.cs" />
+    <Compile Include="AgentBrainSwapTests.cs" />
     <Compile Include="BehaviorAlternationTests.cs" />
     <Compile Include="BehaviorApiValidationTests.cs" />
     <Compile Include="BehaviorClockAndFeedbackTests.cs" />
@@ -257,15 +390,24 @@
     <Compile Include="BehaviorFsmParityTests.cs" />
     <Compile Include="BehaviorFsmSnapshotTests.cs" />
     <Compile Include="BehaviorLifecycleTests.cs" />
+    <Compile Include="AwaitFeedbackTask.cs" />
     <Compile Include="BehaviorParallelRegionsTests.cs" />
     <Compile Include="BehaviorSwapAndDeterminismTests.cs" />
     <Compile Include="BehaviorTaskBindingTests.cs" />
     <Compile Include="BehaviorTaskConfigTests.cs" />
-    <Compile Include="BehaviorTaskFixtures.cs" />
+    <Compile Include="BareTask.cs" />
+    <Compile Include="RecordingTask.cs" />
+    <Compile Include="RequiredValuesTask.cs" />
+    <Compile Include="TaskFixtureEvent.cs" />
+    <Compile Include="TaskFixtureLog.cs" />
+    <Compile Include="TaskFixtureMode.cs" />
+    <Compile Include="TaskFixtureSlot.cs" />
+    <Compile Include="ThrowingEnterTask.cs" />
     <Compile Include="BehaviorTaskGeneratorTests.cs" />
     <Compile Include="BehaviorTaskLifecycleTests.cs" />
     <Compile Include="BehaviorTreeTests.cs" />
     <Compile Include="LeafBindingDiagnosticTests.cs" />
+    <Compile Include="LeafBindingFixture.cs" />
     <Compile Include="LeafBindingTests.cs" />
     <Compile Include="ManagedBehaviorOracle.BehaviorTree.cs" />
     <Compile Include="ManagedBehaviorOracle.Clock.cs" />
@@ -324,7 +466,12 @@
     <Compile Include="HttpFoundationTests.Fixtures.cs" />
     <Compile Include="HttpFoundationTests.Lifecycle.cs" />
     <Compile Include="HttpFoundationTests.OutboundAndWorldQueue.cs" />
+    <Compile Include="HttpClientRequestDto.cs" />
+    <Compile Include="HttpClientResponseDto.cs" />
+    <Compile Include="HttpFoundationJsonContext.cs" />
     <Compile Include="HttpFoundationTests.cs" />
+    <Compile Include="HttpGameplayScopedDto.cs" />
+    <Compile Include="HttpUnregisteredDto.cs" />
     <Compile Include="HttpGeneratorTests.cs" />
     <Compile Include="HttpNativeWireTests.cs" />
   </ItemGroup>
@@ -342,6 +489,7 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_INPUT;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))))">
     <Compile Include="InputBindingTests.Lifetime.cs" />
+    <Compile Include="RebindListenerScript.cs" />
     <Compile Include="InputBindingTests.cs" />
     <Compile Include="InputProviderTests.cs" />
   </ItemGroup>
@@ -360,11 +508,18 @@
     <Compile Include="InputCallbackDispatcherTests.cs" />
     <Compile Include="InputContextTests.cs" />
     <Compile Include="InputControlPathTests.cs" />
+    <Compile Include="InputDebuggerEarlyScript.cs" />
+    <Compile Include="InputDebuggerLateScript.cs" />
     <Compile Include="InputDebuggerTests.cs" />
     <Compile Include="InputDevicesTests.cs" />
     <Compile Include="InputDispatcherPlayExitTests.cs" />
+    <Compile Include="InputFixedStepListenerScript.cs" />
     <Compile Include="InputFixedStepTests.cs" />
     <Compile Include="InputHandlerOwnershipTests.cs" />
+    <Compile Include="InputOwnershipAwakeScript.cs" />
+    <Compile Include="InputOwnershipEarlyScript.cs" />
+    <Compile Include="InputOwnershipLateScript.cs" />
+    <Compile Include="InputOwnershipListenerScript.cs" />
     <Compile Include="InputKeyHashTests.cs" />
     <Compile Include="InputLocalUserTests.cs" />
     <Compile Include="InputRumbleTests.cs" />
@@ -396,6 +551,7 @@
     <Compile Include="NavMeshBuilderTests.cs" />
     <Compile Include="NavMeshDebugTests.cs" />
     <Compile Include="NavMeshStressTests.cs" />
+    <Compile Include="TiledNavMeshFfiAvailability.cs" />
     <Compile Include="TiledNavMeshTests.cs" />
     <Compile Include="TiledStreamingScenarioTests.cs" />
   </ItemGroup>
@@ -421,10 +577,18 @@
     <Compile Include="NetworkingIntegrationTests.NativeWire.cs" />
     <Compile Include="NetworkingIntegrationTests.RoutingAndThreading.cs" />
     <Compile Include="NetworkingIntegrationTests.ScriptRpc.cs" />
+    <Compile Include="RpcGameplayFixture.cs" />
     <Compile Include="NetworkingIntegrationTests.StateAndBudgets.cs" />
     <Compile Include="NetworkingIntegrationTests.TestBackends.cs" />
     <Compile Include="NetworkingIntegrationTests.WebSocketAndHost.cs" />
+    <Compile Include="Ack.cs" />
+    <Compile Include="ChatLine.cs" />
     <Compile Include="NetworkingIntegrationTests.cs" />
+    <Compile Include="Ping.cs" />
+    <Compile Include="Pong.cs" />
+    <Compile Include="PoseSnapshot.cs" />
+    <Compile Include="RpcRoutingFixture.cs" />
+    <Compile Include="UnreliableNotice.cs" />
     <Compile Include="NetworkingWireFormTests.NetSerializable.cs" />
     <Compile Include="NetworkingWireFormTests.cs" />
     <Compile Include="SourceGeneratorTests.NetworkingAndRuntime.cs" />
@@ -441,17 +605,28 @@
     <Compile Include="SourceGeneratorTests.ReplicatedNetSerializable.cs" />
     <Compile Include="SourceGeneratorTests.ScriptRpc.cs" />
     <Compile Include="SourceGeneratorTests.cs" />
-    <Compile Include="Support/ManagedWebSocketCloseWorkload.cs" />
+    <Compile Include="HangingCloseWebSocket.cs" />
+    <Compile Include="ManagedWebSocketCloseWorkload.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D;'))))">
     <Compile Include="ParticleApiValidationTests.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))))">
     <Compile Include="PersistenceTests.cs" />
+    <Compile Include="GoldenOptions.cs" />
+    <Compile Include="GoldenQuest.cs" />
+    <Compile Include="GoldenSave.cs" />
+    <Compile Include="GoldenStats.cs" />
+    <Compile Include="IGoldenQuest.cs" />
     <Compile Include="SerializationGoldenTests.Persistence.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE;'))))">
+    <Compile Include="DroppedTargetSave.cs" />
+    <Compile Include="PinnedSave.cs" />
+    <Compile Include="PinnedSaveV1.cs" />
     <Compile Include="SaveReferenceOrderTests.cs" />
+    <Compile Include="TargetSave.cs" />
+    <Compile Include="TargetSaveV1.cs" />
     <Compile Include="SerializationGoldenTests.MasterSave.cs" />
     <Compile Include="SerializationGoldenTests.SlotFiles.cs" />
     <Compile Include="SourceGeneratorTests.ConstructorRule.cs" />
@@ -465,9 +640,11 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D;'))))">
     <Compile Include="ScriptDispatchPacketTests.ControlOrdering.cs" />
+    <Compile Include="PhysicsTransactionHandler.cs" />
     <Compile Include="ScriptReferenceTransactionPacketTests.Physics3D.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE;'))))">
+    <Compile Include="AssetRefDataAsset.cs" />
     <Compile Include="DataValueReaderAssetRefTests.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))))">
@@ -515,6 +692,7 @@
     <Compile Include="PbrLobeApiTests.cs" />
     <Compile Include="ProbeVolumeTests.cs" />
     <Compile Include="ReferenceFieldSerializationTests.cs" />
+    <Compile Include="ReloadReferenceHolder.cs" />
     <Compile Include="ReflectionProbeTests.cs" />
     <Compile Include="RendererGlobalIlluminationTests.cs" />
     <Compile Include="SkyFeatureTests.cs" />
@@ -542,6 +720,9 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE;'))))">
     <Compile Include="AnimationCurveTests.cs" />
     <Compile Include="AnimationPropertyGeneratorTests.cs" />
+    <Compile Include="PropertyTestBinder.cs" />
+    <Compile Include="PropertyTestComponent.cs" />
+    <Compile Include="PropertyTintTestBinder.cs" />
     <Compile Include="AnimationPropertyGeneratorTryReadTests.cs" />
     <Compile Include="AudioMixerSettingsAssetTests.cs" />
     <Compile Include="BinaryValueReaderTests.cs" />
@@ -549,9 +730,12 @@
     <Compile Include="DataBridgeDiagnosticTests.cs" />
     <Compile Include="DataBridgeRegistrationTests.cs" />
     <Compile Include="DataValueReaderScalarTests.cs" />
+    <Compile Include="AuthoredMode.cs" />
     <Compile Include="DataValueReaderTests.cs" />
     <Compile Include="GlobalUsings.cs" />
     <Compile Include="MethodCallBinderTests.cs" />
+    <Compile Include="MethodCallTargetScript.cs" />
+    <Compile Include="ScriptMethodTableCollection.cs" />
     <Compile Include="ProjectSettingsTests.DataAssets.cs" />
     <Compile Include="ProjectSettingsTests.NativeKeys.cs" />
     <Compile Include="RuntimeReferenceApiValidationTests.cs" />
@@ -587,6 +771,20 @@
     <Compile Include="TimelinePlayerIsolationTests.cs" />
     <Compile Include="TimelinePlayerTests.cs" />
     <Compile Include="TimelinePropertyRestoreTests.cs" />
+    <Compile Include="LampChannelsTrack.cs" />
+    <Compile Include="LampDriftTrack.cs" />
+    <Compile Include="LampGlowTrack.cs" />
+    <Compile Include="LampIntensityTrack.cs" />
+    <Compile Include="LampLevelTrack.cs" />
+    <Compile Include="LampLitTrack.cs" />
+    <Compile Include="LampModeTrack.cs" />
+    <Compile Include="LampOffsetTrack.cs" />
+    <Compile Include="LampSpinTrack.cs" />
+    <Compile Include="LampTintTrack.cs" />
+    <Compile Include="PropertyTrackGlow.cs" />
+    <Compile Include="PropertyTrackLamp.cs" />
+    <Compile Include="PropertyTrackLampMode.cs" />
+    <Compile Include="PropertyTrackLamps.cs" />
     <Compile Include="TimelinePropertyTrackTests.cs" />
     <Compile Include="TimelinePropertyTrackUnloadTests.cs" />
     <Compile Include="TimelineReplayTests.cs" />
@@ -621,7 +819,7 @@
     <Compile Include="TweenHandleContractTests.cs" />
     <Compile Include="TweenHostDispatchTests.cs" />
     <Compile Include="TweenIdentityTests.cs" />
-    <Compile Include="TweenIntegrationContractTests.cs" />
+    <Compile Include="TweenNativeTimelineTests.IntegrationContractTests.cs" />
     <Compile Include="TweenNativeLifecycleTests.cs" />
     <Compile Include="TweenNativeTimelineTests.Channels.cs" />
     <Compile Include="TweenNativeTimelineTests.Curves.cs" />
@@ -636,7 +834,7 @@
     <Compile Include="TweenRepeatTests.cs" />
     <Compile Include="TweenResetReportTests.cs" />
     <Compile Include="TweenSequenceEasingTests.cs" />
-    <Compile Include="TweenSequenceTests.cs" />
+    <Compile Include="TweenNativeTimelineTests.SequenceTests.cs" />
     <Compile Include="TweenSerializationTests.cs" />
     <Compile Include="TweenTypedBindingTests.cs" />
     <Compile Include="TweenWaitAssertions.cs" />
@@ -645,6 +843,7 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
     <Compile Include="AssetCatalogTypeIdentityTests.cs" />
     <Compile Include="TextRendererApiTests.cs" />
+    <Compile Include="TypeHierarchyTestBehaviour.cs" />
     <Compile Include="TypeHierarchyTests.cs" />
     <Compile Include="UIActionBatchDecoderTests.cs" />
     <Compile Include="UICanvasImageTests.cs" />

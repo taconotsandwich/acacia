@@ -2,14 +2,6 @@ using System.Numerics;
 
 namespace Acacia.Engine.Terrain2D;
 
-public enum ShapeTangentMode : byte { Linear, Continuous, Broken }
-
-public enum ShapeCornerKind : byte
-{
-    OuterTopLeft, OuterTopRight, OuterBottomLeft, OuterBottomRight,
-    InnerTopLeft, InnerTopRight, InnerBottomLeft, InnerBottomRight,
-}
-
 public readonly record struct ShapePoint(
     Vector2 Position,
     Vector2 LeftTangent = default,

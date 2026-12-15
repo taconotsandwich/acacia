@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text;
-using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using Acacia.Engine.Http;
 using Xunit;
@@ -570,20 +569,3 @@ public sealed partial class HttpFoundationTests
         }
     }
 }
-
-internal sealed record HttpClientRequestDto(
-    [property: JsonPropertyName("playerId")] string PlayerId);
-
-internal sealed record HttpClientResponseDto(
-    [property: JsonPropertyName("message")] string Message);
-
-internal sealed class HttpUnregisteredDto;
-
-internal sealed class HttpGameplayScopedDto
-{
-    public string? Value { get; set; }
-}
-
-[JsonSerializable(typeof(HttpClientRequestDto))]
-[JsonSerializable(typeof(HttpClientResponseDto))]
-internal partial class HttpFoundationJsonContext : JsonSerializerContext;

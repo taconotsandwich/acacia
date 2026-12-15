@@ -1,38 +1,4 @@
-using System.Numerics;
-
 namespace Acacia.Engine;
-
-public enum EventState : byte
-{
-    Created = 0,
-    Playing = 1,
-    Sustaining = 2,
-    Stopping = 3,
-    Stopped = 4,
-}
-
-public enum AudioTransitionLatePolicy : byte
-{
-    /// <summary>Keep the old source playing until destination streams are primed.</summary>
-    WaitForReady = 0,
-    /// <summary>Keep the outgoing fade deadline; late destination data can leave a silent gap.</summary>
-    KeepDeadline = 1,
-}
-
-public enum AudioTransitionPhase : byte
-{
-    Preparing = 0,
-    WaitingForData = 1,
-    Scheduled = 2,
-    Fading = 3,
-    Started = 4,
-    Cancelled = 5,
-    Rejected = 6,
-}
-
-public readonly record struct AudioTransitionStatus(
-    AudioTransitionPhase Phase, AudioTransitionLatePolicy LatePolicy,
-    double DestinationSeconds, ulong? StartSample, bool CancellationRequested);
 
 public sealed partial class AudioEventInstance : IDisposable
 {

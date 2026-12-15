@@ -2,20 +2,6 @@ using Xunit;
 
 namespace Acacia.Engine.Tests;
 
-// Top-level partial AcaciaScript subclasses so the BehaviourRegistrationGenerator
-// (wired up as an Analyzer in the test csproj) accepts them. A general (base)
-// script binds without a transform; a 3D script requires a Transform3D on its
-// node and so throws from BindDimensionalTransform when bound to a bare entity
-// that has none -- exactly the dimensional-mismatch case the containment
-// guards against.
-internal sealed partial class ContainmentGeneralScript : AcaciaScript
-{
-}
-
-internal sealed partial class ContainmentDimensionalScript : AcaciaScript3D
-{
-}
-
 // Exercises the two script-dimension containment seams:
 //   (a) PlayModeRuntime.TryBindScriptForAttach -- a dimensional script on a
 //       node lacking the matching transform is skipped and reported, never

@@ -4,44 +4,6 @@ using Xunit;
 
 namespace Acacia.Engine.Tests;
 
-/// Appends its label to a log on each Jump start.
-internal sealed partial class InputOwnershipListenerScript : AcaciaScript
-{
-    internal string Label { get; init; } = "";
-    internal List<string> Log { get; init; } = new();
-
-    internal void OnJump(in InputActionContext<bool> context) => Log.Add(Label);
-}
-
-[ExecutionOrder(-5)]
-internal sealed partial class InputOwnershipEarlyScript : AcaciaScript
-{
-    internal List<string> Log { get; init; } = new();
-
-    internal void OnJump(in InputActionContext<bool> context) => Log.Add("early");
-}
-
-[ExecutionOrder(5)]
-internal sealed partial class InputOwnershipLateScript : AcaciaScript
-{
-    internal List<string> Log { get; init; } = new();
-
-    internal void OnJump(in InputActionContext<bool> context) => Log.Add("late");
-}
-
-/// Subscribes from Awake a lambda that captures a local, so the delegate
-/// targets a closure instead of the script.
-internal sealed partial class InputOwnershipAwakeScript : AcaciaScript, IAwake
-{
-    internal int Starts { get; private set; }
-
-    public void Awake()
-    {
-        int step = 1;
-        InputHandlerOwnershipTests.Jump().Started += (in InputActionContext<bool> context) => Starts += step;
-    }
-}
-
 /// Handlers owned by scripts, driven through the script bridge's lifecycle
 /// entry points and the test world's injected Jump frames.
 public sealed class InputHandlerOwnershipTests

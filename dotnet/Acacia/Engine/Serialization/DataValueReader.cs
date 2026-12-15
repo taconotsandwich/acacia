@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Globalization;
-using System.Text;
 using Acacia.Shared;
 
 namespace Acacia.Engine.Serialization;
@@ -255,6 +254,3 @@ public static partial class DataValueReader
             : throw new FormatException($"Array item {label} must be a finite number in Single range.");
     }
 }
-
-/// <summary>A stored enum name that is not a member of the enum.</summary>
-internal sealed class UnknownEnumNameException(string message) : FormatException(message);

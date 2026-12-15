@@ -1,31 +1,5 @@
-using System.Buffers;
 using System.Collections.Immutable;
-using System.Numerics;
 namespace Acacia.Engine.UI;
-
-public readonly record struct UIActionId(uint Value)
-{
-    public static UIActionId None => default;
-    public bool IsNone => Value == 0;
-    public static UIActionId From(string name)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        uint hash = 0x811c9dc5u;
-        foreach (byte value in System.Text.Encoding.UTF8.GetBytes(name)) { hash ^= value; hash *= 0x01000193u; }
-        return new(hash == 0 ? 1 : hash);
-    }
-}
-
-public readonly record struct UIPresentationHit(ulong Window, UIElementId? Element, Vector2 Position, Vector2 Local)
-{
-    public bool Hit => Element.HasValue;
-}
-
-/// <summary>
-/// A CSS selector list, such as <c>"#title"</c> or <c>".row > label"</c>, that
-/// names elements by what they are rather than by one authored id.
-/// </summary>
-public readonly record struct UISelector(string Text);
 
 public sealed partial class UIPresentation
 {

@@ -2,56 +2,6 @@
 
 namespace Acacia.Engine.Behavior;
 
-/// <summary>Identifies why a graph's leaf could not be bound.</summary>
-public enum BehaviorBindingProblemKind
-{
-    /// <summary>A condition, task, or action method the graph names is not defined by the owner.</summary>
-    MissingLeaf,
-
-    /// <summary>A typed task node names a task type no package registered.</summary>
-    MissingTaskType,
-
-    /// <summary>A required configuration field has no value.</summary>
-    MissingRequiredValue,
-
-    /// <summary>A configuration value does not have the field's kind, or names no member of its enum.</summary>
-    IncompatibleValue,
-
-    /// <summary>A configuration value names a field the task type does not declare.</summary>
-    UnknownField,
-
-    /// <summary>A configuration value references an asset that does not resolve to the field's type.</summary>
-    UnresolvedAsset,
-}
-
-/// <summary>One reason a graph cannot bind, reported before the graph runs.</summary>
-public sealed class BehaviorBindingProblem
-{
-    internal BehaviorBindingProblem(
-        BehaviorBindingProblemKind kind,
-        LeafRequirement leaf,
-        string? field,
-        string message)
-    {
-        Kind = kind;
-        Leaf = leaf;
-        Field = field;
-        Message = message;
-    }
-
-    /// <summary>Gets why the leaf could not be bound.</summary>
-    public BehaviorBindingProblemKind Kind { get; }
-
-    /// <summary>Gets the leaf the graph requires.</summary>
-    public LeafRequirement Leaf { get; }
-
-    /// <summary>Gets the configuration field at fault, or <see langword="null"/> for the leaf itself.</summary>
-    public string? Field { get; }
-
-    /// <summary>Gets the description of the problem.</summary>
-    public string Message { get; }
-}
-
 /// <summary>
 /// Thrown when a <see cref="BehaviorGraphAsset"/> cannot bind to its owner: a method leaf is missing,
 /// or a typed task node names an unregistered type or carries invalid configuration. The exception

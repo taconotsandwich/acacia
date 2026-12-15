@@ -43,6 +43,3 @@ public readonly struct ControlScheme : IEquatable<ControlScheme>
 
     public override string ToString() => Name;
 }
-
-/// <summary>Describes a control scheme change.</summary>
-public readonly record struct ControlSchemeChanged(InputUser User, ControlScheme Previous, ControlScheme Current);

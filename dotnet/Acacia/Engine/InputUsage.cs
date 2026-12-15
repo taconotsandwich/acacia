@@ -18,11 +18,3 @@ public readonly struct InputUsage : IEquatable<InputUsage>
     public static bool operator ==(InputUsage a, InputUsage b) => a.Equals(b);
     public static bool operator !=(InputUsage a, InputUsage b) => !a.Equals(b);
 }
-
-public static class InputUsages
-{
-    public static InputUsage Submit => new(InputNames.Parse(3, "Submit"u8));
-    public static InputUsage Cancel => new(InputNames.Parse(3, "Cancel"u8));
-    public static InputUsage Navigate => new(InputNames.Parse(3, "Navigate"u8));
-    public static InputUsage Menu => new(InputNames.Parse(3, "Menu"u8));
-}

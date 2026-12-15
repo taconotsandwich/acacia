@@ -67,14 +67,3 @@ public sealed class AnimationCheckpoint : IDisposable
         catch { }
     }
 }
-
-public sealed partial class Animator3D
-{
-    /// <summary>Request an owned checkpoint of the completed update, usable from normal script callbacks.</summary>
-    public unsafe AnimationCheckpoint CaptureCheckpoint()
-    {
-        ulong handle;
-        AnimationRuntime.Check(NativeMethods.acacia_animator3d_capture_checkpoint(Entity.Inner, (nint)(&handle)));
-        return new AnimationCheckpoint(handle);
-    }
-}

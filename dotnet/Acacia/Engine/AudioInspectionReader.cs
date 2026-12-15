@@ -211,30 +211,3 @@ internal static class AudioInspectionReader
         List(value, "plugins", item => new AudioPluginInspection(item.GetProperty("id").GetUInt64(), Text(item, "name"),
             Text(item, "path"), List(item, "processors", id => id.GetUInt64()))));
 }
-
-[JsonSerializable(typeof(AudioDiagnostics))]
-[JsonSerializable(typeof(AudioSampleMemory))]
-[JsonSerializable(typeof(AudioBankInspection))]
-[JsonSerializable(typeof(AudioVcaInspection))]
-[JsonSerializable(typeof(AudioRenderState))]
-[JsonSerializable(typeof(AudioListenerSelection))]
-[JsonSerializable(typeof(AudioGraphPin))]
-[JsonSerializable(typeof(AudioBusCpuCost))]
-[JsonSerializable(typeof(AudioEffectKind))]
-[JsonSerializable(typeof(AudioEffectLoadState))]
-[JsonSerializable(typeof(AudioCpuCost))]
-[JsonSerializable(typeof(EventState))]
-[JsonSerializable(typeof(AudioBuiltinParameterInspection))]
-[JsonSerializable(typeof(AudioTempoSegmentInspection))]
-[JsonSerializable(typeof(AudioInputPermission))]
-[JsonSerializable(typeof(AudioInputSessionInspection))]
-[JsonSerializable(typeof(AudioProcessorKind))]
-internal partial class AudioInspectionJsonContext : JsonSerializerContext { }
-
-internal sealed class AudioInspectionVoiceIdConverter : JsonConverter<AudioVoiceId>
-{
-    public override AudioVoiceId Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) =>
-        AudioVoiceId.FromNative(reader.GetUInt32());
-    public override void Write(Utf8JsonWriter writer, AudioVoiceId value, JsonSerializerOptions options) =>
-        writer.WriteNumberValue(value.NativeValue);
-}

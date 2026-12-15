@@ -188,7 +188,7 @@ public abstract partial class AcaciaScript {
     /// element's 16 RFC-4122 big-endian GUID bytes. Shared by the whole-array/whole-
     /// list reference writers and the list shim's bulk replace.
     /// </summary>
-    private static byte[] EncodeGuidArrayPayload(Guid[]? guids)
+    internal static byte[] EncodeGuidArrayPayload(Guid[]? guids)
     {
         if (guids == null)
             return ScriptReferenceWireEncoding.NullPayload();

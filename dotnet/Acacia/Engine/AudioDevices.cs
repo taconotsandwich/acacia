@@ -1,22 +1,5 @@
 namespace Acacia.Engine;
 
-/// <summary>The direction a device entry describes; duplex hardware appears once per kind under the same id.</summary>
-public enum AudioDeviceKind : byte
-{
-    Input = 0,
-    Output = 1,
-}
-
-/// <summary>One entry of the device list. <see cref="Channels"/> and <see cref="SampleRate"/> are null when the host does not report them.</summary>
-public readonly record struct AudioDeviceInfo(
-    string Id,
-    AudioBackend Backend,
-    string Name,
-    AudioDeviceKind Kind,
-    bool IsDefault,
-    ushort? Channels,
-    uint? SampleRate);
-
 /// <summary>The input and output devices the host reports; the list starts empty until <see cref="Refresh"/> or <see cref="Watch"/> fills it.</summary>
 public static unsafe partial class AudioDevices
 {

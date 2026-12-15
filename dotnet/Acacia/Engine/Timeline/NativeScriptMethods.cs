@@ -1,8 +1,5 @@
 namespace Acacia.Engine.Timeline;
 
-/// <summary>A script type name resolved against the Rust script method tables.</summary>
-internal readonly record struct NativeMethodTarget(ScriptMethodMatch Match, ulong ScriptType, bool HasMethod);
-
 /// <summary>
 /// The Rust script method tables <see cref="MethodCallBinder"/> falls back to, reached through
 /// two native calls. Tests replace the delegates and call <see cref="Reset"/> when done.

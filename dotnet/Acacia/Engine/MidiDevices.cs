@@ -1,10 +1,5 @@
 namespace Acacia.Engine;
 
-public enum MidiDirection : byte { Input, Output }
-public enum MidiAccessState : byte { Unsupported, Undetermined, Pending, Granted, Denied, Failed }
-public readonly record struct MidiPortInfo(string Id, string Name, MidiDirection Direction);
-public readonly record struct MidiAccessStatus(MidiAccessState State, bool SysExEnabled, string? LastError);
-
 public static unsafe class MidiDevices
 {
     public static MidiAccessStatus AccessStatus

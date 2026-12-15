@@ -6,59 +6,6 @@ using Xunit;
 
 namespace Acacia.Engine.Tests;
 
-internal sealed partial class ManagedHandleCallbackFreeScript : AcaciaScript
-{
-    protected override ulong WovenScriptLayoutId => 0x4d48_4346;
-}
-
-internal sealed partial class ManagedHandleEnterScript : AcaciaScript
-{
-    protected override ulong WovenScriptLayoutId => 0x4d48_454e;
-}
-
-internal sealed partial class ManagedHandleBindingFailureScript : AcaciaScript3D
-{
-    protected override ulong WovenScriptLayoutId => 0x4d48_4246;
-}
-
-internal sealed partial class ManagedHandleThrowingFactoryScript : AcaciaScript
-{
-    protected override ulong WovenScriptLayoutId => 0x4d48_5446;
-}
-
-internal sealed partial class ManagedHandleLifecycleCallbackScript :
-    AcaciaScript,
-    IOnEnable,
-    IOnDisable
-{
-    internal int EnableCount { get; private set; }
-    internal int DisableCount { get; private set; }
-
-    protected override ulong WovenScriptLayoutId => 0x4d48_4c43;
-
-    public void OnEnable() => EnableCount++;
-
-    public void OnDisable() => DisableCount++;
-}
-
-internal sealed partial class ManagedHandleEnableOnlyScript : AcaciaScript, IOnEnable
-{
-    internal int EnableCount { get; private set; }
-
-    protected override ulong WovenScriptLayoutId => 0x4d48_454f;
-
-    public void OnEnable() => EnableCount++;
-}
-
-internal sealed partial class ManagedHandleDisableOnlyScript : AcaciaScript, IOnDisable
-{
-    internal int DisableCount { get; private set; }
-
-    protected override ulong WovenScriptLayoutId => 0x4d48_444f;
-
-    public void OnDisable() => DisableCount++;
-}
-
 [Collection(ScriptPacketDataPlaneCollection.Name)]
 public sealed class ManagedHandleLifecycleTests : IDisposable
 {

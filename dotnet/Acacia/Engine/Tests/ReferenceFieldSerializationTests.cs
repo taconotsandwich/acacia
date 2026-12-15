@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using Acacia.Engine.Cameras3D;
 using Acacia.Engine.Serialization;
 using Acacia.SourceGenerator;
 using Microsoft.CodeAnalysis;
@@ -7,17 +6,6 @@ using Microsoft.CodeAnalysis.CSharp;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
-
-// A script with each reference kind. The node and component references are woven fixed
-// fields, so the reload tree holds only the bare asset.
-internal partial class ReloadReferenceHolder : AcaciaScript
-{
-#pragma warning disable CS0649 // Native-backed: the engine binds them, nothing here assigns them.
-    public Node? TargetNode;
-    public Camera3D? TargetCamera;
-#pragma warning restore CS0649
-    public TextureAsset? Icon;
-}
 
 /// <summary>
 /// Covers type-driven REFERENCE handling for script fields: a <c>Node</c> world
@@ -211,7 +199,6 @@ partial class AssetHolder : Acacia.Engine.AcaciaScript
 
         Assert.Null(holder.Icon);
     }
-
 
     [Fact]
     public void DescriptorManifest_ReferenceFields_EmitSensibleKinds()

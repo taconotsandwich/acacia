@@ -3,6 +3,8 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using BenchmarkDotNet.Attributes;
 
+namespace Acacia.Engine.Benchmarks;
+
 internal static class FixedWork
 {
     private const int WarmupInvocations = 32;
@@ -93,7 +95,7 @@ internal static class FixedWork
 
     private static void Record(string caseId, string metric, long value)
     {
-        string path = Environment.GetEnvironmentVariable("ACACIA_BENCH_OUTPUT")
+        string path = System.Environment.GetEnvironmentVariable("ACACIA_BENCH_OUTPUT")
             ?? throw new InvalidOperationException("ACACIA_BENCH_OUTPUT is required.");
         File.AppendAllText(path, JsonSerializer.Serialize(new { @case = caseId, metric, value }) + "\n");
     }
@@ -190,7 +192,7 @@ internal static class FixedWork
         {
             if (!OperatingSystem.IsLinux())
                 throw new PlatformNotSupportedException("Managed Callgrind measurements require Linux.");
-            string path = Environment.GetEnvironmentVariable("ACACIA_BENCH_CALLGRIND_LIBRARY")
+            string path = System.Environment.GetEnvironmentVariable("ACACIA_BENCH_CALLGRIND_LIBRARY")
                 ?? throw new InvalidOperationException("ACACIA_BENCH_CALLGRIND_LIBRARY is required.");
             if (!Path.IsPathFullyQualified(path))
                 throw new ArgumentException("ACACIA_BENCH_CALLGRIND_LIBRARY must be an absolute path.");

@@ -300,10 +300,3 @@ public sealed partial class AcaciaScriptDictionary<TKey, TValue> :
             parameterName);
     }
 }
-
-internal enum DictionaryWriteResult
-{
-    Inserted,
-    Replaced,
-    AlreadyExists,
-}

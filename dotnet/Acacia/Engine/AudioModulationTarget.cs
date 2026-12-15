@@ -1,0 +1,46 @@
+namespace Acacia.Engine;
+
+public readonly record struct AudioModulationTarget
+{
+    private AudioModulationTarget(byte kind, AudioBusId bus = default, bool preFader = false,
+        int slot = 0, AudioEffectKind effect = default, int parameter = 0, float amount = 0)
+        => (Kind, Bus, PreFader, Slot, Effect, Parameter, Amount) = (kind, bus, preFader, slot, effect, parameter, amount);
+    internal byte Kind { get; }
+    public AudioBusId Bus { get; }
+    public bool PreFader { get; }
+    public int Slot { get; }
+    public AudioEffectKind Effect { get; }
+    public int Parameter { get; }
+    public float Amount { get; }
+    public static AudioModulationTarget Volume => default;
+    public static AudioModulationTarget PlaybackRate => new(1);
+    /// <summary>Stereo pan or spatial balance in -1..1. The signal advances on mono and multichannel output too.</summary>
+    public static AudioModulationTarget Pan => new(4);
+    /// <summary>Scale the signal by Amount in semitones, combine after clock automation and clamp to -24..24. Requires a clip or PCM stream and retains the pitch processor's analysis window/lookahead.</summary>
+    public static AudioModulationTarget Transposition(float amount = 1)
+    {
+        RuntimeReferenceGuards.RequireFinite(amount, nameof(amount));
+        return new(5, amount: amount);
+    }
+    public static AudioModulationTarget SendLevel(AudioBusId bus, bool preFader = false) => new(2, bus, preFader);
+    /// <summary>Bind the current matching effect, or the first matching installation. Removing or replacing it retires the voice or bus modulator. Moving, bypassing and impulse reloads preserve the binding.</summary>
+    public static AudioModulationTarget EffectParameter(int slot, AudioEffectKind effect, int parameter, float amount)
+    {
+        AudioModulator.ValidateSlot(slot);
+        if (!EnumGuards.IsDefined(effect)) throw new ArgumentOutOfRangeException(nameof(effect));
+        if (parameter < 0 || parameter > ushort.MaxValue || (effect == AudioEffectKind.Limiter && parameter == 1)
+            || (effect == AudioEffectKind.Custom && parameter >= 64))
+            throw new ArgumentOutOfRangeException(nameof(parameter));
+        RuntimeReferenceGuards.RequireFinite(amount, nameof(amount));
+        return new(3, slot: slot, effect: effect, parameter: parameter, amount: amount);
+    }
+    internal static AudioModulationTarget FromNative(FfiAudioModulator value) => value.Target switch {
+        0 => Volume,
+        1 => PlaybackRate,
+        4 => Pan,
+        5 => Transposition(value.Amount),
+        2 when value.TargetPreFader <= 1 => SendLevel(new AudioBusId(value.TargetBus), value.TargetPreFader == 1),
+        3 => EffectParameter(value.TargetSlot, (AudioEffectKind)value.TargetEffect, value.TargetParameter, value.Amount),
+        _ => throw new InvalidOperationException("Invalid native audio modulation target."),
+    };
+}

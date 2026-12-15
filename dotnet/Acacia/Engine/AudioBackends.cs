@@ -1,16 +1,5 @@
 namespace Acacia.Engine;
 
-public enum AudioBackend : byte
-{
-    CoreAudio = 0, Wasapi = 1, Alsa = 2, AAudio = 3, WebAudio = 4,
-    Asio = 5, Jack = 6, PipeWire = 7, PulseAudio = 8, Phase = 9,
-}
-
-/// <summary>Build support and current host availability. Opening a device can still fail because of permissions, server state or device ownership.</summary>
-public readonly record struct AudioBackendInfo(
-    AudioBackend Backend, bool Compiled, bool Available, bool IsDefault, bool Input, bool Output,
-    bool ServerControlsRateAndBuffer, bool SharedDuplexRateAndBuffer, bool ExternalPortRouting);
-
 public static unsafe class AudioBackends
 {
     public static string Id(this AudioBackend backend) => backend switch

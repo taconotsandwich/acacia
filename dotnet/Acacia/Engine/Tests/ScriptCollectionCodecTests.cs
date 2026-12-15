@@ -92,14 +92,14 @@ public sealed class ScriptCollectionCodecTests
                 .Single().State);
         Assert.Equal(
             System.ComponentModel.EditorBrowsableState.Never,
-            typeof(AcaciaScript.AggregateFieldWriter).GetCustomAttributes(
+            typeof(AggregateFieldWriter).GetCustomAttributes(
                     typeof(System.ComponentModel.EditorBrowsableAttribute),
                     inherit: false)
                 .Cast<System.ComponentModel.EditorBrowsableAttribute>()
                 .Single().State);
         Assert.Equal(
             System.ComponentModel.EditorBrowsableState.Never,
-            typeof(AcaciaScript.AggregateFieldReader).GetCustomAttributes(
+            typeof(AggregateFieldReader).GetCustomAttributes(
                     typeof(System.ComponentModel.EditorBrowsableAttribute),
                     inherit: false)
                 .Cast<System.ComponentModel.EditorBrowsableAttribute>()
@@ -109,7 +109,7 @@ public sealed class ScriptCollectionCodecTests
                 System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static),
             method => method.Name.Contains("AggregateKey", StringComparison.Ordinal));
 
-        AcaciaScript.AggregateFieldWriter writer = AcaciaScript.BeginAggregateWrite();
+        AggregateFieldWriter writer = AcaciaScript.BeginAggregateWrite();
         writer.Write(0, -0.0f);
         writer.Write(0, float.NaN);
         writer.Write(13, "canonical");
@@ -118,7 +118,7 @@ public sealed class ScriptCollectionCodecTests
             AggregateWireHarness.Encode(-0.0f, float.NaN, "canonical"),
             payload);
 
-        AcaciaScript.AggregateFieldReader reader = AcaciaScript.BeginAggregateRead(payload);
+        AggregateFieldReader reader = AcaciaScript.BeginAggregateRead(payload);
         Assert.Equal(0.0f, reader.Read<float>(0));
         Assert.True(float.IsNaN(reader.Read<float>(0)));
         Assert.Equal("canonical", reader.Read<string>(13));
@@ -431,62 +431,4 @@ public sealed class ScriptCollectionCodecTests
     private static byte[] GuidBytes(Guid value)
         => ScriptCollectionCodec<Guid>.CreateReference(18, id => id, id => id).Encode(value);
 
-}
-
-internal abstract class AggregateReferenceHarness : AcaciaScript
-{
-    internal static byte[] Encode(Node? value)
-    {
-        AggregateFieldWriter writer = BeginAggregateWrite();
-        writer.WriteNode(value);
-        return writer.Finish();
-    }
-
-    internal static Node? Decode(byte[] payload)
-    {
-        AggregateFieldReader reader = BeginAggregateRead(payload);
-        Node? value = reader.ReadNode<Node>();
-        reader.Finish();
-        return value;
-    }
-
-    internal static byte[] Payload(Guid value)
-    {
-        byte[] payload = new byte[20];
-        BinaryPrimitives.WriteInt32LittleEndian(payload, 16);
-        GuidBytes(value).CopyTo(payload, 4);
-        return payload;
-    }
-
-    private static byte[] GuidBytes(Guid value)
-        => ScriptCollectionCodec<Guid>.CreateReference(18, id => id, id => id).Encode(value);
-}
-
-internal abstract class AggregateWireHarness : AcaciaScript
-{
-    internal static byte[] Encode(float zero, float nan, string text)
-    {
-        AggregateFieldWriter writer = BeginAggregateWrite();
-        writer.Write(0, zero);
-        writer.Write(0, nan);
-        writer.Write(13, text);
-        return writer.Finish();
-    }
-
-    internal static (float Zero, float NaN, string Text) Decode(byte[] payload)
-    {
-        AggregateFieldReader reader = BeginAggregateRead(payload);
-        float zero = reader.Read<float>(0);
-        float nan = reader.Read<float>(0);
-        string text = reader.Read<string>(13);
-        reader.Finish();
-        return (zero, nan, text);
-    }
-
-    internal static void DecodeOnlyFirst(byte[] payload)
-    {
-        AggregateFieldReader reader = BeginAggregateRead(payload);
-        _ = reader.Read<float>(0);
-        reader.Finish();
-    }
 }

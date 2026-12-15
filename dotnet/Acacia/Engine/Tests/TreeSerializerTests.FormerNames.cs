@@ -3,49 +3,6 @@ using Xunit;
 
 namespace Acacia.Engine.Tests;
 
-public enum TreeWeather
-{
-    Clear,
-    [FormerlyNamed("Rainy", "Drizzle")] Rain,
-    Snow,
-}
-
-public interface ITreeSpell
-{
-}
-
-[Serializable, FormerlyNamed("Acacia.Engine.Tests.TreeFireball")]
-public sealed class TreeFlameBolt : ITreeSpell
-{
-    public int power;
-}
-
-public interface ITreeCharm<T>
-{
-}
-
-[Serializable, FormerlyNamed("Acacia.Engine.Tests.TreeShine")]
-public sealed class TreeGlow<T> : ITreeCharm<T>
-{
-    public T? strength;
-}
-
-[Serializable]
-public sealed class TreeRenamed
-{
-    [FormerlyNamed("gold", "money")] public int coins;
-    public TreeWeather weather;
-    public Dictionary<TreeWeather, int> days = new();
-    public HashSet<TreeWeather> seen = new();
-    [Reference] public ITreeSpell? spell;
-    [Reference] public ITreeCharm<int>? charm;
-}
-
-public sealed class TreeSpellBook : AcaciaDataAsset
-{
-    [Reference] public ITreeSpell? spell;
-}
-
 /// <summary>
 /// <c>[FormerlyNamed]</c>: a stored old field key fills its field, an old full type name
 /// resolves its type, and an old enum member name reads as its member.

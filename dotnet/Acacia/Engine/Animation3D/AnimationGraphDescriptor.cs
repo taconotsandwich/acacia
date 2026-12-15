@@ -1,0 +1,30 @@
+#nullable enable
+using System.Collections.ObjectModel;
+
+namespace Acacia.Engine.Animation3D;
+
+public sealed class AnimationGraphDescriptor
+{
+    internal AnimationGraphDescriptor(
+        string name,
+        AssetRef<SkeletonAsset> skeleton,
+        IReadOnlyList<AnimationParameterDescriptor> parameters,
+        IReadOnlyList<AnimationSlot> slots,
+        IReadOnlyList<AnimationNodeDescriptor> nodes,
+        AnimationNodeId output)
+    {
+        Name = name;
+        Skeleton = skeleton;
+        Parameters = new ReadOnlyCollection<AnimationParameterDescriptor>(parameters.ToArray());
+        Slots = new ReadOnlyCollection<AnimationSlot>(slots.ToArray());
+        Nodes = new ReadOnlyCollection<AnimationNodeDescriptor>(nodes.ToArray());
+        Output = output;
+    }
+
+    public string Name { get; }
+    public AssetRef<SkeletonAsset> Skeleton { get; }
+    public IReadOnlyList<AnimationParameterDescriptor> Parameters { get; }
+    public IReadOnlyList<AnimationSlot> Slots { get; }
+    public IReadOnlyList<AnimationNodeDescriptor> Nodes { get; }
+    public AnimationNodeId Output { get; }
+}

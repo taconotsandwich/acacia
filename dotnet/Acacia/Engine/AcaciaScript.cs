@@ -33,7 +33,7 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
         }
     }
 
-    private static bool RequiresResolvedHashReferences => s_hashReferenceScopeDepth != 0;
+    internal static bool RequiresResolvedHashReferences => s_hashReferenceScopeDepth != 0;
 
     /// <summary>
     /// Cached xxHash64 of the fully qualified type name. Used to look up
@@ -472,39 +472,4 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
             throw EngineAccessException.OffThread(GetType(), Entity.Inner.Bits, CachedScriptTypeId);
         return OwnerCache.DynamicField(fieldId).ManagedVersion;
     }
-}
-
-public abstract class AcaciaScript3D : AcaciaScript, IComponent3D
-{
-    public Transform3D Transform3D { get; internal set; } = null!;
-}
-
-public abstract class AcaciaScript2D : AcaciaScript, IComponent2D
-{
-    public Transform2D Transform2D { get; internal set; } = null!;
-}
-
-/// <summary>
-/// Weaver-internal read cache for one woven string field. The IL field weaver
-/// adds a single private field of this type per woven string field and threads
-/// it by reference into <see cref="AcaciaScript.ReadStringField"/> and
-/// <see cref="AcaciaScript.WriteStringField"/>.
-/// </summary>
-/// <remarks>
-/// It is <c>public</c> only because a woven private field on a game-assembly
-/// subclass must name a type the game assembly can reference; it is never part
-/// of the authored API surface and its members are engine-internal. The default
-/// value (<c>HasValue == false</c>) is the correct un-cached initial state, so a
-/// freshly constructed script needs no explicit initialization.
-/// </remarks>
-public struct ScriptStringFieldCache
-{
-    /// <summary>The last materialised value; valid only while <see cref="HasValue"/> is true.</summary>
-    internal string? Value;
-
-    /// <summary>The native change stamp the cached <see cref="Value"/> was materialised at.</summary>
-    internal ulong Version;
-
-    /// <summary>Whether <see cref="Value"/> and <see cref="Version"/> hold a cached read.</summary>
-    internal bool HasValue;
 }

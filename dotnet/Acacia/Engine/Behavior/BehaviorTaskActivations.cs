@@ -1,0 +1,81 @@
+#nullable enable
+
+namespace Acacia.Engine.Behavior;
+
+/// <summary>
+/// The live instances of one execution's typed tasks, keyed by execution id. The native runtime never
+/// reuses an id, so an id not seen before is a new activation and an id that ended cannot come back.
+/// </summary>
+internal sealed class BehaviorTaskActivations
+{
+    private readonly List<(ulong Execution, BehaviorTask Task)> _active = new();
+
+    internal LayerStatus Tick(Func<BehaviorTask> factory, BehaviorTaskContext context)
+    {
+        int index = IndexOf(context.Execution);
+        if (index >= 0)
+        {
+            return _active[index].Task.RunTick(context);
+        }
+
+        BehaviorTask task = factory();
+        // Live before Enter runs, so an Enter that throws is still followed by its one Exit.
+        _active.Add((context.Execution, task));
+        task.RunEnter(context);
+        return task.RunTick(context);
+    }
+
+    internal void Exit(BehaviorTaskContext context, ExitCause cause)
+    {
+        int index = IndexOf(context.Execution);
+        if (index >= 0)
+        {
+            BehaviorTask task = _active[index].Task;
+            _active.RemoveAt(index);
+            task.RunExit(context, cause);
+        }
+    }
+
+    internal void Feedback(BehaviorTaskContext context, uint kind, ulong value)
+    {
+        int index = IndexOf(context.Execution);
+        if (index >= 0)
+        {
+            _active[index].Task.RunFeedback(context, kind, value);
+        }
+    }
+
+    /// <summary>Ends what no native exit will report, latest activation first.</summary>
+    internal void ExitAll(
+        ExitCause cause,
+        Func<ulong, BehaviorTaskContext> context,
+        Action<Exception> holdFailure)
+    {
+        while (_active.Count > 0)
+        {
+            (ulong execution, BehaviorTask task) = _active[^1];
+            _active.RemoveAt(_active.Count - 1);
+            try
+            {
+                task.RunExit(context(execution), cause);
+            }
+            catch (Exception failure)
+            {
+                holdFailure(failure);
+            }
+        }
+    }
+
+    private int IndexOf(ulong execution)
+    {
+        for (int index = 0; index < _active.Count; index++)
+        {
+            if (_active[index].Execution == execution)
+            {
+                return index;
+            }
+        }
+
+        return -1;
+    }
+}

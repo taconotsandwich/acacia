@@ -1,17 +1,5 @@
 namespace Acacia.Engine;
 
-public enum AudioLatencyCompensationState : byte
-{
-    Disabled,
-    Pending,
-    Active,
-    BudgetExceeded,
-    FormatMismatch,
-}
-
-public readonly record struct AudioLatencyCompensationStatus(
-    AudioLatencyCompensationState State, uint BudgetFrames, uint RequiredFrames);
-
 /// <summary>Typed access to audio mixer buses.</summary>
 public static partial class AudioMixer
 {

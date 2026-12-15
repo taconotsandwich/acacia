@@ -1,21 +1,5 @@
 namespace Acacia.Engine.Timeline;
 
-/// <summary>Kind of object a timeline binding slot accepts.</summary>
-public enum TimelineBindingKind : byte
-{
-    Entity = 0,
-    Timeline = 1,
-    Asset = 2,
-    CameraRig = 3,
-    TimeControl = 4,
-}
-
-/// <summary>A declared binding slot in a reusable timeline asset.</summary>
-public readonly record struct TimelineBindingSlot(
-    TimelineBindingId Id,
-    TimelineBindingKind Kind,
-    bool Required);
-
 /// <summary>Runtime values assigned to a timeline asset's binding slots.</summary>
 public sealed class TimelineBindingSet
 {
@@ -110,6 +94,3 @@ public sealed class TimelineBindingSet
     /// <summary>True when a time-control object has been assigned for the authored binding slot id.</summary>
     public bool HasTimeControl(TimelineBindingId id) => _timeControls.ContainsKey(id);
 }
-
-/// <summary>Runtime reference to a camera rig controlled by a timeline.</summary>
-public readonly record struct TimelineCameraRigRef(EntityRef Entity);

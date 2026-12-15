@@ -2,21 +2,6 @@
 
 namespace Acacia.Engine.Rendering;
 
-/// <summary>Render texture format codes matching Rust RenderTextureFormat.</summary>
-public enum RenderTextureFormat : byte
-{
-    /// Bgra8Unorm -- matches swapchain format.
-    Default = 0,
-    /// HDR rendering.
-    Rgba16Float = 1,
-    /// Depth-only / shadow maps.
-    R32Float = 2,
-    /// Full-precision HDR rendering.
-    Rgba32Float = 3,
-    /// Packed HDR rendering.
-    Rg11B10Ufloat = 4,
-}
-
 /// <summary>
 /// An offscreen render target texture.
 /// Wraps a native RenderTexture handle via FFI.
@@ -190,35 +175,5 @@ public sealed class RenderTexture : IDisposable
     {
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(NativeErrors.Describe(message, status));
-    }
-}
-
-public readonly record struct RenderTextureDescriptor
-{
-    public RenderTextureDescriptor(int width, int height, RenderTextureFormat format = RenderTextureFormat.Default)
-    {
-        if (width <= 0 || height <= 0)
-            throw new ArgumentException("RenderTexture dimensions must be positive.");
-        EnumGuards.ThrowIfUndefined(format, nameof(format));
-
-        Width = width;
-        Height = height;
-        Format = format;
-    }
-
-    public int Width { get; }
-    public int Height { get; }
-    public RenderTextureFormat Format { get; }
-    public bool IsHdr => Format is RenderTextureFormat.Rgba16Float
-        or RenderTextureFormat.Rgba32Float or RenderTextureFormat.Rg11B10Ufloat;
-
-    public static RenderTextureDescriptor Hdr(int width, int height)
-    {
-        return new RenderTextureDescriptor(width, height, RenderTextureFormat.Rgba16Float);
-    }
-
-    public static RenderTextureDescriptor Ldr(int width, int height)
-    {
-        return new RenderTextureDescriptor(width, height, RenderTextureFormat.Default);
     }
 }

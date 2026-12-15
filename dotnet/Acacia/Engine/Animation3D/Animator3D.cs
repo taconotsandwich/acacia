@@ -1,16 +1,7 @@
 #nullable enable
 using System.Numerics;
-using System.Runtime.InteropServices;
 
 namespace Acacia.Engine.Animation3D;
-
-/// <summary>FFI-safe root motion delta matching Rust FfiRootMotionDelta layout.</summary>
-[StructLayout(LayoutKind.Sequential)]
-internal struct FfiRootMotionDelta
-{
-    public float TranslationX, TranslationY, TranslationZ;
-    public float RotationX, RotationY, RotationZ, RotationW;
-}
 
 /// <summary>
 /// Controls skeletal 3D animation playback on an entity through a compiled
@@ -259,7 +250,6 @@ public sealed partial class Animator3D : Component3D
                 "Animation speed write failed");
         }
     }
-
 
     public RootMotionMode RootMotionMode
     {

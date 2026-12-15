@@ -164,23 +164,3 @@ public sealed class LineRenderer : Renderer3D
             NativeErrors.Describe($"Native LineRenderer {propertyName} read returned invalid bool byte", StatusCode.InternalError)),
     };
 }
-
-/// <summary>Controls how the ribbon mesh is oriented relative to the camera.</summary>
-public enum LineAlignment : int
-{
-    /// <summary>Ribbon always faces the camera (billboard). Default.</summary>
-    View = 0,
-    /// <summary>Ribbon aligned to the entity's local Z axis.</summary>
-    TransformZ = 1,
-}
-
-/// <summary>Controls how UV.x coordinates are computed along the ribbon length.</summary>
-public enum TextureMode : int
-{
-    /// <summary>UV.x stretches 0..1 across the entire line length.</summary>
-    Stretch = 0,
-    /// <summary>UV.x tiles based on world-space distance.</summary>
-    Tile = 1,
-    /// <summary>UV.x spans 0..1 within each segment.</summary>
-    DistributePerSegment = 2,
-}

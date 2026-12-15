@@ -3,36 +3,6 @@ using Acacia.Engine.Mathematics;
 
 namespace Acacia.Engine.Rendering;
 
-/// <summary>Wrap mode codes matching Rust TextureWrapMode.</summary>
-public enum TextureWrapMode : byte
-{
-    Repeat = 0,
-    Clamp = 1,
-    Mirror = 2,
-}
-
-/// <summary>Texture format codes matching Rust RuntimeTextureFormat.</summary>
-public enum RuntimeTextureFormat : byte
-{
-    RGBA8 = 0,
-    RGB8 = 1,
-    RG8 = 2,
-    R8 = 3,
-    RGBA16F = 4,
-    RG16F = 5,
-    R32F = 6,
-    /// <summary>Same bytes as RGBA8 but sampled as sRGB (GPU decodes to linear).</summary>
-    RGBA8Srgb = 7,
-}
-
-/// <summary>Filter mode codes matching Rust TextureFilterMode.</summary>
-public enum TextureFilterMode : byte
-{
-    Point = 0,
-    Bilinear = 1,
-    Trilinear = 2,
-}
-
 /// <summary>
 /// A runtime texture whose pixels can be read and written from gameplay code.
 /// Wraps a native texture handle via FFI.

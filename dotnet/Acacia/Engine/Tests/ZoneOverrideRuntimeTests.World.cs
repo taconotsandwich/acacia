@@ -3,9 +3,6 @@ using Xunit;
 
 namespace Acacia.Engine.Tests;
 
-[CollectionDefinition("ZoneNative", DisableParallelization = true)]
-public sealed class ZoneNativeCollectionDefinition { }
-
 public sealed partial class ZoneOverrideRuntimeTests
 {
     internal static void WithTestWorld(Action action)

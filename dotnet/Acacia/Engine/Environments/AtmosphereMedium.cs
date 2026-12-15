@@ -161,5 +161,3 @@ public sealed class AtmosphereMedium
             throw new InvalidOperationException(NativeErrors.Describe("Native atmosphere query failed", status));
     }
 }
-
-public readonly record struct MediumSample(Vector3 RayleighScattering, Vector3 MieScattering, Vector3 Extinction);

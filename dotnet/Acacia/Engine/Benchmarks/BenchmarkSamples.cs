@@ -1,19 +1,7 @@
 using System.Text;
 using System.Text.Json;
 
-internal sealed class BenchmarkFixture
-{
-    private readonly IReadOnlyDictionary<string, ulong> _seeds;
-
-    internal BenchmarkFixture(IReadOnlyDictionary<string, ulong> seeds) => _seeds = seeds;
-
-    internal ulong WorkloadSeed(string id) => _seeds.TryGetValue(id, out ulong seed)
-        ? seed
-        : throw new InvalidOperationException(
-            $"Sample '{id}' was not required during benchmark setup.");
-
-    internal string WorkloadTag(string id) => $"sample-{WorkloadSeed(id):x16}";
-}
+namespace Acacia.Engine.Benchmarks;
 
 internal static class BenchmarkSamples
 {
@@ -35,7 +23,7 @@ internal static class BenchmarkSamples
                     $"Benchmark sample '{id}' was required more than once.");
         }
 
-        string raw = Environment.GetEnvironmentVariable(EnvironmentName)
+        string raw = System.Environment.GetEnvironmentVariable(EnvironmentName)
             ?? throw new InvalidOperationException(
                 $"{EnvironmentName} is required for every benchmark process.");
         using JsonDocument document = JsonDocument.Parse(raw);

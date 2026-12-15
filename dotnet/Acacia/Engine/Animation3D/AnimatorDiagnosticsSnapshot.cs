@@ -4,22 +4,6 @@ using System.Text.Json;
 
 namespace Acacia.Engine.Animation3D;
 
-public sealed record AnimationParameterSnapshot(
-    IReadOnlyList<float> Floats, IReadOnlyList<bool> Bools, IReadOnlyList<int> Ints,
-    IReadOnlyList<bool> Triggers, IReadOnlyList<Vector3> Vectors, ulong Revision);
-public sealed record AnimationTransitionSnapshot(
-    ushort Target, float? TargetNormalizedTime, float Progress, bool Frozen);
-public sealed record AnimationPlaybackChannelSnapshot(
-    ushort Node, ushort State, float? NormalizedTime, AnimationTransitionSnapshot? Transition);
-public sealed record AnimationClipSampleSnapshot(AssetId Clip, float PreviousCursor, float Cursor, float Weight);
-public sealed record MotionCandidateSnapshot(
-    ulong Frame, ushort ClipIndex, float Time, float Cost, IReadOnlyList<float> GroupCosts);
-public sealed record MotionQuerySnapshot(
-    IReadOnlyList<float> Features, IReadOnlyList<MotionCandidateSnapshot> Candidates,
-    bool Accepted, float SecondsSinceQuery);
-public sealed record MotionMatchSnapshot(
-    ushort Node, AssetId Database, ushort ClipIndex, float Cursor, MotionQuerySnapshot? Query);
-
 /// <summary>Detached diagnostic data from the last recorded evaluation, not restorable state.</summary>
 public sealed record AnimatorDiagnosticsSnapshot(
     AssetId Graph, AnimationParameterSnapshot Parameters,

@@ -3,15 +3,6 @@ using Acacia.Engine.Mathematics;
 
 namespace Acacia.Engine.Tilemap2D;
 
-/// <summary>World-space projection mode of a <see cref="Tilemap2D"/> grid.</summary>
-public enum TilemapProjection : byte
-{
-    /// <summary>Axis-aligned square grid.</summary>
-    Orthogonal = 0,
-    /// <summary>Isometric diamond grid.</summary>
-    Isometric = 1,
-}
-
 /// <summary>A 2D tile grid rendered from a shared tileset.</summary>
 /// <remarks>
 /// Cell reads and writes use tile ids, with <c>-1</c> meaning "empty cell".

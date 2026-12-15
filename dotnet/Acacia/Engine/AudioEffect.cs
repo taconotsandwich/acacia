@@ -162,18 +162,3 @@ public readonly partial record struct AudioEffect
     public void Remove() => AudioInterop.Check(NativeMethods.acacia_audio_effect_remove(
         RequireHandle()), "Audio effect removal failed");
 }
-
-
-public enum AudioEffectLoadState
-{
-    Ready = 0,
-    NeedsImpulse = 1,
-    Loading = 2,
-    Failed = 3,
-}
-
-public enum AudioEffectTargetKind : byte
-{
-    Bus,
-    Voice,
-}

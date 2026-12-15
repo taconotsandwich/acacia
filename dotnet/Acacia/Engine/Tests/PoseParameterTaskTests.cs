@@ -284,7 +284,4 @@ public class PoseParameterTaskTests
         Assert.Equal(LayerStatus.Failure, unbound.Frame());
         Assert.Equal(AnimationTaskFailureKind.InvalidTarget, unbound.Failure);
     }
-
-    /// <summary>Keeps a test's node opaque to xunit's serialization of theory data.</summary>
-    public sealed record BtNodeCase(BtNode Node);
 }

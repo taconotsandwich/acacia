@@ -1,13 +1,6 @@
 using System.ComponentModel;
-using System.Threading;
 
 namespace Acacia.Engine;
-
-internal enum ScriptLifecycleAccessMode : byte
-{
-    WorldExclusive = 0,
-    Declared = 1,
-}
 
 /// <summary>
 /// Public API consumed by source-generated registration code in user assemblies.
