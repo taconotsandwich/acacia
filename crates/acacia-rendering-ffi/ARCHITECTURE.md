@@ -9,8 +9,8 @@ Package: `acacia-rendering`. Zone: runtime.
 
 ## Responsibilities
 
-- Exports Texture2D creation, pixel access and sampling state over
-  `Tex2DRegistry`, render textures over `RenderTextureRegistry`, and
+- Exports RuntimeTexture creation, pixel access and sampling state over
+  `RuntimeTextureRegistry`, render textures over `RenderTextureRegistry`, and
   `acacia_graphics_blit` between them.
 - Exports screen captures (`acacia_screen_capture_request`, poll, size,
   data, release) over `acacia-render`'s `ScreenCaptureRequests`.
@@ -29,7 +29,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | The `domain_ffi_exports!` table; `register` |
-| `texture` | Texture2D lifecycle, pixels, properties, image upload; render textures; blit |
+| `texture` | RuntimeTexture lifecycle, pixels, properties, image upload; render textures; blit |
 | `screen_capture`, `render_zones`, `graphics` | Captures, zone query handles, adapter snapshot |
 | `render_pipeline` | Feature accessors, `acacia_render_pipeline_apply_config`, pipeline building (`src/render_pipeline/builder.rs`), prepare hooks |
 | `gpu_resources` | `GpuResourcesMask` and `RemovedGpuResources` |

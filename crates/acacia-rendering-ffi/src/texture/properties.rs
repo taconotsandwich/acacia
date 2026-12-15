@@ -1,5 +1,5 @@
 use acacia_core::TextureWrapMode;
-use acacia_gpu::runtime_texture::{RuntimeTexture, Tex2DRegistry, TextureFilterMode};
+use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureRegistry, TextureFilterMode};
 use acacia_rhi::Handle;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{ArgError, Out};
@@ -10,12 +10,12 @@ use acacia_scripting_core::report;
 /// Get the width of a Texture2D.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_texture2d_get_width(handle: u64, out: Out<'_, u32>) -> StatusCode {
+pub extern "C" fn acacia_runtime_texture_get_width(handle: u64, out: Out<'_, u32>) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
     match with_world(|world| {
-        let reg = world.resource::<Tex2DRegistry>();
+        let reg = world.resource::<RuntimeTextureRegistry>();
         let h: Handle<RuntimeTexture> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
         match reg.get(h) {
             Some(tex) => {
@@ -39,12 +39,12 @@ pub extern "C" fn acacia_texture2d_get_width(handle: u64, out: Out<'_, u32>) -> 
 /// Get the height of a Texture2D.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_texture2d_get_height(handle: u64, out: Out<'_, u32>) -> StatusCode {
+pub extern "C" fn acacia_runtime_texture_get_height(handle: u64, out: Out<'_, u32>) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
     match with_world(|world| {
-        let reg = world.resource::<Tex2DRegistry>();
+        let reg = world.resource::<RuntimeTextureRegistry>();
         let h: Handle<RuntimeTexture> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
         match reg.get(h) {
             Some(tex) => {
@@ -68,7 +68,7 @@ pub extern "C" fn acacia_texture2d_get_height(handle: u64, out: Out<'_, u32>) ->
 /// Set the filter mode of a Texture2D.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_texture2d_set_filter_mode(handle: u64, mode: u8) -> StatusCode {
+pub extern "C" fn acacia_runtime_texture_set_filter_mode(handle: u64, mode: u8) -> StatusCode {
     let filter = match TextureFilterMode::from_u8(mode) {
         Some(f) => f,
         None => {
@@ -77,7 +77,7 @@ pub extern "C" fn acacia_texture2d_set_filter_mode(handle: u64, mode: u8) -> Sta
         }
     };
     match with_world_mut(|world| {
-        let reg = world.resource_mut::<Tex2DRegistry>();
+        let reg = world.resource_mut::<RuntimeTextureRegistry>();
         let h: Handle<RuntimeTexture> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
         match reg.get_mut(h) {
             Some(tex) => {
@@ -101,7 +101,7 @@ pub extern "C" fn acacia_texture2d_set_filter_mode(handle: u64, mode: u8) -> Sta
 /// Set the wrap mode of a Texture2D.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_texture2d_set_wrap_mode(handle: u64, mode: u8) -> StatusCode {
+pub extern "C" fn acacia_runtime_texture_set_wrap_mode(handle: u64, mode: u8) -> StatusCode {
     let wrap = match TextureWrapMode::from_u8(mode) {
         Some(w) => w,
         None => {
@@ -110,7 +110,7 @@ pub extern "C" fn acacia_texture2d_set_wrap_mode(handle: u64, mode: u8) -> Statu
         }
     };
     match with_world_mut(|world| {
-        let reg = world.resource_mut::<Tex2DRegistry>();
+        let reg = world.resource_mut::<RuntimeTextureRegistry>();
         let h: Handle<RuntimeTexture> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
         match reg.get_mut(h) {
             Some(tex) => {

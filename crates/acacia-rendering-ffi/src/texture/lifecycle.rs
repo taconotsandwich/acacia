@@ -1,6 +1,6 @@
 use crate::gpu_resources::{GpuResourcesMask, RemovedGpuResources};
 use acacia_ecs::World;
-use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureFormat, Tex2DRegistry};
+use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureFormat, RuntimeTextureRegistry};
 use acacia_rhi::Handle;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{ArgError, Out};
@@ -11,7 +11,12 @@ use acacia_scripting_core::report;
 /// Create a new runtime Texture2D.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_texture2d_create(width: u32, height: u32, format: u8, out_handle: Out<'_, u64>) -> StatusCode {
+pub extern "C" fn acacia_runtime_texture_create(
+    width: u32,
+    height: u32,
+    format: u8,
+    out_handle: Out<'_, u64>,
+) -> StatusCode {
     if out_handle.is_null() {
         return report("out_handle", ArgError::Null { len: None });
     }
@@ -24,7 +29,7 @@ pub extern "C" fn acacia_texture2d_create(width: u32, height: u32, format: u8, o
     };
 
     match with_world_mut(|world| {
-        let reg = world.resource_mut::<Tex2DRegistry>();
+        let reg = world.resource_mut::<RuntimeTextureRegistry>();
         match reg.create(width, height, fmt) {
             Some(handle) => {
                 out_handle.write(handle.to_bits());
@@ -47,7 +52,7 @@ pub extern "C" fn acacia_texture2d_create(width: u32, height: u32, format: u8, o
 /// Destroy a runtime Texture2D.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_texture2d_destroy(handle: u64) -> StatusCode {
+pub extern "C" fn acacia_runtime_texture_destroy(handle: u64) -> StatusCode {
     match with_world_mut(|world| {
         if destroy(world, Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER)) {
             StatusCode::Ok
@@ -67,7 +72,7 @@ pub extern "C" fn acacia_texture2d_destroy(handle: u64) -> StatusCode {
 /// Upload the texture to the GPU when GPU resources are available.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_texture2d_apply(handle: u64, _update_mipmaps: u8) -> StatusCode {
+pub extern "C" fn acacia_runtime_texture_apply(handle: u64, _update_mipmaps: u8) -> StatusCode {
     match with_world_mut(|world| apply(world, Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER))) {
         Some(status) => status,
         None => {
@@ -82,7 +87,7 @@ pub extern "C" fn acacia_texture2d_apply(handle: u64, _update_mipmaps: u8) -> St
 pub(super) fn destroy(world: &mut World, handle: Handle<RuntimeTexture>) -> bool {
     let mut gpu_resources = RemovedGpuResources::take(world, GpuResourcesMask::new().with_textures(true));
     let world = &mut *gpu_resources.world;
-    let reg = world.resource_mut::<Tex2DRegistry>();
+    let reg = world.resource_mut::<RuntimeTextureRegistry>();
     if let Some(texture_store) = gpu_resources.textures.as_mut() {
         reg.destroy_with_gpu_texture(handle, texture_store)
     } else {
@@ -97,7 +102,7 @@ pub(super) fn apply(world: &mut World, handle: Handle<RuntimeTexture>) -> Status
     let mut gpu_resources =
         RemovedGpuResources::take(world, GpuResourcesMask::new().with_textures(true).with_gpu(true));
     let world = &mut *gpu_resources.world;
-    let reg = world.resource_mut::<Tex2DRegistry>();
+    let reg = world.resource_mut::<RuntimeTextureRegistry>();
     if let (Some(gpu), Some(texture_store)) = (gpu_resources.gpu.as_ref(), gpu_resources.textures.as_mut()) {
         if reg.ensure_gpu_texture(handle, gpu, texture_store).is_some() {
             StatusCode::Ok

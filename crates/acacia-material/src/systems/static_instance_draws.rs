@@ -12,7 +12,7 @@ pub(super) struct StaticDrawResources<'a> {
     pub buffers: &'a mut BufferStore,
     pub bind_groups: &'a mut BindGroupStore,
     pub textures: &'a mut TextureStore,
-    pub runtime_textures: &'a mut Tex2DRegistry,
+    pub runtime_textures: &'a mut RuntimeTextureRegistry,
     pub samplers: &'a mut SamplerCache,
     pub meshes: &'a mut MeshGpuStore,
     pub materials: &'a mut MaterialBindGroupStore,

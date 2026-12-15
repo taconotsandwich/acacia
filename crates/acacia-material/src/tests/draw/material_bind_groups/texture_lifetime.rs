@@ -26,7 +26,7 @@ fn material_slots_keep_distinct_instances_of_the_same_texture_alive() {
     let mut buffers = BufferStore::new();
     let mut bind_groups = BindGroupStore::new();
     let mut textures = TextureStore::new();
-    let mut runtime_textures = Tex2DRegistry::new();
+    let mut runtime_textures = RuntimeTextureRegistry::new();
     let mut samplers = SamplerCache::new();
     let layout = StylizedMaterial::bind_group_layout(&gpu, &mut bind_groups);
     let white = crate::draw::material_texture_upload::upload_image_texture(

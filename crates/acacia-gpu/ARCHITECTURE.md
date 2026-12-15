@@ -32,7 +32,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `surface` | `Surface` and `SurfaceFrame`; the swapchain format for a `ColorSpace`; presentation inside a submission |
 | `texture_exchange`, `shared_texture` | `TextureProducer`, `TextureConsumer`, `ExchangeView` (`Whole` / `TwoPlane` for `Nv12`) on one device; exported texture memory |
 | `readback`, `timestamp_query` | `ReadbackRegistry`, `read_texture_rgba8` and `read_exchange_nv12`; `TimestampQueryPool` |
-| `runtime_texture`, `render_texture`, `runtime_info` | Script-facing `Tex2DRegistry`, `RenderTextureRegistry` and `GraphicsRuntimeInfo` |
+| `runtime_texture`, `render_texture`, `runtime_info` | Script-facing `RuntimeTextureRegistry`, `RenderTextureRegistry` and `GraphicsRuntimeInfo` |
 | `compute_shader`, `compute_buffer` | With `compute`: `ComputeShaderRegistry`, `ComputeBufferRegistry`; `compute_shader::dispatch` holds `ComputeDispatchQueue` and `execute_compute_dispatches` |
 | `plugin` | `GpuPlugin` and `GpuComputePlugin` |
 | `test_helpers` | Hidden: the process-wide test device (`try_init_gpu`), `ACACIA_REQUIRE_GPU`, probe classification, exit teardown |

@@ -41,11 +41,11 @@ public class RenderingApiValidationTests
     public void Texture_RejectsInvalidEnumsBeforeNativeCall()
     {
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => new Texture(16, 16, (Texture.TextureFormat)255));
+            () => new RuntimeTexture(16, 16, (RuntimeTexture.TextureFormat)255));
 
-        var texture = Texture.WrapBorrowed(1);
+        var texture = RuntimeTexture.WrapBorrowed(1);
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => texture.SetFilterMode((Texture.TextureFilterMode)255));
+            () => texture.SetFilterMode((RuntimeTexture.TextureFilterMode)255));
         Assert.Throws<ArgumentOutOfRangeException>(
             () => texture.SetWrapMode((TextureWrapMode)255));
     }
@@ -256,7 +256,7 @@ public class RenderingApiValidationTests
             (typeof(Renderer), "Acacia.Engine.Rendering"),
             (typeof(Renderer2D), "Acacia.Engine.Rendering"),
             (typeof(Renderer3D), "Acacia.Engine.Rendering"),
-            (typeof(Texture), "Acacia.Engine.Rendering"),
+            (typeof(RuntimeTexture), "Acacia.Engine.Rendering"),
             (typeof(AsyncGPUReadback), "Acacia.Engine.Rendering"),
             (typeof(ComputeBuffer), "Acacia.Engine.Rendering"),
             (typeof(ComputeShaderAsset), "Acacia.Engine.Rendering"),

@@ -18,8 +18,9 @@ use acacia_core::Entity;
 use acacia_ecs::{Resource, World};
 use acacia_gpu::api::{CommandEncoderDescriptor, TexelCopyTextureInfo, Texture};
 use acacia_gpu::{
-    GpuDevice, GpuTextureId, RenderTexture, RenderTextureRegistry, RuntimeTexture, RuntimeTextureFormat, Tex2DRegistry,
-    TextureConsumer, TextureExchangeDescriptor, TextureProducer, TextureStore, texture_exchange,
+    GpuDevice, GpuTextureId, RenderTexture, RenderTextureRegistry, RuntimeTexture, RuntimeTextureFormat,
+    RuntimeTextureRegistry, TextureConsumer, TextureExchangeDescriptor, TextureProducer, TextureStore,
+    texture_exchange,
 };
 use acacia_rhi::{Extent3d, Handle, Origin3d, TextureAspect, TextureFormat, TextureUsages};
 use acacia_ui_paint::{
@@ -50,7 +51,7 @@ pub enum UiElementImage {
     /// [`RenderTextureRegistry`].
     RenderTexture(u64),
     /// A runtime texture, by the raw bits of its handle in the
-    /// [`Tex2DRegistry`].
+    /// [`RuntimeTextureRegistry`].
     Texture(u64),
 }
 
@@ -283,7 +284,7 @@ fn check(world: &World, image: UiElementImage) -> Result<(), UiElementImageRefus
             }
         }
         UiElementImage::Texture(bits) => {
-            let textures = world.get_resource::<Tex2DRegistry>();
+            let textures = world.get_resource::<RuntimeTextureRegistry>();
             let texture = textures
                 .as_deref()
                 .and_then(|textures| {
@@ -305,7 +306,7 @@ fn check(world: &World, image: UiElementImage) -> Result<(), UiElementImageRefus
 /// nothing registered one.
 struct Registries<'a> {
     targets: Option<&'a RenderTextureRegistry>,
-    textures: Option<&'a Tex2DRegistry>,
+    textures: Option<&'a RuntimeTextureRegistry>,
 }
 
 impl Registries<'_> {
@@ -364,7 +365,7 @@ pub fn ui_element_image_system(world: &mut World) {
         return;
     };
     let targets = resources.borrow::<RenderTextureRegistry>();
-    let textures = resources.borrow::<Tex2DRegistry>();
+    let textures = resources.borrow::<RuntimeTextureRegistry>();
     let registries = Registries {
         targets: targets.as_deref(),
         textures: textures.as_deref(),

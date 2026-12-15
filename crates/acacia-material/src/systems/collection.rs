@@ -6,7 +6,7 @@ pub(super) struct CollectionResources<'a> {
     pub uploads: &'a mut FrameUploadBatch,
     pub bind_groups: &'a mut BindGroupStore,
     pub textures: &'a mut TextureStore,
-    pub runtime_textures: &'a mut Tex2DRegistry,
+    pub runtime_textures: &'a mut RuntimeTextureRegistry,
     pub samplers: &'a mut SamplerCache,
     pub mesh_gpu_store: &'a mut MeshGpuStore,
     pub material_bind_groups: &'a mut MaterialBindGroupStore,

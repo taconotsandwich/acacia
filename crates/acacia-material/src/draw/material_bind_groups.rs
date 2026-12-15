@@ -118,7 +118,7 @@ impl MaterialBindGroupStore {
         buffers: &mut BufferStore,
         bind_groups: &mut BindGroupStore,
         textures: &mut TextureStore,
-        runtime_textures: &mut Tex2DRegistry,
+        runtime_textures: &mut RuntimeTextureRegistry,
         samplers: &mut SamplerCache,
         layout: GpuBindGroupLayoutId,
         white_texture: GpuTextureId,

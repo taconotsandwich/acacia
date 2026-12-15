@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 
 use acacia_ecs::World;
 use acacia_gpu::readback::ReadbackRegistry;
-use acacia_gpu::runtime_texture::{RuntimeTextureFormat, Tex2DRegistry};
+use acacia_gpu::runtime_texture::{RuntimeTextureFormat, RuntimeTextureRegistry};
 use acacia_gpu::{BufferPool, BufferStore, GpuDevice, ReadbackStatus, TexturePool, TextureStore};
 use acacia_image::{ATEX_MAGIC, ATEX_VERSION, ImageFormat};
 use acacia_render::{
@@ -13,7 +13,7 @@ use acacia_rendering_ffi::screen_capture::{
     acacia_screen_capture_get_data, acacia_screen_capture_poll, acacia_screen_capture_release,
     acacia_screen_capture_request, acacia_screen_capture_size,
 };
-use acacia_rendering_ffi::texture::{acacia_texture2d_create_from_image, acacia_texture2d_destroy};
+use acacia_rendering_ffi::texture::{acacia_runtime_texture_create_from_image, acacia_runtime_texture_destroy};
 use acacia_rhi::Handle;
 use acacia_rhi::TextureFormat;
 use acacia_scripting_core::StatusCode;
@@ -126,7 +126,7 @@ fn image_texture_uploads_at_once_and_refuses_an_oversized_image() {
     };
     let max = gpu.limits().max_texture_dimension_2d;
     let mut world = World::new();
-    world.insert_resource(Tex2DRegistry::new());
+    world.insert_resource(RuntimeTextureRegistry::new());
     world.insert_resource(TextureStore::new());
     world.insert_resource(gpu);
 
@@ -136,11 +136,11 @@ fn image_texture_uploads_at_once_and_refuses_an_oversized_image() {
             let bytes = atex(ImageFormat::Rgba8, 4, 2, &rows());
             let (status, handle) = out_value(|out| {
                 // SAFETY: `bytes` is `bytes.len()` readable bytes.
-                unsafe { acacia_texture2d_create_from_image(bytes.as_ptr(), bytes.len() as i32, 1, out) }
+                unsafe { acacia_runtime_texture_create_from_image(bytes.as_ptr(), bytes.len() as i32, 1, out) }
             });
             assert_eq!(status, StatusCode::Ok);
             scope.with_mut(|world| {
-                let registry = world.resource::<Tex2DRegistry>();
+                let registry = world.resource::<RuntimeTextureRegistry>();
                 let texture = registry
                     .get(Handle::from_bits(handle).unwrap())
                     .expect("the handle names the new texture");
@@ -153,14 +153,14 @@ fn image_texture_uploads_at_once_and_refuses_an_oversized_image() {
             let wide = atex(ImageFormat::Rgba8, max + 1, 1, &vec![0; (max as usize + 1) * 4]);
             let (status, _) = out_value(|out| {
                 // SAFETY: `wide` is `wide.len()` readable bytes.
-                unsafe { acacia_texture2d_create_from_image(wide.as_ptr(), wide.len() as i32, 1, out) }
+                unsafe { acacia_runtime_texture_create_from_image(wide.as_ptr(), wide.len() as i32, 1, out) }
             });
             assert_eq!(status, StatusCode::InvalidArgument);
             let message = peek_last_error();
             assert!(message.contains(&format!("{}x1", max + 1)), "{message}");
             assert!(message.contains(&format!("at most {max}")), "{message}");
 
-            assert_eq!(acacia_texture2d_destroy(handle), StatusCode::Ok);
+            assert_eq!(acacia_runtime_texture_destroy(handle), StatusCode::Ok);
         })
         .expect("no world is bound");
     }

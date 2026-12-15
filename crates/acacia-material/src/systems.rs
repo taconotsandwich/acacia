@@ -5,8 +5,8 @@ use acacia_core::{Entity, MaterialPipelineKind};
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, RenderLayers, WorldTransform3D};
 use acacia_gpu::{
-    BindGroupStore, BufferStore, FrameUploadBatch, GpuBindGroupId, GpuBufferId, GpuDevice, SamplerCache, Tex2DRegistry,
-    TextureStore,
+    BindGroupStore, BufferStore, FrameUploadBatch, GpuBindGroupId, GpuBufferId, GpuDevice, RuntimeTextureRegistry,
+    SamplerCache, TextureStore,
 };
 use acacia_render::camera::{CameraClearMode, CameraRenderType, CameraViewport, CurrentRenderView};
 use acacia_render3d::components::{BillboardQuadGpuMesh, BillboardRenderer, MeshFilter, MeshRenderer};

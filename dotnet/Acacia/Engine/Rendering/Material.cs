@@ -78,8 +78,8 @@ public abstract class Material
         }
     }
 
-    /// <summary>The runtime Texture sampled by Unlit and Lit materials.</summary>
-    public Texture? RuntimeBaseTexture
+    /// <summary>The RuntimeTexture sampled by Unlit and Lit materials.</summary>
+    public RuntimeTexture? RuntimeBaseTexture
     {
         get
         {
@@ -90,7 +90,7 @@ public abstract class Material
                     IdLo,
                     IdHi,
                     (nint)(&handle)));
-                return handle == 0 ? null : Texture.WrapBorrowed(handle);
+                return handle == 0 ? null : RuntimeTexture.WrapBorrowed(handle);
             }
         }
         set

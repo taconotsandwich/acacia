@@ -2917,6 +2917,30 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_rigidbody3d_sleep();
         #[cfg(feature = "acacia-physics3d")]
         fn acacia_rigidbody3d_wake_up();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_runtime_texture_apply();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_runtime_texture_create();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_runtime_texture_create_from_image();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_runtime_texture_destroy();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_runtime_texture_get_height();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_runtime_texture_get_pixel();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_runtime_texture_get_pixels();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_runtime_texture_get_width();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_runtime_texture_set_filter_mode();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_runtime_texture_set_pixel();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_runtime_texture_set_pixels();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_runtime_texture_set_wrap_mode();
         #[cfg(feature = "acacia-persistence")]
         fn acacia_save_async_dispose();
         #[cfg(feature = "acacia-persistence")]
@@ -3156,30 +3180,6 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-terrain3d")]
         fn acacia_terrain3d_write_heights();
         fn acacia_text_asset_text();
-        #[cfg(feature = "acacia-rendering")]
-        fn acacia_texture2d_apply();
-        #[cfg(feature = "acacia-rendering")]
-        fn acacia_texture2d_create();
-        #[cfg(feature = "acacia-rendering")]
-        fn acacia_texture2d_create_from_image();
-        #[cfg(feature = "acacia-rendering")]
-        fn acacia_texture2d_destroy();
-        #[cfg(feature = "acacia-rendering")]
-        fn acacia_texture2d_get_height();
-        #[cfg(feature = "acacia-rendering")]
-        fn acacia_texture2d_get_pixel();
-        #[cfg(feature = "acacia-rendering")]
-        fn acacia_texture2d_get_pixels();
-        #[cfg(feature = "acacia-rendering")]
-        fn acacia_texture2d_get_width();
-        #[cfg(feature = "acacia-rendering")]
-        fn acacia_texture2d_set_filter_mode();
-        #[cfg(feature = "acacia-rendering")]
-        fn acacia_texture2d_set_pixel();
-        #[cfg(feature = "acacia-rendering")]
-        fn acacia_texture2d_set_pixels();
-        #[cfg(feature = "acacia-rendering")]
-        fn acacia_texture2d_set_wrap_mode();
         #[cfg(feature = "acacia-rendering")]
         fn acacia_texture_asset_format();
         #[cfg(feature = "acacia-rendering")]
@@ -6713,6 +6713,30 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_rigidbody3d_sleep as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_rigidbody3d_wake_up as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_runtime_texture_apply as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_runtime_texture_create as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_runtime_texture_create_from_image as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_runtime_texture_destroy as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_runtime_texture_get_height as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_runtime_texture_get_pixel as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_runtime_texture_get_pixels as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_runtime_texture_get_width as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_runtime_texture_set_filter_mode as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_runtime_texture_set_pixel as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_runtime_texture_set_pixels as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_runtime_texture_set_wrap_mode as *const () as usize);
     #[cfg(feature = "acacia-persistence")]
     black_box(acacia_save_async_dispose as *const () as usize);
     #[cfg(feature = "acacia-persistence")]
@@ -6952,30 +6976,6 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-terrain3d")]
     black_box(acacia_terrain3d_write_heights as *const () as usize);
     black_box(acacia_text_asset_text as *const () as usize);
-    #[cfg(feature = "acacia-rendering")]
-    black_box(acacia_texture2d_apply as *const () as usize);
-    #[cfg(feature = "acacia-rendering")]
-    black_box(acacia_texture2d_create as *const () as usize);
-    #[cfg(feature = "acacia-rendering")]
-    black_box(acacia_texture2d_create_from_image as *const () as usize);
-    #[cfg(feature = "acacia-rendering")]
-    black_box(acacia_texture2d_destroy as *const () as usize);
-    #[cfg(feature = "acacia-rendering")]
-    black_box(acacia_texture2d_get_height as *const () as usize);
-    #[cfg(feature = "acacia-rendering")]
-    black_box(acacia_texture2d_get_pixel as *const () as usize);
-    #[cfg(feature = "acacia-rendering")]
-    black_box(acacia_texture2d_get_pixels as *const () as usize);
-    #[cfg(feature = "acacia-rendering")]
-    black_box(acacia_texture2d_get_width as *const () as usize);
-    #[cfg(feature = "acacia-rendering")]
-    black_box(acacia_texture2d_set_filter_mode as *const () as usize);
-    #[cfg(feature = "acacia-rendering")]
-    black_box(acacia_texture2d_set_pixel as *const () as usize);
-    #[cfg(feature = "acacia-rendering")]
-    black_box(acacia_texture2d_set_pixels as *const () as usize);
-    #[cfg(feature = "acacia-rendering")]
-    black_box(acacia_texture2d_set_wrap_mode as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
     black_box(acacia_texture_asset_format as *const () as usize);
     #[cfg(feature = "acacia-rendering")]

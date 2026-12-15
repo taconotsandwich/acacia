@@ -36,7 +36,7 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
         || world.get_resource::<FrameUploadBatch>().is_none()
         || world.get_resource::<BindGroupStore>().is_none()
         || world.get_resource::<TextureStore>().is_none()
-        || world.get_resource::<Tex2DRegistry>().is_none()
+        || world.get_resource::<RuntimeTextureRegistry>().is_none()
         || world.get_resource::<SamplerCache>().is_none()
         || world.get_resource::<MeshGpuStore>().is_none()
         || world.get_resource::<MaterialBindGroupStore>().is_none()
@@ -53,7 +53,7 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
     let mut uploads = world.remove_resource::<FrameUploadBatch>().unwrap();
     let mut bind_groups = world.remove_resource::<BindGroupStore>().unwrap();
     let mut textures = world.remove_resource::<TextureStore>().unwrap();
-    let mut runtime_textures = world.remove_resource::<Tex2DRegistry>().unwrap();
+    let mut runtime_textures = world.remove_resource::<RuntimeTextureRegistry>().unwrap();
     let mut samplers = world.remove_resource::<SamplerCache>().unwrap();
     let mut mesh_gpu_store = world.remove_resource::<MeshGpuStore>().unwrap();
     let mut table = world.remove_resource::<InstanceTable>().unwrap();

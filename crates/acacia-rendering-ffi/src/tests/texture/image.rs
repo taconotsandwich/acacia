@@ -4,7 +4,7 @@ use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 use super::*;
-use crate::texture::acacia_texture2d_destroy;
+use crate::texture::acacia_runtime_texture_destroy;
 
 /// A 4x2 image whose top row is red and bottom row blue.
 const RED: [u8; 4] = [255, 0, 0, 255];
@@ -53,13 +53,13 @@ fn bmp() -> Vec<u8> {
 fn create(bytes: &[u8], srgb: u8) -> (StatusCode, u64) {
     out_value(|out| {
         // SAFETY: `bytes` is `bytes.len()` readable bytes.
-        unsafe { acacia_texture2d_create_from_image(bytes.as_ptr(), bytes.len() as i32, srgb, out) }
+        unsafe { acacia_runtime_texture_create_from_image(bytes.as_ptr(), bytes.len() as i32, srgb, out) }
     })
 }
 
 fn texture_world() -> World {
     let mut world = World::new();
-    world.insert_resource(Tex2DRegistry::new());
+    world.insert_resource(RuntimeTextureRegistry::new());
     world
 }
 
@@ -72,7 +72,7 @@ fn an_image_becomes_a_texture_of_its_size_and_pixels_awaiting_a_gpu() {
             let (status, handle) = create(&bytes, srgb);
             assert_eq!(status, StatusCode::Ok);
             scope.with_mut(|world| {
-                let registry = world.resource::<Tex2DRegistry>();
+                let registry = world.resource::<RuntimeTextureRegistry>();
                 let texture = registry
                     .get(Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER))
                     .expect("the handle names the new texture");
@@ -82,7 +82,7 @@ fn an_image_becomes_a_texture_of_its_size_and_pixels_awaiting_a_gpu() {
                 assert!(texture.gpu_dirty, "the pixels wait for a GPU to upload to");
                 assert_eq!(texture.gpu_texture, None);
             });
-            assert_eq!(acacia_texture2d_destroy(handle), StatusCode::Ok);
+            assert_eq!(acacia_runtime_texture_destroy(handle), StatusCode::Ok);
         }
     })
     .expect("no world is bound");
@@ -98,7 +98,7 @@ fn a_source_image_needs_the_runtime_codecs() {
         if codecs {
             assert_eq!(status, StatusCode::Ok);
             scope.with_mut(|world| {
-                let registry = world.resource::<Tex2DRegistry>();
+                let registry = world.resource::<RuntimeTextureRegistry>();
                 let pixels = registry.get_pixels(Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER));
                 assert_eq!(pixels, Some(rows().as_slice()));
             });
@@ -130,12 +130,14 @@ fn bytes_that_decode_to_no_image_are_refused() {
 
         let bytes = atex(ImageFormat::Rgba8, 4, 2, &rows());
         // SAFETY: a null output is refused before anything is read.
-        let status = unsafe { acacia_texture2d_create_from_image(bytes.as_ptr(), bytes.len() as i32, 1, Out::null()) };
+        let status =
+            unsafe { acacia_runtime_texture_create_from_image(bytes.as_ptr(), bytes.len() as i32, 1, Out::null()) };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out_handle: null pointer");
 
         // SAFETY: a null buffer with a length is refused before it is read.
-        let (status, _) = out_value(|out| unsafe { acacia_texture2d_create_from_image(std::ptr::null(), 4, 1, out) });
+        let (status, _) =
+            out_value(|out| unsafe { acacia_runtime_texture_create_from_image(std::ptr::null(), 4, 1, out) });
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "data: null pointer with length 4");
     })

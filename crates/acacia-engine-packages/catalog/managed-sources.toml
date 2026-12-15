@@ -916,7 +916,7 @@ files = [
   "Enablement/Renderer.g.cs",
   "Rendering/ScreenCapture.cs",
   "Rendering/SortLayerSettings.cs",
-  "Rendering/Texture.cs",
+  "Rendering/RuntimeTexture.cs",
 ]
 
 [[projects.groups]]

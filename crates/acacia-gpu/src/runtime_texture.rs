@@ -106,13 +106,13 @@ pub struct RuntimeTexture {
 }
 
 /// Registry for runtime textures (Texture2D), backed by a generational slot map.
-pub struct Tex2DRegistry {
+pub struct RuntimeTextureRegistry {
     textures: SlotMap<RuntimeTexture>,
 }
 
-impl Resource for Tex2DRegistry {}
+impl Resource for RuntimeTextureRegistry {}
 
-impl Tex2DRegistry {
+impl RuntimeTextureRegistry {
     pub fn new() -> Self {
         Self {
             textures: SlotMap::new("runtime_texture"),
@@ -292,7 +292,7 @@ impl Tex2DRegistry {
     }
 }
 
-impl Default for Tex2DRegistry {
+impl Default for RuntimeTextureRegistry {
     fn default() -> Self {
         Self::new()
     }

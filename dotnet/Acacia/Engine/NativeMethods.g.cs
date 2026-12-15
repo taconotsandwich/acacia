@@ -39025,289 +39025,289 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Create a new runtime Texture with the given dimensions and format.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_create")]
+    /// <summary>Create a new RuntimeTexture with the given dimensions and format.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_texture_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_texture2d_create_native(uint width, uint height, byte format, IntPtr out_handle);
+    private static partial StatusCode acacia_runtime_texture_create_native(uint width, uint height, byte format, IntPtr out_handle);
 
-    internal static StatusCode acacia_texture2d_create(uint width, uint height, byte format, IntPtr out_handle)
+    internal static StatusCode acacia_runtime_texture_create(uint width, uint height, byte format, IntPtr out_handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_texture2d_create_native(width, height, format, out_handle);
+            return acacia_runtime_texture_create_native(width, height, format, out_handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_texture2d_create_native(width, height, format, out_handle);
+            return acacia_runtime_texture_create_native(width, height, format, out_handle);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture2d_create", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_texture_create", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Decode encoded image bytes (PNG, JPEG, BMP, GIF, RGBA8 ATEX, ...) into a new runtime Texture of their size, RGBA8Srgb when srgb is non-zero and RGBA8 otherwise, uploaded to the GPU.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_create_from_image")]
+    /// <summary>Decode encoded image bytes (PNG, JPEG, BMP, GIF, RGBA8 ATEX, ...) into a new RuntimeTexture of their size, RGBA8Srgb when srgb is non-zero and RGBA8 otherwise, uploaded to the GPU.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_texture_create_from_image")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_texture2d_create_from_image_native(IntPtr data, int len, byte srgb, IntPtr out_handle);
+    private static partial StatusCode acacia_runtime_texture_create_from_image_native(IntPtr data, int len, byte srgb, IntPtr out_handle);
 
-    internal static StatusCode acacia_texture2d_create_from_image(IntPtr data, int len, byte srgb, IntPtr out_handle)
+    internal static StatusCode acacia_runtime_texture_create_from_image(IntPtr data, int len, byte srgb, IntPtr out_handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_texture2d_create_from_image_native(data, len, srgb, out_handle);
+            return acacia_runtime_texture_create_from_image_native(data, len, srgb, out_handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_texture2d_create_from_image_native(data, len, srgb, out_handle);
+            return acacia_runtime_texture_create_from_image_native(data, len, srgb, out_handle);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture2d_create_from_image", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_texture_create_from_image", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Destroy a runtime Texture, freeing its CPU buffer and GPU texture.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_destroy")]
+    /// <summary>Destroy a RuntimeTexture, freeing its CPU buffer and GPU texture.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_texture_destroy")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_texture2d_destroy_native(ulong handle);
+    private static partial StatusCode acacia_runtime_texture_destroy_native(ulong handle);
 
-    internal static StatusCode acacia_texture2d_destroy(ulong handle)
+    internal static StatusCode acacia_runtime_texture_destroy(ulong handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_texture2d_destroy_native(handle);
+            return acacia_runtime_texture_destroy_native(handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_texture2d_destroy_native(handle);
+            return acacia_runtime_texture_destroy_native(handle);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture2d_destroy", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_texture_destroy", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Set a single pixel in the Texture CPU buffer.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_set_pixel")]
+    /// <summary>Set a single pixel in the RuntimeTexture CPU buffer.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_texture_set_pixel")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_texture2d_set_pixel_native(ulong handle, int x, int y, float r, float g, float b, float a);
+    private static partial StatusCode acacia_runtime_texture_set_pixel_native(ulong handle, int x, int y, float r, float g, float b, float a);
 
-    internal static StatusCode acacia_texture2d_set_pixel(ulong handle, int x, int y, float r, float g, float b, float a)
+    internal static StatusCode acacia_runtime_texture_set_pixel(ulong handle, int x, int y, float r, float g, float b, float a)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_texture2d_set_pixel_native(handle, x, y, r, g, b, a);
+            return acacia_runtime_texture_set_pixel_native(handle, x, y, r, g, b, a);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_texture2d_set_pixel_native(handle, x, y, r, g, b, a);
+            return acacia_runtime_texture_set_pixel_native(handle, x, y, r, g, b, a);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture2d_set_pixel", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_texture_set_pixel", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Get a single pixel from the Texture CPU buffer.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_get_pixel")]
+    /// <summary>Get a single pixel from the RuntimeTexture CPU buffer.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_texture_get_pixel")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_texture2d_get_pixel_native(ulong handle, int x, int y, IntPtr out_r, IntPtr out_g, IntPtr out_b, IntPtr out_a);
+    private static partial StatusCode acacia_runtime_texture_get_pixel_native(ulong handle, int x, int y, IntPtr out_r, IntPtr out_g, IntPtr out_b, IntPtr out_a);
 
-    internal static StatusCode acacia_texture2d_get_pixel(ulong handle, int x, int y, IntPtr out_r, IntPtr out_g, IntPtr out_b, IntPtr out_a)
+    internal static StatusCode acacia_runtime_texture_get_pixel(ulong handle, int x, int y, IntPtr out_r, IntPtr out_g, IntPtr out_b, IntPtr out_a)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_texture2d_get_pixel_native(handle, x, y, out_r, out_g, out_b, out_a);
+            return acacia_runtime_texture_get_pixel_native(handle, x, y, out_r, out_g, out_b, out_a);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_texture2d_get_pixel_native(handle, x, y, out_r, out_g, out_b, out_a);
+            return acacia_runtime_texture_get_pixel_native(handle, x, y, out_r, out_g, out_b, out_a);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture2d_get_pixel", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_texture_get_pixel", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Replace the entire CPU pixel buffer of a Texture.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_set_pixels")]
+    /// <summary>Replace the entire CPU pixel buffer of a RuntimeTexture.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_texture_set_pixels")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_texture2d_set_pixels_native(ulong handle, IntPtr data, int len);
+    private static partial StatusCode acacia_runtime_texture_set_pixels_native(ulong handle, IntPtr data, int len);
 
-    internal static StatusCode acacia_texture2d_set_pixels(ulong handle, IntPtr data, int len)
+    internal static StatusCode acacia_runtime_texture_set_pixels(ulong handle, IntPtr data, int len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_texture2d_set_pixels_native(handle, data, len);
+            return acacia_runtime_texture_set_pixels_native(handle, data, len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_texture2d_set_pixels_native(handle, data, len);
+            return acacia_runtime_texture_set_pixels_native(handle, data, len);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture2d_set_pixels", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_texture_set_pixels", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
     /// <summary>Copy the CPU pixel buffer of a Texture into a caller-provided buffer.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_get_pixels")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_texture_get_pixels")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_texture2d_get_pixels_native(ulong handle, IntPtr out_data, int buf_len);
+    private static partial StatusCode acacia_runtime_texture_get_pixels_native(ulong handle, IntPtr out_data, int buf_len);
 
-    internal static StatusCode acacia_texture2d_get_pixels(ulong handle, IntPtr out_data, int buf_len)
+    internal static StatusCode acacia_runtime_texture_get_pixels(ulong handle, IntPtr out_data, int buf_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_texture2d_get_pixels_native(handle, out_data, buf_len);
+            return acacia_runtime_texture_get_pixels_native(handle, out_data, buf_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_texture2d_get_pixels_native(handle, out_data, buf_len);
+            return acacia_runtime_texture_get_pixels_native(handle, out_data, buf_len);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture2d_get_pixels", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_texture_get_pixels", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
     /// <summary>Upload the CPU buffer to the GPU texture. Currently marks dirty flag.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_apply")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_texture_apply")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_texture2d_apply_native(ulong handle, byte update_mipmaps);
+    private static partial StatusCode acacia_runtime_texture_apply_native(ulong handle, byte update_mipmaps);
 
-    internal static StatusCode acacia_texture2d_apply(ulong handle, byte update_mipmaps)
+    internal static StatusCode acacia_runtime_texture_apply(ulong handle, byte update_mipmaps)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_texture2d_apply_native(handle, update_mipmaps);
+            return acacia_runtime_texture_apply_native(handle, update_mipmaps);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_texture2d_apply_native(handle, update_mipmaps);
+            return acacia_runtime_texture_apply_native(handle, update_mipmaps);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture2d_apply", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_texture_apply", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Get the width of a Texture.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_get_width")]
+    /// <summary>Get the width of a RuntimeTexture.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_texture_get_width")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_texture2d_get_width_native(ulong handle, IntPtr @out);
+    private static partial StatusCode acacia_runtime_texture_get_width_native(ulong handle, IntPtr @out);
 
-    internal static StatusCode acacia_texture2d_get_width(ulong handle, IntPtr @out)
+    internal static StatusCode acacia_runtime_texture_get_width(ulong handle, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_texture2d_get_width_native(handle, @out);
+            return acacia_runtime_texture_get_width_native(handle, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_texture2d_get_width_native(handle, @out);
+            return acacia_runtime_texture_get_width_native(handle, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture2d_get_width", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_texture_get_width", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Get the height of a Texture.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_get_height")]
+    /// <summary>Get the height of a RuntimeTexture.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_texture_get_height")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_texture2d_get_height_native(ulong handle, IntPtr @out);
+    private static partial StatusCode acacia_runtime_texture_get_height_native(ulong handle, IntPtr @out);
 
-    internal static StatusCode acacia_texture2d_get_height(ulong handle, IntPtr @out)
+    internal static StatusCode acacia_runtime_texture_get_height(ulong handle, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_texture2d_get_height_native(handle, @out);
+            return acacia_runtime_texture_get_height_native(handle, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_texture2d_get_height_native(handle, @out);
+            return acacia_runtime_texture_get_height_native(handle, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture2d_get_height", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_texture_get_height", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Set the filter mode of a Texture.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_set_filter_mode")]
+    /// <summary>Set the filter mode of a RuntimeTexture.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_texture_set_filter_mode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_texture2d_set_filter_mode_native(ulong handle, byte mode);
+    private static partial StatusCode acacia_runtime_texture_set_filter_mode_native(ulong handle, byte mode);
 
-    internal static StatusCode acacia_texture2d_set_filter_mode(ulong handle, byte mode)
+    internal static StatusCode acacia_runtime_texture_set_filter_mode(ulong handle, byte mode)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_texture2d_set_filter_mode_native(handle, mode);
+            return acacia_runtime_texture_set_filter_mode_native(handle, mode);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_texture2d_set_filter_mode_native(handle, mode);
+            return acacia_runtime_texture_set_filter_mode_native(handle, mode);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture2d_set_filter_mode", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_texture_set_filter_mode", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Set the wrap mode of a Texture.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_set_wrap_mode")]
+    /// <summary>Set the wrap mode of a RuntimeTexture.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_texture_set_wrap_mode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_texture2d_set_wrap_mode_native(ulong handle, byte mode);
+    private static partial StatusCode acacia_runtime_texture_set_wrap_mode_native(ulong handle, byte mode);
 
-    internal static StatusCode acacia_texture2d_set_wrap_mode(ulong handle, byte mode)
+    internal static StatusCode acacia_runtime_texture_set_wrap_mode(ulong handle, byte mode)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_texture2d_set_wrap_mode_native(handle, mode);
+            return acacia_runtime_texture_set_wrap_mode_native(handle, mode);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_texture2d_set_wrap_mode_native(handle, mode);
+            return acacia_runtime_texture_set_wrap_mode_native(handle, mode);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture2d_set_wrap_mode", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_texture_set_wrap_mode", __ffiStart);
         }
     }
 

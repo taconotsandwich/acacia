@@ -14,7 +14,7 @@ use crate::handle::{
     GpuBindGroupId, GpuBindGroupLayoutId, GpuBufferId, GpuComputePipelineId, GpuShaderModuleId, GpuTextureId,
 };
 use crate::pipeline_cache::{CachedComputePipelineDesc, PipelineCache};
-use crate::runtime_texture::{RuntimeTexture, Tex2DRegistry};
+use crate::runtime_texture::{RuntimeTexture, RuntimeTextureRegistry};
 use crate::shader_module_store::ShaderModuleStore;
 use crate::{SamplerCache, TextureStore};
 
@@ -67,7 +67,7 @@ pub struct ComputeDispatchContext<'a> {
     pub bind_groups: &'a mut BindGroupStore,
     pub buffer_store: &'a mut BufferStore,
     pub texture_store: &'a mut TextureStore,
-    pub runtime_textures: &'a mut Tex2DRegistry,
+    pub runtime_textures: &'a mut RuntimeTextureRegistry,
     pub sampler_cache: &'a SamplerCache,
     pub pipeline_cache: &'a mut PipelineCache,
 }
@@ -242,7 +242,7 @@ fn build_dispatch_plan(
     gpu: &GpuDevice,
     buffer_store: &mut BufferStore,
     texture_store: &mut TextureStore,
-    runtime_textures: &mut Tex2DRegistry,
+    runtime_textures: &mut RuntimeTextureRegistry,
 ) -> Result<DispatchPlan, ComputeDispatchError> {
     let entry = shaders
         .get_mut(dispatch.shader_handle)

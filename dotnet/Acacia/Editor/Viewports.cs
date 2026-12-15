@@ -484,7 +484,7 @@ public sealed class Viewport
 
     public void CancelGizmoDrag() => EditorApi.Invoke(EditorRoutes.VIEWPORTS_VIEWPORT_CANCEL_GIZMO_DRAG, EditorApi.Arg("id", Id));
 
-    public Texture Capture() => EditorApi.Invoke<Texture>(EditorRoutes.VIEWPORTS_VIEWPORT_CAPTURE, EditorApi.Arg("id", Id));
+    public RuntimeTexture Capture() => EditorApi.Invoke<RuntimeTexture>(EditorRoutes.VIEWPORTS_VIEWPORT_CAPTURE, EditorApi.Arg("id", Id));
 }
 
 /// <summary>Viewport registry facade used by editor chrome.</summary>

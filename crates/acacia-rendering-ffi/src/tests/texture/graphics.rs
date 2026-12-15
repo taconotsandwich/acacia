@@ -1,14 +1,14 @@
 use acacia_ecs::World;
 use acacia_gpu::TextureStore;
 use acacia_gpu::render_texture::RenderTextureRegistry;
-use acacia_gpu::runtime_texture::{RuntimeTextureFormat, Tex2DRegistry};
+use acacia_gpu::runtime_texture::{RuntimeTextureFormat, RuntimeTextureRegistry};
 use acacia_rhi::TextureFormat;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 use super::*;
-use crate::texture::{acacia_render_texture_create, acacia_texture2d_create};
+use crate::texture::{acacia_render_texture_create, acacia_runtime_texture_create};
 
 #[test]
 fn build_blit_pixels_handles_dimensions_offsets_and_formats() {
@@ -95,12 +95,15 @@ fn half_float_conversions_cover_signs_subnormals_boundaries_and_specials() {
 fn graphics_blit_refuses_a_missing_source_a_world_without_gpu_and_no_world() {
     let mut world = World::new();
     world.insert_resource(TextureStore::new());
-    world.insert_resource(Tex2DRegistry::new());
+    world.insert_resource(RuntimeTextureRegistry::new());
     world.insert_resource(RenderTextureRegistry::new());
 
     enter_world(&mut world, |_| {
         let mut src = 0_u64;
-        assert_eq!(acacia_texture2d_create(4, 2, 0, Out::from(&mut src)), StatusCode::Ok);
+        assert_eq!(
+            acacia_runtime_texture_create(4, 2, 0, Out::from(&mut src)),
+            StatusCode::Ok
+        );
         let mut dst = 0_u64;
         assert_eq!(
             acacia_render_texture_create(4, 2, 0, Out::from(&mut dst)),

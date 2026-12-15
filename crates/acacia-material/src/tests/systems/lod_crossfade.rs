@@ -261,7 +261,7 @@ fn lod_world() -> Option<LodScene> {
     world.insert_resource(uploads);
     world.insert_resource(bind_groups);
     world.insert_resource(textures);
-    world.insert_resource(Tex2DRegistry::new());
+    world.insert_resource(RuntimeTextureRegistry::new());
     world.insert_resource(SamplerCache::new());
     world.insert_resource(MeshGpuStore::new());
     world.insert_resource(MaterialBindGroupStore::new());

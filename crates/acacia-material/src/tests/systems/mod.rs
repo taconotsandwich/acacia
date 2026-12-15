@@ -590,7 +590,9 @@ fn camera_collection_skips_disabled_renderers() {
 fn prepare_instance_table_billboard_collection_and_finalize_draws_work_on_gpu() {
     use acacia_core::AssetId;
     use acacia_ecs::{IntoSystem, System};
-    use acacia_gpu::{BindGroupStore, BufferStore, FrameUploadBatch, SamplerCache, Tex2DRegistry, TextureStore};
+    use acacia_gpu::{
+        BindGroupStore, BufferStore, FrameUploadBatch, RuntimeTextureRegistry, SamplerCache, TextureStore,
+    };
     use acacia_render3d::{create_instance_table_layout, install_instance_table, sync_instance_table};
 
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
@@ -659,7 +661,7 @@ fn prepare_instance_table_billboard_collection_and_finalize_draws_work_on_gpu() 
     world.insert_resource(FrameUploadBatch::new());
     world.insert_resource(bind_groups);
     world.insert_resource(textures);
-    world.insert_resource(Tex2DRegistry::new());
+    world.insert_resource(RuntimeTextureRegistry::new());
     world.insert_resource(SamplerCache::new());
     world.insert_resource(MeshGpuStore::new());
     world.insert_resource(MaterialBindGroupStore::new());
@@ -748,7 +750,9 @@ fn prepare_instance_table_billboard_collection_and_finalize_draws_work_on_gpu() 
 fn collect_skinned_entity_builds_draw_command_and_override() {
     use acacia_core::AssetId;
     use acacia_ecs::{IntoSystem, System};
-    use acacia_gpu::{BindGroupStore, BufferStore, FrameUploadBatch, SamplerCache, Tex2DRegistry, TextureStore};
+    use acacia_gpu::{
+        BindGroupStore, BufferStore, FrameUploadBatch, RuntimeTextureRegistry, SamplerCache, TextureStore,
+    };
     use acacia_render3d::{create_instance_table_layout, install_instance_table, sync_instance_table};
 
     let Some(gpu) = acacia_gpu_test_support::gpu_or_skip(acacia_gpu::GpuDevice::new_with_backend_factory(
@@ -880,7 +884,7 @@ fn collect_skinned_entity_builds_draw_command_and_override() {
     world.insert_resource(FrameUploadBatch::new());
     world.insert_resource(bind_groups);
     world.insert_resource(textures);
-    world.insert_resource(Tex2DRegistry::new());
+    world.insert_resource(RuntimeTextureRegistry::new());
     world.insert_resource(SamplerCache::new());
     world.insert_resource(MeshGpuStore::new());
     world.insert_resource(MaterialBindGroupStore::new());

@@ -23,7 +23,7 @@ use crate::pipeline_cache::PipelineCache;
 use crate::readback::ReadbackRegistry;
 use crate::render_texture::RenderTextureRegistry;
 use crate::runtime_info::GraphicsRuntimeInfo;
-use crate::runtime_texture::Tex2DRegistry;
+use crate::runtime_texture::RuntimeTextureRegistry;
 use crate::sampler_cache::SamplerCache;
 use crate::shader_module_store::ShaderModuleStore;
 use crate::texture_pool::TexturePool;
@@ -67,7 +67,7 @@ impl GpuPlugin {
         app.add_resource(BindGroupStore::new());
         let pipelines = app.world.resource::<GpuDevice>().pipeline_cache();
         app.add_resource(pipelines);
-        app.add_resource(Tex2DRegistry::new());
+        app.add_resource(RuntimeTextureRegistry::new());
         app.add_resource(RenderTextureRegistry::new());
         app.add_system(Phase::PreRender, texture_pool_evict_system);
         app.add_system(Phase::PreRender, buffer_pool_evict_system);
@@ -92,7 +92,7 @@ impl Plugin for GpuComputePlugin {
                 && app.world.get_resource::<BindGroupStore>().is_some()
                 && app.world.get_resource::<BufferStore>().is_some()
                 && app.world.get_resource::<TextureStore>().is_some()
-                && app.world.get_resource::<Tex2DRegistry>().is_some()
+                && app.world.get_resource::<RuntimeTextureRegistry>().is_some()
                 && app.world.get_resource::<PipelineCache>().is_some(),
             "GpuComputePlugin requires the stores installed by GpuPlugin"
         );
@@ -147,7 +147,7 @@ type ComputeDispatchSystemParams<'w> = (
     ResMut<'w, BindGroupStore>,
     ResMut<'w, BufferStore>,
     ResMut<'w, TextureStore>,
-    ResMut<'w, Tex2DRegistry>,
+    ResMut<'w, RuntimeTextureRegistry>,
     ResMut<'w, PipelineCache>,
 );
 

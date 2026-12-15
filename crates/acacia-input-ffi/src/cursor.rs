@@ -118,7 +118,7 @@ fn cursor_picture(
     texture_handle: u64,
     hotspot: [f32; 2],
 ) -> Result<acacia_input::cursor::WindowCursorImage, StatusCode> {
-    use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureFormat, Tex2DRegistry};
+    use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureFormat, RuntimeTextureRegistry};
     use acacia_input::cursor::WindowCursorImage;
     use acacia_rhi::Handle;
 
@@ -126,7 +126,7 @@ fn cursor_picture(
         set_last_error(message);
         StatusCode::InvalidArgument
     };
-    let registry = world.get_resource::<Tex2DRegistry>();
+    let registry = world.get_resource::<RuntimeTextureRegistry>();
     let texture = registry
         .as_deref()
         .and_then(|registry| {

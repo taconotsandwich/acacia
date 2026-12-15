@@ -6,7 +6,7 @@ pub(super) type CollectDrawGpuResources<'a> = (
     Option<ResMut<'a, FrameUploadBatch>>,
     Option<ResMut<'a, BindGroupStore>>,
     Option<ResMut<'a, TextureStore>>,
-    Option<ResMut<'a, Tex2DRegistry>>,
+    Option<ResMut<'a, RuntimeTextureRegistry>>,
     Option<ResMut<'a, SamplerCache>>,
     Option<ResMut<'a, MeshGpuStore>>,
     Option<ResMut<'a, InstanceTable>>,
@@ -165,7 +165,7 @@ pub(super) fn prepare_material_draw(
     buffers: &mut BufferStore,
     bind_groups: &mut BindGroupStore,
     textures: &mut TextureStore,
-    runtime_textures: &mut Tex2DRegistry,
+    runtime_textures: &mut RuntimeTextureRegistry,
     samplers: &mut SamplerCache,
     default_materials: &DefaultMaterialBindGroups,
 ) -> Option<PreparedRendererMaterial> {
