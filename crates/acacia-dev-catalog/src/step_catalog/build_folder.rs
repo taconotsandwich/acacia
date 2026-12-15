@@ -105,6 +105,7 @@ const HIDDEN: &[(&str, &[&str])] = &[
         &["fast.managed-package-contract"],
     ),
     ("target/acacia-dev/managed-native-ffi", &["fast.managed-native-ffi"]),
+    ("target/acacia-dev/managed-editor-ffi", &["fast.managed-editor-ffi"]),
     ("target/acacia-dev/managed-network-ffi", &["net.managed-native-ffi"]),
     (
         "target/acacia-dev/backend-conformance-cli",

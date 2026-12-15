@@ -113,6 +113,7 @@ pub(super) fn assert_workspace_consumers(root: &Path, steps: &[CatalogStep], gro
             "target/acacia-dev/managed-contract/tool",
         ),
         ("fast.managed-native-ffi", "target/acacia-dev/managed-native-ffi"),
+        ("fast.managed-editor-ffi", "target/acacia-dev/managed-editor-ffi"),
         ("net.managed-native-ffi", "target/acacia-dev/managed-network-ffi"),
         (
             "dogfood.backend-conformance",
