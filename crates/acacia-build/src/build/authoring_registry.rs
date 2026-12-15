@@ -145,10 +145,10 @@ pub(super) fn authoring_components() -> AuthoringComponents {
 
     #[cfg(feature = "acacia-physics3d")]
     register_owned(&mut registry, &mut owners, &["acacia-physics3d"], |registry| {
-        acacia_physics3d::register_collider_descriptor(registry);
-        acacia_physics3d::register_collider_props_descriptor(registry);
-        acacia_physics3d::register_rigidbody_descriptor(registry);
-        acacia_physics3d::register_character_controller_descriptor(registry);
+        acacia_physics3d::register_collider_descriptor_3d(registry);
+        acacia_physics3d::register_collider_props_descriptor_3d(registry);
+        acacia_physics3d::register_rigidbody_descriptor_3d(registry);
+        acacia_physics3d::register_character_controller_descriptor_3d(registry);
     });
 
     #[cfg(feature = "acacia-physics2d")]

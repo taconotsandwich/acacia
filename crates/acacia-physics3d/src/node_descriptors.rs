@@ -7,7 +7,7 @@ use acacia_physics_core::node_descriptors::{
 
 use crate::components::{CharacterController3D, Collider3D, ColliderProps3D, Rigidbody3D};
 
-pub fn register_collider_descriptor(registry: &mut NodeComponentRegistry) {
+pub fn register_collider_descriptor_3d(registry: &mut NodeComponentRegistry) {
     registry.register_with_component_descriptor::<Collider3D>(
         "Collider3D",
         physics_component_descriptor(
@@ -72,7 +72,7 @@ pub fn register_collider_descriptor(registry: &mut NodeComponentRegistry) {
     );
 }
 
-pub fn register_collider_props_descriptor(registry: &mut NodeComponentRegistry) {
+pub fn register_collider_props_descriptor_3d(registry: &mut NodeComponentRegistry) {
     registry.register_with_default_component_descriptor::<ColliderProps3D>(
         "ColliderProps3D",
         physics_component_descriptor(
@@ -86,7 +86,7 @@ pub fn register_collider_props_descriptor(registry: &mut NodeComponentRegistry) 
     );
 }
 
-pub fn register_rigidbody_descriptor(registry: &mut NodeComponentRegistry) {
+pub fn register_rigidbody_descriptor_3d(registry: &mut NodeComponentRegistry) {
     registry.register_with_default_component_descriptor::<Rigidbody3D>(
         "Rigidbody3D",
         physics_component_descriptor(
@@ -104,7 +104,7 @@ pub fn register_rigidbody_descriptor(registry: &mut NodeComponentRegistry) {
     );
 }
 
-pub fn register_character_controller_descriptor(registry: &mut NodeComponentRegistry) {
+pub fn register_character_controller_descriptor_3d(registry: &mut NodeComponentRegistry) {
     registry.register_with_default_component_descriptor::<CharacterController3D>(
         "CharacterController3D",
         physics_component_descriptor(

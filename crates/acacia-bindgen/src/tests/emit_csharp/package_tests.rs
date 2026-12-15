@@ -448,6 +448,14 @@ fn actual_physics_native_methods_use_query_structs() {
 
     assert!(content.contains("acacia_physics3d_raycast(Vec3 origin, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_hit)"));
     assert!(content.contains("acacia_physics3d_overlap_box(Vec3 center, Vec3 half_extents, Quat rotation, FfiPhysicsQuery query, IntPtr out_buf, int buf_len)"));
+    assert!(content.contains(concat!(
+        "acacia_physics2d_boxcast(uint world_id, Vec2 center, Vec2 half_extents, ",
+        "float angle, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_hit)",
+    )));
+    assert!(content.contains(concat!(
+        "acacia_physics2d_overlap_box(uint world_id, Vec2 center, Vec2 half_extents, ",
+        "float angle, FfiPhysicsQuery2D query, IntPtr out_buf, int buf_len)",
+    )));
 }
 
 #[test]

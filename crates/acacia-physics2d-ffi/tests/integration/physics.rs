@@ -20,7 +20,7 @@ use acacia_physics2d_ffi::ffi_types::{
 };
 use acacia_physics2d_ffi::joints::{acacia_joint2d_get, acacia_joint2d_set};
 use acacia_physics2d_ffi::queries::{
-    acacia_physics2d_circlecast, acacia_physics2d_overlap_box, acacia_physics2d_raycast,
+    acacia_physics2d_boxcast, acacia_physics2d_circlecast, acacia_physics2d_overlap_box, acacia_physics2d_raycast,
 };
 use acacia_physics2d_ffi::types::{COLLIDER_2D_TYPE_BOX, COLLIDER_2D_TYPE_CIRCLE};
 use acacia_scripting_core::error_buffer::peek_last_error;
@@ -151,13 +151,27 @@ fn invalid_query_2d_values_set_last_error_and_return_empty() {
     assert!(peek_last_error().contains("circlecast radius"));
 
     acacia_scripting_core::error_buffer::acacia_error_clear();
+    let result = acacia_physics2d_boxcast(
+        0,
+        FfiVec2 { x: f32::NAN, y: 0.0 },
+        FfiVec2 { x: 1.0, y: 1.0 },
+        0.0,
+        dir,
+        1.0,
+        query_2d(),
+        Out::from(&mut hit),
+    );
+    assert_eq!(result, FfiBool::FALSE);
+    assert!(peek_last_error().contains("boxcast center"));
+
+    acacia_scripting_core::error_buffer::acacia_error_clear();
     // SAFETY: a zero-length buffer is never written.
     let count = unsafe {
         acacia_physics2d_overlap_box(
             0,
             zero,
-            0.0,
             FfiVec2 { x: 1.0, y: f32::NAN },
+            0.0,
             query_2d(),
             std::ptr::null_mut(),
             0,
