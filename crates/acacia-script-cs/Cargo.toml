@@ -11,36 +11,21 @@ dotnet = ["dep:acacia-dylib", "acacia-dylib/library", "dep:libloading"]
 test-harness = ["dotnet", "acacia-script-fields/managed", "dep:acacia-core", "dep:xxhash-rust"]
 profiler = ["acacia-scripting-ffi/profiler"]
 acacia-core = []
-dimension-2d = [
-    "acacia-scripting-ffi/dimension-2d",
-    "acacia-ui-ffi?/dimension-2d",
-]
-dimension-3d = [
-    "acacia-scripting-ffi/dimension-3d",
-    "acacia-ui-ffi?/dimension-3d",
-]
-acacia-input = ["acacia-core", "dep:acacia-input-ffi"]
-acacia-window = ["acacia-core", "dep:acacia-window-ffi", "acacia-input-ffi?/window"]
-acacia-ui = ["acacia-input", "acacia-window", "dep:acacia-ui-ffi"]
+dimension-2d = ["acacia-scripting-ffi/dimension-2d"]
+dimension-3d = ["acacia-scripting-ffi/dimension-3d"]
 acacia-terrain3d = ["dimension-3d", "dep:acacia-terrain3d-ffi"]
 acacia-physics3d = ["acacia-core", "dimension-3d", "dep:acacia-physics3d-ffi"]
 acacia-networking = ["acacia-core", "dep:acacia-net", "acacia-net/script-bridge"]
 # What this crate's own tests need from the package crates its
 # test features link. Off in shipped builds.
 test-support = [
-    "acacia-input-ffi?/test-support",
     "acacia-physics3d-ffi?/test-support",
     "acacia-terrain3d-ffi?/test-support",
-    "acacia-ui-ffi?/test-support",
-    "acacia-window-ffi?/test-support",
     "acacia-net?/ffi-quic",
     "acacia-net?/native-script-replication",
 ]
 
 [dependencies]
-acacia-input-ffi = { path = "../acacia-input-ffi", optional = true }
-acacia-window-ffi = { path = "../acacia-window-ffi", default-features = false, optional = true }
-acacia-ui-ffi = { path = "../acacia-ui-ffi", default-features = false, optional = true }
 acacia-app = { path = "../acacia-app" }
 acacia-core = { path = "../acacia-core", optional = true }
 acacia-inspection = { path = "../acacia-inspection" }

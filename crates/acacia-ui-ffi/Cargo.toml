@@ -37,5 +37,18 @@ acacia-ui-mount = { path = "../acacia-ui-mount" }
 acacia-window = { path = "../acacia-window" }
 uuid.workspace = true
 
+[dev-dependencies]
+acacia-app = { path = "../acacia-app" }
+acacia-input = { path = "../acacia-input" }
+acacia-ui = { path = "../acacia-ui" }
+acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+acacia-script-cs = { path = "../acacia-script-cs", features = ["test-harness"] }
+acacia-scripting-build = { path = "../acacia-scripting-build" }
+
+[[test]]
+name = "ui_presentation"
+
 [lints]
 workspace = true

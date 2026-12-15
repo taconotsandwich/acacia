@@ -125,10 +125,6 @@ include!("script_lifecycle/pending_nodes.rs");
 include!("script_lifecycle/node_activity.rs");
 include!("script_lifecycle/node_reparent.rs");
 
-#[cfg(all(feature = "acacia-ui", feature = "test-support"))]
-#[path = "script_lifecycle/ui_presentation.rs"]
-mod ui_presentation;
-
 #[cfg(all(feature = "acacia-networking", feature = "test-support"))]
 #[path = "script_lifecycle/network.rs"]
 mod network;

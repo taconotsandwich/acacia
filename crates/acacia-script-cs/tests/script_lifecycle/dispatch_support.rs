@@ -1,10 +1,4 @@
 fn register_test_packages() {
-    #[cfg(feature = "acacia-input")]
-    acacia_input_ffi::register();
-    #[cfg(feature = "acacia-window")]
-    acacia_window_ffi::register();
-    #[cfg(feature = "acacia-ui")]
-    acacia_ui_ffi::register();
     #[cfg(feature = "acacia-terrain3d")]
     acacia_terrain3d_ffi::register();
     #[cfg(feature = "acacia-physics3d")]
@@ -24,8 +18,6 @@ fn retain_managed_pinvoke_exports() {
         ffi_retain::retain_generated_ffi_exports();
     }
 
-    #[cfg(all(feature = "acacia-ui", feature = "test-support"))]
-    ui_presentation::retain_exports();
     #[cfg(all(feature = "acacia-terrain3d", feature = "test-support"))]
     terrain::retain_exports();
 
