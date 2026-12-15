@@ -208,6 +208,8 @@ public class NavMeshTests
         Assert.NotNull(two.GetMethod("SamplePosition"));
         Assert.NotNull(two.GetMethod("IsReachable"));
         Assert.NotNull(two.GetMethod("Raycast"));
+        Assert.NotNull(two.GetProperty("LoadedAgentTypes"));
+        Assert.NotNull(two.GetMethod("NavMeshStats", new[] { typeof(int) }));
         Assert.Null(two.GetMethod("Set", new[] { typeof(int), typeof(float) }));
         Assert.Null(two.GetMethod("Get", new[] { typeof(int) }));
 
@@ -225,6 +227,7 @@ public class NavMeshTests
             (typeof(NavMeshBuilder2D), "Acacia.Engine.Navigation2D"),
             (typeof(NavMeshBakeSettings2D), "Acacia.Engine.Navigation2D"),
             (typeof(NavMeshHit2D), "Acacia.Engine.Navigation2D"),
+            (typeof(NavMeshStats2D), "Acacia.Engine.Navigation2D"),
             (typeof(NavPath2D), "Acacia.Engine.Navigation2D"),
             (typeof(ObstacleShape2D), "Acacia.Engine.Navigation2D"),
             (typeof(NavMeshObstacle2D), "Acacia.Engine.Navigation2D"),
@@ -237,7 +240,7 @@ public class NavMeshTests
             (typeof(AreaModifierShapeKind), "Acacia.Engine.Navigation3D"),
             (typeof(NavMeshBuilder3D), "Acacia.Engine.Navigation3D"),
             (typeof(NavMeshBakeSettings3D), "Acacia.Engine.Navigation3D"),
-            (typeof(NavMeshStats), "Acacia.Engine.Navigation3D"),
+            (typeof(NavMeshStats3D), "Acacia.Engine.Navigation3D"),
             (typeof(NavMeshHit3D), "Acacia.Engine.Navigation3D"),
             (typeof(NavPath3D), "Acacia.Engine.Navigation3D"),
             (typeof(TiledNavMesh), "Acacia.Engine.Navigation3D"),

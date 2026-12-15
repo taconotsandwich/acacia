@@ -19,6 +19,7 @@ Package: `acacia-navigation2d`. Zone: runtime.
 | `agent` | `acacia_nav_agent2d_*`: destination, `move_by`, warp, velocities, path state |
 | `query` | `acacia_nav2d_find_path`, the async path handles over `AsyncPathTable`, `FfiNavMeshHit2D`, sampling, raycast, reachability |
 | `builder` | `acacia_nav2d_builder_*` over handle-keyed `NavMeshBuilder2D`s, `FfiNavMeshBakeSettings2D`, `acacia_nav2d_bake_scene` |
+| `navigation_debug` | Loaded-navmesh stats (`FfiNavMeshStats2D`, `acacia_nav2d_loaded_agent_types`, `acacia_nav2d_get_stats`) |
 | `component_probe` | Kinds 62 to 64 for the agent, surface and obstacle components |
 
 ## Key types
@@ -56,5 +57,6 @@ Package: `acacia-navigation2d`. Zone: runtime.
 ## Entry points
 
 - The C exports, described in `crates/acacia-bindgen/api/navigation.toml`
-  and kept linked by `bindings/output/ffi_retain.rs`.
+  and `crates/acacia-bindgen/api/navigation_debug.toml`, and kept linked
+  by `bindings/output/ffi_retain.rs`.
 - `register`, called from `crates/acacia-script-cs/src/package_ffi.rs`.

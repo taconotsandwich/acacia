@@ -191,7 +191,8 @@ typedef struct acacia_nav_mesh_hit_ffi acacia_nav_mesh_hit_ffi;
 typedef struct acacia_off_mesh_link_data_ffi acacia_off_mesh_link_data_ffi;
 typedef struct acacia_nav_mesh_hit2_d_ffi acacia_nav_mesh_hit2_d_ffi;
 typedef struct acacia_nav_mesh_bake_settings_ffi acacia_nav_mesh_bake_settings_ffi;
-typedef struct acacia_nav_mesh_stats_ffi acacia_nav_mesh_stats_ffi;
+typedef struct acacia_nav_mesh_stats3_d_ffi acacia_nav_mesh_stats3_d_ffi;
+typedef struct acacia_nav_mesh_stats2_d_ffi acacia_nav_mesh_stats2_d_ffi;
 typedef struct acacia_ffi_byte_slice acacia_ffi_byte_slice;
 typedef struct acacia_ffi_raw_incoming acacia_ffi_raw_incoming;
 typedef struct acacia_ffi_network_identity acacia_ffi_network_identity;
@@ -2400,6 +2401,14 @@ struct acacia_nav_mesh_hit2_d_ffi {
     uint32_t area;
 };
 
+struct acacia_nav_mesh_stats2_d_ffi {
+    uint64_t estimated_bytes;
+    uint32_t vertex_count;
+    uint32_t polygon_count;
+    acacia_vec2 bounds_min;
+    acacia_vec2 bounds_max;
+};
+
 struct acacia_raycast_hit2_d_ffi {
     acacia_vec2 point;
     acacia_vec2 normal;
@@ -2493,7 +2502,7 @@ struct acacia_off_mesh_link_data_ffi {
     uint32_t tag_len;
 };
 
-struct acacia_nav_mesh_stats_ffi {
+struct acacia_nav_mesh_stats3_d_ffi {
     uint64_t estimated_bytes;
     uint32_t vertex_count;
     uint32_t polygon_count;
@@ -4312,8 +4321,10 @@ acacia_status_code acacia_nav_debug_set_flags(uint32_t flags);
 acacia_status_code acacia_nav_debug_get_flags(uint32_t* out_flags);
 acacia_status_code acacia_nav_debug_set_overlay_alpha(float alpha);
 acacia_status_code acacia_nav_debug_get_overlay_alpha(float* out_alpha);
-acacia_status_code acacia_nav_debug_loaded_agent_types(uint32_t* out_ids, uint32_t out_capacity, uint32_t* out_required);
-uint8_t acacia_nav_debug_get_stats(uint32_t agent_type_id, acacia_nav_mesh_stats_ffi* out_stats);
+acacia_status_code acacia_nav3d_loaded_agent_types(uint32_t* out_ids, uint32_t out_capacity, uint32_t* out_required);
+uint8_t acacia_nav3d_get_stats(uint32_t agent_type_id, acacia_nav_mesh_stats3_d_ffi* out_stats);
+acacia_status_code acacia_nav2d_loaded_agent_types(uint32_t* out_ids, uint32_t out_capacity, uint32_t* out_required);
+uint8_t acacia_nav2d_get_stats(uint32_t agent_type_id, acacia_nav_mesh_stats2_d_ffi* out_stats);
 uint32_t acacia_net_interest_view(uint64_t peer, uint8_t spatial, float x, float y, float z, float radius);
 uint32_t acacia_net_interest_track(acacia_entity entity, float x, float y, float z, uint8_t visibility);
 uint32_t acacia_net_interest_untrack(acacia_entity entity);

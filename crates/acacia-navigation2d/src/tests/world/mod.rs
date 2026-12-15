@@ -104,3 +104,31 @@ fn synced_area_costs_reach_loaded_and_later_navmeshes() {
     assert!(!world.is_reachable(START, GOAL, 5));
     assert!(world.is_reachable(START, GOAL, 6));
 }
+
+#[test]
+fn nav_mesh_stats_report_loaded_and_carved_meshes() {
+    let mut world = NavigationWorld2D::new();
+    assert_eq!(world.nav_mesh_stats(0), None);
+
+    world.load_navmesh(0, two_squares(0));
+    let stats = world.nav_mesh_stats(0).expect("stats for loaded mesh");
+    assert_eq!(stats.vertex_count, 6);
+    assert_eq!(stats.polygon_count, 2);
+    assert!(stats.estimated_bytes > 0);
+    assert_eq!(stats.bounds_min, Vec2::ZERO);
+    assert_eq!(stats.bounds_max, Vec2::new(2.0, 1.0));
+
+    let hole = vec![
+        Vec2::new(0.4, 0.2),
+        Vec2::new(0.6, 0.2),
+        Vec2::new(0.6, 0.8),
+        Vec2::new(0.4, 0.8),
+    ];
+    world.recarve(0, &[hole]);
+    let carved = world.nav_mesh_stats(0).expect("stats for carved mesh");
+    assert!(carved.polygon_count > stats.polygon_count);
+    assert!(carved.estimated_bytes > stats.estimated_bytes);
+
+    world.unload_navmesh(0);
+    assert_eq!(world.nav_mesh_stats(0), None);
+}

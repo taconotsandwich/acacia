@@ -301,11 +301,11 @@ fn compute_bounds(vertices: &[Vec3]) -> (Vec3, Vec3) {
     (min, max)
 }
 
-/// Bake-time statistics for a loaded navmesh. Returned by
+/// Bake-time statistics for a loaded 3D navmesh. Returned by
 /// [`crate::NavigationWorld3D::nav_mesh_stats`] for the editor's Navigation
 /// window to display "X vertices, Y polygons, Z bytes".
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct NavMeshStats {
+pub struct NavMeshStats3D {
     pub vertex_count: u32,
     pub polygon_count: u32,
     pub off_mesh_link_count: u32,

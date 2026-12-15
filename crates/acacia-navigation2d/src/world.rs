@@ -116,6 +116,22 @@ impl NavigationWorld2D {
         agent_types
     }
 
+    /// Bake-time statistics for the navmesh loaded for `agent_type_id`, or
+    /// `None` when none is loaded. When obstacles have carved the navmesh,
+    /// stats reflect the active carved mesh.
+    pub fn nav_mesh_stats(&self, agent_type_id: u32) -> Option<crate::navmesh::NavMeshStats2D> {
+        let query = self.queries.get(&agent_type_id)?;
+        let mesh = query.navmesh();
+        let (bounds_min, bounds_max) = mesh.bounds();
+        Some(crate::navmesh::NavMeshStats2D {
+            vertex_count: mesh.vertices().len() as u32,
+            polygon_count: mesh.polygons().len() as u32,
+            estimated_bytes: mesh.estimated_bytes(),
+            bounds_min,
+            bounds_max,
+        })
+    }
+
     /// How often the navmesh of `agent_type_id` was loaded or unloaded, or
     /// `0` when it never was.
     pub fn navmesh_generation(&self, agent_type_id: u32) -> u32 {

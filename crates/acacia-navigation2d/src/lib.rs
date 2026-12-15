@@ -21,7 +21,7 @@ pub mod world;
 pub use bake::{BakeError2D, NavMeshBakeSettings2D, NavMeshBuilder2D};
 pub use components::{NavMeshAgent2D, NavMeshObstacle2D, NavMeshSurface2D, ObstacleShape2D};
 pub use config::NavigationConfig2D;
-pub use navmesh::{NavMesh2D, NavMeshPolygon2D};
+pub use navmesh::{NavMesh2D, NavMeshPolygon2D, NavMeshStats2D};
 pub use node_descriptors::{
     register_nav_mesh_agent_2d_descriptor, register_nav_mesh_obstacle_2d_descriptor,
     register_nav_mesh_surface_2d_descriptor,

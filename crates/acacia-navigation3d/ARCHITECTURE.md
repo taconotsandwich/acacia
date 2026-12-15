@@ -28,7 +28,7 @@ Package: `acacia-navigation3d`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `bake` | `NavMeshBuilder3D`, `NavMeshBakeSettings3D`, `BakeError3D`, `BakeHandle`, `TiledBakeOutput`, progress through `BakeStage`, `BakeProgress` and `BakeProgressCallback`; the stage modules, incremental rebakes and runtime carving |
-| `navmesh`, `bvh`, `cluster` | `NavMesh3D` and `NavMeshPolygon3D`; `NavBvh`, the polygon BVH; the cluster index for hierarchical search |
+| `navmesh`, `bvh`, `cluster` | `NavMesh3D`, `NavMeshPolygon3D` and `NavMeshStats3D`; `NavBvh`, the polygon BVH; the cluster index for hierarchical search |
 | `pathfind` | The hierarchical corridor search, flat A* and funnel smoothing |
 | `query` | `NavMeshQuery3D`, `NavMeshHit3D`, `NavMeshRaycastResult3D` |
 | `resources` | `NavigationWorld3D`, `Avoidance3D`, `PathHandle3D`, `bake_all_from_world` |

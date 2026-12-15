@@ -120,7 +120,7 @@ pub struct FfiNavMeshBakeSettingsFfi {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiNavMeshStatsFfi {
+pub struct FfiNavMeshStats3DFfi {
     pub estimated_bytes: u64,
     pub vertex_count: u32,
     pub polygon_count: u32,
@@ -128,6 +128,16 @@ pub struct FfiNavMeshStatsFfi {
     pub _padding: u32,
     pub bounds_min: Vec3,
     pub bounds_max: Vec3,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiNavMeshStats2DFfi {
+    pub estimated_bytes: u64,
+    pub vertex_count: u32,
+    pub polygon_count: u32,
+    pub bounds_min: Vec2,
+    pub bounds_max: Vec2,
 }
 
 #[repr(C)]

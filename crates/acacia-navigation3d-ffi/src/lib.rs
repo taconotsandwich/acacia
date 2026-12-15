@@ -34,7 +34,7 @@ pub use navigation_builder::{
 };
 
 mod navigation_debug;
-pub use navigation_debug::{FfiNavMeshStats, acacia_nav_debug_get_stats, acacia_nav_debug_loaded_agent_types};
+pub use navigation_debug::{FfiNavMeshStats3D, acacia_nav3d_get_stats, acacia_nav3d_loaded_agent_types};
 
 mod handle;
 mod registry;
@@ -113,8 +113,8 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_nav3d_builder_bake,
         acacia_nav3d_builder_rebake_region,
         acacia_nav3d_builder_bake_tiled,
-        acacia_nav_debug_loaded_agent_types,
-        acacia_nav_debug_get_stats,
+        acacia_nav3d_loaded_agent_types,
+        acacia_nav3d_get_stats,
         #[cfg(feature = "test-fixtures")]
         acacia_test_world_install,
         #[cfg(feature = "test-fixtures")]

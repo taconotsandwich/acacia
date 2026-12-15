@@ -191,9 +191,21 @@ fn bake_and_rebake_region_load_into_navigation_world() {
     let h = acacia_nav3d_builder_create();
     let verts = [
         FfiVec3 { x: 0.0, y: 0.0, z: 0.0 },
-        FfiVec3 { x: 16.0, y: 0.0, z: 0.0 },
-        FfiVec3 { x: 16.0, y: 0.0, z: 16.0 },
-        FfiVec3 { x: 0.0, y: 0.0, z: 16.0 },
+        FfiVec3 {
+            x: 16.0,
+            y: 0.0,
+            z: 0.0,
+        },
+        FfiVec3 {
+            x: 16.0,
+            y: 0.0,
+            z: 16.0,
+        },
+        FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 16.0,
+        },
     ];
     let indices: [u32; 6] = [0, 2, 1, 0, 3, 2];
     // SAFETY: `verts` and `indices` are readable for their lengths.
@@ -214,7 +226,11 @@ fn bake_and_rebake_region_load_into_navigation_world() {
                 h,
                 default_settings(),
                 0,
-                FfiVec3 { x: 2.0, y: -1.0, z: 2.0 },
+                FfiVec3 {
+                    x: 2.0,
+                    y: -1.0,
+                    z: 2.0
+                },
                 FfiVec3 { x: 8.0, y: 2.0, z: 8.0 },
             ),
             StatusCode::InvalidArgument
@@ -228,7 +244,11 @@ fn bake_and_rebake_region_load_into_navigation_world() {
                 h,
                 default_settings(),
                 0,
-                FfiVec3 { x: 2.0, y: -1.0, z: 2.0 },
+                FfiVec3 {
+                    x: 2.0,
+                    y: -1.0,
+                    z: 2.0
+                },
                 FfiVec3 { x: 8.0, y: 2.0, z: 8.0 },
             ),
             StatusCode::Ok

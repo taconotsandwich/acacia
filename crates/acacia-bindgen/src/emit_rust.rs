@@ -315,13 +315,7 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
     if name.starts_with("acacia_nav_agent2d") || name.starts_with("acacia_nav2d_") {
         return Some("acacia-navigation2d");
     }
-    if name.starts_with("acacia_nav_agent3d_") {
-        return Some("acacia-navigation3d");
-    }
-    if name == "acacia_nav_debug_get_stats"
-        || name == "acacia_nav_debug_loaded_agent_types"
-        || name.starts_with("acacia_nav3d_")
-    {
+    if name.starts_with("acacia_nav_agent3d_") || name.starts_with("acacia_nav3d_") {
         return Some("acacia-navigation3d");
     }
     if name == "acacia_nav_set_area_cost" || name == "acacia_nav_get_area_cost" || name.starts_with("acacia_nav_debug_")

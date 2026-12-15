@@ -24,6 +24,9 @@ pub use builder::{
     acacia_nav2d_builder_bake, acacia_nav2d_builder_clear, acacia_nav2d_builder_create, acacia_nav2d_builder_destroy,
 };
 
+mod navigation_debug;
+pub use navigation_debug::{FfiNavMeshStats2D, acacia_nav2d_get_stats, acacia_nav2d_loaded_agent_types};
+
 pub fn register() {
     struct Package;
     acacia_scripting_ffi::ffi::component_probe::register_component_probe::<Package>(component_probe::exists);
@@ -65,6 +68,8 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_nav2d_builder_add_sources,
         acacia_nav2d_builder_bake,
         acacia_nav2d_bake_scene,
+        acacia_nav2d_loaded_agent_types,
+        acacia_nav2d_get_stats,
     ],
 }
 

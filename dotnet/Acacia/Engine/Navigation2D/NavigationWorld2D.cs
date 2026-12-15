@@ -12,6 +12,67 @@ namespace Acacia.Engine.Navigation2D;
 /// </summary>
 public static class NavigationWorld2D
 {
+    /// <summary>
+    /// The agent type ids whose 2D navmesh is currently loaded, ascending.
+    /// Returns an empty array when no navmesh is loaded.
+    /// </summary>
+    public static int[] LoadedAgentTypes
+    {
+        get
+        {
+            unsafe
+            {
+                uint capacity = 8;
+                while (true)
+                {
+                    var buffer = new uint[capacity];
+                    uint required;
+                    fixed (uint* ptr = buffer)
+                    {
+                        NavigationGuards.ThrowIfFailed(
+                            NativeMethods.acacia_nav2d_loaded_agent_types(
+                                (IntPtr)ptr,
+                                capacity,
+                                (IntPtr)(&required)),
+                            "acacia_nav2d_loaded_agent_types failed");
+                    }
+                    if (required > capacity)
+                    {
+                        capacity = required;
+                        continue;
+                    }
+                    var result = new int[required];
+                    for (int i = 0; i < result.Length; i++)
+                        result[i] = (int)buffer[i];
+                    return result;
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Read the navmesh statistics for the 2D navmesh loaded for
+    /// <paramref name="agentTypeId"/>. Returns <c>null</c> when no navmesh is
+    /// loaded for that agent type.
+    /// </summary>
+    public static NavMeshStats2D? NavMeshStats(int agentTypeId)
+    {
+        uint agent = NavigationGuards.RequireAgentTypeId(agentTypeId, nameof(agentTypeId));
+        unsafe
+        {
+            FfiNavMeshStats2D stats = default;
+            byte ok = NativeMethods.acacia_nav2d_get_stats(agent, (IntPtr)(&stats));
+            if (!NavigationGuards.ReadBoolByte(ok, nameof(NavMeshStats)))
+                return null;
+            return new NavMeshStats2D(
+                stats.EstimatedBytes,
+                stats.VertexCount,
+                stats.PolygonCount,
+                new Vector2(stats.BoundsMin.X, stats.BoundsMin.Y),
+                new Vector2(stats.BoundsMax.X, stats.BoundsMax.Y));
+        }
+    }
+
     public static void BakeScene(int agentTypeId = 0)
     {
         uint agent = NavigationGuards.RequireAgentTypeId(agentTypeId, nameof(agentTypeId));

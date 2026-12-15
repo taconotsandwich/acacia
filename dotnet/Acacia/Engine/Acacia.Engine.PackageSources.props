@@ -616,6 +616,7 @@
     <Compile Include="Navigation2D/NavMeshHit2D.cs" />
     <Compile Include="Navigation2D/NavMeshObstacle2D.cs" />
     <Compile Include="Enablement/NavMeshObstacle2D.g.cs" />
+    <Compile Include="Navigation2D/NavMeshStats2D.cs" />
     <Compile Include="Navigation2D/NavMeshSurface2D.cs" />
     <Compile Include="Enablement/NavMeshSurface2D.g.cs" />
     <Compile Include="Navigation2D/NavPath2D.cs" />
@@ -629,7 +630,7 @@
     <Compile Include="Navigation3D/BakeAreaModifier.cs" />
     <Compile Include="Navigation3D/BakeSurface.cs" />
     <Compile Include="Navigation3D/NavMeshBuilder3D.cs" />
-    <Compile Include="Navigation3D/NavMeshStats.cs" />
+    <Compile Include="Navigation3D/NavMeshStats3D.cs" />
     <Compile Include="Navigation3D/NavMeshTile.cs" />
     <Compile Include="Navigation3D/TileSource.cs" />
     <Compile Include="Navigation3D/TiledNavMesh.cs" />
