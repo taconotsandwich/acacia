@@ -59,25 +59,4 @@ public sealed partial class WeaverTests
         "Acacia.Weaver.TestFixtures.AggregateHiddenScript";
     private const string AggregateNonSerializedHiddenScriptFqn =
         "Acacia.Weaver.TestFixtures.AggregateNonSerializedHiddenScript";
-
-    public enum CollectionFixtureFlaw
-    {
-        None,
-        DictionaryLdflda,
-        SetLdflda,
-        ConcreteDictionarySink,
-        ConcreteProjectionSink,
-        CollectionsMarshal,
-        CustomComparer,
-        UnsupportedMember,
-        ObjectSink,
-        ReferenceEqualsNull,
-        GetType,
-        SetObjectSink,
-        MixedProjectionProducer,
-        MixedDictionaryEnumeratorProducer,
-        MixedSetEnumeratorProducer,
-        MixedCompoundDictionaryLocal,
-        CompoundDictionaryLocalAddress,
-    }
 }

@@ -37,7 +37,7 @@ public sealed class EditorMenuDeclarationsTests
             new ShortcutDeclaration(ValidatedMenu.CommandId, "Ctrl+Alt+V", null),
             session.Declarations.Shortcuts);
         Assert.Contains(
-            new ShortcutDeclaration(DeclaredMenuRoots.NextId, "F9", EditorPluginLiveHostTests.RestoredWindow.Id),
+            new ShortcutDeclaration(DeclaredMenuRoots.NextId, "F9", RestoredWindow.Id),
             session.Declarations.Shortcuts);
         Assert.Contains(
             new CommandDeclaration(DeclaredMenuRoots.NextId, "Next", "Shortcuts", string.Empty),

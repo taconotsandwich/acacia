@@ -1,5 +1,3 @@
-using Xunit;
-
 namespace Acacia.Editor.Tests;
 
 public static class DeclaredMenuRoots
@@ -22,7 +20,7 @@ public static class DeclaredMenuRoots
     {
     }
 
-    [Shortcut(NextId, "F9", Context = typeof(EditorPluginLiveHostTests.RestoredWindow))]
+    [Shortcut(NextId, "F9", Context = typeof(RestoredWindow))]
     private static void Next()
     {
     }

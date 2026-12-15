@@ -24,6 +24,7 @@
     <Compile Include="WeaverTests.ArraySafety.cs" />
     <Compile Include="WeaverTests.DictionaryValidation.cs" />
     <Compile Include="WeaverTests.ExpressionTrees.cs" />
+    <Compile Include="CollectionFixtureFlaw.cs" />
     <Compile Include="WeaverTests.FixtureNames.cs" />
     <Compile Include="WeaverTests.GenericReferences.cs" />
     <Compile Include="WeaverTests.IlVerify.cs" />
@@ -39,6 +40,7 @@
     <Compile Include="WeaverTests.ReferenceArraySnapshots.cs" />
     <Compile Include="WeaverTests.ReferenceCollections.cs" />
     <Compile Include="WeaverTests.ReferenceFieldsAndArraySafety.cs" />
+    <Compile Include="ScalarAddressFlaw.cs" />
     <Compile Include="WeaverTests.ScalarAndReferenceFixtures.cs" />
     <Compile Include="WeaverTests.StructElementReferenceReads.cs" />
     <Compile Include="WeaverTests.cs" />
@@ -47,6 +49,7 @@
     <Compile Include="WeaverTests.CollectionFixtures.cs" />
     <Compile Include="WeaverTests.DictionarySetCollections.cs" />
     <Compile Include="WeaverTests.ReferenceArrays.cs" />
+    <Compile Include="Tier2ForeignIdentity.cs" />
     <Compile Include="WeaverTests.ReferenceFields.cs" />
   </ItemGroup>
 </Project>

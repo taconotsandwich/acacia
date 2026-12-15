@@ -6,7 +6,7 @@ namespace Acacia.Editor.Tests;
 
 public sealed class EditorCodeUnloadWatchTests
 {
-    private const string Gate = "acacia.tests.editor-code-leak";
+    internal const string Gate = "acacia.tests.editor-code-leak";
     private const string Warning = "The previous editor code is still loaded after a reload.";
 
     private static readonly string[] Paths = { typeof(LeakingSubscriber).Assembly.Location };
@@ -71,28 +71,5 @@ public sealed class EditorCodeUnloadWatchTests
         var first = EditorPluginBootstrap.CreateStartupSessionForTesting(Paths);
         var next = EditorPluginBootstrap.ReloadForTesting(first, Paths, warn, out var watch);
         return (next, watch);
-    }
-
-    /// <summary>
-    /// The mistake the warning is for: each copy of this editor code that
-    /// loads while a test on this thread listens stores a handler in a shared
-    /// cache, which keeps the copy loaded.
-    /// </summary>
-    public static class LeakingSubscriber
-    {
-        [OnCodeInitializing]
-        private static void Subscribe()
-        {
-            if (AppDomain.CurrentDomain.GetData(Gate) is int thread
-                && thread == Environment.CurrentManagedThreadId
-                && AppDomain.CurrentDomain.GetData(Gate + ".handlers") is List<Action> handlers)
-            {
-                handlers.Add(Heard);
-            }
-        }
-
-        private static void Heard()
-        {
-        }
     }
 }

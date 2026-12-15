@@ -113,18 +113,6 @@ public sealed partial class WeaverTests
         return dll;
     }
 
-    public enum ScalarAddressFlaw
-    {
-        None,
-        RefLocal,
-        RefReturn,
-        RefCall,
-        Interlocked,
-        Branch,
-        MultiAliasWrite,
-        GenericOverload,
-    }
-
     private static string BuildTier46ScalarAddressFixture(ScalarAddressFlaw flaw)
     {
         var dir = ScratchDirectory.Create("acacia-weaver-tier46-address-");

@@ -74,17 +74,21 @@
     <Compile Include="MultiEditTestDrawer.cs" />
     <Compile Include="EditorApiSurfaceTests.Parity.cs" />
     <Compile Include="EditorApiSurfaceTests.PluginsAndSurface.cs" />
+    <Compile Include="StartupPlugin.cs" />
     <Compile Include="EditorApiSurfaceTests.SectionEnable.cs" />
     <Compile Include="EditorApiSurfaceTests.SnapSettings.cs" />
     <Compile Include="EditorApiSurfaceTests.WindowLifecycle.cs" />
     <Compile Include="EditorApiSurfaceTests.cs" />
     <Compile Include="EditorAssetsTests.cs" />
     <Compile Include="EditorCodeUnloadWatchTests.cs" />
+    <Compile Include="LeakingSubscriber.cs" />
     <Compile Include="EditorEventsTests.cs" />
+    <Compile Include="EventSubscriber.cs" />
     <Compile Include="EditorMenuDeclarationsTests.cs" />
     <Compile Include="ValidatedMenu.cs" />
     <Compile Include="DeclaredMenuRoots.cs" />
     <Compile Include="EditorPluginLiveHostTests.cs" />
+    <Compile Include="RestoredWindow.cs" />
     <Compile Include="EditorShortcutChordTests.cs" />
     <Compile Include="StartupSnapshotExportsCollection.cs" />
     <Compile Include="EditorStartupSnapshotTests.cs" />
@@ -92,5 +96,7 @@
     <Compile Include="EditorWindowStateProvidersTests.cs" />
     <Compile Include="EditorWindowStateStoreTests.cs" />
     <Compile Include="EditorWindowTreeStateTests.cs" />
+    <Compile Include="SplitWindow.cs" />
+    <Compile Include="StateWindow.cs" />
   </ItemGroup>
 </Project>

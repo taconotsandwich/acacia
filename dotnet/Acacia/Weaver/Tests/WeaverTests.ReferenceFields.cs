@@ -130,14 +130,6 @@ public sealed partial class WeaverTests
     /// <c>Node</c> (tag 18), and a <c>Camera3D</c> component (tag 18) — a constructor
     /// initializer, and a read+write site per field, plus the baked manifest naming
     /// them. With <paramref name="withLdflda"/> a method takes the node ref by address.
-    public enum Tier2ForeignIdentity
-    {
-        None,
-        AssetRef,
-        Node,
-        Component,
-    }
-
     private static string BuildTier2FixtureAssembly(
         bool withLdflda,
         Tier2ForeignIdentity foreignIdentity = Tier2ForeignIdentity.None)
