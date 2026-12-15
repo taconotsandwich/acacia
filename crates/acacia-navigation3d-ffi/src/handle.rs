@@ -358,11 +358,11 @@ pub extern "C" fn acacia_nav3d_tiled_get_bounds(
             set_last_error("tiled navmesh handle not found");
             return FFI_ERROR;
         };
-        let Some((min, max)) = tiled.bounds() else {
+        let Some(bounds) = tiled.bounds() else {
             return FFI_FALSE;
         };
-        out_min.write(vec3_to_ffi(min));
-        out_max.write(vec3_to_ffi(max));
+        out_min.write(vec3_to_ffi(bounds.min));
+        out_max.write(vec3_to_ffi(bounds.max));
         FFI_TRUE
     })
 }

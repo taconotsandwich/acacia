@@ -3,6 +3,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Instant;
 
+use acacia_core::Aabb3D;
 use glam::Vec3;
 use hashbrown::{HashMap, HashSet};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
@@ -253,7 +254,7 @@ impl TiledNavMesh {
     }
 
     /// World-space bounds of all loaded tiles, or `None` if empty.
-    pub fn bounds(&self) -> Option<(Vec3, Vec3)> {
+    pub fn bounds(&self) -> Option<Aabb3D> {
         let inner = self.inner_read();
         if inner.tiles.is_empty() {
             return None;
@@ -264,7 +265,7 @@ impl TiledNavMesh {
             min = min.min(tile.tile_aabb.0);
             max = max.max(tile.tile_aabb.1);
         }
-        Some((min, max))
+        Some(Aabb3D::new(min, max))
     }
 
     /// Set the [`TileSource`] consulted by [`tick_streaming`](Self::tick_streaming)
