@@ -5,8 +5,8 @@
 //! band stays out of the signal path until `TOP_MIX` rises above zero.
 
 use super::{
-    AudioEffectKind, DspEffect, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, db_to_gain, defaults,
-    flush_non_finite, gain_to_db, input_samples, smoothing_coefficient, snapshot,
+    AudioEffectKind, AudioEffectParameterInfo, DspEffect, DspSnapshotError, MAX_CHANNELS, clamp_param, db_to_gain,
+    defaults, flush_non_finite, gain_to_db, input_samples, smoothing_coefficient, snapshot,
 };
 
 mod config;
@@ -84,40 +84,40 @@ impl MultibandDynamics {
     pub const TOP_RELEASE_MS: usize = 30;
     pub const TOP_GAIN_DB: usize = 31;
     pub const TOP_MIX: usize = 32;
-    pub const PARAMS: &'static [DspParam] = &[
-        DspParam::new("low_crossover_hz", 10.0, 20_000.0, 200.0),
-        DspParam::new("high_crossover_hz", 10.0, 20_000.0, 3000.0),
-        DspParam::new("low_upper_threshold_db", -96.0, 24.0, -18.0),
-        DspParam::new("low_upper_ratio", 0.125, 20.0, 1.0),
-        DspParam::new("low_lower_threshold_db", -96.0, 24.0, -60.0),
-        DspParam::new("low_lower_ratio", 0.125, 20.0, 1.0),
-        DspParam::new("low_attack_ms", 0.0, 2000.0, 10.0),
-        DspParam::new("low_release_ms", 0.0, 10_000.0, 100.0),
-        DspParam::new("low_gain_db", -24.0, 24.0, 0.0),
-        DspParam::new("mid_upper_threshold_db", -96.0, 24.0, -18.0),
-        DspParam::new("mid_upper_ratio", 0.125, 20.0, 1.0),
-        DspParam::new("mid_lower_threshold_db", -96.0, 24.0, -60.0),
-        DspParam::new("mid_lower_ratio", 0.125, 20.0, 1.0),
-        DspParam::new("mid_attack_ms", 0.0, 2000.0, 10.0),
-        DspParam::new("mid_release_ms", 0.0, 10_000.0, 100.0),
-        DspParam::new("mid_gain_db", -24.0, 24.0, 0.0),
-        DspParam::new("high_upper_threshold_db", -96.0, 24.0, -18.0),
-        DspParam::new("high_upper_ratio", 0.125, 20.0, 1.0),
-        DspParam::new("high_lower_threshold_db", -96.0, 24.0, -60.0),
-        DspParam::new("high_lower_ratio", 0.125, 20.0, 1.0),
-        DspParam::new("high_attack_ms", 0.0, 2000.0, 10.0),
-        DspParam::new("high_release_ms", 0.0, 10_000.0, 100.0),
-        DspParam::new("high_gain_db", -24.0, 24.0, 0.0),
-        DspParam::new("lookahead_ms", 0.0, lookahead::MAX_MS, 0.0),
-        DspParam::new("top_crossover_hz", 10.0, 20_000.0, 8000.0),
-        DspParam::new("top_upper_threshold_db", -96.0, 24.0, -18.0),
-        DspParam::new("top_upper_ratio", 0.125, 20.0, 1.0),
-        DspParam::new("top_lower_threshold_db", -96.0, 24.0, -60.0),
-        DspParam::new("top_lower_ratio", 0.125, 20.0, 1.0),
-        DspParam::new("top_attack_ms", 0.0, 2000.0, 10.0),
-        DspParam::new("top_release_ms", 0.0, 10_000.0, 100.0),
-        DspParam::new("top_gain_db", -24.0, 24.0, 0.0),
-        DspParam::new("top_mix", 0.0, 1.0, 0.0),
+    pub const PARAMS: &'static [AudioEffectParameterInfo] = &[
+        AudioEffectParameterInfo::new("low_crossover_hz", 10.0, 20_000.0, 200.0),
+        AudioEffectParameterInfo::new("high_crossover_hz", 10.0, 20_000.0, 3000.0),
+        AudioEffectParameterInfo::new("low_upper_threshold_db", -96.0, 24.0, -18.0),
+        AudioEffectParameterInfo::new("low_upper_ratio", 0.125, 20.0, 1.0),
+        AudioEffectParameterInfo::new("low_lower_threshold_db", -96.0, 24.0, -60.0),
+        AudioEffectParameterInfo::new("low_lower_ratio", 0.125, 20.0, 1.0),
+        AudioEffectParameterInfo::new("low_attack_ms", 0.0, 2000.0, 10.0),
+        AudioEffectParameterInfo::new("low_release_ms", 0.0, 10_000.0, 100.0),
+        AudioEffectParameterInfo::new("low_gain_db", -24.0, 24.0, 0.0),
+        AudioEffectParameterInfo::new("mid_upper_threshold_db", -96.0, 24.0, -18.0),
+        AudioEffectParameterInfo::new("mid_upper_ratio", 0.125, 20.0, 1.0),
+        AudioEffectParameterInfo::new("mid_lower_threshold_db", -96.0, 24.0, -60.0),
+        AudioEffectParameterInfo::new("mid_lower_ratio", 0.125, 20.0, 1.0),
+        AudioEffectParameterInfo::new("mid_attack_ms", 0.0, 2000.0, 10.0),
+        AudioEffectParameterInfo::new("mid_release_ms", 0.0, 10_000.0, 100.0),
+        AudioEffectParameterInfo::new("mid_gain_db", -24.0, 24.0, 0.0),
+        AudioEffectParameterInfo::new("high_upper_threshold_db", -96.0, 24.0, -18.0),
+        AudioEffectParameterInfo::new("high_upper_ratio", 0.125, 20.0, 1.0),
+        AudioEffectParameterInfo::new("high_lower_threshold_db", -96.0, 24.0, -60.0),
+        AudioEffectParameterInfo::new("high_lower_ratio", 0.125, 20.0, 1.0),
+        AudioEffectParameterInfo::new("high_attack_ms", 0.0, 2000.0, 10.0),
+        AudioEffectParameterInfo::new("high_release_ms", 0.0, 10_000.0, 100.0),
+        AudioEffectParameterInfo::new("high_gain_db", -24.0, 24.0, 0.0),
+        AudioEffectParameterInfo::new("lookahead_ms", 0.0, lookahead::MAX_MS, 0.0),
+        AudioEffectParameterInfo::new("top_crossover_hz", 10.0, 20_000.0, 8000.0),
+        AudioEffectParameterInfo::new("top_upper_threshold_db", -96.0, 24.0, -18.0),
+        AudioEffectParameterInfo::new("top_upper_ratio", 0.125, 20.0, 1.0),
+        AudioEffectParameterInfo::new("top_lower_threshold_db", -96.0, 24.0, -60.0),
+        AudioEffectParameterInfo::new("top_lower_ratio", 0.125, 20.0, 1.0),
+        AudioEffectParameterInfo::new("top_attack_ms", 0.0, 2000.0, 10.0),
+        AudioEffectParameterInfo::new("top_release_ms", 0.0, 10_000.0, 100.0),
+        AudioEffectParameterInfo::new("top_gain_db", -24.0, 24.0, 0.0),
+        AudioEffectParameterInfo::new("top_mix", 0.0, 1.0, 0.0),
     ];
 
     pub fn new(
@@ -358,7 +358,7 @@ impl DspEffect for MultibandDynamics {
             .saturating_add(self.lookahead.key_delay())
     }
 
-    fn set_param(&mut self, index: usize, value: crate::dsp::DspValue<'_>) -> bool {
+    fn set_param(&mut self, index: usize, value: crate::dsp::AudioEffectParameterValue<'_>) -> bool {
         let Some(value) = clamp_param(Self::PARAMS, index, value) else {
             return false;
         };
@@ -385,12 +385,12 @@ impl DspEffect for MultibandDynamics {
         true
     }
 
-    fn param(&self, index: usize) -> Option<crate::dsp::DspValue<'_>> {
+    fn param(&self, index: usize) -> Option<crate::dsp::AudioEffectParameterValue<'_>> {
         let top = || self.top.value(index.checked_sub(FIRST_TOP_PARAM)?);
         self.values.get(index).copied().or_else(top).map(Into::into)
     }
 
-    fn params(&self) -> &'static [DspParam] {
+    fn params(&self) -> &'static [AudioEffectParameterInfo] {
         Self::PARAMS
     }
 

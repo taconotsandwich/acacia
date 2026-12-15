@@ -1,6 +1,6 @@
 use super::{
-    AudioEffectKind, DspEffect, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults, input_samples,
-    snapshot,
+    AudioEffectKind, AudioEffectParameterInfo, DspEffect, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults,
+    input_samples, snapshot,
 };
 
 pub struct Bitcrusher {
@@ -13,10 +13,10 @@ impl Bitcrusher {
     pub const BITS: usize = 0;
     pub const DOWNSAMPLE: usize = 1;
     pub const MIX: usize = 2;
-    pub const PARAMS: &'static [DspParam] = &[
-        DspParam::new("bits", 1.0, 24.0, 8.0),
-        DspParam::new("downsample", 1.0, 64.0, 1.0),
-        DspParam::new("mix", 0.0, 1.0, 1.0),
+    pub const PARAMS: &'static [AudioEffectParameterInfo] = &[
+        AudioEffectParameterInfo::new("bits", 1.0, 24.0, 8.0),
+        AudioEffectParameterInfo::new("downsample", 1.0, 64.0, 1.0),
+        AudioEffectParameterInfo::new("mix", 0.0, 1.0, 1.0),
     ];
     pub fn new() -> Self {
         Self {
@@ -95,17 +95,17 @@ impl DspEffect for Bitcrusher {
             .1
             .round() as usize
     }
-    fn set_param(&mut self, index: usize, value: crate::dsp::DspValue<'_>) -> bool {
+    fn set_param(&mut self, index: usize, value: crate::dsp::AudioEffectParameterValue<'_>) -> bool {
         let Some(value) = clamp_param(Self::PARAMS, index, value) else {
             return false;
         };
         self.values[index] = value;
         true
     }
-    fn param(&self, index: usize) -> Option<crate::dsp::DspValue<'_>> {
+    fn param(&self, index: usize) -> Option<crate::dsp::AudioEffectParameterValue<'_>> {
         (self.values.get(index).copied()).map(Into::into)
     }
-    fn params(&self) -> &'static [DspParam] {
+    fn params(&self) -> &'static [AudioEffectParameterInfo] {
         Self::PARAMS
     }
     fn name(&self) -> &'static str {

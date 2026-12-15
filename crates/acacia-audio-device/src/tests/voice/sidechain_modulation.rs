@@ -1,7 +1,7 @@
 use crate::AudioState;
 use acacia_audio_clock::SendTap;
 use acacia_audio_core::{BusId, VoiceId, clip::AudioClip};
-use acacia_audio_effects::{dsp::AudioEffectKind, dsp::DspEffectConfig};
+use acacia_audio_effects::{dsp::AudioEffect, dsp::AudioEffectKind};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
@@ -230,7 +230,7 @@ fn sidechain_effect_and_send_targets_read_the_same_delayed_key() {
                     level: 0.5,
                 }];
             } else {
-                options.preset.as_mut().unwrap().effects = vec![DspEffectConfig::Gain { gain_db: 0.0 }.into()];
+                options.preset.as_mut().unwrap().effects = vec![AudioEffect::Gain { gain_db: 0.0 }.into()];
             }
             let mut h = Harness::new(options, &[0.1; 4]);
             let mut output = [0.0; 512];

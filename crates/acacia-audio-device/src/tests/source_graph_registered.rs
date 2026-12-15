@@ -2,7 +2,7 @@ use crate::AudioState;
 use crate::source_graph::SourceGraphDefinition;
 use crate::source_graph::SourceGraphNodeKind;
 use acacia_audio_core::AudioMemory;
-use acacia_audio_effects::dsp::DspValue;
+use acacia_audio_effects::dsp::AudioEffectParameterValue;
 use acacia_audio_source_graph::GraphSignal;
 use acacia_audio_source_graph::GraphValue;
 use acacia_audio_voice::{voice::preset::EffectDefinition, voice::preset::EffectPreset};
@@ -55,7 +55,7 @@ fn definition() -> SourceGraphDefinition {
                     effect: EffectDefinition::Registered {
                         processor: "graph gain".into(),
                     },
-                    parameters: vec![(3, DspValue::Data(Cow::Owned(vec![2, 7])))],
+                    parameters: vec![(3, AudioEffectParameterValue::Data(Cow::Owned(vec![2, 7])))],
                     bypass: false,
                 },
                 channels: 1,

@@ -3,7 +3,9 @@ use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::{VoiceId, clip::AudioClip};
 
 use crate::AudioState;
-use acacia_audio_effects::{dsp::AudioEffectKind, dsp::DspEffect, dsp::DspParam, dsp::DspValue};
+use acacia_audio_effects::{
+    dsp::AudioEffectKind, dsp::AudioEffectParameterInfo, dsp::AudioEffectParameterValue, dsp::DspEffect,
+};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
@@ -159,13 +161,13 @@ impl DspEffect for CountBlocks {
     fn tail_samples(&self) -> usize {
         0
     }
-    fn set_param(&mut self, _: usize, _: DspValue<'_>) -> bool {
+    fn set_param(&mut self, _: usize, _: AudioEffectParameterValue<'_>) -> bool {
         false
     }
-    fn param(&self, _: usize) -> Option<DspValue<'_>> {
+    fn param(&self, _: usize) -> Option<AudioEffectParameterValue<'_>> {
         None
     }
-    fn params(&self) -> &'static [DspParam] {
+    fn params(&self) -> &'static [AudioEffectParameterInfo] {
         &[]
     }
     fn name(&self) -> &'static str {

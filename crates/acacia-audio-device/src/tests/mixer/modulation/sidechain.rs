@@ -31,7 +31,7 @@ fn bus_modulation_sidechains_have_fixed_delay_regardless_of_bus_order_or_callbac
                     1 => {
                         let gain = h
                             .mixer
-                            .add_effect(BusId(1), &DspEffectConfig::Gain { gain_db: 0.0 })
+                            .add_effect(BusId(1), &AudioEffect::Gain { gain_db: 0.0 })
                             .unwrap();
                         Modulator::effect_parameter(gain.slot, AudioEffectKind::Gain, 0, -20.0, key)
                     }

@@ -6,7 +6,7 @@ use crate::command_capture::RecordedTransition;
 use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::ScheduledTime;
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::AudioEffect;
 use acacia_audio_mixer::command::VoiceTransitionStorageInternal;
 use acacia_audio_mixer::command::transition::ActiveVoiceInternal;
 use acacia_audio_mixer::event::TransitionLatePolicy;
@@ -133,7 +133,7 @@ fn command_capture_replay_preserves_prepared_transition_effects_modulation_fades
             },
             preset: Some(AudioPreset {
                 effects: vec![
-                    DspEffectConfig::Tremolo {
+                    AudioEffect::Tremolo {
                         rate_hz: 5.0,
                         depth: 0.5,
                     }

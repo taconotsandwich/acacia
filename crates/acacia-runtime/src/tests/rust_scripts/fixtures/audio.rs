@@ -2,8 +2,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use acacia_audio::{
-    AudioClip, AudioClock, AudioConfig, AudioDevices, AudioEvents, AudioInput, AudioMixer, AudioNotice,
-    AudioPlayOptions, AudioState, BeatClock, BusId, DspEffectConfig,
+    AudioClip, AudioClock, AudioConfig, AudioDevices, AudioEffect, AudioEvents, AudioInput, AudioMixer, AudioNotice,
+    AudioPlayOptions, AudioState, BeatClock, BusId,
 };
 use acacia_script_rs::{ScriptCtx, Update, script};
 
@@ -52,7 +52,7 @@ impl Update for AudioProbe {
         {
             let mut mixer = cx.resource_mut::<AudioMixer>().expect("host audio mixer");
             let effect = mixer
-                .add_effect(BusId(0), &DspEffectConfig::Gain { gain_db: 0.0 })
+                .add_effect(BusId(0), &AudioEffect::Gain { gain_db: 0.0 })
                 .expect("script installs an effect");
             mixer
                 .set_effect_param(effect, 0, -6.0)

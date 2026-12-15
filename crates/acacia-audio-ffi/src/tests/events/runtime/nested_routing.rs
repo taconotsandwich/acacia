@@ -3,7 +3,7 @@ use crate::events::event::acacia_audio_event_get_bus;
 use crate::events::event::acacia_audio_event_get_inherit_bus;
 use crate::events::event::acacia_audio_event_set_inherit_bus;
 use acacia_audio_clock::Quantization;
-use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::AudioEffect;
 use acacia_audio_event::AudioEvents;
 use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::Instrument;
@@ -20,14 +20,14 @@ fn harness() -> Harness {
                 name: "Parent".into(),
                 id: Some(1),
                 volume_db: -6.020_6,
-                effects: vec![DspEffectConfig::Gain { gain_db: 0.0 }],
+                effects: vec![AudioEffect::Gain { gain_db: 0.0 }],
                 ..Default::default()
             },
             BusConfig {
                 name: "Child".into(),
                 id: Some(2),
                 volume_db: -12.041_2,
-                effects: vec![DspEffectConfig::Gain { gain_db: 0.0 }],
+                effects: vec![AudioEffect::Gain { gain_db: 0.0 }],
                 ..Default::default()
             },
             BusConfig {

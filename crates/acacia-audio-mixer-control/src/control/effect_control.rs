@@ -2,27 +2,29 @@ use acacia_audio_clock::clock::automation::AutomationTrack;
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::{MemoryReservation, arc_storage_bytes};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
-use acacia_audio_effects::dsp::PreparedDspValue;
-use acacia_audio_effects::dsp::{AudioEffectKind, DspEffect, DspParam, DspParamKind, DspValue};
+use acacia_audio_effects::dsp::PreparedAudioEffectParameterValue;
+use acacia_audio_effects::dsp::{
+    AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterKind, AudioEffectParameterValue, DspEffect,
+};
 use std::borrow::Cow;
 use std::ops::Deref;
 use std::sync::Arc;
 
 #[derive(Debug)]
 pub struct EffectParameters {
-    parameters: Box<[DspParam]>,
+    parameters: Box<[AudioEffectParameterInfo]>,
     _storage: MemoryReservation,
 }
 
 impl Deref for EffectParameters {
-    type Target = [DspParam];
-    fn deref(&self) -> &[DspParam] {
+    type Target = [AudioEffectParameterInfo];
+    fn deref(&self) -> &[AudioEffectParameterInfo] {
         &self.parameters
     }
 }
 
 impl EffectParameters {
-    fn new(parameters: &[DspParam], memory: &AudioMemory) -> Result<Arc<Self>, AudioError> {
+    fn new(parameters: &[AudioEffectParameterInfo], memory: &AudioMemory) -> Result<Arc<Self>, AudioError> {
         let nested: usize = parameters
             .iter()
             .map(|param| {
@@ -31,7 +33,7 @@ impl EffectParameters {
                     Cow::Borrowed(_) => 0,
                 };
                 let data = match &param.kind {
-                    DspParamKind::Data {
+                    AudioEffectParameterKind::Data {
                         default: Cow::Owned(bytes),
                         ..
                     } => bytes.len(),
@@ -59,7 +61,7 @@ pub struct EffectControl {
     pub bypass: bool,
     pub sidechain: Option<acacia_audio_core::BusId>,
     pub parameters: Arc<EffectParameters>,
-    pub values: Vec<PreparedDspValue>,
+    pub values: Vec<PreparedAudioEffectParameterValue>,
     pub(super) snapshot_values: Box<[Option<f32>]>,
     _load_error_storage: Option<MemoryReservation>,
     _storage: MemoryReservation,
@@ -82,7 +84,9 @@ impl EffectControl {
             parameter.validate()?;
         }
         let bytes = descriptors.len()
-            * (size_of::<AutomationTrack>() + size_of::<PreparedDspValue>() + size_of::<Option<f32>>());
+            * (size_of::<AutomationTrack>()
+                + size_of::<PreparedAudioEffectParameterValue>()
+                + size_of::<Option<f32>>());
         let storage = memory.reserve(AudioMemoryCategory::Dsp, bytes as u64)?;
         let parameters = EffectParameters::new(descriptors, memory)?;
         let mut values = Vec::with_capacity(descriptors.len());
@@ -131,7 +135,7 @@ impl EffectControl {
         let (min, max, _) = self
             .parameters
             .get(index)
-            .and_then(DspParam::float_bounds)
+            .and_then(AudioEffectParameterInfo::float_bounds)
             .ok_or_else(|| invalid("automation", "requires a float effect parameter"))?;
         if (self.kind == AudioEffectKind::Limiter && index == acacia_audio_effects::dsp::Limiter::LOOKAHEAD_MS)
             || (self.kind == AudioEffectKind::MultibandDynamics
@@ -169,7 +173,11 @@ fn invalid(name: &'static str, reason: &'static str) -> AudioError {
 pub(crate) mod tests;
 
 pub trait EffectControlInternal: Sized {
-    fn clamp_value<'a>(&self, index: usize, value: DspValue<'a>) -> Result<DspValue<'a>, AudioError>;
+    fn clamp_value<'a>(
+        &self,
+        index: usize,
+        value: AudioEffectParameterValue<'a>,
+    ) -> Result<AudioEffectParameterValue<'a>, AudioError>;
 
     fn from_effect(effect: &dyn DspEffect, memory: &AudioMemory) -> Result<Self, AudioError>;
 
@@ -189,7 +197,11 @@ pub trait EffectControlInternal: Sized {
 }
 
 impl EffectControlInternal for EffectControl {
-    fn clamp_value<'a>(&self, index: usize, value: DspValue<'a>) -> Result<DspValue<'a>, AudioError> {
+    fn clamp_value<'a>(
+        &self,
+        index: usize,
+        value: AudioEffectParameterValue<'a>,
+    ) -> Result<AudioEffectParameterValue<'a>, AudioError> {
         self.parameters
             .get(index)
             .ok_or_else(|| invalid("index", "unknown effect parameter"))?

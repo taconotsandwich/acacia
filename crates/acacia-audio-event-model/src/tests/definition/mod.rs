@@ -332,7 +332,7 @@ fn asset_reference_walks_agree_on_every_instrument() {
         #[cfg(feature = "convolution")]
         {
             definition.effects.push(
-                acacia_audio_effects::dsp::DspEffectConfig::ConvolutionReverb {
+                acacia_audio_effects::dsp::AudioEffect::ConvolutionReverb {
                     ir: "room".into(),
                     mix: 0.5,
                     gain_db: 0.0,
@@ -464,7 +464,7 @@ fn only_the_read_walk_reports_an_unset_impulse_response() {
     let mut definition = footstep_event();
     definition.instrument = Instrument::Programmer { name: "speech".into() };
     definition.effects.push(
-        acacia_audio_effects::dsp::DspEffectConfig::ConvolutionReverb {
+        acacia_audio_effects::dsp::AudioEffect::ConvolutionReverb {
             ir: String::new(),
             mix: 0.5,
             gain_db: 0.0,

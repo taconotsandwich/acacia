@@ -31,7 +31,7 @@ pub use tail::DspParamRange;
 
 pub use biquad::{BandPass, HighPass, HighShelf, LowPass, LowShelf, Notch, Peaking};
 pub use bitcrusher::Bitcrusher;
-pub use config::DspEffectConfig;
+pub use config::AudioEffect;
 #[cfg(feature = "convolution")]
 pub use convolution::ConvolutionReverb;
 pub use delay::Delay;
@@ -54,7 +54,10 @@ pub use tremolo::Tremolo;
 pub const MAX_CHANNELS: usize = acacia_audio_core::MAX_AUDIO_CHANNELS;
 
 pub mod parameter;
-pub use parameter::{DspParam, DspParamKind, DspValue, MAX_DSP_DATA_BYTES, MAX_DSP_PARAMETERS, PreparedDspValue};
+pub use parameter::{
+    AudioEffectParameterInfo, AudioEffectParameterKind, AudioEffectParameterValue, MAX_DSP_DATA_BYTES,
+    MAX_DSP_PARAMETERS, PreparedAudioEffectParameterValue,
+};
 
 /// Every effect the audio stack has or will have; the config tag and the
 /// managed `AudioEffectKind` enum mirror it.
@@ -125,7 +128,7 @@ impl AudioEffectKind {
         Self::Harmonizer,
     ];
 
-    pub const fn params(self) -> &'static [DspParam] {
+    pub const fn params(self) -> &'static [AudioEffectParameterInfo] {
         match self {
             Self::LowPass => LowPass::PARAMS,
             Self::HighPass => HighPass::PARAMS,
@@ -262,11 +265,11 @@ pub trait DspEffect: Send + 'static {
     /// Clamp numeric values to their descriptor bounds. Return false for an
     /// unknown index, a type mismatch or data beyond the declared capacity.
     /// Data is borrowed for this call only; copy it into preallocated storage.
-    fn set_param(&mut self, index: usize, value: DspValue<'_>) -> bool;
+    fn set_param(&mut self, index: usize, value: AudioEffectParameterValue<'_>) -> bool;
     /// Return the current value without allocating. Data borrows processor storage.
-    fn param(&self, index: usize) -> Option<DspValue<'_>>;
+    fn param(&self, index: usize) -> Option<AudioEffectParameterValue<'_>>;
     /// Descriptors remain unchanged for the processor's lifetime.
-    fn params(&self) -> &[DspParam];
+    fn params(&self) -> &[AudioEffectParameterInfo];
     fn name(&self) -> &str;
     fn kind(&self) -> AudioEffectKind;
 }
@@ -296,7 +299,7 @@ pub fn smoothing_coefficient(time_ms: f32, sample_rate: u32) -> f32 {
 }
 
 /// The table defaults as a value array; entries past the table stay zero.
-pub(crate) fn defaults<const N: usize>(params: &[DspParam]) -> [f32; N] {
+pub(crate) fn defaults<const N: usize>(params: &[AudioEffectParameterInfo]) -> [f32; N] {
     let mut values = [0.0; N];
     for (value, param) in values.iter_mut().zip(params) {
         *value = param.default_value().float().expect("built-in float parameter");
@@ -306,7 +309,11 @@ pub(crate) fn defaults<const N: usize>(params: &[DspParam]) -> [f32; N] {
 
 /// `value` clamped to the table entry at `index`, or None outside the table.
 /// A NaN falls back to the default so no effect ever computes from one.
-pub fn clamp_param(params: &[DspParam], index: usize, value: DspValue<'_>) -> Option<f32> {
+pub fn clamp_param(
+    params: &[AudioEffectParameterInfo],
+    index: usize,
+    value: AudioEffectParameterValue<'_>,
+) -> Option<f32> {
     let (min, max, default) = params.get(index)?.float_bounds()?;
     let value = value.float()?;
     Some(if value.is_nan() { default } else { value.clamp(min, max) })

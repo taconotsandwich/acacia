@@ -5,13 +5,13 @@
 use crate::control::custom_effect_workload::{Harness, MASTER, Scale, override_gain};
 use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioError, BusId};
-use acacia_audio_effects::{dsp::AudioEffectKind, dsp::DspEffect, dsp::DspEffectConfig, dsp::DspParam};
+use acacia_audio_effects::{dsp::AudioEffect, dsp::AudioEffectKind, dsp::AudioEffectParameterInfo, dsp::DspEffect};
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 use std::sync::Arc;
 
 struct NamedScale {
     name: String,
-    parameters: Vec<DspParam>,
+    parameters: Vec<AudioEffectParameterInfo>,
     gain: f32,
     dropped: Arc<std::sync::atomic::AtomicBool>,
 }
@@ -39,7 +39,7 @@ impl DspEffect for NamedScale {
     fn tail_samples(&self) -> usize {
         0
     }
-    fn set_param(&mut self, index: usize, value: acacia_audio_effects::dsp::DspValue<'_>) -> bool {
+    fn set_param(&mut self, index: usize, value: acacia_audio_effects::dsp::AudioEffectParameterValue<'_>) -> bool {
         match acacia_audio_effects::dsp::clamp_param(&self.parameters, index, value) {
             Some(value) => {
                 self.gain = value;
@@ -48,10 +48,10 @@ impl DspEffect for NamedScale {
             None => false,
         }
     }
-    fn param(&self, index: usize) -> Option<acacia_audio_effects::dsp::DspValue<'_>> {
+    fn param(&self, index: usize) -> Option<acacia_audio_effects::dsp::AudioEffectParameterValue<'_>> {
         ((index == 0).then_some(self.gain)).map(Into::into)
     }
-    fn params(&self) -> &[DspParam] {
+    fn params(&self) -> &[AudioEffectParameterInfo] {
         &self.parameters
     }
     fn name(&self) -> &str {
@@ -72,9 +72,9 @@ fn dynamic_parameter_metadata_remains_owned_after_processor_reclamation() {
         .add_custom_effect(MASTER, |_, _, _| {
             Box::new(NamedScale {
                 name: String::from("registered scale"),
-                parameters: vec![DspParam {
+                parameters: vec![AudioEffectParameterInfo {
                     name: String::from("registered gain").into(),
-                    kind: acacia_audio_effects::dsp::DspParamKind::Float {
+                    kind: acacia_audio_effects::dsp::AudioEffectParameterKind::Float {
                         min: 0.0,
                         max: 4.0,
                         default: 1.0,
@@ -121,7 +121,7 @@ fn a_custom_effect_is_built_for_the_live_output_and_tuned_like_a_built_in() {
     assert_eq!(control.values.len(), 1);
     assert_eq!(
         control.values[0].borrowed(),
-        acacia_audio_effects::dsp::DspValue::Float(1.0)
+        acacia_audio_effects::dsp::AudioEffectParameterValue::Float(1.0)
     );
     assert_eq!(h.render(), 1.0);
 
@@ -213,7 +213,7 @@ fn a_full_bus_an_unknown_bus_and_a_mislabelled_effect_are_refused() {
     assert!(h.receiver.is_empty());
 
     // Built-in and custom effects share the free-slot search.
-    let gain = DspEffectConfig::Gain { gain_db: 0.0 };
+    let gain = AudioEffect::Gain { gain_db: 0.0 };
     for expected in 0..8 {
         let slot = if expected % 2 == 0 {
             h.add_scale()

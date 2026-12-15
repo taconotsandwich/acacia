@@ -71,7 +71,7 @@ public abstract record AudioLiveEdit
                 (kind == AudioEffectKind.ConvolutionReverb ? ",\"ir\":\"\"}" : "}"));
             Config = document.RootElement.Clone();
         }
-        /// <summary>Owned JSON matching the runtime DspEffectConfig, including construction-time parameters.</summary>
+        /// <summary>Owned JSON matching the runtime AudioEffect, including construction-time parameters.</summary>
         public EffectAdd(AudioLiveTarget target, JsonElement config)
         {
             if (config.ValueKind != JsonValueKind.Object) throw new ArgumentException("Effect configuration must be an object.", nameof(config));

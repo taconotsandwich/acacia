@@ -1,8 +1,8 @@
 //! A feedback delay on rings preallocated for two seconds per channel.
 
 use super::{
-    AudioEffectKind, DspEffect, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults, flush_non_finite,
-    frames_for_ms, input_samples, snapshot,
+    AudioEffectKind, AudioEffectParameterInfo, DspEffect, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults,
+    flush_non_finite, frames_for_ms, input_samples, snapshot,
 };
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::{AudioError, AudioMemory};
@@ -35,11 +35,11 @@ impl Delay {
     pub const TIME_MS: usize = 0;
     pub const FEEDBACK: usize = 1;
     pub const MIX: usize = 2;
-    pub const PARAMS: &'static [DspParam] = &[
-        DspParam::new("time_ms", 0.0, MAX_DELAY_MS, 250.0),
+    pub const PARAMS: &'static [AudioEffectParameterInfo] = &[
+        AudioEffectParameterInfo::new("time_ms", 0.0, MAX_DELAY_MS, 250.0),
         // Below unity so the repeats stay bounded whatever comes in.
-        DspParam::new("feedback", 0.0, 0.95, 0.4),
-        DspParam::new("mix", 0.0, 1.0, 0.5),
+        AudioEffectParameterInfo::new("feedback", 0.0, 0.95, 0.4),
+        AudioEffectParameterInfo::new("mix", 0.0, 1.0, 0.5),
     ];
 
     pub fn new(channels: usize, sample_rate: u32, memory: &AudioMemory) -> Result<Self, AudioError> {
@@ -159,7 +159,7 @@ impl DspEffect for Delay {
         frames.saturating_mul(super::tail::decay_repeats(upper(Self::FEEDBACK)))
     }
 
-    fn set_param(&mut self, index: usize, value: crate::dsp::DspValue<'_>) -> bool {
+    fn set_param(&mut self, index: usize, value: crate::dsp::AudioEffectParameterValue<'_>) -> bool {
         let Some(value) = clamp_param(Self::PARAMS, index, value) else {
             return false;
         };
@@ -168,11 +168,11 @@ impl DspEffect for Delay {
         true
     }
 
-    fn param(&self, index: usize) -> Option<crate::dsp::DspValue<'_>> {
+    fn param(&self, index: usize) -> Option<crate::dsp::AudioEffectParameterValue<'_>> {
         (self.values.get(index).copied()).map(Into::into)
     }
 
-    fn params(&self) -> &'static [DspParam] {
+    fn params(&self) -> &'static [AudioEffectParameterInfo] {
         Self::PARAMS
     }
 

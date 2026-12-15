@@ -2,7 +2,8 @@
 //! Tables are rows of text, one element per line, so an edit stays one field.
 
 use acacia_audio::{
-    AudioEventDefinition, BusId, DspValue, EffectPreset, EventLayer, Fade, FadeShape, SendTap, VoiceSend,
+    AudioEffectParameterValue, AudioEventDefinition, BusId, EffectPreset, EventLayer, Fade, FadeShape, SendTap,
+    VoiceSend,
 };
 
 use acacia_audio_session_editor::document::{Diagnostic, PanelHost};
@@ -153,7 +154,7 @@ pub(super) fn effect_row(preset: &EffectPreset) -> String {
         row.push_str(", bypass");
     }
     for (index, value) in &preset.parameters {
-        if let DspValue::Float(value) = value {
+        if let AudioEffectParameterValue::Float(value) = value {
             row.push_str(&format!(", {index}={value}"));
         }
     }
@@ -199,21 +200,23 @@ pub(super) fn apply_effect_rows(field: &str, effects: &mut [EffectPreset], text:
         }
         preset.bypass = bypass;
         preset.parameters.retain_mut(|(index, value)| {
-            if !matches!(value, DspValue::Float(_)) {
+            if !matches!(value, AudioEffectParameterValue::Float(_)) {
                 return true;
             }
             let row_value = values.iter().position(|(row_index, _)| row_index == index);
             match row_value {
                 Some(position) => {
-                    *value = DspValue::Float(values.remove(position).1);
+                    *value = AudioEffectParameterValue::Float(values.remove(position).1);
                     true
                 }
                 None => false,
             }
         });
-        preset
-            .parameters
-            .extend(values.into_iter().map(|(index, value)| (index, DspValue::Float(value))));
+        preset.parameters.extend(
+            values
+                .into_iter()
+                .map(|(index, value)| (index, AudioEffectParameterValue::Float(value))),
+        );
     }
     Ok(())
 }

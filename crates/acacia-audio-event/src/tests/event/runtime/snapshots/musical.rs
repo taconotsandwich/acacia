@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::BusId;
-use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::AudioEffect;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_mixer::event::snapshot::SnapshotData;
 
@@ -147,7 +147,7 @@ fn musical_snapshot_render_and_retirement_do_not_allocate_or_free() {
 fn effect_only_snapshot_consumes_its_boundary_when_the_polled_override_is_applied() {
     let mut h = Harness::new(16);
     h.mixer
-        .set_effect(BusId(0), 0, Some(&DspEffectConfig::Gain { gain_db: 0.0 }))
+        .set_effect(BusId(0), 0, Some(&AudioEffect::Gain { gain_db: 0.0 }))
         .unwrap();
     let handle = Handle::new(AssetId::new());
     handle.set_loading();

@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use acacia_audio::{
-    AudioEvents, BusId, DspValue, EffectDefinition, EffectPreset, EventLayer, EventState, Fade, FadeShape, Instrument,
-    LayerCrossfade, Quantization, SelectionMode, SendTap, VoiceSend,
+    AudioEffectParameterValue, AudioEvents, BusId, EffectDefinition, EffectPreset, EventLayer, EventState, Fade,
+    FadeShape, Instrument, LayerCrossfade, Quantization, SelectionMode, SendTap, VoiceSend,
 };
 
 use super::super::fields::{effect_row, fade_text, layer_row, parse_fade, send_row};
@@ -412,9 +412,9 @@ fn gain() -> EffectPreset {
             processor: "gain".to_owned(),
         },
         parameters: vec![
-            (0, DspValue::Float(0.5)),
-            (1, DspValue::Integer(4)),
-            (2, DspValue::Float(1.0)),
+            (0, AudioEffectParameterValue::Float(0.5)),
+            (1, AudioEffectParameterValue::Integer(4)),
+            (2, AudioEffectParameterValue::Float(1.0)),
         ],
         bypass: false,
     }
@@ -431,9 +431,9 @@ fn effect_rows_edit_existing_presets_in_place() {
     assert_eq!(
         event.effects[0].parameters,
         [
-            (0, DspValue::Float(0.25)),
-            (1, DspValue::Integer(4)),
-            (5, DspValue::Float(2.0)),
+            (0, AudioEffectParameterValue::Float(0.25)),
+            (1, AudioEffectParameterValue::Integer(4)),
+            (5, AudioEffectParameterValue::Float(2.0)),
         ]
     );
 

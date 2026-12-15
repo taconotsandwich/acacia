@@ -38,7 +38,7 @@ fn remove_effect(h: &mut Harness) -> Result<(), AudioError> {
     }
 }
 
-fn add_effect(h: &mut Harness, config: DspEffectConfig) {
+fn add_effect(h: &mut Harness, config: AudioEffect) {
     h.effect = if h.target(0).is_bus() {
         h.mixer.add_effect(BusId(0), &config)
     } else {
@@ -81,7 +81,7 @@ fn effect_modulation_lifetime_retires_on_removal_before_same_kind_reuse() {
         remove_effect(&mut h).unwrap();
         assert_retired(&mut h, effect);
         assert!(definition(&h, volume).is_ok());
-        add_effect(&mut h, DspEffectConfig::Gain { gain_db: 2.0 });
+        add_effect(&mut h, AudioEffect::Gain { gain_db: 2.0 });
         assert_retired(&mut h, effect);
         assert!((h.sample() - 0.05 * db(2.0)).abs() < 1e-6);
         let replacement = install(
@@ -109,13 +109,13 @@ fn effect_modulation_lifetime_bus_replacement_retires_only_bound_slots() {
     );
     h.sample();
     h.mixer
-        .set_effect(BusId(0), 0, Some(&DspEffectConfig::Gain { gain_db: 2.0 }))
+        .set_effect(BusId(0), 0, Some(&AudioEffect::Gain { gain_db: 2.0 }))
         .unwrap();
     assert_retired(&mut h, gain);
     assert!(definition(&h, pan).is_ok());
     assert!((h.sample() - 0.1 * db(2.0)).abs() < 1e-6);
     h.mixer
-        .set_effect(BusId(0), 0, Some(&DspEffectConfig::Pan { pan: 0.0 }))
+        .set_effect(BusId(0), 0, Some(&AudioEffect::Pan { pan: 0.0 }))
         .unwrap();
     h.effect = h.mixer.effect_handle(BusId(0), 0).unwrap();
     assert!(definition(&h, pan).is_ok());
@@ -166,7 +166,7 @@ fn effect_modulation_lifetime_impulse_reloads_preserve_handle_and_control_signal
     for bus in [false, true] {
         let mut h = Harness::new(
             bus,
-            DspEffectConfig::ConvolutionReverb {
+            AudioEffect::ConvolutionReverb {
                 ir: String::new(),
                 mix: 1.0,
                 gain_db: 0.0,

@@ -23,7 +23,7 @@ const CASES: &[(&str, AudioEffectKind)] = &[
 fn minimal_toml_fills_defaults_and_round_trips_every_config() {
     for (tag, expected_kind) in CASES {
         let source = format!("type = \"{tag}\"");
-        let config: DspEffectConfig = toml::from_str(&source).unwrap();
+        let config: AudioEffect = toml::from_str(&source).unwrap();
         assert_eq!(config.kind(), *expected_kind);
 
         let effect = config
@@ -40,14 +40,14 @@ fn minimal_toml_fills_defaults_and_round_trips_every_config() {
         }
 
         let encoded = toml::to_string(&config).unwrap();
-        let decoded: DspEffectConfig = toml::from_str(&encoded).unwrap();
+        let decoded: AudioEffect = toml::from_str(&encoded).unwrap();
         assert_eq!(decoded, config);
     }
 }
 
 #[test]
 fn build_clamps_authored_values_through_the_parameter_table() {
-    let config: DspEffectConfig = toml::from_str(
+    let config: AudioEffect = toml::from_str(
         r#"
 type = "Gain"
 gain_db = 1000.0
@@ -66,7 +66,7 @@ gain_db = 1000.0
 #[cfg(feature = "convolution")]
 #[test]
 fn convolution_config_keeps_the_ir_path_and_reports_missing_data() {
-    let config: DspEffectConfig = toml::from_str(
+    let config: AudioEffect = toml::from_str(
         r#"
 type = "ConvolutionReverb"
 ir = "audio/rooms/hall.wav"
@@ -106,15 +106,15 @@ gain_db = -3.0
     );
 
     let encoded = toml::to_string(&config).unwrap();
-    let decoded: DspEffectConfig = toml::from_str(&encoded).unwrap();
+    let decoded: AudioEffect = toml::from_str(&encoded).unwrap();
     assert_eq!(decoded, config);
 }
 
 #[test]
 fn custom_is_a_kind_without_a_config() {
-    assert!(toml::from_str::<DspEffectConfig>("type = \"Custom\"").is_err());
+    assert!(toml::from_str::<AudioEffect>("type = \"Custom\"").is_err());
     assert!(matches!(
-        DspEffectConfig::for_kind(AudioEffectKind::Custom),
+        AudioEffect::for_kind(AudioEffectKind::Custom),
         Err(acacia_audio_core::AudioError::InvalidParameter {
             name: "effect kind",
             reason: "custom effects are inserted from Rust",
@@ -132,7 +132,7 @@ fn every_kind_with_a_config_builds_with_its_table_defaults() {
         {
             continue;
         }
-        let config = DspEffectConfig::for_kind(kind).unwrap();
+        let config = AudioEffect::for_kind(kind).unwrap();
         assert_eq!(config.kind(), kind);
         let effect = config
             .build(512, 2, 48_000, &acacia_audio_core::AudioMemory::default())
@@ -155,7 +155,7 @@ fn a_minimal_toml_config_matches_the_kind_defaults() {
         if matches!(kind, AudioEffectKind::Custom | AudioEffectKind::ConvolutionReverb) {
             continue;
         }
-        let minimal: DspEffectConfig = toml::from_str(&format!("type = \"{kind:?}\"")).unwrap();
-        assert_eq!(minimal, DspEffectConfig::for_kind(kind).unwrap(), "{kind:?}");
+        let minimal: AudioEffect = toml::from_str(&format!("type = \"{kind:?}\"")).unwrap();
+        assert_eq!(minimal, AudioEffect::for_kind(kind).unwrap(), "{kind:?}");
     }
 }

@@ -1,6 +1,6 @@
 use super::*;
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_effects::{dsp::DspParamKind, dsp::DspValue};
+use acacia_audio_effects::{dsp::AudioEffectParameterKind, dsp::AudioEffectParameterValue};
 use acacia_audio_mixer::{command::AudioCommand, state::options::AudioPlayOptions};
 
 use acacia_audio_mixer_control::test_effect::TypedEffect;
@@ -18,7 +18,10 @@ fn typed_updates_render_without_allocation_and_reclaim_data_off_thread() {
     let mut bytes = [3, 7];
     h.mixer.set_effect_param(effect, 3, bytes.as_slice()).unwrap();
     bytes.fill(0);
-    assert_eq!(h.mixer.effect_param(effect, 1), Some(DspValue::Integer(4)));
+    assert_eq!(
+        h.mixer.effect_param(effect, 1),
+        Some(AudioEffectParameterValue::Integer(4))
+    );
     assert_eq!(h.mixer.effect_param(effect, 3), Some((&[3, 7][..]).into()));
     let operations = measure_memory_operations(|| assert_eq!(h.render(), 6.0));
     assert_eq!(operations.allocations, 0);
@@ -44,7 +47,7 @@ fn types_bounds_and_queue_failure_preserve_the_last_accepted_value() {
         .add_custom_effect(MASTER, |_, _, _| Box::new(TypedEffect::new()))
         .unwrap();
     h.drain();
-    let invalid_values: [(usize, DspValue<'_>); 5] = [
+    let invalid_values: [(usize, AudioEffectParameterValue<'_>); 5] = [
         (0, 1.into()),
         (1, 1.0.into()),
         (2, 1.into()),
@@ -99,14 +102,14 @@ fn malformed_descriptors_and_mismatched_initial_values_fail_before_installation(
         let mut effect = TypedEffect::new();
         match index {
             0 => {
-                effect.parameters[0].kind = DspParamKind::Float {
+                effect.parameters[0].kind = AudioEffectParameterKind::Float {
                     min: 4.0,
                     max: 1.0,
                     default: 2.0,
                 }
             }
             1 => effect.parameters[1].name = "gain".into(),
-            2 => effect.parameters[3] = DspParam::data("curve", 65_537, &[]),
+            2 => effect.parameters[3] = AudioEffectParameterInfo::data("curve", 65_537, &[]),
             3 => effect.values[1] = 1.0.into(),
             _ => effect.values[1] = 9.into(),
         }
@@ -132,7 +135,10 @@ fn a_data_command_for_a_finished_voice_is_still_reclaimed_off_thread() {
     }
     audio.set_effect_param(effect, 1, 3).unwrap();
     audio.set_effect_param(effect, 3, &[2][..]).unwrap();
-    assert_eq!(audio.effect_param(effect, 1), Some(DspValue::Integer(3)));
+    assert_eq!(
+        audio.effect_param(effect, 1),
+        Some(AudioEffectParameterValue::Integer(3))
+    );
     let mut output = [0.0; 1];
     let operations = measure_memory_operations(|| {
         while let Ok(command) = receiver.try_recv() {
@@ -148,7 +154,9 @@ fn a_data_command_for_a_finished_voice_is_still_reclaimed_off_thread() {
         voice_id: voice,
         slot: 0,
         index: 3,
-        value: DspValue::from(&[4][..]).prepare(&audio.memory()).unwrap(),
+        value: AudioEffectParameterValue::from(&[4][..])
+            .prepare(&audio.memory())
+            .unwrap(),
     };
     let operations = measure_memory_operations(|| engine.apply_command(command).unwrap());
     assert_eq!(operations.allocations, 0);

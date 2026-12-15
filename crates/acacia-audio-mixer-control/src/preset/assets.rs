@@ -26,8 +26,7 @@ impl PendingAssets {
             return Err(invalid("at most eight effects are supported"));
         }
         let names = preset.effects.iter().try_fold(0usize, |bytes, effect| {
-            if let Some(acacia_audio_effects::dsp::DspEffectConfig::ConvolutionReverb { ir, .. }) =
-                effect.effect.builtin()
+            if let Some(acacia_audio_effects::dsp::AudioEffect::ConvolutionReverb { ir, .. }) = effect.effect.builtin()
             {
                 if ir.is_empty() {
                     return Err(invalid("convolution presets require an impulse asset"));
@@ -42,7 +41,7 @@ impl PendingAssets {
         let storage = memory.reserve(AudioMemoryCategory::Dsp, names as u64)?;
         let mut impulses = std::array::from_fn(|_| None);
         for (slot, effect) in preset.effects.iter().enumerate() {
-            if let Some(config @ acacia_audio_effects::dsp::DspEffectConfig::ConvolutionReverb { .. }) =
+            if let Some(config @ acacia_audio_effects::dsp::AudioEffect::ConvolutionReverb { .. }) =
                 effect.effect.builtin()
             {
                 impulses[slot] = Some(PendingImpulse::new(config, banks)?);

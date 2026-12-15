@@ -12,7 +12,7 @@ use crate::device::effects::parameters::acacia_audio_effect_set_param_bool;
 use crate::device::effects::parameters::acacia_audio_effect_set_param_data;
 use crate::device::effects::parameters::acacia_audio_effect_set_param_int;
 use crate::device::memory::acacia_audio_set_memory_limit;
-use crate::ffi_types::FfiAudioDspParam;
+use crate::ffi_types::FfiAudioEffectParameterInfo;
 
 use crate::ffi_types::FfiAudioEffectHandle;
 use acacia_audio_core::{BusId, clip::AudioClip};
@@ -25,7 +25,7 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 use super::support::kept;
 
 /// What a descriptor output holds before an export writes it.
-const BLANK: FfiAudioDspParam = FfiAudioDspParam {
+const BLANK: FfiAudioEffectParameterInfo = FfiAudioEffectParameterInfo {
     kind: u32::MAX,
     float_min: 0.0,
     float_max: 0.0,

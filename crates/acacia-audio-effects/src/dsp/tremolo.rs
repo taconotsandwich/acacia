@@ -1,4 +1,7 @@
-use super::{AudioEffectKind, DspEffect, DspParam, DspSnapshotError, clamp_param, defaults, input_samples, snapshot};
+use super::{
+    AudioEffectKind, AudioEffectParameterInfo, DspEffect, DspSnapshotError, clamp_param, defaults, input_samples,
+    snapshot,
+};
 
 pub struct Tremolo {
     values: [f32; 2],
@@ -8,9 +11,9 @@ pub struct Tremolo {
 impl Tremolo {
     pub const RATE_HZ: usize = 0;
     pub const DEPTH: usize = 1;
-    pub const PARAMS: &'static [DspParam] = &[
-        DspParam::new("rate_hz", 0.01, 20.0, 4.0),
-        DspParam::new("depth", 0.0, 1.0, 0.5),
+    pub const PARAMS: &'static [AudioEffectParameterInfo] = &[
+        AudioEffectParameterInfo::new("rate_hz", 0.01, 20.0, 4.0),
+        AudioEffectParameterInfo::new("depth", 0.0, 1.0, 0.5),
     ];
     pub fn new() -> Self {
         Self {
@@ -68,17 +71,17 @@ impl DspEffect for Tremolo {
     fn tail_samples(&self) -> usize {
         0
     }
-    fn set_param(&mut self, index: usize, value: crate::dsp::DspValue<'_>) -> bool {
+    fn set_param(&mut self, index: usize, value: crate::dsp::AudioEffectParameterValue<'_>) -> bool {
         let Some(value) = clamp_param(Self::PARAMS, index, value) else {
             return false;
         };
         self.values[index] = value;
         true
     }
-    fn param(&self, index: usize) -> Option<crate::dsp::DspValue<'_>> {
+    fn param(&self, index: usize) -> Option<crate::dsp::AudioEffectParameterValue<'_>> {
         (self.values.get(index).copied()).map(Into::into)
     }
-    fn params(&self) -> &'static [DspParam] {
+    fn params(&self) -> &'static [AudioEffectParameterInfo] {
         Self::PARAMS
     }
     fn name(&self) -> &'static str {

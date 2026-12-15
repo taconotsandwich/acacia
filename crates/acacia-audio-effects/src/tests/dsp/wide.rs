@@ -26,7 +26,7 @@ fn upper_channels_feed_the_reverb_network_and_receive_its_wet_tail() {
 fn effects_process_all_wide_channels_without_allocations_or_callback_partition_changes() {
     for channels in [12, acacia_audio_core::MAX_AUDIO_CHANNELS] {
         for tag in CONFIG_TAGS {
-            let config: DspEffectConfig = toml::from_str(&format!("type = \"{tag}\"")).unwrap();
+            let config: AudioEffect = toml::from_str(&format!("type = \"{tag}\"")).unwrap();
             let frames = if matches!(*tag, "PitchShift" | "Harmonizer") {
                 4096
             } else {
@@ -103,7 +103,7 @@ fn wide_biquads_and_delay_lines_keep_each_channel_independent() {
         "Bitcrusher",
         "Delay",
     ] {
-        let config: DspEffectConfig = toml::from_str(&format!("type = \"{tag}\"")).unwrap();
+        let config: AudioEffect = toml::from_str(&format!("type = \"{tag}\"")).unwrap();
         let mut mono = config
             .build(1024, 1, SAMPLE_RATE, &acacia_audio_core::AudioMemory::default())
             .unwrap();

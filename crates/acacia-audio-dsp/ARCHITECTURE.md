@@ -68,8 +68,9 @@ destroyed.
 ## Dependencies
 
 - `acacia-audio-plugin-api` (the ABI), `acacia-audio-core` (`AudioError`,
-  `AudioMemory`), `acacia-audio-effects` (`DspEffect`, `DspParam`,
-  `validate_processor_name`), `acacia-audio-spatial` (`HrtfSpatializer`).
+  `AudioMemory`), `acacia-audio-effects` (`DspEffect`,
+  `AudioEffectParameterInfo`, `validate_processor_name`),
+  `acacia-audio-spatial` (`HrtfSpatializer`).
 - Dependents: `acacia-audio-mixer`, `acacia-audio-mixer-control`,
   `acacia-audio-source-graph`, `acacia-audio-device`, `acacia-audio-ffi`.
 

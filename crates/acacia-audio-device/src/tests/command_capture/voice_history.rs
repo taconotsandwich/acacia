@@ -3,7 +3,7 @@ use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_core::PreparedResampleHistory;
 use acacia_audio_core::RenderLimits;
 use acacia_audio_core::channels::SpeakerLayout;
-use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::AudioEffect;
 use acacia_audio_voice::voice::modulation::LfoWaveform;
 use acacia_audio_voice::voice::modulation::MAX_MODULATORS;
 use acacia_audio_voice::voice::modulation::Modulator;
@@ -83,7 +83,7 @@ pub(super) fn playing(channels: u16, stretch: bool) -> Run {
                 fade_in: Fade::s_curve(0.013),
                 modulators,
                 effects: EffectChain::from_config(
-                    &[DspEffectConfig::Delay {
+                    &[AudioEffect::Delay {
                         time_ms: 0.5,
                         feedback: 0.3,
                         mix: 0.17,

@@ -1,5 +1,5 @@
 use super::biquad::FilterState;
-use super::{AudioEffectKind, DspEffect, DspParam, DspSnapshotError, Peaking, clamp_param, snapshot};
+use super::{AudioEffectKind, AudioEffectParameterInfo, DspEffect, DspSnapshotError, Peaking, clamp_param, snapshot};
 use std::f32::consts::FRAC_1_SQRT_2;
 
 /// The bands run in table order. `sub` and `air` came after the first four, and
@@ -12,25 +12,25 @@ pub struct Eq {
 const ORIGINAL_BANDS: usize = 4;
 
 impl Eq {
-    pub const PARAMS: &'static [DspParam] = &[
-        DspParam::new("low_frequency", 10.0, 20_000.0, 100.0),
-        DspParam::new("low_q", 0.1, 20.0, FRAC_1_SQRT_2),
-        DspParam::new("low_gain_db", -24.0, 24.0, 0.0),
-        DspParam::new("low_mid_frequency", 10.0, 20_000.0, 500.0),
-        DspParam::new("low_mid_q", 0.1, 20.0, FRAC_1_SQRT_2),
-        DspParam::new("low_mid_gain_db", -24.0, 24.0, 0.0),
-        DspParam::new("high_mid_frequency", 10.0, 20_000.0, 2_500.0),
-        DspParam::new("high_mid_q", 0.1, 20.0, FRAC_1_SQRT_2),
-        DspParam::new("high_mid_gain_db", -24.0, 24.0, 0.0),
-        DspParam::new("high_frequency", 10.0, 20_000.0, 10_000.0),
-        DspParam::new("high_q", 0.1, 20.0, FRAC_1_SQRT_2),
-        DspParam::new("high_gain_db", -24.0, 24.0, 0.0),
-        DspParam::new("sub_frequency", 10.0, 20_000.0, 40.0),
-        DspParam::new("sub_q", 0.1, 20.0, FRAC_1_SQRT_2),
-        DspParam::new("sub_gain_db", -24.0, 24.0, 0.0),
-        DspParam::new("air_frequency", 10.0, 20_000.0, 16_000.0),
-        DspParam::new("air_q", 0.1, 20.0, FRAC_1_SQRT_2),
-        DspParam::new("air_gain_db", -24.0, 24.0, 0.0),
+    pub const PARAMS: &'static [AudioEffectParameterInfo] = &[
+        AudioEffectParameterInfo::new("low_frequency", 10.0, 20_000.0, 100.0),
+        AudioEffectParameterInfo::new("low_q", 0.1, 20.0, FRAC_1_SQRT_2),
+        AudioEffectParameterInfo::new("low_gain_db", -24.0, 24.0, 0.0),
+        AudioEffectParameterInfo::new("low_mid_frequency", 10.0, 20_000.0, 500.0),
+        AudioEffectParameterInfo::new("low_mid_q", 0.1, 20.0, FRAC_1_SQRT_2),
+        AudioEffectParameterInfo::new("low_mid_gain_db", -24.0, 24.0, 0.0),
+        AudioEffectParameterInfo::new("high_mid_frequency", 10.0, 20_000.0, 2_500.0),
+        AudioEffectParameterInfo::new("high_mid_q", 0.1, 20.0, FRAC_1_SQRT_2),
+        AudioEffectParameterInfo::new("high_mid_gain_db", -24.0, 24.0, 0.0),
+        AudioEffectParameterInfo::new("high_frequency", 10.0, 20_000.0, 10_000.0),
+        AudioEffectParameterInfo::new("high_q", 0.1, 20.0, FRAC_1_SQRT_2),
+        AudioEffectParameterInfo::new("high_gain_db", -24.0, 24.0, 0.0),
+        AudioEffectParameterInfo::new("sub_frequency", 10.0, 20_000.0, 40.0),
+        AudioEffectParameterInfo::new("sub_q", 0.1, 20.0, FRAC_1_SQRT_2),
+        AudioEffectParameterInfo::new("sub_gain_db", -24.0, 24.0, 0.0),
+        AudioEffectParameterInfo::new("air_frequency", 10.0, 20_000.0, 16_000.0),
+        AudioEffectParameterInfo::new("air_q", 0.1, 20.0, FRAC_1_SQRT_2),
+        AudioEffectParameterInfo::new("air_gain_db", -24.0, 24.0, 0.0),
     ];
     pub const LOW_FREQUENCY: usize = 0;
     pub const LOW_Q: usize = 1;
@@ -145,16 +145,16 @@ impl DspEffect for Eq {
     fn tail_samples(&self) -> usize {
         0
     }
-    fn set_param(&mut self, index: usize, value: crate::dsp::DspValue<'_>) -> bool {
+    fn set_param(&mut self, index: usize, value: crate::dsp::AudioEffectParameterValue<'_>) -> bool {
         let Some(value) = clamp_param(Self::PARAMS, index, value) else {
             return false;
         };
         self.bands[index / 3].set_param(index % 3, value.into())
     }
-    fn param(&self, index: usize) -> Option<crate::dsp::DspValue<'_>> {
+    fn param(&self, index: usize) -> Option<crate::dsp::AudioEffectParameterValue<'_>> {
         self.bands.get(index / 3)?.param(index % 3)
     }
-    fn params(&self) -> &'static [DspParam] {
+    fn params(&self) -> &'static [AudioEffectParameterInfo] {
         Self::PARAMS
     }
     fn name(&self) -> &'static str {

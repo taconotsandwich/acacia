@@ -62,7 +62,7 @@ crates/acacia-audio-authoring-editor/src/tests/music/rows.rs	-	3
 crates/acacia-audio-authoring-editor/src/tests/music/stinger.rs	-	6
 crates/acacia-audio-authoring-editor/src/tests/sync.rs	-	1
 crates/acacia-audio-authoring-editor/src/tests/sync/names.rs	-	3
-crates/acacia-audio-capture/src/commands.rs	-	29
+crates/acacia-audio-capture/src/commands.rs	-	26
 crates/acacia-audio-capture/src/commands/finite.rs	-	1
 crates/acacia-audio-capture/src/tests/stream_replay_memory.rs	-	1
 crates/acacia-audio-core/src/tests/resample/filter/mod.rs	-	1

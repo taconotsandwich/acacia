@@ -1,4 +1,4 @@
-use acacia_audio_effects::{dsp::DspEffect, dsp::AudioEffectKind, dsp::DspParam};
+use acacia_audio_effects::{dsp::DspEffect, dsp::AudioEffectKind, dsp::AudioEffectParameterInfo};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use wasm_bindgen::prelude::*;
 
@@ -64,13 +64,13 @@ impl DspEffect for DeadlineProbe {
     fn tail_samples(&self) -> usize {
         0
     }
-    fn set_param(&mut self, _: usize, _: acacia_audio_effects::dsp::DspValue<'_>) -> bool {
+    fn set_param(&mut self, _: usize, _: acacia_audio_effects::dsp::AudioEffectParameterValue<'_>) -> bool {
         false
     }
-    fn param(&self, _: usize) -> Option<acacia_audio_effects::dsp::DspValue<'_>> {
+    fn param(&self, _: usize) -> Option<acacia_audio_effects::dsp::AudioEffectParameterValue<'_>> {
         None
     }
-    fn params(&self) -> &'static [DspParam] {
+    fn params(&self) -> &'static [AudioEffectParameterInfo] {
         &[]
     }
     fn name(&self) -> &'static str {

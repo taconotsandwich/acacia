@@ -42,7 +42,7 @@ fn default_effects() -> Vec<Box<dyn DspEffect>> {
         .iter()
         .map(|tag| {
             let source = format!("type = \"{tag}\"");
-            let config: DspEffectConfig = toml::from_str(&source).unwrap();
+            let config: AudioEffect = toml::from_str(&source).unwrap();
             config
                 .build(
                     FRAMES,

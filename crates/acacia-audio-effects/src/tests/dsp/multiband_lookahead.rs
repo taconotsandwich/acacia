@@ -87,8 +87,7 @@ fn lookahead_snapshot_restores_pending_audio_and_rejects_damage_atomically() {
 
 #[test]
 fn authored_lookahead_uses_the_same_parameter_and_latency_contract() {
-    let config: super::super::DspEffectConfig =
-        toml::from_str("type = 'MultibandDynamics'\nlookahead_ms = 3.0").unwrap();
+    let config: super::super::AudioEffect = toml::from_str("type = 'MultibandDynamics'\nlookahead_ms = 3.0").unwrap();
     let effect = config.build(64, 2, 48_000, &AudioMemory::default()).unwrap();
     assert_eq!(
         effect.param(MultibandDynamics::LOOKAHEAD_MS).unwrap().float(),

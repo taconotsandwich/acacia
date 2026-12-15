@@ -7,9 +7,9 @@ use acacia_audio_mixer_control::control::impulse_response::{PendingImpulse, next
 use acacia_loader::Handle;
 
 impl AudioState {
-    pub(in crate::state) fn queue_voice_impulse(&mut self, voice: VoiceId, slot: usize, config: &DspEffectConfig) {
+    pub(in crate::state) fn queue_voice_impulse(&mut self, voice: VoiceId, slot: usize, config: &AudioEffect) {
         self.pending_voice_impulses.remove(&(voice.0, slot));
-        if let DspEffectConfig::ConvolutionReverb { ir, .. } = config {
+        if let AudioEffect::ConvolutionReverb { ir, .. } = config {
             let state = if ir.is_empty() {
                 EffectLoadState::NeedsImpulse
             } else {
@@ -71,7 +71,7 @@ impl AudioState {
             return Err(invalid("effect", "impulse response requires a convolution effect"));
         }
         let (limits, rate) = self.effect_format();
-        let config = DspEffectConfig::for_kind(AudioEffectKind::ConvolutionReverb)?;
+        let config = AudioEffect::for_kind(AudioEffectKind::ConvolutionReverb)?;
         let layout = self
             .mix_layout()
             .unwrap_or_else(|| self.runtime_config.resolved_mix_layout(2));

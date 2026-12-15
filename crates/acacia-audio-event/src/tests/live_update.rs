@@ -2,7 +2,7 @@ use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_clock::{Fade, FadeShape};
 use acacia_audio_core::{AudioError, AudioEventId, BusId, VoiceId};
 use acacia_audio_device::{AudioMixer, AudioState};
-use acacia_audio_effects::dsp::DspValue;
+use acacia_audio_effects::dsp::AudioEffectParameterValue;
 use acacia_audio_event_model::{AudioEventDefinition, Instrument, StealingMode, Timeline};
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::event::parameter::{ParameterDefinition, ParameterFlags, ParameterKind};
@@ -170,7 +170,10 @@ fn live_update_uses_typed_effect_validation_and_rejects_stale_handles() {
     }
     .apply(&mut context)
     .unwrap();
-    assert_eq!(context.mixer.effect_param(handle, 1), Some(DspValue::Integer(4)));
+    assert_eq!(
+        context.mixer.effect_param(handle, 1),
+        Some(AudioEffectParameterValue::Integer(4))
+    );
     assert!(
         AudioLiveEdit::EffectParameter {
             effect: handle,
@@ -183,13 +186,13 @@ fn live_update_uses_typed_effect_validation_and_rejects_stale_handles() {
     AudioLiveEdit::EffectParameter {
         effect: handle,
         index: 3,
-        value: DspValue::Data(vec![8, 9].into()),
+        value: AudioEffectParameterValue::Data(vec![8, 9].into()),
     }
     .apply(&mut context)
     .unwrap();
     assert_eq!(
         context.mixer.effect_param(handle, 3),
-        Some(DspValue::Data(vec![8, 9].into()))
+        Some(AudioEffectParameterValue::Data(vec![8, 9].into()))
     );
     AudioLiveEdit::EffectRemove { effect: handle }
         .apply(&mut context)

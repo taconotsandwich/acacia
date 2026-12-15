@@ -1,6 +1,8 @@
 use acacia_audio_core::{AudioError, AudioMemory, RenderLimits};
 use acacia_audio_dsp::processor::NativeDspFactory;
-use acacia_audio_effects::{AudioEffectKind, DspEffect, DspEffectConfigInternal, DspParam, DspValue};
+use acacia_audio_effects::{
+    AudioEffectInternal, AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterValue, DspEffect,
+};
 use acacia_audio_voice::voice::preset::{EffectDefinition, EffectPreset};
 
 #[derive(Clone)]
@@ -19,7 +21,7 @@ impl std::fmt::Debug for PresetParameters {
 }
 
 impl PresetParameters {
-    pub fn descriptors(&self) -> &[DspParam] {
+    pub fn descriptors(&self) -> &[AudioEffectParameterInfo] {
         match self {
             Self::BuiltIn(kind) => kind.params(),
             Self::Registered(factory) => factory.parameters(),
@@ -39,7 +41,11 @@ pub trait DspLookup {
 }
 
 pub trait EffectPresetDefinitionInternal: Sized {
-    fn initial_value<'a>(&'a self, index: usize, descriptor: &'a DspParam) -> Result<DspValue<'a>, AudioError>;
+    fn initial_value<'a>(
+        &'a self,
+        index: usize,
+        descriptor: &'a AudioEffectParameterInfo,
+    ) -> Result<AudioEffectParameterValue<'a>, AudioError>;
 
     fn resolve_parameters(&self, processors: Option<&dyn DspLookup>) -> Result<PresetParameters, AudioError>;
 
@@ -53,13 +59,17 @@ pub trait EffectPresetDefinitionInternal: Sized {
 }
 
 impl EffectPresetDefinitionInternal for EffectPreset {
-    fn initial_value<'a>(&'a self, index: usize, descriptor: &'a DspParam) -> Result<DspValue<'a>, AudioError> {
+    fn initial_value<'a>(
+        &'a self,
+        index: usize,
+        descriptor: &'a AudioEffectParameterInfo,
+    ) -> Result<AudioEffectParameterValue<'a>, AudioError> {
         let value = if let Some((_, value)) = self.parameters.iter().rev().find(|(slot, _)| *slot == index) {
             value.borrowed()
         } else if let EffectDefinition::BuiltIn(config) = &self.effect {
             config
                 .with_parameters(|values| values.get(index).copied())
-                .map(DspValue::Float)
+                .map(AudioEffectParameterValue::Float)
                 .ok_or_else(|| invalid("missing configured preset parameter"))?
         } else {
             descriptor.default_value()

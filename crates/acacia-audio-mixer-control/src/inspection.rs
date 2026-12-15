@@ -2,8 +2,8 @@ use acacia_audio_clock::EffectHandle;
 use acacia_audio_core::{BusId, VcaId, VoiceId};
 use acacia_audio_effects::cost::CpuCost;
 use acacia_audio_effects::dsp::AudioEffectKind;
-use acacia_audio_effects::dsp::DspParam;
-use acacia_audio_effects::dsp::DspValue;
+use acacia_audio_effects::dsp::AudioEffectParameterInfo;
+use acacia_audio_effects::dsp::AudioEffectParameterValue;
 use acacia_audio_mixer::mixer::BusCpuCost;
 use acacia_audio_mixer::mixer::graph::meter::BusMeterSnapshot;
 use acacia_audio_spatial::spatial::listeners::ListenerSelection;
@@ -49,8 +49,8 @@ pub struct AudioEffectInspection {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AudioEffectParameterInspection {
-    pub descriptor: DspParam,
-    pub value: DspValue<'static>,
+    pub descriptor: AudioEffectParameterInfo,
+    pub value: AudioEffectParameterValue<'static>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

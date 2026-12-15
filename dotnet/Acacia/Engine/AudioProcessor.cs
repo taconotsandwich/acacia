@@ -34,7 +34,7 @@ public readonly record struct AudioProcessor
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);
         ulong id = Id;
-        FfiAudioDspParam info;
+        FfiAudioEffectParameterInfo info;
         AudioInterop.Check(NativeMethods.acacia_audio_processor_get_param_info(id, (uint)index, (IntPtr)(&info)), "Audio processor parameter read failed");
         string name = AudioInterop.ReadText(0, (_, buffer, capacity) => NativeMethods.acacia_audio_processor_get_param_name(id, (uint)index, buffer, capacity));
         return AudioEffectParameterInfo.FromNative(name, in info, info.Kind == 3 ? DataDefault(index) : default);

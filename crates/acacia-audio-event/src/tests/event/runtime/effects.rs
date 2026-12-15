@@ -1,7 +1,7 @@
 use super::*;
 use acacia_audio_clock::Quantization;
+use acacia_audio_effects::dsp::AudioEffect;
 use acacia_audio_effects::dsp::AudioEffectKind;
-use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_voice::voice::modulation::LfoWaveform;
@@ -10,7 +10,7 @@ use acacia_audio_voice::voice::modulation::ModulatorSource;
 
 fn event() -> AudioEventDefinition {
     let mut definition = definition(Instrument::Single { clip: "tone".into() });
-    definition.effects = vec![DspEffectConfig::Gain { gain_db: -6.0 }.into()];
+    definition.effects = vec![AudioEffect::Gain { gain_db: -6.0 }.into()];
     definition.modulators = vec![Modulator::effect_parameter(
         0,
         AudioEffectKind::Gain,
@@ -136,7 +136,7 @@ fn event_effect_edits_do_not_restart_modulator_phase() {
 #[test]
 fn event_effect_validation_matches_built_processors_and_rejects_invalid_edits() {
     for kind in AudioEffectKind::ALL {
-        let Ok(config) = DspEffectConfig::for_kind(kind) else {
+        let Ok(config) = AudioEffect::for_kind(kind) else {
             continue;
         };
         let mut definition = event();
@@ -169,12 +169,12 @@ fn event_effect_validation_matches_built_processors_and_rejects_invalid_edits() 
         assert!(h.events.effect_bypass(id, 0).is_err());
     }
     let mut definition = event();
-    definition.effects = vec![DspEffectConfig::Gain { gain_db: 0.0 }.into(); 9];
+    definition.effects = vec![AudioEffect::Gain { gain_db: 0.0 }.into(); 9];
     assert!(definition.validate().is_err());
     definition.effects.truncate(1);
-    definition.effects[0].effect = DspEffectConfig::Gain { gain_db: f32::NAN }.into();
+    definition.effects[0].effect = AudioEffect::Gain { gain_db: f32::NAN }.into();
     assert!(definition.validate().is_err());
-    definition.effects[0].effect = DspEffectConfig::Gain { gain_db: 0.0 }.into();
+    definition.effects[0].effect = AudioEffect::Gain { gain_db: 0.0 }.into();
     definition.effects[0].parameters = vec![(1, 0.0.into())];
     assert!(definition.validate().is_err());
 }
@@ -184,7 +184,7 @@ fn event_effect_validation_matches_built_processors_and_rejects_invalid_edits() 
 fn event_asset_references_include_impulse_responses_and_rewrite_in_place() {
     let mut definition = event();
     definition.effects.push(
-        DspEffectConfig::ConvolutionReverb {
+        AudioEffect::ConvolutionReverb {
             ir: "room.wav".into(),
             mix: 0.5,
             gain_db: 0.0,
@@ -192,7 +192,7 @@ fn event_asset_references_include_impulse_responses_and_rewrite_in_place() {
         .into(),
     );
     definition.effects.push(
-        DspEffectConfig::ConvolutionReverb {
+        AudioEffect::ConvolutionReverb {
             ir: String::new(),
             mix: 0.5,
             gain_db: 0.0,
@@ -213,6 +213,6 @@ fn event_asset_references_include_impulse_responses_and_rewrite_in_place() {
         }
     );
     assert!(
-        matches!(definition.effects[1].effect.builtin(), Some(DspEffectConfig::ConvolutionReverb { ir, .. }) if ir == "resolved-room")
+        matches!(definition.effects[1].effect.builtin(), Some(AudioEffect::ConvolutionReverb { ir, .. }) if ir == "resolved-room")
     );
 }

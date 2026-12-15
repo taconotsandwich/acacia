@@ -1,6 +1,6 @@
 use super::*;
 use acacia_audio_core::{AudioMemory, AudioMemoryCategory, clip::AudioClip};
-use acacia_audio_effects::dsp::DspValue;
+use acacia_audio_effects::dsp::AudioEffectParameterValue;
 use acacia_audio_mixer::{command::AudioCommand, state::options::AudioPlayOptions};
 use acacia_audio_mixer_control::test_effect::TypedEffect;
 
@@ -65,10 +65,10 @@ fn effect_data_has_one_admitted_copy_shared_through_command_reclamation() {
     let AudioCommand::SetBusEffectParam { value, .. } = &command else {
         panic!("data update")
     };
-    let DspValue::Data(queued) = value.borrowed() else {
+    let AudioEffectParameterValue::Data(queued) = value.borrowed() else {
         panic!("data")
     };
-    let DspValue::Data(control) = h.mixer.effect_param(effect, 3).unwrap() else {
+    let AudioEffectParameterValue::Data(control) = h.mixer.effect_param(effect, 3).unwrap() else {
         panic!("data")
     };
     assert_eq!(queued.as_ptr(), control.as_ptr());
@@ -110,7 +110,7 @@ fn prepared_parameter_clones_keep_the_owner_and_reject_before_copying() {
     let memory = AudioMemory::default();
     memory.set_limit(None, 0).unwrap();
     let input = [9; 1024];
-    let value = DspValue::from(input.as_slice());
+    let value = AudioEffectParameterValue::from(input.as_slice());
     let operations =
         measure_memory_operations(|| assert!(matches!(value.prepare(&memory), Err(AudioError::MemoryBudget { .. }))));
     assert_eq!(operations.allocations, 0);

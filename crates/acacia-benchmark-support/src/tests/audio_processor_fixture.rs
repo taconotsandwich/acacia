@@ -116,7 +116,7 @@ fn parameters_describe_one_of_each_kind() {
         .collect();
     assert_eq!(names, [&b"gain"[..], b"steps", b"enabled", b"curve"]);
     for (kind, parameter) in (0..).zip(&parameters) {
-        let expected = sdk::FfiAudioDspParam {
+        let expected = sdk::FfiAudioEffectParameterInfo {
             kind,
             float_min: 0.0,
             float_max: 4.0,

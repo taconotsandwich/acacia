@@ -7,7 +7,7 @@ public abstract record AudioEffectParameterInfo(string Name)
     public sealed record Boolean(string Name, bool Default) : AudioEffectParameterInfo(Name);
     public sealed record Data(string Name, int MaxBytes, ReadOnlyMemory<byte> Default) : AudioEffectParameterInfo(Name);
 
-    internal static AudioEffectParameterInfo FromNative(string name, in FfiAudioDspParam info, ReadOnlyMemory<byte> data) => info.Kind switch
+    internal static AudioEffectParameterInfo FromNative(string name, in FfiAudioEffectParameterInfo info, ReadOnlyMemory<byte> data) => info.Kind switch
     {
         0 => new Float(name, info.FloatMin, info.FloatMax, info.FloatDefault),
         1 => new Integer(name, info.IntMin, info.IntMax, info.IntDefault),
@@ -34,7 +34,7 @@ public readonly partial record struct AudioEffect
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);
         var handle = RequireHandle();
-        FfiAudioDspParam info;
+        FfiAudioEffectParameterInfo info;
         AudioInterop.Check(NativeMethods.acacia_audio_effect_get_param_info(handle, (uint)index, (IntPtr)(&info)),
             "Audio parameter description read failed");
         string name = AudioInterop.ReadText(handle.TargetId, (_, buffer, capacity) =>

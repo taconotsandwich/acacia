@@ -1,8 +1,11 @@
-use acacia_audio_effects::{dsp::AudioEffectKind, dsp::DspEffect, dsp::DspParam, dsp::DspSidechain, dsp::DspValue};
+use acacia_audio_effects::{
+    dsp::AudioEffectKind, dsp::AudioEffectParameterInfo, dsp::AudioEffectParameterValue, dsp::DspEffect,
+    dsp::DspSidechain,
+};
 
 pub struct TypedEffect {
-    pub parameters: Vec<DspParam>,
-    pub values: Vec<DspValue<'static>>,
+    pub parameters: Vec<AudioEffectParameterInfo>,
+    pub values: Vec<AudioEffectParameterValue<'static>>,
 }
 
 impl TypedEffect {
@@ -11,12 +14,17 @@ impl TypedEffect {
         data.push(1);
         Self {
             parameters: vec![
-                DspParam::new("gain", 0.0, 4.0, 1.0),
-                DspParam::integer("steps", -4, 4, 1),
-                DspParam::boolean("enabled", true),
-                DspParam::data("curve", 16, &[1]),
+                AudioEffectParameterInfo::new("gain", 0.0, 4.0, 1.0),
+                AudioEffectParameterInfo::integer("steps", -4, 4, 1),
+                AudioEffectParameterInfo::boolean("enabled", true),
+                AudioEffectParameterInfo::data("curve", 16, &[1]),
             ],
-            values: vec![1.0.into(), 1.into(), true.into(), DspValue::Data(data.into())],
+            values: vec![
+                1.0.into(),
+                1.into(),
+                true.into(),
+                AudioEffectParameterValue::Data(data.into()),
+            ],
         }
     }
 }
@@ -36,13 +44,13 @@ impl DspEffect for TypedEffect {
         _: u32,
         _sidechain: Option<DspSidechain<'_>>,
     ) {
-        let DspValue::Integer(steps) = self.values[1] else {
+        let AudioEffectParameterValue::Integer(steps) = self.values[1] else {
             unreachable!()
         };
-        let DspValue::Boolean(enabled) = self.values[2] else {
+        let AudioEffectParameterValue::Boolean(enabled) = self.values[2] else {
             unreachable!()
         };
-        let DspValue::Data(data) = &self.values[3] else {
+        let AudioEffectParameterValue::Data(data) = &self.values[3] else {
             unreachable!()
         };
         let gain = self.values[0].float().unwrap()
@@ -57,7 +65,7 @@ impl DspEffect for TypedEffect {
     fn tail_samples(&self) -> usize {
         0
     }
-    fn set_param(&mut self, index: usize, value: DspValue<'_>) -> bool {
+    fn set_param(&mut self, index: usize, value: AudioEffectParameterValue<'_>) -> bool {
         let Some(parameter) = self.parameters.get(index) else {
             return false;
         };
@@ -65,7 +73,10 @@ impl DspEffect for TypedEffect {
             return false;
         };
         match (&mut self.values[index], value) {
-            (DspValue::Data(std::borrow::Cow::Owned(storage)), DspValue::Data(data)) => {
+            (
+                AudioEffectParameterValue::Data(std::borrow::Cow::Owned(storage)),
+                AudioEffectParameterValue::Data(data),
+            ) => {
                 storage.clear();
                 storage.extend_from_slice(&data);
             }
@@ -73,10 +84,10 @@ impl DspEffect for TypedEffect {
         }
         true
     }
-    fn param(&self, index: usize) -> Option<DspValue<'_>> {
-        self.values.get(index).map(DspValue::borrowed)
+    fn param(&self, index: usize) -> Option<AudioEffectParameterValue<'_>> {
+        self.values.get(index).map(AudioEffectParameterValue::borrowed)
     }
-    fn params(&self) -> &[DspParam] {
+    fn params(&self) -> &[AudioEffectParameterInfo] {
         &self.parameters
     }
     fn name(&self) -> &str {

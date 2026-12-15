@@ -5,9 +5,9 @@ use acacia_audio_core::RenderLimits;
 use acacia_audio_core::{AudioError, VoiceId};
 use acacia_audio_effects::MAX_EFFECTS;
 use acacia_audio_effects::cost::CpuCost;
+use acacia_audio_effects::dsp::AudioEffect;
 use acacia_audio_effects::dsp::AudioEffectKind;
 use acacia_audio_effects::dsp::DspEffect;
-use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfigInternal;
 use acacia_audio_mixer::dsp::chain::preparation::PreparedEffectInternal;
@@ -87,11 +87,15 @@ impl AudioState {
         self.effect(handle).map(|effect| effect.kind)
     }
 
-    pub fn effect_param(&self, handle: EffectHandle, index: usize) -> Option<acacia_audio_effects::dsp::DspValue<'_>> {
+    pub fn effect_param(
+        &self,
+        handle: EffectHandle,
+        index: usize,
+    ) -> Option<acacia_audio_effects::dsp::AudioEffectParameterValue<'_>> {
         self.effect(handle)?
             .values
             .get(index)
-            .map(acacia_audio_effects::dsp::PreparedDspValue::borrowed)
+            .map(acacia_audio_effects::dsp::PreparedAudioEffectParameterValue::borrowed)
     }
 
     pub fn reset_effect_cost(&self, handle: EffectHandle) -> Result<(), AudioError> {
@@ -166,7 +170,7 @@ impl AudioState {
         )
     }
 
-    pub fn add_effect(&mut self, voice: VoiceId, config: &DspEffectConfig) -> Result<EffectHandle, AudioError> {
+    pub fn add_effect(&mut self, voice: VoiceId, config: &AudioEffect) -> Result<EffectHandle, AudioError> {
         let slot = self.free_effect_slot(voice)?;
         let (limits, rate) = self.effect_format();
         let effect = acacia_audio_mixer::dsp::chain::PreparedEffect::from_config(config, limits, rate, &self.memory())?;
@@ -276,7 +280,7 @@ impl AudioState {
         &mut self,
         handle: EffectHandle,
         index: usize,
-        value: impl Into<acacia_audio_effects::dsp::DspValue<'a>>,
+        value: impl Into<acacia_audio_effects::dsp::AudioEffectParameterValue<'a>>,
     ) -> Result<(), AudioError> {
         let voice = self.validate_effect(handle)?;
         let value = self.tracked_voices[&voice].effects[handle.slot]

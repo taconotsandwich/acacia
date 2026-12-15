@@ -1,7 +1,7 @@
 use super::*;
 use crate::fixture::MixerFixture;
 use acacia_audio_core::RenderLimits;
-use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::AudioEffect;
 use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::config::MasterConfig;
@@ -9,8 +9,8 @@ use acacia_audio_mixer::dsp::chain::impulse_response::prepare_impulse_clip;
 use acacia_audio_source_graph::MixerHost;
 use acacia_core::AssetId;
 
-fn convolution() -> DspEffectConfig {
-    DspEffectConfig::ConvolutionReverb {
+fn convolution() -> AudioEffect {
+    AudioEffect::ConvolutionReverb {
         ir: "room".into(),
         mix: 1.0,
         gain_db: 0.0,
@@ -92,7 +92,7 @@ fn deferred_impulse_update_visits_each_slot_once_when_an_earlier_load_waits() {
         master: MasterConfig {
             effects: vec![
                 convolution(),
-                DspEffectConfig::ConvolutionReverb {
+                AudioEffect::ConvolutionReverb {
                     ir: "ready".into(),
                     mix: 1.0,
                     gain_db: 0.0,
@@ -157,7 +157,7 @@ fn bank_impulse_is_retained_before_its_deferred_preparation() {
     mixer
         .add_effect(
             BusId(0),
-            &DspEffectConfig::ConvolutionReverb {
+            &AudioEffect::ConvolutionReverb {
                 ir: source.id().to_string(),
                 mix: 1.0,
                 gain_db: 0.0,
@@ -244,7 +244,7 @@ fn missing_impulse_surfaces_an_effect_error_and_replacing_it_cancels_pending_wor
     assert!(receiver.is_empty());
     mixer.set_effect(BusId(0), 0, Some(&convolution())).unwrap();
     mixer
-        .set_effect(BusId(0), 0, Some(&DspEffectConfig::Gain { gain_db: 0.0 }))
+        .set_effect(BusId(0), 0, Some(&AudioEffect::Gain { gain_db: 0.0 }))
         .unwrap();
     mixer.update_impulse_responses(|_| panic!("replaced IR must not be loaded"));
     assert_eq!(load_state(&mixer), &EffectLoadState::Ready);
@@ -351,9 +351,7 @@ fn direct_impulse_assignment_preserves_parameters_bypass_and_rejects_other_effec
     };
     assert!(bypass);
     assert_eq!(effect.effect().param(0).and_then(|value| value.float()), Some(0.25));
-    let other = mixer
-        .add_effect(BusId(0), &DspEffectConfig::Gain { gain_db: 0.0 })
-        .unwrap();
+    let other = mixer.add_effect(BusId(0), &AudioEffect::Gain { gain_db: 0.0 }).unwrap();
     assert!(mixer.set_impulse_response(other, &clip).is_err());
     let bad = AudioClip::buffered(std::sync::Arc::from([1.0]), 0, 1, 1, 0.0);
     assert!(matches!(

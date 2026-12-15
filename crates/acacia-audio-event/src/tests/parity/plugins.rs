@@ -11,7 +11,7 @@ use super::*;
 use acacia_audio_core::AudioMemory;
 use acacia_audio_device::{source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind};
 use acacia_audio_effects::dsp::AudioEffectKind;
-use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DynamicsBandConfig};
+use acacia_audio_effects::{dsp::AudioEffect, dsp::DynamicsBandConfig};
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_source_graph::{
     GraphPin, GraphSignal, GraphValue, ModalMode, ModalOptions, SourceGraph, SourceGraphOptions, WindOptions,
@@ -80,7 +80,7 @@ fn rms(samples: &[f32]) -> f64 {
 
 /// A sine of `amplitude` at `hertz` played on `bus` through `effects`, heard on
 /// the left once everything has settled.
-fn through(bus: &str, effects: Vec<DspEffectConfig>, hertz: f64, amplitude: f32) -> Vec<f32> {
+fn through(bus: &str, effects: Vec<AudioEffect>, hertz: f64, amplitude: f32) -> Vec<f32> {
     let mut config = AudioConfig::default();
     config
         .buses
@@ -103,9 +103,9 @@ fn db(amplitude: f64) -> f64 {
 
 /// Six EQ bands and four dynamics bands, of which the music uses the sub band
 /// for weight and the top band to tame the hiss.
-fn mastering() -> Vec<DspEffectConfig> {
-    let mut eq = DspEffectConfig::for_kind(AudioEffectKind::Eq).unwrap();
-    let DspEffectConfig::Eq {
+fn mastering() -> Vec<AudioEffect> {
+    let mut eq = AudioEffect::for_kind(AudioEffectKind::Eq).unwrap();
+    let AudioEffect::Eq {
         sub_frequency,
         sub_q,
         sub_gain_db,
@@ -115,8 +115,8 @@ fn mastering() -> Vec<DspEffectConfig> {
         unreachable!("an EQ")
     };
     (*sub_frequency, *sub_q, *sub_gain_db) = (60.0, 1.0, 9.0);
-    let mut dynamics = DspEffectConfig::for_kind(AudioEffectKind::MultibandDynamics).unwrap();
-    let DspEffectConfig::MultibandDynamics {
+    let mut dynamics = AudioEffect::for_kind(AudioEffectKind::MultibandDynamics).unwrap();
+    let AudioEffect::MultibandDynamics {
         low_crossover_hz,
         high_crossover_hz,
         top_crossover_hz,
@@ -146,9 +146,9 @@ fn a_mastering_chain_lifts_the_sub_band_trims_the_top_band_and_leaves_the_mids_a
 }
 
 /// An expander on the low band: below -40 dB each dB the hum falls takes two.
-fn expander() -> Vec<DspEffectConfig> {
-    let mut dynamics = DspEffectConfig::for_kind(AudioEffectKind::MultibandDynamics).unwrap();
-    let DspEffectConfig::MultibandDynamics {
+fn expander() -> Vec<AudioEffect> {
+    let mut dynamics = AudioEffect::for_kind(AudioEffectKind::MultibandDynamics).unwrap();
+    let AudioEffect::MultibandDynamics {
         low_crossover_hz,
         high_crossover_hz,
         bands,
@@ -181,7 +181,7 @@ fn an_expander_on_the_ambience_bus_pushes_a_quiet_hum_down_by_its_ratio_and_lets
 
 #[test]
 fn a_harmonizer_on_the_music_bus_lifts_the_melody_an_octave_and_leaves_none_of_it_dry() {
-    let octave_up = DspEffectConfig::Harmonizer {
+    let octave_up = AudioEffect::Harmonizer {
         voice_1_semitones: 12.0,
         voice_1_level: 1.0,
         voice_2_semitones: 0.0,

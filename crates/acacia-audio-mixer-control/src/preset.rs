@@ -90,7 +90,7 @@ pub fn needs_assets(preset: &AudioPreset) -> bool {
     preset.effects.iter().any(|effect| {
         matches!(
             effect.effect.builtin(),
-            Some(acacia_audio_effects::dsp::DspEffectConfig::ConvolutionReverb { .. })
+            Some(acacia_audio_effects::dsp::AudioEffect::ConvolutionReverb { .. })
         )
     })
 }

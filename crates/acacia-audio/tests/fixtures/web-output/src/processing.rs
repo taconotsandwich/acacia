@@ -1,7 +1,7 @@
 use std::cell::Cell;
 
 use acacia_audio::{
-    AudioClip, AudioState, DspEffectConfig, EffectHandle, Fade, AudioPlayOptions, TimeStretchOptions,
+    AudioClip, AudioState, AudioEffect, EffectHandle, Fade, AudioPlayOptions, TimeStretchOptions,
     TimeStretchQuality, VoiceId,
 };
 use wasm_bindgen::prelude::*;
@@ -65,7 +65,7 @@ pub fn start_processing(quality: u8, effect: bool) -> Result<u32, JsValue> {
             let handle = state
                 .add_effect(
                     voice,
-                    &DspEffectConfig::PitchShift {
+                    &AudioEffect::PitchShift {
                         semitones: 12.0,
                         mix: 1.0,
                     },

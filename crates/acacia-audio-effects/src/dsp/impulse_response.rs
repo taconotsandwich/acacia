@@ -3,13 +3,13 @@ use acacia_audio_core::{
     AudioClip, AudioClipData, AudioError, AudioMemory, AudioMemoryCategory, RenderLimits, SpeakerLayout,
 };
 
-use super::{DspEffect, DspEffectConfig};
+use super::{AudioEffect, DspEffect};
 
 /// Validate, channel-mix, resample if needed, and construct a convolution
 /// reverb [`DspEffect`] from an impulse clip, passing `(effect, samples, channels)`
 /// to `finish`.
 pub fn prepare_impulse_response<T>(
-    config: &DspEffectConfig,
+    config: &AudioEffect,
     clip: &AudioClip,
     limits: RenderLimits,
     rate: u32,

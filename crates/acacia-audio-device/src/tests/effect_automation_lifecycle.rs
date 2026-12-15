@@ -1,6 +1,6 @@
 use super::*;
 use acacia_audio_clock::Fade;
-use acacia_audio_effects::{dsp::DspEffect, dsp::DspParam, dsp::DspValue};
+use acacia_audio_effects::{dsp::AudioEffectParameterInfo, dsp::AudioEffectParameterValue, dsp::DspEffect};
 use acacia_audio_mixer::event::snapshot::SnapshotData;
 use acacia_audio_voice::voice::preset::AudioPreset;
 
@@ -46,7 +46,7 @@ fn effect_clock_cancellation_and_replacement_preserve_snapshot_restoration() {
 #[cfg(feature = "convolution")]
 fn impulse_reload_preserves_clock_curves_and_underlying_edits() {
     for bus in [false, true] {
-        let config = DspEffectConfig::for_kind(AudioEffectKind::ConvolutionReverb).unwrap();
+        let config = AudioEffect::for_kind(AudioEffectKind::ConvolutionReverb).unwrap();
         let mut h = Harness::new(bus, config, &[0.1; 4], true);
         let curve = h.schedule(0, &[point(0, 0.25), point(16, 0.75)]).unwrap();
         h.sample();
@@ -79,7 +79,7 @@ fn replacing_a_voice_preset_invalidates_effect_curves() {
         .apply_preset(
             h.voice,
             &AudioPreset {
-                effects: vec![DspEffectConfig::Gain { gain_db: 2.0 }.into()],
+                effects: vec![AudioEffect::Gain { gain_db: 2.0 }.into()],
                 ..Default::default()
             },
         )
@@ -89,7 +89,7 @@ fn replacing_a_voice_preset_invalidates_effect_curves() {
 }
 
 struct Custom {
-    params: Vec<DspParam>,
+    params: Vec<AudioEffectParameterInfo>,
     values: [f32; 12],
     enabled: bool,
     mode: i32,
@@ -97,11 +97,14 @@ struct Custom {
 
 impl Custom {
     fn new() -> Self {
-        let mut params = vec![DspParam::boolean("enabled", false), DspParam::integer("mode", 0, 4, 0)];
+        let mut params = vec![
+            AudioEffectParameterInfo::boolean("enabled", false),
+            AudioEffectParameterInfo::integer("mode", 0, 4, 0),
+        ];
         for index in 0..12 {
-            params.push(DspParam {
+            params.push(AudioEffectParameterInfo {
                 name: format!("gain{index}").into(),
-                kind: acacia_audio_effects::dsp::DspParamKind::Float {
+                kind: acacia_audio_effects::dsp::AudioEffectParameterKind::Float {
                     min: 0.0,
                     max: 2.0,
                     default: 1.0,
@@ -140,17 +143,17 @@ impl DspEffect for Custom {
     fn kind(&self) -> AudioEffectKind {
         AudioEffectKind::Custom
     }
-    fn params(&self) -> &[DspParam] {
+    fn params(&self) -> &[AudioEffectParameterInfo] {
         &self.params
     }
-    fn param(&self, index: usize) -> Option<DspValue<'_>> {
+    fn param(&self, index: usize) -> Option<AudioEffectParameterValue<'_>> {
         match index {
             0 => Some(self.enabled.into()),
             1 => Some(self.mode.into()),
             _ => self.values.get(index - 2).map(|v| (*v).into()),
         }
     }
-    fn set_param(&mut self, index: usize, value: DspValue<'_>) -> bool {
+    fn set_param(&mut self, index: usize, value: AudioEffectParameterValue<'_>) -> bool {
         let Some(parameter) = self.params.get(index) else {
             return false;
         };
@@ -158,9 +161,9 @@ impl DspEffect for Custom {
             return false;
         };
         match value {
-            DspValue::Boolean(v) if index == 0 => self.enabled = v,
-            DspValue::Integer(v) if index == 1 => self.mode = v,
-            DspValue::Float(v) if index >= 2 => self.values[index - 2] = v,
+            AudioEffectParameterValue::Boolean(v) if index == 0 => self.enabled = v,
+            AudioEffectParameterValue::Integer(v) if index == 1 => self.mode = v,
+            AudioEffectParameterValue::Float(v) if index >= 2 => self.values[index - 2] = v,
             _ => return false,
         }
         true

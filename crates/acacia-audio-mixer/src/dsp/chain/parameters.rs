@@ -129,7 +129,7 @@ impl PreparedEffect {
         }
     }
 
-    pub fn set_param(&mut self, index: usize, value: acacia_audio_effects::dsp::DspValue<'_>) -> bool {
+    pub fn set_param(&mut self, index: usize, value: acacia_audio_effects::dsp::AudioEffectParameterValue<'_>) -> bool {
         let Some(parameter) = self.parameters.get_mut(index) else {
             return false;
         };

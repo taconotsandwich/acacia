@@ -1,6 +1,6 @@
 use super::*;
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::AudioEffect;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::preset::AudioPreset;
 
@@ -9,7 +9,7 @@ fn options() -> AudioPlayOptions {
         looping: true,
         preset: Some(AudioPreset {
             effects: vec![
-                DspEffectConfig::ConvolutionReverb {
+                AudioEffect::ConvolutionReverb {
                     ir: "room".into(),
                     mix: 1.0,
                     gain_db: 0.0,

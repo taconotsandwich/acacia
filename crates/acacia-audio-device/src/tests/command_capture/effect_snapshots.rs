@@ -8,8 +8,8 @@ use acacia_audio_clock::ClockAutomationTarget;
 use acacia_audio_clock::EffectHandle;
 use acacia_audio_clock::EffectTarget;
 use acacia_audio_core::RenderLimits;
+use acacia_audio_effects::dsp::AudioEffect;
 use acacia_audio_effects::dsp::AudioEffectKind;
-use acacia_audio_effects::dsp::DspEffectConfig;
 
 use super::*;
 use acacia_audio_mixer::dsp::chain::EffectChainInternal;
@@ -17,7 +17,7 @@ use acacia_audio_mixer::dsp::chain::ProcessBlock;
 use acacia_audio_mixer::dsp::chain::preparation::PreparedEffectInternal;
 use acacia_audio_mixer::{dsp::chain::EffectChain, dsp::chain::PreparedEffect};
 
-fn processed(config: &DspEffectConfig) -> PreparedEffect {
+fn processed(config: &AudioEffect) -> PreparedEffect {
     let mut effect = PreparedEffect::from_config(
         config,
         RenderLimits::new(64, 2),
@@ -80,7 +80,7 @@ fn command_capture_replays_processed_effects_on_buses_and_voices_with_live_contr
         ])
         .chain(std::iter::once(AudioEffectKind::ConvolutionReverb).filter(|_| cfg!(feature = "convolution")))
     {
-        let config = DspEffectConfig::for_kind(kind).unwrap();
+        let config = AudioEffect::for_kind(kind).unwrap();
         let mut run = Run::new();
         let capture = run.audio.capture_commands(Default::default()).unwrap();
         let mut effects = EffectChain::default();
@@ -136,7 +136,7 @@ fn command_capture_replays_processed_effects_on_buses_and_voices_with_live_contr
 
 #[test]
 fn command_capture_keeps_a_delay_tail_when_a_processed_effect_is_installed() {
-    let config = DspEffectConfig::Delay {
+    let config = AudioEffect::Delay {
         time_ms: 1.0,
         feedback: 0.7,
         mix: 1.0,
@@ -229,7 +229,7 @@ fn command_capture_limits_processor_snapshots_without_losing_the_live_command() 
             ..Default::default()
         })
         .unwrap();
-    let effect = processed(&DspEffectConfig::for_kind(AudioEffectKind::Delay).unwrap());
+    let effect = processed(&AudioEffect::for_kind(AudioEffectKind::Delay).unwrap());
     run.audio
         .try_send(AudioCommand::SetBusEffect {
             bus: BusId(0),
@@ -258,7 +258,7 @@ fn command_capture_limits_processor_snapshots_without_losing_the_live_command() 
 fn command_capture_rejects_processed_effects_without_a_reconstruction_recipe() {
     let mut run = Run::new();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
-    let mut effect = processed(&DspEffectConfig::for_kind(AudioEffectKind::PitchShift).unwrap());
+    let mut effect = processed(&AudioEffect::for_kind(AudioEffectKind::PitchShift).unwrap());
     effect.preparation = None;
     run.audio
         .try_send(AudioCommand::SetBusEffect {
@@ -277,7 +277,7 @@ fn command_capture_rejects_processed_effects_without_a_reconstruction_recipe() {
 
 #[test]
 fn command_capture_keeps_pitch_shift_history_after_priming_and_transposition_changes() {
-    let config = DspEffectConfig::PitchShift {
+    let config = AudioEffect::PitchShift {
         semitones: 7.13,
         mix: 0.7,
     };
@@ -338,7 +338,7 @@ fn command_capture_keeps_pitch_shift_history_after_priming_and_transposition_cha
 #[cfg(feature = "convolution")]
 #[test]
 fn command_capture_keeps_loaded_convolution_history_and_partial_partitions() {
-    let config = DspEffectConfig::ConvolutionReverb {
+    let config = AudioEffect::ConvolutionReverb {
         ir: String::new(),
         mix: 1.0,
         gain_db: -6.0,

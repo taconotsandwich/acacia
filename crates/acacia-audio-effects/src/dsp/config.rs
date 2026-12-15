@@ -22,7 +22,7 @@ pub(crate) mod parameters;
 /// its parameter table's default.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
-pub enum DspEffectConfig {
+pub enum AudioEffect {
     MultibandDynamics {
         #[serde(default = "multiband_low_crossover_default")]
         low_crossover_hz: f32,
@@ -290,7 +290,7 @@ pub enum DspEffectConfig {
     },
 }
 
-impl DspEffectConfig {
+impl AudioEffect {
     pub const fn sidechain(&self) -> Option<acacia_audio_core::BusId> {
         match self {
             Self::MultibandDynamics { sidechain, .. } => *sidechain,

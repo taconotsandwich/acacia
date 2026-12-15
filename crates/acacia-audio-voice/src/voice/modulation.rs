@@ -464,7 +464,7 @@ pub trait ModulatorInternal: Sized {
 
     fn validate_custom_target<'a>(
         &self,
-        parameters: impl FnOnce(usize) -> Option<&'a [acacia_audio_effects::DspParam]>,
+        parameters: impl FnOnce(usize) -> Option<&'a [acacia_audio_effects::AudioEffectParameterInfo]>,
     ) -> Result<(), acacia_audio_core::AudioError>;
 }
 
@@ -490,7 +490,7 @@ impl ModulatorInternal for Modulator {
 
     fn validate_custom_target<'a>(
         &self,
-        parameters: impl FnOnce(usize) -> Option<&'a [acacia_audio_effects::DspParam]>,
+        parameters: impl FnOnce(usize) -> Option<&'a [acacia_audio_effects::AudioEffectParameterInfo]>,
     ) -> Result<(), acacia_audio_core::AudioError> {
         if let ModulationTarget::EffectParameter {
             slot,
@@ -500,7 +500,7 @@ impl ModulatorInternal for Modulator {
         } = self.target
             && parameters(slot)
                 .and_then(|parameters| parameters.get(index))
-                .and_then(acacia_audio_effects::DspParam::float_bounds)
+                .and_then(acacia_audio_effects::AudioEffectParameterInfo::float_bounds)
                 .is_none()
         {
             return Err(acacia_audio_core::AudioError::InvalidParameter {

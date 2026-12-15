@@ -1,8 +1,8 @@
 //! An eight-line feedback delay network with damped, orthonormal feedback.
 
 use super::{
-    AudioEffectKind, DspEffect, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults, flush_non_finite,
-    frames_for_ms, input_samples, snapshot,
+    AudioEffectKind, AudioEffectParameterInfo, DspEffect, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults,
+    flush_non_finite, frames_for_ms, input_samples, snapshot,
 };
 use acacia_audio_core::memory::buffer::DspBuffer;
 use acacia_audio_core::{AudioError, AudioMemory};
@@ -40,12 +40,12 @@ impl Reverb {
     pub const PRE_DELAY_MS: usize = 2;
     pub const MIX: usize = 3;
     pub const DECAY_SECONDS: usize = 4;
-    pub const PARAMS: &'static [DspParam] = &[
-        DspParam::new("room_size", 0.0, 1.0, 0.7),
-        DspParam::new("damping", 0.0, 1.0, 0.35),
-        DspParam::new("pre_delay_ms", 0.0, MAX_PRE_DELAY_MS, 20.0),
-        DspParam::new("mix", 0.0, 1.0, 0.35),
-        DspParam::new("decay_seconds", 0.1, 20.0, 1.5),
+    pub const PARAMS: &'static [AudioEffectParameterInfo] = &[
+        AudioEffectParameterInfo::new("room_size", 0.0, 1.0, 0.7),
+        AudioEffectParameterInfo::new("damping", 0.0, 1.0, 0.35),
+        AudioEffectParameterInfo::new("pre_delay_ms", 0.0, MAX_PRE_DELAY_MS, 20.0),
+        AudioEffectParameterInfo::new("mix", 0.0, 1.0, 0.35),
+        AudioEffectParameterInfo::new("decay_seconds", 0.1, 20.0, 1.5),
     ];
 
     pub fn new(channels: usize, sample_rate: u32, memory: &AudioMemory) -> Result<Self, AudioError> {
@@ -239,7 +239,7 @@ impl DspEffect for Reverb {
             + damping_tail
     }
 
-    fn set_param(&mut self, index: usize, value: crate::dsp::DspValue<'_>) -> bool {
+    fn set_param(&mut self, index: usize, value: crate::dsp::AudioEffectParameterValue<'_>) -> bool {
         let Some(value) = clamp_param(Self::PARAMS, index, value) else {
             return false;
         };
@@ -248,11 +248,11 @@ impl DspEffect for Reverb {
         true
     }
 
-    fn param(&self, index: usize) -> Option<crate::dsp::DspValue<'_>> {
+    fn param(&self, index: usize) -> Option<crate::dsp::AudioEffectParameterValue<'_>> {
         (self.values.get(index).copied()).map(Into::into)
     }
 
-    fn params(&self) -> &'static [DspParam] {
+    fn params(&self) -> &'static [AudioEffectParameterInfo] {
         Self::PARAMS
     }
 

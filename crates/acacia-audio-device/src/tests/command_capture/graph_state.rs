@@ -9,8 +9,8 @@ use crate::command_capture::RecordedSource;
 use crate::source_graph::SourceGraphDefinition;
 use crate::source_graph::SourceGraphNodeKind;
 use acacia_audio_core::clip::Waveform;
+use acacia_audio_effects::dsp::AudioEffect;
 use acacia_audio_effects::dsp::AudioEffectKind;
-use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_effects::dsp::DspSnapshotError;
 use acacia_audio_source_graph::GraphPin;
 use acacia_audio_source_graph::GraphSignal;
@@ -149,7 +149,7 @@ fn command_capture_graph_history_preserves_oscillators_and_every_builtin_effect(
         );
     }
     for kind in AudioEffectKind::ALL {
-        let Ok(effect) = DspEffectConfig::for_kind(kind) else {
+        let Ok(effect) = AudioEffect::for_kind(kind) else {
             continue;
         };
         let mut definition = oscillator(Waveform::Sine);

@@ -191,7 +191,7 @@ pub fn parameters() -> Vec<sdk::FfiAudioProcessorParameter> {
         .iter()
         .enumerate()
         .map(|(kind, name)| sdk::FfiAudioProcessorParameter {
-            info: sdk::FfiAudioDspParam {
+            info: sdk::FfiAudioEffectParameterInfo {
                 kind: kind as u32,
                 float_min: 0.0,
                 float_max: 4.0,

@@ -7,8 +7,8 @@ use acacia_audio_clock::AutomationCurve;
 use acacia_audio_clock::AutomationPoint;
 use acacia_audio_clock::SendTap;
 use acacia_audio_core::RenderLimits;
+use acacia_audio_effects::dsp::AudioEffect;
 use acacia_audio_effects::dsp::AudioEffectKind;
-use acacia_audio_effects::dsp::DspEffectConfig;
 use acacia_audio_mixer::config::{AudioConfig, BusConfig, BusSend, SidechainDuck};
 use acacia_audio_mixer::mixer::topology::GraphRoutingInternal;
 use acacia_audio_mixer::mixer::{
@@ -35,13 +35,13 @@ fn graph() -> Box<BusGraph> {
                 name: "Dry".into(),
                 id: Some(41),
                 vca: Some("Music".into()),
-                effects: vec![DspEffectConfig::Gain { gain_db: -2.0 }],
+                effects: vec![AudioEffect::Gain { gain_db: -2.0 }],
                 ..Default::default()
             },
             BusConfig {
                 name: "Room".into(),
                 id: Some(9),
-                effects: vec![DspEffectConfig::Delay {
+                effects: vec![AudioEffect::Delay {
                     time_ms: 1.0,
                     feedback: 0.71,
                     mix: 0.43,

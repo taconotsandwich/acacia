@@ -1,6 +1,6 @@
 use super::{
-    AudioEffectKind, DspEffect, DspParam, DspSnapshotError, clamp_param, db_to_gain, defaults, flush_non_finite,
-    input_samples, snapshot,
+    AudioEffectKind, AudioEffectParameterInfo, DspEffect, DspSnapshotError, clamp_param, db_to_gain, defaults,
+    flush_non_finite, input_samples, snapshot,
 };
 
 pub struct Distortion {
@@ -11,10 +11,10 @@ impl Distortion {
     pub const DRIVE_DB: usize = 0;
     pub const MIX: usize = 1;
     pub const OUTPUT_DB: usize = 2;
-    pub const PARAMS: &'static [DspParam] = &[
-        DspParam::new("drive_db", 0.0, 36.0, 12.0),
-        DspParam::new("mix", 0.0, 1.0, 1.0),
-        DspParam::new("output_db", -80.0, 12.0, -6.0),
+    pub const PARAMS: &'static [AudioEffectParameterInfo] = &[
+        AudioEffectParameterInfo::new("drive_db", 0.0, 36.0, 12.0),
+        AudioEffectParameterInfo::new("mix", 0.0, 1.0, 1.0),
+        AudioEffectParameterInfo::new("output_db", -80.0, 12.0, -6.0),
     ];
     pub fn new() -> Self {
         Self {
@@ -69,17 +69,17 @@ impl DspEffect for Distortion {
     fn tail_samples(&self) -> usize {
         0
     }
-    fn set_param(&mut self, index: usize, value: crate::dsp::DspValue<'_>) -> bool {
+    fn set_param(&mut self, index: usize, value: crate::dsp::AudioEffectParameterValue<'_>) -> bool {
         let Some(value) = clamp_param(Self::PARAMS, index, value) else {
             return false;
         };
         self.values[index] = value;
         true
     }
-    fn param(&self, index: usize) -> Option<crate::dsp::DspValue<'_>> {
+    fn param(&self, index: usize) -> Option<crate::dsp::AudioEffectParameterValue<'_>> {
         (self.values.get(index).copied()).map(Into::into)
     }
-    fn params(&self) -> &'static [DspParam] {
+    fn params(&self) -> &'static [AudioEffectParameterInfo] {
         Self::PARAMS
     }
     fn name(&self) -> &'static str {

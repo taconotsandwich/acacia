@@ -96,13 +96,13 @@ public sealed partial class AudioEventInstance
         AudioInterop.Check(status, "Event effect parameter change failed");
     }
 
-    private unsafe FfiAudioDspParam ReadEffectParameterInfo(int slot, int index)
+    private unsafe FfiAudioEffectParameterInfo ReadEffectParameterInfo(int slot, int index)
     {
         ValidateEffectSlot(slot);
         ArgumentOutOfRangeException.ThrowIfNegative(index);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, 64);
         ThrowIfReleased();
-        FfiAudioDspParam info;
+        FfiAudioEffectParameterInfo info;
         AudioInterop.Check(NativeMethods.acacia_audio_event_get_effect_param_info(Id, (uint)slot, (uint)index, (IntPtr)(&info)),
             "Event effect parameter description read failed");
         return info;

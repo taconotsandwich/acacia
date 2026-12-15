@@ -4,7 +4,7 @@ use acacia_audio_core::AudioEventId;
 use acacia_audio_core::VoiceId;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioNotice;
-use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::AudioEffect;
 use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
@@ -379,7 +379,7 @@ fn group_backpressure_leaves_every_start_pending_until_reclamation_catches_up() 
             bypass: false,
             effect: Some(
                 acacia_audio_mixer::dsp::chain::PreparedEffect::new(
-                    DspEffectConfig::Gain { gain_db: 0.0 }
+                    AudioEffect::Gain { gain_db: 0.0 }
                         .build(64, 2, 48_000, &acacia_audio_core::AudioMemory::default())
                         .unwrap(),
                     &acacia_audio_core::AudioMemory::default(),
@@ -411,7 +411,7 @@ fn effects_modulators_and_key_off_apply_to_every_layer() {
     h.clip("short", 480);
     h.clip("long", 960);
     let mut definition = layered();
-    definition.effects = vec![DspEffectConfig::Gain { gain_db: -6.0 }.into()];
+    definition.effects = vec![AudioEffect::Gain { gain_db: -6.0 }.into()];
     definition.modulators = vec![Modulator::volume(ModulatorSource::Random {
         min: 0.5,
         max: 0.5,

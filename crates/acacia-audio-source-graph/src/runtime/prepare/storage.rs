@@ -50,14 +50,14 @@ fn kind_bytes<H: ControlHost>(kind: &SourceGraphNodeKind<H>) -> u64 {
         SourceGraphNodeKind::Input { name, .. } => name.len() as u64,
         SourceGraphNodeKind::Clip { clip, .. } | SourceGraphNodeKind::Granular { clip, .. } => clip.len() as u64,
         SourceGraphNodeKind::Effect { effect, .. } => {
-            array::<(usize, acacia_audio_effects::DspValue<'static>)>(effect.parameters.len() as u64)
+            array::<(usize, acacia_audio_effects::AudioEffectParameterValue<'static>)>(effect.parameters.len() as u64)
                 .saturating_add(effect.effect.owned_bytes() as u64)
                 .saturating_add(
                     effect
                         .parameters
                         .iter()
                         .map(|(_, value)| match value {
-                            acacia_audio_effects::DspValue::Data(data) => data.len() as u64,
+                            acacia_audio_effects::AudioEffectParameterValue::Data(data) => data.len() as u64,
                             _ => 0,
                         })
                         .fold(0u64, u64::saturating_add),
@@ -142,7 +142,7 @@ impl Storage {
                 #[cfg(feature = "convolution")]
                 SourceGraphNodeKind::Effect { effect, .. } => {
                     if let acacia_audio_voice::voice::preset::EffectDefinition::BuiltIn(
-                        acacia_audio_effects::DspEffectConfig::ConvolutionReverb { ir, .. },
+                        acacia_audio_effects::AudioEffect::ConvolutionReverb { ir, .. },
                     ) = &effect.effect
                     {
                         clips += 1;

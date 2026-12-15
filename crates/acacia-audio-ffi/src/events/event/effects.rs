@@ -1,7 +1,7 @@
-use crate::ffi_types::FfiAudioDspParam;
+use crate::ffi_types::FfiAudioEffectParameterInfo;
 use crate::value;
 use acacia_audio_core::AudioEventId;
-use acacia_audio_effects::dsp::DspValue;
+use acacia_audio_effects::dsp::AudioEffectParameterValue;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{self, Out};
 use acacia_scripting_core::error_buffer::report;
@@ -88,7 +88,7 @@ pub extern "C" fn acacia_audio_event_get_effect_param_info(
     event: u32,
     slot: u32,
     index: u32,
-    out: Out<'_, FfiAudioDspParam>,
+    out: Out<'_, FfiAudioEffectParameterInfo>,
 ) -> StatusCode {
     acacia_scripting_core::abi::guard(|| {
         let result = super::read(|events| {
@@ -143,7 +143,7 @@ pub extern "C" fn acacia_audio_event_get_effect_param_int(
         let result =
             super::read(
                 |events| match events.effect_param(AudioEventId(event), slot as usize, index as usize)? {
-                    DspValue::Integer(value) => Ok(value),
+                    AudioEffectParameterValue::Integer(value) => Ok(value),
                     _ => Err(invalid_parameter()),
                 },
             );
@@ -174,7 +174,7 @@ pub extern "C" fn acacia_audio_event_get_effect_param_bool(
         let result =
             super::read(
                 |events| match events.effect_param(AudioEventId(event), slot as usize, index as usize)? {
-                    DspValue::Boolean(value) => Ok(u8::from(value)),
+                    AudioEffectParameterValue::Boolean(value) => Ok(u8::from(value)),
                     _ => Err(invalid_parameter()),
                 },
             );
@@ -244,7 +244,7 @@ pub unsafe extern "C" fn acacia_audio_event_get_effect_param_data(
             } else {
                 events.effect_param(AudioEventId(event), slot as usize, index as usize)?
             };
-            let DspValue::Data(data) = data else {
+            let AudioEffectParameterValue::Data(data) = data else {
                 return Err(invalid_parameter());
             };
             Ok(abi::copy_exact(out, &data).required as i32)

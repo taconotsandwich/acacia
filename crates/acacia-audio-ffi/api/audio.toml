@@ -4796,12 +4796,12 @@ params = [
 ]
 
 [[types]]
-name = "AudioDspParam"
+name = "AudioEffectParameterInfo"
 kind = "struct"
 generate_ffi = true
 rust_owner = "acacia_audio_plugin_api"
 rust_module = "audio"
-csharp_name = "FfiAudioDspParam"
+csharp_name = "FfiAudioEffectParameterInfo"
 fields = [
     { name = "kind", type = "u32" },
     { name = "float_min", type = "f32" },
@@ -4829,7 +4829,7 @@ returns = "StatusCode"
 params = [
     { name = "effect", type = "AudioEffectHandle" },
     { name = "index", type = "u32" },
-    { name = "out", type = "*mut AudioDspParam" },
+    { name = "out", type = "*mut AudioEffectParameterInfo" },
 ]
 
 [[functions]]
@@ -5180,7 +5180,7 @@ params = [
     { name = "event", type = "u32" },
     { name = "slot", type = "u32" },
     { name = "index", type = "u32" },
-    { name = "out", type = "*mut AudioDspParam" },
+    { name = "out", type = "*mut AudioEffectParameterInfo" },
 ]
 
 [[functions]]

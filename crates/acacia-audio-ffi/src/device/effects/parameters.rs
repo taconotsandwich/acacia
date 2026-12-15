@@ -1,8 +1,8 @@
 use super::{EffectHandle, missing_effect, value};
 use crate::conversions::FromFfi;
-use crate::ffi_types::FfiAudioDspParam;
 use crate::ffi_types::FfiAudioEffectHandle;
-use acacia_audio_effects::{dsp::DspParamKind, dsp::DspValue};
+use crate::ffi_types::FfiAudioEffectParameterInfo;
+use acacia_audio_effects::{dsp::AudioEffectParameterKind, dsp::AudioEffectParameterValue};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{self, Out};
 use acacia_scripting_core::error_buffer::report;
@@ -33,7 +33,7 @@ pub extern "C" fn acacia_audio_effect_get_param_count(effect: FfiAudioEffectHand
 pub extern "C" fn acacia_audio_effect_get_param_info(
     effect: FfiAudioEffectHandle,
     index: u32,
-    out: Out<'_, FfiAudioDspParam>,
+    out: Out<'_, FfiAudioEffectParameterInfo>,
 ) -> StatusCode {
     acacia_scripting_core::abi::guard(|| {
         let result = with_effect!(effect, read, |owner| {
@@ -102,7 +102,7 @@ pub extern "C" fn acacia_audio_effect_get_param_int(
     acacia_scripting_core::abi::guard(|| {
         let result = with_effect!(effect, read, |owner| {
             match owner.effect_param(EffectHandle::from_ffi(effect)?, index as usize) {
-                Some(DspValue::Integer(value)) => Ok(value),
+                Some(AudioEffectParameterValue::Integer(value)) => Ok(value),
                 _ => Err(invalid_parameter()),
             }
         });
@@ -139,7 +139,7 @@ pub extern "C" fn acacia_audio_effect_get_param_bool(
     acacia_scripting_core::abi::guard(|| {
         let result = with_effect!(effect, read, |owner| {
             match owner.effect_param(EffectHandle::from_ffi(effect)?, index as usize) {
-                Some(DspValue::Boolean(value)) => Ok(u8::from(value)),
+                Some(AudioEffectParameterValue::Boolean(value)) => Ok(u8::from(value)),
                 _ => Err(invalid_parameter()),
             }
         });
@@ -213,7 +213,7 @@ pub unsafe extern "C" fn acacia_audio_effect_get_param_data(
             } else {
                 control.values[index as usize].borrowed()
             };
-            let DspValue::Data(data) = data else {
+            let AudioEffectParameterValue::Data(data) = data else {
                 return Err(invalid_parameter());
             };
             Ok(abi::copy_exact(out, &data).required as i32)
@@ -222,8 +222,10 @@ pub unsafe extern "C" fn acacia_audio_effect_get_param_data(
     })
 }
 
-pub fn encode_parameter(parameter: &acacia_audio_effects::dsp::DspParam) -> FfiAudioDspParam {
-    let mut info = FfiAudioDspParam {
+pub fn encode_parameter(
+    parameter: &acacia_audio_effects::dsp::AudioEffectParameterInfo,
+) -> FfiAudioEffectParameterInfo {
+    let mut info = FfiAudioEffectParameterInfo {
         kind: 0,
         float_min: 0.0,
         float_max: 0.0,
@@ -235,23 +237,23 @@ pub fn encode_parameter(parameter: &acacia_audio_effects::dsp::DspParam) -> FfiA
         bool_default: 0,
     };
     match &parameter.kind {
-        DspParamKind::Float { min, max, default } => {
+        AudioEffectParameterKind::Float { min, max, default } => {
             info.kind = 0;
             info.float_min = *min;
             info.float_max = *max;
             info.float_default = *default;
         }
-        DspParamKind::Integer { min, max, default } => {
+        AudioEffectParameterKind::Integer { min, max, default } => {
             info.kind = 1;
             info.int_min = *min;
             info.int_max = *max;
             info.int_default = *default;
         }
-        DspParamKind::Boolean { default } => {
+        AudioEffectParameterKind::Boolean { default } => {
             info.kind = 2;
             info.bool_default = u8::from(*default);
         }
-        DspParamKind::Data { max_bytes, .. } => {
+        AudioEffectParameterKind::Data { max_bytes, .. } => {
             info.kind = 3;
             info.data_max_bytes = *max_bytes as u32;
         }

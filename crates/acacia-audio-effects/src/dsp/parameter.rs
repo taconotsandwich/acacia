@@ -2,7 +2,7 @@ use acacia_audio_core::AudioError;
 use std::borrow::Cow;
 
 pub(crate) mod prepared;
-pub use prepared::PreparedDspValue;
+pub use prepared::PreparedAudioEffectParameterValue;
 
 /// Maximum copied data payload per parameter. Processors reserve their storage
 /// when constructed; parameter updates must not allocate on the render thread.
@@ -10,14 +10,14 @@ pub const MAX_DSP_DATA_BYTES: usize = 65_536;
 pub const MAX_DSP_PARAMETERS: usize = 64;
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
-pub enum DspValue<'a> {
+pub enum AudioEffectParameterValue<'a> {
     Float(f32),
     Integer(i32),
     Boolean(bool),
     Data(Cow<'a, [u8]>),
 }
 
-impl DspValue<'_> {
+impl AudioEffectParameterValue<'_> {
     pub fn float(&self) -> Option<f32> {
         match self {
             Self::Float(value) => Some(*value),
@@ -25,49 +25,49 @@ impl DspValue<'_> {
         }
     }
 
-    pub fn borrowed(&self) -> DspValue<'_> {
+    pub fn borrowed(&self) -> AudioEffectParameterValue<'_> {
         match self {
-            Self::Float(value) => DspValue::Float(*value),
-            Self::Integer(value) => DspValue::Integer(*value),
-            Self::Boolean(value) => DspValue::Boolean(*value),
-            Self::Data(value) => DspValue::Data(Cow::Borrowed(value)),
+            Self::Float(value) => AudioEffectParameterValue::Float(*value),
+            Self::Integer(value) => AudioEffectParameterValue::Integer(*value),
+            Self::Boolean(value) => AudioEffectParameterValue::Boolean(*value),
+            Self::Data(value) => AudioEffectParameterValue::Data(Cow::Borrowed(value)),
         }
     }
 
     /// Copy borrowed data on the control thread before enqueuing an update.
-    pub fn into_owned(self) -> DspValue<'static> {
+    pub fn into_owned(self) -> AudioEffectParameterValue<'static> {
         match self {
-            Self::Float(value) => DspValue::Float(value),
-            Self::Integer(value) => DspValue::Integer(value),
-            Self::Boolean(value) => DspValue::Boolean(value),
-            Self::Data(value) => DspValue::Data(Cow::Owned(value.into_owned())),
+            Self::Float(value) => AudioEffectParameterValue::Float(value),
+            Self::Integer(value) => AudioEffectParameterValue::Integer(value),
+            Self::Boolean(value) => AudioEffectParameterValue::Boolean(value),
+            Self::Data(value) => AudioEffectParameterValue::Data(Cow::Owned(value.into_owned())),
         }
     }
 }
 
-impl From<f32> for DspValue<'_> {
+impl From<f32> for AudioEffectParameterValue<'_> {
     fn from(value: f32) -> Self {
         Self::Float(value)
     }
 }
-impl From<i32> for DspValue<'_> {
+impl From<i32> for AudioEffectParameterValue<'_> {
     fn from(value: i32) -> Self {
         Self::Integer(value)
     }
 }
-impl From<bool> for DspValue<'_> {
+impl From<bool> for AudioEffectParameterValue<'_> {
     fn from(value: bool) -> Self {
         Self::Boolean(value)
     }
 }
-impl<'a> From<&'a [u8]> for DspValue<'a> {
+impl<'a> From<&'a [u8]> for AudioEffectParameterValue<'a> {
     fn from(value: &'a [u8]) -> Self {
         Self::Data(Cow::Borrowed(value))
     }
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
-pub enum DspParamKind {
+pub enum AudioEffectParameterKind {
     Float {
         min: f32,
         max: f32,
@@ -88,37 +88,37 @@ pub enum DspParamKind {
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct DspParam {
+pub struct AudioEffectParameterInfo {
     pub name: Cow<'static, str>,
-    pub kind: DspParamKind,
+    pub kind: AudioEffectParameterKind,
 }
 
-impl DspParam {
+impl AudioEffectParameterInfo {
     pub const fn new(name: &'static str, min: f32, max: f32, default: f32) -> Self {
         Self {
             name: Cow::Borrowed(name),
-            kind: DspParamKind::Float { min, max, default },
+            kind: AudioEffectParameterKind::Float { min, max, default },
         }
     }
 
     pub const fn integer(name: &'static str, min: i32, max: i32, default: i32) -> Self {
         Self {
             name: Cow::Borrowed(name),
-            kind: DspParamKind::Integer { min, max, default },
+            kind: AudioEffectParameterKind::Integer { min, max, default },
         }
     }
 
     pub const fn boolean(name: &'static str, default: bool) -> Self {
         Self {
             name: Cow::Borrowed(name),
-            kind: DspParamKind::Boolean { default },
+            kind: AudioEffectParameterKind::Boolean { default },
         }
     }
 
     pub const fn data(name: &'static str, max_bytes: usize, default: &'static [u8]) -> Self {
         Self {
             name: Cow::Borrowed(name),
-            kind: DspParamKind::Data {
+            kind: AudioEffectParameterKind::Data {
                 max_bytes,
                 default: Cow::Borrowed(default),
             },
@@ -127,17 +127,17 @@ impl DspParam {
 
     pub fn float_bounds(&self) -> Option<(f32, f32, f32)> {
         match self.kind {
-            DspParamKind::Float { min, max, default } => Some((min, max, default)),
+            AudioEffectParameterKind::Float { min, max, default } => Some((min, max, default)),
             _ => None,
         }
     }
 
-    pub fn default_value(&self) -> DspValue<'_> {
+    pub fn default_value(&self) -> AudioEffectParameterValue<'_> {
         match &self.kind {
-            DspParamKind::Float { default, .. } => DspValue::Float(*default),
-            DspParamKind::Integer { default, .. } => DspValue::Integer(*default),
-            DspParamKind::Boolean { default } => DspValue::Boolean(*default),
-            DspParamKind::Data { default, .. } => DspValue::Data(Cow::Borrowed(default)),
+            AudioEffectParameterKind::Float { default, .. } => AudioEffectParameterValue::Float(*default),
+            AudioEffectParameterKind::Integer { default, .. } => AudioEffectParameterValue::Integer(*default),
+            AudioEffectParameterKind::Boolean { default } => AudioEffectParameterValue::Boolean(*default),
+            AudioEffectParameterKind::Data { default, .. } => AudioEffectParameterValue::Data(Cow::Borrowed(default)),
         }
     }
 
@@ -146,12 +146,12 @@ impl DspParam {
             return Err(invalid("parameter name must contain 1..256 bytes without NUL"));
         }
         let valid = match &self.kind {
-            DspParamKind::Float { min, max, default } => {
+            AudioEffectParameterKind::Float { min, max, default } => {
                 min.is_finite() && max.is_finite() && default.is_finite() && min <= default && default <= max
             }
-            DspParamKind::Integer { min, max, default } => min <= default && default <= max,
-            DspParamKind::Boolean { .. } => true,
-            DspParamKind::Data { max_bytes, default } => {
+            AudioEffectParameterKind::Integer { min, max, default } => min <= default && default <= max,
+            AudioEffectParameterKind::Boolean { .. } => true,
+            AudioEffectParameterKind::Data { max_bytes, default } => {
                 *max_bytes <= MAX_DSP_DATA_BYTES && default.len() <= *max_bytes
             }
         };
@@ -164,18 +164,24 @@ impl DspParam {
 
     /// Reject mismatched types and non-finite values; clamp numeric values to
     /// the descriptor bounds. Data is borrowed or moved without copying here.
-    pub fn clamp<'a>(&self, value: DspValue<'a>) -> Result<DspValue<'a>, AudioError> {
+    pub fn clamp<'a>(&self, value: AudioEffectParameterValue<'a>) -> Result<AudioEffectParameterValue<'a>, AudioError> {
         self.validate()?;
         match (&self.kind, value) {
-            (DspParamKind::Float { min, max, .. }, DspValue::Float(value)) if value.is_finite() => {
-                Ok(DspValue::Float(value.clamp(*min, *max)))
+            (AudioEffectParameterKind::Float { min, max, .. }, AudioEffectParameterValue::Float(value))
+                if value.is_finite() =>
+            {
+                Ok(AudioEffectParameterValue::Float(value.clamp(*min, *max)))
             }
-            (DspParamKind::Integer { min, max, .. }, DspValue::Integer(value)) => {
-                Ok(DspValue::Integer(value.clamp(*min, *max)))
+            (AudioEffectParameterKind::Integer { min, max, .. }, AudioEffectParameterValue::Integer(value)) => {
+                Ok(AudioEffectParameterValue::Integer(value.clamp(*min, *max)))
             }
-            (DspParamKind::Boolean { .. }, DspValue::Boolean(value)) => Ok(DspValue::Boolean(value)),
-            (DspParamKind::Data { max_bytes, .. }, DspValue::Data(value)) if value.len() <= *max_bytes => {
-                Ok(DspValue::Data(value))
+            (AudioEffectParameterKind::Boolean { .. }, AudioEffectParameterValue::Boolean(value)) => {
+                Ok(AudioEffectParameterValue::Boolean(value))
+            }
+            (AudioEffectParameterKind::Data { max_bytes, .. }, AudioEffectParameterValue::Data(value))
+                if value.len() <= *max_bytes =>
+            {
+                Ok(AudioEffectParameterValue::Data(value))
             }
             _ => Err(invalid("parameter type mismatch, non-finite value, or oversized data")),
         }

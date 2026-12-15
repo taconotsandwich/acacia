@@ -1,4 +1,6 @@
-use super::{AudioEffectKind, DspEffect, DspParam, DspParamRange, DspSnapshotError, DspValue};
+use super::{
+    AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterValue, DspEffect, DspParamRange, DspSnapshotError,
+};
 use acacia_audio_core::memory::AudioMemoryInternal;
 use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
@@ -68,15 +70,15 @@ impl<T: DspEffect> DspEffect for OwnedEffect<T> {
         self.processor.latency_frames()
     }
 
-    fn set_param(&mut self, index: usize, value: DspValue<'_>) -> bool {
+    fn set_param(&mut self, index: usize, value: AudioEffectParameterValue<'_>) -> bool {
         self.processor.set_param(index, value)
     }
 
-    fn param(&self, index: usize) -> Option<DspValue<'_>> {
+    fn param(&self, index: usize) -> Option<AudioEffectParameterValue<'_>> {
         self.processor.param(index)
     }
 
-    fn params(&self) -> &[DspParam] {
+    fn params(&self) -> &[AudioEffectParameterInfo] {
         self.processor.params()
     }
 

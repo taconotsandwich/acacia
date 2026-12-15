@@ -1,5 +1,5 @@
 use super::*;
-use crate::dsp::DspEffectConfig;
+use crate::dsp::AudioEffect;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use realfft::RealFftPlanner;
 
@@ -189,7 +189,7 @@ fn zero_voice_levels_at_full_wet_are_silent() {
 
 #[test]
 fn latency_is_pinned_and_lands_a_click_exactly_there() {
-    let config = DspEffectConfig::for_kind(AudioEffectKind::Harmonizer).unwrap();
+    let config = AudioEffect::for_kind(AudioEffectKind::Harmonizer).unwrap();
     let mut built = config
         .build(128, 1, RATE, &acacia_audio_core::AudioMemory::default())
         .unwrap();
@@ -216,10 +216,10 @@ fn the_kind_is_appended_and_builds_from_a_minimal_document() {
     assert_eq!(AudioEffectKind::Harmonizer.name(), "Harmonizer");
     assert_eq!(AudioEffectKind::Harmonizer.params(), Harmonizer::PARAMS);
 
-    let config: DspEffectConfig = toml::from_str("type = \"Harmonizer\"").unwrap();
+    let config: AudioEffect = toml::from_str("type = \"Harmonizer\"").unwrap();
     assert_eq!(config.kind(), AudioEffectKind::Harmonizer);
     assert_eq!(
-        toml::from_str::<DspEffectConfig>(&toml::to_string(&config).unwrap()).unwrap(),
+        toml::from_str::<AudioEffect>(&toml::to_string(&config).unwrap()).unwrap(),
         config
     );
     let effect = config
@@ -231,7 +231,7 @@ fn the_kind_is_appended_and_builds_from_a_minimal_document() {
         assert_eq!(effect.param(index), Some(param.default_value()));
     }
 
-    let authored: DspEffectConfig = toml::from_str(
+    let authored: AudioEffect = toml::from_str(
         r#"
         type = "Harmonizer"
         voice_1_semitones = -5.0

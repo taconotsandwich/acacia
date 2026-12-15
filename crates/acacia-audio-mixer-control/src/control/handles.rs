@@ -61,11 +61,15 @@ impl<H: ControlHost> AudioMixer<H> {
         self.effect(handle).map(|effect| effect.kind)
     }
 
-    pub fn effect_param(&self, handle: EffectHandle, index: usize) -> Option<acacia_audio_effects::dsp::DspValue<'_>> {
+    pub fn effect_param(
+        &self,
+        handle: EffectHandle,
+        index: usize,
+    ) -> Option<acacia_audio_effects::dsp::AudioEffectParameterValue<'_>> {
         self.effect(handle)?
             .values
             .get(index)
-            .map(acacia_audio_effects::dsp::PreparedDspValue::borrowed)
+            .map(acacia_audio_effects::dsp::PreparedAudioEffectParameterValue::borrowed)
     }
 
     /// Start new cost windows for every bus and its effects. Signal meters and
@@ -124,7 +128,7 @@ impl<H: ControlHost> AudioMixer<H> {
     pub fn add_effect(
         &mut self,
         bus: BusId,
-        config: &acacia_audio_effects::dsp::DspEffectConfig,
+        config: &acacia_audio_effects::dsp::AudioEffect,
     ) -> Result<EffectHandle, AudioError> {
         let slot = self.free_slot(bus)?;
         self.set_effect(bus, slot, Some(config))?;

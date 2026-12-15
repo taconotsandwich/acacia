@@ -8,8 +8,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use acacia_audio::{
-    AudioClip, AudioInspection, AudioLiveEdit, AudioMixer, AudioPlayOptions, AudioPlugin, AudioProcessorInspection,
-    AudioProcessorsInspection, AudioState, DspEffectConfig, DspParam, SpeakerLayout,
+    AudioClip, AudioEffect, AudioEffectParameterInfo, AudioInspection, AudioLiveEdit, AudioMixer, AudioPlayOptions,
+    AudioPlugin, AudioProcessorInspection, AudioProcessorsInspection, AudioState, SpeakerLayout,
 };
 use acacia_audio_mixer::processor::registry::{AudioProcessorId, AudioProcessorKind};
 use acacia_audio_mixer_editor::mixer::{MixSource, set_mix_source};
@@ -224,7 +224,7 @@ fn a_master_chain_writes_each_band_where_the_runtime_reads_it() {
 
     let written = editor.disk(MIXER_PATH);
     let config = load_mixer(&written).unwrap_or_else(|error| panic!("{error}: {written}"));
-    let DspEffectConfig::MultibandDynamics { bands, top_band, .. } = &config.master.effects[0] else {
+    let AudioEffect::MultibandDynamics { bands, top_band, .. } = &config.master.effects[0] else {
         panic!("{:?}", config.master.effects);
     };
     assert_eq!(bands[0].attack_ms, 5.0);
@@ -402,7 +402,7 @@ fn registered(name: &str, fault_count: u64) -> AudioProcessorsInspection {
             kind: AudioProcessorKind::Dsp,
             live_instances: 2,
             fault_count,
-            parameters: vec![DspParam::new("time", 0.0, 2.0, 1.0)],
+            parameters: vec![AudioEffectParameterInfo::new("time", 0.0, 2.0, 1.0)],
         }],
         plugins: Vec::new(),
     }

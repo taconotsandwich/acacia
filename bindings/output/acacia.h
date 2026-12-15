@@ -87,7 +87,7 @@ typedef struct acacia_audio_clip_analysis_progress acacia_audio_clip_analysis_pr
 typedef struct acacia_audio_modulator acacia_audio_modulator;
 typedef struct acacia_audio_modulator_handle acacia_audio_modulator_handle;
 typedef struct acacia_audio_graph_clip acacia_audio_graph_clip;
-typedef struct acacia_audio_dsp_param acacia_audio_dsp_param;
+typedef struct acacia_audio_effect_parameter_info acacia_audio_effect_parameter_info;
 typedef struct acacia_audio_ambisonic_options acacia_audio_ambisonic_options;
 typedef struct acacia_audio_attenuation_point acacia_audio_attenuation_point;
 typedef struct acacia_audio_placement acacia_audio_placement;
@@ -1994,7 +1994,7 @@ struct acacia_tween_advance_diagnostic_ffi {
     double discarded_time;
 };
 
-struct acacia_audio_dsp_param {
+struct acacia_audio_effect_parameter_info {
     uint32_t kind;
     float float_min;
     float float_max;
@@ -2021,7 +2021,7 @@ struct acacia_audio_effect_parameter {
 };
 
 struct acacia_audio_processor_parameter {
-    acacia_audio_dsp_param info;
+    acacia_audio_effect_parameter_info info;
     const uint8_t* name;
     uint32_t name_len;
     const uint8_t* data_default;
@@ -3559,7 +3559,7 @@ acacia_status_code acacia_audio_graph_set_integer(uint32_t voice, const uint8_t*
 acacia_status_code acacia_audio_graph_set_boolean(uint32_t voice, const uint8_t* name, uint32_t length, uint8_t value, uint64_t at);
 acacia_status_code acacia_audio_graph_trigger(uint32_t voice, const uint8_t* name, uint32_t length, uint64_t at);
 int32_t acacia_audio_effect_get_param_count(acacia_audio_effect_handle effect);
-acacia_status_code acacia_audio_effect_get_param_info(acacia_audio_effect_handle effect, uint32_t index, acacia_audio_dsp_param* out);
+acacia_status_code acacia_audio_effect_get_param_info(acacia_audio_effect_handle effect, uint32_t index, acacia_audio_effect_parameter_info* out);
 int32_t acacia_audio_effect_get_param_name(acacia_audio_effect_handle effect, uint32_t index, uint8_t* out, int32_t capacity);
 acacia_status_code acacia_audio_effect_set_param_int(acacia_audio_effect_handle effect, uint32_t index, int32_t value);
 acacia_status_code acacia_audio_effect_get_param_int(acacia_audio_effect_handle effect, uint32_t index, int32_t* out);
@@ -3594,7 +3594,7 @@ acacia_status_code acacia_audio_source2d_set_attenuation(acacia_entity entity, f
 int32_t acacia_audio_source3d_get_attenuation_curve(acacia_entity entity, acacia_audio_attenuation_point* out, int32_t capacity);
 acacia_status_code acacia_audio_source3d_set_attenuation(acacia_entity entity, float min_distance, float max_distance, uint8_t mode, const acacia_audio_attenuation_point* curve_ptr, uint32_t curve_len);
 int32_t acacia_audio_event_get_effect_param_count(uint32_t event, uint32_t slot);
-acacia_status_code acacia_audio_event_get_effect_param_info(uint32_t event, uint32_t slot, uint32_t index, acacia_audio_dsp_param* out);
+acacia_status_code acacia_audio_event_get_effect_param_info(uint32_t event, uint32_t slot, uint32_t index, acacia_audio_effect_parameter_info* out);
 int32_t acacia_audio_event_get_effect_param_name(uint32_t event, uint32_t slot, uint32_t index, uint8_t* out, int32_t capacity);
 acacia_status_code acacia_audio_event_set_effect_param_int(uint32_t event, uint32_t slot, uint32_t index, int32_t value);
 acacia_status_code acacia_audio_event_get_effect_param_int(uint32_t event, uint32_t slot, uint32_t index, int32_t* out);
@@ -3746,7 +3746,7 @@ int32_t acacia_audio_processor_find(const uint8_t* name, int32_t name_len, uint6
 int32_t acacia_audio_processor_get_name(uint64_t id, uint8_t* out, int32_t capacity);
 acacia_status_code acacia_audio_bus_add_processor(uint32_t bus, uint64_t id, acacia_audio_effect_handle* out);
 acacia_status_code acacia_audio_voice_add_processor(uint32_t voice, uint64_t id, acacia_audio_effect_handle* out);
-acacia_status_code acacia_audio_processor_get_param_info(uint64_t id, uint32_t index, acacia_audio_dsp_param* out);
+acacia_status_code acacia_audio_processor_get_param_info(uint64_t id, uint32_t index, acacia_audio_effect_parameter_info* out);
 int32_t acacia_audio_processor_get_param_name(uint64_t id, uint32_t index, uint8_t* out, int32_t capacity);
 int32_t acacia_audio_processor_get_param_data_default(uint64_t id, uint32_t index, uint8_t* out, int32_t capacity);
 acacia_status_code acacia_audio_plugin_load(const uint8_t* path, int32_t path_len, uint64_t* out);

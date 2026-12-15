@@ -5,13 +5,13 @@
 use super::*;
 use crate::fixture::MixerFixture;
 use acacia_audio_clock::{AutomationPoint, ClockAutomationTarget, FadeShape, SendTap};
-use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::AudioEffect;
 use acacia_audio_mixer::config::BusConfig;
 use acacia_audio_source_graph::MixerHost;
 use acacia_audio_voice::voice::preset::AudioPreset;
 use acacia_audio_voice::voice::routing::VoiceSend;
 
-fn bus(name: &str, effects: Vec<DspEffectConfig>) -> BusConfig {
+fn bus(name: &str, effects: Vec<AudioEffect>) -> BusConfig {
     BusConfig {
         name: name.into(),
         effects,
@@ -32,14 +32,14 @@ fn controls(buses: Vec<BusConfig>) -> (AudioMixer<MixerHost>, crossbeam_channel:
 #[cfg(feature = "convolution")]
 fn gain() -> AudioPreset {
     AudioPreset {
-        effects: vec![DspEffectConfig::Gain { gain_db: -6.0 }.into()],
+        effects: vec![AudioEffect::Gain { gain_db: -6.0 }.into()],
         ..Default::default()
     }
 }
 
 #[cfg(feature = "convolution")]
-fn convolution(ir: &str) -> DspEffectConfig {
-    DspEffectConfig::ConvolutionReverb {
+fn convolution(ir: &str) -> AudioEffect {
+    AudioEffect::ConvolutionReverb {
         ir: ir.into(),
         mix: 1.0,
         gain_db: 0.0,

@@ -5,7 +5,7 @@ use crate::ffi_types::{FfiAudioCpuCost, FfiAudioEffectHandle};
 use crate::value;
 use acacia_audio_clock::EffectHandle;
 use acacia_audio_core::{AudioError, BusId, VoiceId};
-use acacia_audio_effects::{dsp::AudioEffectKind, dsp::DspEffectConfig};
+use acacia_audio_effects::{dsp::AudioEffect, dsp::AudioEffectKind};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{self, Out};
 
@@ -41,7 +41,7 @@ pub extern "C" fn acacia_audio_bus_add_effect(bus: u32, kind: u8, out: Out<'_, F
             Err(status) => return status,
         };
         let result = mixer::change(|mixer| {
-            let config = DspEffectConfig::for_kind(AudioEffectKind::try_from(kind)?)?;
+            let config = AudioEffect::for_kind(AudioEffectKind::try_from(kind)?)?;
             mixer.add_effect(BusId(bus), &config).map(IntoFfi::into_ffi)
         });
         value::write(out, result)

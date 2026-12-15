@@ -1,6 +1,6 @@
 use crate::dsp::chain::preparation::PreparedEffectInternal;
 
-use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::AudioEffect;
 use acacia_audio_effects::{MAX_EFFECTS, dsp::DspEffect};
 
 use acacia_audio_core::RenderLimits;
@@ -59,7 +59,7 @@ impl Default for EffectChain {
 
 impl EffectChain {
     pub fn from_config(
-        config: &[DspEffectConfig],
+        config: &[AudioEffect],
         limits: RenderLimits,
         rate: u32,
         memory: &acacia_audio_core::AudioMemory,
@@ -177,7 +177,12 @@ impl EffectChain {
         }
     }
 
-    pub fn set_param(&mut self, slot: usize, index: usize, value: acacia_audio_effects::dsp::DspValue<'_>) {
+    pub fn set_param(
+        &mut self,
+        slot: usize,
+        index: usize,
+        value: acacia_audio_effects::dsp::AudioEffectParameterValue<'_>,
+    ) {
         if let Some(effect) = self.slots.get_mut(slot).and_then(Option::as_mut) {
             effect.set_param(index, value);
         }

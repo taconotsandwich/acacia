@@ -2,7 +2,7 @@ use acacia_benchmark_support::audio_processor_fixture::*;
 mod spatializer;
 use crate::NativeDspFactoryInternal;
 use crate::processor::NativeDspFactory;
-use acacia_audio_effects::DspValue;
+use acacia_audio_effects::AudioEffectParameterValue;
 use acacia_audio_plugin_api as sdk;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 use std::sync::{Arc, atomic::Ordering};
@@ -40,7 +40,7 @@ fn native_parameters_are_copied_typed_and_realtime_bounded() {
     assert_eq!(operations.allocations, 0);
     assert_eq!(operations.deallocations, 0);
     assert_eq!(samples, [6.0; 16]);
-    assert_eq!(effect.param(1), Some(DspValue::Integer(4)));
+    assert_eq!(effect.param(1), Some(AudioEffectParameterValue::Integer(4)));
     assert_eq!(effect.param(3), Some((&[3, 4][..]).into()));
     samples.fill(1.0);
     effect.process(&mut samples, 8, 2, 48_000, None);

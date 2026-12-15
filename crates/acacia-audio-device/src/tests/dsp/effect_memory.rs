@@ -1,6 +1,6 @@
 use acacia_audio_core::RenderLimits;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
-use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::AudioEffect;
 use acacia_audio_mixer::dsp::chain::EffectChain;
 #[cfg(test)]
 use acacia_audio_mixer::dsp::chain::PreparedEffect;
@@ -12,8 +12,8 @@ use acacia_audio_mixer::dsp::chain::preparation::PreparedEffectInternal;
 use acacia_audio_mixer::dsp::chain::preparation::RetainedPreparation;
 use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 
-fn gain() -> DspEffectConfig {
-    DspEffectConfig::Gain { gain_db: -6.0 }
+fn gain() -> AudioEffect {
+    AudioEffect::Gain { gain_db: -6.0 }
 }
 
 #[test]
@@ -134,7 +134,7 @@ fn refused_effect_admission_preserves_bus_voice_and_preset_controls() {
 #[test]
 fn retained_impulse_replacement_requires_overlap_and_preserves_old_samples() {
     let memory = AudioMemory::default();
-    let config = DspEffectConfig::ConvolutionReverb {
+    let config = AudioEffect::ConvolutionReverb {
         ir: "impulse:".repeat(128),
         mix: 1.0,
         gain_db: 0.0,
@@ -194,7 +194,7 @@ fn transferred_effect_recipe_accounts_retained_capacities() {
     let bytes = size_of::<EffectPreparation>() + ir.capacity() + samples.capacity() * size_of::<f32>();
     let recipe = RetainedPreparation::from_owned(
         EffectPreparation {
-            config: DspEffectConfig::ConvolutionReverb {
+            config: AudioEffect::ConvolutionReverb {
                 ir,
                 mix: 1.0,
                 gain_db: 0.0,

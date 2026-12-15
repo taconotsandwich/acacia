@@ -31,7 +31,10 @@ impl<H: ControlHost> SourceGraphNodeKind<H> {
         Ok(self.input_pins_with(schema.as_ref().map_or(&[], |schema| schema.descriptors())))
     }
 
-    pub(super) fn input_pins_with(&self, parameters: &[acacia_audio_effects::DspParam]) -> Vec<GraphNodePin> {
+    pub(super) fn input_pins_with(
+        &self,
+        parameters: &[acacia_audio_effects::AudioEffectParameterInfo],
+    ) -> Vec<GraphNodePin> {
         use GraphSignal::{Audio, Boolean, Float, Trigger};
         match self {
             Self::Input { .. } | Self::Constant { .. } | Self::OnStart => Vec::new(),
@@ -121,11 +124,11 @@ impl<H: ControlHost> SourceGraphNodeKind<H> {
     }
 }
 
-pub(super) fn parameter_signal(kind: &acacia_audio_effects::DspParamKind) -> Option<GraphSignal> {
+pub(super) fn parameter_signal(kind: &acacia_audio_effects::AudioEffectParameterKind) -> Option<GraphSignal> {
     match kind {
-        acacia_audio_effects::DspParamKind::Float { .. } => Some(GraphSignal::Float),
-        acacia_audio_effects::DspParamKind::Integer { .. } => Some(GraphSignal::Integer),
-        acacia_audio_effects::DspParamKind::Boolean { .. } => Some(GraphSignal::Boolean),
-        acacia_audio_effects::DspParamKind::Data { .. } => None,
+        acacia_audio_effects::AudioEffectParameterKind::Float { .. } => Some(GraphSignal::Float),
+        acacia_audio_effects::AudioEffectParameterKind::Integer { .. } => Some(GraphSignal::Integer),
+        acacia_audio_effects::AudioEffectParameterKind::Boolean { .. } => Some(GraphSignal::Boolean),
+        acacia_audio_effects::AudioEffectParameterKind::Data { .. } => None,
     }
 }

@@ -1,4 +1,6 @@
-use acacia_audio::{AudioCommand, AudioConfig, AudioEffectKind, AudioMixer, AudioState, BusId, DspEffect, DspParam};
+use acacia_audio::{
+    AudioCommand, AudioConfig, AudioEffectKind, AudioEffectParameterInfo, AudioMixer, AudioState, BusId, DspEffect,
+};
 use acacia_audio_ffi::conversions::IntoFfi;
 use acacia_audio_ffi::ffi_types::{FfiAudioBusCpuCost, FfiAudioCpuCost, FfiAudioEffectHandle};
 use acacia_audio_ffi::*;
@@ -354,7 +356,7 @@ fn bus_latency_reports_intrinsic_frames_and_preserves_output_on_error() {
     let handle = mixer
         .add_effect(
             BusId(0),
-            &acacia_audio::DspEffectConfig::Limiter {
+            &acacia_audio::AudioEffect::Limiter {
                 ceiling_db: 0.0,
                 lookahead_ms: 5.0,
                 release_ms: 0.0,
@@ -388,7 +390,7 @@ fn bus_latency_reports_intrinsic_frames_and_preserves_output_on_error() {
 struct Scale(f32);
 
 impl Scale {
-    const PARAMS: &'static [DspParam] = &[DspParam::new("gain", 0.0, 4.0, 1.0)];
+    const PARAMS: &'static [AudioEffectParameterInfo] = &[AudioEffectParameterInfo::new("gain", 0.0, 4.0, 1.0)];
 }
 
 impl DspEffect for Scale {
@@ -408,7 +410,7 @@ impl DspEffect for Scale {
     fn tail_samples(&self) -> usize {
         0
     }
-    fn set_param(&mut self, index: usize, value: acacia_audio_effects::dsp::DspValue<'_>) -> bool {
+    fn set_param(&mut self, index: usize, value: acacia_audio_effects::dsp::AudioEffectParameterValue<'_>) -> bool {
         match Self::PARAMS.get(index) {
             Some(param) => {
                 let Some(value) = value.float() else {
@@ -420,10 +422,10 @@ impl DspEffect for Scale {
             None => false,
         }
     }
-    fn param(&self, index: usize) -> Option<acacia_audio_effects::dsp::DspValue<'_>> {
+    fn param(&self, index: usize) -> Option<acacia_audio_effects::dsp::AudioEffectParameterValue<'_>> {
         ((index == 0).then_some(self.0)).map(Into::into)
     }
-    fn params(&self) -> &'static [DspParam] {
+    fn params(&self) -> &'static [AudioEffectParameterInfo] {
         Self::PARAMS
     }
     fn name(&self) -> &'static str {
@@ -487,13 +489,13 @@ fn convolution_exposes_waiting_loading_and_failed_states() {
     let waiting = mixer
         .add_effect(
             acacia_audio::BusId(0),
-            &acacia_audio::DspEffectConfig::for_kind(AudioEffectKind::ConvolutionReverb).unwrap(),
+            &acacia_audio::AudioEffect::for_kind(AudioEffectKind::ConvolutionReverb).unwrap(),
         )
         .unwrap();
     let loading = mixer
         .add_effect(
             acacia_audio::BusId(0),
-            &acacia_audio::DspEffectConfig::ConvolutionReverb {
+            &acacia_audio::AudioEffect::ConvolutionReverb {
                 ir: "room".into(),
                 mix: 1.0,
                 gain_db: 0.0,

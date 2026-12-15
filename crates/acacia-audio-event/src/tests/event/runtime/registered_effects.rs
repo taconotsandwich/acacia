@@ -2,7 +2,7 @@ use super::*;
 use acacia_audio_clock::Quantization;
 use acacia_audio_device::AudioState;
 use acacia_audio_effects::dsp::AudioEffectKind;
-use acacia_audio_effects::dsp::DspValue;
+use acacia_audio_effects::dsp::AudioEffectParameterValue;
 use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::EventLayer;
 use acacia_audio_event_model::Instrument;
@@ -58,12 +58,21 @@ fn registered_event_values_retry_under_queue_pressure_and_survive_restart() {
     h.clip("tone", 48_000);
     let id = h.events.create(Arc::new(event())).unwrap();
     assert_eq!(counts.created.load(Ordering::Relaxed), 0);
-    assert_eq!(h.events.effect_param(id, 0, 0).unwrap(), DspValue::Float(1.0));
-    assert_eq!(h.events.effect_param(id, 0, 1).unwrap(), DspValue::Integer(1));
-    assert_eq!(h.events.effect_param(id, 0, 2).unwrap(), DspValue::Boolean(true));
+    assert_eq!(
+        h.events.effect_param(id, 0, 0).unwrap(),
+        AudioEffectParameterValue::Float(1.0)
+    );
+    assert_eq!(
+        h.events.effect_param(id, 0, 1).unwrap(),
+        AudioEffectParameterValue::Integer(1)
+    );
+    assert_eq!(
+        h.events.effect_param(id, 0, 2).unwrap(),
+        AudioEffectParameterValue::Boolean(true)
+    );
     assert_eq!(
         h.events.effect_param(id, 0, 3).unwrap(),
-        DspValue::Data(Cow::Borrowed(&[1]))
+        AudioEffectParameterValue::Data(Cow::Borrowed(&[1]))
     );
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
@@ -72,7 +81,7 @@ fn registered_event_values_retry_under_queue_pressure_and_survive_restart() {
     h.events.set_effect_param(id, 0, 2, false).unwrap();
     let mut data = [2, 7];
     h.events
-        .set_effect_param(id, 0, 3, DspValue::Data(Cow::Borrowed(&data)))
+        .set_effect_param(id, 0, 3, AudioEffectParameterValue::Data(Cow::Borrowed(&data)))
         .unwrap();
     data.fill(0);
     for gain in [3.0, 0.0, 0.0] {
@@ -85,7 +94,7 @@ fn registered_event_values_retry_under_queue_pressure_and_survive_restart() {
     level(&h.render(1), 6.0);
     assert_eq!(
         h.events.effect_param(id, 0, 3).unwrap(),
-        DspValue::Data(Cow::Borrowed(&[2, 7]))
+        AudioEffectParameterValue::Data(Cow::Borrowed(&[2, 7]))
     );
     h.tick();
     assert!(h.receiver.is_empty());
@@ -108,11 +117,11 @@ fn event_typed_edits_preserve_prior_values_on_schema_and_budget_rejection() {
     let memory = h.audio.memory();
     let retained = memory.usage(None).reserved_bytes;
     for (index, value) in [
-        (0, DspValue::Integer(1)),
-        (1, DspValue::Float(1.0)),
-        (2, DspValue::Integer(0)),
-        (3, DspValue::Data(Cow::Borrowed(&[0; 9]))),
-        (0, DspValue::Float(f32::NAN)),
+        (0, AudioEffectParameterValue::Integer(1)),
+        (1, AudioEffectParameterValue::Float(1.0)),
+        (2, AudioEffectParameterValue::Integer(0)),
+        (3, AudioEffectParameterValue::Data(Cow::Borrowed(&[0; 9]))),
+        (0, AudioEffectParameterValue::Float(f32::NAN)),
     ] {
         let before = h.events.effect_param(id, 0, index).unwrap().into_owned();
         let operations = measure_memory_operations(|| {
@@ -126,19 +135,22 @@ fn event_typed_edits_preserve_prior_values_on_schema_and_budget_rejection() {
     let operations = measure_memory_operations(|| {
         assert!(matches!(
             h.events
-                .set_effect_param(id, 0, 3, DspValue::Data(Cow::Borrowed(&[2, 7]))),
+                .set_effect_param(id, 0, 3, AudioEffectParameterValue::Data(Cow::Borrowed(&[2, 7]))),
             Err(AudioError::MemoryBudget { .. })
         ));
     });
     assert_eq!((operations.allocations, operations.deallocations), (0, 0));
     assert_eq!(
         h.events.effect_param(id, 0, 3).unwrap(),
-        DspValue::Data(Cow::Borrowed(&[1]))
+        AudioEffectParameterValue::Data(Cow::Borrowed(&[1]))
     );
     assert_eq!(counts.created.load(Ordering::Relaxed), 0);
     memory.set_limit(None, u64::MAX).unwrap();
     h.events.set_effect_param(id, 0, 1, 99).unwrap();
-    assert_eq!(h.events.effect_param(id, 0, 1).unwrap(), DspValue::Integer(4));
+    assert_eq!(
+        h.events.effect_param(id, 0, 1).unwrap(),
+        AudioEffectParameterValue::Integer(4)
+    );
 }
 
 #[test]

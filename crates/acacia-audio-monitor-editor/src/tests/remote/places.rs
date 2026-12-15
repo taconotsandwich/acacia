@@ -4,8 +4,8 @@
 use std::sync::Arc;
 
 use acacia_audio::{
-    AudioEffectKind, AudioEventDefinition, AudioEventInspection, AudioInspection, AudioLiveEdit, BusId, DspValue,
-    EffectHandle, EffectTarget, Fade, HdrConfig, ParameterKind, SendTap, VoiceId,
+    AudioEffectKind, AudioEffectParameterValue, AudioEventDefinition, AudioEventInspection, AudioInspection,
+    AudioLiveEdit, BusId, EffectHandle, EffectTarget, Fade, HdrConfig, ParameterKind, SendTap, VoiceId,
 };
 use acacia_audio_mixer::config::db_to_linear;
 
@@ -119,7 +119,7 @@ fn an_edit_with_a_home_is_named_by_what_outlives_the_run() {
             AudioLiveEdit::EffectParameter {
                 effect,
                 index,
-                value: DspValue::Float(-0.1),
+                value: AudioEffectParameterValue::Float(-0.1),
             },
             RemoteTarget::EffectParameter {
                 bus: "Music".to_owned(),
@@ -206,7 +206,7 @@ fn a_handle_of_the_run_stays_on_the_game_and_says_why() {
         AudioLiveEdit::EffectParameter {
             effect: on_voice,
             index: 0,
-            value: DspValue::Float(0.5),
+            value: AudioEffectParameterValue::Float(0.5),
         },
         AudioLiveEdit::BusMute {
             bus: music,

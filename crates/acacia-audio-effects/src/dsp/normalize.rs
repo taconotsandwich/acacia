@@ -4,8 +4,8 @@
 //! where it is instead of pulling noise up.
 
 use super::{
-    AudioEffectKind, DspEffect, DspParam, DspSnapshotError, clamp_param, defaults, flush_non_finite, input_samples,
-    smoothing_coefficient, snapshot,
+    AudioEffectKind, AudioEffectParameterInfo, DspEffect, DspSnapshotError, clamp_param, defaults, flush_non_finite,
+    input_samples, smoothing_coefficient, snapshot,
 };
 
 pub struct Normalize {
@@ -30,10 +30,10 @@ impl Normalize {
     pub const FADE_MS: usize = 0;
     pub const THRESHOLD: usize = 1;
     pub const MAX_GAIN: usize = 2;
-    pub const PARAMS: &'static [DspParam] = &[
-        DspParam::new("fade_ms", 0.0, 20_000.0, 5_000.0),
-        DspParam::new("threshold", 0.0, 1.0, 0.1),
-        DspParam::new("max_gain", 1.0, 100_000.0, 20.0),
+    pub const PARAMS: &'static [AudioEffectParameterInfo] = &[
+        AudioEffectParameterInfo::new("fade_ms", 0.0, 20_000.0, 5_000.0),
+        AudioEffectParameterInfo::new("threshold", 0.0, 1.0, 0.1),
+        AudioEffectParameterInfo::new("max_gain", 1.0, 100_000.0, 20.0),
     ];
 
     pub fn new(sample_rate: u32) -> Self {
@@ -130,7 +130,7 @@ impl DspEffect for Normalize {
     fn tail_samples(&self) -> usize {
         0
     }
-    fn set_param(&mut self, index: usize, value: crate::dsp::DspValue<'_>) -> bool {
+    fn set_param(&mut self, index: usize, value: crate::dsp::AudioEffectParameterValue<'_>) -> bool {
         let Some(value) = clamp_param(Self::PARAMS, index, value) else {
             return false;
         };
@@ -138,10 +138,10 @@ impl DspEffect for Normalize {
         self.recompute();
         true
     }
-    fn param(&self, index: usize) -> Option<crate::dsp::DspValue<'_>> {
+    fn param(&self, index: usize) -> Option<crate::dsp::AudioEffectParameterValue<'_>> {
         (self.values.get(index).copied()).map(Into::into)
     }
-    fn params(&self) -> &'static [DspParam] {
+    fn params(&self) -> &'static [AudioEffectParameterInfo] {
         Self::PARAMS
     }
     fn name(&self) -> &'static str {

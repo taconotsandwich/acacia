@@ -7,7 +7,7 @@ use acacia_audio_capture_api::AudioCommandCaptureOptions;
 use acacia_audio_clock::SendTap;
 use acacia_audio_core::RenderLimits;
 use acacia_audio_core::channels::SpeakerLayout;
-use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::AudioEffect;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::config::BusConfig;
 use acacia_audio_mixer::mixer::compensation::LatencyCompensationInternal;
@@ -31,7 +31,7 @@ fn config() -> AudioConfig {
             BusConfig {
                 name: "Room".into(),
                 id: Some(9),
-                effects: vec![DspEffectConfig::Limiter {
+                effects: vec![AudioEffect::Limiter {
                     ceiling_db: 0.0,
                     lookahead_ms: 0.25,
                     release_ms: 0.0,
@@ -60,7 +60,7 @@ fn command_capture_checkpoint_preserves_live_compensation_lines_and_route_change
                     looping: true,
                     preset: Some(AudioPreset {
                         effects: vec![
-                            DspEffectConfig::Limiter {
+                            AudioEffect::Limiter {
                                 ceiling_db: -6.0,
                                 lookahead_ms: 0.13,
                                 release_ms: 0.0,

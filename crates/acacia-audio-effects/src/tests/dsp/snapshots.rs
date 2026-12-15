@@ -53,7 +53,7 @@ fn reject<T: serde::Serialize>(effect: &mut dyn DspEffect, state: T) {
 #[test]
 fn processor_snapshots_preserve_history_and_cached_coefficients() {
     for kind in kinds() {
-        let config = DspEffectConfig::for_kind(kind).unwrap();
+        let config = AudioEffect::for_kind(kind).unwrap();
         for channels in [1, 2, 8, MAX_CHANNELS] {
             let mut original = config
                 .build(64, channels, 1000, &acacia_audio_core::AudioMemory::default())
@@ -113,7 +113,7 @@ fn processor_snapshots_handle_pan_endpoints_and_delay_zero_without_recomputing()
 #[test]
 fn processor_snapshot_failures_preserve_the_destination_and_do_not_allocate_when_writing() {
     for kind in kinds() {
-        let mut effect = DspEffectConfig::for_kind(kind)
+        let mut effect = AudioEffect::for_kind(kind)
             .unwrap()
             .build(64, 2, 1000, &acacia_audio_core::AudioMemory::default())
             .unwrap();

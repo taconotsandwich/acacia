@@ -9,12 +9,12 @@ mod curve;
 
 pub use cost::CpuCost;
 pub use curve::CurveShape;
-pub use dsp::config::parameters::DspEffectConfigInternal;
-pub use dsp::parameter::prepared::PreparedDspValueInternal;
+pub use dsp::config::parameters::AudioEffectInternal;
+pub use dsp::parameter::prepared::PreparedAudioEffectParameterValueInternal;
 pub use dsp::sidechain::DspSidechainInternal;
 pub use dsp::{
-    AudioEffectKind, DspEffect, DspEffectConfig, DspParam, DspParamKind, DspSidechain, DspSnapshotError, DspValue,
-    PreparedDspValue,
+    AudioEffect, AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterKind, AudioEffectParameterValue,
+    DspEffect, DspSidechain, DspSnapshotError, PreparedAudioEffectParameterValue,
 };
 
 pub const MAX_EFFECTS: usize = 8;

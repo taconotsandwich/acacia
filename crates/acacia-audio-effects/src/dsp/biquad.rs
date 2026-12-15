@@ -7,8 +7,8 @@ use std::f32::consts::{FRAC_1_SQRT_2, TAU};
 use std::marker::PhantomData;
 
 use super::{
-    AudioEffectKind, DspEffect, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults, flush_non_finite,
-    input_samples, snapshot,
+    AudioEffectKind, AudioEffectParameterInfo, DspEffect, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults,
+    flush_non_finite, input_samples, snapshot,
 };
 
 pub type LowPass = Filter<LowPassMode>;
@@ -22,11 +22,11 @@ pub type Peaking = Filter<PeakingMode>;
 const FILTER_Q_INDEX: usize = 1;
 const SHELF_GAIN_DB_INDEX: usize = 1;
 const PEAKING_GAIN_DB_INDEX: usize = 2;
-const Q_PARAM: DspParam = DspParam::new("q", 0.1, 20.0, FRAC_1_SQRT_2);
-const GAIN_DB_PARAM: DspParam = DspParam::new("gain_db", -24.0, 24.0, 0.0);
+const Q_PARAM: AudioEffectParameterInfo = AudioEffectParameterInfo::new("q", 0.1, 20.0, FRAC_1_SQRT_2);
+const GAIN_DB_PARAM: AudioEffectParameterInfo = AudioEffectParameterInfo::new("gain_db", -24.0, 24.0, 0.0);
 
-const fn cutoff_param(default: f32) -> DspParam {
-    DspParam::new("cutoff", 10.0, 20_000.0, default)
+const fn cutoff_param(default: f32) -> AudioEffectParameterInfo {
+    AudioEffectParameterInfo::new("cutoff", 10.0, 20_000.0, default)
 }
 
 /// Scalar precision supported by [`step_tdf2`].
@@ -87,7 +87,7 @@ impl Coefficients {
 /// `amplitude` (`10^(gain_db / 40)`) for the shelves and the peak.
 pub trait FilterMode: Send + 'static {
     const KIND: AudioEffectKind;
-    const PARAMS: &'static [DspParam];
+    const PARAMS: &'static [AudioEffectParameterInfo];
     const Q_INDEX: Option<usize>;
     const GAIN_DB_INDEX: Option<usize>;
     fn coefficients(cos_w0: f32, alpha: f32, amplitude: f32) -> Coefficients;
@@ -111,7 +111,7 @@ pub(super) struct FilterState<S> {
 
 impl<M: FilterMode> Filter<M> {
     pub const CUTOFF: usize = 0;
-    pub const PARAMS: &'static [DspParam] = M::PARAMS;
+    pub const PARAMS: &'static [AudioEffectParameterInfo] = M::PARAMS;
 
     pub(super) fn snapshot_state(&self) -> FilterState<&[[f32; 2]]> {
         FilterState {
@@ -264,7 +264,7 @@ impl<M: FilterMode> DspEffect for Filter<M> {
         0
     }
 
-    fn set_param(&mut self, index: usize, value: crate::dsp::DspValue<'_>) -> bool {
+    fn set_param(&mut self, index: usize, value: crate::dsp::AudioEffectParameterValue<'_>) -> bool {
         let Some(value) = clamp_param(M::PARAMS, index, value) else {
             return false;
         };
@@ -273,11 +273,11 @@ impl<M: FilterMode> DspEffect for Filter<M> {
         true
     }
 
-    fn param(&self, index: usize) -> Option<crate::dsp::DspValue<'_>> {
+    fn param(&self, index: usize) -> Option<crate::dsp::AudioEffectParameterValue<'_>> {
         (M::PARAMS.get(index).map(|_| self.values[index])).map(Into::into)
     }
 
-    fn params(&self) -> &'static [DspParam] {
+    fn params(&self) -> &'static [AudioEffectParameterInfo] {
         M::PARAMS
     }
 
@@ -294,7 +294,7 @@ pub struct LowPassMode;
 
 impl FilterMode for LowPassMode {
     const KIND: AudioEffectKind = AudioEffectKind::LowPass;
-    const PARAMS: &'static [DspParam] = &[cutoff_param(1000.0), Q_PARAM];
+    const PARAMS: &'static [AudioEffectParameterInfo] = &[cutoff_param(1000.0), Q_PARAM];
     const Q_INDEX: Option<usize> = Some(FILTER_Q_INDEX);
     const GAIN_DB_INDEX: Option<usize> = None;
 
@@ -308,7 +308,7 @@ pub struct HighPassMode;
 
 impl FilterMode for HighPassMode {
     const KIND: AudioEffectKind = AudioEffectKind::HighPass;
-    const PARAMS: &'static [DspParam] = &[cutoff_param(100.0), Q_PARAM];
+    const PARAMS: &'static [AudioEffectParameterInfo] = &[cutoff_param(100.0), Q_PARAM];
     const Q_INDEX: Option<usize> = Some(FILTER_Q_INDEX);
     const GAIN_DB_INDEX: Option<usize> = None;
 
@@ -322,7 +322,7 @@ pub struct BandPassMode;
 
 impl FilterMode for BandPassMode {
     const KIND: AudioEffectKind = AudioEffectKind::BandPass;
-    const PARAMS: &'static [DspParam] = &[cutoff_param(1000.0), Q_PARAM];
+    const PARAMS: &'static [AudioEffectParameterInfo] = &[cutoff_param(1000.0), Q_PARAM];
     const Q_INDEX: Option<usize> = Some(FILTER_Q_INDEX);
     const GAIN_DB_INDEX: Option<usize> = None;
 
@@ -335,7 +335,7 @@ pub struct NotchMode;
 
 impl FilterMode for NotchMode {
     const KIND: AudioEffectKind = AudioEffectKind::Notch;
-    const PARAMS: &'static [DspParam] = &[cutoff_param(1000.0), Q_PARAM];
+    const PARAMS: &'static [AudioEffectParameterInfo] = &[cutoff_param(1000.0), Q_PARAM];
     const Q_INDEX: Option<usize> = Some(FILTER_Q_INDEX);
     const GAIN_DB_INDEX: Option<usize> = None;
 
@@ -348,7 +348,7 @@ pub struct LowShelfMode;
 
 impl FilterMode for LowShelfMode {
     const KIND: AudioEffectKind = AudioEffectKind::LowShelf;
-    const PARAMS: &'static [DspParam] = &[cutoff_param(200.0), GAIN_DB_PARAM];
+    const PARAMS: &'static [AudioEffectParameterInfo] = &[cutoff_param(200.0), GAIN_DB_PARAM];
     const Q_INDEX: Option<usize> = None;
     const GAIN_DB_INDEX: Option<usize> = Some(SHELF_GAIN_DB_INDEX);
 
@@ -371,7 +371,7 @@ pub struct HighShelfMode;
 
 impl FilterMode for HighShelfMode {
     const KIND: AudioEffectKind = AudioEffectKind::HighShelf;
-    const PARAMS: &'static [DspParam] = &[cutoff_param(4000.0), GAIN_DB_PARAM];
+    const PARAMS: &'static [AudioEffectParameterInfo] = &[cutoff_param(4000.0), GAIN_DB_PARAM];
     const Q_INDEX: Option<usize> = None;
     const GAIN_DB_INDEX: Option<usize> = Some(SHELF_GAIN_DB_INDEX);
 
@@ -394,7 +394,7 @@ pub struct PeakingMode;
 
 impl FilterMode for PeakingMode {
     const KIND: AudioEffectKind = AudioEffectKind::Peaking;
-    const PARAMS: &'static [DspParam] = &[cutoff_param(1000.0), Q_PARAM, GAIN_DB_PARAM];
+    const PARAMS: &'static [AudioEffectParameterInfo] = &[cutoff_param(1000.0), Q_PARAM, GAIN_DB_PARAM];
     const Q_INDEX: Option<usize> = Some(FILTER_Q_INDEX);
     const GAIN_DB_INDEX: Option<usize> = Some(PEAKING_GAIN_DB_INDEX);
 

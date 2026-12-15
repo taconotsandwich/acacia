@@ -4,7 +4,7 @@ use acacia_audio_clock::SendTap;
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::BusId;
 use acacia_audio_device::AudioNotice;
-use acacia_audio_effects::dsp::DspEffectConfig;
+use acacia_audio_effects::dsp::AudioEffect;
 use acacia_audio_event_model::AudioEventDefinition;
 use acacia_audio_event_model::Instrument;
 use acacia_audio_event_model::StealingMode;
@@ -179,7 +179,7 @@ fn nested_assets_roundtrip_override_local_parameters_and_keep_child_presets() {
         },
         flags: ParameterFlags::empty(),
     });
-    leaf.effects.push(DspEffectConfig::Gain { gain_db: -6.0 }.into());
+    leaf.effects.push(AudioEffect::Gain { gain_db: -6.0 }.into());
     asset(&mut h, "leaf", leaf);
     let mut definition = reference("root", "leaf");
     let Instrument::Nested { parameters, .. } = &mut definition.instrument else {

@@ -195,7 +195,7 @@ fn extra_channels_and_partial_frames_pass_through_without_allocations() {
 
 #[test]
 fn authored_bands_build_and_round_trip_with_parameter_clamping() {
-    let config: crate::DspEffectConfig = toml::from_str(
+    let config: crate::AudioEffect = toml::from_str(
         r#"
 type = "MultibandDynamics"
 low_crossover_hz = 250.0
@@ -232,5 +232,5 @@ bands = [{upper_ratio = 4.0}, {lower_ratio = 2.0}, {gain_db = 100.0}]
         Some(24.0)
     );
     let encoded = toml::to_string(&config).unwrap();
-    assert_eq!(toml::from_str::<crate::DspEffectConfig>(&encoded).unwrap(), config);
+    assert_eq!(toml::from_str::<crate::AudioEffect>(&encoded).unwrap(), config);
 }

@@ -1,4 +1,4 @@
-use acacia_audio::{AudioEffectKind, AudioMemory, DspEffectConfig};
+use acacia_audio::{AudioEffect, AudioEffectKind, AudioMemory};
 use std::collections::BTreeMap;
 use std::process::Command;
 
@@ -61,7 +61,7 @@ fn managed_effect_types_and_parameter_indices_match_the_runtime_tables() {
         assert_eq!(AudioEffectKind::try_from(kind as u8).unwrap(), kind);
         if kind == AudioEffectKind::Custom {
             assert!(kind.params().is_empty());
-            assert!(DspEffectConfig::for_kind(kind).is_err());
+            assert!(AudioEffect::for_kind(kind).is_err());
             continue;
         }
         let name = format!("Audio{}Param", kind.name());
@@ -72,7 +72,7 @@ fn managed_effect_types_and_parameter_indices_match_the_runtime_tables() {
             .map(|(index, param)| (pascal(&param.name), index))
             .collect();
         assert_eq!(managed[&name], expected, "{name}");
-        let config = DspEffectConfig::for_kind(kind).unwrap();
+        let config = AudioEffect::for_kind(kind).unwrap();
         let effect = config.build(512, 2, 48_000, &memory).unwrap();
         assert_eq!(effect.kind(), kind);
         for (index, param) in kind.params().iter().enumerate() {
