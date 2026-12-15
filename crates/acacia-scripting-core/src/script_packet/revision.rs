@@ -52,17 +52,97 @@ pub type GraphRevision = Revision;
 pub type TransactionId = Revision;
 
 #[cfg(target_has_atomic = "64")]
-static GLOBAL_STORAGE_EPOCH: AtomicU64 = AtomicU64::new(0);
+struct StorageEpochAuthority {
+    epoch: AtomicU64,
+    claimant: AtomicU64,
+    last_claimant: AtomicU64,
+}
+
 #[cfg(target_has_atomic = "64")]
-static GLOBAL_STORAGE_CLAIMANT: AtomicU64 = AtomicU64::new(0);
+impl StorageEpochAuthority {
+    const fn new() -> Self {
+        Self {
+            epoch: AtomicU64::new(0),
+            claimant: AtomicU64::new(0),
+            last_claimant: AtomicU64::new(0),
+        }
+    }
+
+    fn claim_epoch(&self) -> Result<Revision, RevisionExhausted> {
+        claim_atomic(&self.epoch)
+    }
+
+    fn epoch(&self) -> u64 {
+        self.epoch.load(AtomicOrdering::SeqCst)
+    }
+
+    fn claim_claimant(&self) -> Result<u64, RevisionExhausted> {
+        claim_atomic(&self.claimant).map(Revision::value)
+    }
+
+    fn last_claimant(&self) -> u64 {
+        self.last_claimant.load(AtomicOrdering::SeqCst)
+    }
+
+    fn set_last_claimant(&self, claimant: u64) {
+        self.last_claimant.store(claimant, AtomicOrdering::SeqCst);
+    }
+}
+
+#[cfg(not(target_has_atomic = "64"))]
+struct StorageEpochAuthority {
+    epoch: Cell<u64>,
+    claimant: Cell<u64>,
+    last_claimant: Cell<u64>,
+}
+
+#[cfg(not(target_has_atomic = "64"))]
+impl StorageEpochAuthority {
+    const fn new() -> Self {
+        Self {
+            epoch: Cell::new(0),
+            claimant: Cell::new(0),
+            last_claimant: Cell::new(0),
+        }
+    }
+
+    fn claim_epoch(&self) -> Result<Revision, RevisionExhausted> {
+        claim_cell(&self.epoch)
+    }
+
+    fn epoch(&self) -> u64 {
+        self.epoch.get()
+    }
+
+    fn claim_claimant(&self) -> Result<u64, RevisionExhausted> {
+        claim_cell(&self.claimant).map(Revision::value)
+    }
+
+    fn last_claimant(&self) -> u64 {
+        self.last_claimant.get()
+    }
+
+    fn set_last_claimant(&self, claimant: u64) {
+        self.last_claimant.set(claimant);
+    }
+}
+
 #[cfg(target_has_atomic = "64")]
-static LAST_STORAGE_CLAIMANT: AtomicU64 = AtomicU64::new(0);
+static GLOBAL_STORAGE_AUTHORITY: StorageEpochAuthority = StorageEpochAuthority::new();
 
 #[cfg(not(target_has_atomic = "64"))]
 thread_local! {
-    static GLOBAL_STORAGE_EPOCH: Cell<u64> = const { Cell::new(0) };
-    static GLOBAL_STORAGE_CLAIMANT: Cell<u64> = const { Cell::new(0) };
-    static LAST_STORAGE_CLAIMANT: Cell<u64> = const { Cell::new(0) };
+    static GLOBAL_STORAGE_AUTHORITY: StorageEpochAuthority = const { StorageEpochAuthority::new() };
+}
+
+#[cfg(target_has_atomic = "64")]
+fn with_global_authority<T>(f: impl FnOnce(&StorageEpochAuthority) -> T) -> T {
+    f(&GLOBAL_STORAGE_AUTHORITY)
+}
+
+#[cfg(not(target_has_atomic = "64"))]
+fn with_global_authority<T>(f: impl FnOnce(&StorageEpochAuthority) -> T) -> T {
+    GLOBAL_STORAGE_AUTHORITY.with(f)
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -85,29 +165,48 @@ impl ScriptStorageEpoch {
     }
 
     pub fn advance(&mut self) -> Result<Revision, RevisionExhausted> {
-        self.ensure_claimant()?;
-        self.current = claim_global_storage_epoch()?;
-        set_last_storage_claimant(self.claimant);
-        Ok(self.current)
+        with_global_authority(|authority| self.advance_in(authority))
     }
 
     pub fn claim_for_dispatch(&mut self) -> Result<Revision, RevisionExhausted> {
-        self.ensure_claimant()?;
-        if global_storage_epoch() == self.current.value() && last_storage_claimant() == self.claimant {
-            return Ok(self.current);
-        }
-        self.current = claim_global_storage_epoch()?;
-        set_last_storage_claimant(self.claimant);
-        Ok(self.current)
+        with_global_authority(|authority| self.claim_for_dispatch_in(authority))
     }
 
     pub fn advance_if(&mut self, changed: bool) -> Result<Revision, RevisionExhausted> {
         if changed { self.advance() } else { Ok(self.current) }
     }
 
-    fn ensure_claimant(&mut self) -> Result<(), RevisionExhausted> {
+    fn default_in(authority: &StorageEpochAuthority) -> Self {
+        let claimant = authority
+            .claim_claimant()
+            .expect("script storage epoch claimant space exhausted");
+        let current = authority
+            .claim_epoch()
+            .expect("process-global script storage epoch exhausted");
+        authority.set_last_claimant(claimant);
+        Self { current, claimant }
+    }
+
+    fn advance_in(&mut self, authority: &StorageEpochAuthority) -> Result<Revision, RevisionExhausted> {
+        self.ensure_claimant_in(authority)?;
+        self.current = authority.claim_epoch()?;
+        authority.set_last_claimant(self.claimant);
+        Ok(self.current)
+    }
+
+    fn claim_for_dispatch_in(&mut self, authority: &StorageEpochAuthority) -> Result<Revision, RevisionExhausted> {
+        self.ensure_claimant_in(authority)?;
+        if authority.epoch() == self.current.value() && authority.last_claimant() == self.claimant {
+            return Ok(self.current);
+        }
+        self.current = authority.claim_epoch()?;
+        authority.set_last_claimant(self.claimant);
+        Ok(self.current)
+    }
+
+    fn ensure_claimant_in(&mut self, authority: &StorageEpochAuthority) -> Result<(), RevisionExhausted> {
         if self.claimant == 0 {
-            self.claimant = claim_global_storage_claimant()?;
+            self.claimant = authority.claim_claimant()?;
         }
         Ok(())
     }
@@ -115,64 +214,11 @@ impl ScriptStorageEpoch {
 
 impl Default for ScriptStorageEpoch {
     fn default() -> Self {
-        let claimant = claim_global_storage_claimant().expect("script storage epoch claimant space exhausted");
-        let current = claim_global_storage_epoch().expect("process-global script storage epoch exhausted");
-        set_last_storage_claimant(claimant);
-        Self { current, claimant }
+        with_global_authority(Self::default_in)
     }
 }
 
 impl acacia_core::Resource for ScriptStorageEpoch {}
-
-#[cfg(target_has_atomic = "64")]
-fn claim_global_storage_epoch() -> Result<Revision, RevisionExhausted> {
-    claim_atomic(&GLOBAL_STORAGE_EPOCH)
-}
-
-#[cfg(not(target_has_atomic = "64"))]
-fn claim_global_storage_epoch() -> Result<Revision, RevisionExhausted> {
-    claim_local(&GLOBAL_STORAGE_EPOCH)
-}
-
-#[cfg(target_has_atomic = "64")]
-fn global_storage_epoch() -> u64 {
-    GLOBAL_STORAGE_EPOCH.load(AtomicOrdering::SeqCst)
-}
-
-#[cfg(not(target_has_atomic = "64"))]
-fn global_storage_epoch() -> u64 {
-    GLOBAL_STORAGE_EPOCH.with(Cell::get)
-}
-
-#[cfg(target_has_atomic = "64")]
-fn claim_global_storage_claimant() -> Result<u64, RevisionExhausted> {
-    claim_atomic(&GLOBAL_STORAGE_CLAIMANT).map(Revision::value)
-}
-
-#[cfg(not(target_has_atomic = "64"))]
-fn claim_global_storage_claimant() -> Result<u64, RevisionExhausted> {
-    claim_local(&GLOBAL_STORAGE_CLAIMANT).map(Revision::get)
-}
-
-#[cfg(target_has_atomic = "64")]
-fn last_storage_claimant() -> u64 {
-    LAST_STORAGE_CLAIMANT.load(AtomicOrdering::SeqCst)
-}
-
-#[cfg(not(target_has_atomic = "64"))]
-fn last_storage_claimant() -> u64 {
-    LAST_STORAGE_CLAIMANT.with(Cell::get)
-}
-
-#[cfg(target_has_atomic = "64")]
-fn set_last_storage_claimant(claimant: u64) {
-    LAST_STORAGE_CLAIMANT.store(claimant, AtomicOrdering::SeqCst);
-}
-
-#[cfg(not(target_has_atomic = "64"))]
-fn set_last_storage_claimant(claimant: u64) {
-    LAST_STORAGE_CLAIMANT.with(|last| last.set(claimant));
-}
 
 #[cfg(target_has_atomic = "64")]
 fn claim_atomic(counter: &AtomicU64) -> Result<Revision, RevisionExhausted> {
@@ -185,16 +231,14 @@ fn claim_atomic(counter: &AtomicU64) -> Result<Revision, RevisionExhausted> {
 }
 
 #[cfg(not(target_has_atomic = "64"))]
-fn claim_local(counter: &'static std::thread::LocalKey<Cell<u64>>) -> Result<Revision, RevisionExhausted> {
-    counter.with(|counter| {
-        let next = counter
-            .get()
-            .checked_add(1)
-            .and_then(Revision::new)
-            .ok_or(RevisionExhausted)?;
-        counter.set(next.get());
-        Ok(next)
-    })
+fn claim_cell(counter: &Cell<u64>) -> Result<Revision, RevisionExhausted> {
+    let next = counter
+        .get()
+        .checked_add(1)
+        .and_then(Revision::new)
+        .ok_or(RevisionExhausted)?;
+    counter.set(next.value());
+    Ok(next)
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

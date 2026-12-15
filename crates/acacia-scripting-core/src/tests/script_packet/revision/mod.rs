@@ -31,16 +31,29 @@ fn zero_is_not_a_wire_revision() {
 
 #[test]
 fn storage_epochs_are_monotonic_across_sequential_and_interleaved_worlds() {
-    let mut first = ScriptStorageEpoch::default();
-    let mut second = ScriptStorageEpoch::default();
+    let authority = StorageEpochAuthority::new();
+    let mut first = ScriptStorageEpoch::default_in(&authority);
+    let mut second = ScriptStorageEpoch::default_in(&authority);
     assert!(second.get() > first.get());
 
-    let second_dispatch = second.claim_for_dispatch().unwrap();
-    let first_dispatch = first.claim_for_dispatch().unwrap();
+    let second_dispatch = second.claim_for_dispatch_in(&authority).unwrap();
+    assert_eq!(second_dispatch, second.revision());
+    let first_dispatch = first.claim_for_dispatch_in(&authority).unwrap();
     assert!(first_dispatch > second_dispatch);
-    let second_again = second.claim_for_dispatch().unwrap();
+    let second_again = second.claim_for_dispatch_in(&authority).unwrap();
     assert!(second_again > first_dispatch);
-    assert_eq!(second.claim_for_dispatch().unwrap(), second_again);
+    assert_eq!(second.claim_for_dispatch_in(&authority).unwrap(), second_again);
+
+    let mut global_first = ScriptStorageEpoch::default();
+    let mut global_second = ScriptStorageEpoch::default();
+    assert!(global_second.get() > global_first.get());
+
+    let global_second_dispatch = global_second.claim_for_dispatch().unwrap();
+    let global_first_dispatch = global_first.claim_for_dispatch().unwrap();
+    assert!(global_first_dispatch > global_second_dispatch);
+    let global_second_again = global_second.claim_for_dispatch().unwrap();
+    assert!(global_second_again > global_first_dispatch);
+    assert!(global_second.claim_for_dispatch().unwrap() >= global_second_again);
 }
 
 #[test]
