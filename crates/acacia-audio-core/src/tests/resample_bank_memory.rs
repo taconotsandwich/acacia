@@ -10,7 +10,7 @@ fn coefficient_table_refuses_before_allocating_even_when_another_owner_has_it_ca
     memory.set_limit(Some(AudioMemoryCategory::Dsp), bytes - 1).unwrap();
     let operations = measure_memory_operations(|| {
         assert!(matches!(
-            Scratch::new(&memory),
+            ResampleScratch::new(&memory),
             Err(AudioError::MemoryBudget { requested, .. }) if requested == bytes
         ));
     });
@@ -60,9 +60,9 @@ fn prepared_coefficient_lease_outlives_the_memory_owner_and_releases_its_reserva
 fn prepared_resampling_reads_shared_coefficients_without_allocating_or_releasing_storage() {
     let memory = AudioMemory::default();
     let storage = memory
-        .reserve(AudioMemoryCategory::Dsp, Scratch::storage_bytes() as u64)
+        .reserve(AudioMemoryCategory::Dsp, ResampleScratch::storage_bytes() as u64)
         .unwrap();
-    let mut scratch = Scratch::new(&memory).unwrap();
+    let mut scratch = ResampleScratch::new(&memory).unwrap();
     let bytes = memory.usage(None).reserved_bytes;
     let operations = measure_memory_operations(|| {
         for ratio in [0.25, 1.0, 1.37, 4.5, 8.2, 15.9, 17.0, 2.0] {

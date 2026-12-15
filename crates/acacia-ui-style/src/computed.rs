@@ -26,7 +26,7 @@ use crate::property::{
 };
 use crate::transform::{BackfaceVisibility, Perspective, Scale, TransformList, TransformOrigin, Translate};
 use crate::transition::TransitionTarget;
-use crate::units::{Dependencies as UnitDependencies, INITIAL_FONT_SIZE};
+use crate::units::{INITIAL_FONT_SIZE, UnitDependencies};
 
 /// Sorted map of authored custom material properties (`material-<prop>`).
 /// Supports reserving key slots so immediate runtime drivers can update or

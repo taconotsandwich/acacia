@@ -173,7 +173,7 @@ fn dependencies_are_the_union_of_what_each_value_used() {
     let both = font.union(root);
     assert!(both.font() && both.root_font());
     assert_eq!(both, root.union(font), "the union does not depend on order");
-    assert!(!Dependencies::default().any());
+    assert!(!UnitDependencies::default().any());
 }
 
 #[test]

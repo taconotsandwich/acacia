@@ -16,8 +16,8 @@ fn short_loop_windows_match_expanded_pcm_before_and_after_wrap() {
                     expanded.extend_from_slice(&input[start * channels..end * channels]);
                 }
                 for ratio in [0.25, 1.01, 4.1, 15.9] {
-                    let mut actual_scratch = Scratch::default();
-                    let mut expected_scratch = Scratch::default();
+                    let mut actual_scratch = ResampleScratch::default();
+                    let mut expected_scratch = ResampleScratch::default();
                     for wrapped in [false, true] {
                         for offset in [0, length / 2, length - 1] {
                             let position = (start + offset) as f64 + 0.37;
@@ -43,9 +43,9 @@ fn short_loop_windows_match_expanded_pcm_before_and_after_wrap() {
 #[test]
 fn filter_reconstruction_keeps_phase_cache_valid_across_rate_changes() {
     let input: Vec<_> = (0..1024).map(|frame| (frame as f32 * 0.17).sin()).collect();
-    let mut retained = Scratch::default();
+    let mut retained = ResampleScratch::default();
     for ratio in [2.0, 3.0, 0.5, 1.0, 16.0, 16.01, 4.0, 0.75, 2.0] {
-        let mut fresh = Scratch::default();
+        let mut fresh = ResampleScratch::default();
         for position in [190.0, 192.25, 193.25, 200.5, 201.5, 250.0] {
             let actual = Filter::new(&input, &[], 1, ratio, &mut retained).frame(position);
             let expected = Filter::new(&input, &[], 1, ratio, &mut fresh).frame(position);
@@ -56,7 +56,7 @@ fn filter_reconstruction_keeps_phase_cache_valid_across_rate_changes() {
 
 #[test]
 fn vectorized_filter_matches_portable_channels_and_clip_edges() {
-    if !Scratch::default().simd {
+    if !ResampleScratch::default().simd {
         return;
     }
     for channels in [1, 2] {
@@ -66,9 +66,9 @@ fn vectorized_filter_matches_portable_channels_and_clip_edges() {
                 .map(|index| (index as f32 * 0.173).cos())
                 .collect();
             for ratio in [0.25, 0.91875, 1.01, 3.9, 7.9, 15.9, 16.0] {
-                let mut accelerated_scratch = Scratch::default();
+                let mut accelerated_scratch = ResampleScratch::default();
                 let mut accelerated = Filter::new(&input, &history, channels, ratio, &mut accelerated_scratch);
-                let mut portable_scratch = Scratch::default();
+                let mut portable_scratch = ResampleScratch::default();
                 portable_scratch.simd = false;
                 let mut portable = Filter::new(&input, &history, channels, ratio, &mut portable_scratch);
 
