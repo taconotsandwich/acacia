@@ -1,4 +1,4 @@
-# Lint runtime, editor, dev or cli; fmt, caps, unsafe and taffy check source policies; --quick skips dependencies.
+# Lint runtime, editor, dev or cli; fmt, caps, unsafe, taffy and dotnet check source policies; --quick skips dependencies.
 [group("quality")]
 lint *args: (local-ready "jq" "pkgconf" "ffmpeg" "libclang" "nasm")
     #!/bin/sh
@@ -10,12 +10,12 @@ lint *args: (local-ready "jq" "pkgconf" "ffmpeg" "libclang" "nasm")
     quick=false
     engine_profile=
     engine_profile_given=false
-    case "${1-}" in runtime|editor|dev|cli|fmt|caps|unsafe|taffy) scope=$1; shift ;; esac
+    case "${1-}" in runtime|editor|dev|cli|fmt|caps|unsafe|taffy|dotnet) scope=$1; shift ;; esac
     while [ "$#" -gt 0 ]; do
         case "$1" in
         --quick) quick=true ;;
         --engine-profile)
-            [ "$#" -ge 2 ] || { echo 'usage: just lint [runtime|editor|dev|cli|fmt|caps|unsafe|taffy] [--quick] [--engine-profile <selector>]' >&2; exit 2; }
+            [ "$#" -ge 2 ] || { echo 'usage: just lint [runtime|editor|dev|cli|fmt|caps|unsafe|taffy|dotnet] [--quick] [--engine-profile <selector>]' >&2; exit 2; }
             engine_profile=$2
             engine_profile_given=true
             shift ;;
@@ -23,13 +23,13 @@ lint *args: (local-ready "jq" "pkgconf" "ffmpeg" "libclang" "nasm")
             engine_profile=${1#--engine-profile=}
             engine_profile_given=true ;;
         *)
-            echo 'usage: just lint [runtime|editor|dev|cli|fmt|caps|unsafe|taffy] [--quick] [--engine-profile <selector>]' >&2
+            echo 'usage: just lint [runtime|editor|dev|cli|fmt|caps|unsafe|taffy|dotnet] [--quick] [--engine-profile <selector>]' >&2
             exit 2 ;;
         esac
         shift
     done
     case "$scope" in
-    fmt|caps|unsafe|taffy)
+    fmt|caps|unsafe|taffy|dotnet)
         [ "$quick" = false ] || { echo '--quick applies to package scopes' >&2; exit 2; }
         [ "$engine_profile_given" = false ] || { echo '--engine-profile applies to package scopes' >&2; exit 2; } ;;
     esac
@@ -54,6 +54,7 @@ lint *args: (local-ready "jq" "pkgconf" "ffmpeg" "libclang" "nasm")
     caps) exec {{ quote(justfile_directory() / ".config/just/source-caps") }} ;;
     unsafe) exec just _lint-unsafe ;;
     taffy) exec just _lint-taffy ;;
+    dotnet) exec just _lint-dotnet ;;
     all)
         just _lint-runtime "$@"
         just _lint-cli "$@"
@@ -603,3 +604,7 @@ _lint-taffy:
         exit 1
     fi
     echo "taffy calc: off for every workspace crate, feature and target"
+
+[private]
+_lint-dotnet:
+    dotnet csharpier check dotnet/

@@ -98,3 +98,13 @@ quality-mutation-score:
 [metadata("id=quality.nativeaot-link", "timeout=1800", "host=dev-only-host", "resource=dotnet-output", "kind=libtest", "needs=dotnet")]
 quality-nativeaot-link:
     cargo test --locked -p acacia-scripting-build --test integration nativeaot_engine::engine_publishes_through_nativeaot -- --ignored --exact
+
+# C# formatting and managed lint
+[private, group("quality")]
+[metadata("id=quality.dotnet-lint", "timeout=300", "host=any-dev-only-host", "resource=dotnet-output", "needs=dotnet")]
+[env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
+[env("MSBUILDDISABLENODEREUSE", "1")]
+[env("UseSharedCompilation", "false")]
+[env("DOTNET_CLI_USE_MSBUILD_SERVER", "0")]
+quality-dotnet-lint: fast-dotnet-tool-restore
+    just lint dotnet
