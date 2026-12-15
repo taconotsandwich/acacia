@@ -8,7 +8,7 @@ struct Signals(Mutex<Vec<(TweenSnapshotFfi, StatusCode)>>);
 
 struct Context {
     signals: Arc<Signals>,
-    lease: usize,
+    lease: u64,
 }
 
 unsafe extern "C" fn notify(context: *mut u8, snapshot: *const TweenSnapshotFfi) {
@@ -17,17 +17,15 @@ unsafe extern "C" fn notify(context: *mut u8, snapshot: *const TweenSnapshotFfi)
     // SAFETY: native lends a fully initialized snapshot for this call.
     let snapshot = unsafe { *snapshot };
     let mut reread = snapshot;
-    // SAFETY: the test retains the lease until both callback and caller return.
-    // This also verifies that notification releases the snapshot/observer locks.
-    let status =
-        unsafe { acacia_tween_ffi::acacia_tween_lease_snapshot(context.lease as *const u8, Out::from(&mut reread)) };
+    // Reading the lease here also verifies that notification releases the snapshot/observer locks.
+    let status = acacia_tween_ffi::acacia_tween_lease_snapshot(context.lease, Out::from(&mut reread));
     context.signals.0.lock().unwrap().push((snapshot, status));
 }
 
 fn context(lease: &Lease, signals: &Arc<Signals>) -> *mut u8 {
     Box::into_raw(Box::new(Context {
         signals: signals.clone(),
-        lease: lease.0 as usize,
+        lease: lease.0,
     }))
     .cast()
 }
@@ -96,8 +94,12 @@ fn invalid_or_duplicate_wait_registration_keeps_context_with_caller() {
         // SAFETY: both contexts are owned Boxes, retained/reclaimed on error.
         unsafe {
             assert_eq!(
-                acacia_tween_lease_wait(core::ptr::null(), Some(notify), rejected),
+                acacia_tween_lease_wait(0, Some(notify), rejected),
                 StatusCode::InvalidArgument
+            );
+            assert_eq!(
+                acacia_tween_lease_wait(u64::MAX, Some(notify), rejected),
+                StatusCode::InvalidHandle
             );
             assert_eq!(
                 acacia_tween_lease_wait(lease.0, None, rejected),
@@ -157,19 +159,18 @@ fn concurrent_retirement_registration_and_world_drop_signal_once() {
 
         let signals = Arc::new(Signals::default());
         let context = context(&lease, &signals) as usize;
-        let pointer = lease.0 as usize;
+        let lease_handle = lease.0;
         let start = &std::sync::Barrier::new(3);
         std::thread::scope(|scope| {
             let registered = scope.spawn(move || {
                 start.wait();
                 // SAFETY: registration and operation 8 are world-independent;
                 // the owning lease stays alive until both threads join.
-                unsafe { acacia_tween_lease_wait(pointer as *const u8, Some(notify), context as *mut u8) }
+                unsafe { acacia_tween_lease_wait(lease_handle, Some(notify), context as *mut u8) }
             });
             let retired = scope.spawn(move || {
                 start.wait();
-                // SAFETY: same retained ownership; retirement only reads shared state.
-                unsafe { acacia_tween_ffi::acacia_tween_lease_control(pointer as *const u8, 8) }
+                acacia_tween_ffi::acacia_tween_lease_control(lease_handle, 8)
             });
             start.wait();
             drop(world);

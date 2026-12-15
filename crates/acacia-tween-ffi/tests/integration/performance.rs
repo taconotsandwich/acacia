@@ -21,7 +21,7 @@ fn world() -> (World, acacia_core::Entity) {
 
 struct Fixture {
     world: World,
-    definition: *mut u8,
+    definition: u64,
     payload: Vec<u8>,
     playing: Option<ffi::TweenIdFfi>,
 }
@@ -43,15 +43,15 @@ impl Fixture {
                 .unwrap();
         }
         let bytes = clip.serialize().unwrap();
-        let mut definition = std::ptr::null_mut();
-        // SAFETY: serialized bytes and aligned output pointer remain alive.
+        let mut definition = 0_u64;
         assert_eq!(
-            // SAFETY: serialized bytes and pointer output remain alive for this call.
+            // SAFETY: serialized bytes and aligned handle output remain alive for this call.
             unsafe {
                 ffi::acacia_tween_definition_create(bytes.as_ptr(), bytes.len() as u32, Out::from(&mut definition))
             },
             StatusCode::Ok
         );
+        assert_ne!(definition, 0);
         let mut payload = acacia_tween::wire::bindings::TWEEN_BINDING_MAGIC.to_vec();
         payload.extend((children as u32).to_le_bytes());
         payload.extend(0u32.to_le_bytes());
@@ -108,10 +108,7 @@ impl Fixture {
 impl Drop for Fixture {
     fn drop(&mut self) {
         self.retire();
-        // SAFETY: no operation still borrows the owned definition.
-        unsafe {
-            ffi::acacia_tween_definition_release(self.definition);
-        }
+        assert_eq!(ffi::acacia_tween_definition_release(self.definition), StatusCode::Ok);
     }
 }
 

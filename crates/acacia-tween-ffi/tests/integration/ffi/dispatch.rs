@@ -2,7 +2,7 @@ use super::*;
 use acacia_scripting_core::abi::Out;
 use acacia_tween::TweenClip;
 use acacia_tween_ffi::*;
-use std::{mem::MaybeUninit, ptr};
+use std::mem::MaybeUninit;
 
 #[test]
 fn native_failure_reports_retain_utf8_and_identity_until_release() {
@@ -29,19 +29,28 @@ fn native_failure_reports_retain_utf8_and_identity_until_release() {
                 acacia_tween_callback_failure(report.failures, 0, Out::from(&mut failure)),
                 StatusCode::Ok
             );
-            let failure = failure.assume_init();
-            let identity = format!(
-                "{:016x}:{:08x}:{:08x}",
-                failure.session, failure.index, failure.generation
-            );
+            let entry = failure.assume_init();
+            let identity = format!("{:016x}:{:08x}:{:08x}", entry.session, entry.index, entry.generation);
             assert_eq!(identity, handle.id().to_string());
-            let message = std::slice::from_raw_parts(failure.message, failure.message_length as usize);
+            let message = std::slice::from_raw_parts(entry.message, entry.message_length as usize);
             assert_eq!(std::str::from_utf8(message).unwrap(), "失敗: native callback");
             assert_eq!(acacia_tween_callback_failures_release(report.failures), StatusCode::Ok);
-            assert_eq!(acacia_tween_callback_failures_release(ptr::null_mut()), StatusCode::Ok);
+            assert_eq!(
+                acacia_tween_callback_failures_release(report.failures),
+                StatusCode::InvalidHandle
+            );
+            assert_eq!(
+                acacia_tween_callback_failure(report.failures, 0, Out::from(&mut failure)),
+                StatusCode::InvalidHandle
+            );
+            assert_eq!(acacia_tween_callback_failures_release(0), StatusCode::InvalidArgument);
+            assert_eq!(
+                acacia_tween_callback_failure(0, 0, Out::from(&mut failure)),
+                StatusCode::InvalidArgument
+            );
             let mut empty = MaybeUninit::<TweenDispatchReportFfi>::uninit();
             assert_eq!(acacia_tween_drain_callbacks(Out::from(&mut empty)), StatusCode::Ok);
-            assert!(empty.assume_init().failures.is_null());
+            assert_eq!(empty.assume_init().failures, 0);
         }
     })
     .unwrap();
