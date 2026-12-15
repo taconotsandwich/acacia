@@ -207,8 +207,9 @@ fn collect_entity_teardown<'a>(
         .filter_map(|entry| {
             let cid = entry.component_type_id()?;
             // Attached iff the entity actually carries this script's column.
-            world.get_component_ptr_by_id(entity, cid)?;
-            Some(TeardownRecord { entry, cid })
+            world
+                .has_component_by_id(entity, cid)
+                .then_some(TeardownRecord { entry, cid })
         })
         .collect()
 }

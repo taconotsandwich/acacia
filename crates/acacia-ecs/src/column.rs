@@ -302,14 +302,6 @@ impl ColumnCell {
     pub(crate) fn raw_parts(&self) -> (*const u8, usize) {
         self.column.borrow().raw_parts()
     }
-
-    pub(crate) fn ptr_at(&self, index: usize) -> *const u8 {
-        self.column.borrow().ptr_at(index)
-    }
-
-    pub(crate) fn ptr_at_mut(&mut self, index: usize) -> *mut u8 {
-        self.column.get_mut().ptr_at_mut(index)
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

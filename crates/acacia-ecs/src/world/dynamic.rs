@@ -56,13 +56,14 @@ impl World {
         self.archetypes.get(archetype_id).has_component(type_id)
     }
 
-    /// Return a raw pointer to a dynamically identified component.
+    /// Shared borrow of `entity`'s `type_id` component row, holding the
+    /// column's read guard for as long as the value lives.
     ///
-    /// The pointer remains valid only while the world has not undergone a
-    /// structural mutation that can move component storage.
-    pub fn get_component_ptr_by_id(&self, entity: Entity, type_id: ComponentTypeId) -> Option<*const u8> {
+    /// Returns `None` if the entity is dead or does not carry the component.
+    pub fn component_row_by_id(&self, entity: Entity, type_id: ComponentTypeId) -> Option<crate::ComponentRow<'_>> {
         let (archetype_id, row) = self.entity_location(entity)?;
-        self.archetypes.get(archetype_id).column_ptr_at(type_id, row)
+        let table = self.archetypes.get(archetype_id);
+        Some(crate::ComponentRow::new(table.get_owned_column(type_id)?, row))
     }
 
     /// Borrow the raw bytes of a byte-registered component. Returns `None` if the
@@ -243,11 +244,15 @@ impl World {
         Ok(())
     }
 
-    /// Return the address of a component on an entity, identified by dynamic
-    /// component type id. Returns `None` if the entity is dead or does not have
-    /// the component. The pointer is valid only while no structural mutation
-    /// runs; dereferencing it is the caller's boundary contract.
-    pub fn component_ptr_mut_by_id(&mut self, entity: Entity, type_id: ComponentTypeId) -> Option<*mut u8> {
+    /// Exclusive borrow of `entity`'s `type_id` component row, holding the
+    /// column's write guard and marking the row changed.
+    ///
+    /// Returns `None` if the entity is dead or does not carry the component.
+    pub fn component_row_mut_by_id(
+        &mut self,
+        entity: Entity,
+        type_id: ComponentTypeId,
+    ) -> Option<crate::ComponentRowMut<'_>> {
         let (archetype_id, row) = self.entity_location(entity)?;
         if !self.archetypes.get(archetype_id).has_component(type_id) {
             return None;
@@ -255,9 +260,10 @@ impl World {
         let change = self.change_clock.next();
         let table = self.archetypes.get_mut(archetype_id);
         table.mark_changed(type_id, row, change);
-        table
-            .column_ptr_at_mut(type_id, row)
-            .or_else(|| panic!("component column was checked above"))
+        let column = table
+            .get_owned_column_mut(type_id)
+            .unwrap_or_else(|| panic!("component column was checked above"));
+        Some(crate::ComponentRowMut::new(column, row))
     }
 
     /// Remove a component from an entity by dynamic component type id.

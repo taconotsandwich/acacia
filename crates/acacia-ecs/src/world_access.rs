@@ -333,20 +333,6 @@ impl<'w> WorldAccess<'w> {
         self.world.get_component::<T>(entity)
     }
 
-    /// Shared raw pointer to `entity`'s `type_id` component, or `None` if the
-    /// entity is dead or lacks the column. The entity is located through the
-    /// shared world view and the value through `Archetypes` storage.
-    ///
-    /// The caller must have declared read access to `type_id`. The returned
-    /// pointer is valid only while no structural mutation runs; dereferencing
-    /// it is the boundary caller's contract.
-    pub fn get_component_ptr_by_id(&self, entity: Entity, type_id: ComponentTypeId) -> Option<*const u8> {
-        #[cfg(debug_assertions)]
-        assert_component_read(type_id);
-        let (archetype_id, row) = self.world.entity_location(entity)?;
-        self.world.archetypes().get(archetype_id).column_ptr_at(type_id, row)
-    }
-
     /// Run `f` on `entity`'s `type_id` component while that component's column
     /// is exclusively borrowed. The entity is resolved and the row marked
     /// changed with a fresh cursor through the column's atomic change trackers

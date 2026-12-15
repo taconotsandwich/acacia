@@ -290,16 +290,6 @@ impl ArchetypeTable {
         self.columns.get(&type_id).map(ColumnCell::raw_parts)
     }
 
-    #[inline]
-    pub(crate) fn column_ptr_at(&self, type_id: ComponentTypeId, row: usize) -> Option<*const u8> {
-        self.columns.get(&type_id).map(|column| column.ptr_at(row))
-    }
-
-    #[inline]
-    pub(crate) fn column_ptr_at_mut(&mut self, type_id: ComponentTypeId, row: usize) -> Option<*mut u8> {
-        self.columns.get_mut(&type_id).map(|column| column.ptr_at_mut(row))
-    }
-
     /// Run `f` on row `row` of `type_id`'s column while holding that column's
     /// exclusive guard. The guard is taken before `f` starts and released only
     /// after it returns, so every projection of the slot is backed by a live

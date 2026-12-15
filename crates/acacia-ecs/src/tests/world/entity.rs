@@ -169,9 +169,11 @@ fn dynamic_component_pointer_lookup_is_entity_direct() {
     let health = u32::from_ne_bytes(bytes[..4].try_into().expect("u32 row"));
 
     assert_eq!(health, 75);
-    assert_eq!(
-        world.get_component_ptr_by_id(entity, ComponentTypeId::of::<Velocity>()),
-        None
+    assert!(!world.has_component_by_id(entity, ComponentTypeId::of::<Velocity>()));
+    assert!(
+        world
+            .component_row_by_id(entity, ComponentTypeId::of::<Velocity>())
+            .is_none()
     );
 }
 

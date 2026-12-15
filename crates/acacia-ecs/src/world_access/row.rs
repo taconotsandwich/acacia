@@ -1,22 +1,19 @@
 //! Guard-carrying borrows of one entity's component row, by component id.
 //!
-//! These are the by-id counterparts of [`WorldAccess::get_component`]: where
-//! [`WorldAccess::get_component_ptr_by_id`] computes an address and hands it to
-//! a caller that dereferences it under no lock at all, a [`ComponentRow`] /
-//! [`ComponentRowMut`] *keeps* the column guard. The borrow and the projection
-//! taken out of it therefore have one lifetime and cannot come apart: an
-//! overlapping borrow of the same column raises the cell's designed panic
+//! These are the by-id counterparts of [`WorldAccess::get_component`]: a
+//! [`ComponentRow`] / [`ComponentRowMut`] *keeps* the column guard while the
+//! caller inspects or mutates the row. The borrow and any projection taken out
+//! of it therefore share one lifetime and cannot outlive a structural change:
+//! an overlapping borrow of the same column raises the cell's designed panic
 //! instead of aliasing the row.
 //!
 //! The id-keyed shape exists for the boundaries that resolve components by
 //! name rather than by `TypeId` - a plugin's script context, an FFI adapter -
 //! which know a [`ComponentTypeId`] and the storage layout behind it, but not
 //! the Rust type. Reinterpreting the row is therefore the caller's own
-//! contract, exactly as it is for the pointer accessors; what this module adds
-//! is that the caller can keep the guard alive while it does so.
+//! contract, while the guard stays alive for the whole access.
 //!
 //! [`WorldAccess::get_component`]: super::WorldAccess::get_component
-//! [`WorldAccess::get_component_ptr_by_id`]: super::WorldAccess::get_component_ptr_by_id
 
 use acacia_core::{ComponentTypeId, Entity};
 use core::any::Any;
@@ -25,7 +22,7 @@ use super::WorldAccess;
 #[cfg(debug_assertions)]
 use super::{assert_component_read, assert_component_write};
 use crate::borrow::{Borrow, BorrowMut};
-use crate::column::{ComponentSlot, OwnedColumn};
+use crate::column::{ComponentSlot, ComponentSlotMut, OwnedColumn};
 
 /// A shared borrow of one entity's component row, holding the column's read
 /// guard for as long as the value lives.
@@ -38,8 +35,32 @@ pub struct ComponentRow<'w> {
 }
 
 impl<'w> ComponentRow<'w> {
-    fn new(column: Borrow<'w, OwnedColumn>, row: usize) -> Self {
+    pub(crate) fn new(column: Borrow<'w, OwnedColumn>, row: usize) -> Self {
         Self { column, row }
+    }
+
+    /// Borrow this row as a [`ComponentSlot`].
+    pub fn slot(&self) -> ComponentSlot<'_> {
+        ComponentSlot::new(self.column.get(), self.row)
+    }
+
+    /// Address of the row. It is backed by this borrow's guard, so it stays
+    /// valid for as long as the borrow is held and no longer; forming a
+    /// reference from it is the boundary caller's own contract.
+    pub fn as_ptr(&self) -> *const u8 {
+        self.column.ptr_at(self.row)
+    }
+
+    /// Shared typed reference when the column stores `T` values; `None` when
+    /// it stores another type or byte rows.
+    pub fn typed<T: 'static>(&self) -> Option<&T> {
+        self.slot().typed::<T>()
+    }
+
+    /// Bytes of the row when the column was registered by layout; `None` when
+    /// it stores typed values.
+    pub fn bytes(&self) -> Option<&[u8]> {
+        self.slot().bytes()
     }
 
     /// Project the row into a guard over `U`: `project` receives the row as a
@@ -73,8 +94,13 @@ pub struct ComponentRowMut<'w> {
 }
 
 impl<'w> ComponentRowMut<'w> {
-    fn new(column: BorrowMut<'w, OwnedColumn>, row: usize) -> Self {
+    pub(crate) fn new(column: BorrowMut<'w, OwnedColumn>, row: usize) -> Self {
         Self { column, row }
+    }
+
+    /// Exclusive view of this row as a [`ComponentSlotMut`].
+    pub fn slot_mut(&mut self) -> ComponentSlotMut<'_> {
+        ComponentSlotMut::new(self.column.get_mut(), self.row)
     }
 
     /// Address of the row. It is backed by this borrow's guard, so it stays
@@ -90,6 +116,16 @@ impl<'w> ComponentRowMut<'w> {
 
     pub fn typed_mut<T: 'static>(&mut self) -> Option<&mut T> {
         self.any_mut()?.downcast_mut::<T>()
+    }
+
+    /// Exclusive bytes of the row when the column was registered by layout;
+    /// `None` when it stores typed values.
+    pub fn bytes_mut(&mut self) -> Option<&mut [u8]> {
+        self.column
+            .get_mut()
+            .as_any_mut()
+            .downcast_mut::<crate::column::ByteColumn>()
+            .map(|values| values.row_mut(self.row))
     }
 }
 
