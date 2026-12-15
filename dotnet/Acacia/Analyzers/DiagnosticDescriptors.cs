@@ -24,8 +24,8 @@ namespace Acacia.Analyzers
             category: Category,
             defaultSeverity: DiagnosticSeverity.Warning,
             isEnabledByDefault: false,
-            description: "Type and member names must spell UI as 'UI' (never 'Ui') and attach '2D'/'3D' "
-                + "directly to the word in uppercase with no underscore separator.");
+            description: "Externally visible type and member names must spell UI as 'UI' (never 'Ui') and "
+                + "attach '2D'/'3D' directly to the word in uppercase with no underscore separator.");
 
         public static readonly DiagnosticDescriptor NamespaceEqualsFolder = new DiagnosticDescriptor(
             id: "ACAAPI003",

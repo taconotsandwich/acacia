@@ -49,4 +49,37 @@ public sealed class AcronymDimensionSpellingTests
         Assert.Equal(5, diags.Length);
         Assert.All(diags, d => Assert.Equal("ACAAPI002", d.Id));
     }
+
+    [Fact]
+    public async Task IgnoresNonVisibleSymbolsAndFlagsExternallyVisibleOnes()
+    {
+        string source = """
+            namespace Acacia.Engine;
+            public class PipelineSettings
+            {
+                internal string default_camera3d_renderer = "";
+                private string default_camera2d_renderer = "";
+                private protected string default_ui_mode = "";
+                public int Camera3d { get; set; }
+                protected int UiScale { get; set; }
+                protected internal int Physics_2D() => 0;
+            }
+            internal sealed class InternalUiHelper
+            {
+                public int Camera3d { get; set; }
+            }
+            """;
+
+        ImmutableArray<Diagnostic> diags = await AnalyzerTestHarness.RunAsync(
+            new AcronymDimensionSpellingAnalyzer(),
+            [("/repo/dotnet/Acacia/Engine/PipelineSettings.cs", source)]);
+
+        Assert.Equal(3, diags.Length);
+        Assert.All(diags, d => Assert.Equal("ACAAPI002", d.Id));
+        Assert.Contains(diags, d => d.GetMessage().Contains("'Camera3d'"));
+        Assert.Contains(diags, d => d.GetMessage().Contains("'UiScale'"));
+        Assert.Contains(diags, d => d.GetMessage().Contains("'Physics_2D'"));
+        Assert.DoesNotContain(diags, d => d.GetMessage().Contains("default_camera3d_renderer"));
+        Assert.DoesNotContain(diags, d => d.GetMessage().Contains("InternalUiHelper"));
+    }
 }

@@ -42,6 +42,11 @@ namespace Acacia.Analyzers
                 return;
             }
 
+            if (!IsExternallyVisible(symbol))
+            {
+                return;
+            }
+
             if (symbol is INamedTypeSymbol namedType)
             {
                 if (NameConventions.IsExcludedInteropTypeName(namedType.Name))
@@ -51,15 +56,12 @@ namespace Acacia.Analyzers
             }
             else
             {
-                if (symbol.ContainingType != null
-                    && NameConventions.IsExcludedInteropTypeName(symbol.ContainingType.Name))
+                if (HasExcludedInteropContainingType(symbol))
                 {
                     return;
                 }
 
-                if (symbol is IMethodSymbol method
-                    && method.MethodKind != MethodKind.Ordinary
-                    && method.MethodKind != MethodKind.LocalFunction)
+                if (symbol is IMethodSymbol method && method.MethodKind != MethodKind.Ordinary)
                 {
                     return;
                 }
@@ -74,6 +76,45 @@ namespace Acacia.Analyzers
                     symbol.Name,
                     reason));
             }
+        }
+
+        private static bool IsExternallyVisible(ISymbol symbol)
+        {
+            ISymbol? current = symbol;
+            while (current != null)
+            {
+                if (!IsVisibleAccessibility(current.DeclaredAccessibility))
+                {
+                    return false;
+                }
+
+                current = current.ContainingType;
+            }
+
+            return true;
+        }
+
+        private static bool IsVisibleAccessibility(Accessibility accessibility)
+        {
+            return accessibility == Accessibility.Public
+                || accessibility == Accessibility.Protected
+                || accessibility == Accessibility.ProtectedOrInternal;
+        }
+
+        private static bool HasExcludedInteropContainingType(ISymbol symbol)
+        {
+            INamedTypeSymbol? current = symbol.ContainingType;
+            while (current != null)
+            {
+                if (NameConventions.IsExcludedInteropTypeName(current.Name))
+                {
+                    return true;
+                }
+
+                current = current.ContainingType;
+            }
+
+            return false;
         }
     }
 }
