@@ -3,8 +3,6 @@ using Acacia.Engine.Tilemap3D;
 
 namespace Acacia.Editor;
 
-public enum Tilemap3DPaintMode { Paint, Erase, Pick, BoxFill, BoxErase }
-
 public sealed class Tilemap3DBrush
 {
     public static Tilemap3DBrush Current { get; } = new();

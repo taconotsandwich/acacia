@@ -42,10 +42,3 @@ public sealed class InspectorGui : EditorGui
             : InspectorDefaultFields.AfterDocument;
     }
 }
-
-/// <summary>Where an <see cref="InspectorGui"/> puts its section's default rows.</summary>
-internal enum InspectorDefaultFields
-{
-    BeforeDocument,
-    AfterDocument,
-}

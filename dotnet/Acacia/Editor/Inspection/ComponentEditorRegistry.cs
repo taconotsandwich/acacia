@@ -1,18 +1,5 @@
 namespace Acacia.Editor.Inspection;
 
-/// <summary>Where an editor assembly comes from; a higher level's component editor or field drawer wins.</summary>
-internal enum ComponentEditorLevel
-{
-    /// <summary>Acacia.Editor itself.</summary>
-    Engine,
-
-    /// <summary>An editor plugin assembly the editor is configured to load.</summary>
-    Package,
-
-    /// <summary>The open project's script assembly.</summary>
-    Project,
-}
-
 /// <summary>
 /// The component editors and field drawers of one startup session: for each
 /// component type the editor, and for each inspector attribute the drawer,
@@ -142,25 +129,3 @@ internal sealed partial class ComponentEditorRegistry
     /// <summary>The entry a level chose, with that level.</summary>
     private readonly record struct Chosen<TEntry>(ComponentEditorLevel Level, TEntry Entry);
 }
-
-/// <summary>
-/// The <c>ComponentEditor&lt;T&gt;</c> a session uses for one component type, by descriptor key,
-/// the level (<c>engine</c>, <c>package</c> or <c>project</c>) that declares it, and whether it
-/// supports multi-edit.
-/// </summary>
-internal sealed record ComponentEditorDeclaration(
-    string ComponentType,
-    string EditorType,
-    string Level,
-    bool SupportsMultiEdit);
-
-/// <summary>
-/// The <see cref="FieldDrawer"/> a session uses for one inspector attribute, by descriptor key,
-/// the level (<c>engine</c>, <c>package</c> or <c>project</c>) that declares it, and whether it
-/// supports multi-edit.
-/// </summary>
-internal sealed record FieldDrawerDeclaration(
-    string Attribute,
-    string DrawerType,
-    string Level,
-    bool SupportsMultiEdit);

@@ -1,5 +1,4 @@
 using Acacia.Editor.Assets;
-using Acacia.Editor.Authoring;
 using Acacia.Editor.Inspection;
 using Acacia.Editor.Packages;
 using Acacia.Editor.Undo;
@@ -31,7 +30,6 @@ internal static class Tilemap3DCreation
         EditorAssets.WriteBytes(result.Path, System.Text.Encoding.UTF8.GetBytes(result.Source), "Create tileset 3D from model");
     }
 
-
     [MenuItem("Create/3D/Tilemap 3D")]
     internal static void Create()
     {
@@ -50,5 +48,3 @@ internal static class Tilemap3DCreation
         Selection.Set(node);
     }
 }
-
-internal sealed record Tilemap3DModelSource(string Path, string Source);

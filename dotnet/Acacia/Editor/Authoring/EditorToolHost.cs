@@ -126,6 +126,3 @@ internal sealed class EditorToolHost
         previous?.WillBeDeactivated();
     }
 }
-
-/// <summary>A declared tool and how to create it.</summary>
-internal sealed record EditorToolEntry(EditorToolDescriptor Descriptor, Func<EditorTool> Create);

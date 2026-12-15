@@ -1,38 +1,7 @@
-using System.Numerics;
 using Acacia.Engine;
 using Acacia.Engine.Mathematics;
 
 namespace Acacia.Editor.Authoring;
-
-/// <summary>
-/// Declares an <see cref="EditorTool"/> subclass as a viewport tool. The
-/// source generator lists it, so the toolbar knows it without running any
-/// of the assembly's code. <see cref="Icon"/> is a project asset path such
-/// as <c>assets/icons/paint.png</c>, as a script icon is given.
-/// </summary>
-[AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
-public sealed class EditorToolAttribute : Attribute
-{
-    public EditorToolAttribute(string id) => Id = id;
-
-    public string Id { get; }
-
-    /// <summary>The toolbar name; the class name when not given.</summary>
-    public string? Name { get; set; }
-
-    /// <summary>The toolbar image, which every tool needs: a project asset path.</summary>
-    public string Icon { get; set; } = string.Empty;
-
-    /// <summary>
-    /// A component the tool works on. The tool is active only while the
-    /// selected node holds one, and gives way to Select when it does not.
-    /// </summary>
-    public Type? ComponentTarget { get; set; }
-
-    public int Order { get; set; }
-
-    public EditorTargetDimensions Dimensions { get; set; } = EditorTargetDimensions.All;
-}
 
 /// <summary>
 /// A viewport tool. The editor creates one instance per load of the editor
@@ -92,62 +61,3 @@ public abstract class EditorTool
 
     internal void Disable() => OnDisable();
 }
-
-/// <summary>What a tool did with an event.</summary>
-public enum ToolResponse
-{
-    /// <summary>The editor handles the event as if no tool were active.</summary>
-    Ignored,
-
-    /// <summary>The tool used the event.</summary>
-    Handled,
-
-    /// <summary>The tool used the event and holds the pointer until the button is released.</summary>
-    Captured,
-}
-
-public enum ToolPointerPhase
-{
-    Down,
-
-    /// <summary>A move while the tool does not hold the pointer.</summary>
-    Move,
-
-    /// <summary>A move while the tool holds the pointer.</summary>
-    Drag,
-
-    Up,
-}
-
-[Flags]
-public enum ToolModifiers
-{
-    None = 0,
-    Shift = 1,
-    Control = 2,
-    Alt = 4,
-    Meta = 8,
-}
-
-/// <summary>
-/// A pointer event in the world viewport: the position in the viewport panel
-/// and the world ray under it.
-/// </summary>
-public enum ToolPointerButton
-{
-    None,
-    Primary,
-    Secondary,
-    Middle,
-}
-
-public readonly record struct ToolPointerEvent(
-    ToolPointerPhase Phase,
-    ToolPointerButton Button,
-    ToolModifiers Modifiers,
-    Vector2 Position,
-    Ray Ray,
-    Matrix4x4 ViewProjection,
-    Vector2 ViewSize);
-
-public readonly record struct ToolKeyEvent(Key Key, bool Pressed, ToolModifiers Modifiers);

@@ -1,6 +1,4 @@
-using System.Text.Json.Nodes;
 using Acacia.Editor.World;
-using Acacia.Engine.UI;
 
 namespace Acacia.Editor.Inspection;
 
@@ -192,56 +190,4 @@ internal sealed partial class ComponentEditorRegistry
 
         public ulong Instance => Session.Instance;
     }
-}
-
-/// <summary>
-/// A section of the Inspector, on the nodes it shows in selection order,
-/// <paramref name="Node"/> first: for a component type with an editor, or,
-/// with <paramref name="Field"/>, for one field of the component a drawer
-/// draws.
-/// </summary>
-internal sealed record ComponentEditorSection(
-    string Id,
-    string Node,
-    IReadOnlyList<string> Nodes,
-    string ComponentType,
-    DrawnField? Field = null)
-{
-    public bool Equals(ComponentEditorSection? other) =>
-        other is not null
-        && Id == other.Id
-        && Node == other.Node
-        && Nodes.SequenceEqual(other.Nodes, StringComparer.Ordinal)
-        && ComponentType == other.ComponentType
-        && Equals(Field, other.Field);
-
-    public override int GetHashCode() => HashCode.Combine(Id, Node, ComponentType, Field);
-}
-
-/// <summary>
-/// The top-level field a <see cref="FieldDrawer"/> draws: its path, the label
-/// of its default row, and the descriptor key and arguments of the inspector
-/// attribute drawn.
-/// </summary>
-internal sealed record DrawnField(string Path, string Label, string Attribute, JsonObject? Arguments)
-{
-    public bool Equals(DrawnField? other) =>
-        other is not null
-        && Path == other.Path
-        && Label == other.Label
-        && Attribute == other.Attribute
-        && JsonNode.DeepEquals(Arguments, other.Arguments);
-
-    public override int GetHashCode() => HashCode.Combine(Path, Label, Attribute);
-}
-
-/// <summary>
-/// What a section shows: the document its GUI loaded, where the default rows
-/// go (<c>before</c> or <c>after</c> the document, or null when left out or
-/// for a drawn field), and which build of the GUI it is.
-/// </summary>
-internal sealed record ComponentEditorGuiLayout(string Id, string? Document, string? DefaultFields, ulong Instance)
-{
-    public const string BeforeDocument = "before";
-    public const string AfterDocument = "after";
 }

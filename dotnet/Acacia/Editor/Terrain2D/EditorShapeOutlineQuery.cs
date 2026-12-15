@@ -41,5 +41,3 @@ internal sealed class EditorShapeOutlineQuery : IShapeOutlineQuery
         EditorApi.Invoke<bool>(EditorRoutes.AUTHORING_SHAPE_OUTLINE_IS_CLOCKWISE,
             EditorApi.Arg("outline", outline.ToArray()));
 }
-
-internal readonly record struct EditorShapeOutlineNearest(bool Found, int Segment, float T, float Distance);

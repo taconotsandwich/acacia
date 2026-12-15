@@ -216,15 +216,3 @@ public static class AssetImportWorkerBootstrap
         }
     }
 }
-
-internal sealed record WorkerImporterDeclaration(
-    int Handle,
-    string Id,
-    string AlgorithmVersion,
-    string Package,
-    IReadOnlyList<string> Extensions,
-    string Stage);
-
-internal sealed record WorkerImportHeader(IReadOnlyList<WorkerImportOutput> Outputs);
-
-internal sealed record WorkerImportOutput(string? Name, string Kind, int Length);

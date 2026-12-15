@@ -7,10 +7,50 @@
     <CompilerVisibleItemMetadata Include="Compile" MetadataName="AcaciaEnginePackages" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="Assets/AssetPostprocessing.cs" />
-    <Compile Include="Build/Build.cs" />
+    <Compile Include="Assets/AssetChangeKind.cs" />
+    <Compile Include="Assets/AssetChangeEvent.cs" />
+    <Compile Include="Assets/AssetChanges.cs" />
+    <Compile Include="Assets/AssetPostprocessor.cs" />
+    <Compile Include="Assets/EditorAssetPostprocessorEntry.cs" />
+    <Compile Include="Assets/ManagedAssetPostprocessors.cs" />
+    <Compile Include="Assets/AssetChangesJson.cs" />
+    <Compile Include="Build/BuildProfileId.cs" />
+    <Compile Include="Build/BuildTarget.cs" />
+    <Compile Include="Build/BuildConfiguration.cs" />
+    <Compile Include="Build/BuildResultKind.cs" />
+    <Compile Include="Build/BuildProfile.cs" />
+    <Compile Include="Build/BuildOptions.cs" />
+    <Compile Include="Build/BuildProgressEvent.cs" />
+    <Compile Include="Build/BuildReport.cs" />
+    <Compile Include="Build/BuildProcessor.cs" />
+    <Compile Include="Build/BuildPipeline.cs" />
     <Compile Include="Inspection/ComponentEditor.cs" />
-    <Compile Include="Diagnostics/Diagnostics.cs" />
+    <Compile Include="Inspection/ValidationResult.cs" />
+    <Compile Include="Inspection/ComponentEditorRequest.cs" />
+    <Compile Include="Inspection/ComponentFieldEdit.cs" />
+    <Compile Include="Inspection/ComponentEditorRefusal.cs" />
+    <Compile Include="Inspection/ComponentEditorReply.cs" />
+    <Compile Include="Diagnostics/ConsoleLogLevel.cs" />
+    <Compile Include="Diagnostics/ConsoleLogEntry.cs" />
+    <Compile Include="Diagnostics/ConsoleLogFilter.cs" />
+    <Compile Include="Diagnostics/ConsoleCommand.cs" />
+    <Compile Include="Diagnostics/ConsoleCommandContext.cs" />
+    <Compile Include="Diagnostics/ConsoleCommandResult.cs" />
+    <Compile Include="Diagnostics/EditorConsole.cs" />
+    <Compile Include="Diagnostics/ProfilerTarget.cs" />
+    <Compile Include="Diagnostics/ProfilerDetailLevel.cs" />
+    <Compile Include="Diagnostics/ProfilerConfig.cs" />
+    <Compile Include="Diagnostics/PhaseTimings.cs" />
+    <Compile Include="Diagnostics/SystemTiming.cs" />
+    <Compile Include="Diagnostics/SpanRecord.cs" />
+    <Compile Include="Diagnostics/CounterRecord.cs" />
+    <Compile Include="Diagnostics/GaugeRecord.cs" />
+    <Compile Include="Diagnostics/GpuPassTiming.cs" />
+    <Compile Include="Diagnostics/ProfilerFrameSummary.cs" />
+    <Compile Include="Diagnostics/ProfilerFrame.cs" />
+    <Compile Include="Diagnostics/ProfilerFrameRange.cs" />
+    <Compile Include="Diagnostics/ProfilerSnapshot.cs" />
+    <Compile Include="Diagnostics/EditorProfiler.cs" />
     <Compile Include="EditorBridgeUnavailableException.cs" />
     <Compile Include="EditorApi.cs" />
     <Compile Include="EditorApiArgument.cs" />
@@ -32,39 +72,130 @@
     <Compile Include="EditorLighting.cs" />
     <Compile Include="EditorReports.cs" />
     <Compile Include="EditorRoutes.g.cs" />
-    <Compile Include="Inspection/Inspection.cs" />
+    <Compile Include="Inspection/InspectorFieldKind.cs" />
+    <Compile Include="Inspection/InspectorSchemaSource.cs" />
+    <Compile Include="Inspection/PropertyValueKind.cs" />
+    <Compile Include="Inspection/PropertyValue.cs" />
+    <Compile Include="Inspection/PropertyOption.cs" />
+    <Compile Include="Inspection/PropertySchema.cs" />
+    <Compile Include="Inspection/ComponentSchema.cs" />
+    <Compile Include="Inspection/InspectorPropertyState.cs" />
+    <Compile Include="Inspection/InspectorComponentState.cs" />
+    <Compile Include="Inspection/InspectorContext.cs" />
+    <Compile Include="Inspection/Inspector.cs" />
     <Compile Include="Inspection/InspectorTarget.cs" />
+    <Compile Include="Inspection/FieldPath.cs" />
+    <Compile Include="Inspection/InspectorValues.cs" />
+    <Compile Include="Launcher/LauncherTheme.cs" />
+    <Compile Include="Launcher/LauncherProjectStatusKind.cs" />
+    <Compile Include="Launcher/LauncherSettings.cs" />
+    <Compile Include="Launcher/LauncherProjectStatus.cs" />
+    <Compile Include="Launcher/LauncherProjectInfo.cs" />
+    <Compile Include="Launcher/NewProjectOptions.cs" />
     <Compile Include="Launcher/Launcher.cs" />
     <Compile Include="EditorBuildProcessorEntry.cs" />
     <Compile Include="ManagedBuildProcessors.cs" />
     <Compile Include="PlayerBuildJson.cs" />
     <Compile Include="ManagedEditorEventHost.cs" />
-    <Compile Include="Packages/Packages.cs" />
+    <Compile Include="Packages/EnginePackageInfo.cs" />
+    <Compile Include="Packages/EnginePackageState.cs" />
+    <Compile Include="Packages/EnginePackageSelection.cs" />
+    <Compile Include="Packages/EnginePackages.cs" />
     <Compile Include="ProjectTestEditorHost.cs" />
     <Compile Include="Properties/AssemblyInfo.cs" />
-    <Compile Include="Reflection/Reflection.cs" />
+    <Compile Include="Reflection/EditorInspectableTypeKind.cs" />
+    <Compile Include="Reflection/EditorMemberKind.cs" />
+    <Compile Include="Reflection/EditorInspectableType.cs" />
+    <Compile Include="Reflection/EditorInspectableMember.cs" />
+    <Compile Include="Reflection/IEditorSchemaProvider.cs" />
+    <Compile Include="Reflection/EditorReflection.cs" />
     <Compile Include="../Shared/EditorDeclarationValidation.cs" Link="Shared/EditorDeclarationValidation.cs" />
     <Compile Include="../Shared/EditorShortcutChord.cs" Link="Shared/EditorShortcutChord.cs" />
     <Compile Include="../Shared/EditorToolIcon.cs" Link="Shared/EditorToolIcon.cs" />
-    <Compile Include="World/World.cs" />
+    <Compile Include="World/NodeRef.cs" />
+    <Compile Include="World/ReparentMode.cs" />
+    <Compile Include="World/NodeCreateOptions.cs" />
+    <Compile Include="World/NodeDeleteOptions.cs" />
+    <Compile Include="World/ReparentOptions.cs" />
+    <Compile Include="World/WorldNodeInfo.cs" />
+    <Compile Include="World/NodeViewportState.cs" />
+    <Compile Include="World/SelectionChangedEvent.cs" />
+    <Compile Include="World/WorldDocumentId.cs" />
+    <Compile Include="World/WorldDocument.cs" />
+    <Compile Include="World/Selection.cs" />
+    <Compile Include="World/WorldNodes.cs" />
+    <Compile Include="World/NodeAssets.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE;'))))">
-    <Compile Include="Persistence/Persistence.cs" AcaciaEnginePackages="acacia-persistence" />
+    <Compile Include="Persistence/OptionsSection.cs" AcaciaEnginePackages="acacia-persistence" />
+    <Compile Include="Persistence/SaveBrowserEntry.cs" AcaciaEnginePackages="acacia-persistence" />
+    <Compile Include="Persistence/OptionsProjectSettings.cs" AcaciaEnginePackages="acacia-persistence" />
+    <Compile Include="Persistence/SaveBrowser.cs" AcaciaEnginePackages="acacia-persistence" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
     <Compile Include="Assets/AssetImportWorkerBootstrap.cs" />
+    <Compile Include="Assets/WorkerImporterDeclaration.cs" />
+    <Compile Include="Assets/WorkerImportHeader.cs" />
+    <Compile Include="Assets/WorkerImportOutput.cs" />
     <Compile Include="Agentic/AgenticJsonResolver.cs" />
-    <Compile Include="Agentic/AgenticTool.cs" />
-    <Compile Include="Agentic/AgenticInvocations.cs" />
+    <Compile Include="Agentic/AgenticToolKind.cs" />
+    <Compile Include="Agentic/AgenticToolAttribute.cs" />
+    <Compile Include="Agentic/AgenticToolException.cs" />
+    <Compile Include="Agentic/AgenticDeclaration.cs" />
+    <Compile Include="Agentic/AgenticDescriptor.cs" />
+    <Compile Include="Agentic/AgenticToolEntry.cs" />
+    <Compile Include="Agentic/AgenticTools.cs" />
+    <Compile Include="Agentic/AgenticTools.Invocations.cs" />
     <Compile Include="EditorPluginBootstrap.Agentic.cs" />
+    <Compile Include="Assets/AssetImporterAttribute.cs" />
     <Compile Include="Assets/AssetImporter.cs" />
-    <Compile Include="Authoring/Authoring.cs" />
+    <Compile Include="Assets/AssetImportContext.cs" />
+    <Compile Include="Assets/AssetImportOutput.cs" />
+    <Compile Include="Assets/AssetImporterEntry.cs" />
+    <Compile Include="Authoring/EditorTargetDimensions.cs" />
+    <Compile Include="Authoring/NodeCreationPlacement.cs" />
+    <Compile Include="Authoring/NodeCreationDescriptor.cs" />
+    <Compile Include="Authoring/EditorToolDescriptor.cs" />
+    <Compile Include="Authoring/EditorCreateMenu.cs" />
+    <Compile Include="Authoring/EditorTools.cs" />
+    <Compile Include="Authoring/BuiltinEditorDeclarations.cs" />
+    <Compile Include="Authoring/AssetActionDescriptor.cs" />
+    <Compile Include="Authoring/AssetActionContext.cs" />
+    <Compile Include="Authoring/AssetPreviewProviderDescriptor.cs" />
+    <Compile Include="Authoring/AssetPreviewAsset.cs" />
+    <Compile Include="Authoring/AssetPreviewRequest.cs" />
+    <Compile Include="Authoring/AssetPreviewState.cs" />
+    <Compile Include="Authoring/AssetPreviewAnswer.cs" />
+    <Compile Include="Authoring/AssetPreviewProvider.cs" />
+    <Compile Include="Authoring/AssetActionRegistry.cs" />
+    <Compile Include="Authoring/AssetPreviewProviderRegistry.cs" />
     <Compile Include="EditorHostDispatchSource.cs" />
     <Compile Include="CallbackEditorHostTransport.cs" />
     <Compile Include="Inspection/ComponentEditor.InspectorGui.cs" />
     <Compile Include="Inspection/ComponentEditorRegistry.Sections.cs" />
+    <Compile Include="Inspection/ComponentEditorSection.cs" />
+    <Compile Include="Inspection/DrawnField.cs" />
+    <Compile Include="Inspection/ComponentEditorGuiLayout.cs" />
+    <Compile Include="Inspection/ComponentEditorLevel.cs" />
     <Compile Include="Inspection/ComponentEditorRegistry.cs" />
+    <Compile Include="Inspection/ComponentEditorDeclaration.cs" />
+    <Compile Include="Inspection/FieldDrawerDeclaration.cs" />
     <Compile Include="EditorActionReads.cs" />
+    <Compile Include="Assets/AssetInfo.cs" />
+    <Compile Include="Assets/AssetFolderInfo.cs" />
+    <Compile Include="Assets/AssetSearchQuery.cs" />
+    <Compile Include="Assets/AssetSearchResult.cs" />
+    <Compile Include="Assets/AssetPreview.cs" />
+    <Compile Include="Assets/AssetDependencyInfo.cs" />
+    <Compile Include="Assets/AssetImportOptions.cs" />
+    <Compile Include="Assets/AssetRefreshMode.cs" />
+    <Compile Include="Assets/AssetRefreshOptions.cs" />
+    <Compile Include="Assets/AssetRefreshResult.cs" />
+    <Compile Include="Assets/EditorJobStart.cs" />
+    <Compile Include="Assets/AssetFieldEdit.cs" />
+    <Compile Include="Assets/AssetImportStage.cs" />
+    <Compile Include="Assets/AssetImporterDescriptor.cs" />
+    <Compile Include="Assets/AssetImporterRegistry.cs" />
     <Compile Include="Assets/EditorAssets.cs" />
     <Compile Include="EditorCodeUnloadWatch.cs" />
     <Compile Include="OnCodeDeinitializingAttribute.cs" />
@@ -118,15 +249,37 @@
     <Compile Include="EditorPluginLoadContext.cs" />
     <Compile Include="EditorPluginBootstrap.LiveHost.cs" />
     <Compile Include="EditorPluginBootstrap.StartupSession.cs" />
+    <Compile Include="Authoring/EditorToolAttribute.cs" />
     <Compile Include="Authoring/EditorTool.cs" />
+    <Compile Include="Authoring/ToolResponse.cs" />
+    <Compile Include="Authoring/ToolPointerPhase.cs" />
+    <Compile Include="Authoring/ToolModifiers.cs" />
+    <Compile Include="Authoring/ToolPointerButton.cs" />
+    <Compile Include="Authoring/ToolPointerEvent.cs" />
+    <Compile Include="Authoring/ToolKeyEvent.cs" />
     <Compile Include="Authoring/EditorToolHost.cs" />
+    <Compile Include="Authoring/EditorToolEntry.cs" />
     <Compile Include="EditorWindowAttribute.cs" />
     <Compile Include="EditorWindowStateLocation.cs" />
     <Compile Include="EditorWindowStateStore.cs" />
+    <Compile Include="Inspection/CustomFieldDrawerAttribute.cs" />
     <Compile Include="Inspection/FieldDrawer.cs" />
-    <Compile Include="Viewports/Gizmos.cs" />
-    <Compile Include="Viewports/Handles.cs" />
+    <Compile Include="Inspection/FieldHandle.cs" />
+    <Compile Include="Viewports/GizmoType.cs" />
+    <Compile Include="Viewports/DrawGizmoAttribute.cs" />
+    <Compile Include="Viewports/GizmoTarget.cs" />
+    <Compile Include="Viewports/GizmoDrawers.cs" />
+    <Compile Include="Viewports/GizmoDrawerEntry.cs" />
+    <Compile Include="Viewports/GizmoBatch.cs" />
+    <Compile Include="Viewports/GizmoBatchTarget.cs" />
+    <Compile Include="Viewports/GizmoRun.cs" />
+    <Compile Include="Viewports/GizmoBatchResult.cs" />
+    <Compile Include="Viewports/GizmoShape.cs" />
+    <Compile Include="Viewports/HandleChange.cs" />
+    <Compile Include="Viewports/HandleInteraction.cs" />
+    <Compile Include="Viewports/EditorHandles.cs" />
     <Compile Include="Inspection/InspectorGui.cs" />
+    <Compile Include="Inspection/InspectorDefaultFields.cs" />
     <Compile Include="ManagedEditorDeclarationHost.Validation.cs" />
     <Compile Include="ManagedEditorDeclarationHost.cs" />
     <Compile Include="ManagedEditorOverlayHost.cs" />
@@ -150,20 +303,79 @@
     <Compile Include="NativeEditorHost.cs" />
     <Compile Include="NativeEditorHostEntityMap.cs" />
     <Compile Include="NativeEditorHostTransport.cs" />
-    <Compile Include="Settings/Settings.cs" />
+    <Compile Include="Settings/SettingsScope.cs" />
+    <Compile Include="Settings/SettingsPageAttribute.cs" />
+    <Compile Include="Settings/SettingsPageDescriptor.cs" />
+    <Compile Include="Settings/SettingsPage.cs" />
     <Compile Include="Authoring/ToolDrawContext.cs" />
-    <Compile Include="Undo/Undo.cs" />
+    <Compile Include="Undo/EditorOperationKind.cs" />
+    <Compile Include="Undo/EditorOperation.cs" />
+    <Compile Include="Undo/CreateNodeOperation.cs" />
+    <Compile Include="Undo/DeleteNodeOperation.cs" />
+    <Compile Include="Undo/RenameNodeOperation.cs" />
+    <Compile Include="Undo/ReparentNodeOperation.cs" />
+    <Compile Include="Undo/ReorderNodeOperation.cs" />
+    <Compile Include="Undo/SetNodeEnabledOperation.cs" />
+    <Compile Include="Undo/SetTransformOperation2D.cs" />
+    <Compile Include="Undo/SetTransformOperation3D.cs" />
+    <Compile Include="Undo/AttachComponentOperation.cs" />
+    <Compile Include="Undo/RemoveComponentOperation.cs" />
+    <Compile Include="Undo/SetPropertyOperation.cs" />
+    <Compile Include="Undo/ImportAssetOperation.cs" />
+    <Compile Include="Undo/ReimportAssetOperation.cs" />
+    <Compile Include="Undo/RenameAssetOperation.cs" />
+    <Compile Include="Undo/MoveAssetOperation.cs" />
+    <Compile Include="Undo/DeleteAssetOperation.cs" />
+    <Compile Include="Undo/CreateFolderOperation.cs" />
+    <Compile Include="Undo/DeleteFolderOperation.cs" />
+    <Compile Include="Undo/SetAssetLabelsOperation.cs" />
+    <Compile Include="Undo/CustomEditorOperation.cs" />
+    <Compile Include="Undo/OperationScope.cs" />
+    <Compile Include="Undo/EditorUndo.cs" />
+    <Compile Include="Viewports/ViewportId.cs" />
+    <Compile Include="Viewports/ViewportMode.cs" />
+    <Compile Include="Viewports/ViewportTool.cs" />
+    <Compile Include="Viewports/GizmoPivotMode.cs" />
+    <Compile Include="Viewports/TransformSpace.cs" />
+    <Compile Include="Viewports/SnapSettings.cs" />
+    <Compile Include="Viewports/ViewportCameraState.cs" />
+    <Compile Include="Viewports/ViewportOptions.cs" />
+    <Compile Include="Viewports/PickResult.cs" />
+    <Compile Include="Viewports/GizmoDragPhase.cs" />
+    <Compile Include="Viewports/GizmoDrag.cs" />
+    <Compile Include="Viewports/WorldGuiContext.cs" />
+    <Compile Include="Viewports/OverlayAttribute.cs" />
+    <Compile Include="Viewports/EditorOverlayDescriptor.cs" />
+    <Compile Include="Viewports/EditorOverlay.cs" />
+    <Compile Include="Viewports/EditorOverlayRegistry.cs" />
+    <Compile Include="Viewports/EditorGizmos.cs" />
+    <Compile Include="Viewports/Viewport.cs" />
     <Compile Include="Viewports/Viewports.cs" />
-    <Compile Include="Windows/Windows.cs" />
+    <Compile Include="Windows/DockArea.cs" />
+    <Compile Include="Windows/DockTarget.cs" />
+    <Compile Include="Windows/DockLayout.cs" />
+    <Compile Include="Windows/EditorWindowInstances.cs" />
+    <Compile Include="Windows/EditorWindowDescriptor.cs" />
+    <Compile Include="Windows/EditorWindowOpens.cs" />
+    <Compile Include="Windows/CommandDescriptor.cs" />
+    <Compile Include="Windows/CommandContext.cs" />
+    <Compile Include="Windows/ShortcutBinding.cs" />
+    <Compile Include="Windows/MenuItemDescriptor.cs" />
+    <Compile Include="Windows/EditorWindow.cs" />
+    <Compile Include="Windows/EditorWindowRegistry.cs" />
+    <Compile Include="Windows/EditorWindows.cs" />
+    <Compile Include="Windows/EditorCommands.cs" />
+    <Compile Include="Windows/Docking.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
     <Compile Include="Authoring/ToolDrawContext.Mesh.cs" AcaciaEnginePackages="acacia-rendering3d" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D;'))))">
     <Compile Include="Terrain2D/EditorShapeOutlineQuery.cs" AcaciaEnginePackages="acacia-terrain2d" />
+    <Compile Include="Terrain2D/EditorShapeOutlineNearest.cs" AcaciaEnginePackages="acacia-terrain2d" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
-    <Compile Include="Terrain2D/NativeEditorHost.ShapeOutline.cs" AcaciaEnginePackages="acacia-terrain2d" />
+    <Compile Include="Terrain2D/NativeEditorHostWire.ShapeOutline.cs" AcaciaEnginePackages="acacia-terrain2d" />
     <Compile Include="Terrain2D/EditorPluginBootstrap.Terrain2D.cs" AcaciaEnginePackages="acacia-terrain2d" />
     <Compile Include="Terrain2D/ShapePointValues.cs" AcaciaEnginePackages="acacia-terrain2d" />
     <Compile Include="Terrain2D/Terrain2DShapeTool.cs" AcaciaEnginePackages="acacia-terrain2d" />
@@ -176,10 +388,14 @@
     <Compile Include="Tilemap3D/EditorTileData3D.cs" AcaciaEnginePackages="acacia-tilemap3d" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
+    <Compile Include="Tilemap3D/Tilemap3DPaintMode.cs" AcaciaEnginePackages="acacia-tilemap3d" />
     <Compile Include="Tilemap3D/Tilemap3DBrush.cs" AcaciaEnginePackages="acacia-tilemap3d" />
     <Compile Include="Tilemap3D/EditorPluginBootstrap.Tilemap3D.cs" AcaciaEnginePackages="acacia-tilemap3d" />
     <Compile Include="Tilemap3D/Tilemap3DValues.cs" AcaciaEnginePackages="acacia-tilemap3d" />
+    <Compile Include="Tilemap3D/Tilemap3DTile.cs" AcaciaEnginePackages="acacia-tilemap3d" />
+    <Compile Include="Tilemap3D/Tilemap3DPart.cs" AcaciaEnginePackages="acacia-tilemap3d" />
     <Compile Include="Tilemap3D/Tilemap3DCreation.cs" AcaciaEnginePackages="acacia-tilemap3d" />
+    <Compile Include="Tilemap3D/Tilemap3DModelSource.cs" AcaciaEnginePackages="acacia-tilemap3d" />
     <Compile Include="Tilemap3D/Tilemap3DPaintTool.cs" AcaciaEnginePackages="acacia-tilemap3d" />
     <Compile Include="Tilemap3D/Tilemap3DPaintTool.Drawing.cs" AcaciaEnginePackages="acacia-tilemap3d" />
     <Compile Include="Tilemap3D/Tilemap3DPaintTool.Boxes.cs" AcaciaEnginePackages="acacia-tilemap3d" />
