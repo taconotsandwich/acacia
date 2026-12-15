@@ -215,7 +215,7 @@ where
     enter_world(&mut world, |_| {
         let entity = create_system::<Cpu, Gpu>(CPU);
         let data = FfiParticleSystem {
-            effect: *AssetId::new().uuid().as_bytes(),
+            effect: *AssetId::new().value().as_bytes(),
             seed: 42,
             max_particles: 512,
             sorting_order: -3,

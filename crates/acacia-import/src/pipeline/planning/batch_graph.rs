@@ -57,7 +57,7 @@ pub(super) fn build_batch_plan(
         registered_asset_ids[owner].push(*asset_id);
     }
     for ids in &mut registered_asset_ids {
-        ids.sort_by_key(AssetId::uuid);
+        ids.sort_by_key(AssetId::value);
         ids.dedup();
     }
     let primary_ids = candidates
@@ -103,7 +103,7 @@ pub(super) fn build_batch_plan(
             edges.insert((producer, consumer));
             candidate.planned.internal_dependencies.push(expected_output);
         }
-        candidate.planned.internal_dependencies.sort_by_key(AssetId::uuid);
+        candidate.planned.internal_dependencies.sort_by_key(AssetId::value);
         candidate.planned.internal_dependencies.dedup();
     }
 

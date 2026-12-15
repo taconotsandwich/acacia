@@ -48,7 +48,7 @@ pub extern "C" fn acacia_sprite_renderer_get_sprite(entity: FfiEntity, out_asset
         let out = out_asset_id_ptr;
         match read_sprite_renderer(entity) {
             Ok(renderer) => {
-                out.write(*renderer.sprite.id().uuid().as_bytes());
+                out.write(*renderer.sprite.id().value().as_bytes());
                 StatusCode::Ok
             }
             Err(status) => status,

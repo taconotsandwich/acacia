@@ -23,7 +23,7 @@ fn play_inserts_player_and_starts_playback() {
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
         let id = AssetId::new();
-        let bytes = *id.uuid().as_bytes();
+        let bytes = *id.value().as_bytes();
 
         let status = acacia_animator2d_play(entity, Some(&bytes));
         assert_eq!(status, StatusCode::Ok);
@@ -47,7 +47,7 @@ fn pause_and_resume_toggle_playback() {
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
         let id = AssetId::new();
-        let bytes = *id.uuid().as_bytes();
+        let bytes = *id.value().as_bytes();
         let status = acacia_animator2d_play(entity, Some(&bytes));
         assert_eq!(status, StatusCode::Ok);
 
@@ -77,7 +77,7 @@ fn set_speed_updates_player() {
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
         let id = AssetId::new();
-        let bytes = *id.uuid().as_bytes();
+        let bytes = *id.value().as_bytes();
         acacia_animator2d_play(entity, Some(&bytes));
 
         assert_eq!(acacia_animator2d_set_speed(entity, 2.5), StatusCode::Ok);
@@ -98,7 +98,7 @@ fn current_frame_writes_minus_one_for_unloaded_clip() {
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
         let id = AssetId::new();
-        let bytes = *id.uuid().as_bytes();
+        let bytes = *id.value().as_bytes();
         acacia_animator2d_play(entity, Some(&bytes));
 
         let mut frame = 0_i32;
@@ -116,7 +116,7 @@ fn just_finished_reads_pulse() {
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
         let id = AssetId::new();
-        let bytes = *id.uuid().as_bytes();
+        let bytes = *id.value().as_bytes();
         acacia_animator2d_play(entity, Some(&bytes));
 
         let mut finished = 0_u8;
@@ -164,7 +164,7 @@ fn null_id_and_outs_report_the_argument() {
         assert_eq!(acacia_animator2d_play(entity, None), StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "asset_id_ptr: null pointer");
 
-        let bytes = *AssetId::new().uuid().as_bytes();
+        let bytes = *AssetId::new().value().as_bytes();
         assert_eq!(acacia_animator2d_play(entity, Some(&bytes)), StatusCode::Ok);
         assert_eq!(
             acacia_animator2d_current_frame(entity, Out::null()),
@@ -186,7 +186,7 @@ fn set_and_get_clock_round_trip() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
-        let bytes = *AssetId::new().uuid().as_bytes();
+        let bytes = *AssetId::new().value().as_bytes();
         acacia_animator2d_play(entity, Some(&bytes));
 
         let mut buf = [0_u8; 64];

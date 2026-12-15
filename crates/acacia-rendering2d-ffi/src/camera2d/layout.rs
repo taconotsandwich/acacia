@@ -106,7 +106,7 @@ pub(super) fn camera_to_ffi(camera: &Camera2D) -> FfiCamera2D {
         zone_layers: camera.zone_layers,
         priority: camera.priority,
         clear_mode: camera.clear_mode,
-        renderer_id: *camera.renderer.0.uuid().as_bytes(),
+        renderer_id: *camera.renderer.0.value().as_bytes(),
     }
 }
 

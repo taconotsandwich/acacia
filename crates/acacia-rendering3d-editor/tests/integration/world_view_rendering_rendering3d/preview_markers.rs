@@ -15,13 +15,13 @@ fn preview_markers_rasterize_and_reloading_the_world_replaces_them() {
     let mut renderer = ViewportRenderer::new_with_gpu(256, 256, gpu);
     let world = acacia_node::NodeFile {
         header: acacia_node::NodeHeader {
-            id: AssetId::new().uuid(),
+            id: AssetId::new().value(),
             name: "Skeleton preview".into(),
             format_version: acacia_node::NODE_FILE_FORMAT,
             settings: Default::default(),
         },
         nodes: vec![acacia_node::NodeData {
-            id: AssetId::new().uuid(),
+            id: AssetId::new().value(),
             name: "Root".into(),
             order: 0,
             parent: None,

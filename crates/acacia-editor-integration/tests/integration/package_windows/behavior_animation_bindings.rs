@@ -105,7 +105,7 @@ fn a_parameter_is_picked_from_the_graph_the_task_references_and_reaches_the_runt
         .expect("the task's leaf");
     let config = leaf.config().expect("a typed task carries its config");
     assert!(holds_bytes(config, b"speed"));
-    assert!(holds_bytes(config, project.graph.uuid().as_bytes()));
+    assert!(holds_bytes(config, project.graph.value().as_bytes()));
 }
 
 #[test]

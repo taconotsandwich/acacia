@@ -175,7 +175,7 @@ pub fn root_compiled_asset_diagnostics(manifest: &ImportManifest) -> Vec<Compile
     diagnostics.sort_by(|left, right| {
         left.source_path
             .cmp(&right.source_path)
-            .then_with(|| left.asset_id.uuid().cmp(&right.asset_id.uuid()))
+            .then_with(|| left.asset_id.value().cmp(&right.asset_id.value()))
     });
     diagnostics
 }
@@ -250,7 +250,7 @@ pub(super) fn collect_manifest_material_entries(
             raw_sha256: raw.object_sha256.clone(),
         });
     }
-    entries.sort_by_key(|entry| entry.asset_id.uuid());
+    entries.sort_by_key(|entry| entry.asset_id.value());
     entries
 }
 
@@ -261,11 +261,11 @@ fn compiled_state_matches_build_only(manifest: &ImportManifest, entries: &[Colle
     }
     let expected: BTreeMap<uuid::Uuid, (&str, &Sha256Digest)> = entries
         .iter()
-        .map(|entry| (entry.asset_id.uuid(), (entry.type_name.as_str(), &entry.raw_sha256)))
+        .map(|entry| (entry.asset_id.value(), (entry.type_name.as_str(), &entry.raw_sha256)))
         .collect();
     let mut seen = 0usize;
     for compiled in manifest.compiled_outputs() {
-        let Some(&(expected_type, expected_sha)) = expected.get(&compiled.asset_id.uuid()) else {
+        let Some(&(expected_type, expected_sha)) = expected.get(&compiled.asset_id.value()) else {
             return false;
         };
         if compiled.type_name != expected_type {
@@ -359,7 +359,7 @@ pub(super) fn compute_stage2_asset_changes(
         if let Some(change) = change {
             let (source_path, importer_id) = asset_outcome_metadata(asset_id, current, previous, registry);
             asset_changes.insert(
-                asset_id.uuid(),
+                asset_id.value(),
                 Stage2AssetChange {
                     asset_id,
                     change,
@@ -438,7 +438,7 @@ pub(crate) fn merge_stage2_outcomes(outcomes: &mut Vec<ImportOutcome>, stage2: &
             .retain(|artifact| !stage2.handled_ids.contains(&artifact.asset_id));
         if stage2.handled_ids.contains(&outcome.asset_id) {
             covered.insert(outcome.asset_id);
-            if let Some(asset_change) = stage2.asset_changes.get(&outcome.asset_id.uuid()) {
+            if let Some(asset_change) = stage2.asset_changes.get(&outcome.asset_id.value()) {
                 outcome.artifacts.push(asset_change.change.clone());
                 sort_artifacts(&mut outcome.artifacts);
             }
@@ -466,7 +466,7 @@ pub(crate) fn merge_stage2_single_outcome(outcome: &mut ImportOutcome, stage2: &
     outcome
         .artifacts
         .retain(|artifact| !stage2.handled_ids.contains(&artifact.asset_id));
-    if let Some(asset_change) = stage2.asset_changes.get(&outcome.asset_id.uuid()) {
+    if let Some(asset_change) = stage2.asset_changes.get(&outcome.asset_id.value()) {
         outcome.artifacts.push(asset_change.change.clone());
         sort_artifacts(&mut outcome.artifacts);
     }

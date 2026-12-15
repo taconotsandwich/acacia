@@ -158,7 +158,7 @@ impl<'a> NetWriter<'a> {
 
     /// Writes an asset id as its 16 big-endian UUID bytes behind their length.
     pub fn asset_id(&mut self, value: AssetId) {
-        self.bytes(value.uuid().as_bytes());
+        self.bytes(value.value().as_bytes());
     }
 
     /// Writes a color as four f32s, R, G, B then A.

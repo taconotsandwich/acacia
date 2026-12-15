@@ -166,13 +166,13 @@ impl SnapshotAssets {
                     T::TYPE_NAME
                 ))
             })?;
-        if let Some(previous) = self.revisions.get(&id.uuid()) {
+        if let Some(previous) = self.revisions.get(&id.value()) {
             if previous.kind != kind {
                 return invalid("rollback dependency has conflicting asset types");
             }
         } else {
             self.revisions.insert(
-                id.uuid(),
+                id.value(),
                 Revision {
                     kind,
                     content: crate::state_codec::identity(&*value)?,

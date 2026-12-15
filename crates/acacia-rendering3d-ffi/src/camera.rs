@@ -278,7 +278,7 @@ fn ffi_camera_from_parts(
         has_exposure_mode: u8::from(cam.exposure.mode.is_some()),
         exposure_metering: exposure_metering_to_ffi(cam.exposure.metering),
         effects: cam.effects.bits(),
-        renderer_id: *cam.renderer.0.uuid().as_bytes(),
+        renderer_id: *cam.renderer.0.value().as_bytes(),
     }
 }
 

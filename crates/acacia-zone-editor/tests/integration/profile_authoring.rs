@@ -207,13 +207,13 @@ fn publish_good_node_asset(service: &acacia_import::ProjectImportService, state:
     let node_id = "33333333-3333-3333-3333-333333333333".parse::<AssetId>().unwrap();
     let node_file = NodeFile {
         header: NodeHeader {
-            id: header_id.uuid(),
+            id: header_id.value(),
             name: "GoodCurve".to_string(),
             format_version: acacia_node::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes: vec![NodeData {
-            id: node_id.uuid(),
+            id: node_id.value(),
             name: "GoodCurve".into(),
             order: 0,
             parent: None,

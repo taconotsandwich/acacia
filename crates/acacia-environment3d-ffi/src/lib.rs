@@ -120,7 +120,7 @@ pub struct FfiSkyCubemap {
 }
 
 fn asset_bytes(id: AssetId) -> [u8; 16] {
-    *id.uuid().as_bytes()
+    *id.value().as_bytes()
 }
 
 fn asset_id(bytes: [u8; 16]) -> AssetId {

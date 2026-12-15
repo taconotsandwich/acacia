@@ -170,7 +170,7 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
         visible_entities.push((entity, sprite_handle));
     });
 
-    output.atlases.sort_by_key(|id| id.uuid());
+    output.atlases.sort_by_key(|id| id.value());
     let mut atlas_index_by_id: HashMap<AssetId, u32> = HashMap::with_capacity(output.atlases.len());
     if let Some(registry) = world.get_resource::<SpriteAtlasIndex>()
         && output.atlases.iter().all(|id| registry.index_of(*id).is_some())

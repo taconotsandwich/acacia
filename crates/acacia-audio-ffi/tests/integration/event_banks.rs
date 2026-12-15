@@ -48,7 +48,7 @@ fn bank_asset_ffi_retains_original_event_identity_and_rejects_the_wrong_type() {
         assert_eq!(get(0, &mut identity, &mut output), StatusCode::InvalidArgument);
         assert_eq!((identity, output), ([99; 16], 777));
         assert_eq!(get(1, &mut identity, &mut output), StatusCode::Ok);
-        assert_eq!(identity, *original.uuid().as_bytes());
+        assert_eq!(identity, *original.value().as_bytes());
         assert_eq!(acacia_audio_bank_unload(bank), StatusCode::Ok);
         output
     })

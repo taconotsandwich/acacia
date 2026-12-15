@@ -211,7 +211,7 @@ pub extern "C" fn acacia_zone_profile_load(
         };
         run(|world, _| {
             let handle = ZoneProfile::load(world, id);
-            out.write(*handle.id().uuid().as_bytes());
+            out.write(*handle.id().value().as_bytes());
             Ok(())
         })
     })
@@ -234,7 +234,7 @@ pub extern "C" fn acacia_zone_profile_publish(
         };
         run(|world, host| {
             let handle = host.profile(profile)?.publish(world, id)?;
-            out.write(*handle.id().uuid().as_bytes());
+            out.write(*handle.id().value().as_bytes());
             Ok(())
         })
     })

@@ -47,7 +47,7 @@ impl<H: ControlHost> AudioBanks<H> {
 impl<H: ControlHost> Registry<H> {
     /// What `asset` means in the current language, when it is a language document.
     pub(super) fn language_target(&self, asset: AssetId) -> Option<Result<(AssetId, Option<AudioBankId>), AudioError>> {
-        let target = self.assets[asset.uuid().as_bytes()]
+        let target = self.assets[asset.value().as_bytes()]
             .value
             .language_reference(self.language.as_deref())?;
         Some(self.resident_reference(target))

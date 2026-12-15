@@ -579,7 +579,7 @@ impl SpriteGpuTable {
 fn normal_bindings_fingerprint(map: &HashMap<AssetId, GpuTextureId>) -> u64 {
     let mut fp = (map.len() as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
     for (id, tex) in map {
-        let (hi, lo) = id.uuid().as_u64_pair();
+        let (hi, lo) = id.value().as_u64_pair();
         let entry = hi ^ lo.rotate_left(17) ^ u64::from(tex.index()).rotate_left(33) ^ u64::from(tex.generation());
         fp ^= entry.wrapping_mul(0xBF58_476D_1CE4_E5B9);
     }

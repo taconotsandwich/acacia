@@ -387,7 +387,7 @@ pub fn animator_2d_tick_system(
                 );
                 draft.source_entity = entity;
                 draft.value_shape = Some(acacia_events::ValueShape::Asset);
-                queue.push_with_arena(draft, |writer| writer.write_bytes(clip.uuid().as_bytes()));
+                queue.push_with_arena(draft, |writer| writer.write_bytes(clip.value().as_bytes()));
             }
         }
     }

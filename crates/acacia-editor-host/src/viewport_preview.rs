@@ -222,13 +222,13 @@ fn empty_viewport_preview_world(context: &'static str) -> ViewportPreviewWorld {
         key: ViewportPreviewKey::Empty { context },
         world: NodeFile {
             header: NodeHeader {
-                id: AssetId::from_stable_name("acacia://editor/viewport/empty-preview").uuid(),
+                id: AssetId::from_stable_name("acacia://editor/viewport/empty-preview").value(),
                 name: "Empty Viewport Preview".to_string(),
                 format_version: acacia_node::NODE_FILE_FORMAT,
                 settings: NodeSettings::default(),
             },
             nodes: vec![NodeData {
-                id: AssetId::from_stable_name("acacia://editor/viewport/empty-preview/root").uuid(),
+                id: AssetId::from_stable_name("acacia://editor/viewport/empty-preview/root").value(),
                 name: "EmptyPreviewRoot".into(),
                 order: 0,
                 parent: None,

@@ -99,7 +99,7 @@ fn every_lobe_round_trips_and_updates_native_render_routing() {
             assert_eq!(mat.attenuation_color, [0.625; 3]);
             assert_eq!(mat.attenuation_distance, 3.0);
             assert_eq!(
-                mat.transmission_texture.as_ref().unwrap().id().uuid().as_bytes(),
+                mat.transmission_texture.as_ref().unwrap().id().value().as_bytes(),
                 &[0, 17, 34, 51, 68, 85, 102, 119, 136, 153, 170, 187, 204, 221, 238, 255]
             );
         });

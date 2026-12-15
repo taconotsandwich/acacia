@@ -196,7 +196,7 @@ fn generated_clips_use_owned_asset_handles_and_remain_playable_after_release() {
         let clip = loaded_asset::<AudioClip>(handle).unwrap();
         assert_ne!(id, [0; 16]);
         assert_eq!(
-            typed_asset_handle::<AudioClip>(handle).unwrap().id().uuid().as_bytes(),
+            typed_asset_handle::<AudioClip>(handle).unwrap().id().value().as_bytes(),
             &id
         );
         assert_eq!((clip.frames, clip.channels, clip.sample_rate), (48, 1, 48_000));

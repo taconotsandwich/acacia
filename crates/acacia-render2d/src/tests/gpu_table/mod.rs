@@ -32,7 +32,7 @@ fn loaded<T: Asset>(id: AssetId, value: T) -> Handle<T> {
 
 fn sorted_asset_ids<const N: usize>() -> [AssetId; N] {
     let mut ids = std::array::from_fn(|_| AssetId::new());
-    ids.sort_by_key(|id| id.uuid());
+    ids.sort_by_key(|id| id.value());
     ids
 }
 

@@ -56,7 +56,7 @@ impl<H: ControlHost> AudioBankAsset<H> {
         }
     }
     pub(super) fn validate(&self) -> Result<(), AudioError> {
-        if self.id().uuid().is_nil() {
+        if self.id().value().is_nil() {
             return Err(super::invalid("bank asset identity must not be nil"));
         }
         match self {

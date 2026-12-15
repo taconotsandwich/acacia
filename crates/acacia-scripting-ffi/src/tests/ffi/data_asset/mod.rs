@@ -463,8 +463,8 @@ fn load_ref_loads_the_catalog_payload_under_the_uuid_text() {
     let missing = acacia_core::AssetId::new();
     let statuses = enter_world(&mut world, |_| {
         [
-            acacia_data_load_ref(Some(id.uuid().as_bytes())),
-            acacia_data_load_ref(Some(missing.uuid().as_bytes())),
+            acacia_data_load_ref(Some(id.value().as_bytes())),
+            acacia_data_load_ref(Some(missing.value().as_bytes())),
         ]
     })
     .expect("no world is bound");
@@ -472,13 +472,15 @@ fn load_ref_loads_the_catalog_payload_under_the_uuid_text() {
     assert_eq!(statuses, [StatusCode::Ok, StatusCode::InternalError]);
     let detail = peek_last_error();
     assert!(
-        detail.starts_with(&format!("data asset fetch failed for {}: ", missing.uuid())),
+        detail.starts_with(&format!("data asset fetch failed for {}: ", missing.value())),
         "{detail}"
     );
     let calls = LOAD_CALLS.lock().unwrap();
-    assert_eq!(*calls, [(id.uuid().to_string(), payload.clone())]);
+    assert_eq!(*calls, [(id.value().to_string(), payload.clone())]);
     let store = world.get_resource::<DataAssetStore>().expect("DataAssetStore created");
-    let entry = store.get(&id.uuid().to_string()).expect("catalog asset entry inserted");
+    let entry = store
+        .get(&id.value().to_string())
+        .expect("catalog asset entry inserted");
     assert_eq!(entry.type_name, "MobStatsData");
     assert_eq!(entry.payload, payload);
 }

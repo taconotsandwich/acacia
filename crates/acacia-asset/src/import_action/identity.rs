@@ -367,7 +367,7 @@ impl ImportActionIdentity {
             });
         }
 
-        asset_dependencies.sort_by_key(|dependency| dependency.asset_id.uuid());
+        asset_dependencies.sort_by_key(|dependency| dependency.asset_id.value());
         let mut references = BTreeSet::new();
         for (index, dependency) in asset_dependencies.iter().enumerate() {
             if dependency.asset_id == primary.asset_id {

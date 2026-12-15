@@ -92,7 +92,7 @@ pub unsafe extern "C" fn acacia_asset_resolve_key(
         };
         match asset_op(|world| id_for_key(world, key)) {
             Ok(id) => {
-                out_asset_id_ptr.write(*id.uuid().as_bytes());
+                out_asset_id_ptr.write(*id.value().as_bytes());
                 StatusCode::Ok
             }
             Err(error) => asset_status(error),
@@ -285,7 +285,7 @@ pub extern "C" fn acacia_asset_dependency_ref(
 
         match asset_op(|world| dependency_at(world, id, index as usize)) {
             Ok(dependency) => {
-                out_asset_id_ptr.write(*dependency.uuid().as_bytes());
+                out_asset_id_ptr.write(*dependency.value().as_bytes());
                 StatusCode::Ok
             }
             Err(error) => asset_status(error),
@@ -331,7 +331,7 @@ pub extern "C" fn acacia_asset_dependent_ref(
 
         match asset_op(|world| dependent_at(world, id, index as usize)) {
             Ok(dependent) => {
-                out_asset_id_ptr.write(*dependent.uuid().as_bytes());
+                out_asset_id_ptr.write(*dependent.value().as_bytes());
                 StatusCode::Ok
             }
             Err(error) => asset_status(error),

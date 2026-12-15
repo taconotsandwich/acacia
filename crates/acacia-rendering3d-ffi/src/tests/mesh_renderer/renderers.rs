@@ -90,7 +90,7 @@
 
             scope.with_mut(|world| {
                 let live = world.get_component::<MeshRenderer>(e).unwrap();
-                assert_eq!(*live.material.0.uuid().as_bytes(), *material.as_bytes());
+                assert_eq!(*live.material.0.value().as_bytes(), *material.as_bytes());
                 assert_eq!(live.sort_order, 9);
                 assert_eq!(
                     live.global_illumination,
@@ -196,7 +196,7 @@
 
             scope.with_mut(|world| {
                 let live = world.get_component::<Decal>(e).unwrap();
-                assert_eq!(*live.material.uuid().as_bytes(), *material.as_bytes());
+                assert_eq!(*live.material.value().as_bytes(), *material.as_bytes());
                 assert_eq!(live.priority, 12);
             });
         })

@@ -274,7 +274,7 @@ dimension = "general"
 "#
     );
     std::fs::write(directory.path().join("actor.acacia"), &authored).unwrap();
-    std::fs::write(directory.path().join("asset-id"), asset.uuid().as_bytes()).unwrap();
+    std::fs::write(directory.path().join("asset-id"), asset.value().as_bytes()).unwrap();
     let output = std::process::Command::new(std::env::current_exe().unwrap())
         .args(["--exact", TEST_NAME, "--test-threads=1", "--nocapture"])
         .env(SOURCE_DIRECTORY, directory.path())

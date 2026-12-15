@@ -155,7 +155,7 @@ impl Default for InstanceBuffer {
 /// require a non-zero discriminator; the real material bind groups are still
 /// resolved CPU-side.
 pub fn hash_material_id(material: &crate::components::MaterialId) -> u32 {
-    let uuid = material.0.uuid();
+    let uuid = material.0.value();
     let bytes = uuid.as_bytes();
     u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])
 }

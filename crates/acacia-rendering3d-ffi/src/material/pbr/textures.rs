@@ -3,7 +3,7 @@ use acacia_loader::Handle;
 
 fn write_asset_words<T: Asset>(texture: Option<&Handle<T>>, words: &mut [u32]) {
     let bytes = texture
-        .map(|texture| *texture.id().uuid().as_bytes())
+        .map(|texture| *texture.id().value().as_bytes())
         .unwrap_or([0; 16]);
     for (word, bytes) in words.iter_mut().zip(bytes.as_chunks::<4>().0.iter()) {
         *word = u32::from_be_bytes(*bytes);

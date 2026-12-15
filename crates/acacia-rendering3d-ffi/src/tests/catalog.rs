@@ -28,7 +28,7 @@ fn assert_requestable<T: Asset>() {
     let mut world = World::new();
     world.insert_resource(server);
     enter_world(&mut world, |_| {
-        let bytes = *id.uuid().as_bytes();
+        let bytes = *id.value().as_bytes();
         // SAFETY: the name's bytes remain readable for the call.
         let compatible = unsafe { acacia_asset_type_compatible_ref(Some(&bytes), name.as_ptr(), name.len() as i32) };
         assert_eq!(compatible, 1, "{} must be known and satisfy a request for itself", name);
@@ -47,7 +47,7 @@ fn assert_material_requestable<T: Asset>() {
     let mut world = World::new();
     world.insert_resource(server);
     enter_world(&mut world, |_| {
-        let bytes = *id.uuid().as_bytes();
+        let bytes = *id.value().as_bytes();
         // SAFETY: the name's bytes remain readable for the call.
         let compatible = unsafe { acacia_asset_type_compatible_ref(Some(&bytes), b"Material".as_ptr(), 8) };
         assert_eq!(

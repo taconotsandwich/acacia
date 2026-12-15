@@ -172,7 +172,7 @@ pub unsafe extern "C" fn acacia_audio_source_graph_create(
         if !handle.set_loaded(definition) {
             return value::invalid("graph definition could not be published");
         }
-        out_id.write(*id.uuid().as_bytes());
+        out_id.write(*id.value().as_bytes());
         out_handle.write(alloc_asset_handle(UntypedHandle::from_typed(&handle)));
         StatusCode::Ok
     })

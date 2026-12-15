@@ -306,7 +306,7 @@ pub fn encode_value(value: &Value, writer: &mut ArenaWriter<'_>) -> bool {
             };
             writer.write_f32(len.value) && writer.write_u8(unit)
         }
-        Value::Asset(id) => writer.push_bytes(id.uuid().as_bytes()),
+        Value::Asset(id) => writer.push_bytes(id.value().as_bytes()),
         Value::Id(id) => writer.write_u64(*id),
         Value::String(s) => writer.write_str(s),
         Value::List(items) => {

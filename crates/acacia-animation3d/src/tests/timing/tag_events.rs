@@ -97,7 +97,7 @@ fn tag_events_encode_supported_payloads_and_reject_unsupported_ones() {
     assert_eq!(rich_reader.read_str(), Some("f_asset"));
     assert_eq!(rich_reader.read_u8(), Some(5));
     let actual_uuid = [(); 16].map(|()| rich_reader.read_u8().unwrap());
-    assert_eq!(&actual_uuid, asset_id.uuid().as_bytes());
+    assert_eq!(&actual_uuid, asset_id.value().as_bytes());
     assert_eq!(rich_reader.remaining(), 0);
 }
 

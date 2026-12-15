@@ -166,7 +166,7 @@ fn analyze_graph_dependencies(
     }
     let mut dependencies = context_dependencies;
     dependencies.extend(output.dependencies);
-    dependencies.sort_by_key(AssetId::uuid);
+    dependencies.sort_by_key(AssetId::value);
     dependencies.dedup();
     for dependency in &dependencies {
         if !known_assets.contains(dependency) {
@@ -250,7 +250,7 @@ fn import_graph(
 
     let mut executed_dependencies = context_dependencies;
     executed_dependencies.extend(output.dependencies.iter().copied());
-    executed_dependencies.sort_by_key(AssetId::uuid);
+    executed_dependencies.sort_by_key(AssetId::value);
     executed_dependencies.dedup();
     if executed_dependencies != declared_dependencies {
         return Err(AssetRegistryError::Import(format!(

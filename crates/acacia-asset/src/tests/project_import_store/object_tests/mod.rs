@@ -240,7 +240,7 @@ fn stale_output_does_not_hide_a_later_structural_error() {
     let structural_digest = publish_bytes(&write, "structural.bin", b"structural");
     let primary_id = AssetId::new();
     let subasset_id = AssetId::subasset(primary_id, "structural");
-    let (primary_digest, subasset_digest) = if primary_id.uuid() < subasset_id.uuid() {
+    let (primary_digest, subasset_digest) = if primary_id.value() < subasset_id.value() {
         (missing_digest.clone(), structural_digest.clone())
     } else {
         (structural_digest.clone(), missing_digest.clone())

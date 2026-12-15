@@ -68,7 +68,7 @@ fn normal_map_markers_are_tracked_without_backend_objects() {
 #[test]
 fn layer_upload_cache_is_keyed_by_slot_and_channel() {
     let mut storage = TerrainGpuStorage::new();
-    let asset = acacia_core::AssetId::new().uuid();
+    let asset = acacia_core::AssetId::new().value();
     storage.mark_layer_texture_uploaded(2, 1, asset);
     assert_eq!(storage.uploaded_layer_texture(2, 1), Some(asset));
     assert_eq!(storage.uploaded_layer_texture(2, 0), None);

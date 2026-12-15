@@ -90,7 +90,7 @@ pub fn encode_asset_group(
         let compressed_size = u32::try_from(encoded_payload.len())
             .map_err(|_| format_error("asset group payload length does not fit u32"))?;
 
-        bytes.extend_from_slice(asset_id.uuid().as_bytes());
+        bytes.extend_from_slice(asset_id.value().as_bytes());
         bytes.extend_from_slice(&compressed_size.to_le_bytes());
         let payload_start = bytes.len();
         bytes.extend_from_slice(encoded_payload);

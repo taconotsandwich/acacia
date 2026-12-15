@@ -170,7 +170,7 @@ fn a_compiled_play_child_says_what_its_animators_are_doing() {
     assert_eq!(
         record.identity.graph_revision,
         Some(GraphRevision {
-            graph: project.graph.uuid(),
+            graph: project.graph.value(),
             revision: project.revision,
         })
     );

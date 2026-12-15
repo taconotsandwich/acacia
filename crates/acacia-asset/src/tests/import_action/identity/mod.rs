@@ -62,7 +62,7 @@ fn action_identity_canonicalizes_complete_inputs() {
         identity
             .asset_dependencies()
             .windows(2)
-            .all(|pair| pair[0].asset_id().uuid() < pair[1].asset_id().uuid())
+            .all(|pair| pair[0].asset_id().value() < pair[1].asset_id().value())
     );
     assert_eq!(
         identity.resolve_asset_reference("project://assets/z.bin"),

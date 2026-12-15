@@ -251,7 +251,7 @@ fn encode_contributions(rows: &[ZoneContribution<ZoneFieldBlock>]) -> Result<Vec
         let offset = u32::try_from(blocks.len()).map_err(|_| invalid("contribution payload overflow"))?;
         let block_len = u32::try_from(block.len()).map_err(|_| invalid("contribution block overflow"))?;
         let source = ffi_entity(row.source).0;
-        let profile_id = *row.profile.id().uuid().as_bytes();
+        let profile_id = *row.profile.id().value().as_bytes();
         headers.extend_from_slice(&source.to_le_bytes());
         headers.extend_from_slice(&profile_id);
         headers.extend_from_slice(&row.resolved_weight.to_le_bytes());

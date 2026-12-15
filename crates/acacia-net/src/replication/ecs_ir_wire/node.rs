@@ -51,7 +51,7 @@ impl EcsIrNode {
         }
         if self
             .source
-            .is_some_and(|source| source.asset.uuid().is_nil() || source.source_node.is_nil())
+            .is_some_and(|source| source.asset.value().is_nil() || source.source_node.is_nil())
         {
             return Err(EcsIrWireError::InvalidNodeSource);
         }
@@ -85,7 +85,7 @@ impl EcsIrNode {
         output.extend_from_slice(&self.parent.map_or(0, NetworkEntityId::value).to_le_bytes());
         output.push(u8::from(self.source.is_some()));
         if let Some(source) = self.source {
-            output.extend_from_slice(source.asset.uuid().as_bytes());
+            output.extend_from_slice(source.asset.value().as_bytes());
             output.extend_from_slice(source.source_node.as_bytes());
             output.extend_from_slice(&source.instance_root.value().to_le_bytes());
         }

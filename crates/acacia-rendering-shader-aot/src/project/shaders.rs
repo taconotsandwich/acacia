@@ -84,7 +84,7 @@ pub(super) fn compile_project_shaders(
     stats: &mut ProjectMaterialCompileStats,
 ) -> Result<CompiledShadersStage, ShaderLibraryBuildError> {
     let mut ordered: Vec<&ProjectShaderInput> = request.shaders.iter().collect();
-    ordered.sort_by_key(|shader| shader.asset_id.uuid());
+    ordered.sort_by_key(|shader| shader.asset_id.value());
 
     let mut imports = BTreeMap::new();
     for shader in &ordered {

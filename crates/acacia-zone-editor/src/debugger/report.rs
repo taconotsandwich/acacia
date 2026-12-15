@@ -539,7 +539,7 @@ pub fn discover_world_anchors(world: &World) -> Vec<ZoneAnchorReport> {
             let target_entity = anchor_target_id
                 .as_deref()
                 .and_then(|raw| raw.parse::<acacia_core::AssetId>().ok())
-                .and_then(|id| world.lookup_by_id(id.uuid()))
+                .and_then(|id| world.lookup_by_id(id.value()))
                 .unwrap_or(entity);
 
             let (dimension, position) = entity_position(world, target_entity, desc.component_descriptor.dimension);

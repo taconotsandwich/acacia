@@ -201,7 +201,7 @@ fn framed_model_thumbnail_renders_non_blank() {
     );
 
     let root_asset = AssetId::new();
-    let root_id = root_asset.uuid();
+    let root_id = root_asset.value();
     let world = NodeFile {
         header: NodeHeader {
             id: Uuid::new_v4(),

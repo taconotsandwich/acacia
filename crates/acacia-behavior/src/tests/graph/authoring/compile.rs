@@ -72,7 +72,7 @@ fn a_typed_task_writes_its_config_in_the_runtime_format() {
     name(&mut expected, "Count", 2);
     expected.extend_from_slice(&(-3i32).to_le_bytes());
     name(&mut expected, "Graph", 6);
-    expected.extend_from_slice(graph.uuid().as_bytes());
+    expected.extend_from_slice(graph.value().as_bytes());
     name(&mut expected, "Label", 4);
     expected.extend_from_slice(&3u32.to_le_bytes());
     expected.extend_from_slice(b"hit");

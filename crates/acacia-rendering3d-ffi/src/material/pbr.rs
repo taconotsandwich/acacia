@@ -57,7 +57,7 @@ pub extern "C" fn acacia_material_get_base_texture(id_lo: u64, id_hi: u64, out_a
                 set_last_error("material not found in store");
                 return StatusCode::InternalError;
             };
-            let bytes = texture.map(|id| *id.uuid().as_bytes()).unwrap_or([0u8; 16]);
+            let bytes = texture.map(|id| *id.value().as_bytes()).unwrap_or([0u8; 16]);
             out_asset_id.write(bytes);
             StatusCode::Ok
         }) {

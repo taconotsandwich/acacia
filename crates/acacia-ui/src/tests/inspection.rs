@@ -101,7 +101,7 @@ fn capture_names_the_document_asset_each_canvas_mounts() {
     assert_eq!(records.len(), 1);
     let canvas = decode_ui_canvas(&records[0].payload).unwrap();
     assert_eq!(canvas.canvas_entity, uuid);
-    assert_eq!(canvas.document_asset, Some(document_id.uuid()));
+    assert_eq!(canvas.document_asset, Some(document_id.value()));
 }
 
 #[test]

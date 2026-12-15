@@ -113,7 +113,7 @@ pub extern "C" fn acacia_ui_text_renderer_get(entity: FfiEntity, out_data: Out<'
             Err(status) => return status,
         };
         out_data.write(FfiTextRenderer {
-            font_id: *renderer.font.uuid().as_bytes(),
+            font_id: *renderer.font.value().as_bytes(),
             font_size: renderer.font_size,
             color: renderer.color,
             sort_layer: renderer.sort_layer,

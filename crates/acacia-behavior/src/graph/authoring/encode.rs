@@ -50,7 +50,7 @@ pub(super) fn encode_config(fields: &BTreeMap<String, ConfigValue>) -> Vec<u8> {
             }
             ConfigValue::AssetRef(asset) => {
                 out.push(6);
-                out.extend_from_slice(asset.uuid().as_bytes());
+                out.extend_from_slice(asset.value().as_bytes());
             }
             ConfigValue::Identifier(value) => {
                 out.push(7);

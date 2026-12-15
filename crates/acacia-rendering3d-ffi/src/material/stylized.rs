@@ -26,7 +26,7 @@ pub extern "C" fn acacia_material_get_stylized_texture(
                 return StatusCode::InternalError;
             }
             let bytes = stylized_texture_slot(store, mat_id, slot)
-                .map(|id| *id.uuid().as_bytes())
+                .map(|id| *id.value().as_bytes())
                 .unwrap_or([0u8; 16]);
             out_asset_id.write(bytes);
             StatusCode::Ok

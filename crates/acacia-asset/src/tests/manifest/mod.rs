@@ -487,7 +487,7 @@ fn compiled_outputs_and_shader_library_round_trip_canonical_toml() {
         other => panic!("unexpected failed_no_good state: {other:?}"),
     }
     let mut expected_good_deps = vec![ready_id, raw_id];
-    expected_good_deps.sort_by_key(AssetId::uuid);
+    expected_good_deps.sort_by_key(AssetId::value);
     match reparsed.compiled_output(failed_with_good_id).map(|entry| &entry.state) {
         Some(CompiledOutputState::Failed {
             last_good: Some(last_good),
@@ -607,7 +607,7 @@ fn published_outputs_follow_the_publishing_rule() {
             manifest.published_output(ready_id).unwrap(),
             manifest.published_output(failed_with_good_id).unwrap(),
         ];
-        expected.sort_by_key(|output| output.asset_id.uuid());
+        expected.sort_by_key(|output| output.asset_id.value());
         expected
     });
 }

@@ -30,7 +30,7 @@ pub(super) const FFI_ERROR_I32: i32 = i32::MIN;
 pub(super) fn sprite_id(asset_id_ptr: IdIn<'_>) -> Result<AssetId, StatusCode> {
     let bytes = required(asset_id_ptr).map_err(|err| report("asset_id_ptr", err))?;
     let id = AssetId::from_uuid(uuid::Uuid::from_bytes(*bytes));
-    if id.uuid().is_nil() {
+    if id.value().is_nil() {
         set_last_error("sprite id must not be empty");
         return Err(StatusCode::InvalidArgument);
     }

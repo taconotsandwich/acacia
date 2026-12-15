@@ -113,7 +113,7 @@ pub fn compile_project_renderers(
             CameraSourceKind::Camera2D => manifest.default_camera2d = Some(default),
         }
     }
-    ids.sort_by_key(|id| id.uuid());
+    ids.sort_by_key(|id| id.value());
     ids.dedup();
     if ids.is_empty() {
         return Ok(manifest);

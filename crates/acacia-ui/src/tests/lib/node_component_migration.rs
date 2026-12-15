@@ -425,7 +425,7 @@ MaxWidth = 12.5
     let loaded = load_node(&mut app.world, &registry, &scene_toml).expect("authored .acacia scene should load");
     {
         let canvas = app.world.get_component::<UiCanvas>(loaded.all_entities[0]).unwrap();
-        assert_eq!(canvas.document.id().uuid(), doc_id);
+        assert_eq!(canvas.document.id().value(), doc_id);
         assert_eq!(canvas.scale_mode, CanvasScaleMode::ScaleWithScreenSize);
         assert_eq!(canvas.reference_resolution, [1920.0, 1080.0]);
         assert_eq!(canvas.match_width_or_height, 1.0);
@@ -438,7 +438,7 @@ MaxWidth = 12.5
         .unwrap()
         .clone();
     assert_eq!(text.text, "Acacia UI");
-    assert_eq!(text.font.uuid(), font_id);
+    assert_eq!(text.font.value(), font_id);
     assert_eq!(text.font_size, 36.0);
     assert_eq!(text.color, acacia_core::Color::new(0.5, 0.75, 1.0, 0.9));
     assert_eq!(text.sort_layer, 2);

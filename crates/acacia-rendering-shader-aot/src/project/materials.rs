@@ -42,7 +42,7 @@ pub(super) fn compile_project_material_assets(
     let mat_compiler_fp = material_compiler_fingerprint();
 
     let mut ordered_shaders: Vec<&ProjectMaterialInput> = request.material_shaders.iter().collect();
-    ordered_shaders.sort_by_key(|input| input.asset_id.uuid());
+    ordered_shaders.sort_by_key(|input| input.asset_id.value());
 
     let mut material_shader_states = HashMap::new();
     let mut active_material_shaders = HashMap::new();
@@ -69,7 +69,7 @@ pub(super) fn compile_project_material_assets(
     }
 
     let mut ordered_instances: Vec<&ProjectMaterialInput> = request.material_instances.iter().collect();
-    ordered_instances.sort_by_key(|input| input.asset_id.uuid());
+    ordered_instances.sort_by_key(|input| input.asset_id.value());
 
     for input in ordered_instances {
         acacia_process_supervisor::check_cancellation(
@@ -634,13 +634,13 @@ fn decode_material_instance_descriptor(
 fn material_shader_dependencies(shader: &MaterialShader) -> Vec<AssetId> {
     let mut ids = BTreeSet::new();
     if !shader.shader.is_nil() {
-        ids.insert(shader.shader.id().uuid());
+        ids.insert(shader.shader.id().value());
     }
     for property in &shader.properties {
         if let Some(default) = property.texture_default()
             && default != AssetId::NIL
         {
-            ids.insert(default.uuid());
+            ids.insert(default.value());
         }
     }
     ids.into_iter().map(AssetId::from_uuid).collect()
@@ -649,11 +649,11 @@ fn material_shader_dependencies(shader: &MaterialShader) -> Vec<AssetId> {
 fn material_instance_dependencies(instance: &MaterialInstance) -> Vec<AssetId> {
     let mut ids = BTreeSet::new();
     if !instance.shader.is_nil() {
-        ids.insert(instance.shader.id().uuid());
+        ids.insert(instance.shader.id().value());
     }
     for texture in &instance.textures {
         if !texture.texture.is_nil() {
-            ids.insert(texture.texture.id().uuid());
+            ids.insert(texture.texture.id().value());
         }
     }
     ids.into_iter().map(AssetId::from_uuid).collect()

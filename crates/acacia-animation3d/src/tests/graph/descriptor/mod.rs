@@ -29,7 +29,7 @@ fn write_string(bytes: &mut Vec<u8>, value: &str) {
 }
 
 fn write_asset(bytes: &mut Vec<u8>, asset: AssetId) {
-    bytes.extend_from_slice(asset.uuid().as_bytes());
+    bytes.extend_from_slice(asset.value().as_bytes());
 }
 
 #[test]

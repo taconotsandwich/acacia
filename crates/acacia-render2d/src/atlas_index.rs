@@ -1,7 +1,7 @@
 //! Stable UUID-ordered indices for sprite atlases across frames and views.
 //!
 //! Each distinct `AssetId(TextureAtlas)` registered in the world gets a dense
-//! `u32` index in ascending `AssetId::uuid()` order (capped at
+//! `u32` index in ascending `AssetId::value()` order (capped at
 //! [`MAX_ATLAS_INDEX`]). Two atlases keep the same relative order they have
 //! under UUID sorting, and indices stay unchanged when sprites cull in and out
 //! of a view.
@@ -93,7 +93,7 @@ impl SpriteAtlasIndex {
 
         let pos = match self
             .entries
-            .binary_search_by_key(&asset_id.uuid(), |entry| entry.asset_id.uuid())
+            .binary_search_by_key(&asset_id.value(), |entry| entry.asset_id.value())
         {
             Ok(existing) => existing,
             Err(insert_at) => insert_at,

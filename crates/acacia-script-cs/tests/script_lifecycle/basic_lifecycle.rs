@@ -78,7 +78,7 @@ fn assets_load_data_ref_loads_baked_acaciadata_from_runtime_catalog() {
         // native signature from the static shared runtime. Its one pointer is the 16 big-endian
         // UUID bytes of `asset_id`, a temporary that lives until the call returns and that the
         // helper only reads, and `enter_world` binds the world the managed asset load goes through.
-        let result = unsafe { load_asset_fn(asset_id.uuid().as_bytes().as_ptr()) };
+        let result = unsafe { load_asset_fn(asset_id.value().as_bytes().as_ptr()) };
 
         assert_eq!(
             result, 0,
@@ -177,7 +177,7 @@ dimension = "general"
         // native signature from the static shared runtime. `gc_handle` is the plain handle value of
         // the spawner attached just above, and the pointer is the 16 big-endian UUID bytes of
         // `asset_id`, a temporary the helper only reads before it returns.
-        let result = unsafe { load_asset_fn(gc_handle, asset_id.uuid().as_bytes().as_ptr()) };
+        let result = unsafe { load_asset_fn(gc_handle, asset_id.value().as_bytes().as_ptr()) };
         assert_eq!(result, 0);
         let alive = scope.with_mut(|world| world.alive_count());
         scope.with_mut(|world| {
@@ -186,7 +186,7 @@ dimension = "general"
             // still the attached spawner, the UUID pointer covers `asset_id`'s 16 bytes until the
             // call returns, and `cross_world` lends `deferred.world()` to the managed spawn.
             let status = cross_world(deferred.world(), || unsafe {
-                load_asset_fn(gc_handle, asset_id.uuid().as_bytes().as_ptr())
+                load_asset_fn(gc_handle, asset_id.value().as_bytes().as_ptr())
             });
             assert_eq!(status, 0);
         });
@@ -203,7 +203,7 @@ dimension = "general"
             // still attached, the UUID pointer covers `asset_id`'s 16 bytes for the whole call, and
             // `cross_world` lends `deferred.world()` to the managed spawn.
             let status = cross_world(deferred.world(), || unsafe {
-                load_asset_fn(gc_handle, asset_id.uuid().as_bytes().as_ptr())
+                load_asset_fn(gc_handle, asset_id.value().as_bytes().as_ptr())
             });
             assert_eq!(status, 0);
             deferred.commit();

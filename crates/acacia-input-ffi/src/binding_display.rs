@@ -37,7 +37,7 @@ fn glyph(input: &InputResource, device: DeviceId, path: &str, out: Out<'_, [u8; 
     let Some(glyph) = input.providers.glyph(device, path) else {
         return 0;
     };
-    out.write(*glyph.uuid().as_bytes());
+    out.write(*glyph.value().as_bytes());
     1
 }
 

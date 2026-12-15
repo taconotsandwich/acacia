@@ -28,7 +28,7 @@ fn upload_cache_remembers_uuid_after_mark() {
     // No GpuDevice needed: this exercises the cache bookkeeping
     // on `TerrainGpuStorage` directly.
     let mut storage = TerrainGpuStorage::new();
-    let asset_uuid = AssetId::new().uuid();
+    let asset_uuid = AssetId::new().value();
     assert_eq!(storage.uploaded_layer_texture(0, 0), None);
     storage.mark_layer_texture_uploaded(0, 0, asset_uuid);
     assert_eq!(storage.uploaded_layer_texture(0, 0), Some(asset_uuid));

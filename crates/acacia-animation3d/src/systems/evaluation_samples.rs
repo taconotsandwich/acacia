@@ -196,7 +196,7 @@ fn encode_tag_payload(
                     acacia_value::Value::Vec3(v) => {
                         writer.write_u8(4) && writer.write_f32(v.x) && writer.write_f32(v.y) && writer.write_f32(v.z)
                     }
-                    acacia_value::Value::Asset(id) => writer.write_u8(5) && writer.write_bytes(id.uuid().as_bytes()),
+                    acacia_value::Value::Asset(id) => writer.write_u8(5) && writer.write_bytes(id.value().as_bytes()),
                     _ => false,
                 };
                 if !ok {
