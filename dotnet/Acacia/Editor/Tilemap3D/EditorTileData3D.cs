@@ -20,7 +20,7 @@ internal sealed class EditorTileData3D : ITileData3D
         }
     }
 
-    public byte[] Encode() => Convert.FromBase64String(bytes!);
+    public byte[] ToBytes() => Convert.FromBase64String(bytes!);
     public BoundsInt CellBounds
     {
         get

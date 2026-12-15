@@ -31,7 +31,7 @@ public sealed class TileData2D : IDisposable
 
     /// <summary>Decodes <see cref="TileData2DAsset"/> bytes.</summary>
     /// <exception cref="InvalidDataException">The bytes are not a TileData2D payload.</exception>
-    public static unsafe TileData2D Decode(ReadOnlySpan<byte> bytes)
+    public static unsafe TileData2D FromBytes(ReadOnlySpan<byte> bytes)
     {
         ulong handle;
         fixed (byte* ptr = bytes)
@@ -42,7 +42,7 @@ public sealed class TileData2D : IDisposable
     }
 
     /// <summary>Encodes the grid as <see cref="TileData2DAsset"/> bytes.</summary>
-    public unsafe byte[] Encode()
+    public unsafe byte[] ToBytes()
     {
         ThrowIfDisposed();
         int length;

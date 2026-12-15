@@ -45,7 +45,7 @@ public sealed class TileData3D : IDisposable
 
     /// <summary>Decodes <see cref="TileData3DAsset"/> bytes.</summary>
     /// <exception cref="InvalidDataException">The bytes are not a TileData3D payload.</exception>
-    public static unsafe TileData3D Decode(ReadOnlySpan<byte> bytes)
+    public static unsafe TileData3D FromBytes(ReadOnlySpan<byte> bytes)
     {
         if (Query.Value is { } factory)
             return new TileData3D(factory(bytes.ToArray()));
@@ -58,11 +58,11 @@ public sealed class TileData3D : IDisposable
     }
 
     /// <summary>Encodes the grid as <see cref="TileData3DAsset"/> bytes.</summary>
-    public unsafe byte[] Encode()
+    public unsafe byte[] ToBytes()
     {
         ThrowIfDisposed();
         if (editorData is { } data)
-            return data.Encode();
+            return data.ToBytes();
         int length;
         ThrowIfFailed(NativeMethods.acacia_tilemap3d_tile_data_encode(_handle, IntPtr.Zero, 0, (IntPtr)(&length)));
         byte[] bytes = new byte[length];

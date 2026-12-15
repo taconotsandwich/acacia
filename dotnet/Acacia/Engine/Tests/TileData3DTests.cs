@@ -38,14 +38,14 @@ public class TileData3DTests
         data.SetTile(new Vector3Int(-1, 1, 0), 0);
         Assert.Equal(Box(-1, -1, 0, 4, 3, 6), data.CellBounds);
 
-        using var decoded = TileData3D.Decode(data.Encode());
+        using var decoded = TileData3D.FromBytes(data.ToBytes());
         Assert.Equal(Box(-1, -1, 0, 4, 3, 6), decoded.CellBounds);
         Assert.Equal(new TileCell3D(7, turned), decoded.GetTile(new Vector3Int(2, -1, 5)));
         Assert.Equal(new TileCell3D(0, CellOrientation.Identity), decoded.GetTile(new Vector3Int(-1, 1, 0)));
         Assert.True(decoded.GetTile(new Vector3Int(0, 0, 0)).IsEmpty);
         Assert.Equal(TileCell3D.Empty, decoded.GetTile(new Vector3Int(40, 40, 40)));
         Assert.Equal(2, decoded.UsedCellCount);
-        Assert.Equal(data.Encode(), decoded.Encode());
+        Assert.Equal(data.ToBytes(), decoded.ToBytes());
     }
 
     [Fact]
@@ -112,7 +112,7 @@ public class TileData3DTests
     public void InvalidBytesAndArgumentsAreRefused()
     {
         if (!Available()) return;
-        Assert.Throws<InvalidDataException>(() => TileData3D.Decode(new byte[] { 0, 1, 2, 3 }));
+        Assert.Throws<InvalidDataException>(() => TileData3D.FromBytes(new byte[] { 0, 1, 2, 3 }));
         using var data = new TileData3D();
         Assert.Throws<ArgumentOutOfRangeException>(() => data.SetTile(new Vector3Int(0, 0, 0), -2));
         Assert.Throws<ArgumentOutOfRangeException>(() => data.BoxFill(Box(0, 0, 0, 1, 1, 1), -2));

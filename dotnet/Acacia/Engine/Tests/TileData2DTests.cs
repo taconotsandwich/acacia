@@ -33,13 +33,13 @@ public class TileData2DTests
         data.SetTile(new Vector2Int(-1, 1), 0);
         Assert.Equal(Rect(-1, -1, 4, 3), data.CellBounds);
 
-        using var decoded = TileData2D.Decode(data.Encode());
+        using var decoded = TileData2D.FromBytes(data.ToBytes());
         Assert.Equal(Rect(-1, -1, 4, 3), decoded.CellBounds);
         Assert.Equal(7, decoded.GetTile(new Vector2Int(2, -1)));
         Assert.Equal(0, decoded.GetTile(new Vector2Int(-1, 1)));
         Assert.Equal(-1, decoded.GetTile(new Vector2Int(0, 0)));
         Assert.Equal(-1, decoded.GetTile(new Vector2Int(40, 40)));
-        Assert.Equal(data.Encode(), decoded.Encode());
+        Assert.Equal(data.ToBytes(), decoded.ToBytes());
     }
 
     [Fact]
@@ -66,7 +66,7 @@ public class TileData2DTests
     public void InvalidBytesAndIdsAreRefused()
     {
         if (!Available()) return;
-        Assert.Throws<InvalidDataException>(() => TileData2D.Decode(new byte[] { 0, 1, 2, 3 }));
+        Assert.Throws<InvalidDataException>(() => TileData2D.FromBytes(new byte[] { 0, 1, 2, 3 }));
         using var data = new TileData2D();
         Assert.Throws<ArgumentOutOfRangeException>(() => data.SetTile(new Vector2Int(0, 0), -2));
         data.Dispose();
