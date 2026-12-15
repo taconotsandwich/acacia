@@ -155,8 +155,8 @@ fn texts() -> Texts {
     }
 }
 
-fn no_asset(_: &AudioEventInspection) -> Result<String, String> {
-    Err("No such asset here.".to_owned())
+fn no_asset(_: &AudioEventInspection) -> Result<String, RemoteMixError> {
+    Err(RemoteMixError::UnexpectedTarget("No such asset here.".to_owned()))
 }
 
 pub(super) fn run_until(
@@ -325,13 +325,14 @@ fn a_wrong_token_is_refused_and_keeps_nothing() {
     let address = game.local_addr().to_string();
     let mut session = RemoteSession::default();
 
-    assert!(
-        session
-            .connect("nowhere", TOKEN, quick())
-            .unwrap_err()
-            .contains("nowhere")
-    );
-    assert!(session.connect(&address, "", quick()).unwrap_err().contains("token"));
+    assert!(matches!(
+        session.connect("nowhere", TOKEN, quick()).unwrap_err(),
+        RemoteMixError::InvalidEndpoint { ref address, .. } if address == "nowhere"
+    ));
+    assert!(matches!(
+        session.connect(&address, "", quick()).unwrap_err(),
+        RemoteMixError::MissingToken
+    ));
     assert_eq!(session.status_text(), "Not connected.");
 
     session.connect(&address, OTHER_TOKEN, quick()).unwrap();

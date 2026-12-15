@@ -11,6 +11,7 @@ use crate::live::views::status_line;
 use acacia_audio_session_editor::live::{LiveClient, LiveCommandId, LiveCommandState, LiveObservation, LiveOptions};
 
 use super::changes::{RemoteChange, Standing, keep};
+use super::error::RemoteMixError;
 use super::mapping::{Mapped, RemoteHome, map_edit};
 
 const KEPT_NOTES: usize = 8;
@@ -24,13 +25,16 @@ pub struct Texts {
 }
 
 impl Texts {
-    pub fn of(&self, home: &RemoteHome) -> Result<&str, String> {
+    pub fn of(&self, home: &RemoteHome) -> Result<&str, RemoteMixError> {
         match home {
             RemoteHome::Mixer => Ok(&self.mixer),
             RemoteHome::Asset(id) => match self.assets.get(id) {
                 Some(Ok(text)) => Ok(text),
-                Some(Err(reason)) => Err(reason.clone()),
-                None => Err(format!("Asset {id} has not been read.")),
+                Some(Err(reason)) => Err(RemoteMixError::ReadAsset {
+                    id: id.clone(),
+                    reason: reason.clone(),
+                }),
+                None => Err(RemoteMixError::AssetNotRead { id: id.clone() }),
             },
         }
     }
@@ -54,16 +58,17 @@ pub struct RemoteSession {
 impl RemoteSession {
     /// Connect to the game at `address`, in place of any connection now held. An
     /// address or token that cannot be used leaves that connection as it is.
-    pub fn connect(&mut self, address: &str, token: &str, options: LiveOptions) -> Result<(), String> {
-        let endpoint = RemoteEndpoint::parse(address)
-            .map_err(|_| format!("'{}' is not an inspection endpoint or address:port.", address.trim()))?;
+    pub fn connect(&mut self, address: &str, token: &str, options: LiveOptions) -> Result<(), RemoteMixError> {
+        let endpoint = RemoteEndpoint::parse(address).map_err(|source| RemoteMixError::InvalidEndpoint {
+            address: address.trim().to_owned(),
+            source,
+        })?;
         let trimmed_token = token.trim();
         if trimmed_token.is_empty() {
-            return Err("The game's inspect token is needed to connect.".to_owned());
+            return Err(RemoteMixError::MissingToken);
         }
-        let token = InspectToken::from_hex(trimmed_token)
-            .map_err(|err| format!("Invalid inspect token (expected 64 hex characters): {err}"))?;
-        let client = LiveClient::connect(endpoint, token, options).map_err(|error| error.to_string())?;
+        let token = InspectToken::from_hex(trimmed_token).map_err(RemoteMixError::InvalidToken)?;
+        let client = LiveClient::connect(endpoint, token, options)?;
         self.give_up_on_played();
         self.client = Some(client);
         Ok(())
@@ -145,15 +150,12 @@ impl RemoteSession {
     pub fn play(
         &mut self,
         edit: AudioLiveEdit,
-        event_asset: &dyn Fn(&AudioEventInspection) -> Result<String, String>,
-    ) -> Result<(), String> {
-        let client = self.client.as_mut().ok_or("Not connected.")?;
-        let observation = client
-            .observation()
-            .ok_or("The game's audio has not been inspected yet.")?
-            .clone();
+        event_asset: &dyn Fn(&AudioEventInspection) -> Result<String, RemoteMixError>,
+    ) -> Result<(), RemoteMixError> {
+        let client = self.client.as_mut().ok_or(RemoteMixError::NotConnected)?;
+        let observation = client.observation().ok_or(RemoteMixError::NotInspected)?.clone();
         let mapped = map_edit(&edit, &observation.snapshot, event_asset);
-        let id = client.send(edit).map_err(|error| error.to_string())?;
+        let id = client.send(edit)?;
         self.played.push(Played {
             id,
             mapped,

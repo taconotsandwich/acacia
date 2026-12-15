@@ -20,7 +20,7 @@ use acacia_loader::AssetLoaderPlugin;
 
 use acacia_audio_session_editor::live::{LiveClient, LiveCommandState, LiveObservation, LiveOptions, LiveStatus};
 
-use super::LiveSource;
+use super::{LiveSource, LiveSourceError};
 
 pub const RATE: usize = 48_000;
 /// A frame of the game's render, at a tenth of a second to the frame so readings
@@ -299,7 +299,7 @@ impl LiveSource for Scripted {
         self.observation.clone()
     }
 
-    fn send(&mut self, edit: AudioLiveEdit) -> Result<Self::CommandId, String> {
+    fn send(&mut self, edit: AudioLiveEdit) -> Result<Self::CommandId, LiveSourceError> {
         self.sent.push(serde_json::to_value(&edit).unwrap());
         let id = self.sent.len() as u64;
         self.commands.insert(id, LiveCommandState::Pending);

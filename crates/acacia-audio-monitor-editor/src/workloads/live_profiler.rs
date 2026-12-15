@@ -12,7 +12,7 @@ use acacia_inspection::{InspectionRegistry, InspectionRequest, MAX_FRAME_BYTES, 
 use acacia_loader::AssetLoaderPlugin;
 
 use crate::live::views::{
-    LiveSource,
+    LiveSource, LiveSourceError,
     profiler::{MAX_ROWS, ProfilerText, ProfilerView},
 };
 use acacia_audio_session_editor::live::{LiveCommandId, LiveCommandState, LiveObservation, LiveStatus};
@@ -183,8 +183,10 @@ impl LiveSource for Frozen {
         Some(self.0.clone())
     }
 
-    fn send(&mut self, _: AudioLiveEdit) -> Result<LiveCommandId, String> {
-        Err("the benchmark observation is read-only".into())
+    fn send(&mut self, _: AudioLiveEdit) -> Result<LiveCommandId, LiveSourceError> {
+        Err(LiveSourceError::Scripted(
+            "the benchmark observation is read-only".into(),
+        ))
     }
 
     fn command(&self, _: LiveCommandId) -> Option<LiveCommandState> {

@@ -16,7 +16,7 @@ use acacia_audio_session_editor::document::action_text;
 use acacia_audio_session_editor::live::LiveLink;
 
 pub use clip::ClipReading;
-pub use model::{AnalysisText, AnalysisView, HELD_AFTER, SpectrumFields};
+pub use model::{AnalysisText, AnalysisView, HELD_AFTER, SpectrumAnalysisError, SpectrumFields};
 pub use show::{GRAPH_COLUMNS, GRAPH_SIZE, MAX_ROWS, Units};
 
 acacia_editor_rs::package_asset!("live/analysis.html");
@@ -120,17 +120,19 @@ impl EditorWindow for AudioAnalysisWindow {
             return Ok(());
         };
         let text = self.view.text(now);
-        self.shown.write(
-            &gui,
-            &[
-                ("analysis_status", &text.status),
-                ("analysis_buses", &text.buses),
-                ("analysis_levels", &text.levels),
-                ("analysis_loudness", &text.loudness),
-                ("analysis_spectrum", &text.spectrum),
-                ("analysis_graph", &text.graph),
-            ],
-        )
+        self.shown
+            .write(
+                &gui,
+                &[
+                    ("analysis_status", &text.status),
+                    ("analysis_buses", &text.buses),
+                    ("analysis_levels", &text.levels),
+                    ("analysis_loudness", &text.loudness),
+                    ("analysis_spectrum", &text.spectrum),
+                    ("analysis_graph", &text.graph),
+                ],
+            )
+            .map_err(|error| error.to_string())
     }
 
     fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), String> {

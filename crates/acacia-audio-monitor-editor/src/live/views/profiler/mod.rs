@@ -56,23 +56,25 @@ impl EditorWindow for AudioProfilerWindow {
             return Ok(());
         };
         let text = self.view.text(now);
-        self.shown.write(
-            &gui,
-            &[
-                ("profiler_status", &text.status),
-                ("profiler_summary", &text.summary),
-                ("profiler_followed", &text.followed),
-                ("profiler_render", &text.render),
-                ("profiler_trouble", &text.trouble),
-                ("profiler_memory", &text.memory),
-                ("profiler_buses", &text.buses),
-                ("profiler_effects", &text.effects),
-                ("profiler_voices", &text.voices),
-                ("profiler_events", &text.events),
-                ("profiler_banks", &text.banks),
-                ("profiler_spatial", &text.spatial),
-            ],
-        )
+        self.shown
+            .write(
+                &gui,
+                &[
+                    ("profiler_status", &text.status),
+                    ("profiler_summary", &text.summary),
+                    ("profiler_followed", &text.followed),
+                    ("profiler_render", &text.render),
+                    ("profiler_trouble", &text.trouble),
+                    ("profiler_memory", &text.memory),
+                    ("profiler_buses", &text.buses),
+                    ("profiler_effects", &text.effects),
+                    ("profiler_voices", &text.voices),
+                    ("profiler_events", &text.events),
+                    ("profiler_banks", &text.banks),
+                    ("profiler_spatial", &text.spatial),
+                ],
+            )
+            .map_err(|error| error.to_string())
     }
 
     fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), String> {

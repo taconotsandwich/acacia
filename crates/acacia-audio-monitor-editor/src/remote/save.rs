@@ -11,6 +11,7 @@ use acacia_audio_session_editor::document::{DocumentSession, MIXER_SETTINGS_PATH
 
 use super::authored::{plan_mixer, set_event_default};
 use super::changes::{RemoteChange, Standing};
+use super::error::RemoteMixError;
 use super::mapping::{RemoteHome, RemoteTarget, RemoteValue};
 use super::session::{RemoteSession, Texts};
 
@@ -155,21 +156,17 @@ pub(super) fn save(session: &RemoteSession, sources: &mut Sources, rows: &[usize
 
 /// The asset an event instance plays. An instance carries the name of its
 /// definition and nothing more, so the project must hold that name once.
-pub(super) fn event_asset(instance: &AudioEventInspection) -> Result<String, String> {
+pub(super) fn event_asset(instance: &AudioEventInspection) -> Result<String, RemoteMixError> {
     let name = &instance.name;
-    let (events, _) = project_events().map_err(|error| error.to_string())?;
+    let (events, _) = project_events()?;
     let mut found = events.iter().filter(|(_, event)| event.name == *name);
     let Some((path, _)) = found.next() else {
-        return Err(format!(
-            "No event asset in the project is named '{name}', so this stays on the game."
-        ));
+        return Err(RemoteMixError::MissingEventAsset { name: name.clone() });
     };
     if found.next().is_some() {
-        return Err(format!(
-            "More than one event asset is named '{name}', so this stays on the game."
-        ));
+        return Err(RemoteMixError::AmbiguousEventAsset { name: name.clone() });
     }
-    let asset = host::asset_at_path(path).map_err(|error| error.to_string())?;
-    let asset = asset.ok_or_else(|| format!("Event asset {path} has no id."))?;
+    let asset = host::asset_at_path(path)?;
+    let asset = asset.ok_or_else(|| RemoteMixError::MissingEventAssetId { path: path.clone() })?;
     Ok(asset.id)
 }

@@ -13,7 +13,7 @@ use crate::live::views::{Refresh, Shown};
 use acacia_audio_session_editor::document::action_text;
 use acacia_audio_session_editor::live::LiveLink;
 
-pub use model::{VoiceGraphText, VoiceGraphView};
+pub use model::{VoiceGraphQueryError, VoiceGraphText, VoiceGraphView};
 pub use show::MAX_ROWS;
 
 acacia_editor_rs::package_asset!("live/voice_graph.html");
@@ -56,7 +56,7 @@ impl EditorWindow for AudioVoiceGraphWindow {
                     Ok(_) => "Opened Zone Query Debugger for active listener.".to_owned(),
                     Err(error) => error,
                 },
-                Err(message) => message,
+                Err(message) => message.to_string(),
             };
             window.refresh.hurry();
             Ok(())
@@ -76,17 +76,19 @@ impl EditorWindow for AudioVoiceGraphWindow {
             return Ok(());
         };
         let text = self.view.text();
-        self.shown.write(
-            &gui,
-            &[
-                ("voice_graph_status", &text.status),
-                ("voice_graph_windows", &text.windows),
-                ("voice_graph_voices", &text.voices),
-                ("voice_graph_listeners", &text.listeners),
-                ("voice_graph_debugger_status", &self.debugger_status),
-                ("voice_graph_reverb_sends", &text.reverb_sends),
-            ],
-        )
+        self.shown
+            .write(
+                &gui,
+                &[
+                    ("voice_graph_status", &text.status),
+                    ("voice_graph_windows", &text.windows),
+                    ("voice_graph_voices", &text.voices),
+                    ("voice_graph_listeners", &text.listeners),
+                    ("voice_graph_debugger_status", &self.debugger_status),
+                    ("voice_graph_reverb_sends", &text.reverb_sends),
+                ],
+            )
+            .map_err(|error| error.to_string())
     }
 
     fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), String> {

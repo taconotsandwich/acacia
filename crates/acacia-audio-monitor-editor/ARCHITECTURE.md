@@ -23,12 +23,12 @@ Package: `acacia-audio`. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `live::views` | `LiveSource` (implemented by `LiveLink` and `LiveClient`), `Refresh` and `Shown` (bounded redraws), `status_line`, `mix_edit` |
+| `live::views` | `LiveSource` (implemented by `LiveLink` and `LiveClient`), `Refresh` and `Shown` (bounded redraws), `status_line`, `mix_edit`, `LiveSourceError`, `PresentError` |
 | `live::views::profiler` | `AudioProfilerWindow` over `ProfilerView`: voices, events, buses, effect cost, memory, banks, starvation, one followed object |
-| `live::views::analysis` | `AudioAnalysisWindow` over `AnalysisView`: spectrum, loudness, peak and RMS of a bus, or of a clip file read by `ClipReading` |
-| `live::views::voice_graph` | `AudioVoiceGraphWindow` over `VoiceGraphView`: each voice's contribution, HDR windows, room routes; opens `ZoneQueryDebuggerWindow` for a listener |
-| `live::views::recording` | `AudioCaptureWindow` over `RecordingView`: start and stop a game's command capture, take looks, open a recording and replay it (`Reading`, `Pass`) |
-| `remote` | `AudioRemoteWindow` and `RemoteSession`; `controls` lists what can be played, `mapping` maps an edit to a `RemoteTarget`, `changes` and `authored` say how a kept change stands, `save` writes them |
+| `live::views::analysis` | `AudioAnalysisWindow` over `AnalysisView`: spectrum, loudness, peak and RMS of a bus, or of a clip file read by `ClipReading`; `SpectrumAnalysisError` |
+| `live::views::voice_graph` | `AudioVoiceGraphWindow` over `VoiceGraphView`: each voice's contribution, HDR windows, room routes; opens `ZoneQueryDebuggerWindow` for a listener; `VoiceGraphQueryError` |
+| `live::views::recording` | `AudioCaptureWindow` over `RecordingView`: start and stop a game's command capture, take looks, open a recording and replay it (`Reading`, `Pass`); `RecordingError` |
+| `remote` | `AudioRemoteWindow` and `RemoteSession`; `controls` lists what can be played, `mapping` maps an edit to a `RemoteTarget`, `changes` and `authored` say how a kept change stands, `save` writes them; `RemoteMixError` |
 | `workloads` | Fixed `ProfilerWorkload` and `AnalysisWorkload` for the benches; built with `benchmarks` or in tests, `#[doc(hidden)]` |
 | `editor-assets/live/`, `editor-assets/remote/` | The window documents, compiled by `build.rs` |
 

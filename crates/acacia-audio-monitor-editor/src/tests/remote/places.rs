@@ -262,7 +262,13 @@ fn how_a_change_stands_is_read_from_the_file() {
         standing(&MIXER.replace("Music", "Renamed")),
         Standing::Blocked(_)
     ));
-    assert!(matches!(row.standing(Err("gone".to_owned())), Standing::Blocked(_)));
+    assert!(matches!(
+        row.standing(Err(RemoteMixError::ReadAsset {
+            id: "x".to_owned(),
+            reason: "gone".to_owned(),
+        })),
+        Standing::Blocked(_)
+    ));
 }
 
 #[test]
@@ -373,7 +379,10 @@ fn each_place_reads_and_writes_through_the_plans() {
 
     let reshaped = mix.replace("type = \"Gain\"", "type = \"Bitcrusher\"");
     let refused = authored(&effect, &reshaped).unwrap_err();
-    assert!(refused.contains("not the one the game played"), "{refused}");
+    assert!(
+        matches!(refused, RemoteMixError::ChainMismatch { ref bus } if bus == "Music"),
+        "{refused}"
+    );
 
     let event = RemoteTarget::EventParameter {
         asset: "id".to_owned(),
@@ -445,8 +454,14 @@ fn a_control_plays_what_its_key_names_on_the_newest_report() {
         panic!("a window");
     };
     assert_eq!(window.threshold_db, -20.0);
-    assert!(edit("bus Music", "loud").unwrap_err().contains("loud"));
-    assert!(edit("window Music", "soon").is_err());
+    assert!(matches!(
+        edit("bus Music", "loud").unwrap_err(),
+        RemoteMixError::InvalidControlValue { ref value } if value == "loud"
+    ));
+    assert!(matches!(
+        edit("window Music", "soon").unwrap_err(),
+        RemoteMixError::InvalidWindowSpec
+    ));
 }
 
 #[test]
@@ -459,9 +474,18 @@ fn a_fader_reads_in_the_decibels_it_was_given() {
 
 #[test]
 fn rows_are_named_from_one_and_blank_means_all() {
-    assert_eq!(parse_rows("", 3), Ok(vec![0, 1, 2]));
-    assert_eq!(parse_rows(" 3, 1 1", 3), Ok(vec![0, 2]));
-    assert!(parse_rows("4", 3).unwrap_err().contains("no row 4"));
-    assert!(parse_rows("0", 3).is_err());
-    assert!(parse_rows("first", 3).unwrap_err().contains("first"));
+    assert_eq!(parse_rows("", 3).unwrap(), vec![0, 1, 2]);
+    assert_eq!(parse_rows(" 3, 1 1", 3).unwrap(), vec![0, 2]);
+    assert!(matches!(
+        parse_rows("4", 3).unwrap_err(),
+        RemoteMixError::RowOutOfRange { row: 4 }
+    ));
+    assert!(matches!(
+        parse_rows("0", 3).unwrap_err(),
+        RemoteMixError::RowOutOfRange { row: 0 }
+    ));
+    assert!(matches!(
+        parse_rows("first", 3).unwrap_err(),
+        RemoteMixError::InvalidRowNumber { ref value, .. } if value == "first"
+    ));
 }

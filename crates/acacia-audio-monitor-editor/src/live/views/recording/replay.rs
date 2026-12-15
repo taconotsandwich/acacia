@@ -77,7 +77,7 @@ pub struct OpenRun {
 }
 
 impl OpenRun {
-    pub fn start(path: PathBuf) -> Result<Self, String> {
+    pub fn start(path: PathBuf) -> Result<Self, file::RecordingError> {
         let mailbox = Arc::new(Mailbox::default());
         let stop = Arc::new(AtomicBool::new(false));
         let (worker_mailbox, worker_stop) = (Arc::clone(&mailbox), Arc::clone(&stop));
@@ -85,12 +85,12 @@ impl OpenRun {
             .name("audio recording".to_owned())
             .spawn(move || {
                 worker_mailbox.put(match file::read(&path) {
-                    Err(error) => Reading::Failed(error),
+                    Err(error) => Reading::Failed(error.to_string()),
                     Ok(Recording::Looks(looks)) => Reading::Looks(looks),
                     Ok(Recording::Commands(log)) => prove(*log, &worker_mailbox, &worker_stop),
                 });
             })
-            .map_err(|error| error.to_string())?;
+            .map_err(file::RecordingError::SpawnWorker)?;
         Ok(Self { mailbox, stop })
     }
 

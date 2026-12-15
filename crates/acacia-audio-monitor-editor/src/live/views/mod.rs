@@ -9,8 +9,8 @@ pub mod recording;
 mod source;
 pub mod voice_graph;
 
-pub use present::{Mailbox, Refresh, Shown, VIEW_REFRESH};
-pub use source::{LiveSource, mix_edit, status_line};
+pub use present::{Mailbox, PresentError, Refresh, Shown, VIEW_REFRESH};
+pub use source::{LiveSource, LiveSourceError, mix_edit, status_line};
 
 #[cfg(test)]
 #[path = "../../tests/live/views/testing.rs"]

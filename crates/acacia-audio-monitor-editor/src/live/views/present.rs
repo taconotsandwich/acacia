@@ -2,10 +2,29 @@
 //! come, and writes only what changed.
 
 use std::collections::HashMap;
+use std::fmt;
 use std::time::{Duration, Instant};
 
 use acacia_editor_rs::EditorGui;
 use acacia_editor_rs::ui::UiDocumentInstanceId;
+
+/// Failure when writing live view bindings to an editor window's presentation.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PresentError {
+    Presentation(String),
+    SetBinding { binding: &'static str, reason: String },
+}
+
+impl fmt::Display for PresentError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Presentation(message) => write!(f, "{message}"),
+            Self::SetBinding { reason, .. } => write!(f, "{reason}"),
+        }
+    }
+}
+
+impl std::error::Error for PresentError {}
 
 pub type Mailbox<T> = acacia_audio_session_editor::Mailbox<Option<T>>;
 
@@ -69,11 +88,15 @@ impl Shown {
     /// Bring the bindings up to date. A remounted document holds nothing, so it
     /// gets everything again; before the window's canvas or document mounts
     /// there is nothing to write. A failing GUI is an error.
-    pub fn write<T: 'static>(&mut self, gui: &EditorGui<T>, values: &[(&'static str, &str)]) -> Result<(), String> {
-        let Some(ui) = gui.presentation()? else {
+    pub fn write<T: 'static>(
+        &mut self,
+        gui: &EditorGui<T>,
+        values: &[(&'static str, &str)],
+    ) -> Result<(), PresentError> {
+        let Some(ui) = gui.presentation().map_err(PresentError::Presentation)? else {
             return Ok(());
         };
-        let Some(document) = ui.document_instance()? else {
+        let Some(document) = ui.document_instance().map_err(PresentError::Presentation)? else {
             return Ok(());
         };
         if self.document != Some(document) {
@@ -82,7 +105,8 @@ impl Shown {
         }
         for (binding, value) in values {
             if self.changed(binding, value) {
-                ui.set_binding(binding, *value)?;
+                ui.set_binding(binding, *value)
+                    .map_err(|reason| PresentError::SetBinding { binding, reason })?;
             }
         }
         Ok(())

@@ -11,30 +11,31 @@ use acacia_audio_mixer_editor::mixer::{
 use acacia_audio_session_editor::catalog::load_mixer;
 use acacia_audio_session_editor::document::FieldEdit;
 
+use super::error::RemoteMixError;
 use super::mapping::{RemoteTarget, RemoteValue, number};
 
 /// What `text`, the file of `target`, holds there. `None` means it has no value
 /// of its own there yet; an error means the place itself is gone.
-pub fn authored(target: &RemoteTarget, text: &str) -> Result<Option<RemoteValue>, String> {
+pub fn authored(target: &RemoteTarget, text: &str) -> Result<Option<RemoteValue>, RemoteMixError> {
     let held = |value: f32| Ok(Some(RemoteValue::Number(number(value))));
     match target {
         RemoteTarget::BusVolume { bus } => {
-            let config = load_mixer(text).map_err(|error| error.to_string())?;
+            let config = load_mixer(text)?;
             if bus == MASTER_BUS {
                 return held(config.master.volume_db);
             }
             let declared = config.buses.iter().find(|held| held.name == *bus);
-            let declared = declared.ok_or_else(|| format!("The mixer declares no bus '{bus}'."))?;
+            let declared = declared.ok_or_else(|| RemoteMixError::MissingBus { bus: bus.clone() })?;
             held(declared.volume_db)
         }
         RemoteTarget::VcaVolume { vca } => {
-            let config = load_mixer(text).map_err(|error| error.to_string())?;
+            let config = load_mixer(text)?;
             let declared = config.vcas.iter().find(|held| held.name == *vca);
-            let declared = declared.ok_or_else(|| format!("The mixer declares no VCA '{vca}'."))?;
+            let declared = declared.ok_or_else(|| RemoteMixError::MissingVca { vca: vca.clone() })?;
             held(declared.volume_db)
         }
         RemoteTarget::Send { source, target, tap } => {
-            let config = load_mixer(text).map_err(|error| error.to_string())?;
+            let config = load_mixer(text)?;
             Ok(config
                 .sends
                 .iter()
@@ -43,19 +44,21 @@ pub fn authored(target: &RemoteTarget, text: &str) -> Result<Option<RemoteValue>
         }
         RemoteTarget::EffectParameter { .. } => effect_value(target, text),
         RemoteTarget::BusWindow { bus } => {
-            let window = window_of(&load_mixer(text).map_err(|error| error.to_string())?, bus)?;
+            let window = window_of(&load_mixer(text)?, bus).map_err(RemoteMixError::MixerPlan)?;
             Ok(Some(RemoteValue::Window(window)))
         }
         RemoteTarget::SecondaryVolume { name } => {
-            let config = load_mixer(text).map_err(|error| error.to_string())?;
+            let config = load_mixer(text)?;
             let row = config.secondary_outputs.iter().find(|row| row.name == *name);
-            let row = row.ok_or_else(|| format!("The mixer has no output '{name}'."))?;
+            let row = row.ok_or_else(|| RemoteMixError::MissingSecondaryOutput { name: name.clone() })?;
             held(row.volume_db)
         }
         RemoteTarget::EventParameter { parameter, .. } => {
-            let event: AudioEvent = toml::from_str(text).map_err(|error| error.to_string())?;
+            let event: AudioEvent = toml::from_str(text)?;
             let declared = event.parameters.iter().find(|held| held.name == *parameter);
-            let declared = declared.ok_or_else(|| format!("The event declares no parameter '{parameter}'."))?;
+            let declared = declared.ok_or_else(|| RemoteMixError::MissingEventParameter {
+                parameter: parameter.clone(),
+            })?;
             Ok(Some(RemoteValue::Number(match &declared.kind {
                 ParameterKind::Continuous { default, .. } => number(*default),
                 ParameterKind::Discrete { default, .. } => f64::from(*default),
@@ -69,7 +72,7 @@ pub fn authored(target: &RemoteTarget, text: &str) -> Result<Option<RemoteValue>
     }
 }
 
-fn effect_value(target: &RemoteTarget, text: &str) -> Result<Option<RemoteValue>, String> {
+fn effect_value(target: &RemoteTarget, text: &str) -> Result<Option<RemoteValue>, RemoteMixError> {
     let RemoteTarget::EffectParameter {
         bus,
         chain,
@@ -77,18 +80,16 @@ fn effect_value(target: &RemoteTarget, text: &str) -> Result<Option<RemoteValue>
         name,
     } = target
     else {
-        return Err("This is not an effect.".to_owned());
+        return Err(RemoteMixError::UnexpectedTarget("This is not an effect.".to_owned()));
     };
-    let held = bus_chain(text, bus)?;
+    let held = bus_chain(text, bus).map_err(RemoteMixError::MixerPlan)?;
     let same_shape = held
         .effects
         .iter()
         .map(|effect| effect.get("type").and_then(toml::Value::as_str).unwrap_or(""))
         .eq(chain.iter().map(|kind| kind.name()));
     if !same_shape {
-        return Err(format!(
-            "The chain of '{bus}' in the file is not the one the game played."
-        ));
+        return Err(RemoteMixError::ChainMismatch { bus: bus.clone() });
     }
     let effect = &held.effects[*position];
     let value = match param_place(chain[*position], name) {
@@ -98,7 +99,7 @@ fn effect_value(target: &RemoteTarget, text: &str) -> Result<Option<RemoteValue>
             .and_then(|bands| bands.get(band))
             .and_then(|band| band.get(&key)),
         ParamPlace::TopBand(key) => effect.get("top_band").and_then(|band| band.get(&key)),
-        ParamPlace::NotStored => return Err(format!("The file has no key for {name}.")),
+        ParamPlace::NotStored => return Err(RemoteMixError::UnstoredParameter { name: name.clone() }),
     };
     Ok(value.and_then(toml_number).map(RemoteValue::Number))
 }
@@ -112,16 +113,16 @@ fn toml_number(value: &toml::Value) -> Option<f64> {
     }
 }
 
-fn global_parameter(text: &str, name: &str) -> Result<(ParameterDefinition, f32), String> {
-    let config = load_mixer(text).map_err(|error| error.to_string())?;
+fn global_parameter(text: &str, name: &str) -> Result<(ParameterDefinition, f32), RemoteMixError> {
+    let config = load_mixer(text)?;
     let declared = config
         .bus_bindings
         .parameters
         .iter()
         .find(|held| held.name == name)
-        .ok_or_else(|| format!("The mixer's bus table declares no parameter '{name}'."))?;
+        .ok_or_else(|| RemoteMixError::MissingGlobalParameter { name: name.to_owned() })?;
     let ParameterKind::Continuous { default, .. } = declared.kind else {
-        return Err(format!("Parameter '{name}' is not continuous."));
+        return Err(RemoteMixError::NonContinuousParameter { name: name.to_owned() });
     };
     Ok((declared.clone(), default))
 }
@@ -176,7 +177,7 @@ pub(super) fn plan_mixer(target: &RemoteTarget, value: &RemoteValue, text: &str)
             )])
         }
         RemoteTarget::GlobalParameter { name } => {
-            let (declared, _) = global_parameter(text, name)?;
+            let (declared, _) = global_parameter(text, name).map_err(|error| error.to_string())?;
             let ParameterKind::Continuous { min, max, .. } = declared.kind else {
                 return Err(format!("Parameter '{name}' is not continuous."));
             };
