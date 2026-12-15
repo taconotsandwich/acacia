@@ -34,7 +34,7 @@ impl EditorServices {
             .background
             .start_player_build_for(&self.session, &self.editor_events, Some(build), false);
         self.deliver_pending_editor_events();
-        let value = job_start_value(start.job_id.map(EditorJobId::as_u64), start.result.message.clone());
+        let value = job_start_value(start.job_id.map(EditorJobId::value), start.result.message.clone());
         command_response(start.result, Some(value))
     }
 

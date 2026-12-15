@@ -257,7 +257,7 @@ fn resolve_target(world: &mut World, id: AssetId) -> Option<u64> {
                 target
             }
         };
-        Some(target.to_bits())
+        Some(target.value())
     })();
     world.insert_resource(targets);
     result

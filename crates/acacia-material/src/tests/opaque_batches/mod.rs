@@ -427,17 +427,17 @@ fn slice_binding_range_and_drive_opaque_buckets_deduplicate_and_fallback() {
         }
 
         fn set_material(&mut self, bg: GpuBindGroupId) -> bool {
-            self.events.push(format!("mat:{}", bg.to_bits()));
+            self.events.push(format!("mat:{}", bg.value()));
             !self.fail_mat
         }
 
         fn set_vertex_buffer(&mut self, vb: GpuBufferId) -> bool {
-            self.events.push(format!("vb:{}", vb.to_bits()));
+            self.events.push(format!("vb:{}", vb.value()));
             !self.fail_vb
         }
 
         fn set_index_buffer(&mut self, ib: GpuBufferId) -> bool {
-            self.events.push(format!("ib:{}", ib.to_bits()));
+            self.events.push(format!("ib:{}", ib.value()));
             !self.fail_ib
         }
 

@@ -45,7 +45,7 @@ impl ReferenceSchema {
             let shipped_layout_id = ReferenceLayoutId(entry.field_blob.layout_fingerprint);
             let (layout_id, canonical_signature) = match reference_layout_fingerprint(resource, entry) {
                 Ok((computed_layout_id, signature)) => {
-                    if shipped_layout_id.get() == 0 {
+                    if shipped_layout_id.value() == 0 {
                         schema.build_error.get_or_insert_with(|| {
                             format!(
                                 "reference type {:?} ships reserved zero layout fingerprint",
@@ -58,8 +58,8 @@ impl ReferenceSchema {
                             format!(
                                 "reference type {:?} ships layout fingerprint {:#018x}, computed {:#018x}",
                                 entry.full_name,
-                                shipped_layout_id.get(),
-                                computed_layout_id.get()
+                                shipped_layout_id.value(),
+                                computed_layout_id.value()
                             )
                         });
                         (ReferenceLayoutId(0), Vec::new())
@@ -339,7 +339,7 @@ impl ReferenceSchema {
         };
 
         let mut replaced = payload.clone();
-        let bytes = replacement_id.get().to_le_bytes();
+        let bytes = replacement_id.value().to_le_bytes();
         match link.slot() {
             ReferenceEdgeSlot::Fixed { .. } => write_role_rid(
                 &mut replaced.fixed,

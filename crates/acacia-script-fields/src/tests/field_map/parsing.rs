@@ -626,14 +626,14 @@ fn parse_validates_two_implementers_and_layout_and_schema_fingerprints() {
     )
     .unwrap()
     .0
-    .get();
+    .value();
     let beta_layout_id = crate::reference_table::fingerprints::reference_layout_fingerprint(
         &resource,
         resource.reference_type_by_id(ref_beta.field_blob.type_id).unwrap(),
     )
     .unwrap()
     .0
-    .get();
+    .value();
 
     let build = |contract_names: [&str; 2],
                  ref_names: [&str; 2],

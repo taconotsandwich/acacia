@@ -244,8 +244,8 @@ fn a_written_message_reads_back_the_text_and_lists_it_was_given() {
 
     let message = UiMessage::parse(&bytes).expect("the writer emits a valid envelope");
     let batch = message.root::<UiActionBatch>().expect("the root decodes");
-    assert_eq!(batch.first_cursor.get(), 4);
-    assert_eq!(batch.next_cursor.get(), 6);
+    assert_eq!(batch.first_cursor.value(), 4);
+    assert_eq!(batch.next_cursor.value(), 6);
     assert_eq!(message.string(text).expect("the text resolves"), "héllo");
     assert_eq!(
         keys.offset() % <UiCollectionKey as AbiType>::ABI_ALIGN,

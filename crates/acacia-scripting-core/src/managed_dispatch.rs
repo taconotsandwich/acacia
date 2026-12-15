@@ -221,7 +221,7 @@ fn poison_managed_dispatch(world: &mut World, message: String) {
 }
 
 pub fn advance_reference_retirement_epoch(world: &mut World) -> Result<u64, RevisionExhausted> {
-    advance_or_join_script_storage_mutation_publication(world).map(|revision| revision.get())
+    advance_or_join_script_storage_mutation_publication(world).map(|revision| revision.value())
 }
 
 pub fn dispatch_reference_retirements(
@@ -257,7 +257,7 @@ impl ActiveManagedDispatchSerial {
         if serial == 0 { None } else { Some(Self(serial)) }
     }
 
-    pub const fn get(self) -> u64 {
+    pub const fn value(self) -> u64 {
         self.0
     }
 }
@@ -306,7 +306,7 @@ impl ActiveDispatchScope {
         let active = world
             .remove_resource::<ActiveManagedDispatchSerial>()
             .expect("active managed dispatch serial disappeared during callback");
-        assert_eq!(active.get(), self.serial);
+        assert_eq!(active.value(), self.serial);
     }
 }
 

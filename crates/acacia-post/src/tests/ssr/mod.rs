@@ -204,9 +204,9 @@ fn feeds(graph: &RenderGraph, compiled: &CompiledGraph, writer: &str, resource: 
         compiled
             .pass_order
             .iter()
-            .find(|pass| graph.pass(pass.index()).unwrap().name() == name)
+            .find(|pass| graph.pass(pass.value()).unwrap().name() == name)
             .unwrap()
-            .index()
+            .value()
     };
     let edge = format!("p{} -> p{} [label=\"{resource}\"];", id(writer), id(reader));
     compiled_to_dot(graph, compiled).lines().any(|line| line.trim() == edge)

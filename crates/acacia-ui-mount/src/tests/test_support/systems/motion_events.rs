@@ -38,11 +38,11 @@ pub fn state(world: &mut World, entity: Entity) -> &mut MountedUiInstance {
 pub fn opacity() -> u32 {
     acacia_ui_style::longhand_id("opacity")
         .expect("a canonical longhand")
-        .get()
+        .value()
 }
 
 pub fn fade() -> u32 {
-    UiActionId::from_name("fade").get()
+    UiActionId::from_name("fade").value()
 }
 
 pub fn publish_motion(world: &mut World, entity: Entity, node: u32, key: UiEventKey) -> Vec<Heard> {
@@ -206,7 +206,7 @@ pub fn an_element_that_names_a_rule_compiles_tracks_through_the_motion_port() {
     assert_eq!(rec.animations.len(), 1);
     assert_eq!(rec.animations[0][0].name, "fade");
     assert_eq!(
-        rec.animations[0][0].tracks[0].target.longhand().map(|id| id.get()),
+        rec.animations[0][0].tracks[0].target.longhand().map(|id| id.value()),
         Some(opacity())
     );
     assert_eq!(

@@ -185,7 +185,7 @@ pub(crate) fn job_value(job: EditorJobSnapshot) -> EditorHostValue {
     let result = job.result.map(EditorHostValue::from_json);
     object(
         [
-            ("id", job.id.as_u64().into()),
+            ("id", job.id.value().into()),
             ("kind", format!("{:?}", job.kind).into()),
             ("label", job.label.into()),
             ("status", format!("{:?}", job.status).into()),

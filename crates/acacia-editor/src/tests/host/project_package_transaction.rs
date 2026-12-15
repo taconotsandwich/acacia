@@ -222,7 +222,7 @@ fn pending_recovery_allows_job_listing_but_blocks_mutating_job_routes() {
     assert_eq!(listed_jobs.len(), 2);
     for job_id in [build_job, import_job] {
         let blocked = host.dispatch(
-            EditorHostRequest::new("Acacia.Editor.Session.Jobs.Run").with_argument("id", job_id.as_u64().into()),
+            EditorHostRequest::new("Acacia.Editor.Session.Jobs.Run").with_argument("id", job_id.value().into()),
         );
         let error = blocked
             .error

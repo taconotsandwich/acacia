@@ -58,7 +58,7 @@ fn collect_actions(world: &World) -> Vec<UiActionEvent> {
         return Vec::new();
     };
     let window = queue.ui_action_window();
-    let mut from = cursor.cursor().get();
+    let mut from = cursor.cursor().value();
     let mut overrun = None;
     if from < window.oldest {
         overrun = Some(UiActionCursorOverrun {
@@ -291,5 +291,5 @@ fn has_unread_actions(world: &World) -> bool {
     ) else {
         return false;
     };
-    queue.ui_next_cursor() > cursor.cursor().get()
+    queue.ui_next_cursor() > cursor.cursor().value()
 }

@@ -44,7 +44,7 @@ pub(super) fn validate(state: &AnimatorState, graph: &AnimationGraph) -> Result<
             channel.is_valid()
                 && channel
                     .handles()
-                    .all(|handle| handle.is_valid() && handle.id() < state.playbacks.next_id()),
+                    .all(|handle| handle.is_valid() && handle.value() < state.playbacks.next_id()),
             "invalid play channel",
         )?;
     }
@@ -77,7 +77,7 @@ fn validate_montage(
     state: &AnimatorState,
     handles: &mut std::collections::HashSet<u64>,
 ) -> Result<(), AnimationStateError> {
-    let handle = montage.handle.id();
+    let handle = montage.handle.value();
     require(
         handle != 0 && handle < state.playbacks.next_id() && handles.insert(handle),
         "invalid or duplicate montage handle",

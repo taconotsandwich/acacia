@@ -301,7 +301,7 @@ pub fn snapshot_mounted_canvas(
 
     UiCanvasInspection {
         canvas_entity,
-        document_instance: instance.document_instance().get(),
+        document_instance: instance.document_instance().value(),
         generation: instance.generation(),
         render_mode: instance.render_mode.into(),
         scale_mode: instance.scale_mode.into(),

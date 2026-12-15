@@ -57,7 +57,7 @@ fn stale_handle_after_reuse() {
 fn handle_bits_roundtrip() {
     let mut reg = RuntimeTextureRegistry::new();
     let h = reg.create(2, 2, RuntimeTextureFormat::RGBA8).unwrap();
-    let bits = h.to_bits();
+    let bits = h.value();
     let h2: Handle<RuntimeTexture> = Handle::from_bits(bits).unwrap();
     assert!(reg.get(h2).is_some());
 }

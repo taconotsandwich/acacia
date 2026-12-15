@@ -105,7 +105,7 @@ fn registered_provider_captures_typed_records_and_executes_force_condition_comma
         BEHAVIOR_COMMAND_PAYLOAD,
         &BehaviorCommand::ForceCondition {
             entity: entity_id.to_string(),
-            instance: instance.to_bits(),
+            instance: instance.value(),
             revision: Some(revision + 1),
             leaf,
             value: Some(true),
@@ -121,7 +121,7 @@ fn registered_provider_captures_typed_records_and_executes_force_condition_comma
         BEHAVIOR_COMMAND_PAYLOAD,
         &BehaviorCommand::ForceCondition {
             entity: entity_id.to_string(),
-            instance: instance.to_bits(),
+            instance: instance.value(),
             revision: Some(revision),
             leaf,
             value: Some(true),

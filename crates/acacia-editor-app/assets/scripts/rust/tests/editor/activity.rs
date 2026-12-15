@@ -249,7 +249,7 @@ fn a_running_task_fills_its_share_of_the_track() {
         .unwrap();
     show(&mut app, "tasks");
     run_until_idle(&mut app);
-    let key = running.as_u64().to_string();
+    let key = running.value().to_string();
     let (track, fill) = {
         let store = app.world.resource::<UiDocumentStore>();
         let document = store.get(canvas).unwrap();

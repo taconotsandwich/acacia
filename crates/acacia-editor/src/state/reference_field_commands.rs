@@ -497,7 +497,7 @@ fn validate_collection_role_contracts(
             }
         };
         validate_descriptor_contract(descriptor, role.contract(), schema)?;
-        let target = role.target().get();
+        let target = role.target().value();
         if target == 0 {
             continue;
         }

@@ -24,7 +24,7 @@ struct FakeResources;
 
 impl BarrierResourceCatalog for FakeResources {
     fn barrier_buffer(&self, handle: BufferHandle) -> RhiResult<vk::Buffer> {
-        Ok(vk::Buffer::from_raw(handle.to_bits()))
+        Ok(vk::Buffer::from_raw(handle.value()))
     }
 
     fn barrier_image(&self, handle: TextureHandle) -> RhiResult<BarrierImage> {
@@ -34,7 +34,7 @@ impl BarrierResourceCatalog for FakeResources {
             vk::ImageAspectFlags::COLOR
         };
         Ok(BarrierImage {
-            value: vk::Image::from_raw(handle.to_bits()),
+            value: vk::Image::from_raw(handle.value()),
             aspects,
             shared: (handle.index() == SHARED_TEXTURE_INDEX).then_some(SHARED_IMAGE),
         })

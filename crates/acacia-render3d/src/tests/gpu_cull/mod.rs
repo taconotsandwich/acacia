@@ -174,7 +174,7 @@ fn upload_comes_before_cull_in_compiled_graph() {
     let names: Vec<&str> = compiled
         .pass_order
         .iter()
-        .map(|id| graph.pass(id.index()).unwrap().name())
+        .map(|id| graph.pass(id.value()).unwrap().name())
         .collect();
 
     let upload_idx = names.iter().position(|&n| n == "upload_instances").unwrap();

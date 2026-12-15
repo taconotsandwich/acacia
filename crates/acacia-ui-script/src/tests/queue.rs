@@ -148,7 +148,7 @@ fn taking_the_queue_empties_it_and_identities_keep_counting() {
     let second = commands.get_text(target);
     assert_eq!(
         second,
-        UiCommandId::new(first.get() + 1),
+        UiCommandId::new(first.value() + 1),
         "an identity is never handed out twice"
     );
 }

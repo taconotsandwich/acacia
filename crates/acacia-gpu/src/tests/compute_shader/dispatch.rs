@@ -140,8 +140,8 @@ fn execute_dispatch_binds_runtime_texture() {
     let output = compute_buffers
         .create(2, 4, crate::ComputeBufferType::Default)
         .unwrap();
-    assert!(shaders.set_texture_binding(shader, "source_tex", texture.to_bits()));
-    assert!(shaders.set_buffer_binding(shader, "output", output.to_bits()));
+    assert!(shaders.set_texture_binding(shader, "source_tex", texture.value()));
+    assert!(shaders.set_buffer_binding(shader, "output", output.value()));
     queue.push(PendingDispatch {
         shader_handle: shader,
         kernel_index: 0,
@@ -224,7 +224,7 @@ fn multi_kernel_dispatch_only_requires_used_bindings() {
         .create(1, 4, crate::ComputeBufferType::Default)
         .unwrap();
     assert!(compute_buffers.set_data(first, &1u32.to_le_bytes()));
-    assert!(shaders.set_buffer_binding(shader, "first", first.to_bits()));
+    assert!(shaders.set_buffer_binding(shader, "first", first.value()));
     queue.push(PendingDispatch {
         shader_handle: shader,
         kernel_index: shaders.find_kernel(shader, "use_first").unwrap(),
@@ -299,7 +299,7 @@ fn multi_kernel_binding_filter_follows_helper_calls() {
         .create(1, 4, crate::ComputeBufferType::Default)
         .unwrap();
     assert!(compute_buffers.set_data(first, &2u32.to_le_bytes()));
-    assert!(shaders.set_buffer_binding(shader, "first", first.to_bits()));
+    assert!(shaders.set_buffer_binding(shader, "first", first.value()));
     queue.push(PendingDispatch {
         shader_handle: shader,
         kernel_index: shaders.find_kernel(shader, "use_first_indirectly").unwrap(),
@@ -368,7 +368,7 @@ fn execute_dispatch_uploads_buffers_and_creates_pipeline() {
         .flat_map(u32::to_le_bytes)
         .collect::<Vec<_>>();
     assert!(compute_buffers.set_data(buffer, &data));
-    assert!(shaders.set_buffer_binding(shader, "data", buffer.to_bits()));
+    assert!(shaders.set_buffer_binding(shader, "data", buffer.value()));
     queue.push(PendingDispatch {
         shader_handle: shader,
         kernel_index: 0,

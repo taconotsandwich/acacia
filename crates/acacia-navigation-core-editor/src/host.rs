@@ -67,7 +67,7 @@ fn dispatch_live(
         ));
     };
     let message = "Baking a navmesh.".to_string();
-    let value = job_start_value(Some(job.as_u64()), message.clone());
+    let value = job_start_value(Some(job.value()), message.clone());
     Some(command_response(
         EditorCommandResult::succeeded(message, "navigation", vec![EditorRefreshHint::Jobs]),
         Some(value),

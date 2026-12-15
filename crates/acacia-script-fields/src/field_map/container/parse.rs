@@ -141,7 +141,7 @@ fn validate_layout_fingerprints(metadata: &FieldMapMetadata) -> io::Result<()> {
         validate_layout_fingerprint(
             entry.field_blob.type_id,
             entry.field_blob.layout_fingerprint,
-            computed.get(),
+            computed.value(),
             signature,
             &mut signatures,
         )?;

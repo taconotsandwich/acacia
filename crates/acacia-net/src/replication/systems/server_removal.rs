@@ -35,12 +35,12 @@ pub(super) fn plan(
                 *key,
                 ComponentRemoval {
                     entity: network_id,
-                    type_id: wire_id.raw(),
+                    type_id: wire_id.value(),
                 },
             ))
         })
         .collect();
-    pairs.sort_unstable_by_key(|(_, removal)| (removal.entity.get(), removal.type_id));
+    pairs.sort_unstable_by_key(|(_, removal)| (removal.entity.value(), removal.type_id));
     let mut encoded_bytes = 0_usize;
     let mut retained = 0_usize;
     for (_, removal) in pairs.iter().take(MAX_COMPONENT_REMOVALS_PER_MESSAGE) {

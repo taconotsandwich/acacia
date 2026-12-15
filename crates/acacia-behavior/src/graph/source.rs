@@ -26,15 +26,15 @@ impl GraphSource {
     }
 
     pub fn region(&self, region: RegionId) -> u128 {
-        self.regions[region.index()].region
+        self.regions[region.value()].region
     }
 
     pub fn state(&self, region: RegionId, state: StateId) -> u128 {
-        self.regions[region.index()].members[state.index()]
+        self.regions[region.value()].members[state.value()]
     }
 
     /// `node` is a tree node's position in preorder.
     pub fn node(&self, region: RegionId, node: usize) -> u128 {
-        self.regions[region.index()].members[node]
+        self.regions[region.value()].members[node]
     }
 }

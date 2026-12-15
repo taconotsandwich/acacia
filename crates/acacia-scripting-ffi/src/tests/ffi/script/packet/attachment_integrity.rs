@@ -183,7 +183,7 @@ fn prepare_preserves_reference_entries_while_a_sibling_script_is_pending() {
         .reference_schema()
         .reference_layout_id(REFERENCE_TYPE)
         .unwrap()
-        .get();
+        .value();
 
     let prepared = exchange(
         &mut fixture.world,
@@ -235,7 +235,7 @@ fn prepare_preserves_roots_from_a_neutral_managed_script_entry() {
         .reference_schema()
         .reference_layout_id(REFERENCE_TYPE)
         .unwrap()
-        .get();
+        .value();
 
     let prepared = exchange(
         &mut fixture.world,

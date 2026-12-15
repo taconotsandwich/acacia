@@ -88,7 +88,7 @@ pub fn item_templates(compiled: &CompiledUiDocument) -> Vec<UiItemTemplate> {
                 .filter(|binding| binding.template == index as u32)
                 .filter_map(|binding| {
                     Some(UiItemBinding {
-                        element: mounted.get(binding.element.index() as usize).copied()??,
+                        element: mounted.get(binding.element.value() as usize).copied()??,
                         target: binding.target,
                         source: binding.source,
                         inverted: binding.inverted,

@@ -206,7 +206,7 @@ pub fn encode_script_snapshot(snapshot: &ScriptSnapshot) -> Result<Vec<u8>, Scri
         0
     };
     output.extend_from_slice(&flags.to_le_bytes());
-    output.extend_from_slice(&snapshot.entity.get().to_le_bytes());
+    output.extend_from_slice(&snapshot.entity.value().to_le_bytes());
     output.extend_from_slice(&snapshot.script_type_id.get().to_le_bytes());
     output.extend_from_slice(&snapshot.layout_id.get().to_le_bytes());
     output.extend_from_slice(&snapshot.network_schema_id.get().to_le_bytes());

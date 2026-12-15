@@ -538,7 +538,7 @@ fn reference_identity_allocator_reports_exhaustion_without_panicking() {
         identities
             .network_id_for(network_entity, table.owner(), ReferenceId::new(1).unwrap(),)
             .unwrap()
-            .get(),
+            .value(),
         MAX_NETWORK_REFERENCE_ID
     );
     assert_eq!(

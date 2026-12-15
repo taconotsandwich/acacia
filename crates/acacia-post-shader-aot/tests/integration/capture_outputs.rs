@@ -95,7 +95,7 @@ impl RenderFeature for SceneFeature {
 }
 
 fn render_outputs(world: &mut World) {
-    let target = world.resource::<CaptureTarget>().handle.to_bits();
+    let target = world.resource::<CaptureTarget>().handle.value();
     let viewport = world.resource::<CaptureTarget>().viewport;
     drive_render_pipeline(
         world,

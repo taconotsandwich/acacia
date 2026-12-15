@@ -127,7 +127,7 @@ impl FsmRuntime {
 
         for (index, transition) in transitions.iter().enumerate() {
             match transition.from() {
-                Some(state) => state_transitions[state.index()].push(index),
+                Some(state) => state_transitions[state.value()].push(index),
                 None => any_state_transitions.push(index),
             }
         }
@@ -283,8 +283,8 @@ impl FsmRuntime {
     }
 
     pub(crate) fn force_state(&mut self, state: StateId) -> Result<FsmRequest, FsmError> {
-        if state.index() >= self.definition.states().len() {
-            return Err(FsmError::UnknownState(state.index()));
+        if state.value() >= self.definition.states().len() {
+            return Err(FsmError::UnknownState(state.value()));
         }
         self.start(Operation::ForceState)?;
         self.schedule_state_change(StateChange {
@@ -419,7 +419,7 @@ impl FsmRuntime {
         match cursor.bucket {
             TransitionBucket::State => {
                 let state = self.current_state.expect("initialized FSM has a state");
-                self.state_transitions[state.index()].get(cursor.position).copied()
+                self.state_transitions[state.value()].get(cursor.position).copied()
             }
             TransitionBucket::AnyState => self.any_state_transitions.get(cursor.position).copied(),
         }

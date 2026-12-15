@@ -82,8 +82,8 @@ fn encode_single_variant_acsl(key: &VariantKey, package: &ShaderArtifactPackage)
 
     body.extend_from_slice(&1u32.to_le_bytes());
     body.push(0); // label = None
-    body.extend_from_slice(&descriptor.artifact.backend.get().to_le_bytes());
-    body.extend_from_slice(&descriptor.artifact.format.get().to_le_bytes());
+    body.extend_from_slice(&descriptor.artifact.backend.value().to_le_bytes());
+    body.extend_from_slice(&descriptor.artifact.format.value().to_le_bytes());
     body.extend_from_slice(&descriptor.package_digest);
     body.extend_from_slice(&descriptor.artifact_digest);
     body.extend_from_slice(&descriptor.interface_digest);

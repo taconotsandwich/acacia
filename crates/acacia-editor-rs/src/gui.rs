@@ -197,7 +197,7 @@ impl UiPresentation {
         .map_err(|error| error.to_string())
     }
     pub fn read_actions(&self, cursor: UiActionCursor) -> Result<Vec<u8>, String> {
-        serde_json::from_value(self.reach(PresentationOperation::ReadActions { cursor: cursor.get() })?)
+        serde_json::from_value(self.reach(PresentationOperation::ReadActions { cursor: cursor.value() })?)
             .map_err(|error| error.to_string())
     }
     fn command(
@@ -320,7 +320,7 @@ fn unread_actions(
         )),
         UiActionReadErrorData::CursorOverrun(overrun) => {
             if let Some(position) = position {
-                let oldest = overrun.oldest_available.get();
+                let oldest = overrun.oldest_available.value();
                 failures.push(format!(
                     "The action stream retired actions {position} to {oldest} before they were read"
                 ));
@@ -348,7 +348,7 @@ fn actions(bytes: &[u8]) -> Result<(u64, Vec<UiActionEvent<'_>>), String> {
         .into_iter()
         .map(|event| UiActionEvent { event, message })
         .collect();
-    Ok((batch.next_cursor.get(), events))
+    Ok((batch.next_cursor.value(), events))
 }
 
 /// A project-relative path: '/'-separated, with no empty, `.` or `..`

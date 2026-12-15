@@ -309,7 +309,7 @@ macro_rules! properties {
             ) -> ::core::result::Result<S::Ok, S::Error> {
                 use ::serde::ser::SerializeTuple;
                 let mut pair = serializer.serialize_tuple(2)?;
-                pair.serialize_element(&self.id().get())?;
+                pair.serialize_element(&self.id().value())?;
                 match self {
                     $(Self::$variant(value) => pair.serialize_element(value)?,)*
                 }

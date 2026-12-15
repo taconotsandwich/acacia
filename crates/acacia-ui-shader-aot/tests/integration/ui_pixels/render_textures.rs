@@ -104,7 +104,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         .create(SIZE, SIZE / 2, RenderTextureFormat::Default)
         .expect("a render texture with area is created");
     world.insert_resource(targets);
-    world.insert_resource(Target(target.to_bits()));
+    world.insert_resource(Target(target.value()));
     let mut providers = CameraViewportProviders::new();
     providers.register_viewport_provider(whole_viewport);
     providers.register_target_texture_provider(drawn_into);
@@ -245,7 +245,7 @@ fn an_element_shows_the_render_texture_it_was_handed() {
         &mut authored,
         canvas,
         element,
-        Some(UiElementImage::RenderTexture(target.to_bits())),
+        Some(UiElementImage::RenderTexture(target.value())),
     )
     .unwrap();
     let (mut world, feature) = showing::<RenderTextureRegistry>(&gpu, &mut authored, |world| {
@@ -314,7 +314,7 @@ fn an_element_shows_the_image_decoded_into_a_texture() {
         &mut authored,
         canvas,
         element,
-        Some(UiElementImage::Texture(texture.to_bits())),
+        Some(UiElementImage::Texture(texture.value())),
     )
     .unwrap();
     let (world, feature) = showing::<RuntimeTextureRegistry>(&gpu, &mut authored, |_| {});

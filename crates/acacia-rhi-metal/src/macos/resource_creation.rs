@@ -280,7 +280,7 @@ impl MetalDevice {
                 });
             }
         }
-        buffers.sort_unstable_by_key(|handle| handle.to_bits());
+        buffers.sort_unstable_by_key(|handle| handle.value());
         buffers.dedup();
         dynamic_bindings.sort_unstable_by_key(|binding| binding.binding);
         buffer_sizes.sort_unstable_by_key(|binding| binding.binding);

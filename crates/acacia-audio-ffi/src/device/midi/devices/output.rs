@@ -97,7 +97,7 @@ pub unsafe extern "C" fn acacia_audio_midi_output_schedule(
             output(id, |output| {
                 output
                     .schedule_bytes(at, bytes)
-                    .map(MidiScheduleId::raw)
+                    .map(MidiScheduleId::value)
                     .map_err(status_from_audio_error)
             })
         });
@@ -129,7 +129,7 @@ pub unsafe extern "C" fn acacia_audio_midi_output_send(
             output(id, |output| {
                 output
                     .send_bytes(bytes)
-                    .map(MidiScheduleId::raw)
+                    .map(MidiScheduleId::value)
                     .map_err(status_from_audio_error)
             })
         });

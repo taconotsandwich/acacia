@@ -28,7 +28,7 @@ fn cpu_readback_surface_identifies_its_engine_texture_and_tight_rows() {
     );
 
     assert_eq!(surface.source_texture_id, TEXTURE_ID);
-    assert_eq!(surface.source_texture_id.get(), 0x0000_0007_0000_002a);
+    assert_eq!(surface.source_texture_id.value(), 0x0000_0007_0000_002a);
     assert_eq!(surface.width, 321);
     assert_eq!(surface.height, 180);
     assert_eq!(surface.scale_factor, 2.0);
@@ -97,7 +97,7 @@ fn reserved_texture_route_carries_the_texture_store_identity() {
     let ViewportPayloadRoute::TextureId(texture_id) = route else {
         panic!("texture-id route must carry its texture identity");
     };
-    assert_eq!(texture_id.get(), 0x0000_0007_0000_002a);
+    assert_eq!(texture_id.value(), 0x0000_0007_0000_002a);
 }
 
 #[test]

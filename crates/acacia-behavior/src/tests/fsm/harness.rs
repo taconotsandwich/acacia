@@ -213,13 +213,13 @@ impl Harness {
         loop {
             let response = match request {
                 FsmRequest::Condition(leaf) => {
-                    let name = self.leaf_name(leaf.index()).to_owned();
+                    let name = self.leaf_name(leaf.value()).to_owned();
                     let value = self.conditions.get(&name).copied().unwrap_or(false);
                     self.trace.push(Trace::Condition(name));
                     FsmResponse::Condition(value)
                 }
                 FsmRequest::Action(leaf) | FsmRequest::ExitAction(leaf) => {
-                    let name = self.leaf_name(leaf.index()).to_owned();
+                    let name = self.leaf_name(leaf.value()).to_owned();
                     self.trace.push(Trace::Action(name));
                     FsmResponse::ActionComplete
                 }

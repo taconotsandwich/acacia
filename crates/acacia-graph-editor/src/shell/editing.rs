@@ -99,7 +99,7 @@ impl Editing {
         let key = event.item_text_key()?.strip_prefix("property:")?;
         let (owner, property) = key.split_once(':')?;
         let is_text_input =
-            event.what() == (UiEventId::Input, UiEventPhase::End) && event.subject() == UiPropertyId::TEXT.get();
+            event.what() == (UiEventId::Input, UiEventPhase::End) && event.subject() == UiPropertyId::TEXT.value();
         if matches!(
             event.what(),
             (UiEventId::Focus, UiEventPhase::Start) | (UiEventId::Press, UiEventPhase::Start)

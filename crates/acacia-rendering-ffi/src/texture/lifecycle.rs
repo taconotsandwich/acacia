@@ -33,7 +33,7 @@ pub extern "C" fn acacia_runtime_texture_create(
             let reg = world.resource_mut::<RuntimeTextureRegistry>();
             match reg.create(width, height, fmt) {
                 Some(handle) => {
-                    out_handle.write(handle.to_bits());
+                    out_handle.write(handle.value());
                     StatusCode::Ok
                 }
                 None => {

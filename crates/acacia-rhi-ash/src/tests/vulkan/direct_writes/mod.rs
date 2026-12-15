@@ -200,7 +200,7 @@ fn live_a_write_to_a_buffer_a_pending_submission_uses_is_staged() {
             .unwrap()
             .last_submission
             .load(Ordering::Relaxed),
-        id.unwrap().get()
+        id.unwrap().value()
     );
     assert_eq!(read(&device, written, 16), [4; 16]);
 }

@@ -52,7 +52,7 @@ fn emit() -> String {
                 .parse_value(sample)
                 .unwrap_or_else(|error| panic!("{}: `{sample}`: {error}", descriptor.name()));
             let bytes = postcard::to_allocvec(&declaration).expect("a declaration encodes");
-            let _ = write!(out, "{} {} ", descriptor.id().get(), descriptor.name());
+            let _ = write!(out, "{} {} ", descriptor.id().value(), descriptor.name());
             for byte in bytes {
                 let _ = write!(out, "{byte:02x}");
             }

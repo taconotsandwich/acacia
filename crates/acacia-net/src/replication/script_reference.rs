@@ -57,7 +57,7 @@ impl NetworkReferenceId {
         }
     }
 
-    pub const fn get(self) -> u64 {
+    pub const fn value(self) -> u64 {
         self.0.get()
     }
 }
@@ -238,10 +238,10 @@ pub fn resolve_script_reference_fields_in_transaction(
                 if detached.is_null() {
                     return Ok(ReferenceId::NULL);
                 }
-                local_ids.get(&detached.get()).copied().ok_or_else(|| {
+                local_ids.get(&detached.value()).copied().ok_or_else(|| {
                     ReferenceTableError::InvalidSchema(format!(
                         "script reference field targets absent detached ordinal {}",
-                        detached.get()
+                        detached.value()
                     ))
                 })
             },

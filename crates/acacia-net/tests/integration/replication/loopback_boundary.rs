@@ -154,7 +154,7 @@ impl BoundaryPair {
             client_peer_count: peers.len(),
             client_mapping_count: mapping_count,
             client_peer,
-            mapped_network_id: network_id.map(|id| id.get()),
+            mapped_network_id: network_id.map(|id| id.value()),
             mapped_client_entity,
             health,
             client_last_received_tick: cursor.last_received_tick,
@@ -198,15 +198,15 @@ impl BoundaryPair {
         let msg = &messages[0];
         assert_eq!(msg.channel, ChannelKind::ReliableOrdered);
         assert_eq!(
-            msg.message.spawns.iter().map(|id| id.get()).collect::<Vec<_>>(),
+            msg.message.spawns.iter().map(|id| id.value()).collect::<Vec<_>>(),
             projection.mapped_network_id.into_iter().collect::<Vec<_>>()
         );
         assert!(msg.message.despawns.is_empty());
         assert!(msg.message.removals.is_empty());
         assert_eq!(msg.message.entries.len(), 1);
         let entry = &msg.message.entries[0];
-        assert_eq!(Some(entry.entity.get()), projection.mapped_network_id);
-        assert_eq!(entry.type_id, BoundaryHealth::wire_id().raw());
+        assert_eq!(Some(entry.entity.value()), projection.mapped_network_id);
+        assert_eq!(entry.type_id, BoundaryHealth::wire_id().value());
         assert!(entry.full);
         assert!(!entry.payload.is_empty());
 
@@ -306,8 +306,8 @@ fn one_ordered_loopback_pair_applies_one_exact_health_delta() {
     assert!(msg.message.removals.is_empty());
     assert_eq!(msg.message.entries.len(), 1);
     let entry = &msg.message.entries[0];
-    assert_eq!(Some(entry.entity.get()), state.mapped_network_id);
-    assert_eq!(entry.type_id, BoundaryHealth::wire_id().raw());
+    assert_eq!(Some(entry.entity.value()), state.mapped_network_id);
+    assert_eq!(entry.type_id, BoundaryHealth::wire_id().value());
     assert!(!entry.full);
     assert!(!entry.payload.is_empty());
 }

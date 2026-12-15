@@ -72,7 +72,7 @@ pub unsafe extern "C" fn acacia_animator3d_play_state(
             return with_animator!(entity, |animator| {
                 let handle = animator.issue_playback();
                 // SAFETY: `out` was checked non-null and C# passes it as one writable handle.
-                unsafe { *out = FfiPlaybackHandle { id: handle.id() } };
+                unsafe { *out = FfiPlaybackHandle { id: handle.value() } };
                 push_domain_command(AnimationCommand::PlayState {
                     entity: Entity::from(entity),
                     handle,
@@ -86,7 +86,7 @@ pub unsafe extern "C" fn acacia_animator3d_play_state(
         with_animator_mut!(entity, |animator| {
             let handle = animator.play_state(target, options);
             // SAFETY: `out` was checked non-null and C# passes it as one writable handle.
-            unsafe { *out = FfiPlaybackHandle { id: handle.id() } };
+            unsafe { *out = FfiPlaybackHandle { id: handle.value() } };
             StatusCode::Ok
         })
     })
@@ -138,7 +138,7 @@ pub unsafe extern "C" fn acacia_animator3d_then_state(
             return with_animator!(entity, |animator| {
                 let handle = animator.issue_playback();
                 // SAFETY: `out` was checked non-null and C# passes it as one writable handle.
-                unsafe { *out = FfiPlaybackHandle { id: handle.id() } };
+                unsafe { *out = FfiPlaybackHandle { id: handle.value() } };
                 push_domain_command(AnimationCommand::ThenState {
                     entity: Entity::from(entity),
                     handle,
@@ -153,7 +153,7 @@ pub unsafe extern "C" fn acacia_animator3d_then_state(
         with_animator_mut!(entity, |animator| {
             let handle = animator.then_state(predecessor, target, options);
             // SAFETY: `out` was checked non-null and C# passes it as one writable handle.
-            unsafe { *out = FfiPlaybackHandle { id: handle.id() } };
+            unsafe { *out = FfiPlaybackHandle { id: handle.value() } };
             StatusCode::Ok
         })
     })

@@ -207,7 +207,7 @@ fn standalone_component_removal_forgets_only_the_target_type() {
         despawns: Vec::new(),
         removals: vec![ComponentRemoval {
             entity: id,
-            type_id: removed_type.raw(),
+            type_id: removed_type.value(),
         }],
         entries: Vec::new(),
     };
@@ -238,7 +238,7 @@ fn fan_out_update_then_removal_leaves_no_snapshot() {
             Vec::new(),
             vec![DeltaEntry {
                 entity: id,
-                type_id: FAN_OUT_WIRE_ID.raw(),
+                type_id: FAN_OUT_WIRE_ID.value(),
                 full: true,
                 payload: vec![10],
             }],
@@ -248,7 +248,7 @@ fn fan_out_update_then_removal_leaves_no_snapshot() {
             11,
             vec![ComponentRemoval {
                 entity: id,
-                type_id: FAN_OUT_WIRE_ID.raw(),
+                type_id: FAN_OUT_WIRE_ID.value(),
             }],
             Vec::new(),
         ),
@@ -273,7 +273,7 @@ fn fan_out_removal_then_readd_starts_a_fresh_snapshot_lifetime() {
             10,
             vec![ComponentRemoval {
                 entity: id,
-                type_id: FAN_OUT_WIRE_ID.raw(),
+                type_id: FAN_OUT_WIRE_ID.value(),
             }],
             Vec::new(),
         ),
@@ -283,7 +283,7 @@ fn fan_out_removal_then_readd_starts_a_fresh_snapshot_lifetime() {
             Vec::new(),
             vec![DeltaEntry {
                 entity: id,
-                type_id: FAN_OUT_WIRE_ID.raw(),
+                type_id: FAN_OUT_WIRE_ID.value(),
                 full: true,
                 payload: vec![11],
             }],

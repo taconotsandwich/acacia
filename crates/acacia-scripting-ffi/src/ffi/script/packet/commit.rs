@@ -132,7 +132,9 @@ pub(super) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<V
             ));
         }
         let (graph_revision, table_owner_id) = match &table_commit {
-            TableCommit::Existing(table) | TableCommit::Created(table) => (table.graph_revision(), table.owner().get()),
+            TableCommit::Existing(table) | TableCommit::Created(table) => {
+                (table.graph_revision(), table.owner().value())
+            }
             TableCommit::None => (1, 0),
         };
         let source_changed = match &entry.source {
@@ -197,7 +199,7 @@ pub(super) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<V
             }
         };
         let mut header = PacketHeader::decode(&response).expect("freshly encoded COMMIT response header is invalid");
-        header.storage_epoch = advanced.get();
+        header.storage_epoch = advanced.value();
         header
             .encode(&mut response)
             .expect("claimed storage epoch invalidated COMMIT response header");
@@ -375,7 +377,7 @@ fn preflight_live(world: &mut World, entry: &PreparedEntry) -> PacketResult<()> 
                 .ok_or_else(|| revision_conflict("reference source vanished after PREPARE"))?;
             if source.owner_revision() != entry.expected_owner_revision
                 || source.concrete_type_id() != entry.owner.concrete_type_id
-                || source.layout_id().get() != entry.owner.layout_id
+                || source.layout_id().value() != entry.owner.layout_id
             {
                 return Err(revision_conflict("reference source changed after PREPARE"));
             }

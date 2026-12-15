@@ -101,7 +101,7 @@ fn a_camera_with_a_target_texture_sees_the_targets_extent() {
     let camera = RenderCamera2D {
         entity: world.spawn(),
         camera: Camera2D {
-            target_texture: target.to_bits(),
+            target_texture: target.value(),
             ..Camera2D::default()
         },
         transform: transform(Vec2::ZERO),

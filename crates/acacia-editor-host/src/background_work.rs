@@ -350,7 +350,7 @@ impl BackgroundWorkCoordinator {
             )
         } else {
             (
-                format!("Job {} has no cancellable background worker.", job_id.as_u64()),
+                format!("Job {} has no cancellable background worker.", job_id.value()),
                 "jobs",
             )
         };

@@ -218,8 +218,8 @@ impl From<ResolvedTextureBinding> for TextureBindingSignature {
     fn from(binding: ResolvedTextureBinding) -> Self {
         Self {
             ready: binding.ready,
-            texture: binding.texture.to_bits(),
-            sampler: binding.sampler.to_bits(),
+            texture: binding.texture.value(),
+            sampler: binding.sampler.value(),
         }
     }
 }

@@ -98,7 +98,7 @@ impl SpritePreviewing for EditorSession {
                     }),
                 );
                 if let Some((_, preview)) = self.preview_mut::<SpriteClipPreview>() {
-                    let owner = PlaybackOwner::from_raw(owner.raw());
+                    let owner = PlaybackOwner::from_raw(owner.value());
                     preview.player.get_mut().begin(owner);
                 }
             }

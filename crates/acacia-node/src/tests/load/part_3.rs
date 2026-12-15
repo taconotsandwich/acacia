@@ -235,7 +235,7 @@ fn add_orphan_self_cycle(table: &mut acacia_script_fields::ScriptReferenceTable)
             ),
         )
         .unwrap();
-    let cycle = surviving_reference_entry(SURVIVING_REFERENCE_TYPE, id.get(), &[], &[], &[], &[]);
+    let cycle = surviving_reference_entry(SURVIVING_REFERENCE_TYPE, id.value(), &[], &[], &[], &[]);
     table
         .replace_payload(
             id,
@@ -245,7 +245,7 @@ fn add_orphan_self_cycle(table: &mut acacia_script_fields::ScriptReferenceTable)
             ),
         )
         .unwrap();
-    id.get()
+    id.value()
 }
 
 #[cfg(feature = "managed-scripting")]

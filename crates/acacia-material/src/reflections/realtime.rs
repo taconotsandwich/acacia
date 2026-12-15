@@ -390,7 +390,7 @@ fn capture_probe(
         if entry.cycle.next_face() != Some(face) {
             return Err("planned reflection face no longer matches its pending cycle".into());
         }
-        if !crate::systems::render_probe_face(world, frame, planned, target.to_bits()) {
+        if !crate::systems::render_probe_face(world, frame, planned, target.value()) {
             return Err("probe face graph or scene-color copy failed".into());
         }
         let texture = {

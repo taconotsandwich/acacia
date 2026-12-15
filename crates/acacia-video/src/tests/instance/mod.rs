@@ -83,11 +83,11 @@ fn a_token_names_exactly_what_the_identity_names() {
 fn tokens_are_the_same_values_on_every_run() {
     let entity = Entity::new(1, 0);
     assert_eq!(
-        VideoSurfaceId::authored(entity, "intro").token().get(),
+        VideoSurfaceId::authored(entity, "intro").token().value(),
         0xf564_7eb2_33b5_416b,
     );
     assert_eq!(
-        VideoSurfaceId::positional(entity, 3).token().get(),
+        VideoSurfaceId::positional(entity, 3).token().value(),
         0x6607_d771_bad9_aca1,
     );
 }

@@ -73,7 +73,7 @@ impl MountSeed {
     /// Derive the initial mounted fields from validated compiled tables.
     pub(crate) fn from_compiled(compiled: &CompiledUiDocument) -> Self {
         let (dom, mounted) = compiled_dom(compiled);
-        let mounted_index = |id: CompiledNodeId| mounted.get(id.index() as usize).copied();
+        let mounted_index = |id: CompiledNodeId| mounted.get(id.value() as usize).copied();
         Self {
             compiled_nodes: compiled_identities(&mounted, dom.nodes.len()),
             text_slots: compiled
@@ -229,7 +229,7 @@ pub(crate) fn push_compiled_node(
     while let Some((id, parent)) = pending.pop() {
         let index = nodes.len() as u32;
         let node = compiled.node(id).expect("validated compiled node");
-        mounted[id.index() as usize] = Some(index);
+        mounted[id.value() as usize] = Some(index);
         let dom = match &node.kind {
             CompiledNodeKind::Text(text) => DomNode::new_text(compiled.strings().get(*text).unwrap_or_default()),
             CompiledNodeKind::Element(element) => {

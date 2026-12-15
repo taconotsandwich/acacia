@@ -22,7 +22,7 @@ impl WgpuDevice {
         let mut resources = Vec::new();
         match object {
             ObjectHandle::Buffer(handle) => {
-                if self.active_readbacks.lock().contains(&handle.to_bits()) {
+                if self.active_readbacks.lock().contains(&handle.value()) {
                     return Err(RhiError::InvalidDescriptor {
                         object: "buffer",
                         reason: "cannot destroy a buffer reserved for readback".into(),
@@ -69,7 +69,7 @@ impl WgpuDevice {
             )),
             ObjectHandle::QuerySet(handle) => {
                 resources.push(DeferredResource::QuerySet(self.query_sets.lock().remove(handle)?));
-                self.timestamp_readbacks.lock().remove(&handle.to_bits());
+                self.timestamp_readbacks.lock().remove(&handle.value());
             }
             ObjectHandle::Surface(handle) => {
                 if self.surface_frames.lock().any(|frame| frame.surface == handle) {
@@ -99,13 +99,13 @@ impl WgpuDevice {
         let completed_before = self.completed_submission.load(Ordering::Acquire);
         let native_mode = match mode {
             PollMode::Poll => Some(wgpu::PollType::Poll),
-            PollMode::WaitFor(requested) if requested.get() <= completed_before => None,
+            PollMode::WaitFor(requested) if requested.value() <= completed_before => None,
             PollMode::WaitFor(requested) => {
-                let latest = submissions.latest_submitted.map(SubmissionId::get).unwrap_or(0);
-                if requested.get() > latest {
+                let latest = submissions.latest_submitted.map(SubmissionId::value).unwrap_or(0);
+                if requested.value() > latest {
                     return Err(RhiError::InvalidDescriptor {
                         object: "submission wait",
-                        reason: format!("submission {} has not been submitted", requested.get()),
+                        reason: format!("submission {} has not been submitted", requested.value()),
                     });
                 }
                 #[cfg(target_arch = "wasm32")]
@@ -122,7 +122,10 @@ impl WgpuDevice {
                         .ok_or_else(|| RhiError::Backend {
                             backend: acacia_rhi::BackendId::WGPU,
                             code: "submission_index_missing".into(),
-                            message: format!("native index for submission {} was retired too early", requested.get()),
+                            message: format!(
+                                "native index for submission {} was retired too early",
+                                requested.value()
+                            ),
                         })?;
                     Some(wgpu::PollType::Wait {
                         submission_index: Some(native),
@@ -134,11 +137,12 @@ impl WgpuDevice {
         if let Some(native_mode) = native_mode {
             let status = self.device.poll(native_mode).map_err(poll_error)?;
             if let PollMode::WaitFor(requested) = mode {
-                self.completed_submission.fetch_max(requested.get(), Ordering::Release);
+                self.completed_submission
+                    .fetch_max(requested.value(), Ordering::Release);
             } else if status.is_queue_empty()
                 && let Some(latest) = submissions.latest_submitted
             {
-                self.completed_submission.fetch_max(latest.get(), Ordering::Release);
+                self.completed_submission.fetch_max(latest.value(), Ordering::Release);
             }
         }
         drop(submissions);
@@ -156,7 +160,7 @@ impl WgpuDevice {
         while submissions
             .native_indices
             .front()
-            .is_some_and(|(id, _)| id.get() <= completed)
+            .is_some_and(|(id, _)| id.value() <= completed)
         {
             submissions.native_indices.pop_front();
         }
@@ -267,15 +271,15 @@ impl WgpuDevice {
         }
         let completed = self.completed_submission.load(Ordering::Acquire);
         let submissions = self.submissions.lock();
-        let latest = submissions.latest_submitted.map(SubmissionId::get).unwrap_or(0);
-        if request.after.get() > latest {
+        let latest = submissions.latest_submitted.map(SubmissionId::value).unwrap_or(0);
+        if request.after.value() > latest {
             return Err(RhiError::InvalidDescriptor {
                 object: "buffer readback",
                 reason: "the requested submission has not been submitted".into(),
             });
         }
         let wait_for = submissions.latest_submitted;
-        let native = if wait_for.is_none_or(|submitted| submitted.get() <= completed) {
+        let native = if wait_for.is_none_or(|submitted| submitted.value() <= completed) {
             None
         } else {
             let wait_for = wait_for.ok_or_else(|| RhiError::Backend {
@@ -296,7 +300,7 @@ impl WgpuDevice {
                     })?,
             )
         };
-        if !reserve_readback_handle(&self.active_readbacks, request.buffer.to_bits()) {
+        if !reserve_readback_handle(&self.active_readbacks, request.buffer.value()) {
             return Err(RhiError::InvalidDescriptor {
                 object: "buffer readback",
                 reason: "the buffer already has an active readback".into(),
@@ -304,7 +308,7 @@ impl WgpuDevice {
         }
         let lease = ReadbackLease {
             owner: self,
-            handle: request.buffer.to_bits(),
+            handle: request.buffer.value(),
             buffer: buffer.value.clone(),
             mapping_started: false,
             reserved: true,
@@ -377,7 +381,7 @@ fn poll_error(error: wgpu::PollError) -> RhiError {
 }
 
 pub(crate) fn remains_deferred(retire_after: Option<SubmissionId>, completed: u64) -> bool {
-    retire_after.is_some_and(|id| id.get() > completed)
+    retire_after.is_some_and(|id| id.value() > completed)
 }
 
 #[cfg(test)]

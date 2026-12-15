@@ -46,7 +46,7 @@ pub fn register_animator_2d_effective_sprite(app: &mut App) {
         .resource_mut::<EffectiveSpriteRegistry>()
         .register(EffectiveSpriteContributor::new(
             ANIMATOR2D_OVERRIDE_ID,
-            TypedComponentTypeId::<Animator2D>::of().raw(),
+            TypedComponentTypeId::<Animator2D>::of().value(),
             resolve,
         ));
 }

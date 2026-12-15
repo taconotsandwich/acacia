@@ -11,7 +11,7 @@ macro_rules! index_id {
                 Self(u32::try_from(index).expect("behavior graph index exceeds u32"))
             }
 
-            pub const fn index(self) -> usize {
+            pub const fn value(self) -> usize {
                 self.0 as usize
             }
         }
@@ -77,7 +77,7 @@ impl BehaviorGraph {
     }
 
     pub fn region(&self, id: RegionId) -> &Region {
-        &self.regions[id.index()]
+        &self.regions[id.value()]
     }
 
     pub fn region_id(&self, name: &str) -> Option<RegionId> {
@@ -131,7 +131,7 @@ impl FsmRegion {
     }
 
     pub fn state(&self, id: StateId) -> &FsmState {
-        &self.states[id.index()]
+        &self.states[id.value()]
     }
 
     pub fn state_id(&self, name: &str) -> Option<StateId> {

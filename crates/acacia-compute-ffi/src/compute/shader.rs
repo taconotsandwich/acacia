@@ -72,7 +72,7 @@ pub extern "C" fn acacia_compute_shader_instantiate(asset_handle: u64, out_handl
             let registry = world.resource_mut::<ComputeShaderRegistry>();
             match registry.load_package(package, gpu, shader_modules) {
                 Ok(handle) => {
-                    out_handle.write(handle.to_bits());
+                    out_handle.write(handle.value());
                     StatusCode::Ok
                 }
                 Err(error) => {

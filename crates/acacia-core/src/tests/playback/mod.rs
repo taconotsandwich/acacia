@@ -36,7 +36,7 @@ fn handles_are_unique_nonzero_and_read_active_while_queued() {
     assert_eq!(table.state(first).contribution, PlaybackContribution::None);
     assert_eq!(table.state(PlaybackHandle::INVALID), PlaybackStatus::UNKNOWN);
     assert_eq!(
-        table.state(PlaybackHandle::from_raw(second.id() + 1)),
+        table.state(PlaybackHandle::from_raw(second.value() + 1)),
         PlaybackStatus::UNKNOWN
     );
 }
@@ -47,7 +47,7 @@ fn next_id_is_the_handle_the_table_issues_next() {
     assert_eq!(table.next_id(), 1);
     let first = table.issue();
     table.issue();
-    assert_eq!(first.id(), 1);
+    assert_eq!(first.value(), 1);
     assert_eq!(table.next_id(), 3);
 }
 

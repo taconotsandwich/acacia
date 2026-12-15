@@ -6,11 +6,11 @@ use crate::ids::{UiActionId, UiBindingId, UiListenerId};
 #[test]
 fn an_authored_name_derives_one_identity_for_every_surface() {
     assert_eq!(UiBindingId::from_name(""), UiBindingId::ZERO);
-    assert_eq!(UiBindingId::from_name("score").get(), 0xd22f_9095);
+    assert_eq!(UiBindingId::from_name("score").value(), 0xd22f_9095);
     assert_ne!(UiBindingId::from_name("score"), UiBindingId::from_name("health"));
     assert_eq!(
-        UiBindingId::from_name("play").get(),
-        UiActionId::from_name("play").get(),
+        UiBindingId::from_name("play").value(),
+        UiActionId::from_name("play").value(),
         "one statement of how a name becomes a number, whatever it names"
     );
 }

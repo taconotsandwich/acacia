@@ -203,7 +203,7 @@ impl<T: 'static> TypedComponentTypeId<T> {
         }
     }
 
-    pub fn raw(self) -> ComponentTypeId {
+    pub fn value(self) -> ComponentTypeId {
         self.raw
     }
 }

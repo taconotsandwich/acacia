@@ -62,7 +62,7 @@ fn submission_ids_start_at_one_and_increase_monotonically() {
     let mut counter = SubmissionIdCounter::default();
 
     for expected in 1..=3 {
-        assert_eq!(counter.current().unwrap().get(), expected);
+        assert_eq!(counter.current().unwrap().value(), expected);
         counter.advance();
     }
 }
@@ -397,7 +397,7 @@ fn live_submissions_mark_every_buffer_they_use() {
         })
         .unwrap();
     for buffer in [written, copied, bound] {
-        assert_eq!(last_submission(&device, buffer), first.get());
+        assert_eq!(last_submission(&device, buffer), first.value());
     }
     assert_eq!(last_submission(&device, untouched), 0);
 
@@ -407,9 +407,9 @@ fn live_submissions_mark_every_buffer_they_use() {
             commands: vec![copy(written, copied)],
         })))
         .unwrap();
-    assert_eq!(last_submission(&device, written), second.get());
-    assert_eq!(last_submission(&device, copied), second.get());
-    assert_eq!(last_submission(&device, bound), first.get());
+    assert_eq!(last_submission(&device, written), second.value());
+    assert_eq!(last_submission(&device, copied), second.value());
+    assert_eq!(last_submission(&device, bound), first.value());
 
     device.poll(PollMode::WaitFor(second)).unwrap();
     for buffer in [written, copied, bound, untouched] {

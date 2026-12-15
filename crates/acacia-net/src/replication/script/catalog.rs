@@ -23,7 +23,7 @@ pub enum ReplicatedRecordId {
 
 impl ReplicatedRecordId {
     pub fn native(type_id: ReplicatedTypeId) -> Result<Self, ScriptReplicationError> {
-        NonZeroU64::new(type_id.raw())
+        NonZeroU64::new(type_id.value())
             .map(Self::Native)
             .ok_or(ScriptReplicationError::ZeroIdentity {
                 field: "native record type ID",

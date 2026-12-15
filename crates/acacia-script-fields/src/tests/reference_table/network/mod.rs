@@ -143,10 +143,10 @@ fn source_cycle() -> (ScriptReferenceTable, ReferenceId, ReferenceId) {
     let first = transaction.create(TYPE_A).unwrap();
     let second = transaction.create(TYPE_A).unwrap();
     transaction
-        .replace_fixed(first, second.get().to_le_bytes().to_vec())
+        .replace_fixed(first, second.value().to_le_bytes().to_vec())
         .unwrap();
     transaction
-        .replace_fixed(second, first.get().to_le_bytes().to_vec())
+        .replace_fixed(second, first.value().to_le_bytes().to_vec())
         .unwrap();
     transaction.commit().unwrap();
     table.try_install_gc_handle(first, GCHandle(0x1111)).unwrap();
@@ -166,7 +166,7 @@ fn selected_field_helper_remaps_fixed_and_dynamic_rids_without_owner_payload() {
             ReferenceFieldStorage::Fixed,
             &fixed,
             |id| {
-                assert_eq!(id.get(), 7);
+                assert_eq!(id.value(), 7);
                 ReferenceId::new(2)
             },
         )
@@ -246,7 +246,7 @@ fn detached_graph_round_trip_preserves_alias_cycle_and_allocates_fresh_ids() {
     assert_eq!(graph, raw_graph);
     assert_eq!(source_ids, vec![first, second]);
     assert_eq!(
-        graph.roots().iter().map(|root| root.get()).collect::<Vec<_>>(),
+        graph.roots().iter().map(|root| root.value()).collect::<Vec<_>>(),
         vec![1, 2, 1, 0]
     );
     assert_eq!(graph.nodes().len(), 2);
@@ -343,7 +343,7 @@ fn invalid_graph_rejection_does_not_mutate_the_staged_table() {
     ));
     assert!(transaction.get(existing).is_some());
     let next = transaction.create(TYPE_A).unwrap();
-    assert_eq!(next.get(), existing.get() + 1);
+    assert_eq!(next.value(), existing.value() + 1);
     transaction.commit().unwrap();
     assert_eq!(destination.len(), 2);
 }

@@ -240,7 +240,7 @@ impl Running {
             BEHAVIOR_COMMAND_PAYLOAD,
             &BehaviorCommand::ForceCondition {
                 entity: self.id.to_string(),
-                instance: self.instance.to_bits(),
+                instance: self.instance.value(),
                 revision,
                 leaf,
                 value,
@@ -368,7 +368,7 @@ fn a_command_that_finds_no_brain_says_what_it_missed() {
         BEHAVIOR_COMMAND_PAYLOAD,
         &BehaviorCommand::ForceCondition {
             entity: Uuid::from_u128(1).to_string(),
-            instance: running.instance.to_bits(),
+            instance: running.instance.value(),
             revision,
             leaf: ready,
             value: Some(true),
@@ -384,7 +384,7 @@ fn a_command_that_finds_no_brain_says_what_it_missed() {
         BEHAVIOR_COMMAND_PAYLOAD,
         &BehaviorCommand::ForceCondition {
             entity: running.id.to_string(),
-            instance: BehaviorInstanceId::INVALID.to_bits(),
+            instance: BehaviorInstanceId::INVALID.value(),
             revision,
             leaf: ready,
             value: Some(true),

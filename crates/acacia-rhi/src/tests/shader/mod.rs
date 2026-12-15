@@ -14,7 +14,7 @@ fn artifact_identity_is_open_and_backend_owned() {
         payload: Arc::from([1]),
         backend_abi: Arc::from([2]),
     };
-    assert_eq!(artifact.format.get(), 7);
+    assert_eq!(artifact.format.value(), 7);
 }
 
 #[test]
@@ -25,9 +25,9 @@ fn declared_artifact_formats_are_distinct_and_nonzero() {
         ArtifactFormatId::SPIR_V,
     ];
     for format in formats {
-        assert!(ArtifactFormatId::new(format.get()).is_some());
+        assert!(ArtifactFormatId::new(format.value()).is_some());
     }
-    let distinct = formats.iter().map(|format| format.get()).collect::<BTreeSet<_>>();
+    let distinct = formats.iter().map(|format| format.value()).collect::<BTreeSet<_>>();
     assert_eq!(distinct.len(), formats.len());
 }
 

@@ -559,7 +559,7 @@ fn presentation_panels_hold_both_public_surface_kinds() {
         .presentation_surface
         .expect("viewport must carry an editor-world surface");
     assert_eq!(editor.kind, ViewportSurfaceKind::EditorWorld);
-    assert_eq!(editor.source_texture_id.get(), 0x1001);
+    assert_eq!(editor.source_texture_id.value(), 0x1001);
     assert_eq!(editor.overlay_plane, ViewportOverlayPlane::Separate);
     assert_eq!(editor.payload_route, ViewportPayloadRoute::CpuReadbackFrame);
     assert_eq!(editor.tight_bytes_per_row(), 960 * 4);
@@ -570,7 +570,7 @@ fn presentation_panels_hold_both_public_surface_kinds() {
         .presentation_surface
         .expect("game view must carry a runtime surface");
     assert_eq!(runtime.kind, ViewportSurfaceKind::RuntimeGameView);
-    assert_eq!(runtime.source_texture_id.get(), 0x2001);
+    assert_eq!(runtime.source_texture_id.value(), 0x2001);
     assert_eq!(runtime.overlay_plane, ViewportOverlayPlane::None);
     assert_eq!(runtime.payload_route, ViewportPayloadRoute::CpuReadbackFrame);
     assert_eq!(runtime.tight_bytes_per_row(), 1280 * 4);

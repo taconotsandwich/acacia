@@ -63,16 +63,16 @@ fn coordinator_runs_nested_regions_and_preserves_event_order() {
     let VmYield::StateChanged(changed) = changed else {
         panic!("expected Done state change");
     };
-    assert_eq!(changed.region.index(), 0);
-    assert_eq!(changed.from.map(|state| state.index()), Some(0));
-    assert_eq!(changed.to.index(), 1);
+    assert_eq!(changed.region.value(), 0);
+    assert_eq!(changed.from.map(|state| state.value()), Some(0));
+    assert_eq!(changed.to.value(), 1);
     assert!(!changed.forced);
     assert_eq!(
         vm.continue_event().expect("deliver state change"),
         VmYield::Complete(LayerStatus::Success)
     );
     assert_eq!(vm.status(), LayerStatus::Success);
-    assert_eq!(vm.previous_state().map(|state| state.index()), Some(0));
+    assert_eq!(vm.previous_state().map(|state| state.value()), Some(0));
 }
 
 #[test]
@@ -117,13 +117,13 @@ fn swap_revision_changes_exactly_when_the_new_graph_becomes_active() {
         panic!("preserved state should be entered through a forced event");
     };
     assert_eq!(changed.from, None);
-    assert_eq!(changed.to.index(), 0);
+    assert_eq!(changed.to.value(), 0);
     assert!(changed.forced);
     assert_eq!(
         vm.continue_event().expect("complete preserved entry"),
         VmYield::Complete(LayerStatus::Running)
     );
-    assert_eq!(vm.current_state().map(|state| state.index()), Some(0));
+    assert_eq!(vm.current_state().map(|state| state.value()), Some(0));
 
     assert_eq!(
         vm.begin_swap(graph(), false).expect("fresh graph swap"),
@@ -138,9 +138,9 @@ fn initialize(vm: &mut BehaviorVm) {
     let VmYield::StateChanged(changed) = first else {
         panic!("first tick should enter Idle");
     };
-    assert_eq!(changed.region.index(), 0);
+    assert_eq!(changed.region.value(), 0);
     assert_eq!(changed.from, None);
-    assert_eq!(changed.to.index(), 0);
+    assert_eq!(changed.to.value(), 0);
     assert_eq!(
         vm.continue_event().expect("deliver initial state"),
         VmYield::Complete(LayerStatus::Running)

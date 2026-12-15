@@ -16,7 +16,7 @@ impl NetworkEntityId {
         }
     }
 
-    pub const fn get(self) -> u64 {
+    pub const fn value(self) -> u64 {
         self.0.get()
     }
 }
@@ -31,7 +31,7 @@ impl TryFrom<u64> for NetworkEntityId {
 
 impl From<NetworkEntityId> for u64 {
     fn from(value: NetworkEntityId) -> Self {
-        value.get()
+        value.value()
     }
 }
 

@@ -181,7 +181,7 @@ impl Menus {
             return Some(Ok(()));
         }
         if event.authored_id() == "graph-create-filter" {
-            if event.what() == (UiEventId::Input, UiEventPhase::End) && event.subject() == UiPropertyId::TEXT.get() {
+            if event.what() == (UiEventId::Input, UiEventPhase::End) && event.subject() == UiPropertyId::TEXT.value() {
                 let filter = event.text()?.to_owned();
                 session.with_services(move |services| {
                     services.domain::<GraphSurfaceState>().filter_create(&owner, &filter)

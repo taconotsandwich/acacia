@@ -147,7 +147,7 @@ pub fn upload_sprite_atlas_textures_system(world: &mut acacia_ecs::world::World)
     let atlas_cache_present = world.get_resource::<SpriteAtlasTextures>().is_some();
     let normal_cache_present = world.get_resource::<SpriteNormalMapBindings>().is_some();
     for table in world.archetypes().tables() {
-        if !table.has_component(renderer_tid.raw()) {
+        if !table.has_component(renderer_tid.value()) {
             continue;
         }
         select_for_table(&scratch.sprite_overrides, table, &mut scratch.active_overrides);

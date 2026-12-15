@@ -181,7 +181,7 @@ impl SerializedReferenceTable {
         let mut serialized = Self::new();
         for (rid, entry) in table.iter() {
             serialized.entries.insert(
-                rid.get(),
+                rid.value(),
                 SerializedReferenceEntry {
                     type_id: entry.concrete_type_id(),
                     fixed: entry.fixed().to_vec(),

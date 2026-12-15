@@ -100,7 +100,7 @@ fn temporary_frame_budget_defers_then_recovers_without_mutation() {
     let constrained_frame_bytes = ReplicationMessage::single_entry_frame_len(
         0,
         first_network_id,
-        <BudgetValue as ReplicatedTrait>::wire_id().raw(),
+        <BudgetValue as ReplicatedTrait>::wire_id().value(),
         8,
     );
     server

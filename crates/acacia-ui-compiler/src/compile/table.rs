@@ -194,14 +194,14 @@ impl DocumentBuilder<'_> {
             .iter()
             .copied()
             .filter(|id| {
-                !matches!(&self.nodes[id.index() as usize].kind,
+                !matches!(&self.nodes[id.value() as usize].kind,
                 CompiledNodeKind::Text(text) if self.strings.get(*text).is_some_and(|text| text.trim().is_empty()))
             })
             .collect()
     }
 
     fn table_element(&self, id: CompiledNodeId, tag: &str) -> Result<&CompiledElement, String> {
-        match &self.nodes[id.index() as usize].kind {
+        match &self.nodes[id.value() as usize].kind {
             CompiledNodeKind::Element(node) if self.strings.get(node.tag) == Some(tag) => Ok(node),
             _ => Err(format!("expected <{tag}>")),
         }

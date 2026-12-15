@@ -135,7 +135,7 @@ pub extern "C" fn acacia_video_read_snapshot(
             let error = snapshot.last_error.as_ref();
             let message = error.map_or_else(String::new, |error| error.message().to_owned());
             let ffi = FfiVideoSnapshot {
-                surface: snapshot.surface.get(),
+                surface: snapshot.surface.value(),
                 position: snapshot.position,
                 duration: snapshot.duration,
                 speed: snapshot.speed,
@@ -498,6 +498,6 @@ pub unsafe extern "C" fn acacia_video_surface_token(entity: u64, id: *const u8, 
             set_last_error("video surface id is empty");
             return 0;
         }
-        VideoSurfaceId::authored(FfiEntity(entity).into(), id).token().get()
+        VideoSurfaceId::authored(FfiEntity(entity).into(), id).token().value()
     })
 }

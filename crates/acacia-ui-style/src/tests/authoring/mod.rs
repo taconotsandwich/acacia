@@ -187,8 +187,8 @@ fn keyword_identifiers_are_derived_from_the_spelling_and_do_not_collide() {
             crate::authoring::keyword_identity(spelling),
             "`{spelling}` derives the same identifier every time"
         );
-        if let Some(other) = seen.insert(id.get(), spelling) {
-            panic!("`{spelling}` and `{other}` derive the same identifier {}", id.get());
+        if let Some(other) = seen.insert(id.value(), spelling) {
+            panic!("`{spelling}` and `{other}` derive the same identifier {}", id.value());
         }
     }
 }

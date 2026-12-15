@@ -65,7 +65,7 @@ impl<T> Table<T> {
     pub fn get_mut<M>(&mut self, handle: Handle<M>) -> RhiResult<&mut T> {
         let invalid = RhiError::InvalidHandle {
             kind: self.kind,
-            bits: handle.to_bits(),
+            bits: handle.value(),
         };
         let Some(slot) = self.slots.get_mut(handle.index() as usize) else {
             return Err(invalid);
@@ -79,7 +79,7 @@ impl<T> Table<T> {
     pub fn remove<M>(&mut self, handle: Handle<M>) -> RhiResult<T> {
         let invalid = RhiError::InvalidHandle {
             kind: self.kind,
-            bits: handle.to_bits(),
+            bits: handle.value(),
         };
         let Some(slot) = self.slots.get_mut(handle.index() as usize) else {
             return Err(invalid);
@@ -124,7 +124,7 @@ impl<T> Table<T> {
     fn invalid<M>(&self, handle: Handle<M>) -> RhiError {
         RhiError::InvalidHandle {
             kind: self.kind,
-            bits: handle.to_bits(),
+            bits: handle.value(),
         }
     }
 }

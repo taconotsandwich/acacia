@@ -550,7 +550,7 @@ fn follow_job(services: &EditorServices, run: &mut Run, id: EditorJobId) -> Opti
             None
         }
         EditorJobStatus::Succeeded => {
-            let mut value = json!({"jobId":id.as_u64(),"message":job.message});
+            let mut value = json!({"jobId":id.value(),"message":job.message});
             if let Some(result) = job.result {
                 value["result"] = result;
             }

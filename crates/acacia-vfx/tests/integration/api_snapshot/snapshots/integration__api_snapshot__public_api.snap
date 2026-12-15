@@ -1021,7 +1021,7 @@ pub struct ParticleParameter(_);
 impl ParticleParameter {
     pub const fn from_name(name: &str) -> Self {}
     pub const fn from_raw(raw: u64) -> Self {}
-    pub const fn raw(self) -> u64 {}
+    pub const fn value(self) -> u64 {}
 }
 
 // ==== ParticleParameterOverrides ====

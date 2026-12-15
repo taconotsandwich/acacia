@@ -121,14 +121,14 @@ impl<'a> GraphicsSnapshot<'a> {
 
 fn backend_snapshot(backend: &LinkedBackend) -> BackendSnapshot<'_> {
     BackendSnapshot {
-        id: backend.id.get(),
+        id: backend.id.value(),
         name: &backend.name,
     }
 }
 
 fn adapter_snapshot(adapter: &AdapterInfo) -> AdapterSnapshot<'_> {
     AdapterSnapshot {
-        backend_id: adapter.backend.get(),
+        backend_id: adapter.backend.value(),
         backend_adapter_index: adapter.backend_adapter_index,
         name: &adapter.name,
         vendor_id: adapter.vendor_id,
@@ -147,7 +147,7 @@ fn adapter_snapshot(adapter: &AdapterInfo) -> AdapterSnapshot<'_> {
 
 fn attempt_adapter_snapshot(adapter: &AdapterInfo) -> AttemptAdapterSnapshot<'_> {
     AttemptAdapterSnapshot {
-        backend_id: adapter.backend.get(),
+        backend_id: adapter.backend.value(),
         backend_adapter_index: adapter.backend_adapter_index,
         name: &adapter.name,
         device_class: adapter.device_class,
@@ -207,7 +207,7 @@ fn outcome_snapshot(outcome: &SelectionOutcome) -> SelectionOutcomeSnapshot<'_> 
         SelectionOutcome::BackendIdentityMismatch { reported } => SelectionOutcomeSnapshot {
             kind: "backend_identity_mismatch",
             detail: None,
-            reported_backend_id: Some(reported.get()),
+            reported_backend_id: Some(reported.value()),
         },
         SelectionOutcome::RejectedBySoftwarePolicy => SelectionOutcomeSnapshot {
             kind: "rejected_by_software_policy",

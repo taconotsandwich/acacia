@@ -231,7 +231,7 @@ impl fmt::Display for SelectionOutcome {
         match self {
             Self::EnumerationFailed(reason) => write!(formatter, "enumeration failed: {reason}"),
             Self::BackendIdentityMismatch { reported } => {
-                write!(formatter, "adapter reported backend ID {:#x}", reported.get())
+                write!(formatter, "adapter reported backend ID {:#x}", reported.value())
             }
             Self::RejectedBySoftwarePolicy => formatter.write_str("rejected by software policy"),
             Self::MissingRequirements => formatter.write_str("missing required capabilities"),

@@ -101,7 +101,7 @@ impl ParticleParameter {
     }
 
     /// The raw 64-bit id.
-    pub const fn raw(self) -> u64 {
+    pub const fn value(self) -> u64 {
         self.0
     }
 }

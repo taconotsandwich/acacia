@@ -59,7 +59,7 @@ pub extern "C" fn acacia_compute_buffer_create(
             let reg = world.resource_mut::<ComputeBufferRegistry>();
             match reg.create(count as u32, stride as u32, bt) {
                 Some(handle) => {
-                    out_handle.write(handle.to_bits());
+                    out_handle.write(handle.value());
                     StatusCode::Ok
                 }
                 None => {
@@ -297,7 +297,7 @@ pub extern "C" fn acacia_readback_request_buffer(buffer_handle: u64, out_handle:
             let handle = world
                 .resource_mut::<ReadbackRegistry>()
                 .request_gpu_buffer(gpu, source, size);
-            out_handle.write(handle.to_bits());
+            out_handle.write(handle.value());
             StatusCode::Ok
         }) {
             Some(status) => status,

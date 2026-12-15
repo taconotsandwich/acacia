@@ -86,7 +86,7 @@ impl InspectionProvider for Game {
                 execution: None,
                 source_node: None,
             },
-            payload: handle.id().to_le_bytes().to_vec(),
+            payload: handle.value().to_le_bytes().to_vec(),
         }])
     }
 }

@@ -32,6 +32,6 @@ impl CompiledSource {
     }
 
     pub fn location(&self, node: CompiledNodeId) -> Option<CompiledSourceLocation> {
-        self.locations.get(node.index() as usize).copied()
+        self.locations.get(node.value() as usize).copied()
     }
 }

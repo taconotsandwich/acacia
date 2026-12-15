@@ -259,7 +259,7 @@ fn live_a_readback_waits_for_later_work_on_its_buffer() {
         .get(readback)
         .unwrap()
         .last_submission
-        .store(held.get(), Ordering::Relaxed);
+        .store(held.value(), Ordering::Relaxed);
 
     let (waited, bytes) = finishes_during_wait(&device, fence, || read(&device, readback, written), || {});
 

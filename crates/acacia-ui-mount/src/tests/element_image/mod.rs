@@ -60,7 +60,7 @@ impl Harness {
             .resource_mut::<RenderTextureRegistry>()
             .create(4, 2, format)
             .expect("a render texture with area is created")
-            .to_bits()
+            .value()
     }
 
     fn destroy(&mut self, bits: u64) {
@@ -82,7 +82,7 @@ impl Harness {
                 .expect("the texture was just created")
                 .gpu_texture = Some(GpuTextureId::from_parts(7, 1).unwrap());
         }
-        handle.to_bits()
+        handle.value()
     }
 
     fn destroy_texture(&mut self, bits: u64) {

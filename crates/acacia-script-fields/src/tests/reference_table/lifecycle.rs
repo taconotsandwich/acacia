@@ -86,7 +86,7 @@ fn generalized_rollback_rejects_changed_or_substituted_patch_bytes() {
     let substituted = vec![ReferenceMutationPatch::new(
         "Root".to_owned(),
         0u64.to_le_bytes().to_vec(),
-        (DETACHED_REFERENCE_EXTERNAL_FLAG | mutation.adopted()[0].id().get())
+        (DETACHED_REFERENCE_EXTERNAL_FLAG | mutation.adopted()[0].id().value())
             .to_le_bytes()
             .to_vec(),
     )];
@@ -111,13 +111,13 @@ fn derives_every_edge_from_payload_bytes_with_cycles_and_sharing() {
         .replace_payload(
             a,
             payload_a(Targets {
-                fixed: a.get(),
-                scalar: b.get(),
-                array: vec![b.get()],
-                list: vec![b.get(), b.get()],
-                set: vec![b.get()],
-                lookup: vec![("only".to_owned(), b.get())],
-                aggregates: vec![a.get(), b.get()],
+                fixed: a.value(),
+                scalar: b.value(),
+                array: vec![b.value()],
+                list: vec![b.value(), b.value()],
+                set: vec![b.value()],
+                lookup: vec![("only".to_owned(), b.value())],
+                aggregates: vec![a.value(), b.value()],
             }),
         )
         .unwrap();
@@ -153,13 +153,13 @@ fn replacement_rederives_edges_and_rolls_back_contract_mismatch() {
     let a = table.create(TYPE_A).unwrap();
     let b = table.create(TYPE_B).unwrap();
     assert!(matches!(
-        table.replace_dynamic_field(a, "Array", collection(&[b.get()])),
+        table.replace_dynamic_field(a, "Array", collection(&[b.value()])),
         Err(ReferenceTableError::ReferenceMutationRequired { .. })
     ));
     let mut payload = table.get(a).unwrap().payload().clone();
     payload
         .dynamic
-        .insert("Array".to_owned(), collection(&[b.get()]));
+        .insert("Array".to_owned(), collection(&[b.value()]));
     table.replace_payload(a, payload).unwrap();
     assert!(table
         .get(a)
@@ -172,7 +172,7 @@ fn replacement_rederives_edges_and_rolls_back_contract_mismatch() {
         .replace_payload(
             a,
             payload_a(Targets {
-                lookup: vec![("wrong".to_owned(), a.get())],
+                lookup: vec![("wrong".to_owned(), a.value())],
                 ..Targets::default()
             }),
         )
@@ -209,10 +209,10 @@ fn missing_targets_are_hard_and_failed_insert_is_atomic() {
         .unwrap_err();
     assert!(matches!(
         error,
-        ReferenceTableError::MissingReferenceTarget { target, .. } if target.get() == 99
+        ReferenceTableError::MissingReferenceTarget { target, .. } if target.value() == 99
     ));
     assert!(table.is_empty());
-    assert_eq!(table.create(TYPE_B).unwrap().get(), 1);
+    assert_eq!(table.create(TYPE_B).unwrap().value(), 1);
 }
 
 #[test]
@@ -226,7 +226,7 @@ fn transaction_loads_forward_cycle_and_advances_monotonically() {
             id_a,
             TYPE_A,
             payload_a(Targets {
-                fixed: id_b.get(),
+                fixed: id_b.value(),
                 ..Targets::default()
             }),
         )
@@ -235,7 +235,7 @@ fn transaction_loads_forward_cycle_and_advances_monotonically() {
         .insert_loaded(id_b, TYPE_B, payload_b(7))
         .unwrap();
     transaction.commit().unwrap();
-    assert_eq!(table.create(TYPE_B).unwrap().get(), 78);
+    assert_eq!(table.create(TYPE_B).unwrap().value(), 78);
     assert!(matches!(
         table.remove(id_b),
         Err(ReferenceTableError::MissingReferenceTarget { .. })
@@ -283,7 +283,7 @@ fn rejects_malformed_or_incomplete_payloads_and_high_bit_rids() {
 fn script_roots_validate_contracts_and_owner_identity() {
     let mut table = new_table();
     let a = table.create(TYPE_A).unwrap();
-    let script_payload = ReferencePayload::new(a.get().to_le_bytes().to_vec(), BTreeMap::new());
+    let script_payload = ReferencePayload::new(a.value().to_le_bytes().to_vec(), BTreeMap::new());
     let roots = table
         .roots_from_script_payload(SCRIPT, &script_payload)
         .unwrap();
@@ -353,8 +353,8 @@ fn mark_sweep_handles_cycles_sharing_and_stale_marks() {
         .replace_payload(
             kept,
             payload_a(Targets {
-                fixed: kept.get(),
-                scalar: shared.get(),
+                fixed: kept.value(),
+                scalar: shared.value(),
                 ..Targets::default()
             }),
         )
@@ -363,7 +363,7 @@ fn mark_sweep_handles_cycles_sharing_and_stale_marks() {
         .replace_payload(
             garbage,
             payload_a(Targets {
-                fixed: garbage.get(),
+                fixed: garbage.value(),
                 ..Targets::default()
             }),
         )
@@ -544,7 +544,7 @@ fn clone_keeps_rids_and_payloads_but_clears_runtime_ownership() {
         table.get(id).unwrap().payload()
     );
     assert_eq!(clone.get(id).unwrap().gc_handle(), GCHandle(0));
-    assert_eq!(clone.create(TYPE_B).unwrap().get(), id.get() + 1);
+    assert_eq!(clone.create(TYPE_B).unwrap().value(), id.value() + 1);
     assert_ne!(clone.owner(), table.owner());
     assert_eq!(table.take_gc_handle(id).unwrap(), GCHandle(123));
     assert_eq!(table.take_gc_handle(id).unwrap(), GCHandle(0));

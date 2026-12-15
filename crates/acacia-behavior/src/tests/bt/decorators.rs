@@ -217,7 +217,7 @@ fn selector_preemption_scans_left_to_right_then_rechecks_the_winner() {
 
     let (status, _) = tick(&mut runtime, 0.1, |request| match request {
         BtRequest::Condition { .. } => BtResponse::Condition(false),
-        BtRequest::Task { leaf, .. } if leaf.index() == 4 => BtResponse::Task(LayerStatus::Running),
+        BtRequest::Task { leaf, .. } if leaf.value() == 4 => BtResponse::Task(LayerStatus::Running),
         _ => panic!("unexpected request: {request:?}"),
     });
     assert_eq!(status, LayerStatus::Running);
@@ -225,15 +225,15 @@ fn selector_preemption_scans_left_to_right_then_rechecks_the_winner() {
     let mut order = Vec::new();
     let (status, _) = tick(&mut runtime, 0.1, |request| match request {
         BtRequest::Condition { leaf, .. } => {
-            order.push(format!("condition:{}", leaf.index()));
-            BtResponse::Condition(leaf.index() == 2)
+            order.push(format!("condition:{}", leaf.value()));
+            BtResponse::Condition(leaf.value() == 2)
         }
         BtRequest::LeafAbort { leaf, .. } => {
-            order.push(format!("abort:{}", leaf.index()));
+            order.push(format!("abort:{}", leaf.value()));
             BtResponse::LeafAbortDelivered
         }
         BtRequest::Task { leaf, .. } => {
-            order.push(format!("task:{}", leaf.index()));
+            order.push(format!("task:{}", leaf.value()));
             BtResponse::Task(LayerStatus::Success)
         }
         _ => panic!("unexpected request: {request:?}"),
@@ -255,22 +255,22 @@ fn lower_priority_traversal_is_child_order_and_stops_at_first_match() {
 
     tick(&mut runtime, 0.1, |request| match request {
         BtRequest::Condition { .. } => BtResponse::Condition(false),
-        BtRequest::Task { leaf, .. } if leaf.index() == 4 => BtResponse::Task(LayerStatus::Running),
+        BtRequest::Task { leaf, .. } if leaf.value() == 4 => BtResponse::Task(LayerStatus::Running),
         _ => panic!("unexpected request: {request:?}"),
     });
 
     let mut order = Vec::new();
     let (status, _) = tick(&mut runtime, 0.1, |request| match request {
         BtRequest::Condition { leaf, .. } => {
-            order.push(format!("condition:{}", leaf.index()));
+            order.push(format!("condition:{}", leaf.value()));
             BtResponse::Condition(true)
         }
         BtRequest::LeafAbort { leaf, .. } => {
-            order.push(format!("abort:{}", leaf.index()));
+            order.push(format!("abort:{}", leaf.value()));
             BtResponse::LeafAbortDelivered
         }
         BtRequest::Task { leaf, .. } => {
-            order.push(format!("task:{}", leaf.index()));
+            order.push(format!("task:{}", leaf.value()));
             BtResponse::Task(LayerStatus::Success)
         }
         _ => panic!("unexpected request: {request:?}"),
@@ -295,14 +295,14 @@ fn guard_hides_nested_lower_priority_guards() {
     let mut runtime = BtRegionRuntime::new(&selector(vec![nested, task(3)]));
 
     tick(&mut runtime, 0.1, |request| match request {
-        BtRequest::Condition { leaf, .. } if leaf.index() == 0 => BtResponse::Condition(false),
-        BtRequest::Task { leaf, .. } if leaf.index() == 3 => BtResponse::Task(LayerStatus::Running),
+        BtRequest::Condition { leaf, .. } if leaf.value() == 0 => BtResponse::Condition(false),
+        BtRequest::Task { leaf, .. } if leaf.value() == 3 => BtResponse::Task(LayerStatus::Running),
         _ => panic!("unexpected request: {request:?}"),
     });
 
     let mut requests_seen = Vec::new();
     let (status, _) = tick(&mut runtime, 0.1, |request| match request {
-        BtRequest::Task { leaf, just_entered, .. } if leaf.index() == 3 => {
+        BtRequest::Task { leaf, just_entered, .. } if leaf.value() == 3 => {
             requests_seen.push("low-task");
             assert!(!just_entered);
             BtResponse::Task(LayerStatus::Running)

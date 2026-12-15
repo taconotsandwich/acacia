@@ -429,7 +429,7 @@ impl Resource for EcsIrClientReplication {}
 
 fn reject_managed_dispatch_reentry(world: &World) -> Result<(), EcsIrClientApplyError> {
     if let Some(active) = world.get_resource::<ActiveManagedDispatchSerial>() {
-        return Err(EcsIrClientApplyError::ManagedDispatchReentry { serial: active.get() });
+        return Err(EcsIrClientApplyError::ManagedDispatchReentry { serial: active.value() });
     }
     Ok(())
 }

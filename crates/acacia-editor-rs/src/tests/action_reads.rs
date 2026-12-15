@@ -348,7 +348,7 @@ impl EditorWindow for DirectReadWindow {
             let raw = ui.read_actions(UiActionCursor::new(0))?;
             let parsed = crate::ui::UiMessage::parse(&raw).unwrap();
             let batch = parsed.root::<UiActionBatch>().unwrap();
-            assert_eq!(batch.next_cursor.get(), 1);
+            assert_eq!(batch.next_cursor.value(), 1);
             HEARD.with(|h| h.borrow_mut().push("direct-ok".into()));
             Ok(())
         })

@@ -80,14 +80,14 @@ impl EcsIrNode {
     }
 
     pub(super) fn encode(&self, output: &mut Vec<u8>) {
-        output.extend_from_slice(&self.entity.get().to_le_bytes());
+        output.extend_from_slice(&self.entity.value().to_le_bytes());
         output.push(self.dimension.as_u8());
-        output.extend_from_slice(&self.parent.map_or(0, NetworkEntityId::get).to_le_bytes());
+        output.extend_from_slice(&self.parent.map_or(0, NetworkEntityId::value).to_le_bytes());
         output.push(u8::from(self.source.is_some()));
         if let Some(source) = self.source {
             output.extend_from_slice(source.asset.uuid().as_bytes());
             output.extend_from_slice(source.source_node.as_bytes());
-            output.extend_from_slice(&source.instance_root.get().to_le_bytes());
+            output.extend_from_slice(&source.instance_root.value().to_le_bytes());
         }
         output.push(match self.local_pose {
             None => 0,

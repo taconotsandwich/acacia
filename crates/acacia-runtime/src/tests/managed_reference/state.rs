@@ -94,17 +94,17 @@ fn managed_reference_table_snapshot(
         .iter()
         .map(|(id, entry)| {
             (
-                id.get(),
+                id.value(),
                 entry.concrete_type_id(),
-                entry.layout_id().get(),
+                entry.layout_id().value(),
                 entry.fixed().to_vec(),
                 entry.dynamic().clone(),
-                entry.links().iter().map(|link| link.target().get()).collect(),
+                entry.links().iter().map(|link| link.target().value()).collect(),
             )
         })
         .collect();
     ManagedReferenceTableSnapshot {
-        owner: table.owner().get(),
+        owner: table.owner().value(),
         entries,
     }
 }

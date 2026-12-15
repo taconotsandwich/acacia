@@ -12,7 +12,7 @@ impl BehaviorInstanceId {
         Self(bits)
     }
 
-    pub const fn to_bits(self) -> u64 {
+    pub const fn value(self) -> u64 {
         self.0
     }
 

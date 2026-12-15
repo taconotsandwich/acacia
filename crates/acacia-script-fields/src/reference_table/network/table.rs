@@ -85,7 +85,7 @@ impl ScriptReferenceTable {
                             "detached graph traversal missed a reference edge".to_owned(),
                         )
                     })?;
-                    ReferenceId::new(u64::from(detached.get()))
+                    ReferenceId::new(u64::from(detached.value()))
                 },
             )?;
             payload_bytes = checked_payload_bytes(payload_bytes, &payload)?;
@@ -96,7 +96,7 @@ impl ScriptReferenceTable {
             )?;
             nodes.push(DetachedReferenceGraphNode {
                 concrete_type_id: entry.concrete_type_id(),
-                layout_id: entry.layout_id().get(),
+                layout_id: entry.layout_id().value(),
                 payload,
             });
             source_ids.push(source_id);
@@ -152,10 +152,10 @@ impl ReferenceTableTransaction<'_> {
                 if root.is_null() {
                     return Ok(ReferenceId::NULL);
                 }
-                adopted.get(root.get() as usize - 1).map(AdoptedReference::id).ok_or(
+                adopted.get(root.value() as usize - 1).map(AdoptedReference::id).ok_or(
                     DetachedReferenceGraphError::RootOutOfRange {
                         root_index: 0,
-                        local_id: root.get(),
+                        local_id: root.value(),
                         node_count: adopted.len(),
                     },
                 )
@@ -200,7 +200,7 @@ pub(super) fn discover_canonical(
     if id.is_null() {
         return Ok(());
     }
-    let index = id.get() as usize - 1;
+    let index = id.value() as usize - 1;
     if discovered[index] {
         return Ok(());
     }
@@ -223,12 +223,12 @@ pub(super) fn validate_root_range(
     root_index: usize,
     node_count: usize,
 ) -> Result<(), DetachedReferenceGraphError> {
-    if root.is_null() || root.get() as usize <= node_count {
+    if root.is_null() || root.value() as usize <= node_count {
         return Ok(());
     }
     Err(DetachedReferenceGraphError::RootOutOfRange {
         root_index,
-        local_id: root.get(),
+        local_id: root.value(),
         node_count,
     })
 }

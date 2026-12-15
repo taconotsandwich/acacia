@@ -54,7 +54,7 @@ impl WgpuDevice {
         submissions.native_indices.push_back((id, native_index));
         let completed = self.completed_submission.clone();
         self.queue.on_submitted_work_done(move || {
-            completed.fetch_max(id.get(), Ordering::Release);
+            completed.fetch_max(id.value(), Ordering::Release);
         });
         Ok(id)
     }

@@ -55,7 +55,7 @@ impl<'w> ManagedPlayTeardownGuard<'w> {
         if let Some(active) =
             world.get_resource::<acacia_scripting_core::managed_dispatch::ActiveManagedDispatchSerial>()
         {
-            return Err(ManagedScriptDetachError::ActiveDispatchReentry { serial: active.get() });
+            return Err(ManagedScriptDetachError::ActiveDispatchReentry { serial: active.value() });
         }
         acacia_script_cs::systems::begin_managed_play_teardown(world, targets)
             .map_err(ManagedScriptDetachError::BeginTeardown)?;

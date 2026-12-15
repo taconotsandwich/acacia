@@ -173,7 +173,7 @@ pub fn emit_csharp_property_accessors() -> (String, String) {
             continue;
         }
         let name = pascal_case(row.name);
-        let _ = writeln!(out, "    private const uint Control{name} = {};", row.id.get());
+        let _ = writeln!(out, "    private const uint Control{name} = {};", row.id.value());
     }
     for row in STATE_PROPERTIES {
         for kind in row.kinds {

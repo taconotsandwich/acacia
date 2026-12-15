@@ -147,7 +147,7 @@ fn run_create_ticks_immediately_uses_stable_id_and_aborts_on_terminal() {
         panic!("run should create its region");
     };
     assert_eq!(node.index(), 0);
-    assert_eq!(region.index(), 7);
+    assert_eq!(region.value(), 7);
     assert_eq!(
         runtime.resume(BtResponse::RunCreated),
         Ok(BtRequest::RunTick { node, delta_time: 0.25 })

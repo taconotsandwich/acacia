@@ -89,7 +89,7 @@ pub extern "C" fn acacia_animator2d_play_owned(
                     Ok(handle) => handle,
                     Err(status) => return status,
                 };
-                out.write(FfiPlaybackHandle { id: handle.id() });
+                out.write(FfiPlaybackHandle { id: handle.value() });
                 push_domain_command(Animation2dCommand::PlayOwned {
                     entity,
                     handle,
@@ -107,7 +107,7 @@ pub extern "C" fn acacia_animator2d_play_owned(
                 Err(status) => return status,
             };
             write_play_owned(world, entity, handle, animation, options);
-            out.write(FfiPlaybackHandle { id: handle.id() });
+            out.write(FfiPlaybackHandle { id: handle.value() });
             StatusCode::Ok
         })
         .unwrap_or_else(no_world_status)

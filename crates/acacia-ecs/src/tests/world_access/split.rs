@@ -63,8 +63,8 @@ fn split_borrow_holds_two_write_columns_at_once() {
         "existing rows are changed, not added"
     );
     assert_eq!(
-        world.change_cursor().get(),
-        before.get() + 1,
+        world.change_cursor().value(),
+        before.value() + 1,
         "both marks share one fresh cursor"
     );
 }

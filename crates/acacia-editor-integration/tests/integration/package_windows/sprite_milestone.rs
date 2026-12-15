@@ -189,7 +189,7 @@ fn inspect_preview(session: &mut EditorSession, clip: &str, sprite: &str) {
     assert!(running.handle.is_valid());
     assert_eq!(
         reading["source"],
-        format!("preview:{}", running.owner.id()),
+        format!("preview:{}", running.owner.value()),
         "the preview owns its playback"
     );
     assert_eq!(running.asset, Some(asset));
@@ -226,7 +226,7 @@ fn inspect_preview(session: &mut EditorSession, clip: &str, sprite: &str) {
         .unwrap()
         .clone();
     assert!(
-        row.text.contains(&format!("handle {}", ended.handle.id())),
+        row.text.contains(&format!("handle {}", ended.handle.value())),
         "{}",
         row.text
     );

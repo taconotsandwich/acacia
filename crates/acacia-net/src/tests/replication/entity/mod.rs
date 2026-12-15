@@ -6,13 +6,13 @@ use crate::core::net::ConnectionId;
 #[test]
 fn allocator_is_monotonic_and_never_returns_zero() {
     let mut allocator = NetworkEntityAllocator::new();
-    assert_eq!(allocator.allocate().unwrap().get(), 1);
-    assert_eq!(allocator.allocate().unwrap().get(), 2);
+    assert_eq!(allocator.allocate().unwrap().value(), 1);
+    assert_eq!(allocator.allocate().unwrap().value(), 2);
     assert_eq!(allocator.next_raw(), Some(3));
 
     allocator.next = u64::MAX;
     assert!(allocator.can_allocate(1));
-    assert_eq!(allocator.allocate().unwrap().get(), u64::MAX);
+    assert_eq!(allocator.allocate().unwrap().value(), u64::MAX);
     assert!(!allocator.can_allocate(1));
     assert_eq!(allocator.allocate(), Err(NetworkEntityError::IdentitySpaceExhausted));
 }
@@ -25,8 +25,8 @@ fn registry_allocates_new_entities_in_stable_local_order() {
     registry
         .reconcile_domain(NetworkEntityRegistryDomain::Components, [high, low])
         .unwrap();
-    assert_eq!(registry.id_for(low).unwrap().get(), 1);
-    assert_eq!(registry.id_for(high).unwrap().get(), 2);
+    assert_eq!(registry.id_for(low).unwrap().value(), 1);
+    assert_eq!(registry.id_for(high).unwrap().value(), 2);
 
     registry
         .reconcile_domain(NetworkEntityRegistryDomain::Components, [high])
@@ -35,7 +35,7 @@ fn registry_allocates_new_entities_in_stable_local_order() {
     registry
         .reconcile_domain(NetworkEntityRegistryDomain::Components, [high, replacement])
         .unwrap();
-    assert_eq!(registry.id_for(replacement).unwrap().get(), 3);
+    assert_eq!(registry.id_for(replacement).unwrap().value(), 3);
     assert_eq!(
         registry.pairs(),
         vec![
@@ -149,8 +149,8 @@ fn registry_domain_reconciliation_keeps_union_identities_stable_and_monotonic() 
         .reconcile_domain(NetworkEntityRegistryDomain::EcsIr, [shared])
         .unwrap();
     let replacement_id = registry.id_for(shared).unwrap();
-    assert!(replacement_id.get() > script_id.get());
-    assert!(replacement_id.get() > shared_id.get());
+    assert!(replacement_id.value() > script_id.value());
+    assert!(replacement_id.value() > shared_id.value());
 }
 
 #[test]
@@ -278,7 +278,7 @@ fn mapping_snapshots_are_sorted_by_network_identity() {
         mappings
             .pairs(peer)
             .into_iter()
-            .map(|(network_id, _)| network_id.get())
+            .map(|(network_id, _)| network_id.value())
             .collect::<Vec<_>>(),
         vec![2, 9]
     );

@@ -57,14 +57,10 @@ impl Ord for BatchKey {
             .cmp(&other.bucket)
             .then_with(|| self.pipeline.cmp(&other.pipeline))
             .then_with(|| self.deformed.cmp(&other.deformed))
-            .then_with(|| {
-                self.material_bind_group
-                    .to_bits()
-                    .cmp(&other.material_bind_group.to_bits())
-            })
+            .then_with(|| self.material_bind_group.value().cmp(&other.material_bind_group.value()))
             .then_with(|| self.mesh_kind.cmp(&other.mesh_kind))
-            .then_with(|| self.vertex_buffer.to_bits().cmp(&other.vertex_buffer.to_bits()))
-            .then_with(|| self.index_buffer.to_bits().cmp(&other.index_buffer.to_bits()))
+            .then_with(|| self.vertex_buffer.value().cmp(&other.vertex_buffer.value()))
+            .then_with(|| self.index_buffer.value().cmp(&other.index_buffer.value()))
             .then_with(|| self.first_index.cmp(&other.first_index))
             .then_with(|| self.base_vertex.cmp(&other.base_vertex))
             .then_with(|| self.index_count.cmp(&other.index_count))

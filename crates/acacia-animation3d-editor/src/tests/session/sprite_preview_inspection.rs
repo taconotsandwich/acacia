@@ -72,7 +72,7 @@ fn a_reading_names_the_playback_its_owner_its_clip_and_how_far_it_got() {
 
     let held = only_row(&mut session, source);
     assert!(held.handle.is_valid());
-    assert_eq!(held.owner.id(), owner.raw());
+    assert_eq!(held.owner.value(), owner.value());
     assert_eq!(held.asset, Some(clip));
     assert_eq!(held.source_node, None);
     assert_eq!(held.time, Some(0.0));

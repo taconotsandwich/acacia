@@ -123,7 +123,7 @@ impl Ranges {
                 None
             }
             ((UiEventId::Input, UiEventPhase::End), Some(UiActionPayloadData::Value(value)), drag)
-                if event.subject() == UiPropertyId::VALUE.get() =>
+                if event.subject() == UiPropertyId::VALUE.value() =>
             {
                 let Ok(UiValueData::Number(value)) = value.data() else {
                     return None;

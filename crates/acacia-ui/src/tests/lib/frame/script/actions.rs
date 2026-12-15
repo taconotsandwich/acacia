@@ -238,7 +238,7 @@ fn a_cursor_that_falls_out_of_the_retained_window_reports_the_overrun() {
         .overrun()
         .expect("a cursor behind the retained window overran");
     assert_eq!(
-        overrun.oldest_available.get(),
+        overrun.oldest_available.value(),
         oldest,
         "an overrun says the oldest action the stream can still serve"
     );

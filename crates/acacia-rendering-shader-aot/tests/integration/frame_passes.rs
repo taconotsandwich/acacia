@@ -212,7 +212,7 @@ fn outputs(texture: Handle<RenderTexture>) -> Vec<RenderOutputDescriptor> {
             ..camera(2, CameraViewport { x: 0.5, ..half })
         },
         RenderOutputDescriptor {
-            target_texture: Some(texture.to_bits()),
+            target_texture: Some(texture.value()),
             ..camera(3, CameraViewport::FULL)
         },
     ]

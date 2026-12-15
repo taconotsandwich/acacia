@@ -196,7 +196,7 @@ fn a_camera_with_a_target_texture_lights_the_targets_extent() {
     world.add_component(
         entity,
         Camera2D {
-            target_texture: target.to_bits(),
+            target_texture: target.value(),
             ..Camera2D::default()
         },
     );

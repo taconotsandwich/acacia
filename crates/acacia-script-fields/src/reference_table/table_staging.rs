@@ -132,7 +132,7 @@ impl ScriptReferenceTable {
         let revision = self.next_revision()?;
         let graph_revision = self.next_graph_revision()?;
         self.next_id = self.next_id.max(
-            id.get()
+            id.value()
                 .checked_add(1)
                 .ok_or(ReferenceTableError::ReferenceIdExhausted)?,
         );

@@ -87,7 +87,7 @@ fn a_canvas_drawn_into_a_render_texture_is_laid_out_in_its_pixels() {
     world.insert_resource(registry);
     world.insert_resource(TextureCamera {
         camera,
-        texture: texture.to_bits(),
+        texture: texture.value(),
     });
     let mut providers = acacia_render::CameraViewportProviders::new();
     providers.register_viewport_provider(texture_camera_viewport);

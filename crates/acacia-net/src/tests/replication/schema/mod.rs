@@ -144,7 +144,7 @@ fn reset_advances_generation_and_revokes_all_readiness() {
     server.complete_acceptance(Peer(7), acceptance).unwrap();
 
     let generation = server.reset(schema).unwrap();
-    assert_eq!(generation.get(), 2);
+    assert_eq!(generation.value(), 2);
     assert_eq!(server.peer_count(), 0);
     assert!(!server.is_ready(Peer(7)));
 }

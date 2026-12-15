@@ -205,7 +205,7 @@ fn unread_actions(app: &App) -> bool {
         return false;
     };
     queue
-        .iter_from(acacia_events::EventBlock::UI_MASK, cursor.cursor().get())
+        .iter_from(acacia_events::EventBlock::UI_MASK, cursor.cursor().value())
         .next()
         .is_some()
 }

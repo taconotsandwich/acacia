@@ -108,7 +108,7 @@ fn play_montage(
     if acacia_scripting_core::script_commands::is_deferred() {
         return with_animator!(entity, |animator| {
             let handle = animator.issue_playback();
-            out.write(FfiPlaybackHandle { id: handle.id() });
+            out.write(FfiPlaybackHandle { id: handle.value() });
             acacia_scripting_ffi::domain_commands::push_domain_command(
                 crate::commands::AnimationCommand::PlayMontage {
                     entity: acacia_core::Entity::from(entity),
@@ -124,7 +124,7 @@ fn play_montage(
 
     with_animator_mut!(entity, |animator| {
         let handle = animator.play_montage(&montage, montage_id, options);
-        out.write(FfiPlaybackHandle { id: handle.id() });
+        out.write(FfiPlaybackHandle { id: handle.value() });
         StatusCode::Ok
     })
 }

@@ -8,7 +8,7 @@ fn texture_world() -> (World, u64) {
     let texture = registry
         .create(4, 2, acacia_gpu::RenderTextureFormat::Default)
         .expect("a render texture with area is created")
-        .to_bits();
+        .value();
     world.insert_resource(registry);
     (world, texture)
 }
@@ -95,7 +95,7 @@ fn runtime_texture(world: &mut World, format: acacia_gpu::RuntimeTextureFormat, 
             .expect("the texture was just created")
             .gpu_texture = Some(acacia_gpu::GpuTextureId::from_parts(7, 1).unwrap());
     }
-    handle.to_bits()
+    handle.value()
 }
 
 fn show_texture(canvas: acacia_core::Entity, element: acacia_ui_api::UiElementId, texture: u64) -> StatusCode {

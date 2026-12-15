@@ -23,7 +23,7 @@ impl CompiledInstanceId {
     }
 
     /// This id's index into the instance table.
-    pub const fn index(self) -> u32 {
+    pub const fn value(self) -> u32 {
         self.0
     }
 }

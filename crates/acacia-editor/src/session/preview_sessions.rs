@@ -29,7 +29,7 @@ pub struct PreviewOwnerId(u64);
 
 impl PreviewOwnerId {
     /// The number the session issued, for naming this preview in the runtime.
-    pub fn raw(self) -> u64 {
+    pub fn value(self) -> u64 {
         self.0
     }
 }

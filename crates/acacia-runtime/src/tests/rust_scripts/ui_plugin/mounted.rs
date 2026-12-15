@@ -101,7 +101,7 @@ fn a_linked_script_mutates_compiled_mounts_and_rejects_recycled_handles() {
         for entity in canvases {
             let state = store.get(entity).unwrap();
             let title = state.element_handle("title").unwrap();
-            let changed = state.document_instance().get() == instance;
+            let changed = state.document_instance().value() == instance;
             assert_eq!(
                 acacia_ui_mount::presentation_text(state, title).unwrap(),
                 if changed { "bound in the plugin" } else { "authored" }

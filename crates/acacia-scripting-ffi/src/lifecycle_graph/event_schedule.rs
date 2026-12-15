@@ -197,7 +197,7 @@ fn claim_storage_epoch(world: &mut World) -> u64 {
         .resource_mut::<ScriptStorageEpoch>()
         .claim_for_dispatch()
         .expect("managed lifecycle storage epoch exhausted")
-        .get()
+        .value()
 }
 
 fn refresh_storage_epoch(world: &mut World) {

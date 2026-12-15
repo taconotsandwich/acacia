@@ -47,7 +47,7 @@ impl Activity {
         let id = event.authored_id();
         if id == "console-command" {
             match event.what() {
-                (UiEventId::Input, UiEventPhase::End) if event.subject() == UiPropertyId::TEXT.get() => {
+                (UiEventId::Input, UiEventPhase::End) if event.subject() == UiPropertyId::TEXT.value() => {
                     self.command = event.text()?.to_owned();
                 }
                 (UiEventId::Submit, UiEventPhase::End) => {

@@ -229,7 +229,7 @@ fn merge_common(common: &mut Option<([u32; 2], u32, u32)>, info: &AttachmentInfo
 fn register_attachment(info: &AttachmentInfo, used: &mut HashSet<(u64, u32, u32)>) -> RhiResult<()> {
     let base_layer = info.view.range.base_array_layer;
     for layer in base_layer..base_layer.saturating_add(info.layers) {
-        let key = (info.view.texture.to_bits(), info.view.range.base_mip_level, layer);
+        let key = (info.view.texture.value(), info.view.range.base_mip_level, layer);
         if !used.insert(key) {
             return Err(invalid("render attachment subresources overlap"));
         }

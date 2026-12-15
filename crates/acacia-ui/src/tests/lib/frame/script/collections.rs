@@ -211,7 +211,7 @@ fn collection_removal_and_replacement_selection_publish_only_the_committed_selec
         .filter(|(record, _)| {
             record.event.sequence >= start
                 && matches!(record.event.changed(), Some(UiPropertyId::SELECTED_INDEX | UiPropertyId::SELECTED_KEYS))
-                && record.event.subject == acacia_ui_api::UiPropertyId::SELECTED_KEYS.get()
+                && record.event.subject == acacia_ui_api::UiPropertyId::SELECTED_KEYS.value()
         })
         .collect::<Vec<_>>();
     assert_eq!(selections.len(), 1);

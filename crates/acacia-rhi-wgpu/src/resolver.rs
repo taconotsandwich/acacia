@@ -16,7 +16,7 @@ use crate::device::WgpuDevice;
 impl ValidationResolver for WgpuDevice {
     fn resolve_buffer(&self, handle: BufferHandle) -> RhiResult<ResolvedBuffer> {
         let buffer = self.buffers.lock().get_cloned(handle)?;
-        let mapped = self.active_readbacks.lock().contains(&handle.to_bits());
+        let mapped = self.active_readbacks.lock().contains(&handle.value());
         Ok(ResolvedBuffer {
             descriptor: buffer.descriptor,
             mapped,

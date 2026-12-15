@@ -130,7 +130,7 @@ pub(super) fn save_active_dynamic_script(
     let script_type_id = ScriptTypeId::from_raw_unchecked(0xD1A0_0001);
     let field_entry = canonical_field_blob(FieldBlobEntry {
         network_schema_id: 0,
-        type_id: script_type_id.0,
+        type_id: script_type_id.value(),
         layout_fingerprint: 0,
         blob_size: 0,
         blob_alignment: 1,
@@ -154,10 +154,14 @@ pub(super) fn save_active_dynamic_script(
             continue;
         };
         let bytes = dynamic_value_to_binary(value, field).unwrap();
-        dynamic.set(script_type_id.0, field.name.clone(), DynamicFieldValue::binary(bytes));
+        dynamic.set(
+            script_type_id.value(),
+            field.name.clone(),
+            DynamicFieldValue::binary(bytes),
+        );
     }
     let mut field_map = FieldMapResource::from_entries(vec![field_entry]);
-    field_map.register_name("DynamicScript".to_string(), script_type_id.0);
+    field_map.register_name("DynamicScript".to_string(), script_type_id.value());
     world.insert_resource(field_map);
     insert_managed_script(&mut world, entity, script_type_id, Vec::new(), dynamic);
 

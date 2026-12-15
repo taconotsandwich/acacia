@@ -323,7 +323,7 @@ fn a_listener_can_cancel_a_click_a_submit_a_reset_a_command_and_a_key() {
 fn an_action_id_is_stable_and_reserves_zero_for_no_action() {
     assert_eq!(UiActionId::from_name(""), UiActionId::ZERO);
     assert_ne!(UiActionId::from_name("play"), UiActionId::from_name("load"));
-    assert_eq!(UiActionId::from_name("play").get(), 0xc2cb_d863);
+    assert_eq!(UiActionId::from_name("play").value(), 0xc2cb_d863);
     assert!(!UiActionId::from_name("play").is_zero());
 }
 
@@ -343,7 +343,7 @@ fn a_movement_names_the_property_or_the_keyframes_it_moves_by() {
         UiEventKey {
             id: UiEventId::Animation,
             phase: UiEventPhase::Start,
-            subject: UiActionId::from_name("fade").get(),
+            subject: UiActionId::from_name("fade").value(),
         },
         "a keyframes name derives the number every authored name derives"
     );

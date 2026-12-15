@@ -318,7 +318,7 @@ fn active_dispatch_hides_retiring_attachment_until_deferred_detach_completes() {
         ),
         StatusCode::Ok
     );
-    assert_eq!(world.resource::<ActiveManagedDispatchSerial>().get(), 7);
+    assert_eq!(world.resource::<ActiveManagedDispatchSerial>().value(), 7);
     assert_eq!(
         world
             .resource::<ManagedScriptStore>()

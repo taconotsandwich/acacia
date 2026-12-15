@@ -36,7 +36,7 @@ fn per_kind_generation_tags_reject_retyped_bits() {
     let mut textures = Table::new(ObjectKind::Texture, 2);
     let buffer: BufferHandle = buffers.insert(3);
     let _texture: TextureHandle = textures.insert(4);
-    let forged = TextureHandle::from_bits(buffer.to_bits()).expect("bits have a generation");
+    let forged = TextureHandle::from_bits(buffer.value()).expect("bits have a generation");
     assert!(textures.get(forged).is_err());
-    assert!(buffers.contains(BufferHandle::from_bits(buffer.to_bits()).unwrap()));
+    assert!(buffers.contains(BufferHandle::from_bits(buffer.value()).unwrap()));
 }

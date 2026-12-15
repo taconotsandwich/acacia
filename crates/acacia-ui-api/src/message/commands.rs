@@ -18,7 +18,7 @@ impl UiMessage<'_> {
         let commands = self.list(root.commands)?;
         let mut identities = std::collections::HashSet::new();
         for command in &commands {
-            let id = command.command()?.get();
+            let id = command.command()?.value();
             if id == 0 || !identities.insert(id) {
                 return Err(AbiDecodeError::MalformedHeader {
                     reason: "command identities must be nonzero and unique",

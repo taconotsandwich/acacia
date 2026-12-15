@@ -612,7 +612,7 @@ fn build_named_reference_field_map_bin(declared_type: &str, implementer_name: &s
     write_test_string(&mut data, implementer_name);
     data.push(1);
     data.extend_from_slice(&implementer_id.to_le_bytes());
-    data.extend_from_slice(&reference_layout_id.get().to_le_bytes());
+    data.extend_from_slice(&reference_layout_id.value().to_le_bytes());
     data.extend_from_slice(&0u64.to_le_bytes());
     data.extend_from_slice(&4u32.to_le_bytes());
     data.extend_from_slice(&4u32.to_le_bytes());

@@ -312,7 +312,7 @@ fn mount_published_after_update_is_readable_from_the_next_frame() {
         events.iter().map(|event| event.what()).collect::<Vec<_>>()
     );
     assert!(
-        cursor <= batch.next_cursor.get(),
+        cursor <= batch.next_cursor.value(),
         "the batch advances the cursor past the mount"
     );
 }

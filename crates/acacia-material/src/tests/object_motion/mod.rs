@@ -355,11 +355,11 @@ fn drive_rigid_motion_buckets_skips_deformed_and_deduplicates_state() {
             true
         }
         fn set_vertex_buffer(&mut self, vb: GpuBufferId) -> bool {
-            self.events.push(format!("vb:{}", vb.to_bits()));
+            self.events.push(format!("vb:{}", vb.value()));
             true
         }
         fn set_index_buffer(&mut self, ib: GpuBufferId) -> bool {
-            self.events.push(format!("ib:{}", ib.to_bits()));
+            self.events.push(format!("ib:{}", ib.value()));
             true
         }
         fn draw_run_indirect(&mut self, run: &DrawRun) {

@@ -131,7 +131,7 @@ pub(super) fn plan_connection(
             !desired_entities.contains(entity) || identity.network_id(*entity) != Some(*network_id)
         })
         .collect();
-    leaving.sort_unstable_by_key(|(network_id, _)| network_id.get());
+    leaving.sort_unstable_by_key(|(network_id, _)| network_id.value());
 
     let mut frame_bytes = ReplicationMessage {
         tick,

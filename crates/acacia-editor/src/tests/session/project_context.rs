@@ -156,7 +156,7 @@ fn replacement_is_transactional_and_preserves_session_dependencies_and_preferenc
     assert_eq!(
         session
             .enqueue_job(EditorJobKind::Custom("new".to_string()), "new job")
-            .as_u64(),
+            .value(),
         1
     );
     assert_eq!(session.script_reload_state(), ScriptReloadState::Idle);

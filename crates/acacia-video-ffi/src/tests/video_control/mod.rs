@@ -79,14 +79,14 @@ fn read_message() -> String {
 fn a_snapshot_reports_the_surface_it_names() {
     let (mut world, id) = world_with_surface();
     let (snapshot, status) = enter_world(&mut world, |_| {
-        let (status, snapshot) = read(id.token().get());
+        let (status, snapshot) = read(id.token().value());
         (snapshot, status)
     })
     .expect("no world is bound");
 
     assert_eq!(status, StatusCode::Ok);
     assert_eq!(snapshot.abi_version, VIDEO_ABI_VERSION);
-    assert_eq!(snapshot.surface, id.token().get());
+    assert_eq!(snapshot.surface, id.token().value());
     assert_eq!(snapshot.surface_stable, 1);
     assert_eq!(snapshot.generation, 1);
     assert_eq!(snapshot.state.0, PlaybackState::Stopped.code());
@@ -117,7 +117,7 @@ fn abi_mismatch_is_rejected_before_touching_the_snapshot() {
 fn a_null_snapshot_output_names_the_argument() {
     let (mut world, id) = world_with_surface();
     let status = enter_world(&mut world, |_| {
-        acacia_video_read_snapshot(VIDEO_ABI_VERSION, id.token().get(), Out::null())
+        acacia_video_read_snapshot(VIDEO_ABI_VERSION, id.token().value(), Out::null())
     })
     .expect("no world is bound");
 
@@ -155,7 +155,7 @@ fn a_failure_travels_as_a_category_here_and_a_message_alongside() {
         .unwrap()
         .fail(&failed, PlaybackError::source("no such file"));
     let status = enter_world(&mut world, |_| {
-        let (status, snapshot) = read(failed.token().get());
+        let (status, snapshot) = read(failed.token().value());
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(snapshot.readiness.0, Readiness::Failed.code());
         assert_eq!(
@@ -164,7 +164,7 @@ fn a_failure_travels_as_a_category_here_and_a_message_alongside() {
         );
         assert_eq!(read_message(), "no such file");
 
-        let (status, _) = read(id.token().get());
+        let (status, _) = read(id.token().value());
         status
     })
     .expect("no world is bound");
@@ -183,7 +183,7 @@ fn the_deciding_backend_and_the_failing_one_are_separate_fields() {
         PlaybackError::decode(&VideoError::Decode("bad packet".into()), Some(BackendId::Av1Software)),
     );
     let snapshot = enter_world(&mut world, |_| {
-        let (_, snapshot) = read(failed.token().get());
+        let (_, snapshot) = read(failed.token().value());
         snapshot
     })
     .expect("no world is bound");
@@ -200,13 +200,13 @@ fn the_deciding_backend_and_the_failing_one_are_separate_fields() {
 fn the_transport_commands_reach_the_session() {
     let (mut world, id) = world_with_surface();
     let (paused, playing) = enter_world(&mut world, |_| {
-        assert_eq!(acacia_video_play(id.token().get()), StatusCode::Ok);
-        assert_eq!(acacia_video_set_looping(id.token().get(), 1), StatusCode::Ok);
-        assert_eq!(acacia_video_set_speed(id.token().get(), 2.0), StatusCode::Ok);
-        let (_, playing) = read(id.token().get());
+        assert_eq!(acacia_video_play(id.token().value()), StatusCode::Ok);
+        assert_eq!(acacia_video_set_looping(id.token().value(), 1), StatusCode::Ok);
+        assert_eq!(acacia_video_set_speed(id.token().value(), 2.0), StatusCode::Ok);
+        let (_, playing) = read(id.token().value());
 
-        assert_eq!(acacia_video_pause(id.token().get()), StatusCode::Ok);
-        let (_, paused) = read(id.token().get());
+        assert_eq!(acacia_video_pause(id.token().value()), StatusCode::Ok);
+        let (_, paused) = read(id.token().value());
         (paused, playing)
     })
     .expect("no world is bound");
@@ -224,14 +224,14 @@ fn the_transport_commands_reach_the_session() {
 fn the_audio_settings_cross_the_abi_and_read_back() {
     let (mut world, id) = world_with_surface();
     let after = enter_world(&mut world, |_| {
-        let (_, before) = read(id.token().get());
+        let (_, before) = read(id.token().value());
         assert_eq!(before.audio_volume, 1.0);
         assert_eq!(before.audio_muted, 0);
         assert_eq!(before.audio_enabled, 1);
         assert_eq!(before.audio_bus, 0);
         assert_eq!(before.audio_priority, 200);
 
-        let surface = id.token().get();
+        let surface = id.token().value();
         assert_eq!(acacia_video_set_volume(surface, 0.25), StatusCode::Ok);
         assert_eq!(acacia_video_set_muted(surface, 1), StatusCode::Ok);
         assert_eq!(acacia_video_set_audio_enabled(surface, 0), StatusCode::Ok);
@@ -261,8 +261,8 @@ fn the_audio_settings_apply_to_a_surface_with_no_session() {
         .unwrap()
         .fail(&failed, PlaybackError::source("no such file"));
     let (snapshot, status) = enter_world(&mut world, |_| {
-        let status = acacia_video_set_volume(failed.token().get(), 0.5);
-        let (_, snapshot) = read(failed.token().get());
+        let status = acacia_video_set_volume(failed.token().value(), 0.5);
+        let (_, snapshot) = read(failed.token().value());
         (snapshot, status)
     })
     .expect("no world is bound");
@@ -278,7 +278,7 @@ fn the_audio_settings_apply_to_a_surface_with_no_session() {
 fn the_presentation_crosses_the_abi_and_reads_back() {
     let (mut world, id) = world_with_surface();
     let after = enter_world(&mut world, |_| {
-        let surface = id.token().get();
+        let surface = id.token().value();
 
         let (_, before) = read(surface);
         assert_eq!(before.fit.0, VideoFit::Contain.code());
@@ -304,8 +304,8 @@ fn the_presentation_crosses_the_abi_and_reads_back() {
 fn a_fit_code_this_build_does_not_know_is_rejected() {
     let (mut world, id) = world_with_surface();
     let (snapshot, status) = enter_world(&mut world, |_| {
-        let status = acacia_video_set_fit(id.token().get(), 9);
-        let (_, snapshot) = read(id.token().get());
+        let status = acacia_video_set_fit(id.token().value(), 9);
+        let (_, snapshot) = read(id.token().value());
         (snapshot, status)
     })
     .expect("no world is bound");
@@ -339,7 +339,7 @@ fn a_source_set_here_is_recorded_for_the_presenter() {
         let status =
             // SAFETY: `src` is a `&'static str`, so `src.as_ptr()` points to the `src.len()`
             // readable bytes passed as `src_len`, as `acacia_video_set_source` requires.
-            unsafe { acacia_video_set_source(id.token().get(), src.as_ptr(), src.len() as i32) };
+            unsafe { acacia_video_set_source(id.token().value(), src.as_ptr(), src.len() as i32) };
         assert_eq!(status, StatusCode::Ok);
         scope.with_mut(|world| {
             assert_eq!(
@@ -348,7 +348,7 @@ fn a_source_set_here_is_recorded_for_the_presenter() {
             );
         });
 
-        assert_eq!(acacia_video_clear_source(id.token().get()), StatusCode::Ok);
+        assert_eq!(acacia_video_clear_source(id.token().value()), StatusCode::Ok);
     })
     .expect("no world is bound");
     assert_eq!(
@@ -363,15 +363,15 @@ fn an_empty_or_invalid_source_is_rejected_before_the_surface_is_touched() {
     let (empty, negative, not_utf8) = enter_world(&mut world, |_| {
         // SAFETY: null with a zero `src_len` is the case the contract allows; `utf8` yields the
         // empty string without reading and the export refuses it.
-        let empty = unsafe { acacia_video_set_source(id.token().get(), std::ptr::null(), 0) };
+        let empty = unsafe { acacia_video_set_source(id.token().value(), std::ptr::null(), 0) };
         // SAFETY: `b"x"` is a static literal, but a negative `src_len` is outside the contract;
         // `utf8` refuses it in `Len::to_usize` (`ArgError::NegativeLength`) before the pointer is
         // checked or read.
-        let negative = unsafe { acacia_video_set_source(id.token().get(), b"x".as_ptr(), -1) };
+        let negative = unsafe { acacia_video_set_source(id.token().value(), b"x".as_ptr(), -1) };
         // SAFETY: the temporary `[0xff]` array lives until this call returns, so its pointer covers
         // the one readable byte passed as `src_len`; the export reads it only to reject the invalid
         // UTF-8.
-        let not_utf8 = unsafe { acacia_video_set_source(id.token().get(), [0xffu8].as_ptr(), 1) };
+        let not_utf8 = unsafe { acacia_video_set_source(id.token().value(), [0xffu8].as_ptr(), 1) };
         (empty, negative, not_utf8)
     })
     .expect("no world is bound");
@@ -410,7 +410,7 @@ fn the_generated_constants_match_the_engine_codes() {
 fn the_stills_cross_the_abi_and_the_flag_reads_back() {
     let (mut world, id) = world_with_surface();
     let (after, error, poster) = enter_world(&mut world, |_| {
-        let surface = id.token().get();
+        let surface = id.token().value();
 
         let poster = "project://ui/loading.png";
         let error = "project://ui/broken.png";
@@ -446,7 +446,7 @@ fn the_stills_cross_the_abi_and_the_flag_reads_back() {
 fn a_path_naming_no_still_takes_the_poster_away() {
     let (mut world, id) = world_with_surface();
     let (cleared, empty, negative) = enter_world(&mut world, |_| {
-        let surface = id.token().get();
+        let surface = id.token().value();
 
         let poster = "project://ui/loading.png";
         assert_eq!(
@@ -487,7 +487,7 @@ fn a_path_naming_no_still_takes_the_poster_away() {
 fn bad_buffers_name_the_parameter() {
     let (mut world, id) = world_with_surface();
     enter_world(&mut world, |_| {
-        let surface = id.token().get();
+        let surface = id.token().value();
         let last_error = acacia_scripting_core::error_buffer::peek_last_error;
 
         // SAFETY: each buffer is valid for its length, or is one the export must refuse unread.

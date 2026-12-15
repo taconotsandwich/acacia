@@ -175,7 +175,7 @@ impl NetworkEntityRegistry {
             .iter()
             .map(|(network_id, entity)| (*network_id, *entity))
             .collect::<Vec<_>>();
-        pairs.sort_unstable_by_key(|(network_id, _)| network_id.get());
+        pairs.sort_unstable_by_key(|(network_id, _)| network_id.value());
         pairs
     }
 }

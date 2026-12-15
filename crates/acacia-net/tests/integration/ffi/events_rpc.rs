@@ -27,7 +27,7 @@ fn drain_events_observes_connected_through_engine_queue() {
             let mut arena = [0u8; 2048];
             let (count, arena_used) = drain_engine_net_events(&mut events, &mut arena);
             for ev in &events[..count] {
-                if ev.event_id == EventId::NET_CONNECTED.raw() {
+                if ev.event_id == EventId::NET_CONNECTED.value() {
                     seen = true;
                     assert_eq!(ev.flags, 1);
                     assert!(ev.source_id != 0, "Connected event has zero conn id");
@@ -84,7 +84,7 @@ fn event_burst_drains_destructively_without_duplicates_or_lost_detail() {
                 break;
             }
             for event in &records[..count] {
-                assert_eq!(event.event_id, EventId::NET_ERROR.raw());
+                assert_eq!(event.event_id, EventId::NET_ERROR.value());
                 assert_eq!(event.flags, 1);
                 let detail = engine_event_detail(event, &arena[..arena_used]).to_owned();
                 assert!(detail.contains("no loopback endpoint"), "{detail}");

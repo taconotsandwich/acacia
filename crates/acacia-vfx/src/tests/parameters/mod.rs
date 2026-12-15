@@ -16,9 +16,9 @@ fn parse_decls(source: &str) -> Vec<ParameterDecl> {
 #[test]
 fn ids_are_fnv1a_of_the_name() {
     // FNV-1a 64 reference values.
-    assert_eq!(ParticleParameter::from_name("").raw(), 0xcbf2_9ce4_8422_2325);
-    assert_eq!(ParticleParameter::from_name("a").raw(), 0xaf63_dc4c_8601_ec8c);
-    assert_eq!(ParticleParameter::from_name("foobar").raw(), 0x8594_4171_f739_67e8);
+    assert_eq!(ParticleParameter::from_name("").value(), 0xcbf2_9ce4_8422_2325);
+    assert_eq!(ParticleParameter::from_name("a").value(), 0xaf63_dc4c_8601_ec8c);
+    assert_eq!(ParticleParameter::from_name("foobar").value(), 0x8594_4171_f739_67e8);
     assert_eq!(
         ParticleParameter::from_name("intensity"),
         ParameterDecl::new("intensity", Value::from_f32(1.0)).id()

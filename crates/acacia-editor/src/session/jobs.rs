@@ -17,7 +17,7 @@ fn unix_time_ms() -> u64 {
 pub struct EditorJobId(pub(super) u64);
 
 impl EditorJobId {
-    pub fn as_u64(self) -> u64 {
+    pub fn value(self) -> u64 {
         self.0
     }
 
@@ -185,7 +185,7 @@ impl JobDomain {
         };
         if job.status != EditorJobStatus::Queued {
             return EditorCommandResult::no_op(
-                format!("Job {} is not queued.", id.as_u64()),
+                format!("Job {} is not queued.", id.value()),
                 "jobs",
                 vec![EditorRefreshHint::Jobs],
             );
@@ -197,7 +197,7 @@ impl JobDomain {
         job.started_at_ms = Some(started_at_ms);
         self.started_at.insert(id, Instant::now());
         EditorCommandResult::succeeded(
-            format!("Started job {}.", id.as_u64()),
+            format!("Started job {}.", id.value()),
             "jobs",
             vec![EditorRefreshHint::Jobs],
         )
@@ -214,7 +214,7 @@ impl JobDomain {
         };
         if job.status != EditorJobStatus::Running {
             return EditorCommandResult::no_op(
-                format!("Job {} is not running.", id.as_u64()),
+                format!("Job {} is not running.", id.value()),
                 "jobs",
                 vec![EditorRefreshHint::Jobs],
             );
@@ -223,7 +223,7 @@ impl JobDomain {
         job.progress_percent = progress_percent.min(100);
         job.message = message.into();
         EditorCommandResult::succeeded(
-            format!("Updated job {}.", id.as_u64()),
+            format!("Updated job {}.", id.value()),
             "jobs",
             vec![EditorRefreshHint::Jobs],
         )
@@ -248,7 +248,7 @@ impl JobDomain {
         job.duration_ms = Some(duration_ms);
         self.started_at.remove(&id);
         EditorCommandResult::succeeded(
-            format!("Completed job {}.", id.as_u64()),
+            format!("Completed job {}.", id.value()),
             "jobs",
             vec![EditorRefreshHint::Jobs],
         )
@@ -302,7 +302,7 @@ impl JobDomain {
         job.duration_ms = Some(duration_ms);
         self.started_at.remove(&id);
         EditorCommandResult::succeeded(
-            format!("Cancelled job {}.", id.as_u64()),
+            format!("Cancelled job {}.", id.value()),
             "jobs",
             vec![EditorRefreshHint::Jobs],
         )
@@ -342,7 +342,7 @@ impl JobDomain {
 
     fn missing_job(id: EditorJobId) -> EditorCommandResult {
         EditorCommandResult::failed(
-            format!("Job {} was not found.", id.as_u64()),
+            format!("Job {} was not found.", id.value()),
             "jobs",
             EditorCommandErrorKind::Validation,
             vec![EditorRefreshHint::Jobs, EditorRefreshHint::Console],
@@ -351,7 +351,7 @@ impl JobDomain {
 
     fn already_terminal(id: EditorJobId) -> EditorCommandResult {
         EditorCommandResult::no_op(
-            format!("Job {} is already terminal.", id.as_u64()),
+            format!("Job {} is already terminal.", id.value()),
             "jobs",
             vec![EditorRefreshHint::Jobs],
         )
@@ -398,7 +398,7 @@ impl EditorSession {
             EditorJobStatus::Running => {}
             EditorJobStatus::Succeeded | EditorJobStatus::Failed | EditorJobStatus::Cancelled => {
                 return EditorCommandResult::no_op(
-                    format!("Job {} is already terminal.", id.as_u64()),
+                    format!("Job {} is already terminal.", id.value()),
                     "jobs",
                     vec![EditorRefreshHint::Jobs],
                 );
@@ -427,7 +427,7 @@ impl EditorSession {
 
         if self.jobs.is_cancelled(id) {
             return EditorCommandResult::no_op(
-                format!("Job {} was cancelled.", id.as_u64()),
+                format!("Job {} was cancelled.", id.value()),
                 "jobs",
                 vec![EditorRefreshHint::Jobs],
             );

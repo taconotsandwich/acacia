@@ -59,7 +59,7 @@ fn a_select_keeps_a_leading_button_as_its_own_child_after_the_picker() {
         button.children.iter().map(|&id| tag_of(id)).collect::<Vec<_>>(),
         ["selectedcontent"]
     );
-    assert!(select.children[0].index() < select.children[1].index());
+    assert!(select.children[0].value() < select.children[1].value());
 
     let errors = compile(r#"<select><option>A</option><button>late</button></select>"#).unwrap_err();
     assert!(

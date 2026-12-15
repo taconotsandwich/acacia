@@ -276,7 +276,7 @@ fn collect_reference(world: &mut World, query: FetchQuery, requested_ids: &[u32]
         let table = world
             .get_component::<ScriptReferenceTable>(entity)
             .ok_or_else(|| PacketFailure::new(PacketStatus::NotFound, "reference table is absent"))?;
-        if table.owner().get() != query.owner.table_owner_id {
+        if table.owner().value() != query.owner.table_owner_id {
             return Err(PacketFailure::new(
                 PacketStatus::IdentityMismatch,
                 "reference table owner identity changed",
@@ -288,7 +288,8 @@ fn collect_reference(world: &mut World, query: FetchQuery, requested_ids: &[u32]
             .get(reference_id)
             .cloned()
             .ok_or_else(|| PacketFailure::new(PacketStatus::NotFound, "reference owner is absent"))?;
-        if entry.concrete_type_id() != query.owner.concrete_type_id || entry.layout_id().get() != query.owner.layout_id
+        if entry.concrete_type_id() != query.owner.concrete_type_id
+            || entry.layout_id().value() != query.owner.layout_id
         {
             return Err(PacketFailure::new(
                 PacketStatus::IdentityMismatch,

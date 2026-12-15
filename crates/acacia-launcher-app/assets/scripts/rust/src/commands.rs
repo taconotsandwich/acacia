@@ -88,7 +88,8 @@ pub(crate) fn dispatch(state: &mut LauncherState, event: &UiActionEvent) {
             }
         }
         Some(UiActionPayloadData::Value(_))
-            if event.what() == (UiEventId::Input, UiEventPhase::End) && event.subject() == UiPropertyId::TEXT.get() =>
+            if event.what() == (UiEventId::Input, UiEventPhase::End)
+                && event.subject() == UiPropertyId::TEXT.value() =>
         {
             if let Some(text) = event.text() {
                 match event.authored_id() {

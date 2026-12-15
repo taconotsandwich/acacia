@@ -45,7 +45,7 @@ impl CustomStates {
     }
 
     fn name(&self, state: UiStateId) -> Option<&str> {
-        let index = (state.get() as usize).checked_sub(1)?;
+        let index = (state.value() as usize).checked_sub(1)?;
         self.names.get(index).map(String::as_str)
     }
 }

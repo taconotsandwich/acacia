@@ -310,13 +310,13 @@ fn lookup<M, T: Clone>(records: &[T], handle: Handle<M>, kind: ObjectKind) -> Rh
         .cloned()
         .ok_or(RhiError::InvalidHandle {
             kind,
-            bits: handle.to_bits(),
+            bits: handle.value(),
         })
 }
 
 fn absent<M, T>(handle: Handle<M>, kind: ObjectKind) -> RhiResult<T> {
     Err(RhiError::InvalidHandle {
         kind,
-        bits: handle.to_bits(),
+        bits: handle.value(),
     })
 }

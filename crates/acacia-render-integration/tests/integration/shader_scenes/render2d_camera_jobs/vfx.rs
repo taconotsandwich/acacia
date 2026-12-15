@@ -68,7 +68,7 @@ fn assert_particle_views(on_gpu: bool, in_texture: bool, samples: u32, scale: f3
                 .unwrap();
             output = targets.get(target).unwrap().color_texture.unwrap();
             app.add_resource(targets);
-            target.to_bits()
+            target.value()
         } else {
             0
         };

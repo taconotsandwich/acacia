@@ -105,7 +105,7 @@ impl VideoSurfaceToken {
     pub const NONE: Self = Self(0);
 
     /// The value as it crosses the ABI.
-    pub fn get(self) -> u64 {
+    pub fn value(self) -> u64 {
         self.0
     }
 

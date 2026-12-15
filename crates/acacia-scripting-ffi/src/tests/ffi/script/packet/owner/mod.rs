@@ -184,7 +184,7 @@ fn attachment_revisions_are_isolated_and_stale_removal_preserves_current_owner()
     assert!(!store.owners.contains_key(&stale));
     assert!(store.owners.contains_key(&current));
     assert_eq!(
-        store.owners.get(&current).unwrap().owner_revision.get(),
+        store.owners.get(&current).unwrap().owner_revision.value(),
         current_first.owner_revision
     );
 }

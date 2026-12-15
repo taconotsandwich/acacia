@@ -323,7 +323,7 @@ pub(super) fn prepare_entity(
         let network_mark = table.mark(&network_roots)?;
         network_reference_context.mappings_mut().retain_reachable(&network_mark);
         let collected = table.mark_and_sweep(&roots)?;
-        let retirements = retirement_identities(table.owner().get(), &collected);
+        let retirements = retirement_identities(table.owner().value(), &collected);
         let remove_component = reference_base.is_some() && table.is_empty() && !local_has_reference_scripts;
         if reference_base.is_none() && table.is_empty() {
             None
@@ -379,7 +379,7 @@ pub(super) fn prepare_entity(
             let attachment_identity = existing_entity
                 .and_then(|entity| {
                     if let Some(component) = metadata.scripts[&script_type_id].native_component {
-                        return world.component_added_at(entity, component).map(|cursor| cursor.get());
+                        return world.component_added_at(entity, component).map(|cursor| cursor.value());
                     }
                     let store = world.resource::<ManagedScriptStore>();
                     store

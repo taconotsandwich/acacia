@@ -28,7 +28,7 @@ pub(super) fn prepare_reference(
         let table = world
             .get_component::<ScriptReferenceTable>(entity)
             .ok_or_else(|| PacketFailure::new(PacketStatus::NotFound, "reference table is absent"))?;
-        if table.owner().get() != request.owner.table_owner_id {
+        if table.owner().value() != request.owner.table_owner_id {
             return Err(PacketFailure::new(
                 PacketStatus::IdentityMismatch,
                 "reference table owner changed before PREPARE",
@@ -39,7 +39,7 @@ pub(super) fn prepare_reference(
             .cloned()
             .ok_or_else(|| PacketFailure::new(PacketStatus::NotFound, "reference source is absent"))?;
         if entry.concrete_type_id() != request.owner.concrete_type_id
-            || entry.layout_id().get() != request.owner.layout_id
+            || entry.layout_id().value() != request.owner.layout_id
         {
             return Err(PacketFailure::new(
                 PacketStatus::IdentityMismatch,
@@ -110,7 +110,7 @@ pub(super) fn prepare_reference(
         expiry_dispatch_serial: active_serial,
         lock: TransactionLock::Table {
             entity_bits: request.owner.entity_bits,
-            table_owner_id: table_owner.get(),
+            table_owner_id: table_owner.value(),
         },
         staged_bytes: staged_bytes(&transaction)?,
         transaction,

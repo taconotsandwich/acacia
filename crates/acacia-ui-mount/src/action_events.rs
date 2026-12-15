@@ -773,10 +773,10 @@ pub fn action_batch<'a>(
     records: impl Iterator<Item = (Entity, &'a UiActionEvent, &'a [u8])>,
 ) -> Result<Vec<u8>, AbiDecodeError> {
     let next = UiActionCursor::new(window.next);
-    if cursor.get() > window.next {
+    if cursor.value() > window.next {
         return error_batch(cursor, next, UiActionReadErrorData::InvalidCursor);
     }
-    if cursor.get() < window.oldest {
+    if cursor.value() < window.oldest {
         return error_batch(
             cursor,
             next,
@@ -790,7 +790,7 @@ pub fn action_batch<'a>(
     let mut writer = UiMessageWriter::new(UiMessageRootKind::ActionBatch);
     let mut events = Vec::new();
     for (producer, event, arena) in records {
-        if event.sequence < cursor.get() {
+        if event.sequence < cursor.value() {
             continue;
         }
         if canvas.is_some_and(|wanted| wanted != producer) {

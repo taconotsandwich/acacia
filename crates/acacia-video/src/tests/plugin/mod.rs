@@ -207,5 +207,5 @@ fn plugin_flushes_staged_events_to_ecs_and_engine_queue() {
         &mut arena,
     );
     assert_eq!(info.read_count, 1);
-    assert_eq!(out[0].event_id, acacia_events::EventId::VIDEO_STARTED.raw());
+    assert_eq!(out[0].event_id, acacia_events::EventId::VIDEO_STARTED.value());
 }

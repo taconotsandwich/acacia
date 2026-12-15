@@ -154,7 +154,7 @@ impl AssetBrowser {
                 }
             }
             ("asset-filter", (UiEventId::Input, UiEventPhase::End), _)
-                if event.subject() == UiPropertyId::TEXT.get() =>
+                if event.subject() == UiPropertyId::TEXT.value() =>
             {
                 let text = event.text()?.to_owned();
                 session.with_session(move |session| session.presentation_mut().assets.filter = text)?;

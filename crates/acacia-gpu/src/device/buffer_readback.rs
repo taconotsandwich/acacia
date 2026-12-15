@@ -41,10 +41,10 @@ impl GpuDevice {
         }
         if let Some(required) = after {
             let latest = *self.latest_submission.lock().unwrap();
-            if latest.is_none_or(|latest| latest.get() < required.get()) {
+            if latest.is_none_or(|latest| latest.value() < required.value()) {
                 return Err(GpuError::Command(format!(
                     "buffer readback dependency {} has not been submitted",
-                    required.get()
+                    required.value()
                 )));
             }
         }

@@ -176,7 +176,7 @@ pub(super) fn prepare_script(
     } else {
         TransactionLock::Table {
             entity_bits: request.owner.entity_bits,
-            table_owner_id: transaction.base_owner().get(),
+            table_owner_id: transaction.base_owner().value(),
         }
     };
     Ok(PreparedEntry {

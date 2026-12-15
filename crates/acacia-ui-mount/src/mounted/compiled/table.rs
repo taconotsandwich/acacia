@@ -30,14 +30,14 @@ pub fn tables(compiled: &CompiledUiDocument, mounted: &[Option<u32>]) -> Vec<UiT
             let mut cells = vec![None; compiled.nodes().len()];
             super::push_compiled_node(compiled, root, None, &mut Vec::new(), &mut cells);
             UiTable {
-                view: mounted[table.view.index() as usize].expect("mounted table"),
-                header: mounted[table.header.index() as usize].expect("mounted header"),
+                view: mounted[table.view.value() as usize].expect("mounted table"),
+                header: mounted[table.header.value() as usize].expect("mounted header"),
                 columns: table
                     .columns
                     .iter()
                     .map(|column| UiTableColumn {
-                        header: mounted[column.header.index() as usize].expect("mounted column"),
-                        cell: cells[column.cell.index() as usize].expect("template cell"),
+                        header: mounted[column.header.value() as usize].expect("mounted column"),
+                        cell: cells[column.cell.value() as usize].expect("template cell"),
                         field: column.field,
                         sortable: column.sortable,
                     })

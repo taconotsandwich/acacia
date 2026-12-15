@@ -102,7 +102,7 @@ pub(super) fn invoke(
 
 pub(super) fn claim_storage_epoch(world: &mut World) -> u64 {
     match claim_script_storage_epoch_for_dispatch(world) {
-        Ok(epoch) => epoch.get(),
+        Ok(epoch) => epoch.value(),
         Err(error) => {
             let message = format!("script storage epoch exhausted before managed dispatch: {error}");
             crate::script_fatal::report(crate::script_fatal::EngineAccessFatal {

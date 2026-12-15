@@ -146,12 +146,12 @@ fn encode_variant(
     }
 
     let mut artifacts: Vec<_> = package.artifacts().iter().collect();
-    artifacts.sort_by_key(|descriptor| descriptor.artifact.backend.get());
+    artifacts.sort_by_key(|descriptor| descriptor.artifact.backend.value());
     writer.count(artifacts.len(), "artifact count")?;
     for descriptor in artifacts {
         writer.optional_string(descriptor.label.as_deref(), "artifact label")?;
-        writer.u64(descriptor.artifact.backend.get());
-        writer.u64(descriptor.artifact.format.get());
+        writer.u64(descriptor.artifact.backend.value());
+        writer.u64(descriptor.artifact.format.value());
         writer.bytes(&descriptor.package_digest);
         writer.bytes(&descriptor.artifact_digest);
         writer.bytes(&descriptor.interface_digest);

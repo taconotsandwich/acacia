@@ -427,7 +427,7 @@ fn drain_all_reference_handles_retires_every_handle_and_counts_drained() {
     })
     .expect("seal reference schema");
     let schema = FieldMapResource::from_metadata(metadata).reference_schema();
-    let layout_id = schema.reference_layout_id(ref_type_id).unwrap().get();
+    let layout_id = schema.reference_layout_id(ref_type_id).unwrap().value();
 
     let first_entity = world.spawn();
     let mut first_table = ScriptReferenceTable::new(schema.clone());
@@ -436,7 +436,7 @@ fn drain_all_reference_handles_retires_every_handle_and_counts_drained() {
     let r2 = first_table.create(ref_type_id).unwrap();
     first_table.try_install_gc_handle(r1, GCHandle(101)).unwrap();
     first_table.try_install_gc_handle(r2, GCHandle(102)).unwrap();
-    let first_owner = first_table.owner().get();
+    let first_owner = first_table.owner().value();
     world.add_component(first_entity, first_table);
 
     let empty_entity = world.spawn();
@@ -450,7 +450,7 @@ fn drain_all_reference_handles_retires_every_handle_and_counts_drained() {
     second_table.bind_entity(second_entity).unwrap();
     let r3 = second_table.create(ref_type_id).unwrap();
     second_table.try_install_gc_handle(r3, GCHandle(201)).unwrap();
-    let second_owner = second_table.owner().get();
+    let second_owner = second_table.owner().value();
     world.add_component(second_entity, second_table);
 
     assert_eq!(drain_all_reference_handles(&mut world).unwrap(), 3);
@@ -493,7 +493,7 @@ fn drain_all_reference_handles_retires_every_handle_and_counts_drained() {
             vec![
                 RetirementIdentity {
                     table_owner_id: first_owner,
-                    reference_id: r1.get(),
+                    reference_id: r1.value(),
                     concrete_type_id: ref_type_id,
                     layout_id,
                     gc_handle: 101,
@@ -501,7 +501,7 @@ fn drain_all_reference_handles_retires_every_handle_and_counts_drained() {
                 },
                 RetirementIdentity {
                     table_owner_id: first_owner,
-                    reference_id: r2.get(),
+                    reference_id: r2.value(),
                     concrete_type_id: ref_type_id,
                     layout_id,
                     gc_handle: 102,
@@ -509,7 +509,7 @@ fn drain_all_reference_handles_retires_every_handle_and_counts_drained() {
                 },
                 RetirementIdentity {
                     table_owner_id: second_owner,
-                    reference_id: r3.get(),
+                    reference_id: r3.value(),
                     concrete_type_id: ref_type_id,
                     layout_id,
                     gc_handle: 201,

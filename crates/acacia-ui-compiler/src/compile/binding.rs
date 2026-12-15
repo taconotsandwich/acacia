@@ -229,7 +229,7 @@ impl DocumentBuilder<'_> {
         }
         declared_properties.push(prop.to_owned());
 
-        let matching: Vec<u32> = match &self.nodes[id.index() as usize].kind {
+        let matching: Vec<u32> = match &self.nodes[id.value() as usize].kind {
             CompiledNodeKind::Element(compiled) => compiled
                 .inline_style
                 .iter()

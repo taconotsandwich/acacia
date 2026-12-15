@@ -24,7 +24,7 @@ fn commit_preserves_sibling_dynamic_writes_after_prepare() {
         .reference_schema()
         .reference_layout_id(REFERENCE_TYPE)
         .unwrap()
-        .get();
+        .value();
 
     let prepared = exchange(
         &mut fixture.world,

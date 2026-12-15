@@ -411,7 +411,7 @@ impl UiEventKey {
         Self {
             id: UiEventId::Input,
             phase: UiEventPhase::End,
-            subject: property.get(),
+            subject: property.value(),
         }
     }
 
@@ -420,7 +420,7 @@ impl UiEventKey {
         Self {
             id: UiEventId::Change,
             phase: UiEventPhase::End,
-            subject: property.get(),
+            subject: property.value(),
         }
     }
 
@@ -429,7 +429,7 @@ impl UiEventKey {
         Self {
             id: UiEventId::Transition,
             phase,
-            subject: property.get(),
+            subject: property.value(),
         }
     }
 

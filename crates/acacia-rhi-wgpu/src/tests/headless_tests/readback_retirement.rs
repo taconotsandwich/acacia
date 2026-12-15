@@ -47,7 +47,7 @@ pub(super) fn qualify(device: &Arc<dyn RhiDevice>) {
             .expect("submit the actual guarded copy");
         // The submitted commands retain the native source until completion.
         // No subsequent submit or native poll has driven this callback yet.
-        assert!(native.completed_submission.load(Ordering::Acquire) < submission.get());
+        assert!(native.completed_submission.load(Ordering::Acquire) < submission.value());
         device.destroy(ObjectHandle::Buffer(source)).unwrap();
         assert!(native.buffers.lock().get(source).is_err());
         assert!(has_pending_source(native, submission));
@@ -63,7 +63,7 @@ pub(super) fn qualify(device: &Arc<dyn RhiDevice>) {
         }
         let bytes = block_on(device.read_buffer(request.clone())).expect("map submitted copy");
         assert_eq!(bytes, expected, "the source survives until its GPU copy completes");
-        assert_eq!(native.completed_submission.load(Ordering::Acquire), submission.get());
+        assert_eq!(native.completed_submission.load(Ordering::Acquire), submission.value());
         assert!(native.active_readbacks.lock().is_empty());
 
         // Remapping after the completion callback must work even when its native
@@ -116,16 +116,16 @@ fn has_pending_source(device: &WgpuDevice, submission: SubmissionId) -> bool {
 
 fn qualify_cancel_and_error(device: &Arc<dyn RhiDevice>, native: &WgpuDevice, request: &BufferReadback) {
     let canceled = device.map_buffer(request.clone(), Box::new(|_| panic!("unpolled visitor")));
-    assert!(native.active_readbacks.lock().contains(&request.buffer.to_bits()));
+    assert!(native.active_readbacks.lock().contains(&request.buffer.value()));
     let duplicate = block_on(device.map_buffer(
         request.clone(),
         Box::new(|_| panic!("a duplicate reservation must not map")),
     ));
     assert!(matches!(duplicate, Err(RhiError::InvalidDescriptor { .. })));
-    assert!(native.active_readbacks.lock().contains(&request.buffer.to_bits()));
+    assert!(native.active_readbacks.lock().contains(&request.buffer.value()));
     drop(canceled);
     assert!(native.active_readbacks.lock().is_empty());
-    assert!(native.completed_submission.load(Ordering::Acquire) < request.after.get());
+    assert!(native.completed_submission.load(Ordering::Acquire) < request.after.value());
 
     let mut invalid = request.clone();
     invalid.range.start = 1;

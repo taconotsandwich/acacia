@@ -151,7 +151,7 @@ impl<'a> NetWriter<'a> {
         let id = value.send().map_err(NetCodecError::new)?;
         self.option_tag(id.is_some());
         if let Some(id) = id {
-            self.u64(id.get());
+            self.u64(id.value());
         }
         Ok(())
     }

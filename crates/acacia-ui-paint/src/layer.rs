@@ -40,7 +40,7 @@ pub struct UiLayerId(u32);
 impl UiLayerId {
     pub const ROOT: Self = Self(0);
 
-    pub fn index(self) -> usize {
+    pub fn value(self) -> usize {
         self.0 as usize
     }
 }
@@ -154,7 +154,7 @@ impl UiLayerTree {
     /// that: it is what makes counting down from the last layer a walk that
     /// reaches every child before the layer that composites it.
     pub fn open(&mut self, parent: UiLayerId, batch_start: usize, reach: f32) -> UiLayerId {
-        let parent = if parent.index() < self.nodes.len() {
+        let parent = if parent.value() < self.nodes.len() {
             parent
         } else {
             UiLayerId::ROOT
@@ -162,7 +162,7 @@ impl UiLayerTree {
         let id = UiLayerId(self.nodes.len() as u32);
         self.nodes.push(UiLayerNode {
             parent,
-            canvas: self.nodes[parent.index()].canvas,
+            canvas: self.nodes[parent.value()].canvas,
             boundary_clip: crate::ClipId::ROOT,
             batch_start,
             batch_count: 0,
@@ -177,14 +177,14 @@ impl UiLayerTree {
     /// Record the element-local `mask-origin`, `mask-clip`, transform inverse,
     /// and tiling parameters used when compositing `layer`'s CSS mask.
     pub fn set_mask_placement(&mut self, layer: UiLayerId, placement: UiMaskPlacement) {
-        if let Some(node) = self.nodes.get_mut(layer.index()) {
+        if let Some(node) = self.nodes.get_mut(layer.value()) {
             node.mask_placement = Some(placement);
         }
     }
 
     pub fn mask_placement(&self, layer: UiLayerId) -> Option<&UiMaskPlacement> {
         self.nodes
-            .get(layer.index())
+            .get(layer.value())
             .and_then(|node| node.mask_placement.as_ref())
     }
 
@@ -195,30 +195,30 @@ impl UiLayerTree {
     /// is known as soon as the subtree is isolated, while the chain itself is
     /// read off the style that asked for the isolation.
     pub fn set_chain(&mut self, layer: UiLayerId, chain: Vec<UiEffect>) {
-        if let Some(node) = self.nodes.get_mut(layer.index()) {
+        if let Some(node) = self.nodes.get_mut(layer.value()) {
             node.chain = chain;
         }
     }
 
     pub fn set_canvas(&mut self, layer: UiLayerId, canvas: crate::UiDrawEntryId) {
-        if let Some(node) = self.nodes.get_mut(layer.index()) {
+        if let Some(node) = self.nodes.get_mut(layer.value()) {
             node.canvas = Some(canvas);
         }
     }
 
     pub fn canvas(&self, layer: UiLayerId) -> Option<crate::UiDrawEntryId> {
-        self.nodes.get(layer.index()).and_then(|node| node.canvas)
+        self.nodes.get(layer.value()).and_then(|node| node.canvas)
     }
 
     pub fn set_boundary_clip(&mut self, layer: UiLayerId, clip: crate::ClipId) {
-        if let Some(node) = self.nodes.get_mut(layer.index()) {
+        if let Some(node) = self.nodes.get_mut(layer.value()) {
             node.boundary_clip = clip;
         }
     }
 
     pub fn boundary_clip(&self, layer: UiLayerId) -> crate::ClipId {
         self.nodes
-            .get(layer.index())
+            .get(layer.value())
             .map_or(crate::ClipId::ROOT, |node| node.boundary_clip)
     }
 
@@ -231,7 +231,7 @@ impl UiLayerTree {
     /// case that needs it: the mask reads the blur's result, so a surface
     /// sized to the boxes alone would cut the halo off.
     pub fn close(&mut self, layer: UiLayerId, batch_end: usize) {
-        let Some(node) = self.nodes.get_mut(layer.index()) else {
+        let Some(node) = self.nodes.get_mut(layer.value()) else {
             return;
         };
         node.batch_count = batch_end.saturating_sub(node.batch_start);
@@ -243,7 +243,7 @@ impl UiLayerTree {
 
     /// Grow `layer` to hold `rect`, a box its subtree drew in canvas space.
     pub fn grow(&mut self, layer: UiLayerId, rect: [f32; 4]) {
-        let Some(node) = self.nodes.get_mut(layer.index()) else {
+        let Some(node) = self.nodes.get_mut(layer.value()) else {
             return;
         };
         let rect = normalized(rect);
@@ -258,13 +258,13 @@ impl UiLayerTree {
         if layer == UiLayerId::ROOT {
             return None;
         }
-        self.nodes.get(layer.index()).map(|node| node.parent)
+        self.nodes.get(layer.value()).map(|node| node.parent)
     }
 
     /// The effects `layer` is put through, in order. A layer with none is
     /// drawn back as it is.
     pub fn chain(&self, layer: UiLayerId) -> &[UiEffect] {
-        self.nodes.get(layer.index()).map_or(&[], |node| &node.chain)
+        self.nodes.get(layer.value()).map_or(&[], |node| &node.chain)
     }
 
     /// Every layer that carries an effect, with its chain, in opening order.
@@ -281,19 +281,19 @@ impl UiLayerTree {
 
     /// How far outside its content whatever composites `layer` reads.
     pub fn reach(&self, layer: UiLayerId) -> f32 {
-        self.nodes.get(layer.index()).map_or(0.0, |node| node.reach)
+        self.nodes.get(layer.value()).map_or(0.0, |node| node.reach)
     }
 
     /// Where `layer`'s subtree drew, in canvas space, before inflation.
     pub fn content(&self, layer: UiLayerId) -> Option<[f32; 4]> {
-        self.nodes.get(layer.index()).and_then(|node| node.content)
+        self.nodes.get(layer.value()).and_then(|node| node.content)
     }
 
     /// [`Self::content`] grown by [`Self::reach`] on every side: what the
     /// layer's surface has to cover for whatever composites it to read
     /// everything it reaches for.
     pub fn bounds(&self, layer: UiLayerId) -> Option<[f32; 4]> {
-        let node = self.nodes.get(layer.index())?;
+        let node = self.nodes.get(layer.value())?;
         let [x, y, width, height] = node.content?;
         let reach = node.reach;
         let reach = f64::from(reach);
@@ -319,7 +319,7 @@ impl UiLayerTree {
 
     /// Every batch drawn inside `layer`, its children's included.
     pub fn batches(&self, layer: UiLayerId) -> Range<usize> {
-        match self.nodes.get(layer.index()) {
+        match self.nodes.get(layer.value()) {
             Some(node) => node.batch_start..node.batch_start + node.batch_count,
             None => 0..0,
         }

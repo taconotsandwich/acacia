@@ -232,7 +232,7 @@ fn a_document_and_its_elements_are_found_by_instance_and_authored_id() {
     let mounted = instance(&world, canvas);
     let caption = element(&world, canvas, "caption");
     let bits = (u64::from(canvas.generation()) << 32) | u64::from(canvas.index());
-    let absent = UiDocumentInstanceId::new(mounted.get().wrapping_add(1));
+    let absent = UiDocumentInstanceId::new(mounted.value().wrapping_add(1));
 
     let (document, found, missing, other) = queue(&mut world, |commands| {
         (

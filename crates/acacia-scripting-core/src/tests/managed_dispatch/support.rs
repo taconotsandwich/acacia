@@ -209,7 +209,7 @@ pub(super) fn world() -> World {
     world.insert_resource(ScriptStorageEpoch::default());
     world.insert_resource(ManagedDispatchState::default());
     world.insert_resource(ManagedDispatchTransactionCleanup::new(|world, serial| {
-        assert_eq!(world.resource::<ActiveManagedDispatchSerial>().get(), serial);
+        assert_eq!(world.resource::<ActiveManagedDispatchSerial>().value(), serial);
         CLEANED_SERIAL.with(|cleaned| cleaned.set(serial));
     }));
     world

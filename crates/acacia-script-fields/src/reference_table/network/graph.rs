@@ -61,7 +61,7 @@ pub struct DetachedReferenceId(pub(super) u32);
 impl DetachedReferenceId {
     pub const NULL: Self = Self(0);
 
-    pub const fn get(self) -> u32 {
+    pub const fn value(self) -> u32 {
         self.0
     }
 
@@ -137,7 +137,7 @@ impl DetachedReferenceGraph {
         push_u32(&mut encoded, root_count, limits)?;
         push_u32(&mut encoded, node_count, limits)?;
         for root in &self.roots {
-            push_u32(&mut encoded, root.get(), limits)?;
+            push_u32(&mut encoded, root.value(), limits)?;
         }
         for node in &self.nodes {
             push_u64(&mut encoded, node.concrete_type_id, limits)?;
@@ -236,7 +236,7 @@ impl DetachedReferenceGraph {
             let expected_layout_id = schema
                 .reference_layout_id(node.concrete_type_id)
                 .ok_or(ReferenceTableError::UnknownConcreteType(node.concrete_type_id))?
-                .get();
+                .value();
             if node.layout_id != expected_layout_id {
                 return Err(DetachedReferenceGraphError::LayoutMismatch {
                     local_id: index + 1,
@@ -257,7 +257,7 @@ impl DetachedReferenceGraph {
             });
             let mut node_edges = Vec::with_capacity(roles.len());
             for role in roles {
-                let target = role.target().get();
+                let target = role.target().value();
                 if target == 0 {
                     continue;
                 }

@@ -45,7 +45,7 @@ fn baked_compute_package(
     let baked = fixture
         .artifacts
         .iter()
-        .find(|artifact| artifact.backend == backend.id.get())
+        .find(|artifact| artifact.backend == backend.id.value())
         .expect("compute fixture must contain the linked backend");
     let artifact = ShaderDescriptor {
         label: Some(name.to_string()),
