@@ -102,13 +102,13 @@ pub trait PhysicsBackend3D: Send + Sync {
     fn tracked_entities(&self) -> Vec<Entity>;
 
     /// Linear velocity of a body.
-    fn get_velocity(&self, entity: Entity) -> Option<Vec3>;
+    fn linear_velocity(&self, entity: Entity) -> Option<Vec3>;
 
     /// Angular velocity of a body.
-    fn get_angular_velocity(&self, entity: Entity) -> Option<Vec3>;
+    fn angular_velocity(&self, entity: Entity) -> Option<Vec3>;
 
     /// Set the linear velocity of a body.
-    fn set_velocity(&mut self, entity: Entity, velocity: Vec3);
+    fn set_linear_velocity(&mut self, entity: Entity, velocity: Vec3);
 
     /// Set the angular velocity of a body.
     fn set_angular_velocity(&mut self, entity: Entity, angular_velocity: Vec3);

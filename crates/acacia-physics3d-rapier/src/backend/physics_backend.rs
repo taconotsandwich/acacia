@@ -239,13 +239,13 @@ impl PhysicsBackend3D for RapierBackend3D {
     fn tracked_entities(&self) -> Vec<Entity> {
         self.core.tracked_entities()
     }
-    fn get_velocity(&self, entity: Entity) -> Option<Vec3> {
+    fn linear_velocity(&self, entity: Entity) -> Option<Vec3> {
         self.get_body(entity).map(|b| vec3_from_rapier(b.linvel()))
     }
-    fn get_angular_velocity(&self, entity: Entity) -> Option<Vec3> {
+    fn angular_velocity(&self, entity: Entity) -> Option<Vec3> {
         self.get_body(entity).map(|b| vec3_from_rapier(b.angvel()))
     }
-    fn set_velocity(&mut self, entity: Entity, velocity: Vec3) {
+    fn set_linear_velocity(&mut self, entity: Entity, velocity: Vec3) {
         if let Some(body) = self.get_body_mut(entity) {
             body.set_linvel(vec3_to_rapier(velocity), true);
         }

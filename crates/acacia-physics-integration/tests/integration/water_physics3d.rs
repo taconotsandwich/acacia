@@ -92,7 +92,7 @@ fn height(app: &App, body: Entity) -> f32 {
 fn vertical_speed(app: &App, body: Entity) -> f32 {
     app.world
         .resource::<PhysicsWorld3D>()
-        .get_velocity(body)
+        .linear_velocity(body)
         .expect("the raft has a body")
         .y
 }

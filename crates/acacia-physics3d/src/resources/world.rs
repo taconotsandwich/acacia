@@ -143,18 +143,18 @@ impl PhysicsWorld3D {
     }
 
     /// Linear velocity of a body.
-    pub fn get_velocity(&self, entity: Entity) -> Option<Vec3> {
-        self.backend.get_velocity(entity)
+    pub fn linear_velocity(&self, entity: Entity) -> Option<Vec3> {
+        self.backend.linear_velocity(entity)
     }
 
     /// Angular velocity of a body.
-    pub fn get_angular_velocity(&self, entity: Entity) -> Option<Vec3> {
-        self.backend.get_angular_velocity(entity)
+    pub fn angular_velocity(&self, entity: Entity) -> Option<Vec3> {
+        self.backend.angular_velocity(entity)
     }
 
     /// Set the linear velocity of a body.
-    pub fn set_velocity(&mut self, entity: Entity, velocity: Vec3) {
-        self.backend.set_velocity(entity, velocity);
+    pub fn set_linear_velocity(&mut self, entity: Entity, velocity: Vec3) {
+        self.backend.set_linear_velocity(entity, velocity);
     }
 
     /// Set the angular velocity of a body.

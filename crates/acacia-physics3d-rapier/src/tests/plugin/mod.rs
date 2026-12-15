@@ -429,7 +429,9 @@ fn fixed_update_uses_the_authoritative_clock_for_one_second() {
     app.world.insert(entity, make_global_transform(Vec3::ZERO));
 
     app.update();
-    app.world.resource_mut::<PhysicsWorld3D>().set_velocity(entity, Vec3::X);
+    app.world
+        .resource_mut::<PhysicsWorld3D>()
+        .set_linear_velocity(entity, Vec3::X);
 
     for _ in 0..60 {
         app.update();
@@ -550,8 +552,8 @@ fn buffered_force_at_point_acts_for_one_step() {
     let velocities = |app: &App| {
         let physics = app.world.resource::<PhysicsWorld3D>();
         (
-            physics.get_velocity(entity).unwrap(),
-            physics.get_angular_velocity(entity).unwrap(),
+            physics.linear_velocity(entity).unwrap(),
+            physics.angular_velocity(entity).unwrap(),
         )
     };
     let first = velocities(&app);
