@@ -35,15 +35,31 @@ fn services_are_owned_by_each_application_and_installed_once() {
 
 #[test]
 fn failed_service_installation_stops_boot_with_its_cause() {
+    #[derive(Debug, PartialEq, Eq)]
+    struct ProjectAlreadyOpen;
+    impl std::fmt::Display for ProjectAlreadyOpen {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("project is already open")
+        }
+    }
+    impl std::error::Error for ProjectAlreadyOpen {}
+
     let plugins = [ApplicationPlugin {
         name: "editor",
-        install: |_, _| Err("project is already open".into()),
+        install: |_, _| Err(Box::new(ProjectAlreadyOpen)),
     }];
     let mut app = App::new();
     let error = install_plugins(&mut app, &info(), &plugins).unwrap_err();
-    assert!(matches!(error, ApplicationPluginError::Install { name: "editor", .. }));
-    assert!(error.to_string().contains("editor"));
-    assert!(error.to_string().contains("project is already open"));
-    assert!(std::error::Error::source(&error).is_some());
+    assert!(matches!(
+        error,
+        ApplicationPluginError::Install {
+            name: "editor",
+            ref source,
+        } if source.downcast_ref::<ProjectAlreadyOpen>() == Some(&ProjectAlreadyOpen)
+    ));
+    assert_eq!(
+        std::error::Error::source(&error).and_then(|source| source.downcast_ref::<ProjectAlreadyOpen>()),
+        Some(&ProjectAlreadyOpen)
+    );
     assert!(app.world.get_resource::<InstalledApplicationPlugins>().is_none());
 }

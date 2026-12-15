@@ -148,7 +148,10 @@ fn errors_preserve_changes_from_batches_on_either_side() {
             batches.reverse();
         }
         let errors = watcher.poll_batches(batches, now).unwrap_err();
-        assert_eq!(errors[0].to_string(), "lost events");
+        assert!(matches!(
+            &errors[0].kind,
+            notify::ErrorKind::Generic(message) if message == "lost events"
+        ));
         assert!(watcher.pending.contains_key(&path));
         assert_eq!(watcher.rescan_at, Some(now + RETRY_INTERVAL));
         let events = watcher.poll_batches(Vec::new(), now).unwrap();

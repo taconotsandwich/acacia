@@ -28,6 +28,25 @@ impl RenderFeature for CaptureError {
     }
 }
 
+pub(super) fn assert_capture_orphan_error(error: &acacia_render::FrameTargetError, context: &str) {
+    use std::error::Error as _;
+
+    assert!(
+        matches!(
+            error
+                .source()
+                .and_then(|source| source.downcast_ref::<acacia_render::RenderGraphExecuteError>()),
+            Some(acacia_render::RenderGraphExecuteError::Graph(graph_error))
+                if matches!(
+                    graph_error.as_ref(),
+                    acacia_render::RenderGraphError::OrphanWriter { pass, resource }
+                        if pass == "li26_capture_error" && resource == "li26_capture_orphan"
+                )
+        ),
+        "{context}: {error}"
+    );
+}
+
 #[test]
 fn capture_error_feature_fails_compile_recoverably_only_during_capture() {
     for capture in [false, true] {
@@ -197,10 +216,7 @@ fn check_default_restoration(gpu: &GpuDevice, check_indirect: bool) {
         assert!(ReflectionProbe::request_capture(scene.world_mut(), entity));
         let failed_capture = center(&mut scene);
         let error = scene.world_mut().resource::<FrameTarget>().render_result().unwrap_err();
-        assert!(
-            error.to_string().contains("li26_capture_orphan"),
-            "{config}: reached capture graph error: {error}"
-        );
+        assert_capture_orphan_error(&error, &format!("{config}: reached capture graph error"));
         if check_indirect {
             assert_eq!(
                 indirect_args(&mut scene),
@@ -221,7 +237,7 @@ fn check_default_restoration(gpu: &GpuDevice, check_indirect: bool) {
             "capture error keeps the prior complete blue cube",
         );
         let retry_error = scene.world_mut().resource::<FrameTarget>().render_result().unwrap_err();
-        assert!(retry_error.to_string().contains("li26_capture_orphan"));
+        assert_capture_orphan_error(&retry_error, "capture retry");
         assert!(
             scene
                 .world_mut()

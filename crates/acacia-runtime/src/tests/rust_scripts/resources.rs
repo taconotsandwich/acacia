@@ -60,8 +60,17 @@ fn exposure_is_local_to_the_app_and_cannot_change_after_wiring() {
     let mut other = App::new();
     other.add_resource(EditorService(1));
     let error = wire(&mut other).unwrap_err();
-    assert!(matches!(error, NativeScriptHostError::AccessResolution(_)), "{error}");
-    assert!(error.to_string().contains("EditorService"), "{error}");
+    assert!(
+        matches!(
+            error,
+            NativeScriptHostError::AccessResolution(acacia_script_rs::AccessResolveError::UnknownResource {
+                ref script,
+                axis: acacia_script_rs::AccessAxis::ResourceWrite,
+                ref name,
+            }) if script == "application::ServiceClient" && name == "EditorService"
+        ),
+        "{error}"
+    );
 }
 
 #[test]
@@ -71,8 +80,7 @@ fn application_cannot_replace_an_engine_resource_with_another_type() {
     let mut app = App::new();
     let error = NativeScriptHost::expose_resource::<AppExit>(&mut app).unwrap_err();
     assert!(
-        matches!(error, NativeScriptHostError::ResourceTypeConflict { .. }),
+        matches!(error, NativeScriptHostError::ResourceTypeConflict { name: "AppExit" }),
         "{error}"
     );
-    assert!(error.to_string().contains("different host type"), "{error}");
 }

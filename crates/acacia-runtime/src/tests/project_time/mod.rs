@@ -106,6 +106,13 @@ fn conflicting_physics_rates_are_rejected() {
 
     let error = configure_fixed_timestep(&mut app, &config.engine_packages).unwrap_err();
 
-    assert!(matches!(error, FixedTimestepConfigError::Mismatched { .. }));
-    assert!(error.to_string().contains("must share one fixed_timestep"));
+    assert_eq!(
+        error,
+        FixedTimestepConfigError::Mismatched {
+            first_name: "physics2d",
+            first_value: 1.0 / 120.0,
+            second_name: "physics",
+            second_value: 1.0 / 60.0,
+        }
+    );
 }

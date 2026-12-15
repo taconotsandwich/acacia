@@ -325,14 +325,10 @@ usage = "Submit"
 "#;
     let config = InputConfig::from_asset_toml(toml).unwrap();
     let mut interner = ControlPathInterner::new();
-    let error = config
-        .build(&mut interner)
-        .err()
-        .map(|error| error.to_string());
-    assert_eq!(
-        error.as_deref(),
-        Some("binding has more than one of path, usage and composite")
-    );
+    assert!(matches!(
+        config.build(&mut interner),
+        Err(InputConfigError::AmbiguousBinding)
+    ));
 }
 
 #[test]

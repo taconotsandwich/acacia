@@ -193,7 +193,10 @@ fn invalid_input_asset_does_not_mutate_input_resource() {
         .prepare_asset_maps("invalid", &asset)
         .err()
         .expect("invalid action type");
-    assert!(error.to_string().contains("unknown action type"));
+    assert!(
+        matches!(error, crate::config::InputConfigError::UnknownActionType(ref kind) if kind == "Unknown"),
+        "{error}"
+    );
     assert!(input.interner.is_empty());
     assert!(input.action_maps.maps.is_empty());
 }

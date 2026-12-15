@@ -123,7 +123,21 @@ fn run_android_errors_on_missing_project() {
         None,
     )
     .unwrap_err();
-    assert!(!err.to_string().is_empty());
+    let RunError::Build(acacia_build::BuildError::Assets(asset_err)) = err else {
+        panic!("expected build asset error, got {err:?}");
+    };
+    assert!(matches!(
+        *asset_err,
+        acacia_build::error::AssetBuildError::ImportStore {
+            write_fence_busy: false,
+            ..
+        }
+    ));
+    let io_source = std::error::Error::source(asset_err.as_ref())
+        .and_then(std::error::Error::source)
+        .and_then(|source| source.downcast_ref::<std::io::Error>())
+        .expect("missing project root should expose io::Error source");
+    assert_eq!(io_source.kind(), std::io::ErrorKind::NotFound);
 }
 
 #[test]

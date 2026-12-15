@@ -22,10 +22,14 @@ fn apply_renderers_rejects_malformed_baked_renderer() {
         .apply_renderers(&mut app)
         .expect_err("a malformed baked renderer must fail PlayerComposition::apply_renderers");
     assert!(
-        matches!(error, PlayerCompositionError::MalformedBakedRenderer(_)),
+        matches!(
+            error,
+            PlayerCompositionError::MalformedBakedRenderer(acacia_render::RenderConfigError::Binary(
+                acacia_binary::BinaryError::Deserialize(_)
+            ))
+        ),
         "unexpected error: {error}"
     );
-    assert!(error.to_string().contains("malformed"), "unexpected error: {error}");
 }
 
 #[cfg(not(feature = "acacia-rendering"))]

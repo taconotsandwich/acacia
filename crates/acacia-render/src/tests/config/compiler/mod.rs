@@ -128,32 +128,33 @@ isometric_angle = 30.0
     );
     let error = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap_err();
 
-    assert_eq!(
-        error.to_string(),
-        "renderer field \"isometric_angle\" is only valid on AcaciaRenderer2DAsset"
+    assert!(
+        matches!(
+            error,
+            RenderConfigError::RendererFieldWrongType {
+                ref field,
+                renderer: "AcaciaRenderer2DAsset",
+            } if field == "isometric_angle"
+        ),
+        "{error}"
     );
 }
 
 #[test]
 fn rejects_invalid_2d_sort_settings_with_exact_errors() {
-    for (field, value, expected) in [
-        (
-            "isometric_angle",
-            Value::Float(-1.0),
-            "renderer isometric_angle must be finite and within [0, 90] degrees; got -1",
-        ),
-        (
-            "isometric_angle",
-            Value::Float(f64::INFINITY),
-            "renderer isometric_angle must be finite and within [0, 90] degrees; got inf",
-        ),
+    for (field, value, expected_angle) in [
+        ("isometric_angle", Value::Float(-1.0), -1.0_f32),
+        ("isometric_angle", Value::Float(f64::INFINITY), f32::INFINITY),
     ] {
         let mut renderer = table("type = \"AcaciaRenderer2DAsset\"");
         renderer.insert(field.to_string(), value);
 
         let error = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap_err();
 
-        assert_eq!(error.to_string(), expected);
+        assert!(
+            matches!(error, RenderConfigError::InvalidIsometricAngle { angle } if angle == expected_angle),
+            "{error}"
+        );
     }
 }
 
@@ -163,7 +164,10 @@ fn rejects_unknown_renderer_field_for_both_dimensions() {
         let renderer = table(&format!("type = \"{asset_type}\"\nmystery = true"));
         let error = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap_err();
 
-        assert_eq!(error.to_string(), "renderer asset has unknown field \"mystery\"");
+        assert!(
+            matches!(error, RenderConfigError::UnknownRendererField { ref field } if field == "mystery"),
+            "{error}"
+        );
     }
 }
 
@@ -177,7 +181,10 @@ sample_count = 4
     );
     let error = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap_err();
 
-    assert_eq!(error.to_string(), "renderer asset has unknown field \"sample_count\"");
+    assert!(
+        matches!(error, RenderConfigError::UnknownRendererField { ref field } if field == "sample_count"),
+        "{error}"
+    );
 }
 
 #[test]
@@ -201,7 +208,20 @@ feature_assets = ["bloom"]
         Ok(table("type = \"AcaciaBloomFeatureAsset\"\nscatter = 2.0"))
     })
     .unwrap_err();
-    assert!(error.to_string().contains("scatter"));
+    assert!(
+        matches!(
+            error,
+            RenderConfigError::InvalidFeatureSettings {
+                ref reference,
+                source: crate::config::FeatureSettingsError::OutOfF32Range {
+                    key: "scatter",
+                    min,
+                    max,
+                },
+            } if reference == "bloom" && min == 0.0 && max == 1.0
+        ),
+        "{error}"
+    );
 }
 
 fn try_compile_naming_each(asset_type: &str, feature_types: &[&str]) -> Result<PipelineConfig, RenderConfigError> {
@@ -292,14 +312,15 @@ fn renderer_naming_each_3d_pass_with_world_sprites_compiles_to_the_pinned_pipeli
 
 #[test]
 fn world_sprites_draw_after_the_opaque_pass_and_before_the_tone_map() {
-    for (features, rule) in [
+    for (features, before, after) in [
         (
             [
                 "AcaciaWorldSpritesFeatureAsset",
                 "AcaciaOpaqueFeatureAsset",
                 "AcaciaTonemapFeatureAsset",
             ],
-            "acacia::opaque_unlit must be enabled before acacia::world_sprites",
+            "acacia::opaque_unlit",
+            "acacia::world_sprites",
         ),
         (
             [
@@ -307,11 +328,21 @@ fn world_sprites_draw_after_the_opaque_pass_and_before_the_tone_map() {
                 "AcaciaTonemapFeatureAsset",
                 "AcaciaWorldSpritesFeatureAsset",
             ],
-            "acacia::world_sprites must be enabled before acacia::tonemap",
+            "acacia::world_sprites",
+            "acacia::tonemap",
         ),
     ] {
         let error = try_compile_naming_each("AcaciaRenderer3DAsset", &features).unwrap_err();
-        assert!(error.to_string().contains(rule), "{error}");
+        assert!(
+            matches!(
+                error,
+                RenderConfigError::FeatureOrderViolation {
+                    before: actual_before,
+                    after: actual_after,
+                } if actual_before == before && actual_after == after
+            ),
+            "{error}"
+        );
     }
 }
 
@@ -323,9 +354,14 @@ fn a_2d_renderer_refuses_world_sprites() {
     )
     .unwrap_err();
     assert!(
-        error
-            .to_string()
-            .contains("\"AcaciaWorldSpritesFeatureAsset\" cannot be used by AcaciaRenderer2DAsset"),
+        matches!(
+            error,
+            RenderConfigError::IncompatibleFeatureDomain {
+                ref authored_type,
+                renderer: "AcaciaRenderer2DAsset",
+                ..
+            } if authored_type == "AcaciaWorldSpritesFeatureAsset"
+        ),
         "{error}"
     );
 }

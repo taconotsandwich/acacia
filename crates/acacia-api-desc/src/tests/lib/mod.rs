@@ -520,8 +520,14 @@ fn descriptor_rejects_an_icon_outside_project_assets() {
     ] {
         let json = presentation_json(icon, "https://example.com/transform");
         let decoded: ComponentDescriptor = serde_json::from_value(json).unwrap();
-        let error = decoded.validate().unwrap_err().to_string();
-        assert!(error.contains("icon"), "{icon:?} accepted or wrong error: {error}");
+        let error = decoded.validate().unwrap_err();
+        assert!(
+            matches!(
+                &error,
+                DescriptorError::InvalidIcon { icon: actual_icon, .. } if actual_icon == icon
+            ),
+            "{icon:?} accepted or wrong error: {error}"
+        );
     }
 }
 
@@ -541,8 +547,14 @@ fn descriptor_rejects_a_help_url_that_is_not_absolute_http() {
     ] {
         let json = presentation_json("assets/icons/transform.png", url);
         let decoded: ComponentDescriptor = serde_json::from_value(json).unwrap();
-        let error = decoded.validate().unwrap_err().to_string();
-        assert!(error.contains("help URL"), "{url:?} accepted or wrong error: {error}");
+        let error = decoded.validate().unwrap_err();
+        assert!(
+            matches!(
+                &error,
+                DescriptorError::InvalidHelpUrl { url: actual_url, .. } if actual_url == url
+            ),
+            "{url:?} accepted or wrong error: {error}"
+        );
     }
     let json = presentation_json("assets/icons/transform.png", "http://localhost:8080/docs");
     let decoded: ComponentDescriptor = serde_json::from_value(json).unwrap();
@@ -566,11 +578,12 @@ fn descriptor_accepts_a_named_editor_icon() {
         assert_eq!(&png[24..26], &[8, 6], "{name} must be 8-bit RGBA");
     }
     let invalid = transform_descriptor().with_icon("editor:unknown");
-    assert!(
-        invalid
-            .validate()
-            .unwrap_err()
-            .to_string()
-            .contains("unknown editor icon")
-    );
+    assert!(matches!(
+        invalid.validate(),
+        Err(DescriptorError::InvalidIcon {
+            icon,
+            reason: "unknown editor icon",
+            ..
+        }) if icon == "editor:unknown"
+    ));
 }

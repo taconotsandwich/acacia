@@ -86,11 +86,16 @@ fn pe_rejects_forwarded_exports_without_import_descriptors() {
             std::fs::write(&path, pe_forwarded_image(is_64, target)).unwrap();
             let error = validate_importer_dependencies(&path).unwrap_err();
             assert!(
-                matches!(&error, ImporterDependencyError::UnsupportedForwardedExport { dependency, .. } if dependency == target.split('.').next().unwrap()),
+                matches!(
+                    &error,
+                    ImporterDependencyError::UnsupportedForwardedExport {
+                        path: actual_path,
+                        dependency,
+                    } if actual_path == &path && dependency == target.split('.').next().unwrap()
+                ),
                 "{error}"
             );
             assert!(error.to_string().contains("statically link"));
-            assert!(error.to_string().contains(&path.display().to_string()));
         }
     }
 }
@@ -168,12 +173,16 @@ fn macho_accepts_legacy_library_and_loader_environment_commands() {
 fn assert_private_dependency(path: &Path, expected: &str) {
     let error = validate_importer_dependencies(path).unwrap_err();
     assert!(
-        matches!(&error, ImporterDependencyError::UnsupportedDependency { dependency, .. } if dependency == expected),
+        matches!(
+            &error,
+            ImporterDependencyError::UnsupportedDependency {
+                path: actual_path,
+                dependency,
+            } if actual_path == path && dependency == expected
+        ),
         "{error}"
     );
-    let message = error.to_string();
-    assert!(message.contains(&path.display().to_string()));
-    assert!(message.contains("statically link"));
+    assert!(error.to_string().contains("statically link"));
 }
 
 #[cfg(all(target_os = "linux", feature = "loader"))]

@@ -1,5 +1,5 @@
 use super::*;
-use crate::editor::parse_declarations;
+use crate::editor::{DeclarationError, parse_declarations};
 use serde_json::json;
 
 #[test]
@@ -67,10 +67,17 @@ fn a_declared_shortcut_must_name_a_chord() {
 
     let error = parse_declarations(&document.to_string()).unwrap_err();
 
-    let message = error.to_string();
-    for expected in ["acme.bake", "Ctrl+Hyper", "is not a key"] {
-        assert!(message.contains(expected), "{message}");
-    }
+    assert!(
+        matches!(
+            &error,
+            DeclarationError::InvalidShortcut {
+                command_id,
+                shortcut,
+                reason: ShortcutParseError::UnknownKey(key),
+            } if command_id == "acme.bake" && shortcut == "Ctrl+Hyper" && key == "Hyper"
+        ),
+        "{error}"
+    );
 }
 
 #[test]
@@ -83,7 +90,14 @@ fn one_chord_spelled_two_ways_conflicts_but_not_across_windows() {
     ])))
     .unwrap_err();
     assert!(
-        error.to_string().contains("shortcut chord identity 'Ctrl+Shift+B'"),
+        matches!(
+            &error,
+            DeclarationError::DuplicateIdentity {
+                kind: "shortcut chord",
+                id,
+                ..
+            } if id == "Ctrl+Shift+B"
+        ),
         "{error}"
     );
 
@@ -92,7 +106,17 @@ fn one_chord_spelled_two_ways_conflicts_but_not_across_windows() {
         {"commandId": "right", "shortcut": "tab", "context": "acme.palette"},
     ])))
     .unwrap_err();
-    assert!(error.to_string().contains("'Tab in acme.palette'"), "{error}");
+    assert!(
+        matches!(
+            &error,
+            DeclarationError::DuplicateIdentity {
+                kind: "shortcut chord",
+                id,
+                ..
+            } if id == "Tab in acme.palette"
+        ),
+        "{error}"
+    );
 
     let declarations = parse_declarations(&document(json!([
         {"commandId": "everywhere", "shortcut": "Tab"},

@@ -117,18 +117,20 @@ fn cross_language_id_collision_is_a_hard_boot_error() {
 
     let err = wire_native_rust_scripts(&mut app).expect_err("a cross-language id collision must be a hard boot error");
     assert!(
-        matches!(err, crate::rust_scripts::NativeScriptHostError::Registration(_)),
-        "unexpected error variant: {err}"
-    );
-    let message = err.to_string();
-    assert!(message.contains(TICKER), "the error must name the Rust script: {err}");
-    assert!(
-        message.contains("Game.Ticker"),
-        "the error must name the colliding C# script: {err}"
-    );
-    assert!(
-        message.contains("C#"),
-        "the error must name the foreign language: {err}"
+        matches!(
+            err,
+            crate::rust_scripts::NativeScriptHostError::Registration(
+                acacia_script_rs::RegistryError::ForeignCollision {
+                    id,
+                    ref rust_name,
+                    ref foreign_name,
+                    foreign_language: "C#",
+                }
+            ) if id == ScriptTypeId::from_name(TICKER)
+                && rust_name == TICKER
+                && foreign_name == "Game.Ticker"
+        ),
+        "unexpected error: {err}"
     );
 }
 

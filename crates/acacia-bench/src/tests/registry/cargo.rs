@@ -113,33 +113,51 @@ fn missing_packages_benches_and_examples_have_target_and_manifest_context() {
     let directory = workspace(&["nested/package"]);
     package(directory.path(), "nested/package", "fixture-package", "");
     let workspace = CargoWorkspace::load(directory.path()).unwrap();
-    for (runner, field, package, expected) in [
-        (
-            "cargo-instructions",
-            "bench",
-            "fixture-package",
-            "Cargo bench absent is missing",
-        ),
-        (
-            "cargo-example",
-            "example",
-            "fixture-package",
-            "Cargo example absent is missing",
-        ),
-        (
-            "cargo-instructions",
-            "bench",
-            "unrelated-package",
-            "Cargo package unrelated-package is not a member",
-        ),
+    for (runner, field, package) in [
+        ("cargo-instructions", "bench", "fixture-package"),
+        ("cargo-example", "example", "fixture-package"),
+        ("cargo-instructions", "bench", "unrelated-package"),
     ] {
         let mut target = target(runner, field, "absent");
         target.package = Some(package.into());
         let error = hydrate(directory.path(), &workspace, &mut one(target)).unwrap_err();
-        let message = error.to_string();
-        assert!(message.contains("fixture-target"), "{error}");
-        assert!(message.contains("Cargo.toml"), "{error}");
-        assert!(message.contains(expected), "{error}");
+        let CargoRegistryError::ResolveTarget { target_id, source } = &error else {
+            panic!("expected ResolveTarget, got {error:?}");
+        };
+        assert_eq!(target_id, "fixture-target");
+        match (field, package) {
+            ("bench", "fixture-package") => assert!(
+                matches!(
+                    source.as_ref(),
+                    CargoRegistryError::MissingTarget {
+                        label: "bench",
+                        name,
+                        manifest,
+                    } if name == "absent" && manifest.ends_with("Cargo.toml")
+                ),
+                "{error}"
+            ),
+            ("example", "fixture-package") => assert!(
+                matches!(
+                    source.as_ref(),
+                    CargoRegistryError::MissingTarget {
+                        label: "example",
+                        name,
+                        manifest,
+                    } if name == "absent" && manifest.ends_with("Cargo.toml")
+                ),
+                "{error}"
+            ),
+            ("bench", "unrelated-package") => assert!(
+                matches!(
+                    source.as_ref(),
+                    CargoRegistryError::UnknownPackage { package, manifest }
+                        if package == "unrelated-package" && manifest.ends_with("Cargo.toml")
+                ),
+                "{error}"
+            ),
+            _ => unreachable!(),
+        }
     }
 }
 
@@ -200,10 +218,7 @@ fn derived_features_are_validated_after_loading_metadata() {
     );
     write(&package.join("benches/fixture-bench.rs"), "fn main() {}\n");
     let workspace = CargoWorkspace::load(directory.path()).unwrap();
-    for (features, expected) in [
-        (vec!["missing"], "requires unknown feature missing"),
-        (vec!["benchmark", "benchmark"], "repeats required feature benchmark"),
-    ] {
+    for (features, is_duplicate) in [(vec!["missing"], false), (vec!["benchmark", "benchmark"], true)] {
         let mut workspace = workspace.clone();
         workspace
             .packages
@@ -216,10 +231,39 @@ fn derived_features_are_validated_after_loading_metadata() {
             .required_features = features.into_iter().map(str::to_owned).collect();
         let mut targets = one(target("cargo-instructions", "bench", "fixture-bench"));
         let error = hydrate(directory.path(), &workspace, &mut targets).unwrap_err();
-        let message = error.to_string();
-        assert!(message.contains("fixture-target"), "{error}");
-        assert!(message.contains("Cargo.toml"), "{error}");
-        assert!(message.contains(expected), "{error}");
+        if is_duplicate {
+            assert!(
+                matches!(
+                    &error,
+                    CargoRegistryError::DuplicateRequiredFeature {
+                        target_id,
+                        workload,
+                        feature,
+                        manifest,
+                    } if target_id == "fixture-target"
+                        && workload == "fixture-bench"
+                        && feature == "benchmark"
+                        && manifest.ends_with("Cargo.toml")
+                ),
+                "{error}"
+            );
+        } else {
+            assert!(
+                matches!(
+                    &error,
+                    CargoRegistryError::UnknownRequiredFeature {
+                        target_id,
+                        workload,
+                        feature,
+                        manifest,
+                    } if target_id == "fixture-target"
+                        && workload == "fixture-bench"
+                        && feature == "missing"
+                        && manifest.ends_with("Cargo.toml")
+                ),
+                "{error}"
+            );
+        }
     }
 }
 
@@ -228,8 +272,14 @@ fn invalid_package_manifests_return_context_instead_of_panicking() {
     let directory = workspace(&["missing-package"]);
     write(&directory.path().join("missing-package/Cargo.toml"), "[workspace]\n");
     let error = CargoWorkspace::load(directory.path()).unwrap_err();
-    assert!(matches!(error, CargoRegistryError::WorkspaceMetadata { .. }), "{error}");
-    let message = error.to_string();
-    assert!(message.contains("Cargo.toml"), "{error}");
-    assert!(message.contains("metadata"), "{error}");
+    assert!(
+        matches!(
+            &error,
+            CargoRegistryError::WorkspaceMetadata {
+                manifest,
+                source: acacia_dev_support::WorkspaceMetadataError::NonZeroExit { .. },
+            } if manifest == &directory.path().join("Cargo.toml")
+        ),
+        "{error}"
+    );
 }

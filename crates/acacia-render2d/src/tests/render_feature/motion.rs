@@ -142,10 +142,10 @@ fn motion_pipeline_cache_transitions_pending_to_failed_once_per_target() {
             "motion entry missing".into(),
         )))
     });
-    assert_eq!(
-        failed.unwrap_err().to_string(),
-        "shader compilation failed: motion entry missing"
-    );
+    assert!(matches!(
+        failed,
+        Err(ShaderError::Gpu(GpuError::ShaderCompilation(ref message))) if message == "motion entry missing"
+    ));
     assert!(matches!(cache, MotionPipelineCache::Failed(_)));
 
     // Repeating the same failed target stays silent without rebuilding.

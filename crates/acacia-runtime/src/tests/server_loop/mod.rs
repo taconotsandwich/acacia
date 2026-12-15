@@ -255,8 +255,17 @@ fn process_runner_reports_shutdown_failure_after_successful_run() {
 
     let error = with_shutdown(app, |_| Ok(())).unwrap_err();
 
-    assert!(matches!(&error, ServerLoopError::Shutdown(_)));
-    assert!(error.to_string().contains("shutdown rejected"));
+    assert!(matches!(
+        error,
+        ServerLoopError::Shutdown(ref shutdown)
+            if matches!(
+                shutdown.failures(),
+                [hook]
+                    if hook.name() == "test-failure"
+                        && hook.kind() == acacia_app::ShutdownHookFailureKind::Error
+                        && hook.message() == "shutdown rejected"
+            )
+    ));
 }
 
 #[test]
@@ -269,7 +278,13 @@ fn process_runner_combines_run_and_shutdown_failures() {
     match error {
         ServerLoopError::RunAndShutdown { run, shutdown } => {
             assert!(matches!(*run, ServerLoopError::FixedUpdateDisabled));
-            assert!(shutdown.to_string().contains("shutdown rejected"));
+            assert!(matches!(
+                shutdown.failures(),
+                [hook]
+                    if hook.name() == "test-failure"
+                        && hook.kind() == acacia_app::ShutdownHookFailureKind::Error
+                        && hook.message() == "shutdown rejected"
+            ));
         }
         other => panic!("expected combined run/shutdown failure, got {other}"),
     }

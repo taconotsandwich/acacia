@@ -220,7 +220,14 @@ fn ordered_submission_keeps_packet_boundaries_and_global_operation_indices() {
         ],
     };
     let result = submission.validate(&capabilities(), &TestResolver::new());
-    assert!(matches!(result, Err(error) if error.to_string().contains("operation 1")));
+    assert!(matches!(
+        result,
+        Err(RhiError::InvalidCommand {
+            operation: 1,
+            command: Some(0),
+            ..
+        })
+    ));
 }
 
 #[test]

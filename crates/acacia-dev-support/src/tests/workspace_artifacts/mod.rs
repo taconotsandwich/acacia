@@ -78,18 +78,26 @@ fn artifact_declarations_require_canonical_workspace_relative_paths() {
     for path in ["output.bin", "out/library.bin", "target/debug/acacia.exe"] {
         assert!(validate_workspace_relative_path(path).is_ok(), "{path}");
     }
-    for (path, expected) in [
-        ("", "nonempty"),
-        (".", "canonical"),
-        ("./target/output.bin", "canonical"),
-        ("target/./output.bin", "canonical"),
-        ("target//output.bin", "canonical"),
-        ("target/output.bin/", "canonical"),
-        ("target\\output.bin", "canonical"),
-        ("../target/output.bin", "must stay beneath the workspace"),
-        ("/target/output.bin", "must stay beneath the workspace"),
+    for path in [
+        "",
+        ".",
+        "./target/output.bin",
+        "target/./output.bin",
+        "target//output.bin",
+        "target/output.bin/",
+        "target\\output.bin",
     ] {
-        let error = validate_workspace_relative_path(path).unwrap_err().to_string();
-        assert!(error.contains(expected), "{path:?}: {error}");
+        let error = validate_workspace_relative_path(path).unwrap_err();
+        assert!(
+            matches!(&error, WorkspaceArtifactError::InvalidRelativePath { path: actual } if actual == path),
+            "{path:?}: {error}"
+        );
+    }
+    for path in ["../target/output.bin", "/target/output.bin"] {
+        let error = validate_workspace_relative_path(path).unwrap_err();
+        assert!(
+            matches!(&error, WorkspaceArtifactError::OutsideWorkspace { path: actual } if actual == path),
+            "{path:?}: {error}"
+        );
     }
 }

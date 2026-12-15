@@ -277,8 +277,11 @@ dimension = "{dimension}"
 enabled = {enabled}
 "#
             );
-            let error = crate::parse_node_file(&text).unwrap_err().to_string();
-            assert!(error.contains("__acacia"), "{error}");
+            let error = crate::parse_node_file(&text).unwrap_err();
+            assert!(
+                matches!(error, crate::NodeError::TomlParse(ref err) if err.message().contains("__acacia")),
+                "{error}"
+            );
         }
     }
 }

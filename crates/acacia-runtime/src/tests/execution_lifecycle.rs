@@ -42,7 +42,13 @@ fn startup_failure_preflight_combines_shutdown_failure() {
     match error {
         AppPreparationError::StartupAndShutdown { startup, shutdown } => {
             assert_eq!(startup.summary(), "managed bootstrap failed");
-            assert!(shutdown.to_string().contains("shutdown rejected"));
+            assert!(matches!(
+                shutdown.failures(),
+                [hook]
+                    if hook.name() == "test-failure"
+                        && hook.kind() == acacia_app::ShutdownHookFailureKind::Error
+                        && hook.message() == "shutdown rejected"
+            ));
         }
         other => panic!("expected combined startup/shutdown failure, got {other}"),
     }
@@ -139,7 +145,13 @@ fn headless_shutdown_failure_prevents_exit_code_success() {
 
     let failure = run_headless_app_once(app).unwrap_err();
 
-    assert!(failure.to_string().contains("shutdown rejected"));
+    assert!(matches!(
+        failure.failures(),
+        [hook]
+            if hook.name() == "test-failure"
+                && hook.kind() == acacia_app::ShutdownHookFailureKind::Error
+                && hook.message() == "shutdown rejected"
+    ));
 }
 
 #[test]

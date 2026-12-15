@@ -61,8 +61,10 @@ fn no_target_and_missing_gpu_admission_never_prepare_or_render() {
     assert_eq!((prepares.get(), renders.get()), (0, 0));
     let error = target.render_result().unwrap_err();
     assert!(matches!(error, crate::FrameTargetError::Render(_)));
-    assert_eq!(error.to_string(), "rendering requires GpuDevice");
-    assert!(std::error::Error::source(&error).is_some());
+    assert!(matches!(
+        std::error::Error::source(&error).and_then(|source| source.downcast_ref::<RenderDriverError>()),
+        Some(RenderDriverError::MissingResource("GpuDevice"))
+    ));
     assert!(world.resource::<Order>().0.lock().unwrap().is_empty());
     assert!(world.get_resource::<RenderGraph>().is_some());
 }
@@ -97,6 +99,17 @@ fn admitted_prepare_runs_once_before_begin_and_moves_the_same_owned_plan() {
 
 #[test]
 fn failed_prepare_records_failure_without_begin_render_or_stale_receivers() {
+    #[derive(Debug)]
+    struct FixturePrepareError;
+
+    impl std::fmt::Display for FixturePrepareError {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("fixture frame preparation failed")
+        }
+    }
+
+    impl std::error::Error for FixturePrepareError {}
+
     let mut world = prepared_world();
     world.insert_resource(crate::FrameRenderViews::default());
     let target = frame_target();
@@ -107,15 +120,18 @@ fn failed_prepare_records_failure_without_begin_render_or_stale_receivers() {
         |world| -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             assert!(world.get_resource::<crate::FrameRenderViews>().is_none());
             record(world, "prepare");
-            Err("fixture frame preparation failed".into())
+            Err(Box::new(FixturePrepareError))
         },
         |world, _, ()| record(world, "render"),
     );
     assert_eq!(*world.resource::<Order>().0.lock().unwrap(), ["prepare"]);
     let error = target.render_result().unwrap_err();
     assert!(matches!(error, crate::FrameTargetError::Render(_)));
-    assert_eq!(error.to_string(), "fixture frame preparation failed");
-    assert!(std::error::Error::source(&error).is_some());
+    assert!(
+        std::error::Error::source(&error)
+            .and_then(|source| source.downcast_ref::<FixturePrepareError>())
+            .is_some()
+    );
     assert!(world.get_resource::<RenderGraph>().is_some());
     assert!(world.get_resource::<crate::FrameRenderViews>().is_none());
 }

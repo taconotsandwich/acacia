@@ -121,7 +121,10 @@ fn errors_do_not_discard_changes_waiting_for_quiet() {
         .unwrap();
     let batches = pending.drain(start);
     assert_eq!(batches.len(), 1);
-    assert_eq!(batches[0].as_ref().unwrap_err()[0].to_string(), "lost events");
+    assert!(matches!(
+        &batches[0].as_ref().unwrap_err()[0].kind,
+        notify::ErrorKind::Generic(message) if message == "lost events"
+    ));
     assert_eq!(pending.drain(start + Duration::from_millis(400)).len(), 1);
 }
 

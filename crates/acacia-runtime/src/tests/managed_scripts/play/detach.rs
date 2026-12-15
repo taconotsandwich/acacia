@@ -150,9 +150,11 @@ fn full_detach_rejects_same_key_placeholder_replacement_inside_dispatch_scope() 
 
     assert!(matches!(
         error,
-        crate::ManagedScriptDetachError::PlaceholderIdentityChanged { .. }
+        crate::ManagedScriptDetachError::PlaceholderIdentityChanged {
+            entity_bits: err_entity_bits,
+            script_type_id: err_type_id,
+        } if err_entity_bits == entity_bits(entity) && err_type_id == script_type_id.value()
     ));
-    assert!(error.to_string().contains("placeholder identity changed"));
     let store = world.resource::<ManagedScriptStore>();
     let replacement = store.get(entity, script_type_id).expect("replacement placeholder");
     assert_eq!(replacement.slot().gc_handle, 0);

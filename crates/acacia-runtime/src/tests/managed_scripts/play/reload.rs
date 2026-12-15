@@ -61,7 +61,6 @@ fn reload_staging_rejects_live_storage_without_type_registry() {
         error,
         crate::ManagedScriptDetachError::MissingScriptTypeRegistry
     ));
-    assert_eq!(error.to_string(), "no managed script type registry is loaded");
     assert!(world.get_component::<PendingScriptFields>(entity).is_none());
     assert_eq!(
         world
@@ -136,7 +135,6 @@ fn reload_staging_rejects_live_unregistered_storage() {
         error,
         crate::ManagedScriptDetachError::UnregisteredScriptType { script_type_id: 77 }
     ));
-    assert!(error.to_string().contains("is not registered"));
     assert!(world.resource::<ManagedScriptStore>().contains(entity, script_type_id));
 }
 
@@ -302,9 +300,11 @@ fn reload_detach_preflight_rejects_stale_intent_before_mutation() {
         detach_managed_scripts_for_reload(&mut world, &intents).expect_err("stale reload intent must fail preflight");
     assert!(matches!(
         error,
-        crate::ManagedScriptDetachError::DisappearedBeforeDetach { .. }
+        crate::ManagedScriptDetachError::DisappearedBeforeDetach {
+            entity_bits: err_entity_bits,
+            script_type_id: err_type_id,
+        } if err_entity_bits == entity_bits(entity) && err_type_id == missing.value()
     ));
-    assert!(error.to_string().contains("disappeared before detach"));
     assert_eq!(
         world
             .resource::<ManagedScriptStore>()
@@ -358,9 +358,11 @@ fn reload_detach_rejects_same_key_attachment_replacement_inside_dispatch_scope()
 
     assert!(matches!(
         error,
-        crate::ManagedScriptDetachError::AttachmentIdentityChanged { .. }
+        crate::ManagedScriptDetachError::AttachmentIdentityChanged {
+            entity_bits: err_entity_bits,
+            script_type_id: err_type_id,
+        } if err_entity_bits == entity_bits(entity) && err_type_id == script_type_id.value()
     ));
-    assert!(error.to_string().contains("attachment identity changed"));
     let store = world.resource::<ManagedScriptStore>();
     let replacement = store.get(entity, script_type_id).expect("replacement script");
     assert_eq!(replacement.slot().gc_handle, 22);
@@ -393,7 +395,6 @@ fn rollback_failed_managed_reload_preserves_error_and_restores_retry_fields() {
         ManagedPlayError::ReloadStage(crate::ManagedPlayReloadError::PrepareFailed { code: 7 })
     ));
     assert!(std::error::Error::source(&message).is_some());
-    assert_eq!(message.to_string(), "reload prepare failed with code 7");
     assert!(world.get_resource::<ManagedPlaySessionOwner>().is_none());
     assert_eq!(
         world
@@ -408,10 +409,16 @@ fn rollback_failed_managed_reload_preserves_error_and_restores_retry_fields() {
         crate::ManagedPlayReloadError::SerializeFailed { code: 9 },
         &retry_snapshot,
     );
-    assert!(matches!(failed_message, ManagedPlayError::ReloadRollbackFailed { .. }));
+    assert!(matches!(
+        failed_message,
+        ManagedPlayError::ReloadRollbackFailed {
+            ref error,
+            ref rollback,
+        } if matches!(**error, crate::ManagedPlayReloadError::SerializeFailed { code: 9 })
+            && matches!(
+                **rollback,
+                ManagedPlayError::InvalidPlayOwner(crate::ManagedPlayOwnerError::NoSessionOwned)
+            )
+    ));
     assert!(std::error::Error::source(&failed_message).is_some());
-    assert_eq!(
-        failed_message.to_string(),
-        "reload serialize failed with code 9; managed reload rollback failed: world does not own a managed play session"
-    );
 }

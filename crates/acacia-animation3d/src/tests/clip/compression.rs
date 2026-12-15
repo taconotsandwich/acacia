@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use super::*;
 use crate::clip::MorphTrackKey;
-use crate::clip::acl_curve::AclCurveValue;
+use crate::clip::acl_curve::{AclCurveValue, CurveCompressionError};
 use crate::morph::scoped_morph_target_name;
 use crate::{ClipCompressionSettings, ClipSamplingScratch, LoadedClipSource, MorphTrack};
 
@@ -117,47 +117,45 @@ fn per_track_error_overrides_and_diagnostics_are_explicit() {
     assert!(packed.tracks.resident().unwrap().bones[0].rotations.is_compressed());
     assert!(!packed.tracks.resident().unwrap().morphs[0].weights.is_compressed());
     settings.bone_tracks.insert("bone_40".into(), Default::default());
-    let error = settings.resolve(&bones).unwrap_err().to_string();
+    let error = settings.resolve(&bones).unwrap_err();
     assert!(
-        error.contains(r#"bone_tracks["bone_40"] names bone "bone_40""#),
+        matches!(
+            error,
+            ClipCompressionError::UnknownBone { ref setting, ref bone }
+                if setting == r#"bone_tracks["bone_40"]"# && bone == "bone_40"
+        ),
         "{error}"
     );
     settings.bone_tracks.remove("bone_40");
     settings.bone_tracks.insert("bone_1".into(), Default::default());
-    let error = source
-        .compressed(&settings.resolve(&bones).unwrap())
-        .unwrap_err()
-        .to_string();
-    assert!(error.contains(r#"absent track bone "bone_1""#), "{error}");
+    let error = source.compressed(&settings.resolve(&bones).unwrap()).unwrap_err();
+    assert!(
+        matches!(error, ClipCompressionError::UnknownTrack(ref track) if track == r#"bone "bone_1""#),
+        "{error}"
+    );
     settings.bone_tracks.remove("bone_1");
     let typo: MorphTrackKey = "typo".parse().unwrap();
     settings.morph_tracks.insert(typo.clone(), 0.1);
-    assert!(
-        source
-            .compressed(&settings.resolve(&bones).unwrap())
-            .unwrap_err()
-            .to_string()
-            .contains(r#"morph "typo""#)
-    );
+    assert!(matches!(
+        source.compressed(&settings.resolve(&bones).unwrap()),
+        Err(ClipCompressionError::UnknownTrack(ref track)) if track == r#"morph "typo""#
+    ));
     settings.morph_tracks.remove(&typo);
     settings.default_morph = -1.0;
-    assert!(
-        settings
-            .resolve(&bones)
-            .unwrap_err()
-            .to_string()
-            .contains("default_morph")
-    );
+    assert!(matches!(
+        settings.resolve(&bones),
+        Err(ClipCompressionError::InvalidLimit(ref path)) if path == "default_morph"
+    ));
     let mut malformed = source.clone();
     malformed.tracks.resident_mut().unwrap().bones[0].translations =
         Curve::new(vec![kf(0.0, Vec3::NAN)], CurveInterpolation::Linear);
-    assert!(
-        malformed
-            .compressed(&Default::default())
-            .unwrap_err()
-            .to_string()
-            .contains("bone[0].translations")
-    );
+    assert!(matches!(
+        malformed.compressed(&Default::default()),
+        Err(ClipCompressionError::Curve {
+            ref track,
+            source: CurveCompressionError::InvalidCurve(_),
+        }) if track == "bone[0].translations"
+    ));
     let lossless = source
         .compressed(&ClipCompressionSettings::lossless().resolve(&[]).unwrap())
         .unwrap();
@@ -186,8 +184,11 @@ fn morph_keys_have_one_reading_and_scoped_overrides_resolve_by_bone_name() {
         assert_eq!(key.to_string(), text);
     }
     for text in ["", "/smile", "Head/", "a/b/c", r"Head\smile", r"smile\"] {
-        let error = text.parse::<MorphTrackKey>().unwrap_err().to_string();
-        assert!(error.contains(&format!("key \"{text}\"")), "{error}");
+        let error = text.parse::<MorphTrackKey>().unwrap_err();
+        assert!(
+            matches!(error, ClipCompressionError::InvalidMorphKey(ref key) if key == text),
+            "{error}"
+        );
     }
     let authored = acacia_binary::Value::Table(BTreeMap::from([(
         "morph_tracks".into(),
@@ -210,30 +211,39 @@ fn morph_keys_have_one_reading_and_scoped_overrides_resolve_by_bone_name() {
     // The key follows Head to its new index, which this clip does not animate.
     let error = source
         .compressed(&settings.resolve(&names(&["Root", "Neck", "Head"])).unwrap())
-        .unwrap_err()
-        .to_string();
-    assert!(error.contains(r#"absent track morph "Head/smile""#), "{error}");
-    let error = settings
-        .resolve(&names(&["Root", "Head", "Head"]))
-        .unwrap_err()
-        .to_string();
+        .unwrap_err();
     assert!(
-        error.contains(r#"morph_tracks["Head/smile"] names bone "Head""#) && error.contains("more than once"),
+        matches!(error, ClipCompressionError::UnknownTrack(ref track) if track == r#"morph "Head/smile""#),
         "{error}"
     );
-    let error = settings.resolve(&names(&["Root"])).unwrap_err().to_string();
+    let error = settings.resolve(&names(&["Root", "Head", "Head"])).unwrap_err();
     assert!(
-        error.contains(r#"morph_tracks["Head/smile"] names bone "Head""#) && error.contains("does not have"),
+        matches!(
+            error,
+            ClipCompressionError::AmbiguousBone { ref setting, ref bone }
+                if setting == r#"morph_tracks["Head/smile"]"# && bone == "Head"
+        ),
+        "{error}"
+    );
+    let error = settings.resolve(&names(&["Root"])).unwrap_err();
+    assert!(
+        matches!(
+            error,
+            ClipCompressionError::UnknownBone { ref setting, ref bone }
+                if setting == r#"morph_tracks["Head/smile"]"# && bone == "Head"
+        ),
         "{error}"
     );
     settings.morph_tracks.clear();
-    settings.morph_tracks.insert(
-        MorphTrackKey {
-            bone: None,
-            target: scoped_morph_target_name(1, "smile"),
-        },
-        0.0,
+    let invalid_key = MorphTrackKey {
+        bone: None,
+        target: scoped_morph_target_name(1, "smile"),
+    };
+    let expected_key = invalid_key.to_string();
+    settings.morph_tracks.insert(invalid_key, 0.0);
+    let error = settings.resolve(&names(&["Root", "Head"])).unwrap_err();
+    assert!(
+        matches!(error, ClipCompressionError::InvalidMorphKey(ref key) if key == &expected_key),
+        "{error}"
     );
-    let error = settings.resolve(&names(&["Root", "Head"])).unwrap_err().to_string();
-    assert!(error.contains("invalid morph compression key"), "{error}");
 }

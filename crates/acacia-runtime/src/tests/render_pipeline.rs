@@ -38,12 +38,13 @@ fn malformed_renderer_payload_is_an_error() {
     let error =
         apply_project_renderer_merge(&mut world, &config).expect_err("a malformed renderer payload must fail boot");
     assert!(
-        matches!(error, PlayerCompositionError::MalformedBakedRenderer(_)),
+        matches!(
+            error,
+            PlayerCompositionError::MalformedBakedRenderer(acacia_render::RenderConfigError::Binary(
+                acacia_binary::BinaryError::Deserialize(_)
+            ))
+        ),
         "the error must report a malformed payload, got {error}"
-    );
-    assert!(
-        error.to_string().contains("malformed"),
-        "the error must name the malformed payload, got {error}"
     );
 }
 
@@ -70,10 +71,6 @@ fn present_payload_without_constructor_registry_is_an_error() {
             PlayerCompositionError::ApplyRenderer(acacia_render::RenderConfigError::MissingConstructorRegistry)
         ),
         "the error must report the missing registry, got {error}"
-    );
-    assert!(
-        error.to_string().contains("RenderFeatureConstructorRegistry"),
-        "the error must name the missing registry, got {error}"
     );
 }
 

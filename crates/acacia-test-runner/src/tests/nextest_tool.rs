@@ -38,8 +38,10 @@ fn missing_host_pin_names_the_override() {
         &InstallControl::default(),
     )
     .unwrap_err();
-    assert!(matches!(error, NextestToolError::UnsupportedHost { .. }));
-    assert!(error.to_string().contains("freebsd/x86_64"));
+    assert!(matches!(
+        &error,
+        NextestToolError::UnsupportedHost { os, arch } if os == "freebsd" && arch == "x86_64"
+    ));
     assert!(error.to_string().contains(NEXTEST_PATH_ENV));
 }
 

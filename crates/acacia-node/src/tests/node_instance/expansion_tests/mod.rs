@@ -248,8 +248,10 @@ scale = [1.0, 1.0]
 
     let err = expand_project_node_instances(world, std::path::Path::new("/tmp")).unwrap_err();
 
-    assert!(matches!(err, NodeError::Io(_)));
-    assert!(err.to_string().contains("must be project-relative"));
+    assert!(
+        matches!(err, NodeError::Io(ref io) if io.kind() == std::io::ErrorKind::InvalidInput),
+        "{err:?}"
+    );
 }
 
 #[test]

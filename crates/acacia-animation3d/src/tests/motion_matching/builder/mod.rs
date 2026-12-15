@@ -142,12 +142,15 @@ fn pose_bones_resolve_by_unique_name() {
         ..config(vec![0.5])
     };
     let error = build_database(AssetId::new(), &skeleton, &[], &hand).unwrap_err();
-    assert_eq!(error.to_string(), "pose bone 'Hand' is not in the skeleton");
+    assert!(
+        matches!(error, MotionDatabaseBuildError::MissingBone(ref bone) if bone == "Hand"),
+        "{error}"
+    );
     skeleton.bone_names[0] = "Foot".into();
     let error = build_database(AssetId::new(), &skeleton, &[], &config(vec![0.5])).unwrap_err();
-    assert_eq!(
-        error.to_string(),
-        "pose bone 'Foot' names more than one bone of the skeleton"
+    assert!(
+        matches!(error, MotionDatabaseBuildError::AmbiguousBone(ref bone) if bone == "Foot"),
+        "{error}"
     );
 }
 

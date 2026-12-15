@@ -239,7 +239,10 @@ fn an_error_from_a_superseded_seek_does_not_fail_the_latest_request() {
             error: VideoError::Decode("current seek failed".into()),
         })
         .expect_err("the current seek error is reported");
-    assert!(error.to_string().contains("current seek failed"));
+    assert!(
+        matches!(error, VideoError::Decode(ref message) if message == "current seek failed"),
+        "{error:?}"
+    );
 }
 
 #[test]

@@ -126,6 +126,15 @@ fn packed_player_hook_runs_after_binary_load_and_before_production_script_attach
 
 #[test]
 fn packed_discovery_keeps_gameplay_scripts_pending_and_hook_failure_is_fatal() {
+    #[derive(Debug, PartialEq, Eq)]
+    struct FixtureMismatch;
+    impl std::fmt::Display for FixtureMismatch {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("fixture mismatch")
+        }
+    }
+    impl std::error::Error for FixtureMismatch {}
+
     for rejected in [false, true] {
         let (directory, config, node_id) = packed_fixture();
         let mut app = app();
@@ -140,7 +149,7 @@ fn packed_discovery_keeps_gameplay_scripts_pending_and_hook_failure_is_fatal() {
             config,
             Some(Box::new(|_, _| {
                 if rejected {
-                    Err("fixture mismatch".into())
+                    Err(Box::new(FixtureMismatch))
                 } else {
                     Ok(())
                 }
@@ -151,7 +160,17 @@ fn packed_discovery_keeps_gameplay_scripts_pending_and_hook_failure_is_fatal() {
         assert!(app.world.get_component::<PendingScriptFields>(entity).is_some());
         let prepared = crate::prepare_app_for_execution(app);
         if rejected {
-            assert!(prepared.err().unwrap().to_string().contains("fixture mismatch"));
+            let error = prepared.err().expect("rejected hook must fail preparation");
+            assert!(
+                matches!(
+                    error,
+                    crate::AppPreparationError::Startup(ref startup)
+                        if std::error::Error::source(startup)
+                            .and_then(|source| source.downcast_ref::<FixtureMismatch>())
+                            == Some(&FixtureMismatch)
+                ),
+                "unexpected error: {error}"
+            );
         } else {
             prepared.unwrap().shutdown().unwrap();
         }

@@ -99,10 +99,20 @@ fn composed_component_editor_conflict_at_one_level_names_both_producers_and_keep
 
     let error = managed.append(rust, "managed plugin", "Rust plugin").unwrap_err();
 
-    let message = error.to_string();
-    for expected in ["component editor", "game.Turret", "managed plugin", "Rust plugin"] {
-        assert!(message.contains(expected), "missing {expected}: {message}");
-    }
+    assert!(
+        matches!(
+            &error,
+            DeclarationError::DuplicateIdentity {
+                kind: "component editor",
+                id,
+                first_producer,
+                second_producer,
+            } if id == "game.Turret"
+                && first_producer == "managed plugin"
+                && second_producer == "Rust plugin"
+        ),
+        "{error}"
+    );
     assert_eq!(managed, before);
 }
 
@@ -121,7 +131,23 @@ fn append_rejects_duplicates_inside_either_producer_before_mutating() {
 
         let error = left.append(right, "managed plugin", "Rust plugin").unwrap_err();
 
-        assert!(error.to_string().contains(owner), "{error}");
+        let expected_id = if duplicate_on_left {
+            "left.Component"
+        } else {
+            "right.Component"
+        };
+        assert!(
+            matches!(
+                &error,
+                DeclarationError::DuplicateIdentity {
+                    kind: "component editor",
+                    id,
+                    first_producer,
+                    second_producer,
+                } if id == expected_id && first_producer == owner && second_producer == owner
+            ),
+            "{error}"
+        );
         assert_eq!(left, before);
     }
 }
@@ -198,9 +224,17 @@ fn shared_validator_rejects_each_kind_of_duplicate_identity() {
 
         let error = parse_declarations(&document).unwrap_err();
 
-        let message = error.to_string();
-        assert!(message.contains(kind), "{field}: {message}");
-        assert!(message.contains("same"), "{field}: {message}");
+        assert!(
+            matches!(
+                &error,
+                DeclarationError::DuplicateIdentity {
+                    kind: actual_kind,
+                    id,
+                    ..
+                } if *actual_kind == kind && id == "same"
+            ),
+            "{field}: {error}"
+        );
     }
 }
 
@@ -219,10 +253,20 @@ fn a_package_and_a_project_cannot_both_provide_one_graph_domain() {
         .append(schema("acacia.shader"), "package editors", "Rust editor")
         .unwrap_err();
 
-    let message = error.to_string();
-    for expected in ["graph schema", "acacia.shader", "package editors", "Rust editor"] {
-        assert!(message.contains(expected), "missing {expected}: {message}");
-    }
+    assert!(
+        matches!(
+            &error,
+            DeclarationError::DuplicateIdentity {
+                kind: "graph schema",
+                id,
+                first_producer,
+                second_producer,
+            } if id == "acacia.shader"
+                && first_producer == "package editors"
+                && second_producer == "Rust editor"
+        ),
+        "{error}"
+    );
     assert_eq!(package, before);
     package
         .append(schema("game.dialogue"), "package editors", "Rust editor")
@@ -251,9 +295,20 @@ fn different_commands_cannot_claim_the_same_shortcut_chord() {
 
     let error = left.append(right, "managed plugin", "Rust plugin").unwrap_err();
 
-    let message = error.to_string();
-    assert!(message.contains("shortcut chord"), "{message}");
-    assert!(message.contains("Ctrl+T"), "{message}");
+    assert!(
+        matches!(
+            &error,
+            DeclarationError::DuplicateIdentity {
+                kind: "shortcut chord",
+                id,
+                first_producer,
+                second_producer,
+            } if id == "Ctrl+T"
+                && first_producer == "managed plugin"
+                && second_producer == "Rust plugin"
+        ),
+        "{error}"
+    );
 }
 
 #[test]
@@ -394,8 +449,15 @@ fn gizmo_drawers_parse_append_in_order_and_need_a_component_and_a_state() {
             }],
             ..ManagedEditorDeclarations::default()
         };
-        let error = validate_declarations(&invalid).unwrap_err().to_string();
-        assert!(error.contains("Game.TurretGizmos.Draw"), "{error}");
+        let error = validate_declarations(&invalid).unwrap_err();
+        assert!(
+            matches!(
+                &error,
+                DeclarationError::UnsupportedGizmoDrawer { type_name, method }
+                    if type_name == "Game.TurretGizmos" && method == "Draw"
+            ),
+            "{error}"
+        );
     }
 }
 
@@ -409,9 +471,14 @@ fn settings_page_scope_must_be_project_or_user() {
 
         assert_eq!(result.is_ok(), accepted, "{scope}: {result:?}");
         if let Err(error) = result {
-            let message = error.to_string();
-            assert!(message.contains("Project/Acme"), "{message}");
-            assert!(message.contains("player"), "{message}");
+            assert!(
+                matches!(
+                    &error,
+                    DeclarationError::UnsupportedSettingsScope { path, scope }
+                        if path == "Project/Acme" && scope == "player"
+                ),
+                "{error}"
+            );
         }
     }
 }
@@ -441,11 +508,16 @@ fn tool_icon_must_be_a_project_or_package_asset_path() {
     ] {
         let error = parse_declarations(&tool(icon)).unwrap_err();
 
-        let message = error.to_string();
-        assert!(message.contains("game.paint"), "{icon:?}: {message}");
         assert!(
-            message.contains("not a project or package asset path"),
-            "{icon:?}: {message}"
+            matches!(
+                &error,
+                DeclarationError::UnsupportedToolIcon {
+                    id,
+                    icon: actual_icon,
+                    ..
+                } if id == "game.paint" && actual_icon == icon
+            ),
+            "{icon:?}: {error}"
         );
     }
 }
