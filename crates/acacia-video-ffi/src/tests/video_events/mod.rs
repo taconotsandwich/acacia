@@ -319,7 +319,7 @@ fn an_authored_id_resolves_to_the_token_its_events_carry() {
     let entity = Entity::new(7, 1);
     assert_eq!(
         token_for(entity, "intro"),
-        VideoSurfaceId::authored(entity, "intro").token().get()
+        VideoSurfaceId::authored(entity, "intro").token().value()
     );
     assert_ne!(token_for(entity, "intro"), token_for(entity, "outro"));
     assert_ne!(token_for(entity, "intro"), token_for(Entity::new(8, 1), "intro"));
@@ -337,5 +337,5 @@ fn a_token_cannot_be_asked_for_without_an_id() {
     // SAFETY: points to valid 2-byte stack array within declared byte length.
     let invalid_utf8 = unsafe { acacia_video_surface_token(entity, [0xFFu8, 0xFE].as_ptr(), 2) };
     assert_eq!(invalid_utf8, 0);
-    assert_eq!(VideoSurfaceToken::NONE.get(), 0);
+    assert_eq!(VideoSurfaceToken::NONE.value(), 0);
 }

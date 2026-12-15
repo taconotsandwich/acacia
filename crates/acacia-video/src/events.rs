@@ -293,7 +293,7 @@ pub fn publish_video_event_to_queue(queue: &mut EngineEventQueue, event: &VideoE
     };
     let draft = EventDraft {
         source_entity: event.entity(),
-        source_id: event.token().get(),
+        source_id: event.token().value(),
         flags: u32::from(event.surface.is_stable()),
         u32_0: event.generation,
         u32_1,
