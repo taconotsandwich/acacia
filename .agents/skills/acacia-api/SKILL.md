@@ -1,6 +1,6 @@
 ---
 name: acacia-api
-description: Naming rules for Acacia's public API - one name per concept in Rust and C#, C# asset handle names, 2D and 3D suffixes, C ABI symbol spelling, and renames without aliases. Use before adding, renaming or reviewing a public Rust item, C# member, bindgen descriptor or C ABI export, and when writing the API section of a system's design.
+description: Naming rules for Acacia's public API - one name per concept in Rust and C#, C# asset handle names, C# overloads and their Rust twins, 2D and 3D suffixes, C ABI symbol spelling, and renames without aliases. Use before adding, renaming or reviewing a public Rust item, C# member, bindgen descriptor or C ABI export, and when writing the API section of a system's design.
 ---
 
 # Designing the public API
@@ -26,6 +26,13 @@ keep the two languages, and the C ABI under them, saying the same thing.
    suffix: Rust `TerrainData` and C# `TerrainDataAsset`, Rust `Tileset3D`
    and C# `Tileset3DAsset`. The suffix keeps an asset apart from a runtime
    object of the same kind, such as a texture a script creates.
+6. C# keeps its overloads. Rust has none, so each C# overload that does more
+   than fill in a default gets a Rust twin of its own: the C# name followed
+   by the words that tell it apart. `Options.Reset<T>(fieldName)` is
+   `reset_field`, `Animator3D.Set(AnimationFloat, value)` is `set_float`,
+   and `Physics2D.Raycast` into a span of hits is `raycast_all`. An overload
+   that only fills in a default (the default world, an optional argument) is
+   the same member as the one it calls and has no twin of its own.
 
 ## 2D and 3D suffixes
 
