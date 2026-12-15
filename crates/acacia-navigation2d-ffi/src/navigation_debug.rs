@@ -38,33 +38,35 @@ pub unsafe extern "C" fn acacia_nav2d_loaded_agent_types(
     out_capacity: u32,
     out_required: Out<'_, u32>,
 ) -> StatusCode {
-    if out_required.is_null() {
-        return report("out_required", ArgError::Null { len: None });
-    }
-    // SAFETY: C# passes `out_ids` as `out_capacity` writable ids, or null.
-    let out_ids = match unsafe { query_out_slice(out_ids, out_capacity) } {
-        Ok(out) => out,
-        Err(err) => return report("out_ids", err),
-    };
-    let mut out_required = out_required;
-    out_required.reborrow().write(0);
-    let ids = match read_resource_optional::<NavigationWorld2D, _>(|nav| nav.loaded_agent_types()) {
-        Some(Some(ids)) => ids,
-        Some(None) => {
-            set_last_error("NavigationWorld2D resource not found");
-            return StatusCode::InternalError;
+    acacia_scripting_core::abi::guard(|| {
+        if out_required.is_null() {
+            return report("out_required", ArgError::Null { len: None });
         }
-        None => {
-            set_last_error("no world pointer set");
+        // SAFETY: C# passes `out_ids` as `out_capacity` writable ids, or null.
+        let out_ids = match unsafe { query_out_slice(out_ids, out_capacity) } {
+            Ok(out) => out,
+            Err(err) => return report("out_ids", err),
+        };
+        let mut out_required = out_required;
+        out_required.reborrow().write(0);
+        let ids = match read_resource_optional::<NavigationWorld2D, _>(|nav| nav.loaded_agent_types()) {
+            Some(Some(ids)) => ids,
+            Some(None) => {
+                set_last_error("NavigationWorld2D resource not found");
+                return StatusCode::InternalError;
+            }
+            None => {
+                set_last_error("no world pointer set");
+                return StatusCode::InternalError;
+            }
+        };
+        let Ok(total) = u32::try_from(copy_truncating(out_ids, &ids).required) else {
+            set_last_error("loaded agent type count exceeds u32");
             return StatusCode::InternalError;
-        }
-    };
-    let Ok(total) = u32::try_from(copy_truncating(out_ids, &ids).required) else {
-        set_last_error("loaded agent type count exceeds u32");
-        return StatusCode::InternalError;
-    };
-    out_required.write(total);
-    StatusCode::Ok
+        };
+        out_required.write(total);
+        StatusCode::Ok
+    })
 }
 
 /// Read the navmesh statistics for the 2D navmesh loaded for `agent_type_id`.
@@ -74,24 +76,26 @@ pub unsafe extern "C" fn acacia_nav2d_loaded_agent_types(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav2d_get_stats(agent_type_id: u32, out_stats: Out<'_, FfiNavMeshStats2D>) -> u8 {
-    if out_stats.is_null() {
-        report("out_stats", ArgError::Null { len: None });
-        return 0;
-    }
-    let stats = match read_resource_optional::<NavigationWorld2D, _>(|nav| nav.nav_mesh_stats(agent_type_id)) {
-        Some(Some(Some(stats))) => stats,
-        Some(Some(None)) | Some(None) => return 0,
-        None => {
-            set_last_error("no world pointer set");
-            return 255;
+    acacia_scripting_core::abi::guard(|| {
+        if out_stats.is_null() {
+            report("out_stats", ArgError::Null { len: None });
+            return 0;
         }
-    };
-    out_stats.write(FfiNavMeshStats2D {
-        estimated_bytes: stats.estimated_bytes,
-        vertex_count: stats.vertex_count,
-        polygon_count: stats.polygon_count,
-        bounds_min: FfiVec2::from(stats.bounds_min),
-        bounds_max: FfiVec2::from(stats.bounds_max),
-    });
-    1
+        let stats = match read_resource_optional::<NavigationWorld2D, _>(|nav| nav.nav_mesh_stats(agent_type_id)) {
+            Some(Some(Some(stats))) => stats,
+            Some(Some(None)) | Some(None) => return 0,
+            None => {
+                set_last_error("no world pointer set");
+                return 255;
+            }
+        };
+        out_stats.write(FfiNavMeshStats2D {
+            estimated_bytes: stats.estimated_bytes,
+            vertex_count: stats.vertex_count,
+            polygon_count: stats.polygon_count,
+            bounds_min: FfiVec2::from(stats.bounds_min),
+            bounds_max: FfiVec2::from(stats.bounds_max),
+        });
+        1
+    })
 }

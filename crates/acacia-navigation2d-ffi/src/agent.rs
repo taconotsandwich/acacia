@@ -122,7 +122,9 @@ pub extern "C" fn acacia_nav_agent2d_get_destination(entity: FfiEntity, out: Out
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent2d_get_path_generation(entity: FfiEntity, out: Out<'_, u32>) -> u8 {
-    read_agent_out::<NavMeshAgent2D, _>(entity, out, MISSING_AGENT, NavMeshAgent2D::path_generation)
+    acacia_scripting_core::abi::guard(|| {
+        read_agent_out::<NavMeshAgent2D, _>(entity, out, MISSING_AGENT, NavMeshAgent2D::path_generation)
+    })
 }
 
 /// Distance from the next waypoint through the remaining path.
