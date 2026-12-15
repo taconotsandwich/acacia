@@ -8,7 +8,7 @@ use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
 use acacia_audio_session_editor::audio_panel;
-use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelHost, action_text};
+use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelError, PanelHost, action_text};
 
 pub const CONVERSION_DATA_TYPE: &str = "acacia.audio.audioconversionprofile";
 
@@ -181,7 +181,7 @@ struct ConversionPanel {
 }
 
 impl ConversionPanel {
-    fn remove_target(&self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn remove_target(&self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         let profile: AudioConversionProfile = host.document.read()?;
         let overridden = self
             .target
@@ -195,14 +195,16 @@ impl ConversionPanel {
             return Ok(());
         };
         let target = target.to_owned();
-        host.document.stage(|profile: &mut AudioConversionProfile| {
-            profile.targets.retain(|entry| entry.target != target);
-        })
+        host.document
+            .stage(|profile: &mut AudioConversionProfile| {
+                profile.targets.retain(|entry| entry.target != target);
+            })
+            .map_err(PanelError::from)
     }
 }
 
 impl AudioPanel for ConversionPanel {
-    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         let profile: AudioConversionProfile = host.document.read()?;
         let settings = self
             .target
@@ -217,8 +219,8 @@ impl AudioPanel for ConversionPanel {
         host.set_text(TARGETS, &target_lines(&profile))
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
-        let id = action.authored_id()?;
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
+        let id = action.authored_id().map_err(PanelError::Ui)?;
         if id == REMOVE {
             if action.event.what() != (UiEventId::Click, UiEventPhase::End) {
                 return Ok(());
@@ -230,15 +232,19 @@ impl AudioPanel for ConversionPanel {
             return Ok(());
         };
         let result = match id {
-            NAME => host.document.stage(|profile: &mut AudioConversionProfile| {
-                profile.name = text.clone();
-            }),
+            NAME => host
+                .document
+                .stage(|profile: &mut AudioConversionProfile| {
+                    profile.name = text.clone();
+                })
+                .map_err(|error| error.to_string()),
             TARGET => parse_target(&text).map(|target| self.target = target),
             _ => {
                 let profile: AudioConversionProfile = host.document.read()?;
                 edited(&profile, self.target.as_deref(), id, &text).and_then(|profile| {
                     host.document
                         .stage(|document: &mut AudioConversionProfile| *document = profile)
+                        .map_err(|error| error.to_string())
                 })
             }
         };

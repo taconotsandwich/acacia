@@ -41,7 +41,7 @@ impl LiveMix {
     /// For use inside an editor callback.
     pub fn shared() -> Result<Self, String> {
         Ok(Self {
-            link: LiveLink::shared()?,
+            link: LiveLink::shared().map_err(|error| error.to_string())?,
             last: Cell::new(None),
         })
     }
@@ -57,7 +57,8 @@ impl MixSource for LiveMix {
     }
 
     fn send(&self, edit: AudioLiveEdit) -> Result<(), String> {
-        self.last.set(Some(self.link.send(edit)?));
+        self.last
+            .set(Some(self.link.send(edit).map_err(|error| error.to_string())?));
         Ok(())
     }
 
@@ -80,7 +81,7 @@ pub enum Strip {
 impl Strip {
     /// What the file holds for this strip.
     pub fn authored_db(&self, text: &str) -> Result<f32, String> {
-        let config = load_mixer(text)?;
+        let config = load_mixer(text).map_err(|error| error.to_string())?;
         match self {
             Self::Bus(name) if name == MASTER_BUS => Ok(config.master.volume_db),
             Self::Bus(name) => config

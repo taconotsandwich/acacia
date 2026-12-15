@@ -8,7 +8,7 @@ use acacia_editor_rs::ui::presentation::UiActionEvent;
 use crate::event::instrument_kind;
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
-use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelHost, action_text};
+use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelError, PanelHost, action_text};
 
 use super::fields::{edit_event, error, plays_own_clips, refusal, show_part};
 use super::transition_rows::{parse_transitions, transitions_text};
@@ -52,7 +52,7 @@ pub(super) fn apply_rows(event: &mut AudioEvent, text: &str) -> Result<(), Diagn
     Ok(())
 }
 
-fn show_note(host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), String> {
+fn show_note(host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), PanelError> {
     let note = match may_edit(event) {
         Ok(()) => refusal(event),
         Err(refused) => refused.message,
@@ -63,14 +63,15 @@ fn show_note(host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), String> {
 struct TransitionPanel;
 
 impl AudioPanel for TransitionPanel {
-    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         let event: AudioEvent = host.document.read()?;
         show_part(host, FIELDS, may_edit(&event).is_ok())?;
-        host.set_text(ROWS, &transitions_text(&event.timeline.transitions)?)?;
+        let text = transitions_text(&event.timeline.transitions).map_err(PanelError::InvalidInput)?;
+        host.set_text(ROWS, &text)?;
         show_note(host, &event)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
         let Some(text) = action_text(&action)? else {
             return Ok(());
         };

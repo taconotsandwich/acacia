@@ -12,7 +12,7 @@ use crate::event::target_problem;
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
 use acacia_audio_session_editor::document::{
-    AudioPanel, Diagnostic, PanelHost, action_text, asset_reference_diagnostics, parse_valid,
+    AudioPanel, Diagnostic, PanelError, PanelHost, action_text, asset_reference_diagnostics, parse_valid,
 };
 
 mod resolver;
@@ -323,7 +323,7 @@ struct DialoguePanel {
 }
 
 impl AudioPanel for DialoguePanel {
-    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         let event: AudioEvent = host.document.read()?;
         let (arguments, entries, fallback, tree) = match &event.instrument {
             Instrument::Dialogue(dialogue) => (
@@ -343,8 +343,8 @@ impl AudioPanel for DialoguePanel {
         host.set_text(RESULT, &self.result)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
-        let id = action.authored_id()?;
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
+        let id = action.authored_id().map_err(PanelError::Ui)?;
         if id == TEST {
             if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
                 let event: AudioEvent = host.document.read()?;

@@ -36,7 +36,7 @@ fn rewrite(text: &str, change: impl FnOnce(&mut Vec<toml::Value>) -> Result<(), 
     } else {
         after.insert("effects".to_string(), toml::Value::Array(chain));
     }
-    merge_document(text, &before, &after)
+    merge_document(text, &before, &after).map_err(|error| error.to_string())
 }
 
 fn slot(chain: &mut [toml::Value], index: usize) -> Result<&mut toml::Table, String> {

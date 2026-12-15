@@ -101,14 +101,17 @@ pub struct AudioMixerWindow {
 impl EditorWindow for AudioMixerWindow {
     fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
         self.gui = Some(gui.clone());
-        self.deck.attach(gui, None, |window| &mut window.deck)?;
+        self.deck
+            .attach(gui, None, |window| &mut window.deck)
+            .map_err(|error| error.to_string())?;
         self.deck
             .open_settings(gui, MIXER_CATEGORY, MIXER_SETTINGS_PATH, MIXER_DATA_TYPE)
+            .map_err(|error| error.to_string())
     }
 
     fn on_update(&mut self, window: &WindowHandle) -> Result<(), String> {
         if let Some(gui) = self.gui.clone() {
-            self.deck.update(&gui, window)?;
+            self.deck.update(&gui, window).map_err(|error| error.to_string())?;
             output_panel::update(&gui)?;
             console_panel::update(&gui)?;
             rack_panel::update(&gui)?;
@@ -124,7 +127,7 @@ impl EditorWindow for AudioMixerWindow {
     fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), String> {
         rack_panel::out_of_view();
         console_panel::out_of_view()?;
-        self.deck.detach()
+        self.deck.detach().map_err(|error| error.to_string())
     }
 }
 

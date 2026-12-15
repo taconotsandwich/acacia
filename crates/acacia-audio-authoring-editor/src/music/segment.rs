@@ -9,7 +9,7 @@ use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
-use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelHost, action_text};
+use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelError, PanelHost, action_text};
 
 use super::fields::{double, edit_event, error, holds_voices, may_hold_timeline, refusal, show_part};
 
@@ -182,7 +182,7 @@ fn note_text(event: &AudioEvent) -> String {
 }
 
 /// Everything but the fields, which may be being typed into.
-fn show_readouts(host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), String> {
+fn show_readouts(host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), PanelError> {
     host.set_text(GRID, &grid_text(event.timeline.tempo.as_ref()))?;
     host.set_text(NOTE, &note_text(event))
 }
@@ -190,7 +190,7 @@ fn show_readouts(host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), String>
 struct SegmentPanel;
 
 impl AudioPanel for SegmentPanel {
-    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         let event: AudioEvent = host.document.read()?;
         let timeline = &event.timeline;
         show_part(host, FIELDS, holds_voices(&event.instrument))?;
@@ -208,8 +208,8 @@ impl AudioPanel for SegmentPanel {
         show_readouts(host, &event)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
-        let id = action.authored_id()?;
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
+        let id = action.authored_id().map_err(PanelError::Ui)?;
         if let Some(text) = action_text(&action)? {
             return match edit_event(host, |event| apply_text(event, id, &text))? {
                 // A field keeps what is being typed into it.

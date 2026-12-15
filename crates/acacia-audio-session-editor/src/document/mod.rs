@@ -9,6 +9,7 @@
 
 mod check;
 mod deck;
+mod error;
 pub mod host;
 mod panel;
 mod session;
@@ -21,9 +22,11 @@ pub use check::{
 };
 pub use check::{checked_path, project_buses};
 pub use deck::{CHROME_ACTIONS, DocumentDeck};
+pub use error::DocumentError;
 pub use host::{FieldEdit, UndoGroup};
 pub use panel::{
-    AudioPanel, FormAudioPanel, FormInputs, PanelHost, PanelRegistration, action_text, form_action, panels_for,
+    AudioPanel, FormAudioPanel, FormInputs, PanelError, PanelHost, PanelRegistration, action_text, form_action,
+    panels_for,
 };
 pub use session::{DocumentSession, DocumentSource, SyncOutcome, create_asset};
 pub use stage::{document_table, merge_document};

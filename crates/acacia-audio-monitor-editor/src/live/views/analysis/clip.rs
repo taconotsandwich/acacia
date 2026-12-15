@@ -155,7 +155,8 @@ fn open(path: &Path) -> Result<(App, AudioClip), String> {
     app.add_plugin(AudioPlugin::without_output());
     let clip = {
         let state = app.world.resource::<AudioState>();
-        load_single_clip(&state, BANK, CLIP, path, AudioClipLoadType::Streaming, SCAN_FRAMES)?
+        load_single_clip(&state, BANK, CLIP, path, AudioClipLoadType::Streaming, SCAN_FRAMES)
+            .map_err(|error| error.to_string())?
     };
     Ok((app, AudioClip::clone(&clip)))
 }

@@ -205,7 +205,7 @@ pub fn try_output(host: &dyn OutputHost, config: &AudioConfig, choice: &OutputCh
 
 /// The edits that write `choice`, one per field that differs from `text`.
 pub fn plan_output_settings(text: &str, choice: &OutputChoice) -> Result<Vec<FieldEdit>, String> {
-    let current = load_mixer(text)?;
+    let current = load_mixer(text).map_err(|error| error.to_string())?;
     choice.applied_to(&current)?;
     let was = OutputChoice::of(&current);
     let mut edits = Vec::new();

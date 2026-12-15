@@ -9,11 +9,11 @@ use acacia_audio_session_editor::document::{document_table, merge_document};
 /// `text` with `edit` made to its group, if the group is still valid after it.
 fn edited(text: &str, edit: impl FnOnce(&mut AudioStateGroup) -> Result<(), String>) -> Result<String, String> {
     let mut group: AudioStateGroup = toml::from_str(text).map_err(|error| error.to_string())?;
-    let before = document_table(&group)?;
+    let before = document_table(&group).map_err(|error| error.to_string())?;
     edit(&mut group)?;
     group.validate().map_err(|error| error.to_string())?;
-    let after = document_table(&group)?;
-    merge_document(text, &before, &after)
+    let after = document_table(&group).map_err(|error| error.to_string())?;
+    merge_document(text, &before, &after).map_err(|error| error.to_string())
 }
 
 fn state_mut<'a>(group: &'a mut AudioStateGroup, name: &str) -> Result<&'a mut AudioStateEntry, String> {

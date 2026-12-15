@@ -4,7 +4,8 @@ use acacia_audio::{AudioEvent, Instrument};
 use acacia_editor_rs::ui::presentation::UiActionEvent;
 
 use acacia_audio_session_editor::document::{
-    AudioPanel, Diagnostic, PanelHost, action_text, asset_reference_diagnostics, bus_reference_diagnostics, parse_valid,
+    AudioPanel, Diagnostic, PanelError, PanelHost, action_text, asset_reference_diagnostics, bus_reference_diagnostics,
+    parse_valid,
 };
 use acacia_audio_session_editor::{audio_panel, document_check};
 
@@ -53,7 +54,7 @@ fn check_event(text: &str) -> Vec<Diagnostic> {
 struct EventPanel;
 
 impl AudioPanel for EventPanel {
-    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         let event: AudioEvent = host.document.read()?;
         host.set_text(NAME, &event.name)?;
         host.set_text(BUS, &event.bus)?;
@@ -65,16 +66,22 @@ impl AudioPanel for EventPanel {
         host.set_text(CLIP, clip)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
         let Some(text) = action_text(&action)? else {
             return Ok(());
         };
-        match action.authored_id()? {
-            NAME => host.document.stage(|event: &mut AudioEvent| event.name = text),
-            BUS => host.document.stage(|event: &mut AudioEvent| event.bus = text),
+        match action.authored_id().map_err(PanelError::Ui)? {
+            NAME => Ok(host
+                .document
+                .stage(|event: &mut AudioEvent| event.name = text)?),
+            BUS => Ok(host
+                .document
+                .stage(|event: &mut AudioEvent| event.bus = text)?),
             CLIP => set_clip(host, text),
             PRIORITY => match text.parse::<u8>() {
-                Ok(priority) => host.document.stage(|event: &mut AudioEvent| event.priority = priority),
+                Ok(priority) => Ok(host
+                    .document
+                    .stage(|event: &mut AudioEvent| event.priority = priority)?),
                 Err(_) => {
                     host.document.report(Diagnostic::error(
                         Some("priority"),
@@ -90,12 +97,12 @@ impl AudioPanel for EventPanel {
 
 /// The clip field plays one clip. It takes over only a programmer sound or
 /// another single clip: a richer instrument edits in its own panel.
-fn set_clip(host: &mut PanelHost<'_>, clip: String) -> Result<(), String> {
+fn set_clip(host: &mut PanelHost<'_>, clip: String) -> Result<(), PanelError> {
     let event: AudioEvent = host.document.read()?;
     match event.instrument {
-        Instrument::Single { .. } | Instrument::Programmer { .. } => host
+        Instrument::Single { .. } | Instrument::Programmer { .. } => Ok(host
             .document
-            .stage(|event: &mut AudioEvent| event.instrument = Instrument::Single { clip }),
+            .stage(|event: &mut AudioEvent| event.instrument = Instrument::Single { clip })?),
         _ => {
             host.document.report(Diagnostic::error(
                 Some("instrument"),

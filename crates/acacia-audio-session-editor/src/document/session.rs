@@ -5,6 +5,7 @@ use serde::{Serialize, de::DeserializeOwned};
 
 use acacia_editor_rs::EditorContext;
 
+use super::DocumentError;
 use super::check::{Diagnostic, diagnose};
 use super::host::{self, FieldEdit};
 use super::stage::{document_table, merge_document};
@@ -42,14 +43,13 @@ pub struct DocumentSession {
 
 impl DocumentSession {
     /// Open the asset `id`, imported from the project-relative `path`.
-    pub fn open_asset(id: &str, path: &str) -> Result<Self, String> {
+    pub fn open_asset(id: &str, path: &str) -> Result<Self, DocumentError> {
         let source = DocumentSource::Asset {
             id: id.into(),
             path: path.into(),
         };
         let saved = read_source(&source)?;
-        let data_type =
-            type_header(&saved).ok_or_else(|| format!("'{path}' declares no data type in a 'type' header"))?;
+        let data_type = type_header(&saved).ok_or_else(|| DocumentError::MissingTypeHeader { path: path.into() })?;
         Ok(Self {
             revision: source_revision(&source)?,
             source,
@@ -63,7 +63,7 @@ impl DocumentSession {
 
     /// Open the project settings of `category` in the file at `path`. A file
     /// that does not exist yet opens empty, as data type `data_type`.
-    pub fn open_settings(category: &str, path: &str, data_type: &str) -> Result<Self, String> {
+    pub fn open_settings(category: &str, path: &str, data_type: &str) -> Result<Self, DocumentError> {
         let source = DocumentSource::Settings {
             category: category.into(),
             path: path.into(),
@@ -121,13 +121,13 @@ impl DocumentSession {
     }
 
     /// The document decoded as a `D`.
-    pub fn read<D: DeserializeOwned>(&self) -> Result<D, String> {
-        toml::from_str(self.text()).map_err(|error| error.to_string())
+    pub fn read<D: DeserializeOwned>(&self) -> Result<D, DocumentError> {
+        Ok(toml::from_str(self.text())?)
     }
 
     /// Change the document as a `D`, unsaved. Only what `edit` changes reaches
     /// the text, so comments and the keys `D` does not model survive.
-    pub fn stage<D: Serialize + DeserializeOwned>(&mut self, edit: impl FnOnce(&mut D)) -> Result<(), String> {
+    pub fn stage<D: Serialize + DeserializeOwned>(&mut self, edit: impl FnOnce(&mut D)) -> Result<(), DocumentError> {
         let mut document: D = self.read()?;
         let before = document_table(&document)?;
         edit(&mut document);
@@ -140,7 +140,7 @@ impl DocumentSession {
     /// Put `value` in the document and save it as one undo step, returning whether
     /// it saved. A change the document's checks refuse leaves the text as it was,
     /// with the reasons in its diagnostics.
-    pub fn write<D: Serialize + DeserializeOwned>(&mut self, label: &str, value: D) -> Result<bool, String> {
+    pub fn write<D: Serialize + DeserializeOwned>(&mut self, label: &str, value: D) -> Result<bool, DocumentError> {
         let before = self.text().to_string();
         self.stage(|stored: &mut D| *stored = value)?;
         if self.save(label)? {
@@ -168,9 +168,9 @@ impl DocumentSession {
     /// Check the unsaved edit and write it as one undo step labelled `label`.
     /// Returns whether the file now holds the document: when not, the reason
     /// is in [`Self::diagnostics`], and the file and the edit are untouched.
-    pub fn save(&mut self, label: &str) -> Result<bool, String> {
+    pub fn save(&mut self, label: &str) -> Result<bool, DocumentError> {
         let DocumentSource::Asset { id, path } = &self.source else {
-            return Err("Settings documents change through field edits".into());
+            return Err(DocumentError::SettingsRequireFieldEdits);
         };
         let Some(draft) = self.draft.clone() else {
             self.diagnostics.clear();
@@ -192,8 +192,8 @@ impl DocumentSession {
                 self.revision = source_revision(&self.source)?;
                 Ok(true)
             }
-            Err(message) => {
-                self.diagnostics.push(Diagnostic::error(None, message));
+            Err(error) => {
+                self.diagnostics.push(Diagnostic::error(None, error.to_string()));
                 Ok(false)
             }
         }
@@ -202,9 +202,9 @@ impl DocumentSession {
     /// Apply `edits` to a settings document as one undo step labelled `label`.
     /// Returns whether they applied; when not, the reason is in
     /// [`Self::diagnostics`] and the file is untouched.
-    pub fn edit_fields(&mut self, label: &str, edits: &[FieldEdit]) -> Result<bool, String> {
+    pub fn edit_fields(&mut self, label: &str, edits: &[FieldEdit]) -> Result<bool, DocumentError> {
         let DocumentSource::Settings { category, path } = &self.source else {
-            return Err("Asset documents change through their text".into());
+            return Err(DocumentError::AssetsRequireTextSave);
         };
         self.diagnostics.clear();
         if self.conflict || host::settings_revision(category)? != self.revision {
@@ -218,8 +218,8 @@ impl DocumentSession {
                 self.revision = source_revision(&self.source)?;
                 Ok(true)
             }
-            Err(message) => {
-                self.diagnostics.push(Diagnostic::error(None, message));
+            Err(error) => {
+                self.diagnostics.push(Diagnostic::error(None, error.to_string()));
                 Ok(false)
             }
         }
@@ -227,7 +227,7 @@ impl DocumentSession {
 
     /// Drop the unsaved edit and the conflict, and read the file again: the
     /// explicit way out of a conflict.
-    pub fn reload(&mut self) -> Result<(), String> {
+    pub fn reload(&mut self) -> Result<(), DocumentError> {
         self.saved = read_source(&self.source)?;
         self.revision = source_revision(&self.source)?;
         self.draft = None;
@@ -238,7 +238,7 @@ impl DocumentSession {
 
     /// Catch up with a file that may have moved on, through undo, redo or an
     /// edit outside this session.
-    pub fn sync(&mut self) -> Result<SyncOutcome, String> {
+    pub fn sync(&mut self) -> Result<SyncOutcome, DocumentError> {
         let revision = source_revision(&self.source)?;
         if revision == self.revision {
             return Ok(SyncOutcome::Unchanged);
@@ -256,7 +256,7 @@ impl DocumentSession {
 
     /// Step the editor's history back. An unsaved edit goes first: it is the
     /// newest change, and it has no history entry to replay.
-    pub fn undo(&mut self) -> Result<(), String> {
+    pub fn undo(&mut self) -> Result<(), DocumentError> {
         if self.draft.take().is_some() {
             self.diagnostics.clear();
             return Ok(());
@@ -267,7 +267,7 @@ impl DocumentSession {
 
     /// Step the editor's history forward, unless an unsaved edit would be
     /// lost to it.
-    pub fn redo(&mut self) -> Result<(), String> {
+    pub fn redo(&mut self) -> Result<(), DocumentError> {
         if self.draft.is_some() {
             self.diagnostics.clear();
             self.diagnostics.push(Diagnostic::warning(
@@ -280,7 +280,7 @@ impl DocumentSession {
         self.after_history()
     }
 
-    fn after_history(&mut self) -> Result<(), String> {
+    fn after_history(&mut self) -> Result<(), DocumentError> {
         self.reload()
     }
 }
@@ -292,23 +292,28 @@ fn external_change(path: &str) -> Diagnostic {
     )
 }
 
-fn read_source(source: &DocumentSource) -> Result<String, String> {
+fn read_source(source: &DocumentSource) -> Result<String, DocumentError> {
     let bytes = match source {
         DocumentSource::Asset { id, .. } => host::read_bytes(id)?,
         DocumentSource::Settings { path, .. } => {
-            let context = EditorContext::current()?;
-            let root = context.project_root().ok_or("No project is open")?;
+            let context = EditorContext::current().map_err(DocumentError::Editor)?;
+            let root = context.project_root().ok_or(DocumentError::NoProjectOpen)?;
             match std::fs::read(root.join(path)) {
                 Ok(bytes) => bytes,
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
-                Err(error) => return Err(format!("Could not read '{path}': {error}")),
+                Err(source) => {
+                    return Err(DocumentError::Io {
+                        path: path.clone(),
+                        source,
+                    });
+                }
             }
         }
     };
-    String::from_utf8(bytes).map_err(|error| error.to_string())
+    Ok(String::from_utf8(bytes)?)
 }
 
-fn source_revision(source: &DocumentSource) -> Result<String, String> {
+fn source_revision(source: &DocumentSource) -> Result<String, DocumentError> {
     match source {
         DocumentSource::Asset { id, .. } => host::source_revision(id),
         DocumentSource::Settings { category, .. } => host::settings_revision(category),
@@ -322,21 +327,19 @@ fn type_header(text: &str) -> Option<String> {
 
 /// Write a new document `name` under `assets/audio/` holding `text`, as one
 /// undo step labelled `label`. Returns its asset id and project-relative path.
-pub fn create_asset(name: &str, text: &str, label: &str) -> Result<(String, String), String> {
+pub fn create_asset(name: &str, text: &str, label: &str) -> Result<(String, String), DocumentError> {
     if name.is_empty()
         || !name
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | ' '))
     {
-        return Err(format!(
-            "'{name}' is not a document name: use letters, digits, spaces, '-' and '_'."
-        ));
+        return Err(DocumentError::InvalidDocumentName { name: name.into() });
     }
     let path = format!("assets/audio/{name}.acaciadata");
-    let context = EditorContext::current()?;
-    let root = context.project_root().ok_or("No project is open")?;
+    let context = EditorContext::current().map_err(DocumentError::Editor)?;
+    let root = context.project_root().ok_or(DocumentError::NoProjectOpen)?;
     if root.join(&path).exists() {
-        return Err(format!("'{path}' already exists."));
+        return Err(DocumentError::AlreadyExists { path });
     }
     let id = host::write_bytes(&path, text.as_bytes(), label)?;
     Ok((id, path))

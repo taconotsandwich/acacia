@@ -11,7 +11,7 @@ use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 use acacia_audio_mixer_editor::mixer::event_group_problems;
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
 use acacia_audio_session_editor::document::{
-    AudioPanel, Diagnostic, MIXER_SETTINGS_PATH, PanelHost, action_text, parse_document,
+    AudioPanel, Diagnostic, MIXER_SETTINGS_PATH, PanelError, PanelHost, action_text, parse_document,
 };
 use acacia_audio_session_editor::{audio_panel, document_check};
 
@@ -197,7 +197,7 @@ struct ConcurrencyPanel {
 }
 
 impl ConcurrencyPanel {
-    fn show(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn show(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         let event: AudioEvent = host.document.read()?;
         self.form = ConcurrencyForm::of(&event);
         host.set_text(GROUPS, &self.form.groups)?;
@@ -223,12 +223,12 @@ impl ConcurrencyPanel {
 }
 
 impl AudioPanel for ConcurrencyPanel {
-    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         self.show(host)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
-        let id = action.authored_id()?;
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
+        let id = action.authored_id().map_err(PanelError::Ui)?;
         if let Some(text) = action_text(&action)? {
             match id {
                 GROUPS => self.form.groups = text,

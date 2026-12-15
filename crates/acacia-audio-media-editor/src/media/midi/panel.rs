@@ -89,8 +89,10 @@ fn number<T: FromStr>(text: &str) -> Result<T, String> {
     text.trim().parse().map_err(|_| not_a_number(text))
 }
 
+use acacia_audio_session_editor::document::PanelError;
+
 impl AudioPanel for MidiSamplerPanel {
-    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         let document: MidiSamplerDocument = host.document.read()?;
         self.instrument = self.instrument.min(document.instruments.len().saturating_sub(1));
         host.set_text(NAME, &document.name)?;
@@ -114,8 +116,8 @@ impl AudioPanel for MidiSamplerPanel {
         self.show_region(host, regions.get(self.region))
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
-        let id = action.authored_id()?;
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
+        let id = action.authored_id().map_err(PanelError::Ui)?;
         if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
             return if self.click(host, id)? {
                 self.present(host)
@@ -128,7 +130,7 @@ impl AudioPanel for MidiSamplerPanel {
         };
         let (instrument, region) = (self.instrument, self.region);
         match parse_edit(id, &text, instrument, region) {
-            Ok(Some(edit)) => host.document.stage(edit),
+            Ok(Some(edit)) => Ok(host.document.stage(edit)?),
             Ok(None) => Ok(()),
             Err(message) => {
                 host.document.report(Diagnostic::error(Some(id), message));
@@ -147,7 +149,7 @@ fn position(what: &str, at: usize, count: usize) -> String {
 }
 
 impl MidiSamplerPanel {
-    fn show_instrument(&self, host: &PanelHost<'_>, instrument: Option<&MidiInstrument>) -> Result<(), String> {
+    fn show_instrument(&self, host: &PanelHost<'_>, instrument: Option<&MidiInstrument>) -> Result<(), PanelError> {
         let amplitude = instrument.map(|one| one.articulation.amplitude);
         let shown = |value: Option<f32>| value.map_or_else(String::new, |value| value.to_string());
         host.set_text(INSTRUMENT_NAME, instrument.map_or("", |one| one.name.as_str()))?;
@@ -166,7 +168,7 @@ impl MidiSamplerPanel {
         host.set_text(RELEASE, &shown(amplitude.map(|one| one.release_seconds)))
     }
 
-    fn show_region(&self, host: &PanelHost<'_>, region: Option<&MidiRegion>) -> Result<(), String> {
+    fn show_region(&self, host: &PanelHost<'_>, region: Option<&MidiRegion>) -> Result<(), PanelError> {
         let options = region.map(|one| one.sample_options);
         let shown = |value: Option<String>| value.unwrap_or_default();
         host.set_text(KEYS, &shown(region.map(|one| range_text(one.keys))))?;
@@ -180,7 +182,7 @@ impl MidiSamplerPanel {
     }
 
     /// Whether the click changed what the fields show.
-    fn click(&mut self, host: &mut PanelHost<'_>, id: &str) -> Result<bool, String> {
+    fn click(&mut self, host: &mut PanelHost<'_>, id: &str) -> Result<bool, PanelError> {
         let document: MidiSamplerDocument = host.document.read()?;
         let (at, region) = (self.instrument, self.region);
         let regions = document

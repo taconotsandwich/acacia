@@ -7,7 +7,7 @@ use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::catalog::SNAPSHOT_DATA_TYPE;
 use acacia_audio_session_editor::document::{
-    AudioPanel, DocumentSession, FormAudioPanel, FormInputs, PanelHost, form_action, host,
+    AudioPanel, DocumentSession, FormAudioPanel, FormInputs, PanelError, PanelHost, form_action, host,
 };
 
 use super::state_group::{
@@ -62,8 +62,10 @@ fn snapshot_reference(typed: &str) -> Result<String, String> {
     if path.is_empty() {
         return Err("Name the snapshot's path.".to_string());
     }
-    let asset = host::asset_at_path(path)?.ok_or_else(|| format!("No asset is at {path}."))?;
-    let document = DocumentSession::open_asset(&asset.id, &asset.path)?;
+    let asset = host::asset_at_path(path)
+        .map_err(|error| error.to_string())?
+        .ok_or_else(|| format!("No asset is at {path}."))?;
+    let document = DocumentSession::open_asset(&asset.id, &asset.path).map_err(|error| error.to_string())?;
     if document.data_type() != SNAPSHOT_DATA_TYPE {
         return Err(format!("{path} is not a snapshot."));
     }
@@ -125,7 +127,7 @@ impl StateGroupPanel {
 }
 
 impl AudioPanel for StateGroupPanel {
-    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         match host.document.read::<AudioStateGroup>() {
             Ok(group) => {
                 let states = states_text(&group, |reference| snapshot_reference(reference).err());
@@ -133,25 +135,25 @@ impl AudioPanel for StateGroupPanel {
                 host.set_text(TRANSITIONS, &transitions_text(&group))
             }
             Err(problem) => {
-                host.set_text(STATES, &problem)?;
+                host.set_text(STATES, &problem.to_string())?;
                 host.set_text(TRANSITIONS, "")
             }
         }
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
         form_action(self, host, action)
     }
 }
 
 impl FormAudioPanel for StateGroupPanel {
-    fn form_input(&mut self, _host: &mut PanelHost<'_>, id: &str, value: String) -> Result<bool, String> {
+    fn form_input(&mut self, _host: &mut PanelHost<'_>, id: &str, value: String) -> Result<bool, PanelError> {
         self.inputs.insert(id.to_owned(), value);
         Ok(false)
     }
 
-    fn form_command(&mut self, host: &mut PanelHost<'_>, id: &str) -> Result<(), String> {
-        let (label, text) = self.plan(host.document.text(), id)?;
+    fn form_command(&mut self, host: &mut PanelHost<'_>, id: &str) -> Result<(), PanelError> {
+        let (label, text) = self.plan(host.document.text(), id).map_err(PanelError::InvalidInput)?;
         host.document.set_text(text);
         host.document.save(&label)?;
         Ok(())

@@ -7,7 +7,7 @@ use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
 use acacia_audio_session_editor::audio_panel;
-use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelHost, action_text};
+use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelError, PanelHost, action_text};
 
 use super::fields::{edit_event, error, fade_text, parse_fade, rows, show_part, whole};
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
@@ -93,13 +93,13 @@ pub(super) fn apply_text(event: &mut AudioEvent, id: &str, text: &str) -> Result
 struct SequencePanel;
 
 impl AudioPanel for SequencePanel {
-    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         let event: AudioEvent = host.document.read()?;
         show(host, &event)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
-        let id = action.authored_id()?;
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
+        let id = action.authored_id().map_err(PanelError::Ui)?;
         let text = action_text(&action)?;
         let clicked = matches!(id, MODE_OFF | MODE_STEP | MODE_CONTINUOUS)
             && action.event.what() == (UiEventId::Click, UiEventPhase::End);
@@ -139,11 +139,11 @@ pub(super) fn note(event: &AudioEvent) -> String {
     }
 }
 
-fn show_note(host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), String> {
+fn show_note(host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), PanelError> {
     host.set_text(NOTE, &note(event))
 }
 
-fn show(host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), String> {
+fn show(host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), PanelError> {
     show_note(host, event)?;
     let Instrument::Multi {
         clips,

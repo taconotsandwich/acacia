@@ -58,7 +58,7 @@ pub fn plan_set_parent(text: &str, bus: &str, parent: &str) -> Result<Vec<FieldE
 }
 
 pub fn plan_add_send(text: &str, send: &SendChoice) -> Result<Vec<FieldEdit>, String> {
-    let mut config = load_mixer(text)?;
+    let mut config = load_mixer(text).map_err(|error| error.to_string())?;
     let index = config.sends.len();
     config.sends.push(send.config());
     checked(&config)?;
@@ -73,7 +73,7 @@ pub fn plan_add_send(text: &str, send: &SendChoice) -> Result<Vec<FieldEdit>, St
 
 /// Change the send at `index`, editing only the fields that differ.
 pub fn plan_set_send(text: &str, index: usize, send: &SendChoice) -> Result<Vec<FieldEdit>, String> {
-    let mut config = load_mixer(text)?;
+    let mut config = load_mixer(text).map_err(|error| error.to_string())?;
     let current = send_at(&config, index)?.clone();
     config.sends[index] = send.config();
     checked(&config)?;
@@ -95,7 +95,7 @@ pub fn plan_set_send(text: &str, index: usize, send: &SendChoice) -> Result<Vec<
 }
 
 pub fn plan_remove_send(text: &str, index: usize) -> Result<Vec<FieldEdit>, String> {
-    let mut config = load_mixer(text)?;
+    let mut config = load_mixer(text).map_err(|error| error.to_string())?;
     send_at(&config, index)?;
     config.sends.remove(index);
     checked(&config)?;
@@ -152,7 +152,7 @@ pub fn plan_clear_sidechain(text: &str, bus: &str) -> Result<Vec<FieldEdit>, Str
 }
 
 pub fn plan_add_vca(text: &str, name: &str, volume_db: f32) -> Result<Vec<FieldEdit>, String> {
-    let mut config = load_mixer(text)?;
+    let mut config = load_mixer(text).map_err(|error| error.to_string())?;
     let index = config.vcas.len();
     config.vcas.push(VcaConfig {
         name: name.to_string(),
@@ -168,7 +168,7 @@ pub fn plan_add_vca(text: &str, name: &str, volume_db: f32) -> Result<Vec<FieldE
 
 /// Remove the VCA `name`, which no bus may still belong to.
 pub fn plan_remove_vca(text: &str, name: &str) -> Result<Vec<FieldEdit>, String> {
-    let mut config = load_mixer(text)?;
+    let mut config = load_mixer(text).map_err(|error| error.to_string())?;
     let index = config
         .vcas
         .iter()
@@ -411,9 +411,9 @@ pub fn routing_problems(text: &str) -> Vec<String> {
         }
     }
     if problems.is_empty()
-        && let Err(message) = load_mixer(text)
+        && let Err(error) = load_mixer(text)
     {
-        problems.push(message);
+        problems.push(error.to_string());
     }
     problems
 }

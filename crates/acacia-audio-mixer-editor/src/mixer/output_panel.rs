@@ -11,7 +11,7 @@ use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_editor_rs::{EditorGui, EditorWindow};
 
 use acacia_audio_session_editor::audio_panel;
-use acacia_audio_session_editor::document::{AudioPanel, FormAudioPanel, PanelHost, form_action};
+use acacia_audio_session_editor::document::{AudioPanel, FormAudioPanel, PanelError, PanelHost, form_action};
 
 use super::output::{
     OutputChoice, OutputEntry, OutputHost, RESTART_TEXT, SystemOutputHost, Trial, actual_text, buffering_text,
@@ -167,7 +167,7 @@ struct OutputPanel {
 }
 
 impl AudioPanel for OutputPanel {
-    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         let config = load_mixer(host.document.text())?;
         let choice = self.entry.choice(&config);
         let shown = choice.clone().unwrap_or_else(|_| OutputChoice::of(&config));
@@ -190,13 +190,13 @@ impl AudioPanel for OutputPanel {
         Ok(())
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
         form_action(self, host, action)
     }
 }
 
 impl FormAudioPanel for OutputPanel {
-    fn form_input(&mut self, _host: &mut PanelHost<'_>, id: &str, text: String) -> Result<bool, String> {
+    fn form_input(&mut self, _host: &mut PanelHost<'_>, id: &str, text: String) -> Result<bool, PanelError> {
         match id {
             DEVICE => self.entry.device = Some(text),
             BACKEND => self.entry.backend = Some(text),
@@ -208,15 +208,15 @@ impl FormAudioPanel for OutputPanel {
         Ok(false)
     }
 
-    fn form_command(&mut self, host: &mut PanelHost<'_>, id: &str) -> Result<(), String> {
-        self.command(host, id)
+    fn form_command(&mut self, host: &mut PanelHost<'_>, id: &str) -> Result<(), PanelError> {
+        self.command(host, id).map_err(PanelError::InvalidInput)
     }
 }
 
 impl OutputPanel {
     fn command(&mut self, host: &mut PanelHost<'_>, id: &str) -> Result<(), String> {
         let text = host.document.text().to_string();
-        let config = load_mixer(&text)?;
+        let config = load_mixer(&text).map_err(|error| error.to_string())?;
         match id {
             REFRESH => BENCH.with_borrow_mut(|bench| {
                 bench.run(|host| Answer::Devices(host.devices()));
@@ -234,7 +234,12 @@ impl OutputPanel {
                 let choice = self.entry.choice(&config)?;
                 refuse_unproven(&choice)?;
                 let edits = plan_output_settings(&text, &choice)?;
-                if edits.is_empty() || host.document.edit_fields("Set audio output", &edits)? {
+                if edits.is_empty()
+                    || host
+                        .document
+                        .edit_fields("Set audio output", &edits)
+                        .map_err(|error| error.to_string())?
+                {
                     self.entry = OutputEntry::default();
                 }
             }

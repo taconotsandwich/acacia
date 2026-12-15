@@ -9,7 +9,8 @@ use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::catalog::SNAPSHOT_DATA_TYPE;
 use acacia_audio_session_editor::document::{
-    AudioPanel, DocumentSession, FormAudioPanel, FormInputs, MIXER_SETTINGS_PATH, PanelHost, form_action, host,
+    AudioPanel, DocumentSession, FormAudioPanel, FormInputs, MIXER_SETTINGS_PATH, PanelError, PanelHost, form_action,
+    host,
 };
 
 use super::snapshot_mix::{
@@ -55,7 +56,8 @@ audio_panel! {
 
 /// The project's mixer as it stands.
 fn mixer_text() -> Result<String, String> {
-    let mixer = DocumentSession::open_settings(MIXER_CATEGORY, MIXER_SETTINGS_PATH, MIXER_DATA_TYPE)?;
+    let mixer = DocumentSession::open_settings(MIXER_CATEGORY, MIXER_SETTINGS_PATH, MIXER_DATA_TYPE)
+        .map_err(|error| error.to_string())?;
     Ok(mixer.text().to_string())
 }
 
@@ -73,13 +75,15 @@ fn other_layers(text: &str) -> Result<Vec<Layer>, String> {
                 .parse()
                 .map_err(|_| format!("'{entry}' does not give a weight."))?;
             let path = path.trim();
-            let asset = host::asset_at_path(path)?.ok_or_else(|| format!("No asset is at {path}."))?;
-            let document = DocumentSession::open_asset(&asset.id, &asset.path)?;
+            let asset = host::asset_at_path(path)
+                .map_err(|error| error.to_string())?
+                .ok_or_else(|| format!("No asset is at {path}."))?;
+            let document = DocumentSession::open_asset(&asset.id, &asset.path).map_err(|error| error.to_string())?;
             if document.data_type() != SNAPSHOT_DATA_TYPE {
                 return Err(format!("{path} is not a snapshot."));
             }
             Ok(Layer {
-                snapshot: document.read()?,
+                snapshot: document.read().map_err(|error| error.to_string())?,
                 weight,
             })
         })
@@ -100,11 +104,13 @@ impl SnapshotMixPanel {
     }
 
     fn position(&self, id: &str, what: &str) -> Result<usize, String> {
-        self.inputs.parse_usize(id, what)
+        self.inputs.parse_usize(id, what).map_err(|error| error.to_string())
     }
 
     fn number(&self, id: &str) -> Result<f64, String> {
-        self.inputs.parse_f64_as(id, "a number")
+        self.inputs
+            .parse_f64_as(id, "a number")
+            .map_err(|error| error.to_string())
     }
 
     /// The labelled text a command leaves the document with.
@@ -161,13 +167,13 @@ impl SnapshotMixPanel {
         }
         let (label, text) = self.plan(document.text(), id)?;
         document.set_text(text);
-        document.save(&label)?;
+        document.save(&label).map_err(|error| error.to_string())?;
         Ok(())
     }
 }
 
 impl AudioPanel for SnapshotMixPanel {
-    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         let text = host.document.text().to_string();
         let entries = mixer_text()
             .and_then(|mixer| entries_text(&text, &mixer))
@@ -180,18 +186,18 @@ impl AudioPanel for SnapshotMixPanel {
         host.set_text(RESULT, result)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
         form_action(self, host, action)
     }
 }
 
 impl FormAudioPanel for SnapshotMixPanel {
-    fn form_input(&mut self, _host: &mut PanelHost<'_>, id: &str, value: String) -> Result<bool, String> {
+    fn form_input(&mut self, _host: &mut PanelHost<'_>, id: &str, value: String) -> Result<bool, PanelError> {
         self.inputs.insert(id.to_owned(), value);
         Ok(false)
     }
 
-    fn form_command(&mut self, host: &mut PanelHost<'_>, id: &str) -> Result<(), String> {
-        self.command(host.document, id)
+    fn form_command(&mut self, host: &mut PanelHost<'_>, id: &str) -> Result<(), PanelError> {
+        self.command(host.document, id).map_err(PanelError::InvalidInput)
     }
 }

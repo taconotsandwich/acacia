@@ -1,17 +1,55 @@
 use std::cell::Cell;
+use std::fmt;
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioBackend, AudioBankId, AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioCodec, AudioConfig,
+    AudioBackend, AudioBankId, AudioBankLoadOptions, AudioClip, AudioClipLoadType, AudioCodec, AudioConfig, AudioError,
     AudioOutputMode, AudioPlugin, AudioState, switch_audio_output_mode,
 };
 use acacia_audio_codec::stream::source::StreamSource;
 use acacia_editor_protocol::routes::api;
 use acacia_editor_rs::{EditorContext, EditorEventKind, json};
 use acacia_loader::AssetLoaderPlugin;
+
+/// Failure when following play state or loading a preview clip for editor audition.
+#[derive(Debug)]
+pub enum PreviewOutputError {
+    Editor(String),
+    UnsupportedExtension(String),
+    Audio(AudioError),
+    EmptyClip,
+}
+
+impl From<AudioError> for PreviewOutputError {
+    fn from(error: AudioError) -> Self {
+        Self::Audio(error)
+    }
+}
+
+impl fmt::Display for PreviewOutputError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Editor(message) => write!(f, "{message}"),
+            Self::UnsupportedExtension(extension) => {
+                write!(f, "'.{extension}' is not a sound file this editor plays.")
+            }
+            Self::Audio(error) => write!(f, "{error}"),
+            Self::EmptyClip => write!(f, "The clip loaded but holds no sound."),
+        }
+    }
+}
+
+impl std::error::Error for PreviewOutputError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Audio(error) => Some(error),
+            _ => None,
+        }
+    }
+}
 
 /// What previews render to.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -70,9 +108,11 @@ pub fn preview_output() -> PreviewOutput {
 
 /// Keep `playing` true while the game has the output, until the returned
 /// subscription is given up.
-pub fn follow_play(playing: &Arc<AtomicBool>) -> Result<u64, String> {
-    let context = EditorContext::current()?;
-    let state = context.invoke(api::EDITOR_APPLICATION_PLAY_MODE_STATE, json!({}))?;
+pub fn follow_play(playing: &Arc<AtomicBool>) -> Result<u64, PreviewOutputError> {
+    let context = EditorContext::current().map_err(PreviewOutputError::Editor)?;
+    let state = context
+        .invoke(api::EDITOR_APPLICATION_PLAY_MODE_STATE, json!({}))
+        .map_err(PreviewOutputError::Editor)?;
     playing.store(state.as_str() != Some("Edit"), Ordering::Release);
     let playing = playing.clone();
     context
@@ -83,9 +123,10 @@ pub fn follow_play(playing: &Arc<AtomicBool>) -> Result<u64, String> {
                 Ordering::Release,
             );
         })
+        .map_err(PreviewOutputError::Editor)
 }
 
-pub fn codec_of(file: &Path) -> Result<AudioCodec, String> {
+pub fn codec_of(file: &Path) -> Result<AudioCodec, PreviewOutputError> {
     let extension = file
         .extension()
         .and_then(|extension| extension.to_str())
@@ -98,7 +139,7 @@ pub fn codec_of(file: &Path) -> Result<AudioCodec, String> {
         "flac" => Ok(AudioCodec::Flac),
         "qoa" => Ok(AudioCodec::Qoa),
         "mp3" => Ok(AudioCodec::Mp3),
-        _ => Err(format!("'.{extension}' is not a sound file this editor plays.")),
+        _ => Err(PreviewOutputError::UnsupportedExtension(extension)),
     }
 }
 
@@ -110,26 +151,23 @@ pub fn load_clip_into_bank(
     file: &Path,
     load_type: AudioClipLoadType,
     max_frames: u64,
-) -> Result<Arc<AudioClip>, String> {
+) -> Result<Arc<AudioClip>, PreviewOutputError> {
     let codec = codec_of(file)?;
     let banks = state.banks();
+    banks.load_clip(
+        bank,
+        asset,
+        StreamSource::Path(Arc::from(file)),
+        AudioBankLoadOptions {
+            codec,
+            load_type,
+            max_frames,
+        },
+    )?;
     banks
-        .load_clip(
-            bank,
-            asset,
-            StreamSource::Path(Arc::from(file)),
-            AudioBankLoadOptions {
-                codec,
-                load_type,
-                max_frames,
-            },
-        )
-        .map_err(|error| error.to_string())?;
-    banks
-        .asset::<AudioClip>(bank, asset)
-        .map_err(|error| error.to_string())?
+        .asset::<AudioClip>(bank, asset)?
         .get()
-        .ok_or_else(|| "The clip loaded but holds no sound.".to_owned())
+        .ok_or(PreviewOutputError::EmptyClip)
 }
 
 /// Creates a dedicated bank named `bank_name` and loads a single clip from `file`.
@@ -140,8 +178,8 @@ pub fn load_single_clip(
     file: &Path,
     load_type: AudioClipLoadType,
     max_frames: u64,
-) -> Result<Arc<AudioClip>, String> {
-    let bank = state.banks().create(bank_name).map_err(|error| error.to_string())?;
+) -> Result<Arc<AudioClip>, PreviewOutputError> {
+    let bank = state.banks().create(bank_name)?;
     load_clip_into_bank(state, bank, asset, file, load_type, max_frames)
 }
 

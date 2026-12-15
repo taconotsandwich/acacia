@@ -9,7 +9,7 @@ use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
 use acacia_audio_session_editor::audio_panel;
-use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelHost, action_text};
+use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelError, PanelHost, action_text};
 
 use super::fields::{edit_event, error, fade_text, parse_fade, show_part};
 use super::instrument_edit::instrument_kind;
@@ -249,7 +249,7 @@ fn uncased_text(event: &AudioEvent, switch: &SwitchContainer) -> String {
     format!("No case for {}: {plays}.", uncased.join("; "))
 }
 
-fn show(host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), String> {
+fn show(host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), PanelError> {
     let Instrument::Switch(switch) = &event.instrument else {
         show_part(host, FIELDS, false)?;
         return host.set_text(
@@ -281,13 +281,13 @@ struct SwitchPanel {
 }
 
 impl AudioPanel for SwitchPanel {
-    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         let event: AudioEvent = host.document.read()?;
         show(host, &event)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
-        let id = action.authored_id()?;
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
+        let id = action.authored_id().map_err(PanelError::Ui)?;
         let text = action_text(&action)?;
         let clicked = action.event.what() == (UiEventId::Click, UiEventPhase::End);
         match (id, &text) {

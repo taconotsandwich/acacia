@@ -132,7 +132,7 @@ impl Audition {
         let config = if load.mixer.trim().is_empty() {
             AudioConfig::default()
         } else {
-            load_mixer(&load.mixer)?
+            load_mixer(&load.mixer).map_err(|error| error.to_string())?
         };
         let mut app = output.engine(config);
         output.open(&mut app).map_err(|error| format!("No sound: {error}"))?;
@@ -261,7 +261,7 @@ fn load_bank(state: &AudioState, load: &MidiLoad) -> Result<MidiSampleBank, Stri
     for (index, file) in load.samples.iter().enumerate() {
         let name = format!("sample-{index}");
         let refused = |error: String| format!("Sample {index}, {}: {error}", file.display());
-        let codec = codec_of(file).map_err(refused)?;
+        let codec = codec_of(file).map_err(|error| refused(error.to_string()))?;
         banks
             .load_clip(
                 bank,

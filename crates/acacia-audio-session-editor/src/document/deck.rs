@@ -11,6 +11,7 @@ use acacia_editor_rs::ui::{UiActionPayloadData, UiEventId, UiEventPhase, UiPrope
 use acacia_editor_rs::{EditorContext, EditorEventKind, EditorGui, EditorWindow, EditorWindows};
 use acacia_editor_rs::{UiPresentation, WindowHandle};
 
+use super::DocumentError;
 use super::check::Diagnostic;
 use super::panel::{AudioPanel, PanelHost, PanelRegistration, action_text, panels_for};
 use super::session::{DocumentSession, SyncOutcome};
@@ -65,27 +66,35 @@ pub struct DocumentDeck {
 
 impl DocumentDeck {
     /// Binds an editable text field `id` to store typed strings via `write`.
-    pub fn bind_text<T: EditorWindow>(gui: &EditorGui<T>, id: &str, write: fn(&mut T, String)) -> Result<(), String> {
+    pub fn bind_text<T: EditorWindow>(
+        gui: &EditorGui<T>,
+        id: &str,
+        write: fn(&mut T, String),
+    ) -> Result<(), DocumentError> {
         gui.on_action(id, move |window, _, action| {
-            if let Some(text) = action_text(&action)? {
+            if let Some(text) = action_text(&action).map_err(|error| error.to_string())? {
                 write(window, text);
             }
             Ok(())
         })
+        .map_err(DocumentError::Editor)
     }
 
     /// Binds a hub button `id`, showing any returned error in `status_id`.
-    pub fn on_hub_button<T: EditorWindow>(
+    pub fn on_hub_button<T: EditorWindow, E: std::fmt::Display + 'static>(
         gui: &EditorGui<T>,
         id: &str,
         status_id: &'static str,
-        run: fn(&mut T, &EditorGui<T>) -> Result<(), String>,
-    ) -> Result<(), String> {
+        run: fn(&mut T, &EditorGui<T>) -> Result<(), E>,
+    ) -> Result<(), DocumentError> {
         gui.on_action(id, move |window, gui, action| {
             if action.event.what() != (UiEventId::Click, UiEventPhase::End) {
                 return Ok(());
             }
-            let message = run(window, gui).err().unwrap_or_default();
+            let message = run(window, gui)
+                .err()
+                .map(|error| error.to_string())
+                .unwrap_or_default();
             let Some(presentation) = gui.presentation()? else {
                 return Ok(());
             };
@@ -94,6 +103,7 @@ impl DocumentDeck {
             }
             Ok(())
         })
+        .map_err(DocumentError::Editor)
     }
 
     /// Binds a hub button `id` that opens window `W`, reporting errors in `status_id`.
@@ -101,7 +111,7 @@ impl DocumentDeck {
         gui: &EditorGui<T>,
         id: &str,
         status_id: &'static str,
-    ) -> Result<(), String> {
+    ) -> Result<(), DocumentError> {
         Self::on_hub_button(gui, id, status_id, |_, _| EditorWindows::open::<W>().map(|_| ()))
     }
 
@@ -112,7 +122,7 @@ impl DocumentDeck {
         name: &str,
         text: &str,
         label: &str,
-    ) -> Result<(), String> {
+    ) -> Result<(), DocumentError> {
         let (id, path) = super::session::create_asset(name, text, label)?;
         self.open_asset(gui, &id, &path)
     }
@@ -124,15 +134,18 @@ impl DocumentDeck {
         missing_gui: &str,
         asset: &str,
         path: &str,
-    ) -> Result<(), String> {
-        let gui = gui.ok_or(missing_gui)?;
+    ) -> Result<(), DocumentError> {
+        let gui = gui.ok_or_else(|| DocumentError::MissingGui(missing_gui.into()))?;
         self.open_asset(gui, asset, path)
     }
 
     /// Saves changes and updates the window's dirty flag.
-    pub fn save_and_mark(&mut self, window: &WindowHandle) -> Result<(), String> {
+    pub fn save_and_mark(&mut self, window: &WindowHandle) -> Result<(), DocumentError> {
         self.save_changes()?;
-        window.properties_mut()?.has_unsaved_changes = self.is_dirty();
+        window
+            .properties_mut()
+            .map_err(DocumentError::Editor)?
+            .has_unsaved_changes = self.is_dirty();
         Ok(())
     }
 
@@ -143,15 +156,16 @@ impl DocumentDeck {
         gui: &EditorGui<T>,
         home: Option<&'static str>,
         deck: fn(&mut T) -> &mut DocumentDeck,
-    ) -> Result<(), String> {
+    ) -> Result<(), DocumentError> {
         self.home = home;
         for id in [SAVE, RELOAD, UNDO, REDO, CLOSE] {
             gui.on_action(id, move |window, gui, action| {
                 if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
-                    deck(window).chrome(gui, id)?;
+                    deck(window).chrome(gui, id).map_err(|error| error.to_string())?;
                 }
                 Ok(())
-            })?;
+            })
+            .map_err(DocumentError::Editor)?;
         }
         gui.on_action(PANELS, move |window, gui, action| {
             // A selection reports its position as one change and its keys as another.
@@ -159,34 +173,44 @@ impl DocumentDeck {
                 && let Ok(UiActionPayloadData::Value(value)) = action.event.payload.data()
                 && let Ok(UiValueData::Integer(index)) = value.data()
             {
-                deck(window).choose_panel(gui, index)?;
+                deck(window)
+                    .choose_panel(gui, index)
+                    .map_err(|error| error.to_string())?;
             }
             Ok(())
-        })?;
+        })
+        .map_err(DocumentError::Editor)?;
         let actions: BTreeSet<&str> = acacia_editor_protocol::editor_registry()
             .entries::<PanelRegistration>()
             .iter()
             .flat_map(|panel| panel.actions.iter().copied())
             .collect();
         for id in actions {
-            gui.on_action(id, move |window, gui, action| deck(window).panel_action(gui, action))?;
+            gui.on_action(id, move |window, gui, action| {
+                deck(window)
+                    .panel_action(gui, action)
+                    .map_err(|error| error.to_string())
+            })
+            .map_err(DocumentError::Editor)?;
         }
         self.subscribe()
     }
 
-    fn subscribe(&mut self) -> Result<(), String> {
-        let events = EditorContext::current()?.events;
+    fn subscribe(&mut self) -> Result<(), DocumentError> {
+        let events = EditorContext::current().map_err(DocumentError::Editor)?.events;
         for kind in [EditorEventKind::UndoChanged, EditorEventKind::AssetsChanged] {
             let changed = self.project_changed.clone();
-            let id = events.subscribe(kind, move |_| changed.set(true))?;
+            let id = events
+                .subscribe(kind, move |_| changed.set(true))
+                .map_err(DocumentError::Editor)?;
             self.subscriptions.push(id);
         }
         Ok(())
     }
 
     /// Stop listening for project changes. Call from `on_closed`.
-    pub fn detach(&mut self) -> Result<(), String> {
-        let events = EditorContext::current()?.events;
+    pub fn detach(&mut self) -> Result<(), DocumentError> {
+        let events = EditorContext::current().map_err(DocumentError::Editor)?.events;
         for id in self.subscriptions.drain(..) {
             events.unsubscribe(id);
         }
@@ -203,7 +227,12 @@ impl DocumentDeck {
 
     /// Show the asset `id` from `path`, through the first panel of its data
     /// type. An unsaved edit in the open document stays, and refuses this.
-    pub fn open_asset<T: EditorWindow>(&mut self, gui: &EditorGui<T>, id: &str, path: &str) -> Result<(), String> {
+    pub fn open_asset<T: EditorWindow>(
+        &mut self,
+        gui: &EditorGui<T>,
+        id: &str,
+        path: &str,
+    ) -> Result<(), DocumentError> {
         if !self.can_replace_session() {
             return Ok(());
         }
@@ -217,7 +246,7 @@ impl DocumentDeck {
         category: &str,
         path: &str,
         data_type: &str,
-    ) -> Result<(), String> {
+    ) -> Result<(), DocumentError> {
         if !self.can_replace_session() {
             return Ok(());
         }
@@ -226,7 +255,7 @@ impl DocumentDeck {
 
     /// Save the unsaved edit, for a window closing with one. It stays unsaved
     /// when the document's checks refuse it.
-    pub fn save_changes(&mut self) -> Result<(), String> {
+    pub fn save_changes(&mut self) -> Result<(), DocumentError> {
         if let Some(session) = &mut self.session {
             let label = format!("Save {}", session.path());
             session.save(&label)?;
@@ -248,9 +277,11 @@ impl DocumentDeck {
         false
     }
 
-    fn open<T: EditorWindow>(&mut self, gui: &EditorGui<T>, session: DocumentSession) -> Result<(), String> {
+    fn open<T: EditorWindow>(&mut self, gui: &EditorGui<T>, session: DocumentSession) -> Result<(), DocumentError> {
         let first = panels_for(session.data_type()).into_iter().next();
-        let registration = first.ok_or_else(|| format!("No audio panel shows data type '{}'", session.data_type()))?;
+        let registration = first.ok_or_else(|| DocumentError::NoPanelForDataType {
+            data_type: session.data_type().into(),
+        })?;
         self.session = Some(session);
         self.mount(gui, registration)
     }
@@ -259,21 +290,21 @@ impl DocumentDeck {
         &mut self,
         gui: &EditorGui<T>,
         registration: &'static PanelRegistration,
-    ) -> Result<(), String> {
-        gui.load(registration.document)?;
+    ) -> Result<(), DocumentError> {
+        gui.load(registration.document).map_err(DocumentError::Editor)?;
         self.mounted = Some(Mounted {
             registration,
             panel: (registration.make)(),
         });
         self.pending = true;
-        gui.request_repaint()?;
+        gui.request_repaint().map_err(DocumentError::Editor)?;
         self.present(gui)
     }
 
     /// Catch up with the project and the mounted document. Call from
     /// `on_update`: a document loaded since the last update mounts between
     /// callbacks, so only here can the panel first reach it.
-    pub fn update<T: EditorWindow>(&mut self, gui: &EditorGui<T>, window: &WindowHandle) -> Result<(), String> {
+    pub fn update<T: EditorWindow>(&mut self, gui: &EditorGui<T>, window: &WindowHandle) -> Result<(), DocumentError> {
         if self.project_changed.replace(false) {
             self.sync();
         }
@@ -287,7 +318,7 @@ impl DocumentDeck {
         Ok(())
     }
 
-    fn poll_panel<T: EditorWindow>(&mut self, gui: &EditorGui<T>) -> Result<(), String> {
+    fn poll_panel<T: EditorWindow>(&mut self, gui: &EditorGui<T>) -> Result<(), DocumentError> {
         let news = self.mounted.as_mut().and_then(|mounted| mounted.panel.poll());
         let Some((id, text)) = news else {
             return Ok(());
@@ -310,17 +341,17 @@ impl DocumentDeck {
         match session.sync() {
             Ok(SyncOutcome::Reloaded) => self.pending = true,
             Ok(SyncOutcome::Unchanged | SyncOutcome::Conflict) => {}
-            Err(message) => session.report(Diagnostic::warning(None, message)),
+            Err(error) => session.report(Diagnostic::warning(None, error.to_string())),
         }
     }
 
     /// The presentation of the mounted panel's document, once it is up. A
     /// window with no canvas yet has none; a failing GUI returns an error.
-    fn presentation<T: EditorWindow>(&self, gui: &EditorGui<T>) -> Result<Option<UiPresentation>, String> {
+    fn presentation<T: EditorWindow>(&self, gui: &EditorGui<T>) -> Result<Option<UiPresentation>, DocumentError> {
         let Some(mounted) = &self.mounted else {
             return Ok(None);
         };
-        let Some(presentation) = gui.presentation()? else {
+        let Some(presentation) = gui.presentation().map_err(DocumentError::Editor)? else {
             return Ok(None);
         };
         if presentation
@@ -334,7 +365,7 @@ impl DocumentDeck {
         Ok(Some(presentation))
     }
 
-    fn present<T: EditorWindow>(&mut self, gui: &EditorGui<T>) -> Result<(), String> {
+    fn present<T: EditorWindow>(&mut self, gui: &EditorGui<T>) -> Result<(), DocumentError> {
         let Some(presentation) = self.presentation(gui)? else {
             return Ok(());
         };
@@ -342,15 +373,15 @@ impl DocumentDeck {
             return Ok(());
         };
         if std::mem::take(&mut self.pending) {
-            if let Err(message) = list_panels(&presentation, session.data_type(), mounted) {
-                session.report(Diagnostic::error(None, message));
+            if let Err(error) = list_panels(&presentation, session.data_type(), mounted) {
+                session.report(Diagnostic::error(None, error.to_string()));
             }
             let mut host = PanelHost {
                 document: session,
                 presentation: &presentation,
             };
-            if let Err(message) = mounted.panel.present(&mut host) {
-                session.report(Diagnostic::error(None, message));
+            if let Err(error) = mounted.panel.present(&mut host) {
+                session.report(Diagnostic::error(None, error.to_string()));
             }
         }
         self.stale_chrome = false;
@@ -384,16 +415,16 @@ impl DocumentDeck {
         }
     }
 
-    fn chrome<T: EditorWindow>(&mut self, gui: &EditorGui<T>, id: &str) -> Result<(), String> {
-        if let Err(message) = self.run_chrome(gui, id)
+    fn chrome<T: EditorWindow>(&mut self, gui: &EditorGui<T>, id: &str) -> Result<(), DocumentError> {
+        if let Err(error) = self.run_chrome(gui, id)
             && let Some(session) = &mut self.session
         {
-            session.report(Diagnostic::error(None, message));
+            session.report(Diagnostic::error(None, error.to_string()));
         }
         self.present(gui)
     }
 
-    fn run_chrome<T: EditorWindow>(&mut self, gui: &EditorGui<T>, id: &str) -> Result<(), String> {
+    fn run_chrome<T: EditorWindow>(&mut self, gui: &EditorGui<T>, id: &str) -> Result<(), DocumentError> {
         if id == CLOSE {
             return self.close(gui);
         }
@@ -424,7 +455,7 @@ impl DocumentDeck {
 
     /// Mount the panel at `index` of the picker, which lists `panels_for` in
     /// order. The picker itself reports a choice only when it changes.
-    fn choose_panel<T: EditorWindow>(&mut self, gui: &EditorGui<T>, index: i64) -> Result<(), String> {
+    fn choose_panel<T: EditorWindow>(&mut self, gui: &EditorGui<T>, index: i64) -> Result<(), DocumentError> {
         let (Some(session), Some(mounted)) = (&self.session, &self.mounted) else {
             return Ok(());
         };
@@ -436,9 +467,9 @@ impl DocumentDeck {
         let Some(chosen) = chosen else {
             return Ok(());
         };
-        if let Err(message) = self.mount(gui, chosen) {
+        if let Err(error) = self.mount(gui, chosen) {
             if let Some(session) = &mut self.session {
-                session.report(Diagnostic::error(None, message));
+                session.report(Diagnostic::error(None, error.to_string()));
             }
             // The panel still up stays the one the picker marks.
             self.pending = true;
@@ -447,7 +478,7 @@ impl DocumentDeck {
         Ok(())
     }
 
-    fn close<T: EditorWindow>(&mut self, gui: &EditorGui<T>) -> Result<(), String> {
+    fn close<T: EditorWindow>(&mut self, gui: &EditorGui<T>) -> Result<(), DocumentError> {
         if !self.can_replace_session() {
             return Ok(());
         }
@@ -457,11 +488,15 @@ impl DocumentDeck {
         self.session = None;
         self.mounted = None;
         self.pending = false;
-        gui.load(home)?;
-        gui.request_repaint()
+        gui.load(home).map_err(DocumentError::Editor)?;
+        gui.request_repaint().map_err(DocumentError::Editor)
     }
 
-    fn panel_action<T: EditorWindow>(&mut self, gui: &EditorGui<T>, action: UiActionEvent<'_>) -> Result<(), String> {
+    fn panel_action<T: EditorWindow>(
+        &mut self,
+        gui: &EditorGui<T>,
+        action: UiActionEvent<'_>,
+    ) -> Result<(), DocumentError> {
         // A document mounts between callbacks, and its controls can answer before
         // the next update: presenting after an action would take back what it set.
         if self.pending {
@@ -483,8 +518,8 @@ impl DocumentDeck {
             document: session,
             presentation: &presentation,
         };
-        if let Err(message) = mounted.panel.action(&mut host, action) {
-            session.report(Diagnostic::error(None, message));
+        if let Err(error) = mounted.panel.action(&mut host, action) {
+            session.report(Diagnostic::error(None, error.to_string()));
         }
         self.show_chrome(&presentation);
         let _ = gui.request_repaint();
@@ -494,19 +529,23 @@ impl DocumentDeck {
 
 /// List the document's panels in the picker, each keyed by its place in
 /// `panels_for`, and mark the one mounted.
-fn list_panels(presentation: &UiPresentation, data_type: &str, mounted: &Mounted) -> Result<(), String> {
+fn list_panels(presentation: &UiPresentation, data_type: &str, mounted: &Mounted) -> Result<(), DocumentError> {
     let panels = panels_for(data_type);
     let records: Vec<_> = panels
         .iter()
         .enumerate()
         .map(|(index, panel)| UiCollectionRecord::new(index as i64, vec![UiCollectionField::new("title", panel.title)]))
         .collect();
-    presentation.replace_collection(PANELS, &records)?;
+    presentation
+        .replace_collection(PANELS, &records)
+        .map_err(DocumentError::Editor)?;
     let current = panels
         .iter()
         .position(|panel| panel.id == mounted.registration.id)
         .unwrap_or(0);
-    presentation.set_binding(CURRENT_PANEL, current as i64)?;
+    presentation
+        .set_binding(CURRENT_PANEL, current as i64)
+        .map_err(DocumentError::Editor)?;
     Ok(())
 }
 

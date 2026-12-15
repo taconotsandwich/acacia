@@ -34,17 +34,17 @@ pub struct AudioVoiceGraphWindow {
 impl EditorWindow for AudioVoiceGraphWindow {
     fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
         self.gui = Some(gui.clone());
-        self.live = Some(LiveLink::shared()?);
+        self.live = Some(LiveLink::shared().map_err(|error| error.to_string())?);
         gui.load(DOCUMENT)?;
         gui.on_action("voice-graph-voice", |window, _, action| {
-            if let Some(text) = action_text(&action)? {
+            if let Some(text) = action_text(&action).map_err(|error| error.to_string())? {
                 window.view.voice_field = text;
                 window.refresh.hurry();
             }
             Ok(())
         })?;
         gui.on_action("voice-graph-listener", |window, _, action| {
-            if let Some(text) = action_text(&action)? {
+            if let Some(text) = action_text(&action).map_err(|error| error.to_string())? {
                 window.view.listener_field = text;
                 window.refresh.hurry();
             }

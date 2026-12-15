@@ -9,7 +9,7 @@ use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
 use acacia_audio_session_editor::document::{
-    AudioPanel, Diagnostic, MIXER_SETTINGS_PATH, PanelHost, action_text, parse_document,
+    AudioPanel, Diagnostic, MIXER_SETTINGS_PATH, PanelError, PanelHost, action_text, parse_document,
 };
 use acacia_audio_session_editor::{audio_panel, document_check};
 
@@ -164,7 +164,7 @@ struct ModulatorPanel {
 
 impl ModulatorPanel {
     /// Bring the panel up to the document, and the fields to the chosen row.
-    fn show(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn show(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         let event: AudioEvent = host.document.read()?;
         let buses = project_buses();
         let known = buses.as_deref().unwrap_or(&[]);
@@ -194,13 +194,13 @@ impl ModulatorPanel {
                 .map(ToString::to_string)
                 .collect::<Vec<_>>()
                 .join("\n"),
-            Err(reason) => reason.clone(),
+            Err(reason) => reason.to_string(),
         };
         host.set_text(PROBLEMS, &problems)
     }
 
     /// Show the settings the source takes, and the limits of what is typed.
-    fn show_taken(&self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn show_taken(&self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         let taken = SOURCES
             .iter()
             .find(|(name, ..)| *name == self.form.source.trim())
@@ -209,14 +209,17 @@ impl ModulatorPanel {
             let field = format!("{id}-field");
             let element = host
                 .presentation
-                .find_element(&field)?
-                .ok_or_else(|| format!("The panel document has no element '{field}'"))?;
-            host.presentation.set_visible(element, taken.contains(&id))?;
+                .find_element(&field)
+                .map_err(PanelError::Ui)?
+                .ok_or_else(|| PanelError::MissingElement { id: field })?;
+            host.presentation
+                .set_visible(element, taken.contains(&id))
+                .map_err(PanelError::Ui)?;
         }
         host.set_text(LIMITS, &self.form.limits())
     }
 
-    fn field(&mut self, host: &mut PanelHost<'_>, id: &str, text: String) -> Result<(), String> {
+    fn field(&mut self, host: &mut PanelHost<'_>, id: &str, text: String) -> Result<(), PanelError> {
         match id {
             ROW if !text.trim().is_empty() => match text.trim().parse() {
                 Ok(row) => {
@@ -246,8 +249,11 @@ impl ModulatorPanel {
         Ok(())
     }
 
-    fn add(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
-        let modulator = self.form.modulator(&project_buses()?)?;
+    fn add(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
+        let modulator = self
+            .form
+            .modulator(&project_buses()?)
+            .map_err(PanelError::InvalidInput)?;
         let mut added = 0;
         let saved = write_event(host.document, "Add Modulator", |event| {
             event.modulators.push(modulator);
@@ -261,8 +267,11 @@ impl ModulatorPanel {
         Ok(())
     }
 
-    fn set(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
-        let modulator = self.form.modulator(&project_buses()?)?;
+    fn set(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
+        let modulator = self
+            .form
+            .modulator(&project_buses()?)
+            .map_err(PanelError::InvalidInput)?;
         let row = self.row;
         let saved = write_event(host.document, "Edit Modulator", |event| {
             *event.modulators.get_mut(row).ok_or("There is no modulator to edit.")? = modulator;
@@ -274,7 +283,7 @@ impl ModulatorPanel {
         Ok(())
     }
 
-    fn remove(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn remove(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         let row = self.row;
         let saved = write_event(host.document, "Remove Modulator", |event| {
             if row >= event.modulators.len() {
@@ -291,12 +300,12 @@ impl ModulatorPanel {
 }
 
 impl AudioPanel for ModulatorPanel {
-    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         self.show(host)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
-        let id = action.authored_id()?;
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
+        let id = action.authored_id().map_err(PanelError::Ui)?;
         if let Some(text) = action_text(&action)? {
             return self.field(host, id, text);
         }

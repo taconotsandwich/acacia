@@ -7,7 +7,7 @@ use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
 use acacia_audio_session_editor::audio_panel;
-use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelHost, action_text};
+use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelError, PanelHost, action_text};
 
 use super::fields::{edit_event, error, number, show_part};
 use super::instrument_edit::{holds_voices, instrument_kind};
@@ -88,7 +88,7 @@ pub(super) fn apply_threshold(event: &mut AudioEvent, text: &str) -> Result<(), 
     Ok(())
 }
 
-fn show(host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), String> {
+fn show(host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), PanelError> {
     if let Err(refusal) = may_edit(event) {
         show_part(host, FIELDS, false)?;
         host.set_text(BEHAVIOR, "")?;
@@ -109,13 +109,13 @@ fn show(host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), String> {
 struct VirtualPanel;
 
 impl AudioPanel for VirtualPanel {
-    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         let event: AudioEvent = host.document.read()?;
         show(host, &event)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
-        let id = action.authored_id()?;
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
+        let id = action.authored_id().map_err(PanelError::Ui)?;
         if let Some(text) = action_text(&action)? {
             edit_event(host, |event| apply_threshold(event, &text))?;
         } else if action.event.what() == (UiEventId::Click, UiEventPhase::End)

@@ -5,7 +5,7 @@ use acacia_audio::{
     AudioEffectParameterValue, AudioEvent, BusId, EffectPreset, EventLayer, Fade, FadeShape, SendTap, VoiceSend,
 };
 
-use acacia_audio_session_editor::document::{Diagnostic, PanelHost};
+use acacia_audio_session_editor::document::{Diagnostic, PanelError, PanelHost};
 
 pub(crate) fn error(field: &str, message: impl Into<String>) -> Diagnostic {
     Diagnostic::error(Some(field), message)
@@ -225,7 +225,7 @@ pub(super) fn apply_effect_rows(field: &str, effects: &mut [EffectPreset], text:
 pub(crate) fn edit_event(
     host: &mut PanelHost<'_>,
     edit: impl FnOnce(&mut AudioEvent) -> Result<(), Diagnostic>,
-) -> Result<Option<AudioEvent>, String> {
+) -> Result<Option<AudioEvent>, PanelError> {
     let mut draft: AudioEvent = host.document.read()?;
     if let Err(diagnostic) = edit(&mut draft) {
         host.document.clear_diagnostics();
@@ -238,11 +238,14 @@ pub(crate) fn edit_event(
 }
 
 /// Show or hide a part of the panel's document.
-pub(crate) fn show_part(host: &PanelHost<'_>, id: &str, visible: bool) -> Result<(), String> {
+pub(crate) fn show_part(host: &PanelHost<'_>, id: &str, visible: bool) -> Result<(), PanelError> {
     let element = host
         .presentation
-        .find_element(id)?
-        .ok_or_else(|| format!("The panel document has no element '{id}'"))?;
-    host.presentation.set_visible(element, visible)?;
+        .find_element(id)
+        .map_err(PanelError::Ui)?
+        .ok_or_else(|| PanelError::MissingElement { id: id.into() })?;
+    host.presentation
+        .set_visible(element, visible)
+        .map_err(PanelError::Ui)?;
     Ok(())
 }

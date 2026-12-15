@@ -105,7 +105,7 @@ fn config_of(mixer: &str) -> Result<AudioConfig, String> {
     if mixer.trim().is_empty() {
         Ok(AudioConfig::default())
     } else {
-        load_mixer(mixer)
+        load_mixer(mixer).map_err(|error| error.to_string())
     }
 }
 

@@ -63,7 +63,7 @@ impl RemoteSession {
         }
         let token = InspectToken::from_hex(trimmed_token)
             .map_err(|err| format!("Invalid inspect token (expected 64 hex characters): {err}"))?;
-        let client = LiveClient::connect(endpoint, token, options)?;
+        let client = LiveClient::connect(endpoint, token, options).map_err(|error| error.to_string())?;
         self.give_up_on_played();
         self.client = Some(client);
         Ok(())
@@ -153,7 +153,7 @@ impl RemoteSession {
             .ok_or("The game's audio has not been inspected yet.")?
             .clone();
         let mapped = map_edit(&edit, &observation.snapshot, event_asset);
-        let id = client.send(edit)?;
+        let id = client.send(edit).map_err(|error| error.to_string())?;
         self.played.push(Played {
             id,
             mapped,

@@ -23,15 +23,18 @@ pub(super) struct Sources {
 impl Sources {
     pub(super) fn open() -> Result<Self, String> {
         Ok(Self {
-            mixer: DocumentSession::open_settings(MIXER_CATEGORY, MIXER_SETTINGS_PATH, MIXER_DATA_TYPE)?,
+            mixer: DocumentSession::open_settings(MIXER_CATEGORY, MIXER_SETTINGS_PATH, MIXER_DATA_TYPE)
+                .map_err(|error| error.to_string())?,
             assets: HashMap::new(),
         })
     }
 
     fn asset(&mut self, id: &str) -> Result<&mut DocumentSession, String> {
         if !self.assets.contains_key(id) {
-            let asset = host::asset(id)?.ok_or_else(|| format!("Asset {id} is gone."))?;
-            let document = DocumentSession::open_asset(id, &asset.path)?;
+            let asset = host::asset(id)
+                .map_err(|error| error.to_string())?
+                .ok_or_else(|| format!("Asset {id} is gone."))?;
+            let document = DocumentSession::open_asset(id, &asset.path).map_err(|error| error.to_string())?;
             self.assets.insert(id.to_owned(), document);
         }
         let document = self.assets.get_mut(id);
@@ -40,14 +43,14 @@ impl Sources {
 
     /// The files of `homes`, caught up with whatever happened to them.
     pub(super) fn texts(&mut self, homes: &[RemoteHome]) -> Result<Texts, String> {
-        self.mixer.sync()?;
+        self.mixer.sync().map_err(|error| error.to_string())?;
         let mut assets = HashMap::new();
         for home in homes {
             let RemoteHome::Asset(id) = home else {
                 continue;
             };
             let text = self.asset(id).and_then(|document| {
-                document.sync()?;
+                document.sync().map_err(|error| error.to_string())?;
                 Ok(document.text().to_owned())
             });
             assets.insert(id.clone(), text);
@@ -60,7 +63,7 @@ impl Sources {
 
     fn reload(&mut self) -> Result<(), String> {
         self.assets.clear();
-        self.mixer.reload()
+        self.mixer.reload().map_err(|error| error.to_string())
     }
 
     fn write(&mut self, row: &RemoteChange, label: &str) -> Result<(), String> {
@@ -69,17 +72,23 @@ impl Sources {
                 return Err(format!("{} holds a number.", row.target.text()));
             };
             let document = self.asset(asset)?;
-            document.stage(|event: &mut AudioEvent| {
-                set_event_default(event, parameter, value);
-            })?;
-            return if document.save(label)? {
+            document
+                .stage(|event: &mut AudioEvent| {
+                    set_event_default(event, parameter, value);
+                })
+                .map_err(|error| error.to_string())?;
+            return if document.save(label).map_err(|error| error.to_string())? {
                 Ok(())
             } else {
                 Err(reasons(document))
             };
         }
         let edits = plan_mixer(&row.target, &row.value, self.mixer.text())?;
-        if self.mixer.edit_fields(label, &edits)? {
+        if self
+            .mixer
+            .edit_fields(label, &edits)
+            .map_err(|error| error.to_string())?
+        {
             Ok(())
         } else {
             Err(reasons(&self.mixer))
@@ -121,7 +130,7 @@ pub(super) fn save(session: &RemoteSession, sources: &mut Sources, rows: &[usize
         return Ok("Nothing to save.".to_owned());
     }
     let label = "Save changes from the game";
-    let group = UndoGroup::begin(label)?;
+    let group = UndoGroup::begin(label).map_err(|error| error.to_string())?;
     let mut written = false;
     let mut failure = None;
     for row in &writes {
@@ -133,12 +142,12 @@ pub(super) fn save(session: &RemoteSession, sources: &mut Sources, rows: &[usize
             }
         }
     }
-    group.end()?;
+    group.end().map_err(|error| error.to_string())?;
     let Some(reason) = failure else {
         return Ok(format!("Saved {} changes as one undo step.", writes.len()));
     };
     if written {
-        host::undo()?;
+        host::undo().map_err(|error| error.to_string())?;
     }
     sources.reload()?;
     Err(format!("Nothing was saved: {reason}"))
@@ -148,7 +157,7 @@ pub(super) fn save(session: &RemoteSession, sources: &mut Sources, rows: &[usize
 /// definition and nothing more, so the project must hold that name once.
 pub(super) fn event_asset(instance: &AudioEventInspection) -> Result<String, String> {
     let name = &instance.name;
-    let (events, _) = project_events()?;
+    let (events, _) = project_events().map_err(|error| error.to_string())?;
     let mut found = events.iter().filter(|(_, event)| event.name == *name);
     let Some((path, _)) = found.next() else {
         return Err(format!(
@@ -160,7 +169,7 @@ pub(super) fn event_asset(instance: &AudioEventInspection) -> Result<String, Str
             "More than one event asset is named '{name}', so this stays on the game."
         ));
     }
-    let asset = host::asset_at_path(path)?;
+    let asset = host::asset_at_path(path).map_err(|error| error.to_string())?;
     let asset = asset.ok_or_else(|| format!("Event asset {path} has no id."))?;
     Ok(asset.id)
 }

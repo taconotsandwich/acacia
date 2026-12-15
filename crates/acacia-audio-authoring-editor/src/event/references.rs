@@ -70,6 +70,7 @@ pub(crate) fn referenced_asset(reference: &str) -> Result<Option<AssetInfo>, Str
         Some(key) => host::asset_at_path(key.split('#').next().unwrap_or(key)),
         None => host::asset(reference),
     }
+    .map_err(|error| error.to_string())
 }
 
 /// The event document a reference names, with the path that identifies it

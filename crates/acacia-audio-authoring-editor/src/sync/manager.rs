@@ -128,17 +128,17 @@ fn write_everywhere(
 ) -> Result<usize, String> {
     let nothing = |message: String| format!("Nothing changed: {message}");
     let mut documents = staged_documents(&change_event, &change_group).map_err(nothing)?;
-    let group = UndoGroup::begin(label)?;
+    let group = UndoGroup::begin(label).map_err(|error| error.to_string())?;
     let mut written = 0;
     let outcome =
         save_all(&mut documents, label, &mut written).and_then(|()| save_mixer(mixer_edits, label, &mut written));
-    group.end()?;
+    group.end().map_err(|error| error.to_string())?;
     let Err(message) = outcome else {
         return Ok(written);
     };
     // An empty step is no step, and undoing it would undo what came before it.
     if written > 0 {
-        host::undo()?;
+        host::undo().map_err(|error| error.to_string())?;
     }
     Err(nothing(message))
 }
@@ -149,18 +149,19 @@ fn staged_documents(
     change_group: &impl Fn(&mut AudioStateGroup),
 ) -> Result<Vec<DocumentSession>, String> {
     let mut staged = Vec::new();
-    for asset in host::assets_under("assets")? {
+    for asset in host::assets_under("assets").map_err(|error| error.to_string())? {
         if !asset.path.ends_with(".acaciadata") {
             continue;
         }
         let located = |message: String| format!("{}: {message}", asset.path);
-        let mut document = DocumentSession::open_asset(&asset.id, &asset.path).map_err(located)?;
+        let mut document =
+            DocumentSession::open_asset(&asset.id, &asset.path).map_err(|error| located(error.to_string()))?;
         let change = match document.data_type() {
             EVENT_DATA_TYPE => document.stage::<AudioEvent>(change_event),
             STATE_GROUP_DATA_TYPE => document.stage::<AudioStateGroup>(change_group),
             _ => continue,
         };
-        change.map_err(located)?;
+        change.map_err(|error| located(error.to_string()))?;
         if !document.is_dirty() {
             continue;
         }
@@ -186,7 +187,7 @@ fn check_staged(document: &DocumentSession) -> Result<(), String> {
 
 fn save_all(documents: &mut [DocumentSession], label: &str, written: &mut usize) -> Result<(), String> {
     for document in documents {
-        if !document.save(label)? {
+        if !document.save(label).map_err(|error| error.to_string())? {
             let reasons: Vec<String> = document.diagnostics().iter().map(ToString::to_string).collect();
             return Err(format!("{}: {}", document.path(), reasons.join("; ")));
         }
@@ -199,8 +200,9 @@ fn save_mixer(edits: &[FieldEdit], label: &str, written: &mut usize) -> Result<(
     if edits.is_empty() {
         return Ok(());
     }
-    let mut mixer = DocumentSession::open_settings(MIXER_CATEGORY, MIXER_SETTINGS_PATH, MIXER_DATA_TYPE)?;
-    if !mixer.edit_fields(label, edits)? {
+    let mut mixer = DocumentSession::open_settings(MIXER_CATEGORY, MIXER_SETTINGS_PATH, MIXER_DATA_TYPE)
+        .map_err(|error| error.to_string())?;
+    if !mixer.edit_fields(label, edits).map_err(|error| error.to_string())? {
         let reasons: Vec<String> = mixer.diagnostics().iter().map(ToString::to_string).collect();
         return Err(format!("{MIXER_SETTINGS_PATH}: {}", reasons.join("; ")));
     }
@@ -237,7 +239,7 @@ impl EditorWindow for GameSyncWindow {
         ];
         for (id, field) in fields {
             gui.on_action(id, move |window, gui, action| {
-                if let Some(text) = action_text(&action)? {
+                if let Some(text) = action_text(&action).map_err(|error| error.to_string())? {
                     *field(&mut window.form) = text;
                     window.stale = true;
                     window.show(gui)?;
@@ -247,8 +249,16 @@ impl EditorWindow for GameSyncWindow {
         }
         button(gui, RENAME, Self::rename)?;
         button(gui, SET_SCOPE, Self::set_scope)?;
-        button(gui, UNDO, |_, _| host::undo().map(|()| "Undone.".to_string()))?;
-        button(gui, REDO, |_, _| host::redo().map(|()| "Redone.".to_string()))?;
+        button(gui, UNDO, |_, _| {
+            host::undo()
+                .map(|()| "Undone.".to_string())
+                .map_err(|error| error.to_string())
+        })?;
+        button(gui, REDO, |_, _| {
+            host::redo()
+                .map(|()| "Redone.".to_string())
+                .map_err(|error| error.to_string())
+        })?;
         let events = EditorContext::current()?.events;
         for kind in [EditorEventKind::UndoChanged, EditorEventKind::AssetsChanged] {
             let changed = self.project_changed.clone();
@@ -334,7 +344,7 @@ impl GameSyncWindow {
     fn present(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
         let documents = match self.documents.take() {
             Some(documents) => documents,
-            None => project_documents()?,
+            None => project_documents().map_err(|error| error.to_string())?,
         };
         let entries = index(&documents);
         let list = self.form.list(&entries).unwrap_or_else(|message| message);
@@ -347,7 +357,7 @@ impl GameSyncWindow {
     }
 
     fn rename(&mut self, gui: &EditorGui<Self>) -> Result<String, String> {
-        let documents = project_documents()?;
+        let documents = project_documents().map_err(|error| error.to_string())?;
         let entries = index(&documents);
         let target = self.form.target(&entries)?;
         let name = self.form.new_name.trim().to_string();
@@ -374,7 +384,7 @@ impl GameSyncWindow {
     }
 
     fn set_scope(&mut self, _gui: &EditorGui<Self>) -> Result<String, String> {
-        let documents = project_documents()?;
+        let documents = project_documents().map_err(|error| error.to_string())?;
         let entries = index(&documents);
         let target = self.form.target(&entries)?;
         let scope = self.form.scope.trim();

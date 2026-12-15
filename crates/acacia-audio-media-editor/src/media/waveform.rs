@@ -274,7 +274,8 @@ fn generate(
     if let Some(peaks) = known {
         return Ok(Some((id, peaks)));
     }
-    let mut decoder = open_bytes(codec_of(file)?, &bytes).map_err(|error| format!("{}: {error}", file.display()))?;
+    let codec = codec_of(file).map_err(|error| error.to_string())?;
+    let mut decoder = open_bytes(codec, &bytes).map_err(|error| format!("{}: {error}", file.display()))?;
     Ok(compute(decoder.as_mut(), cancel)?.map(|peaks| (id, Arc::new(peaks))))
 }
 

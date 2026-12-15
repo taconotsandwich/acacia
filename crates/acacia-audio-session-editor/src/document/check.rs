@@ -149,7 +149,7 @@ pub fn asset_reference_diagnostics<'a>(references: impl IntoIterator<Item = &'a 
         .collect()
 }
 
-fn reference_exists(reference: &str) -> Result<bool, String> {
+fn reference_exists(reference: &str) -> Result<bool, super::DocumentError> {
     if reference.starts_with("pkg://") || reference.starts_with("builtin://") {
         return Ok(true);
     }
@@ -182,27 +182,33 @@ pub fn bus_reference_diagnostics<'a>(field: &str, buses: impl IntoIterator<Item 
 
 /// The project's buses as the runtime numbers them. A project with no mixer
 /// settings has only Master.
-pub fn project_buses() -> Result<Vec<AudioBusEntry>, String> {
-    let context = EditorContext::current()?;
-    let root = context.project_root().ok_or("No project is open")?;
+pub fn project_buses() -> Result<Vec<AudioBusEntry>, super::DocumentError> {
+    let context = EditorContext::current().map_err(super::DocumentError::Editor)?;
+    let root = context.project_root().ok_or(super::DocumentError::NoProjectOpen)?;
     let path = root.join(MIXER_SETTINGS_PATH);
     if !path.exists() {
         return Ok(Vec::new());
     }
-    load_audio_bus_config(&path).map_err(|error| error.to_string())
+    Ok(load_audio_bus_config(&path)?)
 }
 
 /// The buses the project's mixer settings declare, Master aside.
-pub fn project_bus_names() -> Result<Vec<String>, String> {
-    let context = EditorContext::current()?;
-    let root = context.project_root().ok_or("No project is open")?;
+pub fn project_bus_names() -> Result<Vec<String>, super::DocumentError> {
+    let context = EditorContext::current().map_err(super::DocumentError::Editor)?;
+    let root = context.project_root().ok_or(super::DocumentError::NoProjectOpen)?;
     let config = match std::fs::read(root.join(MIXER_SETTINGS_PATH)) {
         Ok(bytes) => {
-            let table = acacia_app::decode_authored_settings_table(&bytes)?;
-            AudioConfig::from_settings_table(&table).map_err(|error| error.to_string())?
+            let table =
+                acacia_app::decode_authored_settings_table(&bytes).map_err(super::DocumentError::SettingsTable)?;
+            AudioConfig::from_settings_table(&table)?
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => AudioConfig::default(),
-        Err(error) => return Err(error.to_string()),
+        Err(source) => {
+            return Err(super::DocumentError::Io {
+                path: MIXER_SETTINGS_PATH.into(),
+                source,
+            });
+        }
     };
     Ok(config.buses.into_iter().map(|bus| bus.name).collect())
 }

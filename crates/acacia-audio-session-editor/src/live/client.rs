@@ -141,7 +141,11 @@ pub struct LiveClient {
 
 impl LiveClient {
     /// Connect to a remote inspection endpoint over TCP or WebSocket.
-    pub fn connect(endpoint: RemoteEndpoint, token: InspectToken, options: LiveOptions) -> Result<Self, String> {
+    pub fn connect(
+        endpoint: RemoteEndpoint,
+        token: InspectToken,
+        options: LiveOptions,
+    ) -> Result<Self, super::LiveError> {
         Self::start(Source::Remote(endpoint, token), options)
     }
 
@@ -149,11 +153,11 @@ impl LiveClient {
     pub fn from_transport(
         transport: Box<dyn InspectionTransport + Send>,
         options: LiveOptions,
-    ) -> Result<Self, String> {
+    ) -> Result<Self, super::LiveError> {
         Self::start(Source::Transport(transport), options)
     }
 
-    fn start(source: Source, options: LiveOptions) -> Result<Self, String> {
+    fn start(source: Source, options: LiveOptions) -> Result<Self, super::LiveError> {
         let (edits, edit_rx) = mpsc::channel();
         let mailbox = Arc::new(Mailbox::default());
         let stop = Arc::new(AtomicBool::new(false));
@@ -161,7 +165,7 @@ impl LiveClient {
         let thread = thread::Builder::new()
             .name("acacia-audio-live".to_owned())
             .spawn(move || worker.run())
-            .map_err(|error| format!("Could not start the live audio thread: {error}"))?;
+            .map_err(super::LiveError::ThreadSpawn)?;
         Ok(Self {
             edits,
             mailbox,
@@ -218,21 +222,17 @@ impl LiveClient {
 
     /// Queue an edit against the runtime of the latest observation. The game
     /// refuses it if its audio has restarted since.
-    pub fn send(&mut self, edit: AudioLiveEdit) -> Result<LiveCommandId, String> {
+    pub fn send(&mut self, edit: AudioLiveEdit) -> Result<LiveCommandId, super::LiveError> {
         static NEXT: AtomicU64 = AtomicU64::new(1);
-        let runtime = self
-            .observation
-            .as_ref()
-            .ok_or_else(|| "The game's audio has not been inspected yet.".to_owned())?
-            .runtime;
+        let runtime = self.observation.as_ref().ok_or(super::LiveError::NotInspected)?.runtime;
         let unanswered = self.commands.iter().filter(|(_, state)| state.is_pending()).count();
         if unanswered >= MAX_UNANSWERED {
-            return Err("The game is not answering fast enough to take more edits.".to_owned());
+            return Err(super::LiveError::TooManyPendingEdits);
         }
         let id = LiveCommandId(NEXT.fetch_add(1, Ordering::Relaxed));
         self.edits
             .send(QueuedEdit { id, runtime, edit })
-            .map_err(|_| "The live audio thread has stopped.".to_owned())?;
+            .map_err(|_| super::LiveError::ThreadStopped)?;
         self.commands.push_back((id, LiveCommandState::Pending));
         Ok(id)
     }

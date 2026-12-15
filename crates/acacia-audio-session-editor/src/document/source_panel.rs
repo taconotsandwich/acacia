@@ -6,7 +6,7 @@ use acacia_audio::{AudioConversionProfile, AudioStateGroup, AudioSurfaceMaterial
 use acacia_editor_rs::ui::presentation::UiActionEvent;
 
 use super::check::{Diagnostic, DocumentCheck, asset_reference_diagnostics, parse_valid};
-use super::panel::{AudioPanel, PanelHost, PanelRegistration, action_text};
+use super::panel::{AudioPanel, PanelError, PanelHost, PanelRegistration, action_text};
 
 const SOURCE: &str = "audio-source-text";
 
@@ -15,11 +15,11 @@ acacia_editor_rs::package_asset!("document/source.html");
 struct SourcePanel;
 
 impl AudioPanel for SourcePanel {
-    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         host.set_text(SOURCE, host.document.text())
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
         if let Some(text) = action_text(&action)? {
             host.document.set_text(text);
         }

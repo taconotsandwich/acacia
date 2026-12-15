@@ -9,7 +9,9 @@ use acacia_editor_rs::ui::presentation::UiActionEvent;
 
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::catalog::{MIXER_DATA_TYPE, load_mixer};
-use acacia_audio_session_editor::document::{AudioPanel, FormAudioPanel, FormInputs, PanelHost, form_action};
+use acacia_audio_session_editor::document::{
+    AudioPanel, FormAudioPanel, FormInputs, PanelError, PanelHost, form_action,
+};
 
 use engine::check_rows;
 use plans::{
@@ -91,7 +93,7 @@ struct OutputPanel {
 }
 
 impl AudioPanel for OutputPanel {
-    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         let config = load_mixer(host.document.text())?;
         host.set_text(ROWS, &rows_text(&config))?;
         let check = match check_rows(&config) {
@@ -101,36 +103,38 @@ impl AudioPanel for OutputPanel {
         host.set_text(CHECK, &check)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
         form_action(self, host, action)
     }
 }
 
 impl FormAudioPanel for OutputPanel {
-    fn form_input(&mut self, _host: &mut PanelHost<'_>, id: &str, value: String) -> Result<bool, String> {
+    fn form_input(&mut self, _host: &mut PanelHost<'_>, id: &str, value: String) -> Result<bool, PanelError> {
         self.inputs.insert(id.to_owned(), value);
         Ok(false)
     }
 
-    fn form_command(&mut self, host: &mut PanelHost<'_>, id: &str) -> Result<(), String> {
+    fn form_command(&mut self, host: &mut PanelHost<'_>, id: &str) -> Result<(), PanelError> {
         self.command(host, id)
     }
 }
 
 impl OutputPanel {
-    fn command(&self, host: &mut PanelHost<'_>, id: &str) -> Result<(), String> {
+    fn command(&self, host: &mut PanelHost<'_>, id: &str) -> Result<(), PanelError> {
         let config = load_mixer(host.document.text())?;
         let plan = match id {
-            SECONDARY_SET => plan_secondary(&config, self.secondary_row()?)?,
-            SECONDARY_REMOVE => plan_remove_secondary(&config, self.input(SECONDARY_NAME))?,
+            SECONDARY_SET => plan_secondary(&config, self.secondary_row()?).map_err(PanelError::InvalidInput)?,
+            SECONDARY_REMOVE => {
+                plan_remove_secondary(&config, self.input(SECONDARY_NAME)).map_err(PanelError::InvalidInput)?
+            }
             ORDER_SET => {
                 let order = self.inputs.parse_or(ORDER, AmbisonicOrder::default().0, "an order")?;
-                plan_order(AmbisonicOrder(order))?
+                plan_order(AmbisonicOrder(order)).map_err(PanelError::InvalidInput)?
             }
-            OBJECTS_SET => plan_objects(&config, self.objects_row()?)?,
-            OBJECTS_CLEAR => plan_clear_objects(&config)?,
-            HAPTIC_SET => plan_haptic(&config, self.haptic_row()?)?,
-            HAPTIC_REMOVE => plan_remove_haptic(&config, self.input(HAPTIC_BUS))?,
+            OBJECTS_SET => plan_objects(&config, self.objects_row()?).map_err(PanelError::InvalidInput)?,
+            OBJECTS_CLEAR => plan_clear_objects(&config).map_err(PanelError::InvalidInput)?,
+            HAPTIC_SET => plan_haptic(&config, self.haptic_row()?).map_err(PanelError::InvalidInput)?,
+            HAPTIC_REMOVE => plan_remove_haptic(&config, self.input(HAPTIC_BUS)).map_err(PanelError::InvalidInput)?,
             _ => return Ok(()),
         };
         host.document.edit_fields(&plan.label, &plan.edits)?;
@@ -141,7 +145,7 @@ impl OutputPanel {
         self.inputs.typed(id)
     }
 
-    fn secondary_row(&self) -> Result<SecondaryOutputRow, String> {
+    fn secondary_row(&self) -> Result<SecondaryOutputRow, PanelError> {
         Ok(SecondaryOutputRow {
             name: self.input(SECONDARY_NAME).to_owned(),
             bus: self.input(SECONDARY_BUS).to_owned(),
@@ -151,11 +155,11 @@ impl OutputPanel {
         })
     }
 
-    fn objects_row(&self) -> Result<AudioObjectConfig, String> {
+    fn objects_row(&self) -> Result<AudioObjectConfig, PanelError> {
         let fallback = match self.input(OBJECTS_FALLBACK) {
             "" | "Panning" => Spatializer::Panning,
             "Hrtf" => Spatializer::Hrtf,
-            other => return Err(format!("'{other}' is not Panning or Hrtf.")),
+            other => return Err(PanelError::InvalidInput(format!("'{other}' is not Panning or Hrtf."))),
         };
         Ok(AudioObjectConfig {
             bus: self.input(OBJECTS_BUS).to_owned(),
@@ -164,11 +168,11 @@ impl OutputPanel {
         })
     }
 
-    fn haptic_row(&self) -> Result<HapticBusRow, String> {
+    fn haptic_row(&self) -> Result<HapticBusRow, PanelError> {
         let mode = match self.input(HAPTIC_MODE) {
             "" | "Peak" => EnvelopeMode::Peak,
             "Rms" => EnvelopeMode::Rms,
-            other => return Err(format!("'{other}' is not Peak or Rms.")),
+            other => return Err(PanelError::InvalidInput(format!("'{other}' is not Peak or Rms."))),
         };
         let blank = EnvelopeOptions::default();
         Ok(HapticBusRow {

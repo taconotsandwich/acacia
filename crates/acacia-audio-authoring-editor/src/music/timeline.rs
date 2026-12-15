@@ -12,7 +12,7 @@ use crate::curve::CurveOutcome;
 use crate::event::instrument_kind;
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
-use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelHost, action_text};
+use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelError, PanelHost, action_text};
 
 use super::fields::{edit_event, error, holds_voices, may_hold_timeline, number, refusal, show_part};
 use super::marker_strip::{MarkerStrip, marker_curve, write_points};
@@ -152,7 +152,7 @@ struct TimelinePanel {
 }
 
 impl TimelinePanel {
-    fn show(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn show(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         let event: AudioEvent = host.document.read()?;
         let timeline = &event.timeline;
         show_part(host, FIELDS, holds_voices(&event.instrument))?;
@@ -169,16 +169,16 @@ impl TimelinePanel {
     }
 
     /// Everything but the fields, which may be being typed into.
-    fn show_strip(&mut self, host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), String> {
+    fn show_strip(&mut self, host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), PanelError> {
         let curve = holds_voices(&event.instrument).then(|| marker_curve(event)).flatten();
-        let refused = self.strip.show(curve)?;
+        let refused = self.strip.show(curve).map_err(PanelError::Ui)?;
         host.set_text(NOTE, &note_text(event, refused))?;
-        self.strip.present(host.presentation)
+        self.strip.present(host.presentation).map_err(PanelError::Ui)
     }
 
     /// One finished gesture is one journaled step, or the strip goes back to
     /// what the document still holds.
-    fn commit(&mut self, host: &mut PanelHost<'_>, edit: CurveEdit<CurveShape>) -> Result<(), String> {
+    fn commit(&mut self, host: &mut PanelHost<'_>, edit: CurveEdit<CurveShape>) -> Result<(), PanelError> {
         host.document.clear_diagnostics();
         let mut event: AudioEvent = host.document.read()?;
         let written = match write_points(&mut event, &edit.previous, &edit.points) {
@@ -191,18 +191,18 @@ impl TimelinePanel {
         if written {
             return self.show(host);
         }
-        self.strip.restore(edit.previous)?;
-        self.strip.present(host.presentation)
+        self.strip.restore(edit.previous).map_err(PanelError::Ui)?;
+        self.strip.present(host.presentation).map_err(PanelError::Ui)
     }
 }
 
 impl AudioPanel for TimelinePanel {
-    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         self.show(host)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
-        let id = action.authored_id()?;
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
+        let id = action.authored_id().map_err(PanelError::Ui)?;
         if let Some(text) = action_text(&action)? {
             return match edit_event(host, |event| apply_text(event, id, &text))? {
                 // A field keeps what is being typed into it.
@@ -210,8 +210,8 @@ impl AudioPanel for TimelinePanel {
                 None => Ok(()),
             };
         }
-        match self.strip.action(id, &action)? {
-            CurveOutcome::Redraw => return self.strip.present(host.presentation),
+        match self.strip.action(id, &action).map_err(PanelError::Ui)? {
+            CurveOutcome::Redraw => return self.strip.present(host.presentation).map_err(PanelError::Ui),
             CurveOutcome::Edit(edit) => return self.commit(host, edit),
             CurveOutcome::Unrelated => {}
         }

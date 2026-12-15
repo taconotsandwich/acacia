@@ -60,7 +60,7 @@ pub fn plan_set_window(text: &str, bus: &str, window: &HdrConfig) -> Result<Vec<
     let mut config;
     let declared;
     let path = if bus == MASTER_BUS {
-        config = load_mixer(text)?;
+        config = load_mixer(text).map_err(|error| error.to_string())?;
         let table = acacia_app::decode_authored_settings_table(text.as_bytes())?;
         if !table.contains_key("master") {
             edits.push(FieldEdit::set("master", "{}"));
@@ -91,7 +91,7 @@ pub fn plan_set_window(text: &str, bus: &str, window: &HdrConfig) -> Result<Vec<
 
 /// Take the window off `bus`.
 pub fn plan_remove_window(text: &str, bus: &str) -> Result<Vec<FieldEdit>, String> {
-    let config = load_mixer(text)?;
+    let config = load_mixer(text).map_err(|error| error.to_string())?;
     if window_of(&config, bus)?.is_none() {
         return Err(format!("Bus '{bus}' has no HDR window."));
     }
@@ -118,7 +118,7 @@ fn describe(window: &HdrConfig) -> String {
 pub fn windows_text(text: &str) -> String {
     let config = match load_mixer(text) {
         Ok(config) => config,
-        Err(problem) => return problem,
+        Err(problem) => return problem.to_string(),
     };
     let lines = std::iter::once((MASTER_BUS, &config.master.hdr))
         .chain(config.buses.iter().map(|bus| (bus.name.as_str(), &bus.hdr)))
@@ -254,7 +254,7 @@ pub fn window_view_text(window: &HdrConfig) -> Result<String, String> {
 
 /// Send the file's window on `bus` to the game, so it holds without a restart.
 pub fn send_window(source: &dyn MixSource, text: &str, bus: &str) -> Result<(), String> {
-    let window = window_of(&load_mixer(text)?, bus)?;
+    let window = window_of(&load_mixer(text).map_err(|error| error.to_string())?, bus)?;
     source.update();
     let seen = source.observation().ok_or(NO_GAME)?;
     let id = seen

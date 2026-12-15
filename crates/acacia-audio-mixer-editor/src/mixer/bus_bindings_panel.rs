@@ -10,7 +10,7 @@ use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
 use acacia_audio_session_editor::document::host;
 use acacia_audio_session_editor::document::{
-    AudioPanel, DocumentSession, FormAudioPanel, FormInputs, PanelHost, form_action,
+    AudioPanel, DocumentSession, FormAudioPanel, FormInputs, PanelError, PanelHost, form_action,
 };
 
 use super::bus_bindings::{
@@ -78,7 +78,7 @@ audio_panel! {
 /// The global parameters the project's events declare, each with its place.
 fn project_globals() -> Result<Vec<(String, ParameterDefinition)>, String> {
     let mut globals = Vec::new();
-    for asset in host::assets_under("assets")? {
+    for asset in host::assets_under("assets").map_err(|error| error.to_string())? {
         if !asset.path.ends_with(".acaciadata") {
             continue;
         }
@@ -114,11 +114,13 @@ impl BindingsPanel {
     }
 
     fn number(&self, id: &str, blank: Option<f32>) -> Result<f32, String> {
-        self.inputs.parse_f32(id, blank)
+        self.inputs.parse_f32(id, blank).map_err(|error| error.to_string())
     }
 
     fn entry(&self) -> Result<usize, String> {
-        self.inputs.parse_usize(ENTRY, "row of the table")
+        self.inputs
+            .parse_usize(ENTRY, "row of the table")
+            .map_err(|error| error.to_string())
     }
 
     fn set_parameter(&self, document: &mut DocumentSession) -> Result<(), String> {
@@ -132,7 +134,9 @@ impl BindingsPanel {
             return Err(conflict);
         }
         let edits = plan_set_binding_parameter(document.text(), &parameter)?;
-        document.edit_fields(&format!("Set bus parameter {name}"), &edits)?;
+        document
+            .edit_fields(&format!("Set bus parameter {name}"), &edits)
+            .map_err(|error| error.to_string())?;
         Ok(())
     }
 
@@ -160,7 +164,9 @@ impl BindingsPanel {
             self.number(ATTACK, Some(defaults.attack_ms))?,
             self.number(RELEASE, Some(defaults.release_ms))?,
         )?;
-        document.edit_fields(&format!("Set the meter on {bus}"), &edits)?;
+        document
+            .edit_fields(&format!("Set the meter on {bus}"), &edits)
+            .map_err(|error| error.to_string())?;
         Ok(())
     }
 
@@ -174,7 +180,10 @@ impl BindingsPanel {
         if let Some(refusal) = source.refusal() {
             return Err(refusal);
         }
-        let declared = load_mixer(document.text())?.bus_bindings.parameters;
+        let declared = load_mixer(document.text())
+            .map_err(|error| error.to_string())?
+            .bus_bindings
+            .parameters;
         match global_conflicts(&declared, &project_globals()?).first() {
             Some(conflict) => Err(conflict.clone()),
             None => Ok(()),
@@ -187,20 +196,28 @@ impl BindingsPanel {
             REMOVE_PARAMETER => {
                 let name = self.typed(NAME);
                 let edits = plan_remove_binding_parameter(document.text(), name)?;
-                document.edit_fields(&format!("Remove bus parameter {name}"), &edits)?;
+                document
+                    .edit_fields(&format!("Remove bus parameter {name}"), &edits)
+                    .map_err(|error| error.to_string())?;
             }
             SET_BINDING => {
                 let edits = plan_set_binding(document.text(), &self.binding()?)?;
-                document.edit_fields("Set a bus binding", &edits)?;
+                document
+                    .edit_fields("Set a bus binding", &edits)
+                    .map_err(|error| error.to_string())?;
             }
             REMOVE_BINDING => {
                 let edits = plan_remove_binding(document.text(), self.entry()?)?;
-                document.edit_fields("Remove a bus binding", &edits)?;
+                document
+                    .edit_fields("Remove a bus binding", &edits)
+                    .map_err(|error| error.to_string())?;
             }
             SET_METER => self.set_meter(document)?,
             REMOVE_METER => {
                 let edits = plan_remove_meter(document.text(), self.entry()?)?;
-                document.edit_fields("Remove a bus meter", &edits)?;
+                document
+                    .edit_fields("Remove a bus meter", &edits)
+                    .map_err(|error| error.to_string())?;
             }
             SEND => {
                 let source = page_source(&mut self.source)?;
@@ -215,26 +232,26 @@ impl BindingsPanel {
 }
 
 impl AudioPanel for BindingsPanel {
-    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         let text = host.document.text().to_string();
         host.set_text(TABLE, &bindings_text(&text))?;
         host.set_text(PROBLEMS, &binding_problems(&text).join("\n"))?;
         host.set_text(LIVE, &self.live)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
         form_action(self, host, action)
     }
 }
 
 impl FormAudioPanel for BindingsPanel {
-    fn form_input(&mut self, _host: &mut PanelHost<'_>, id: &str, value: String) -> Result<bool, String> {
+    fn form_input(&mut self, _host: &mut PanelHost<'_>, id: &str, value: String) -> Result<bool, PanelError> {
         self.inputs.insert(id.to_owned(), value);
         Ok(false)
     }
 
-    fn form_command(&mut self, host: &mut PanelHost<'_>, id: &str) -> Result<(), String> {
-        self.command(host.document, id)
+    fn form_command(&mut self, host: &mut PanelHost<'_>, id: &str) -> Result<(), PanelError> {
+        self.command(host.document, id).map_err(PanelError::InvalidInput)
     }
 }
 

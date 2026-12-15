@@ -23,7 +23,7 @@ use crate::event::{
 };
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
-use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelHost, action_text};
+use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelError, PanelHost, action_text};
 
 use super::fields::{edit_event, error, holds_voices, refusal, show_part};
 
@@ -222,7 +222,7 @@ struct MatrixPanel {
 
 impl MatrixPanel {
     /// What follows from the event and the pair chosen, never a field being typed in.
-    fn show_readouts(&self, host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), String> {
+    fn show_readouts(&self, host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), PanelError> {
         let Instrument::MusicSwitch(switch) = &event.instrument else {
             return Ok(());
         };
@@ -239,7 +239,7 @@ impl MatrixPanel {
         )
     }
 
-    fn show(&self, host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), String> {
+    fn show(&self, host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), PanelError> {
         let Instrument::MusicSwitch(switch) = &event.instrument else {
             show_part(host, FIELDS, false)?;
             show_part(host, MAKE, true)?;
@@ -274,7 +274,7 @@ impl MatrixPanel {
         &mut self,
         host: &mut PanelHost<'_>,
         edit: impl FnOnce(&mut AudioEvent) -> Result<(), Diagnostic>,
-    ) -> Result<Option<AudioEvent>, String> {
+    ) -> Result<Option<AudioEvent>, PanelError> {
         let pending = &self.pending;
         let edited = edit_event(host, |event| apply_edits(event, pending, edit))?;
         if edited.is_some() {
@@ -285,14 +285,14 @@ impl MatrixPanel {
 }
 
 impl AudioPanel for MatrixPanel {
-    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         self.pending.clear();
         let event: AudioEvent = host.document.read()?;
         self.show(host, &event)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
-        let id = action.authored_id()?;
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
+        let id = action.authored_id().map_err(PanelError::Ui)?;
         let text = action_text(&action)?;
         let clicked = action.event.what() == (UiEventId::Click, UiEventPhase::End);
         match (id, text) {

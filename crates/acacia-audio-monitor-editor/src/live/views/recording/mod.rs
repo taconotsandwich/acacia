@@ -53,10 +53,10 @@ impl EditorWindow for AudioCaptureWindow {
         self.gui = Some(gui.clone());
         let context = EditorContext::current()?;
         self.project = context.project_root().map(ToOwned::to_owned);
-        self.live = Some(LiveLink::shared()?);
+        self.live = Some(LiveLink::shared().map_err(|error| error.to_string())?);
         gui.load(DOCUMENT)?;
         gui.on_action("recording-file", |window, _, action| {
-            if let Some(text) = action_text(&action)? {
+            if let Some(text) = action_text(&action).map_err(|error| error.to_string())? {
                 window.view.file_field = text;
             }
             Ok(())

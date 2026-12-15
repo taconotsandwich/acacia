@@ -383,7 +383,7 @@ pub(crate) fn act_on(
     panel: &mut dyn AudioPanel,
     document: &mut DocumentSession,
     actions: &[Action],
-) -> Result<(), String> {
+) -> Result<(), acacia_audio_session_editor::document::PanelError> {
     with_host(document, |host| {
         actions.iter().try_for_each(|action| panel.action(host, action.event()))
     })

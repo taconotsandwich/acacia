@@ -55,14 +55,14 @@ impl EditorWindow for AudioBanksWindow {
         self.gui = Some(gui.clone());
         gui.load(DOCUMENT)?;
         gui.on_action(GROUP, |window, _, action| {
-            if let Some(text) = action_text(&action)? {
+            if let Some(text) = action_text(&action).map_err(|error| error.to_string())? {
                 window.group = text.trim().to_owned();
                 window.stale = true;
             }
             Ok(())
         })?;
         gui.on_action(BYTES, |window, _, action| {
-            if let Some(text) = action_text(&action)? {
+            if let Some(text) = action_text(&action).map_err(|error| error.to_string())? {
                 window.bytes = text;
             }
             Ok(())
@@ -94,7 +94,7 @@ impl EditorWindow for AudioBanksWindow {
                 .events
                 .subscribe(EditorEventKind::AssetsChanged, move |_| changed.set(true))?,
         );
-        self.live = Some(LiveLink::shared()?);
+        self.live = Some(LiveLink::shared().map_err(|error| error.to_string())?);
         self.project_changed.set(true);
         Ok(())
     }
@@ -132,7 +132,9 @@ impl AudioBanksWindow {
             .plan
             .group(&self.group)
             .ok_or_else(|| format!("The project declares no content group '{}'.", self.group))?;
-        self.residency.load(closure, |asset| host::read_bytes(&asset.id))
+        self.residency.load(closure, |asset| {
+            host::read_bytes(&asset.id).map_err(|error| error.to_string())
+        })
     }
 
     fn parsed_bytes(&self) -> Result<u64, String> {

@@ -19,7 +19,7 @@ pub fn authored(target: &RemoteTarget, text: &str) -> Result<Option<RemoteValue>
     let held = |value: f32| Ok(Some(RemoteValue::Number(number(value))));
     match target {
         RemoteTarget::BusVolume { bus } => {
-            let config = load_mixer(text)?;
+            let config = load_mixer(text).map_err(|error| error.to_string())?;
             if bus == MASTER_BUS {
                 return held(config.master.volume_db);
             }
@@ -28,13 +28,13 @@ pub fn authored(target: &RemoteTarget, text: &str) -> Result<Option<RemoteValue>
             held(declared.volume_db)
         }
         RemoteTarget::VcaVolume { vca } => {
-            let config = load_mixer(text)?;
+            let config = load_mixer(text).map_err(|error| error.to_string())?;
             let declared = config.vcas.iter().find(|held| held.name == *vca);
             let declared = declared.ok_or_else(|| format!("The mixer declares no VCA '{vca}'."))?;
             held(declared.volume_db)
         }
         RemoteTarget::Send { source, target, tap } => {
-            let config = load_mixer(text)?;
+            let config = load_mixer(text).map_err(|error| error.to_string())?;
             Ok(config
                 .sends
                 .iter()
@@ -43,11 +43,11 @@ pub fn authored(target: &RemoteTarget, text: &str) -> Result<Option<RemoteValue>
         }
         RemoteTarget::EffectParameter { .. } => effect_value(target, text),
         RemoteTarget::BusWindow { bus } => {
-            let window = window_of(&load_mixer(text)?, bus)?;
+            let window = window_of(&load_mixer(text).map_err(|error| error.to_string())?, bus)?;
             Ok(Some(RemoteValue::Window(window)))
         }
         RemoteTarget::SecondaryVolume { name } => {
-            let config = load_mixer(text)?;
+            let config = load_mixer(text).map_err(|error| error.to_string())?;
             let row = config.secondary_outputs.iter().find(|row| row.name == *name);
             let row = row.ok_or_else(|| format!("The mixer has no output '{name}'."))?;
             held(row.volume_db)
@@ -113,7 +113,7 @@ fn toml_number(value: &toml::Value) -> Option<f64> {
 }
 
 fn global_parameter(text: &str, name: &str) -> Result<(ParameterDefinition, f32), String> {
-    let config = load_mixer(text)?;
+    let config = load_mixer(text).map_err(|error| error.to_string())?;
     let declared = config
         .bus_bindings
         .parameters
@@ -144,7 +144,7 @@ pub(super) fn plan_mixer(target: &RemoteTarget, value: &RemoteValue, text: &str)
         RemoteTarget::BusVolume { bus } => plan_set_volume(text, bus, number as f32),
         RemoteTarget::VcaVolume { vca } => plan_set_vca_volume(text, vca, number as f32),
         RemoteTarget::Send { source, target, tap } => {
-            let config = load_mixer(text)?;
+            let config = load_mixer(text).map_err(|error| error.to_string())?;
             let choice = SendChoice {
                 source: source.clone(),
                 target: target.clone(),
@@ -164,7 +164,7 @@ pub(super) fn plan_mixer(target: &RemoteTarget, value: &RemoteValue, text: &str)
             bus, position, name, ..
         } => plan_set_parameter(text, bus, *position, name, number),
         RemoteTarget::SecondaryVolume { name } => {
-            let config = load_mixer(text)?;
+            let config = load_mixer(text).map_err(|error| error.to_string())?;
             let index = config
                 .secondary_outputs
                 .iter()

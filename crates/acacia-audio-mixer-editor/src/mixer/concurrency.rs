@@ -77,7 +77,7 @@ fn undeclared_tables(text: &str, index: usize) -> Result<Vec<FieldEdit>, String>
 /// Give the group `name` these settings, declaring it if the mixer does not. One
 /// undo step, however many values it takes.
 pub fn plan_set_group(text: &str, name: &str, settings: ConcurrencySettings) -> Result<Vec<FieldEdit>, String> {
-    let mut config = load_mixer(text)?;
+    let mut config = load_mixer(text).map_err(|error| error.to_string())?;
     let declared = config.concurrency.iter().position(|group| group.name == name);
     let index = declared.unwrap_or(config.concurrency.len());
     let group = ConcurrencyGroupConfig {
@@ -122,7 +122,7 @@ pub fn plan_set_group(text: &str, name: &str, settings: ConcurrencySettings) -> 
 /// Take the group `name` out of the mixer. An event that still joins it shows as
 /// a problem, because the group is what it would name.
 pub fn plan_remove_group(text: &str, name: &str) -> Result<Vec<FieldEdit>, String> {
-    let config = load_mixer(text)?;
+    let config = load_mixer(text).map_err(|error| error.to_string())?;
     let index = config
         .concurrency
         .iter()
@@ -167,7 +167,7 @@ fn describe(group: &ConcurrencyGroupConfig) -> String {
 pub fn groups_text(text: &str) -> String {
     let config = match load_mixer(text) {
         Ok(config) => config,
-        Err(problem) => return problem,
+        Err(problem) => return problem.to_string(),
     };
     if config.concurrency.is_empty() {
         return "No concurrency groups.".to_string();

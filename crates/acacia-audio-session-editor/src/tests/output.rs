@@ -11,12 +11,14 @@ fn a_sound_file_is_decoded_by_the_codec_its_extension_names() {
         ("ui.qoa", AudioCodec::Qoa),
         ("old.mp3", AudioCodec::Mp3),
     ] {
-        assert_eq!(codec_of(Path::new(file)), Ok(codec), "{file}");
+        assert_eq!(codec_of(Path::new(file)).unwrap(), codec, "{file}");
     }
-    assert_eq!(
-        codec_of(Path::new("notes.txt")),
-        Err("'.txt' is not a sound file this editor plays.".to_owned())
+    let error = codec_of(Path::new("notes.txt")).unwrap_err();
+    assert!(
+        matches!(&error, PreviewOutputError::UnsupportedExtension(ext) if ext == "txt"),
+        "{error}"
     );
+    assert_eq!(error.to_string(), "'.txt' is not a sound file this editor plays.");
 }
 
 #[test]

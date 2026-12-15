@@ -20,11 +20,11 @@ use acacia_audio_session_editor::catalog::load_mixer;
 /// the text, so comments and keys the model does not hold stay.
 fn edited(text: &str, edit: impl FnOnce(&mut SnapshotData)) -> Result<String, String> {
     let mut snapshot: SnapshotData = toml::from_str(text).map_err(|error| error.to_string())?;
-    let before = document_table(&snapshot)?;
+    let before = document_table(&snapshot).map_err(|error| error.to_string())?;
     edit(&mut snapshot);
     snapshot.validate().map_err(|error| error.to_string())?;
-    let after = document_table(&snapshot)?;
-    merge_document(text, &before, &after)
+    let after = document_table(&snapshot).map_err(|error| error.to_string())?;
+    merge_document(text, &before, &after).map_err(|error| error.to_string())
 }
 
 /// Offset `bus` by `volume_db`, replacing what the snapshot gave it. The mixer
@@ -221,7 +221,7 @@ fn measure(app: &mut App, bus: &str, layers: &[Layer]) -> Result<f32, String> {
 
 /// Render `mixer` as a game would, mono at the audition's rate.
 fn level(mixer: &str, bus: &str, layers: &[Layer]) -> Result<f32, String> {
-    let mut config = load_mixer(mixer)?;
+    let mut config = load_mixer(mixer).map_err(|error| error.to_string())?;
     config.mix_layout = Some(SpeakerLayout::mono());
     config.sample_rate = RATE;
     config.buffer_size = BLOCK as u32;

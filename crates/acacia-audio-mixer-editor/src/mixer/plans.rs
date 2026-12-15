@@ -22,7 +22,7 @@ pub(super) fn declared_mixer(text: &str) -> Result<AudioConfig, String> {
             "{MIXER_SETTINGS_PATH} declares no [[buses]]. Declare one there to edit the mixer."
         ));
     }
-    load_mixer(text)
+    load_mixer(text).map_err(|error| error.to_string())
 }
 
 pub(super) fn checked(config: &AudioConfig) -> Result<(), String> {
@@ -58,7 +58,7 @@ pub fn plan_add_bus(text: &str, name: &str) -> Result<Vec<FieldEdit>, String> {
 
 /// Set the fader of `bus`, which may be Master.
 pub fn plan_set_volume(text: &str, bus: &str, volume_db: f32) -> Result<Vec<FieldEdit>, String> {
-    let mut config = load_mixer(text)?;
+    let mut config = load_mixer(text).map_err(|error| error.to_string())?;
     if bus == MASTER_BUS {
         let table = acacia_app::decode_authored_settings_table(text.as_bytes())?;
         if !table.contains_key("master") {
@@ -82,7 +82,7 @@ pub fn plan_set_volume(text: &str, bus: &str, volume_db: f32) -> Result<Vec<Fiel
 
 /// Set the volume of `vca`.
 pub fn plan_set_vca_volume(text: &str, vca: &str, volume_db: f32) -> Result<Vec<FieldEdit>, String> {
-    let mut config = load_mixer(text)?;
+    let mut config = load_mixer(text).map_err(|error| error.to_string())?;
     let index = config
         .vcas
         .iter()

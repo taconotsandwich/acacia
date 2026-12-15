@@ -131,7 +131,7 @@ impl InputRig {
                     self.app = self.output.engine(self.mixer.clone());
                 }
             }
-            Err(error) => self.message = error,
+            Err(error) => self.message = error.to_string(),
         }
         match self.backend.capabilities() {
             Ok(capabilities) => self.capabilities = capabilities,

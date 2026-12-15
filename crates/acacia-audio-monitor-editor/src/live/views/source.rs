@@ -33,7 +33,7 @@ impl LiveSource for LiveLink {
     }
 
     fn send(&mut self, edit: AudioLiveEdit) -> Result<LiveCommandId, String> {
-        LiveLink::send(self, edit)
+        LiveLink::send(self, edit).map_err(|error| error.to_string())
     }
 
     fn command(&self, id: LiveCommandId) -> Option<LiveCommandState> {
@@ -53,7 +53,7 @@ impl LiveSource for LiveClient {
     }
 
     fn send(&mut self, edit: AudioLiveEdit) -> Result<LiveCommandId, String> {
-        LiveClient::send(self, edit)
+        LiveClient::send(self, edit).map_err(|error| error.to_string())
     }
 
     fn command(&self, id: LiveCommandId) -> Option<LiveCommandState> {

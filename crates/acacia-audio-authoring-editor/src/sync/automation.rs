@@ -10,7 +10,7 @@ use acacia_editor_rs::{CurveEdit, CurveEditKind};
 use crate::curve::{CurveOutcome, parameter_axis};
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
 use acacia_audio_session_editor::document::{
-    AudioPanel, Diagnostic, PanelHost, action_text, bus_reference_diagnostics, parse_document,
+    AudioPanel, Diagnostic, PanelError, PanelHost, action_text, bus_reference_diagnostics, parse_document,
 };
 use acacia_audio_session_editor::{audio_panel, document_check};
 
@@ -252,7 +252,7 @@ struct AutomationPanel {
 impl AutomationPanel {
     /// Bring the panel up to the document. `fields` also replaces what is typed
     /// with what the row holds, which a refused edit must not.
-    fn show(&mut self, host: &mut PanelHost<'_>, fields: bool) -> Result<(), String> {
+    fn show(&mut self, host: &mut PanelHost<'_>, fields: bool) -> Result<(), PanelError> {
         let event: AudioEvent = host.document.read()?;
         let lines: Vec<String> = event
             .automation
@@ -274,16 +274,17 @@ impl AutomationPanel {
         }
         let refused = self
             .curve
-            .show(automation.map(|automation| automation_curve(&event, automation)))?;
+            .show(automation.map(|automation| automation_curve(&event, automation)))
+            .map_err(PanelError::Ui)?;
         let note = refused
             .map(|reason| format!("Edit this curve as text: {reason}"))
             .or_else(|| automation.map(|automation| label_note(&event, automation)))
             .unwrap_or_default();
         host.set_text(NOTE, &note)?;
-        self.curve.present(host.presentation)
+        self.curve.present(host.presentation).map_err(PanelError::Ui)
     }
 
-    fn field(&mut self, host: &mut PanelHost<'_>, id: &str, text: String) -> Result<(), String> {
+    fn field(&mut self, host: &mut PanelHost<'_>, id: &str, text: String) -> Result<(), PanelError> {
         match id {
             ROW if !text.trim().is_empty() => match text.trim().parse() {
                 Ok(row) => {
@@ -302,8 +303,8 @@ impl AutomationPanel {
         Ok(())
     }
 
-    fn add(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
-        let target = parse_target(&self.target)?;
+    fn add(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
+        let target = parse_target(&self.target).map_err(PanelError::InvalidInput)?;
         let parameter = self.parameter.clone();
         let mut added = 0;
         let saved = write_event(host.document, "Add Automation", |event| {
@@ -320,9 +321,9 @@ impl AutomationPanel {
         Ok(())
     }
 
-    fn set(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
-        let target = parse_target(&self.target)?;
-        let points = parse_points(&self.points)?;
+    fn set(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
+        let target = parse_target(&self.target).map_err(PanelError::InvalidInput)?;
+        let points = parse_points(&self.points).map_err(PanelError::InvalidInput)?;
         let parameter = self.parameter.clone();
         let row = self.row;
         let saved = write_event(host.document, "Edit Automation", |event| {
@@ -338,7 +339,7 @@ impl AutomationPanel {
         Ok(())
     }
 
-    fn remove(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn remove(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         let row = self.row;
         let saved = write_event(host.document, "Remove Automation", |event| {
             if row >= event.automation.len() {
@@ -353,7 +354,7 @@ impl AutomationPanel {
         Ok(())
     }
 
-    fn set_shape(&mut self, host: &mut PanelHost<'_>, shape: CurveShape) -> Result<(), String> {
+    fn set_shape(&mut self, host: &mut PanelHost<'_>, shape: CurveShape) -> Result<(), PanelError> {
         let row = self.row;
         let saved = write_event(host.document, CurveEditKind::Interpolation.label(), |event| {
             event
@@ -371,7 +372,7 @@ impl AutomationPanel {
 
     /// Write a finished gesture. A refused one puts the curve back as the
     /// document still holds it.
-    fn commit(&mut self, host: &mut PanelHost<'_>, edit: CurveEdit<CurveShape>) -> Result<(), String> {
+    fn commit(&mut self, host: &mut PanelHost<'_>, edit: CurveEdit<CurveShape>) -> Result<(), PanelError> {
         host.document.clear_diagnostics();
         let row = self.row;
         let points = edit
@@ -388,8 +389,8 @@ impl AutomationPanel {
             Ok(())
         });
         if !matches!(saved, Ok(true)) {
-            self.curve.restore(edit.previous)?;
-            self.curve.present(host.presentation)?;
+            self.curve.restore(edit.previous).map_err(PanelError::Ui)?;
+            self.curve.present(host.presentation).map_err(PanelError::Ui)?;
             return saved.map(|_| ());
         }
         self.show(host, true)
@@ -397,18 +398,18 @@ impl AutomationPanel {
 }
 
 impl AudioPanel for AutomationPanel {
-    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         self.show(host, true)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
-        let id = action.authored_id()?;
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
+        let id = action.authored_id().map_err(PanelError::Ui)?;
         if let Some(text) = action_text(&action)? {
             return self.field(host, id, text);
         }
-        match self.curve.action(id, &action)? {
+        match self.curve.action(id, &action).map_err(PanelError::Ui)? {
             CurveOutcome::Unrelated => {}
-            CurveOutcome::Redraw => return self.curve.present(host.presentation),
+            CurveOutcome::Redraw => return self.curve.present(host.presentation).map_err(PanelError::Ui),
             CurveOutcome::Edit(edit) => return self.commit(host, edit),
         }
         if action.event.what() != (UiEventId::Click, UiEventPhase::End) {

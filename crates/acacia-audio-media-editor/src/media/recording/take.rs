@@ -100,7 +100,7 @@ impl Inbox {
         self.last = take.serial;
         let imported = free_path(&take.name).and_then(|path| {
             let bytes = fs::read(&take.file).map_err(|error| error.to_string())?;
-            host::write_bytes(&path, &bytes, "Record Audio")?;
+            host::write_bytes(&path, &bytes, "Record Audio").map_err(|error| error.to_string())?;
             Ok(path)
         });
         self.result = match imported {

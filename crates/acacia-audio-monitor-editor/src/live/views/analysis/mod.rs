@@ -36,7 +36,7 @@ pub struct AudioAnalysisWindow {
 impl AudioAnalysisWindow {
     fn bind_field(gui: &EditorGui<Self>, id: &str, field: fn(&mut AnalysisView) -> &mut String) -> Result<(), String> {
         gui.on_action(id, move |window, _, action| {
-            if let Some(text) = action_text(&action)? {
+            if let Some(text) = action_text(&action).map_err(|error| error.to_string())? {
                 *field(&mut window.view) = text;
             }
             Ok(())
@@ -91,7 +91,7 @@ impl EditorWindow for AudioAnalysisWindow {
         self.gui = Some(gui.clone());
         let context = EditorContext::current()?;
         self.project = context.project_root().map(ToOwned::to_owned);
-        self.live = Some(LiveLink::shared()?);
+        self.live = Some(LiveLink::shared().map_err(|error| error.to_string())?);
         gui.load(DOCUMENT)?;
         Self::bind_field(gui, "analysis-bus", |view| &mut view.bus_field)?;
         Self::bind_field(gui, "analysis-clip", |view| &mut view.clip_field)?;

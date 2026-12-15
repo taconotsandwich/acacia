@@ -97,8 +97,10 @@ impl Authored {
 
 struct MaterialPanel;
 
+use acacia_audio_session_editor::document::PanelError;
+
 impl AudioPanel for MaterialPanel {
-    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         let mut material: Authored = host.document.read()?;
         host.set_text(NAME, &material.name)?;
         for id in NUMBERS {
@@ -108,8 +110,8 @@ impl AudioPanel for MaterialPanel {
         show_missing(host)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
-        let id = action.authored_id()?.to_string();
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
+        let id = action.authored_id().map_err(PanelError::Ui)?.to_string();
         if let Some(text) = action_text(&action)? {
             return edit(host, &id, text);
         }
@@ -124,9 +126,9 @@ impl AudioPanel for MaterialPanel {
     }
 }
 
-fn edit(host: &mut PanelHost<'_>, id: &str, text: String) -> Result<(), String> {
+fn edit(host: &mut PanelHost<'_>, id: &str, text: String) -> Result<(), PanelError> {
     if id == NAME {
-        return host.document.stage(|material: &mut Authored| material.name = text);
+        return Ok(host.document.stage(|material: &mut Authored| material.name = text)?);
     }
     let Ok(value) = text.parse::<f64>() else {
         host.document.report(Diagnostic::error(
@@ -139,7 +141,8 @@ fn edit(host: &mut PanelHost<'_>, id: &str, text: String) -> Result<(), String> 
         if let Some(number) = material.number(id) {
             *number = value;
         }
-    })
+    })?;
+    Ok(())
 }
 
 /// The field of `attached` this material goes in: a room's walls, or a
@@ -152,13 +155,13 @@ pub(super) fn material_field(attached: &[Attached]) -> Option<(&'static str, &'s
     })
 }
 
-fn assign(host: &mut PanelHost<'_>) -> Result<(), String> {
+fn assign(host: &mut PanelHost<'_>) -> Result<(), PanelError> {
     let DocumentSource::Asset { path, .. } = host.document.source() else {
         return Ok(());
     };
     let reference = format!("project://{path}");
-    let target = match scene::active()? {
-        Some(node) => material_field(&scene::inspected(&node)?).map(|field| (node, field)),
+    let target = match scene::active().map_err(PanelError::Ui)? {
+        Some(node) => material_field(&scene::inspected(&node).map_err(PanelError::Ui)?).map(|field| (node, field)),
         None => None,
     };
     let Some((node, (component, field))) = target else {
@@ -168,7 +171,7 @@ fn assign(host: &mut PanelHost<'_>) -> Result<(), String> {
         ));
         return Ok(());
     };
-    scene::set_text(&node, component, field, &reference)?;
+    scene::set_text(&node, component, field, &reference).map_err(PanelError::Ui)?;
     show_missing(host)
 }
 
@@ -188,8 +191,8 @@ pub(super) fn named_materials(nodes: &[WorldNode]) -> Vec<(&str, &str)> {
     named
 }
 
-fn show_missing(host: &mut PanelHost<'_>) -> Result<(), String> {
-    let nodes = scene::world()?;
+fn show_missing(host: &mut PanelHost<'_>) -> Result<(), PanelError> {
+    let nodes = scene::world().map_err(PanelError::Ui)?;
     let lines: Vec<String> = named_materials(&nodes)
         .into_iter()
         .flat_map(|(node, reference)| {

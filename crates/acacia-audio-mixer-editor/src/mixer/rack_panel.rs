@@ -10,7 +10,7 @@ use acacia_editor_rs::{EditorGui, EditorWindow};
 
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::document::{
-    AudioPanel, DocumentSession, FieldEdit, FormAudioPanel, FormInputs, PanelHost, form_action,
+    AudioPanel, DocumentSession, FieldEdit, FormAudioPanel, FormInputs, PanelError, PanelHost, form_action,
 };
 
 use super::console::{LiveMix, MixSource};
@@ -190,11 +190,13 @@ impl RackPanel {
     }
 
     fn position(&self, id: &str, what: &str) -> Result<usize, String> {
-        self.inputs.parse_usize(id, what)
+        self.inputs.parse_usize(id, what).map_err(|error| error.to_string())
     }
 
     fn number(&self, id: &str) -> Result<f64, String> {
-        self.inputs.parse_f64_as(id, "a value")
+        self.inputs
+            .parse_f64_as(id, "a value")
+            .map_err(|error| error.to_string())
     }
 
     /// The controls of the effect typed, or else of the kind typed.
@@ -277,7 +279,9 @@ impl RackPanel {
     fn command(&self, document: &mut DocumentSession, id: &str) -> Result<(), String> {
         if matches!(id, ADD | REMOVE | MOVE | SET) {
             let (label, edits) = self.authored(document.text(), id)?;
-            document.edit_fields(&label, &edits)?;
+            document
+                .edit_fields(&label, &edits)
+                .map_err(|error| error.to_string())?;
             return Ok(());
         }
         self.live(id)
@@ -285,7 +289,7 @@ impl RackPanel {
 }
 
 impl AudioPanel for RackPanel {
-    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         let text = host.document.text().to_string();
         let chain = bus_chain(&text, self.bus())
             .map(|chain| chain.text())
@@ -295,13 +299,13 @@ impl AudioPanel for RackPanel {
         host.set_text(KINDS, &kinds_text())
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
         form_action(self, host, action)
     }
 }
 
 impl FormAudioPanel for RackPanel {
-    fn form_input(&mut self, _host: &mut PanelHost<'_>, id: &str, value: String) -> Result<bool, String> {
+    fn form_input(&mut self, _host: &mut PanelHost<'_>, id: &str, value: String) -> Result<bool, PanelError> {
         if id == LIVE_TARGET {
             BENCH.with_borrow_mut(|bench| bench.target.clone_from(&value));
         }
@@ -309,8 +313,8 @@ impl FormAudioPanel for RackPanel {
         Ok(true)
     }
 
-    fn form_command(&mut self, host: &mut PanelHost<'_>, id: &str) -> Result<(), String> {
-        self.command(host.document, id)
+    fn form_command(&mut self, host: &mut PanelHost<'_>, id: &str) -> Result<(), PanelError> {
+        self.command(host.document, id).map_err(PanelError::InvalidInput)
     }
 }
 

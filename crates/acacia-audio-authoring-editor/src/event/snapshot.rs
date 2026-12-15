@@ -4,7 +4,7 @@ use acacia_audio::SnapshotData;
 use acacia_editor_rs::ui::presentation::UiActionEvent;
 
 use acacia_audio_session_editor::document::{
-    AudioPanel, Diagnostic, PanelHost, action_text, bus_reference_diagnostics, parse_valid,
+    AudioPanel, Diagnostic, PanelError, PanelHost, action_text, bus_reference_diagnostics, parse_valid,
 };
 use acacia_audio_session_editor::{audio_panel, document_check};
 
@@ -75,7 +75,7 @@ pub fn parse_bus_volumes(text: &str) -> Result<Vec<(String, f32)>, String> {
 struct SnapshotPanel;
 
 impl AudioPanel for SnapshotPanel {
-    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), String> {
+    fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         let snapshot: SnapshotData = host.document.read()?;
         host.set_text(NAME, &snapshot.name)?;
         host.set_text(PRIORITY, &snapshot.priority.to_string())?;
@@ -84,14 +84,14 @@ impl AudioPanel for SnapshotPanel {
         host.set_text(BUS_VOLUMES, &format_bus_volumes(&snapshot.bus_volumes))
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
         let Some(text) = action_text(&action)? else {
             return Ok(());
         };
-        let id = action.authored_id()?;
+        let id = action.authored_id().map_err(PanelError::Ui)?;
         let edit = parse_edit(id, &text);
         match edit {
-            Ok(Some(edit)) => host.document.stage(edit),
+            Ok(Some(edit)) => Ok(host.document.stage(edit)?),
             Ok(None) => Ok(()),
             Err(message) => {
                 host.document.report(Diagnostic::error(Some(id), message));

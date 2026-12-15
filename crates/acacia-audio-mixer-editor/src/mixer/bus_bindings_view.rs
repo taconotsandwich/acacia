@@ -41,7 +41,7 @@ fn kind_text(kind: &ParameterKind) -> String {
 pub fn bindings_text(text: &str) -> String {
     let table = match load_mixer(text) {
         Ok(config) => config.bus_bindings,
-        Err(problem) => return problem,
+        Err(problem) => return problem.to_string(),
     };
     let mut lines = vec!["Global parameters:".to_string()];
     lines.extend(
@@ -115,7 +115,7 @@ pub fn global_conflicts(declared: &[ParameterDefinition], others: &[(String, Par
 
 /// Send the file's table to the game, whose refusal comes back as the error.
 pub fn send_bindings(source: &dyn MixSource, text: &str) -> Result<(), String> {
-    let table = load_mixer(text)?.bus_bindings;
+    let table = load_mixer(text).map_err(|error| error.to_string())?.bus_bindings;
     source.update();
     source.observation().ok_or(NO_GAME)?;
     let edit: AudioLiveEdit = serde_json::from_value(serde_json::json!({

@@ -76,7 +76,7 @@ pub fn plan_set_binding_parameter(text: &str, parameter: &ParameterDefinition) -
     let ParameterKind::Continuous { min, max, default } = parameter.kind else {
         return Err("This page writes continuous parameters.".to_string());
     };
-    let mut config = load_mixer(text)?;
+    let mut config = load_mixer(text).map_err(|error| error.to_string())?;
     let table = &mut config.bus_bindings;
     let count = table.parameters.len();
     let existing = table
@@ -118,7 +118,7 @@ pub fn plan_set_binding_parameter(text: &str, parameter: &ParameterDefinition) -
 
 /// Remove the parameter `name`, which nothing may read any more.
 pub fn plan_remove_binding_parameter(text: &str, name: &str) -> Result<Vec<FieldEdit>, String> {
-    let mut config = load_mixer(text)?;
+    let mut config = load_mixer(text).map_err(|error| error.to_string())?;
     let table = &mut config.bus_bindings;
     let index = table
         .parameters
@@ -266,7 +266,7 @@ fn target_edits(path: &str, target: &AutomationTarget) -> Vec<FieldEdit> {
 
 /// Add `binding`, or give the one on its target a new curve.
 pub fn plan_set_binding(text: &str, binding: &Automation) -> Result<Vec<FieldEdit>, String> {
-    let mut config = load_mixer(text)?;
+    let mut config = load_mixer(text).map_err(|error| error.to_string())?;
     if let Some(problem) = target_problem(text, &config, &binding.target) {
         return Err(problem);
     }
@@ -311,7 +311,7 @@ pub fn plan_set_binding(text: &str, binding: &Automation) -> Result<Vec<FieldEdi
 }
 
 pub fn plan_remove_binding(text: &str, index: usize) -> Result<Vec<FieldEdit>, String> {
-    let mut config = load_mixer(text)?;
+    let mut config = load_mixer(text).map_err(|error| error.to_string())?;
     if index >= config.bus_bindings.bindings.len() {
         return Err(format!("The table has no binding {index}."));
     }
@@ -331,7 +331,7 @@ pub fn plan_set_meter(
     attack_ms: f32,
     release_ms: f32,
 ) -> Result<Vec<FieldEdit>, String> {
-    let mut config = load_mixer(text)?;
+    let mut config = load_mixer(text).map_err(|error| error.to_string())?;
     if !knows_bus(&config, bus) {
         return Err(format!("The mixer declares no bus '{bus}'."));
     }
@@ -374,7 +374,7 @@ pub fn plan_set_meter(
 }
 
 pub fn plan_remove_meter(text: &str, index: usize) -> Result<Vec<FieldEdit>, String> {
-    let mut config = load_mixer(text)?;
+    let mut config = load_mixer(text).map_err(|error| error.to_string())?;
     if index >= config.bus_bindings.meters.len() {
         return Err(format!("The table has no meter {index}."));
     }

@@ -107,7 +107,7 @@ fn only_a_global_parameter_can_be_bound() {
 
     // And a file written by hand is held to the same rule, on the page too.
     let scoped = bound().replacen("flags = \"GLOBAL\"", "flags = \"\"", 1);
-    let problem = load_mixer(&scoped).unwrap_err();
+    let problem = load_mixer(&scoped).unwrap_err().to_string();
     assert!(problem.contains("must read a global parameter"), "{problem}");
     assert!(bindings_text(&scoped).contains("must read a global parameter"));
     let scoped_again = plan_set_binding_parameter(&scoped, &level(1.0)).unwrap_err();

@@ -52,7 +52,7 @@ fn bind_text(
     field: fn(&mut AudioRemoteWindow) -> &mut String,
 ) -> Result<(), String> {
     gui.on_action(id, move |window, _, action| {
-        if let Some(text) = action_text(&action)? {
+        if let Some(text) = action_text(&action).map_err(|error| error.to_string())? {
             *field(window) = text;
         }
         Ok(())
@@ -112,12 +112,12 @@ impl AudioRemoteWindow {
     }
 
     fn undo(&mut self) -> Result<String, String> {
-        host::undo()?;
+        host::undo().map_err(|error| error.to_string())?;
         Ok("Undone.".to_owned())
     }
 
     fn redo(&mut self) -> Result<String, String> {
-        host::redo()?;
+        host::redo().map_err(|error| error.to_string())?;
         Ok("Redone.".to_owned())
     }
 
