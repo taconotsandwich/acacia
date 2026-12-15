@@ -18,7 +18,7 @@ use acacia_ecs::Component;
 use acacia_loader::Handle;
 use glam::{IVec2, Vec2};
 
-use crate::tile_data::{TileCell2D, TileData2D, TileDataLenMismatch, TilemapBoundsError};
+use crate::tile_data::{TileCell2D, TileData2D, TileDataLenMismatch, TilemapBoundsError2D};
 use crate::tileset::Tileset2D;
 
 #[cfg(feature = "physics-2d")]
@@ -321,8 +321,8 @@ impl Tilemap2D {
 
     /// Set the tile at `cell`. A tile outside the bounds grows them to hold
     /// it; clearing a cell outside them changes nothing. Fails only when the
-    /// grown bounds cannot be held, see [`TilemapBoundsError`].
-    pub fn set_tile(&mut self, cell: IVec2, tile: TileCell2D) -> Result<(), TilemapBoundsError> {
+    /// grown bounds cannot be held, see [`TilemapBoundsError2D`].
+    pub fn set_tile(&mut self, cell: IVec2, tile: TileCell2D) -> Result<(), TilemapBoundsError2D> {
         #[cfg(any(feature = "render", feature = "physics-2d"))]
         let before = self.cell_bounds();
         if !self.cells.set_tile(cell, tile)? {
@@ -347,7 +347,7 @@ impl Tilemap2D {
     /// Change the bounds to `bounds`, keeping the cells inside both and
     /// dropping the cells outside the new ones. Fails, leaving the tilemap
     /// unchanged, when the new cells cannot be allocated.
-    pub fn resize_bounds(&mut self, bounds: RectInt) -> Result<(), TilemapBoundsError> {
+    pub fn resize_bounds(&mut self, bounds: RectInt) -> Result<(), TilemapBoundsError2D> {
         if self.cells.resize_bounds(bounds)? {
             self.bounds_changed();
         }
@@ -357,7 +357,7 @@ impl Tilemap2D {
     /// Shrink the bounds to the smallest rectangle that holds every tile, or
     /// to the empty rectangle at the origin when no cell holds one. Fails,
     /// leaving the tilemap unchanged, when the cells cannot be allocated.
-    pub fn compress_bounds(&mut self) -> Result<(), TilemapBoundsError> {
+    pub fn compress_bounds(&mut self) -> Result<(), TilemapBoundsError2D> {
         if self.cells.compress_bounds()? {
             self.bounds_changed();
         }

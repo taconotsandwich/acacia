@@ -15,7 +15,7 @@ use acacia_rhi::TextureFormat;
 use acacia_shader::ShaderVariantCache;
 use acacia_shader_aot::build_shader_library;
 use acacia_shader_test_support::{SIZE, loaded, shader_backend, texture};
-use acacia_tilemap::{TileCell2D, TileData2D, TileDef2D, Tilemap2D, TilemapPlugin, Tileset2D};
+use acacia_tilemap::{TileCell2D, TileData2D, TileDef2D, Tilemap2D, TilemapPlugin2D, Tileset2D};
 use acacia_ui::UiPlugin;
 use acacia_ui_mount::TextRenderer;
 use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas};
@@ -139,7 +139,7 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
     });
 
     add_render2d_plugins(&mut app);
-    app.add_plugin(TilemapPlugin);
+    app.add_plugin(TilemapPlugin2D);
     app.add_plugin(UiPlugin);
 
     let bg = sort_layers.lookup_or_warn("Background");

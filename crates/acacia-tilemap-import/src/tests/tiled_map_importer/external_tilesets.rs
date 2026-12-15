@@ -1,7 +1,7 @@
 use super::*;
 
-use acacia_tilemap::loader::TilesetLoader;
-use acacia_tilemap::tileset::TileCollision;
+use acacia_tilemap::loader::Tileset2DLoader;
+use acacia_tilemap::tileset::TileCollision2D;
 use glam::Vec2;
 
 use super::support::{make_ctx, make_temp_dir, write_solid_png};
@@ -125,11 +125,13 @@ fn external_only_tmj_resolves_nested_tsj_assets_and_tile_metadata() {
 
     let bytes = fs::read(&tileset_output.output_path).expect("read emitted tileset");
     let mut load_ctx = LoadContext::new(ctx.asset_id());
-    let tileset = TilesetLoader.load(&bytes, &mut load_ctx).expect("load emitted tileset");
+    let tileset = Tileset2DLoader
+        .load(&bytes, &mut load_ctx)
+        .expect("load emitted tileset");
     assert_eq!(tileset.tiles.len(), 4);
     assert_eq!(tileset.tiles[0].sprite_rect.min, Vec2::new(1.0, 1.0));
     assert_eq!(tileset.tiles[1].sprite_rect.min, Vec2::new(11.0, 1.0));
-    assert_eq!(tileset.tiles[0].collision, Some(TileCollision::Full));
+    assert_eq!(tileset.tiles[0].collision, Some(TileCollision2D::Full));
     assert_eq!(
         tileset.tiles[0].properties.get("walkable"),
         Some(&acacia_binary::Value::Boolean(false))

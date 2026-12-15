@@ -28,14 +28,14 @@ impl TilemapAnimationFrame {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum AnimationClipError {
+pub enum TilemapAnimationClipError {
     Empty,
     DurationCountMismatch { frames: usize, durations: usize },
     InvalidDuration { frame: usize, duration: f32 },
     DurationOverflow,
 }
 
-impl std::fmt::Display for AnimationClipError {
+impl std::fmt::Display for TilemapAnimationClipError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Empty => f.write_str("TilemapAnimationClip must contain at least one frame"),
@@ -54,7 +54,7 @@ impl std::fmt::Display for AnimationClipError {
     }
 }
 
-impl std::error::Error for AnimationClipError {}
+impl std::error::Error for TilemapAnimationClipError {}
 
 #[derive(Debug, Clone)]
 pub struct TilemapAnimationClip {
@@ -70,12 +70,12 @@ impl TilemapAnimationClip {
         frame_durations: Vec<f32>,
         repeat_count: u32,
         direction: PlaybackDirection,
-    ) -> Result<Self, AnimationClipError> {
+    ) -> Result<Self, TilemapAnimationClipError> {
         if frames.is_empty() {
-            return Err(AnimationClipError::Empty);
+            return Err(TilemapAnimationClipError::Empty);
         }
         if frame_durations.len() != frames.len() {
-            return Err(AnimationClipError::DurationCountMismatch {
+            return Err(TilemapAnimationClipError::DurationCountMismatch {
                 frames: frames.len(),
                 durations: frame_durations.len(),
             });
@@ -83,9 +83,9 @@ impl TilemapAnimationClip {
         let frame_offsets =
             build_frame_offsets(&frame_durations, repeat_count, direction).map_err(|err| match err {
                 FrameOffsetsError::InvalidDuration { frame, duration } => {
-                    AnimationClipError::InvalidDuration { frame, duration }
+                    TilemapAnimationClipError::InvalidDuration { frame, duration }
                 }
-                FrameOffsetsError::Overflow => AnimationClipError::DurationOverflow,
+                FrameOffsetsError::Overflow => TilemapAnimationClipError::DurationOverflow,
             })?;
         Ok(Self {
             frames,

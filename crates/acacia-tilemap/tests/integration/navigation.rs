@@ -9,8 +9,8 @@ use acacia_navigation::config::NavigationConfig;
 use acacia_navigation2d::{NavMeshSource, NavigationPlugin2D, NavigationWorld2D};
 use acacia_render2d::{PixelsPerUnit, TextureAtlas};
 use acacia_tilemap::{
-    TileCell2D, TileCollision, TileData2D, TileDef2D, TileNavigation, TileNavigationShape, Tilemap2D, TilemapPlugin,
-    Tileset2D,
+    TileCell2D, TileCollision2D, TileData2D, TileDef2D, TileNavigation, TileNavigationShape, Tilemap2D,
+    TilemapPlugin2D, Tileset2D,
 };
 use glam::{IVec2, UVec2, Vec2};
 
@@ -30,7 +30,7 @@ fn tile_navigation_sources_auto_bake_and_tile_edits_update_the_world_mesh() {
         ..Default::default()
     });
     app.add_resource(PixelsPerUnit(16.0));
-    app.add_plugin(TilemapPlugin);
+    app.add_plugin(TilemapPlugin2D);
     app.add_plugin(NavigationPlugin2D);
     app.world.register_component::<WorldTransform2D>("WorldTransform2D");
     app.world.resource_mut::<NavigationConfig>().agent_types = vec![AgentType {
@@ -43,7 +43,7 @@ fn tile_navigation_sources_auto_bake_and_tile_edits_update_the_world_mesh() {
         shape: TileNavigationShape::Full,
     });
     let mut wall = floor.clone();
-    wall.collision = Some(TileCollision::Full);
+    wall.collision = Some(TileCollision2D::Full);
     let tileset = Handle::<Tileset2D>::new(AssetId::new());
     tileset.set_loading();
     tileset.set_loaded(Tileset2D {

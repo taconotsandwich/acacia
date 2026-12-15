@@ -2,7 +2,7 @@ use acacia_physics2d::Collider2D;
 use glam::{UVec2, Vec2};
 
 use crate::tilemap::{Projection, TILEMAP_COLLISION_CHUNK_SIZE, Tilemap2D, TilemapCollisionChunk};
-use crate::tileset::{TileCollision, Tileset2D};
+use crate::tileset::{TileCollision2D, Tileset2D};
 
 use crate::tile_geometry::{rectangle_points, shape_origin, shape_points};
 use crate::tile_merge::{build_solid_mask, greedy_merge_solids};
@@ -68,7 +68,7 @@ pub(super) fn generate_colliders(
                 let Some(def) = tileset.tiles.get(tile_id as usize) else {
                     continue;
                 };
-                let Some(TileCollision::Shape(points)) = def.collision.as_ref() else {
+                let Some(TileCollision2D::Shape(points)) = def.collision.as_ref() else {
                     continue;
                 };
                 let tile_size = tileset.tile_size.as_vec2();

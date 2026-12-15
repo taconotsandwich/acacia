@@ -58,7 +58,7 @@ use acacia_render3d::RenderPlugin3D;
 #[cfg(feature = "editor-package-acacia-terrain3d")]
 use acacia_terrain::TerrainPlugin3D;
 #[cfg(feature = "editor-package-acacia-tilemap")]
-use acacia_tilemap::TilemapPlugin;
+use acacia_tilemap::TilemapPlugin2D;
 #[cfg(feature = "editor-package-acacia-tilemap3d")]
 use acacia_tilemap::tilemap3d::TilemapPlugin3D;
 #[cfg(feature = "editor-package-acacia-ui")]
@@ -121,13 +121,13 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     // The 2D family. Each plugin's `build` is data-only (no GPU / window /
     // audio): descriptors register through the `NodeComponentRegistry` and the
     // GPU render paths live in separate *RenderPlugin types we don't add here
-    // (`RenderPlugin2D`, `TilemapRenderPlugin`; `LightPlugin2D::try_init_gpu`
+    // (`RenderPlugin2D`, `TilemapRenderPlugin2D`; `LightPlugin2D::try_init_gpu`
     // no-ops without a `GpuDevice`). Without these, the editor's Add Component
     // picker and node presets could attach ZERO 2D components.
     //
     // Ordering: `SpritePlugin` first (it owns the shared 2D transform / sort
     // registrations the tilemap relies on); `PhysicsPlugin2D` before
-    // `TilemapPlugin` (the tilemap defensively re-registers Rigidbody2D /
+    // `TilemapPlugin2D` (the tilemap defensively re-registers Rigidbody2D /
     // Collider2D — idempotent either way, but keeping physics ahead matches the
     // normal install order). `LightPlugin2D` is independent.
     // Sprite (SpriteRenderer / Camera2D / YSort / IsometricSort /
@@ -143,7 +143,7 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     app.add_plugin(PhysicsPlugin2D);
     // Tilemap (Tilemap).
     #[cfg(feature = "editor-package-acacia-tilemap")]
-    app.add_plugin(TilemapPlugin);
+    app.add_plugin(TilemapPlugin2D);
     #[cfg(feature = "editor-package-acacia-terrain2d")]
     app.add_plugin(acacia_terrain::terrain2d::TerrainPlugin2D);
     // 2D lighting (PointLight2D / DirectionalLight2D / AmbientLight /

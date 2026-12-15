@@ -3,7 +3,7 @@ use super::*;
 use super::support::{TMJ_TWO_TILE_LAYERS, make_ctx, make_temp_dir, write_solid_png};
 
 // -----------------------------------------------------------------------
-// Test 3: Tile layer data round-trips through TileDataLoader
+// Test 3: Tile layer data round-trips through TileData2DLoader
 // -----------------------------------------------------------------------
 
 #[test]
@@ -27,7 +27,7 @@ fn tile_layer_data_round_trips_through_tile_data_loader() {
 
     let bytes = fs::read(&tiledata_output.output_path).expect("read bin");
     let mut lctx = LoadContext::new(AssetId::new());
-    let tile_data = TileDataLoader.load(&bytes, &mut lctx).expect("load");
+    let tile_data = TileData2DLoader.load(&bytes, &mut lctx).expect("load");
 
     // ground layer: [1,1,1,1,1,0,0,1,1,0,0,1,1,1,1,1]
     // GID 1 -> local 0 (first_gid=1, so local = gid - 1 = 0)
@@ -128,7 +128,7 @@ fn tile_layer_rows_are_reversed_for_y_up_rendering() {
 
     let bytes = fs::read(&tiledata_output.output_path).expect("read bin");
     let mut lctx = LoadContext::new(AssetId::new());
-    let tile_data = TileDataLoader.load(&bytes, &mut lctx).expect("load");
+    let tile_data = TileData2DLoader.load(&bytes, &mut lctx).expect("load");
 
     // Rows reversed bottom-to-top so Tiled's top row renders at the top
     // of the Y-up world:
@@ -197,7 +197,7 @@ fn every_tiled_flip_combination_is_retained() {
         .find(|output| output.type_name == "acacia.tilemap.tiledata")
         .expect("tile data output");
     let bytes = fs::read(&output.output_path).expect("read tile data");
-    let tile_data = TileDataLoader
+    let tile_data = TileData2DLoader
         .load(&bytes, &mut LoadContext::new(output.asset_id))
         .expect("decode tile data");
     let expected = [
@@ -355,7 +355,7 @@ fn tileset_without_tilecount_derives_from_image_dimensions() {
 
     let bytes = fs::read(&tiledata_output.output_path).expect("read bin");
     let mut lctx = acacia_loader::loader::LoadContext::new(acacia_core::AssetId::new());
-    let tile_data = acacia_tilemap::tile_data::TileDataLoader
+    let tile_data = acacia_tilemap::tile_data::TileData2DLoader
         .load(&bytes, &mut lctx)
         .expect("load tile data");
 

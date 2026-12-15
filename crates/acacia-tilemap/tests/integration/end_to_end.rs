@@ -1,4 +1,4 @@
-//! End-to-end integration test: drive `TilemapPlugin` + `TilemapRenderPlugin`
+//! End-to-end integration test: drive `TilemapPlugin2D` + `TilemapRenderPlugin2D`
 //! through one `App` schedule and assert the `TilemapPreparedFrame` resource
 //! contains the visible tilemap with the expected sort key and the info
 //! uniform carrying its visible range.
@@ -13,8 +13,8 @@ use acacia_loader::Handle;
 use acacia_render::RenderPipeline;
 use acacia_render2d::{Camera2D, DEFAULT_PIXELS_PER_UNIT, PixelsPerUnit, ScreenSize, SpritePlugin, TextureAtlas};
 use acacia_tilemap::{
-    CollectedTilemap, TileCell2D, TileData2D, Tilemap2D, TilemapInfo, TilemapPlugin, TilemapPreparedFrame,
-    TilemapRenderPlugin, TilemapUploadKeys, Tileset2D,
+    CollectedTilemap, TileCell2D, TileData2D, Tilemap2D, TilemapInfo, TilemapPlugin2D, TilemapPreparedFrame,
+    TilemapRenderPlugin2D, TilemapUploadKeys, Tileset2D,
 };
 use glam::{IVec2, UVec2, Vec2};
 
@@ -55,8 +55,8 @@ fn tilemap_plugins_drive_a_visible_tilemap_through_one_frame() {
     });
     app.add_resource(PixelsPerUnit(DEFAULT_PIXELS_PER_UNIT));
     app.add_plugin(SpritePlugin);
-    app.add_plugin(TilemapPlugin);
-    app.add_plugin(TilemapRenderPlugin);
+    app.add_plugin(TilemapPlugin2D);
+    app.add_plugin(TilemapRenderPlugin2D);
 
     // Active camera at origin.
     let camera_entity = app.world.spawn();
@@ -128,8 +128,8 @@ fn prepared_frame_excludes_tilemaps_whose_viewport_does_not_intersect() {
     app.add_resource(ScreenSize { width: 32, height: 32 });
     app.add_resource(PixelsPerUnit(DEFAULT_PIXELS_PER_UNIT));
     app.add_plugin(SpritePlugin);
-    app.add_plugin(TilemapPlugin);
-    app.add_plugin(TilemapRenderPlugin);
+    app.add_plugin(TilemapPlugin2D);
+    app.add_plugin(TilemapRenderPlugin2D);
 
     let camera = app.world.spawn();
     app.world.add_component(camera, Camera2D::default());
@@ -183,8 +183,8 @@ fn prepared_frame_is_cleared_when_no_camera_is_active() {
     });
     app.add_resource(PixelsPerUnit(DEFAULT_PIXELS_PER_UNIT));
     app.add_plugin(SpritePlugin);
-    app.add_plugin(TilemapPlugin);
-    app.add_plugin(TilemapRenderPlugin);
+    app.add_plugin(TilemapPlugin2D);
+    app.add_plugin(TilemapRenderPlugin2D);
 
     // Pre-populate the prepared frame with a sentinel entry so the post-run
     // assertion proves the clear path actually fired (rather than the
@@ -244,8 +244,8 @@ fn prepared_frame_is_sorted_across_multiple_tilemaps() {
     });
     app.add_resource(PixelsPerUnit(DEFAULT_PIXELS_PER_UNIT));
     app.add_plugin(SpritePlugin);
-    app.add_plugin(TilemapPlugin);
-    app.add_plugin(TilemapRenderPlugin);
+    app.add_plugin(TilemapPlugin2D);
+    app.add_plugin(TilemapRenderPlugin2D);
 
     let camera = app.world.spawn();
     app.world.add_component(camera, Camera2D::default());

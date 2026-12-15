@@ -4,7 +4,7 @@
 //! and carries per-tile definitions: a UV rect within the atlas, an optional
 //! collision shape, a free-form properties table, and an optional animation
 //! frame list. The on-disk counterpart
-//! [`StoredTileset`] is what [`crate::loader::TilesetLoader`] deserialises
+//! [`StoredTileset2D`] is what [`crate::loader::Tileset2DLoader`] deserialises
 //! from a baked binary `.acaciadata` record.
 //!
 //! These types follow the same pattern as `Sprite` / `TextureAtlas` in
@@ -34,7 +34,7 @@ use serde::Serialize;
 /// (origin at the tile rect's `min`, +Y up to match the project-wide
 /// convention).
 #[derive(Debug, Clone, PartialEq)]
-pub enum TileCollision {
+pub enum TileCollision2D {
     /// The whole tile cell is solid.
     Full,
     /// Custom convex polygon in tile-local pixel coordinates.
@@ -66,7 +66,7 @@ pub struct TileDef2D {
     /// the rect matches `tile_size`.
     pub anchor: Option<Vec2>,
     /// Optional collision shape. Tiles with `None` have no collision.
-    pub collision: Option<TileCollision>,
+    pub collision: Option<TileCollision2D>,
     pub navigation: Option<TileNavigation>,
     /// Free-form per-tile properties from the importer (e.g.
     /// `"walkable": true`, `"damage": 5`).
@@ -119,7 +119,7 @@ impl Asset for Tileset2D {
 // Stored types — serializable, hold AssetId references
 // ---------------------------------------------------------------------------
 
-/// On-disk representation of [`TileCollision`].
+/// On-disk representation of [`TileCollision2D`].
 ///
 /// Serialized form:
 /// ```toml
@@ -152,7 +152,7 @@ pub enum StoredTileNavigation {
 
 /// One frame of a tile animation: the tile of the same tileset whose image
 /// the frame draws, and for how long. Plain data, so [`TileDef2D::animation`]
-/// and [`StoredTileDef::animation`] share it.
+/// and [`StoredTileDef2D::animation`] share it.
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(deny_unknown_fields)]
@@ -167,7 +167,7 @@ pub struct TileAnimationFrame {
 #[derive(Debug, Clone, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(deny_unknown_fields)]
-pub struct StoredTileDef {
+pub struct StoredTileDef2D {
     pub sprite_rect: Aabb2D,
     /// Anchor pixel from the sprite rect's top-left (+Y down); see
     /// [`TileDef2D::anchor`]. `None` means centred.
@@ -186,10 +186,10 @@ pub struct StoredTileDef {
 #[derive(Debug, Clone, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(deny_unknown_fields)]
-pub struct StoredTileset {
+pub struct StoredTileset2D {
     pub atlas: AssetId,
     pub tile_size: [u32; 2],
-    pub tiles: Vec<StoredTileDef>,
+    pub tiles: Vec<StoredTileDef2D>,
 }
 
 #[cfg(test)]

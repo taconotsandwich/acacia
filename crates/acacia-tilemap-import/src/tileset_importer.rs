@@ -6,7 +6,7 @@
 //! - one packed `Texture` (the atlas) at the primary `asset_id`
 //! - one `Sprite` per tile
 //! - one `TextureAtlas` subasset aggregating the per-tile sprites
-//! - one `Tileset2D` subasset that [`acacia_tilemap::TilesetLoader`] can
+//! - one `Tileset2D` subasset that [`acacia_tilemap::Tileset2DLoader`] can
 //!   load and round-trip
 //!
 //! The descriptor file is a **standalone TOML** (not a sidecar). Filenames pair
@@ -227,13 +227,13 @@ impl Importer for TilesetImporter {
             &common,
         )?;
 
-        // Step 8 & 9: build StoredTileset and write its cache file.
+        // Step 8 & 9: build StoredTileset2D and write its cache file.
         let atlas_subasset_id = ctx.subasset_id("atlas.acaciadata")?;
         let tileset_subasset_id = ctx.subasset_id("tileset.acaciadata")?;
 
         let stored_tileset = to_stored_tileset(&sliced, atlas_subasset_id, tile_size);
         let tileset_bytes = encode_stored(&stored_tileset)
-            .map_err(|err| AssetRegistryError::Import(format!("failed to serialize StoredTileset: {err}")))?;
+            .map_err(|err| AssetRegistryError::Import(format!("failed to serialize StoredTileset2D: {err}")))?;
         let tileset_output = acacia_import_core::typed::write_output(
             ctx,
             tileset_subasset_id,

@@ -86,7 +86,7 @@ fn import_orientation(orientation: &str) -> (String, Vec<TileCell2D>) {
         .expect("tile data output");
     let tile_data_bytes = fs::read(&tile_data_output.output_path).expect("read tile data");
     let mut load_ctx = LoadContext::new(tile_data_output.asset_id);
-    let tile_data = TileDataLoader
+    let tile_data = TileData2DLoader
         .load(&tile_data_bytes, &mut load_ctx)
         .expect("decode tile data");
 

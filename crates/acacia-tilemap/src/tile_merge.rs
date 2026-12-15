@@ -5,7 +5,7 @@ use glam::UVec2;
 #[cfg(any(feature = "physics-2d", feature = "navigation-2d"))]
 use crate::tile_data::TileCell2D;
 #[cfg(any(feature = "physics-2d", feature = "navigation-2d"))]
-use crate::tileset::{TileCollision, Tileset2D};
+use crate::tileset::{TileCollision2D, Tileset2D};
 
 #[cfg(any(feature = "physics-2d", feature = "navigation-2d"))]
 pub(crate) fn build_solid_mask(
@@ -25,7 +25,7 @@ pub(crate) fn build_solid_mask(
             let Some(def) = tileset.tiles.get(id as usize) else {
                 continue;
             };
-            if matches!(def.collision, Some(TileCollision::Full)) {
+            if matches!(def.collision, Some(TileCollision2D::Full)) {
                 mask[(y as usize) * size.x as usize + x as usize] = true;
             }
         }

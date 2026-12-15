@@ -114,7 +114,7 @@ impl Plugin for TerrainPlugin3D {
         // Register asset loaders. The shared `AssetServer` is created
         // by `AssetLoaderPlugin`; if a downstream embedder forgets to
         // add it we log and skip registration rather than panicking
-        // mid-build (mirrors `TilemapRenderPlugin`'s pattern).
+        // mid-build (mirrors `TilemapRenderPlugin2D`'s pattern).
         if app.world.get_resource::<AssetServer>().is_none() {
             tracing::warn!(
                 "TerrainPlugin3D: AssetServer resource missing; \

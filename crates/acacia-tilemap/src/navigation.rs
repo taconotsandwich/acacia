@@ -9,7 +9,7 @@ use glam::{UVec2, Vec2};
 
 use crate::tile_geometry::{rectangle_points, shape_origin, shape_points};
 use crate::tile_merge::{build_solid_mask, greedy_merge_solids};
-use crate::{TileCollision, TileNavigationShape, Tilemap2D, Tileset2D};
+use crate::{TileCollision2D, TileNavigationShape, Tilemap2D, Tileset2D};
 
 /// What a tilemap's navigation source was built from. A clone leaves it off,
 /// so the copy builds its own.
@@ -117,7 +117,7 @@ fn generate_source(map: &Tilemap2D, tileset: &Tileset2D, ppu: f32) -> NavMeshSou
                 }
             }
         }
-        if let Some(TileCollision::Shape(points)) = &def.collision {
+        if let Some(TileCollision2D::Shape(points)) = &def.collision {
             source.obstructions.push(
                 shape_points(cell, points, tile_size, ppu)
                     .into_iter()

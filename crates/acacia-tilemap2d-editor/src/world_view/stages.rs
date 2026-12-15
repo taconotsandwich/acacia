@@ -6,8 +6,8 @@ const TILEMAP_APP: WorldViewAppStage = WorldViewAppStage(WorldViewStage {
     package: "acacia-tilemap",
     order: 60,
     apply: |app| {
-        app.add_plugin(acacia_tilemap::TilemapPlugin);
-        app.add_plugin(acacia_tilemap::TilemapRenderPlugin);
+        app.add_plugin(acacia_tilemap::TilemapPlugin2D);
+        app.add_plugin(acacia_tilemap::TilemapRenderPlugin2D);
     },
 });
 

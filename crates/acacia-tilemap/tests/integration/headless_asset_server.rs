@@ -14,7 +14,7 @@ use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
 use acacia_loader::{AssetServer, Handle, MemoryProvider, TomlCatalog};
 use acacia_physics2d::Rigidbody2D;
 use acacia_render2d::{SpriteAlphaEncoding, StoredAtlasEntry, StoredTextureAtlas, TextureAtlas};
-use acacia_tilemap::{TileCell2D, TileData2D, Tilemap2D, TilemapColliderChild, TilemapPlugin, Tileset2D};
+use acacia_tilemap::{TileCell2D, TileData2D, Tilemap2D, TilemapColliderChild, TilemapPlugin2D, Tileset2D};
 use glam::{IVec2, Vec2};
 use serde::Serialize;
 
@@ -129,7 +129,7 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
     provider.insert(tileset_id, tileset_bytes);
 
     let mut app = App::new();
-    app.add_plugin(TilemapPlugin);
+    app.add_plugin(TilemapPlugin2D);
     {
         let server = app.world.resource_mut::<AssetServer>();
         server.add_catalog(TomlCatalog::from_toml(&catalog).unwrap());

@@ -24,7 +24,7 @@ use acacia_scripting_core::script_commands::{
     begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands, take_commands,
 };
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
-use acacia_tilemap::{Projection, TileCell2D, TileCollision, TileDef2D, Tilemap2D, Tileset2D};
+use acacia_tilemap::{Projection, TileCell2D, TileCollision2D, TileDef2D, Tilemap2D, Tileset2D};
 use acacia_tilemap_ffi::{
     DOMAIN_FFI_EXPORTS, acacia_tilemap2d_cell_has_collision, acacia_tilemap2d_get_cell_bounds,
     acacia_tilemap2d_get_projection, acacia_tilemap2d_get_tile, acacia_tilemap2d_set_tile,
@@ -98,7 +98,7 @@ fn solid_def() -> TileDef2D {
     TileDef2D {
         sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
         anchor: None,
-        collision: Some(TileCollision::Full),
+        collision: Some(TileCollision2D::Full),
         navigation: None,
         properties: Default::default(),
         animation: Vec::new(),

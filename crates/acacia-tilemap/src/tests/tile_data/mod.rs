@@ -2,7 +2,7 @@ use super::*;
 use acacia_core::AssetId;
 
 fn load(bytes: &[u8]) -> Result<TileData2D, AssetError> {
-    TileDataLoader.load(bytes, &mut LoadContext::new(AssetId::new()))
+    TileData2DLoader.load(bytes, &mut LoadContext::new(AssetId::new()))
 }
 
 fn rect(x: i32, y: i32, w: i32, h: i32) -> RectInt {
@@ -15,7 +15,7 @@ fn empty_tile_data_round_trips() {
     let mut context = LoadContext::new(AssetId::new());
     context.extension = Some("acaciadata".to_string());
     assert_eq!(
-        TileDataLoader
+        TileData2DLoader
             .load(&original.to_bytes().unwrap(), &mut context)
             .unwrap(),
         original
@@ -39,7 +39,7 @@ fn all_cell_state_and_bounds_round_trip() {
     let mut context = LoadContext::new(AssetId::new());
     context.extension = Some("acaciadata".to_string());
     assert_eq!(
-        TileDataLoader
+        TileData2DLoader
             .load(&original.to_bytes().unwrap(), &mut context)
             .unwrap(),
         original
@@ -165,7 +165,7 @@ fn transform_order_matches_all_tiled_flag_combinations() {
 fn loader_records_no_dependencies() {
     let mut ctx = LoadContext::new(AssetId::new());
     ctx.extension = Some("acaciadata".to_string());
-    let _ = TileDataLoader
+    let _ = TileData2DLoader
         .load(&TileData2D::default().to_bytes().unwrap(), &mut ctx)
         .expect("load");
     assert!(ctx.dependencies.is_empty());
@@ -196,7 +196,7 @@ fn set_tile_refuses_growth_past_i32_and_keeps_the_data() {
     let before = data.clone();
     assert_eq!(
         data.set_tile(IVec2::new(i32::MAX, 0), TileCell2D::new(2)),
-        Err(TilemapBoundsError::Overflow {
+        Err(TilemapBoundsError2D::Overflow {
             bounds: rect(0, 0, 1, 1),
             cell: IVec2::new(i32::MAX, 0),
         })
@@ -237,5 +237,5 @@ fn resize_bounds_keeps_the_shared_cells_and_compress_shrinks_to_the_tiles() {
 
 #[test]
 fn tile_data_loader_claims_acaciadata_extension() {
-    assert_eq!(TileDataLoader.extensions(), &["acaciadata"]);
+    assert_eq!(TileData2DLoader.extensions(), &["acaciadata"]);
 }

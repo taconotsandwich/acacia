@@ -11,7 +11,7 @@ use super::{TilemapColliderChild, TilemapColliderState};
 use crate::{
     TileCell2D,
     tilemap::Tilemap2D,
-    tileset::{TileCollision, TileDef2D, Tileset2D},
+    tileset::{TileCollision2D, TileDef2D, Tileset2D},
 };
 
 pub(super) fn setup_world() -> World {
@@ -53,7 +53,7 @@ pub(super) fn def_full() -> TileDef2D {
     TileDef2D {
         sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
         anchor: None,
-        collision: Some(TileCollision::Full),
+        collision: Some(TileCollision2D::Full),
         navigation: None,
         properties: Default::default(),
         animation: Vec::new(),
@@ -64,7 +64,7 @@ pub(super) fn def_shape(points: Vec<Vec2>) -> TileDef2D {
     TileDef2D {
         sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
         anchor: None,
-        collision: Some(TileCollision::Shape(points)),
+        collision: Some(TileCollision2D::Shape(points)),
         navigation: None,
         properties: Default::default(),
         animation: Vec::new(),

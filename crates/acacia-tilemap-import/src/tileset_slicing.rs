@@ -3,14 +3,14 @@
 //!
 //! Mirrors `sprite_slicing`: takes the resolved settings from
 //! [`crate::tileset_settings`] and turns them into [`SlicedTile`]s the
-//! importer assembles into a [`acacia_tilemap::tileset::StoredTileset`].
+//! importer assembles into a [`acacia_tilemap::tileset::StoredTileset2D`].
 
 use std::collections::BTreeMap;
 use std::collections::HashMap;
 
 use acacia_core::Aabb2D;
 use acacia_core::AssetId;
-use acacia_tilemap::tileset::{StoredTileCollision, StoredTileDef, StoredTileNavigation, StoredTileset};
+use acacia_tilemap::tileset::{StoredTileCollision, StoredTileDef2D, StoredTileNavigation, StoredTileset2D};
 use glam::Vec2;
 
 use crate::tileset_settings::{
@@ -22,7 +22,7 @@ use crate::tileset_settings::{
 // ---------------------------------------------------------------------------
 
 /// One tile produced by a slicing strategy, ready to be turned into a
-/// `StoredTileDef`.
+/// `StoredTileDef2D`.
 #[derive(Debug, Clone)]
 pub struct SlicedTile {
     /// Row-major tile id: `row * cols + col`.
@@ -199,27 +199,27 @@ pub fn slice_explicit(
 // Stored output bridge
 // ---------------------------------------------------------------------------
 
-/// Assemble a [`StoredTileset`] from a slice of [`SlicedTile`]s.
+/// Assemble a [`StoredTileset2D`] from a slice of [`SlicedTile`]s.
 ///
 /// `atlas_id` is supplied by the importer after it resolves the packed atlas
 /// `AssetId`. `tile_size_px` must
 /// match the `cell_size` used when slicing.
 ///
-/// The `sprite_rect` on each `StoredTileDef` uses the tile's pixel-space
+/// The `sprite_rect` on each `StoredTileDef2D` uses the tile's pixel-space
 /// bounding box expressed as a [`Aabb2D`].
-pub fn to_stored_tileset(sliced: &[SlicedTile], atlas_id: AssetId, tile_size_px: [u32; 2]) -> StoredTileset {
-    let tiles: Vec<StoredTileDef> = sliced
+pub fn to_stored_tileset(sliced: &[SlicedTile], atlas_id: AssetId, tile_size_px: [u32; 2]) -> StoredTileset2D {
+    let tiles: Vec<StoredTileDef2D> = sliced
         .iter()
         .map(|t| {
             let [x, y, w, h] = t.rect;
             let sprite_rect = Aabb2D::new(Vec2::new(x as f32, y as f32), Vec2::new((x + w) as f32, (y + h) as f32));
-            StoredTileDef {
+            StoredTileDef2D {
                 sprite_rect,
                 anchor: t.anchor,
                 collision: t.collision.clone(),
                 navigation: t.navigation.clone(),
                 // BTreeMap -> HashMap is lossless. SlicedTile uses BTreeMap for
-                // deterministic test output; StoredTileDef uses HashMap to match the
+                // deterministic test output; StoredTileDef2D uses HashMap to match the
                 // existing acacia-tilemap type.
                 properties: t.properties.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
                 animation: Vec::new(),
@@ -227,7 +227,7 @@ pub fn to_stored_tileset(sliced: &[SlicedTile], atlas_id: AssetId, tile_size_px:
         })
         .collect();
 
-    StoredTileset {
+    StoredTileset2D {
         atlas: atlas_id,
         tile_size: tile_size_px,
         tiles,

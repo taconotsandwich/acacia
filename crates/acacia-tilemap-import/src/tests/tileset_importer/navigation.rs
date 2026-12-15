@@ -1,5 +1,5 @@
 use super::*;
-use acacia_tilemap::tileset::{TileCollision, TileNavigation, TileNavigationShape};
+use acacia_tilemap::tileset::{TileCollision2D, TileNavigation, TileNavigationShape};
 
 fn import_navigation(descriptor: &str, metadata: Option<(&str, &str)>) -> acacia_tilemap::Tileset2D {
     let dir = make_temp_dir();
@@ -24,7 +24,7 @@ fn import_navigation(descriptor: &str, metadata: Option<(&str, &str)>) -> acacia
         .find(|output| output.type_name == "acacia.tilemap.tileset")
         .expect("tileset output");
     let bytes = fs::read(&output.output_path).expect("read emitted tileset");
-    let runtime = TilesetLoader
+    let runtime = Tileset2DLoader
         .load(&bytes, &mut LoadContext::new(asset_id))
         .expect("load tileset");
     fs::remove_dir_all(&dir).expect("remove fixture");
@@ -56,7 +56,7 @@ fn tiled_json_navigation_objects_keep_collision_and_apply_offsets_and_rotation()
         "[tileset]\nmode = \"tiled_json\"\nsource = \"terrain.tsj\"\n",
         Some(("terrain.tsj", metadata)),
     );
-    assert_eq!(runtime.tiles[0].collision, Some(TileCollision::Full));
+    assert_eq!(runtime.tiles[0].collision, Some(TileCollision2D::Full));
     assert_eq!(
         runtime.tiles[0].navigation,
         Some(TileNavigation {
@@ -103,7 +103,7 @@ fn tiled_xml_navigation_class_is_separate_from_collision() {
         "[tileset]\nmode = \"tiled_json\"\nsource = \"terrain.tsx\"\n",
         Some(("terrain.tsx", metadata)),
     );
-    assert_eq!(runtime.tiles[0].collision, Some(TileCollision::Full));
+    assert_eq!(runtime.tiles[0].collision, Some(TileCollision2D::Full));
     assert_eq!(
         runtime.tiles[0].navigation,
         Some(TileNavigation {
@@ -146,7 +146,7 @@ rect = [48, 0, 16, 16]
             ),
             None,
         );
-        assert_eq!(runtime.tiles[0].collision, Some(TileCollision::Full));
+        assert_eq!(runtime.tiles[0].collision, Some(TileCollision2D::Full));
         assert_eq!(
             runtime.tiles[0].navigation,
             Some(TileNavigation {

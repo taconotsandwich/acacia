@@ -166,7 +166,7 @@ fn growth_past_i32_is_refused_and_leaves_the_tilemap_alone() {
         .expect_err("bounds ending past i32::MAX");
     assert_eq!(
         err,
-        TilemapBoundsError::Overflow {
+        TilemapBoundsError2D::Overflow {
             bounds: rect(0, 0, 2, 2),
             cell: IVec2::new(i32::MAX, 0),
         }

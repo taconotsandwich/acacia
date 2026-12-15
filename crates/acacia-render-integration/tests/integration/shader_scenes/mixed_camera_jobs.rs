@@ -18,7 +18,7 @@ use acacia_render2d::{
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, Projection};
 use acacia_rhi::TextureUsages;
 use acacia_shader::{ShaderVariantCache, ShaderVariantSet};
-use acacia_tilemap::TilemapRenderPlugin;
+use acacia_tilemap::TilemapRenderPlugin2D;
 use glam::{Quat, Vec2, Vec3};
 
 mod camera_effects;
@@ -140,7 +140,7 @@ pub(super) fn composed_mixed_app(
         app.add_plugin(acacia_light2d::LightPlugin2D);
     }
     app.add_plugin(RenderPlugin2D);
-    app.add_plugin(TilemapRenderPlugin);
+    app.add_plugin(TilemapRenderPlugin2D);
     // Pixel fixtures choose unjittered rendering. Temporal tests opt in to
     // one resolve explicitly; the real default is covered by host captures.
     assert!(

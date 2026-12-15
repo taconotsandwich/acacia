@@ -1,7 +1,7 @@
 //! `.tile-data` importer.
 //!
 //! Source format: the canonical `TileData2D` binary payload that mirrors
-//! the on-disk layout `acacia_tilemap::tile_data::TileDataLoader` consumes
+//! the on-disk layout `acacia_tilemap::tile_data::TileData2DLoader` consumes
 //! at runtime. The importer's only job is to pass the bytes through to the
 //! cache and tag the entry with the `TileData2D` `type_name` so the runtime
 //! catalog routes the file to the right loader.

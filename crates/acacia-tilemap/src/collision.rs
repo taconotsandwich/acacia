@@ -4,12 +4,12 @@
 //! merged `acacia_physics2d::Collider2D` shapes
 //! attached to the tilemap entity as child entities. Two passes:
 //!
-//! 1. **Greedy merge of `TileCollision::Full` cells** into rectangles, emitted
+//! 1. **Greedy merge of `TileCollision2D::Full` cells** into rectangles, emitted
 //!    as `Collider2D::Box` children. Greedy merging is local to fixed 64×64
 //!    chunks, so an all-solid 10×10 region produces exactly one box while
 //!    edits never change geometry owned by another chunk. The output
 //!    rectangles are pairwise disjoint.
-//! 2. **Per-tile custom shapes** (`TileCollision::Shape(points)`) are never
+//! 2. **Per-tile custom shapes** (`TileCollision2D::Shape(points)`) are never
 //!    merged — each becomes its own `Collider2D::Polygon` child.
 //!
 //! ## Opt-in

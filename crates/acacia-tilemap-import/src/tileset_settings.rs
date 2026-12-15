@@ -6,8 +6,8 @@
 //! `acacia-import` can safely depend on `acacia-tilemap` because `acacia-tilemap`
 //! does not (transitively) depend on `acacia-import`. Adding the path dependency
 //! in `Cargo.toml` creates no cycle. Because there is no cycle risk,
-//! [`crate::tileset_slicing::to_stored_tileset`] uses `acacia_tilemap::StoredTileset`,
-//! `StoredTileDef`, and `StoredTileCollision` directly rather than duplicating
+//! [`crate::tileset_slicing::to_stored_tileset`] uses `acacia_tilemap::StoredTileset2D`,
+//! `StoredTileDef2D`, and `StoredTileCollision` directly rather than duplicating
 //! those shapes here. The atlas `AssetId` is a caller-supplied parameter; the
 //! importer resolves the packed atlas handle and fills it in.
 //!
@@ -19,7 +19,7 @@
 //!
 //! The highest layer that sets a field wins.
 //!
-//! Grid/explicit slicing algorithms and the `StoredTileset` bridge live in
+//! Grid/explicit slicing algorithms and the `StoredTileset2D` bridge live in
 //! [`crate::tileset_slicing`].
 
 use std::collections::BTreeMap;
@@ -77,7 +77,7 @@ pub enum TilesetSettingsError {
 /// Per-tile collision setting expressed in the sidecar.
 ///
 /// When the `[[tile]]` entry omits the `collision` field, the tile has no
-/// collision (equivalent to `None` on `StoredTileDef::collision`).
+/// collision (equivalent to `None` on `StoredTileDef2D::collision`).
 ///
 /// The variant is chosen by structural shape (`untagged`): a string selects
 /// `Simple`; a table with a `vertices` field selects `Shape`.
@@ -116,7 +116,7 @@ pub enum SimpleCollision {
 
 impl TileCollisionSettings {
     /// Convert to the stored representation. Returns `None` for explicit `None`
-    /// collision, which `StoredTileDef` stores as `collision: None`.
+    /// collision, which `StoredTileDef2D` stores as `collision: None`.
     pub fn to_stored(&self) -> Option<StoredTileCollision> {
         match self {
             TileCollisionSettings::Simple(SimpleCollision::Full) => Some(StoredTileCollision::Full),
@@ -201,7 +201,7 @@ pub enum SlicingMode {
     /// pre-composited multi-atlas packs).
     Explicit {
         /// Logical grid-cell dimensions `[width, height]` in pixels —
-        /// becomes `StoredTileset::tile_size`, the tilemap's placement
+        /// becomes `StoredTileset2D::tile_size`, the tilemap's placement
         /// pitch. Required — the importer rejects explicit-mode sidecars
         /// without it: sprite rects can be oversized relative to the cell
         /// (rendered via per-tile anchors), so the pitch cannot be inferred
@@ -333,7 +333,7 @@ pub struct TileOverride {
     #[serde(default)]
     pub rect: Option<[u32; 4]>,
     /// Anchor pixel from the tile rect's top-left (+Y down), forwarded to
-    /// `StoredTileDef::anchor`. Absent = centred (uniform cell rendering).
+    /// `StoredTileDef2D::anchor`. Absent = centred (uniform cell rendering).
     #[serde(default)]
     pub anchor: Option<[f32; 2]>,
     /// Override collision shape. If absent the default (no collision) applies.
@@ -341,7 +341,7 @@ pub struct TileOverride {
     pub collision: Option<TileCollisionSettings>,
     #[serde(default)]
     pub navigation: Option<TileNavigationSettings>,
-    /// Free-form per-tile properties, forwarded verbatim to `StoredTileDef`.
+    /// Free-form per-tile properties, forwarded verbatim to `StoredTileDef2D`.
     #[serde(default)]
     pub properties: BTreeMap<String, acacia_binary::Value>,
 }
