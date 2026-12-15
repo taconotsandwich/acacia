@@ -6,7 +6,7 @@ pub enum EffectTarget {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
-pub struct EffectHandle {
+pub struct AudioEffect {
     pub target: EffectTarget,
     /// Stable storage slot for this installation, independent of processing position.
     pub slot: usize,

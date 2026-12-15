@@ -1,4 +1,4 @@
-use crate::{EffectHandle, EffectTarget, SendTap, clock::automation::AutomationCurveInternal};
+use crate::{AudioEffect, EffectTarget, SendTap, clock::automation::AutomationCurveInternal};
 
 use super::AutomationCurve;
 use acacia_audio_core::{AudioError, BusId, VoiceId};
@@ -27,7 +27,7 @@ pub enum ClockAutomationTarget {
     },
     /// Overrides the current base or snapshot value; modulators combine
     /// afterward. Only float parameters with fixed latency qualify.
-    EffectParameter { effect: EffectHandle, index: usize },
+    EffectParameter { effect: AudioEffect, index: usize },
 }
 
 impl ClockAutomationTarget {
@@ -124,7 +124,7 @@ impl ClockAutomationTargetInternal for ClockAutomationTarget {
             | Self::VoiceSend { voice, .. } => Ok(voice),
             Self::EffectParameter {
                 effect:
-                    EffectHandle {
+                    AudioEffect {
                         target: EffectTarget::Voice(voice),
                         ..
                     },
@@ -152,7 +152,7 @@ impl ClockAutomationTargetInternal for ClockAutomationTarget {
             Self::BusGain(_)
                 | Self::BusSend { .. }
                 | Self::EffectParameter {
-                    effect: EffectHandle {
+                    effect: AudioEffect {
                         target: EffectTarget::Bus(_),
                         ..
                     },

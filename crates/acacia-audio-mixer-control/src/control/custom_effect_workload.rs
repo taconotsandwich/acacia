@@ -1,6 +1,6 @@
 use super::{AudioMixer, MixerParts};
 use crate::fixture::MixerFixture;
-use acacia_audio_clock::EffectHandle;
+use acacia_audio_clock::AudioEffect;
 use acacia_audio_clock::ports::ControlHost;
 use acacia_audio_core::{AudioMemory, BusId, PreparedMixMatrix, PreparedResampleHistory, SpeakerLayout, VoiceId};
 use acacia_audio_effects::cost::CpuCost;
@@ -216,7 +216,7 @@ impl<H: ControlHost> Harness<H> {
     }
 
     #[cfg(test)]
-    pub(crate) fn add_scale(&mut self) -> EffectHandle {
+    pub(crate) fn add_scale(&mut self) -> AudioEffect {
         self.mixer.add_custom_effect(MASTER, |_, _, _| Scale::boxed()).unwrap()
     }
 }
@@ -238,7 +238,7 @@ pub fn mix_and_effect_costs(measured: bool) -> EffectMeasurements {
             (unrendered.avg_micros, unrendered.max_micros, unrendered.measurements),
             (0, 0, 0)
         );
-        let empty = EffectHandle { slot: 1, ..slot };
+        let empty = AudioEffect { slot: 1, ..slot };
         assert_eq!(h.mixer.effect_cost(empty), None);
 
         h.render();

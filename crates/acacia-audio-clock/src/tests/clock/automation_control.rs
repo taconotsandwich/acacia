@@ -70,7 +70,7 @@ fn each_target_admits_its_own_value_range() {
         &[-24.0, 0.0, 24.0],
         &[-24.5, 24.5],
     );
-    let effect = EffectHandle {
+    let effect = AudioEffect {
         target: EffectTarget::Bus(bus),
         slot: 0,
         generation: 1,

@@ -3,7 +3,7 @@
 //! it, the handle never quietly becomes the new one.
 
 use acacia_audio::{
-    AudioEffectConfig, AudioEffectInspection, AudioInspection, AudioLiveEdit, AudioProcessorsInspection, EffectHandle,
+    AudioEffect, AudioEffectConfig, AudioEffectInspection, AudioInspection, AudioLiveEdit, AudioProcessorsInspection,
     EffectTarget, VoiceId,
 };
 use acacia_audio_mixer::event::automation::MASTER_BUS;
@@ -77,7 +77,7 @@ fn load_text(state: &EffectLoadState) -> String {
 }
 
 /// A chain as the game plays it, in processing order.
-pub fn live_chain_text(effects: &[AudioEffectInspection], selected: Option<EffectHandle>) -> String {
+pub fn live_chain_text(effects: &[AudioEffectInspection], selected: Option<AudioEffect>) -> String {
     if effects.is_empty() {
         return "No effects playing.".to_string();
     }
@@ -127,11 +127,11 @@ pub fn processors_text(processors: Option<&AudioProcessorsInspection>) -> String
 /// What a rack holds of the game: the effect it has selected.
 #[derive(Default)]
 pub struct LiveRack {
-    selected: Option<EffectHandle>,
+    selected: Option<AudioEffect>,
 }
 
 impl LiveRack {
-    pub fn selected(&self) -> Option<EffectHandle> {
+    pub fn selected(&self) -> Option<AudioEffect> {
         self.selected
     }
 
@@ -145,7 +145,7 @@ impl LiveRack {
         Ok(())
     }
 
-    fn held(&self) -> Result<EffectHandle, String> {
+    fn held(&self) -> Result<AudioEffect, String> {
         self.selected
             .ok_or_else(|| "Select an effect of the game first.".to_string())
     }

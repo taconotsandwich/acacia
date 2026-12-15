@@ -4,8 +4,8 @@
 
 use acacia_audio::HdrConfig;
 use acacia_audio::{
-    AudioEffectKind, AudioEffectParameterValue, AudioEventId, AudioEventInspection, AudioInspection, AudioLiveEdit,
-    BusId, EffectHandle, EffectTarget, ParameterKind, SendTap,
+    AudioEffect, AudioEffectKind, AudioEffectParameterValue, AudioEventId, AudioEventInspection, AudioInspection,
+    AudioLiveEdit, BusId, EffectTarget, ParameterKind, SendTap,
 };
 use serde_json::Value;
 
@@ -234,7 +234,7 @@ fn bus_target(mix: &AudioInspection, bus: BusId, make: impl FnOnce(String) -> (R
 
 fn map_effect(
     mix: &AudioInspection,
-    handle: &EffectHandle,
+    handle: &AudioEffect,
     index: usize,
     value: &AudioEffectParameterValue<'static>,
 ) -> Mapped {

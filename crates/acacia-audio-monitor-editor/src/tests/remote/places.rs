@@ -4,8 +4,8 @@
 use std::sync::Arc;
 
 use acacia_audio::{
-    AudioEffectKind, AudioEffectParameterValue, AudioEvent, AudioEventInspection, AudioInspection, AudioLiveEdit,
-    BusId, EffectHandle, EffectTarget, Fade, HdrConfig, ParameterKind, SendTap, VoiceId,
+    AudioEffect, AudioEffectKind, AudioEffectParameterValue, AudioEvent, AudioEventInspection, AudioInspection,
+    AudioLiveEdit, BusId, EffectTarget, Fade, HdrConfig, ParameterKind, SendTap, VoiceId,
 };
 use acacia_audio_mixer::config::db_to_linear;
 
@@ -192,7 +192,7 @@ fn a_handle_of_the_run_stays_on_the_game_and_says_why() {
     let event = audio.events.create(Arc::new(definition)).unwrap();
     let mix = audio.snapshot();
     let music = bus(&mix, "Music");
-    let on_voice = EffectHandle {
+    let on_voice = AudioEffect {
         target: EffectTarget::Voice(VoiceId(1)),
         slot: 0,
         generation: 1,

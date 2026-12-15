@@ -1,5 +1,5 @@
 use crate::*;
-use acacia_audio_clock::EffectHandle;
+use acacia_audio_clock::AudioEffect;
 use acacia_audio_clock::Fade;
 use acacia_audio_core::{AudioError, VoiceId, channels::SpeakerLayout, clip::AudioClip};
 use acacia_audio_effects::dsp::AudioEffectConfig;
@@ -13,7 +13,7 @@ struct Harness {
     engine: MixerEngine,
     commands: crossbeam_channel::Receiver<AudioCommand>,
     voice: VoiceId,
-    old: EffectHandle,
+    old: AudioEffect,
 }
 
 impl Harness {

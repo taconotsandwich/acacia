@@ -1,4 +1,4 @@
-use super::{EffectHandle, missing_effect, value};
+use super::{AudioEffect, missing_effect, value};
 use crate::conversions::FromFfi;
 use crate::ffi_types::FfiAudioEffectHandle;
 use crate::ffi_types::FfiAudioEffectParameterInfo;
@@ -20,7 +20,7 @@ pub extern "C" fn acacia_audio_effect_get_param_count(effect: FfiAudioEffectHand
     acacia_scripting_core::abi::guard(|| {
         with_effect!(effect, read, |owner| {
             owner
-                .effect(EffectHandle::from_ffi(effect)?)
+                .effect(AudioEffect::from_ffi(effect)?)
                 .map(|effect| effect.parameters.len() as i32)
                 .ok_or_else(missing_effect)
         })
@@ -38,7 +38,7 @@ pub extern "C" fn acacia_audio_effect_get_param_info(
     acacia_scripting_core::abi::guard(|| {
         let result = with_effect!(effect, read, |owner| {
             let parameter = owner
-                .effect(EffectHandle::from_ffi(effect)?)
+                .effect(AudioEffect::from_ffi(effect)?)
                 .ok_or_else(missing_effect)?
                 .parameters
                 .get(index as usize)
@@ -62,7 +62,7 @@ pub unsafe extern "C" fn acacia_audio_effect_get_param_name(
     acacia_scripting_core::abi::guard(|| {
         with_effect!(effect, read, |owner| {
             let parameter = owner
-                .effect(EffectHandle::from_ffi(effect)?)
+                .effect(AudioEffect::from_ffi(effect)?)
                 .ok_or_else(missing_effect)?
                 .parameters
                 .get(index as usize)
@@ -85,7 +85,7 @@ pub extern "C" fn acacia_audio_effect_set_param_int(
 ) -> StatusCode {
     acacia_scripting_core::abi::guard(|| {
         with_effect!(effect, mutate, |owner| owner.set_effect_param(
-            EffectHandle::from_ffi(effect)?,
+            AudioEffect::from_ffi(effect)?,
             index as usize,
             value
         ))
@@ -101,7 +101,7 @@ pub extern "C" fn acacia_audio_effect_get_param_int(
 ) -> StatusCode {
     acacia_scripting_core::abi::guard(|| {
         let result = with_effect!(effect, read, |owner| {
-            match owner.effect_param(EffectHandle::from_ffi(effect)?, index as usize) {
+            match owner.effect_param(AudioEffect::from_ffi(effect)?, index as usize) {
                 Some(AudioEffectParameterValue::Integer(value)) => Ok(value),
                 _ => Err(invalid_parameter()),
             }
@@ -122,7 +122,7 @@ pub extern "C" fn acacia_audio_effect_set_param_bool(
             return value::invalid("parameter boolean must be 0 or 1");
         }
         with_effect!(effect, mutate, |owner| owner.set_effect_param(
-            EffectHandle::from_ffi(effect)?,
+            AudioEffect::from_ffi(effect)?,
             index as usize,
             value != 0
         ))
@@ -138,7 +138,7 @@ pub extern "C" fn acacia_audio_effect_get_param_bool(
 ) -> StatusCode {
     acacia_scripting_core::abi::guard(|| {
         let result = with_effect!(effect, read, |owner| {
-            match owner.effect_param(EffectHandle::from_ffi(effect)?, index as usize) {
+            match owner.effect_param(AudioEffect::from_ffi(effect)?, index as usize) {
                 Some(AudioEffectParameterValue::Boolean(value)) => Ok(u8::from(value)),
                 _ => Err(invalid_parameter()),
             }
@@ -168,7 +168,7 @@ pub unsafe extern "C" fn acacia_audio_effect_set_param_data(
             Err(err) => return report("data", err),
         };
         with_effect!(effect, mutate, |owner| owner.set_effect_param(
-            EffectHandle::from_ffi(effect)?,
+            AudioEffect::from_ffi(effect)?,
             index as usize,
             data
         ))
@@ -205,7 +205,7 @@ pub unsafe extern "C" fn acacia_audio_effect_get_param_data(
         };
         with_effect!(effect, read, |owner| {
             let control = owner
-                .effect(EffectHandle::from_ffi(effect)?)
+                .effect(AudioEffect::from_ffi(effect)?)
                 .ok_or_else(missing_effect)?;
             let parameter = control.parameters.get(index as usize).ok_or_else(invalid_parameter)?;
             let data = if default_value != 0 {

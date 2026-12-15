@@ -3,7 +3,7 @@ use acacia_audio_clock::FadeShape;
 use acacia_audio_core::AudioRenderState;
 
 use acacia_audio_clock::clock::automation::control::ClockAutomationTargetInternal;
-use acacia_audio_clock::{AutomationHandle, AutomationPoint, ClockAutomationTarget, EffectHandle};
+use acacia_audio_clock::{AudioEffect, AutomationHandle, AutomationPoint, ClockAutomationTarget};
 use acacia_audio_core::{AudioError, BusId, VoiceId, clip::AudioClip};
 use acacia_audio_effects::{dsp::AudioEffectConfig, dsp::AudioEffectKind};
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
@@ -26,7 +26,7 @@ struct Harness {
     engine: MixerEngine,
     rx: crossbeam_channel::Receiver<AudioCommand>,
     voice: VoiceId,
-    effect: EffectHandle,
+    effect: AudioEffect,
 }
 
 fn point(dsp_sample: u64, value: f32) -> AutomationPoint {

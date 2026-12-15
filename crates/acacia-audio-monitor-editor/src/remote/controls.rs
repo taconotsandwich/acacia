@@ -3,8 +3,8 @@
 //! handle in it is taken from there, so none is ever kept.
 
 use acacia_audio::{
-    AudioEffectParameterShape, AudioEffectParameterValue, AudioEventId, AudioInspection, AudioLiveEdit, BusId,
-    EffectHandle, Fade, HdrConfig, SendTap, VcaId, VoiceId,
+    AudioEffect, AudioEffectParameterShape, AudioEffectParameterValue, AudioEventId, AudioInspection, AudioLiveEdit,
+    BusId, Fade, HdrConfig, SendTap, VcaId, VoiceId,
 };
 use acacia_audio_mixer::config::db_to_linear;
 
@@ -39,7 +39,7 @@ enum What {
         tap: SendTap,
     },
     Effect {
-        handle: EffectHandle,
+        handle: AudioEffect,
         index: usize,
         shape: AudioEffectParameterShape,
     },

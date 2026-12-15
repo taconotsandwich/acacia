@@ -79,6 +79,7 @@ pub use acacia_audio_capture_api::{
     RecordedStream, RecordedStreamEvent, RecordedStreamObservation, RecordedStreamReadStatus, RecordedStreamReplacement,
 };
 pub use acacia_audio_clock::AudioClock;
+pub use acacia_audio_clock::AudioEffect;
 pub use acacia_audio_clock::AudioSessionState;
 pub use acacia_audio_clock::AutomationCurve;
 pub use acacia_audio_clock::AutomationHandle;
@@ -86,7 +87,6 @@ pub use acacia_audio_clock::AutomationPoint;
 pub use acacia_audio_clock::BeatClock;
 pub use acacia_audio_clock::ClockAutomationTarget;
 pub use acacia_audio_clock::DspClock;
-pub use acacia_audio_clock::EffectHandle;
 pub use acacia_audio_clock::EffectTarget;
 pub use acacia_audio_clock::Fade;
 pub use acacia_audio_clock::FadeShape;

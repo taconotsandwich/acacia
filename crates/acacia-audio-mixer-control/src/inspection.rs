@@ -1,4 +1,4 @@
-use acacia_audio_clock::EffectHandle;
+use acacia_audio_clock::AudioEffect;
 use acacia_audio_core::{BusId, VcaId, VoiceId};
 use acacia_audio_effects::cost::CpuCost;
 use acacia_audio_effects::dsp::AudioEffectKind;
@@ -37,7 +37,7 @@ pub struct AudioVoiceInspection {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AudioEffectInspection {
-    pub handle: EffectHandle,
+    pub handle: AudioEffect,
     pub kind: AudioEffectKind,
     pub bypass: bool,
     pub load_state: crate::control::EffectLoadState,
@@ -77,7 +77,7 @@ pub struct AudioVcaInspection {
 }
 
 pub fn effect_snapshot(
-    handle: EffectHandle,
+    handle: AudioEffect,
     effect: &crate::control::EffectControl,
     latency_frames: usize,
     cost: CpuCost,

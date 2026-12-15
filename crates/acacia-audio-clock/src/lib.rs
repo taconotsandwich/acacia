@@ -3,8 +3,8 @@
 
 #![forbid(unsafe_code)]
 
+mod audio_effect;
 pub mod clock;
-mod effect_handle;
 mod fade;
 mod fade_shape;
 pub mod ports;
@@ -12,11 +12,11 @@ mod send_tap;
 mod session;
 pub mod transport;
 
+pub use audio_effect::{AudioEffect, EffectTarget};
 pub use clock::{
     AudioClock, AutomationCurve, AutomationHandle, AutomationPoint, BeatClock, BeatNotice, BeatTracker,
     ClockAutomationTarget, DspClock, MusicalTime, Quantization, ScheduledTime, TempoMap, TempoSegment,
 };
-pub use effect_handle::{EffectHandle, EffectTarget};
 pub use fade::{Fade, FadeInternal};
 pub use fade_shape::FadeShape;
 pub use send_tap::SendTap;

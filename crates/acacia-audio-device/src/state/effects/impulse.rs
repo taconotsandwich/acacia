@@ -60,7 +60,7 @@ impl AudioState {
         }
     }
 
-    pub fn set_impulse_response(&mut self, handle: EffectHandle, clip: &AudioClip) -> Result<(), AudioError> {
+    pub fn set_impulse_response(&mut self, handle: AudioEffect, clip: &AudioClip) -> Result<(), AudioError> {
         let voice = self.validate_effect(handle)?;
         if self.tracked_voices[&voice].effects[handle.slot]
             .as_ref()
@@ -85,7 +85,7 @@ impl AudioState {
 
     fn submit_voice_impulse(
         &self,
-        handle: EffectHandle,
+        handle: AudioEffect,
         mut effect: acacia_audio_mixer::dsp::chain::PreparedEffect,
     ) -> Result<(), acacia_audio_mixer::dsp::chain::PreparedEffect> {
         let EffectTarget::Voice(voice) = handle.target else {

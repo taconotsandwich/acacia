@@ -1,5 +1,5 @@
 use super::*;
-use acacia_audio_clock::EffectHandle;
+use acacia_audio_clock::AudioEffect;
 use acacia_audio_core::AudioClip;
 use acacia_audio_effects::dsp::AudioEffectConfig;
 use acacia_audio_mixer::dsp::chain::PreparedEffect;
@@ -109,7 +109,7 @@ impl<H: ControlHost> AudioMixer<H> {
         }
     }
 
-    pub fn set_impulse_response(&mut self, handle: EffectHandle, clip: &AudioClip) -> Result<(), AudioError> {
+    pub fn set_impulse_response(&mut self, handle: AudioEffect, clip: &AudioClip) -> Result<(), AudioError> {
         let (bus, slot) = self.validate_effect_handle(handle)?;
         if self.effect_kind(handle) != Some(AudioEffectKind::ConvolutionReverb) {
             return Err(invalid("effect", "impulse response requires a convolution effect"));
@@ -130,7 +130,7 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(())
     }
 
-    fn submit_impulse(&self, handle: EffectHandle, mut effect: PreparedEffect) -> Result<(), PreparedEffect> {
+    fn submit_impulse(&self, handle: AudioEffect, mut effect: PreparedEffect) -> Result<(), PreparedEffect> {
         let (bus, slot) = self
             .validate_effect_handle(handle)
             .expect("validated convolution effect");

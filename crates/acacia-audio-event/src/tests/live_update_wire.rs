@@ -3,7 +3,7 @@ use acacia_audio_clock::Fade;
 use acacia_audio_clock::SendTap;
 use acacia_audio_core::{BusId, VcaId, VoiceId};
 
-use acacia_audio_clock::{EffectHandle, EffectTarget, Quantization};
+use acacia_audio_clock::{AudioEffect, EffectTarget, Quantization};
 use acacia_audio_core::AudioEventId;
 use acacia_audio_device::{
     AudioMixer, AudioState, source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind,
@@ -15,7 +15,7 @@ use acacia_audio_source_graph::{GraphPin, SourceGraphOptions};
 #[test]
 fn live_update_wire_fixture_covers_edits_and_responses_for_managed_clients() {
     use AudioLiveEdit::*;
-    let effect = EffectHandle {
+    let effect = AudioEffect {
         target: EffectTarget::Voice(VoiceId(7)),
         slot: 1,
         generation: u64::MAX,

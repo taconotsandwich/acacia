@@ -3,10 +3,10 @@ use crate::command_capture::AudioCommandReplay;
 use crate::command_capture::RecordedAudioCommand;
 use acacia_audio_capture::RecordedMixerCommand;
 use acacia_audio_capture_api::FadeState;
+use acacia_audio_clock::AudioEffect;
 use acacia_audio_clock::AutomationCurve;
 use acacia_audio_clock::AutomationPoint;
 use acacia_audio_clock::ClockAutomationTarget;
-use acacia_audio_clock::EffectHandle;
 use acacia_audio_clock::EffectTarget;
 use acacia_audio_clock::SendTap;
 use acacia_audio_core::RenderLimits;
@@ -54,7 +54,7 @@ fn clear(run: &Run, target: ClockAutomationTarget) {
 
 fn effect_target(target: EffectTarget) -> ClockAutomationTarget {
     ClockAutomationTarget::EffectParameter {
-        effect: EffectHandle {
+        effect: AudioEffect {
             target,
             slot: 0,
             generation: 1,

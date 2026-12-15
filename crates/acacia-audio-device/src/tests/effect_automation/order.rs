@@ -1,12 +1,12 @@
 use super::*;
-use acacia_audio_clock::EffectHandle;
+use acacia_audio_clock::AudioEffect;
 use acacia_audio_clock::EffectTarget;
 use acacia_audio_clock::Fade;
 use acacia_audio_clock::clock::automation::control::ClockAutomationTargetInternal;
 use acacia_audio_mixer::event::snapshot::SnapshotData;
 use acacia_audio_voice::{voice::modulation::LfoWaveform, voice::preset::AudioPreset};
 
-fn add(h: &mut Harness, config: AudioEffectConfig) -> EffectHandle {
+fn add(h: &mut Harness, config: AudioEffectConfig) -> AudioEffect {
     if h.target(0).is_bus() {
         h.mixer.add_effect(BusId(0), &config)
     } else {
@@ -15,7 +15,7 @@ fn add(h: &mut Harness, config: AudioEffectConfig) -> EffectHandle {
     .unwrap()
 }
 
-fn position(h: &Harness, effect: EffectHandle) -> Option<usize> {
+fn position(h: &Harness, effect: AudioEffect) -> Option<usize> {
     if matches!(effect.target, EffectTarget::Bus(_)) {
         h.mixer.effect_position(effect)
     } else {
@@ -23,7 +23,7 @@ fn position(h: &Harness, effect: EffectHandle) -> Option<usize> {
     }
 }
 
-fn move_to(h: &mut Harness, effect: EffectHandle, position: usize) -> Result<(), AudioError> {
+fn move_to(h: &mut Harness, effect: AudioEffect, position: usize) -> Result<(), AudioError> {
     if matches!(effect.target, EffectTarget::Bus(_)) {
         h.mixer.move_effect(effect, position)
     } else {
@@ -31,7 +31,7 @@ fn move_to(h: &mut Harness, effect: EffectHandle, position: usize) -> Result<(),
     }
 }
 
-fn remove(h: &mut Harness, effect: EffectHandle) {
+fn remove(h: &mut Harness, effect: AudioEffect) {
     if matches!(effect.target, EffectTarget::Bus(_)) {
         h.mixer.remove_effect(effect)
     } else {

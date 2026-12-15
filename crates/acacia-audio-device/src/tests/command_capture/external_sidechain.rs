@@ -1,6 +1,6 @@
 use super::*;
 use crate::AudioMixer;
-use acacia_audio_clock::EffectHandle;
+use acacia_audio_clock::AudioEffect;
 use acacia_audio_clock::EffectTarget;
 use acacia_audio_core::channels::ChannelMixMatrix;
 use acacia_audio_core::clip::AudioClip;
@@ -32,7 +32,7 @@ fn dynamics(key: Option<BusId>) -> AudioEffectConfig {
     config
 }
 
-fn setup(reverse: bool, on_voice: bool, key_gain: f32) -> (Run, AudioMixer, EffectHandle) {
+fn setup(reverse: bool, on_voice: bool, key_gain: f32) -> (Run, AudioMixer, AudioEffect) {
     setup_latencies(reverse, on_voice, key_gain, 0, 0)
 }
 
@@ -50,7 +50,7 @@ fn setup_latencies(
     key_gain: f32,
     key_frames: usize,
     prefix_frames: usize,
-) -> (Run, AudioMixer, EffectHandle) {
+) -> (Run, AudioMixer, AudioEffect) {
     let mut config = AudioConfig {
         buffer_size: 64,
         physical_voices: 4,

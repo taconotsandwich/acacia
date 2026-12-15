@@ -5,7 +5,7 @@ use acacia_audio_device::state::internal::AudioStateInternal as _;
 use serde::{Deserialize, Serialize};
 
 use crate::AudioEvents;
-use acacia_audio_clock::{EffectHandle, EffectTarget, Quantization};
+use acacia_audio_clock::{AudioEffect, EffectTarget, Quantization};
 use acacia_audio_core::AudioEventId;
 use acacia_audio_core::{AudioError, BusId, VcaId, VoiceId};
 use acacia_audio_device::{AudioMixer, AudioState};
@@ -99,20 +99,20 @@ pub enum AudioLiveEdit {
         fade: Fade,
     },
     EffectParameter {
-        effect: EffectHandle,
+        effect: AudioEffect,
         index: usize,
         value: AudioEffectParameterValue<'static>,
     },
     EffectBypass {
-        effect: EffectHandle,
+        effect: AudioEffect,
         bypass: bool,
     },
     EffectMove {
-        effect: EffectHandle,
+        effect: AudioEffect,
         position: usize,
     },
     EffectRemove {
-        effect: EffectHandle,
+        effect: AudioEffect,
     },
     EffectAdd {
         target: EffectTarget,
@@ -218,7 +218,7 @@ pub trait AudioLiveCaptureHost {
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum AudioLiveEditResult {
     Accepted,
-    Effect { handle: EffectHandle },
+    Effect { handle: AudioEffect },
 }
 
 impl AudioLiveContext<'_> {
