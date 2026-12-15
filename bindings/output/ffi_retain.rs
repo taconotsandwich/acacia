@@ -1558,13 +1558,13 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_binary_asset_bytes();
         fn acacia_binary_asset_len();
         #[cfg(feature = "acacia-physics2d")]
-        fn acacia_box_collider_2d_get();
+        fn acacia_box_collider2d_get();
         #[cfg(feature = "acacia-physics2d")]
-        fn acacia_box_collider_2d_set();
+        fn acacia_box_collider2d_set();
         #[cfg(feature = "acacia-physics3d")]
-        fn acacia_box_collider_get();
+        fn acacia_box_collider3d_get();
         #[cfg(feature = "acacia-physics3d")]
-        fn acacia_box_collider_set();
+        fn acacia_box_collider3d_set();
         #[cfg(feature = "acacia-rendering2d")]
         fn acacia_camera2d_fit_zoom();
         #[cfg(feature = "acacia-rendering2d")]
@@ -1608,13 +1608,13 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_camera3d_world_to_screen();
         #[cfg(feature = "acacia-physics2d")]
-        fn acacia_capsule_collider_2d_get();
+        fn acacia_capsule_collider2d_get();
         #[cfg(feature = "acacia-physics2d")]
-        fn acacia_capsule_collider_2d_set();
+        fn acacia_capsule_collider2d_set();
         #[cfg(feature = "acacia-physics3d")]
-        fn acacia_capsule_collider_get();
+        fn acacia_capsule_collider3d_get();
         #[cfg(feature = "acacia-physics3d")]
-        fn acacia_capsule_collider_set();
+        fn acacia_capsule_collider3d_set();
         #[cfg(feature = "acacia-physics2d")]
         fn acacia_character_controller2d_get_ground_normal();
         #[cfg(feature = "acacia-physics2d")]
@@ -1622,7 +1622,7 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-physics2d")]
         fn acacia_character_controller2d_get_velocity();
         #[cfg(feature = "acacia-physics2d")]
-        fn acacia_character_controller2d_move();
+        fn acacia_character_controller2d_move_by();
         #[cfg(feature = "acacia-physics2d")]
         fn acacia_character_controller2d_set_skin_width();
         #[cfg(feature = "acacia-physics2d")]
@@ -1636,7 +1636,7 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-physics3d")]
         fn acacia_character_controller3d_get_velocity();
         #[cfg(feature = "acacia-physics3d")]
-        fn acacia_character_controller3d_move();
+        fn acacia_character_controller3d_move_by();
         #[cfg(feature = "acacia-physics3d")]
         fn acacia_character_controller3d_set_skin_width();
         #[cfg(feature = "acacia-physics3d")]
@@ -1644,9 +1644,9 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-physics3d")]
         fn acacia_character_controller3d_set_step_height();
         #[cfg(feature = "acacia-physics2d")]
-        fn acacia_circle_collider_2d_get();
+        fn acacia_circle_collider_get();
         #[cfg(feature = "acacia-physics2d")]
-        fn acacia_circle_collider_2d_set();
+        fn acacia_circle_collider_set();
         #[cfg(feature = "acacia-cloth")]
         fn acacia_cloth_add_capsule_collider();
         #[cfg(feature = "acacia-cloth")]
@@ -1728,17 +1728,17 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-collections")]
         fn acacia_collections_spatial_map_update();
         #[cfg(feature = "acacia-physics2d")]
-        fn acacia_collider_2d_get_type();
+        fn acacia_collider2d_get_type();
         #[cfg(feature = "acacia-physics3d")]
-        fn acacia_collider_get_type();
+        fn acacia_collider3d_get_type();
         #[cfg(feature = "acacia-physics2d")]
-        fn acacia_collider_props_2d_get();
+        fn acacia_collider_props2d_get();
         #[cfg(feature = "acacia-physics2d")]
-        fn acacia_collider_props_2d_set();
+        fn acacia_collider_props2d_set();
         #[cfg(feature = "acacia-physics3d")]
-        fn acacia_collider_props_get();
+        fn acacia_collider_props3d_get();
         #[cfg(feature = "acacia-physics3d")]
-        fn acacia_collider_props_set();
+        fn acacia_collider_props3d_set();
         fn acacia_collision_preset_get();
         fn acacia_component_at();
         fn acacia_component_count();
@@ -1804,11 +1804,11 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_decal_set();
         #[cfg(feature = "acacia-physics2d")]
-        fn acacia_edge_collider_2d_get_point_count();
+        fn acacia_edge_collider_get_point_count();
         #[cfg(feature = "acacia-physics2d")]
-        fn acacia_edge_collider_2d_get_points();
+        fn acacia_edge_collider_get_points();
         #[cfg(feature = "acacia-physics2d")]
-        fn acacia_edge_collider_2d_set_points();
+        fn acacia_edge_collider_set_points();
         fn acacia_entity_add_component();
         fn acacia_entity_add_instance();
         fn acacia_entity_create();
@@ -2192,17 +2192,17 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-input")]
         fn acacia_input_was_released_within();
         #[cfg(feature = "acacia-physics2d")]
-        fn acacia_joint_2d_get();
+        fn acacia_joint2d_get();
         #[cfg(feature = "acacia-physics2d")]
-        fn acacia_joint_2d_remove();
+        fn acacia_joint2d_remove();
         #[cfg(feature = "acacia-physics2d")]
-        fn acacia_joint_2d_set();
+        fn acacia_joint2d_set();
         #[cfg(feature = "acacia-physics3d")]
-        fn acacia_joint_get();
+        fn acacia_joint3d_get();
         #[cfg(feature = "acacia-physics3d")]
-        fn acacia_joint_remove();
+        fn acacia_joint3d_remove();
         #[cfg(feature = "acacia-physics3d")]
-        fn acacia_joint_set();
+        fn acacia_joint3d_set();
         fn acacia_layer_get_by_name();
         fn acacia_layer_get_name();
         #[cfg(feature = "acacia-lighting2d")]
@@ -2708,57 +2708,57 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-particles3d")]
         fn acacia_particle_system3d_stop();
         #[cfg(feature = "acacia-physics2d")]
-        fn acacia_physics_2d_get_gravity();
+        fn acacia_physics2d_boxcast();
         #[cfg(feature = "acacia-physics2d")]
-        fn acacia_physics_2d_overlap_box();
+        fn acacia_physics2d_circlecast();
         #[cfg(feature = "acacia-physics2d")]
-        fn acacia_physics_2d_overlap_circle();
+        fn acacia_physics2d_get_gravity();
         #[cfg(feature = "acacia-physics2d")]
-        fn acacia_physics_2d_point_inside();
+        fn acacia_physics2d_overlap_box();
         #[cfg(feature = "acacia-physics2d")]
-        fn acacia_physics_2d_raycast();
+        fn acacia_physics2d_overlap_circle();
         #[cfg(feature = "acacia-physics2d")]
-        fn acacia_physics_2d_raycast_all();
+        fn acacia_physics2d_point_inside();
         #[cfg(feature = "acacia-physics2d")]
-        fn acacia_physics_2d_set_gravity();
+        fn acacia_physics2d_raycast();
         #[cfg(feature = "acacia-physics2d")]
-        fn acacia_physics_2d_shapecast_box();
+        fn acacia_physics2d_raycast_all();
         #[cfg(feature = "acacia-physics2d")]
-        fn acacia_physics_2d_shapecast_circle();
+        fn acacia_physics2d_set_gravity();
         #[cfg(feature = "acacia-physics2d")]
-        fn acacia_physics_2d_test_world_register_components();
+        fn acacia_physics2d_test_world_register_components();
         #[cfg(feature = "acacia-physics3d")]
-        fn acacia_physics_boxcast();
+        fn acacia_physics3d_boxcast();
         #[cfg(feature = "acacia-physics3d")]
-        fn acacia_physics_capsulecast();
+        fn acacia_physics3d_capsulecast();
+        #[cfg(feature = "acacia-physics3d")]
+        fn acacia_physics3d_get_gravity();
+        #[cfg(feature = "acacia-physics3d")]
+        fn acacia_physics3d_overlap_box();
+        #[cfg(feature = "acacia-physics3d")]
+        fn acacia_physics3d_overlap_capsule();
+        #[cfg(feature = "acacia-physics3d")]
+        fn acacia_physics3d_overlap_sphere();
+        #[cfg(feature = "acacia-physics3d")]
+        fn acacia_physics3d_point_inside();
+        #[cfg(feature = "acacia-physics3d")]
+        fn acacia_physics3d_raycast();
+        #[cfg(feature = "acacia-physics3d")]
+        fn acacia_physics3d_raycast_all();
+        #[cfg(feature = "acacia-physics3d")]
+        fn acacia_physics3d_set_gravity();
+        #[cfg(feature = "acacia-physics3d")]
+        fn acacia_physics3d_spherecast();
         #[cfg(feature = "acacia-physics3d")]
         fn acacia_physics_debug_set_enabled();
         #[cfg(feature = "acacia-physics3d")]
         fn acacia_physics_debug_set_flags();
-        #[cfg(feature = "acacia-physics3d")]
-        fn acacia_physics_get_gravity();
-        #[cfg(feature = "acacia-physics3d")]
-        fn acacia_physics_overlap_box();
-        #[cfg(feature = "acacia-physics3d")]
-        fn acacia_physics_overlap_capsule();
-        #[cfg(feature = "acacia-physics3d")]
-        fn acacia_physics_overlap_sphere();
-        #[cfg(feature = "acacia-physics3d")]
-        fn acacia_physics_point_inside();
-        #[cfg(feature = "acacia-physics3d")]
-        fn acacia_physics_raycast();
-        #[cfg(feature = "acacia-physics3d")]
-        fn acacia_physics_raycast_all();
-        #[cfg(feature = "acacia-physics3d")]
-        fn acacia_physics_set_gravity();
-        #[cfg(feature = "acacia-physics3d")]
-        fn acacia_physics_spherecast();
         #[cfg(feature = "acacia-physics2d")]
-        fn acacia_polygon_collider_2d_get_vertex_count();
+        fn acacia_polygon_collider_get_vertex_count();
         #[cfg(feature = "acacia-physics2d")]
-        fn acacia_polygon_collider_2d_get_vertices();
+        fn acacia_polygon_collider_get_vertices();
         #[cfg(feature = "acacia-physics2d")]
-        fn acacia_polygon_collider_2d_set();
+        fn acacia_polygon_collider_set();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_probe_volume_data_values();
         #[cfg(feature = "acacia-rendering3d")]
@@ -2854,17 +2854,17 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-rendering")]
         fn acacia_render_zones_get();
         #[cfg(feature = "acacia-physics2d")]
-        fn acacia_rigidbody2d_apply_force();
+        fn acacia_rigidbody2d_add_force();
         #[cfg(feature = "acacia-physics2d")]
-        fn acacia_rigidbody2d_apply_force_at_point();
+        fn acacia_rigidbody2d_add_force_at_point();
         #[cfg(feature = "acacia-physics2d")]
-        fn acacia_rigidbody2d_apply_impulse();
+        fn acacia_rigidbody2d_add_impulse();
         #[cfg(feature = "acacia-physics2d")]
-        fn acacia_rigidbody2d_apply_impulse_at_point();
+        fn acacia_rigidbody2d_add_impulse_at_point();
         #[cfg(feature = "acacia-physics2d")]
-        fn acacia_rigidbody2d_apply_torque();
+        fn acacia_rigidbody2d_add_torque();
         #[cfg(feature = "acacia-physics2d")]
-        fn acacia_rigidbody2d_apply_torque_impulse();
+        fn acacia_rigidbody2d_add_torque_impulse();
         #[cfg(feature = "acacia-physics2d")]
         fn acacia_rigidbody2d_get();
         #[cfg(feature = "acacia-physics2d")]
@@ -2898,9 +2898,9 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-physics3d")]
         fn acacia_rigidbody3d_get_center_of_mass();
         #[cfg(feature = "acacia-physics3d")]
-        fn acacia_rigidbody3d_get_mass();
+        fn acacia_rigidbody3d_get_linear_velocity();
         #[cfg(feature = "acacia-physics3d")]
-        fn acacia_rigidbody3d_get_velocity();
+        fn acacia_rigidbody3d_get_mass();
         #[cfg(feature = "acacia-physics3d")]
         fn acacia_rigidbody3d_is_sleeping();
         #[cfg(feature = "acacia-physics3d")]
@@ -2912,7 +2912,7 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-physics3d")]
         fn acacia_rigidbody3d_set_angular_velocity();
         #[cfg(feature = "acacia-physics3d")]
-        fn acacia_rigidbody3d_set_velocity();
+        fn acacia_rigidbody3d_set_linear_velocity();
         #[cfg(feature = "acacia-physics3d")]
         fn acacia_rigidbody3d_sleep();
         #[cfg(feature = "acacia-physics3d")]
@@ -5354,13 +5354,13 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_binary_asset_bytes as *const () as usize);
     black_box(acacia_binary_asset_len as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_box_collider_2d_get as *const () as usize);
+    black_box(acacia_box_collider2d_get as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_box_collider_2d_set as *const () as usize);
+    black_box(acacia_box_collider2d_set as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
-    black_box(acacia_box_collider_get as *const () as usize);
+    black_box(acacia_box_collider3d_get as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
-    black_box(acacia_box_collider_set as *const () as usize);
+    black_box(acacia_box_collider3d_set as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_camera2d_fit_zoom as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
@@ -5404,13 +5404,13 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_camera3d_world_to_screen as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_capsule_collider_2d_get as *const () as usize);
+    black_box(acacia_capsule_collider2d_get as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_capsule_collider_2d_set as *const () as usize);
+    black_box(acacia_capsule_collider2d_set as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
-    black_box(acacia_capsule_collider_get as *const () as usize);
+    black_box(acacia_capsule_collider3d_get as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
-    black_box(acacia_capsule_collider_set as *const () as usize);
+    black_box(acacia_capsule_collider3d_set as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_character_controller2d_get_ground_normal as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
@@ -5418,7 +5418,7 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_character_controller2d_get_velocity as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_character_controller2d_move as *const () as usize);
+    black_box(acacia_character_controller2d_move_by as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_character_controller2d_set_skin_width as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
@@ -5432,7 +5432,7 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_character_controller3d_get_velocity as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
-    black_box(acacia_character_controller3d_move as *const () as usize);
+    black_box(acacia_character_controller3d_move_by as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_character_controller3d_set_skin_width as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
@@ -5440,9 +5440,9 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_character_controller3d_set_step_height as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_circle_collider_2d_get as *const () as usize);
+    black_box(acacia_circle_collider_get as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_circle_collider_2d_set as *const () as usize);
+    black_box(acacia_circle_collider_set as *const () as usize);
     #[cfg(feature = "acacia-cloth")]
     black_box(acacia_cloth_add_capsule_collider as *const () as usize);
     #[cfg(feature = "acacia-cloth")]
@@ -5524,17 +5524,17 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-collections")]
     black_box(acacia_collections_spatial_map_update as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_collider_2d_get_type as *const () as usize);
+    black_box(acacia_collider2d_get_type as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
-    black_box(acacia_collider_get_type as *const () as usize);
+    black_box(acacia_collider3d_get_type as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_collider_props_2d_get as *const () as usize);
+    black_box(acacia_collider_props2d_get as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_collider_props_2d_set as *const () as usize);
+    black_box(acacia_collider_props2d_set as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
-    black_box(acacia_collider_props_get as *const () as usize);
+    black_box(acacia_collider_props3d_get as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
-    black_box(acacia_collider_props_set as *const () as usize);
+    black_box(acacia_collider_props3d_set as *const () as usize);
     black_box(acacia_collision_preset_get as *const () as usize);
     black_box(acacia_component_at as *const () as usize);
     black_box(acacia_component_count as *const () as usize);
@@ -5600,11 +5600,11 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_decal_set as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_edge_collider_2d_get_point_count as *const () as usize);
+    black_box(acacia_edge_collider_get_point_count as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_edge_collider_2d_get_points as *const () as usize);
+    black_box(acacia_edge_collider_get_points as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_edge_collider_2d_set_points as *const () as usize);
+    black_box(acacia_edge_collider_set_points as *const () as usize);
     black_box(acacia_entity_add_component as *const () as usize);
     black_box(acacia_entity_add_instance as *const () as usize);
     black_box(acacia_entity_create as *const () as usize);
@@ -5988,17 +5988,17 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_was_released_within as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_joint_2d_get as *const () as usize);
+    black_box(acacia_joint2d_get as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_joint_2d_remove as *const () as usize);
+    black_box(acacia_joint2d_remove as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_joint_2d_set as *const () as usize);
+    black_box(acacia_joint2d_set as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
-    black_box(acacia_joint_get as *const () as usize);
+    black_box(acacia_joint3d_get as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
-    black_box(acacia_joint_remove as *const () as usize);
+    black_box(acacia_joint3d_remove as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
-    black_box(acacia_joint_set as *const () as usize);
+    black_box(acacia_joint3d_set as *const () as usize);
     black_box(acacia_layer_get_by_name as *const () as usize);
     black_box(acacia_layer_get_name as *const () as usize);
     #[cfg(feature = "acacia-lighting2d")]
@@ -6504,57 +6504,57 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-particles3d")]
     black_box(acacia_particle_system3d_stop as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_physics_2d_get_gravity as *const () as usize);
+    black_box(acacia_physics2d_boxcast as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_physics_2d_overlap_box as *const () as usize);
+    black_box(acacia_physics2d_circlecast as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_physics_2d_overlap_circle as *const () as usize);
+    black_box(acacia_physics2d_get_gravity as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_physics_2d_point_inside as *const () as usize);
+    black_box(acacia_physics2d_overlap_box as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_physics_2d_raycast as *const () as usize);
+    black_box(acacia_physics2d_overlap_circle as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_physics_2d_raycast_all as *const () as usize);
+    black_box(acacia_physics2d_point_inside as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_physics_2d_set_gravity as *const () as usize);
+    black_box(acacia_physics2d_raycast as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_physics_2d_shapecast_box as *const () as usize);
+    black_box(acacia_physics2d_raycast_all as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_physics_2d_shapecast_circle as *const () as usize);
+    black_box(acacia_physics2d_set_gravity as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_physics_2d_test_world_register_components as *const () as usize);
+    black_box(acacia_physics2d_test_world_register_components as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
-    black_box(acacia_physics_boxcast as *const () as usize);
+    black_box(acacia_physics3d_boxcast as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
-    black_box(acacia_physics_capsulecast as *const () as usize);
+    black_box(acacia_physics3d_capsulecast as *const () as usize);
+    #[cfg(feature = "acacia-physics3d")]
+    black_box(acacia_physics3d_get_gravity as *const () as usize);
+    #[cfg(feature = "acacia-physics3d")]
+    black_box(acacia_physics3d_overlap_box as *const () as usize);
+    #[cfg(feature = "acacia-physics3d")]
+    black_box(acacia_physics3d_overlap_capsule as *const () as usize);
+    #[cfg(feature = "acacia-physics3d")]
+    black_box(acacia_physics3d_overlap_sphere as *const () as usize);
+    #[cfg(feature = "acacia-physics3d")]
+    black_box(acacia_physics3d_point_inside as *const () as usize);
+    #[cfg(feature = "acacia-physics3d")]
+    black_box(acacia_physics3d_raycast as *const () as usize);
+    #[cfg(feature = "acacia-physics3d")]
+    black_box(acacia_physics3d_raycast_all as *const () as usize);
+    #[cfg(feature = "acacia-physics3d")]
+    black_box(acacia_physics3d_set_gravity as *const () as usize);
+    #[cfg(feature = "acacia-physics3d")]
+    black_box(acacia_physics3d_spherecast as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_physics_debug_set_enabled as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_physics_debug_set_flags as *const () as usize);
-    #[cfg(feature = "acacia-physics3d")]
-    black_box(acacia_physics_get_gravity as *const () as usize);
-    #[cfg(feature = "acacia-physics3d")]
-    black_box(acacia_physics_overlap_box as *const () as usize);
-    #[cfg(feature = "acacia-physics3d")]
-    black_box(acacia_physics_overlap_capsule as *const () as usize);
-    #[cfg(feature = "acacia-physics3d")]
-    black_box(acacia_physics_overlap_sphere as *const () as usize);
-    #[cfg(feature = "acacia-physics3d")]
-    black_box(acacia_physics_point_inside as *const () as usize);
-    #[cfg(feature = "acacia-physics3d")]
-    black_box(acacia_physics_raycast as *const () as usize);
-    #[cfg(feature = "acacia-physics3d")]
-    black_box(acacia_physics_raycast_all as *const () as usize);
-    #[cfg(feature = "acacia-physics3d")]
-    black_box(acacia_physics_set_gravity as *const () as usize);
-    #[cfg(feature = "acacia-physics3d")]
-    black_box(acacia_physics_spherecast as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_polygon_collider_2d_get_vertex_count as *const () as usize);
+    black_box(acacia_polygon_collider_get_vertex_count as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_polygon_collider_2d_get_vertices as *const () as usize);
+    black_box(acacia_polygon_collider_get_vertices as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_polygon_collider_2d_set as *const () as usize);
+    black_box(acacia_polygon_collider_set as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_probe_volume_data_values as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
@@ -6650,17 +6650,17 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-rendering")]
     black_box(acacia_render_zones_get as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_rigidbody2d_apply_force as *const () as usize);
+    black_box(acacia_rigidbody2d_add_force as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_rigidbody2d_apply_force_at_point as *const () as usize);
+    black_box(acacia_rigidbody2d_add_force_at_point as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_rigidbody2d_apply_impulse as *const () as usize);
+    black_box(acacia_rigidbody2d_add_impulse as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_rigidbody2d_apply_impulse_at_point as *const () as usize);
+    black_box(acacia_rigidbody2d_add_impulse_at_point as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_rigidbody2d_apply_torque as *const () as usize);
+    black_box(acacia_rigidbody2d_add_torque as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
-    black_box(acacia_rigidbody2d_apply_torque_impulse as *const () as usize);
+    black_box(acacia_rigidbody2d_add_torque_impulse as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_rigidbody2d_get as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
@@ -6694,9 +6694,9 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_rigidbody3d_get_center_of_mass as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
-    black_box(acacia_rigidbody3d_get_mass as *const () as usize);
+    black_box(acacia_rigidbody3d_get_linear_velocity as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
-    black_box(acacia_rigidbody3d_get_velocity as *const () as usize);
+    black_box(acacia_rigidbody3d_get_mass as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_rigidbody3d_is_sleeping as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
@@ -6708,7 +6708,7 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_rigidbody3d_set_angular_velocity as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
-    black_box(acacia_rigidbody3d_set_velocity as *const () as usize);
+    black_box(acacia_rigidbody3d_set_linear_velocity as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_rigidbody3d_sleep as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]

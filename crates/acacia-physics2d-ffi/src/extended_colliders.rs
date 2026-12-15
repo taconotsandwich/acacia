@@ -23,7 +23,7 @@ use super::types::{
 /// is local Y. Returns `ComponentNotFound` if the collider is not a Capsule.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_capsule_collider_2d_get(entity: FfiEntity, out: Out<'_, FfiCapsuleCollider2D>) -> StatusCode {
+pub extern "C" fn acacia_capsule_collider2d_get(entity: FfiEntity, out: Out<'_, FfiCapsuleCollider2D>) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
@@ -72,7 +72,7 @@ pub extern "C" fn acacia_capsule_collider_2d_get(entity: FfiEntity, out: Out<'_,
 /// Replace the entity's `Collider2D` with `Capsule`. The capsule axis is local Y.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_capsule_collider_2d_set(entity: FfiEntity, data: In<'_, FfiCapsuleCollider2D>) -> StatusCode {
+pub extern "C" fn acacia_capsule_collider2d_set(entity: FfiEntity, data: In<'_, FfiCapsuleCollider2D>) -> StatusCode {
     let data = match required(data) {
         Ok(data) => data,
         Err(err) => return report("data", err),
@@ -141,7 +141,7 @@ pub extern "C" fn acacia_capsule_collider_2d_set(entity: FfiEntity, data: In<'_,
 /// `vertex_count * 2` readable `f32` values.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_polygon_collider_2d_set(
+pub unsafe extern "C" fn acacia_polygon_collider_set(
     entity: FfiEntity,
     vertices_ptr: *const f32,
     vertex_count: i32,
@@ -197,10 +197,7 @@ pub unsafe extern "C" fn acacia_polygon_collider_2d_set(
 /// `out_count`. If the collider is not a polygon, writes 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_polygon_collider_2d_get_vertex_count(
-    entity: FfiEntity,
-    out_count: Out<'_, i32>,
-) -> StatusCode {
+pub extern "C" fn acacia_polygon_collider_get_vertex_count(entity: FfiEntity, out_count: Out<'_, i32>) -> StatusCode {
     if out_count.is_null() {
         return report("out_count", ArgError::Null { len: None });
     }
@@ -257,7 +254,7 @@ pub extern "C" fn acacia_polygon_collider_2d_get_vertex_count(
 /// `max_vertex_count * 2` writable `f32` values.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_polygon_collider_2d_get_vertices(
+pub unsafe extern "C" fn acacia_polygon_collider_get_vertices(
     entity: FfiEntity,
     out_buf: *mut f32,
     max_vertex_count: i32,
@@ -307,7 +304,7 @@ pub unsafe extern "C" fn acacia_polygon_collider_2d_get_vertices(
 /// `point_count * 2` readable `f32` values.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_edge_collider_2d_set_points(
+pub unsafe extern "C" fn acacia_edge_collider_set_points(
     entity: FfiEntity,
     points_ptr: *const f32,
     point_count: i32,
@@ -367,7 +364,7 @@ pub unsafe extern "C" fn acacia_edge_collider_2d_set_points(
 /// If the collider is not an edge, writes 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_edge_collider_2d_get_point_count(entity: FfiEntity, out_count: Out<'_, i32>) -> StatusCode {
+pub extern "C" fn acacia_edge_collider_get_point_count(entity: FfiEntity, out_count: Out<'_, i32>) -> StatusCode {
     if out_count.is_null() {
         return report("out_count", ArgError::Null { len: None });
     }
@@ -424,7 +421,7 @@ pub extern "C" fn acacia_edge_collider_2d_get_point_count(entity: FfiEntity, out
 /// `max_point_count * 2` writable `f32` values.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_edge_collider_2d_get_points(
+pub unsafe extern "C" fn acacia_edge_collider_get_points(
     entity: FfiEntity,
     out_buf: *mut f32,
     max_point_count: i32,

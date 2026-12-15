@@ -22,8 +22,8 @@ use hashbrown::HashMap;
 
 use crate::backend::{PhysicsBackend2D, PhysicsLiveEntities2D};
 use crate::components::{Collider2D, ColliderProps2D, Joint2D, Rigidbody2D, WorldId2D};
-use crate::events::{CollisionEvent2D, JointBreakEvent2D, TriggerEvent2D};
-use crate::queries::{OverlapHit2D, PhysicsHit2D, PhysicsQuery2D, QueryShape2D};
+use crate::events::{CollisionEvent2D, JointBrokenEvent2D, TriggerEvent2D};
+use crate::queries::{OverlapHit2D, PhysicsHit2D, PhysicsQueryFilter2D, QueryShape2D};
 use crate::resources::force_buffer::ForceEntry2D;
 
 /// Factory that mints a fresh backend for a newly-created world, seeded with the
@@ -40,7 +40,7 @@ pub struct PhysicsWorld2D {
     /// Per-world gravity, user-mutable; read at each `step`.
     pub gravity: Vec2,
     /// Filled by the joint-break-check system, drained by the publish system.
-    pub pending_joint_break_events: Vec<JointBreakEvent2D>,
+    pub pending_joint_break_events: Vec<JointBrokenEvent2D>,
 }
 
 impl PhysicsWorld2D {
@@ -232,21 +232,33 @@ impl PhysicsWorld2D {
     }
 
     /// Drain and return all pending joint-break events since the last drain.
-    pub fn drain_joint_break_events(&mut self) -> Vec<JointBreakEvent2D> {
+    pub fn drain_joint_break_events(&mut self) -> Vec<JointBrokenEvent2D> {
         let mut drained = Vec::with_capacity(self.pending_joint_break_events.len());
         drained.append(&mut self.pending_joint_break_events);
         drained
     }
 
-    pub(crate) fn drain_joint_break_events_iter(&mut self) -> std::vec::Drain<'_, JointBreakEvent2D> {
+    pub(crate) fn drain_joint_break_events_iter(&mut self) -> std::vec::Drain<'_, JointBrokenEvent2D> {
         self.pending_joint_break_events.drain(..)
     }
 
-    pub fn raycast(&self, origin: Vec2, dir: Vec2, max_distance: f32, query: PhysicsQuery2D) -> Option<PhysicsHit2D> {
+    pub fn raycast(
+        &self,
+        origin: Vec2,
+        dir: Vec2,
+        max_distance: f32,
+        query: PhysicsQueryFilter2D,
+    ) -> Option<PhysicsHit2D> {
         self.backend.raycast(origin, dir, max_distance, query)
     }
 
-    pub fn raycast_all(&self, origin: Vec2, dir: Vec2, max_distance: f32, query: PhysicsQuery2D) -> Vec<PhysicsHit2D> {
+    pub fn raycast_all(
+        &self,
+        origin: Vec2,
+        dir: Vec2,
+        max_distance: f32,
+        query: PhysicsQueryFilter2D,
+    ) -> Vec<PhysicsHit2D> {
         self.backend.raycast_all(origin, dir, max_distance, query)
     }
 
@@ -257,7 +269,7 @@ impl PhysicsWorld2D {
         angle: f32,
         dir: Vec2,
         max_distance: f32,
-        query: PhysicsQuery2D,
+        query: PhysicsQueryFilter2D,
     ) -> Option<PhysicsHit2D> {
         self.backend.shapecast(shape, origin, angle, dir, max_distance, query)
     }
@@ -270,12 +282,12 @@ impl PhysicsWorld2D {
         origin: Vec2,
         angle: f32,
         skin_width: f32,
-        query: PhysicsQuery2D,
+        query: PhysicsQueryFilter2D,
     ) -> Vec2 {
         self.backend.depenetration(shape, origin, angle, skin_width, query)
     }
 
-    pub fn overlap_circle(&self, center: Vec2, radius: f32, query: PhysicsQuery2D) -> Vec<OverlapHit2D> {
+    pub fn overlap_circle(&self, center: Vec2, radius: f32, query: PhysicsQueryFilter2D) -> Vec<OverlapHit2D> {
         self.backend.overlap_circle(center, radius, query)
     }
 
@@ -284,12 +296,12 @@ impl PhysicsWorld2D {
         center: Vec2,
         half_extents: Vec2,
         angle: f32,
-        query: PhysicsQuery2D,
+        query: PhysicsQueryFilter2D,
     ) -> Vec<OverlapHit2D> {
         self.backend.overlap_box(center, half_extents, angle, query)
     }
 
-    pub fn point_inside(&self, point: Vec2, query: PhysicsQuery2D) -> Vec<OverlapHit2D> {
+    pub fn point_inside(&self, point: Vec2, query: PhysicsQueryFilter2D) -> Vec<OverlapHit2D> {
         self.backend.point_inside(point, query)
     }
 

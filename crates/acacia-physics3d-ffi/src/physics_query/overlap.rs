@@ -28,7 +28,7 @@ fn fill_entities(out: &mut [MaybeUninit<FfiEntity>], hits: Vec<OverlapHit3D>) ->
 /// writable `FfiEntity` slots.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_physics_overlap_sphere(
+pub unsafe extern "C" fn acacia_physics3d_overlap_sphere(
     center: FfiVec3,
     radius: f32,
     query: FfiPhysicsQueryFfi,
@@ -86,7 +86,7 @@ pub unsafe extern "C" fn acacia_physics_overlap_sphere(
 /// writable `FfiEntity` slots.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_physics_overlap_box(
+pub unsafe extern "C" fn acacia_physics3d_overlap_box(
     center: FfiVec3,
     half_extents: FfiVec3,
     rotation: FfiQuat,
@@ -150,7 +150,7 @@ pub unsafe extern "C" fn acacia_physics_overlap_box(
 /// writable `FfiEntity` slots.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_physics_overlap_capsule(
+pub unsafe extern "C" fn acacia_physics3d_overlap_capsule(
     point_a: FfiVec3,
     point_b: FfiVec3,
     radius: f32,
@@ -211,7 +211,7 @@ pub unsafe extern "C" fn acacia_physics_overlap_capsule(
 /// writable `FfiEntity` slots.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_physics_point_inside(
+pub unsafe extern "C" fn acacia_physics3d_point_inside(
     point: FfiVec3,
     query: FfiPhysicsQueryFfi,
     out_buf: *mut FfiEntity,

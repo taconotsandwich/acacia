@@ -1075,7 +1075,7 @@ dotnet/Acacia/Engine/Collections/RayHit.cs	-	1
 dotnet/Acacia/Engine/Collections/RingBuffer.cs	-	1
 dotnet/Acacia/Engine/Collections/SpatialMap.cs	-	1
 dotnet/Acacia/Engine/Collections/ValueMarshal.cs	-	2
-dotnet/Acacia/Engine/Collider2D.cs	-	7
+dotnet/Acacia/Engine/Collider2D.cs	-	6
 dotnet/Acacia/Engine/Collider3D.cs	-	1
 dotnet/Acacia/Engine/CollisionFilter.cs	-	3
 dotnet/Acacia/Engine/Component.cs	-	1
@@ -1215,7 +1215,7 @@ dotnet/Acacia/Engine/Rendering3D/MeshRenderer3D.cs	-	1
 dotnet/Acacia/Engine/Rendering3D/SkinnedMeshRenderer3D.cs	-	11
 dotnet/Acacia/Engine/Rendering3D/TrailRenderer3D.cs	-	5
 dotnet/Acacia/Engine/RevoluteJoint3D.cs	-	1
-dotnet/Acacia/Engine/Rigidbody2D.cs	-	23
+dotnet/Acacia/Engine/Rigidbody2D.cs	-	22
 dotnet/Acacia/Engine/Rigidbody3D.cs	-	15
 dotnet/Acacia/Engine/RuntimeReferenceGuards.cs	-	7
 dotnet/Acacia/Engine/ScriptDispatchPacket.cs	-	1

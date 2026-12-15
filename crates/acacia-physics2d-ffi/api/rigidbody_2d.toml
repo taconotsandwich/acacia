@@ -48,26 +48,26 @@ params = [
 doc = "Write the Rigidbody2D component on an entity."
 
 [[functions]]
-name = "acacia_rigidbody2d_apply_force"
+name = "acacia_rigidbody2d_add_force"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
     { name = "force", type = "*const Vec2" },
     { name = "mode", type = "u8" },
 ]
-doc = "Push a force or impulse into the 2D force buffer. `mode` is 0 for ForceMode2D::Force, 1 for ForceMode2D::Impulse."
+doc = "Push a force or impulse into the 2D force buffer. `mode` is 0 for ForceMode::Force, 1 for ForceMode::Impulse."
 
 [[functions]]
-name = "acacia_rigidbody2d_apply_impulse"
+name = "acacia_rigidbody2d_add_impulse"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
     { name = "impulse", type = "*const Vec2" },
 ]
-doc = "Apply an instant impulse to the rigidbody (shorthand for apply_force with mode = Impulse)."
+doc = "Apply an instant impulse to the rigidbody (shorthand for add_force with mode = Impulse)."
 
 [[functions]]
-name = "acacia_rigidbody2d_apply_torque"
+name = "acacia_rigidbody2d_add_torque"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -76,7 +76,7 @@ params = [
 doc = "Apply a continuous torque to the rigidbody (scalar in 2D)."
 
 [[functions]]
-name = "acacia_rigidbody2d_apply_torque_impulse"
+name = "acacia_rigidbody2d_add_torque_impulse"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -85,7 +85,7 @@ params = [
 doc = "Apply an instant torque impulse to the rigidbody (scalar in 2D)."
 
 [[functions]]
-name = "acacia_rigidbody2d_apply_force_at_point"
+name = "acacia_rigidbody2d_add_force_at_point"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -95,7 +95,7 @@ params = [
 doc = "Apply a continuous force at a world-space point on the 2D rigidbody."
 
 [[functions]]
-name = "acacia_rigidbody2d_apply_impulse_at_point"
+name = "acacia_rigidbody2d_add_impulse_at_point"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },

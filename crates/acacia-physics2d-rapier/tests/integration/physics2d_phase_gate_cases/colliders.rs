@@ -427,7 +427,7 @@ fn compound_collider_two_children_form_one_body() {
         let evs = app.world.read_events::<CollisionEvent2D>();
         if let Some(evs) = evs {
             for ev in evs.iter() {
-                if matches!(ev.kind, PhysicsEventPhase::Enter) {
+                if matches!(ev.phase, PhysicsEventPhase::Enter) {
                     let ids = [ev.entity_a, ev.entity_b];
                     let touches_child = ids.contains(&child_a) || ids.contains(&child_b);
                     if ids.contains(&floor) && touches_child {

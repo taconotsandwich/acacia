@@ -9,4 +9,4 @@ pub type CharacterController2D = acacia_physics_core::CharacterController<glam::
 
 pub use collider::{Collider2D, ColliderProps2D};
 pub use joint::{Joint2D, JointType2D};
-pub use rigidbody::{Interpolation2D, PrevGlobalTransform2D, Rigidbody2D, WorldId2D};
+pub use rigidbody::{Interpolation, PrevWorldTransform2D, Rigidbody2D, WorldId2D};

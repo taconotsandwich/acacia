@@ -70,7 +70,7 @@ fields = [
 ]
 
 [[functions]]
-name = "acacia_collider_props_get"
+name = "acacia_collider_props3d_get"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -79,7 +79,7 @@ params = [
 doc = "Read the ColliderProps companion component for a Collider3D entity."
 
 [[functions]]
-name = "acacia_collider_props_set"
+name = "acacia_collider_props3d_set"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -88,7 +88,7 @@ params = [
 doc = "Write the ColliderProps companion component for a Collider3D entity."
 
 [[functions]]
-name = "acacia_collider_get_type"
+name = "acacia_collider3d_get_type"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -97,7 +97,7 @@ params = [
 doc = "Get the collider shape type discriminant."
 
 [[functions]]
-name = "acacia_box_collider_get"
+name = "acacia_box_collider3d_get"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -106,7 +106,7 @@ params = [
 doc = "Read box collider shape data."
 
 [[functions]]
-name = "acacia_box_collider_set"
+name = "acacia_box_collider3d_set"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -133,7 +133,7 @@ params = [
 doc = "Write sphere collider shape data."
 
 [[functions]]
-name = "acacia_capsule_collider_get"
+name = "acacia_capsule_collider3d_get"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -142,7 +142,7 @@ params = [
 doc = "Read capsule collider shape data."
 
 [[functions]]
-name = "acacia_capsule_collider_set"
+name = "acacia_capsule_collider3d_set"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },

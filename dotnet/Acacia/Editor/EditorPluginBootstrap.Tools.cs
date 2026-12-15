@@ -44,7 +44,7 @@ public static partial class EditorPluginBootstrap
             (ToolPointerButton)button,
             Modifiers(modifiers),
             new Vector2(values[0], values[1]),
-            new Ray3D(new Vector3(values[2], values[3], values[4]), new Vector3(values[5], values[6], values[7])),
+            new Ray(new Vector3(values[2], values[3], values[4]), new Vector3(values[5], values[6], values[7])),
             new Matrix4x4(
                 values[8], values[9], values[10], values[11],
                 values[12], values[13], values[14], values[15],

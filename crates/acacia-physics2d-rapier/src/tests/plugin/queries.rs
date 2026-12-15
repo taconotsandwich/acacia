@@ -28,7 +28,7 @@ fn raycast_hits_closest_collider() {
             Vec2::ZERO,
             Vec2::X,
             100.0,
-            PhysicsQuery2D::default(),
+            PhysicsQueryFilter2D::default(),
         )
         .expect("raycast should hit the closest box");
     assert!(
@@ -47,7 +47,7 @@ fn raycast_misses_when_no_collider() {
         Vec2::ZERO,
         Vec2::X,
         100.0,
-        PhysicsQuery2D::default(),
+        PhysicsQueryFilter2D::default(),
     );
     assert!(hit.is_none(), "raycast in empty world should return None");
 }
@@ -73,7 +73,7 @@ fn raycast_respects_max_distance() {
         Vec2::ZERO,
         Vec2::X,
         0.5,
-        PhysicsQuery2D::default(),
+        PhysicsQueryFilter2D::default(),
     );
     assert!(
         hit.is_none(),
@@ -103,7 +103,7 @@ fn raycast_all_returns_multiple_hits_sorted_by_distance() {
         Vec2::ZERO,
         Vec2::X,
         100.0,
-        PhysicsQuery2D::default(),
+        PhysicsQueryFilter2D::default(),
     );
     assert_eq!(hits.len(), 3, "should hit all three boxes");
     assert!(hits[0].distance < hits[1].distance);
@@ -143,7 +143,7 @@ fn raycast_ignore_entity_skips_self() {
             Vec2::ZERO,
             Vec2::X,
             100.0,
-            PhysicsQuery2D {
+            PhysicsQueryFilter2D {
                 ignore: Some(inner),
                 ..Default::default()
             },
@@ -175,7 +175,7 @@ fn shapecast_circle_finds_first_obstacle() {
         0.0,
         Vec2::X,
         100.0,
-        PhysicsQuery2D::default(),
+        PhysicsQueryFilter2D::default(),
     );
     let hit = hit.expect("shapecast should hit");
     assert_eq!(hit.entity, e);
@@ -222,7 +222,7 @@ fn overlap_circle_finds_overlapping_bodies() {
     app.update();
 
     let hits =
-        app.physics_2d_overlap_circle(WorldId2D(0), Vec2::ZERO, 1.0, PhysicsQuery2D::default());
+        app.physics_2d_overlap_circle(WorldId2D(0), Vec2::ZERO, 1.0, PhysicsQueryFilter2D::default());
     assert_eq!(
         hits.len(),
         3,
@@ -262,7 +262,7 @@ fn point_inside_returns_only_overlapping_collider() {
     app.update();
 
     let hits =
-        app.physics_2d_point_inside(WorldId2D(0), Vec2::new(0.5, 0.5), PhysicsQuery2D::default());
+        app.physics_2d_point_inside(WorldId2D(0), Vec2::new(0.5, 0.5), PhysicsQueryFilter2D::default());
     assert_eq!(hits.len(), 1);
     assert_eq!(hits[0].entity, inner);
 }
@@ -293,7 +293,7 @@ fn point_inside_excludes_sensors_in_ignore_mode() {
     let hits_ignore = app.physics_2d_point_inside(
         WorldId2D(0),
         Vec2::ZERO,
-        PhysicsQuery2D {
+        PhysicsQueryFilter2D {
             trigger_mode: acacia_physics2d::queries::QueryTriggerMode2D::Ignore,
             ..Default::default()
         },
@@ -306,7 +306,7 @@ fn point_inside_excludes_sensors_in_ignore_mode() {
     let hits_collide = app.physics_2d_point_inside(
         WorldId2D(0),
         Vec2::ZERO,
-        PhysicsQuery2D {
+        PhysicsQueryFilter2D {
             trigger_mode: acacia_physics2d::queries::QueryTriggerMode2D::Collide,
             ..Default::default()
         },
@@ -424,7 +424,7 @@ fn query_layer_filter_excludes_wrong_layer() {
             Vec2::ZERO,
             Vec2::X,
             100.0,
-            PhysicsQuery2D {
+            PhysicsQueryFilter2D {
                 layers: Some(0b100),
                 ..Default::default()
             },

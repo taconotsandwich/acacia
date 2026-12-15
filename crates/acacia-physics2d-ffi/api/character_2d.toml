@@ -1,5 +1,5 @@
 [[functions]]
-name = "acacia_character_controller2d_move"
+name = "acacia_character_controller2d_move_by"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },

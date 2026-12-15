@@ -50,7 +50,7 @@ fn collision_enter_reaches_the_ecs_event_stream() {
             events
                 .iter()
                 .find(|ev| {
-                    ev.kind == PhysicsEventPhase::Enter
+                    ev.phase == PhysicsEventPhase::Enter
                         && [ev.entity_a, ev.entity_b].contains(&ball)
                         && [ev.entity_a, ev.entity_b].contains(&floor)
                 })
@@ -63,7 +63,7 @@ fn collision_enter_reaches_the_ecs_event_stream() {
 
     let enter = enter.expect("collision Enter must reach EventReader<CollisionEvent3D>");
     assert!(
-        !enter.contact_points.is_empty(),
+        !enter.contacts.is_empty(),
         "published Enter must carry its contact points"
     );
 }
@@ -108,7 +108,7 @@ fn trigger_enter_reaches_the_ecs_event_stream() {
         app.update();
         entered = app.world.read_events::<TriggerEvent3D>().is_some_and(|events| {
             events.iter().any(|ev| {
-                ev.kind == PhysicsEventPhase::Enter
+                ev.phase == PhysicsEventPhase::Enter
                     && [ev.entity_a, ev.entity_b].contains(&sensor)
                     && [ev.entity_a, ev.entity_b].contains(&mover)
             })

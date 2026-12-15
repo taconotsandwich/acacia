@@ -2,9 +2,9 @@ using System.Numerics;
 
 namespace Acacia.Engine;
 
-public sealed partial class HeightfieldCollider3D : Collider3D
+public sealed partial class HeightfieldCollider : Collider3D
 {
-    internal HeightfieldCollider3D(EntityRef entity) : base(entity) { }
+    internal HeightfieldCollider(EntityRef entity) : base(entity) { }
 
     public unsafe void SetHeightfield(float[,] heights, Vector3 scale)
     {
@@ -34,7 +34,7 @@ public sealed partial class HeightfieldCollider3D : Collider3D
                     scale.X,
                     scale.Y,
                     scale.Z),
-                "Failed to set HeightfieldCollider3D data");
+                "Failed to set HeightfieldCollider data");
         }
     }
 }

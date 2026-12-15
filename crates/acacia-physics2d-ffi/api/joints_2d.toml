@@ -35,7 +35,7 @@ fields = [
 ]
 
 [[functions]]
-name = "acacia_joint_2d_get"
+name = "acacia_joint2d_get"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -44,7 +44,7 @@ params = [
 doc = "Read the Joint2D component from an entity."
 
 [[functions]]
-name = "acacia_joint_2d_set"
+name = "acacia_joint2d_set"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -53,7 +53,7 @@ params = [
 doc = "Write the Joint2D component on an entity."
 
 [[functions]]
-name = "acacia_joint_2d_remove"
+name = "acacia_joint2d_remove"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },

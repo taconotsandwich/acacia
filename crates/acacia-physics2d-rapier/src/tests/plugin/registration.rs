@@ -44,7 +44,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
             ccd_enabled: true,
             mass_override: Some(12.0),
             world: WorldId2D(7),
-            interpolation: Interpolation2D::Interpolate,
+            interpolation: Interpolation::Interpolate,
         },
     );
     app.world.add_component(entity, Collider2D::circle(0.5));
@@ -95,7 +95,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     assert!(body.ccd_enabled);
     assert_eq!(body.mass_override, Some(12.0));
     assert_eq!(body.world, WorldId2D(7));
-    assert_eq!(body.interpolation, Interpolation2D::Interpolate);
+    assert_eq!(body.interpolation, Interpolation::Interpolate);
 
     let col = loaded_app
         .world

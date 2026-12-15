@@ -5,7 +5,7 @@ use glam::Vec3;
 
 use crate::components::{CharacterController3D, CharacterShape3D};
 use crate::components::{Collider3D, ColliderProps3D, Rigidbody3D};
-use crate::resources::debug::{DebugDrawBuffer3D, DebugDrawCommand3D, PhysicsDebugConfig3D, PhysicsDebugFlags3D};
+use crate::resources::debug::{DebugDrawBuffer, DebugDrawCommand, PhysicsDebugConfig, PhysicsDebugFlags};
 
 const COLOR_DYNAMIC: [f32; 4] = [0.2, 0.9, 0.2, 0.7];
 const COLOR_KINEMATIC: [f32; 4] = [0.2, 0.5, 1.0, 0.7];
@@ -38,11 +38,7 @@ fn body_color(body_type: BodyType, is_trigger: bool) -> [f32; 4] {
     }
 }
 
-pub fn physics_debug_draw(
-    query: DebugQuery<'_>,
-    config: Res<PhysicsDebugConfig3D>,
-    mut buffer: ResMut<DebugDrawBuffer3D>,
-) {
+pub fn physics_debug_draw(query: DebugQuery<'_>, config: Res<PhysicsDebugConfig>, mut buffer: ResMut<DebugDrawBuffer>) {
     if !config.enabled {
         return;
     }
@@ -55,27 +51,27 @@ pub fn physics_debug_draw(
         let offset = props.map_or(Vec3::ZERO, |p| p.offset);
         let center = transform.position + offset;
 
-        if flags.contains(PhysicsDebugFlags3D::COLLIDER_SHAPES)
+        if flags.contains(PhysicsDebugFlags::COLLIDER_SHAPES)
             && let Some(collider) = collider
         {
             let color = body_color(body_type, is_trigger);
             match collider {
                 Collider3D::Sphere { radius } => {
-                    buffer.push(DebugDrawCommand3D::WireSphere {
+                    buffer.push(DebugDrawCommand::WireSphere {
                         center,
                         radius: *radius,
                         color,
                     });
                 }
                 Collider3D::Box { half_extents } => {
-                    buffer.push(DebugDrawCommand3D::WireCube {
+                    buffer.push(DebugDrawCommand::WireCube {
                         center,
                         half_extents: *half_extents,
                         color,
                     });
                 }
                 Collider3D::Capsule { half_height, radius } => {
-                    buffer.push(DebugDrawCommand3D::WireCapsule {
+                    buffer.push(DebugDrawCommand::WireCapsule {
                         center,
                         half_height: *half_height,
                         radius: *radius,
@@ -83,7 +79,7 @@ pub fn physics_debug_draw(
                     });
                 }
                 Collider3D::Cylinder { half_height, radius } => {
-                    buffer.push(DebugDrawCommand3D::WireCylinder {
+                    buffer.push(DebugDrawCommand::WireCylinder {
                         center,
                         half_height: *half_height,
                         radius: *radius,
@@ -91,7 +87,7 @@ pub fn physics_debug_draw(
                     });
                 }
                 Collider3D::Cone { half_height, radius } => {
-                    buffer.push(DebugDrawCommand3D::WireCone {
+                    buffer.push(DebugDrawCommand::WireCone {
                         center,
                         half_height: *half_height,
                         radius: *radius,
@@ -102,12 +98,12 @@ pub fn physics_debug_draw(
             }
         }
 
-        if flags.contains(PhysicsDebugFlags3D::CHARACTER_SHAPE)
+        if flags.contains(PhysicsDebugFlags::CHARACTER_SHAPE)
             && let Some(cc) = character
         {
             match &cc.shape {
                 CharacterShape3D::Capsule { half_height, radius } => {
-                    buffer.push(DebugDrawCommand3D::WireCapsule {
+                    buffer.push(DebugDrawCommand::WireCapsule {
                         center: transform.position,
                         half_height: *half_height,
                         radius: *radius,
@@ -115,7 +111,7 @@ pub fn physics_debug_draw(
                     });
                 }
                 CharacterShape3D::Box { half_extents } => {
-                    buffer.push(DebugDrawCommand3D::WireCube {
+                    buffer.push(DebugDrawCommand::WireCube {
                         center: transform.position,
                         half_extents: *half_extents,
                         color: COLOR_CHARACTER,

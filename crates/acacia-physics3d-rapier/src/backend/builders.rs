@@ -3,7 +3,8 @@ use acacia_ecs::WorldTransform3D;
 use acacia_physics_rapier::common::configure_joint_limits_and_motor;
 use acacia_physics_rapier::dim3::{body_type_to_rapier, interaction_groups, isometry_to_rapier, vec3_to_rapier};
 use acacia_physics3d::{
-    Collider3D as EcsCollider, ColliderProps3D, Joint3D, JointAxesMask3D, JointType3D, PhysicsConfig3D, Rigidbody3D,
+    Collider3D as EcsCollider, ColliderProps3D, Joint3D, JointAxesMask as EcsJointAxesMask, JointType3D,
+    PhysicsConfig3D, Rigidbody3D,
 };
 use rapier3d::prelude::*;
 use smallvec::SmallVec;
@@ -273,8 +274,8 @@ pub fn build_rapier_joint(joint: &Joint3D) -> GenericJoint {
     }
 }
 
-fn rapier_axes_from_mask(mask: JointAxesMask3D) -> JointAxesMask {
-    use JointAxesMask3D as E;
+fn rapier_axes_from_mask(mask: EcsJointAxesMask) -> JointAxesMask {
+    use EcsJointAxesMask as E;
     use rapier3d::prelude::JointAxesMask as R;
 
     let mut result = R::empty();

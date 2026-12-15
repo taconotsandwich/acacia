@@ -311,7 +311,7 @@ fn respond_to_contacts(cx: &mut ScriptCtx) -> (usize, usize) {
             continue;
         }
         hits += 1;
-        contacts += event.contact_points.len();
+        contacts += event.contacts.len();
     }
     if hits == 0 {
         return (0, 0);

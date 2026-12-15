@@ -49,11 +49,11 @@ public readonly struct ContactPoint3D
 /// <summary>Describes a collision between two physics entities.</summary>
 public readonly struct CollisionEvent3D
 {
-    public Node Self { get; }
+    public Node Receiver { get; }
 
     public Node? Other { get; }
 
-    public Collider3D? SelfCollider { get; }
+    public Collider3D? ReceiverCollider { get; }
 
     public Collider3D? OtherCollider { get; }
 
@@ -71,16 +71,16 @@ public readonly struct CollisionEvent3D
     public PhysicsEventPhase Phase { get; }
 
     public CollisionEvent3D(
-        Node self,
+        Node receiver,
         Node? other,
         ReadOnlyMemory<ContactPoint3D> contacts,
         float totalNormalImpulse,
         PhysicsEventPhase phase,
         Vector3 relativeVelocity = default)
     {
-        Self = self;
+        Receiver = receiver;
         Other = other;
-        SelfCollider = self.Get<Collider3D>();
+        ReceiverCollider = receiver.Get<Collider3D>();
         OtherCollider = other?.Get<Collider3D>();
         OtherRigidbody = other?.Get<Rigidbody3D>();
         Contacts = contacts;
@@ -93,22 +93,22 @@ public readonly struct CollisionEvent3D
 /// <summary>Describes a trigger volume overlap between two entities.</summary>
 public readonly struct TriggerEvent3D
 {
-    public Node Self { get; }
+    public Node Receiver { get; }
 
     public Node? Other { get; }
 
-    public Collider3D? SelfCollider { get; }
+    public Collider3D? ReceiverCollider { get; }
 
     public Collider3D? OtherCollider { get; }
 
     /// <summary>The phase of the trigger event.</summary>
     public PhysicsEventPhase Phase { get; }
 
-    public TriggerEvent3D(Node self, Node? other, PhysicsEventPhase phase)
+    public TriggerEvent3D(Node receiver, Node? other, PhysicsEventPhase phase)
     {
-        Self = self;
+        Receiver = receiver;
         Other = other;
-        SelfCollider = self.Get<Collider3D>();
+        ReceiverCollider = receiver.Get<Collider3D>();
         OtherCollider = other?.Get<Collider3D>();
         Phase = phase;
     }
@@ -168,11 +168,11 @@ public readonly struct ContactPoint2D
 /// <summary>Describes a 2D collision between two physics entities.</summary>
 public readonly struct CollisionEvent2D
 {
-    public Node Self { get; }
+    public Node Receiver { get; }
 
     public Node? Other { get; }
 
-    public Collider2D? SelfCollider { get; }
+    public Collider2D? ReceiverCollider { get; }
 
     public Collider2D? OtherCollider { get; }
 
@@ -191,16 +191,16 @@ public readonly struct CollisionEvent2D
     public PhysicsEventPhase Phase { get; }
 
     public CollisionEvent2D(
-        Node self,
+        Node receiver,
         Node? other,
         ReadOnlyMemory<ContactPoint2D> contacts,
         float totalNormalImpulse,
         float totalTangentImpulse,
         PhysicsEventPhase phase)
     {
-        Self = self;
+        Receiver = receiver;
         Other = other;
-        SelfCollider = self.Get<Collider2D>();
+        ReceiverCollider = receiver.Get<Collider2D>();
         OtherCollider = other?.Get<Collider2D>();
         OtherRigidbody = other?.Get<Rigidbody2D>();
         Contacts = contacts;
@@ -213,29 +213,29 @@ public readonly struct CollisionEvent2D
 /// <summary>Describes a 2D trigger volume overlap between two entities.</summary>
 public readonly struct TriggerEvent2D
 {
-    public Node Self { get; }
+    public Node Receiver { get; }
 
     public Node? Other { get; }
 
-    public Collider2D? SelfCollider { get; }
+    public Collider2D? ReceiverCollider { get; }
 
     public Collider2D? OtherCollider { get; }
 
     /// <summary>The phase of the trigger event.</summary>
     public PhysicsEventPhase Phase { get; }
 
-    public TriggerEvent2D(Node self, Node? other, PhysicsEventPhase phase)
+    public TriggerEvent2D(Node receiver, Node? other, PhysicsEventPhase phase)
     {
-        Self = self;
+        Receiver = receiver;
         Other = other;
-        SelfCollider = self.Get<Collider2D>();
+        ReceiverCollider = receiver.Get<Collider2D>();
         OtherCollider = other?.Get<Collider2D>();
         Phase = phase;
     }
 }
 
 /// <summary>Describes a 2D joint that exceeded its break force or torque threshold.</summary>
-public readonly struct JointBreakEvent2D
+public readonly struct JointBrokenEvent2D
 {
     public Node? Joint { get; }
 
@@ -247,7 +247,7 @@ public readonly struct JointBreakEvent2D
 
     public float BreakingTorque { get; }
 
-    public JointBreakEvent2D(
+    public JointBrokenEvent2D(
         Node? joint,
         Node? bodyA,
         Node? bodyB,

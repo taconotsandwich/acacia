@@ -71,7 +71,7 @@ public class PhysicsApiTests
             typeof(Physics3D),
             nameof(Physics3D.Raycast),
             typeof(bool),
-            typeof(Ray3D),
+            typeof(Ray),
             typeof(PhysicsHit3D).MakeByRefType(),
             typeof(float),
             typeof(PhysicsQuery3D));
@@ -90,7 +90,7 @@ public class PhysicsApiTests
             typeof(Physics3D),
             nameof(Physics3D.Raycast),
             typeof(int),
-            typeof(Ray3D),
+            typeof(Ray),
             typeof(Span<PhysicsHit3D>),
             typeof(float),
             typeof(PhysicsQuery3D));
@@ -284,9 +284,9 @@ public class PhysicsApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() => body.AngularDamping = -0.01f);
         Assert.Throws<ArgumentOutOfRangeException>(() => body.MassOverride = float.NaN);
         Assert.Throws<ArgumentOutOfRangeException>(() => body.BodyType = (BodyType)255);
-        Assert.Throws<ArgumentOutOfRangeException>(() => body.Interpolation = (Interpolation2D)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => body.Interpolation = (Interpolation)255);
         Assert.Throws<ArgumentOutOfRangeException>(() => body.LinearVelocity = new Vector2(float.NaN, 0f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => body.AddForce(Vector2.One, (ForceMode2D)255));
+        Assert.Throws<ArgumentOutOfRangeException>(() => body.AddForce(Vector2.One, (ForceMode)255));
         Assert.Throws<ArgumentOutOfRangeException>(() => body.AddTorque(float.PositiveInfinity));
         Assert.Throws<ArgumentOutOfRangeException>(() => body.AddForceAtPosition(new Vector2(float.NaN, 0f), Vector2.Zero));
         Assert.Throws<ArgumentOutOfRangeException>(() => body.AddForceAtPosition(Vector2.UnitX, new Vector2(0f, float.PositiveInfinity)));
@@ -298,7 +298,7 @@ public class PhysicsApiTests
     public void Collider3D_RejectsInvalidValuesBeforeNativeCall()
     {
         var box = new BoxCollider3D(TestEntity(103));
-        var sphere = new SphereCollider3D(TestEntity(104));
+        var sphere = new SphereCollider(TestEntity(104));
         var capsule = new CapsuleCollider3D(TestEntity(105));
 
         Assert.Throws<ArgumentOutOfRangeException>(() => box.Offset = new Vector3(float.NaN, 0f, 0f));
@@ -313,9 +313,9 @@ public class PhysicsApiTests
     [Fact]
     public void Collider2D_RejectsInvalidValuesBeforeNativeCall()
     {
-        var circle = new CircleCollider2D(TestEntity(106));
+        var circle = new CircleCollider(TestEntity(106));
         var box = new BoxCollider2D(TestEntity(107));
-        var edge = new EdgeCollider2D(TestEntity(108));
+        var edge = new EdgeCollider(TestEntity(108));
 
         Assert.Throws<ArgumentOutOfRangeException>(() => circle.Offset = new Vector2(float.NaN, 0f));
         Assert.Throws<ArgumentOutOfRangeException>(() => circle.Density = 0f);
@@ -328,18 +328,18 @@ public class PhysicsApiTests
     }
 
     [Fact]
-    public void EdgeCollider2DPointsRoundTrip()
+    public void EdgeColliderPointsRoundTrip()
     {
         if (!NativeFfiFixture.IsAvailable(
                 "physics2d.edge-collider",
                 "acacia_test_world_install",
                 "acacia_test_world_uninstall",
-                "acacia_physics_2d_test_world_register_components",
+                "acacia_physics2d_test_world_register_components",
                 "acacia_entity_create",
-                "acacia_collider_2d_get_type",
-                "acacia_edge_collider_2d_set_points",
-                "acacia_edge_collider_2d_get_point_count",
-                "acacia_edge_collider_2d_get_points",
+                "acacia_collider2d_get_type",
+                "acacia_edge_collider_set_points",
+                "acacia_edge_collider_get_point_count",
+                "acacia_edge_collider_get_points",
                 "acacia_error_get_last",
                 "acacia_error_clear"))
             return; // Fresh checkout without a built runtime: nothing to probe.
@@ -350,8 +350,8 @@ public class PhysicsApiTests
         Assert.NotEqual(0ul, worldHandle);
         try
         {
-            Assert.Equal(StatusCode.Ok, NativeMethods.acacia_physics_2d_test_world_register_components());
-            var edge = new EdgeCollider2D(new EntityRef(NativeMethods.acacia_entity_create()));
+            Assert.Equal(StatusCode.Ok, NativeMethods.acacia_physics2d_test_world_register_components());
+            var edge = new EdgeCollider(new EntityRef(NativeMethods.acacia_entity_create()));
             Vector2[] points =
             {
                 new(-4f, 3f),

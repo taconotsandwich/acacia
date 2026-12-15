@@ -17,7 +17,7 @@ Package: `acacia-physics2d`. Zone: runtime.
 |---|---|
 | `rigidbody`, `colliders`, `extended_colliders`, `joints`, `character`, `gravity`, `queries` | The exports, grouped by the `api/` descriptor domains |
 | `types`, `overlays`, `component_probe` | `Ffi*` to `acacia-physics2d` conversions and constants; a script's pending rigidbody writes; the component-existence probe |
-| `test_fixtures` | `acacia_physics_2d_test_world_register_components` for the native test world |
+| `test_fixtures` | `acacia_physics2d_test_world_register_components` for the native test world |
 | `ffi_types` | Includes `src/ffi_types_physics2d.rs`, written by `acacia-bindgen` from `api/*.toml` |
 
 ## Key types
@@ -34,7 +34,7 @@ Package: `acacia-physics2d`. Zone: runtime.
    `script_commands::push_world_command`; the rigidbody getter reads the
    overlay first, so a script sees its own pending writes.
 3. `FfiColliderProps2D` carries no material, and
-   `acacia_collider_props_2d_set` keeps the entity's existing one, so
+   `acacia_collider_props2d_set` keeps the entity's existing one, so
    scripts never change friction, restitution or combine rules.
 
 ## Dependencies

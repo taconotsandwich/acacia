@@ -8,7 +8,7 @@ use acacia_scripting_core::ffi::validation::{require_finite_vec3, require_non_ze
 /// Read the linear velocity of the rigidbody.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_rigidbody3d_get_velocity(entity: FfiEntity, out: Out<'_, FfiVec3>) -> StatusCode {
+pub extern "C" fn acacia_rigidbody3d_get_linear_velocity(entity: FfiEntity, out: Out<'_, FfiVec3>) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
@@ -46,7 +46,7 @@ pub extern "C" fn acacia_rigidbody3d_get_velocity(entity: FfiEntity, out: Out<'_
 /// Set the linear velocity of the rigidbody.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_rigidbody3d_set_velocity(entity: FfiEntity, velocity: In<'_, FfiVec3>) -> StatusCode {
+pub extern "C" fn acacia_rigidbody3d_set_linear_velocity(entity: FfiEntity, velocity: In<'_, FfiVec3>) -> StatusCode {
     let velocity = match required(velocity) {
         Ok(velocity) => velocity,
         Err(err) => return report("velocity", err),

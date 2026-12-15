@@ -9,8 +9,8 @@ pub type ContactPoint3D = acacia_physics_core::ContactPoint<Vec3>;
 pub struct CollisionEvent3D {
     pub entity_a: Entity,
     pub entity_b: Entity,
-    pub kind: PhysicsEventPhase,
-    pub contact_points: SmallVec<[ContactPoint3D; 4]>,
+    pub phase: PhysicsEventPhase,
+    pub contacts: SmallVec<[ContactPoint3D; 4]>,
     pub total_normal_impulse: f32,
     pub total_tangent_impulse: Vec3,
 }
@@ -21,7 +21,7 @@ impl Event for CollisionEvent3D {}
 pub struct TriggerEvent3D {
     pub entity_a: Entity,
     pub entity_b: Entity,
-    pub kind: PhysicsEventPhase,
+    pub phase: PhysicsEventPhase,
 }
 
 impl Event for TriggerEvent3D {}

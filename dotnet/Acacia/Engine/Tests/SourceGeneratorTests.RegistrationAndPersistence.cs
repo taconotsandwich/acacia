@@ -136,7 +136,7 @@ public partial class SourceGeneratorTests
                 [RequireComponent(typeof(NavMeshSurface3D))]
                 [RequireComponent(typeof(NavMeshObstacle3D))]
                 [RequireComponent(typeof(BoxCollider3D))]
-                [RequireComponent(typeof(CircleCollider2D))]
+                [RequireComponent(typeof(CircleCollider))]
                 [RequireComponent(typeof(SkinnedMeshRenderer3D))]
                 [RequireComponent(typeof(Decal))]
                 [RequireComponent(typeof(ParticleSystem2D))]
@@ -184,7 +184,7 @@ public partial class SourceGeneratorTests
         Assert.DoesNotContain("acacia.component.NavMeshSurface3D", source);
         Assert.DoesNotContain("acacia.component.NavMeshObstacle3D", source);
         Assert.DoesNotContain("acacia.component.BoxCollider3D", source);
-        Assert.DoesNotContain("acacia.component.CircleCollider2D", source);
+        Assert.DoesNotContain("acacia.component.CircleCollider", source);
         Assert.DoesNotContain("acacia.component.SkinnedMeshRenderer3D", source);
         Assert.DoesNotContain("acacia.component.Decal", source);
         Assert.DoesNotContain("acacia.component.ParticleSystem2D", source);

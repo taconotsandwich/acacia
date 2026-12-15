@@ -103,7 +103,7 @@
     <Compile Include="Mathematics/Frustum.cs" />
     <Compile Include="Mathematics/Plane.cs" />
     <Compile Include="Mathematics/RangeInt.cs" />
-    <Compile Include="Mathematics/Ray3D.cs" />
+    <Compile Include="Mathematics/Ray.cs" />
     <Compile Include="Mathematics/Rect.cs" />
     <Compile Include="Mathematics/RectInt.cs" />
     <Compile Include="Mathematics/Vector2Int.cs" />
@@ -722,7 +722,7 @@
     <Compile Include="Enablement/CharacterController2D.g.cs" />
     <Compile Include="Collider2D.cs" />
     <Compile Include="Enablement/Collider2D.g.cs" />
-    <Compile Include="DistanceJoint2D.cs" />
+    <Compile Include="DistanceJoint.cs" />
     <Compile Include="FixedJoint2D.cs" />
     <Compile Include="Joint2D.cs" />
     <Compile Include="Enablement/Joint2D.g.cs" />
@@ -741,13 +741,13 @@
     <Compile Include="Enablement/CharacterController3D.g.cs" />
     <Compile Include="Collider3D.cs" />
     <Compile Include="Enablement/Collider3D.g.cs" />
-    <Compile Include="ConeCollider3D.cs" />
-    <Compile Include="CylinderCollider3D.cs" />
+    <Compile Include="ConeCollider.cs" />
+    <Compile Include="CylinderCollider.cs" />
     <Compile Include="FixedJoint3D.cs" />
-    <Compile Include="HeightfieldCollider3D.cs" />
+    <Compile Include="HeightfieldCollider.cs" />
     <Compile Include="Joint3D.cs" />
     <Compile Include="Enablement/Joint3D.g.cs" />
-    <Compile Include="MeshCollider3D.cs" />
+    <Compile Include="MeshCollider.cs" />
     <Compile Include="Physics3D.cs" />
     <Compile Include="PhysicsHit3D.cs" />
     <Compile Include="PhysicsQuery3D.cs" />
@@ -756,9 +756,9 @@
     <Compile Include="RevoluteJoint3D.cs" />
     <Compile Include="Rigidbody3D.cs" />
     <Compile Include="Enablement/Rigidbody3D.g.cs" />
-    <Compile Include="RopeJoint3D.cs" />
-    <Compile Include="SphereCollider3D.cs" />
-    <Compile Include="SphericalJoint3D.cs" />
+    <Compile Include="RopeJoint.cs" />
+    <Compile Include="SphereCollider.cs" />
+    <Compile Include="SphericalJoint.cs" />
     <Compile Include="SpringJoint3D.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_POST;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">

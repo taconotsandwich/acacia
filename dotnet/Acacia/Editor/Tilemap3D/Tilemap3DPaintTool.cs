@@ -34,7 +34,7 @@ public sealed partial class Tilemap3DPaintTool : EditorTool
     private CellOrientation strokeOrientation;
     private readonly HashSet<Vector3Int> stroke = new();
     private Vector3Int? cursor;
-    private Ray3D? lastRay;
+    private Ray? lastRay;
     private readonly HashSet<Vector3Int> committedPreview = new();
     private int previewTile;
     private CellOrientation previewOrientation;
@@ -144,7 +144,7 @@ public sealed partial class Tilemap3DPaintTool : EditorTool
         button == ToolPointerButton.Secondary && Brush.Mode == Tilemap3DPaintMode.Paint
             ? Tilemap3DPaintMode.Erase : Brush.Mode;
 
-    private Vector3Int? Target(Ray3D ray, Tilemap3DPaintMode mode)
+    private Vector3Int? Target(Ray ray, Tilemap3DPaintMode mode)
     {
         var origin = Vector3.Transform(ray.Origin, worldToLocal);
         var direction = Vector3.TransformNormal(ray.Direction, worldToLocal);

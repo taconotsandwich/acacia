@@ -9,7 +9,7 @@ use glam::Vec2;
 /// Read the current gravity vector for `world_id`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_physics_2d_get_gravity(world_id: u32, out_gravity: Out<'_, FfiVec2>) -> StatusCode {
+pub extern "C" fn acacia_physics2d_get_gravity(world_id: u32, out_gravity: Out<'_, FfiVec2>) -> StatusCode {
     if out_gravity.is_null() {
         return report("out_gravity", ArgError::Null { len: None });
     }
@@ -44,7 +44,7 @@ pub extern "C" fn acacia_physics_2d_get_gravity(world_id: u32, out_gravity: Out<
 /// `PhysicsConfig2D.gravity` so future worlds inherit the new value.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_physics_2d_set_gravity(world_id: u32, gravity: In<'_, FfiVec2>) -> StatusCode {
+pub extern "C" fn acacia_physics2d_set_gravity(world_id: u32, gravity: In<'_, FfiVec2>) -> StatusCode {
     let gravity = match required(gravity) {
         Ok(gravity) => gravity,
         Err(err) => return report("gravity", err),

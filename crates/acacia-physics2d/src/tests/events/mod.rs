@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn joint_break_event_2d_constructs() {
-    let e = JointBreakEvent2D {
+    let e = JointBrokenEvent2D {
         joint_entity: Entity::new(3, 1),
         body_a: Entity::new(1, 1),
         body_b: Entity::new(2, 1),

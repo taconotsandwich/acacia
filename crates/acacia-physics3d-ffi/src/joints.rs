@@ -23,7 +23,7 @@ fn remove_joint(world: &mut acacia_ecs::World, entity: acacia_core::Entity) {
 /// Copy the entity's `Joint3D` into `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_joint_get(entity: FfiEntity, out: Out<'_, FfiJoint>) -> StatusCode {
+pub extern "C" fn acacia_joint3d_get(entity: FfiEntity, out: Out<'_, FfiJoint>) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
@@ -71,7 +71,7 @@ pub extern "C" fn acacia_joint_get(entity: FfiEntity, out: Out<'_, FfiJoint>) ->
 /// If the entity does not have a `Joint3D`, one is added.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_joint_set(entity: FfiEntity, data: In<'_, FfiJoint>) -> StatusCode {
+pub extern "C" fn acacia_joint3d_set(entity: FfiEntity, data: In<'_, FfiJoint>) -> StatusCode {
     let data = match required(data) {
         Ok(data) => data,
         Err(err) => return report("data", err),
@@ -121,7 +121,7 @@ pub extern "C" fn acacia_joint_set(entity: FfiEntity, data: In<'_, FfiJoint>) ->
 /// Remove the `Joint3D` component from an entity.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_joint_remove(entity: FfiEntity) -> StatusCode {
+pub extern "C" fn acacia_joint3d_remove(entity: FfiEntity) -> StatusCode {
     if script_commands::is_deferred() {
         return match with_world(|world| {
             let e = acacia_core::Entity::from(entity);
@@ -312,7 +312,7 @@ fn ffi_to_joint(ffi: FfiJoint) -> acacia_physics3d::Joint3D {
         }
     } else if ffi.joint_type == FfiJointType3D::GENERIC {
         acacia_physics3d::JointType3D::Generic {
-            locked_axes: acacia_physics3d::JointAxesMask3D::empty(),
+            locked_axes: acacia_physics3d::JointAxesMask::empty(),
             linear_limits: [None; 3],
             angular_limits: [None; 3],
             motors: [None, None, None, None, None, None],

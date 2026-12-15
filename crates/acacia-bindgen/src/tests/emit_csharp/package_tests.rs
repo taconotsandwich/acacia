@@ -6,7 +6,7 @@ fn native_methods_is_single_file() {
     assert_eq!(path, "Engine/NativeMethods.g.cs");
     assert!(content.contains("namespace Acacia.Engine;"));
     assert!(content.contains("acacia_entity_create"));
-    assert!(content.contains("acacia_physics_raycast"));
+    assert!(content.contains("acacia_physics3d_raycast"));
 }
 
 #[test]
@@ -446,8 +446,8 @@ fn actual_physics_native_methods_use_query_structs() {
         .find(|(path, _)| path == "Engine/NativeMethods.g.cs")
         .expect("engine native methods file");
 
-    assert!(content.contains("acacia_physics_raycast(Vec3 origin, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_hit)"));
-    assert!(content.contains("acacia_physics_overlap_box(Vec3 center, Vec3 half_extents, Quat rotation, FfiPhysicsQuery query, IntPtr out_buf, int buf_len)"));
+    assert!(content.contains("acacia_physics3d_raycast(Vec3 origin, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_hit)"));
+    assert!(content.contains("acacia_physics3d_overlap_box(Vec3 center, Vec3 half_extents, Quat rotation, FfiPhysicsQuery query, IntPtr out_buf, int buf_len)"));
 }
 
 #[test]

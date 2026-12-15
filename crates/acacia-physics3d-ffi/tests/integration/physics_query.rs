@@ -3,9 +3,9 @@ use acacia_ecs::world::World;
 use acacia_physics3d::{Collider3D, ColliderProps3D, PhysicsConfig3D, PhysicsWorld3D, Rigidbody3D};
 use acacia_physics3d_ffi::ffi_types::{FfiPhysicsQueryFfi as FfiPhysicsQuery, FfiRaycastHitFfi as FfiRaycastHit};
 use acacia_physics3d_ffi::physics_query::{
-    acacia_physics_boxcast, acacia_physics_capsulecast, acacia_physics_get_gravity, acacia_physics_overlap_box,
-    acacia_physics_overlap_sphere, acacia_physics_point_inside, acacia_physics_raycast, acacia_physics_raycast_all,
-    acacia_physics_spherecast,
+    acacia_physics3d_boxcast, acacia_physics3d_capsulecast, acacia_physics3d_get_gravity, acacia_physics3d_overlap_box,
+    acacia_physics3d_overlap_sphere, acacia_physics3d_point_inside, acacia_physics3d_raycast,
+    acacia_physics3d_raycast_all, acacia_physics3d_spherecast,
 };
 use acacia_physics3d_rapier::RapierBackend3D;
 
@@ -56,14 +56,14 @@ fn query() -> FfiPhysicsQuery {
 #[test]
 fn raycast_without_physics_world_returns_false() {
     let mut hit = blank_hit();
-    let result = acacia_physics_raycast(origin(), direction(), 100.0, query(), Out::from(&mut hit));
+    let result = acacia_physics3d_raycast(origin(), direction(), 100.0, query(), Out::from(&mut hit));
     assert_eq!(result, FfiBool::FALSE);
 }
 
 #[test]
 fn raycast_null_out_returns_false() {
     acacia_scripting_core::error_buffer::acacia_error_clear();
-    let result = acacia_physics_raycast(origin(), direction(), 100.0, query(), Out::null());
+    let result = acacia_physics3d_raycast(origin(), direction(), 100.0, query(), Out::null());
     assert_eq!(result, FfiBool::FALSE);
     assert_eq!(peek_last_error(), "out_hit: null pointer");
 }
@@ -75,19 +75,19 @@ fn invalid_query_values_set_last_error_and_return_empty() {
     acacia_scripting_core::error_buffer::acacia_error_clear();
     let mut invalid_query = query();
     invalid_query.trigger_mode = 255;
-    let result = acacia_physics_raycast(origin(), direction(), 100.0, invalid_query, Out::from(&mut hit));
+    let result = acacia_physics3d_raycast(origin(), direction(), 100.0, invalid_query, Out::from(&mut hit));
     assert_eq!(result, FfiBool::FALSE);
     assert!(peek_last_error().contains("invalid QueryTriggerMode"));
 
     acacia_scripting_core::error_buffer::acacia_error_clear();
-    let result = acacia_physics_spherecast(origin(), 0.0, direction(), 100.0, query(), Out::from(&mut hit));
+    let result = acacia_physics3d_spherecast(origin(), 0.0, direction(), 100.0, query(), Out::from(&mut hit));
     assert_eq!(result, FfiBool::FALSE);
     assert!(peek_last_error().contains("spherecast radius"));
 
     acacia_scripting_core::error_buffer::acacia_error_clear();
     // SAFETY: the length is zero, so the null buffer is never written.
     let count = unsafe {
-        acacia_physics_overlap_box(
+        acacia_physics3d_overlap_box(
             origin(),
             FfiVec3 {
                 x: 1.0,
@@ -114,7 +114,7 @@ fn raycast_all_without_physics_world_returns_zero() {
     }; 8];
     // SAFETY: `buf` holds `buf.len()` writable hits.
     let count = unsafe {
-        acacia_physics_raycast_all(
+        acacia_physics3d_raycast_all(
             origin(),
             direction(),
             100.0,
@@ -130,7 +130,7 @@ fn raycast_all_without_physics_world_returns_zero() {
 fn raycast_all_null_buf_returns_zero() {
     acacia_scripting_core::error_buffer::acacia_error_clear();
     // SAFETY: the buffer is null, which the export refuses before writing.
-    let count = unsafe { acacia_physics_raycast_all(origin(), direction(), 100.0, query(), std::ptr::null_mut(), 8) };
+    let count = unsafe { acacia_physics3d_raycast_all(origin(), direction(), 100.0, query(), std::ptr::null_mut(), 8) };
     assert_eq!(count, 0);
     assert_eq!(peek_last_error(), "out_buf: null pointer with length 8");
 }
@@ -139,14 +139,14 @@ fn raycast_all_null_buf_returns_zero() {
 fn overlap_sphere_without_physics_world_returns_zero() {
     let mut buf = [FfiEntity(0); 8];
     // SAFETY: `buf` holds `buf.len()` writable entities.
-    let count = unsafe { acacia_physics_overlap_sphere(origin(), 5.0, query(), buf.as_mut_ptr(), buf.len() as i32) };
+    let count = unsafe { acacia_physics3d_overlap_sphere(origin(), 5.0, query(), buf.as_mut_ptr(), buf.len() as i32) };
     assert_eq!(count, 0);
 }
 
 #[test]
 fn overlap_sphere_null_buf_returns_zero() {
     // SAFETY: the buffer is null, which the export refuses before writing.
-    let count = unsafe { acacia_physics_overlap_sphere(origin(), 5.0, query(), std::ptr::null_mut(), 8) };
+    let count = unsafe { acacia_physics3d_overlap_sphere(origin(), 5.0, query(), std::ptr::null_mut(), 8) };
     assert_eq!(count, 0);
 }
 
@@ -154,14 +154,14 @@ fn overlap_sphere_null_buf_returns_zero() {
 fn point_inside_without_physics_world_returns_zero() {
     let mut buf = [FfiEntity(0); 8];
     // SAFETY: `buf` holds `buf.len()` writable entities.
-    let count = unsafe { acacia_physics_point_inside(origin(), query(), buf.as_mut_ptr(), buf.len() as i32) };
+    let count = unsafe { acacia_physics3d_point_inside(origin(), query(), buf.as_mut_ptr(), buf.len() as i32) };
     assert_eq!(count, 0);
 }
 
 #[test]
 fn point_inside_null_buf_returns_zero() {
     // SAFETY: the buffer is null, which the export refuses before writing.
-    let count = unsafe { acacia_physics_point_inside(origin(), query(), std::ptr::null_mut(), 8) };
+    let count = unsafe { acacia_physics3d_point_inside(origin(), query(), std::ptr::null_mut(), 8) };
     assert_eq!(count, 0);
 }
 
@@ -175,7 +175,7 @@ fn get_gravity_reads_configured_gravity() {
     world.insert_resource(config);
     enter_world(&mut world, |_| {
         let mut out = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
-        assert_eq!(acacia_physics_get_gravity(Out::from(&mut out)), StatusCode::Ok);
+        assert_eq!(acacia_physics3d_get_gravity(Out::from(&mut out)), StatusCode::Ok);
         assert_eq!(Vec3::from(out), Vec3::new(1.0, -9.81, 2.0));
     })
     .expect("no world is bound");
@@ -250,12 +250,12 @@ fn raycast_trigger_mode_collide_and_capsulecast_pose_hit_expected_targets() {
         let mut hit = blank_hit();
         let mut collide_query = query();
         collide_query.trigger_mode = 2;
-        let hit_trigger = acacia_physics_raycast(origin(), direction(), 10.0, collide_query, Out::from(&mut hit));
+        let hit_trigger = acacia_physics3d_raycast(origin(), direction(), 10.0, collide_query, Out::from(&mut hit));
         assert_eq!(hit_trigger, FfiBool::TRUE);
         assert_eq!(hit.entity, trigger_entity.0);
 
         let mut center_hit = blank_hit();
-        let hit_center = acacia_physics_capsulecast(
+        let hit_center = acacia_physics3d_capsulecast(
             FfiVec3 { x: 2.0, y: 0.0, z: 0.0 },
             FfiVec3 { x: 2.0, y: 2.0, z: 0.0 },
             0.25,
@@ -268,7 +268,7 @@ fn raycast_trigger_mode_collide_and_capsulecast_pose_hit_expected_targets() {
         assert_eq!(center_hit.entity, center_target.0);
 
         let mut horiz_hit = blank_hit();
-        let hit_horiz = acacia_physics_capsulecast(
+        let hit_horiz = acacia_physics3d_capsulecast(
             FfiVec3 {
                 x: -1.0,
                 y: 20.0,
@@ -298,7 +298,7 @@ fn point_inside_invalid_query_sets_last_error_and_returns_zero() {
     let mut invalid_query = query();
     invalid_query.trigger_mode = 255;
     // SAFETY: `buf` holds `buf.len()` writable entities.
-    let count = unsafe { acacia_physics_point_inside(origin(), invalid_query, buf.as_mut_ptr(), buf.len() as i32) };
+    let count = unsafe { acacia_physics3d_point_inside(origin(), invalid_query, buf.as_mut_ptr(), buf.len() as i32) };
     assert_eq!(count, 0);
     assert!(peek_last_error().contains("invalid QueryTriggerMode"));
 }
@@ -313,7 +313,7 @@ fn point_inside_non_finite_point_sets_last_error_and_returns_zero() {
         z: 0.0,
     };
     // SAFETY: `buf` holds `buf.len()` writable entities.
-    let count = unsafe { acacia_physics_point_inside(bad_point, query(), buf.as_mut_ptr(), buf.len() as i32) };
+    let count = unsafe { acacia_physics3d_point_inside(bad_point, query(), buf.as_mut_ptr(), buf.len() as i32) };
     assert_eq!(count, 0);
     assert!(peek_last_error().contains("point"));
 }
@@ -333,13 +333,13 @@ fn ffi_physics_query_layout() {
 #[test]
 fn spherecast_without_physics_world_returns_false() {
     let mut hit = blank_hit();
-    let result = acacia_physics_spherecast(origin(), 1.0, direction(), 100.0, query(), Out::from(&mut hit));
+    let result = acacia_physics3d_spherecast(origin(), 1.0, direction(), 100.0, query(), Out::from(&mut hit));
     assert_eq!(result, FfiBool::FALSE);
 }
 
 #[test]
 fn spherecast_null_out_returns_false() {
-    let result = acacia_physics_spherecast(origin(), 1.0, direction(), 100.0, query(), Out::null());
+    let result = acacia_physics3d_spherecast(origin(), 1.0, direction(), 100.0, query(), Out::null());
     assert_eq!(result, FfiBool::FALSE);
 }
 
@@ -347,7 +347,7 @@ fn spherecast_null_out_returns_false() {
 fn boxcast_without_physics_world_returns_false() {
     let half = FfiVec3 { x: 1.0, y: 1.0, z: 1.0 };
     let mut hit = blank_hit();
-    let result = acacia_physics_boxcast(
+    let result = acacia_physics3d_boxcast(
         origin(),
         half,
         rotation(),
@@ -362,6 +362,6 @@ fn boxcast_without_physics_world_returns_false() {
 #[test]
 fn boxcast_null_out_returns_false() {
     let half = FfiVec3 { x: 1.0, y: 1.0, z: 1.0 };
-    let result = acacia_physics_boxcast(origin(), half, rotation(), direction(), 100.0, query(), Out::null());
+    let result = acacia_physics3d_boxcast(origin(), half, rotation(), direction(), 100.0, query(), Out::null());
     assert_eq!(result, FfiBool::FALSE);
 }

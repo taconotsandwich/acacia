@@ -8,7 +8,7 @@ use std::sync::Arc;
 use acacia_ecs::{Transform2D, World, WorldTransform2D};
 use glam::Vec2;
 
-use acacia_physics2d::components::{PrevGlobalTransform2D, Rigidbody2D};
+use acacia_physics2d::components::{PrevWorldTransform2D, Rigidbody2D};
 use acacia_physics2d::systems::writeback::{PhysicsWritebackScratch2D, collect_writeback_data_into};
 use acacia_physics2d::{PhysicsBackend2D, PhysicsWorlds2D};
 
@@ -20,7 +20,7 @@ fn writeback_scratch_reuses_snapshot_capacity() {
     world.register_component::<Rigidbody2D>("Rigidbody2D");
     world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.register_component::<Transform2D>("Transform2D");
-    world.register_component::<PrevGlobalTransform2D>("PrevGlobalTransform2D");
+    world.register_component::<PrevWorldTransform2D>("PrevWorldTransform2D");
     world.insert_resource(PhysicsWorlds2D::from_backend_factory(
         Arc::new(|_gravity: Vec2| -> Box<dyn PhysicsBackend2D> { Box::new(RapierBackend2D::new()) }),
         Vec2::new(0.0, -9.81),
@@ -57,7 +57,7 @@ fn writeback_skips_a_disabled_body() {
     world.register_component::<Rigidbody2D>("Rigidbody2D");
     world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.register_component::<Transform2D>("Transform2D");
-    world.register_component::<PrevGlobalTransform2D>("PrevGlobalTransform2D");
+    world.register_component::<PrevWorldTransform2D>("PrevWorldTransform2D");
     world.insert_resource(PhysicsWorlds2D::from_backend_factory(
         Arc::new(|_gravity: Vec2| -> Box<dyn PhysicsBackend2D> { Box::new(RapierBackend2D::new()) }),
         Vec2::new(0.0, -9.81),

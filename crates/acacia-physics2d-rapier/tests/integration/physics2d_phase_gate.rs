@@ -16,7 +16,7 @@ use acacia_node::NodePlugin;
 use acacia_physics_core::{ForceMode, PhysicsMaterial};
 use acacia_physics2d::{
     CharacterController2D, CharacterMotionBuffer2D, CharacterShape2D, Collider2D, ColliderProps2D, CollisionEvent2D,
-    ForceBuffer2D, Interpolation2D, Joint2D, JointBreakEvent2D, JointType2D, PhysicsWorlds2D, PrevGlobalTransform2D,
+    ForceBuffer2D, Interpolation, Joint2D, JointBrokenEvent2D, JointType2D, PhysicsWorlds2D, PrevWorldTransform2D,
     Rigidbody2D, TriggerEvent2D, WorldId2D,
 };
 use acacia_physics2d_rapier::{PhysicsPlugin2D, RapierBackend2D};
@@ -78,7 +78,7 @@ fn collision_events_for_pair(app: &App, a: Entity, b: Entity) -> Vec<(Entity, En
             evs.iter()
                 .filter(|ev| (ev.entity_a == a && ev.entity_b == b) || (ev.entity_a == b && ev.entity_b == a))
                 .map(|ev| {
-                    let kind = match ev.kind {
+                    let kind = match ev.phase {
                         PhysicsEventPhase::Enter => "Enter",
                         PhysicsEventPhase::Stay => "Stay",
                         PhysicsEventPhase::Exit => "Exit",
@@ -96,7 +96,7 @@ fn trigger_events_for_pair(app: &App, a: Entity, b: Entity) -> Vec<&'static str>
         .map(|evs| {
             evs.iter()
                 .filter(|ev| (ev.entity_a == a && ev.entity_b == b) || (ev.entity_a == b && ev.entity_b == a))
-                .map(|ev| match ev.kind {
+                .map(|ev| match ev.phase {
                     PhysicsEventPhase::Enter => "Enter",
                     PhysicsEventPhase::Stay => "Stay",
                     PhysicsEventPhase::Exit => "Exit",

@@ -27,7 +27,7 @@ fields = [
 ]
 
 [[functions]]
-name = "acacia_physics_get_gravity"
+name = "acacia_physics3d_get_gravity"
 returns = "StatusCode"
 params = [
     { name = "out_gravity", type = "*mut Vec3" },
@@ -35,7 +35,7 @@ params = [
 doc = "Get the current physics gravity vector."
 
 [[functions]]
-name = "acacia_physics_set_gravity"
+name = "acacia_physics3d_set_gravity"
 returns = "StatusCode"
 params = [
     { name = "gravity", type = "Vec3" },
@@ -43,7 +43,7 @@ params = [
 doc = "Set the current physics gravity vector."
 
 [[functions]]
-name = "acacia_physics_raycast"
+name = "acacia_physics3d_raycast"
 returns = "bool"
 params = [
     { name = "origin", type = "Vec3" },
@@ -55,7 +55,7 @@ params = [
 doc = "Cast a ray and return the closest hit."
 
 [[functions]]
-name = "acacia_physics_raycast_all"
+name = "acacia_physics3d_raycast_all"
 returns = "i32"
 params = [
     { name = "origin", type = "Vec3" },
@@ -68,7 +68,7 @@ params = [
 doc = "Cast a ray and return all hits. Returns the number of hits."
 
 [[functions]]
-name = "acacia_physics_overlap_sphere"
+name = "acacia_physics3d_overlap_sphere"
 returns = "i32"
 params = [
     { name = "center", type = "Vec3" },
@@ -80,7 +80,7 @@ params = [
 doc = "Find all entities overlapping a sphere. Returns the number found."
 
 [[functions]]
-name = "acacia_physics_spherecast"
+name = "acacia_physics3d_spherecast"
 returns = "bool"
 params = [
     { name = "origin", type = "Vec3" },
@@ -93,7 +93,7 @@ params = [
 doc = "Cast a sphere and return the closest hit."
 
 [[functions]]
-name = "acacia_physics_boxcast"
+name = "acacia_physics3d_boxcast"
 returns = "bool"
 params = [
     { name = "center", type = "Vec3" },
@@ -107,7 +107,7 @@ params = [
 doc = "Cast a box and return the closest hit."
 
 [[functions]]
-name = "acacia_physics_capsulecast"
+name = "acacia_physics3d_capsulecast"
 returns = "bool"
 params = [
     { name = "point_a", type = "Vec3" },
@@ -121,7 +121,7 @@ params = [
 doc = "Cast a capsule defined by two points and a radius, and return the closest hit."
 
 [[functions]]
-name = "acacia_physics_overlap_box"
+name = "acacia_physics3d_overlap_box"
 returns = "i32"
 params = [
     { name = "center", type = "Vec3" },
@@ -134,7 +134,7 @@ params = [
 doc = "Find all entities overlapping a box. Returns the number found."
 
 [[functions]]
-name = "acacia_physics_overlap_capsule"
+name = "acacia_physics3d_overlap_capsule"
 returns = "i32"
 params = [
     { name = "point_a", type = "Vec3" },
@@ -147,7 +147,7 @@ params = [
 doc = "Find all entities overlapping a capsule defined by two points and radius. Returns the number found."
 
 [[functions]]
-name = "acacia_physics_point_inside"
+name = "acacia_physics3d_point_inside"
 returns = "i32"
 params = [
     { name = "point", type = "Vec3" },

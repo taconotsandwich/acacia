@@ -1,7 +1,7 @@
 use super::*;
 use acacia_physics2d_ffi::extended_colliders::{
-    acacia_edge_collider_2d_get_point_count, acacia_edge_collider_2d_get_points, acacia_edge_collider_2d_set_points,
-    acacia_polygon_collider_2d_get_vertices, acacia_polygon_collider_2d_set,
+    acacia_edge_collider_get_point_count, acacia_edge_collider_get_points, acacia_edge_collider_set_points,
+    acacia_polygon_collider_get_vertices, acacia_polygon_collider_set,
 };
 use acacia_physics2d_ffi::types::COLLIDER_2D_TYPE_EDGE;
 
@@ -19,21 +19,18 @@ fn deferred_edge_points_read_through_and_flush() {
         let points = [-4.0, 3.0, 0.0, 0.0, 4.0, 0.0];
         assert_eq!(
             // SAFETY: `points` holds 3 `(x, y)` pairs.
-            unsafe { acacia_edge_collider_2d_set_points(entity, points.as_ptr(), 3) },
+            unsafe { acacia_edge_collider_set_points(entity, points.as_ptr(), 3) },
             StatusCode::Ok
         );
         assert_eq!(
-            written(|out| acacia_collider_2d_get_type(entity, out)),
+            written(|out| acacia_collider2d_get_type(entity, out)),
             Ok(COLLIDER_2D_TYPE_EDGE)
         );
-        assert_eq!(
-            written(|out| acacia_edge_collider_2d_get_point_count(entity, out)),
-            Ok(3)
-        );
+        assert_eq!(written(|out| acacia_edge_collider_get_point_count(entity, out)), Ok(3));
         let mut out = [99.0; 6];
         assert_eq!(
             // SAFETY: `out` holds 3 writable `(x, y)` pairs, so 2 fit.
-            unsafe { acacia_edge_collider_2d_get_points(entity, out.as_mut_ptr(), 2) },
+            unsafe { acacia_edge_collider_get_points(entity, out.as_mut_ptr(), 2) },
             2
         );
         assert_eq!(&out[..4], &points[..4]);
@@ -50,7 +47,7 @@ fn deferred_edge_points_read_through_and_flush() {
         scope.with_mut(flush_core_commands);
         assert_eq!(
             // SAFETY: `out` holds 3 writable `(x, y)` pairs.
-            unsafe { acacia_edge_collider_2d_get_points(entity, out.as_mut_ptr(), 3) },
+            unsafe { acacia_edge_collider_get_points(entity, out.as_mut_ptr(), 3) },
             3
         );
         assert_eq!(out, points);
@@ -95,11 +92,11 @@ fn edge_points_reject_invalid_input_without_replacing_the_collider() {
             ] {
                 assert_eq!(
                     // SAFETY: each non-null `pointer` holds `count` `(x, y)` pairs.
-                    unsafe { acacia_edge_collider_2d_set_points(entity, pointer, count) },
+                    unsafe { acacia_edge_collider_set_points(entity, pointer, count) },
                     StatusCode::InvalidArgument
                 );
                 assert_eq!(
-                    written(|out| acacia_collider_2d_get_type(entity, out)),
+                    written(|out| acacia_collider2d_get_type(entity, out)),
                     Ok(COLLIDER_2D_TYPE_CIRCLE)
                 );
             }
@@ -129,32 +126,32 @@ fn polygon_and_edge_buffers_are_checked_pairs() {
         let mut out = [99.0; 4];
 
         // SAFETY: a negative or null buffer is refused before it is read.
-        let status = unsafe { acacia_polygon_collider_2d_set(entity, null, -1) };
+        let status = unsafe { acacia_polygon_collider_set(entity, null, -1) };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "vertices_ptr: negative length -1");
         // SAFETY: as above.
-        let status = unsafe { acacia_polygon_collider_2d_set(entity, null, 3) };
+        let status = unsafe { acacia_polygon_collider_set(entity, null, 3) };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "vertices_ptr: null pointer with length 3");
         // SAFETY: as above.
-        let status = unsafe { acacia_edge_collider_2d_set_points(entity, null, -1) };
+        let status = unsafe { acacia_edge_collider_set_points(entity, null, -1) };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "points_ptr: negative length -1");
         // SAFETY: a negative length is refused before `out` is written.
-        let count = unsafe { acacia_polygon_collider_2d_get_vertices(entity, out.as_mut_ptr(), -1) };
+        let count = unsafe { acacia_polygon_collider_get_vertices(entity, out.as_mut_ptr(), -1) };
         assert_eq!(count, 0);
         assert_eq!(peek_last_error(), "out_buf: negative length -1");
         // SAFETY: a null buffer is refused before it is written.
-        let count = unsafe { acacia_edge_collider_2d_get_points(entity, std::ptr::null_mut(), 2) };
+        let count = unsafe { acacia_edge_collider_get_points(entity, std::ptr::null_mut(), 2) };
         assert_eq!(count, 0);
         assert_eq!(peek_last_error(), "out_buf: null pointer with length 2");
 
         let vertices = [0.0, 0.0, 2.0, 0.0, 0.0, 2.0];
         // SAFETY: `vertices` holds 3 `(x, y)` pairs.
-        let status = unsafe { acacia_polygon_collider_2d_set(entity, vertices.as_ptr(), 3) };
+        let status = unsafe { acacia_polygon_collider_set(entity, vertices.as_ptr(), 3) };
         assert_eq!(status, StatusCode::Ok);
         // SAFETY: `out` holds 2 writable `(x, y)` pairs.
-        let count = unsafe { acacia_polygon_collider_2d_get_vertices(entity, out.as_mut_ptr(), 2) };
+        let count = unsafe { acacia_polygon_collider_get_vertices(entity, out.as_mut_ptr(), 2) };
         assert_eq!(count, 2);
         assert_eq!(out, vertices[..4]);
     })

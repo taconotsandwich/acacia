@@ -4,7 +4,7 @@ use acacia_ecs::query::filter::Without;
 use acacia_ecs::{Active, Transform2D, World, WorldTransform2D};
 use hashbrown::HashMap;
 
-use crate::components::{Collider2D, ColliderProps2D, Interpolation2D, PrevGlobalTransform2D, Rigidbody2D, WorldId2D};
+use crate::components::{Collider2D, ColliderProps2D, Interpolation, PrevWorldTransform2D, Rigidbody2D, WorldId2D};
 use crate::resources::PhysicsWorlds2D;
 
 use super::{
@@ -61,7 +61,7 @@ pub fn sync_2d_exclusive(world: &mut World) {
         }
     }
 
-    // Insert / refresh PrevGlobalTransform2D shadow components.
+    // Insert / refresh PrevWorldTransform2D shadow components.
     insert_prev_global_transforms(world, &scratch.routing, &scratch.interpolation_changes);
     world.insert_resource(scratch);
 }
@@ -114,21 +114,21 @@ pub(crate) fn collect_rigidbody_snapshots_into(world: &World, out: &mut Vec<Rigi
 }
 
 /// For each active Rigidbody2D entity whose `interpolation` was toggled this
-/// frame OR which has no `PrevGlobalTransform2D` yet, mark for a refresh from
+/// frame OR which has no `PrevWorldTransform2D` yet, mark for a refresh from
 /// the current `WorldTransform2D`.
-pub(crate) fn collect_interpolation_toggles_into(world: &World, out: &mut Vec<(Entity, PrevGlobalTransform2D)>) {
+pub(crate) fn collect_interpolation_toggles_into(world: &World, out: &mut Vec<(Entity, PrevWorldTransform2D)>) {
     out.clear();
     world.query_each::<(
         Entity,
         &Rigidbody2D,
         Option<&WorldTransform2D>,
-        Option<&PrevGlobalTransform2D>,
+        Option<&PrevWorldTransform2D>,
     ), Active, ()>(|(entity, rb, gt, prev)| {
         let gt = gt.copied().unwrap_or_else(WorldTransform2D::identity);
-        if prev.is_none() || rb.interpolation == Interpolation2D::Interpolate {
+        if prev.is_none() || rb.interpolation == Interpolation::Interpolate {
             out.push((
                 entity,
-                PrevGlobalTransform2D {
+                PrevWorldTransform2D {
                     position: gt.position,
                     rotation: gt.rotation,
                     scale: gt.scale,
@@ -141,19 +141,19 @@ pub(crate) fn collect_interpolation_toggles_into(world: &World, out: &mut Vec<(E
 fn insert_prev_global_transforms(
     world: &mut World,
     snapshots: &[RigidbodySnapshot2D],
-    interpolation_init: &[(Entity, PrevGlobalTransform2D)],
+    interpolation_init: &[(Entity, PrevWorldTransform2D)],
 ) {
-    // Init: insert PrevGlobalTransform2D where it was missing OR toggled.
+    // Init: insert PrevWorldTransform2D where it was missing OR toggled.
     for (entity, prev) in interpolation_init {
         world.add_component(*entity, *prev);
     }
-    // Ensure every Rigidbody2D entity has a PrevGlobalTransform2D shadow
+    // Ensure every Rigidbody2D entity has a PrevWorldTransform2D shadow
     // regardless of interpolation mode (cheap, simplifies writeback).
     for (entity, _rb, gt, _c, _p) in snapshots {
-        if world.get_component::<PrevGlobalTransform2D>(*entity).is_none() {
+        if world.get_component::<PrevWorldTransform2D>(*entity).is_none() {
             world.add_component(
                 *entity,
-                PrevGlobalTransform2D {
+                PrevWorldTransform2D {
                     position: gt.position,
                     rotation: gt.rotation,
                     scale: gt.scale,

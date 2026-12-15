@@ -528,7 +528,7 @@ mod wiring {
         {
             events.register::<acacia_physics2d::events::CollisionEvent2D>();
             events.register::<acacia_physics2d::events::TriggerEvent2D>();
-            events.register::<acacia_physics2d::events::JointBreakEvent2D>();
+            events.register::<acacia_physics2d::events::JointBrokenEvent2D>();
         }
         #[cfg(feature = "acacia-tweening")]
         {

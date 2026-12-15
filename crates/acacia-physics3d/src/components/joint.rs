@@ -6,7 +6,7 @@ pub type Joint3D = Joint<Vec3, JointType3D>;
 
 bitflags::bitflags! {
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-    pub struct JointAxesMask3D: u8 {
+    pub struct JointAxesMask: u8 {
         const LIN_X = 0b000001;
         const LIN_Y = 0b000010;
         const LIN_Z = 0b000100;
@@ -35,7 +35,7 @@ pub enum JointType3D {
         twist_limits: Option<(f32, f32)>,
     },
     Generic {
-        locked_axes: JointAxesMask3D,
+        locked_axes: JointAxesMask,
         linear_limits: [Option<(f32, f32)>; 3],
         angular_limits: [Option<(f32, f32)>; 3],
         motors: [Option<JointMotor>; 6],

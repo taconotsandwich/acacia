@@ -158,10 +158,10 @@ fn event_access_registry_resolves_all_registered_domains() {
             align_of::<acacia_physics2d::events::TriggerEvent2D>(),
         ),
         (
-            "JointBreakEvent2D",
-            TypeId::of::<acacia_physics2d::events::JointBreakEvent2D>(),
-            size_of::<acacia_physics2d::events::JointBreakEvent2D>(),
-            align_of::<acacia_physics2d::events::JointBreakEvent2D>(),
+            "JointBrokenEvent2D",
+            TypeId::of::<acacia_physics2d::events::JointBrokenEvent2D>(),
+            size_of::<acacia_physics2d::events::JointBrokenEvent2D>(),
+            align_of::<acacia_physics2d::events::JointBrokenEvent2D>(),
         ),
     ] {
         let resolved = events.resolve(name).expect("Physics2D event must resolve");

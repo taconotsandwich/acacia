@@ -14,12 +14,12 @@ const MISSING_CONTROLLER: &str = "entity has no CharacterController2D";
 /// ground-detection logic.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_character_controller2d_move(entity: FfiEntity, x: f32, y: f32) -> StatusCode {
+pub extern "C" fn acacia_character_controller2d_move_by(entity: FfiEntity, x: f32, y: f32) -> StatusCode {
     with_alive_resource_mut::<CharacterMotionBuffer2D>(
         entity,
         "CharacterMotionBuffer2D resource not found",
         |e, buffer| {
-            buffer.add_motion(e, Vec2::new(x, y));
+            buffer.move_by(e, Vec2::new(x, y));
             StatusCode::Ok
         },
     )

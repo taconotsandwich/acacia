@@ -7,7 +7,7 @@ namespace Acacia.Engine;
 public static class Physics3D
 {
     private static bool _debugDraw;
-    private static PhysicsDebugFlags3D _debugFlags = PhysicsDebugFlags3D.ColliderShapes;
+    private static PhysicsDebugFlags _debugFlags = PhysicsDebugFlags.ColliderShapes;
 
     public static Vector3 Gravity
     {
@@ -16,7 +16,7 @@ public static class Physics3D
             unsafe
             {
                 Vec3 gravity;
-                if (NativeMethods.acacia_physics_get_gravity((IntPtr)(&gravity)) == StatusCode.Ok)
+                if (NativeMethods.acacia_physics3d_get_gravity((IntPtr)(&gravity)) == StatusCode.Ok)
                     return new Vector3(gravity.X, gravity.Y, gravity.Z);
             }
 
@@ -26,12 +26,12 @@ public static class Physics3D
         {
             value = PhysicsGuards.RequireFinite(value, nameof(value));
             ProjectSettings.Get<PhysicsSettings3D>().gravity = value;
-            NativeMethods.acacia_physics_set_gravity(ToVec3(value));
+            NativeMethods.acacia_physics3d_set_gravity(ToVec3(value));
         }
     }
 
     public static bool Raycast(
-        Ray3D ray,
+        Ray ray,
         out PhysicsHit3D hit,
         float maxDistance = float.PositiveInfinity,
         PhysicsQuery3D query = default) =>
@@ -51,7 +51,7 @@ public static class Physics3D
         var ffiOrigin = ToVec3(origin);
         var ffiDir = ToVec3(direction);
         FfiRaycastHit ffiHit;
-        byte result = NativeMethods.acacia_physics_raycast(
+        byte result = NativeMethods.acacia_physics3d_raycast(
             ffiOrigin,
             ffiDir,
             nativeMaxDistance,
@@ -67,7 +67,7 @@ public static class Physics3D
     }
 
     public static PhysicsHit3D[] RaycastAll(
-        Ray3D ray,
+        Ray ray,
         float maxDistance = float.PositiveInfinity,
         PhysicsQuery3D query = default) =>
         RaycastAll(ray.Origin, ray.Direction, maxDistance, query);
@@ -94,7 +94,7 @@ public static class Physics3D
             ffiHits = new FfiRaycastHit[capacity];
             fixed (FfiRaycastHit* ptr = ffiHits)
             {
-                count = NativeMethods.acacia_physics_raycast_all(
+                count = NativeMethods.acacia_physics3d_raycast_all(
                     ffiOrigin,
                     ffiDir,
                     nativeMaxDistance,
@@ -121,7 +121,7 @@ public static class Physics3D
     }
 
     public static unsafe int Raycast(
-        Ray3D ray,
+        Ray ray,
         Span<PhysicsHit3D> hits,
         float maxDistance = float.PositiveInfinity,
         PhysicsQuery3D query = default) =>
@@ -150,7 +150,7 @@ public static class Physics3D
         int count;
         fixed (FfiRaycastHit* ptr = ffiHits)
         {
-            count = NativeMethods.acacia_physics_raycast_all(
+            count = NativeMethods.acacia_physics3d_raycast_all(
                 ffiOrigin,
                 ffiDir,
                 nativeMaxDistance,
@@ -191,7 +191,7 @@ public static class Physics3D
         float nativeMaxDistance = NormalizeMaxDistance(maxDistance);
         FfiPhysicsQuery nativeQuery = ToFfiQuery(query);
         FfiRaycastHit ffiHit = default;
-        byte result = NativeMethods.acacia_physics_capsulecast(
+        byte result = NativeMethods.acacia_physics3d_capsulecast(
             ToVec3(pointA),
             ToVec3(pointB),
             radius,
@@ -312,7 +312,7 @@ public static class Physics3D
     }
 
     /// <summary>Set which debug visualization categories are drawn.</summary>
-    public static PhysicsDebugFlags3D DebugFlags
+    public static PhysicsDebugFlags DebugFlags
     {
         get => _debugFlags;
         set
@@ -353,14 +353,14 @@ public static class Physics3D
         FfiRaycastHit ffiHit = default;
         byte result = kind switch
         {
-            ShapeCastKind.Sphere => NativeMethods.acacia_physics_spherecast(
+            ShapeCastKind.Sphere => NativeMethods.acacia_physics3d_spherecast(
                 ffiOrigin,
                 radius,
                 ffiDir,
                 nativeMaxDistance,
                 nativeQuery,
                 (IntPtr)(&ffiHit)),
-            ShapeCastKind.Box => NativeMethods.acacia_physics_boxcast(
+            ShapeCastKind.Box => NativeMethods.acacia_physics3d_boxcast(
                 ffiOrigin,
                 ToVec3(size),
                 ToQuat(rotation),
@@ -441,7 +441,7 @@ public static class Physics3D
         var entities = new Entity[capacity];
         fixed (Entity* ptr = entities)
         {
-            int count = NativeMethods.acacia_physics_overlap_sphere(
+            int count = NativeMethods.acacia_physics3d_overlap_sphere(
                 ffiCenter,
                 radius,
                 query,
@@ -473,7 +473,7 @@ public static class Physics3D
         var entities = new Entity[capacity];
         fixed (Entity* ptr = entities)
         {
-            int count = NativeMethods.acacia_physics_overlap_capsule(
+            int count = NativeMethods.acacia_physics3d_overlap_capsule(
                 ffiA,
                 ffiB,
                 radius,
@@ -505,7 +505,7 @@ public static class Physics3D
         var entities = new Entity[capacity];
         fixed (Entity* ptr = entities)
         {
-            int count = NativeMethods.acacia_physics_overlap_box(
+            int count = NativeMethods.acacia_physics3d_overlap_box(
                 ffiCenter,
                 ffiHalfExtents,
                 rotation,
@@ -530,7 +530,7 @@ public static class Physics3D
         var entities = new Entity[capacity];
         fixed (Entity* ptr = entities)
         {
-            int count = NativeMethods.acacia_physics_point_inside(
+            int count = NativeMethods.acacia_physics3d_point_inside(
                 ffiPoint,
                 query,
                 (IntPtr)ptr,

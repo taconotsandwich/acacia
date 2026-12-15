@@ -101,15 +101,15 @@
             backend.pending_collision_events.push(CollisionEvent2D {
                 entity_a: a,
                 entity_b: b,
-                kind: PhysicsEventPhase::Enter,
-                contact_points: SmallVec::new(),
+                phase: PhysicsEventPhase::Enter,
+                contacts: SmallVec::new(),
                 total_normal_impulse: 0.0,
                 total_tangent_impulse: 0.0,
             });
             backend.pending_trigger_events.push(TriggerEvent2D {
                 entity_a: a,
                 entity_b: b,
-                kind: PhysicsEventPhase::Enter,
+                phase: PhysicsEventPhase::Enter,
             });
             (
                 backend.pending_collision_events.capacity(),
@@ -118,7 +118,7 @@
         };
         w.pending_joint_break_events.reserve(4);
         let jb_capacity = w.pending_joint_break_events.capacity();
-        w.pending_joint_break_events.push(JointBreakEvent2D {
+        w.pending_joint_break_events.push(JointBrokenEvent2D {
             joint_entity: Entity::new(3, 1),
             body_a: a,
             body_b: b,
@@ -164,15 +164,15 @@
             backend.pending_collision_events.push(CollisionEvent2D {
                 entity_a: a,
                 entity_b: b,
-                kind: PhysicsEventPhase::Enter,
-                contact_points: SmallVec::new(),
+                phase: PhysicsEventPhase::Enter,
+                contacts: SmallVec::new(),
                 total_normal_impulse: 0.0,
                 total_tangent_impulse: 0.0,
             });
             backend.pending_trigger_events.push(TriggerEvent2D {
                 entity_a: a,
                 entity_b: b,
-                kind: PhysicsEventPhase::Enter,
+                phase: PhysicsEventPhase::Enter,
             });
             (
                 backend.pending_collision_events.capacity(),
@@ -181,7 +181,7 @@
         };
         w.pending_joint_break_events.reserve(4);
         let jb_capacity = w.pending_joint_break_events.capacity();
-        w.pending_joint_break_events.push(JointBreakEvent2D {
+        w.pending_joint_break_events.push(JointBrokenEvent2D {
             joint_entity: Entity::new(3, 1),
             body_a: a,
             body_b: b,

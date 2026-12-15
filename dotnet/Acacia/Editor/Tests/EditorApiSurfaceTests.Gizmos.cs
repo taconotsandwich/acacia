@@ -170,7 +170,7 @@ public sealed partial class EditorApiSurfaceTests
             var far4 = Vector4.Transform(new Vector4(ndc.X, ndc.Y, 1f, 1f), inv);
             var near = new Vector3(near4.X, near4.Y, near4.Z) / near4.W;
             var far = new Vector3(far4.X, far4.Y, far4.Z) / far4.W;
-            var ray = new Ray3D(near, Vector3.Normalize(far - near));
+            var ray = new Ray(near, Vector3.Normalize(far - near));
             return new ToolPointerEvent(
                 phase, ToolPointerButton.Primary, ToolModifiers.None, px, ray, vp, vs);
         }

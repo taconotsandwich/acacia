@@ -19,7 +19,7 @@ use super::{
 /// Returns `ComponentNotFound` if the collider is a different variant.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_box_collider_get(entity: FfiEntity, out: Out<'_, FfiBoxCollider>) -> StatusCode {
+pub extern "C" fn acacia_box_collider3d_get(entity: FfiEntity, out: Out<'_, FfiBoxCollider>) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
@@ -68,7 +68,7 @@ pub extern "C" fn acacia_box_collider_get(entity: FfiEntity, out: Out<'_, FfiBox
 /// Replace the entity's `Collider3D` with `Collider3D::Box`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_box_collider_set(entity: FfiEntity, data: In<'_, FfiBoxCollider>) -> StatusCode {
+pub extern "C" fn acacia_box_collider3d_set(entity: FfiEntity, data: In<'_, FfiBoxCollider>) -> StatusCode {
     let data = match required(data) {
         Ok(data) => data,
         Err(err) => return report("data", err),
@@ -228,7 +228,7 @@ pub extern "C" fn acacia_sphere_collider_set(entity: FfiEntity, data: In<'_, Ffi
 /// Returns `ComponentNotFound` if the collider is a different variant.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_capsule_collider_get(entity: FfiEntity, out: Out<'_, FfiCapsuleCollider>) -> StatusCode {
+pub extern "C" fn acacia_capsule_collider3d_get(entity: FfiEntity, out: Out<'_, FfiCapsuleCollider>) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
@@ -278,7 +278,7 @@ pub extern "C" fn acacia_capsule_collider_get(entity: FfiEntity, out: Out<'_, Ff
 /// Replace the entity's `Collider3D` with `Collider3D::Capsule`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_capsule_collider_set(entity: FfiEntity, data: In<'_, FfiCapsuleCollider>) -> StatusCode {
+pub extern "C" fn acacia_capsule_collider3d_set(entity: FfiEntity, data: In<'_, FfiCapsuleCollider>) -> StatusCode {
     let data = match required(data) {
         Ok(data) => data,
         Err(err) => return report("data", err),

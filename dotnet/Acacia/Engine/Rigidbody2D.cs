@@ -8,7 +8,7 @@ namespace Acacia.Engine;
 /// causes the renderer to lerp between the previous and current physics-step
 /// global transform of this body.
 /// </summary>
-public enum Interpolation2D : byte
+public enum Interpolation : byte
 {
     None = 0,
     Interpolate = 1,
@@ -125,10 +125,10 @@ public sealed partial class Rigidbody2D : Component2D
     }
 
     /// <summary>Render-rate interpolation mode for this body.</summary>
-    public Interpolation2D Interpolation
+    public Interpolation Interpolation
     {
-        get { unsafe { FfiRigidbody2D data; NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data)); return (Interpolation2D)data.Interpolation; } }
-        set { value = PhysicsGuards.RequireInterpolation2D(value, nameof(value)); unsafe { FfiRigidbody2D data; NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data)); data.Interpolation = (byte)value; NativeMethods.acacia_rigidbody2d_set(Entity.Inner, (nint)(&data)); } }
+        get { unsafe { FfiRigidbody2D data; NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data)); return (Interpolation)data.Interpolation; } }
+        set { value = PhysicsGuards.RequireInterpolation(value, nameof(value)); unsafe { FfiRigidbody2D data; NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data)); data.Interpolation = (byte)value; NativeMethods.acacia_rigidbody2d_set(Entity.Inner, (nint)(&data)); } }
     }
 
     /// <summary>Linear velocity of the rigid body, read live from the rapier body.</summary>
@@ -173,19 +173,19 @@ public sealed partial class Rigidbody2D : Component2D
         unsafe
         {
             var f = new Vec2 { X = force.X, Y = force.Y };
-            NativeMethods.acacia_rigidbody2d_apply_force(Entity.Inner, (nint)(&f), (byte)ForceMode2D.Force);
+            NativeMethods.acacia_rigidbody2d_add_force(Entity.Inner, (nint)(&f), (byte)ForceMode.Force);
         }
     }
 
     /// <summary>Queue a force using the specified mode.</summary>
-    public void AddForce(Vector2 force, ForceMode2D mode)
+    public void AddForce(Vector2 force, ForceMode mode)
     {
         force = PhysicsGuards.RequireFinite(force, nameof(force));
-        mode = PhysicsGuards.RequireForceMode2D(mode, nameof(mode));
+        mode = PhysicsGuards.RequireForceMode(mode, nameof(mode));
         unsafe
         {
             var f = new Vec2 { X = force.X, Y = force.Y };
-            NativeMethods.acacia_rigidbody2d_apply_force(Entity.Inner, (nint)(&f), (byte)mode);
+            NativeMethods.acacia_rigidbody2d_add_force(Entity.Inner, (nint)(&f), (byte)mode);
         }
     }
 
@@ -196,17 +196,17 @@ public sealed partial class Rigidbody2D : Component2D
         unsafe
         {
             var i = new Vec2 { X = impulse.X, Y = impulse.Y };
-            NativeMethods.acacia_rigidbody2d_apply_impulse(Entity.Inner, (nint)(&i));
+            NativeMethods.acacia_rigidbody2d_add_impulse(Entity.Inner, (nint)(&i));
         }
     }
 
     /// <summary>Queue a continuous torque (scalar) for the next physics step.</summary>
     public void AddTorque(float torque) =>
-        NativeMethods.acacia_rigidbody2d_apply_torque(Entity.Inner, PhysicsGuards.RequireFinite(torque, nameof(torque)));
+        NativeMethods.acacia_rigidbody2d_add_torque(Entity.Inner, PhysicsGuards.RequireFinite(torque, nameof(torque)));
 
     /// <summary>Queue an instant torque impulse (scalar) for the next physics step.</summary>
     public void AddTorqueImpulse(float impulse) =>
-        NativeMethods.acacia_rigidbody2d_apply_torque_impulse(Entity.Inner, PhysicsGuards.RequireFinite(impulse, nameof(impulse)));
+        NativeMethods.acacia_rigidbody2d_add_torque_impulse(Entity.Inner, PhysicsGuards.RequireFinite(impulse, nameof(impulse)));
 
     /// <summary>Queue a continuous force at a world-space position for the next physics step.</summary>
     public void AddForceAtPosition(Vector2 force, Vector2 position)
@@ -217,7 +217,7 @@ public sealed partial class Rigidbody2D : Component2D
         {
             var f = new Vec2 { X = force.X, Y = force.Y };
             var p = new Vec2 { X = position.X, Y = position.Y };
-            NativeMethods.acacia_rigidbody2d_apply_force_at_point(Entity.Inner, (nint)(&f), (nint)(&p));
+            NativeMethods.acacia_rigidbody2d_add_force_at_point(Entity.Inner, (nint)(&f), (nint)(&p));
         }
     }
 
@@ -230,7 +230,7 @@ public sealed partial class Rigidbody2D : Component2D
         {
             var i = new Vec2 { X = impulse.X, Y = impulse.Y };
             var p = new Vec2 { X = position.X, Y = position.Y };
-            NativeMethods.acacia_rigidbody2d_apply_impulse_at_point(Entity.Inner, (nint)(&i), (nint)(&p));
+            NativeMethods.acacia_rigidbody2d_add_impulse_at_point(Entity.Inner, (nint)(&i), (nint)(&p));
         }
     }
 
@@ -242,7 +242,7 @@ public sealed partial class Rigidbody2D : Component2D
 /// 2D force application mode. <see cref="Force"/> is integrated over the next
 /// step; <see cref="Impulse"/> is applied instantly.
 /// </summary>
-public enum ForceMode2D : byte
+public enum ForceMode : byte
 {
     Force = 0,
     Impulse = 1,

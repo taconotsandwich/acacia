@@ -193,8 +193,8 @@ impl PhysicsBackend3D for RapierBackend3D {
                 pending_collisions.push(CollisionEvent3D {
                     entity_a,
                     entity_b,
-                    kind: PhysicsEventPhase::Exit,
-                    contact_points: SmallVec::new(),
+                    phase: PhysicsEventPhase::Exit,
+                    contacts: SmallVec::new(),
                     total_normal_impulse: 0.0,
                     total_tangent_impulse: Vec3::ZERO,
                 });
@@ -203,7 +203,7 @@ impl PhysicsBackend3D for RapierBackend3D {
                 pending_triggers.push(TriggerEvent3D {
                     entity_a,
                     entity_b,
-                    kind: PhysicsEventPhase::Exit,
+                    phase: PhysicsEventPhase::Exit,
                 });
             },
         );

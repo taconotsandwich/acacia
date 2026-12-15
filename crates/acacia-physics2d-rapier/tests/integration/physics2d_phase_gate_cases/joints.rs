@@ -141,7 +141,7 @@ fn joint_2d_distance_maintains_separation() {
 fn joint_2d_break_event_fires_above_threshold() {
     // Joint with a very low break-force threshold; large opposing impulses
     // should generate constraint impulses exceeding the threshold and the
-    // joint should break and emit a JointBreakEvent2D.
+    // joint should break and emit a JointBrokenEvent2D.
     let mut app = new_app();
     let a = spawn_dynamic_body(&mut app, Vec2::new(0.0, 0.0));
     let b = spawn_dynamic_body(&mut app, Vec2::new(1.0, 0.0));
@@ -179,9 +179,9 @@ fn joint_2d_break_event_fires_above_threshold() {
             forces.add_force(b, Vec2::new(1000.0, 0.0));
         }
         app.update();
-        let events: Vec<JointBreakEvent2D> = app
+        let events: Vec<JointBrokenEvent2D> = app
             .world
-            .read_events::<JointBreakEvent2D>()
+            .read_events::<JointBrokenEvent2D>()
             .map(|s| s.to_vec())
             .unwrap_or_default();
         if events
@@ -192,7 +192,7 @@ fn joint_2d_break_event_fires_above_threshold() {
             break;
         }
     }
-    assert!(saw_break, "expected JointBreakEvent2D to be emitted");
+    assert!(saw_break, "expected JointBrokenEvent2D to be emitted");
 
     // After break: the joint's component is marked broken and the rapier
     // constraint is gone — the bodies should separate freely under continued

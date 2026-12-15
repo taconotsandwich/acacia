@@ -2,7 +2,7 @@ use acacia_ecs::world::World;
 use acacia_physics3d::{CharacterController3D, CharacterMotionBuffer3D};
 use acacia_physics3d_ffi::character::{
     acacia_character_controller3d_get_ground_normal, acacia_character_controller3d_get_is_grounded,
-    acacia_character_controller3d_get_velocity, acacia_character_controller3d_move,
+    acacia_character_controller3d_get_velocity, acacia_character_controller3d_move_by,
     acacia_character_controller3d_set_skin_width, acacia_character_controller3d_set_slope_limit,
     acacia_character_controller3d_set_step_height,
 };
@@ -29,7 +29,7 @@ fn character_move_queues_motion() {
         let e = acacia_core::Entity::from(entity);
         scope.with_mut(|world| world.add_component(e, CharacterController3D::default()));
 
-        let status = acacia_character_controller3d_move(entity, 1.0, 2.0, 3.0);
+        let status = acacia_character_controller3d_move_by(entity, 1.0, 2.0, 3.0);
         assert_eq!(status, StatusCode::Ok);
 
         scope.with_mut(|world| {
@@ -47,7 +47,7 @@ fn character_move_dead_entity_returns_entity_dead() {
         let entity = acacia_entity_create();
         acacia_scripting_core::ffi::entity::acacia_entity_destroy(entity);
 
-        let status = acacia_character_controller3d_move(entity, 1.0, 0.0, 0.0);
+        let status = acacia_character_controller3d_move_by(entity, 1.0, 0.0, 0.0);
         assert_eq!(status, StatusCode::EntityDead);
     })
     .expect("no world is bound");
@@ -55,7 +55,7 @@ fn character_move_dead_entity_returns_entity_dead() {
 
 #[test]
 fn character_move_no_world_returns_internal_error() {
-    let status = acacia_character_controller3d_move(FfiEntity(1), 1.0, 0.0, 0.0);
+    let status = acacia_character_controller3d_move_by(FfiEntity(1), 1.0, 0.0, 0.0);
     assert_eq!(status, StatusCode::InternalError);
 }
 

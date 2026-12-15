@@ -2,7 +2,7 @@
 //! crates/acacia-physics3d/src/systems/writeback.rs — writes BOTH
 //! `WorldTransform2D` (so next sync sees the latest position) AND
 //! `Transform2D` (so propagation renders consistently), plus the
-//! `PrevGlobalTransform2D` shadow (inserted lazily via Commands if absent).
+//! `PrevWorldTransform2D` shadow (inserted lazily via Commands if absent).
 
 use acacia_core::{BodyType, Entity, Resource};
 use acacia_ecs::hierarchy::Parent;
@@ -11,13 +11,13 @@ use acacia_ecs::{Active, Commands, Mut, Transform2D, World, WorldTransform2D};
 use acacia_physics_core::inspection::{PhysicsDimension, PhysicsInspectionState, PhysicsPhase, PhysicsPhaseGuard};
 use glam::Vec2;
 
-use crate::components::{PrevGlobalTransform2D, Rigidbody2D};
+use crate::components::{PrevWorldTransform2D, Rigidbody2D};
 use crate::resources::{PhysicsParentTransformCache2D, PhysicsWorld2D, PhysicsWorlds2D};
 
 /// One entity's writeback payload: its post-step global / local transforms plus
 /// the previous-global shadow. `pub` so the backend crate's live-world tests can
 /// drive `collect_writeback_data_into`.
-pub type WritebackSnapshot2D = (Entity, WorldTransform2D, Transform2D, PrevGlobalTransform2D);
+pub type WritebackSnapshot2D = (Entity, WorldTransform2D, Transform2D, PrevWorldTransform2D);
 
 /// Reusable scratch buffer for the exclusive writeback path. `pub` so the
 /// backend crate's live-world tests can exercise capacity reuse.
@@ -36,7 +36,7 @@ type WritebackQuery<'w> = Query<
         &'static Rigidbody2D,
         Mut<Transform2D>,
         Mut<WorldTransform2D>,
-        Option<&'static mut PrevGlobalTransform2D>,
+        Option<&'static mut PrevWorldTransform2D>,
         Option<&'static Parent>,
     ),
     Active,
@@ -129,12 +129,12 @@ fn local_from_parent_global(parent: &WorldTransform2D, world_pos: Vec2, world_an
 fn write_prev(
     commands: &mut Commands,
     entity: Entity,
-    maybe_prev: Option<&mut PrevGlobalTransform2D>,
+    maybe_prev: Option<&mut PrevWorldTransform2D>,
     prev_pos: Vec2,
     prev_rot: f32,
     prev_scale: Vec2,
 ) {
-    let new_prev = PrevGlobalTransform2D {
+    let new_prev = PrevWorldTransform2D {
         position: prev_pos,
         rotation: prev_rot,
         scale: prev_scale,
@@ -223,7 +223,7 @@ pub fn collect_writeback_data_into(world: &World, out: &mut Vec<WritebackSnapsho
             }
         };
 
-        let new_prev = PrevGlobalTransform2D {
+        let new_prev = PrevWorldTransform2D {
             position: prev_gt.position,
             rotation: prev_gt.rotation,
             scale: prev_gt.scale,

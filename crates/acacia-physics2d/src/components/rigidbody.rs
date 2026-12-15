@@ -13,12 +13,12 @@ pub struct WorldId2D(pub u32);
 
 /// Per-body render-rate interpolation toggle. Default `None` keeps the
 /// standard behavior; `Interpolate` causes writeback to additionally publish the
-/// previous frame's `WorldTransform2D` into `PrevGlobalTransform2D` so the
+/// previous frame's `WorldTransform2D` into `PrevWorldTransform2D` so the
 /// renderer can lerp between ticks. Two variants intentionally — Unity's
 /// `Extrapolate` is omitted because it overshoots collisions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Interpolation2D {
+pub enum Interpolation {
     #[default]
     None,
     Interpolate,
@@ -44,7 +44,7 @@ pub struct Rigidbody2D {
     pub world: WorldId2D,
     /// Render-rate interpolation mode. Default `None`.
     #[serde(default)]
-    pub interpolation: Interpolation2D,
+    pub interpolation: Interpolation,
 }
 
 impl Default for Rigidbody2D {
@@ -59,7 +59,7 @@ impl Default for Rigidbody2D {
             ccd_enabled: false,
             mass_override: None,
             world: WorldId2D(0),
-            interpolation: Interpolation2D::None,
+            interpolation: Interpolation::None,
         }
     }
 }
@@ -68,7 +68,7 @@ impl Default for Rigidbody2D {
 /// entity with a `Rigidbody2D`. Inserted unconditionally by sync. The renderer
 /// reads this only when the body's `interpolation` is `Interpolate`.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize, Component)]
-pub struct PrevGlobalTransform2D {
+pub struct PrevWorldTransform2D {
     pub position: Vec2,
     pub rotation: f32,
     pub scale: Vec2,

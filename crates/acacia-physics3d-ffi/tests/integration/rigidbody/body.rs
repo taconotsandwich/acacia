@@ -83,7 +83,7 @@ fn rigidbody3d_operations_reject_invalid_vectors_before_world_lookup() {
         StatusCode::InvalidArgument
     );
     assert_eq!(
-        acacia_rigidbody3d_set_velocity(entity, Some(&invalid_vec)),
+        acacia_rigidbody3d_set_linear_velocity(entity, Some(&invalid_vec)),
         StatusCode::InvalidArgument
     );
     assert_eq!(

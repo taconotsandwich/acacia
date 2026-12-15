@@ -66,7 +66,7 @@ fn capsule_pose(point_a: FfiVec3, point_b: FfiVec3) -> (Vec3, f32, Quat) {
 /// Get the current physics gravity vector.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_physics_get_gravity(out_gravity: Out<'_, FfiVec3>) -> StatusCode {
+pub extern "C" fn acacia_physics3d_get_gravity(out_gravity: Out<'_, FfiVec3>) -> StatusCode {
     if out_gravity.is_null() {
         return report("out_gravity", ArgError::Null { len: None });
     }
@@ -83,7 +83,7 @@ pub extern "C" fn acacia_physics_get_gravity(out_gravity: Out<'_, FfiVec3>) -> S
 /// Set the current physics gravity vector.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_physics_set_gravity(gravity: FfiVec3) -> StatusCode {
+pub extern "C" fn acacia_physics3d_set_gravity(gravity: FfiVec3) -> StatusCode {
     let gravity = match require_finite_vec3(Vec3::from(gravity), "gravity") {
         Ok(value) => value,
         Err(status) => return status,
@@ -102,13 +102,13 @@ pub extern "C" fn acacia_physics_set_gravity(gravity: FfiVec3) -> StatusCode {
 }
 
 mod raycast;
-pub use raycast::{acacia_physics_raycast, acacia_physics_raycast_all};
+pub use raycast::{acacia_physics3d_raycast, acacia_physics3d_raycast_all};
 
 mod shapecast;
-pub use shapecast::{acacia_physics_boxcast, acacia_physics_capsulecast, acacia_physics_spherecast};
+pub use shapecast::{acacia_physics3d_boxcast, acacia_physics3d_capsulecast, acacia_physics3d_spherecast};
 
 mod overlap;
 pub use overlap::{
-    acacia_physics_overlap_box, acacia_physics_overlap_capsule, acacia_physics_overlap_sphere,
-    acacia_physics_point_inside,
+    acacia_physics3d_overlap_box, acacia_physics3d_overlap_capsule, acacia_physics3d_overlap_sphere,
+    acacia_physics3d_point_inside,
 };

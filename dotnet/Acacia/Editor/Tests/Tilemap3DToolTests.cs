@@ -106,7 +106,7 @@ public sealed class Tilemap3DToolTests
         fixture.Activate();
         var world = Tilemap3DValues.WorldMatrix(new("tiles"));
         fixture.Tool.Pointer(new(ToolPointerPhase.Move, ToolPointerButton.None, ToolModifiers.None,
-            Vector2.Zero, new Ray3D(Vector3.Transform(new(0.25f, 4, 0.25f), world),
+            Vector2.Zero, new Ray(Vector3.Transform(new(0.25f, 4, 0.25f), world),
                 Vector3.TransformNormal(-Vector3.UnitY, world)), Matrix4x4.Identity, new(256)));
         fixture.Tool.Key(new(Key.KeyS, true, ToolModifiers.None));
         var draw = new ToolDrawContext(Matrix4x4.Identity, new(256));

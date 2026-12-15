@@ -206,7 +206,7 @@ public sealed partial class Rigidbody3D : Component3D
             unsafe
             {
                 Vec3 _v;
-                NativeMethods.acacia_rigidbody3d_get_velocity(Entity.Inner, (nint)(&_v));
+                NativeMethods.acacia_rigidbody3d_get_linear_velocity(Entity.Inner, (nint)(&_v));
                 return new System.Numerics.Vector3(_v.X, _v.Y, _v.Z);
             }
         }
@@ -216,7 +216,7 @@ public sealed partial class Rigidbody3D : Component3D
             unsafe
             {
                 var _v = new Vec3 { X = value.X, Y = value.Y, Z = value.Z };
-                NativeMethods.acacia_rigidbody3d_set_velocity(Entity.Inner, (nint)(&_v));
+                NativeMethods.acacia_rigidbody3d_set_linear_velocity(Entity.Inner, (nint)(&_v));
             }
         }
     }

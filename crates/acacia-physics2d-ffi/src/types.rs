@@ -5,11 +5,11 @@
 //! The material embedded in `ColliderProps2D` is deliberately NOT mirrored
 //! through `FfiColliderProps2D` — friction, restitution and combine rules are
 //! configured from Rust via the node-descriptor TOML, so
-//! `acacia_collider_props_2d_set` preserves whatever material the entity
+//! `acacia_collider_props2d_set` preserves whatever material the entity
 //! already carries (see `collider_props_from_ffi`).
 
 use acacia_core::{BodyType, Entity};
-use acacia_physics2d::components::{ColliderProps2D, Interpolation2D, Rigidbody2D, WorldId2D};
+use acacia_physics2d::components::{ColliderProps2D, Interpolation, Rigidbody2D, WorldId2D};
 use acacia_scripting_core::ffi::validation::{invalid_arg, require_non_negative, require_positive};
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiBodyType, StatusCode};
@@ -46,18 +46,18 @@ fn body_type_to_ffi(value: BodyType) -> FfiBodyType {
     FfiBodyType(value as u8)
 }
 
-fn interpolation_from_u8(value: u8) -> Result<Interpolation2D, StatusCode> {
+fn interpolation_from_u8(value: u8) -> Result<Interpolation, StatusCode> {
     match value {
-        INTERPOLATION_2D_NONE => Ok(Interpolation2D::None),
-        INTERPOLATION_2D_INTERPOLATE => Ok(Interpolation2D::Interpolate),
-        _ => invalid_arg("invalid Interpolation2D"),
+        INTERPOLATION_2D_NONE => Ok(Interpolation::None),
+        INTERPOLATION_2D_INTERPOLATE => Ok(Interpolation::Interpolate),
+        _ => invalid_arg("invalid Interpolation"),
     }
 }
 
-fn interpolation_to_u8(value: Interpolation2D) -> u8 {
+fn interpolation_to_u8(value: Interpolation) -> u8 {
     match value {
-        Interpolation2D::None => 0,
-        Interpolation2D::Interpolate => 1,
+        Interpolation::None => 0,
+        Interpolation::Interpolate => 1,
     }
 }
 

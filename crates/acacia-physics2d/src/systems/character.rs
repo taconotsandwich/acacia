@@ -11,7 +11,7 @@ use acacia_physics_core::{
 use glam::Vec2;
 
 use crate::components::{CharacterController2D, CharacterShape2D, Rigidbody2D};
-use crate::queries::{PhysicsQuery2D, QueryShape2D};
+use crate::queries::{PhysicsQueryFilter2D, QueryShape2D};
 use crate::resources::{PhysicsWorld2D, PhysicsWorlds2D};
 
 pub type CharacterMotionBuffer2D = CharacterMotionBuffer<Vec2>;
@@ -32,11 +32,11 @@ pub fn shape_to_query(shape: &CharacterShape2D) -> QueryShape2D {
 struct WorldQuery2D<'a>(&'a PhysicsWorld2D);
 
 impl WorldQuery2D<'_> {
-    fn make_query(layers: u32, ignore: Option<Entity>) -> PhysicsQuery2D {
-        PhysicsQuery2D {
+    fn make_query(layers: u32, ignore: Option<Entity>) -> PhysicsQueryFilter2D {
+        PhysicsQueryFilter2D {
             layers: (layers != u32::MAX).then_some(layers),
             ignore,
-            ..PhysicsQuery2D::default()
+            ..PhysicsQueryFilter2D::default()
         }
     }
 }

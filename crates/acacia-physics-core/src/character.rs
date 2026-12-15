@@ -114,7 +114,7 @@ impl<V: PhysicsVector> CharacterMotionBuffer<V> {
         Self::default()
     }
 
-    pub fn add_motion(&mut self, entity: Entity, motion: V) {
+    pub fn move_by(&mut self, entity: Entity, motion: V) {
         self.motions.push((entity, motion));
     }
 

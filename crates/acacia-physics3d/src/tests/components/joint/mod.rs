@@ -18,10 +18,10 @@ fn joint_type_default_is_fixed() {
 
 #[test]
 fn joint_axes_mask_bitwise() {
-    let mask = JointAxesMask3D::LIN_X | JointAxesMask3D::ANG_Z;
-    assert!(mask.contains(JointAxesMask3D::LIN_X));
-    assert!(mask.contains(JointAxesMask3D::ANG_Z));
-    assert!(!mask.contains(JointAxesMask3D::LIN_Y));
+    let mask = JointAxesMask::LIN_X | JointAxesMask::ANG_Z;
+    assert!(mask.contains(JointAxesMask::LIN_X));
+    assert!(mask.contains(JointAxesMask::ANG_Z));
+    assert!(!mask.contains(JointAxesMask::LIN_Y));
 }
 
 #[test]

@@ -33,7 +33,7 @@ public abstract partial class Collider2D : Component2D
             {
                 byte t;
                 PhysicsGuards.ThrowIfFailed(
-                    NativeMethods.acacia_collider_2d_get_type(Entity.Inner, (nint)(&t)),
+                    NativeMethods.acacia_collider2d_get_type(Entity.Inner, (nint)(&t)),
                     "Failed to read Collider2D.ShapeType");
                 var shape = (ColliderShapeType2D)t;
                 EnumGuards.ThrowIfUndefined(shape, nameof(ShapeType));
@@ -116,7 +116,7 @@ public abstract partial class Collider2D : Component2D
     {
         FfiColliderProps2D data;
         PhysicsGuards.ThrowIfFailed(
-            NativeMethods.acacia_collider_props_2d_get(Entity.Inner, (nint)(&data)),
+            NativeMethods.acacia_collider_props2d_get(Entity.Inner, (nint)(&data)),
             "Failed to read Collider2D properties");
         return data;
     }
@@ -124,15 +124,15 @@ public abstract partial class Collider2D : Component2D
     private unsafe void WriteProps(FfiColliderProps2D data)
     {
         PhysicsGuards.ThrowIfFailed(
-            NativeMethods.acacia_collider_props_2d_set(Entity.Inner, (nint)(&data)),
+            NativeMethods.acacia_collider_props2d_set(Entity.Inner, (nint)(&data)),
             "Failed to write Collider2D properties");
     }
 }
 
 /// <summary>Circle collider component for 2D physics.</summary>
-public sealed partial class CircleCollider2D : Collider2D
+public sealed partial class CircleCollider : Collider2D
 {
-    internal CircleCollider2D(EntityRef entity) : base(entity) { }
+    internal CircleCollider(EntityRef entity) : base(entity) { }
 
     /// <summary>Radius of the circle in world units.</summary>
     [Range(0f, 1000f)]
@@ -144,8 +144,8 @@ public sealed partial class CircleCollider2D : Collider2D
             {
                 FfiCircleCollider2D data;
                 PhysicsGuards.ThrowIfFailed(
-                    NativeMethods.acacia_circle_collider_2d_get(Entity.Inner, (nint)(&data)),
-                    "Failed to read CircleCollider2D");
+                    NativeMethods.acacia_circle_collider_get(Entity.Inner, (nint)(&data)),
+                    "Failed to read CircleCollider");
                 return PhysicsGuards.RequirePositive(data.Radius, nameof(Radius));
             }
         }
@@ -156,8 +156,8 @@ public sealed partial class CircleCollider2D : Collider2D
             {
                 var data = new FfiCircleCollider2D { Radius = value };
                 PhysicsGuards.ThrowIfFailed(
-                    NativeMethods.acacia_circle_collider_2d_set(Entity.Inner, (nint)(&data)),
-                    "Failed to write CircleCollider2D");
+                    NativeMethods.acacia_circle_collider_set(Entity.Inner, (nint)(&data)),
+                    "Failed to write CircleCollider");
             }
         }
     }
@@ -177,7 +177,7 @@ public sealed partial class BoxCollider2D : Collider2D
             {
                 FfiBoxCollider2D data;
                 PhysicsGuards.ThrowIfFailed(
-                    NativeMethods.acacia_box_collider_2d_get(Entity.Inner, (nint)(&data)),
+                    NativeMethods.acacia_box_collider2d_get(Entity.Inner, (nint)(&data)),
                     "Failed to read BoxCollider2D");
                 var value = new Vector2(data.HalfExtents.X, data.HalfExtents.Y);
                 return PhysicsGuards.RequirePositive(value, nameof(HalfExtents));
@@ -190,7 +190,7 @@ public sealed partial class BoxCollider2D : Collider2D
             {
                 var data = new FfiBoxCollider2D { HalfExtents = new Vec2 { X = value.X, Y = value.Y } };
                 PhysicsGuards.ThrowIfFailed(
-                    NativeMethods.acacia_box_collider_2d_set(Entity.Inner, (nint)(&data)),
+                    NativeMethods.acacia_box_collider2d_set(Entity.Inner, (nint)(&data)),
                     "Failed to write BoxCollider2D");
             }
         }
@@ -219,7 +219,7 @@ public sealed partial class CapsuleCollider2D : Collider2D
             {
                 FfiCapsuleCollider2D data;
                 PhysicsGuards.ThrowIfFailed(
-                    NativeMethods.acacia_capsule_collider_2d_get(Entity.Inner, (nint)(&data)),
+                    NativeMethods.acacia_capsule_collider2d_get(Entity.Inner, (nint)(&data)),
                     "Failed to read CapsuleCollider2D");
                 return PhysicsGuards.RequireNonNegative(data.HalfHeight, nameof(HalfHeight));
             }
@@ -231,11 +231,11 @@ public sealed partial class CapsuleCollider2D : Collider2D
             {
                 FfiCapsuleCollider2D data;
                 PhysicsGuards.ThrowIfFailed(
-                    NativeMethods.acacia_capsule_collider_2d_get(Entity.Inner, (nint)(&data)),
+                    NativeMethods.acacia_capsule_collider2d_get(Entity.Inner, (nint)(&data)),
                     "Failed to read CapsuleCollider2D");
                 data.HalfHeight = value;
                 PhysicsGuards.ThrowIfFailed(
-                    NativeMethods.acacia_capsule_collider_2d_set(Entity.Inner, (nint)(&data)),
+                    NativeMethods.acacia_capsule_collider2d_set(Entity.Inner, (nint)(&data)),
                     "Failed to write CapsuleCollider2D");
             }
         }
@@ -251,7 +251,7 @@ public sealed partial class CapsuleCollider2D : Collider2D
             {
                 FfiCapsuleCollider2D data;
                 PhysicsGuards.ThrowIfFailed(
-                    NativeMethods.acacia_capsule_collider_2d_get(Entity.Inner, (nint)(&data)),
+                    NativeMethods.acacia_capsule_collider2d_get(Entity.Inner, (nint)(&data)),
                     "Failed to read CapsuleCollider2D");
                 return PhysicsGuards.RequirePositive(data.Radius, nameof(Radius));
             }
@@ -263,11 +263,11 @@ public sealed partial class CapsuleCollider2D : Collider2D
             {
                 FfiCapsuleCollider2D data;
                 PhysicsGuards.ThrowIfFailed(
-                    NativeMethods.acacia_capsule_collider_2d_get(Entity.Inner, (nint)(&data)),
+                    NativeMethods.acacia_capsule_collider2d_get(Entity.Inner, (nint)(&data)),
                     "Failed to read CapsuleCollider2D");
                 data.Radius = value;
                 PhysicsGuards.ThrowIfFailed(
-                    NativeMethods.acacia_capsule_collider_2d_set(Entity.Inner, (nint)(&data)),
+                    NativeMethods.acacia_capsule_collider2d_set(Entity.Inner, (nint)(&data)),
                     "Failed to write CapsuleCollider2D");
             }
         }
@@ -275,9 +275,9 @@ public sealed partial class CapsuleCollider2D : Collider2D
 }
 
 /// <summary>Simple convex or concave polygon collider component for 2D physics, accepting vertices in either winding.</summary>
-public sealed partial class PolygonCollider2D : Collider2D
+public sealed partial class PolygonCollider : Collider2D
 {
-    internal PolygonCollider2D(EntityRef entity) : base(entity) { }
+    internal PolygonCollider(EntityRef entity) : base(entity) { }
 
     /// <summary>Number of vertices currently stored on the polygon collider.</summary>
     public int VertexCount
@@ -288,8 +288,8 @@ public sealed partial class PolygonCollider2D : Collider2D
             {
                 int count = 0;
                 PhysicsGuards.ThrowIfFailed(
-                    NativeMethods.acacia_polygon_collider_2d_get_vertex_count(Entity.Inner, (nint)(&count)),
-                    "Failed to read PolygonCollider2D.VertexCount");
+                    NativeMethods.acacia_polygon_collider_get_vertex_count(Entity.Inner, (nint)(&count)),
+                    "Failed to read PolygonCollider.VertexCount");
                 if (count < 0)
                     throw new InvalidOperationException($"{nameof(VertexCount)} returned invalid negative count {count}.");
                 return count;
@@ -309,15 +309,15 @@ public sealed partial class PolygonCollider2D : Collider2D
         {
             fixed (float* buf = floats)
             {
-                written = NativeMethods.acacia_polygon_collider_2d_get_vertices(Entity.Inner, (nint)buf, count);
+                written = NativeMethods.acacia_polygon_collider_get_vertices(Entity.Inner, (nint)buf, count);
             }
         }
         if (written < 0)
-            throw new InvalidOperationException(NativeErrors.Describe("Failed to read PolygonCollider2D vertices", StatusCode.InvalidArgument));
+            throw new InvalidOperationException(NativeErrors.Describe("Failed to read PolygonCollider vertices", StatusCode.InvalidArgument));
         if (written == 0)
             return Array.Empty<Vector2>();
         if (written > count)
-            throw new InvalidOperationException($"PolygonCollider2D returned {written} vertices for reported count {count}.");
+            throw new InvalidOperationException($"PolygonCollider returned {written} vertices for reported count {count}.");
         var result = new Vector2[written];
         for (int i = 0; i < written; i++)
         {
@@ -335,8 +335,8 @@ public sealed partial class PolygonCollider2D : Collider2D
         if (vertices.Length == 0)
         {
             PhysicsGuards.ThrowIfFailed(
-                NativeMethods.acacia_polygon_collider_2d_set(Entity.Inner, IntPtr.Zero, 0),
-                "Failed to clear PolygonCollider2D vertices");
+                NativeMethods.acacia_polygon_collider_set(Entity.Inner, IntPtr.Zero, 0),
+                "Failed to clear PolygonCollider vertices");
             return;
         }
         var floats = new float[vertices.Length * 2];
@@ -349,8 +349,8 @@ public sealed partial class PolygonCollider2D : Collider2D
         fixed (float* buf = floats)
         {
             PhysicsGuards.ThrowIfFailed(
-                NativeMethods.acacia_polygon_collider_2d_set(Entity.Inner, (nint)buf, vertices.Length),
-                "Failed to write PolygonCollider2D vertices");
+                NativeMethods.acacia_polygon_collider_set(Entity.Inner, (nint)buf, vertices.Length),
+                "Failed to write PolygonCollider vertices");
         }
     }
 }
@@ -360,12 +360,12 @@ public sealed partial class PolygonCollider2D : Collider2D
 /// between each consecutive pair of points. Repeat the first point at the end
 /// to close the outline.
 /// </summary>
-public sealed partial class EdgeCollider2D : Collider2D
+public sealed partial class EdgeCollider : Collider2D
 {
     /// <summary>Fewest points an edge polyline needs: one segment.</summary>
     private const int MinPointCount = 2;
 
-    internal EdgeCollider2D(EntityRef entity) : base(entity) { }
+    internal EdgeCollider(EntityRef entity) : base(entity) { }
 
     /// <summary>Number of points currently stored on the edge polyline.</summary>
     public int PointCount
@@ -376,8 +376,8 @@ public sealed partial class EdgeCollider2D : Collider2D
             {
                 int count = 0;
                 PhysicsGuards.ThrowIfFailed(
-                    NativeMethods.acacia_edge_collider_2d_get_point_count(Entity.Inner, (nint)(&count)),
-                    "Failed to read EdgeCollider2D.PointCount");
+                    NativeMethods.acacia_edge_collider_get_point_count(Entity.Inner, (nint)(&count)),
+                    "Failed to read EdgeCollider.PointCount");
                 if (count < 0)
                     throw new InvalidOperationException($"{nameof(PointCount)} returned invalid negative count {count}.");
                 return count;
@@ -397,15 +397,15 @@ public sealed partial class EdgeCollider2D : Collider2D
         {
             fixed (float* buf = floats)
             {
-                written = NativeMethods.acacia_edge_collider_2d_get_points(Entity.Inner, (nint)buf, count);
+                written = NativeMethods.acacia_edge_collider_get_points(Entity.Inner, (nint)buf, count);
             }
         }
         if (written < 0)
-            throw new InvalidOperationException(NativeErrors.Describe("Failed to read EdgeCollider2D points", StatusCode.InvalidArgument));
+            throw new InvalidOperationException(NativeErrors.Describe("Failed to read EdgeCollider points", StatusCode.InvalidArgument));
         if (written == 0)
             return Array.Empty<Vector2>();
         if (written > count)
-            throw new InvalidOperationException($"EdgeCollider2D returned {written} points for reported count {count}.");
+            throw new InvalidOperationException($"EdgeCollider returned {written} points for reported count {count}.");
         var result = new Vector2[written];
         for (int i = 0; i < written; i++)
         {
@@ -431,8 +431,8 @@ public sealed partial class EdgeCollider2D : Collider2D
         fixed (float* buf = floats)
         {
             PhysicsGuards.ThrowIfFailed(
-                NativeMethods.acacia_edge_collider_2d_set_points(Entity.Inner, (nint)buf, points.Length),
-                "Failed to write EdgeCollider2D points");
+                NativeMethods.acacia_edge_collider_set_points(Entity.Inner, (nint)buf, points.Length),
+                "Failed to write EdgeCollider points");
         }
     }
 }

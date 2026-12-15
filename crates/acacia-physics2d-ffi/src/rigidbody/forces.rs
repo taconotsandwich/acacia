@@ -56,7 +56,7 @@ fn defer_force_entry<F: FnOnce(&mut ForceBuffer2D) + Send + Sync + 'static>(enti
 /// * 1 - `ForceMode::Impulse` (instant impulse).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_rigidbody2d_apply_force(entity: FfiEntity, force: In<'_, FfiVec2>, mode: u8) -> StatusCode {
+pub extern "C" fn acacia_rigidbody2d_add_force(entity: FfiEntity, force: In<'_, FfiVec2>, mode: u8) -> StatusCode {
     let force = match required(force) {
         Ok(force) => force,
         Err(err) => return report("force", err),
@@ -82,7 +82,7 @@ pub extern "C" fn acacia_rigidbody2d_apply_force(entity: FfiEntity, force: In<'_
 /// Queue an instant impulse. Equivalent to `apply_force` with mode = Impulse.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_rigidbody2d_apply_impulse(entity: FfiEntity, impulse: In<'_, FfiVec2>) -> StatusCode {
+pub extern "C" fn acacia_rigidbody2d_add_impulse(entity: FfiEntity, impulse: In<'_, FfiVec2>) -> StatusCode {
     let impulse = match required(impulse) {
         Ok(impulse) => impulse,
         Err(err) => return report("impulse", err),
@@ -104,7 +104,7 @@ pub extern "C" fn acacia_rigidbody2d_apply_impulse(entity: FfiEntity, impulse: I
 /// Queue a continuous torque (scalar in 2D).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_rigidbody2d_apply_torque(entity: FfiEntity, torque: f32) -> StatusCode {
+pub extern "C" fn acacia_rigidbody2d_add_torque(entity: FfiEntity, torque: f32) -> StatusCode {
     let torque = match require_finite(torque, "torque") {
         Ok(value) => value,
         Err(status) => return status,
@@ -121,7 +121,7 @@ pub extern "C" fn acacia_rigidbody2d_apply_torque(entity: FfiEntity, torque: f32
 /// Queue an instant torque impulse (scalar in 2D).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_rigidbody2d_apply_torque_impulse(entity: FfiEntity, impulse: f32) -> StatusCode {
+pub extern "C" fn acacia_rigidbody2d_add_torque_impulse(entity: FfiEntity, impulse: f32) -> StatusCode {
     let impulse = match require_finite(impulse, "torque impulse") {
         Ok(value) => value,
         Err(status) => return status,
@@ -138,7 +138,7 @@ pub extern "C" fn acacia_rigidbody2d_apply_torque_impulse(entity: FfiEntity, imp
 /// Apply a continuous force at a world-space point on the 2D rigidbody.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_rigidbody2d_apply_force_at_point(
+pub extern "C" fn acacia_rigidbody2d_add_force_at_point(
     entity: FfiEntity,
     force: In<'_, FfiVec2>,
     point: In<'_, FfiVec2>,
@@ -173,7 +173,7 @@ pub extern "C" fn acacia_rigidbody2d_apply_force_at_point(
 /// Apply an instant impulse at a world-space point on the 2D rigidbody.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_rigidbody2d_apply_impulse_at_point(
+pub extern "C" fn acacia_rigidbody2d_add_impulse_at_point(
     entity: FfiEntity,
     impulse: In<'_, FfiVec2>,
     point: In<'_, FfiVec2>,

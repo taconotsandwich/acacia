@@ -4,7 +4,8 @@ use acacia_core::Entity;
 use acacia_ecs::WorldTransform3D;
 use acacia_physics_core::JointMotor;
 use acacia_physics3d::{
-    Collider3D, ForceEntry3D, Joint3D, JointAxesMask3D, JointType3D, PhysicsBackend3D, PhysicsConfig3D, Rigidbody3D,
+    Collider3D, ForceEntry3D, Joint3D, JointAxesMask as EcsJointAxesMask, JointType3D, PhysicsBackend3D,
+    PhysicsConfig3D, Rigidbody3D,
 };
 use glam::{Quat, Vec3};
 use rapier3d::prelude::*;
@@ -500,7 +501,7 @@ fn generic_joint_sync_locks_requested_axes_and_constrains_motion() {
     world.sync_entity(eb, &rb, &tf_b, Some(&sphere), None, &config);
 
     let joint_entity = Entity::new(10, 1);
-    let locked = JointAxesMask3D::LIN_X | JointAxesMask3D::LIN_Y | JointAxesMask3D::LIN_Z;
+    let locked = EcsJointAxesMask::LIN_X | EcsJointAxesMask::LIN_Y | EcsJointAxesMask::LIN_Z;
     let mut joint = make_joint(
         ea,
         eb,

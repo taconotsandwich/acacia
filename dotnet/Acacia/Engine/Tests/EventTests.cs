@@ -503,7 +503,7 @@ public class EventTests : IDisposable
 
         Swap();
 
-        var breaks2D = Read<JointBreakEvent2D>();
+        var breaks2D = Read<JointBrokenEvent2D>();
         Assert.Equal(1, breaks2D.Count);
         Assert.Equal(12.5f, breaks2D[0].BreakingForce);
         Assert.Equal(3.25f, breaks2D[0].BreakingTorque);

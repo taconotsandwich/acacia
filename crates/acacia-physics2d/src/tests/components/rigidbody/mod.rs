@@ -13,7 +13,7 @@ fn rigidbody_defaults_match_spec() {
     assert!(!rb.ccd_enabled);
     assert!(rb.mass_override.is_none());
     assert_eq!(rb.world, WorldId2D(0));
-    assert_eq!(rb.interpolation, Interpolation2D::None);
+    assert_eq!(rb.interpolation, Interpolation::None);
 }
 
 #[test]
@@ -28,7 +28,7 @@ fn rigidbody_serde_round_trip() {
         ccd_enabled: true,
         mass_override: Some(10.0),
         world: WorldId2D(7),
-        interpolation: Interpolation2D::Interpolate,
+        interpolation: Interpolation::Interpolate,
     };
     let json = serde_json::to_string(&rb).unwrap();
     let decoded: Rigidbody2D = serde_json::from_str(&json).unwrap();
@@ -42,9 +42,9 @@ fn rigidbody_component_name() {
 
 #[test]
 fn interpolation_serializes_lowercase() {
-    let s = serde_json::to_string(&Interpolation2D::None).unwrap();
+    let s = serde_json::to_string(&Interpolation::None).unwrap();
     assert_eq!(s, "\"none\"");
-    let s = serde_json::to_string(&Interpolation2D::Interpolate).unwrap();
+    let s = serde_json::to_string(&Interpolation::Interpolate).unwrap();
     assert_eq!(s, "\"interpolate\"");
 }
 

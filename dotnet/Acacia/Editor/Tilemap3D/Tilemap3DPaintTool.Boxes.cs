@@ -46,7 +46,7 @@ public sealed partial class Tilemap3DPaintTool
         cursor = corner;
     }
 
-    private Vector3Int? ExtendBoxAxis(Ray3D ray)
+    private Vector3Int? ExtendBoxAxis(Ray ray)
     {
         int axis = FloorDimension;
         Vector3 origin = World(Vector(boxCorner) + new Vector3(0.5f));

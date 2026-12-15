@@ -89,7 +89,7 @@ impl Update for Watcher {
         match events.first() {
             Some(event) => {
                 TRIGGER_ENTITY.store(event.entity_a.index(), Ordering::SeqCst);
-                TRIGGER_KIND.store(event.kind as u32, Ordering::SeqCst);
+                TRIGGER_KIND.store(event.phase as u32, Ordering::SeqCst);
             }
             None => {
                 TRIGGER_ENTITY.store(NONE, Ordering::SeqCst);
@@ -140,7 +140,7 @@ fn respond_to_contacts(cx: &mut ScriptCtx) -> (usize, usize) {
             continue;
         }
         hits += 1;
-        contacts += event.contact_points.len();
+        contacts += event.contacts.len();
     }
     if hits == 0 {
         return (0, 0);
@@ -221,8 +221,8 @@ pub extern "C" fn script_event_plugin_collision_layout() -> u64 {
         align_of::<CollisionEvent3D>(),
         offset_of!(CollisionEvent3D, entity_a),
         offset_of!(CollisionEvent3D, entity_b),
-        offset_of!(CollisionEvent3D, kind),
-        offset_of!(CollisionEvent3D, contact_points),
+        offset_of!(CollisionEvent3D, phase),
+        offset_of!(CollisionEvent3D, contacts),
         offset_of!(CollisionEvent3D, total_normal_impulse),
         offset_of!(CollisionEvent3D, total_tangent_impulse),
         size_of::<ContactPoint3D>(),
@@ -230,7 +230,7 @@ pub extern "C" fn script_event_plugin_collision_layout() -> u64 {
         offset_of!(ContactPoint3D, position),
         offset_of!(ContactPoint3D, normal),
         offset_of!(ContactPoint3D, penetration),
-        offset_of!(ContactPoint3D, impulse),
+        offset_of!(ContactPoint3D, normal_impulse),
         size_of::<Rigidbody3D>(),
         align_of::<Rigidbody3D>(),
         offset_of!(Rigidbody3D, gravity_scale),
