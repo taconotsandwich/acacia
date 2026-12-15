@@ -19,7 +19,7 @@ pub use node_descriptors::{
     register_character_controller_descriptor, register_collider_descriptor, register_collider_props_descriptor,
     register_rigidbody_descriptor,
 };
-pub use queries::{PhysicsHit3D, PhysicsOverlap3D, QueryShape3D};
+pub use queries::{PhysicsHit3D, PhysicsOverlap3D, PhysicsQueryFilter3D, QueryShape3D, QueryTriggerMode3D};
 pub use resources::{
     DebugDrawBuffer, DebugDrawCommand, ForceBuffer3D, ForceEntry3D, PhysicsConfig3D, PhysicsDebugConfig,
     PhysicsDebugFlags, PhysicsWorld3D, register_physics_3d_inspection,

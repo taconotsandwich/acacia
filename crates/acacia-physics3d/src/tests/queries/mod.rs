@@ -43,3 +43,12 @@ fn filter_defaults_to_all_layers_and_global_triggers() {
     assert!(!masked.hit_backfaces);
     assert_eq!(masked.ignore, None);
 }
+
+#[test]
+fn query_filter_and_trigger_mode_are_exported_at_crate_root() {
+    let filter = crate::PhysicsQueryFilter3D {
+        trigger_mode: crate::QueryTriggerMode3D::Ignore,
+        ..crate::PhysicsQueryFilter3D::default()
+    };
+    assert_eq!(filter.trigger_mode, crate::QueryTriggerMode3D::Ignore);
+}

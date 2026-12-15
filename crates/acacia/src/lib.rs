@@ -123,12 +123,13 @@ pub mod physics3d {
         CharacterController3D, CharacterMotionBuffer3D, CharacterShape3D, Collider3D, ColliderProps3D,
         CollisionEvent3D, ContactPoint3D, DebugDrawBuffer, DebugDrawCommand, ForceBuffer3D, ForceEntry3D, Joint3D,
         JointAxesMask, JointBrokenEvent3D, JointType3D, PhysicsBackend3D, PhysicsConfig3D, PhysicsDebugConfig,
-        PhysicsDebugFlags, PhysicsHit3D, PhysicsLayerMask, PhysicsOverlap3D, PhysicsWorld3D, QueryShape3D, Rigidbody3D,
-        TriggerEvent3D, backend, character_clear_deactivated_3d, character_move_3d, components, events,
-        joint_break_check_3d, joint_sync_3d, node_descriptors, physics_cleanup_3d, physics_debug_draw,
-        physics_publish_events_3d, physics_step_3d, physics_sync_3d, physics_writeback_3d, queries,
-        register_character_controller_descriptor, register_collider_descriptor, register_collider_props_descriptor,
-        register_physics_3d_inspection, register_rigidbody_descriptor, resources, systems,
+        PhysicsDebugFlags, PhysicsHit3D, PhysicsLayerMask, PhysicsOverlap3D, PhysicsQueryFilter3D, PhysicsWorld3D,
+        QueryShape3D, QueryTriggerMode3D, Rigidbody3D, TriggerEvent3D, backend, character_clear_deactivated_3d,
+        character_move_3d, components, events, joint_break_check_3d, joint_sync_3d, node_descriptors,
+        physics_cleanup_3d, physics_debug_draw, physics_publish_events_3d, physics_step_3d, physics_sync_3d,
+        physics_writeback_3d, queries, register_character_controller_descriptor, register_collider_descriptor,
+        register_collider_props_descriptor, register_physics_3d_inspection, register_rigidbody_descriptor, resources,
+        systems,
     };
     pub use acacia_physics3d_rapier::PhysicsPlugin3D;
 }
