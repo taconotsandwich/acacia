@@ -1259,7 +1259,10 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-ffi-abi",
+ "acacia-script-cs",
  "acacia-script-fields",
+ "acacia-script-time",
+ "acacia-scripting-build",
  "acacia-scripting-core",
  "acacia-scripting-ffi",
 ]
@@ -5136,7 +5139,6 @@ dependencies = [
  "acacia-api-desc",
  "acacia-api-manifest",
  "acacia-app",
- "acacia-behavior-ffi",
  "acacia-binary",
  "acacia-core",
  "acacia-dylib",

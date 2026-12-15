@@ -28,7 +28,7 @@ use acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore};
 #[path = "../src/test_harness.rs"]
 mod test_harness;
 
-#[cfg(any(feature = "dimension-3d", feature = "acacia-behavior"))]
+#[cfg(feature = "dimension-3d")]
 use test_harness::attach_script_field_blob as add_script_field_blob;
 use test_harness::{
     CoreClrTestHost, attach_script_slot as add_script_slot, bind_script_attachments, insert_script_field_metadata,
@@ -124,10 +124,6 @@ include!("script_lifecycle/former_names.rs");
 include!("script_lifecycle/pending_nodes.rs");
 include!("script_lifecycle/node_activity.rs");
 include!("script_lifecycle/node_reparent.rs");
-
-#[cfg(all(feature = "acacia-behavior", feature = "test-support"))]
-#[path = "script_lifecycle/behavior_lifecycle.rs"]
-mod behavior_lifecycle;
 
 #[cfg(all(feature = "acacia-ui", feature = "test-support"))]
 #[path = "script_lifecycle/ui_presentation.rs"]

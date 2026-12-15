@@ -88,7 +88,7 @@ fn insert_dispatcher(world: &mut World, dispatcher: ScriptDispatcher) {
     install_fixture_world(world, dispatcher);
 }
 
-#[path = "../../../acacia-script-cs/tests/fixtures/behavior.rs"]
+#[path = "../../../acacia-behavior-ffi/tests/script_lifecycle/fixture.rs"]
 pub mod fixture;
 use acacia_behavior::BehaviorRuntimeSet;
 use acacia_behavior::authoring::{

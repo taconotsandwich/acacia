@@ -1,5 +1,5 @@
 use super::*;
-use acacia_behavior_ffi::test_support::{
+use acacia_behavior::{
     BehaviorClock, BehaviorOutcome, BehaviorVm, ExecutionPhase, ExitCause, LayerStatus, LeafKind, LeafResult,
     PausePolicy, VmYield,
 };
@@ -287,7 +287,7 @@ fn agent_brain_matches_a_natively_driven_execution() {
         .find(|task| task.leaf == "script-test.hold")
         .expect("the attack holds its task")
         .execution;
-    assert_eq!(brain.post(hold.to_bits(), FINISH), 0);
+    assert_eq!(brain.post(hold.value(), FINISH), 0);
     native
         .vm
         .post_feedback(hold, BehaviorOutcome { kind: 7, value: FINISH })

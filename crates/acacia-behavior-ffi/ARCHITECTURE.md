@@ -53,10 +53,17 @@ Package: `acacia-behavior`. Zone: runtime.
 
 - `src/tests/behavior/`: wire conversion, the `ACBS` layout, owner
   cleanup, and the `clock`, `detach` and `lifecycle` modules.
+- `tests/script_lifecycle/`: CoreCLR-hosted `AgentBrain` lifecycle and
+  parallel-region tests using `acacia-script-cs::test_harness` and
+  `ScriptTestAssembly`.
 - Steps: `breadth.acacia-behavior-ffi`; `behavior.scheduling.native-abi`,
+  `behavior.scheduling.script-lifecycle`,
   `behavior.native-managed.owner-cleanup`,
-  `behavior.native-managed.abi-contract` and
-  `behavior.native-managed.task-exit` run its tests by exact name.
+  `behavior.native-managed.abi-contract`,
+  `behavior.native-managed.task-exit`,
+  `behavior.native-managed.matching-results`,
+  `behavior.native-managed.failing-callbacks`, and
+  `behavior.native-managed.parallel-regions` run its tests by exact name.
 
 ## Entry points
 

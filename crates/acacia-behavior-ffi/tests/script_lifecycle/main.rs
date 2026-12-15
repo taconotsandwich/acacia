@@ -1,40 +1,96 @@
-use super::*;
-use acacia_behavior_ffi as behavior;
-use acacia_behavior_ffi::test_support::BehaviorRuntimeSet;
-use acacia_script_cs::ffi::time;
-use acacia_script_cs::types::{FfiEntity, FfiScriptTypeId};
-use acacia_script_time::time::TimeResource;
+#![cfg(not(target_arch = "wasm32"))]
 
-#[path = "../fixtures/behavior.rs"]
+use std::path::{Path, PathBuf};
+use std::sync::{MutexGuard, OnceLock};
+
+use acacia_behavior::BehaviorRuntimeSet;
+use acacia_ecs::world::World;
+use acacia_script_cs::dispatch::ScriptDispatcher;
+use acacia_script_cs::hosting::bridge::CoreClrHost;
+use acacia_script_cs::hosting::runtime::CoreClrRuntime;
+use acacia_script_cs::systems::script_update;
+use acacia_script_cs::test_harness::{
+    CoreClrTestHost, attach_script_field_blob as add_script_field_blob, attach_script_slot as add_script_slot,
+    install_fixture_world, managed_script_type_id, register_script_type,
+};
+use acacia_script_cs::types::{FfiEntity, FfiScriptTypeId};
+use acacia_script_fields::field_map::{FieldBlobEntry, FieldMapResource};
+use acacia_script_time::time::TimeResource;
+use acacia_scripting_build::script_test_assembly::{
+    ScriptTestAssemblyPaths, build_script_test_assembly, emit_script_test_metadata,
+};
+use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
+use acacia_scripting_core::script_type_map::ScriptTypeMap;
+
+mod behavior_regions;
 mod fixture;
 use fixture::*;
 
-#[path = "behavior_regions.rs"]
-mod behavior_regions;
+fn workspace_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
 
-pub(super) fn retain_exports() {
-    std::hint::black_box(behavior::acacia_behavior_create as *const ());
-    std::hint::black_box(behavior::acacia_behavior_destroy as *const ());
-    std::hint::black_box(behavior::acacia_behavior_tick as *const ());
-    std::hint::black_box(behavior::acacia_behavior_step as *const ());
-    std::hint::black_box(behavior::acacia_behavior_configure_clock as *const ());
-    std::hint::black_box(behavior::acacia_behavior_post_feedback as *const ());
-    std::hint::black_box(behavior::acacia_behavior_resume_condition as *const ());
-    std::hint::black_box(behavior::acacia_behavior_resume_task as *const ());
-    std::hint::black_box(behavior::acacia_behavior_resume_action as *const ());
-    std::hint::black_box(behavior::acacia_behavior_continue_event as *const ());
-    std::hint::black_box(behavior::acacia_behavior_cancel as *const ());
-    std::hint::black_box(behavior::acacia_behavior_reset as *const ());
-    std::hint::black_box(behavior::acacia_behavior_stop as *const ());
-    std::hint::black_box(behavior::acacia_behavior_set_paused as *const ());
-    std::hint::black_box(behavior::acacia_behavior_force_state as *const ());
-    std::hint::black_box(behavior::acacia_behavior_swap as *const ());
-    std::hint::black_box(behavior::acacia_behavior_get_state as *const ());
-    std::hint::black_box(behavior::acacia_behavior_snapshot_len as *const ());
-    std::hint::black_box(behavior::acacia_behavior_snapshot_copy as *const ());
-    // `AgentBrain` reads the step it advances on from these.
-    std::hint::black_box(time::acacia_time_get_frame_count as *const ());
-    std::hint::black_box(time::acacia_time_get_fixed_tick_count as *const ());
+fn staged_paths() -> &'static ScriptTestAssemblyPaths {
+    static PATHS: OnceLock<ScriptTestAssemblyPaths> = OnceLock::new();
+    PATHS.get_or_init(|| {
+        acacia_behavior_ffi::register();
+        build_script_test_assembly(&workspace_root()).expect("stage ScriptTestAssembly")
+    })
+}
+
+fn build_and_get_paths() -> (PathBuf, PathBuf) {
+    let paths = staged_paths();
+    (paths.assembly_dll.clone(), paths.runtime_config.clone())
+}
+
+fn woven_metadata_dir(_assembly_dll: &Path) -> PathBuf {
+    static BIN_OUTPUT: OnceLock<PathBuf> = OnceLock::new();
+    BIN_OUTPUT
+        .get_or_init(|| {
+            emit_script_test_metadata(
+                &workspace_root(),
+                staged_paths(),
+                "aggregate-lifecycle-field-map",
+                true,
+            )
+            .expect("Weaver metadata extraction must accept the exact woven fixture")
+        })
+        .clone()
+}
+
+fn woven_field_map_entries(assembly_dll: &Path) -> Vec<FieldBlobEntry> {
+    static ENTRIES: OnceLock<Vec<FieldBlobEntry>> = OnceLock::new();
+    ENTRIES
+        .get_or_init(|| {
+            acacia_script_fields::field_map::load_field_map(&woven_metadata_dir(assembly_dll).join("field_map.bin"))
+                .expect("field_map.bin emitted for the woven fixture must load")
+                .script_types
+        })
+        .clone()
+}
+
+fn test_host() -> &'static CoreClrTestHost {
+    let (_, config) = build_and_get_paths();
+    CoreClrTestHost::shared(&config).expect("CoreCLR host init should succeed")
+}
+
+fn shared_host() -> &'static CoreClrHost {
+    test_host().host()
+}
+
+fn serial() -> MutexGuard<'static, ()> {
+    test_host().serial()
+}
+
+fn proxy_dispatcher(_runtime: &CoreClrRuntime, assembly_dll: &Path) -> ScriptDispatcher {
+    test_host()
+        .proxy_dispatcher(assembly_dll)
+        .expect("ProxyDispatchPacket must be resolvable")
+}
+
+fn insert_dispatcher(world: &mut World, dispatcher: ScriptDispatcher) {
+    acacia_behavior_ffi::register();
+    install_fixture_world(world, dispatcher);
 }
 
 #[test]
