@@ -11,7 +11,7 @@ use acacia_core::Entity;
 use glam::Vec2;
 
 /// Filter for physics queries. `None` for `layers` means "all layers".
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct PhysicsQueryFilter2D {
     pub layers: Option<u32>,
     pub trigger_mode: QueryTriggerMode2D,
@@ -28,6 +28,7 @@ pub enum QueryTriggerMode2D {
     UseGlobal,
     Ignore,
     Collide,
+    Only,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -38,8 +39,8 @@ pub struct PhysicsHit2D {
     pub distance: f32,
 }
 
-#[derive(Debug, Clone, Copy)]
-pub struct OverlapHit2D {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PhysicsOverlap2D {
     pub entity: Entity,
 }
 

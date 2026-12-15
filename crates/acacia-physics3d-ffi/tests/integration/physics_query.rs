@@ -1,11 +1,13 @@
 use acacia_ecs::WorldTransform3D;
 use acacia_ecs::world::World;
 use acacia_physics3d::{Collider3D, ColliderProps3D, PhysicsConfig3D, PhysicsWorld3D, Rigidbody3D};
-use acacia_physics3d_ffi::ffi_types::{FfiPhysicsQueryFfi as FfiPhysicsQuery, FfiRaycastHitFfi as FfiRaycastHit};
+use acacia_physics3d_ffi::ffi_types::{
+    FfiPhysicsQueryFfi as FfiPhysicsQuery, FfiQueryShape3DFfi as FfiQueryShape3D, FfiRaycastHitFfi as FfiRaycastHit,
+};
 use acacia_physics3d_ffi::physics_query::{
-    acacia_physics3d_boxcast, acacia_physics3d_capsulecast, acacia_physics3d_get_gravity, acacia_physics3d_overlap_box,
-    acacia_physics3d_overlap_sphere, acacia_physics3d_point_inside, acacia_physics3d_raycast,
-    acacia_physics3d_raycast_all, acacia_physics3d_spherecast,
+    acacia_physics3d_boxcast, acacia_physics3d_capsulecast, acacia_physics3d_depenetration,
+    acacia_physics3d_get_gravity, acacia_physics3d_overlap_box, acacia_physics3d_overlap_sphere,
+    acacia_physics3d_point_inside, acacia_physics3d_raycast, acacia_physics3d_raycast_all, acacia_physics3d_spherecast,
 };
 use acacia_physics3d_rapier::RapierBackend3D;
 
@@ -432,4 +434,130 @@ fn boxcast_null_out_returns_false() {
     let half = FfiVec3 { x: 1.0, y: 1.0, z: 1.0 };
     let result = acacia_physics3d_boxcast(origin(), half, rotation(), direction(), 100.0, query(), Out::null());
     assert_eq!(result, FfiBool::FALSE);
+}
+
+#[test]
+fn depenetration_validates_inputs_and_world() {
+    let sphere = FfiQueryShape3D {
+        kind: 0,
+        pad0: 0,
+        pad1: 0,
+        pad2: 0,
+        a: 0.5,
+        b: 0.0,
+        c: 0.0,
+    };
+    assert_eq!(
+        acacia_physics3d_depenetration(sphere, origin(), rotation(), 0.0, query(), Out::null()),
+        StatusCode::InvalidArgument
+    );
+
+    let mut out = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
+    let bad_kind = FfiQueryShape3D { kind: 9, ..sphere };
+    assert_eq!(
+        acacia_physics3d_depenetration(bad_kind, origin(), rotation(), 0.0, query(), Out::from(&mut out)),
+        StatusCode::InvalidArgument
+    );
+
+    assert_eq!(
+        acacia_physics3d_depenetration(sphere, origin(), rotation(), -0.1, query(), Out::from(&mut out)),
+        StatusCode::InvalidArgument
+    );
+
+    assert_eq!(
+        acacia_physics3d_depenetration(sphere, origin(), rotation(), 0.0, query(), Out::from(&mut out)),
+        StatusCode::InternalError
+    );
+}
+
+#[test]
+fn depenetration_pushes_overlapping_shapes_out_of_collider() {
+    let mut world = World::new();
+    world.insert_resource(PhysicsWorld3D::from_backend(Box::new(RapierBackend3D::new())));
+    world.insert_resource(PhysicsConfig3D::default());
+
+    enter_world(&mut world, |scope| {
+        let wall_entity = acacia_entity_create();
+        scope.with_mut(|world| {
+            let config = world.resource::<PhysicsConfig3D>().clone();
+            let static_rb = Rigidbody3D {
+                body_type: acacia_core::BodyType::Static,
+                ..Rigidbody3D::default()
+            };
+            let pw = world.resource_mut::<PhysicsWorld3D>();
+            pw.sync_entity(
+                acacia_core::Entity::from(wall_entity),
+                &static_rb,
+                &WorldTransform3D::identity(),
+                Some(&Collider3D::sphere(1.0)),
+                Some(&ColliderProps3D::default()),
+                &config,
+            );
+            pw.step(&config);
+        });
+
+        let overlap_origin = FfiVec3 { x: 0.5, y: 0.0, z: 0.0 };
+        let sphere = FfiQueryShape3D {
+            kind: 0,
+            pad0: 0,
+            pad1: 0,
+            pad2: 0,
+            a: 0.5,
+            b: 0.0,
+            c: 0.0,
+        };
+        let mut push = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
+        assert_eq!(
+            acacia_physics3d_depenetration(sphere, overlap_origin, rotation(), 0.01, query(), Out::from(&mut push)),
+            StatusCode::Ok
+        );
+        assert!(push.x > 0.5, "expected positive X depenetration push, got {push:?}");
+
+        let bx = FfiQueryShape3D {
+            kind: 1,
+            pad0: 0,
+            pad1: 0,
+            pad2: 0,
+            a: 0.5,
+            b: 0.5,
+            c: 0.5,
+        };
+        assert_eq!(
+            acacia_physics3d_depenetration(bx, overlap_origin, rotation(), 0.01, query(), Out::from(&mut push)),
+            StatusCode::Ok
+        );
+        assert!(push.x > 0.5, "expected box depenetration push, got {push:?}");
+
+        let capsule = FfiQueryShape3D {
+            kind: 2,
+            pad0: 0,
+            pad1: 0,
+            pad2: 0,
+            a: 0.5,
+            b: 0.5,
+            c: 0.0,
+        };
+        assert_eq!(
+            acacia_physics3d_depenetration(capsule, overlap_origin, rotation(), 0.01, query(), Out::from(&mut push)),
+            StatusCode::Ok
+        );
+        assert!(push.x > 0.5, "expected capsule depenetration push, got {push:?}");
+
+        let mut ignore_wall = query();
+        ignore_wall.has_ignore = 1;
+        ignore_wall.ignore_entity = wall_entity.0;
+        assert_eq!(
+            acacia_physics3d_depenetration(
+                sphere,
+                overlap_origin,
+                rotation(),
+                0.01,
+                ignore_wall,
+                Out::from(&mut push)
+            ),
+            StatusCode::Ok
+        );
+        assert_eq!(Vec3::from(push), Vec3::ZERO);
+    })
+    .expect("no world is bound");
 }

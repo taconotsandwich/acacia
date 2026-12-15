@@ -24,7 +24,7 @@ use hashbrown::HashMap;
 use crate::backend::PhysicsBackend2D;
 use crate::components::{Collider2D, ColliderProps2D, Joint2D, Rigidbody2D, WorldId2D};
 use crate::events::{CollisionEvent2D, JointBrokenEvent2D, TriggerEvent2D};
-use crate::queries::{OverlapHit2D, PhysicsHit2D, PhysicsQueryFilter2D, QueryShape2D};
+use crate::queries::{PhysicsHit2D, PhysicsOverlap2D, PhysicsQueryFilter2D, QueryShape2D};
 use crate::resources::force_buffer::ForceEntry2D;
 
 /// Factory that mints a fresh backend for a newly-created world, seeded with the
@@ -275,6 +275,39 @@ impl PhysicsWorld2D {
         self.backend.shapecast(shape, origin, angle, dir, max_distance, query)
     }
 
+    /// Cast a circle along a direction and return the first hit.
+    pub fn circle_cast(
+        &self,
+        origin: Vec2,
+        radius: f32,
+        dir: Vec2,
+        max_distance: f32,
+        query: PhysicsQueryFilter2D,
+    ) -> Option<PhysicsHit2D> {
+        self.shapecast(QueryShape2D::Circle { radius }, origin, 0.0, dir, max_distance, query)
+    }
+
+    /// Cast a rotated box along a direction and return the first hit.
+    #[allow(clippy::too_many_arguments)]
+    pub fn box_cast(
+        &self,
+        center: Vec2,
+        half_extents: Vec2,
+        angle: f32,
+        dir: Vec2,
+        max_distance: f32,
+        query: PhysicsQueryFilter2D,
+    ) -> Option<PhysicsHit2D> {
+        self.shapecast(
+            QueryShape2D::Box { half_extents },
+            center,
+            angle,
+            dir,
+            max_distance,
+            query,
+        )
+    }
+
     /// Compute the minimal translation that pushes a query shape out of any
     /// colliders it currently overlaps.
     pub fn depenetration(
@@ -288,7 +321,22 @@ impl PhysicsWorld2D {
         self.backend.depenetration(shape, origin, angle, skin_width, query)
     }
 
-    pub fn overlap_circle(&self, center: Vec2, radius: f32, query: PhysicsQueryFilter2D) -> Vec<OverlapHit2D> {
+    /// Return `true` when any collider overlaps a circle, with a query filter.
+    pub fn check_circle(&self, center: Vec2, radius: f32, query: PhysicsQueryFilter2D) -> bool {
+        !self.overlap_circle(center, radius, query).is_empty()
+    }
+
+    /// Return `true` when any collider overlaps a rotated box, with a query filter.
+    pub fn check_box(&self, center: Vec2, half_extents: Vec2, angle: f32, query: PhysicsQueryFilter2D) -> bool {
+        !self.overlap_box(center, half_extents, angle, query).is_empty()
+    }
+
+    /// Return `true` when any collider contains a point, with a query filter.
+    pub fn check_point(&self, point: Vec2, query: PhysicsQueryFilter2D) -> bool {
+        !self.point_inside(point, query).is_empty()
+    }
+
+    pub fn overlap_circle(&self, center: Vec2, radius: f32, query: PhysicsQueryFilter2D) -> Vec<PhysicsOverlap2D> {
         self.backend.overlap_circle(center, radius, query)
     }
 
@@ -298,11 +346,11 @@ impl PhysicsWorld2D {
         half_extents: Vec2,
         angle: f32,
         query: PhysicsQueryFilter2D,
-    ) -> Vec<OverlapHit2D> {
+    ) -> Vec<PhysicsOverlap2D> {
         self.backend.overlap_box(center, half_extents, angle, query)
     }
 
-    pub fn point_inside(&self, point: Vec2, query: PhysicsQueryFilter2D) -> Vec<OverlapHit2D> {
+    pub fn point_inside(&self, point: Vec2, query: PhysicsQueryFilter2D) -> Vec<PhysicsOverlap2D> {
         self.backend.point_inside(point, query)
     }
 

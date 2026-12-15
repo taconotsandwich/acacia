@@ -101,9 +101,7 @@ internal static class PhysicsGuards
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     internal static QueryTriggerMode2D RequireQueryTriggerMode2D(QueryTriggerMode2D value, string name) =>
-        value is QueryTriggerMode2D.UseGlobal or QueryTriggerMode2D.Ignore or QueryTriggerMode2D.Collide
-            ? value
-            : throw new ArgumentOutOfRangeException(name, value, $"{name} is not supported by Physics2D.");
+        EnumGuards.RequireDefined(value, name);
 
     internal static Interpolation RequireInterpolation(Interpolation value, string name) =>
         EnumGuards.RequireDefined(value, name);

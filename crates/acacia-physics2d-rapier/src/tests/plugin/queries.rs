@@ -318,6 +318,126 @@ fn point_inside_excludes_sensors_in_ignore_mode() {
     );
 }
 
+#[test]
+fn queries_honors_trigger_mode_only_skipping_solids() {
+    let mut app = make_app();
+
+    let solid = app.world.spawn();
+    app.world.insert(
+        solid,
+        Rigidbody2D {
+            body_type: BodyType::Static,
+            ..Default::default()
+        },
+    );
+    app.world.insert(solid, Collider2D::circle(1.0));
+    app.world.insert(solid, local(Vec2::new(3.0, 0.0)));
+    app.world.insert(solid, global(Vec2::new(3.0, 0.0)));
+
+    let sensor = app.world.spawn();
+    app.world.insert(
+        sensor,
+        Rigidbody2D {
+            body_type: BodyType::Static,
+            ..Default::default()
+        },
+    );
+    app.world.insert(sensor, Collider2D::circle(1.0));
+    app.world.insert(
+        sensor,
+        acacia_physics2d::components::ColliderProps2D {
+            is_trigger: true,
+            ..Default::default()
+        },
+    );
+    app.world.insert(sensor, local(Vec2::new(7.0, 0.0)));
+    app.world.insert(sensor, global(Vec2::new(7.0, 0.0)));
+    app.update();
+
+    let only_triggers = PhysicsQueryFilter2D {
+        trigger_mode: acacia_physics2d::queries::QueryTriggerMode2D::Only,
+        ..Default::default()
+    };
+
+    let ray_hit = app
+        .physics_2d_raycast(WorldId2D(0), Vec2::ZERO, Vec2::X, 20.0, only_triggers)
+        .expect("Only mode must skip nearer solid and hit trigger");
+    assert_eq!(ray_hit.entity, sensor);
+
+    let all_hits = app.physics_2d_raycast_all(WorldId2D(0), Vec2::ZERO, Vec2::X, 20.0, only_triggers);
+    assert_eq!(all_hits.len(), 1);
+    assert_eq!(all_hits[0].entity, sensor);
+
+    let shape_hit = app
+        .physics_2d_shapecast(
+            WorldId2D(0),
+            QueryShape2D::Circle { radius: 0.25 },
+            Vec2::ZERO,
+            0.0,
+            Vec2::X,
+            20.0,
+            only_triggers,
+        )
+        .expect("shapecast in Only mode must hit trigger");
+    assert_eq!(shape_hit.entity, sensor);
+
+    let circle_overlaps = app.physics_2d_overlap_circle(WorldId2D(0), Vec2::new(5.0, 0.0), 4.0, only_triggers);
+    assert_eq!(circle_overlaps.len(), 1);
+    assert_eq!(circle_overlaps[0].entity, sensor);
+
+    let box_overlaps =
+        app.physics_2d_overlap_box(WorldId2D(0), Vec2::new(5.0, 0.0), Vec2::new(4.0, 2.0), 0.0, only_triggers);
+    assert_eq!(box_overlaps.len(), 1);
+    assert_eq!(box_overlaps[0].entity, sensor);
+
+    let point_solid = app.physics_2d_point_inside(WorldId2D(0), Vec2::new(3.0, 0.0), only_triggers);
+    assert!(point_solid.is_empty());
+
+    let point_sensor = app.physics_2d_point_inside(WorldId2D(0), Vec2::new(7.0, 0.0), only_triggers);
+    assert_eq!(point_sensor.len(), 1);
+    assert_eq!(point_sensor[0].entity, sensor);
+}
+
+#[test]
+fn physics_world_2d_cast_and_check_query_twins() {
+    let mut app = make_app();
+    let target = app.world.spawn();
+    app.world.insert(
+        target,
+        Rigidbody2D {
+            body_type: BodyType::Static,
+            ..Default::default()
+        },
+    );
+    app.world.insert(target, Collider2D::rect(Vec2::new(1.0, 1.0)));
+    app.world.insert(target, local(Vec2::new(5.0, 0.0)));
+    app.world.insert(target, global(Vec2::new(5.0, 0.0)));
+    app.update();
+
+    let worlds = app.world.resource::<PhysicsWorlds2D>();
+    let world = worlds.get(WorldId2D(0)).expect("world 0 should exist");
+    let filter = PhysicsQueryFilter2D::default();
+
+    let circle_hit = world
+        .circle_cast(Vec2::ZERO, 0.5, Vec2::X, 10.0, filter)
+        .expect("circle_cast should hit target");
+    assert_eq!(circle_hit.entity, target);
+
+    let box_hit = world
+        .box_cast(Vec2::ZERO, Vec2::splat(0.5), 0.0, Vec2::X, 10.0, filter)
+        .expect("box_cast should hit target");
+    assert_eq!(box_hit.entity, target);
+
+    assert!(world.check_circle(Vec2::new(5.0, 0.0), 0.5, filter));
+    assert!(!world.check_circle(Vec2::new(20.0, 0.0), 0.5, filter));
+
+    assert!(world.check_box(Vec2::new(5.0, 0.0), Vec2::splat(0.5), 0.0, filter));
+    assert!(!world.check_box(Vec2::new(20.0, 0.0), Vec2::splat(0.5), 0.0, filter));
+
+    assert!(world.check_point(Vec2::new(5.0, 0.0), filter));
+    assert!(!world.check_point(Vec2::new(20.0, 0.0), filter));
+}
+
 // ---------------------------------------------------------------------
 // Slice B1 — Layers
 // ---------------------------------------------------------------------

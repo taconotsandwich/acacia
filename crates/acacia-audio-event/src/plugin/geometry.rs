@@ -113,14 +113,14 @@ fn ray_3d(ray: &GeometryRay) -> Option<(glam::Vec3, f32, acacia_physics3d::queri
     let direction = (delta / distance).as_vec3();
     let distance = distance.min(f64::from(f32::MAX)) as f32;
     let filter = PhysicsQueryFilter3D {
-        layer_mask: ray.options.layer_mask,
+        layers: Some(ray.options.layer_mask),
         trigger_mode: if ray.options.include_triggers {
             QueryTriggerMode3D::Collide
         } else {
             QueryTriggerMode3D::Ignore
         },
         hit_backfaces: true,
-        ignore_entity: ray.source_entity,
+        ignore: ray.source_entity,
     };
     Some((direction, distance, filter))
 }

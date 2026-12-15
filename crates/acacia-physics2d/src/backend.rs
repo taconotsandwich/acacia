@@ -16,7 +16,7 @@ use glam::Vec2;
 
 use crate::components::{Collider2D, ColliderProps2D, Joint2D, Rigidbody2D};
 use crate::events::{CollisionEvent2D, TriggerEvent2D};
-use crate::queries::{OverlapHit2D, PhysicsHit2D, PhysicsQueryFilter2D, QueryShape2D};
+use crate::queries::{PhysicsHit2D, PhysicsOverlap2D, PhysicsQueryFilter2D, QueryShape2D};
 use crate::resources::force_buffer::ForceEntry2D;
 
 /// The neutral, object-safe contract a physics backend must satisfy to drive a
@@ -176,7 +176,7 @@ pub trait PhysicsBackend2D: Send + Sync {
     ) -> Vec2;
 
     /// All colliders overlapping a circle.
-    fn overlap_circle(&self, center: Vec2, radius: f32, query: PhysicsQueryFilter2D) -> Vec<OverlapHit2D>;
+    fn overlap_circle(&self, center: Vec2, radius: f32, query: PhysicsQueryFilter2D) -> Vec<PhysicsOverlap2D>;
 
     /// All colliders overlapping a box.
     fn overlap_box(
@@ -185,10 +185,10 @@ pub trait PhysicsBackend2D: Send + Sync {
         half_extents: Vec2,
         angle: f32,
         query: PhysicsQueryFilter2D,
-    ) -> Vec<OverlapHit2D>;
+    ) -> Vec<PhysicsOverlap2D>;
 
     /// All colliders containing a point.
-    fn point_inside(&self, point: Vec2, query: PhysicsQueryFilter2D) -> Vec<OverlapHit2D>;
+    fn point_inside(&self, point: Vec2, query: PhysicsQueryFilter2D) -> Vec<PhysicsOverlap2D>;
 
     /// Downcast handle for white-box tests that need the concrete backend.
     fn as_any(&self) -> &dyn Any;

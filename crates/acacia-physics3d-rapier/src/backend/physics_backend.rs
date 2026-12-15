@@ -5,7 +5,7 @@ use acacia_ecs::WorldTransform3D;
 use acacia_physics_rapier::dim3::{
     body_type_to_rapier, isometry_from_rapier, isometry_to_rapier, quat_to_rapier, vec3_from_rapier, vec3_to_rapier,
 };
-use acacia_physics3d::queries::{OverlapHit3D, PhysicsHit3D, PhysicsQueryFilter3D, QueryShape3D};
+use acacia_physics3d::queries::{PhysicsHit3D, PhysicsOverlap3D, PhysicsQueryFilter3D, QueryShape3D};
 use acacia_physics3d::{
     Collider3D as EcsCollider, ColliderProps3D, CollisionEvent3D, ForceEntry3D, Joint3D, PhysicsBackend3D,
     PhysicsConfig3D, Rigidbody3D, TriggerEvent3D,
@@ -402,7 +402,7 @@ impl PhysicsBackend3D for RapierBackend3D {
     ) -> Vec3 {
         self.depenetration(shape, origin, rotation, skin_width, query)
     }
-    fn overlap_sphere(&self, center: Vec3, radius: f32, query: PhysicsQueryFilter3D) -> Vec<OverlapHit3D> {
+    fn overlap_sphere(&self, center: Vec3, radius: f32, query: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
         self.overlap_sphere(center, radius, query)
     }
     fn overlap_box(
@@ -411,7 +411,7 @@ impl PhysicsBackend3D for RapierBackend3D {
         half_extents: Vec3,
         rotation: Quat,
         query: PhysicsQueryFilter3D,
-    ) -> Vec<OverlapHit3D> {
+    ) -> Vec<PhysicsOverlap3D> {
         self.overlap_box(center, half_extents, rotation, query)
     }
     fn overlap_capsule(
@@ -421,10 +421,10 @@ impl PhysicsBackend3D for RapierBackend3D {
         radius: f32,
         rotation: Quat,
         query: PhysicsQueryFilter3D,
-    ) -> Vec<OverlapHit3D> {
+    ) -> Vec<PhysicsOverlap3D> {
         self.overlap_capsule(center, half_height, radius, rotation, query)
     }
-    fn point_inside(&self, point: Vec3, query: PhysicsQueryFilter3D) -> Vec<OverlapHit3D> {
+    fn point_inside(&self, point: Vec3, query: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
         self.point_inside(point, query)
     }
     fn as_any(&self) -> &dyn Any {

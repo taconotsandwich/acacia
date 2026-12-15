@@ -8,10 +8,10 @@ use crate::asset::{GizmoAsset2D, affine2_to_mat4};
 use crate::config::GizmoConfigStore;
 use crate::recorder::{
     GizmoRecorder, define_gizmo_scope, style_with_cap, style_with_color, style_with_dash_period, style_with_depth_mode,
-    style_with_duration, style_with_group, style_with_line_style, style_with_line_width,
+    style_with_duration, style_with_group, style_with_join, style_with_line_style, style_with_line_width,
 };
 use crate::stream::{GizmoBatchTransform, GizmoPrimitiveBatch};
-use crate::style::{GizmoCap, GizmoDepthMode, GizmoGroup, GizmoLineStyle, GizmoMarkerShape, GizmoStyle};
+use crate::style::{GizmoCap, GizmoDepthMode, GizmoGroup, GizmoLineJoin, GizmoLineStyle, GizmoMarkerShape, GizmoStyle};
 use crate::tessellate::{self, TessellateTarget};
 
 define_gizmo_scope!(
@@ -79,6 +79,12 @@ impl Gizmos2D {
     /// Push a line dash pattern override.
     pub fn with_line_style(&mut self, line_style: GizmoLineStyle) -> GizmoScope2D<'_, Self> {
         let style = style_with_line_style(self.recorder.current_style(), line_style);
+        GizmoScope2D::style(self, style)
+    }
+
+    /// Push a polyline corner join override.
+    pub fn with_join(&mut self, join: GizmoLineJoin) -> GizmoScope2D<'_, Self> {
+        let style = style_with_join(self.recorder.current_style(), join);
         GizmoScope2D::style(self, style)
     }
 

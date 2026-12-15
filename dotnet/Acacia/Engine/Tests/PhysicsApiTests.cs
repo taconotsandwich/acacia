@@ -14,7 +14,7 @@ public class PhysicsApiTests
 
         Assert.Null(query.Layers);
         Assert.Equal(uint.MaxValue, query.LayerMaskValue);
-        Assert.Equal(QueryTriggerMode3D.UseGlobal, query.Triggers);
+        Assert.Equal(QueryTriggerMode3D.UseGlobal, query.TriggerMode);
         Assert.False(query.HitBackfaces);
         Assert.Null(query.Ignore);
     }
@@ -28,7 +28,7 @@ public class PhysicsApiTests
             HitBackfaces: true);
 
         Assert.Equal(0x0000_0004u, query.LayerMaskValue);
-        Assert.Equal(QueryTriggerMode3D.Only, query.Triggers);
+        Assert.Equal(QueryTriggerMode3D.Only, query.TriggerMode);
         Assert.True(query.HitBackfaces);
     }
 
@@ -39,7 +39,7 @@ public class PhysicsApiTests
 
         Assert.Null(query.Layers);
         Assert.Equal(uint.MaxValue, query.LayerMaskValue);
-        Assert.Equal(QueryTriggerMode2D.UseGlobal, query.Triggers);
+        Assert.Equal(QueryTriggerMode2D.UseGlobal, query.TriggerMode);
         Assert.Null(query.Ignore);
     }
 
@@ -48,10 +48,13 @@ public class PhysicsApiTests
     {
         var query = new PhysicsQueryFilter2D(
             (PhysicsLayerMask)0x0000_0008u,
-            QueryTriggerMode2D.Ignore);
+            QueryTriggerMode2D.Only);
 
         Assert.Equal(0x0000_0008u, query.LayerMaskValue);
-        Assert.Equal(QueryTriggerMode2D.Ignore, query.Triggers);
+        Assert.Equal(QueryTriggerMode2D.Only, query.TriggerMode);
+        Assert.Equal(
+            QueryTriggerMode2D.Only,
+            PhysicsGuards.RequireQueryTriggerMode2D(QueryTriggerMode2D.Only, nameof(query.TriggerMode)));
     }
 
     [Fact]
@@ -192,6 +195,31 @@ public class PhysicsApiTests
             typeof(bool),
             typeof(Vector3),
             typeof(PhysicsQueryFilter3D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics3D),
+            nameof(Physics3D.Depenetration),
+            typeof(Vector3),
+            typeof(QueryShape3D),
+            typeof(Vector3),
+            typeof(Quaternion),
+            typeof(float),
+            typeof(PhysicsQueryFilter3D));
+    }
+
+    [Fact]
+    public void QueryShape3D_Validates_Dimensions_And_Equality()
+    {
+        Assert.Equal(QueryShape3D.Sphere(0.5f), QueryShape3D.Sphere(0.5f));
+        Assert.NotEqual(QueryShape3D.Sphere(0.5f), QueryShape3D.Sphere(1.0f));
+        Assert.Equal(QueryShape3D.Box(Vector3.One), QueryShape3D.Box(Vector3.One));
+        Assert.Equal(QueryShape3D.Capsule(0.5f, 0.25f), QueryShape3D.Capsule(0.5f, 0.25f));
+        Assert.NotEqual(QueryShape3D.Sphere(0.5f), QueryShape3D.Box(Vector3.One));
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => QueryShape3D.Sphere(0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => QueryShape3D.Box(new Vector3(1f, 0f, 1f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => QueryShape3D.Capsule(-0.1f, 0.5f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => QueryShape3D.Capsule(0.5f, 0f));
     }
 
     [Fact]
@@ -385,7 +413,7 @@ public class PhysicsApiTests
         Assert.Throws<ArgumentOutOfRangeException>(
             () => Physics3D.Raycast(Vector3.Zero, Vector3.UnitX, out PhysicsHit3D _, -1f));
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => Physics3D.Raycast(Vector3.Zero, Vector3.UnitX, out PhysicsHit3D _, 1f, new PhysicsQueryFilter3D(Triggers: (QueryTriggerMode3D)255)));
+            () => Physics3D.Raycast(Vector3.Zero, Vector3.UnitX, out PhysicsHit3D _, 1f, new PhysicsQueryFilter3D(TriggerMode: (QueryTriggerMode3D)255)));
         Assert.Throws<ArgumentOutOfRangeException>(
             () => Physics3D.SphereCast(Vector3.Zero, 0f, Vector3.UnitX, out PhysicsHit3D _));
         Assert.Throws<ArgumentOutOfRangeException>(
@@ -394,6 +422,17 @@ public class PhysicsApiTests
             () => Physics3D.CheckPoint(new Vector3(float.NaN, 0f, 0f)));
         Assert.Throws<ArgumentOutOfRangeException>(
             () => Physics3D.PointInside(new Vector3(0f, float.PositiveInfinity, 0f)));
+        Assert.Throws<ArgumentException>(
+            () => Physics3D.Depenetration(default, Vector3.Zero));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => Physics3D.Depenetration(QueryShape3D.Sphere(0.5f), new Vector3(float.NaN, 0f, 0f)));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => Physics3D.Depenetration(QueryShape3D.Sphere(0.5f), Vector3.Zero, skinWidth: -0.1f));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => Physics3D.Depenetration(
+                QueryShape3D.Sphere(0.5f),
+                Vector3.Zero,
+                query: new PhysicsQueryFilter3D(TriggerMode: (QueryTriggerMode3D)255)));
     }
 
     [Fact]
@@ -404,9 +443,9 @@ public class PhysicsApiTests
         Assert.Throws<ArgumentOutOfRangeException>(
             () => Physics2D.Raycast(Vector2.Zero, Vector2.UnitX, out PhysicsHit2D _, float.NaN));
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => Physics2D.Raycast(Vector2.Zero, Vector2.UnitX, out PhysicsHit2D _, 1f, new PhysicsQueryFilter2D(Triggers: (QueryTriggerMode2D)255)));
+            () => Physics2D.Raycast(Vector2.Zero, Vector2.UnitX, out PhysicsHit2D _, 1f, new PhysicsQueryFilter2D(TriggerMode: (QueryTriggerMode2D)255)));
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => Physics2D.Raycast(Vector2.Zero, Vector2.UnitX, out PhysicsHit2D _, 1f, new PhysicsQueryFilter2D(Triggers: (QueryTriggerMode2D)3)));
+            () => Physics2D.Raycast(Vector2.Zero, Vector2.UnitX, out PhysicsHit2D _, 1f, new PhysicsQueryFilter2D(TriggerMode: (QueryTriggerMode2D)4)));
         Assert.Throws<ArgumentOutOfRangeException>(
             () => Physics2D.CircleCast(Vector2.Zero, -1f, Vector2.UnitX, out PhysicsHit2D _));
         Assert.Throws<ArgumentOutOfRangeException>(

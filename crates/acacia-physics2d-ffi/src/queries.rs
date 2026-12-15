@@ -1,7 +1,9 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_physics2d::components::WorldId2D;
-use acacia_physics2d::queries::{OverlapHit2D, PhysicsHit2D, PhysicsQueryFilter2D, QueryShape2D, QueryTriggerMode2D};
+use acacia_physics2d::queries::{
+    PhysicsHit2D, PhysicsOverlap2D, PhysicsQueryFilter2D, QueryShape2D, QueryTriggerMode2D,
+};
 use acacia_physics2d::resources::{PhysicsWorld2D, PhysicsWorlds2D};
 use acacia_scripting_core::abi::{ArgError, Out, out_slice, write_iter};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -21,7 +23,7 @@ fn trigger_mode_2d_from_ffi(value: u8) -> Result<QueryTriggerMode2D, StatusCode>
         0 => Ok(QueryTriggerMode2D::UseGlobal),
         1 => Ok(QueryTriggerMode2D::Ignore),
         2 => Ok(QueryTriggerMode2D::Collide),
-        3 => invalid_arg("QueryTriggerMode.Only is not supported by 2D physics queries"),
+        3 => Ok(QueryTriggerMode2D::Only),
         _ => invalid_arg("invalid QueryTriggerMode2D"),
     }
 }
@@ -59,7 +61,7 @@ fn hit_to_ffi(hit: PhysicsHit2D) -> FfiRaycastHit2DFfi {
     }
 }
 
-fn overlap_to_ffi(hit: OverlapHit2D) -> FfiEntity {
+fn overlap_to_ffi(hit: PhysicsOverlap2D) -> FfiEntity {
     FfiEntity::from(hit.entity)
 }
 

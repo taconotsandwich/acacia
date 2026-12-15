@@ -140,10 +140,10 @@ fn invalid_query_2d_values_set_last_error_and_return_empty() {
 
     acacia_scripting_core::error_buffer::acacia_error_clear();
     invalid_query = query_2d();
-    invalid_query.trigger_mode = 3;
+    invalid_query.trigger_mode = 4;
     let result = acacia_physics2d_raycast(0, zero, dir, 1.0, invalid_query, Out::from(&mut hit));
     assert_eq!(result, FfiBool::FALSE);
-    assert!(peek_last_error().contains("not supported"));
+    assert!(peek_last_error().contains("invalid QueryTriggerMode2D"));
 
     acacia_scripting_core::error_buffer::acacia_error_clear();
     let result = acacia_physics2d_circlecast(0, zero, 0.0, 0.0, dir, 1.0, query_2d(), Out::from(&mut hit));

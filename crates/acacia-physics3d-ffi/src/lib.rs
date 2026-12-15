@@ -40,9 +40,10 @@ use collider::{
 use joints::{acacia_joint3d_get, acacia_joint3d_remove, acacia_joint3d_set};
 use physics_debug::{acacia_physics_debug_set_enabled, acacia_physics_debug_set_flags};
 use physics_query::{
-    acacia_physics3d_boxcast, acacia_physics3d_capsulecast, acacia_physics3d_get_gravity, acacia_physics3d_overlap_box,
-    acacia_physics3d_overlap_capsule, acacia_physics3d_overlap_sphere, acacia_physics3d_point_inside,
-    acacia_physics3d_raycast, acacia_physics3d_raycast_all, acacia_physics3d_set_gravity, acacia_physics3d_spherecast,
+    acacia_physics3d_boxcast, acacia_physics3d_capsulecast, acacia_physics3d_depenetration,
+    acacia_physics3d_get_gravity, acacia_physics3d_overlap_box, acacia_physics3d_overlap_capsule,
+    acacia_physics3d_overlap_sphere, acacia_physics3d_point_inside, acacia_physics3d_raycast,
+    acacia_physics3d_raycast_all, acacia_physics3d_set_gravity, acacia_physics3d_spherecast,
 };
 use rigidbody::{
     acacia_rigidbody3d_add_force, acacia_rigidbody3d_add_force_at_point, acacia_rigidbody3d_add_impulse,
@@ -81,6 +82,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_joint3d_set,
         acacia_physics3d_boxcast,
         acacia_physics3d_capsulecast,
+        acacia_physics3d_depenetration,
         acacia_physics_debug_set_enabled,
         acacia_physics_debug_set_flags,
         acacia_physics3d_get_gravity,

@@ -29,11 +29,16 @@ fn physics_query_filter(world: &World, query: FfiPhysicsQueryFfi) -> Result<Phys
         .map(|config| config.queries_hit_triggers)
         .unwrap_or(true);
 
+    let layers = if query.layer_mask == u32::MAX {
+        None
+    } else {
+        Some(query.layer_mask)
+    };
     Ok(PhysicsQueryFilter3D {
-        layer_mask: query.layer_mask,
+        layers,
         trigger_mode: trigger_mode_from_ffi(query.trigger_mode)?,
         hit_backfaces: query.hit_backfaces != 0,
-        ignore_entity: (query.has_ignore != 0).then(|| FfiEntity(query.ignore_entity).into()),
+        ignore: (query.has_ignore != 0).then(|| FfiEntity(query.ignore_entity).into()),
     }
     .resolve_global_triggers(queries_hit_triggers))
 }
@@ -116,3 +121,6 @@ pub use overlap::{
     acacia_physics3d_overlap_box, acacia_physics3d_overlap_capsule, acacia_physics3d_overlap_sphere,
     acacia_physics3d_point_inside,
 };
+
+mod depenetration;
+pub use depenetration::acacia_physics3d_depenetration;

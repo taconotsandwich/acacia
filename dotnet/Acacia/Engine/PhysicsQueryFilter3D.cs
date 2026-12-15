@@ -15,12 +15,12 @@ public enum QueryTriggerMode3D : byte
 
 /// <summary>Controls which 3D colliders are considered by a physics query.</summary>
 /// <param name="Layers">Layers that the query can hit. A null layer mask means all layers.</param>
-/// <param name="Triggers">Controls whether trigger colliders are included.</param>
+/// <param name="TriggerMode">Controls whether trigger colliders are included.</param>
 /// <param name="HitBackfaces">For ray queries, include triangle backfaces.</param>
 /// <param name="Ignore">A node to exclude from the query.</param>
 public readonly record struct PhysicsQueryFilter3D(
     PhysicsLayerMask? Layers = null,
-    QueryTriggerMode3D Triggers = QueryTriggerMode3D.UseGlobal,
+    QueryTriggerMode3D TriggerMode = QueryTriggerMode3D.UseGlobal,
     bool HitBackfaces = false,
     Node? Ignore = null)
 {

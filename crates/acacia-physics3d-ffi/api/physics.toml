@@ -26,6 +26,22 @@ fields = [
     { name = "entity", type = "u64" },
 ]
 
+[[types]]
+name = "QueryShape3DFfi"
+kind = "struct"
+generate_ffi = true
+rust_module = "physics3d"
+csharp_name = "FfiQueryShape3D"
+fields = [
+    { name = "kind", type = "u8" },
+    { name = "pad0", type = "u8" },
+    { name = "pad1", type = "u8" },
+    { name = "pad2", type = "u8" },
+    { name = "a", type = "f32" },
+    { name = "b", type = "f32" },
+    { name = "c", type = "f32" },
+]
+
 [[functions]]
 name = "acacia_physics3d_get_gravity"
 returns = "StatusCode"
@@ -156,3 +172,16 @@ params = [
     { name = "buf_len", type = "i32" },
 ]
 doc = "Find all colliders containing a world-space point."
+
+[[functions]]
+name = "acacia_physics3d_depenetration"
+returns = "StatusCode"
+params = [
+    { name = "shape", type = "QueryShape3DFfi" },
+    { name = "origin", type = "Vec3" },
+    { name = "rotation", type = "Quat" },
+    { name = "skin_width", type = "f32" },
+    { name = "query", type = "PhysicsQueryFfi" },
+    { name = "out_push", type = "*mut Vec3" },
+]
+doc = "Compute the minimal translation pushing a 3D query shape out of overlapping colliders."

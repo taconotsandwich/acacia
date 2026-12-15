@@ -6,7 +6,7 @@ use acacia_physics_rapier::dim2::{body_type_to_rapier, pos_angle_from_pose, pose
 use acacia_physics2d::backend::PhysicsBackend2D;
 use acacia_physics2d::components::{Collider2D, ColliderProps2D, Joint2D, Rigidbody2D};
 use acacia_physics2d::events::{CollisionEvent2D, TriggerEvent2D};
-use acacia_physics2d::queries::{OverlapHit2D, PhysicsHit2D, PhysicsQueryFilter2D, QueryShape2D};
+use acacia_physics2d::queries::{PhysicsHit2D, PhysicsOverlap2D, PhysicsQueryFilter2D, QueryShape2D};
 use acacia_physics2d::resources::force_buffer::ForceEntry2D;
 use glam::Vec2;
 use smallvec::SmallVec;
@@ -325,7 +325,7 @@ impl PhysicsBackend2D for RapierBackend2D {
         queries::depenetration(self, shape, origin, angle, skin_width, query)
     }
 
-    fn overlap_circle(&self, center: Vec2, radius: f32, query: PhysicsQueryFilter2D) -> Vec<OverlapHit2D> {
+    fn overlap_circle(&self, center: Vec2, radius: f32, query: PhysicsQueryFilter2D) -> Vec<PhysicsOverlap2D> {
         queries::overlap_circle(self, center, radius, query)
     }
 
@@ -335,11 +335,11 @@ impl PhysicsBackend2D for RapierBackend2D {
         half_extents: Vec2,
         angle: f32,
         query: PhysicsQueryFilter2D,
-    ) -> Vec<OverlapHit2D> {
+    ) -> Vec<PhysicsOverlap2D> {
         queries::overlap_box(self, center, half_extents, angle, query)
     }
 
-    fn point_inside(&self, point: Vec2, query: PhysicsQueryFilter2D) -> Vec<OverlapHit2D> {
+    fn point_inside(&self, point: Vec2, query: PhysicsQueryFilter2D) -> Vec<PhysicsOverlap2D> {
         queries::point_inside(self, point, query)
     }
 

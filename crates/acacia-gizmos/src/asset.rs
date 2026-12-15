@@ -1,9 +1,9 @@
-use acacia_core::{AssetId, Color, NodePose3D};
+use acacia_core::{AssetId, Color, NodePose2D, NodePose3D};
 use acacia_ecs::Component;
 use glam::{Affine2, Mat4, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 
-use crate::gizmos2d::draw_2d_primitive;
+use crate::gizmos2d::{GizmoScope2D, draw_2d_primitive};
 use crate::gizmos3d::{GizmoScope3D, draw_3d_primitive};
 use crate::recorder::{
     AssetScopeRestore, GizmoScopeTarget2D, GizmoScopeTarget3D, style_with_color, style_with_line_width,
@@ -70,6 +70,28 @@ impl GizmoAsset2D {
         self.style = style;
     }
 
+    /// Push `style` onto this asset and restore the previous style when the guard drops.
+    pub fn with_style(&mut self, style: GizmoStyle) -> GizmoScope2D<'_, Self> {
+        GizmoScope2D::style(self, style)
+    }
+
+    /// Push a style override with `color` tint (`Color::WHITE` leaves explicit colors unchanged).
+    pub fn with_color(&mut self, color: Color) -> GizmoScope2D<'_, Self> {
+        let style = style_with_color(self.style, color);
+        GizmoScope2D::style(self, style)
+    }
+
+    /// Push a style override with stroke width in logical pixels.
+    pub fn with_line_width(&mut self, line_width_px: f32) -> GizmoScope2D<'_, Self> {
+        let style = style_with_line_width(self.style, line_width_px);
+        GizmoScope2D::style(self, style)
+    }
+
+    /// Push `pose` onto this asset's transform stack and restore it when the guard drops.
+    pub fn with_pose(&mut self, pose: NodePose2D) -> GizmoScope2D<'_, Self> {
+        GizmoScope2D::matrix(self, affine2_to_mat4(pose.to_affine()))
+    }
+
     /// Clear all recorded primitives.
     pub fn clear(&mut self) {
         self.batch.clear();
@@ -96,16 +118,93 @@ impl GizmoAsset2D {
         draw_2d_primitive::polyline(&mut ctx, &[a, b], false, color);
     }
 
+    /// Record a 2D ray from `origin` along `dir` into this retained asset.
+    pub fn ray(&mut self, origin: Vec2, dir: Vec2, color: Color) {
+        let mut ctx = self.target();
+        draw_2d_primitive::polyline(&mut ctx, &[origin, origin + dir], false, color);
+    }
+
+    /// Record a 2D open or closed polyline through `points` into this retained asset.
+    pub fn polyline(&mut self, points: &[Vec2], closed: bool, color: Color) {
+        let mut ctx = self.target();
+        draw_2d_primitive::polyline(&mut ctx, points, closed, color);
+    }
+
     /// Record a 2D wireframe circle into this retained asset.
     pub fn circle(&mut self, center: Vec2, radius: f32, color: Color) {
         let mut ctx = self.target();
         draw_2d_primitive::circle(&mut ctx, center, radius, false, color);
     }
 
+    /// Record a 2D filled circle into this retained asset.
+    pub fn circle_filled(&mut self, center: Vec2, radius: f32, color: Color) {
+        let mut ctx = self.target();
+        draw_2d_primitive::circle(&mut ctx, center, radius, true, color);
+    }
+
     /// Record a 2D wireframe rectangle into this retained asset.
     pub fn rect(&mut self, center: Vec2, size: Vec2, angle_rad: f32, color: Color) {
         let mut ctx = self.target();
         draw_2d_primitive::rect(&mut ctx, center, size, angle_rad, false, color);
+    }
+
+    /// Record a 2D filled rectangle into this retained asset.
+    pub fn rect_filled(&mut self, center: Vec2, size: Vec2, angle_rad: f32, color: Color) {
+        let mut ctx = self.target();
+        draw_2d_primitive::rect(&mut ctx, center, size, angle_rad, true, color);
+    }
+
+    /// Record a closed 2D polygon outline into this retained asset.
+    pub fn polygon(&mut self, points: &[Vec2], color: Color) {
+        let mut ctx = self.target();
+        draw_2d_primitive::polygon(&mut ctx, points, false, color);
+    }
+
+    /// Record a filled convex/fan 2D polygon into this retained asset.
+    pub fn polygon_filled(&mut self, points: &[Vec2], color: Color) {
+        let mut ctx = self.target();
+        draw_2d_primitive::polygon(&mut ctx, points, true, color);
+    }
+
+    /// Record a 2D arrow with chevron head from `start` to `end` into this retained asset.
+    pub fn arrow(&mut self, start: Vec2, end: Vec2, head_size: f32, color: Color) {
+        let mut ctx = self.target();
+        tessellate::push_arrow(&mut ctx, start.extend(0.0), end.extend(0.0), head_size, color);
+    }
+
+    /// Record a 2D cross hair centered at `center` into this retained asset.
+    pub fn cross(&mut self, center: Vec2, size: f32, color: Color) {
+        let mut ctx = self.target();
+        draw_2d_primitive::cross(&mut ctx, center, size, color);
+    }
+
+    /// Record a screen-sized billboarded 2D marker glyph at `position` into this retained asset.
+    pub fn marker(&mut self, position: Vec2, size_px: f32, shape: GizmoMarkerShape, color: Color) {
+        let mut ctx = self.target();
+        tessellate::push_marker(&mut ctx, position.extend(0.0), size_px, shape, color);
+    }
+
+    /// Record a deferred world-space 2D icon billboard into this retained asset.
+    pub fn icon(&mut self, position: Vec2, asset_id: AssetId, size_px: f32, tint: Color) {
+        let mut ctx = self.target();
+        tessellate::push_icon(&mut ctx, position.extend(0.0), asset_id, size_px, tint);
+    }
+
+    /// Record a deferred world-space 2D label at the default 12px font size into this retained asset.
+    pub fn label(&mut self, position: Vec2, text: impl Into<String>, color: Color) {
+        self.label_sized(position, text, 12.0, color);
+    }
+
+    /// Record a deferred world-space 2D label with an explicit pixel font size into this retained asset.
+    pub fn label_sized(&mut self, position: Vec2, text: impl Into<String>, font_size_px: f32, color: Color) {
+        let mut ctx = self.target();
+        tessellate::push_label(
+            &mut ctx,
+            position.extend(0.0),
+            text.into(),
+            color,
+            font_size_px.max(1.0),
+        );
     }
 }
 
@@ -285,8 +384,13 @@ impl GizmoAsset3D {
 
     /// Record a deferred world-space 3D label at the default 12px font size into this retained asset.
     pub fn label(&mut self, position: Vec3, text: impl Into<String>, color: Color) {
+        self.label_sized(position, text, 12.0, color);
+    }
+
+    /// Record a deferred world-space 3D label with an explicit pixel font size into this retained asset.
+    pub fn label_sized(&mut self, position: Vec3, text: impl Into<String>, font_size_px: f32, color: Color) {
         let mut ctx = self.target();
-        tessellate::push_label(&mut ctx, position, text.into(), color, 12.0);
+        tessellate::push_label(&mut ctx, position, text.into(), color, font_size_px.max(1.0));
     }
 }
 

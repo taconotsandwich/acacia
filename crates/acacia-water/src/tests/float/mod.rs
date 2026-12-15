@@ -53,7 +53,7 @@ fn float_bodies_converts_column_impulses_to_forces_divided_by_dt() {
     use acacia_core::Entity;
     use acacia_physics3d::backend::PhysicsBackend3D;
     use acacia_physics3d::events::{CollisionEvent3D, TriggerEvent3D};
-    use acacia_physics3d::queries::{OverlapHit3D, PhysicsHit3D, PhysicsQueryFilter3D, QueryShape3D};
+    use acacia_physics3d::queries::{PhysicsHit3D, PhysicsOverlap3D, PhysicsQueryFilter3D, QueryShape3D};
     use acacia_physics3d::{
         Collider3D, ColliderProps3D, ForceBuffer3D, ForceEntry3D, Joint3D, PhysicsConfig3D, PhysicsWorld3D, Rigidbody3D,
     };
@@ -173,16 +173,16 @@ fn float_bodies_converts_column_impulses_to_forces_divided_by_dt() {
         fn depenetration(&self, _: &QueryShape3D, _: Vec3, _: Quat, _: f32, _: PhysicsQueryFilter3D) -> Vec3 {
             Vec3::ZERO
         }
-        fn overlap_sphere(&self, _: Vec3, _: f32, _: PhysicsQueryFilter3D) -> Vec<OverlapHit3D> {
+        fn overlap_sphere(&self, _: Vec3, _: f32, _: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
             Vec::new()
         }
-        fn overlap_box(&self, _: Vec3, _: Vec3, _: Quat, _: PhysicsQueryFilter3D) -> Vec<OverlapHit3D> {
+        fn overlap_box(&self, _: Vec3, _: Vec3, _: Quat, _: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
             Vec::new()
         }
-        fn overlap_capsule(&self, _: Vec3, _: f32, _: f32, _: Quat, _: PhysicsQueryFilter3D) -> Vec<OverlapHit3D> {
+        fn overlap_capsule(&self, _: Vec3, _: f32, _: f32, _: Quat, _: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
             Vec::new()
         }
-        fn point_inside(&self, _: Vec3, _: PhysicsQueryFilter3D) -> Vec<OverlapHit3D> {
+        fn point_inside(&self, _: Vec3, _: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
             Vec::new()
         }
         fn as_any(&self) -> &dyn Any {

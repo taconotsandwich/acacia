@@ -2316,6 +2316,18 @@ internal struct FfiRaycastHit
 }
 
 #endif
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiQueryShape3D
+{
+    public byte Kind;
+    public byte Pad0;
+    public byte Pad1;
+    public byte Pad2;
+    public float A;
+    public float B;
+    public float C;
+}
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiPhysicsQuery2D

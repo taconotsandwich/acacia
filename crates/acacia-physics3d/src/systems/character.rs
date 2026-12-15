@@ -33,8 +33,8 @@ struct WorldQuery3D<'a>(&'a PhysicsWorld3D);
 impl WorldQuery3D<'_> {
     fn make_query(layers: u32, ignore: Option<Entity>) -> PhysicsQueryFilter3D {
         PhysicsQueryFilter3D {
-            layer_mask: layers,
-            ignore_entity: ignore,
+            layers: Some(layers),
+            ignore,
             ..PhysicsQueryFilter3D::default()
         }
     }
