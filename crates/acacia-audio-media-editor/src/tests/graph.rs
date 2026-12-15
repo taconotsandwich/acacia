@@ -11,7 +11,7 @@ use acacia_graph::{
 };
 
 use super::{AudioGraphEditorSchema, EMPTY_TEMPLATE, TONE_TEMPLATE};
-use crate::preview::graph::{Audition, AuditionEngine, AuditionProgram, compile_audition};
+use crate::preview::graph::{Audition, AuditionEngine, AuditionProgram, GraphAuditionError, compile_audition};
 use acacia_audio_session_editor::output::{PreviewOutput, set_preview_output};
 
 /// More than the replacement's crossfade.
@@ -107,7 +107,13 @@ fn port(node: &GraphNode, direction: PortDirection, pin: &str) -> (acacia_graph:
 }
 
 fn program(graph: &GraphDocument) -> AuditionProgram {
-    compile_audition(graph, |key| Err(format!("no file for {key}"))).unwrap()
+    compile_audition(graph, |key| {
+        Err(GraphAuditionError::LocateAsset {
+            key: key.to_owned(),
+            reason: format!("no file for {key}"),
+        })
+    })
+    .unwrap()
 }
 
 fn peak(samples: &[f32]) -> f32 {
@@ -170,7 +176,9 @@ fn what_cannot_replace_the_running_graph_keeps_it_sounding() {
     // It does not compile.
     let mut broken = Built::new();
     broken.node("Output (Audio)");
-    let reason = compile_audition(&broken.graph, |_| unreachable!()).err().unwrap();
+    let error = compile_audition(&broken.graph, |_| unreachable!()).err().unwrap();
+    assert!(matches!(error, GraphAuditionError::Compile(_)), "{error}");
+    let reason = error.to_string();
     assert!(reason.starts_with("audio.output_source:"), "{reason}");
     engine.keep(reason);
     assert!(

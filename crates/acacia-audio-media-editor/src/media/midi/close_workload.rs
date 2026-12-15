@@ -1,4 +1,6 @@
+use std::fmt;
 use std::fs;
+use std::io;
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -24,14 +26,48 @@ fn manifest() -> serde_json::Value {
     })
 }
 
-pub fn prepare(destination: &Path) -> Result<(), String> {
-    fs::create_dir_all(destination).map_err(|error| error.to_string())?;
-    fs::write(destination.join("tone.wav"), wav(0.5)).map_err(|error| error.to_string())?;
-    fs::write(
-        destination.join("manifest.json"),
-        serde_json::to_vec(&manifest()).map_err(|error| error.to_string())?,
-    )
-    .map_err(|error| error.to_string())
+/// Failure while preparing the MIDI close benchmark workload files.
+#[derive(Debug)]
+pub enum MidiWorkloadError {
+    Io(io::Error),
+    Json(serde_json::Error),
+}
+
+impl From<io::Error> for MidiWorkloadError {
+    fn from(error: io::Error) -> Self {
+        Self::Io(error)
+    }
+}
+
+impl From<serde_json::Error> for MidiWorkloadError {
+    fn from(error: serde_json::Error) -> Self {
+        Self::Json(error)
+    }
+}
+
+impl fmt::Display for MidiWorkloadError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Io(error) => write!(f, "{error}"),
+            Self::Json(error) => write!(f, "{error}"),
+        }
+    }
+}
+
+impl std::error::Error for MidiWorkloadError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Io(error) => Some(error),
+            Self::Json(error) => Some(error),
+        }
+    }
+}
+
+pub fn prepare(destination: &Path) -> Result<(), MidiWorkloadError> {
+    fs::create_dir_all(destination)?;
+    fs::write(destination.join("tone.wav"), wav(0.5))?;
+    fs::write(destination.join("manifest.json"), serde_json::to_vec(&manifest())?)?;
+    Ok(())
 }
 
 fn prepared(destination: &Path, long_release: bool) -> MidiLoad {

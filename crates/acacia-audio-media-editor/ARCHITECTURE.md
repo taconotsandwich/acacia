@@ -25,15 +25,15 @@ Package: `acacia-audio`. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `preview` | `AudioPreview` (`acacia-audio.preview`), its worker thread (`src/preview/engine.rs`), `Audition` and `Transport` commands, `PreviewCounters` and `SharedCounters` |
-| `preview::graph` | Live audition of an Audio Graph: `compile_audition`, `AuditionProgram`, an engine that swaps to each saved version |
-| `media::audition`, `media::waveform` | `ClipAuditionWindow`, the transport over the preview's clip; `Peaks` computed off thread and cached by content in `Waveforms` |
+| `preview::graph` | Live audition of an Audio Graph: `compile_audition`, `AuditionProgram`, `GraphAuditionError`, an engine that swaps to each saved version |
+| `media::audition`, `media::waveform` | `ClipAuditionWindow`, the transport over the preview's clip; `Peaks` computed off thread and cached by content in `Waveforms` (`WaveformError`) |
 | `media::input` | `AudioInputWindow`: options, permission, monitoring, counters and microphone recording; `InputBackend` and `LiveInput` |
 | `media::recording` | `RecordingWindow`: one bus of the project's mixer written to a file, in real time or offline; `FinishedTake` and its import |
 | `media::midi` | `MidiSamplerWindow`, the sampler panel and document (`MIDI_SAMPLER_DATA_TYPE`, `sampler_template`), the sampler rig |
 | `media::worker`, `media::controls` | The `Rig` thread behind each media window; `Bindings`, which writes only changed values to a window's document |
-| `graph` | `AudioGraphEditorSchema`, `create_graph`, `create_empty_graph`, `AudioGraphWindow` (`acacia-audio.graph`) |
+| `graph` | `AudioGraphEditorSchema`, `AudioGraphCreateError`, `create_graph`, `create_empty_graph`, `AudioGraphWindow` (`acacia-audio.graph`) |
 | `timeline` | The `Audio` track descriptor (`src/timeline/track.rs`) and the scrub (`ScrubStatus`, `scrub_status`) |
-| `timeline::grain_workload`, `media::input::close_workload`, `media::midi::close_workload` | Benchmark workloads, built for tests or `benchmarks` |
+| `timeline::grain_workload`, `media::input::close_workload`, `media::midi::close_workload` | Benchmark workloads (`MidiWorkloadError`), built for tests or `benchmarks` |
 
 Window documents sit under `editor-assets/media/` and
 `editor-assets/graph/`, embedded with `acacia_editor_rs::package_asset!`.

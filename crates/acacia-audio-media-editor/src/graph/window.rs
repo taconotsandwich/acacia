@@ -11,7 +11,7 @@ use acacia_editor_rs::{EditorContext, EditorGui, EditorWindow, WindowHandle, edi
 use acacia_graph::GraphSourceDocument;
 use acacia_graph_editor::routes::api as graph_api;
 
-use crate::preview::graph::{Audition, AuditionProgram, compile_audition};
+use crate::preview::graph::{Audition, AuditionProgram, GraphAuditionError, compile_audition};
 use acacia_audio_session_editor::document::{action_text, host};
 
 acacia_editor_rs::package_asset!("graph/graph.html");
@@ -62,7 +62,9 @@ impl EditorWindow for AudioGraphWindow {
             Ok(())
         })?;
         button(gui, NEW_EMPTY, |window| {
-            super::create_empty_graph(window.new_name.trim()).map(|_| ())
+            super::create_empty_graph(window.new_name.trim())
+                .map(|_| ())
+                .map_err(|error| error.to_string())
         })?;
         button(gui, SET_CLIP, |window| set_selected_clip(window.clip_path.trim()))?;
         button(gui, AUDITION_START, |window| window.start_audition())?;
@@ -100,7 +102,7 @@ impl AudioGraphWindow {
             return Err("Auditions wait while the game plays.".to_owned());
         }
         let open = open_graph()?.ok_or("Open an Audio Graph to audition it.")?;
-        let audition = Audition::start()?;
+        let audition = Audition::start().map_err(|error| error.to_string())?;
         submit(&audition, &open.asset);
         self.following = Some(Following {
             audition,
@@ -224,11 +226,10 @@ fn program_of(asset: &str) -> Result<AuditionProgram, String> {
     let context = EditorContext::current()?;
     let root = context.project_root().ok_or("This editor has no project open.")?;
     compile_audition(&source.into_graph(), |key| {
-        let info = host::asset(key)
-            .map_err(|error| error.to_string())?
-            .ok_or_else(|| format!("The project has no asset {key}."))?;
+        let info = host::asset(key)?.ok_or_else(|| GraphAuditionError::MissingAsset { key: key.to_owned() })?;
         Ok(root.join(info.path))
     })
+    .map_err(|error| error.to_string())
 }
 
 #[cfg(test)]

@@ -143,7 +143,7 @@ impl EditorWindow for ClipAuditionWindow {
             Some(Err(error)) => {
                 self.peaks = None;
                 self.wave = None;
-                self.note = error;
+                self.note = error.to_string();
             }
             None => {}
         }
@@ -182,7 +182,7 @@ impl ClipAuditionWindow {
         match clip {
             Some(clip) => {
                 if let Err(error) = self.waveforms.request(&clip.file) {
-                    self.note = error;
+                    self.note = error.to_string();
                 }
             }
             None => self.waveforms.cancel(),

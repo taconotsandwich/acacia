@@ -4,6 +4,8 @@
 //! the running graph as it is, sounding.
 
 use std::collections::HashMap;
+use std::fmt;
+use std::io;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, RecvTimeoutError};
@@ -13,7 +15,7 @@ use std::time::{Duration, Instant};
 
 use acacia_app::App;
 use acacia_audio::{
-    AudioClip, AudioClipLoadType, AudioConfig, AudioOutputMode, AudioPlayOptions, AudioState, Fade,
+    AudioClip, AudioClipLoadType, AudioConfig, AudioOutputMode, AudioPlayOptions, AudioState, Fade, GraphError,
     GraphReplacementState, SourceGraph, SourceGraphDefinition, SourceGraphOptions, VoiceId, VoiceState,
     switch_audio_output_mode,
 };
@@ -21,7 +23,49 @@ use acacia_audio_source_graph::authoring::AudioGraphCompiler;
 use acacia_core::DiagnosticSeverity;
 use acacia_graph::{GraphCompileFailure, GraphDocument};
 
+use acacia_audio_session_editor::document::DocumentError;
 use acacia_audio_session_editor::output::{PreviewOutput, load_clip_into_bank, preview_output};
+
+/// Failure when compiling a graph for audition or starting the audition worker.
+#[derive(Debug)]
+pub enum GraphAuditionError {
+    Compile(GraphCompileFailure),
+    InvalidDefinition(GraphError),
+    MissingAsset { key: String },
+    AssetLookup(DocumentError),
+    LocateAsset { key: String, reason: String },
+    SpawnWorker(io::Error),
+}
+
+impl From<DocumentError> for GraphAuditionError {
+    fn from(error: DocumentError) -> Self {
+        Self::AssetLookup(error)
+    }
+}
+
+impl fmt::Display for GraphAuditionError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Compile(failure) => write!(f, "{}", first_error(failure)),
+            Self::InvalidDefinition(error) => write!(f, "{error}"),
+            Self::MissingAsset { key } => write!(f, "The project has no asset {key}."),
+            Self::AssetLookup(error) => write!(f, "{error}"),
+            Self::LocateAsset { reason, .. } => write!(f, "{reason}"),
+            Self::SpawnWorker(error) => write!(f, "{error}"),
+        }
+    }
+}
+
+impl std::error::Error for GraphAuditionError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::InvalidDefinition(error) => Some(error),
+            Self::AssetLookup(error) => Some(error),
+            Self::SpawnWorker(error) => Some(error),
+            Self::Compile(_) | Self::MissingAsset { .. } | Self::LocateAsset { .. } => None,
+        }
+    }
+}
 
 const BANK: &str = "graph-audition";
 const SCAN_FRAMES: u64 = u32::MAX as u64;
@@ -40,12 +84,13 @@ pub struct AuditionProgram {
 /// asset it names. Fails with the compiler's first error.
 pub fn compile_audition(
     graph: &GraphDocument,
-    mut locate: impl FnMut(&str) -> Result<PathBuf, String>,
-) -> Result<AuditionProgram, String> {
+    mut locate: impl FnMut(&str) -> Result<PathBuf, GraphAuditionError>,
+) -> Result<AuditionProgram, GraphAuditionError> {
     let output = AudioGraphCompiler::new()
         .compile_any_asset(graph)
-        .map_err(first_error)?;
-    let definition = SourceGraphDefinition::from_runtime_bytes(&output.bytes).map_err(|error| error.to_string())?;
+        .map_err(GraphAuditionError::Compile)?;
+    let definition =
+        SourceGraphDefinition::from_runtime_bytes(&output.bytes).map_err(GraphAuditionError::InvalidDefinition)?;
     let mut clips = HashMap::new();
     for key in definition.asset_references() {
         clips.insert(key.to_owned(), locate(key)?);
@@ -53,14 +98,15 @@ pub fn compile_audition(
     Ok(AuditionProgram { definition, clips })
 }
 
-fn first_error(failure: GraphCompileFailure) -> String {
+fn first_error(failure: &GraphCompileFailure) -> String {
     failure
         .diagnostics
         .iter()
         .find(|diagnostic| diagnostic.severity == DiagnosticSeverity::Error)
-        .map_or(failure.message.clone(), |diagnostic| {
-            format!("{}: {}", diagnostic.code, diagnostic.message)
-        })
+        .map_or_else(
+            || failure.message.clone(),
+            |diagnostic| format!("{}: {}", diagnostic.code, diagnostic.message),
+        )
 }
 
 /// One audition's engine, its voice and the version it is playing.
@@ -252,7 +298,7 @@ pub struct Audition {
 impl Audition {
     /// Start an audition with nothing to play yet, on the session's output.
     /// Call on the session thread.
-    pub fn start() -> Result<Self, String> {
+    pub fn start() -> Result<Self, GraphAuditionError> {
         let output = preview_output();
         let (commands, inbox) = mpsc::channel();
         let (finished, stopped) = mpsc::channel();
@@ -266,7 +312,7 @@ impl Audition {
                 }
                 drop(finished);
             })
-            .map_err(|error| error.to_string())?;
+            .map_err(GraphAuditionError::SpawnWorker)?;
         Ok(Self {
             commands: Some(commands),
             status,
