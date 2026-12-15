@@ -109,7 +109,7 @@ impl Host for ApplicationHost {
             crate::input::report_frame(&mut app.world, &self.pending);
             self.pending.finish_frame();
         }
-        let outcome = app.update_guarded().map_err(|panic| HostError::Step(panic.message));
+        let outcome = app.update_guarded().map_err(HostError::from);
         #[cfg(feature = "window")]
         crate::windows::apply_commands(&mut app.world);
         crate::evidence::capture_logs(&mut app.world);
@@ -132,7 +132,7 @@ impl Host for ApplicationHost {
         let Some(mut app) = self.app.take() else {
             return Ok(());
         };
-        let result = app.shutdown().map_err(HostError::backend);
+        let result = app.shutdown().map_err(HostError::from);
         crate::evidence::capture_logs(&mut app.world);
         result
     }

@@ -60,7 +60,7 @@ impl Host for Backend {
     fn shutdown(&mut self) -> Result<(), crate::HostError> {
         self.shutdowns += 1;
         if self.fail_shutdown {
-            Err(crate::HostError::Shutdown("shutdown failed".into()))
+            Err(crate::HostError::backend(std::io::Error::other("shutdown failed")))
         } else {
             Ok(())
         }
