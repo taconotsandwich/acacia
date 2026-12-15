@@ -81,9 +81,9 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
     }
 
     /// <summary>Whether this renderer participates in shadow-map passes.</summary>
-    public bool CastShadows
+    public bool CastsShadows
     {
-        get => ReadBoolByte(ReadRendererData().CastsShadows, nameof(CastShadows));
+        get => ReadBoolByte(ReadRendererData().CastsShadows, nameof(CastsShadows));
         set
         {
             FfiMeshRenderer data = ReadRendererData();

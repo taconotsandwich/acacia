@@ -133,7 +133,7 @@ public class RenderingApiValidationTests
         Assert.Equal(8, buffer.ByteLength);
         Assert.Equal(2, buffer.Count);
         Assert.Equal(sizeof(int), buffer.Stride);
-        Assert.Equal(ComputeBufferType.Default, buffer.Type);
+        Assert.Equal(ComputeBufferType.Default, buffer.BufferType);
 
         Assert.Throws<ArgumentException>(() => buffer.SetData<byte>(new byte[8]));
         Assert.Throws<ArgumentException>(() => buffer.SetData<int>(new int[1]));

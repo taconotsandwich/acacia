@@ -135,10 +135,10 @@ public static class Gizmos3D
     public static void WireBox(Vector3 center, Vector3 size, Color color) =>
         Writer.WriteBox3D(new NodePose3D(center, Quaternion.Identity, Vector3.One), size, filled: false, color);
 
-    public static void Box(NodePose3D pose, Vector3 size, Color color) =>
+    public static void BoxFilled(NodePose3D pose, Vector3 size, Color color) =>
         Writer.WriteBox3D(pose, size, filled: true, color);
 
-    public static void Box(Vector3 center, Vector3 size, Color color) =>
+    public static void BoxFilled(Vector3 center, Vector3 size, Color color) =>
         Writer.WriteBox3D(new NodePose3D(center, Quaternion.Identity, Vector3.One), size, filled: true, color);
 
     public static void Aabb(Aabb3D bounds, Color color) => Writer.WriteAabb3D(bounds, color);

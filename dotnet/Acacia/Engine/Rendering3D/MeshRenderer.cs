@@ -78,9 +78,9 @@ public sealed partial class MeshRenderer : Renderer3D
     }
 
     /// <summary>Whether this renderer participates in shadow-map passes.</summary>
-    public bool CastShadows
+    public bool CastsShadows
     {
-        get => ReadBoolByte(ReadData().CastsShadows, nameof(CastShadows));
+        get => ReadBoolByte(ReadData().CastsShadows, nameof(CastsShadows));
         set
         {
             FfiMeshRenderer data = ReadData();
@@ -95,7 +95,7 @@ public sealed partial class MeshRenderer : Renderer3D
         AssetRef<MaterialAsset> material,
         byte sortingLayer = 0,
         ushort sortingOrder = 0,
-        bool castShadows = true)
+        bool castsShadows = true)
     {
         RuntimeReferenceGuards.RequireAssetId(material.Id, nameof(material));
 
@@ -104,7 +104,7 @@ public sealed partial class MeshRenderer : Renderer3D
             Material = FfiAssetRef.FromGuid(material.Id.Value),
             SortOrder = sortingOrder,
             SortLayer = sortingLayer,
-            CastsShadows = castShadows ? (byte)1 : (byte)0,
+            CastsShadows = castsShadows ? (byte)1 : (byte)0,
             GlobalIllumination = GlobalIllumination.ProbeVolumes,
             LightmapScale = 1.0f,
         };

@@ -130,7 +130,7 @@ public sealed class ComputeBuffer : IDisposable
     }
 
     /// <summary>Native compute buffer usage type.</summary>
-    public ComputeBufferType Type
+    public ComputeBufferType BufferType
     {
         get
         {
