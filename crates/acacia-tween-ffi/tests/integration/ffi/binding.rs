@@ -23,23 +23,23 @@ fn typed_field_wire_uses_registered_native_accessors_and_rejects_forged_types() 
         // SAFETY: bounded, readable paths and aligned writable output.
         unsafe {
             assert_eq!(
-                acacia_tween_binding_resolve(id.0 as u32, b"position".as_ptr(), 8, 4, Out::from(&mut offset)),
+                acacia_tween_binding_resolve(id.value() as u32, b"position".as_ptr(), 8, 4, Out::from(&mut offset)),
                 StatusCode::Ok
             );
             assert_eq!(offset as usize, core::mem::offset_of!(Transform3D, position));
             assert_eq!(
-                acacia_tween_binding_resolve(id.0 as u32, b"position".as_ptr(), 8, 6, Out::from(&mut offset)),
+                acacia_tween_binding_resolve(id.value() as u32, b"position".as_ptr(), 8, 6, Out::from(&mut offset)),
                 StatusCode::InvalidArgument
             );
             // Byte metadata cannot overwrite typed accessors.
             assert_eq!(
-                acacia_tween_binding_register(id.0 as u32, b"position".as_ptr(), 8, 4, offset),
+                acacia_tween_binding_register(id.value() as u32, b"position".as_ptr(), 8, 4, offset),
                 StatusCode::InvalidArgument
             );
         }
         let mut wire = position(e);
         wire["nodes"][0]["target"] =
-            serde_json::json!({"entity":ffi_entity(e).0, "component":id.0, "field":"position"});
+            serde_json::json!({"entity":ffi_entity(e).0, "component":id.value(), "field":"position"});
         let lease = Lease::play(&wire, 81).unwrap();
         assert_eq!(lease.control(5, 0.5), StatusCode::Ok);
         assert_eq!(
@@ -71,34 +71,34 @@ fn direct_field_registration_checks_boundaries_and_metadata() {
         // SAFETY: all nonnull pointers refer to the indicated readable/writable buffers.
         unsafe {
             assert_eq!(
-                acacia_tween_binding_register(id.0 as u32, b"value".as_ptr(), 5, 2, 4),
+                acacia_tween_binding_register(id.value() as u32, b"value".as_ptr(), 5, 2, 4),
                 StatusCode::Ok
             );
             assert_eq!(
-                acacia_tween_binding_resolve(id.0 as u32, b"value".as_ptr(), 5, 2, Out::from(&mut output)),
+                acacia_tween_binding_resolve(id.value() as u32, b"value".as_ptr(), 5, 2, Out::from(&mut output)),
                 StatusCode::Ok
             );
             assert_eq!(output, 4);
             for (kind, offset) in [(6, 4), (2, 2), (2, 16), (255, 0), (2, u32::MAX)] {
                 assert_eq!(
-                    acacia_tween_binding_register(id.0 as u32, b"other".as_ptr(), 5, kind, offset),
+                    acacia_tween_binding_register(id.value() as u32, b"other".as_ptr(), 5, kind, offset),
                     StatusCode::InvalidArgument
                 );
             }
             assert_eq!(
-                acacia_tween_binding_register(id.0 as u32, [0xff].as_ptr(), 1, 2, 0),
+                acacia_tween_binding_register(id.value() as u32, [0xff].as_ptr(), 1, 2, 0),
                 StatusCode::InvalidArgument
             );
             assert_eq!(
-                acacia_tween_binding_resolve(id.0 as u32, std::ptr::null(), 5, 2, Out::from(&mut output)),
+                acacia_tween_binding_resolve(id.value() as u32, std::ptr::null(), 5, 2, Out::from(&mut output)),
                 StatusCode::InvalidArgument
             );
             assert_eq!(
-                acacia_tween_binding_resolve(id.0 as u32, b"value".as_ptr(), 4097, 2, Out::from(&mut output)),
+                acacia_tween_binding_resolve(id.value() as u32, b"value".as_ptr(), 4097, 2, Out::from(&mut output)),
                 StatusCode::InvalidArgument
             );
             assert_eq!(
-                acacia_tween_binding_resolve(id.0 as u32, b"value".as_ptr(), 5, 2, Out::null()),
+                acacia_tween_binding_resolve(id.value() as u32, b"value".as_ptr(), 5, 2, Out::null()),
                 StatusCode::InvalidArgument
             );
         }
