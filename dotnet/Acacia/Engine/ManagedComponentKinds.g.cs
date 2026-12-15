@@ -14,12 +14,12 @@ internal enum ManagedComponentKind : uint
     AudioSource3D = 1,
     AudioListener3D = 2,
     BoxCollider3D = 3,
-    SphereCollider3D = 4,
+    SphereCollider = 4,
     CapsuleCollider3D = 5,
-    CylinderCollider3D = 6,
-    ConeCollider3D = 7,
-    MeshCollider3D = 8,
-    HeightfieldCollider3D = 9,
+    CylinderCollider = 6,
+    ConeCollider = 7,
+    MeshCollider = 8,
+    HeightfieldCollider = 9,
     CharacterController3D = 10,
     Cloth = 11,
     Camera3D = 12,
@@ -34,8 +34,8 @@ internal enum ManagedComponentKind : uint
     FixedJoint3D = 21,
     RevoluteJoint3D = 22,
     PrismaticJoint3D = 23,
-    SphericalJoint3D = 24,
-    RopeJoint3D = 25,
+    SphericalJoint = 24,
+    RopeJoint = 25,
     SpringJoint3D = 26,
     MeshFilter3D = 27,
     Decal = 28,
@@ -52,15 +52,15 @@ internal enum ManagedComponentKind : uint
     AmbientLight2D = 39,
     ShadowCaster2D = 40,
     CharacterController2D = 42,
-    CircleCollider2D = 43,
+    CircleCollider = 43,
     BoxCollider2D = 44,
     CapsuleCollider2D = 45,
-    PolygonCollider2D = 46,
-    EdgeCollider2D = 47,
+    PolygonCollider = 46,
+    EdgeCollider = 47,
     FixedJoint2D = 48,
     RevoluteJoint2D = 49,
     PrismaticJoint2D = 50,
-    DistanceJoint2D = 51,
+    DistanceJoint = 51,
     SpringJoint2D = 52,
     Transform2D = 53,
     AudioSource2D = 54,
@@ -153,22 +153,22 @@ internal static partial class ComponentRegistry
         RegisterNativeKind<BoxCollider3D>(ManagedComponentKind.BoxCollider3D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-        RegisterNativeKind<SphereCollider3D>(ManagedComponentKind.SphereCollider3D);
+        RegisterNativeKind<SphereCollider>(ManagedComponentKind.SphereCollider);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
         RegisterNativeKind<CapsuleCollider3D>(ManagedComponentKind.CapsuleCollider3D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-        RegisterNativeKind<CylinderCollider3D>(ManagedComponentKind.CylinderCollider3D);
+        RegisterNativeKind<CylinderCollider>(ManagedComponentKind.CylinderCollider);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-        RegisterNativeKind<ConeCollider3D>(ManagedComponentKind.ConeCollider3D);
+        RegisterNativeKind<ConeCollider>(ManagedComponentKind.ConeCollider);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-        RegisterNativeKind<MeshCollider3D>(ManagedComponentKind.MeshCollider3D);
+        RegisterNativeKind<MeshCollider>(ManagedComponentKind.MeshCollider);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-        RegisterNativeKind<HeightfieldCollider3D>(ManagedComponentKind.HeightfieldCollider3D);
+        RegisterNativeKind<HeightfieldCollider>(ManagedComponentKind.HeightfieldCollider);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
         RegisterNativeKind<CharacterController3D>(ManagedComponentKind.CharacterController3D);
@@ -213,10 +213,10 @@ internal static partial class ComponentRegistry
         RegisterNativeKind<PrismaticJoint3D>(ManagedComponentKind.PrismaticJoint3D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-        RegisterNativeKind<SphericalJoint3D>(ManagedComponentKind.SphericalJoint3D);
+        RegisterNativeKind<SphericalJoint>(ManagedComponentKind.SphericalJoint);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-        RegisterNativeKind<RopeJoint3D>(ManagedComponentKind.RopeJoint3D);
+        RegisterNativeKind<RopeJoint>(ManagedComponentKind.RopeJoint);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
         RegisterNativeKind<SpringJoint3D>(ManagedComponentKind.SpringJoint3D);
@@ -265,7 +265,7 @@ internal static partial class ComponentRegistry
         RegisterNativeKind<CharacterController2D>(ManagedComponentKind.CharacterController2D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-        RegisterNativeKind<CircleCollider2D>(ManagedComponentKind.CircleCollider2D);
+        RegisterNativeKind<CircleCollider>(ManagedComponentKind.CircleCollider);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
         RegisterNativeKind<BoxCollider2D>(ManagedComponentKind.BoxCollider2D);
@@ -274,10 +274,10 @@ internal static partial class ComponentRegistry
         RegisterNativeKind<CapsuleCollider2D>(ManagedComponentKind.CapsuleCollider2D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-        RegisterNativeKind<PolygonCollider2D>(ManagedComponentKind.PolygonCollider2D);
+        RegisterNativeKind<PolygonCollider>(ManagedComponentKind.PolygonCollider);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-        RegisterNativeKind<EdgeCollider2D>(ManagedComponentKind.EdgeCollider2D);
+        RegisterNativeKind<EdgeCollider>(ManagedComponentKind.EdgeCollider);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
         RegisterNativeKind<FixedJoint2D>(ManagedComponentKind.FixedJoint2D);
@@ -289,7 +289,7 @@ internal static partial class ComponentRegistry
         RegisterNativeKind<PrismaticJoint2D>(ManagedComponentKind.PrismaticJoint2D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-        RegisterNativeKind<DistanceJoint2D>(ManagedComponentKind.DistanceJoint2D);
+        RegisterNativeKind<DistanceJoint>(ManagedComponentKind.DistanceJoint);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
         RegisterNativeKind<SpringJoint2D>(ManagedComponentKind.SpringJoint2D);
@@ -457,22 +457,22 @@ internal static partial class ComponentRegistry
             ManagedComponentKind.BoxCollider3D => new BoxCollider3D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-            ManagedComponentKind.SphereCollider3D => new SphereCollider3D(entityRef),
+            ManagedComponentKind.SphereCollider => new SphereCollider(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
             ManagedComponentKind.CapsuleCollider3D => new CapsuleCollider3D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-            ManagedComponentKind.CylinderCollider3D => new CylinderCollider3D(entityRef),
+            ManagedComponentKind.CylinderCollider => new CylinderCollider(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-            ManagedComponentKind.ConeCollider3D => new ConeCollider3D(entityRef),
+            ManagedComponentKind.ConeCollider => new ConeCollider(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-            ManagedComponentKind.MeshCollider3D => new MeshCollider3D(entityRef),
+            ManagedComponentKind.MeshCollider => new MeshCollider(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-            ManagedComponentKind.HeightfieldCollider3D => new HeightfieldCollider3D(entityRef),
+            ManagedComponentKind.HeightfieldCollider => new HeightfieldCollider(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
             ManagedComponentKind.CharacterController3D => new CharacterController3D(entityRef),
@@ -517,10 +517,10 @@ internal static partial class ComponentRegistry
             ManagedComponentKind.PrismaticJoint3D => new PrismaticJoint3D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-            ManagedComponentKind.SphericalJoint3D => new SphericalJoint3D(entityRef),
+            ManagedComponentKind.SphericalJoint => new SphericalJoint(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-            ManagedComponentKind.RopeJoint3D => new RopeJoint3D(entityRef),
+            ManagedComponentKind.RopeJoint => new RopeJoint(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
             ManagedComponentKind.SpringJoint3D => new SpringJoint3D(entityRef),
@@ -569,7 +569,7 @@ internal static partial class ComponentRegistry
             ManagedComponentKind.CharacterController2D => new CharacterController2D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-            ManagedComponentKind.CircleCollider2D => new CircleCollider2D(entityRef),
+            ManagedComponentKind.CircleCollider => new CircleCollider(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
             ManagedComponentKind.BoxCollider2D => new BoxCollider2D(entityRef),
@@ -578,10 +578,10 @@ internal static partial class ComponentRegistry
             ManagedComponentKind.CapsuleCollider2D => new CapsuleCollider2D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-            ManagedComponentKind.PolygonCollider2D => new PolygonCollider2D(entityRef),
+            ManagedComponentKind.PolygonCollider => new PolygonCollider(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-            ManagedComponentKind.EdgeCollider2D => new EdgeCollider2D(entityRef),
+            ManagedComponentKind.EdgeCollider => new EdgeCollider(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
             ManagedComponentKind.FixedJoint2D => new FixedJoint2D(entityRef),
@@ -593,7 +593,7 @@ internal static partial class ComponentRegistry
             ManagedComponentKind.PrismaticJoint2D => new PrismaticJoint2D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-            ManagedComponentKind.DistanceJoint2D => new DistanceJoint2D(entityRef),
+            ManagedComponentKind.DistanceJoint => new DistanceJoint(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
             ManagedComponentKind.SpringJoint2D => new SpringJoint2D(entityRef),

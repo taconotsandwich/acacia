@@ -70,19 +70,19 @@ pub(super) fn managed_component_package(component: &ManagedComponentDesc) -> Opt
             Some("acacia-audio")
         }
         "BoxCollider3D"
-        | "SphereCollider3D"
+        | "SphereCollider"
         | "CapsuleCollider3D"
-        | "CylinderCollider3D"
-        | "ConeCollider3D"
-        | "MeshCollider3D"
-        | "HeightfieldCollider3D"
+        | "CylinderCollider"
+        | "ConeCollider"
+        | "MeshCollider"
+        | "HeightfieldCollider"
         | "CharacterController3D"
         | "Rigidbody3D"
         | "FixedJoint3D"
         | "RevoluteJoint3D"
         | "PrismaticJoint3D"
-        | "SphericalJoint3D"
-        | "RopeJoint3D"
+        | "SphericalJoint"
+        | "RopeJoint"
         | "SpringJoint3D" => Some("acacia-physics3d"),
         "Cloth" => Some("acacia-cloth"),
         "Atmosphere" | "SkyCubemap" | "VolumetricClouds" | "VolumetricFog" => Some("acacia-environment3d"),
@@ -113,15 +113,15 @@ pub(super) fn managed_component_package(component: &ManagedComponentDesc) -> Opt
         "WaterSurface" | "Buoyancy" => Some("acacia-water"),
         "Rigidbody2D"
         | "CharacterController2D"
-        | "CircleCollider2D"
+        | "CircleCollider"
         | "BoxCollider2D"
         | "CapsuleCollider2D"
-        | "PolygonCollider2D"
-        | "EdgeCollider2D"
+        | "PolygonCollider"
+        | "EdgeCollider"
         | "FixedJoint2D"
         | "RevoluteJoint2D"
         | "PrismaticJoint2D"
-        | "DistanceJoint2D"
+        | "DistanceJoint"
         | "SpringJoint2D" => Some("acacia-physics2d"),
         "UiCanvas" | "TextRenderer" => Some("acacia-ui"),
         "NavMeshAgent3D" | "NavMeshSurface3D" | "NavMeshObstacle3D" => Some("acacia-navigation3d"),

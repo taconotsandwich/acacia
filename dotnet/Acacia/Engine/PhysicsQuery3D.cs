@@ -28,7 +28,7 @@ public readonly record struct PhysicsQuery3D(
 }
 
 [Flags]
-public enum PhysicsDebugFlags3D : uint
+public enum PhysicsDebugFlags : uint
 {
     None = 0,
     ColliderShapes = 1 << 0,

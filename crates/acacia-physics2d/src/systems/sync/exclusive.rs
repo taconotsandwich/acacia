@@ -4,7 +4,7 @@ use acacia_ecs::query::filter::Without;
 use acacia_ecs::{Active, Transform2D, World, WorldTransform2D};
 use hashbrown::HashMap;
 
-use crate::components::{Collider2D, ColliderProps2D, Interpolation2D, PrevGlobalTransform2D, Rigidbody2D, WorldId2D};
+use crate::components::{Collider2D, ColliderProps2D, Interpolation, PrevGlobalTransform2D, Rigidbody2D, WorldId2D};
 use crate::resources::PhysicsWorlds2D;
 
 use super::{
@@ -125,7 +125,7 @@ pub(crate) fn collect_interpolation_toggles_into(world: &World, out: &mut Vec<(E
         Option<&PrevGlobalTransform2D>,
     ), Active, ()>(|(entity, rb, gt, prev)| {
         let gt = gt.copied().unwrap_or_else(WorldTransform2D::identity);
-        if prev.is_none() || rb.interpolation == Interpolation2D::Interpolate {
+        if prev.is_none() || rb.interpolation == Interpolation::Interpolate {
             out.push((
                 entity,
                 PrevGlobalTransform2D {

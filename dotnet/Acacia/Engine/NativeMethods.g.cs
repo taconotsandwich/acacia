@@ -36073,7 +36073,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-    /// <summary>Push a force or impulse into the 2D force buffer. `mode` is 0 for ForceMode2D::Force, 1 for ForceMode2D::Impulse.</summary>
+    /// <summary>Push a force or impulse into the 2D force buffer. `mode` is 0 for ForceMode::Force, 1 for ForceMode::Impulse.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_apply_force")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_rigidbody2d_apply_force_native(Entity entity, IntPtr force, byte mode);

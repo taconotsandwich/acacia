@@ -22,10 +22,10 @@ Package: `acacia-physics3d`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `backend` | `PhysicsBackend3D`, the object-safe backend contract |
-| `components` | `Rigidbody3D`, `Collider3D` (sphere, box, capsule, cylinder, cone, convex hull, trimesh, heightfield), `ColliderProps3D`, `Joint3D` with `JointType3D` and `JointAxesMask3D`, `CharacterController3D` |
+| `components` | `Rigidbody3D`, `Collider3D` (sphere, box, capsule, cylinder, cone, convex hull, trimesh, heightfield), `ColliderProps3D`, `Joint3D` with `JointType3D` and `JointAxesMask`, `CharacterController3D` |
 | `events` | `CollisionEvent3D`, `TriggerEvent3D`, `JointBrokenEvent3D`, `ContactPoint3D` |
 | `queries` | `PhysicsQueryFilter3D`, `QueryTriggerMode3D`, `QueryShape3D`, `PhysicsHit3D`, `OverlapHit3D` |
-| `resources` | `PhysicsWorld3D`, `PhysicsConfig3D`, `ForceBuffer3D`, `PhysicsParentTransformCache3D`, `PhysicsDebugConfig3D` and `DebugDrawBuffer3D`, `register_physics_3d_inspection` |
+| `resources` | `PhysicsWorld3D`, `PhysicsConfig3D`, `ForceBuffer3D`, `PhysicsParentTransformCache3D`, `PhysicsDebugConfig` and `DebugDrawBuffer`, `register_physics_3d_inspection` |
 | `systems` | cleanup, sync, step, joints, writeback, publish, character, debug draw |
 | `node_descriptors` | `register_rigidbody_descriptor`, `register_collider_descriptor`, `register_collider_props_descriptor`, `register_character_controller_descriptor` |
 
@@ -59,8 +59,8 @@ Package: `acacia-physics3d`. Zone: runtime.
    non-static body's world pose and parent-relative local pose back.
 6. `physics_publish_events_3d` drains the world's events into ECS events
    and, when the resource exists, the `EngineEventQueue`.
-7. `physics_debug_draw` fills `DebugDrawBuffer3D` when
-   `PhysicsDebugConfig3D` is enabled, for the shapes its flags select.
+7. `physics_debug_draw` fills `DebugDrawBuffer` when
+   `PhysicsDebugConfig` is enabled, for the shapes its flags select.
 
 ## Invariants and decisions
 

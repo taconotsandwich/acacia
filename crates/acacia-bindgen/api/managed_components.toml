@@ -25,9 +25,9 @@ csharp_bases = ["Collider3D"]
 
 [[managed_components]]
 id = 4
-name = "SphereCollider3D"
+name = "SphereCollider"
 enableable = true
-csharp_type = "SphereCollider3D"
+csharp_type = "SphereCollider"
 csharp_bases = ["Collider3D"]
 
 [[managed_components]]
@@ -39,30 +39,30 @@ csharp_bases = ["Collider3D"]
 
 [[managed_components]]
 id = 6
-name = "CylinderCollider3D"
+name = "CylinderCollider"
 enableable = true
-csharp_type = "CylinderCollider3D"
+csharp_type = "CylinderCollider"
 csharp_bases = ["Collider3D"]
 
 [[managed_components]]
 id = 7
-name = "ConeCollider3D"
+name = "ConeCollider"
 enableable = true
-csharp_type = "ConeCollider3D"
+csharp_type = "ConeCollider"
 csharp_bases = ["Collider3D"]
 
 [[managed_components]]
 id = 8
-name = "MeshCollider3D"
+name = "MeshCollider"
 enableable = true
-csharp_type = "MeshCollider3D"
+csharp_type = "MeshCollider"
 csharp_bases = ["Collider3D"]
 
 [[managed_components]]
 id = 9
-name = "HeightfieldCollider3D"
+name = "HeightfieldCollider"
 enableable = true
-csharp_type = "HeightfieldCollider3D"
+csharp_type = "HeightfieldCollider"
 csharp_bases = ["Collider3D"]
 
 [[managed_components]]
@@ -198,9 +198,9 @@ csharp_type = "CharacterController2D"
 
 [[managed_components]]
 id = 43
-name = "CircleCollider2D"
+name = "CircleCollider"
 enableable = true
-csharp_type = "CircleCollider2D"
+csharp_type = "CircleCollider"
 csharp_bases = ["Collider2D"]
 
 [[managed_components]]
@@ -219,16 +219,16 @@ csharp_bases = ["Collider2D"]
 
 [[managed_components]]
 id = 46
-name = "PolygonCollider2D"
+name = "PolygonCollider"
 enableable = true
-csharp_type = "PolygonCollider2D"
+csharp_type = "PolygonCollider"
 csharp_bases = ["Collider2D"]
 
 [[managed_components]]
 id = 47
-name = "EdgeCollider2D"
+name = "EdgeCollider"
 enableable = true
-csharp_type = "EdgeCollider2D"
+csharp_type = "EdgeCollider"
 csharp_bases = ["Collider2D"]
 
 [[managed_components]]
@@ -254,9 +254,9 @@ csharp_bases = ["Joint2D"]
 
 [[managed_components]]
 id = 51
-name = "DistanceJoint2D"
+name = "DistanceJoint"
 enableable = true
-csharp_type = "DistanceJoint2D"
+csharp_type = "DistanceJoint"
 csharp_bases = ["Joint2D"]
 
 [[managed_components]]
@@ -326,16 +326,16 @@ csharp_bases = ["Joint3D"]
 
 [[managed_components]]
 id = 24
-name = "SphericalJoint3D"
+name = "SphericalJoint"
 enableable = true
-csharp_type = "SphericalJoint3D"
+csharp_type = "SphericalJoint"
 csharp_bases = ["Joint3D"]
 
 [[managed_components]]
 id = 25
-name = "RopeJoint3D"
+name = "RopeJoint"
 enableable = true
-csharp_type = "RopeJoint3D"
+csharp_type = "RopeJoint"
 csharp_bases = ["Joint3D"]
 
 [[managed_components]]

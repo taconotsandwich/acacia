@@ -306,11 +306,11 @@ fn layer_filter_disable_blocks_collision_event() {
 }
 
 // -------------------------------------------------------------------------
-// 7. Interpolation publish — body with `Interpolation2D::Interpolate` has
+// 7. Interpolation publish — body with `Interpolation::Interpolate` has
 //    `PrevGlobalTransform2D` updated each tick to the previous frame's
 //    `WorldTransform2D`. Per writeback.rs:10-51 + sync.rs:184-209, the
 //    shadow component is inserted UNCONDITIONALLY for every Rigidbody2D
-//    entity (regardless of `Interpolation2D` mode); the renderer only reads
+//    entity (regardless of `Interpolation` mode); the renderer only reads
 //    it when interpolation == Interpolate. So we assert: both modes have a
 //    shadow component, and after a step the Interpolate body's shadow ==
 //    previous frame's WorldTransform2D.
@@ -325,7 +325,7 @@ fn interpolation_publish_writes_previous_global_each_tick() {
     app.world.insert(
         a,
         Rigidbody2D {
-            interpolation: Interpolation2D::Interpolate,
+            interpolation: Interpolation::Interpolate,
             ..Rigidbody2D::default()
         },
     );

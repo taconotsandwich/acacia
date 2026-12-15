@@ -120,7 +120,7 @@ files = [
   "Mathematics/Frustum.cs",
   "Mathematics/Plane.cs",
   "Mathematics/RangeInt.cs",
-  "Mathematics/Ray3D.cs",
+  "Mathematics/Ray.cs",
   "Mathematics/Rect.cs",
   "Mathematics/RectInt.cs",
   "Mathematics/Vector2Int.cs",
@@ -832,7 +832,7 @@ files = [
   "Enablement/CharacterController2D.g.cs",
   "Collider2D.cs",
   "Enablement/Collider2D.g.cs",
-  "DistanceJoint2D.cs",
+  "DistanceJoint.cs",
   "FixedJoint2D.cs",
   "Joint2D.cs",
   "Enablement/Joint2D.g.cs",
@@ -854,13 +854,13 @@ files = [
   "Enablement/CharacterController3D.g.cs",
   "Collider3D.cs",
   "Enablement/Collider3D.g.cs",
-  "ConeCollider3D.cs",
-  "CylinderCollider3D.cs",
+  "ConeCollider.cs",
+  "CylinderCollider.cs",
   "FixedJoint3D.cs",
-  "HeightfieldCollider3D.cs",
+  "HeightfieldCollider.cs",
   "Joint3D.cs",
   "Enablement/Joint3D.g.cs",
-  "MeshCollider3D.cs",
+  "MeshCollider.cs",
   "Physics3D.cs",
   "PhysicsHit3D.cs",
   "PhysicsQuery3D.cs",
@@ -869,9 +869,9 @@ files = [
   "RevoluteJoint3D.cs",
   "Rigidbody3D.cs",
   "Enablement/Rigidbody3D.g.cs",
-  "RopeJoint3D.cs",
-  "SphereCollider3D.cs",
-  "SphericalJoint3D.cs",
+  "RopeJoint.cs",
+  "SphereCollider.cs",
+  "SphericalJoint.cs",
   "SpringJoint3D.cs",
 ]
 
@@ -1722,7 +1722,7 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-compute", "acacia-post", "acacia-rendering", "acacia-rendering2d", "acacia-rendering3d"], ["acacia-physics3d"]]
 files = [
-  "MeshCollider3DTests.cs",
+  "MeshColliderTests.cs",
 ]
 
 [[projects.groups]]

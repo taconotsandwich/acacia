@@ -22,7 +22,7 @@ Package: `acacia-physics2d`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `backend` | `PhysicsBackend2D`, the object-safe backend contract; `PhysicsLiveEntities2D` |
-| `components` | `Rigidbody2D` and `WorldId2D`, `Collider2D` (Circle, Box, Capsule, Polygon, Edge), `ColliderProps2D`, `Joint2D`, `CharacterController2D`, `Interpolation2D`, `PrevGlobalTransform2D` |
+| `components` | `Rigidbody2D` and `WorldId2D`, `Collider2D` (Circle, Box, Capsule, Polygon, Edge), `ColliderProps2D`, `Joint2D`, `CharacterController2D`, `Interpolation`, `PrevGlobalTransform2D` |
 | `events` | `CollisionEvent2D`, `TriggerEvent2D`, `JointBreakEvent2D`, `ContactPoint2D` |
 | `queries` | `PhysicsQuery2D`, `QueryShape2D`, `QueryTriggerMode2D`, `PhysicsHit2D`, `OverlapHit2D` |
 | `resources` | `PhysicsWorld2D`, `PhysicsWorlds2D`, `PhysicsBackendFactory2D`, `PhysicsConfig2D`, `ForceBuffer2D`, `PhysicsRoutingCache2D`, `PhysicsParentTransformCache2D`, `register_physics_2d_inspection` |

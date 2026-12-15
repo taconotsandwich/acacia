@@ -8,8 +8,8 @@ use super::PhysicsPlugin3D;
 use crate::backend::RapierBackend3D;
 use acacia_ecs::{DEFAULT_FIXED_DELTA_SECS, FixedTimestep, Transform3D, WorldTransform3D};
 use acacia_physics3d::{
-    CharacterController3D, Collider3D, ColliderProps3D, CollisionEvent3D, DebugDrawBuffer3D, ForceBuffer3D,
-    PhysicsConfig3D, PhysicsDebugConfig3D, PhysicsWorld3D, Rigidbody3D,
+    CharacterController3D, Collider3D, ColliderProps3D, CollisionEvent3D, DebugDrawBuffer, ForceBuffer3D,
+    PhysicsConfig3D, PhysicsDebugConfig, PhysicsWorld3D, Rigidbody3D,
 };
 
 mod enablement;
@@ -74,8 +74,8 @@ fn plugin_registers_resources() {
     assert!(app.world.get_resource::<PhysicsWorld3D>().is_some());
     assert!(app.world.get_resource::<PhysicsConfig3D>().is_some());
     assert!(app.world.get_resource::<ForceBuffer3D>().is_some());
-    assert!(app.world.get_resource::<DebugDrawBuffer3D>().is_some());
-    assert!(app.world.get_resource::<PhysicsDebugConfig3D>().is_some());
+    assert!(app.world.get_resource::<DebugDrawBuffer>().is_some());
+    assert!(app.world.get_resource::<PhysicsDebugConfig>().is_some());
 }
 
 #[test]

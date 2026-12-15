@@ -16,7 +16,7 @@ use acacia_node::NodePlugin;
 use acacia_physics_core::{ForceMode, PhysicsMaterial};
 use acacia_physics2d::{
     CharacterController2D, CharacterMotionBuffer2D, CharacterShape2D, Collider2D, ColliderProps2D, CollisionEvent2D,
-    ForceBuffer2D, Interpolation2D, Joint2D, JointBreakEvent2D, JointType2D, PhysicsWorlds2D, PrevGlobalTransform2D,
+    ForceBuffer2D, Interpolation, Joint2D, JointBreakEvent2D, JointType2D, PhysicsWorlds2D, PrevGlobalTransform2D,
     Rigidbody2D, TriggerEvent2D, WorldId2D,
 };
 use acacia_physics2d_rapier::{PhysicsPlugin2D, RapierBackend2D};

@@ -2,9 +2,9 @@ using System.Numerics;
 
 namespace Acacia.Engine;
 
-public sealed partial class MeshCollider3D : Collider3D
+public sealed partial class MeshCollider : Collider3D
 {
-    internal MeshCollider3D(EntityRef entity) : base(entity) { }
+    internal MeshCollider(EntityRef entity) : base(entity) { }
 
     /// <summary>
     /// Replace this collider's geometry with a triangle mesh. <paramref name="vertices"/>
@@ -24,11 +24,11 @@ public sealed partial class MeshCollider3D : Collider3D
     {
         int vertexCount = vertices.Length;
         if (vertexCount == 0)
-            throw new ArgumentException("MeshCollider3D vertices must be non-empty.", nameof(vertices));
+            throw new ArgumentException("MeshCollider vertices must be non-empty.", nameof(vertices));
         if (indices.Length == 0)
-            throw new ArgumentException("MeshCollider3D indices must be non-empty.", nameof(indices));
+            throw new ArgumentException("MeshCollider indices must be non-empty.", nameof(indices));
         if (indices.Length % 3 != 0)
-            throw new ArgumentException("MeshCollider3D indices length must be a multiple of 3.", nameof(indices));
+            throw new ArgumentException("MeshCollider indices length must be a multiple of 3.", nameof(indices));
 
         for (int i = 0; i < vertices.Length; i++)
             RuntimeReferenceGuards.RequireFinite(vertices[i], $"{nameof(vertices)}[{i}]");
@@ -36,7 +36,7 @@ public sealed partial class MeshCollider3D : Collider3D
         {
             if (index >= (uint)vertexCount)
                 throw new ArgumentException(
-                    $"MeshCollider3D indices contains {index}, out of range for {vertexCount} vertices.",
+                    $"MeshCollider indices contains {index}, out of range for {vertexCount} vertices.",
                     nameof(indices));
         }
 
@@ -50,7 +50,7 @@ public sealed partial class MeshCollider3D : Collider3D
                     vertices.Length,
                     (IntPtr)iPtr,
                     indices.Length / 3),
-                "Failed to set MeshCollider3D mesh");
+                "Failed to set MeshCollider mesh");
         }
     }
 }

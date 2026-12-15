@@ -1075,7 +1075,7 @@ dotnet/Acacia/Engine/Collections/RayHit.cs	-	1
 dotnet/Acacia/Engine/Collections/RingBuffer.cs	-	1
 dotnet/Acacia/Engine/Collections/SpatialMap.cs	-	1
 dotnet/Acacia/Engine/Collections/ValueMarshal.cs	-	2
-dotnet/Acacia/Engine/Collider2D.cs	-	7
+dotnet/Acacia/Engine/Collider2D.cs	-	6
 dotnet/Acacia/Engine/Collider3D.cs	-	1
 dotnet/Acacia/Engine/CollisionFilter.cs	-	3
 dotnet/Acacia/Engine/Component.cs	-	1

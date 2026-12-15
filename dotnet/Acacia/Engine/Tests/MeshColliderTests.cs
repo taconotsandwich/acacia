@@ -5,7 +5,7 @@ using Xunit;
 namespace Acacia.Engine.Tests;
 
 /// <summary>
-/// Validation and wiring coverage for <see cref="MeshCollider3D.SetMesh"/>, which takes
+/// Validation and wiring coverage for <see cref="MeshCollider.SetMesh"/>, which takes
 /// <see cref="ReadOnlySpan{Vector3}"/> vertices and <see cref="ReadOnlySpan{UInt32}"/>
 /// indices (aligned with the <see cref="Mesh"/>/<see cref="MeshData"/> API).
 ///
@@ -14,7 +14,7 @@ namespace Acacia.Engine.Tests;
 /// cases cannot use an <see cref="Assert.Throws"/> lambda (a span cannot be captured); they
 /// assert the thrown type via a local try/catch instead.
 /// </summary>
-public class MeshCollider3DTests
+public class MeshColliderTests
 {
     private static EntityRef TestEntity(ulong bits) => new(new Entity { Bits = bits });
 
@@ -41,7 +41,7 @@ public class MeshCollider3DTests
     [Fact]
     public void SetMesh_RejectsEmptyVertices()
     {
-        var collider = new MeshCollider3D(TestEntity(201));
+        var collider = new MeshCollider(TestEntity(201));
         Exception? caught = Capture(() =>
             collider.SetMesh(ReadOnlySpan<Vector3>.Empty, new uint[] { 0, 1, 2 }));
         Assert.IsAssignableFrom<ArgumentException>(caught);
@@ -50,7 +50,7 @@ public class MeshCollider3DTests
     [Fact]
     public void SetMesh_RejectsEmptyIndices()
     {
-        var collider = new MeshCollider3D(TestEntity(202));
+        var collider = new MeshCollider(TestEntity(202));
         Exception? caught = Capture(() =>
             collider.SetMesh(Triangle(), ReadOnlySpan<uint>.Empty));
         Assert.IsAssignableFrom<ArgumentException>(caught);
@@ -59,7 +59,7 @@ public class MeshCollider3DTests
     [Fact]
     public void SetMesh_RejectsNonTriangularIndices()
     {
-        var collider = new MeshCollider3D(TestEntity(203));
+        var collider = new MeshCollider(TestEntity(203));
         Exception? caught = Capture(() =>
             collider.SetMesh(Triangle(), new uint[] { 0, 1 }));
         Assert.IsAssignableFrom<ArgumentException>(caught);
@@ -68,7 +68,7 @@ public class MeshCollider3DTests
     [Fact]
     public void SetMesh_RejectsOutOfRangeIndex()
     {
-        var collider = new MeshCollider3D(TestEntity(204));
+        var collider = new MeshCollider(TestEntity(204));
         Exception? caught = Capture(() =>
             collider.SetMesh(Triangle(), new uint[] { 0, 1, 9 }));
         Assert.IsAssignableFrom<ArgumentException>(caught);
@@ -77,7 +77,7 @@ public class MeshCollider3DTests
     [Fact]
     public void SetMesh_RejectsNonFiniteVertex()
     {
-        var collider = new MeshCollider3D(TestEntity(205));
+        var collider = new MeshCollider(TestEntity(205));
         Vector3[] verts =
         {
             new Vector3(float.NaN, 0f, 0f),
@@ -103,7 +103,7 @@ public class MeshCollider3DTests
                 "acacia_error_clear"))
             return; // Fresh checkout without a built runtime: nothing to probe.
 
-        var collider = new MeshCollider3D(TestEntity(206));
+        var collider = new MeshCollider(TestEntity(206));
         Exception? caught = Capture(() =>
             collider.SetMesh(Triangle(), new uint[] { 0, 1, 2 }));
 

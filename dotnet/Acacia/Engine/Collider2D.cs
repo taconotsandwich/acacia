@@ -130,9 +130,9 @@ public abstract partial class Collider2D : Component2D
 }
 
 /// <summary>Circle collider component for 2D physics.</summary>
-public sealed partial class CircleCollider2D : Collider2D
+public sealed partial class CircleCollider : Collider2D
 {
-    internal CircleCollider2D(EntityRef entity) : base(entity) { }
+    internal CircleCollider(EntityRef entity) : base(entity) { }
 
     /// <summary>Radius of the circle in world units.</summary>
     [Range(0f, 1000f)]
@@ -145,7 +145,7 @@ public sealed partial class CircleCollider2D : Collider2D
                 FfiCircleCollider2D data;
                 PhysicsGuards.ThrowIfFailed(
                     NativeMethods.acacia_circle_collider_2d_get(Entity.Inner, (nint)(&data)),
-                    "Failed to read CircleCollider2D");
+                    "Failed to read CircleCollider");
                 return PhysicsGuards.RequirePositive(data.Radius, nameof(Radius));
             }
         }
@@ -157,7 +157,7 @@ public sealed partial class CircleCollider2D : Collider2D
                 var data = new FfiCircleCollider2D { Radius = value };
                 PhysicsGuards.ThrowIfFailed(
                     NativeMethods.acacia_circle_collider_2d_set(Entity.Inner, (nint)(&data)),
-                    "Failed to write CircleCollider2D");
+                    "Failed to write CircleCollider");
             }
         }
     }
@@ -275,9 +275,9 @@ public sealed partial class CapsuleCollider2D : Collider2D
 }
 
 /// <summary>Simple convex or concave polygon collider component for 2D physics, accepting vertices in either winding.</summary>
-public sealed partial class PolygonCollider2D : Collider2D
+public sealed partial class PolygonCollider : Collider2D
 {
-    internal PolygonCollider2D(EntityRef entity) : base(entity) { }
+    internal PolygonCollider(EntityRef entity) : base(entity) { }
 
     /// <summary>Number of vertices currently stored on the polygon collider.</summary>
     public int VertexCount
@@ -289,7 +289,7 @@ public sealed partial class PolygonCollider2D : Collider2D
                 int count = 0;
                 PhysicsGuards.ThrowIfFailed(
                     NativeMethods.acacia_polygon_collider_2d_get_vertex_count(Entity.Inner, (nint)(&count)),
-                    "Failed to read PolygonCollider2D.VertexCount");
+                    "Failed to read PolygonCollider.VertexCount");
                 if (count < 0)
                     throw new InvalidOperationException($"{nameof(VertexCount)} returned invalid negative count {count}.");
                 return count;
@@ -313,11 +313,11 @@ public sealed partial class PolygonCollider2D : Collider2D
             }
         }
         if (written < 0)
-            throw new InvalidOperationException(NativeErrors.Describe("Failed to read PolygonCollider2D vertices", StatusCode.InvalidArgument));
+            throw new InvalidOperationException(NativeErrors.Describe("Failed to read PolygonCollider vertices", StatusCode.InvalidArgument));
         if (written == 0)
             return Array.Empty<Vector2>();
         if (written > count)
-            throw new InvalidOperationException($"PolygonCollider2D returned {written} vertices for reported count {count}.");
+            throw new InvalidOperationException($"PolygonCollider returned {written} vertices for reported count {count}.");
         var result = new Vector2[written];
         for (int i = 0; i < written; i++)
         {
@@ -336,7 +336,7 @@ public sealed partial class PolygonCollider2D : Collider2D
         {
             PhysicsGuards.ThrowIfFailed(
                 NativeMethods.acacia_polygon_collider_2d_set(Entity.Inner, IntPtr.Zero, 0),
-                "Failed to clear PolygonCollider2D vertices");
+                "Failed to clear PolygonCollider vertices");
             return;
         }
         var floats = new float[vertices.Length * 2];
@@ -350,7 +350,7 @@ public sealed partial class PolygonCollider2D : Collider2D
         {
             PhysicsGuards.ThrowIfFailed(
                 NativeMethods.acacia_polygon_collider_2d_set(Entity.Inner, (nint)buf, vertices.Length),
-                "Failed to write PolygonCollider2D vertices");
+                "Failed to write PolygonCollider vertices");
         }
     }
 }
@@ -360,12 +360,12 @@ public sealed partial class PolygonCollider2D : Collider2D
 /// between each consecutive pair of points. Repeat the first point at the end
 /// to close the outline.
 /// </summary>
-public sealed partial class EdgeCollider2D : Collider2D
+public sealed partial class EdgeCollider : Collider2D
 {
     /// <summary>Fewest points an edge polyline needs: one segment.</summary>
     private const int MinPointCount = 2;
 
-    internal EdgeCollider2D(EntityRef entity) : base(entity) { }
+    internal EdgeCollider(EntityRef entity) : base(entity) { }
 
     /// <summary>Number of points currently stored on the edge polyline.</summary>
     public int PointCount
@@ -377,7 +377,7 @@ public sealed partial class EdgeCollider2D : Collider2D
                 int count = 0;
                 PhysicsGuards.ThrowIfFailed(
                     NativeMethods.acacia_edge_collider_2d_get_point_count(Entity.Inner, (nint)(&count)),
-                    "Failed to read EdgeCollider2D.PointCount");
+                    "Failed to read EdgeCollider.PointCount");
                 if (count < 0)
                     throw new InvalidOperationException($"{nameof(PointCount)} returned invalid negative count {count}.");
                 return count;
@@ -401,11 +401,11 @@ public sealed partial class EdgeCollider2D : Collider2D
             }
         }
         if (written < 0)
-            throw new InvalidOperationException(NativeErrors.Describe("Failed to read EdgeCollider2D points", StatusCode.InvalidArgument));
+            throw new InvalidOperationException(NativeErrors.Describe("Failed to read EdgeCollider points", StatusCode.InvalidArgument));
         if (written == 0)
             return Array.Empty<Vector2>();
         if (written > count)
-            throw new InvalidOperationException($"EdgeCollider2D returned {written} points for reported count {count}.");
+            throw new InvalidOperationException($"EdgeCollider returned {written} points for reported count {count}.");
         var result = new Vector2[written];
         for (int i = 0; i < written; i++)
         {
@@ -432,7 +432,7 @@ public sealed partial class EdgeCollider2D : Collider2D
         {
             PhysicsGuards.ThrowIfFailed(
                 NativeMethods.acacia_edge_collider_2d_set_points(Entity.Inner, (nint)buf, points.Length),
-                "Failed to write EdgeCollider2D points");
+                "Failed to write EdgeCollider points");
         }
     }
 }

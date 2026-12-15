@@ -419,7 +419,7 @@ fn interpolation_toggle_refreshes_prev() {
     app.world.insert(
         e,
         Rigidbody2D {
-            interpolation: Interpolation2D::None,
+            interpolation: Interpolation::None,
             ..Default::default()
         },
     );
@@ -440,7 +440,7 @@ fn interpolation_toggle_refreshes_prev() {
     app.world
         .get_component_mut::<Rigidbody2D>(e)
         .unwrap()
-        .interpolation = Interpolation2D::Interpolate;
+        .interpolation = Interpolation::Interpolate;
     app.update();
 
     let prev_y = app
@@ -469,7 +469,7 @@ fn interpolation_shadow_writes_previous_frame_after_each_tick() {
     app.world.insert(
         e,
         Rigidbody2D {
-            interpolation: Interpolation2D::Interpolate,
+            interpolation: Interpolation::Interpolate,
             ..Default::default()
         },
     );

@@ -105,10 +105,10 @@ internal static class PhysicsGuards
             ? value
             : throw new ArgumentOutOfRangeException(name, value, $"{name} is not supported by Physics2D.");
 
-    internal static Interpolation2D RequireInterpolation2D(Interpolation2D value, string name) =>
+    internal static Interpolation RequireInterpolation(Interpolation value, string name) =>
         EnumGuards.RequireDefined(value, name);
 
-    internal static ForceMode2D RequireForceMode2D(ForceMode2D value, string name) =>
+    internal static ForceMode RequireForceMode(ForceMode value, string name) =>
         EnumGuards.RequireDefined(value, name);
 #endif
 

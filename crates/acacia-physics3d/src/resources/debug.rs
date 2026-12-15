@@ -4,7 +4,7 @@ use glam::Vec3;
 
 bitflags! {
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub struct PhysicsDebugFlags3D: u32 {
+    pub struct PhysicsDebugFlags: u32 {
         const COLLIDER_SHAPES   = 1 << 0;
         const COLLIDER_AABBS    = 1 << 1;
         const CONTACT_POINTS    = 1 << 2;
@@ -18,24 +18,24 @@ bitflags! {
     }
 }
 
-pub struct PhysicsDebugConfig3D {
+pub struct PhysicsDebugConfig {
     pub enabled: bool,
-    pub flags: PhysicsDebugFlags3D,
+    pub flags: PhysicsDebugFlags,
 }
 
-impl Default for PhysicsDebugConfig3D {
+impl Default for PhysicsDebugConfig {
     fn default() -> Self {
         Self {
             enabled: false,
-            flags: PhysicsDebugFlags3D::COLLIDER_SHAPES,
+            flags: PhysicsDebugFlags::COLLIDER_SHAPES,
         }
     }
 }
 
-impl Resource for PhysicsDebugConfig3D {}
+impl Resource for PhysicsDebugConfig {}
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum DebugDrawCommand3D {
+pub enum DebugDrawCommand {
     Line {
         start: Vec3,
         end: Vec3,
@@ -77,20 +77,20 @@ pub enum DebugDrawCommand3D {
 }
 
 #[derive(Default)]
-pub struct DebugDrawBuffer3D {
-    commands: Vec<DebugDrawCommand3D>,
+pub struct DebugDrawBuffer {
+    commands: Vec<DebugDrawCommand>,
 }
 
-impl DebugDrawBuffer3D {
+impl DebugDrawBuffer {
     pub fn new() -> Self {
         Self::default()
     }
 
-    pub fn push(&mut self, cmd: DebugDrawCommand3D) {
+    pub fn push(&mut self, cmd: DebugDrawCommand) {
         self.commands.push(cmd);
     }
 
-    pub fn drain(&mut self) -> Vec<DebugDrawCommand3D> {
+    pub fn drain(&mut self) -> Vec<DebugDrawCommand> {
         let mut drained = Vec::with_capacity(self.commands.len());
         drained.append(&mut self.commands);
         drained
@@ -105,7 +105,7 @@ impl DebugDrawBuffer3D {
     }
 }
 
-impl Resource for DebugDrawBuffer3D {}
+impl Resource for DebugDrawBuffer {}
 
 #[cfg(test)]
 #[path = "../tests/resources/debug/mod.rs"]

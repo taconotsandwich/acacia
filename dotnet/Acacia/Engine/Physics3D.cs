@@ -7,7 +7,7 @@ namespace Acacia.Engine;
 public static class Physics3D
 {
     private static bool _debugDraw;
-    private static PhysicsDebugFlags3D _debugFlags = PhysicsDebugFlags3D.ColliderShapes;
+    private static PhysicsDebugFlags _debugFlags = PhysicsDebugFlags.ColliderShapes;
 
     public static Vector3 Gravity
     {
@@ -31,7 +31,7 @@ public static class Physics3D
     }
 
     public static bool Raycast(
-        Ray3D ray,
+        Ray ray,
         out PhysicsHit3D hit,
         float maxDistance = float.PositiveInfinity,
         PhysicsQuery3D query = default) =>
@@ -67,7 +67,7 @@ public static class Physics3D
     }
 
     public static PhysicsHit3D[] RaycastAll(
-        Ray3D ray,
+        Ray ray,
         float maxDistance = float.PositiveInfinity,
         PhysicsQuery3D query = default) =>
         RaycastAll(ray.Origin, ray.Direction, maxDistance, query);
@@ -121,7 +121,7 @@ public static class Physics3D
     }
 
     public static unsafe int Raycast(
-        Ray3D ray,
+        Ray ray,
         Span<PhysicsHit3D> hits,
         float maxDistance = float.PositiveInfinity,
         PhysicsQuery3D query = default) =>
@@ -312,7 +312,7 @@ public static class Physics3D
     }
 
     /// <summary>Set which debug visualization categories are drawn.</summary>
-    public static PhysicsDebugFlags3D DebugFlags
+    public static PhysicsDebugFlags DebugFlags
     {
         get => _debugFlags;
         set

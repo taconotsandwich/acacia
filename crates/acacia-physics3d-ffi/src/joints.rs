@@ -312,7 +312,7 @@ fn ffi_to_joint(ffi: FfiJoint) -> acacia_physics3d::Joint3D {
         }
     } else if ffi.joint_type == FfiJointType3D::GENERIC {
         acacia_physics3d::JointType3D::Generic {
-            locked_axes: acacia_physics3d::JointAxesMask3D::empty(),
+            locked_axes: acacia_physics3d::JointAxesMask::empty(),
             linear_limits: [None; 3],
             angular_limits: [None; 3],
             motors: [None, None, None, None, None, None],

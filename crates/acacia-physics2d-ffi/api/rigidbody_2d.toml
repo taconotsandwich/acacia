@@ -55,7 +55,7 @@ params = [
     { name = "force", type = "*const Vec2" },
     { name = "mode", type = "u8" },
 ]
-doc = "Push a force or impulse into the 2D force buffer. `mode` is 0 for ForceMode2D::Force, 1 for ForceMode2D::Impulse."
+doc = "Push a force or impulse into the 2D force buffer. `mode` is 0 for ForceMode::Force, 1 for ForceMode::Impulse."
 
 [[functions]]
 name = "acacia_rigidbody2d_apply_impulse"

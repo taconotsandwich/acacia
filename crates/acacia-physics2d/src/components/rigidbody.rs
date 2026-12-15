@@ -18,7 +18,7 @@ pub struct WorldId2D(pub u32);
 /// `Extrapolate` is omitted because it overshoots collisions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Interpolation2D {
+pub enum Interpolation {
     #[default]
     None,
     Interpolate,
@@ -44,7 +44,7 @@ pub struct Rigidbody2D {
     pub world: WorldId2D,
     /// Render-rate interpolation mode. Default `None`.
     #[serde(default)]
-    pub interpolation: Interpolation2D,
+    pub interpolation: Interpolation,
 }
 
 impl Default for Rigidbody2D {
@@ -59,7 +59,7 @@ impl Default for Rigidbody2D {
             ccd_enabled: false,
             mass_override: None,
             world: WorldId2D(0),
-            interpolation: Interpolation2D::None,
+            interpolation: Interpolation::None,
         }
     }
 }

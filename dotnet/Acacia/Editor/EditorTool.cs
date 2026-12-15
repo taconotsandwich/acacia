@@ -146,7 +146,7 @@ public readonly record struct ToolPointerEvent(
     ToolPointerButton Button,
     ToolModifiers Modifiers,
     Vector2 Position,
-    Ray3D Ray,
+    Ray Ray,
     Matrix4x4 ViewProjection,
     Vector2 ViewSize);
 

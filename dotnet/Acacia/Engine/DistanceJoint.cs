@@ -5,9 +5,9 @@ namespace Acacia.Engine;
 /// two bodies' anchor points while allowing slack — bodies may move freely within
 /// <see cref="MaxDistance"/> but cannot exceed it.
 /// </summary>
-public sealed class DistanceJoint2D : Joint2D
+public sealed class DistanceJoint : Joint2D
 {
-    internal DistanceJoint2D(EntityRef entity) : base(entity) { }
+    internal DistanceJoint(EntityRef entity) : base(entity) { }
 
     /// <summary>Maximum allowed distance between the two anchor points.</summary>
     public float MaxDistance

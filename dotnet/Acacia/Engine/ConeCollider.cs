@@ -1,8 +1,8 @@
 namespace Acacia.Engine;
 
-public sealed partial class ConeCollider3D : Collider3D
+public sealed partial class ConeCollider : Collider3D
 {
-    internal ConeCollider3D(EntityRef entity) : base(entity) { }
+    internal ConeCollider(EntityRef entity) : base(entity) { }
 
     public float HalfHeight
     {
@@ -33,7 +33,7 @@ public sealed partial class ConeCollider3D : Collider3D
         FfiConeCollider data;
         PhysicsGuards.ThrowIfFailed(
             NativeMethods.acacia_cone_collider_get(Entity.Inner, (nint)(&data)),
-            "Failed to read ConeCollider3D");
+            "Failed to read ConeCollider");
         return data;
     }
 
@@ -41,6 +41,6 @@ public sealed partial class ConeCollider3D : Collider3D
     {
         PhysicsGuards.ThrowIfFailed(
             NativeMethods.acacia_cone_collider_set(Entity.Inner, (nint)(&data)),
-            "Failed to write ConeCollider3D");
+            "Failed to write ConeCollider");
     }
 }

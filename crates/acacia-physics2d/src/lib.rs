@@ -3,7 +3,7 @@
 //!
 //! Slice A scope: `Rigidbody2D` + Circle/Box `Collider2D` + gravity + force
 //! buffer + multi-world registry + script-driven `Simulate(dt)` mode +
-//! `Interpolation2D` field.
+//! `Interpolation` field.
 //!
 //! Slice B1 adds the interaction surface: `CollisionEvent2D` and
 //! `TriggerEvent2D` (Enter / Stay / Exit + contact points), queries
@@ -24,7 +24,7 @@ pub mod systems;
 pub use app_ext::{AppPhysicsExt2D, AppQueriesExt2D};
 pub use backend::{PhysicsBackend2D, PhysicsLiveEntities2D};
 pub use components::{
-    CharacterController2D, CharacterShape2D, Collider2D, ColliderProps2D, Interpolation2D, Joint2D, JointType2D,
+    CharacterController2D, CharacterShape2D, Collider2D, ColliderProps2D, Interpolation, Joint2D, JointType2D,
     PrevGlobalTransform2D, Rigidbody2D, WorldId2D,
 };
 pub use events::{CollisionEvent2D, ContactPoint2D, JointBreakEvent2D, TriggerEvent2D};

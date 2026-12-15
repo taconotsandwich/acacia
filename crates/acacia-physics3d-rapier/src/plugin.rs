@@ -5,8 +5,8 @@ use acacia_physics_rapier::plugin::{MissingNodeComponentRegistryError, with_node
 use acacia_physics3d::resources::PhysicsParentTransformCache3D;
 use acacia_physics3d::systems::cache_parent_transforms;
 use acacia_physics3d::{
-    CharacterController3D, CharacterMotionBuffer3D, Collider3D, ColliderProps3D, CollisionEvent3D, DebugDrawBuffer3D,
-    ForceBuffer3D, Joint3D, JointBrokenEvent3D, PhysicsConfig3D, PhysicsDebugConfig3D, PhysicsWorld3D, Rigidbody3D,
+    CharacterController3D, CharacterMotionBuffer3D, Collider3D, ColliderProps3D, CollisionEvent3D, DebugDrawBuffer,
+    ForceBuffer3D, Joint3D, JointBrokenEvent3D, PhysicsConfig3D, PhysicsDebugConfig, PhysicsWorld3D, Rigidbody3D,
     TriggerEvent3D, character_clear_deactivated_3d, character_move_3d, joint_break_check_3d, joint_sync_3d,
     physics_cleanup_3d, physics_debug_draw, physics_publish_events_3d, physics_step_3d, physics_sync_3d,
     physics_writeback_3d, register_character_controller_descriptor, register_collider_descriptor,
@@ -50,8 +50,8 @@ impl Plugin for PhysicsPlugin3D {
         app.add_resource(ForceBuffer3D::new());
         app.add_resource(PhysicsParentTransformCache3D::default());
         app.add_resource(CharacterMotionBuffer3D::new());
-        app.add_resource(DebugDrawBuffer3D::new());
-        app.add_resource(PhysicsDebugConfig3D::default());
+        app.add_resource(DebugDrawBuffer::new());
+        app.add_resource(PhysicsDebugConfig::default());
         register_physics_3d_inspection(&mut app.world);
 
         app.add_event::<CollisionEvent3D>();
