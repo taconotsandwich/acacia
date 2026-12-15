@@ -93,11 +93,11 @@ fn cmd_bundle_install(args: Vec<String>, overrides: acacia_build::EnvOverrides) 
         named_options::print_bundle_install_help();
         return Ok(());
     }
-    let host = InstallPlatform::parse(host_target_platform()?)?;
+    let host = InstallPlatform::parse(host_target_platform().map_err(|error| error.to_string())?)?;
     options.validate_host_target(host)?;
     let initial_layout = current_layout(options.prefix.as_deref())?;
     initial_layout.validate_paths()?;
-    let output = build_bundle(options.build_args, overrides)?;
+    let output = build_bundle(options.build_args, overrides).map_err(|error| error.to_string())?;
     let layout = current_layout(options.prefix.as_deref())?;
     if layout.prefix != initial_layout.prefix {
         return Err(format!(
@@ -137,7 +137,7 @@ fn cmd_bundle_use(args: Vec<String>) -> Result<(), String> {
         return Ok(());
     }
     let layout = current_layout(options.prefix.as_deref())?;
-    let host = InstallPlatform::parse(host_target_platform()?)?;
+    let host = InstallPlatform::parse(host_target_platform().map_err(|error| error.to_string())?)?;
     let changed = activation::activate_bundle(&layout, &options.id, host)?;
     if changed {
         println!("activated bundle '{}'", options.id);

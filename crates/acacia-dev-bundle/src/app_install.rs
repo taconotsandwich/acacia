@@ -52,7 +52,7 @@ pub(crate) fn install(args: Vec<String>, reinstall: bool, overrides: acacia_buil
         print_install_help(command);
         return Ok(());
     }
-    let platform = TargetPlatform::parse(host_target_platform()?)?;
+    let platform = TargetPlatform::parse(host_target_platform().map_err(|error| error.to_string())?)?;
     if options.signing_identity.is_some() && !platform.is_macos() {
         return Err("--signing-identity is only supported on macOS".to_string());
     }
@@ -73,7 +73,7 @@ pub(crate) fn install(args: Vec<String>, reinstall: bool, overrides: acacia_buil
     if let Some(signing) = &signing {
         package::check_signing_identity(&root, signing)?;
     }
-    let output = build_bundle(vec!["--release".to_string()], overrides.clone())?;
+    let output = build_bundle(vec!["--release".to_string()], overrides.clone()).map_err(|error| error.to_string())?;
     let command = transaction::install(&output.bundle_path, &layout, |staged| {
         crate::dev_bundle::finish_native_libs(&root, &layout.bundle_at(staged))?;
         if let Some(signing) = &signing {
@@ -102,7 +102,7 @@ pub(crate) fn uninstall(args: Vec<String>) -> Result<(), String> {
         println!("Development slots, their command links, projects, and preferences are preserved.");
         return Ok(());
     }
-    let platform = TargetPlatform::parse(host_target_platform()?)?;
+    let platform = TargetPlatform::parse(host_target_platform().map_err(|error| error.to_string())?)?;
     let layout = current_layout(options.prefix.as_deref(), platform)?;
     let _lock = layout.lock()?;
     if transaction::uninstall(&layout)? {
