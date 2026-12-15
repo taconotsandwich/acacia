@@ -85,9 +85,7 @@ impl Tilemap3DBrush {
     }
     pub fn set(&self, state: Tilemap3DBrushState) -> Result<Tilemap3DBrushState, Tilemap3DBrushError> {
         if state.tile_id < -1 {
-            return Err(Tilemap3DBrushError::InvalidTileId {
-                tile_id: state.tile_id,
-            });
+            return Err(Tilemap3DBrushError::InvalidTileId { tile_id: state.tile_id });
         }
         decode(
             self.context
@@ -132,9 +130,7 @@ fn decode(value: serde_json::Value) -> Result<Tilemap3DBrushState, Tilemap3DBrus
         other => return Err(Tilemap3DBrushError::InvalidMode { mode: other }),
     };
     if state.tile_id < -1 {
-        return Err(Tilemap3DBrushError::InvalidStateTileId {
-            tile_id: state.tile_id,
-        });
+        return Err(Tilemap3DBrushError::InvalidStateTileId { tile_id: state.tile_id });
     }
     Ok(Tilemap3DBrushState {
         tile_id: state.tile_id,

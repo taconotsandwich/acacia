@@ -49,12 +49,8 @@ impl GraphSessionHandle for SessionHandle {
                 (Some(open_panel), Some(preview), Some(snapshot))
                     if preview.asset == snapshot.asset_id && preview.revision == snapshot.revision =>
                 {
-                    match project_node_preview(
-                        &snapshot,
-                        open_panel.projection.origin,
-                        &preview.node,
-                        preview.position,
-                    ) {
+                    match project_node_preview(&snapshot, open_panel.projection.origin, &preview.node, preview.position)
+                    {
                         Ok(projection) => {
                             open_panel.projection = projection;
                             Ok(panel)

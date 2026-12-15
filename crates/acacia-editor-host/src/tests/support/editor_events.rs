@@ -92,9 +92,7 @@ impl EditorCode for Recorder {
     fn disabled_commands(&self) -> Result<Vec<String>, crate::editor_events::EditorCodeError> {
         self.menu_reads.set(self.menu_reads.get() + 1);
         if self.fail {
-            return Err(crate::editor_events::EditorCodeError::Other(
-                "a validator threw".into(),
-            ));
+            return Err(crate::editor_events::EditorCodeError::Other("a validator threw".into()));
         }
         Ok(self.disabled.borrow().clone())
     }

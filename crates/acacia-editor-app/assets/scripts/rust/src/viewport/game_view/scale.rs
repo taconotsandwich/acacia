@@ -75,9 +75,7 @@ impl ScaleControl {
                 return Some(
                     session
                         .with_session(move |session| {
-                            session
-                                .set_game_view_scale(scale)
-                                .map_err(ShellActionError::source)
+                            session.set_game_view_scale(scale).map_err(ShellActionError::source)
                         })
                         .unwrap_or_else(|| Err(ShellActionError::message("Editor session has stopped"))),
                 );

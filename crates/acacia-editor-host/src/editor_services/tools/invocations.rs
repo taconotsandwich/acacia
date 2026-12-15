@@ -20,7 +20,9 @@ fn invoke_tool_pointer(
             let payload = serde_json::to_value(pointer)?;
             let value = services
                 .call_rust_editor(provider, "toolPointer", payload)
-                .map_err(|error| ExtensionServiceError::Rust(crate::managed_editor::RustEditorCallError::Call(error)))?;
+                .map_err(|error| {
+                    ExtensionServiceError::Rust(crate::managed_editor::RustEditorCallError::Call(error))
+                })?;
             response(value)
         }
     }

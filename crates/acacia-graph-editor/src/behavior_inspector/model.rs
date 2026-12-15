@@ -217,7 +217,11 @@ impl BehaviorInspection {
     }
 
     /// Move a condition on: live, then forced true, then forced false, then live again.
-    pub fn toggle_condition(&mut self, index: usize, routes: InspectorRoutes<'_>) -> Result<(), BehaviorInspectorError> {
+    pub fn toggle_condition(
+        &mut self,
+        index: usize,
+        routes: InspectorRoutes<'_>,
+    ) -> Result<(), BehaviorInspectorError> {
         let Some(condition) = self.conditions.get(index).cloned() else {
             return Ok(());
         };
@@ -267,9 +271,7 @@ impl BehaviorInspection {
             let payload = record["payload"]
                 .as_str()
                 .ok_or(BehaviorInspectorError::MissingPayload)?;
-            let payload = STANDARD
-                .decode(payload)
-                .map_err(BehaviorInspectorError::DecodeBase64)?;
+            let payload = STANDARD.decode(payload).map_err(BehaviorInspectorError::DecodeBase64)?;
             let payload: BehaviorRecord = typed_payload::decode(BEHAVIOR_RECORD_PAYLOAD, &payload)
                 .map_err(BehaviorInspectorError::DecodeRecord)?;
             let (instance, text) = line(&payload);

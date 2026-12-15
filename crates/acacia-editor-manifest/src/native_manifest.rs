@@ -79,7 +79,10 @@ impl fmt::Display for NativeManifestError {
             }
             Self::InvalidDescriptor { script, source } => write!(f, "{script}: {source}"),
             Self::HiddenScriptWithMenu { script, menu } => {
-                write!(f, "{script}: a script hidden from the menu cannot name the menu path {menu:?}")
+                write!(
+                    f,
+                    "{script}: a script hidden from the menu cannot name the menu path {menu:?}"
+                )
             }
             Self::InvalidMenuPath { script, menu } => {
                 write!(f, "{script}: menu path {menu:?} has an empty or padded segment")
@@ -101,7 +104,11 @@ impl fmt::Display for NativeManifestError {
             ),
             Self::Serialize { kind, source } => write!(f, "serialize native {kind} manifest: {source}"),
             Self::CreateDir { kind, path, source } => {
-                write!(f, "create native {kind} manifest directory {}: {source}", path.display())
+                write!(
+                    f,
+                    "create native {kind} manifest directory {}: {source}",
+                    path.display()
+                )
             }
             Self::WriteFile { kind, path, source } => {
                 write!(f, "write native {kind} manifest {}: {source}", path.display())
@@ -155,7 +162,8 @@ fn write_manifest_file<T: Serialize>(
     manifest: &T,
     scripts_dir: &Path,
 ) -> Result<(), NativeManifestError> {
-    let json = serde_json::to_string_pretty(manifest).map_err(|source| NativeManifestError::Serialize { kind, source })?;
+    let json =
+        serde_json::to_string_pretty(manifest).map_err(|source| NativeManifestError::Serialize { kind, source })?;
     std::fs::create_dir_all(scripts_dir).map_err(|source| NativeManifestError::CreateDir {
         kind,
         path: scripts_dir.to_path_buf(),

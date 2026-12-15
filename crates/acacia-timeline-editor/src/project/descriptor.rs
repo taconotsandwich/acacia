@@ -13,8 +13,14 @@ use super::schema::{BUILTIN_TRACK_TYPES, is_retired_track_type, track_schema};
 /// Failure creating or editing a clip through a [`TimelineTrackDescriptor`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TimelineTrackError {
-    UnknownField { field: String },
-    InvalidFieldValue { field: String, value: String, reason: String },
+    UnknownField {
+        field: String,
+    },
+    InvalidFieldValue {
+        field: String,
+        value: String,
+        reason: String,
+    },
     Refused(String),
 }
 

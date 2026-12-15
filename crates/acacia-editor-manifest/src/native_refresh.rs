@@ -41,7 +41,10 @@ impl fmt::Display for NativeRefreshError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::ProjectManifest(source) => {
-                write!(f, "failed to load project manifest for native script metadata: {source}")
+                write!(
+                    f,
+                    "failed to load project manifest for native script metadata: {source}"
+                )
             }
             Self::CheckPlayImage { source, .. } | Self::ReadScriptManifest { source, .. } => {
                 write!(f, "{source}")
@@ -96,9 +99,7 @@ pub enum NativeScriptManifestRefresh {
 /// Never builds anything, never enters play, and never loads a plugin. Every
 /// document is read before anything is written. A project that is half built or
 /// carries an unreadable document keeps its previous complete manifests.
-pub fn refresh_native_script_manifest(
-    project_root: &Path,
-) -> Result<NativeScriptManifestRefresh, NativeRefreshError> {
+pub fn refresh_native_script_manifest(project_root: &Path) -> Result<NativeScriptManifestRefresh, NativeRefreshError> {
     let manifest = match ProjectManifest::load(project_root) {
         Ok(manifest) => manifest,
         Err(ManifestError::NotFound(_)) => ProjectManifest::default(),
@@ -162,12 +163,11 @@ pub fn refresh_native_script_manifest(
         path: image.manifest.clone(),
         source,
     })?;
-    let document: ScriptManifestJson = serde_json::from_str(&text).map_err(|source| {
-        NativeRefreshError::ParseScriptManifest {
+    let document: ScriptManifestJson =
+        serde_json::from_str(&text).map_err(|source| NativeRefreshError::ParseScriptManifest {
             path: image.manifest.clone(),
             source,
-        }
-    })?;
+        })?;
     native_manifest::write_documents(&[document], &scripts_dir)
         .map_err(|source| NativeRefreshError::WriteManifest(Box::new(source)))?;
     Ok(NativeScriptManifestRefresh::Written { plugins: scripts })

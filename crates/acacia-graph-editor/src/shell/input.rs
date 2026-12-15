@@ -471,7 +471,11 @@ impl Graph {
                         .frame_selection(&mut services.session().borrow_mut(), viewport),
                 )
             })
-            .unwrap_or_else(|| Err(acacia_editor_ui::actions::ShellActionError::message("Graph services are unavailable")))
+            .unwrap_or_else(|| {
+                Err(acacia_editor_ui::actions::ShellActionError::message(
+                    "Graph services are unavailable",
+                ))
+            })
     }
 
     /// Scales the session's current zoom, not the frame's projection, so
@@ -490,7 +494,11 @@ impl Graph {
                 };
                 zoom_graph_at(session, zoom * step, point).map_or(Ok(()), acacia_editor_ui::actions::result)
             })
-            .unwrap_or_else(|| Err(acacia_editor_ui::actions::ShellActionError::message("Graph services are unavailable")))
+            .unwrap_or_else(|| {
+                Err(acacia_editor_ui::actions::ShellActionError::message(
+                    "Graph services are unavailable",
+                ))
+            })
     }
 }
 

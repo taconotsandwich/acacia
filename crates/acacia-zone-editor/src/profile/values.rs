@@ -361,13 +361,11 @@ fn parse_bool(raw: &str) -> Result<bool, ZoneFieldValueError> {
 }
 
 fn parse_finite_f32(raw: &str, field: &str) -> Result<f32, ZoneFieldValueError> {
-    let value = raw
-        .parse::<f32>()
-        .map_err(|source| ZoneFieldValueError::InvalidFloat {
-            field: field.to_owned(),
-            raw: raw.to_owned(),
-            source,
-        })?;
+    let value = raw.parse::<f32>().map_err(|source| ZoneFieldValueError::InvalidFloat {
+        field: field.to_owned(),
+        raw: raw.to_owned(),
+        source,
+    })?;
     if !value.is_finite() {
         return Err(ZoneFieldValueError::NonFiniteFloat {
             field: field.to_owned(),

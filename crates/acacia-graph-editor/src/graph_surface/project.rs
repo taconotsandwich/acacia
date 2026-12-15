@@ -148,7 +148,8 @@ pub fn reconcile_graph_origin_shift(
 
 pub fn project_graph_snapshot(snapshot: &GraphEditorSnapshot) -> GraphProjection {
     let selected = snapshot.view.selection.iter().copied().collect::<HashSet<_>>();
-    let mut projection = GraphProjector::new(snapshot.schema.as_deref()).project(&snapshot.region_document(), &selected);
+    let mut projection =
+        GraphProjector::new(snapshot.schema.as_deref()).project(&snapshot.region_document(), &selected);
     projection.add_document_rows(&snapshot.document, snapshot.schema.as_deref());
     projection
 }

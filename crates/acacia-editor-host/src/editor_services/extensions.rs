@@ -200,17 +200,16 @@ impl EditorServices {
         self.pending_extension_reload.borrow_mut().take()
     }
 
-    pub fn install_extensions(
-        &self,
-        mut loaded: LoadedEditorDeclarations,
-    ) -> Result<(), super::ExtensionServiceError> {
+    pub fn install_extensions(&self, mut loaded: LoadedEditorDeclarations) -> Result<(), super::ExtensionServiceError> {
         if self.agentic_pumping.get() || self.agentic_jobs.borrow().handlers_pending() {
             return Err(super::ExtensionServiceError::AgenticPending);
         }
         self.add_native_commands(&mut loaded);
         let rust_image = self
             .prepare_rust_editor(loaded.rust_image.as_ref(), &loaded.document)
-            .map_err(|error| super::ExtensionServiceError::Rust(crate::managed_editor::RustEditorCallError::Call(error)))?;
+            .map_err(|error| {
+                super::ExtensionServiceError::Rust(crate::managed_editor::RustEditorCallError::Call(error))
+            })?;
         self.retire_rust_editor_for_reload()?;
         self.session
             .borrow_mut()

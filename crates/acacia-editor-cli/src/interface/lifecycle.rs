@@ -52,9 +52,7 @@ pub(super) async fn session_for_detached_run(
         project: Some(project.clone()),
         session: None,
     };
-    let sessions = registered_sessions(&target)
-        .await
-        .map_err(|error| error.to_string())?;
+    let sessions = registered_sessions(&target).await.map_err(|error| error.to_string())?;
     match sessions.as_slice() {
         [] => {}
         [session] => return Ok(session.socket_path().to_owned()),

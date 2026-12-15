@@ -241,7 +241,10 @@ fn new_imports_reach_only_a_running_game() {
         .unwrap();
     session.enter_play_mode().unwrap();
     let error = session.refresh_play_imports().unwrap_err();
-    assert!(error.to_string().contains("does not refresh imported assets"), "{error}");
+    assert!(
+        error.to_string().contains("does not refresh imported assets"),
+        "{error}"
+    );
 }
 
 /// What the game failed to decode comes back on its polls and its steps as

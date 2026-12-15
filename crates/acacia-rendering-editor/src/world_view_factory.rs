@@ -48,7 +48,8 @@ pub const WORLD_VIEW_FACTORY: WorldViewFactory = WorldViewFactory {
         crate::viewport_world::authored_renderer::compile_project_renderer(project)
             .map(|config| {
                 config.map(|config| {
-                    Box::new(CompiledRenderer(config)) as Box<dyn acacia_editor_host::world_view::WorldViewConfiguration>
+                    Box::new(CompiledRenderer(config))
+                        as Box<dyn acacia_editor_host::world_view::WorldViewConfiguration>
                 })
             })
             .map_err(WorldViewError::renderer)

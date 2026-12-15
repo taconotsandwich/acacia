@@ -71,7 +71,11 @@ pub enum CurveKeyEditError {
     #[error("'{value}' is not a number.")]
     InvalidNumber { value: String },
     #[error("'{value}' needs {expected} numbers, not {actual}.")]
-    InvalidVectorLength { value: String, expected: usize, actual: usize },
+    InvalidVectorLength {
+        value: String,
+        expected: usize,
+        actual: usize,
+    },
     #[error("'{value}' is not a whole number.")]
     InvalidInteger { value: String },
     #[error("'{value}' is not true or false.")]
@@ -354,7 +358,10 @@ fn read_keys(curve: &dyn TableLike) -> Result<Vec<(f64, Value)>, CurveKeyEditErr
             .iter()
             .map(|key| {
                 let key = key.as_inline_table().ok_or(CurveKeyEditError::MalformedKey)?;
-                let time = key.get("time").and_then(number).ok_or(CurveKeyEditError::MalformedKey)?;
+                let time = key
+                    .get("time")
+                    .and_then(number)
+                    .ok_or(CurveKeyEditError::MalformedKey)?;
                 let value = key.get("value").ok_or(CurveKeyEditError::MalformedKey)?;
                 Ok((time, value.clone()))
             })

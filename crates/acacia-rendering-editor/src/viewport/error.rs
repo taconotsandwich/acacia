@@ -63,7 +63,10 @@ impl fmt::Display for RuntimeSnapshotIssue {
                 write!(f, "runtime node {id} ({name}) transform rotation must be finite")
             }
             Self::NonFiniteTransformField { id, name, field, index } => {
-                write!(f, "runtime node {id} ({name}) transform {field}[{index}] must be finite")
+                write!(
+                    f,
+                    "runtime node {id} ({name}) transform {field}[{index}] must be finite"
+                )
             }
             Self::UiRestore(source) => write!(f, "{source}"),
         }
@@ -106,28 +109,13 @@ pub enum ViewportError {
     Canonicalize(Box<acacia_editor_host::world_view::WorldViewError>),
     WorldLoad(Box<acacia_node::NodeError>),
     CyclicHierarchy,
-    InvalidNodeName {
-        id: Uuid,
-        reason: &'static str,
-    },
-    DuplicateNodeUuid {
-        id: Uuid,
-    },
+    InvalidNodeName { id: Uuid, reason: &'static str },
+    DuplicateNodeUuid { id: Uuid },
     MissingRootNode,
-    ComponentPayload {
-        component: String,
-        detail: String,
-    },
-    UnknownComponent {
-        descriptor_id: String,
-    },
-    EnablementUnsupported {
-        component: String,
-    },
-    ComponentFields {
-        component: String,
-        detail: String,
-    },
+    ComponentPayload { component: String, detail: String },
+    UnknownComponent { descriptor_id: String },
+    EnablementUnsupported { component: String },
+    ComponentFields { component: String, detail: String },
     PrepareWorld(Box<acacia_asset::AssetRegistryError>),
     RuntimeSnapshot(Vec<RuntimeSnapshotIssue>),
 }
@@ -187,7 +175,10 @@ impl fmt::Display for ViewportError {
                 write!(f, "world load failed: unknown component {descriptor_id}")
             }
             Self::EnablementUnsupported { component } => {
-                write!(f, "world load failed: component '{component}' does not support enablement metadata")
+                write!(
+                    f,
+                    "world load failed: component '{component}' does not support enablement metadata"
+                )
             }
             Self::ComponentFields { component, detail } => {
                 write!(f, "world load failed: component '{component}': {detail}")

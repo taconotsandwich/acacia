@@ -129,12 +129,11 @@ impl RemoteInspectionSession {
         if trimmed_endpoint.is_empty() {
             return Err(RemoteInspectionError::EmptyEndpoint);
         }
-        let parsed_endpoint = RemoteEndpoint::parse(trimmed_endpoint).map_err(|source| {
-            RemoteInspectionError::InvalidEndpoint {
+        let parsed_endpoint =
+            RemoteEndpoint::parse(trimmed_endpoint).map_err(|source| RemoteInspectionError::InvalidEndpoint {
                 endpoint: trimmed_endpoint.to_owned(),
                 source,
-            }
-        })?;
+            })?;
         let parsed_token = InspectToken::from_hex(token.trim()).map_err(RemoteInspectionError::InvalidToken)?;
         self.connect_client(parsed_endpoint, parsed_token)
     }

@@ -269,8 +269,8 @@ impl ZoneProfileDocument {
             return Ok(false);
         }
 
-        let val = zone_field_value_to_toml_edit(&parsed)
-            .map_err(|error| ZoneProfileError::Validation(error.to_string()))?;
+        let val =
+            zone_field_value_to_toml_edit(&parsed).map_err(|error| ZoneProfileError::Validation(error.to_string()))?;
         let mut next_doc = self.doc.clone();
         upsert_block_field(&mut next_doc, type_name, field_name, current_overrides, val)?;
         self.commit_next_doc(next_doc, catalog)?;

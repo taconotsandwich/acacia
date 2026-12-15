@@ -103,7 +103,8 @@ impl Input {
         }
         let source = std::fs::read(&scene).map_err(LightingBakeInputError::Io)?;
         let text = std::str::from_utf8(&source).map_err(LightingBakeInputError::InvalidUtf8)?;
-        let file = acacia_node::parse_node_file(text).map_err(|error| LightingBakeInputError::NodeFile(Box::new(error)))?;
+        let file =
+            acacia_node::parse_node_file(text).map_err(|error| LightingBakeInputError::NodeFile(Box::new(error)))?;
         let id = session
             .world_document_uuid()
             .ok_or(LightingBakeInputError::WorldNotSaved)?;

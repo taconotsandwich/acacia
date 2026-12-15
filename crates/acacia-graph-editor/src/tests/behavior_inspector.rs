@@ -277,7 +277,10 @@ fn a_row_from_an_ended_session_moves_nothing() {
 
     game.borrow_mut().session = Some(NEXT_SESSION.to_owned());
 
-    assert_eq!(inspection.select(&row, &routes(&game)).unwrap(), RowSelection::OldSession);
+    assert_eq!(
+        inspection.select(&row, &routes(&game)).unwrap(),
+        RowSelection::OldSession
+    );
     assert!(game.borrow().revealed.is_empty());
     assert!(inspection.notice().contains("has ended"));
 }
@@ -290,7 +293,10 @@ fn a_row_of_an_older_revision_moves_nothing() {
     inspection.refresh(&routes(&game)).unwrap();
     let row = inspection.rows()[1].clone();
 
-    assert_eq!(inspection.select(&row, &routes(&game)).unwrap(), RowSelection::OldRevision);
+    assert_eq!(
+        inspection.select(&row, &routes(&game)).unwrap(),
+        RowSelection::OldRevision
+    );
     assert!(game.borrow().revealed.is_empty());
     assert!(inspection.notice().contains("older revision"));
 }
@@ -327,7 +333,10 @@ fn a_row_whose_document_is_gone_moves_nothing() {
     inspection.refresh(&routes(&game)).unwrap();
     let row = inspection.rows()[1].clone();
 
-    assert_eq!(inspection.select(&row, &routes(&game)).unwrap(), RowSelection::NoDocument);
+    assert_eq!(
+        inspection.select(&row, &routes(&game)).unwrap(),
+        RowSelection::NoDocument
+    );
     assert!(game.borrow().revealed.is_empty());
 }
 

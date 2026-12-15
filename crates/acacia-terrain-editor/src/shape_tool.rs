@@ -80,10 +80,7 @@ impl Terrain2DShapeTool {
             .map_err(Terrain2DShapeToolError::Editor)
     }
 
-    pub fn subscribe_selection_changed(
-        &self,
-        handler: impl Fn() + 'static,
-    ) -> Result<u64, Terrain2DShapeToolError> {
+    pub fn subscribe_selection_changed(&self, handler: impl Fn() + 'static) -> Result<u64, Terrain2DShapeToolError> {
         self.context
             .subscribe(EditorEventKind::Terrain2DPointSelectionChanged, move |_| handler())
             .map_err(Terrain2DShapeToolError::Editor)

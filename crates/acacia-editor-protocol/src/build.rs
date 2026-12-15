@@ -234,7 +234,8 @@ impl BuildRequest {
                 BuildSelection::Id(BuildProfileId(id.clone()))
             }
             (None, Some(profile)) => {
-                let value = serde_json::to_value(profile).map_err(crate::routes::RouteArgumentError::InvalidBuildProfile)?;
+                let value =
+                    serde_json::to_value(profile).map_err(crate::routes::RouteArgumentError::InvalidBuildProfile)?;
                 BuildSelection::Profile(
                     serde_json::from_value(value).map_err(crate::routes::RouteArgumentError::InvalidBuildProfile)?,
                 )

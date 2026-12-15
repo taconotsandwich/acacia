@@ -14,8 +14,8 @@ pub fn read_ui_document_source(
     let source = ui_document_source_path(&asset.path).ok_or_else(|| AuthoringSourceError::NotUiDocument {
         asset_id: asset.id.clone(),
     })?;
-    let source_file = project_source_file(project_path, &source)
-        .ok_or(AuthoringSourceError::UiDocumentNotFound { path: source })?;
+    let source_file =
+        project_source_file(project_path, &source).ok_or(AuthoringSourceError::UiDocumentNotFound { path: source })?;
     let markup = std::fs::read_to_string(&source_file).map_err(|source| AuthoringSourceError::ReadFile {
         path: source_file.clone(),
         source,

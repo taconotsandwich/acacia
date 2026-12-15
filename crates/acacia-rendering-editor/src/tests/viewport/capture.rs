@@ -116,5 +116,8 @@ fn detect_device_loss_returns_false_without_lost_device() {
     let error = renderer
         .render_to_target(ViewportSurfaceKind::EditorWorld, target)
         .unwrap_err();
-    assert!(matches!(error, ViewportError::FrameUnavailable), "unexpected error: {error}");
+    assert!(
+        matches!(error, ViewportError::FrameUnavailable),
+        "unexpected error: {error}"
+    );
 }

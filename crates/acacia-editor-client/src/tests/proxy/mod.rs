@@ -274,10 +274,7 @@ async fn targeted_edits_carry_identity_and_forks_reject_replacement_sessions() {
         .invoke("agentic.run", json!({"operation":"fixture.edit"}))
         .await
         .unwrap_err();
-    assert!(
-        matches!(error, EditorClientError::UncertainMutation { .. }),
-        "{error}"
-    );
+    assert!(matches!(error, EditorClientError::UncertainMutation { .. }), "{error}");
     let error = client.fork().invoke("agentic.list", json!({})).await.unwrap_err();
     assert!(matches!(error, EditorClientError::SessionChanged), "{error}");
     server.await.unwrap();

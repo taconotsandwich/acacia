@@ -507,7 +507,10 @@ fn refreshing_reports_an_unreadable_script_manifest() {
             .expect_err("a stale or malformed script manifest must fail the refresh");
 
         assert!(
-            matches!(error, acacia_editor_manifest::NativeRefreshError::ParseScriptManifest { .. }),
+            matches!(
+                error,
+                acacia_editor_manifest::NativeRefreshError::ParseScriptManifest { .. }
+            ),
             "the {case} document's error must identify invalid script metadata: {error}"
         );
         assert_eq!(std::fs::read_to_string(&manifest_path).unwrap(), previous);

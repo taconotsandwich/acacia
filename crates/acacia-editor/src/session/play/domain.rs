@@ -455,7 +455,10 @@ impl PlayDomain {
             .is_some_and(|backend| backend.is_active() && backend.scripts_loaded())
     }
 
-    pub(super) fn reload_active_scripts(&mut self, project_root: &Path) -> Result<ScriptReloadResult, SessionPlayError> {
+    pub(super) fn reload_active_scripts(
+        &mut self,
+        project_root: &Path,
+    ) -> Result<ScriptReloadResult, SessionPlayError> {
         let backend = self.backend.as_mut().ok_or(SessionPlayError::NoBackendForReload)?;
         if !backend.is_active() {
             return Err(SessionPlayError::NoActiveSessionForReload);

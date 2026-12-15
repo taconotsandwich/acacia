@@ -484,7 +484,10 @@ fn an_authored_machine_plays_a_sprite_clip_in_the_child_and_is_kept_across_a_reo
 
     // Ending Play leaves what it read stale, and the authored world as it was.
     editor.session().borrow_mut().exit_play_mode().unwrap();
-    assert_eq!(seen.animation.select(&playing, &routes).unwrap(), EntrySelection::OldSession);
+    assert_eq!(
+        seen.animation.select(&playing, &routes).unwrap(),
+        EntrySelection::OldSession
+    );
     assert_eq!(world_text(&editor.session().borrow()), bound_world);
 
     // Undo and redo walk one history back through the clip and the graph, on what is edited and

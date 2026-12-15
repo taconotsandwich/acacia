@@ -116,7 +116,10 @@ impl fmt::Display for RouteArgumentError {
                 write!(f, "Live route argument '{argument}' must contain strings.")
             }
             Self::ExpectedStringOrList { argument } => {
-                write!(f, "Live route argument '{argument}' must be a string or list of strings.")
+                write!(
+                    f,
+                    "Live route argument '{argument}' must be a string or list of strings."
+                )
             }
         }
     }

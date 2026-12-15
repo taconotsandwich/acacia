@@ -32,7 +32,8 @@ pub enum FrameEncodeError {
 
 /// Encode a tightly packed RGBA8 buffer as PNG bytes in memory.
 pub fn encode_png(rgba: &[u8], width: u32, height: u32) -> Result<Vec<u8>, FrameEncodeError> {
-    let buffer = image::RgbaImage::from_raw(width, height, rgba.to_vec()).ok_or(FrameEncodeError::BufferSizeMismatch)?;
+    let buffer =
+        image::RgbaImage::from_raw(width, height, rgba.to_vec()).ok_or(FrameEncodeError::BufferSizeMismatch)?;
     let mut png = std::io::Cursor::new(Vec::new());
     image::DynamicImage::ImageRgba8(buffer).write_to(&mut png, image::ImageFormat::Png)?;
     Ok(png.into_inner())

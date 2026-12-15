@@ -378,11 +378,7 @@ impl SessionThread {
         F: FnOnce() -> Result<EditorServices, E> + Send + 'static,
         E: std::fmt::Display,
     {
-        Self::spawn_state(move || {
-            constructor()
-                .map(SessionState::live)
-                .map_err(|error| error.to_string())
-        })
+        Self::spawn_state(move || constructor().map(SessionState::live).map_err(|error| error.to_string()))
     }
 
     fn spawn_state<F>(constructor: F) -> Result<Self, SessionThreadError>

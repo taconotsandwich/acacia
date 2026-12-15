@@ -251,7 +251,10 @@ fn preprocess_fails_with_the_first_processor_that_threw() {
     events.connect(Rc::new(Recorder::with_failures(&session, true)), &session.borrow());
     let err = events.preprocess_build(&web_build()).unwrap_err();
     assert!(matches!(err, crate::editor_events::BuildPreprocessError::RunFailed(_)));
-    assert_eq!(err.to_string(), "Build preprocessors could not run: the session is gone");
+    assert_eq!(
+        err.to_string(),
+        "Build preprocessors could not run: the session is gone"
+    );
 }
 
 #[test]

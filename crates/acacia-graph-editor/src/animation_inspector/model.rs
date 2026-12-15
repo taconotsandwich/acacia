@@ -525,9 +525,7 @@ fn entities<T>(
         .into_iter()
         .flatten()
         .map(|entry| {
-            let entity = entry["entity"]
-                .as_str()
-                .ok_or(AnimationInspectorError::MissingEntity)?;
+            let entity = entry["entity"].as_str().ok_or(AnimationInspectorError::MissingEntity)?;
             let held = read(entry)?;
             Ok((entity.to_owned(), held))
         })

@@ -540,7 +540,11 @@ impl RenderCoordinator {
     fn render_preview_frame(&self, world: &NodeFile) -> Result<(Vec<u8>, u32, u32), RenderCoordinatorError> {
         let mut state = self.state_mut();
         let state = &mut *state;
-        let viewport = &mut state.views.as_mut().ok_or(RenderCoordinatorError::Unavailable)?.viewport;
+        let viewport = &mut state
+            .views
+            .as_mut()
+            .ok_or(RenderCoordinatorError::Unavailable)?
+            .viewport;
         viewport.reload_world(world)?;
         state.timeline_scrub.begin();
         let capture = viewport
@@ -559,7 +563,11 @@ impl RenderCoordinator {
         preview_target: Option<RenderBufferMetrics>,
     ) -> Result<(Vec<u8>, u32, u32), RenderCoordinatorError> {
         let mut state = self.state_mut();
-        let renderer = &mut state.views.as_mut().ok_or(RenderCoordinatorError::Unavailable)?.viewport;
+        let renderer = &mut state
+            .views
+            .as_mut()
+            .ok_or(RenderCoordinatorError::Unavailable)?
+            .viewport;
         let original_size = (renderer.width(), renderer.height());
         let original_scale = renderer.scale_factor();
         let resized_for_capture = width.is_some() && height.is_some();
@@ -617,7 +625,11 @@ impl RenderCoordinator {
         world: &NodeFile,
     ) -> Result<(Vec<u8>, u32, u32), RenderCoordinatorError> {
         let mut state = self.state_mut();
-        let renderer = &mut state.views.as_mut().ok_or(RenderCoordinatorError::Unavailable)?.game_view;
+        let renderer = &mut state
+            .views
+            .as_mut()
+            .ok_or(RenderCoordinatorError::Unavailable)?
+            .game_view;
         let original_size = (renderer.width(), renderer.height());
         let original_scale = renderer.scale_factor();
         let resized_for_capture = width.is_some() && height.is_some();

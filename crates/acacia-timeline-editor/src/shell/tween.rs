@@ -88,7 +88,11 @@ impl TweenControls {
         text(commands, document, "tween-time", &self.time);
     }
 
-    pub(super) fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), ShellActionError>> {
+    pub(super) fn handle(
+        &mut self,
+        event: &UiActionEvent,
+        session: &SessionHandle,
+    ) -> Option<Result<(), ShellActionError>> {
         let id = event.authored_id().strip_prefix("timeline-tween-")?;
         if id == "stop" && event.what() == (UiEventId::Command, UiEventPhase::End) {
             self.previewing = false;

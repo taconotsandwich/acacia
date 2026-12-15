@@ -125,11 +125,8 @@ impl<W: EditorWindow, M: InspectorModel> InspectorWindowCore<W, M> {
         render_lines: impl FnOnce(&M) -> Vec<(String, String)>,
     ) -> Result<(), String> {
         let context = EditorContext::current()?;
-        let routes = |route: &str, arguments: Value| {
-            context
-                .invoke(route, arguments)
-                .map_err(InspectorRouteError::Invoke)
-        };
+        let routes =
+            |route: &str, arguments: Value| context.invoke(route, arguments).map_err(InspectorRouteError::Invoke);
         if let Err(error) = act(&mut self.inspection, &routes) {
             self.inspection.report_error(error.to_string());
         }

@@ -219,11 +219,7 @@ impl EditorSession {
             match hooks.run(ComponentEditorHook::FrameBounds, &target) {
                 Ok(outcome) => outcome.frame_bounds,
                 Err(error) => {
-                    self.report_component_editor_error(
-                        script,
-                        ComponentEditorHook::FrameBounds,
-                        &error.to_string(),
-                    );
+                    self.report_component_editor_error(script, ComponentEditorHook::FrameBounds, &error.to_string());
                     None
                 }
             }

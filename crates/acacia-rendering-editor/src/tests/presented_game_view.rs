@@ -181,7 +181,10 @@ fn a_game_view_capture_in_play_without_the_sessions_frames_fails() {
         .capture_session_game_view(&mut session, Some(WIDTH), Some(HEIGHT))
         .expect_err("the Game View has no frame of Play to capture");
     assert!(
-        matches!(error, acacia_editor_host::render_coordinator::RenderCoordinatorError::PlayDrawsNoFrames),
+        matches!(
+            error,
+            acacia_editor_host::render_coordinator::RenderCoordinatorError::PlayDrawsNoFrames
+        ),
         "the error names the missing frames: {error}"
     );
     session.exit_play_mode().unwrap();

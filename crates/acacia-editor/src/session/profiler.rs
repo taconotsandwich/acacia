@@ -105,7 +105,10 @@ impl EditorSession {
         }
     }
 
-    pub fn inspect_profiler_config(&mut self, target: ProfilerTarget) -> Result<ProfilerConfig, ProfilerInspectionError> {
+    pub fn inspect_profiler_config(
+        &mut self,
+        target: ProfilerTarget,
+    ) -> Result<ProfilerConfig, ProfilerInspectionError> {
         match self.capture_profiler_target(target, &ProfilerInspectionQuery::Config)? {
             ProfilerInspectionReply::Config { config } => Ok(config),
             other => Err(ProfilerInspectionError::UnexpectedReply { reply: Box::new(other) }),
@@ -195,10 +198,12 @@ impl EditorSession {
         let snapshot = match target {
             ProfilerTarget::EditorViewport => return Err(ProfilerInspectionError::EditorViewportTargetUnsupported),
             ProfilerTarget::PlayMode => {
-                let session = self.play_inspection_session().ok_or(ProfilerInspectionError::Unavailable {
-                    target,
-                    source: InspectionUnavailable::NoSession,
-                })?;
+                let session = self
+                    .play_inspection_session()
+                    .ok_or(ProfilerInspectionError::Unavailable {
+                        target,
+                        source: InspectionUnavailable::NoSession,
+                    })?;
                 self.inspect_play(InspectionRequest {
                     session,
                     domain: PROFILER_INSPECTION_DOMAIN.to_owned(),
@@ -233,10 +238,12 @@ impl EditorSession {
         let snapshot = match target {
             ProfilerTarget::EditorViewport => return Err(ProfilerInspectionError::EditorViewportTargetUnsupported),
             ProfilerTarget::PlayMode => {
-                let session = self.play_inspection_session().ok_or(ProfilerInspectionError::Unavailable {
-                    target,
-                    source: InspectionUnavailable::NoSession,
-                })?;
+                let session = self
+                    .play_inspection_session()
+                    .ok_or(ProfilerInspectionError::Unavailable {
+                        target,
+                        source: InspectionUnavailable::NoSession,
+                    })?;
                 self.command_play(InspectionRequest {
                     session,
                     domain: PROFILER_INSPECTION_DOMAIN.to_owned(),

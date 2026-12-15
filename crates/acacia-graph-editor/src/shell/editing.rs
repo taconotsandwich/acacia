@@ -187,7 +187,11 @@ fn shown(snapshot: &GraphEditorSnapshot, owner: &str, property: &str, component:
     })
 }
 
-fn commit(target: Target, value: String, session: &SessionHandle) -> Result<(), acacia_editor_ui::actions::ShellActionError> {
+fn commit(
+    target: Target,
+    value: String,
+    session: &SessionHandle,
+) -> Result<(), acacia_editor_ui::actions::ShellActionError> {
     commit_value(target, value, session)
 }
 

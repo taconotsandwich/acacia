@@ -102,8 +102,8 @@ impl SessionReplayLog {
         let Some(header_line) = lines.next() else {
             return Err(SessionReplayError::EmptyLog);
         };
-        let header = serde_json::from_str::<SessionReplayRecord>(header_line)
-            .map_err(SessionReplayError::InvalidHeaderJson)?;
+        let header =
+            serde_json::from_str::<SessionReplayRecord>(header_line).map_err(SessionReplayError::InvalidHeaderJson)?;
         let SessionReplayRecord::Header { format_version } = header else {
             return Err(SessionReplayError::MissingHeader);
         };

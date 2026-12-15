@@ -309,7 +309,9 @@ fn linked_plugins(
     (active, missing)
 }
 
-fn strings(value: Result<Value, crate::managed_editor::RustEditorCallError>) -> Result<Vec<String>, crate::editor_events::EditorCodeError> {
+fn strings(
+    value: Result<Value, crate::managed_editor::RustEditorCallError>,
+) -> Result<Vec<String>, crate::editor_events::EditorCodeError> {
     Ok(serde_json::from_value(value?)?)
 }
 
@@ -318,8 +320,7 @@ impl ExtensionEditorCode {
         let mut failures = Vec::new();
         for editor in &self.rust {
             failures.extend(
-                strings(editor.call(operation, arguments.clone()))
-                    .unwrap_or_else(|error| vec![error.to_string()]),
+                strings(editor.call(operation, arguments.clone())).unwrap_or_else(|error| vec![error.to_string()]),
             );
             if stop_on_failure && !failures.is_empty() {
                 break;

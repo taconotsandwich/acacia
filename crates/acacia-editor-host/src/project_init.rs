@@ -52,12 +52,10 @@ pub fn open_project_with_progress(
     // manifest it already had.
     let refresh = acacia_editor_manifest::refresh_native_script_manifest(project_root);
     let mut state = EditorState::default();
-    let (_info, import_service) =
-        open_project_into_state_with_progress(&mut state, project_root, None, progress).map_err(|source| {
-            ProjectOpenError::OpenProject {
-                path: project_root.to_path_buf(),
-                source: Box::new(source),
-            }
+    let (_info, import_service) = open_project_into_state_with_progress(&mut state, project_root, None, progress)
+        .map_err(|source| ProjectOpenError::OpenProject {
+            path: project_root.to_path_buf(),
+            source: Box::new(source),
         })?;
     let mut session =
         EditorSession::from_project(state, import_service).with_settings_categories(project_settings_categories());

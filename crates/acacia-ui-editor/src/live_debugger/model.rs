@@ -275,9 +275,7 @@ impl UiLiveDebuggerModel {
                 .get("payload")
                 .and_then(Value::as_str)
                 .ok_or(LiveDebuggerError::MissingPayload)?;
-            let bytes = STANDARD
-                .decode(payload_b64)
-                .map_err(LiveDebuggerError::DecodePayload)?;
+            let bytes = STANDARD.decode(payload_b64).map_err(LiveDebuggerError::DecodePayload)?;
             canvases.push(decode_ui_canvas(&bytes).map_err(LiveDebuggerError::DecodeCanvas)?);
         }
 

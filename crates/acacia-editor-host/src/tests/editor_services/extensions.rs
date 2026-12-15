@@ -37,9 +37,15 @@ fn rust_metadata_never_reaches_the_managed_command_executor() {
         ),
         "{error}"
     );
-    assert!(error.to_string().contains("no executable Rust command handler"), "{error}");
+    assert!(
+        error.to_string().contains("no executable Rust command handler"),
+        "{error}"
+    );
     let snapshot = crate::managed_editor::presentation::EditorDeclarationSnapshot::from_services(&services);
-    assert_eq!(snapshot.menus[0].unavailable.as_deref(), Some(error.to_string().as_str()));
+    assert_eq!(
+        snapshot.menus[0].unavailable.as_deref(),
+        Some(error.to_string().as_str())
+    );
     assert!(matches!(
         services.execute_extension_command("missing"),
         Err(crate::editor_services::ExtensionServiceError::CommandNotRegistered { .. })

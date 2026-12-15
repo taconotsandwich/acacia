@@ -294,7 +294,10 @@ fn configure_viewport_project_assets_sets_project_root_when_import_store_mount_f
     let error = crate::viewport_startup::configure_viewport_project_assets(&mut view, project.path())
         .expect_err("a failing import store mount must still be reported");
     assert!(
-        matches!(error, crate::viewport_startup::ViewportStartupError::MountProjectImports(_)),
+        matches!(
+            error,
+            crate::viewport_startup::ViewportStartupError::MountProjectImports(_)
+        ),
         "{error}"
     );
     assert!(

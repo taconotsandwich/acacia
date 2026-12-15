@@ -127,7 +127,10 @@ pub enum NewProjectValidationError {
 /// 1. The trimmed name follows the shared project-name convention.
 /// 2. A parent location is chosen, exists, and is a directory.
 /// 3. The target `parent/name` does not already exist.
-pub fn validate_new_project(name: &str, parent_location: &str) -> Result<ValidatedNewProject, NewProjectValidationError> {
+pub fn validate_new_project(
+    name: &str,
+    parent_location: &str,
+) -> Result<ValidatedNewProject, NewProjectValidationError> {
     let trimmed = name.trim();
     if trimmed.is_empty() {
         return Err(NewProjectValidationError::EmptyName);

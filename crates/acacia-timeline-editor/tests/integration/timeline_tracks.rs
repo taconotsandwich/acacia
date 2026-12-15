@@ -35,7 +35,10 @@ impl TimelineTrackDescriptor for CueTrack {
         TRACK_TYPE
     }
 
-    fn new_clip(&self, _context: &TimelineClipContext<'_>) -> Result<toml_edit::Table, acacia_timeline_editor::project::TimelineTrackError> {
+    fn new_clip(
+        &self,
+        _context: &TimelineClipContext<'_>,
+    ) -> Result<toml_edit::Table, acacia_timeline_editor::project::TimelineTrackError> {
         let mut payload = toml_edit::Table::new();
         payload["cue"] = toml_edit::value("hit");
         Ok(payload)

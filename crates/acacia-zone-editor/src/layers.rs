@@ -141,9 +141,7 @@ impl ZoneLayerCatalog {
             if let Some(bit) = self.resolve_slot(token) {
                 combined |= 1u32 << bit;
             } else {
-                return Err(ZoneLayerParseError::UnknownLayer {
-                    name: token.to_owned(),
-                });
+                return Err(ZoneLayerParseError::UnknownLayer { name: token.to_owned() });
             }
         }
         Ok(ZoneLayerMask::new(combined))

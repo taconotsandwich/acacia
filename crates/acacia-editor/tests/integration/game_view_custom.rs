@@ -29,7 +29,13 @@ fn custom_sizes_reject_invalid_values_without_changing_the_menu() {
         ("preset", fixed(1280, 720)),
         ("preset ratio", GameViewSize::Aspect { width: 32, height: 18 }),
     ] {
-        assert!(!view.upsert_custom(None, label, size).unwrap_err().to_string().is_empty());
+        assert!(
+            !view
+                .upsert_custom(None, label, size)
+                .unwrap_err()
+                .to_string()
+                .is_empty()
+        );
         assert_eq!(view, before);
     }
     assert!(view.upsert_custom(None, &"a".repeat(65), fixed(512, 512)).is_err());

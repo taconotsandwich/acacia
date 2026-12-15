@@ -293,9 +293,7 @@ impl<K: CanvasOwner> Mounted<K> {
                 .map(|mount| mount.loaded);
             let request = path.clone();
             let loaded = session.with_services(move |services| {
-                let frontend = WINDOW_FRONTENDS
-                    .first()
-                    .ok_or(WindowDocumentLoadError::NoFrontend)?;
+                let frontend = WINDOW_FRONTENDS.first().ok_or(WindowDocumentLoadError::NoFrontend)?;
                 (frontend.load)(services, &request, previous)
             });
             match loaded {

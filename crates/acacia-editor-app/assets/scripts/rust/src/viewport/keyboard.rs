@@ -208,13 +208,9 @@ impl Viewport {
                         }
                         ViewportKeyAction::Tool(tool) => {
                             if let Err(error) = toolbar::tool(services, tool.id()) {
-                                services
-                                    .session()
-                                    .borrow_mut()
-                                    .push_console_entry(acacia_editor::state::ConsoleEntry::error(
-                                        error.to_string(),
-                                        "viewport",
-                                    ));
+                                services.session().borrow_mut().push_console_entry(
+                                    acacia_editor::state::ConsoleEntry::error(error.to_string(), "viewport"),
+                                );
                             }
                         }
                         ViewportKeyAction::None => {}

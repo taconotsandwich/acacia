@@ -78,7 +78,11 @@ impl fmt::Display for EditorClientError {
             Self::CanonicalizePath { path, source } => write!(f, "{}: {source}", path.display()),
             Self::RequestTooLarge { .. } => write!(f, "Editor request exceeds 16 MiB"),
             Self::Connect { socket, source } => {
-                write!(f, "cannot connect to editor control socket {}: {source}", socket.display())
+                write!(
+                    f,
+                    "cannot connect to editor control socket {}: {source}",
+                    socket.display()
+                )
             }
             Self::PeerCred { socket, source } => {
                 write!(f, "cannot identify the process serving {}: {source}", socket.display())
@@ -89,7 +93,10 @@ impl fmt::Display for EditorClientError {
                 socket.display()
             ),
             Self::UncertainMutation { api, source } => {
-                write!(f, "{source}; execution of '{api}' is uncertain; request was not replayed")
+                write!(
+                    f,
+                    "{source}; execution of '{api}' is uncertain; request was not replayed"
+                )
             }
             Self::Write(source) | Self::Read(source) => write!(f, "{source}"),
             Self::NoRequestBytesAccepted => write!(f, "editor accepted no request bytes"),

@@ -195,10 +195,11 @@ impl EditorClient {
                         .project
                         .as_ref()
                         .map(|path| {
-                            path.canonicalize().map_err(|source| EditorClientError::CanonicalizePath {
-                                path: path.clone(),
-                                source,
-                            })
+                            path.canonicalize()
+                                .map_err(|source| EditorClientError::CanonicalizePath {
+                                    path: path.clone(),
+                                    source,
+                                })
                         })
                         .transpose()?,
                 });

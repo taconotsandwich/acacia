@@ -47,9 +47,7 @@ impl RustEditor {
             Self::Image(image) => image
                 .call(operation, arguments, None)
                 .map_err(RustEditorCallError::Call),
-            Self::Linked(linked) => linked
-                .call(operation, &arguments)
-                .map_err(RustEditorCallError::Call),
+            Self::Linked(linked) => linked.call(operation, &arguments).map_err(RustEditorCallError::Call),
         }
     }
 

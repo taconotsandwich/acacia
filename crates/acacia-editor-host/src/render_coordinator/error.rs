@@ -54,11 +54,7 @@ pub enum RenderCoordinatorError {
     GameViewCannotShowFrames,
 
     #[error("play presented no {width}x{height} frame within {timeout:?}")]
-    PlayFrameTimeout {
-        width: u32,
-        height: u32,
-        timeout: Duration,
-    },
+    PlayFrameTimeout { width: u32, height: u32, timeout: Duration },
 
     #[error("{0}")]
     FrameOverride(#[source] Box<dyn std::error::Error + Send + Sync>),

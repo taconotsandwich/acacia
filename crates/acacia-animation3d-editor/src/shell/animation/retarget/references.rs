@@ -180,7 +180,11 @@ impl ReferenceTarget for RetargetReference {
         super::super::run_preview_action(session, "retarget", true, move |session| {
             slot.commit(session, &stamp, &value)
         })
-        .unwrap_or_else(|| Err(acacia_editor_ui::actions::ShellActionError::message("Editor session has stopped.")))
+        .unwrap_or_else(|| {
+            Err(acacia_editor_ui::actions::ShellActionError::message(
+                "Editor session has stopped.",
+            ))
+        })
     }
 
     fn options(&self, snapshot: &EditorPanelSnapshot) -> Option<Vec<ReferenceOptionRow>> {

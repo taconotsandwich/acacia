@@ -354,7 +354,10 @@ fn selecting_a_row_asks_for_where_it_leads_as_of_its_source() {
     inspection.report("an earlier problem".to_owned());
     let row = inspection.playback()[0].clone();
 
-    assert_eq!(inspection.select(&row, &routes(&editor)).unwrap(), EntrySelection::Shown);
+    assert_eq!(
+        inspection.select(&row, &routes(&editor)).unwrap(),
+        EntrySelection::Shown
+    );
 
     assert_eq!(inspection.notice(), "");
     let (route, arguments) = editor.borrow().asked.last().cloned().unwrap();
@@ -410,7 +413,10 @@ fn a_row_with_nowhere_to_lead_asks_nothing() {
     let row = inspection.pose_graph()[0].clone();
     let asked = editor.borrow().asked.len();
 
-    assert_eq!(inspection.select(&row, &routes(&editor)).unwrap(), EntrySelection::NoTarget);
+    assert_eq!(
+        inspection.select(&row, &routes(&editor)).unwrap(),
+        EntrySelection::NoTarget
+    );
 
     assert_eq!(editor.borrow().asked.len(), asked);
     assert_eq!(inspection.notice(), "This entry has nothing authored to show.");

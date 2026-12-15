@@ -244,7 +244,10 @@ fn a_preview_answers_the_inspector_and_its_rows_lead_to_what_was_authored() {
         Some(asset_value(imported.skeleton)),
     );
     assert!(edited.is_success(), "{edited:?}");
-    assert_eq!(inspection.select(&playback, &routes).unwrap(), EntrySelection::OldSession);
+    assert_eq!(
+        inspection.select(&playback, &routes).unwrap(),
+        EntrySelection::OldSession
+    );
     assert_eq!(inspection.notice(), "This entry is from a session that has ended.");
     inspection.refresh(&routes).unwrap();
     assert_eq!(inspection.status(), NOTHING);
