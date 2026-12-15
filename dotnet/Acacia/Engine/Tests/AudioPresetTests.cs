@@ -10,7 +10,7 @@ public sealed class AudioPresetTests
     {
         byte[] data = [2, 7, 9];
         AudioEffectParameter[] parameters =
-            [new(0, 2f), new(1, 3), new(2, true), new(3, AudioEffectParameterValue.Data(data))];
+            [new(0, 2f), new(1, 3), new(2, true), new(3, new AudioEffectParameterValue.Data(data))];
         var preset = new AudioPreset { Effects = [new AudioEffectPreset("gain/音楽") { Parameters = parameters, Bypass = true }] };
         using var scope = new AudioPresetScope(preset);
         Array.Fill(data, (byte)0);
@@ -52,7 +52,7 @@ public sealed class AudioPresetTests
         Assert.Throws<ArgumentException>(() => new AudioPresetScope(new AudioPreset { Effects = [new AudioEffectPreset(new string('音', 86))] }));
         Assert.Throws<ArgumentOutOfRangeException>(() => new AudioPresetScope(new AudioPreset {
             Effects = [new AudioEffectPreset("custom") {
-                Parameters = [new(0, AudioEffectParameterValue.Data(new byte[65_537]))],
+                Parameters = [new(0, new AudioEffectParameterValue.Data(new byte[65_537]))],
             }],
         }));
         Assert.Throws<ArgumentException>(() => new AudioPresetScope(new AudioPreset {

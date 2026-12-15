@@ -46,10 +46,10 @@ internal sealed class ProcessorFactory(ProcessorCounts counts)
         AudioProcessor processor = spatializer
             ? AudioProcessors.RegisterSpatializer(name, factory.CreateSpatializer)
             : AudioProcessors.RegisterDsp(name, [
-                new AudioEffectParameterInfo("gain", AudioEffectParameterShape.Float(0, 4, 1)),
-                new AudioEffectParameterInfo("steps", AudioEffectParameterShape.Integer(1, 4, 1)),
-                new AudioEffectParameterInfo("enabled", AudioEffectParameterShape.Boolean(true)),
-                new AudioEffectParameterInfo("factor", AudioEffectParameterShape.Data(4, new byte[] { 1 })),
+                new AudioEffectParameterInfo("gain", new AudioEffectParameterShape.Float(0, 4, 1)),
+                new AudioEffectParameterInfo("steps", new AudioEffectParameterShape.Integer(1, 4, 1)),
+                new AudioEffectParameterInfo("enabled", new AudioEffectParameterShape.Boolean(true)),
+                new AudioEffectParameterInfo("factor", new AudioEffectParameterShape.Data(4, new byte[] { 1 })),
             ], factory.CreateDsp);
         return (processor, new WeakReference(factory));
     }

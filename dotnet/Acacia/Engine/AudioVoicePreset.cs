@@ -38,20 +38,21 @@ public readonly record struct AudioEffectPreset(AudioEffectKind Kind)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(parameter.Index);
             ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(parameter.Index, 64);
-            switch (parameter.Value.Kind)
+            ArgumentNullException.ThrowIfNull(parameter.Value);
+            switch (parameter.Value)
             {
-                case AudioEffectParameterValueKind.Float:
-                    RuntimeReferenceGuards.RequireFinite(parameter.Value.FloatValue, nameof(Parameters));
+                case AudioEffectParameterValue.Float value:
+                    RuntimeReferenceGuards.RequireFinite(value.Value, nameof(Parameters));
                     break;
-                case AudioEffectParameterValueKind.Integer or AudioEffectParameterValueKind.Boolean:
+                case AudioEffectParameterValue.Integer or AudioEffectParameterValue.Boolean:
                     break;
-                case AudioEffectParameterValueKind.Data:
-                    ArgumentOutOfRangeException.ThrowIfGreaterThan(parameter.Value.DataValue.Length, 65_536);
+                case AudioEffectParameterValue.Data value:
+                    ArgumentOutOfRangeException.ThrowIfGreaterThan(value.Value.Length, 65_536);
                     break;
                 default:
                     throw new ArgumentException("Unknown audio effect parameter value type.", nameof(Parameters));
             }
-            if (Kind != AudioEffectKind.Custom && parameter.Value.Kind != AudioEffectParameterValueKind.Float)
+            if (Kind != AudioEffectKind.Custom && parameter.Value is not AudioEffectParameterValue.Float)
                 throw new ArgumentException("Built-in effects require float parameters.", nameof(Parameters));
         }
     }

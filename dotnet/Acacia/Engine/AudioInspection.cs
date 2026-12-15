@@ -133,109 +133,18 @@ public sealed record AudioEffectInspection(
 public sealed record AudioEffectParameterInspection(
     AudioEffectParameterInfo Descriptor, AudioEffectParameterValue Value);
 
-public enum AudioEffectParameterValueKind : byte
+public abstract record AudioEffectParameterValue
 {
-    Float = 0,
-    Integer = 1,
-    Boolean = 2,
-    Data = 3,
-}
+    private AudioEffectParameterValue() { }
 
-public readonly struct AudioEffectParameterValue : IEquatable<AudioEffectParameterValue>
-{
-    private readonly AudioEffectParameterValueKind _kind;
-    private readonly float _floatValue;
-    private readonly int _intValue;
-    private readonly bool _boolValue;
-    private readonly ReadOnlyMemory<byte> _dataValue;
+    public static implicit operator AudioEffectParameterValue(float value) => new Float(value);
+    public static implicit operator AudioEffectParameterValue(int value) => new Integer(value);
+    public static implicit operator AudioEffectParameterValue(bool value) => new Boolean(value);
 
-    private AudioEffectParameterValue(
-        AudioEffectParameterValueKind kind,
-        float floatValue = 0f,
-        int intValue = 0,
-        bool boolValue = false,
-        ReadOnlyMemory<byte> dataValue = default)
-    {
-        _kind = kind;
-        _floatValue = floatValue;
-        _intValue = intValue;
-        _boolValue = boolValue;
-        _dataValue = dataValue;
-    }
-
-    public AudioEffectParameterValueKind Kind => _kind;
-
-    public float FloatValue => _kind == AudioEffectParameterValueKind.Float
-        ? _floatValue
-        : throw new InvalidOperationException($"AudioEffectParameterValue.{_kind} does not hold a float value.");
-
-    public int IntegerValue => _kind == AudioEffectParameterValueKind.Integer
-        ? _intValue
-        : throw new InvalidOperationException($"AudioEffectParameterValue.{_kind} does not hold an integer value.");
-
-    public bool BooleanValue => _kind == AudioEffectParameterValueKind.Boolean
-        ? _boolValue
-        : throw new InvalidOperationException($"AudioEffectParameterValue.{_kind} does not hold a boolean value.");
-
-    public ReadOnlyMemory<byte> DataValue => _kind == AudioEffectParameterValueKind.Data
-        ? _dataValue
-        : throw new InvalidOperationException($"AudioEffectParameterValue.{_kind} does not hold a data value.");
-
-    public static AudioEffectParameterValue Float(float value) =>
-        new(AudioEffectParameterValueKind.Float, floatValue: value);
-
-    public static AudioEffectParameterValue Integer(int value) =>
-        new(AudioEffectParameterValueKind.Integer, intValue: value);
-
-    public static AudioEffectParameterValue Boolean(bool value) =>
-        new(AudioEffectParameterValueKind.Boolean, boolValue: value);
-
-    public static AudioEffectParameterValue Data(ReadOnlyMemory<byte> value) =>
-        new(AudioEffectParameterValueKind.Data, dataValue: value);
-
-    public static implicit operator AudioEffectParameterValue(float value) => Float(value);
-    public static implicit operator AudioEffectParameterValue(int value) => Integer(value);
-    public static implicit operator AudioEffectParameterValue(bool value) => Boolean(value);
-
-    public bool Equals(AudioEffectParameterValue other) => _kind == other._kind && _kind switch
-    {
-        AudioEffectParameterValueKind.Float => EqualityComparer<float>.Default.Equals(_floatValue, other._floatValue),
-        AudioEffectParameterValueKind.Integer => _intValue == other._intValue,
-        AudioEffectParameterValueKind.Boolean => _boolValue == other._boolValue,
-        AudioEffectParameterValueKind.Data => _dataValue.Span.SequenceEqual(other._dataValue.Span),
-        _ => false,
-    };
-
-    public override bool Equals(object? obj) => obj is AudioEffectParameterValue other && Equals(other);
-
-    public override int GetHashCode()
-    {
-        var hash = new HashCode();
-        hash.Add(_kind);
-        switch (_kind)
-        {
-            case AudioEffectParameterValueKind.Float: hash.Add(_floatValue); break;
-            case AudioEffectParameterValueKind.Integer: hash.Add(_intValue); break;
-            case AudioEffectParameterValueKind.Boolean: hash.Add(_boolValue); break;
-            case AudioEffectParameterValueKind.Data: hash.AddBytes(_dataValue.Span); break;
-        }
-        return hash.ToHashCode();
-    }
-
-    public static bool operator ==(AudioEffectParameterValue left, AudioEffectParameterValue right) =>
-        left.Equals(right);
-
-    public static bool operator !=(AudioEffectParameterValue left, AudioEffectParameterValue right) =>
-        !left.Equals(right);
-
-    public override string ToString() => _kind switch
-    {
-        AudioEffectParameterValueKind.Float => $"Float({_floatValue})",
-        AudioEffectParameterValueKind.Integer => $"Integer({_intValue})",
-        AudioEffectParameterValueKind.Boolean => $"Boolean({_boolValue})",
-        AudioEffectParameterValueKind.Data => $"Data({_dataValue.Length} bytes)",
-        _ => $"AudioEffectParameterValue({(byte)_kind})",
-    };
+    public sealed record Float(float Value) : AudioEffectParameterValue;
+    public sealed record Integer(int Value) : AudioEffectParameterValue;
+    public sealed record Boolean(bool Value) : AudioEffectParameterValue;
+    public sealed record Data(ReadOnlyMemory<byte> Value) : AudioEffectParameterValue;
 }
 
 public sealed record AudioEventsInspection(

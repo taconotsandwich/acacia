@@ -130,13 +130,14 @@ internal static class AudioInspectionReader
         var name = Text(descriptor, "name");
         var data = shape.Value;
         AudioEffectParameterShape parsed = shape.Name switch {
-            "Float" => AudioEffectParameterShape.Float(Float(data, "min"), Float(data, "max"), Float(data, "default")),
-            "Integer" => AudioEffectParameterShape.Integer(
+            "Float" => new AudioEffectParameterShape.Float(
+                Float(data, "min"), Float(data, "max"), Float(data, "default")),
+            "Integer" => new AudioEffectParameterShape.Integer(
                 data.GetProperty("min").GetInt32(),
                 data.GetProperty("max").GetInt32(),
                 data.GetProperty("default").GetInt32()),
-            "Boolean" => AudioEffectParameterShape.Boolean(Bool(data, "default")),
-            "Data" => AudioEffectParameterShape.Data(
+            "Boolean" => new AudioEffectParameterShape.Boolean(Bool(data, "default")),
+            "Data" => new AudioEffectParameterShape.Data(
                 data.GetProperty("max_bytes").GetInt32(), Bytes(data.GetProperty("default"))),
             _ => throw new JsonException("Unknown DSP parameter shape."),
         };
@@ -148,10 +149,10 @@ internal static class AudioInspectionReader
         var info = Descriptor(value.GetProperty("descriptor"));
         var current = value.GetProperty("value").EnumerateObject().Single();
         AudioEffectParameterValue parameter = current.Name switch {
-            "Float" => AudioEffectParameterValue.Float(current.Value.GetSingle()),
-            "Integer" => AudioEffectParameterValue.Integer(current.Value.GetInt32()),
-            "Boolean" => AudioEffectParameterValue.Boolean(current.Value.GetBoolean()),
-            "Data" => AudioEffectParameterValue.Data(Bytes(current.Value)),
+            "Float" => new AudioEffectParameterValue.Float(current.Value.GetSingle()),
+            "Integer" => new AudioEffectParameterValue.Integer(current.Value.GetInt32()),
+            "Boolean" => new AudioEffectParameterValue.Boolean(current.Value.GetBoolean()),
+            "Data" => new AudioEffectParameterValue.Data(Bytes(current.Value)),
             _ => throw new JsonException("Unknown DSP value kind."),
         };
         return new(info, parameter);

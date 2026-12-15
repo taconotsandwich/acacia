@@ -123,10 +123,10 @@ public static class AudioProcessorProbe
             var factory = new Factory();
             _factory = new WeakReference(factory);
             _processor = AudioProcessors.RegisterDsp("managed-live-gain", [
-                new AudioEffectParameterInfo("gain", AudioEffectParameterShape.Float(0, 4, 1)),
-                new AudioEffectParameterInfo("multiplier", AudioEffectParameterShape.Integer(1, 4, 1)),
-                new AudioEffectParameterInfo("enabled", AudioEffectParameterShape.Boolean(true)),
-                new AudioEffectParameterInfo("data", AudioEffectParameterShape.Data(1, new byte[] { 1 })),
+                new AudioEffectParameterInfo("gain", new AudioEffectParameterShape.Float(0, 4, 1)),
+                new AudioEffectParameterInfo("multiplier", new AudioEffectParameterShape.Integer(1, 4, 1)),
+                new AudioEffectParameterInfo("enabled", new AudioEffectParameterShape.Boolean(true)),
+                new AudioEffectParameterInfo("data", new AudioEffectParameterShape.Data(1, new byte[] { 1 })),
             ], factory.Create);
             _effect = onVoice != 0
                 ? new AudioVoice(voice).AddEffect(_processor)
@@ -146,8 +146,7 @@ public static class AudioProcessorProbe
                 case 0:
                     if (_processor.Name != "managed-live-gain" || _processor.Status.LiveInstances != 1
                         || AudioProcessors.Find(_processor.Name) != _processor
-                        || _processor.GetParameterInfo(3).Shape
-                            is not { Kind: AudioEffectParameterShapeKind.Data, MaxBytes: 1 })
+                        || _processor.GetParameterInfo(3).Shape is not AudioEffectParameterShape.Data { MaxBytes: 1 })
                         return -2;
                     _effect.SetParameter(0, 0.5f);
                     _effect.SetIntegerParameter(1, 2);
