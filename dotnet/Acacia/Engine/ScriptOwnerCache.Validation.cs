@@ -228,7 +228,8 @@ internal sealed partial class ScriptOwnerCache
         {
             throw new ArgumentOutOfRangeException(
                 nameof(offset),
-                $"Fixed field {fieldId} range [{offset}, {checked((long)offset + width)}) exceeds owned blob length {blobLength}."
+                $"Fixed field {fieldId} range [{offset}, {checked((long)offset + width)}) exceeds owned blob length "
+                    + $"{blobLength}."
             );
         }
     }

@@ -459,7 +459,8 @@ public partial class SourceGeneratorTests
                 $"{{\"full_name\":\"{fullName}\",\"type_id\":{XxHash64.Hash(Encoding.UTF8.GetBytes(fullName))}}}"
             )
         );
-        return $"{{\"kind\":\"reference\",\"contract\":{{\"declared_type\":\"{declaredType}\",\"implementers\":[{entries}]}}}}";
+        return $"{{\"kind\":\"reference\",\"contract\":{{\"declared_type\":\"{declaredType}\",\"implementers\":"
+            + $"[{entries}]}}}}";
     }
 
     private static string ExtractGeneratedPropertyString(string source, string propertyName)

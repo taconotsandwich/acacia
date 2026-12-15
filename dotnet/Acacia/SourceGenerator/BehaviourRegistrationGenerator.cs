@@ -26,7 +26,8 @@ namespace Acacia.SourceGenerator
         private static readonly DiagnosticDescriptor InterfaceMisuseRule = new DiagnosticDescriptor(
             id: "ACACIA001",
             title: "Callback interface requires specific base class",
-            messageFormat: "'{0}' implements '{1}' but does not inherit from '{2}'. This interface is only invoked on '{2}' subclasses.",
+            messageFormat: "'{0}' implements '{1}' but does not inherit from '{2}'. This interface is only invoked on "
+                + "'{2}' subclasses.",
             category: "Acacia.Usage",
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true
@@ -49,7 +50,10 @@ namespace Acacia.SourceGenerator
         private static readonly DiagnosticDescriptor OutsideRootGameAssemblyRule = new DiagnosticDescriptor(
             id: "ACACIA006",
             title: "Referenced game assembly was not woven by Acacia",
-            messageFormat: "Referenced assembly '{0}' contains AcaciaScript subclasses or input providers but was not built as an Acacia game assembly, so those types cannot register. Build it through a ProjectReference inside the project's assets/scripts/csharp so it is woven (it needs AcaciaGameAssembly), or remove the reference.",
+            messageFormat: "Referenced assembly '{0}' contains AcaciaScript subclasses or input providers but was not "
+                + "built as an Acacia game assembly, so those types cannot register. Build it through a "
+                + "ProjectReference inside the project's assets/scripts/csharp so it is woven (it needs "
+                + "AcaciaGameAssembly), or remove the reference.",
             category: "Acacia.Usage",
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true
@@ -58,7 +62,9 @@ namespace Acacia.SourceGenerator
         private static readonly DiagnosticDescriptor ConstructorSerializedFieldWriteRule = new DiagnosticDescriptor(
             id: "ACACIA007",
             title: "Constructor writes an ECS-backed serialized field",
-            messageFormat: "Constructor on '{0}' writes serialized field '{1}'. Move the value to the field declaration so Acacia can bake it into native defaults, or assign it from a lifecycle callback after the script is attached.",
+            messageFormat: "Constructor on '{0}' writes serialized field '{1}'. Move the value to the field "
+                + "declaration so Acacia can bake it into native defaults, or assign it from a lifecycle callback "
+                + "after the script is attached.",
             category: "Acacia.Usage",
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true
@@ -68,7 +74,9 @@ namespace Acacia.SourceGenerator
             new DiagnosticDescriptor(
                 id: "ACACIA008",
                 title: "Unsupported native collection initializer",
-                messageFormat: "Field '{0}' on '{1}' has a Dictionary/HashSet initializer that cannot be baked into native ECS storage. Use null, default, an empty/default-comparer constructor, or a collection initializer containing deterministic scalar/string/reference values.",
+                messageFormat: "Field '{0}' on '{1}' has a Dictionary/HashSet initializer that cannot be baked into "
+                    + "native ECS storage. Use null, default, an empty/default-comparer constructor, or a collection "
+                    + "initializer containing deterministic scalar/string/reference values.",
                 category: "Acacia.Usage",
                 defaultSeverity: DiagnosticSeverity.Error,
                 isEnabledByDefault: true
@@ -96,7 +104,8 @@ namespace Acacia.SourceGenerator
         private static readonly DiagnosticDescriptor ReferenceStructImplementationRule = new DiagnosticDescriptor(
             id: "ACACIA012",
             title: "Reference contract has a struct implementation",
-            messageFormat: "Reference contract '{0}' cannot use struct implementation '{1}'. [Reference] identity requires class instances.",
+            messageFormat: "Reference contract '{0}' cannot use struct implementation '{1}'. [Reference] identity "
+                + "requires class instances.",
             category: "Acacia.Usage",
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true
@@ -114,7 +123,8 @@ namespace Acacia.SourceGenerator
         private static readonly DiagnosticDescriptor InvalidReferenceInitializerRule = new DiagnosticDescriptor(
             id: "ACACIA014",
             title: "Invalid reference field initializer",
-            messageFormat: "[Reference] field '{0}' must use an implicit null, null, or default declaration initializer and reference objects must be constructed and assigned after declaration",
+            messageFormat: "[Reference] field '{0}' must use an implicit null, null, or default declaration "
+                + "initializer and reference objects must be constructed and assigned after declaration",
             category: "Acacia.Usage",
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true

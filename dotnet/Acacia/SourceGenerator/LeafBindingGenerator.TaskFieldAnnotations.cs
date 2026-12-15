@@ -123,7 +123,8 @@ namespace Acacia.SourceGenerator
                     && type.GetMembers(heldValue).OfType<IFieldSymbol>().Any(static member => member.IsConst);
                 if (!names)
                     refuse(
-                        $"holds its claim while '{heldWhile}' is '{heldValue}', which no enum field of its configuration can be"
+                        $"holds its claim while '{heldWhile}' is '{heldValue}', which no enum field of its "
+                            + "configuration can be"
                     );
             }
 

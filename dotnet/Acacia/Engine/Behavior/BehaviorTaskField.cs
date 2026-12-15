@@ -35,7 +35,9 @@ public sealed class BehaviorTaskField
 
     internal bool Required { get; }
 
-    /// <summary>The value an optional field reads as when the node has none; null for a null string or an empty asset.</summary>
+    /// <summary>
+    /// The value an optional field reads as when the node has none; null for a null string or an empty asset.
+    /// </summary>
     internal BehaviorTaskValue? DefaultValue { get; }
 
     /// <summary>Declares a bool field.</summary>
@@ -72,7 +74,9 @@ public sealed class BehaviorTaskField
         );
     }
 
-    /// <summary>Declares an asset reference field. An optional field reads as the empty reference when the node has none.</summary>
+    /// <summary>
+    /// Declares an asset reference field. An optional field reads as the empty reference when the node has none.
+    /// </summary>
     public static BehaviorTaskField AssetRef<T>(string name, bool required)
         where T : Asset =>
         new(name, BehaviorTaskFieldKind.AssetRef, required, defaultValue: null, assetResolves: static id =>

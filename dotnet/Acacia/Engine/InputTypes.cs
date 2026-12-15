@@ -2,7 +2,9 @@ using System.Numerics;
 
 namespace Acacia.Engine;
 
-/// <summary>Built-in input value schemas. Editor-generated schemas are emitted under generated action classes.</summary>
+/// <summary>
+/// Built-in input value schemas. Editor-generated schemas are emitted under generated action classes.
+/// </summary>
 public static partial class InputTypes
 {
     public static InputValueType<InputValue> Value { get; } =

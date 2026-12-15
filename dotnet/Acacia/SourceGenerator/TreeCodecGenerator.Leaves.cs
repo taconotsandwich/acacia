@@ -77,7 +77,10 @@ namespace Acacia.SourceGenerator
                 return null;
             }
 
-            /// <summary>How a dictionary key or a set element of <paramref name="type"/> is spelled, or null when it cannot be one.</summary>
+            /// <summary>
+            /// How a dictionary key or a set element of <paramref name="type"/> is spelled, or null when it cannot be
+            /// one.
+            /// </summary>
             public static KeyKind? KeyKindOf(ITypeSymbol type)
             {
                 switch (type.SpecialType)
@@ -149,7 +152,9 @@ namespace Acacia.SourceGenerator
                 return Shape.Leaf(code, Values + "Read" + value + "({0})", Values + "Write" + value + "({0})");
             }
 
-            /// <summary><c>System.Numerics</c> vectors, quaternion and matrix, from whichever framework assembly declares them.</summary>
+            /// <summary>
+            /// <c>System.Numerics</c> vectors, quaternion and matrix, from whichever framework assembly declares them.
+            /// </summary>
             private static bool IsNumericsType(INamedTypeSymbol type)
             {
                 if (

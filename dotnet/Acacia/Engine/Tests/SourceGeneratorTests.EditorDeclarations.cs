@@ -152,10 +152,12 @@ public partial class SourceGeneratorTests
         {
             "[MenuItem(Validate = true)] method 'Menus.NotBool()' must be static, return bool and take no parameters.",
             "[MenuItem(Validate = true)] on 'Menus.Second()': menu path 'Tools/Bake' already has a validator.",
-            "[MenuItem(Validate = true)] on 'Menus.Orphan()': no [MenuItem(\"Tools/Missing\")] in this assembly to validate.",
+            "[MenuItem(Validate = true)] on 'Menus.Orphan()': no [MenuItem(\"Tools/Missing\")] in this assembly to "
+                + "validate.",
             "[MenuItem] validator 'Menus.Chorded()' must not name a Shortcut; give it to the item it validates.",
             "[MenuItem] on 'Menus.Blank()': the shortcut must not be empty.",
-            "[Shortcut] on 'Menus.NotWindow()': Context 'string' must be a non-generic, non-abstract EditorWindow subclass visible to this assembly.",
+            "[Shortcut] on 'Menus.NotWindow()': Context 'string' must be a non-generic, non-abstract EditorWindow "
+                + "subclass visible to this assembly.",
             "[Shortcut] on 'Menus.Twice()': command 'acme.twice' is already declared in this assembly.",
             "[Shortcut] on 'Menus.NoChord()': the command id and the shortcut must not be empty.",
             "[Shortcut] method 'Menus.Value()' must be static, return void and take no parameters.",

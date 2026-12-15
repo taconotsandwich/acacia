@@ -189,7 +189,8 @@ using Acacia.Engine;
 namespace Demo;
 public class Pad : InputDeviceProvider
 {
-    protected override void Start(InputProviderContext context) => context.AddDevice(new(SpecialPadControls.Layout, "Layout provider"));
+    protected override void Start(InputProviderContext context) =>
+        context.AddDevice(new(SpecialPadControls.Layout, "Layout provider"));
 }
 """;
         var compilation = CSharpCompilation.Create(

@@ -52,7 +52,9 @@ namespace Acacia.SourceGenerator
             return frames;
         }
 
-        /// <summary>The hash of the frame's wire layout: the tick, then each action's name and wire type in frame order.</summary>
+        /// <summary>
+        /// The hash of the frame's wire layout: the tick, then each action's name and wire type in frame order.
+        /// </summary>
         private static ulong FrameLayoutHash(InputActionMapInfo asset, List<InputActionInfo> actions)
         {
             var layout = new StringBuilder("acacia.input.frame:tick:u32");
@@ -85,7 +87,8 @@ namespace Acacia.SourceGenerator
         {
             sb.AppendLine();
             sb.AppendLine(
-                "            /// <summary>Writes the frame as an RPC argument: the tick, then each action in order.</summary>"
+                "            /// <summary>Writes the frame as an RPC argument: the tick, then each action in order.</"
+                    + "summary>"
             );
             sb.AppendLine("            " + HiddenMember);
             sb.AppendLine(
@@ -105,7 +108,8 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            /// <summary>Reads a frame that WriteRpc wrote.</summary>");
             sb.AppendLine("            " + HiddenMember);
             sb.AppendLine(
-                $"            internal static {frame} ReadRpc(ref global::Acacia.Engine.Networking.PostcardReader __reader) =>"
+                $"            internal static {frame} ReadRpc(ref global::Acacia.Engine.Networking.PostcardReader "
+                    + "__reader) =>"
             );
             string reads = string.Join("", ordered.Select(action => ", " + ReadAction(asset, action)));
             sb.AppendLine($"                new {frame}(__reader.ReadU32(){reads});");
@@ -166,7 +170,9 @@ namespace Acacia.SourceGenerator
             }
         }
 
-        /// <summary>A custom value type field's wire type; FixedStepBlocker rejects fields a frame cannot hold.</summary>
+        /// <summary>
+        /// A custom value type field's wire type; FixedStepBlocker rejects fields a frame cannot hold.
+        /// </summary>
         private static string FieldWire(string fieldType)
         {
             switch (NormalizeFieldType(fieldType))
@@ -231,7 +237,8 @@ namespace Acacia.SourceGenerator
                 case "i32":
                     return "__reader.ReadI32()";
                 case "button":
-                    return "new global::Acacia.Engine.InputButtonState(__reader.ReadBool(), __reader.ReadI32(), __reader.ReadBool())";
+                    return "new global::Acacia.Engine.InputButtonState(__reader.ReadBool(), __reader.ReadI32(), "
+                        + "__reader.ReadBool())";
                 case "vector2":
                     return "new global::System.Numerics.Vector2(" + ReadComponents(2) + ")";
                 case "vector3":

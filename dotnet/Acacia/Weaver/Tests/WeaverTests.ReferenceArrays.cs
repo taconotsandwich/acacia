@@ -397,9 +397,15 @@ public sealed partial class WeaverTests
                 + RefArrayScriptFqn
                 + "\",\"typeId\":1,\"fixedFields\":[],"
                 + "\"dynamicFields\":["
-                + "{\"name\":\"Assets\",\"memberPath\":[\"Assets\"],\"kind\":1,\"elementTag\":17,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[],\"elementLayout\":[],\"keyLayout\":[],\"valueLayout\":[]},"
-                + "{\"name\":\"Nodes\",\"memberPath\":[\"Nodes\"],\"kind\":1,\"elementTag\":18,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[],\"elementLayout\":[],\"keyLayout\":[],\"valueLayout\":[]},"
-                + "{\"name\":\"Cameras\",\"memberPath\":[\"Cameras\"],\"kind\":1,\"elementTag\":18,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[],\"elementLayout\":[],\"keyLayout\":[],\"valueLayout\":[]}],\"aggregateFields\":[]}]}",
+                + "{\"name\":\"Assets\",\"memberPath\":[\"Assets\"],\"kind\":1,\"elementTag\":17,\"keyTag\":0,\""
+                + "valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[],\"elementLayout\":[],\"keyLayout\":[],\""
+                + "valueLayout\":[]},"
+                + "{\"name\":\"Nodes\",\"memberPath\":[\"Nodes\"],\"kind\":1,\"elementTag\":18,\"keyTag\":0,\""
+                + "valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[],\"elementLayout\":[],\"keyLayout\":[],\""
+                + "valueLayout\":[]},"
+                + "{\"name\":\"Cameras\",\"memberPath\":[\"Cameras\"],\"kind\":1,\"elementTag\":18,\"keyTag\":0,\""
+                + "valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[],\"elementLayout\":[],\"keyLayout\":[],\""
+                + "valueLayout\":[]}],\"aggregateFields\":[]}]}",
         };
         manifest.Fields.Add(json);
 
@@ -575,9 +581,15 @@ public sealed partial class WeaverTests
                 + RefListScriptFqn
                 + "\",\"typeId\":1,\"fixedFields\":[],"
                 + "\"dynamicFields\":["
-                + "{\"name\":\"Assets\",\"memberPath\":[\"Assets\"],\"kind\":2,\"elementTag\":17,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[],\"elementLayout\":[],\"keyLayout\":[],\"valueLayout\":[]},"
-                + "{\"name\":\"Nodes\",\"memberPath\":[\"Nodes\"],\"kind\":2,\"elementTag\":18,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[],\"elementLayout\":[],\"keyLayout\":[],\"valueLayout\":[]},"
-                + "{\"name\":\"Cameras\",\"memberPath\":[\"Cameras\"],\"kind\":2,\"elementTag\":18,\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[],\"elementLayout\":[],\"keyLayout\":[],\"valueLayout\":[]}],\"aggregateFields\":[]}]}",
+                + "{\"name\":\"Assets\",\"memberPath\":[\"Assets\"],\"kind\":2,\"elementTag\":17,\"keyTag\":0,\""
+                + "valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[],\"elementLayout\":[],\"keyLayout\":[],\""
+                + "valueLayout\":[]},"
+                + "{\"name\":\"Nodes\",\"memberPath\":[\"Nodes\"],\"kind\":2,\"elementTag\":18,\"keyTag\":0,\""
+                + "valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[],\"elementLayout\":[],\"keyLayout\":[],\""
+                + "valueLayout\":[]},"
+                + "{\"name\":\"Cameras\",\"memberPath\":[\"Cameras\"],\"kind\":2,\"elementTag\":18,\"keyTag\":0,\""
+                + "valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[],\"elementLayout\":[],\"keyLayout\":[],\""
+                + "valueLayout\":[]}],\"aggregateFields\":[]}]}",
         };
         manifest.Fields.Add(json);
 

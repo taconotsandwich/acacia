@@ -215,10 +215,13 @@ public sealed partial class Tier1FieldWeavePass
                     byte? compiledElementTag = ScalarTagForType(elementType);
                     if (compiledElementTag is null || compiledElementTag.Value != dynamicField.ElementTag)
                     {
+                        string elementTagDetail = compiledElementTag is null
+                            ? "no supported scalar element tag"
+                            : $"tag {compiledElementTag.Value}";
                         throw new WeaverException(
                             $"dynamic set field '{definition.FullName}' carries element tag "
-                                + $"{dynamicField.ElementTag}, but its compiled element type '{elementType.FullName}' maps to "
-                                + $"{(compiledElementTag is null ? "no supported scalar element tag" : $"tag {compiledElementTag.Value}")}. "
+                                + $"{dynamicField.ElementTag}, but its compiled element type '{elementType.FullName}' "
+                                + $"maps to {elementTagDetail}. "
                                 + "The source generator and the compiled assembly are out of step; rebuild."
                         );
                     }

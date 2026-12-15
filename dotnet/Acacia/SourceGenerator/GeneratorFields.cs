@@ -19,7 +19,9 @@ namespace Acacia.SourceGenerator
     /// </summary>
     internal static class GeneratorFields
     {
-        /// <summary>True when <paramref name="field"/> is serialized for code generated into <paramref name="consumer"/>.</summary>
+        /// <summary>
+        /// True when <paramref name="field"/> is serialized for code generated into <paramref name="consumer"/>.
+        /// </summary>
         internal static bool IsSerialized(IFieldSymbol field, IAssemblySymbol consumer)
         {
             if (field.IsStatic || field.IsConst || field.IsReadOnly || HasNonSerialized(field))

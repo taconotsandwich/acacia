@@ -366,8 +366,10 @@ public sealed partial class Tier1FieldWeavePass
                 {
                     throw new WeaverException(
                         $"field '{definition.FullName}' is tagged as a dynamic dictionary (kind "
-                            + $"{ScriptFieldTagContract.DynamicDictionaryKind}) but its type is '{definition.FieldType.FullName}', not a "
-                            + "Dictionary<TKey,TValue>. The generated manifest and compiled assembly are out of step; rebuild."
+                            + $"{ScriptFieldTagContract.DynamicDictionaryKind}) but its type is "
+                            + $"'{definition.FieldType.FullName}', not a "
+                            + "Dictionary<TKey,TValue>. The generated manifest and compiled assembly are out of step; "
+                            + "rebuild."
                     );
                 }
 
@@ -413,10 +415,13 @@ public sealed partial class Tier1FieldWeavePass
                     && (compiledKeyTag is null || compiledKeyTag.Value != dynamicField.KeyTag)
                 )
                 {
+                    string keyTagDetail = compiledKeyTag is null
+                        ? "no supported scalar key tag"
+                        : $"tag {compiledKeyTag.Value}";
                     throw new WeaverException(
                         $"dynamic dictionary field '{definition.FullName}' carries key tag "
                             + $"{dynamicField.KeyTag}, but its compiled key type '{keyType.FullName}' maps to "
-                            + $"{(compiledKeyTag is null ? "no supported scalar key tag" : $"tag {compiledKeyTag.Value}")}. "
+                            + $"{keyTagDetail}. "
                             + "The source generator and the compiled assembly are out of step; rebuild."
                     );
                 }
@@ -425,10 +430,13 @@ public sealed partial class Tier1FieldWeavePass
                     byte? compiledValueTag = ScalarTagForType(valueType);
                     if (compiledValueTag is null || compiledValueTag.Value != dynamicField.ValueTag)
                     {
+                        string valueTagDetail = compiledValueTag is null
+                            ? "no supported scalar value tag"
+                            : $"tag {compiledValueTag.Value}";
                         throw new WeaverException(
                             $"dynamic dictionary field '{definition.FullName}' carries value tag "
-                                + $"{dynamicField.ValueTag}, but its compiled value type '{valueType.FullName}' maps to "
-                                + $"{(compiledValueTag is null ? "no supported scalar value tag" : $"tag {compiledValueTag.Value}")}. "
+                                + $"{dynamicField.ValueTag}, but its compiled value type '{valueType.FullName}' maps "
+                                + $"to {valueTagDetail}. "
                                 + "The source generator and the compiled assembly are out of step; rebuild."
                         );
                     }

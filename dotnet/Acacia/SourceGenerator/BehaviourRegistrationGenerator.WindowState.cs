@@ -40,7 +40,8 @@ namespace Acacia.SourceGenerator
                         return WindowStateError(
                             field,
                             type,
-                            $"Window state '{field}' is an implicit backing field; apply [SerializeField] to a declared field."
+                            $"Window state '{field}' is an implicit backing field; apply [SerializeField] to a "
+                                + "declared field."
                         );
                     if (field.IsStatic || field.IsConst || field.IsReadOnly)
                         return WindowStateError(

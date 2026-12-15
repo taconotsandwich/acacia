@@ -41,7 +41,8 @@ namespace Acacia.SourceGenerator
         private static readonly DiagnosticDescriptor RpcReturnTypeRule = new DiagnosticDescriptor(
             id: "ACACIA102",
             title: "[ServerRpc] / [ClientRpc] methods must return void",
-            messageFormat: "Method '{0}' on '{1}' is marked '{2}' but returns '{3}' instead of void; networking RPCs must return void",
+            messageFormat: "Method '{0}' on '{1}' is marked '{2}' but returns '{3}' instead of void; networking RPCs "
+                + "must return void",
             category: "Acacia.Networking",
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true
@@ -50,7 +51,8 @@ namespace Acacia.SourceGenerator
         private static readonly DiagnosticDescriptor SideAttributeOnNonScriptRule = new DiagnosticDescriptor(
             id: "ACACIA103",
             title: "[ServerOnly] / [ClientOnly] requires AcaciaScript",
-            messageFormat: "Class '{0}' is marked '{1}' but does not derive from AcaciaScript. Side-restriction attributes only apply to script classes.",
+            messageFormat: "Class '{0}' is marked '{1}' but does not derive from AcaciaScript. Side-restriction "
+                + "attributes only apply to script classes.",
             category: "Acacia.Networking",
             defaultSeverity: DiagnosticSeverity.Warning,
             isEnabledByDefault: true
@@ -68,7 +70,8 @@ namespace Acacia.SourceGenerator
         private static readonly DiagnosticDescriptor NetMessageInterfaceRule = new DiagnosticDescriptor(
             id: "ACACIA106",
             title: "[NetMessage] structs must implement INetMessage",
-            messageFormat: "Type '{0}' is marked [NetMessage] but does not implement Acacia.Engine.Networking.INetMessage",
+            messageFormat: "Type '{0}' is marked [NetMessage] but does not implement Acacia.Engine.Networking."
+                + "INetMessage",
             category: "Acacia.Networking",
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true

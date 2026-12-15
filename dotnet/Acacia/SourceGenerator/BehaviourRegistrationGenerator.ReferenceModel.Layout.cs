@@ -288,7 +288,8 @@ namespace Acacia.SourceGenerator
                     {
                         roleType = null;
                         error =
-                            $"Dictionary reference keys are forbidden; key type '{keyType.ClrName()}' would require RID identity";
+                            $"Dictionary reference keys are forbidden; key type '{keyType.ClrName()}' would require "
+                            + "RID identity";
                         return false;
                     }
                     if (
@@ -303,7 +304,8 @@ namespace Acacia.SourceGenerator
                     {
                         roleType = null;
                         error =
-                            $"Dictionary reference keys are forbidden; key layout '{keyType.ClrName()}.{referencePath}' contains RID identity";
+                            $"Dictionary reference keys are forbidden; key layout '{keyType.ClrName()}.{referencePath}"
+                            + "' contains RID identity";
                         return false;
                     }
                     roleType = valueType;

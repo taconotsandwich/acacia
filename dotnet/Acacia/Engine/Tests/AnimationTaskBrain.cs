@@ -49,7 +49,9 @@ internal sealed class AnimationTaskBrain
         return Oracle.Status;
     }
 
-    /// <summary>Run frames until <paramref name="reached"/> holds, for what takes the asset server its own time.</summary>
+    /// <summary>
+    /// Run frames until <paramref name="reached"/> holds, for what takes the asset server its own time.
+    /// </summary>
     internal LayerStatus RunUntil(Func<bool> reached)
     {
         DateTime giveUp = DateTime.UtcNow.AddSeconds(30);

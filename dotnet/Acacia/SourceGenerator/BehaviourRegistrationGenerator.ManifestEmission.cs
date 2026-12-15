@@ -23,10 +23,12 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("    internal static class GeneratedDescriptorManifest");
             sb.AppendLine("    {");
             sb.AppendLine(
-                $"        internal const string DescriptorManifestJsonLiteral = {GeneratorStrings.Quote(descriptorManifestJson)};"
+                "        internal const string DescriptorManifestJsonLiteral = "
+                    + $"{GeneratorStrings.Quote(descriptorManifestJson)};"
             );
             sb.AppendLine(
-                $"        internal static string DescriptorManifestJson => {GeneratorStrings.Quote(descriptorManifestJson)};"
+                "        internal static string DescriptorManifestJson => "
+                    + $"{GeneratorStrings.Quote(descriptorManifestJson)};"
             );
             sb.AppendLine("    }");
             sb.AppendLine("}");
@@ -260,7 +262,9 @@ namespace Acacia.SourceGenerator
             sb.Append("]}");
         }
 
-        /// <summary>Writes <c>,"formerNames":[...]</c>, or nothing when <paramref name="formerNames"/> is empty.</summary>
+        /// <summary>
+        /// Writes <c>,"formerNames":[...]</c>, or nothing when <paramref name="formerNames"/> is empty.
+        /// </summary>
         private static void AppendFormerNamesJson(StringBuilder sb, IReadOnlyList<string> formerNames)
         {
             if (formerNames.Count == 0)
@@ -402,8 +406,10 @@ namespace Acacia.SourceGenerator
                 // serializes and stays visible to scripts.
                 sb.Append(
                     presentation.HideInMenu
-                        ? ",\"classification\":{\"authoring\":false,\"runtimeOnly\":false,\"hidden\":true,\"serializable\":true,\"scriptVisible\":true}"
-                        : ",\"classification\":{\"authoring\":true,\"runtimeOnly\":false,\"hidden\":false,\"serializable\":true,\"scriptVisible\":true}"
+                        ? ",\"classification\":{\"authoring\":false,\"runtimeOnly\":false,\"hidden\":true,\""
+                            + "serializable\":true,\"scriptVisible\":true}"
+                        : ",\"classification\":{\"authoring\":true,\"runtimeOnly\":false,\"hidden\":false,\""
+                            + "serializable\":true,\"scriptVisible\":true}"
                 );
                 sb.Append(",\"required\":");
                 AppendRequiredDescriptorRefsJson(sb, behaviour.RequiredComponents);

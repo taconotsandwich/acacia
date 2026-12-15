@@ -28,7 +28,9 @@ public sealed class BvhTree<T> : IDisposable
     /// <summary>
     /// Build a BVH from a sequence of <c>(Bounds, Value)</c> pairs. Empty inputs produce an empty tree.
     /// </summary>
-    /// <exception cref="InvalidOperationException"><c>sizeof(T) &gt; 8</c>, or the native allocator returned null.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// <c>sizeof(T) &gt; 8</c>, or the native allocator returned null.
+    /// </exception>
     public static BvhTree<T> Build(ReadOnlySpan<(Aabb3D Bounds, T Value)> elements)
     {
         ValueMarshal.EnsureValueSizeFits<T>();

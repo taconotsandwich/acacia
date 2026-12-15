@@ -47,7 +47,7 @@ public sealed partial class EditorApiSurfaceTests
     }
 
     [Fact]
-    public void StartupSession_CreatesDeclaredOverlaysWithTheirPanelContentPerViewportAndDestroysThemWhenTheViewportCloses()
+    public void StartupSession_CreatesDeclaredOverlaysWithPanelContentPerViewportAndDestroysOnClose()
     {
         Assembly? loaded = null;
         string[] Events() =>

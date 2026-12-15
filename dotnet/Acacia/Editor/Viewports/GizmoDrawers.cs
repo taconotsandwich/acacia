@@ -27,7 +27,9 @@ internal static class GizmoDrawers
             shape
         );
 
-    /// <summary>Run <paramref name="request"/>'s batch with <paramref name="drawers"/> and return the result as camelCase JSON.</summary>
+    /// <summary>
+    /// Run <paramref name="request"/>'s batch with <paramref name="drawers"/> and return the result as camelCase JSON.
+    /// </summary>
     internal static byte[] Draw(IReadOnlyList<GizmoDrawerEntry> drawers, byte[] request)
     {
         var batch = JsonSerializer.Deserialize<GizmoBatch>(request, JsonOptions)
@@ -62,7 +64,8 @@ internal static class GizmoDrawers
                 catch (Exception error)
                 {
                     errors.Add(
-                        $"Gizmo drawer '{run.TypeName}.{run.Method}' failed on node '{target.Node}': {error.GetType().Name}: {error.Message}"
+                        $"Gizmo drawer '{run.TypeName}.{run.Method}' failed on node '{target.Node}': "
+                            + $"{error.GetType().Name}: {error.Message}"
                     );
                 }
                 finally

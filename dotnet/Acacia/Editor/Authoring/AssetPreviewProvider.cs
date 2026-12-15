@@ -14,10 +14,14 @@ public abstract class AssetPreviewProvider
 {
     public abstract AssetPreviewProviderDescriptor Descriptor { get; }
 
-    /// <summary>Start previewing an asset. The editor holds one preview at a time and releases the last one first.</summary>
+    /// <summary>
+    /// Start previewing an asset. The editor holds one preview at a time and releases the last one first.
+    /// </summary>
     public abstract AssetPreviewAnswer Open(AssetPreviewRequest request);
 
-    /// <summary>Report how far the preview <paramref name="request"/> has come, on each tick while it is pending.</summary>
+    /// <summary>
+    /// Report how far the preview <paramref name="request"/> has come, on each tick while it is pending.
+    /// </summary>
     public abstract AssetPreviewAnswer Poll(ulong request);
 
     /// <summary>

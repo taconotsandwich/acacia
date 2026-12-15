@@ -3,7 +3,9 @@ using Acacia.Engine.Rendering;
 
 namespace Acacia.Engine.Rendering3D;
 
-/// <summary>Skinned mesh draw path control. Disabled by default because skinned meshes render through the normal mesh passes.</summary>
+/// <summary>
+/// Skinned mesh draw path control. Disabled by default because skinned meshes render through the normal mesh passes.
+/// </summary>
 internal sealed class AcaciaSkinnedMeshFeatureAsset : AcaciaRendererFeature3DAsset
 {
     public AcaciaSkinnedMeshFeatureAsset()

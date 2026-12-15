@@ -54,7 +54,12 @@ public partial class SourceGeneratorTests
             using Acacia.Editor;
             using Acacia.Editor.Windows;
 
-            [EditorWindow("acme.palette", Title = "Palette", Category = "Tools", Dock = DockArea.Left, Instances = EditorWindowInstances.Multiple)]
+            [EditorWindow(
+                "acme.palette",
+                Title = "Palette",
+                Category = "Tools",
+                Dock = DockArea.Left,
+                Instances = EditorWindowInstances.Multiple)]
             public sealed class Palette : EditorWindow
             {
                 public Palette() => throw new System.Exception("declaration must not construct");
@@ -144,12 +149,14 @@ public partial class SourceGeneratorTests
 
             [EditorWindow("invalid.base")] public sealed class NotAWindow { }
             [EditorWindow("invalid.abstract")] public abstract class AbstractWindow : EditorWindow { }
-            [EditorWindow("invalid.ctor")] public sealed class NeedsArgument : EditorWindow { public NeedsArgument(int value) { } }
+            [EditorWindow("invalid.ctor")]
+            public sealed class NeedsArgument : EditorWindow { public NeedsArgument(int value) { } }
             [EditorWindow(" ")] public sealed class Blank : EditorWindow { }
             [EditorWindow("same")] public sealed class First : EditorWindow { }
             [EditorWindow("same")] public sealed class Second : EditorWindow { }
             [EditorWindow("invalid.dock", Dock = (DockArea)99)] public sealed class BadDock : EditorWindow { }
-            [EditorWindow("invalid.instances", Instances = (EditorWindowInstances)99)] public sealed class BadInstances : EditorWindow { }
+            [EditorWindow("invalid.instances", Instances = (EditorWindowInstances)99)]
+            public sealed class BadInstances : EditorWindow { }
             """
         );
 

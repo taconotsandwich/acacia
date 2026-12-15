@@ -44,7 +44,8 @@ public static partial class TimelineValidator
                     new(
                         TimelineDiagnosticSeverity.Error,
                         "ClipOverlapLimit",
-                        $"track '{track.Id}' has {active} simultaneously overlapping clips at t={time}; the sampler caps overlap at two",
+                        $"track '{track.Id}' has {active} simultaneously overlapping clips at t={time}; the sampler "
+                            + "caps overlap at two",
                         TrackId: track.Id
                     )
                 );
@@ -76,7 +77,8 @@ public static partial class TimelineValidator
                 new(
                     TimelineDiagnosticSeverity.Warning,
                     "ZeroDurationValueClip",
-                    $"track '{track.Id}' clip '{clip.Id}' has zero duration on a value track; it will produce no visible effect",
+                    $"track '{track.Id}' clip '{clip.Id}' has zero duration on a value track; it will produce no "
+                        + "visible effect",
                     TrackId: track.Id,
                     ClipId: clip.Id
                 )
@@ -116,7 +118,8 @@ public static partial class TimelineValidator
                 new(
                     TimelineDiagnosticSeverity.Error,
                     isCurve ? "ExtrapolationOnZeroLengthClip" : "ExtrapolationOnNonCurveClip",
-                    $"track '{track.Id}' clip '{clip.Id}' sets extrapolation (pre '{clip.PreExtrapolation}', post '{clip.PostExtrapolation}') but {reason}",
+                    $"track '{track.Id}' clip '{clip.Id}' sets extrapolation (pre '{clip.PreExtrapolation}', post "
+                        + $"'{clip.PostExtrapolation}') but {reason}",
                     TrackId: track.Id,
                     ClipId: clip.Id
                 )
@@ -165,7 +168,9 @@ public static partial class TimelineValidator
                 new(
                     TimelineDiagnosticSeverity.Error,
                     "ExtrapolationWithBlendRamp",
-                    $"track '{track.Id}' clip '{clip.Id}' has {Side(after)} '{mode}' and a blend-{(after ? "out" : "in")} ramp on the same side; the weight would fall to 0 at the clip edge and snap back to 1",
+                    $"track '{track.Id}' clip '{clip.Id}' has {Side(after)} '{mode}' and a blend-"
+                        + $"{(after ? "out" : "in")} ramp on the same side; the weight would fall to 0 at the clip "
+                        + "edge and snap back to 1",
                     TrackId: track.Id,
                     ClipId: clip.Id
                 )
@@ -181,7 +186,8 @@ public static partial class TimelineValidator
             new(
                 TimelineDiagnosticSeverity.Error,
                 "ExtrapolationGapConflict",
-                $"track '{track.Id}' clips '{first.Id}' ({Side(firstAfter)}) and '{second.Id}' ({Side(secondAfter)}) both fill the gap at t={MathF.Max(gapStart, 0f)}; only one clip may extrapolate into a gap",
+                $"track '{track.Id}' clips '{first.Id}' ({Side(firstAfter)}) and '{second.Id}' ({Side(secondAfter)}) "
+                    + $"both fill the gap at t={MathF.Max(gapStart, 0f)}; only one clip may extrapolate into a gap",
                 TrackId: track.Id,
                 ClipId: second.Id
             )
@@ -210,7 +216,8 @@ public static partial class TimelineValidator
                 new(
                     TimelineDiagnosticSeverity.Error,
                     "DiscreteClipNotStepped",
-                    $"track '{track.Name}' clip '{clip.Id}' keys a discrete value with '{curve.Interpolation}' interpolation; discrete values only step",
+                    $"track '{track.Name}' clip '{clip.Id}' keys a discrete value with '{curve.Interpolation}' "
+                        + "interpolation; discrete values only step",
                     TrackId: track.Id,
                     ClipId: clip.Id
                 )

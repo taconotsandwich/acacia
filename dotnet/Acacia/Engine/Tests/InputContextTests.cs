@@ -10,7 +10,12 @@ namespace Acacia.Engine.Tests;
 public sealed class InputContextTests
 {
     private const string GameplayAndMenu =
-        """{"maps":{"Gameplay":{"actions":{"Jump":{"type":"Button","bindings":[{"path":"Keyboard/Space"}]},"Move":{"type":"Vector2","bindings":[{"composite":"Directions","parts":{"up":"Keyboard/KeyW","down":"Keyboard/KeyS","left":"Keyboard/KeyA","right":"Keyboard/KeyD"}}]}}},"Menu":{"actions":{"Confirm":{"type":"Button","bindings":[{"path":"Keyboard/Space"}]}}}}}""";
+        """{"maps":{"Gameplay":{"actions":{"Jump":{"type":"Button","bindings":[{"path":"Keyboard/Space"}]}"""
+        + ""","Move":{"type":"Vector2","bindings":[{"composite":"Directions","parts":{"""
+        + "\"up\":\"Key"
+        + """board/KeyW","down":"Keyboard/KeyS","left":"Keyboard/KeyA","right":"Keyboard/KeyD"}}]}}},"Menu":{"""
+        + "\"actions\":"
+        + """{"Confirm":{"type":"Button","bindings":[{"path":"Keyboard/Space"}]}}}}}""";
 
     private static ulong Hash(string key) => XxHash64.Hash(Encoding.UTF8.GetBytes(key));
 

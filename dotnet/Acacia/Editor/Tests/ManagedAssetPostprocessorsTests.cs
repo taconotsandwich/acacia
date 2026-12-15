@@ -11,7 +11,9 @@ public sealed class ManagedAssetPostprocessorsTests
     private static readonly AssetId Moved = AssetId.Parse("5f0c6a52-7d0b-4b51-9c55-a3f1c2b2f003");
 
     private static string ChangesJson =>
-        $$"""[{"kind":"imported","asset":"{{Hero}}","path":"assets/hero.test","oldPath":null},{"kind":"deleted","asset":"{{Gone}}","path":"assets/gone.test","oldPath":null},{"kind":"moved","asset":"{{Moved}}","path":"assets/new.test","oldPath":"assets/old.test"}]""";
+        $$"""[{"kind":"imported","asset":"{{Hero}}","path":"assets/hero.test","oldPath":null},"""
+        + $$"""{"kind":"deleted","asset":"{{Gone}}","path":"assets/gone.test","oldPath":null},"""
+        + $$"""{"kind":"moved","asset":"{{Moved}}","path":"assets/new.test","oldPath":"assets/old.test"}]""";
 
     private static void AssertChanges(AssetChanges changes) =>
         Assert.Equal(

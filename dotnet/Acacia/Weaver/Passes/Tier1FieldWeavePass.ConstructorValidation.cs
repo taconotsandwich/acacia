@@ -142,7 +142,8 @@ public sealed partial class Tier1FieldWeavePass
                 {
                     violations.Add(
                         $"  {field.DeclaringType.FullName}.{field.Name} written {count} time(s) in "
-                            + $"{method.FullName}; manifest hasInitializer={hasInitializer.ToString().ToLowerInvariant()}"
+                            + $"{method.FullName}; manifest hasInitializer="
+                            + $"{hasInitializer.ToString().ToLowerInvariant()}"
                     );
                 }
             }

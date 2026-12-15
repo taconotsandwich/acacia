@@ -37,7 +37,8 @@ internal readonly struct ScriptReferenceCanonicalIdentity : IEquatable<ScriptRef
             ReferenceAttachmentState.Detached => new ScriptReferenceCanonicalIdentity(reference, attachment, kind: 1),
             ReferenceAttachmentState.Attached => new ScriptReferenceCanonicalIdentity(null, attachment, kind: 2),
             ReferenceAttachmentState.Collected => throw new InvalidOperationException(
-                $"Collected RID {attachment.ReferenceId} cannot participate in a serialized reference aggregate hash role."
+                $"Collected RID {attachment.ReferenceId} cannot participate in a serialized reference aggregate hash "
+                    + "role."
             ),
             _ => throw new InvalidOperationException($"Unknown reference attachment state {attachment.State}."),
         };

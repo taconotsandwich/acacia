@@ -2,6 +2,8 @@ using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine;
 
-/// <summary>An asset that contains a collection of input action maps, loaded from an action map definition file.</summary>
+/// <summary>
+/// An asset that contains a collection of input action maps, loaded from an action map definition file.
+/// </summary>
 [IgnoreUnknownKeys]
 public class InputActionMapAsset : AcaciaDataAsset { }

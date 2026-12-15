@@ -486,14 +486,18 @@ public static class Physics2D
         PhysicsQueryFilter2D query = default
     ) => FillOverlaps(results, RawOverlapBox(worldId, center, halfExtents, angle, ToFfiQuery(query), results.Length));
 
-    /// <summary>Find point-containing colliders in the default world and write them into a caller-provided span.</summary>
+    /// <summary>
+    /// Find point-containing colliders in the default world and write them into a caller-provided span.
+    /// </summary>
     public static int PointInside(
         Vector2 point,
         Span<PhysicsOverlap2D> results,
         PhysicsQueryFilter2D query = default
     ) => PointInside(DefaultWorldId, point, results, query);
 
-    /// <summary>Find point-containing colliders in a specific world and write them into a caller-provided span.</summary>
+    /// <summary>
+    /// Find point-containing colliders in a specific world and write them into a caller-provided span.
+    /// </summary>
     public static int PointInside(
         uint worldId,
         Vector2 point,

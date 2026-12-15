@@ -111,7 +111,8 @@ namespace Acacia.SourceGenerator
                     ReportEditorDeclaration(
                         scan,
                         method,
-                        $"{label} validator '{method.ToDisplayString()}' must not name a Shortcut; give it to the item it validates."
+                        $"{label} validator '{method.ToDisplayString()}' must not name a Shortcut; give it to the item "
+                            + "it validates."
                     );
                     return;
                 }
@@ -213,7 +214,8 @@ namespace Acacia.SourceGenerator
                     ReportEditorDeclaration(
                         scan,
                         method,
-                        $"{label} on '{name}': Context '{contextType.ToDisplayString()}' must be a non-generic, non-abstract EditorWindow subclass visible to this assembly."
+                        $"{label} on '{name}': Context '{contextType.ToDisplayString()}' must be a non-generic, non-"
+                            + "abstract EditorWindow subclass visible to this assembly."
                     );
                     return;
                 }
@@ -289,12 +291,14 @@ namespace Acacia.SourceGenerator
             string? error = null;
             if (!method.IsStatic || !returns || method.Parameters.Length != 0)
                 error =
-                    $"{label} method '{name}' must be static, return {(predicate ? "bool" : "void")} and take no parameters.";
+                    $"{label} method '{name}' must be static, return {(predicate ? "bool" : "void")} and take no "
+                    + "parameters.";
             else if (method.IsGenericMethod || IsInGenericType(method.ContainingType))
                 error = $"{label} method '{name}' must not be generic or declared in a generic type.";
             else if (!compilation.IsSymbolAccessibleWithin(method.ContainingType, compilation.Assembly))
                 error =
-                    $"{label} method '{name}' must be declared in a type visible to its assembly; it cannot be in a private or protected nested type.";
+                    $"{label} method '{name}' must be declared in a type visible to its assembly; it cannot be in a "
+                    + "private or protected nested type.";
 
             if (error is not null)
             {

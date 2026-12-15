@@ -109,7 +109,8 @@ public partial class TreeSerializerTests
         Assert.Equal(
             (
                 "$version",
-                $"version {TreeReader.DefaultVersion + 1} is newer than {TreeReader.DefaultVersion}, the newest this build reads."
+                $"version {TreeReader.DefaultVersion + 1} is newer than {TreeReader.DefaultVersion}, the newest this "
+                    + "build reads."
             ),
             (error.Path, error.Detail)
         );
@@ -125,7 +126,8 @@ public partial class TreeSerializerTests
         Assert.Equal(
             (
                 "$version",
-                $"version {TreeReader.DefaultVersion + 1} is newer than {TreeReader.DefaultVersion}, the newest this build reads."
+                $"version {TreeReader.DefaultVersion + 1} is newer than {TreeReader.DefaultVersion}, the newest this "
+                    + "build reads."
             ),
             (error.Path, error.Detail)
         );

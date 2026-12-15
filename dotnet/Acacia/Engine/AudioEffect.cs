@@ -5,7 +5,8 @@ public readonly partial record struct AudioEffect
     private readonly FfiAudioEffectHandle _handle;
 
     public override string ToString() =>
-        $"AudioEffect {{ TargetKind = {(AudioEffectTargetKind)_handle.TargetKind}, TargetId = {_handle.TargetId}, Slot = {_handle.Slot}, Generation = {_handle.Generation} }}";
+        $"AudioEffect {{ TargetKind = {(AudioEffectTargetKind)_handle.TargetKind}, TargetId = {_handle.TargetId}, Slot "
+        + $"= {_handle.Slot}, Generation = {_handle.Generation} }}";
 
     internal AudioEffect(FfiAudioEffectHandle handle)
     {

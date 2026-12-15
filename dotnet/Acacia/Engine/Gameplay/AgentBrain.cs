@@ -72,13 +72,19 @@ public abstract partial class AgentBrain : AcaciaScript, IUpdate, IFixedUpdate, 
     /// <summary>Raised after the brain's graph is replaced via a successful <see cref="SetGraph"/>.</summary>
     public event EventHandler<GraphChangedEventArgs>? OnGraphChanged;
 
-    /// <summary>Raised once for every task that started, when that activation ends (forwarded from the runner).</summary>
+    /// <summary>
+    /// Raised once for every task that started, when that activation ends (forwarded from the runner).
+    /// </summary>
     public event EventHandler<TaskExitEventArgs>? OnTaskExit;
 
-    /// <summary>Raised for each posted outcome at the start of the evaluation that receives it (forwarded from the runner).</summary>
+    /// <summary>
+    /// Raised for each posted outcome at the start of the evaluation that receives it (forwarded from the runner).
+    /// </summary>
     public event EventHandler<FeedbackEventArgs>? OnFeedback;
 
-    /// <summary>Gets or sets the assigned graph asset reference. Assigning routes through <see cref="SetGraph"/>.</summary>
+    /// <summary>
+    /// Gets or sets the assigned graph asset reference. Assigning routes through <see cref="SetGraph"/>.
+    /// </summary>
     /// <remarks>
     /// Before the brain is initialized, the setter simply records the reference. After initialization,
     /// the setter performs a (deferred) swap with <c>preserveState: false</c>; use <see cref="SetGraph"/>
@@ -102,16 +108,23 @@ public abstract partial class AgentBrain : AcaciaScript, IUpdate, IFixedUpdate, 
     /// <summary>Gets the asset currently driving the brain, or <see langword="null"/> before initialization.</summary>
     public BehaviorGraphAsset? ActiveAsset => _activeAsset;
 
-    /// <summary>Gets the current state of the root FSM region, or <see langword="null"/> before the first tick / for a BT root.</summary>
+    /// <summary>
+    /// Gets the current state of the root FSM region, or <see langword="null"/> before the first tick / for a BT root.
+    /// </summary>
     public string? CurrentState => _runner?.CurrentState;
 
     /// <summary>Gets the previous state of the root FSM region, or <see langword="null"/>.</summary>
     public string? PreviousState => _runner?.PreviousState;
 
-    /// <summary>Gets the root region's most recently reported status, or <see cref="LayerStatus.Running"/> before the first tick.</summary>
+    /// <summary>
+    /// Gets the root region's most recently reported status, or <see cref="LayerStatus.Running"/> before the first
+    /// tick.
+    /// </summary>
     public LayerStatus Status => _runner?.Status ?? LayerStatus.Running;
 
-    /// <summary>Gets whether the execution can still advance, or <see cref="ExecutionPhase.Active"/> before initialization.</summary>
+    /// <summary>
+    /// Gets whether the execution can still advance, or <see cref="ExecutionPhase.Active"/> before initialization.
+    /// </summary>
     public ExecutionPhase Phase => _runner?.Phase ?? ExecutionPhase.Active;
 
     /// <summary>Gets whether ticks are frozen by <see cref="Pause"/>.</summary>
@@ -123,13 +136,17 @@ public abstract partial class AgentBrain : AcaciaScript, IUpdate, IFixedUpdate, 
     /// <summary>Gets how many steps of an automatic clock make one evaluation.</summary>
     public uint TickInterval => _tickInterval;
 
-    /// <summary>Gets this instance's stable offset within <see cref="TickInterval"/>, or zero before initialization.</summary>
+    /// <summary>
+    /// Gets this instance's stable offset within <see cref="TickInterval"/>, or zero before initialization.
+    /// </summary>
     public uint TickPhase => _runner?.TickPhase ?? 0;
 
     /// <summary>Gets what happens to the time that passes while this brain is paused.</summary>
     public PausePolicy PausePolicy => _pausePolicy;
 
-    /// <summary>Gets how many ticks were refused because another source owns the clock or the step already advanced.</summary>
+    /// <summary>
+    /// Gets how many ticks were refused because another source owns the clock or the step already advanced.
+    /// </summary>
     public uint RejectedTicks => _runner?.RejectedTicks ?? 0;
 
     /// <summary>Gets how many accepted outcomes were dropped because their activation ended before delivery.</summary>
@@ -162,7 +179,9 @@ public abstract partial class AgentBrain : AcaciaScript, IUpdate, IFixedUpdate, 
     /// <summary>Advances a fixed-driven brain.</summary>
     void IFixedUpdate.FixedUpdate() => Advance(BehaviorClock.Fixed, Time.FixedTickCount, Time.FixedDeltaTime);
 
-    /// <summary>Advances a manually driven brain by one evaluation, after applying any pending deferred graph swap.</summary>
+    /// <summary>
+    /// Advances a manually driven brain by one evaluation, after applying any pending deferred graph swap.
+    /// </summary>
     /// <exception cref="InvalidOperationException">
     /// The brain has no graph, or another clock owns it. The refusal is also counted in <see cref="RejectedTicks"/>.
     /// </exception>
@@ -182,7 +201,9 @@ public abstract partial class AgentBrain : AcaciaScript, IUpdate, IFixedUpdate, 
     /// graph replacement.
     /// </summary>
     /// <param name="clock">The only source allowed to advance the brain.</param>
-    /// <param name="tickInterval">How many steps make one evaluation. A manual clock always evaluates, so it must be 1.</param>
+    /// <param name="tickInterval">
+    /// How many steps make one evaluation. A manual clock always evaluates, so it must be 1.
+    /// </param>
     /// <param name="pausePolicy">What happens to the time that passes while paused.</param>
     public void ConfigureClock(BehaviorClock clock, uint tickInterval = 1, PausePolicy pausePolicy = PausePolicy.Freeze)
     {
@@ -249,7 +270,9 @@ public abstract partial class AgentBrain : AcaciaScript, IUpdate, IFixedUpdate, 
     /// <param name="region">The region to force.</param>
     /// <param name="state">The destination state key.</param>
     /// <exception cref="InvalidOperationException">The brain has no graph.</exception>
-    /// <exception cref="ArgumentException">The region is unknown, is not an FSM, or the state is not registered.</exception>
+    /// <exception cref="ArgumentException">
+    /// The region is unknown, is not an FSM, or the state is not registered.
+    /// </exception>
     public void ForceState(string region, string state)
     {
         EnsureInitialized();
@@ -287,7 +310,9 @@ public abstract partial class AgentBrain : AcaciaScript, IUpdate, IFixedUpdate, 
         RequireRunner().Resume();
     }
 
-    /// <summary>Ends every activation and stops the execution until <see cref="Reset"/> or a graph replacement.</summary>
+    /// <summary>
+    /// Ends every activation and stops the execution until <see cref="Reset"/> or a graph replacement.
+    /// </summary>
     /// <exception cref="InvalidOperationException">The brain has no graph.</exception>
     public void Stop()
     {

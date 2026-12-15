@@ -92,7 +92,10 @@ public static class Application
         );
 
     /// <summary>The native library payload directory for the current player or editor-play session.</summary>
-    /// <remarks>This reports the desktop payload location, which may not exist when no payload has been staged. Browser players return an empty string.</remarks>
+    /// <remarks>
+    /// This reports the desktop payload location, which may not exist when no payload has been staged. Browser players
+    /// return an empty string.
+    /// </remarks>
     public static string NativeLibraryDirectory
     {
         get
@@ -106,7 +109,10 @@ public static class Application
     }
 
     /// <summary>The native resource payload directory for the current player or editor-play session.</summary>
-    /// <remarks>This reports the desktop payload location, which may not exist when no payload has been staged. Browser players return an empty string.</remarks>
+    /// <remarks>
+    /// This reports the desktop payload location, which may not exist when no payload has been staged. Browser players
+    /// return an empty string.
+    /// </remarks>
     public static string NativeResourceDirectory
     {
         get

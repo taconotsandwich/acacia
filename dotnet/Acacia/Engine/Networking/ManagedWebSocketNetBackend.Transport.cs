@@ -111,7 +111,8 @@ internal sealed partial class ManagedWebSocketNetBackend
         if (policy != NetworkCredentialTransportPolicy.AllowUnencryptedLocalDevelopment)
         {
             throw new ArgumentException(
-                "Join tickets require encrypted WebSocket transport. For a loopback-only development listener, opt into AllowUnencryptedLocalDevelopment explicitly.",
+                "Join tickets require encrypted WebSocket transport. For a loopback-only development listener, opt "
+                    + "into AllowUnencryptedLocalDevelopment explicitly.",
                 parameterName
             );
         }

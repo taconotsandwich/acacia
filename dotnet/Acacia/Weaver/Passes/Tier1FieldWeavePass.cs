@@ -89,7 +89,9 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
         /// <summary>Node world ref (tag 18): <c>ReadNodeRefField&lt;T&gt;</c> / <c>WriteNodeRefField</c>.</summary>
         NodeRef,
 
-        /// <summary>Component world ref (tag 18): <c>ReadComponentRefField&lt;T&gt;</c> / <c>WriteComponentRefField</c>.</summary>
+        /// <summary>
+        /// Component world ref (tag 18): <c>ReadComponentRefField&lt;T&gt;</c> / <c>WriteComponentRefField</c>.
+        /// </summary>
         ComponentRef,
 
         SerializedReference,

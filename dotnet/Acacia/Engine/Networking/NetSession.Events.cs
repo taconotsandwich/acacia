@@ -207,7 +207,8 @@ public sealed partial class NetSession
 
         ReconcileConnections(_backend.ConnectionsSnapshot());
         string detail =
-            $"Managed WebSocket event queue dropped {newlyDropped} newest lifecycle event(s); connection state was reconciled.";
+            $"Managed WebSocket event queue dropped {newlyDropped} newest lifecycle event(s); connection state was "
+            + "reconciled.";
         SetLastErrorDetail(detail, truncated: false);
         RaiseConnectionError(ClientId.None, NetError.Backpressure);
     }

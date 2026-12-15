@@ -24,7 +24,9 @@ public sealed class TreeReader
 
     private readonly ReferenceGraph _graph;
 
-    /// <summary>A read of the tree <paramref name="root"/>, where a <c>$ref</c> may name an object stored anywhere in it.</summary>
+    /// <summary>
+    /// A read of the tree <paramref name="root"/>, where a <c>$ref</c> may name an object stored anywhere in it.
+    /// </summary>
     internal TreeReader(TreeLoadMode mode, Dictionary<string, object> root, bool dataAsset = false)
         : this(mode, dataAsset, new ReferenceGraph(root)) { }
 
@@ -46,7 +48,9 @@ public sealed class TreeReader
     /// <summary>A value error: the rule-breaking exceptions a leaf decoding throws.</summary>
     public static bool IsValueError(Exception error) => error is FormatException or OverflowException;
 
-    /// <summary>Runs <see cref="ISerializationCallbacks.OnAfterLoad"/> on a value whose fields are filled, in place.</summary>
+    /// <summary>
+    /// Runs <see cref="ISerializationCallbacks.OnAfterLoad"/> on a value whose fields are filled, in place.
+    /// </summary>
     public static void AfterLoad<T>(ref T value)
         where T : ISerializationCallbacks => value.OnAfterLoad();
 
@@ -157,7 +161,8 @@ public sealed class TreeReader
         if (stored is not long number || number < DefaultVersion)
             return $"Expected a non-negative integer, found {Kind(stored)}.";
         if (number > current)
-            return $"version {number.ToString(CultureInfo.InvariantCulture)} is newer than {current.ToString(CultureInfo.InvariantCulture)}, the newest this build reads.";
+            return $"version {number.ToString(CultureInfo.InvariantCulture)} is newer than "
+                + $"{current.ToString(CultureInfo.InvariantCulture)}, the newest this build reads.";
         version = (int)number;
         return null;
     }
@@ -207,7 +212,9 @@ public sealed class TreeReader
     public static TEnum EnumKey<TEnum>(string key)
         where TEnum : struct, Enum => DataValueReader.ToEnum<TEnum>(key);
 
-    /// <summary>An enum key that may be a member's old name: <paramref name="former"/> as for <see cref="EnumOf{TEnum}"/>.</summary>
+    /// <summary>
+    /// An enum key that may be a member's old name: <paramref name="former"/> as for <see cref="EnumOf{TEnum}"/>.
+    /// </summary>
     public static TEnum EnumKey<TEnum>(string key, string[] former)
         where TEnum : struct, Enum => DataValueReader.ToEnum<TEnum>(CurrentMember<TEnum>(key, former));
 
@@ -283,7 +290,8 @@ public sealed class TreeReader
         target = found as T;
         if (target is null && Mode == TreeLoadMode.Strict)
             throw new FormatException(
-                $"'{key}' {id.ToString(CultureInfo.InvariantCulture)} names a '{found.GetType().FullName}', which is not a '{contract}'."
+                $"'{key}' {id.ToString(CultureInfo.InvariantCulture)} names a '{found.GetType().FullName}', which is "
+                    + $"not a '{contract}'."
             );
         return true;
     }
@@ -367,7 +375,8 @@ public sealed class TreeReader
         return key is null
             ? false
             : throw new FormatException(
-                $"'{key}' shares an object, but a data asset holds a tree: make the object its own asset and refer to it with AssetRef<T>."
+                $"'{key}' shares an object, but a data asset holds a tree: make the object its own asset and refer to "
+                    + "it with AssetRef<T>."
             );
     }
 
@@ -410,7 +419,9 @@ public sealed class TreeReader
             return found;
         }
 
-        /// <summary>Registers <paramref name="value"/>, read from <paramref name="table"/>; false when the id is taken.</summary>
+        /// <summary>
+        /// Registers <paramref name="value"/>, read from <paramref name="table"/>; false when the id is taken.
+        /// </summary>
         public bool TryAdd(long id, object value, Dictionary<string, object> table)
         {
             if (!_objects.TryAdd(id, (value, table)))

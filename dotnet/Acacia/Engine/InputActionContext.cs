@@ -1,6 +1,8 @@
 namespace Acacia.Engine;
 
-/// <summary>One drained native action event, decoded and checked; scripts see it as <see cref="InputActionContext{T}"/>.</summary>
+/// <summary>
+/// One drained native action event, decoded and checked; scripts see it as <see cref="InputActionContext{T}"/>.
+/// </summary>
 internal readonly struct InputActionContext
 {
     internal InputActionContext(InputAction action, ActionEvent evt)

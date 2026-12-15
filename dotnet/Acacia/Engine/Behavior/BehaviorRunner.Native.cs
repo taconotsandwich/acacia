@@ -281,7 +281,8 @@ public sealed partial class BehaviorRunner
         if (state.GraphRevision != _active.Revision)
         {
             throw new InvalidOperationException(
-                $"Native behavior state revision {state.GraphRevision} does not match active revision {_active.Revision}."
+                $"Native behavior state revision {state.GraphRevision} does not match active revision "
+                    + $"{_active.Revision}."
             );
         }
 

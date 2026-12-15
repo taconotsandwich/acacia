@@ -110,14 +110,17 @@ public static partial class ScriptReferenceRuntime
             if (!hasId || !hasName || !ReferenceEquals(byId, byName))
             {
                 throw new InvalidOperationException(
-                    $"Reference factory registration conflicts for type ID 0x{typeId:X16} and canonical name '{canonicalTypeName}'."
+                    $"Reference factory registration conflicts for type ID 0x{typeId:X16} and canonical name "
+                        + $"'{canonicalTypeName}'."
                 );
             }
             if (registered.LayoutFingerprint != layoutFingerprint)
             {
                 throw new InvalidOperationException(
-                    $"Reference factory registration for type ID 0x{typeId:X16} and canonical name '{canonicalTypeName}' "
-                        + $"has layout 0x{layoutFingerprint:X16}, but {DescribeImplementation(registered.ImplementationType)} "
+                    $"Reference factory registration for type ID 0x{typeId:X16} and canonical name '{canonicalTypeName}"
+                        + "' "
+                        + $"has layout 0x{layoutFingerprint:X16}, but "
+                        + $"{DescribeImplementation(registered.ImplementationType)} "
                         + $"is registered with layout 0x{registered.LayoutFingerprint:X16}."
                 );
             }
@@ -146,7 +149,8 @@ public static partial class ScriptReferenceRuntime
             if (!hasId || !hasName || !ReferenceEquals(byId, byName))
             {
                 throw new InvalidOperationException(
-                    $"Reference factory lookup did not exactly match type ID 0x{typeId:X16} and canonical name '{canonicalTypeName}'."
+                    $"Reference factory lookup did not exactly match type ID 0x{typeId:X16} and canonical name "
+                        + $"'{canonicalTypeName}'."
                 );
             }
             entry = byId;
@@ -156,7 +160,8 @@ public static partial class ScriptReferenceRuntime
         if (created is not IAcaciaReferenceObject reference)
         {
             throw new InvalidOperationException(
-                $"Reference factory for '{entry.CanonicalTypeName}' (0x{entry.TypeId:X16}) returned an object that does not implement {nameof(IAcaciaReferenceObject)}."
+                $"Reference factory for '{entry.CanonicalTypeName}' (0x{entry.TypeId:X16}) returned an object that "
+                    + $"does not implement {nameof(IAcaciaReferenceObject)}."
             );
         }
         if (
@@ -211,7 +216,8 @@ public static partial class ScriptReferenceRuntime
         if (ReadReferenceValue(resolved) is T typed)
             return typed;
         throw new InvalidOperationException(
-            $"Native reference contract validation returned a managed object incompatible with serialized field '{storageName}'."
+            "Native reference contract validation returned a managed object incompatible with serialized field "
+                + $"'{storageName}'."
         );
     }
 

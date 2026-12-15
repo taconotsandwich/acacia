@@ -8,6 +8,8 @@ public enum AudioSessionState : byte
     ResumeRequired = 2,
     Resuming = 3,
 
-    /// <summary>The platform media service is unavailable; wait for ResumeRequired before requesting activation.</summary>
+    /// <summary>
+    /// The platform media service is unavailable; wait for ResumeRequired before requesting activation.
+    /// </summary>
     Unavailable = 4,
 }

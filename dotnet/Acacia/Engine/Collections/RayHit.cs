@@ -12,7 +12,9 @@ public readonly struct RayHit<T>
     /// <summary>The distance along the ray at which the AABB was entered.</summary>
     public float Distance { get; }
 
-    /// <summary>Construct a hit. Intended for use by the wrapper layer; callers receive these from raycast methods.</summary>
+    /// <summary>
+    /// Construct a hit. Intended for use by the wrapper layer; callers receive these from raycast methods.
+    /// </summary>
     public RayHit(T value, float distance)
     {
         Value = value;

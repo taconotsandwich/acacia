@@ -123,7 +123,8 @@ internal sealed class ScriptReferenceGraphCapture
         if (attachment.EntityBits != _entityBits)
         {
             throw new InvalidOperationException(
-                $"RID {attachment.ReferenceId} belongs to entity 0x{attachment.EntityBits:X16}, not destination entity 0x{_entityBits:X16}."
+                $"RID {attachment.ReferenceId} belongs to entity 0x{attachment.EntityBits:X16}, not destination entity "
+                    + $"0x{_entityBits:X16}."
             );
         }
         if (
@@ -144,7 +145,8 @@ internal sealed class ScriptReferenceGraphCapture
         )
         {
             throw new InvalidOperationException(
-                $"RID {attachment.ReferenceId} belongs to table owner {attachment.TableOwnerId}, not destination owner {_externalTableOwnerId}."
+                $"RID {attachment.ReferenceId} belongs to table owner {attachment.TableOwnerId}, not destination owner "
+                    + $"{_externalTableOwnerId}."
             );
         }
         return AttachedReferenceMarker | attachment.ReferenceId;

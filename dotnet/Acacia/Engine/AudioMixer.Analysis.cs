@@ -237,7 +237,8 @@ public static unsafe partial class AudioMixer
         );
 
     /// <summary>
-    /// The newest analysis of the bus, or null while no tap runs or none has completed a hop yet. This allocates the bins;
+    /// The newest analysis of the bus, or null while no tap runs or none has completed a hop yet. This allocates the
+    /// bins;
     /// <see cref="ReadSpectrum"/> fills a snapshot the caller keeps.
     /// </summary>
     public static AudioSpectrumSnapshot? Spectrum(AudioBusId bus)
@@ -247,8 +248,10 @@ public static unsafe partial class AudioMixer
     }
 
     /// <summary>
-    /// Fill <paramref name="snapshot"/> with the newest analysis of the bus, without allocating when the snapshot was sized
-    /// by an earlier read. False means no new reading: no tap runs, none has completed a hop yet, or the render thread kept
+    /// Fill <paramref name="snapshot"/> with the newest analysis of the bus, without allocating when the snapshot was
+    /// sized
+    /// by an earlier read. False means no new reading: no tap runs, none has completed a hop yet, or the render thread
+    /// kept
     /// overtaking the read.
     /// </summary>
     public static bool ReadSpectrum(AudioBusId bus, AudioSpectrumSnapshot snapshot) =>
@@ -257,8 +260,10 @@ public static unsafe partial class AudioMixer
         );
 
     /// <summary>
-    /// Start measuring the bus's post-fader loudness and true peak; a tap already running on the bus starts over. The first
-    /// reading arrives after 100 ms of audio, the momentary loudness after 400 ms and the short-term loudness after 3 s.
+    /// Start measuring the bus's post-fader loudness and true peak; a tap already running on the bus starts over. The
+    /// first
+    /// reading arrives after 100 ms of audio, the momentary loudness after 400 ms and the short-term loudness after 3
+    /// s.
     /// </summary>
     public static void StartLoudness(AudioBusId bus) =>
         AudioInterop.Check(NativeMethods.acacia_audio_mixer_start_loudness(bus.Value), "Audio loudness start failed");
@@ -275,7 +280,8 @@ public static unsafe partial class AudioMixer
         );
 
     /// <summary>
-    /// Start the bus's measurement over: the integrated loudness, the maxima and the true peak forget what they heard. A bus
+    /// Start the bus's measurement over: the integrated loudness, the maxima and the true peak forget what they heard.
+    /// A bus
     /// without a tap is left alone.
     /// </summary>
     public static void ResetLoudness(AudioBusId bus) =>

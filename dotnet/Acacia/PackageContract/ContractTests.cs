@@ -49,7 +49,8 @@ internal static class ContractTests
         );
         Check(
             "else",
-            "#if TARGET\npublic class Consumer { }\n#else\npublic class Consumer { public Target Value = new(); }\n#endif",
+            "#if TARGET\npublic class Consumer { }\n#else\npublic class Consumer { public Target Value = new(); }\n"
+                + "#endif",
             "public class Target { }",
             [],
             true
@@ -101,7 +102,8 @@ internal static class ContractTests
         );
         Check(
             "interop",
-            "public partial class Consumer { [System.Runtime.InteropServices.LibraryImport(\"fixture\")] public static partial int Call(); }",
+            "public partial class Consumer { [System.Runtime.InteropServices.LibraryImport(\"fixture\")] public static "
+                + "partial int Call(); }",
             "public class Target { }",
             [],
             false
@@ -130,21 +132,25 @@ internal static class ContractTests
         );
         Check(
             "alternative-local",
-            "public class Consumer { public int Value() {\n#if TARGET\nint value = 1;\n#else\nint value = 2;\n#endif\nreturn value; } }",
+            "public class Consumer { public int Value() {\n#if TARGET\nint value = 1;\n#else\nint value = 2;\n#endif\n"
+                + "return value; } }",
             "public class Target { }",
             [],
             false
         );
         Check(
             "tuple-element",
-            "public class Consumer { public string Value() { (string Key, int Count) pair = (\"a\", 1); return pair.Key; } }",
-            "public class Target { public string Value() { (string Key, int Count) pair = (\"b\", 2); return pair.Key; } }",
+            "public class Consumer { public string Value() { (string Key, int Count) pair = (\"a\", 1); return pair."
+                + "Key; } }",
+            "public class Target { public string Value() { (string Key, int Count) pair = (\"b\", 2); return pair.Key; "
+                + "} }",
             [],
             false
         );
         Check(
             "tuple-element-type",
-            "public class Consumer { public object Value() { (Target Item, int Count) pair = (new(), 1); return pair.Item; } }",
+            "public class Consumer { public object Value() { (Target Item, int Count) pair = (new(), 1); return pair."
+                + "Item; } }",
             "public class Target { }",
             [],
             true

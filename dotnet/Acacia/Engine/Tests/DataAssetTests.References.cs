@@ -10,7 +10,9 @@ namespace Acacia.Engine.Tests;
 /// </summary>
 public partial class DataAssetTests
 {
-    /// <summary>The plan's example, which the acacia-import suite bakes into <c>aval/ability_data.rust.aval</c>.</summary>
+    /// <summary>
+    /// The plan's example, which the acacia-import suite bakes into <c>aval/ability_data.rust.aval</c>.
+    /// </summary>
     private const string AbilityExample = """
         type = "AbilityData"
         abilityName = "Toxic Detonation"
@@ -71,7 +73,8 @@ public partial class DataAssetTests
     public void Load_AReferenceTypeAcceptsTheCanonicalName()
     {
         AbilityData ability = LoadAbility(
-            "type = \"AbilityData\"\n[[actions]]\ntype = \"Acacia.Engine.Tests.Abilities.ApplyHealAction\"\namount = 2.0\n"
+            "type = \"AbilityData\"\n[[actions]]\ntype = \"Acacia.Engine.Tests.Abilities.ApplyHealAction\"\namount = 2."
+                + "0\n"
         );
 
         Assert.Equal(2f, Assert.IsType<ApplyHealAction>(Assert.Single(ability.actions)).amount);
@@ -95,7 +98,8 @@ public partial class DataAssetTests
     public void Load_AGenericImplementationTakesItsTypeArgumentsFromTheField()
     {
         AbilityData ability = LoadAbility(
-            "type = \"AbilityData\"\n[[onHit]]\ntype = \"Acacia.Engine.Tests.Abilities.Burn<Acacia.Engine.Tests.Abilities.Fire>\"\ndps = 2.0\n"
+            "type = \"AbilityData\"\n[[onHit]]\ntype = \"Acacia.Engine.Tests.Abilities.Burn<Acacia.Engine.Tests."
+                + "Abilities.Fire>\"\ndps = 2.0\n"
         );
 
         Assert.Equal(2f, Assert.IsType<Burn<Fire>>(Assert.Single(ability.onHit)).dps);
@@ -117,7 +121,8 @@ public partial class DataAssetTests
 
     [Theory]
     [InlineData(
-        "[[actions]]\ntype = \"ApplyHealAction\"\n[[actions]]\ntype = \"CompareStatusAction\"\n[actions.actionToExecute]\ntype = \"Teleport\"\n",
+        "[[actions]]\ntype = \"ApplyHealAction\"\n[[actions]]\ntype = \"CompareStatusAction\"\n[actions."
+            + "actionToExecute]\ntype = \"Teleport\"\n",
         "actions[1].actionToExecute.type",
         "'Teleport' is not a known [Reference] implementation of 'Acacia.Engine.Tests.Abilities.AbilityAction'."
     )]
@@ -132,12 +137,14 @@ public partial class DataAssetTests
     [InlineData(
         "[[actions]]\ntype = \"ApplyHealAction\"\n\"$id\" = 1\n",
         "actions[0]",
-        "'$id' shares an object, but a data asset holds a tree: make the object its own asset and refer to it with AssetRef<T>."
+        "'$id' shares an object, but a data asset holds a tree: make the object its own asset and refer to it with "
+            + "AssetRef<T>."
     )]
     [InlineData(
         "[[actions]]\n\"$ref\" = 1\n",
         "actions[0]",
-        "'$ref' shares an object, but a data asset holds a tree: make the object its own asset and refer to it with AssetRef<T>."
+        "'$ref' shares an object, but a data asset holds a tree: make the object its own asset and refer to it with "
+            + "AssetRef<T>."
     )]
     public void Load_ABadReferenceNamesItsPath(string body, string path, string detail)
     {

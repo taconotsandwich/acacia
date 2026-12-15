@@ -17,31 +17,38 @@ public partial class SourceGeneratorTests
         "public Upgrade Next = new();",
         "public sealed class Upgrade { public int Level; }",
         "Next",
-        "Field 'Next' on 'Game.Weapon' uses 'Game.Upgrade', which a data asset cannot store: a class or struct stored by value must be [Serializable]"
+        "Field 'Next' on 'Game.Weapon' uses 'Game.Upgrade', which a data asset cannot store: a class or struct stored "
+            + "by value must be [Serializable]"
     )]
     [InlineData(
         "public Holder Outer = new();",
-        "[Serializable] public sealed class Holder { public Upgrade Inner = new(); }\npublic sealed class Upgrade { public int Level; }",
+        "[Serializable] public sealed class Holder { public Upgrade Inner = new(); }\npublic sealed class Upgrade { "
+            + "public int Level; }",
         "Outer",
-        "Field 'Outer.Inner' on 'Game.Weapon' uses 'Game.Upgrade', which a data asset cannot store: a class or struct stored by value must be [Serializable]"
+        "Field 'Outer.Inner' on 'Game.Weapon' uses 'Game.Upgrade', which a data asset cannot store: a class or struct "
+            + "stored by value must be [Serializable]"
     )]
     [InlineData(
         "public object Anything = new();",
         "",
         "Anything",
-        "Field 'Anything' on 'Game.Weapon' uses 'object', which a data asset cannot store: the type has no tree encoding"
+        "Field 'Anything' on 'Game.Weapon' uses 'object', which a data asset cannot store: the type has no tree "
+            + "encoding"
     )]
     [InlineData(
         "public Upgrade[] Upgrades = Array.Empty<Upgrade>();",
         "[Serializable] public sealed class Upgrade { private Upgrade() { } public int Level; }",
         "Upgrades",
-        "Field 'Upgrades' on 'Game.Weapon' uses 'Game.Upgrade', which a data asset cannot store: the type needs an accessible parameterless constructor"
+        "Field 'Upgrades' on 'Game.Weapon' uses 'Game.Upgrade', which a data asset cannot store: the type needs an "
+            + "accessible parameterless constructor"
     )]
     [InlineData(
-        "[SerializeField] private Hidden hidden = new();\n[Serializable] private sealed class Hidden { public int Level; }",
+        "[SerializeField] private Hidden hidden = new();\n[Serializable] private sealed class Hidden { public int "
+            + "Level; }",
         "",
         "hidden",
-        "Field 'hidden' on 'Game.Weapon' uses 'Game.Weapon.Hidden', which a data asset cannot store: generated code cannot name the type"
+        "Field 'hidden' on 'Game.Weapon' uses 'Game.Weapon.Hidden', which a data asset cannot store: generated code "
+            + "cannot name the type"
     )]
     public void DataAssets_AFieldTheTreeCannotStoreIsAnError(string members, string types, string at, string message)
     {

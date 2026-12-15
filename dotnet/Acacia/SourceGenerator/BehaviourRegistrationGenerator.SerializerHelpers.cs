@@ -43,29 +43,39 @@ namespace Acacia.SourceGenerator
                 case "char":
                     return $"tw.Write((ushort){varExpr})";
                 case "string":
-                    return $"{{ var __s = {varExpr}; if (__s == null) {{ tw.Write(-1); }} else {{ var __sb = Encoding.UTF8.GetBytes(__s); tw.Write(__sb.Length); tw.Write(__sb); }} }}";
+                    return $"{{ var __s = {varExpr}; if (__s == null) {{ tw.Write(-1); }} else {{ var __sb = Encoding."
+                        + $"UTF8.GetBytes(__s); tw.Write(__sb.Length); tw.Write(__sb); }} }}";
                 case "Vector2":
                     return $"{{ tw.Write({varExpr}.X); tw.Write({varExpr}.Y); }}";
                 case "Vector3":
                     return $"{{ tw.Write({varExpr}.X); tw.Write({varExpr}.Y); tw.Write({varExpr}.Z); }}";
                 case "Vector4":
-                    return $"{{ tw.Write({varExpr}.X); tw.Write({varExpr}.Y); tw.Write({varExpr}.Z); tw.Write({varExpr}.W); }}";
+                    return $"{{ tw.Write({varExpr}.X); tw.Write({varExpr}.Y); tw.Write({varExpr}.Z); tw.Write({varExpr}"
+                        + $".W); }}";
                 case "Quaternion":
-                    return $"{{ tw.Write({varExpr}.X); tw.Write({varExpr}.Y); tw.Write({varExpr}.Z); tw.Write({varExpr}.W); }}";
+                    return $"{{ tw.Write({varExpr}.X); tw.Write({varExpr}.Y); tw.Write({varExpr}.Z); tw.Write({varExpr}"
+                        + $".W); }}";
                 case "Matrix4x4":
-                    return $"{{ var __m = {varExpr}; tw.Write(__m.M11); tw.Write(__m.M12); tw.Write(__m.M13); tw.Write(__m.M14); tw.Write(__m.M21); tw.Write(__m.M22); tw.Write(__m.M23); tw.Write(__m.M24); tw.Write(__m.M31); tw.Write(__m.M32); tw.Write(__m.M33); tw.Write(__m.M34); tw.Write(__m.M41); tw.Write(__m.M42); tw.Write(__m.M43); tw.Write(__m.M44); }}";
+                    return $"{{ var __m = {varExpr}; tw.Write(__m.M11); tw.Write(__m.M12); tw.Write(__m.M13); tw."
+                        + "Write(__m.M14); tw.Write(__m.M21); tw.Write(__m.M22); tw.Write(__m.M23); tw.Write(__m.M24); "
+                        + "tw.Write(__m.M31); tw.Write(__m.M32); tw.Write(__m.M33); tw.Write(__m.M34); tw.Write(__m."
+                        + $"M41); tw.Write(__m.M42); tw.Write(__m.M43); tw.Write(__m.M44); }}";
                 case "Color":
-                    return $"{{ tw.Write({varExpr}.R); tw.Write({varExpr}.G); tw.Write({varExpr}.B); tw.Write({varExpr}.A); }}";
+                    return $"{{ tw.Write({varExpr}.R); tw.Write({varExpr}.G); tw.Write({varExpr}.B); tw.Write({varExpr}"
+                        + $".A); }}";
                 case "Color32":
-                    return $"{{ tw.Write({varExpr}.R); tw.Write({varExpr}.G); tw.Write({varExpr}.B); tw.Write({varExpr}.A); }}";
+                    return $"{{ tw.Write({varExpr}.R); tw.Write({varExpr}.G); tw.Write({varExpr}.B); tw.Write({varExpr}"
+                        + $".A); }}";
                 case "Rect":
-                    return $"{{ tw.Write({varExpr}.X); tw.Write({varExpr}.Y); tw.Write({varExpr}.Width); tw.Write({varExpr}.Height); }}";
+                    return $"{{ tw.Write({varExpr}.X); tw.Write({varExpr}.Y); tw.Write({varExpr}.Width); tw."
+                        + $"Write({varExpr}.Height); }}";
                 case "RangeInt":
                     return $"{{ tw.Write({varExpr}.Start); tw.Write({varExpr}.Length); }}";
                 case "enum":
                     return GetEnumElementWriteExpression(varExpr, typeName, enumUnderlyingType);
                 case "assetRef":
-                    return $"{{ var __assetId = {varExpr}.Id.ToString(); var __bytes = Encoding.UTF8.GetBytes(__assetId); tw.Write(__bytes.Length); tw.Write(__bytes); }}";
+                    return $"{{ var __assetId = {varExpr}.Id.ToString(); var __bytes = Encoding.UTF8."
+                        + $"GetBytes(__assetId); tw.Write(__bytes.Length); tw.Write(__bytes); }}";
                 default:
                     return "{ }";
             }
@@ -133,7 +143,8 @@ namespace Acacia.SourceGenerator
                 case "ulong":
                     return "r.ReadUInt64()";
                 case "string":
-                    return "((Func<string?>)(() => { int __slen = r.ReadInt32(); if (__slen < 0) return null; if (__slen == 0) return \"\"; return Encoding.UTF8.GetString(r.ReadBytes(__slen)); }))()";
+                    return "((Func<string?>)(() => { int __slen = r.ReadInt32(); if (__slen < 0) return null; if "
+                        + "(__slen == 0) return \"\"; return Encoding.UTF8.GetString(r.ReadBytes(__slen)); }))()";
                 case "Vector2":
                     return "new Vector2(r.ReadSingle(), r.ReadSingle())";
                 case "Vector3":
@@ -143,7 +154,10 @@ namespace Acacia.SourceGenerator
                 case "Quaternion":
                     return "new Quaternion(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle())";
                 case "Matrix4x4":
-                    return "new Matrix4x4(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle())";
+                    return "new Matrix4x4(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r."
+                        + "ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle()"
+                        + ", r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r."
+                        + "ReadSingle())";
                 case "Color":
                     return "new Color(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle())";
                 case "Color32":
@@ -155,7 +169,8 @@ namespace Acacia.SourceGenerator
                 case "enum":
                     return GetEnumElementReadExpression(typeName, enumUnderlyingType);
                 case "assetRef":
-                    return $"((Func<{typeName}>)(() => {{ int __len = r.ReadInt32(); if (__len <= 0) return {typeName}.Empty; return {typeName}.Parse(Encoding.UTF8.GetString(r.ReadBytes(__len))); }}))()";
+                    return $"((Func<{typeName}>)(() => {{ int __len = r.ReadInt32(); if (__len <= 0) return {typeName}."
+                        + $"Empty; return {typeName}.Parse(Encoding.UTF8.GetString(r.ReadBytes(__len))); }}))()";
                 default:
                     return "default";
             }

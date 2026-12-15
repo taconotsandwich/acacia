@@ -127,7 +127,8 @@ internal sealed partial class ScriptCollectionCodec<T>
             );
         if (Unsafe.SizeOf<T>() != size)
             throw new InvalidOperationException(
-                $"Dynamic collection tag {tag} has width {size}, but {typeof(T).FullName} has width {Unsafe.SizeOf<T>()}."
+                $"Dynamic collection tag {tag} has width {size}, but {typeof(T).FullName} has width "
+                    + $"{Unsafe.SizeOf<T>()}."
             );
         if (!BitConverter.IsLittleEndian)
             throw new PlatformNotSupportedException(

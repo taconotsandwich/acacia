@@ -152,10 +152,15 @@ namespace Acacia.SourceGenerator
             public string Name { get; }
             public NetWireType Type { get; }
 
-            /// <summary>False for a non-public [SerializeField] field, which the codec reaches through an accessor.</summary>
+            /// <summary>
+            /// False for a non-public [SerializeField] field, which the codec reaches through an accessor.
+            /// </summary>
             public bool Accessible { get; }
 
-            /// <summary>The field's type as its accessor returns it, over the same type parameters as <see cref="NetStructCodec.AccessorOwner"/>.</summary>
+            /// <summary>
+            /// The field's type as its accessor returns it, over the same type parameters as
+            /// <see cref="NetStructCodec.AccessorOwner"/>.
+            /// </summary>
             public string AccessorType { get; }
         }
 
@@ -413,7 +418,8 @@ namespace Acacia.SourceGenerator
                     if (_indirection == open.Indirection)
                     {
                         reason =
-                            $"'{name}' holds itself outside any list or array; a struct cycle must pass through a list or array, as a nullable holds its value inline";
+                            $"'{name}' holds itself outside any list or array; a struct cycle must pass through a list "
+                            + "or array, as a nullable holds its value inline";
                         return null;
                     }
                     return new NetWireType(NetFieldKind.Struct, code, structCodec: open.Codec);
@@ -465,7 +471,8 @@ namespace Acacia.SourceGenerator
                         if (fieldType == null)
                         {
                             reason =
-                                $"field '{field.Name}' of '{name}' has type '{field.Type.CanonicalName()}': {fieldReason}";
+                                $"field '{field.Name}' of '{name}' has type '{field.Type.CanonicalName()}': "
+                                + $"{fieldReason}";
                             // A struct completed inside this one may hold it again, so
                             // none of them keeps a codec that names this failed one.
                             for (int index = completed; index < _completed.Count; index++)
@@ -486,7 +493,9 @@ namespace Acacia.SourceGenerator
                 return new NetWireType(NetFieldKind.Struct, code, structCodec: codec);
             }
 
-            /// <summary>How deep generic type arguments nest in <paramref name="type"/>: 0 for a non-generic type.</summary>
+            /// <summary>
+            /// How deep generic type arguments nest in <paramref name="type"/>: 0 for a non-generic type.
+            /// </summary>
             private static int GenericDepth(ITypeSymbol type)
             {
                 if (type is IArrayTypeSymbol array)
@@ -505,7 +514,10 @@ namespace Acacia.SourceGenerator
                 return chain;
             }
 
-            /// <summary>The type's code with each of <paramref name="parameters"/> named as the accessor class's <c>__T</c> parameter at its index.</summary>
+            /// <summary>
+            /// The type's code with each of <paramref name="parameters"/> named as the accessor class's <c>__T</c>
+            /// parameter at its index.
+            /// </summary>
             private static string OverParameters(ITypeSymbol type, List<ITypeParameterSymbol> parameters) =>
                 string.Concat(
                     type.ToDisplayParts(SymbolDisplayFormat.FullyQualifiedFormat)

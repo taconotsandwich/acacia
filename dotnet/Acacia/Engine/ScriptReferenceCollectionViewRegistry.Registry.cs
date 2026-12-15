@@ -197,7 +197,8 @@ internal static partial class ScriptReferenceCollectionViewRegistry
             if (!attachment.IsAttached)
             {
                 throw new InvalidOperationException(
-                    $"Serialized collection scratch can only be cleared after attachment; source state is {attachment.State}."
+                    "Serialized collection scratch can only be cleared after attachment; source state is "
+                        + $"{attachment.State}."
                 );
             }
             lock (_fields)
@@ -284,7 +285,8 @@ internal static partial class ScriptReferenceCollectionViewRegistry
             )
             {
                 throw new InvalidOperationException(
-                    "A serialized reference collection field was registered with colliding role, type, tag, or codec metadata."
+                    "A serialized reference collection field was registered with colliding role, type, tag, or codec "
+                        + "metadata."
                 );
             }
         }

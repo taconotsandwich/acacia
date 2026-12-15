@@ -20,7 +20,8 @@ namespace Acacia.SourceGenerator
             code.Append("namespace ").Append(module.Substring(0, separator)).AppendLine(" {");
             code.Append("public static class ").Append(module.Substring(separator + 1)).AppendLine(" {");
             code.AppendLine(
-                "public static global::Acacia.Testing.TestCaseDefinition[] GetTests() => new global::Acacia.Testing.TestCaseDefinition[] {"
+                "public static global::Acacia.Testing.TestCaseDefinition[] GetTests() => new global::Acacia.Testing."
+                    + "TestCaseDefinition[] {"
             );
             for (int index = 0; index < cases.Count; index++)
             {
@@ -133,10 +134,14 @@ namespace Acacia.SourceGenerator
                 "[global::System.Runtime.InteropServices.UnmanagedCallersOnly(EntryPoint = \"managed_test_dispatch\")]"
             );
             code.AppendLine(
-                "public static int Dispatch(nint requestPtr, int requestLen, nint responsePtr, int responseCapacity) => DispatchManaged(requestPtr, requestLen, responsePtr, responseCapacity);"
+                "public static int Dispatch(nint requestPtr, int requestLen, nint responsePtr, int responseCapacity) ="
+                    + "> DispatchManaged(requestPtr, requestLen, responsePtr, responseCapacity);"
             );
             code.AppendLine(
-                "public static int DispatchManaged(nint requestPtr, int requestLen, nint responsePtr, int responseCapacity) { try { return (dispatcher ??= CreateDispatcher()).Dispatch(requestPtr, requestLen, responsePtr, responseCapacity); } catch (global::System.Exception error) { global::System.Console.Error.WriteLine(error); return -3; } }"
+                "public static int DispatchManaged(nint requestPtr, int requestLen, nint responsePtr, int "
+                    + "responseCapacity) { try { return (dispatcher ??= CreateDispatcher()).Dispatch(requestPtr, "
+                    + "requestLen, responsePtr, responseCapacity); } catch (global::System.Exception error) { global::"
+                    + "System.Console.Error.WriteLine(error); return -3; } }"
             );
             code.AppendLine("}\n}");
             return code.ToString();

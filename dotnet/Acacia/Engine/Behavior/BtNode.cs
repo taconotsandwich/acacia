@@ -43,7 +43,10 @@ public sealed class BtNode
     /// <summary>Gets the child nodes (empty for leaves).</summary>
     public IReadOnlyList<BtNode> Children { get; }
 
-    /// <summary>Gets the referenced leaf/region/condition name, or <see langword="null"/> for composites and decorators without a name.</summary>
+    /// <summary>
+    /// Gets the referenced leaf/region/condition name, or <see langword="null"/> for composites and decorators without
+    /// a name.
+    /// </summary>
     public string? LeafName { get; }
 
     /// <summary>Gets the parallel resolution policy (only meaningful for <see cref="BtNodeKind.Parallel"/>).</summary>
@@ -55,7 +58,10 @@ public sealed class BtNode
     /// <summary>Gets the repeat count for <see cref="BtNodeKind.Repeat"/> (-1 means forever).</summary>
     public int RepeatCount { get; }
 
-    /// <summary>Gets the duration in seconds for <see cref="BtNodeKind.Wait"/>, <see cref="BtNodeKind.Cooldown"/>, and <see cref="BtNodeKind.Timeout"/>.</summary>
+    /// <summary>
+    /// Gets the duration in seconds for <see cref="BtNodeKind.Wait"/>, <see cref="BtNodeKind.Cooldown"/>, and
+    /// <see cref="BtNodeKind.Timeout"/>.
+    /// </summary>
     public float Seconds { get; }
 
     /// <summary>

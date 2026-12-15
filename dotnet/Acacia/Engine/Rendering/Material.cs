@@ -103,7 +103,9 @@ public abstract class Material
         }
     }
 
-    /// <summary>The alpha cutoff threshold, used when <see cref="AlphaMode"/> is <see cref="AlphaMode.Cutoff"/>.</summary>
+    /// <summary>
+    /// The alpha cutoff threshold, used when <see cref="AlphaMode"/> is <see cref="AlphaMode.Cutoff"/>.
+    /// </summary>
     public float AlphaCutoff
     {
         get

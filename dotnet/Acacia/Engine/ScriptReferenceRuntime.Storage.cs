@@ -186,7 +186,8 @@ public static partial class ScriptReferenceRuntime
         if (!attachment.IsAttached)
         {
             throw new InvalidOperationException(
-                $"Reference field storage requires an attached reference object; its current state is {attachment.State}."
+                "Reference field storage requires an attached reference object; its current state is "
+                    + $"{attachment.State}."
             );
         }
         if (
@@ -242,7 +243,8 @@ public static partial class ScriptReferenceRuntime
         if (serializedTypeTag == FixedTagReferenceRid)
         {
             throw new InvalidOperationException(
-                "RID fields cannot use generic fixed-value access; reads must use the RID helper and writes must use validated reference mutation APIs."
+                "RID fields cannot use generic fixed-value access; reads must use the RID helper and writes must use "
+                    + "validated reference mutation APIs."
             );
         }
 
@@ -257,7 +259,8 @@ public static partial class ScriptReferenceRuntime
         if (actualWidth != expectedWidth)
         {
             throw new InvalidOperationException(
-                $"Managed fixed value width {actualWidth} does not match serialized type tag {serializedTypeTag} width {expectedWidth}."
+                $"Managed fixed value width {actualWidth} does not match serialized type tag {serializedTypeTag} width "
+                    + $"{expectedWidth}."
             );
         }
     }
@@ -272,7 +275,8 @@ public static partial class ScriptReferenceRuntime
         }
 
         warningSink?.Invoke(
-            $"No managed reference factory is registered for '{canonicalTypeName}' (0x{typeId:X16}); the reference resolves to null."
+            $"No managed reference factory is registered for '{canonicalTypeName}' (0x{typeId:X16}); the reference "
+                + "resolves to null."
         );
     }
 

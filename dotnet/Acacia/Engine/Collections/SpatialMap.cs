@@ -34,7 +34,9 @@ public sealed class SpatialMap<T> : IDisposable
         ) { }
 
     /// <summary>Create a map with explicit bounds and subdivision configuration.</summary>
-    /// <exception cref="InvalidOperationException"><c>sizeof(T) &gt; 8</c>, or the native allocator returned null.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// <c>sizeof(T) &gt; 8</c>, or the native allocator returned null.
+    /// </exception>
     public SpatialMap(Aabb3D bounds, int maxLeafElements = DefaultMaxLeafElements, int maxDepth = DefaultMaxDepth)
     {
         ValueMarshal.EnsureValueSizeFits<T>();

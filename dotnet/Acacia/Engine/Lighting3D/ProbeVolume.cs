@@ -111,7 +111,10 @@ public sealed partial class ProbeVolume : Component3D
         }
     }
 
-    /// <summary>The probes along each axis of a box of <paramref name="size"/> metres, between 2 and <see cref="MaxProbesPerAxis"/>.</summary>
+    /// <summary>
+    /// The probes along each axis of a box of <paramref name="size"/> metres, between 2 and
+    /// <see cref="MaxProbesPerAxis"/>.
+    /// </summary>
     public static (uint X, uint Y, uint Z) ProbeCountsFor(Vector3 size, float spacing) =>
         (Count(size.X / spacing), Count(size.Y / spacing), Count(size.Z / spacing));
 

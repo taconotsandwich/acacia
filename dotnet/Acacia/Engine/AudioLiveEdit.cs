@@ -17,7 +17,9 @@ public abstract record AudioLiveEdit
         public ulong At { get; }
         public AudioFade Fade { get; }
 
-        /// <summary>Replace the inspected graph using clips and impulse responses from the runtime's loaded banks.</summary>
+        /// <summary>
+        /// Replace the inspected graph using clips and impulse responses from the runtime's loaded banks.
+        /// </summary>
         public GraphDefinition(
             AudioVoiceId voice,
             ulong graphId,

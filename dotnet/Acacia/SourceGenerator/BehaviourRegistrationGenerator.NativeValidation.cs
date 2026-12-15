@@ -376,7 +376,8 @@ namespace Acacia.SourceGenerator
                             sites.Add(
                                 new NativeAggregateViolationSite(
                                     field.Name + ".key",
-                                    $"dictionary key layout '{field.Name}.key.{referencePath}' contains RID identity; RID dictionary keys are forbidden",
+                                    $"dictionary key layout '{field.Name}.key.{referencePath}' contains RID identity; "
+                                        + "RID dictionary keys are forbidden",
                                     isInitializer: false,
                                     fieldLocation
                                 )

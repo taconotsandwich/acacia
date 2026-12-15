@@ -44,7 +44,9 @@ internal sealed partial class ManagedEditorWindowHost
         return updates;
     }
 
-    /// <summary>Hands the open window the asset it declared it opens; what the window throws reaches the caller.</summary>
+    /// <summary>
+    /// Hands the open window the asset it declared it opens; what the window throws reaches the caller.
+    /// </summary>
     internal void AssetOpened(string id, string assetId, string path)
     {
         if (!openWindows.TryGetValue(id, out var open))

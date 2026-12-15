@@ -114,7 +114,8 @@ public partial class SourceGeneratorTests
     public void DataAssets_AnOrdinaryFieldMayBeNamedType()
     {
         string source = AbilitySource(
-            "[Serializable] public sealed class DamageTypeRule { public string type = \"\"; public float multiplier = 1f; }",
+            "[Serializable] public sealed class DamageTypeRule { public string type = \"\"; public float multiplier = "
+                + "1f; }",
             """
             public sealed class CombatRulesConfig : AcaciaDataAsset
             {
@@ -185,11 +186,13 @@ public partial class SourceGeneratorTests
     [Theory]
     [InlineData(
         "[Serializable] public sealed class Spread<T, TRadius> : IEffect<T> { }",
-        "generic implementation 'Game.Spread<T, TRadius>' for 'Game.IEffect<Game.Fire>' has type parameters that cannot be inferred from the closed contract"
+        "generic implementation 'Game.Spread<T, TRadius>' for 'Game.IEffect<Game.Fire>' has type parameters that "
+            + "cannot be inferred from the closed contract"
     )]
     [InlineData(
         "[Serializable] public sealed class Chill<T> : IEffect<T> where T : struct { }",
-        "generic implementation 'Game.Chill<T>' cannot be constructed for closed contract 'Game.IEffect<Game.Fire>' because its generic constraints are not satisfied"
+        "generic implementation 'Game.Chill<T>' cannot be constructed for closed contract 'Game.IEffect<Game.Fire>' "
+            + "because its generic constraints are not satisfied"
     )]
     public void DataAssets_AGenericImplementationThatCannotBeClosedIsAnError(string implementation, string reason)
     {

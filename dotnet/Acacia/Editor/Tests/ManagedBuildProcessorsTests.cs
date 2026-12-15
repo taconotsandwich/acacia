@@ -7,7 +7,8 @@ namespace Acacia.Editor.Tests;
 public sealed class ManagedBuildProcessorsTests
 {
     private const string Build =
-        """{"target":"ios-sim","label":"iOS Simulator","profile":"release","outputPath":"artifacts/player","startupNodeAsset":"assets/scenes/start.acacia","aot":true}""";
+        """{"target":"ios-sim","label":"iOS Simulator","profile":"re"""
+        + """lease","outputPath":"artifacts/player","startupNodeAsset":"assets/scenes/start.acacia","aot":true}""";
 
     [Theory]
     [InlineData("false")]

@@ -147,7 +147,8 @@ namespace Game
             Assert.Equal(Convert.ToHexString(expected), Convert.ToHexString(encoded));
             string icon = iconId.ToString();
             Assert.Equal(
-                $"True|True|True|{icon}|{icon},AssetRef<Icon>.Empty|{new Color(1f, 0.5f, 0.25f)}|{Color.Red}|True|{Color.Blue}",
+                $"True|True|True|{icon}|{icon},AssetRef<Icon>.Empty|{new Color(1f, 0.5f, 0.25f)}|{Color.Red}|True|"
+                    + $"{Color.Blue}",
                 codec.GetMethod("Describe")!.Invoke(null, new object[] { encoded })
             );
 

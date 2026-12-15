@@ -24,7 +24,10 @@ public readonly partial struct AudioVoice
         }
     }
 
-    /// <summary>Source playhead and grain pool state from the last render block. Position is independent of the voice's elapsed time.</summary>
+    /// <summary>
+    /// Source playhead and grain pool state from the last render block. Position is independent of the voice's elapsed
+    /// time.
+    /// </summary>
     public unsafe AudioGranularStatus GranularStatus
     {
         get

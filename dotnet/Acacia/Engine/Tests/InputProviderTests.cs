@@ -8,7 +8,8 @@ public sealed class InputProviderTests : IDisposable
     private readonly NativeInputWorld _world = NativeInputWorld.Install();
     private readonly TestProvider _provider = new();
     private const string Actions =
-        """{"maps":{"Gameplay":{"default":true,"actions":{"Fire":{"type":"Button","bindings":[{"path":"Gamepad/South"}]}}}}}""";
+        """{"maps":{"Gameplay":{"default":true"""
+        + ""","actions":{"Fire":{"type":"Button","bindings":[{"path":"Gamepad/South"}]}}}}}""";
     private static InputAction<bool> Fire =>
         new(Input.PrimaryUser, XxHash64.HashUtf8("Gameplay/Fire"), "Gameplay/Fire", InputTypes.Button);
 
@@ -143,7 +144,8 @@ public sealed class InputProviderTests : IDisposable
     public void UsageChangesReachBindingsOnAnAlreadyConnectedDevice()
     {
         _world.LoadActions(
-            """{"maps":{"Gameplay":{"default":true,"actions":{"Fire":{"type":"Button","bindings":[{"usage":"Submit"}]}}}}}"""
+            """{"maps":{"Gameplay":{"default":true"""
+                + ""","actions":{"Fire":{"type":"Button","bindings":[{"usage":"Submit"}]}}}}}"""
         );
         _provider.WriteInPoll = false;
         _provider.Context.SetUsage(_provider.Device, InputUsages.Submit, InputControlPath.Of(GamepadButton.East));

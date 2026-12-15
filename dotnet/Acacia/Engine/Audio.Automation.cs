@@ -2,7 +2,11 @@ namespace Acacia.Engine;
 
 public static partial class Audio
 {
-    /// <summary>Replace the target's curve and invalidate its prior handle. Gain and sends multiply their base levels; pan, transposition and effect parameters override their base values. Modulators combine afterward in slot order. Endpoint values are held.</summary>
+    /// <summary>
+    /// Replace the target's curve and invalidate its prior handle. Gain and sends multiply their base levels; pan,
+    /// transposition and effect parameters override their base values. Modulators combine afterward in slot order.
+    /// Endpoint values are held.
+    /// </summary>
     public static unsafe AudioAutomation ScheduleAutomation(
         AudioAutomationTarget target,
         ReadOnlySpan<AudioAutomationPoint> points

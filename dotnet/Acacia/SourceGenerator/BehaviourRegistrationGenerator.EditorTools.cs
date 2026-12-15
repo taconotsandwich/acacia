@@ -99,7 +99,8 @@ namespace Acacia.SourceGenerator
                             componentTarget = DescriptorKeyForComponentType(target);
                         else if (error is null)
                             error =
-                                $"component target '{target.ToDisplayString()}' must be a component class that is not abstract.";
+                                $"component target '{target.ToDisplayString()}' must be a component class that is not "
+                                + "abstract.";
                         break;
                 }
             }

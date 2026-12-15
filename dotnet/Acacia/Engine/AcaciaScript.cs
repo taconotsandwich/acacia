@@ -49,7 +49,8 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
             if (_scriptTypeId == 0 && !ScriptRuntime.TryGetScriptTypeId(this, out _scriptTypeId))
             {
                 throw new InvalidOperationException(
-                    "Script type is not registered. Build the gameplay assembly with Acacia.SourceGenerator before accessing ECS-backed script fields."
+                    "Script type is not registered. Build the gameplay assembly with Acacia.SourceGenerator before "
+                        + "accessing ECS-backed script fields."
                 );
             }
             return _scriptTypeId;
@@ -68,7 +69,8 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
             if (layoutId == 0)
             {
                 throw new InvalidOperationException(
-                    "Script packet layout metadata is missing. Rebuild the gameplay assembly with the current Acacia Weaver."
+                    "Script packet layout metadata is missing. Rebuild the gameplay assembly with the current Acacia "
+                        + "Weaver."
                 );
             }
             return layoutId;
@@ -82,7 +84,8 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
             if (_attachmentIdentity == 0)
             {
                 throw new InvalidOperationException(
-                    "Script attachment identity is not bound. Attach the managed script instance before accessing ECS-backed fields."
+                    "Script attachment identity is not bound. Attach the managed script instance before accessing ECS-"
+                        + "backed fields."
                 );
             }
             return ScriptOwnerKey.ForScript(Entity.Inner.Bits, ScriptTypeId, ScriptLayoutId, _attachmentIdentity);
@@ -280,7 +283,8 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
         if (ScriptReferenceRuntime.ReadReferenceValue(resolved) is T typed)
             return typed;
         throw new InvalidOperationException(
-            $"Native reference contract validation returned a managed object incompatible with serialized field '{storageName}'."
+            "Native reference contract validation returned a managed object incompatible with serialized field "
+                + $"'{storageName}'."
         );
     }
 

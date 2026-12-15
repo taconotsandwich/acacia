@@ -55,7 +55,8 @@ namespace Acacia.SourceGenerator
                 || (result is not null && !AgenticValueType(result))
             )
                 error =
-                    "AgenticTool requires owned JSON arguments and results and at most one injected CancellationToken; ref, out, params, optional parameters and delegates are unsupported.";
+                    "AgenticTool requires owned JSON arguments and results and at most one injected CancellationToken; "
+                    + "ref, out, params, optional parameters and delegates are unsupported.";
             var kind = attribute.NamedArguments.FirstOrDefault(pair => pair.Key == "Kind").Value.Value;
             if (kind is int kindValue && kindValue != 0 && kindValue != 1)
                 error = "Unknown AgenticToolKind.";

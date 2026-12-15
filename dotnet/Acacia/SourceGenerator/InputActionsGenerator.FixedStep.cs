@@ -59,7 +59,8 @@ namespace Acacia.SourceGenerator
 
                 if (!parameters.Add(ToParameterName(action.Name)))
                 {
-                    return $"action '{action.Name}' would share the frame constructor parameter '{ToParameterName(action.Name)}'";
+                    return $"action '{action.Name}' would share the frame constructor parameter "
+                        + $"'{ToParameterName(action.Name)}'";
                 }
 
                 switch (action.ValueType)
@@ -86,14 +87,17 @@ namespace Acacia.SourceGenerator
                 );
                 if (field != null)
                 {
-                    return $"field '{field.Name}' of value type '{custom.Name}' has the type '{field.Type}', which a frame cannot hold";
+                    return $"field '{field.Name}' of value type '{custom.Name}' has the type '{field.Type}', which a "
+                        + "frame cannot hold";
                 }
             }
 
             return null;
         }
 
-        /// <summary>The order of a frame's members, of its constructor's parameters and of its wire layout: by name.</summary>
+        /// <summary>
+        /// The order of a frame's members, of its constructor's parameters and of its wire layout: by name.
+        /// </summary>
         private static List<InputActionInfo> FrameOrder(List<InputActionInfo> actions)
         {
             return actions.OrderBy(a => a.Name, System.StringComparer.Ordinal).ToList();
@@ -110,7 +114,8 @@ namespace Acacia.SourceGenerator
             string frame = mapName.TrimStart('@') + "Frame";
             sb.AppendLine();
             sb.AppendLine(
-                $"        /// <summary>Handles one fixed step of the {GeneratorStrings.EscapeXml(mapName)} map.</summary>"
+                $"        /// <summary>Handles one fixed step of the {GeneratorStrings.EscapeXml(mapName)} map.</"
+                    + "summary>"
             );
             sb.AppendLine($"        public delegate void {frame}Handler(in {frame} frame);");
         }
@@ -128,10 +133,12 @@ namespace Acacia.SourceGenerator
             string frame = mapName.TrimStart('@') + "Frame";
             sb.AppendLine();
             sb.AppendLine(
-                $"        /// <summary>One fixed step of the {GeneratorStrings.EscapeXml(mapName)} map for one user: the step's tick, then each action over the step.</summary>"
+                $"        /// <summary>One fixed step of the {GeneratorStrings.EscapeXml(mapName)} map for one user: "
+                    + "the step's tick, then each action over the step.</summary>"
             );
             sb.AppendLine(
-                "        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]"
+                "        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind."
+                    + "Sequential)]"
             );
             sb.AppendLine($"        public readonly struct {frame}");
             sb.AppendLine("        {");
@@ -150,7 +157,8 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            }");
             sb.AppendLine();
             sb.AppendLine(
-                "            /// <summary>The fixed step's tick: Time.FixedTickCount as the 32-bit input sequence.</summary>"
+                "            /// <summary>The fixed step's tick: Time.FixedTickCount as the 32-bit input sequence.</"
+                    + "summary>"
             );
             sb.AppendLine("            public uint Tick { get; }");
             foreach (InputActionInfo action in ordered)
@@ -187,12 +195,14 @@ namespace Acacia.SourceGenerator
             string arguments = string.Join("", reads.Select(r => ", " + r));
             sb.AppendLine();
             sb.AppendLine(
-                "            /// <summary>Once per fixed step, before IFixedUpdate, with everything since this handler's last step.</summary>"
+                "            /// <summary>Once per fixed step, before IFixedUpdate, with everything since this "
+                    + "handler's last step.</summary>"
             );
             sb.AppendLine($"            public event {frame}Handler FixedStep");
             sb.AppendLine("            {");
             sb.AppendLine(
-                $"                add => InputFixedStep.Add(_user, 0x{mapId:X16}UL, \"{GeneratorStrings.LiteralBody(mapDisplayName)}\", value, _fixedStepInvoker);"
+                $"                add => InputFixedStep.Add(_user, 0x{mapId:X16}UL, \""
+                    + $"{GeneratorStrings.LiteralBody(mapDisplayName)}\", value, _fixedStepInvoker);"
             );
             sb.AppendLine($"                remove => InputFixedStep.Remove(_user, 0x{mapId:X16}UL, value);");
             sb.AppendLine("            }");

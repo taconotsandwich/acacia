@@ -22,7 +22,8 @@ public sealed class AggregateFieldReader
         if (bodyLength < 0 || bodyLength != payload.Length - sizeof(int))
         {
             throw new InvalidOperationException(
-                $"A dynamic aggregate element declared body length {bodyLength} but supplied {payload.Length - sizeof(int)} bytes."
+                $"A dynamic aggregate element declared body length {bodyLength} but supplied "
+                    + $"{payload.Length - sizeof(int)} bytes."
             );
         }
         _body = new System.IO.MemoryStream(payload, sizeof(int), bodyLength, writable: false);
@@ -115,7 +116,8 @@ public sealed class AggregateFieldReader
         if (ScriptReferenceRuntime.ReadReferenceValue(resolved) is T typed)
             return typed;
         throw new InvalidOperationException(
-            $"Native reference contract validation returned an object incompatible with aggregate leaf '{aggregatePath}'."
+            $"Native reference contract validation returned an object incompatible with aggregate leaf '{aggregatePath}"
+                + "'."
         );
     }
 

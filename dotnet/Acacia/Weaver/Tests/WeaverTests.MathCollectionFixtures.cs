@@ -201,18 +201,23 @@ public sealed partial class WeaverTests
                     + "\",\"typeId\":1,\"fixedFields\":[],\"dynamicFields\":["
                     + "{\"name\":\"V2Array\",\"memberPath\":[\"V2Array\"],\"kind\":1,\"elementTag\":"
                     + arrayElementTag
-                    + ",\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[],\"elementLayout\":[],\"keyLayout\":[],\"valueLayout\":[]},"
+                    + ",\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[],\"elementLayout\":[],\""
+                    + "keyLayout\":[],\"valueLayout\":[]},"
                     + "{\"name\":\"V3List\",\"memberPath\":[\"V3List\"],\"kind\":2,\"elementTag\":"
                     + listElementTag
-                    + ",\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[],\"elementLayout\":[],\"keyLayout\":[],\"valueLayout\":[]},"
-                    + "{\"name\":\"V4ToQuaternion\",\"memberPath\":[\"V4ToQuaternion\"],\"kind\":3,\"elementTag\":0,\"keyTag\":"
+                    + ",\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[],\"elementLayout\":[],\""
+                    + "keyLayout\":[],\"valueLayout\":[]},"
+                    + "{\"name\":\"V4ToQuaternion\",\"memberPath\":[\"V4ToQuaternion\"],\"kind\":3,\"elementTag\":0,\""
+                    + "keyTag\":"
                     + dictionaryKeyTag
                     + ",\"valueTag\":"
                     + dictionaryValueTag
-                    + ",\"hasInitializer\":true,\"defaultValue\":[],\"elementLayout\":[],\"keyLayout\":[],\"valueLayout\":[]},"
+                    + ",\"hasInitializer\":true,\"defaultValue\":[],\"elementLayout\":[],\"keyLayout\":[],\""
+                    + "valueLayout\":[]},"
                     + "{\"name\":\"QuaternionSet\",\"memberPath\":[\"QuaternionSet\"],\"kind\":4,\"elementTag\":"
                     + setElementTag
-                    + ",\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[],\"elementLayout\":[],\"keyLayout\":[],\"valueLayout\":[]}],\"aggregateFields\":[]}] }",
+                    + ",\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[],\"elementLayout\":[],\""
+                    + "keyLayout\":[],\"valueLayout\":[]}],\"aggregateFields\":[]}] }",
             }
         );
 

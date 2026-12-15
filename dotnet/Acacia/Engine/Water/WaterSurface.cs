@@ -86,7 +86,9 @@ public sealed partial class WaterSurface : Component3D
         }
     }
 
-    /// <summary>How far the waves pull the water towards their crests: 0 is rounded, 1 the full sideways motion.</summary>
+    /// <summary>
+    /// How far the waves pull the water towards their crests: 0 is rounded, 1 the full sideways motion.
+    /// </summary>
     public float Choppiness
     {
         get => ReadData().Choppiness;

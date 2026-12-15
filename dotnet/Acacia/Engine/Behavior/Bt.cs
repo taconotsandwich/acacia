@@ -31,7 +31,9 @@ public static class Bt
     public static BtNode Repeat(BtNode child, int count = -1) =>
         new(BtNodeKind.Repeat, new[] { RequireChild(child, nameof(Repeat)) }, repeatCount: RequireRepeatCount(count));
 
-    /// <summary>Creates a Cooldown decorator (Failure until <paramref name="seconds"/> elapse since last completion).</summary>
+    /// <summary>
+    /// Creates a Cooldown decorator (Failure until <paramref name="seconds"/> elapse since last completion).
+    /// </summary>
     public static BtNode Cooldown(float seconds, BtNode child) =>
         new(
             BtNodeKind.Cooldown,
@@ -65,8 +67,12 @@ public static class Bt
         new(BtNodeKind.Task, leafName: RequireName(taskName, nameof(taskName)));
 
     /// <summary>Creates a Task leaf that runs a registered task type with typed configuration.</summary>
-    /// <param name="taskType">The stable identifier the task type declared with <see cref="BehaviorTaskTypeAttribute"/>.</param>
-    /// <param name="config">The node's configuration values; <see cref="BehaviorTaskConfig.Empty"/> when it has none.</param>
+    /// <param name="taskType">
+    /// The stable identifier the task type declared with <see cref="BehaviorTaskTypeAttribute"/>.
+    /// </param>
+    /// <param name="config">
+    /// The node's configuration values; <see cref="BehaviorTaskConfig.Empty"/> when it has none.
+    /// </param>
     public static BtNode Task(string taskType, BehaviorTaskConfig config) =>
         new(
             BtNodeKind.Task,

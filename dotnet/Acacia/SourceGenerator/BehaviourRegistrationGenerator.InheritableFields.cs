@@ -269,7 +269,8 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine("    internal static partial class EcsFieldManifest");
                 sb.AppendLine("    {");
                 sb.AppendLine(
-                    $"        internal const string InheritableBasesJson = {GeneratorStrings.Quote(BuildInheritableBasesJson(bases))};"
+                    "        internal const string InheritableBasesJson = "
+                        + $"{GeneratorStrings.Quote(BuildInheritableBasesJson(bases))};"
                 );
                 sb.AppendLine("    }");
                 sb.AppendLine("}");

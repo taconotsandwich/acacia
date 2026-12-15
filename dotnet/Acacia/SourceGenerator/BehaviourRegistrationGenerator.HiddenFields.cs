@@ -10,7 +10,8 @@ namespace Acacia.SourceGenerator
         private static readonly DiagnosticDescriptor HiddenSerializedFieldRule = new DiagnosticDescriptor(
             id: "ACACIA017",
             title: "Serialized field is hidden by a non-serialized field",
-            messageFormat: "Script '{0}' cannot serialize field '{1}' declared on '{2}': non-serialized field '{1}' on '{3}' hides it, and Acacia binds serialized script fields by name; rename one of them",
+            messageFormat: "Script '{0}' cannot serialize field '{1}' declared on '{2}': non-serialized field '{1}' on "
+                + "'{3}' hides it, and Acacia binds serialized script fields by name; rename one of them",
             category: "Acacia.Usage",
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true

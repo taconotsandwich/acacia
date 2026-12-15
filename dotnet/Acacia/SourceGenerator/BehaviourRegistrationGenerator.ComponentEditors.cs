@@ -64,7 +64,8 @@ namespace Acacia.SourceGenerator
                     $"Component editor '{name}' edits '{component.ToDisplayString()}', which is not an AcaciaScript.";
             else if (!compilation.IsSymbolAccessibleWithin(type, compilation.Assembly))
                 error =
-                    $"Component editor '{name}' must be visible to its assembly; it cannot be a private or protected nested type.";
+                    $"Component editor '{name}' must be visible to its assembly; it cannot be a private or protected "
+                    + "nested type.";
             else if (!GeneratorTypes.HasCallableParameterlessConstructor(type, compilation))
                 error = $"Component editor '{name}' must have a public or internal parameterless constructor.";
 
@@ -124,7 +125,8 @@ namespace Acacia.SourceGenerator
                     Diagnostic.Create(
                         InvalidEditorDeclarationRule,
                         last.Location,
-                        $"{names} {verb} '{last.ComponentName}'; an assembly may declare one ComponentEditor<T> per component type."
+                        $"{names} {verb} '{last.ComponentName}'; an assembly may declare one ComponentEditor<T> per "
+                            + "component type."
                     )
                 );
                 duplicated.Add(group.Key);

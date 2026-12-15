@@ -352,7 +352,8 @@ internal sealed partial class ScriptReferenceDualModeCollectionStorageBackend
         )
         {
             throw new NotSupportedException(
-                "Detached serialized sets support only the default, canonical wire, ordinal string, or reference-identity comparer."
+                "Detached serialized sets support only the default, canonical wire, ordinal string, or reference-"
+                    + "identity comparer."
             );
         }
         var normalized = new HashSet<T>(codec.Comparer);

@@ -12,7 +12,9 @@ public sealed class TaskExitEventArgs : EventArgs
     /// <summary>Initializes a new instance of the <see cref="TaskExitEventArgs"/> class.</summary>
     /// <param name="task">The name of the task leaf.</param>
     /// <param name="execution">The identity of the task activation that ended.</param>
-    /// <param name="status">The status the task reported, or <see cref="LayerStatus.Running"/> when it was ended first.</param>
+    /// <param name="status">
+    /// The status the task reported, or <see cref="LayerStatus.Running"/> when it was ended first.
+    /// </param>
     /// <param name="cause">Why the activation ended.</param>
     /// <param name="graphRevision">The revision of the graph the task belonged to.</param>
     public TaskExitEventArgs(string task, ulong execution, LayerStatus status, ExitCause cause, ulong graphRevision)
@@ -33,7 +35,9 @@ public sealed class TaskExitEventArgs : EventArgs
     /// <summary>Gets the identity of the task activation that ended.</summary>
     public ulong Execution { get; }
 
-    /// <summary>Gets the status the task reported, or <see cref="LayerStatus.Running"/> when it was ended first.</summary>
+    /// <summary>
+    /// Gets the status the task reported, or <see cref="LayerStatus.Running"/> when it was ended first.
+    /// </summary>
     public LayerStatus Status { get; }
 
     /// <summary>Gets why the activation ended.</summary>

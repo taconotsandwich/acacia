@@ -47,6 +47,8 @@ public sealed class StateDescriptor
     /// <summary>Gets the name of a sub-region ticked while this state is active, or <see langword="null"/>.</summary>
     public string? Body { get; }
 
-    /// <summary>Gets the status this region reports upward while this state is active, or <see langword="null"/> (Running).</summary>
+    /// <summary>
+    /// Gets the status this region reports upward while this state is active, or <see langword="null"/> (Running).
+    /// </summary>
     public LayerStatus? Terminal { get; }
 }

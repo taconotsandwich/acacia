@@ -247,7 +247,8 @@ public sealed partial class Terrain3D
         long area = (long)region.Width * region.Height;
         if (heights.Length != area)
             throw new ArgumentException(
-                $"Terrain3D.WriteHeights expects {area} heights (region {region.Width}x{region.Height}), got {heights.Length}.",
+                $"Terrain3D.WriteHeights expects {area} heights (region {region.Width}x{region.Height}), got "
+                    + $"{heights.Length}.",
                 nameof(heights)
             );
         ValidateFinite(heights, nameof(heights));
@@ -288,7 +289,8 @@ public sealed partial class Terrain3D
         long area = (long)region.Width * region.Height;
         if (heights.Length != area)
             throw new ArgumentException(
-                $"Terrain3D.ReadHeights expects a destination of {area} elements (region {region.Width}x{region.Height}), got {heights.Length}.",
+                $"Terrain3D.ReadHeights expects a destination of {area} elements (region {region.Width}x{region.Height}"
+                    + $"), got {heights.Length}.",
                 nameof(heights)
             );
         ValidateAttachedTileCoord(x, y, nameof(ReadHeights));
@@ -477,14 +479,16 @@ public sealed partial class Terrain3D
         long expectedSplats = (long)splatResolution * splatResolution * 4;
         if (!data.Splats.IsEmpty && data.Splats.Length != expectedSplats)
             throw new ArgumentException(
-                $"Terrain3D.{method} splats must be empty or one RGBA8 splatmap of {expectedSplats} bytes ({splatResolution}x{splatResolution}x4), got {data.Splats.Length}.",
+                $"Terrain3D.{method} splats must be empty or one RGBA8 splatmap of {expectedSplats} bytes "
+                    + $"({splatResolution}x{splatResolution}x4), got {data.Splats.Length}.",
                 nameof(data)
             );
 
         // Optional hole channel: empty, or resolution^2 bools.
         if (!data.Holes.IsEmpty && data.Holes.Length != texels)
             throw new ArgumentException(
-                $"Terrain3D.{method} holes must be empty or {texels} flags ({resolution}x{resolution}), got {data.Holes.Length}.",
+                $"Terrain3D.{method} holes must be empty or {texels} flags ({resolution}x{resolution}), got "
+                    + $"{data.Holes.Length}.",
                 nameof(data)
             );
     }

@@ -428,9 +428,12 @@ public sealed partial class WeaverTests
         );
         module.Types.Add(manifest);
         string extendedFields = withExtendedValueTags
-            ? ",{\"name\":\"Bias\",\"rustType\":\"test\",\"memberPath\":[\"Bias\"],\"size\":1,\"align\":1,\"typeTag\":14,\"hasInitializer\":false,\"defaultValue\":0}"
-                + ",{\"name\":\"Capacity\",\"rustType\":\"test\",\"memberPath\":[\"Capacity\"],\"size\":2,\"align\":2,\"typeTag\":15,\"hasInitializer\":false,\"defaultValue\":0}"
-                + ",{\"name\":\"Marker\",\"rustType\":\"test\",\"memberPath\":[\"Marker\"],\"size\":2,\"align\":2,\"typeTag\":16,\"hasInitializer\":false,\"defaultValue\":0}"
+            ? ",{\"name\":\"Bias\",\"rustType\":\"test\",\"memberPath\":[\"Bias\"],\"size\":1,\"align\":1,\"typeTag\":"
+                + "14,\"hasInitializer\":false,\"defaultValue\":0}"
+                + ",{\"name\":\"Capacity\",\"rustType\":\"test\",\"memberPath\":[\"Capacity\"],\"size\":2,\"align\":2,"
+                + "\"typeTag\":15,\"hasInitializer\":false,\"defaultValue\":0}"
+                + ",{\"name\":\"Marker\",\"rustType\":\"test\",\"memberPath\":[\"Marker\"],\"size\":2,\"align\":2,\""
+                + "typeTag\":16,\"hasInitializer\":false,\"defaultValue\":0}"
             : string.Empty;
         var json = new FieldDefinition(
             "Json",

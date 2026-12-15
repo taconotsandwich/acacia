@@ -149,7 +149,9 @@ public sealed partial class Camera3D
         }
     }
 
-    /// <summary>How fast Automatic exposure follows a view that gets darker, as <see cref="ExposureDarkToLightSpeed"/>.</summary>
+    /// <summary>
+    /// How fast Automatic exposure follows a view that gets darker, as <see cref="ExposureDarkToLightSpeed"/>.
+    /// </summary>
     public float ExposureLightToDarkSpeed
     {
         get

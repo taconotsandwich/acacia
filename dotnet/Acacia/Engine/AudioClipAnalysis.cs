@@ -53,7 +53,9 @@ public sealed unsafe class AudioClipAnalysis : IDisposable
         }
     }
 
-    /// <summary>Decode at most 1..65536 frames, including seek preroll. Poll onset events between steps to avoid queue overflow.</summary>
+    /// <summary>
+    /// Decode at most 1..65536 frames, including seek preroll. Poll onset events between steps to avoid queue overflow.
+    /// </summary>
     public AudioClipAnalysisProgress Step(int maxFrames = 1024)
     {
         if (maxFrames is < 1 or > 65536)

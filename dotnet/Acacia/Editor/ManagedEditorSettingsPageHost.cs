@@ -14,7 +14,9 @@ internal sealed class ManagedEditorSettingsPageHost
     private readonly Dictionary<string, SettingsPage> pages = new(StringComparer.Ordinal);
     private ShownPage? shown;
 
-    /// <summary>The pages of <paramref name="entries"/>; the first one declared under a path is the one shown.</summary>
+    /// <summary>
+    /// The pages of <paramref name="entries"/>; the first one declared under a path is the one shown.
+    /// </summary>
     internal ManagedEditorSettingsPageHost(IEnumerable<SettingsPageEntry> entries)
     {
         foreach (var entry in entries)

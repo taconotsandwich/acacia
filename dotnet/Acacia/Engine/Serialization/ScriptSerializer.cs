@@ -360,7 +360,8 @@ public static partial class ScriptSerializer
         if (GeneratedBindings.Count == 0)
         {
             throw new InvalidOperationException(
-                "Generated script serializer is not registered. Build the gameplay assembly with Acacia.SourceGenerator and call GeneratedScriptSerializer.Register() before reload serialization."
+                "Generated script serializer is not registered. Build the gameplay assembly with Acacia."
+                    + "SourceGenerator and call GeneratedScriptSerializer.Register() before reload serialization."
             );
         }
     }

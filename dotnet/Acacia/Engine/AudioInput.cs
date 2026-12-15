@@ -24,7 +24,8 @@ public static unsafe partial class AudioInput
 
     /// <summary>
     /// Ask the user for the microphone. An undetermined permission turns pending and the answer arrives through
-    /// <see cref="OnPermissionChanged"/>; a permission the platform will not ask for any more throws, and the user has to
+    /// <see cref="OnPermissionChanged"/>; a permission the platform will not ask for any more throws, and the user has
+    /// to
     /// grant it in the system settings.
     /// </summary>
     public static void RequestPermission() =>

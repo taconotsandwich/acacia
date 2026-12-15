@@ -418,7 +418,8 @@ public sealed partial class ShippedMetadataTests
                 ScriptManifest("DataIdentity.Script", 1),
                 dataManifest: "{\"schemaVersion\":"
                     + ManifestSchema
-                    + ",\"types\":[{\"fullName\":\"DataIdentity.Asset\",\"name\":\"Asset\",\"typeId\":1,\"fields\":[]}]}"
+                    + ",\"types\":[{\"fullName\":\"DataIdentity.Asset\",\"name\":\"Asset\",\"typeId\":1,\"fields\":"
+                    + "[]}]}"
             )
         );
         WeaverException identityError = Assert.Throws<WeaverException>(() =>

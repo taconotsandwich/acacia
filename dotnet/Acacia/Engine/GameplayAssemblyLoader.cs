@@ -8,7 +8,9 @@ using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine;
 
-/// <summary>Manages loading and hot-reloading of the gameplay script assembly via a collectible AssemblyLoadContext.</summary>
+/// <summary>
+/// Manages loading and hot-reloading of the gameplay script assembly via a collectible AssemblyLoadContext.
+/// </summary>
 internal static partial class GameplayAssemblyLoader
 {
     private static AssemblyLoadContext? _context;

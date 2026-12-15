@@ -78,7 +78,8 @@ namespace Acacia.SourceGenerator
             string? error = null;
             if (!method.IsStatic || !method.ReturnsVoid || !shaped)
                 error =
-                    $"{label} method '{name}' must be static, return void and take (GizmoTarget<T> target, GizmoType type).";
+                    $"{label} method '{name}' must be static, return void and take (GizmoTarget<T> target, GizmoType "
+                    + "type).";
             else if (
                 method.IsGenericMethod
                 || IsInGenericType(method.ContainingType)
@@ -86,13 +87,15 @@ namespace Acacia.SourceGenerator
                 || IsInGenericType(target)
             )
                 error =
-                    $"{label} method '{name}' must not be generic, be declared in a generic type or draw for a generic script type.";
+                    $"{label} method '{name}' must not be generic, be declared in a generic type or draw for a generic "
+                    + "script type.";
             else if (
                 !compilation.IsSymbolAccessibleWithin(method.ContainingType, compilation.Assembly)
                 || !compilation.IsSymbolAccessibleWithin(target, compilation.Assembly)
             )
                 error =
-                    $"{label} method '{name}' and its script type must be visible to their assembly; neither can be a private or protected nested type.";
+                    $"{label} method '{name}' and its script type must be visible to their assembly; neither can be a "
+                    + "private or protected nested type.";
             else if (type < 1 || type > AllGizmoTypes)
                 error = $"{label} on '{name}' must name GizmoType.Selected, GizmoType.NotSelected or both.";
 

@@ -281,12 +281,12 @@ public sealed class NativeFfiRequirementTests
                 .Select(File.ReadAllText)
         );
 
-        Assert.Equal(3, Count(sources, @"if \(!CollectionsFfiAvailability\.\w+IsAvailable\) return;"));
-        Assert.Equal(30, Count(sources, @"if \(!TiledNavMeshFfiAvailability\.\w+IsAvailable\) return;"));
-        Assert.Equal(1, Count(sources, @"if \(!TimelineFfiAvailability\.IsAvailable\) return;"));
-        Assert.Equal(6, Count(sources, @"if \(!NativeAvailable\)"));
-        Assert.Equal(51, Count(sources, @"if \(!NativeFfiFixture\.IsAvailable\("));
-        Assert.Equal(1, Count(sources, @"if \(!NativePluginFixture\.TryPrepare\("));
+        Assert.Equal(3, Count(sources, @"if \(\s*!CollectionsFfiAvailability\.\w+IsAvailable\s*\)\s+return;"));
+        Assert.Equal(30, Count(sources, @"if \(\s*!TiledNavMeshFfiAvailability\.\w+IsAvailable\s*\)\s+return;"));
+        Assert.Equal(1, Count(sources, @"if \(\s*!TimelineFfiAvailability\.IsAvailable\s*\)\s+return;"));
+        Assert.Equal(6, Count(sources, @"if \(\s*!NativeAvailable\s*\)"));
+        Assert.Equal(51, Count(sources, @"if \(\s*!NativeFfiFixture\.IsAvailable\("));
+        Assert.Equal(1, Count(sources, @"if \(\s*!NativePluginFixture\.TryPrepare\("));
         Assert.Equal(
             1,
             Count(

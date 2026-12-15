@@ -28,7 +28,9 @@ public sealed class KdTree<T> : IDisposable
     /// Build a k-d tree from a sequence of <c>(Position, Value)</c> pairs. The input is consumed
     /// once; subsequent edits to the source span do not affect the tree.
     /// </summary>
-    /// <exception cref="InvalidOperationException"><c>sizeof(T) &gt; 8</c>, or the native allocator returned null.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// <c>sizeof(T) &gt; 8</c>, or the native allocator returned null.
+    /// </exception>
     public static KdTree<T> Build(ReadOnlySpan<(Vector3 Position, T Value)> points)
     {
         ValueMarshal.EnsureValueSizeFits<T>();
@@ -76,7 +78,9 @@ public sealed class KdTree<T> : IDisposable
         }
     }
 
-    /// <summary>Find the single nearest point to <paramref name="query"/>. Returns <c>null</c> when the tree is empty.</summary>
+    /// <summary>
+    /// Find the single nearest point to <paramref name="query"/>. Returns <c>null</c> when the tree is empty.
+    /// </summary>
     public NearestResult<T>? Nearest(Vector3 query) => _handle.WithHandle(nameof(KdTree<T>), raw =>
         {
             RuntimeReferenceGuards.RequireFinite(query, nameof(query));

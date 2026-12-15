@@ -114,7 +114,8 @@ public sealed partial class AggregateRootWriteBatch
                 if (expected.Length != replacementLength)
                 {
                     throw new InvalidOperationException(
-                        $"Aggregate-root fixed field '{entry.Name}' expected {expected.Length} bytes, but its declared tag encodes {replacementLength} bytes."
+                        $"Aggregate-root fixed field '{entry.Name}' expected {expected.Length} bytes, but its declared "
+                            + $"tag encodes {replacementLength} bytes."
                     );
                 }
             }
@@ -402,13 +403,15 @@ public sealed partial class AggregateRootWriteBatch
         if (ScriptReferenceRuntime.StoredReferenceIdentity(value) is not IAcaciaReferenceObject reference)
         {
             throw new InvalidOperationException(
-                $"Aggregate-root field '{fieldName}' contains a reference value that was not processed by the Acacia reference weaver."
+                $"Aggregate-root field '{fieldName}' contains a reference value that was not processed by the Acacia "
+                    + "reference weaver."
             );
         }
         if (reference.AcaciaReferenceAttachment.IsCollected)
         {
             throw new InvalidOperationException(
-                $"Collected RID {reference.AcaciaReferenceAttachment.ReferenceId} cannot be staged in aggregate-root field '{fieldName}'."
+                $"Collected RID {reference.AcaciaReferenceAttachment.ReferenceId} cannot be staged in aggregate-root "
+                    + $"field '{fieldName}'."
             );
         }
     }

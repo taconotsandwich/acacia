@@ -19,7 +19,10 @@ public readonly struct BehaviorTaskContext
     /// <summary>Gets the identifier of this activation. Feedback posted for it reaches this activation only.</summary>
     public ulong Execution { get; }
 
-    /// <summary>Gets the evaluation's time step; zero in <see cref="BehaviorTask.Exit"/> and <see cref="BehaviorTask.Feedback"/>.</summary>
+    /// <summary>
+    /// Gets the evaluation's time step; zero in <see cref="BehaviorTask.Exit"/> and
+    /// <see cref="BehaviorTask.Feedback"/>.
+    /// </summary>
     public float DeltaTime { get; }
 
     /// <summary>Gets the owner's blackboard, which outlives any one activation.</summary>

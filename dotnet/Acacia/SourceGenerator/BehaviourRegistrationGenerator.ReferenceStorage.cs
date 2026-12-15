@@ -77,7 +77,8 @@ namespace Acacia.SourceGenerator
                 $"                static (foreign, storage, synced) => {{{FieldStatements(referenceType, SyncField)}}},"
             );
             sb.AppendLine(
-                $"                static (storage, foreign, synced) => {{{FieldStatements(referenceType, LoadField)}}});"
+                $"                static (storage, foreign, synced) => {{{FieldStatements(referenceType, LoadField)}}})"
+                    + ";"
             );
         }
 

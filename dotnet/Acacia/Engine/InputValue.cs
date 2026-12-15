@@ -124,10 +124,14 @@ public readonly struct InputValue
     /// <summary>The stored value shape.</summary>
     public InputValueKind Kind { get; }
 
-    /// <summary>The editor-declared stable type id when <see cref="Kind"/> is <see cref="InputValueKind.Custom"/>.</summary>
+    /// <summary>
+    /// The editor-declared stable type id when <see cref="Kind"/> is <see cref="InputValueKind.Custom"/>.
+    /// </summary>
     public ulong CustomTypeId => Kind == InputValueKind.Custom ? _typeId : 0UL;
 
-    /// <summary>The editor-declared schema hash when <see cref="Kind"/> is <see cref="InputValueKind.Custom"/>.</summary>
+    /// <summary>
+    /// The editor-declared schema hash when <see cref="Kind"/> is <see cref="InputValueKind.Custom"/>.
+    /// </summary>
     public ulong CustomSchemaHash => Kind == InputValueKind.Custom ? _schemaHash : 0UL;
 
     /// <summary>Whether this value is non-zero or otherwise active.</summary>

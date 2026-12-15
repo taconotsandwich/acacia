@@ -105,7 +105,9 @@ internal sealed partial class ManagedEditorWindowHost
                 .ToArray()
         );
 
-    /// <summary>Runs the open window's handlers for <paramref name="action"/>; false when the window is not open.</summary>
+    /// <summary>
+    /// Runs the open window's handlers for <paramref name="action"/>; false when the window is not open.
+    /// </summary>
     public bool DispatchAction(string id, UIActionEvent action)
     {
         if (!openWindows.TryGetValue(id, out var open))

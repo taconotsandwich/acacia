@@ -47,7 +47,10 @@ public readonly record struct AudioAutomationTarget
     public static AudioAutomationTarget VoicePan(AudioVoice voice) =>
         new(AudioAutomationTargetKind.VoicePan, voice.Id.NativeValue);
 
-    /// <summary>Override independent transposition in -24..24 semitones. Clips and PCM streams retain their pitch processor's analysis window and lookahead. Cancellation restores the latest base value.</summary>
+    /// <summary>
+    /// Override independent transposition in -24..24 semitones. Clips and PCM streams retain their pitch processor's
+    /// analysis window and lookahead. Cancellation restores the latest base value.
+    /// </summary>
     public static AudioAutomationTarget VoiceTransposition(AudioVoice voice) =>
         new(AudioAutomationTargetKind.VoiceTransposition, voice.Id.NativeValue);
 
@@ -70,7 +73,10 @@ public readonly record struct AudioAutomationTarget
         return new(AudioAutomationTargetKind.BusSend, source.Id.Value, destination.Id.Value, preFader);
     }
 
-    /// <summary>Override the base or snapshot float value, then add modulator offsets. Cancellation reveals the latest underlying value.</summary>
+    /// <summary>
+    /// Override the base or snapshot float value, then add modulator offsets. Cancellation reveals the latest
+    /// underlying value.
+    /// </summary>
     public static AudioAutomationTarget EffectParameter(AudioEffect effect, int index)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);

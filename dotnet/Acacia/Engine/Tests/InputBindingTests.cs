@@ -10,7 +10,11 @@ public sealed partial class InputBindingTests : IDisposable
     private const string Pad =
         """[{"id":9,"layout":"Gamepad","name":"Pad","display_names":{"Gamepad/South":"Cross"}}]""";
     private const string Actions =
-        """{"maps":{"Gameplay":{"default":true,"actions":{"Jump":{"type":"Button","bindings":[{"id":"primary","path":"Keyboard/Space"}]},"Fire":{"type":"Button","bindings":[{"path":"Gamepad/South"}]},"Forward":{"type":"Button","bindings":[{"path":"Keyboard/KeyW"}]}}}}}""";
+        """{"maps":{"Gameplay":{"default":true,"actions":{"""
+        + "\"Jump\":"
+        + """{"type":"Button","bindings":[{"id":"primary","path":"Keyboard/Space"}]}"""
+        + ""","Fire":{"type":"Button","bindings":[{"path":"Gamepad/South"}]}"""
+        + ""","Forward":{"type":"Button","bindings":[{"path":"Keyboard/KeyW"}]}}}}}""";
 
     public InputBindingTests()
     {

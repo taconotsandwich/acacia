@@ -106,7 +106,8 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("public static class ControlSchemes");
             sb.AppendLine("{");
             sb.AppendLine(
-                "    [global::System.Runtime.CompilerServices.UnsafeAccessor(global::System.Runtime.CompilerServices.UnsafeAccessorKind.Constructor)]"
+                "    [global::System.Runtime.CompilerServices.UnsafeAccessor(global::System.Runtime.CompilerServices."
+                    + "UnsafeAccessorKind.Constructor)]"
             );
             sb.AppendLine(
                 "    private static extern global::Acacia.Engine.ControlScheme CreateScheme(ulong id, string name);"
@@ -119,7 +120,8 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine();
                 sb.AppendLine(
                     scheme.IsDefault
-                        ? $"    /// <summary>The \"{documented}\" control scheme, the default: users are on it until a device picks another.</summary>"
+                        ? $"    /// <summary>The \"{documented}\" control scheme, the default: users are on it until a "
+                            + "device picks another.</summary>"
                         : $"    /// <summary>The \"{documented}\" control scheme.</summary>"
                 );
                 sb.AppendLine($"    public static global::Acacia.Engine.ControlScheme {property} {{ get; }} =");

@@ -179,7 +179,8 @@ namespace Acacia.SourceGenerator
         {
             StringBuilder sb = BeginSource(ns);
             sb.AppendLine(
-                $"    /// <summary>The actions of {GeneratorStrings.EscapeXml(asset.Name)} for one user. Take them with <see cref=\"For\"/>.</summary>"
+                $"    /// <summary>The actions of {GeneratorStrings.EscapeXml(asset.Name)} for one user. Take them "
+                    + "with <see cref=\"For\"/>.</summary>"
             );
             sb.AppendLine($"    public readonly struct {typeName} : IEquatable<{typeName}>");
             sb.AppendLine("    {");
@@ -230,7 +231,8 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        public static class Maps");
             sb.AppendLine("        {");
             sb.AppendLine(
-                "            [System.Runtime.CompilerServices.UnsafeAccessor(System.Runtime.CompilerServices.UnsafeAccessorKind.Constructor)]"
+                "            [System.Runtime.CompilerServices.UnsafeAccessor(System.Runtime.CompilerServices."
+                    + "UnsafeAccessorKind.Constructor)]"
             );
             sb.AppendLine("            private static extern InputActionMap CreateMap(ulong id, string name);");
             foreach (var kvp in maps)
@@ -238,7 +240,8 @@ namespace Acacia.SourceGenerator
                 string mapKey = asset.MapKeys.TryGetValue(kvp.Key, out string? key) ? key : kvp.Key;
                 ulong mapId = XxHash64.Hash(Encoding.UTF8.GetBytes(mapKey));
                 sb.AppendLine(
-                    $"            public static InputActionMap {SanitizeIdentifier(kvp.Key)} {{ get; }} = CreateMap(0x{mapId:X16}UL, \"{GeneratorStrings.LiteralBody(kvp.Key)}\");"
+                    $"            public static InputActionMap {SanitizeIdentifier(kvp.Key)} {{ get; }} = "
+                        + $"CreateMap(0x{mapId:X16}UL, \"{GeneratorStrings.LiteralBody(kvp.Key)}\");"
                 );
             }
             sb.AppendLine("        }");
@@ -268,7 +271,8 @@ namespace Acacia.SourceGenerator
                     sb.AppendLine();
                     sb.AppendLine($"            public InputAction<{managedType}> {propertyName} =>");
                     sb.AppendLine(
-                        $"                HandleAccess<{managedType}>.Create(_user, 0x{actionId:X16}UL, \"{GeneratorStrings.LiteralBody(path)}\", {descriptor});"
+                        $"                HandleAccess<{managedType}>.Create(_user, 0x{actionId:X16}UL, \""
+                            + $"{GeneratorStrings.LiteralBody(path)}\", {descriptor});"
                     );
                 }
                 if (fixedStep)
@@ -288,10 +292,12 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        private static class HandleAccess<T>");
             sb.AppendLine("        {");
             sb.AppendLine(
-                "            [System.Runtime.CompilerServices.UnsafeAccessor(System.Runtime.CompilerServices.UnsafeAccessorKind.Constructor)]"
+                "            [System.Runtime.CompilerServices.UnsafeAccessor(System.Runtime.CompilerServices."
+                    + "UnsafeAccessorKind.Constructor)]"
             );
             sb.AppendLine(
-                "            internal static extern InputAction<T> Create(InputUser user, ulong id, string path, InputValueType<T> valueType);"
+                "            internal static extern InputAction<T> Create(InputUser user, ulong id, string path, "
+                    + "InputValueType<T> valueType);"
             );
             sb.AppendLine("        }");
             sb.AppendLine("    }");

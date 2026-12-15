@@ -45,7 +45,9 @@ public sealed unsafe class AudioPcmSubscription : IDisposable
         }
     }
 
-    /// <summary>Read at most one timestamped block into whole interleaved frames; queued frames remain readable after Stop.</summary>
+    /// <summary>
+    /// Read at most one timestamped block into whole interleaved frames; queued frames remain readable after Stop.
+    /// </summary>
     public AudioPcmRead Read(Span<float> destination)
     {
         fixed (float* data = destination)

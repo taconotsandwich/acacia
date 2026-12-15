@@ -424,7 +424,8 @@ public sealed partial class EditorApiSurfaceTests
             "assetPreviewUnknown",
             session
                 .CallAssetPreview(
-                    """{"operation":"assetPreviewUnknown","arguments":{"provider":"acacia.tests.preview","request":7}}"""
+                    """{"operation":"assetPreviewUn"""
+                        + """known","arguments":{"provider":"acacia.tests.preview","request":7}}"""
                 )
                 .Error
         );

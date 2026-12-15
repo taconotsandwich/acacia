@@ -103,7 +103,9 @@ public sealed class BehaviorGraphAsset : AcaciaDataAsset
     /// <param name="bytes">The encoded bytes.</param>
     /// <returns>The reconstructed asset.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="bytes"/> is <see langword="null"/>.</exception>
-    /// <exception cref="InvalidDataException">The blob's magic or version is unrecognized, or it is malformed.</exception>
+    /// <exception cref="InvalidDataException">
+    /// The blob's magic or version is unrecognized, or it is malformed.
+    /// </exception>
     public static BehaviorGraphAsset FromRuntimeBytes(byte[] bytes)
     {
         ArgumentNullException.ThrowIfNull(bytes);

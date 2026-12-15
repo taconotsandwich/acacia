@@ -18,7 +18,10 @@ public static partial class Audio
         }
     }
 
-    /// <summary>Configure a shared voice and event limit. Active groups cannot be changed. At most 64 groups and 4,096 pending owner cooldowns are supported.</summary>
+    /// <summary>
+    /// Configure a shared voice and event limit. Active groups cannot be changed. At most 64 groups and 4,096 pending
+    /// owner cooldowns are supported.
+    /// </summary>
     public static unsafe void ConfigureConcurrency(string name, AudioConcurrencySettings settings)
     {
         byte[] bytes = ConcurrencyName(name);

@@ -326,7 +326,8 @@ public class InputValueTests
     {
         using var world = NativeInputWorld.Install();
         world.DeviceFrame(
-            """{"devices":[{"id":10,"layout":"Gamepad","name":"Pad"},{"id":11,"layout":"Gamepad","name":"Owned","platform_user":7}]}"""
+            """{"devices":[{"id":10,"layout":"Gamepad","name":"Pad"},"""
+                + """{"id":11,"layout":"Gamepad","name":"Owned","platform_user":7}]}"""
         );
         Assert.True(default(PlatformUserId).IsNone);
         Assert.True(Input.Devices[0].PlatformUser.IsNone);

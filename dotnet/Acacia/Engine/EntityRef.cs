@@ -47,7 +47,9 @@ public readonly struct EntityRef : IEquatable<EntityRef>
             alive[i] = nativeValues[i] != 0;
     }
 
-    /// <summary>Try to wrap this entity as a Node. Returns false if the entity is dead or is raw ECS-only data.</summary>
+    /// <summary>
+    /// Try to wrap this entity as a Node. Returns false if the entity is dead or is raw ECS-only data.
+    /// </summary>
     public bool TryGetNode(out Node? node)
     {
         node = global::Acacia.Engine.Node.TryFromEntity(Inner);

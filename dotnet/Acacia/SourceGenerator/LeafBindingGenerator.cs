@@ -56,7 +56,8 @@ namespace Acacia.SourceGenerator
         private static readonly DiagnosticDescriptor DuplicateLeafNameRule = new DiagnosticDescriptor(
             id: "ACACIA202",
             title: "Duplicate behavior leaf name",
-            messageFormat: "Leaf name '{0}' is declared more than once on '{1}'. Each [Condition]/[Task]/[Action] in a class must resolve to a unique name; use the attribute's name override to disambiguate.",
+            messageFormat: "Leaf name '{0}' is declared more than once on '{1}'. Each [Condition]/[Task]/[Action] in a "
+                + "class must resolve to a unique name; use the attribute's name override to disambiguate.",
             category: "Acacia.Behavior",
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true
@@ -65,7 +66,8 @@ namespace Acacia.SourceGenerator
         private static readonly DiagnosticDescriptor LeafRequiresPartialRule = new DiagnosticDescriptor(
             id: "ACACIA203",
             title: "Behavior leaf class must be partial",
-            messageFormat: "'{0}' declares behavior leaf methods and must be declared partial so Acacia can generate its ILeafProvider implementation",
+            messageFormat: "'{0}' declares behavior leaf methods and must be declared partial so Acacia can generate "
+                + "its ILeafProvider implementation",
             category: "Acacia.Behavior",
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true
@@ -290,7 +292,8 @@ namespace Acacia.SourceGenerator
                     bool returnsBool = method.ReturnType.SpecialType == SpecialType.System_Boolean;
                     if (returnsBool && noParams && noTypeParams && notStatic)
                         return null;
-                    return $"[Condition] method '{method.Name}' must be a non-static parameterless method returning bool (bool {method.Name}()).";
+                    return $"[Condition] method '{method.Name}' must be a non-static parameterless method returning "
+                        + $"bool (bool {method.Name}()).";
                 }
                 case LeafKind.Task:
                 {
@@ -299,13 +302,15 @@ namespace Acacia.SourceGenerator
                         && GeneratorTypes.IsEngineType(namedReturn, BehaviorNamespace, "LayerStatus");
                     if (returnsStatus && noParams && noTypeParams && notStatic)
                         return null;
-                    return $"[Task] method '{method.Name}' must be a non-static parameterless method returning Acacia.Engine.Behavior.LayerStatus (LayerStatus {method.Name}()).";
+                    return $"[Task] method '{method.Name}' must be a non-static parameterless method returning Acacia."
+                        + $"Engine.Behavior.LayerStatus (LayerStatus {method.Name}()).";
                 }
                 case LeafKind.Action:
                 {
                     if (method.ReturnsVoid && noParams && noTypeParams && notStatic)
                         return null;
-                    return $"[Action] method '{method.Name}' must be a non-static parameterless method returning void (void {method.Name}()).";
+                    return $"[Action] method '{method.Name}' must be a non-static parameterless method returning void "
+                        + $"(void {method.Name}()).";
                 }
                 default:
                     return null;
@@ -392,7 +397,8 @@ namespace Acacia.SourceGenerator
         private static void EmitCatalog(StringBuilder sb, LeafClassInfo info, string indent)
         {
             sb.AppendLine(
-                $"{indent}/// <summary>Design-time descriptions of every behavior-graph leaf declared on this class.</summary>"
+                $"{indent}/// <summary>Design-time descriptions of every behavior-graph leaf declared on this class.</"
+                    + "summary>"
             );
             sb.AppendLine(
                 $"{indent}public static readonly {LeafCatalogEntryType}[] LeafCatalog = new {LeafCatalogEntryType}[]"
@@ -427,7 +433,8 @@ namespace Acacia.SourceGenerator
                     _ => "Action",
                 };
                 sb.AppendLine(
-                    $"{indent}    table.{register}({GeneratorStrings.Quote(leaf.RegisteredName)}, this.{leaf.MethodName});"
+                    $"{indent}    table.{register}({GeneratorStrings.Quote(leaf.RegisteredName)}, this."
+                        + $"{leaf.MethodName});"
                 );
             }
             sb.AppendLine($"{indent}}}");

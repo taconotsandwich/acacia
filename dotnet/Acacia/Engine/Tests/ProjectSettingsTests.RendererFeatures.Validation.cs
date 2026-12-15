@@ -437,7 +437,8 @@ public partial class ProjectSettingsTests
         LoadDataAsset(transparentId.ToString(), "type = \"AcaciaTransparentFeatureAsset\"");
         LoadDataAsset(
             temporalId.ToString(),
-            "type = \"AcaciaTemporalAntiAliasingFeatureAsset\"\nquality = 2\nsharpness = 0.25\ncurrent_frame_weight = 0.05\nanti_flicker = 0.75"
+            "type = \"AcaciaTemporalAntiAliasingFeatureAsset\"\nquality = 2\nsharpness = 0.25\ncurrent_frame_weight = "
+                + "0.05\nanti_flicker = 0.75"
         );
         LoadDataAsset(bloomId.ToString(), "type = \"AcaciaBloomFeatureAsset\"");
         LoadDataAsset(tonemapId.ToString(), "type = \"AcaciaTonemapFeatureAsset\"");
@@ -553,7 +554,8 @@ public partial class ProjectSettingsTests
         var id = AssetId.New();
         LoadDataAsset(
             id.ToString(),
-            "type = \"AcaciaContactShadowFeatureAsset\"\nlength = 2.0\nmax_distance = 30.0\nsteps = 24\nthickness = 0.3\nhalf_resolution = false"
+            "type = \"AcaciaContactShadowFeatureAsset\"\nlength = 2.0\nmax_distance = 30.0\nsteps = 24\nthickness = 0."
+                + "3\nhalf_resolution = false"
         );
         using var handle = Assets.Load(AssetRef<AcaciaContactShadowFeatureAsset>.From(id));
         Assert.True(handle.IsLoaded);

@@ -87,7 +87,9 @@ internal sealed class InputHandlerTable
         list.Insert(index, handler);
     }
 
-    /// <summary>Removes the last subscription of <paramref name="handler"/>, as <c>-=</c> on a multicast delegate does.</summary>
+    /// <summary>
+    /// Removes the last subscription of <paramref name="handler"/>, as <c>-=</c> on a multicast delegate does.
+    /// </summary>
     internal void Remove(int user, ulong source, InputHandlerEvent kind, Delegate handler)
     {
         var key = (user, source, kind);
@@ -104,7 +106,9 @@ internal sealed class InputHandlerTable
             RemoveEntry(key);
     }
 
-    /// <summary>Removes the last fixed-step subscription of <paramref name="handler"/> to <paramref name="user"/>'s map.</summary>
+    /// <summary>
+    /// Removes the last fixed-step subscription of <paramref name="handler"/> to <paramref name="user"/>'s map.
+    /// </summary>
     internal void RemoveStep(int user, ulong map, Delegate handler)
     {
         for (int i = _steps.Count - 1; i >= 0; i--)

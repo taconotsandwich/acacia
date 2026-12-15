@@ -65,7 +65,11 @@ namespace Game
         public static string Describe(byte[] bytes)
         {
             MoodUpdate update = Acacia.Engine.Generated.MoodUpdate_Net.Decode(bytes);
-            return update.Current + "|" + string.Join(",", update.History) + "|" + string.Join(",", update.Queue) + "|" + update.Next + "|" + string.Join(";", update.Grants);
+            return update.Current
+                + "|" + string.Join(",", update.History)
+                + "|" + string.Join(",", update.Queue)
+                + "|" + update.Next
+                + "|" + string.Join(";", update.Grants);
         }
     }
 }

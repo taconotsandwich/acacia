@@ -2,7 +2,10 @@ namespace Acacia.Engine;
 
 public static partial class Audio
 {
-    /// <summary>Give a bus an HDR window, or clear it with null. A window change keeps the reduction it holds. A runtime update clears every window.</summary>
+    /// <summary>
+    /// Give a bus an HDR window, or clear it with null. A window change keeps the reduction it holds. A runtime update
+    /// clears every window.
+    /// </summary>
     public static void SetBusHdr(AudioBus bus, AudioHdrConfig? config)
     {
         ArgumentNullException.ThrowIfNull(bus);

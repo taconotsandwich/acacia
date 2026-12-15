@@ -56,7 +56,9 @@ public ref struct NetReader
     /// <summary>Reads bytes behind their varint length.</summary>
     public byte[] ReadBytes() => _reader.ReadByteSlice();
 
-    /// <summary>Reads the varint length of a sequence; check it against <see cref="Remaining"/> before allocating.</summary>
+    /// <summary>
+    /// Reads the varint length of a sequence; check it against <see cref="Remaining"/> before allocating.
+    /// </summary>
     public int ReadSeqLen() => _reader.ReadSeqLen();
 
     /// <summary>Reads the tag of an option: true when a value follows.</summary>

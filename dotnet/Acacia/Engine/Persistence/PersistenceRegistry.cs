@@ -88,7 +88,8 @@ public static class PersistenceRegistry
     {
         return SaveSlot<T>.Schema
             ?? throw new InvalidOperationException(
-                "Save type is not registered. Use it through SaveSystem.Register<T>, WriteAsync<T>, ReadAsync<T>, or ConfigureAutoSave<T> and rebuild with Acacia.SourceGenerator."
+                "Save type is not registered. Use it through SaveSystem.Register<T>, WriteAsync<T>, ReadAsync<T>, or "
+                    + "ConfigureAutoSave<T> and rebuild with Acacia.SourceGenerator."
             );
     }
 

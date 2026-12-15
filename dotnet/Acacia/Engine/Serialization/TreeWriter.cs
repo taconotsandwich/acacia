@@ -46,11 +46,15 @@ public sealed class TreeWriter
         _depth = current._depth;
     }
 
-    /// <summary>Runs <see cref="ISerializationCallbacks.OnBeforeSave"/> on the value about to be written, in place.</summary>
+    /// <summary>
+    /// Runs <see cref="ISerializationCallbacks.OnBeforeSave"/> on the value about to be written, in place.
+    /// </summary>
     public static void BeforeSave<T>(ref T value)
         where T : ISerializationCallbacks => value.OnBeforeSave();
 
-    /// <summary>Starts writing one object's fields; fails past <see cref="BinaryValueReader.MaxDepth"/> levels.</summary>
+    /// <summary>
+    /// Starts writing one object's fields; fails past <see cref="BinaryValueReader.MaxDepth"/> levels.
+    /// </summary>
     public void Enter()
     {
         if (++_depth > MaxObjectDepth)
@@ -76,7 +80,9 @@ public sealed class TreeWriter
         return id;
     }
 
-    /// <summary>The first occurrence of a <c>[Reference]</c> object: its fields plus <c>$id</c> and <c>$type</c>.</summary>
+    /// <summary>
+    /// The first occurrence of a <c>[Reference]</c> object: its fields plus <c>$id</c> and <c>$type</c>.
+    /// </summary>
     public static Dictionary<string, object> Identify(Dictionary<string, object> fields, long id, string typeName)
     {
         fields.Add(IdKey, id);
@@ -112,7 +118,9 @@ public sealed class TreeWriter
     public static FormatException UnknownImplementation(object value, string contract) =>
         new($"'{value.GetType().FullName}' is not a known [Reference] implementation of '{contract}'.");
 
-    /// <summary>Orders encoded dictionary entries by the UTF-8 bytes of their keys, the order they are written in.</summary>
+    /// <summary>
+    /// Orders encoded dictionary entries by the UTF-8 bytes of their keys, the order they are written in.
+    /// </summary>
     public static void SortByKey<TValue>(List<KeyValuePair<string, TValue>> entries) =>
         entries.Sort(static (left, right) => CompareUtf8(left.Key, right.Key));
 

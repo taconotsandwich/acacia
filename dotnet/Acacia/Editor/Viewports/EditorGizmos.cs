@@ -41,7 +41,9 @@ public static class EditorGizmos
             )
         );
 
-    /// <summary>A <paramref name="size"/> box around <paramref name="center"/> turned by <paramref name="rotation"/>.</summary>
+    /// <summary>
+    /// A <paramref name="size"/> box around <paramref name="center"/> turned by <paramref name="rotation"/>.
+    /// </summary>
     public static void DrawWireBox(Vector3 center, Quaternion rotation, Vector3 size, Color? color = null) =>
         GizmoDrawers.Add(
             new GizmoShape(
@@ -53,7 +55,10 @@ public static class EditorGizmos
             )
         );
 
-    /// <summary>A circle of <paramref name="radius"/> around <paramref name="center"/> in the plane facing <paramref name="normal"/>.</summary>
+    /// <summary>
+    /// A circle of <paramref name="radius"/> around <paramref name="center"/> in the plane facing
+    /// <paramref name="normal"/>.
+    /// </summary>
     public static void DrawWireDisc(Vector3 center, Vector3 normal, float radius, Color? color = null) =>
         GizmoDrawers.Add(
             new GizmoShape(

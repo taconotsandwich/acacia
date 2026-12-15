@@ -200,7 +200,8 @@ public sealed class TweenAllocationTests(ITestOutputHelper output)
             var cold = Measure(true);
             var warm = Measure(false);
             output.WriteLine(
-                $"129-node Play: unprepared={cold.bytes} managed bytes/{cold.ns:F1} ns; prepared={warm.bytes} managed bytes/{warm.ns:F1} ns. Playback still allocates."
+                $"129-node Play: unprepared={cold.bytes} managed bytes/{cold.ns:F1} ns; prepared={warm.bytes} managed "
+                    + $"bytes/{warm.ns:F1} ns. Playback still allocates."
             );
             Assert.True(warm.bytes < cold.bytes, $"Prepared={warm.bytes}; unprepared={cold.bytes}");
             Assert.Equal(0, TweenCallbackRegistry.LiveCount);
@@ -419,7 +420,8 @@ public sealed class TweenAllocationTests(ITestOutputHelper output)
             long snapshotBytes = GC.GetAllocatedBytesForCurrentThread() - before;
             Assert.True(elapsed > 0);
             output.WriteLine(
-                $"Managed bridge: advance={advanceNs:F1} ns/call, snapshot={snapshotNs:F1} ns/call; allocated bytes={advancementBytes}/{snapshotBytes}"
+                $"Managed bridge: advance={advanceNs:F1} ns/call, snapshot={snapshotNs:F1} ns/call; allocated bytes="
+                    + $"{advancementBytes}/{snapshotBytes}"
             );
             Assert.Equal(0, advancementBytes);
             Assert.Equal(0, snapshotBytes);

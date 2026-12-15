@@ -368,7 +368,10 @@ public static class Physics3D
     public static PhysicsOverlap3D[] PointInside(Vector3 point, PhysicsQueryFilter3D query = default) =>
         OverlapArray(capacity => RawPointInside(point, ToFfiQuery(query), capacity));
 
-    /// <summary>Find all entities whose colliders contain the given world-space point, writing into the caller's span. Returns the number written.</summary>
+    /// <summary>
+    /// Find all entities whose colliders contain the given world-space point, writing into the caller's span. Returns
+    /// the number written.
+    /// </summary>
     public static int PointInside(
         Vector3 point,
         Span<PhysicsOverlap3D> results,

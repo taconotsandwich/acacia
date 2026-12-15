@@ -49,7 +49,8 @@ namespace Acacia.SourceGenerator
                 "            public MessageEntry(ulong typeId, string typeFullName, byte channel, byte kind)"
             );
             sb.AppendLine(
-                "            { TypeId = typeId; TypeFullName = typeFullName; DefaultChannel = channel; MessageKind = kind; }"
+                "            { TypeId = typeId; TypeFullName = typeFullName; DefaultChannel = channel; MessageKind = "
+                    + "kind; }"
             );
             sb.AppendLine("        }");
             sb.AppendLine();
@@ -68,7 +69,8 @@ namespace Acacia.SourceGenerator
                 "            public RpcEntry(ulong id, string script, string method, byte direction, byte target)"
             );
             sb.AppendLine(
-                "            { DispatchId = id; ScriptFullName = script; MethodName = method; Direction = direction; DefaultTarget = target; }"
+                "            { DispatchId = id; ScriptFullName = script; MethodName = method; Direction = direction; "
+                    + "DefaultTarget = target; }"
             );
             sb.AppendLine("        }");
             sb.AppendLine();
@@ -87,7 +89,8 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            public readonly string MethodName;");
             sb.AppendLine("            public readonly byte Side; // 0=Server, 1=Client");
             sb.AppendLine(
-                "            public SideMethodEntry(string s, string m, byte side) { ScriptFullName = s; MethodName = m; Side = side; }"
+                "            public SideMethodEntry(string s, string m, byte side) { ScriptFullName = s; MethodName = "
+                    + "m; Side = side; }"
             );
             sb.AppendLine("        }");
             sb.AppendLine();
@@ -104,7 +107,8 @@ namespace Acacia.SourceGenerator
                     _ => (byte)0,
                 };
                 sb.AppendLine(
-                    $"            new MessageEntry(0x{m.MessageTypeId:X16}UL, \"{GeneratorStrings.LiteralBody(m.FullyQualifiedName)}\", {channel}, {kind}),"
+                    $"            new MessageEntry(0x{m.MessageTypeId:X16}UL, \""
+                        + $"{GeneratorStrings.LiteralBody(m.FullyQualifiedName)}\", {channel}, {kind}),"
                 );
             }
             sb.AppendLine("        };");
@@ -135,7 +139,9 @@ namespace Acacia.SourceGenerator
                         };
                     }
                     sb.AppendLine(
-                        $"            new RpcEntry(0x{r.DispatchId:X16}UL, \"{GeneratorStrings.LiteralBody(s.FullyQualifiedName)}\", \"{GeneratorStrings.LiteralBody(r.MethodName)}\", {direction}, {target}),"
+                        $"            new RpcEntry(0x{r.DispatchId:X16}UL, \""
+                            + $"{GeneratorStrings.LiteralBody(s.FullyQualifiedName)}\", \""
+                            + $"{GeneratorStrings.LiteralBody(r.MethodName)}\", {direction}, {target}),"
                     );
                 }
             }
@@ -149,7 +155,8 @@ namespace Acacia.SourceGenerator
                     continue;
                 byte side = s.SideRestriction == NetworkSide.Server ? (byte)0 : (byte)1;
                 sb.AppendLine(
-                    $"            new SideRestriction(\"{GeneratorStrings.LiteralBody(s.FullyQualifiedName)}\", {side}),"
+                    $"            new SideRestriction(\"{GeneratorStrings.LiteralBody(s.FullyQualifiedName)}\", {side})"
+                        + ","
                 );
             }
             sb.AppendLine("        };");
@@ -162,7 +169,8 @@ namespace Acacia.SourceGenerator
                 {
                     byte side = m.Side == NetworkSide.Server ? (byte)0 : (byte)1;
                     sb.AppendLine(
-                        $"            new SideMethodEntry(\"{GeneratorStrings.LiteralBody(s.FullyQualifiedName)}\", \"{GeneratorStrings.LiteralBody(m.MethodName)}\", {side}),"
+                        $"            new SideMethodEntry(\"{GeneratorStrings.LiteralBody(s.FullyQualifiedName)}\", \""
+                            + $"{GeneratorStrings.LiteralBody(m.MethodName)}\", {side}),"
                     );
                 }
             }
@@ -216,7 +224,8 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine($"                    return bytes.Length;");
                 sb.AppendLine($"                }},");
                 sb.AppendLine(
-                    $"                static (global::System.ReadOnlySpan<byte> payload, out {m.CodeQualifiedName} value) =>"
+                    $"                static (global::System.ReadOnlySpan<byte> payload, out {m.CodeQualifiedName} "
+                        + "value) =>"
                 );
                 sb.AppendLine($"                {{");
                 sb.AppendLine(
@@ -245,14 +254,17 @@ namespace Acacia.SourceGenerator
                 );
                 sb.AppendLine($"        /// </summary>");
                 sb.AppendLine(
-                    $"        internal static uint Send(ulong connection, in {m.CodeQualifiedName} message, byte channel = {m.DefaultChannel})"
+                    $"        internal static uint Send(ulong connection, in {m.CodeQualifiedName} message, byte "
+                        + $"channel = {m.DefaultChannel})"
                 );
                 sb.AppendLine("        {");
                 sb.AppendLine(
                     $"            byte[] bytes = global::Acacia.Engine.Generated.{helperName}.Encode(in message);"
                 );
                 sb.AppendLine(
-                    $"            return global::Acacia.Engine.Networking.Network.SendRaw(new global::Acacia.Engine.Networking.ClientId(connection), global::Acacia.Engine.Generated.{helperName}.MessageTypeId, (global::Acacia.Engine.Networking.ChannelKind)channel, bytes);"
+                    "            return global::Acacia.Engine.Networking.Network.SendRaw(new global::Acacia.Engine."
+                        + $"Networking.ClientId(connection), global::Acacia.Engine.Generated.{helperName}."
+                        + "MessageTypeId, (global::Acacia.Engine.Networking.ChannelKind)channel, bytes);"
                 );
                 sb.AppendLine("        }");
                 sb.AppendLine();
@@ -260,14 +272,17 @@ namespace Acacia.SourceGenerator
                     $"        /// <summary>Broadcast <see cref=\"{m.CodeQualifiedName}\"/> to all peers.</summary>"
                 );
                 sb.AppendLine(
-                    $"        internal static uint Broadcast(in {m.CodeQualifiedName} message, byte channel = {m.DefaultChannel})"
+                    $"        internal static uint Broadcast(in {m.CodeQualifiedName} message, byte channel = "
+                        + $"{m.DefaultChannel})"
                 );
                 sb.AppendLine("        {");
                 sb.AppendLine(
                     $"            byte[] bytes = global::Acacia.Engine.Generated.{helperName}.Encode(in message);"
                 );
                 sb.AppendLine(
-                    $"            return global::Acacia.Engine.Networking.Network.BroadcastRaw(global::Acacia.Engine.Generated.{helperName}.MessageTypeId, (global::Acacia.Engine.Networking.ChannelKind)channel, bytes);"
+                    "            return global::Acacia.Engine.Networking.Network.BroadcastRaw(global::Acacia.Engine."
+                        + $"Generated.{helperName}.MessageTypeId, (global::Acacia.Engine.Networking.ChannelKind)"
+                        + "channel, bytes);"
                 );
                 sb.AppendLine("        }");
                 sb.AppendLine();
@@ -344,7 +359,8 @@ namespace Acacia.SourceGenerator
             }
             sb.AppendLine("            if (!r.IsExhausted)");
             sb.AppendLine(
-                $"                throw new global::System.InvalidOperationException(\"PostcardReader: trailing bytes after {GeneratorStrings.LiteralBody(m.FullyQualifiedName)}.\");"
+                "                throw new global::System.InvalidOperationException(\"PostcardReader: trailing bytes "
+                    + $"after {GeneratorStrings.LiteralBody(m.FullyQualifiedName)}.\");"
             );
             sb.AppendLine("            return result;");
             sb.AppendLine("        }");

@@ -36,7 +36,8 @@ internal sealed class EditorBridgeRouter : IEditorBridge
         }
 
         throw new InvalidOperationException(
-            $"Editor bridge route '{api}' returned {value?.GetType().FullName ?? "null"} for requested type {typeof(T).FullName}."
+            $"Editor bridge route '{api}' returned {value?.GetType().FullName ?? "null"} for requested type "
+                + $"{typeof(T).FullName}."
         );
     }
 

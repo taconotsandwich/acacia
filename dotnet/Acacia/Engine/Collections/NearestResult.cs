@@ -17,7 +17,9 @@ public readonly struct NearestResult<T>
     /// <summary>The squared Euclidean distance from the query point to <see cref="Position"/>.</summary>
     public float DistanceSq { get; }
 
-    /// <summary>Construct a result. Intended for use by the wrapper layer; callers receive these from query methods.</summary>
+    /// <summary>
+    /// Construct a result. Intended for use by the wrapper layer; callers receive these from query methods.
+    /// </summary>
     public NearestResult(T value, Vector3 position, float distanceSq)
     {
         Value = value;

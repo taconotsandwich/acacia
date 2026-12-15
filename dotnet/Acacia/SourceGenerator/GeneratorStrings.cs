@@ -89,7 +89,9 @@ namespace Acacia.SourceGenerator
             return sb.ToString();
         }
 
-        /// <summary><paramref name="value"/> with <c>&amp;</c>, <c>&lt;</c> and <c>&gt;</c> escaped for XML text.</summary>
+        /// <summary>
+        /// <paramref name="value"/> with <c>&amp;</c>, <c>&lt;</c> and <c>&gt;</c> escaped for XML text.
+        /// </summary>
         internal static string EscapeXml(string value) =>
             value.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
     }

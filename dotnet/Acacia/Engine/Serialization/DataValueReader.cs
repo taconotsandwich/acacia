@@ -139,7 +139,9 @@ public static partial class DataValueReader
         return found;
     }
 
-    /// <summary>The enum rule for a type known only at run time; <paramref name="field"/> names the value in errors.</summary>
+    /// <summary>
+    /// The enum rule for a type known only at run time; <paramref name="field"/> names the value in errors.
+    /// </summary>
     internal static object ToEnum(Type enumType, object value, string? field)
     {
         EnumMembers members = EnumMembers.For(enumType);
@@ -151,19 +153,26 @@ public static partial class DataValueReader
             ),
             long number when members.ByValue.TryGetValue(number, out object? member) => member,
             long number => throw new FormatException(
-                $"{FieldPrefix(field)}{number.ToString(CultureInfo.InvariantCulture)} is not a declared {enumType.Name} value."
+                $"{FieldPrefix(field)}{number.ToString(CultureInfo.InvariantCulture)} is not a declared {enumType.Name}"
+                    + " value."
             ),
             _ => throw new FormatException(
-                $"{FieldPrefix(field)}{enumType.Name} expects a member name, its snake_case form, or a declared integer value; found {Describe(value)}."
+                $"{FieldPrefix(field)}{enumType.Name} expects a member name, its snake_case form, or a declared "
+                    + $"integer value; found {Describe(value)}."
             ),
         };
     }
 
-    /// <summary>True when <paramref name="name"/> is a member name of <typeparamref name="TEnum"/> or its snake_case form.</summary>
+    /// <summary>
+    /// True when <paramref name="name"/> is a member name of <typeparamref name="TEnum"/> or its snake_case form.
+    /// </summary>
     internal static bool IsEnumName<TEnum>(string name)
         where TEnum : struct, Enum => EnumMembers.For(typeof(TEnum)).ByName.ContainsKey(name);
 
-    /// <summary>True when <paramref name="name"/> spells the member name <paramref name="declared"/>, as declared or in snake_case.</summary>
+    /// <summary>
+    /// True when <paramref name="name"/> spells the member name <paramref name="declared"/>, as declared or in
+    /// snake_case.
+    /// </summary>
     internal static bool NamesMember(string name, string declared) =>
         name == declared || name == EnumMembers.SnakeCase(declared);
 
@@ -212,7 +221,8 @@ public static partial class DataValueReader
         return number >= least && number <= most
             ? number
             : throw Expected(
-                $"an integer in {type} range ({least.ToString(CultureInfo.InvariantCulture)} to {most.ToString(CultureInfo.InvariantCulture)})",
+                $"an integer in {type} range ({least.ToString(CultureInfo.InvariantCulture)} to "
+                    + $"{most.ToString(CultureInfo.InvariantCulture)})",
                 value
             );
     }

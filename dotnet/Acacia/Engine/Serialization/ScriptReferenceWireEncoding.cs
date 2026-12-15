@@ -83,7 +83,8 @@ internal static class ScriptReferenceWireEncoding
         if (actualWidth != expectedWidth)
         {
             throw new InvalidOperationException(
-                $"Managed value width {actualWidth} does not match serialized type tag {serializedTypeTag} width {expectedWidth}."
+                $"Managed value width {actualWidth} does not match serialized type tag {serializedTypeTag} width "
+                    + $"{expectedWidth}."
             );
         }
 

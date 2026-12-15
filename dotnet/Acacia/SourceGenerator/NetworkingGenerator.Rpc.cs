@@ -73,7 +73,8 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        {");
             foreach (NetworkScriptInfo script in scripts.Where(s => s.NetworkTypeId.HasValue && s.InheritsAcaciaScript))
                 sb.AppendLine(
-                    $"            global::Acacia.Engine.ScriptRuntime.RegisterNetworkContract<{script.CodeQualifiedName}>(0x{script.NetworkTypeId!.Value:X16}UL);"
+                    "            global::Acacia.Engine.ScriptRuntime."
+                        + $"RegisterNetworkContract<{script.CodeQualifiedName}>(0x{script.NetworkTypeId!.Value:X16}UL);"
                 );
             foreach (NetworkScriptInfo script in scripts.Where(s => s.RpcMethods.Count != 0))
             {
@@ -85,7 +86,9 @@ namespace Acacia.SourceGenerator
                 {
                     bool server = method.Direction == RpcDirection.ServerRpc;
                     sb.AppendLine(
-                        $"                    new(0x{method.DispatchId:X16}UL, 0x{method.Signature:X16}UL, {(server ? "true" : "false")}, {(method.RequireOwner ? "true" : "false")}, {(method.Predict ? "true" : "false")}),"
+                        $"                    new(0x{method.DispatchId:X16}UL, 0x{method.Signature:X16}UL, "
+                            + $"{(server ? "true" : "false")}, {(method.RequireOwner ? "true" : "false")}, "
+                            + $"{(method.Predict ? "true" : "false")}),"
                     );
                 }
                 sb.AppendLine("                });");
@@ -102,11 +105,13 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine($"partial class @{script.ClassName} : global::Acacia.Engine.IGeneratedScriptMethods");
                 sb.AppendLine("{");
                 sb.AppendLine(
-                    "    void global::Acacia.Engine.IGeneratedScriptMethods.InvokeScriptMethod(ulong methodId, global::System.ReadOnlySpan<byte> arguments)"
+                    "    void global::Acacia.Engine.IGeneratedScriptMethods.InvokeScriptMethod(ulong methodId, global::"
+                        + "System.ReadOnlySpan<byte> arguments)"
                 );
                 sb.AppendLine("    {");
                 sb.AppendLine(
-                    "        global::Acacia.Engine.Networking.RpcContext __context = global::Acacia.Engine.Networking.RpcContext.Read(ref arguments);"
+                    "        global::Acacia.Engine.Networking.RpcContext __context = global::Acacia.Engine.Networking."
+                        + "RpcContext.Read(ref arguments);"
                 );
                 sb.AppendLine("        var __reader = new global::Acacia.Engine.Networking.PostcardReader(arguments);");
                 sb.AppendLine("        switch (methodId)");
@@ -125,7 +130,8 @@ namespace Acacia.SourceGenerator
                         );
                     }
                     sb.AppendLine(
-                        "                if (__reader.Remaining != 0) throw new global::System.InvalidOperationException(\"RPC payload has trailing bytes.\");"
+                        "                if (__reader.Remaining != 0) throw new global::System."
+                            + "InvalidOperationException(\"RPC payload has trailing bytes.\");"
                     );
                     var args = method.Parameters.Select((_, index) => "__arg" + index).ToList();
                     if (method.HasContext)
@@ -135,7 +141,8 @@ namespace Acacia.SourceGenerator
                     sb.AppendLine("            }");
                 }
                 sb.AppendLine(
-                    "            default: throw new global::System.InvalidOperationException(\"Unknown script RPC method.\");"
+                    "            default: throw new global::System.InvalidOperationException(\"Unknown script RPC "
+                        + "method.\");"
                 );
                 sb.AppendLine("        }");
                 sb.AppendLine("    }");
@@ -164,7 +171,9 @@ namespace Acacia.SourceGenerator
                         : method.RpcTargetExpression == null ? "global::Acacia.Engine.RpcTarget.All"
                         : "global::" + method.RpcTargetExpression;
                     sb.AppendLine(
-                        $"        global::Acacia.Engine.Networking.Network.SendScriptRpc(this, 0x{method.DispatchId:X16}UL, {target}, {(server ? "default" : "__recipient")}, __writer.ToArray());"
+                        "        global::Acacia.Engine.Networking.Network.SendScriptRpc(this, "
+                            + $"0x{method.DispatchId:X16}UL, {target}, {(server ? "default" : "__recipient")}, "
+                            + "__writer.ToArray());"
                     );
                     sb.AppendLine("    }");
                 }

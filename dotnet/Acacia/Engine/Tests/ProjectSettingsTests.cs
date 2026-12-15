@@ -306,7 +306,9 @@ public partial class ProjectSettingsTests
         var tonemapId = AssetId.New();
         LoadDataAsset(
             shadowId.ToString(),
-            "type = \"AcaciaShadowFeatureAsset\"\natlas_size = 4096\ncascade_count = 3\nmax_distance = 250.0\ndepth_bias = 0.01\nslope_bias = 0.02\nnormal_bias = 0.03\nfilter = 2\ncascade_split_lambda = 0.75\nquality = 2"
+            "type = \"AcaciaShadowFeatureAsset\"\natlas_size = 4096\ncascade_count = 3\nmax_distance = 250.0\n"
+                + "depth_bias = 0.01\nslope_bias = 0.02\nnormal_bias = 0.03\nfilter = 2\ncascade_split_lambda = 0.75\n"
+                + "quality = 2"
         );
         LoadDataAsset(tonemapId.ToString(), "type = \"AcaciaTonemapFeatureAsset\"\ncontrast = 1.2\norder = 1");
         var s = new AcaciaRenderer3DAsset { feature_assets = new[] { shadowId.ToString(), tonemapId.ToString() } };

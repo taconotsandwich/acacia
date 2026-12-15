@@ -1,6 +1,9 @@
 namespace Acacia.Engine;
 
-/// <summary>The input and output devices the host reports; the list starts empty until <see cref="Refresh"/> or <see cref="Watch"/> fills it.</summary>
+/// <summary>
+/// The input and output devices the host reports; the list starts empty until <see cref="Refresh"/> or
+/// <see cref="Watch"/> fills it.
+/// </summary>
 public static unsafe partial class AudioDevices
 {
     public static IDisposable OnListChanged(Action<AudioDeviceListChange> callback) =>
@@ -55,11 +58,16 @@ public static unsafe partial class AudioDevices
         }
     }
 
-    /// <summary>Ask the host for the list now; native hosts answer before this returns, the browser once the list lands.</summary>
+    /// <summary>
+    /// Ask the host for the list now; native hosts answer before this returns, the browser once the list lands.
+    /// </summary>
     public static void Refresh() =>
         AudioInterop.Check(NativeMethods.acacia_audio_devices_refresh(), "Audio device refresh failed");
 
-    /// <summary>Keep the list current. Apple/Windows/Android notifications wake enumeration immediately; native hosts also poll every <paramref name="interval"/> as fallback. Calling again restarts the watcher.</summary>
+    /// <summary>
+    /// Keep the list current. Apple/Windows/Android notifications wake enumeration immediately; native hosts also poll
+    /// every <paramref name="interval"/> as fallback. Calling again restarts the watcher.
+    /// </summary>
     public static void Watch(TimeSpan interval)
     {
         double milliseconds = Math.Round(interval.TotalMilliseconds);

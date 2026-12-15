@@ -23,7 +23,10 @@ public sealed partial class AudioEventInstance : IDisposable
         return new AudioCallback<AudioMarker>(MarkerCallbacks, callback);
     }
 
-    /// <summary>A borrowed view of the nested child, available after its asset loads. Disposing the view does not release the child.</summary>
+    /// <summary>
+    /// A borrowed view of the nested child, available after its asset loads. Disposing the view does not release the
+    /// child.
+    /// </summary>
     public unsafe AudioEventInstance? Child
     {
         get
@@ -71,7 +74,10 @@ public sealed partial class AudioEventInstance : IDisposable
         }
     }
 
-    /// <summary>For nested instruments, route children through this event's effective bus. Change before Start or after stopping; effects, sends and timeline remain the child's. The choice survives restarts.</summary>
+    /// <summary>
+    /// For nested instruments, route children through this event's effective bus. Change before Start or after
+    /// stopping; effects, sends and timeline remain the child's. The choice survives restarts.
+    /// </summary>
     public bool InheritBus
     {
         get
@@ -92,7 +98,11 @@ public sealed partial class AudioEventInstance : IDisposable
         }
     }
 
-    /// <summary>For nested instruments, follow matching local parent parameters on the next update. Explicit overrides and read-only child parameters are excluded. Numeric kinds must match and values clamp to child ranges; labels map by name. Disabling restores independently edited child values. Unloaded children are validated on load.</summary>
+    /// <summary>
+    /// For nested instruments, follow matching local parent parameters on the next update. Explicit overrides and
+    /// read-only child parameters are excluded. Numeric kinds must match and values clamp to child ranges; labels map
+    /// by name. Disabling restores independently edited child values. Unloaded children are validated on load.
+    /// </summary>
     public bool InheritParameters
     {
         get
@@ -209,7 +219,10 @@ public sealed partial class AudioEventInstance : IDisposable
         }
     }
 
-    /// <summary>Desired local weight in 0..1 for a snapshot instrument. Same-name instances contribute their maximum current weight; zero keeps the instance owned. The target survives restarts.</summary>
+    /// <summary>
+    /// Desired local weight in 0..1 for a snapshot instrument. Same-name instances contribute their maximum current
+    /// weight; zero keeps the instance owned. The target survives restarts.
+    /// </summary>
     public float SnapshotIntensity
     {
         get
@@ -220,7 +233,10 @@ public sealed partial class AudioEventInstance : IDisposable
         set => SetSnapshotIntensity(value, AudioFade.Immediate);
     }
 
-    /// <summary>Apply on the next event update, no earlier than the scheduled start. Before starting, this overrides the asset attack. Fades follow the DSP clock while paused; stopping instances reject edits.</summary>
+    /// <summary>
+    /// Apply on the next event update, no earlier than the scheduled start. Before starting, this overrides the asset
+    /// attack. Fades follow the DSP clock while paused; stopping instances reject edits.
+    /// </summary>
     public void SetSnapshotIntensity(float intensity, AudioFade fade)
     {
         if (!float.IsFinite(intensity) || intensity < 0 || intensity > 1)
@@ -251,7 +267,11 @@ public sealed partial class AudioEventInstance : IDisposable
         }
     }
 
-    /// <summary>Desired local processing controls. Parent tempo multiplies and transposition adds; authored parameter transposition curves add semitones during event updates without changing these base values. Leaf quality remains fixed while running. Updates retry on queue backpressure.</summary>
+    /// <summary>
+    /// Desired local processing controls. Parent tempo multiplies and transposition adds; authored parameter
+    /// transposition curves add semitones during event updates without changing these base values. Leaf quality remains
+    /// fixed while running. Updates retry on queue backpressure.
+    /// </summary>
     public unsafe AudioTimeStretchOptions TimeStretch
     {
         get
@@ -326,7 +346,10 @@ public sealed partial class AudioEventInstance : IDisposable
         }
     }
 
-    /// <summary>Owner identity for owner-scoped concurrency. Change before Start or after stopping. Referenced events inherit it.</summary>
+    /// <summary>
+    /// Owner identity for owner-scoped concurrency. Change before Start or after stopping. Referenced events inherit
+    /// it.
+    /// </summary>
     public unsafe ulong ConcurrencyOwner
     {
         get
@@ -370,7 +393,10 @@ public sealed partial class AudioEventInstance : IDisposable
         }
     }
 
-    /// <summary>Latest accepted transition or live seek, until restart or another request. StartSample is planned until Started, then actual. Renderer progress may lead audible output.</summary>
+    /// <summary>
+    /// Latest accepted transition or live seek, until restart or another request. StartSample is planned until Started,
+    /// then actual. Renderer progress may lead audible output.
+    /// </summary>
     public unsafe AudioTransitionStatus? Transition
     {
         get
@@ -443,7 +469,10 @@ public sealed partial class AudioEventInstance : IDisposable
         );
     }
 
-    /// <summary>Request cancellation before the outgoing fade commits, preserving the original source. True queues an attempt for the next event update; the renderer may still commit first. Inspect Transition for the outcome.</summary>
+    /// <summary>
+    /// Request cancellation before the outgoing fade commits, preserving the original source. True queues an attempt
+    /// for the next event update; the renderer may still commit first. Inspect Transition for the outcome.
+    /// </summary>
     public bool CancelTransition()
     {
         ThrowIfReleased();
@@ -471,7 +500,10 @@ public sealed partial class AudioEventInstance : IDisposable
         AudioInterop.Check(NativeMethods.acacia_audio_event_resume(Id), "Audio event resume failed");
     }
 
-    /// <summary>Configure one of eight modulators for current and future voices. Event updates retry when the audio command queue is full.</summary>
+    /// <summary>
+    /// Configure one of eight modulators for current and future voices. Event updates retry when the audio command
+    /// queue is full.
+    /// </summary>
     public unsafe AudioModulation? SetModulator(int slot, AudioModulator? modulator)
     {
         AudioModulator.ValidateSlot(slot);
@@ -498,7 +530,9 @@ public sealed partial class AudioEventInstance : IDisposable
         return AudioModulation.FromNative(value);
     }
 
-    /// <summary>Set a route on current and future voices. Zero removes it; updates retry when the command queue is full.</summary>
+    /// <summary>
+    /// Set a route on current and future voices. Zero removes it; updates retry when the command queue is full.
+    /// </summary>
     public void SetSend(AudioBusId bus, float level, bool preFader = false)
     {
         RuntimeReferenceGuards.RequireFinite(level, nameof(level));

@@ -181,20 +181,24 @@ public partial class SourceGeneratorTests
         Assert.Matches($@"private static {Regex.Escape(Generic)}List<int> RV_\d+\(object v, TreeReader r\)", source);
         Assert.Matches(@"private static int\[\] RV_\d+\(object v, TreeReader r\)", source);
         Assert.Matches(
-            $@"private static {Regex.Escape(Generic)}HashSet<string> RV_\d+\(object v, IReadOnlySet<string> current, TreeReader r\)",
+            $@"private static {Regex.Escape(Generic)}HashSet<string> "
+                + @"RV_\d+\(object v, IReadOnlySet<string> current, TreeReader r\)",
             source
         );
         Assert.Matches(
-            $@"private static {Regex.Escape(Generic)}Dictionary<string, int> RV_\d+\(object v, IReadOnlyDictionary<string, int> current, TreeReader r\)",
+            $@"private static {Regex.Escape(Generic)}Dictionary<string, int> "
+                + @"RV_\d+\(object v, IReadOnlyDictionary<string, int> current, TreeReader r\)",
             source
         );
         Assert.Contains(
-            $"var result = current is {Generic}HashSet<string> existing ? new {Generic}HashSet<string>(existing.Comparer) : new {Generic}HashSet<string>();",
+            $"var result = current is {Generic}HashSet<string> existing ? new {Generic}HashSet<string>(existing."
+                + $"Comparer) : new {Generic}HashSet<string>();",
             source,
             StringComparison.Ordinal
         );
         Assert.Contains(
-            $"var result = current is {Generic}Dictionary<string, int> existing ? new {Generic}Dictionary<string, int>(table.Count, existing.Comparer) : new {Generic}Dictionary<string, int>(table.Count);",
+            $"var result = current is {Generic}Dictionary<string, int> existing ? new {Generic}Dictionary<string, "
+                + $"int>(table.Count, existing.Comparer) : new {Generic}Dictionary<string, int>(table.Count);",
             source,
             StringComparison.Ordinal
         );
@@ -204,7 +208,8 @@ public partial class SourceGeneratorTests
             Regex
                 .Matches(
                     source,
-                    @"WV_\d+\(IReadOnly\w+<[^)]*> value, TreeWriter w\)\s*\{\s*if \(TreeWriter\.IsNull\(value\)\)\s*return TreeWriter\.Null\(\);"
+                    @"WV_\d+\(IReadOnly\w+<[^)]*> value, TreeWriter w\)\s*\{\s*"
+                        + @"if \(TreeWriter\.IsNull\(value\)\)\s*return TreeWriter\.Null\(\);"
                 )
                 .Count
         );

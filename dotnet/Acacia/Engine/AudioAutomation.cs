@@ -1,6 +1,8 @@
 namespace Acacia.Engine;
 
-/// <summary>An accepted DSP clock curve. Edits preserve identity; cancellation or a new schedule on the target invalidates it.</summary>
+/// <summary>
+/// An accepted DSP clock curve. Edits preserve identity; cancellation or a new schedule on the target invalidates it.
+/// </summary>
 public readonly record struct AudioAutomation
 {
     internal const int MaxPoints = 4096;

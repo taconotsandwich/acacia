@@ -34,7 +34,10 @@ public static class AudioClock
         return new AudioSchedule(handle);
     }
 
-    /// <summary>Nonzero ticks per quarter note for NextTick, default 480. Changes affect future quantization and subscriptions; resolved DSP samples remain fixed. Dense ticks can share a DSP sample.</summary>
+    /// <summary>
+    /// Nonzero ticks per quarter note for NextTick, default 480. Changes affect future quantization and subscriptions;
+    /// resolved DSP samples remain fixed. Dense ticks can share a DSP sample.
+    /// </summary>
     public static ushort TicksPerQuarterNote
     {
         get
@@ -106,7 +109,10 @@ public static class AudioClock
         }
     }
 
-    /// <summary>Follow the same origin-anchored grid as QuantizeTo. Tempo, meter and tick-resolution changes affect future notices. Immediate is not a grid.</summary>
+    /// <summary>
+    /// Follow the same origin-anchored grid as QuantizeTo. Tempo, meter and tick-resolution changes affect future
+    /// notices. Immediate is not a grid.
+    /// </summary>
     public static void SubscribeSubdivision(Quantization quantization)
     {
         Validate(quantization);
@@ -148,7 +154,10 @@ public static class AudioClock
         }
     }
 
-    /// <summary>Original clock notices omitted when catch-up exceeds 4096 per update; the latest notices are retained. Excludes later Rust/managed queue overflow.</summary>
+    /// <summary>
+    /// Original clock notices omitted when catch-up exceeds 4096 per update; the latest notices are retained. Excludes
+    /// later Rust/managed queue overflow.
+    /// </summary>
     public static unsafe ulong DroppedNotices
     {
         get
@@ -162,7 +171,10 @@ public static class AudioClock
         }
     }
 
-    /// <summary>Estimated frames between a sample the mixer renders now and the device playing it; zero without an output stream.</summary>
+    /// <summary>
+    /// Estimated frames between a sample the mixer renders now and the device playing it; zero without an output
+    /// stream.
+    /// </summary>
     public static unsafe ulong OutputLatencyFrames
     {
         get

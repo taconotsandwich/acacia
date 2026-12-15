@@ -28,7 +28,9 @@ public sealed unsafe class AudioInputSession : IDisposable
         return new AudioRecording(handle);
     }
 
-    /// <summary>Record stable-format input into new WAV and timing files without per-frame reads. Requires audio_wav.</summary>
+    /// <summary>
+    /// Record stable-format input into new WAV and timing files without per-frame reads. Requires audio_wav.
+    /// </summary>
     public AudioFileRecording StartFileRecording(string path, AudioFileRecordingOptions? options = null)
     {
         AudioFileRecordingOptions resolved = options ?? new AudioFileRecordingOptions();
@@ -53,7 +55,9 @@ public sealed unsafe class AudioInputSession : IDisposable
         }
     }
 
-    /// <summary>Subscribe to device-format capture PCM before the main reader's conversion. Reads and overflow are independent.</summary>
+    /// <summary>
+    /// Subscribe to device-format capture PCM before the main reader's conversion. Reads and overflow are independent.
+    /// </summary>
     public AudioPcmSubscription SubscribePcm(AudioPcmOptions? options = null)
     {
         AudioPcmOptions resolved = options ?? new AudioPcmOptions();
@@ -93,7 +97,9 @@ public sealed unsafe class AudioInputSession : IDisposable
         return _handle;
     }
 
-    /// <summary>Close the device. Frames still in the ring are gone; a monitor voice plays out what it has queued and ends.</summary>
+    /// <summary>
+    /// Close the device. Frames still in the ring are gone; a monitor voice plays out what it has queued and ends.
+    /// </summary>
     public void Stop() =>
         AudioInterop.Check(NativeMethods.acacia_audio_input_stop(RequireSession()), "Audio input stop failed");
 
@@ -149,8 +155,10 @@ public sealed unsafe class AudioInputSession : IDisposable
     }
 
     /// <summary>
-    /// Read whole frames into <paramref name="destination"/>, interleaved at the delivered channel count, and return metadata
-    /// for the frames written. An idle input reads nothing. The read that finds the device gone closes the capture and throws once.
+    /// Read whole frames into <paramref name="destination"/>, interleaved at the delivered channel count, and return
+    /// metadata
+    /// for the frames written. An idle input reads nothing. The read that finds the device gone closes the capture and
+    /// throws once.
     /// </summary>
     public AudioPcmRead Read(Span<float> destination)
     {
@@ -201,7 +209,10 @@ public sealed unsafe class AudioInputSession : IDisposable
         }
     }
 
-    /// <summary>The host's message from the last lost device or failed permission poll, until the next start; null when there is none.</summary>
+    /// <summary>
+    /// The host's message from the last lost device or failed permission poll, until the next start; null when there is
+    /// none.
+    /// </summary>
     public string? Error
     {
         get
@@ -212,7 +223,8 @@ public sealed unsafe class AudioInputSession : IDisposable
     }
 
     /// <summary>
-    /// Play the microphone on a bus and return the voice, which plays like any other: volume, pan, pause, stop. A running
+    /// Play the microphone on a bus and return the voice, which plays like any other: volume, pan, pause, stop. A
+    /// running
     /// monitor is replaced. The voice ends on its own when the capture stops or the device is lost.
     /// </summary>
     public AudioVoice Monitor(AudioInputMonitorOptions options)

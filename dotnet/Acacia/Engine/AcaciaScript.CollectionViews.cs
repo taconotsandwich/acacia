@@ -124,7 +124,9 @@ public abstract partial class AcaciaScript
             ExtractComponentElement
         );
 
-    /// <summary>Reinterpret a stored GUID as an <see cref="AssetRef{T}"/> (layout-identical to <see cref="Guid"/>).</summary>
+    /// <summary>
+    /// Reinterpret a stored GUID as an <see cref="AssetRef{T}"/> (layout-identical to <see cref="Guid"/>).
+    /// </summary>
     internal static T GuidToAssetRef<T>(Guid id) => Unsafe.As<Guid, T>(ref id);
 
     /// <summary>Reinterpret an <see cref="AssetRef{T}"/> element as its stored GUID.</summary>
@@ -143,7 +145,9 @@ public abstract partial class AcaciaScript
     internal static Guid ExtractNodeElement<T>(T value)
         where T : Node => value is { IsAlive: true } node ? node.Id.Value : Guid.Empty;
 
-    /// <summary>Resolve a component-reference list element via the owning node; empty/dead/missing is <c>null</c>.</summary>
+    /// <summary>
+    /// Resolve a component-reference list element via the owning node; empty/dead/missing is <c>null</c>.
+    /// </summary>
     internal static T ResolveComponentElement<T>(Guid id)
         where T : Component
     {
@@ -187,7 +191,9 @@ public abstract partial class AcaciaScript
         StoreDynamicFieldPayload(fieldId, EncodeGuidListPayload(value, ExtractComponentElement));
     }
 
-    /// <summary>Encode a whole reference list to the shared GUID-collection wire format (<c>null</c> list is <c>-1</c>).</summary>
+    /// <summary>
+    /// Encode a whole reference list to the shared GUID-collection wire format (<c>null</c> list is <c>-1</c>).
+    /// </summary>
     internal static byte[] EncodeGuidListPayload<T>(System.Collections.Generic.List<T>? value, Func<T, Guid> extract)
     {
         if (value == null)

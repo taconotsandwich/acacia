@@ -124,7 +124,8 @@ namespace Acacia.SourceGenerator
                             Diagnostic.Create(
                                 InvalidTaskIdRule,
                                 declaration.Location,
-                                $"Task type identifier '{declaration.Id}' is declared more than once in this assembly. Each [BehaviorTaskType] needs its own stable identifier."
+                                $"Task type identifier '{declaration.Id}' is declared more than once in this assembly. "
+                                    + "Each [BehaviorTaskType] needs its own stable identifier."
                             )
                         );
                     }
@@ -178,7 +179,8 @@ namespace Acacia.SourceGenerator
                     Diagnostic.Create(
                         InvalidTaskIdRule,
                         location,
-                        $"Task type identifier '{id}' on '{symbol.Name}' is invalid. Use letters, digits, '_', '.' and '-', not starting with '.' or '-'."
+                        $"Task type identifier '{id}' on '{symbol.Name}' is invalid. Use letters, digits, '_', '.' and "
+                            + "'-', not starting with '.' or '-'."
                     )
                 );
             }
@@ -188,7 +190,8 @@ namespace Acacia.SourceGenerator
                 info.Diagnostics.Add(
                     InvalidTaskType(
                         location,
-                        $"'{symbol.Name}' is marked [BehaviorTaskType] and must derive from BehaviorTask or BehaviorTask<TConfig>."
+                        $"'{symbol.Name}' is marked [BehaviorTaskType] and must derive from BehaviorTask or "
+                            + "BehaviorTask<TConfig>."
                     )
                 );
                 return info;
@@ -248,7 +251,8 @@ namespace Acacia.SourceGenerator
             );
             return creatable
                 ? null
-                : $"Task type '{symbol.Name}' needs a parameterless public or internal constructor, because every activation creates a new instance.";
+                : $"Task type '{symbol.Name}' needs a parameterless public or internal constructor, because every "
+                    + "activation creates a new instance.";
         }
 
         private static void ReadConfig(INamedTypeSymbol config, TaskTypeInfo info)
@@ -261,7 +265,8 @@ namespace Acacia.SourceGenerator
                     Diagnostic.Create(
                         InvalidTaskConfigRule,
                         location,
-                        $"Configuration '{config.Name}' of task type '{info.SimpleName}' must be a readonly record struct."
+                        $"Configuration '{config.Name}' of task type '{info.SimpleName}' must be a readonly record "
+                            + "struct."
                     )
                 );
                 return;
@@ -273,7 +278,8 @@ namespace Acacia.SourceGenerator
                     Diagnostic.Create(
                         InvalidTaskConfigRule,
                         location,
-                        $"Configuration '{config.Name}' of task type '{info.SimpleName}' must be public or internal, as must every type containing it."
+                        $"Configuration '{config.Name}' of task type '{info.SimpleName}' must be public or internal, "
+                            + "as must every type containing it."
                     )
                 );
                 return;
@@ -285,7 +291,9 @@ namespace Acacia.SourceGenerator
                     Diagnostic.Create(
                         InvalidTaskConfigRule,
                         location,
-                        $"Configuration '{config.Name}' of task type '{info.SimpleName}' must have exactly one public constructor with at least one parameter. A task without fields derives from BehaviorTask."
+                        $"Configuration '{config.Name}' of task type '{info.SimpleName}' must have exactly one public "
+                            + "constructor with at least one parameter. A task without fields derives from "
+                            + "BehaviorTask."
                     )
                 );
                 return;
@@ -316,7 +324,9 @@ namespace Acacia.SourceGenerator
                     Diagnostic.Create(
                         UnsupportedTaskFieldRule,
                         location,
-                        $"Field '{parameter.Name}' of '{config.Name}' has unsupported type '{type.ToDisplayString()}'. Fields are by-value bool, int, float, string, non-[Flags] enum, AssetRef<T>, or a readonly record struct with one public uint constructor parameter."
+                        $"Field '{parameter.Name}' of '{config.Name}' has unsupported type '{type.ToDisplayString()}'. "
+                            + "Fields are by-value bool, int, float, string, non-[Flags] enum, AssetRef<T>, or a "
+                            + "readonly record struct with one public uint constructor parameter."
                     )
                 );
                 return null;
@@ -495,7 +505,8 @@ namespace Acacia.SourceGenerator
                         Diagnostic.Create(
                             InvalidTaskDefaultRule,
                             location,
-                            $"Field '{parameter.Name}' of '{config.Name}' defaults to a value no member of '{type.Name}' has. Enum values travel as member names."
+                            $"Field '{parameter.Name}' of '{config.Name}' defaults to a value no member of '{type.Name}"
+                                + "' has. Enum values travel as member names."
                         )
                     );
                     return null;
@@ -516,7 +527,8 @@ namespace Acacia.SourceGenerator
                 "choice",
                 !parameter.HasExplicitDefaultValue,
                 $"{TaskFieldType}.Choice({name}, {requiredArgument}, new string[] {{ {memberList} }}{defaultArgument})",
-                $"reader.EnumName({name}) switch {{ {arms}, _ => throw new global::System.InvalidOperationException({GeneratorStrings.Quote("Unknown member of " + type.Name + ".")}) }}",
+                $"reader.EnumName({name}) switch {{ {arms}, _ => throw new global::System."
+                    + $"InvalidOperationException({GeneratorStrings.Quote("Unknown member of " + type.Name + ".")}) }}",
                 $"\"enumType\":{GeneratorStrings.JsonString(DisplayName(type))},\"values\":[{values}]",
                 defaultName == null ? "null" : GeneratorStrings.JsonString(defaultName)
             );

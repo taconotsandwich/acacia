@@ -41,7 +41,9 @@ public readonly struct InputContext
 
     internal uint Id => _id;
 
-    /// <summary>Removes the context from its user's stack. Popping a context that is no longer active does nothing.</summary>
+    /// <summary>
+    /// Removes the context from its user's stack. Popping a context that is no longer active does nothing.
+    /// </summary>
     public void Pop()
     {
         if (_session is null || _session.HasEnded)

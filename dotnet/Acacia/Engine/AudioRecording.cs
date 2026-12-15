@@ -1,6 +1,8 @@
 namespace Acacia.Engine;
 
-/// <summary>A bounded take recorded without per-frame reads. Dispose discards it; Finish returns an owned clip.</summary>
+/// <summary>
+/// A bounded take recorded without per-frame reads. Dispose discards it; Finish returns an owned clip.
+/// </summary>
 public sealed unsafe class AudioRecording : IDisposable
 {
     private readonly ulong _handle;
@@ -59,7 +61,10 @@ public sealed unsafe class AudioRecording : IDisposable
     public void Stop() =>
         AudioInterop.Check(NativeMethods.acacia_audio_recording_stop(RequireHandle()), "Recording stop failed");
 
-    /// <summary>Consumes this take and returns committed frames. An in-flight callback may be omitted. The caller owns and disposes the resulting Clip handle.</summary>
+    /// <summary>
+    /// Consumes this take and returns committed frames. An in-flight callback may be omitted. The caller owns and
+    /// disposes the resulting Clip handle.
+    /// </summary>
     public AudioRecordedClip Finish()
     {
         byte* id = stackalloc byte[16];

@@ -67,7 +67,8 @@ public static class ImportBatch
                 diagnostics.AddRange(result.Diagnostics);
                 Console.WriteLine(
                     $"acacia-weaver: import-weaved '{Path.GetFileName(candidate)}' "
-                        + $"(version {result.Version}, passes: {string.Join(", ", result.AppliedPasses)}) -> {wovenPath}"
+                        + $"(version {result.Version}, passes: {string.Join(", ", result.AppliedPasses)}) -> "
+                        + $"{wovenPath}"
                 );
             }
             else

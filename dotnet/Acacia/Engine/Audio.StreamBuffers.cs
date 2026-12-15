@@ -24,7 +24,10 @@ public static partial class Audio
         }
     }
 
-    /// <summary>Prepares live changes before admission. Unread PCM survives; shrinking may wait for consumption. External PCM writers are independent.</summary>
+    /// <summary>
+    /// Prepares live changes before admission. Unread PCM survives; shrinking may wait for consumption. External PCM
+    /// writers are independent.
+    /// </summary>
     public static unsafe AudioStreamBufferOptions StreamBuffers
     {
         get

@@ -163,11 +163,13 @@ public static partial class PlayModeRuntime
         succeeded &= RunAdministrativeReset(Tweening.TweenCallbackRegistry.ResetForPlayExit);
         succeeded &= RunAdministrativeReset(Tweening.TweenBindingCache.ResetForPlayExit);
 #endif
-#if (!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS) && (!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D)
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
         succeeded &= RunAdministrativeReset(Cameras2D.VirtualCamera2D.ResetForPlayExit);
 #endif
-#if (!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS) && (!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D)
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
         succeeded &= RunAdministrativeReset(Cameras3D.VirtualCamera3D.ResetForPlayExit);
+#endif
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE
         succeeded &= RunAdministrativeReset(Timeline.TimelineBlendCoordinator.ResetForPlayExit);

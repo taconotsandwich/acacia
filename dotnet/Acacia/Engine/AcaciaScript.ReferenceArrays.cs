@@ -57,7 +57,9 @@ public abstract partial class AcaciaScript
         SetArrayElement(fieldId, name, index, tag, buffer);
     }
 
-    /// <summary>Read one <see cref="AssetRef{T}"/> element; an all-zero slot is <see cref="AssetRef{T}.Empty"/>.</summary>
+    /// <summary>
+    /// Read one <see cref="AssetRef{T}"/> element; an all-zero slot is <see cref="AssetRef{T}.Empty"/>.
+    /// </summary>
     protected AssetRef<T> ReadArrayElementAssetRef<T>(uint fieldId, string name, int index)
         where T : Asset
     {
@@ -121,7 +123,9 @@ public abstract partial class AcaciaScript
         return null;
     }
 
-    /// <summary>Overwrite one component-reference element, storing the OWNING node's id (empty for null/dead).</summary>
+    /// <summary>
+    /// Overwrite one component-reference element, storing the OWNING node's id (empty for null/dead).
+    /// </summary>
     protected void WriteArrayElementComponentRef(uint fieldId, string name, int index, Component? component)
     {
         if (!ScriptThread.IsCurrent)

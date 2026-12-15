@@ -20,7 +20,10 @@ public sealed class InputTouchTests : IDisposable
         Assert.False(Touchscreen.Current.IsAvailable);
         Assert.False(Touchscreen.Current.TryGetPrimary(out _));
         Frame(
-            """[{"device":17,"path":"TouchScreen/Finger3/Position","vector2":[10,20]},{"device":17,"path":"TouchScreen/Finger3/Phase","axis":1},{"device":17,"path":"TouchScreen/Finger0/Position","vector2":[90,80]},{"device":17,"path":"TouchScreen/Finger0/Phase","axis":4}]"""
+            """[{"device":17,"path":"TouchScreen/Finger3/Position","vector2":[10,20]},"""
+                + """{"device":17,"path":"TouchScreen/Finger3/Phase","axis":1},"""
+                + """{"device":17,"path":"TouchScreen/Finger0/Position","vector2":[90,80]},"""
+                + """{"device":17,"path":"TouchScreen/Finger0/Phase","axis":4}]"""
         );
         Assert.True(Touchscreen.Current.IsAvailable);
         Assert.Equal(new InputDeviceId(17), Touchscreen.Current.Device.Id);
@@ -42,7 +45,12 @@ public sealed class InputTouchTests : IDisposable
     {
         Frame("""[{"device":17,"path":"TouchScreen/Finger3/Phase","axis":1}]""");
         Frame(
-            """[{"device":17,"path":"TouchScreen/Finger0/Phase","axis":1},{"device":17,"path":"TouchScreen/Finger3/Position","vector2":[12,23]},{"device":17,"path":"TouchScreen/Finger3/Delta","vector2":[2,3]},{"device":17,"path":"TouchScreen/Finger3/Pressure","axis":0.5},{"device":17,"path":"TouchScreen/Finger3/Radius","axis":4},{"device":17,"path":"TouchScreen/Finger3/Phase","axis":2}]"""
+            """[{"device":17,"path":"TouchScreen/Finger0/Phase","axis":1},"""
+                + """{"device":17,"path":"TouchScreen/Finger3/Position","vector2":[12,23]},"""
+                + """{"device":17,"path":"TouchScreen/Finger3/Delta","vector2":[2,3]},"""
+                + """{"device":17,"path":"TouchScreen/Finger3/Pressure","axis":0.5},"""
+                + """{"device":17,"path":"TouchScreen/Finger3/Radius","axis":4},"""
+                + """{"device":17,"path":"TouchScreen/Finger3/Phase","axis":2}]"""
         );
         Assert.Equal(2, Touchscreen.Current.TouchCount);
         var first = Touchscreen.Current.GetTouch(0);
@@ -89,7 +97,12 @@ public sealed class InputTouchTests : IDisposable
     public void CurrentTouchStateBelongsToTheReportedDevice()
     {
         _world.DeviceFrame(
-            """{"devices":[{"id":17,"layout":"TouchScreen","name":"First"},{"id":18,"layout":"TouchScreen","name":"Second"}],"events":[{"device":17,"path":"TouchScreen/Finger0/Position","vector2":[1,2]},{"device":17,"path":"TouchScreen/Finger0/Phase","axis":1},{"device":18,"path":"TouchScreen/Finger0/Position","vector2":[9,8]},{"device":18,"path":"TouchScreen/Finger0/Phase","axis":1}]}"""
+            """{"devices":[{"id":17,"layout":"TouchScreen","name":"First"},"""
+                + """{"id":18,"layout":"TouchScreen","name":"Second"}]"""
+                + ""","events":[{"device":17,"path":"TouchScreen/Finger0/Position","vector2":[1,2]},"""
+                + """{"device":17,"path":"TouchScreen/Finger0/Phase","axis":1},"""
+                + """{"device":18,"path":"TouchScreen/Finger0/Position","vector2":[9,8]},"""
+                + """{"device":18,"path":"TouchScreen/Finger0/Phase","axis":1}]}"""
         );
         Assert.Equal(new InputDeviceId(17), Touchscreen.Current.Device.Id);
         Assert.Equal(new Vector2(1, 2), Touchscreen.Current.GetTouch(0).Position);

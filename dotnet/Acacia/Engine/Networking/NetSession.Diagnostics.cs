@@ -221,7 +221,8 @@ public sealed partial class NetSession
                     break;
                 case SendTarget.AllExceptOwner:
                     throw new InvalidOperationException(
-                        "SendTarget.AllExceptOwner requires an ownership context and cannot be used from the static message API."
+                        "SendTarget.AllExceptOwner requires an ownership context and cannot be used from the static "
+                            + "message API."
                     );
                 case SendTarget.Single:
                     throw new ArgumentException(

@@ -403,7 +403,8 @@ public sealed class AcaciaReferencePayloadWriter
         {
             throw new ArgumentOutOfRangeException(
                 nameof(offset),
-                $"Fixed payload range [{offset}, {checked((long)offset + value.Length)}) exceeds blob size {fixedBlob.Length}."
+                $"Fixed payload range [{offset}, {checked((long)offset + value.Length)}) exceeds blob size "
+                    + $"{fixedBlob.Length}."
             );
         }
         for (int index = offset; index < offset + value.Length; index++)

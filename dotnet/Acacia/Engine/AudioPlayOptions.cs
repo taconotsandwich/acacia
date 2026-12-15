@@ -17,7 +17,9 @@ public readonly record struct AudioPlayOptions
     /// <summary>Linear volume override.</summary>
     public float? Volume { get; init; }
 
-    /// <summary>Coupled source speed and pitch multiplier, clamped to 1/16..4. Use TimeStretch for independent control.</summary>
+    /// <summary>
+    /// Coupled source speed and pitch multiplier, clamped to 1/16..4. Use TimeStretch for independent control.
+    /// </summary>
     public float? PlaybackRate { get; init; }
 
     /// <summary>Stereo pan override, from -1.0 left to 1.0 right.</summary>
@@ -32,10 +34,16 @@ public readonly record struct AudioPlayOptions
     /// <summary>Source frame loop bounds, with an exclusive end. Supplying a region enables looping.</summary>
     public AudioLoopRegion? LoopRegion { get; init; }
 
-    /// <summary>Marker positions in source seconds. A nonempty list replaces imported clip cues; marker indices refer to this list.</summary>
+    /// <summary>
+    /// Marker positions in source seconds. A nonempty list replaces imported clip cues; marker indices refer to this
+    /// list.
+    /// </summary>
     public IReadOnlyList<float>? MarkerPositions { get; init; }
 
-    /// <summary>Use imported clip cues when MarkerPositions is empty. Defaults to true; marker indices refer to AudioClipAsset.Cues.</summary>
+    /// <summary>
+    /// Use imported clip cues when MarkerPositions is empty. Defaults to true; marker indices refer to
+    /// AudioClipAsset.Cues.
+    /// </summary>
     public bool? UseClipMarkers { get; init; }
 
     /// <summary>Voice priority. Higher values are retained first under voice pressure.</summary>
@@ -51,6 +59,8 @@ public readonly record struct AudioPlayOptions
     public AudioPlacement? Placement { get; init; }
     public AudioScheduledTime? StartAt { get; init; }
 
-    /// <summary>Retain the next grid position, following tempo edits until playback starts. Immediate plays immediately.</summary>
+    /// <summary>
+    /// Retain the next grid position, following tempo edits until playback starts. Immediate plays immediately.
+    /// </summary>
     public Quantization? Quantize { get; init; }
 }

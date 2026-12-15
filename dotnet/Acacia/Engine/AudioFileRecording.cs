@@ -1,6 +1,8 @@
 namespace Acacia.Engine;
 
-/// <summary>Bounded input capture into a new WAV and timing journal. Stop and Dispose finalize asynchronously; Finish waits.</summary>
+/// <summary>
+/// Bounded input capture into a new WAV and timing journal. Stop and Dispose finalize asynchronously; Finish waits.
+/// </summary>
 public sealed unsafe class AudioFileRecording : IDisposable
 {
     private readonly ulong _handle;

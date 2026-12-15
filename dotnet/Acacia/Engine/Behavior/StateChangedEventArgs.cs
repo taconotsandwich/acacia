@@ -14,7 +14,9 @@ public sealed class StateChangedEventArgs : EventArgs
     /// <param name="fromState">The previous state key, or <see langword="null"/> for the initial state.</param>
     /// <param name="toState">The new state key.</param>
     /// <param name="transitionPriority">The priority of the transition that fired.</param>
-    /// <param name="wasForced">Whether the transition was forced via <see cref="BehaviorRunner.ForceState(string)"/>.</param>
+    /// <param name="wasForced">
+    /// Whether the transition was forced via <see cref="BehaviorRunner.ForceState(string)"/>.
+    /// </param>
     /// <param name="execution">The identity of the state activation that began.</param>
     public StateChangedEventArgs(
         string region,

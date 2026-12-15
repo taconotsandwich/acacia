@@ -30,10 +30,12 @@ public partial class SourceGeneratorTests
                 public static class Zeta
                 {
                     [DrawGizmo(GizmoType.Selected)]
-                    public static void Range(GizmoTarget<Turret> target, GizmoType type) => Log.Calls.Add("Zeta.Range " + type);
+                    public static void Range(GizmoTarget<Turret> target, GizmoType type) =>
+                        Log.Calls.Add("Zeta.Range " + type);
 
                     [DrawGizmo(GizmoType.Selected | GizmoType.NotSelected)]
-                    private static void Aim(GizmoTarget<Turret> target, GizmoType type) => Log.Calls.Add("Zeta.Aim " + type);
+                    private static void Aim(GizmoTarget<Turret> target, GizmoType type) =>
+                        Log.Calls.Add("Zeta.Aim " + type);
                 }
 
                 public static class Alpha

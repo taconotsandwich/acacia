@@ -135,7 +135,8 @@ public partial class ProjectSettingsTests
         var bloomId = AssetId.New();
         LoadDataAsset(
             bloomId.ToString(),
-            "type = \"AcaciaBloomFeatureAsset\"\norder = 2\nthreshold = 1.0\nintensity = 0.8\nscatter = 0.7\nmax_iterations = 6"
+            "type = \"AcaciaBloomFeatureAsset\"\norder = 2\nthreshold = 1.0\nintensity = 0.8\nscatter = 0.7\n"
+                + "max_iterations = 6"
         );
         var s = new AcaciaRenderer3DAsset
         {

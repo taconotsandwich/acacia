@@ -16,7 +16,9 @@ public readonly struct BvhHandle : IEquatable<BvhHandle>
     /// <summary>The generation counter, bumped whenever the slot is reused.</summary>
     public uint Generation { get; }
 
-    /// <summary>Construct a handle from its raw parts. Intended for FFI plumbing; do not fabricate handles in user code.</summary>
+    /// <summary>
+    /// Construct a handle from its raw parts. Intended for FFI plumbing; do not fabricate handles in user code.
+    /// </summary>
     public BvhHandle(uint index, uint generation)
     {
         Index = index;

@@ -23,7 +23,9 @@ public readonly ref struct InputStepSamples
     /// <summary>The fixed step's tick, <see cref="Time.FixedTickCount"/> as the 32-bit input sequence.</summary>
     public uint Tick { get; }
 
-    /// <summary>The button state of <paramref name="actionId"/> over the step; released and unpressed when the map lacks it.</summary>
+    /// <summary>
+    /// The button state of <paramref name="actionId"/> over the step; released and unpressed when the map lacks it.
+    /// </summary>
     public InputButtonState Button(ulong actionId)
     {
         int index = IndexOf(actionId);

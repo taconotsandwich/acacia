@@ -55,10 +55,13 @@ public partial class SourceGeneratorTests
                 public ulong AcaciaReferenceTypeId => 0;
                 public ulong AcaciaReferenceLayoutId => 0;
                 public ReferenceAttachment AcaciaReferenceAttachment => default;
-                public void CaptureAcaciaReferencePayload(Acacia.Engine.Serialization.AcaciaReferencePayloadWriter writer) { }
+                public void CaptureAcaciaReferencePayload(
+                    Acacia.Engine.Serialization.AcaciaReferencePayloadWriter writer) { }
                 public void ClearAcaciaReferenceScratch() { }
-                public void BindAcaciaReference(ulong entityBits, ulong tableOwnerId, ulong referenceId, ulong typeId, ulong layoutId) { }
-                public void InvalidateAcaciaReference(ulong entityBits, ulong tableOwnerId, ulong referenceId, ulong typeId, ulong layoutId) { }
+                public void BindAcaciaReference(
+                    ulong entityBits, ulong tableOwnerId, ulong referenceId, ulong typeId, ulong layoutId) { }
+                public void InvalidateAcaciaReference(
+                    ulong entityBits, ulong tableOwnerId, ulong referenceId, ulong typeId, ulong layoutId) { }
             }
 
             [Serializable]
@@ -175,7 +178,8 @@ public partial class SourceGeneratorTests
         {
             ulong typeId = XxHash64.Hash(Encoding.UTF8.GetBytes(name));
             Assert.Contains(
-                $"ScriptReferenceRuntime.RegisterFactory<global::{name}>(0x{typeId:X16}UL, Type_{typeId:X16}, \"{name}\",",
+                $"ScriptReferenceRuntime.RegisterFactory<global::{name}>(0x{typeId:X16}UL, Type_{typeId:X16}, \"{name}"
+                    + "\",",
                 registration,
                 StringComparison.Ordinal
             );

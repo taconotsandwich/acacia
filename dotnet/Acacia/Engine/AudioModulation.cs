@@ -1,6 +1,9 @@
 namespace Acacia.Engine;
 
-/// <summary>An installed modulator. Replacing or clearing its slot, retiring its target effect, applying a voice preset or retiring its owner invalidates it. Event handles survive stop/start.</summary>
+/// <summary>
+/// An installed modulator. Replacing or clearing its slot, retiring its target effect, applying a voice preset or
+/// retiring its owner invalidates it. Event handles survive stop/start.
+/// </summary>
 public readonly struct AudioModulation : IEquatable<AudioModulation>
 {
     private readonly FfiAudioModulatorHandle _handle;
@@ -20,7 +23,9 @@ public readonly struct AudioModulation : IEquatable<AudioModulation>
         return _handle;
     }
 
-    /// <summary>The accepted settings. Reading a stale handle throws; this does not read the render thread's phase.</summary>
+    /// <summary>
+    /// The accepted settings. Reading a stale handle throws; this does not read the render thread's phase.
+    /// </summary>
     public unsafe AudioModulator Definition
     {
         get
@@ -43,14 +48,21 @@ public readonly struct AudioModulation : IEquatable<AudioModulation>
         AudioInterop.Check(NativeMethods.acacia_audio_modulator_remove((IntPtr)(&handle)), "Modulator removal failed");
     }
 
-    /// <summary>Reset phase, random seed and sidechain history; retrigger AHDSR even after key-off. Preserves the handle, playback position, loops and pause. Event controls affect current voices and retry delivery when the queue is full.</summary>
+    /// <summary>
+    /// Reset phase, random seed and sidechain history; retrigger AHDSR even after key-off. Preserves the handle,
+    /// playback position, loops and pause. Event controls affect current voices and retry delivery when the queue is
+    /// full.
+    /// </summary>
     public unsafe void Restart()
     {
         FfiAudioModulatorHandle handle = RequireHandle();
         AudioInterop.Check(NativeMethods.acacia_audio_modulator_restart((IntPtr)(&handle)), "Modulator restart failed");
     }
 
-    /// <summary>Begin AHDSR release from the current level. Other source kinds reject release. Preserves source loops; event controls affect current voices without changing future starts.</summary>
+    /// <summary>
+    /// Begin AHDSR release from the current level. Other source kinds reject release. Preserves source loops; event
+    /// controls affect current voices without changing future starts.
+    /// </summary>
     public unsafe void Release()
     {
         FfiAudioModulatorHandle handle = RequireHandle();

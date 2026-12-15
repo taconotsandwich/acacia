@@ -49,7 +49,8 @@ public readonly struct TweenBinding : IEquatable<TweenBinding>
         {
             throw TweenErrors.Create(
                 TweenError.TypeMismatch,
-                $"TweenBinding.Of<{typeof(T).Name}> field '{field.Name}' must be of type float, got '{field.FieldType.FullName}'.",
+                $"TweenBinding.Of<{typeof(T).Name}> field '{field.Name}' must be of type float, got "
+                    + $"'{field.FieldType.FullName}'.",
                 nameof(fieldSelector)
             );
         }
@@ -69,7 +70,8 @@ public readonly struct TweenBinding : IEquatable<TweenBinding>
         {
             throw TweenErrors.Create(
                 TweenError.TypeMismatch,
-                $"TweenBinding.OfColor<{typeof(T).Name}> field '{field.Name}' must be of type System.Numerics.Vector4, got '{field.FieldType.FullName}'.",
+                $"TweenBinding.OfColor<{typeof(T).Name}> field '{field.Name}' must be of type System.Numerics.Vector4, "
+                    + $"got '{field.FieldType.FullName}'.",
                 nameof(fieldSelector)
             );
         }

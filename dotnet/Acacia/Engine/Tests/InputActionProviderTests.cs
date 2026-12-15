@@ -8,7 +8,8 @@ public sealed class InputActionProviderTests : IDisposable
     private readonly NativeInputWorld _world = NativeInputWorld.Install();
     private readonly ActionProvider _provider = new();
     private const string Actions =
-        """{"maps":{"Gameplay":{"default":true,"actions":{"Fire":{"type":"Button","bindings":[{"path":"Gamepad/South"}]}}},"Menu":{"actions":{"Select":{"type":"Button"}}}}}""";
+        """{"maps":{"Gameplay":{"default":true,"actions":{"Fire":{"type":"But"""
+        + """ton","bindings":[{"path":"Gamepad/South"}]}}},"Menu":{"actions":{"Select":{"type":"Button"}}}}}""";
 
     private static InputAction<bool> Fire(InputUser user) =>
         new(user, XxHash64.HashUtf8("Gameplay/Fire"), "Gameplay/Fire", InputTypes.Button);
@@ -196,7 +197,9 @@ public sealed class InputActionProviderTests : IDisposable
     public void BackgroundCustomActionValuesUseTheDeclaredSchemaAndPassThroughEvents()
     {
         _world.LoadActions(
-            """{"valueTypes":{"Marker":{"actuation":"none","fields":[{"name":"X","type":"Axis"}]}},"maps":{"Gameplay":{"default":true,"actions":{"Marker":{"type":"PassThrough","value":"Marker"}}}}}"""
+            """{"valueTypes":{"Marker":{"actuation":"none","fields":[{"name":"X","type":"Axis"}]}}"""
+                + ""","maps":{"Gameplay":{"default":true,"actions":{"Marker":{"type":"Pass"""
+                + """Through","value":"Marker"}}}}}"""
         );
         var user = Input.PrimaryUser;
         ulong id = XxHash64.HashUtf8("Gameplay/Marker");

@@ -170,7 +170,9 @@ public sealed partial class InputBindingTests
     {
         _world.LoadActions(Actions.Replace("\"path\":\"Gamepad/South\"", "\"usage\":\"Submit\""));
         _world.DeviceFrame(
-            """{"devices":[{"id":9,"layout":"Gamepad","name":"Pad","usages":{"Submit":"Gamepad/East"},"display_names":{"Gamepad/East":"Circle"},"glyphs":{"Gamepad/East":"12345678-1234-5678-1234-567812345678"}}]}"""
+            """{"devices":[{"id":9,"layout":"Gamepad","name":"Pad","usages":{"Submit":"Gamepad/East"}"""
+                + ""","display_names":{"Gamepad/East":"Circle"}"""
+                + ""","glyphs":{"Gamepad/East":"12345678-1234-5678-1234-567812345678"}}]}"""
         );
         var slot = Action("Fire").Binding(ControlScheme.None);
         Assert.Equal(InputUsages.Submit, slot.Usage);

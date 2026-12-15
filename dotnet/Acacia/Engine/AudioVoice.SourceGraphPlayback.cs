@@ -2,7 +2,9 @@ namespace Acacia.Engine;
 
 public readonly partial struct AudioVoice
 {
-    /// <summary>Crossfade a prepared graph on this voice. Both graphs need resources until the old tail finishes.</summary>
+    /// <summary>
+    /// Crossfade a prepared graph on this voice. Both graphs need resources until the old tail finishes.
+    /// </summary>
     public void ReplaceGraph(AudioSourceGraph graph, ulong dspSample = 0, AudioFade fade = default)
     {
         ArgumentNullException.ThrowIfNull(graph);
@@ -32,7 +34,10 @@ public readonly partial struct AudioVoice
         }
     }
 
-    /// <summary>Set a typed input at a DSP sample. Overdue values apply on the next rendered sample, including after voice resume.</summary>
+    /// <summary>
+    /// Set a typed input at a DSP sample. Overdue values apply on the next rendered sample, including after voice
+    /// resume.
+    /// </summary>
     public unsafe void SetGraphValue(string name, AudioGraphValue value, ulong dspSample)
     {
         byte[] utf8 = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);

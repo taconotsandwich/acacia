@@ -1,6 +1,9 @@
 namespace Acacia.Engine;
 
-/// <summary>Requested and effective buffering at the device sample rate. Null means unknown or inapplicable; zero is a known value.</summary>
+/// <summary>
+/// Requested and effective buffering at the device sample rate. Null means unknown or inapplicable; zero is a known
+/// value.
+/// </summary>
 public readonly record struct AudioStreamBuffering(
     uint? RequestedFrames,
     ulong? RequestedLatencyNanos,

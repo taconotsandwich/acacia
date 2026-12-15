@@ -18,7 +18,9 @@ public abstract class BehaviorTask
     /// <summary>Runs exactly once when the activation ends, however it ends.</summary>
     protected virtual void Exit(BehaviorTaskContext context, ExitCause cause) { }
 
-    /// <summary>Receives an outcome posted for this activation, at the start of the evaluation that delivers it.</summary>
+    /// <summary>
+    /// Receives an outcome posted for this activation, at the start of the evaluation that delivers it.
+    /// </summary>
     protected virtual void Feedback(BehaviorTaskContext context, uint kind, ulong value) { }
 
     // The hooks are protected, not protected internal, so an override reads the same in every

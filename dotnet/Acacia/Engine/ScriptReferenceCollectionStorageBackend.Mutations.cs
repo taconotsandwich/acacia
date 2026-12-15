@@ -191,7 +191,8 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend
         if (!attachment.IsAttached)
         {
             throw new InvalidOperationException(
-                $"A reference collection can only be mutated on an attached reference object; its current state is {attachment.State}."
+                "A reference collection can only be mutated on an attached reference object; its current state is "
+                    + $"{attachment.State}."
             );
         }
         return (attachment.EntityBits, attachment.TableOwnerId);
@@ -232,7 +233,8 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend
         if (!attachment.IsAttached)
         {
             throw new InvalidOperationException(
-                $"A reference collection version can only be read from an attached reference object; its current state is {attachment.State}."
+                "A reference collection version can only be read from an attached reference object; its current state "
+                    + $"is {attachment.State}."
             );
         }
         ScriptOwnerCache cache = ScriptOwnerCache.For(

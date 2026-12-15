@@ -10,7 +10,9 @@ using Acacia.Engine.Mathematics;
 
 namespace Acacia.Editor;
 
-/// <summary>CoreCLR entry point used by the native editor shell to load managed editor declarations at startup.</summary>
+/// <summary>
+/// CoreCLR entry point used by the native editor shell to load managed editor declarations at startup.
+/// </summary>
 public static partial class EditorPluginBootstrap
 {
     private static readonly object StartupGate = new();

@@ -29,7 +29,9 @@ public abstract class EditorWindow
 
     public virtual void OnDisable() { }
 
-    /// <summary>Builds the window's UI after <see cref="OnEnable"/>, through the window's <paramref name="gui"/>.</summary>
+    /// <summary>
+    /// Builds the window's UI after <see cref="OnEnable"/>, through the window's <paramref name="gui"/>.
+    /// </summary>
     protected virtual void CreateGUI(EditorGui gui) { }
 
     internal void BuildGUI(EditorGui gui) => CreateGUI(gui);

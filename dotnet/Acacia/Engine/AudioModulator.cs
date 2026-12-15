@@ -1,6 +1,10 @@
 namespace Acacia.Engine;
 
-/// <summary>A control signal evaluated once per output sample, combined in ascending slot order after base values and clock automation. Effect parameters and transposition scale the signal by Amount. Each operation saturates to finite float range; the target range is applied after all slots. Voice and bus pause freeze phase; seeking does not reset it.</summary>
+/// <summary>
+/// A control signal evaluated once per output sample, combined in ascending slot order after base values and clock
+/// automation. Effect parameters and transposition scale the signal by Amount. Each operation saturates to finite float
+/// range; the target range is applied after all slots. Voice and bus pause freeze phase; seeking does not reset it.
+/// </summary>
 public abstract record AudioModulator
 {
     private protected AudioModulator() { }

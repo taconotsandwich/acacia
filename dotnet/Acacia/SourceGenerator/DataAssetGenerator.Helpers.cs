@@ -116,7 +116,8 @@ namespace Acacia.SourceGenerator
                 if (d.IsAbstract)
                     continue;
                 sb.AppendLine(
-                    $"            ScriptRuntime.RegisterDataType(0x{d.TypeId:X16}UL, \"{GeneratorStrings.LiteralBody(d.SimpleName)}\");"
+                    $"            ScriptRuntime.RegisterDataType(0x{d.TypeId:X16}UL, \""
+                        + $"{GeneratorStrings.LiteralBody(d.SimpleName)}\");"
                 );
             }
             sb.AppendLine("        }");
@@ -126,7 +127,8 @@ namespace Acacia.SourceGenerator
             foreach (DataAssetInfo d in dataAssets)
             {
                 sb.AppendLine(
-                    $"            Assets.RegisterDataAssetType<{d.CodeQualifiedName}>(\"{GeneratorStrings.LiteralBody(d.SimpleName)}\");"
+                    $"            Assets.RegisterDataAssetType<{d.CodeQualifiedName}>(\""
+                        + $"{GeneratorStrings.LiteralBody(d.SimpleName)}\");"
                 );
                 if (d.IsAbstract)
                     continue;
@@ -144,7 +146,8 @@ namespace Acacia.SourceGenerator
                 if (d.ProjectSettingsName != null)
                 {
                     sb.AppendLine(
-                        $"            ProjectSettings.RegisterGenerated<{d.CodeQualifiedName}>(\"{GeneratorStrings.LiteralBody(d.ProjectSettingsName)}\");"
+                        $"            ProjectSettings.RegisterGenerated<{d.CodeQualifiedName}>(\""
+                            + $"{GeneratorStrings.LiteralBody(d.ProjectSettingsName)}\");"
                     );
                 }
             }

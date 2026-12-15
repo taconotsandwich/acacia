@@ -10,7 +10,10 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
     /// <summary>Runtime voice identifier.</summary>
     public AudioVoiceId Id { get; }
 
-    /// <summary>Install or clear one of eight modulators, restarting its phase. Schedule playback in the future to configure slots before the first sample.</summary>
+    /// <summary>
+    /// Install or clear one of eight modulators, restarting its phase. Schedule playback in the future to configure
+    /// slots before the first sample.
+    /// </summary>
     public unsafe AudioModulation? SetModulator(int slot, AudioModulator? modulator)
     {
         AudioModulator.ValidateSlot(slot);
@@ -42,7 +45,9 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         return AudioModulation.FromNative(value);
     }
 
-    /// <summary>Read or retune a live oscillator, preserving its phase. Other voice sources reject this operation.</summary>
+    /// <summary>
+    /// Read or retune a live oscillator, preserving its phase. Other voice sources reject this operation.
+    /// </summary>
     public unsafe AudioOscillatorOptions Oscillator
     {
         get
@@ -64,7 +69,10 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         }
     }
 
-    /// <summary>Set oscillator phase in [0, 1) cycles at the next command boundary. Scheduled and paused voices keep it until rendering resumes. Playback position and noise sequence are unchanged.</summary>
+    /// <summary>
+    /// Set oscillator phase in [0, 1) cycles at the next command boundary. Scheduled and paused voices keep it until
+    /// rendering resumes. Playback position and noise sequence are unchanged.
+    /// </summary>
     public void ResetOscillatorPhase(double phase = 0)
     {
         if (!double.IsFinite(phase) || phase < 0 || phase >= 1)
@@ -90,7 +98,10 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         return new AudioRecording(handle);
     }
 
-    /// <summary>Subscribe after voice effects, gain and spatialization, before bus routing and latency compensation. Paused voices produce no frames.</summary>
+    /// <summary>
+    /// Subscribe after voice effects, gain and spatialization, before bus routing and latency compensation. Paused
+    /// voices produce no frames.
+    /// </summary>
     public unsafe AudioPcmSubscription SubscribePcm(AudioPcmOptions? options = null)
     {
         AudioPcmOptions resolved = options ?? new AudioPcmOptions();
@@ -364,7 +375,10 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
             throw new InvalidOperationException(NativeErrors.Describe("Audio voice volume change failed", status));
     }
 
-    /// <summary>Coupled source speed and pitch multiplier, clamped to 1/16..4. Use Tempo and TransposeSemitones for independent control.</summary>
+    /// <summary>
+    /// Coupled source speed and pitch multiplier, clamped to 1/16..4. Use Tempo and TransposeSemitones for independent
+    /// control.
+    /// </summary>
     public float PlaybackRate
     {
         get
@@ -414,7 +428,9 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         AudioInterop.Check(NativeMethods.acacia_audio_voice_seek(Id.NativeValue, seconds), "Audio voice seek failed");
     }
 
-    /// <summary>The source frames this voice loops, or null for none. A region turns looping on; null turns it off.</summary>
+    /// <summary>
+    /// The source frames this voice loops, or null for none. A region turns looping on; null turns it off.
+    /// </summary>
     public unsafe AudioLoopRegion? LoopRegion
     {
         get

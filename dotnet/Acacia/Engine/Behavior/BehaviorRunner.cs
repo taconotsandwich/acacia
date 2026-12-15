@@ -116,7 +116,9 @@ public sealed partial class BehaviorRunner : IDisposable
     /// <summary>Gets what happens to the time that passes while this execution is paused.</summary>
     public PausePolicy PausePolicy => QueryState().PausePolicy;
 
-    /// <summary>Gets how many ticks were refused because another source owns the clock or the step already advanced.</summary>
+    /// <summary>
+    /// Gets how many ticks were refused because another source owns the clock or the step already advanced.
+    /// </summary>
     public uint RejectedTicks => QueryState().RejectedTicks;
 
     /// <summary>Gets how many accepted outcomes were dropped because their activation ended before delivery.</summary>
@@ -159,7 +161,9 @@ public sealed partial class BehaviorRunner : IDisposable
     /// replacement, and the tick phase comes from the owner so the instance stays on the same steps.
     /// </summary>
     /// <param name="clock">The only source allowed to advance the execution.</param>
-    /// <param name="tickInterval">How many steps make one evaluation. A manual clock always evaluates, so it must be 1.</param>
+    /// <param name="tickInterval">
+    /// How many steps make one evaluation. A manual clock always evaluates, so it must be 1.
+    /// </param>
     /// <param name="pausePolicy">What happens to the time that passes while paused.</param>
     public void ConfigureClock(BehaviorClock clock, uint tickInterval = 1, PausePolicy pausePolicy = PausePolicy.Freeze)
     {

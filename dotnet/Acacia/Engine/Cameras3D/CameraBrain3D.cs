@@ -89,7 +89,10 @@ public sealed partial class CameraBrain3D : AcaciaScript3D, ILateUpdate
         }
     }
 
-    /// <summary>Channel(s) this brain listens to. Only vcams whose OutputChannel overlaps are considered. Default preserves single-brain behavior.</summary>
+    /// <summary>
+    /// Channel(s) this brain listens to. Only vcams whose OutputChannel overlaps are considered. Default preserves
+    /// single-brain behavior.
+    /// </summary>
     public CameraChannel ChannelMask = CameraChannel.Default;
 
     /// <summary>

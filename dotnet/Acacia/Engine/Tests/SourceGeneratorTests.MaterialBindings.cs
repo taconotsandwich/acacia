@@ -49,7 +49,8 @@ sampler = "main_sampler"
         string source = generated.SourceText.ToString();
         ulong signature = XxHash64.Hash(
             Encoding.UTF8.GetBytes(
-                "Acacia.ProjectMaterial\0color:base_color\0float:rim_width\0vec3:light_direction\0texture:albedo_texture\0"
+                "Acacia.ProjectMaterial\0color:base_color\0float:rim_width\0vec3:light_direction\0texture:"
+                    + "albedo_texture\0"
             )
         );
 

@@ -33,7 +33,9 @@ namespace Acacia.SourceGenerator
             /// <summary>Every object found, with a codec or not.</summary>
             public IEnumerable<ObjectModel> Objects => _objects.Values;
 
-            /// <summary>The roots of the compilation: its data assets and its <c>[Serializable]</c> classes and structs.</summary>
+            /// <summary>
+            /// The roots of the compilation: its data assets and its <c>[Serializable]</c> classes and structs.
+            /// </summary>
             public List<ObjectModel> AddRoots()
             {
                 var roots = new List<ObjectModel>();
@@ -359,7 +361,9 @@ namespace Acacia.SourceGenerator
                 return shape.Element == null ? null : ProblemOf(shape.Element);
             }
 
-            /// <summary>True when generated code at the top level of the compilation can name <paramref name="type"/>.</summary>
+            /// <summary>
+            /// True when generated code at the top level of the compilation can name <paramref name="type"/>.
+            /// </summary>
             private bool IsAccessible(ITypeSymbol type)
             {
                 switch (type)

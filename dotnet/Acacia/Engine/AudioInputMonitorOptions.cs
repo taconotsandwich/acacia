@@ -13,9 +13,13 @@ public readonly record struct AudioInputMonitorOptions
     public byte Priority { get; init; } = 128;
     public AudioFade FadeIn { get; init; } = AudioFade.Immediate;
 
-    /// <summary>Microphone audio queued before the voice starts; the voice plays that far behind the microphone.</summary>
+    /// <summary>
+    /// Microphone audio queued before the voice starts; the voice plays that far behind the microphone.
+    /// </summary>
     public uint LatencyMs { get; init; } = 20;
 
-    /// <summary>Clock correction; null uses a fixed ratio. Buffering may grow to fit the output block and filter.</summary>
+    /// <summary>
+    /// Clock correction; null uses a fixed ratio. Buffering may grow to fit the output block and filter.
+    /// </summary>
     public AudioInputDriftOptions? Drift { get; init; } = new AudioInputDriftOptions();
 }

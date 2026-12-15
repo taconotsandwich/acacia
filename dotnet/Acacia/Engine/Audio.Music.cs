@@ -2,7 +2,10 @@ namespace Acacia.Engine;
 
 public static partial class Audio
 {
-    /// <summary>Asks the music an instance plays for the stinger of a named trigger. Throws when the instance is not playing or no stinger table in it has the trigger.</summary>
+    /// <summary>
+    /// Asks the music an instance plays for the stinger of a named trigger. Throws when the instance is not playing or
+    /// no stinger table in it has the trigger.
+    /// </summary>
     public static unsafe void PostMusicTrigger(AudioEventInstance instance, string trigger)
     {
         ArgumentNullException.ThrowIfNull(instance);
@@ -14,7 +17,10 @@ public static partial class Audio
             );
     }
 
-    /// <summary>Reads what a named trigger has done on an instance since it started. A trigger never posted reads as the default status.</summary>
+    /// <summary>
+    /// Reads what a named trigger has done on an instance since it started. A trigger never posted reads as the default
+    /// status.
+    /// </summary>
     public static unsafe AudioMusicTriggerStatus GetMusicTriggerStatus(AudioEventInstance instance, string trigger)
     {
         ArgumentNullException.ThrowIfNull(instance);

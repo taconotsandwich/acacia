@@ -68,7 +68,9 @@ public static partial class EditorPluginBootstrap
             startupSession!.SettingsPages.Show(path.Length == 0 ? null : path)
         );
 
-    /// <summary>Present the shown settings page on <c>{instance, canvas}</c>, the canvas mounted for that showing.</summary>
+    /// <summary>
+    /// Present the shown settings page on <c>{instance, canvas}</c>, the canvas mounted for that showing.
+    /// </summary>
     [UnmanagedCallersOnly(EntryPoint = nameof(PresentStartupSettingsPage))]
     public static unsafe int PresentStartupSettingsPage(byte* jsonPtr, int jsonLen) =>
         InvokeStartupString(jsonPtr, jsonLen, json =>

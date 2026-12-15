@@ -100,7 +100,9 @@ internal sealed class EditorToolHost
 
     public ToolResponse Pointer(in ToolPointerEvent e) => active?.Pointer(e) ?? ToolResponse.Ignored;
 
-    /// <summary>Offer the key named <paramref name="name"/>, an <see cref="Acacia.Engine.Key"/> name, to the active tool.</summary>
+    /// <summary>
+    /// Offer the key named <paramref name="name"/>, an <see cref="Acacia.Engine.Key"/> name, to the active tool.
+    /// </summary>
     public ToolResponse Key(string name, bool pressed, ToolModifiers modifiers)
     {
         if (active is null || !DataValueReader.TryParseEnum(name, out Key key))
@@ -111,7 +113,9 @@ internal sealed class EditorToolHost
         return active.Key(new ToolKeyEvent(key, pressed, modifiers));
     }
 
-    /// <summary>The active tool's shapes for the view, as the JSON array the native editor reads; none without an active tool.</summary>
+    /// <summary>
+    /// The active tool's shapes for the view, as the JSON array the native editor reads; none without an active tool.
+    /// </summary>
     public byte[] Draw(Matrix4x4 viewProjection, Vector2 viewSize)
     {
         var context = new ToolDrawContext(viewProjection, viewSize);

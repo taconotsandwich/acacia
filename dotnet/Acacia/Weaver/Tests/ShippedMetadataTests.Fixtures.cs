@@ -99,7 +99,8 @@ public sealed partial class ShippedMetadataTests
             "DataAssetManifest",
             "Json",
             dataManifest
-                ?? $"{{\"schemaVersion\":{ManifestSchema},\"types\":[{{\"fullName\":\"{dataFullName}\",\"name\":\"Data\",\"typeId\":{typeId},\"fields\":[]}}]}}",
+                ?? $"{{\"schemaVersion\":{ManifestSchema},\"types\":[{{\"fullName\":\"{dataFullName}\",\"name\":\""
+                    + $"Data\",\"typeId\":{typeId},\"fields\":[]}}]}}",
             poisonInitializers
         );
         AddLiteralType(

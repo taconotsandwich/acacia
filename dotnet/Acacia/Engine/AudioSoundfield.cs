@@ -26,7 +26,10 @@ public static class AudioSoundfield
         return new(1, channels, gains);
     }
 
-    /// <summary>Decodes to named speakers, with the field actively rotated in the Ambisonics axes. Play a clip of this order by passing the result as its mix matrix.</summary>
+    /// <summary>
+    /// Decodes to named speakers, with the field actively rotated in the Ambisonics axes. Play a clip of this order by
+    /// passing the result as its mix matrix.
+    /// </summary>
     public static unsafe AudioChannelMixMatrix DecodingMatrix(
         AmbisonicOrder order,
         AudioSpeakerLayout output,

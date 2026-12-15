@@ -3,7 +3,9 @@ using System.Numerics;
 
 namespace Acacia.Engine;
 
-/// <summary>Simple convex or concave polygon collider component for 2D physics, accepting vertices in either winding.</summary>
+/// <summary>
+/// Simple convex or concave polygon collider component for 2D physics, accepting vertices in either winding.
+/// </summary>
 public sealed partial class PolygonCollider : Collider2D
 {
     internal PolygonCollider(EntityRef entity)

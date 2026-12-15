@@ -18,7 +18,8 @@ internal static class ValueMarshal
         int size = Unsafe.SizeOf<T>();
         if (size > sizeof(ulong))
             throw new InvalidOperationException(
-                $"acacia-collections wrappers require sizeof(T) <= 8 bytes for FFI marshaling; got sizeof({typeof(T).Name}) = {size}."
+                "acacia-collections wrappers require sizeof(T) <= 8 bytes for FFI marshaling; got "
+                    + $"sizeof({typeof(T).Name}) = {size}."
             );
     }
 
@@ -35,7 +36,9 @@ internal static class ValueMarshal
         return packed;
     }
 
-    /// <summary>Inverse of <see cref="PackValue{T}"/>. Reads the low <c>sizeof(T)</c> bytes of <paramref name="packed"/>.</summary>
+    /// <summary>
+    /// Inverse of <see cref="PackValue{T}"/>. Reads the low <c>sizeof(T)</c> bytes of <paramref name="packed"/>.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static T UnpackValue<T>(ulong packed)
         where T : unmanaged

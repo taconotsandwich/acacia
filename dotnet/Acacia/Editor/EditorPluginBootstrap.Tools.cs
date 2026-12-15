@@ -14,7 +14,9 @@ public static partial class EditorPluginBootstrap
     [ThreadStatic]
     private static byte[]? toolDrawing;
 
-    /// <summary>Activate the tool <paramref name="idPtr"/> names, or none for an empty id: 1 when active, 0 when not available.</summary>
+    /// <summary>
+    /// Activate the tool <paramref name="idPtr"/> names, or none for an empty id: 1 when active, 0 when not available.
+    /// </summary>
     [UnmanagedCallersOnly(EntryPoint = nameof(ActivateStartupTool))]
     public static unsafe int ActivateStartupTool(byte* idPtr, int idLen) =>
         InvokeStartupTool(idPtr, idLen, (tools, id) => tools.Activate(id) ? 1 : 0);
@@ -70,7 +72,9 @@ public static partial class EditorPluginBootstrap
         return InvokeStartupTool(null, 0, (tools, _) => (int)tools.Pointer(e));
     }
 
-    /// <summary>Offer the key <paramref name="namePtr"/> names to the active tool. Returns the <see cref="ToolResponse"/>.</summary>
+    /// <summary>
+    /// Offer the key <paramref name="namePtr"/> names to the active tool. Returns the <see cref="ToolResponse"/>.
+    /// </summary>
     [UnmanagedCallersOnly(EntryPoint = nameof(KeyStartupTool))]
     public static unsafe int KeyStartupTool(byte* namePtr, int nameLen, int pressed, int modifiers) =>
         InvokeStartupTool(namePtr, nameLen, (tools, name) => (int)tools.Key(name, pressed != 0, Modifiers(modifiers)));

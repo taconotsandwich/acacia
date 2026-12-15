@@ -12,7 +12,8 @@ public sealed class InputRumbleTests : IDisposable
     public InputRumbleTests()
     {
         _world.DeviceFrame(
-            """{"devices":[{"id":7,"layout":"Gamepad","name":"First"},{"id":9,"layout":"TestPad","name":"Second"},{"id":11,"layout":"Gamepad","name":"Third"}]}"""
+            """{"devices":[{"id":7,"layout":"Gamepad","name":"First"},"""
+                + """{"id":9,"layout":"TestPad","name":"Second"},{"id":11,"layout":"Gamepad","name":"Third"}]}"""
         );
     }
 

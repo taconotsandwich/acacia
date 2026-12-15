@@ -67,7 +67,8 @@ public sealed partial class EditorApiSurfaceTests
             "["
                 + """{"kind":"triangle","a":[0,0,0],"b":[1,0,0],"c":[0,1,0],"color":[1,0,0,1],"overlay":false},"""
                 + """{"kind":"wireBox","center":[0,0,0],"size":[1,1,1],"color":[1,0,0,1],"overlay":true},"""
-                + """{"kind":"mesh","mesh":"00000000-0000-0000-0000-000000000007","world":[1,0,0,0,0,1,0,0,0,0,1,0,1,2,3,1],"tint":[1,0,0,1]},"""
+                + """{"kind":"mesh","mesh":"00000000-0000-0000-0000-00000000000"""
+                + """7","world":[1,0,0,0,0,1,0,0,0,0,1,0,1,2,3,1],"tint":[1,0,0,1]},"""
                 + """{"kind":"screenSquare","at":[0,0,0],"pixels":8,"color":[1,0,0,1]},"""
                 + """{"kind":"screenDisc","at":[0,0,0],"pixels":6,"color":[1,0,0,1]}"""
                 + "]",

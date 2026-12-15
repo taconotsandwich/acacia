@@ -103,7 +103,8 @@ public partial class Pad { }
 
     [Theory]
     [InlineData(
-        "public class Outer { public class Pad : InputDeviceProvider { protected override void Start(InputProviderContext c) {} } }",
+        "public class Outer { public class Pad : InputDeviceProvider { protected override void "
+            + "Start(InputProviderContext c) {} } }",
         false
     )]
     [InlineData(
@@ -111,7 +112,8 @@ public partial class Pad { }
         true
     )]
     [InlineData(
-        "public class Pad : InputDeviceProvider { private Pad() {} protected override void Start(InputProviderContext c) {} }",
+        "public class Pad : InputDeviceProvider { private Pad() {} protected override void Start(InputProviderContext "
+            + "c) {} }",
         true
     )]
     public void ProviderRegistrationReportsUnconstructibleTypes(string declaration, bool invalid)
@@ -160,7 +162,8 @@ public partial class Pad { }
             new[]
             {
                 CSharpSyntaxTree.ParseText(
-                    "public class Pad : Acacia.Engine.InputDeviceProvider { protected override void Start(Acacia.Engine.InputProviderContext c) {} }",
+                    "public class Pad : Acacia.Engine.InputDeviceProvider { protected override void Start(Acacia."
+                        + "Engine.InputProviderContext c) {} }",
                     cancellationToken: TestContext.Current.CancellationToken
                 ),
             },

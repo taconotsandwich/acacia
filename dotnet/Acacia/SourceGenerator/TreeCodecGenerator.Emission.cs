@@ -317,7 +317,10 @@ namespace Acacia.SourceGenerator
                 return name;
             }
 
-            /// <summary>The constraints of <paramref name="definition"/>'s type parameters, which an accessor class over them repeats.</summary>
+            /// <summary>
+            /// The constraints of <paramref name="definition"/>'s type parameters, which an accessor class over them
+            /// repeats.
+            /// </summary>
             private static string Constraints(INamedTypeSymbol definition)
             {
                 var clauses = new StringBuilder();
@@ -348,7 +351,9 @@ namespace Acacia.SourceGenerator
                     ? shape.WriteTemplate.Replace("{0}", value)
                     : "WV_" + Helper(shape) + "(" + value + ", w)";
 
-            /// <summary>The value <paramref name="node"/> holds; <paramref name="current"/> is what a missing key keeps.</summary>
+            /// <summary>
+            /// The value <paramref name="node"/> holds; <paramref name="current"/> is what a missing key keeps.
+            /// </summary>
             private string Read(Shape shape, string node, string current)
             {
                 if (shape.Kind != ShapeKind.Leaf)
@@ -384,7 +389,9 @@ namespace Acacia.SourceGenerator
                 return name;
             }
 
-            /// <summary>The value a new element starts from: <c>new T()</c> for a struct, so its initializers run.</summary>
+            /// <summary>
+            /// The value a new element starts from: <c>new T()</c> for a struct, so its initializers run.
+            /// </summary>
             private static string Fresh(Shape shape) => shape.IsStruct ? "new " + shape.Code + "()" : "default";
 
             private int Helper(Shape shape)

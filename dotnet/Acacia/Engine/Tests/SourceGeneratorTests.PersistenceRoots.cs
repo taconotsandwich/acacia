@@ -30,7 +30,8 @@ public partial class SourceGeneratorTests
         Assert.Equal(
             new[]
             {
-                "ACASER005: 'MyGame.PlainOptions' cannot be stored as an options type: the type must be marked [Serializable]",
+                "ACASER005: 'MyGame.PlainOptions' cannot be stored as an options type: the type must be marked "
+                    + "[Serializable]",
                 "ACASER005: 'MyGame.PlainSave' cannot be stored as a save: the type must be marked [Serializable]",
             },
             PersistenceErrors(diagnostics)
@@ -61,7 +62,8 @@ public partial class SourceGeneratorTests
         Assert.Equal(
             new[]
             {
-                "ACASER005: 'MyGame.LockedOptions' cannot be stored as an options type: the type needs an accessible parameterless constructor",
+                "ACASER005: 'MyGame.LockedOptions' cannot be stored as an options type: the type needs an accessible "
+                    + "parameterless constructor",
             },
             PersistenceErrors(diagnostics)
         );

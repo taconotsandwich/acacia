@@ -17,7 +17,9 @@ public sealed class TimelineKeyReader<T>
 
 /// <summary>
 /// CurveKey readers for the property track value types without a built-in one, passed to
-/// <see cref="TimelineRegistry.RegisterPropertyTrack{TBinder, TValue}(string, TrackTypeId, TimelineKeyReader{TValue})"/>.
+/// <see
+///   cref="TimelineRegistry.RegisterPropertyTrack{TBinder, TValue}(string, TrackTypeId, TimelineKeyReader{TValue})"
+/// />.
 /// Every read failure throws a <see cref="FormatException"/> naming the key.
 /// </summary>
 public static class TimelineKeyReader

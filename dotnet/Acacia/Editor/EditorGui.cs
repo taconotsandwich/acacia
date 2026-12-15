@@ -17,7 +17,9 @@ public class EditorGui
         this.repaint = repaint;
     }
 
-    /// <summary>The project-relative path or package URI of the loaded document, or null before <see cref="Load"/>.</summary>
+    /// <summary>
+    /// The project-relative path or package URI of the loaded document, or null before <see cref="Load"/>.
+    /// </summary>
     internal string? DocumentPath { get; private set; }
 
     /// <summary>The retained presentation of the loaded document on this surface's canvas.</summary>
@@ -28,14 +30,18 @@ public class EditorGui
     /// <summary>Binds the presentation of this surface's canvas once the editor mounts its document.</summary>
     internal void Present(UIPresentation canvasPresentation) => presentation = canvasPresentation;
 
-    /// <summary>Shows the HTML/CSS document at <paramref name="documentPath"/>, relative to the project root or embedded in an engine package.</summary>
+    /// <summary>
+    /// Shows the HTML/CSS document at <paramref name="documentPath"/>, relative to the project root or embedded in an
+    /// engine package.
+    /// </summary>
     public void Load(string documentPath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(documentPath);
         if (!IsRelativeDocumentPath(documentPath) && !IsPackageDocumentPath(documentPath))
         {
             throw new ArgumentException(
-                $"Editor UI document '{documentPath}' must be a project-relative path or package://<package>/<path>, separated by '/'.",
+                $"Editor UI document '{documentPath}' must be a project-relative path or package://<package>/<path>, "
+                    + "separated by '/'.",
                 nameof(documentPath)
             );
         }
@@ -64,7 +70,10 @@ public class EditorGui
             && IsRelativeDocumentPath(asset[(separator + 1)..]);
     }
 
-    /// <summary>Runs <paramref name="handler"/> for each action of the element whose authored id is <paramref name="elementId"/>.</summary>
+    /// <summary>
+    /// Runs <paramref name="handler"/> for each action of the element whose authored id is
+    /// <paramref name="elementId"/>.
+    /// </summary>
     public void OnAction(string elementId, Action<UIActionEvent> handler)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(elementId);

@@ -236,7 +236,10 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
         }
     }
 
-    /// <summary>Sets a named blend shape weight. Acacia weights are normalized: 0 disables the target, 1 applies the full target.</summary>
+    /// <summary>
+    /// Sets a named blend shape weight. Acacia weights are normalized: 0 disables the target, 1 applies the full
+    /// target.
+    /// </summary>
     public void SetBlendShapeWeight(string name, float weight)
     {
         RuntimeReferenceGuards.RequireUnitInterval(weight, nameof(weight));

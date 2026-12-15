@@ -52,12 +52,14 @@ public partial class SerializationGoldenTests
         );
         Assert.True(
             TagConstant(typeof(BinaryValueReader), name) == rustTag,
-            $"BinaryValueReader.Tag{name} is {TagConstant(typeof(BinaryValueReader), name)}, Rust TAG_{name.ToUpperInvariant()} is {rustTag}"
+            $"BinaryValueReader.Tag{name} is {TagConstant(typeof(BinaryValueReader), name)}, Rust "
+                + $"TAG_{name.ToUpperInvariant()} is {rustTag}"
         );
 
         Assert.True(
             TagConstant(typeof(BinaryValueWriter), name) == rustTag,
-            $"BinaryValueWriter.Tag{name} is {TagConstant(typeof(BinaryValueWriter), name)}, Rust TAG_{name.ToUpperInvariant()} is {rustTag}"
+            $"BinaryValueWriter.Tag{name} is {TagConstant(typeof(BinaryValueWriter), name)}, Rust "
+                + $"TAG_{name.ToUpperInvariant()} is {rustTag}"
         );
         Dictionary<string, object> root = Table(("v", TagValue(name)));
         SerializationFixtures.AssertShared($"aval/tag_{name}.aval", BinaryValueWriter.EncodeTable(root));

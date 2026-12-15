@@ -38,7 +38,9 @@ public sealed class MethodCallBinderTests : IDisposable
         NativeScriptMethods.Reset();
     }
 
-    /// <summary>Rust tables that own <paramref name="typeName"/> with the given match kind and a <c>Fire</c> method.</summary>
+    /// <summary>
+    /// Rust tables that own <paramref name="typeName"/> with the given match kind and a <c>Fire</c> method.
+    /// </summary>
     private static void RegisterRust(string typeName, ScriptMethodMatch match) =>
         NativeScriptMethods.Lookup = (name, method) =>
             name == typeName

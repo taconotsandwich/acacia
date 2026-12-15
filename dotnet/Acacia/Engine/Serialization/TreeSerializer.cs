@@ -26,7 +26,9 @@ public static class TreeSerializer
         return table;
     }
 
-    /// <summary>A new <typeparamref name="T"/>, its initializers overwritten by the fields <paramref name="bytes"/> holds.</summary>
+    /// <summary>
+    /// A new <typeparamref name="T"/>, its initializers overwritten by the fields <paramref name="bytes"/> holds.
+    /// </summary>
     public static T Read<T>(ReadOnlySpan<byte> bytes, TreeLoadMode mode)
     {
         Codec<T> codec = For<T>();
@@ -39,7 +41,9 @@ public static class TreeSerializer
     public static void ReadInto<T>(ref T value, ReadOnlySpan<byte> bytes, TreeLoadMode mode) =>
         ReadInto(For<T>(), ref value, BinaryValueReader.DecodeTable(bytes), mode);
 
-    /// <summary>Overwrites the fields of <paramref name="value"/> that the decoded <paramref name="table"/> holds.</summary>
+    /// <summary>
+    /// Overwrites the fields of <paramref name="value"/> that the decoded <paramref name="table"/> holds.
+    /// </summary>
     public static void ReadInto<T>(ref T value, Dictionary<string, object> table, TreeLoadMode mode) =>
         ReadInto(For<T>(), ref value, table, mode);
 
@@ -128,7 +132,8 @@ public static class TreeSerializer
         codec.Create is { } create
             ? create()
             : throw new InvalidOperationException(
-                $"'{typeof(T).FullName}' has no tree codec constructor; read it into an existing instance with ReadInto."
+                $"'{typeof(T).FullName}' has no tree codec constructor; read it into an existing instance with "
+                    + "ReadInto."
             );
 
     private static Codec<T> For<T>()
@@ -139,11 +144,14 @@ public static class TreeSerializer
                 return (Codec<T>)codec;
         }
         throw new InvalidOperationException(
-            $"No tree codec is registered for '{typeof(T).FullName}'. Mark it [Serializable] and check the build for diagnostics on its fields."
+            $"No tree codec is registered for '{typeof(T).FullName}'. Mark it [Serializable] and check the build for "
+                + "diagnostics on its fields."
         );
     }
 
-    /// <summary>The written tree must be readable: the reader stops at <see cref="BinaryValueReader.MaxDepth"/> levels.</summary>
+    /// <summary>
+    /// The written tree must be readable: the reader stops at <see cref="BinaryValueReader.MaxDepth"/> levels.
+    /// </summary>
     private static void RequireDepth(object value, int depth)
     {
         if (depth > BinaryValueReader.MaxDepth)

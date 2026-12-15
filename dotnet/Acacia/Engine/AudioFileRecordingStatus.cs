@@ -1,6 +1,10 @@
 namespace Acacia.Engine;
 
-/// <summary>DroppedFrames counts gaps before saved spans. QueueDroppedFrames includes trailing queue loss and overlaps it; do not add them. At LimitReached it can include audio beyond the saved prefix; use the timeline's span gaps to assess that prefix.</summary>
+/// <summary>
+/// DroppedFrames counts gaps before saved spans. QueueDroppedFrames includes trailing queue loss and overlaps it; do
+/// not add them. At LimitReached it can include audio beyond the saved prefix; use the timeline's span gaps to assess
+/// that prefix.
+/// </summary>
 public readonly record struct AudioFileRecordingStatus(
     ulong Frames,
     ulong MaxFrames,

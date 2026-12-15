@@ -332,11 +332,16 @@ public partial class SourceGeneratorTests
 
                         internal static void RegisterAll()
                         {
-                            ScriptReferenceRuntime.RegisterFactory<global::FactoryGame.Container.Payload>(0x{{typeId:X16}}UL, Type_{{typeId:X16}}, "FactoryGame.Container.Payload", static () => new global::FactoryGame.Container.Payload());
+                            {{
+                                "ScriptReferenceRuntime.RegisterFactory<global::FactoryGame.Container.Payload>("
+                                + $"0x{typeId:X16}UL, Type_{typeId:X16}, \"FactoryGame.Container.Payload\", "
+                                + "static () => new global::FactoryGame.Container.Payload());"
+                            }}
                         }
                     }
                 }
-                """ + System.Environment.NewLine;
+                """
+            + System.Environment.NewLine;
         Assert.Equal(expected.ReplaceLineEndings(), source.ReplaceLineEndings());
         Assert.DoesNotContain("UnrelatedAggregate", source, StringComparison.Ordinal);
     }

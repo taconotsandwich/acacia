@@ -1,6 +1,9 @@
 namespace Acacia.Engine;
 
-/// <summary>Bounded grain generator. Live changes affect future grains. Rate zero scrubs; negative rate scans backward independently of grain pitch.</summary>
+/// <summary>
+/// Bounded grain generator. Live changes affect future grains. Rate zero scrubs; negative rate scans backward
+/// independently of grain pitch.
+/// </summary>
 public readonly record struct AudioGranularOptions
 {
     public AudioGranularOptions() { }

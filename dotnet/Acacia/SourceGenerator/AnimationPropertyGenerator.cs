@@ -127,7 +127,8 @@ namespace Acacia.SourceGenerator
                 Reject(
                     "unsupported curve value type '"
                         + valueType.ToDisplayString()
-                        + "'; use float, Vector2, Vector3, Vector4, Quaternion, Color, bool, int, an enum or AssetRef<T>"
+                        + "'; use float, Vector2, Vector3, Vector4, Quaternion, Color, bool, int, an enum or "
+                        + "AssetRef<T>"
                 );
                 return;
             }
@@ -184,7 +185,9 @@ namespace Acacia.SourceGenerator
                 .Append(value)
                 .AppendLine(">, global::Acacia.Engine.Timeline.ITimelineCheckpointBinder {");
             source.AppendLine(
-                "    public global::Acacia.Engine.Timeline.ITimelineTrackCheckpoint CaptureCheckpoint(global::Acacia.Engine.Timeline.TimelineEvaluationContext context) => global::Acacia.Engine.Timeline.TimelineTrackCheckpoint.Stateless;"
+                "    public global::Acacia.Engine.Timeline.ITimelineTrackCheckpoint CaptureCheckpoint(global::Acacia."
+                    + "Engine.Timeline.TimelineEvaluationContext context) => global::Acacia.Engine.Timeline."
+                    + "TimelineTrackCheckpoint.Stateless;"
             );
             source
                 .Append("public const string AcaciaTrackTypeName = ")
@@ -192,7 +195,8 @@ namespace Acacia.SourceGenerator
                 .AppendLine(";");
             source
                 .Append(
-                    "public static global::Acacia.Engine.Timeline.TrackTypeId AcaciaTrackTypeId => new global::Acacia.Engine.Timeline.TrackTypeId(0x"
+                    "public static global::Acacia.Engine.Timeline.TrackTypeId AcaciaTrackTypeId => new global::Acacia."
+                        + "Engine.Timeline.TrackTypeId(0x"
                 )
                 .Append(TrackTypeId(typeName).ToString("X8"))
                 .AppendLine("u);");
@@ -216,7 +220,8 @@ namespace Acacia.SourceGenerator
                 .Append(diagnostic)
                 .AppendLine(";");
             source.AppendLine(
-                "public void Evaluate(global::Acacia.Engine.EntityRef entity, global::Acacia.Engine.Timeline.TimelineClip clip, float localTime, float normalizedTime) {"
+                "public void Evaluate(global::Acacia.Engine.EntityRef entity, global::Acacia.Engine.Timeline."
+                    + "TimelineClip clip, float localTime, float normalizedTime) {"
             );
             source
                 .Append("if (clip is not global::Acacia.Engine.Timeline.TimelineCurveClip<")

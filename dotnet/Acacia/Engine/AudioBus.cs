@@ -8,7 +8,10 @@ public sealed class AudioBus : IEquatable<AudioBus>
     /// <summary>Stable generated bus identifier.</summary>
     public AudioBusId Id { get; }
 
-    /// <summary>Install or clear one of eight gain, effect-parameter or send modulators. Pause freezes phase; mute, solo and absent sends do not. Gain modulation follows clock automation and precedes snapshots, VCA and ducking.</summary>
+    /// <summary>
+    /// Install or clear one of eight gain, effect-parameter or send modulators. Pause freezes phase; mute, solo and
+    /// absent sends do not. Gain modulation follows clock automation and precedes snapshots, VCA and ducking.
+    /// </summary>
     public unsafe AudioModulation? SetModulator(int slot, AudioModulator? modulator)
     {
         AudioModulator.ValidateSlot(slot);
@@ -208,7 +211,10 @@ public sealed class AudioBus : IEquatable<AudioBus>
         }
     }
 
-    /// <summary>Include this bus, its descendants, incoming audio paths, and returns in the solo set. Other voices keep advancing; mute and pause still apply.</summary>
+    /// <summary>
+    /// Include this bus, its descendants, incoming audio paths, and returns in the solo set. Other voices keep
+    /// advancing; mute and pause still apply.
+    /// </summary>
     public bool Soloed
     {
         get =>

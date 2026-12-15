@@ -120,13 +120,15 @@ namespace Acacia.SourceGenerator
             if (expectFloat && !isFloat)
             {
                 string message =
-                    $"TweenBinding.Of<{ownerTypeName}> field '{ownerTypeName}.{field.Name}' must be of type float, got '{actualTypeName}'.";
+                    $"TweenBinding.Of<{ownerTypeName}> field '{ownerTypeName}.{field.Name}' must be of type float, got "
+                    + $"'{actualTypeName}'.";
                 return new TweenBindingViolation(fieldAccess.GetLocation(), message);
             }
             if (!expectFloat && !isVector4)
             {
                 string message =
-                    $"TweenBinding.OfColor<{ownerTypeName}> field '{ownerTypeName}.{field.Name}' must be of type System.Numerics.Vector4, got '{actualTypeName}'.";
+                    $"TweenBinding.OfColor<{ownerTypeName}> field '{ownerTypeName}.{field.Name}' must be of type "
+                    + $"System.Numerics.Vector4, got '{actualTypeName}'.";
                 return new TweenBindingViolation(fieldAccess.GetLocation(), message);
             }
 

@@ -44,7 +44,13 @@ namespace Game
         public float Shield { get => shield; set => shield = value; }
 
         public string Describe() =>
-            string.Join(",", Hp.ToString(CultureInfo.InvariantCulture), shield.ToString(CultureInfo.InvariantCulture), Name, Badge.Level.ToString(CultureInfo.InvariantCulture), LocalOnly.ToString(CultureInfo.InvariantCulture));
+            string.Join(
+                ",",
+                Hp.ToString(CultureInfo.InvariantCulture),
+                shield.ToString(CultureInfo.InvariantCulture),
+                Name,
+                Badge.Level.ToString(CultureInfo.InvariantCulture),
+                LocalOnly.ToString(CultureInfo.InvariantCulture));
     }
 
     [NetMessage]
@@ -68,16 +74,24 @@ namespace Game
     {
         public static byte[] EncodeSample()
         {
-            var leader = new MemberState { Hp = 5, Name = "a", Badge = new Badge { Level = 2 }, LocalOnly = 9, Shield = 0.5f };
+            var leader = new MemberState
+            {
+                Hp = 5, Name = "a", Badge = new Badge { Level = 2 }, LocalOnly = 9, Shield = 0.5f,
+            };
             var member = new MemberState { Hp = -1, Name = "", Badge = new Badge { Level = 3 }, Shield = 1f };
-            var update = new PartyUpdate { Leader = leader, Members = new List<MemberState> { member }, Reserve = new MemberState[0] };
+            var update = new PartyUpdate
+            {
+                Leader = leader, Members = new List<MemberState> { member }, Reserve = new MemberState[0],
+            };
             return Acacia.Engine.Generated.PartyUpdate_Net.Encode(in update);
         }
 
         public static string Describe(byte[] bytes)
         {
             PartyUpdate update = Acacia.Engine.Generated.PartyUpdate_Net.Decode(bytes);
-            return update.Leader.Describe() + "|" + string.Join(";", update.Members.Select(member => member.Describe())) + "|" + update.Reserve.Length.ToString(CultureInfo.InvariantCulture);
+            return update.Leader.Describe()
+                + "|" + string.Join(";", update.Members.Select(member => member.Describe()))
+                + "|" + update.Reserve.Length.ToString(CultureInfo.InvariantCulture);
         }
     }
 }
@@ -207,19 +221,23 @@ namespace Game
     [InlineData("public Plain Value;", "'Game.Plain' is not marked [Serializable]")]
     [InlineData(
         "public Holder Value;",
-        "field 'Set' of 'Game.Holder' has type 'System.Collections.Generic.HashSet<System.Int32>': HashSet<T> cannot be sent"
+        "field 'Set' of 'Game.Holder' has type 'System.Collections.Generic.HashSet<System.Int32>': HashSet<T> cannot "
+            + "be sent"
     )]
     [InlineData(
         "public Loop Value;",
-        "'Game.Loop' holds itself outside any list or array; a struct cycle must pass through a list or array, as a nullable holds its value inline"
+        "'Game.Loop' holds itself outside any list or array; a struct cycle must pass through a list or array, as a "
+            + "nullable holds its value inline"
     )]
     [InlineData(
         "public Chain Value;",
-        "field 'Next' of 'Game.Chain' has type 'System.Nullable<Game.Chain>': 'Game.Chain' holds itself outside any list or array"
+        "field 'Next' of 'Game.Chain' has type 'System.Nullable<Game.Chain>': 'Game.Chain' holds itself outside any "
+            + "list or array"
     )]
     [InlineData(
         "public Ping Value;",
-        "field 'Back' of 'Game.Pong' has type 'System.Nullable<Game.Ping>': 'Game.Ping' holds itself outside any list or array"
+        "field 'Back' of 'Game.Pong' has type 'System.Nullable<Game.Ping>': 'Game.Ping' holds itself outside any list "
+            + "or array"
     )]
     [InlineData("public Grow<int> Value;", "nests generic type arguments more than 8 deep")]
     public void UnsupportedNetworkFieldNamesTheFieldTheTypeAndTheReason(string field, string reason)
@@ -267,7 +285,8 @@ namespace Game
             d.Id == "ACASER001" && d.GetMessage().StartsWith("Parameter ", StringComparison.Ordinal)
         );
         Assert.Equal(
-            "Parameter 'loadout' on 'Game.Caster.Cast' uses 'Game.Loadout', which an RPC cannot store: 'Game.Loadout' is a class; the wire sends [Serializable] structs by value",
+            "Parameter 'loadout' on 'Game.Caster.Cast' uses 'Game.Loadout', which an RPC cannot store: 'Game.Loadout' "
+                + "is a class; the wire sends [Serializable] structs by value",
             parameter.GetMessage()
         );
         Assert.DoesNotContain(result.GeneratedSources, source =>

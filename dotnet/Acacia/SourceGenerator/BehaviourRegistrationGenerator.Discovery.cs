@@ -385,7 +385,8 @@ namespace Acacia.SourceGenerator
             if (depth >= MaxAggregateDepth)
             {
                 error =
-                    $"aggregate path '{currentPath}' of type '{displayType}' exceeds the maximum nesting depth of {MaxAggregateDepth}";
+                    $"aggregate path '{currentPath}' of type '{displayType}' exceeds the maximum nesting depth of "
+                    + $"{MaxAggregateDepth}";
                 return false;
             }
 
@@ -398,7 +399,8 @@ namespace Acacia.SourceGenerator
             if (collectionRole && type.TypeKind != TypeKind.Struct)
             {
                 error =
-                    $"aggregate collection role '{currentPath}' uses class type '{displayType}'; only [Serializable] structs are supported";
+                    $"aggregate collection role '{currentPath}' uses class type '{displayType}'; only [Serializable] "
+                    + "structs are supported";
                 active.Remove(type);
                 return false;
             }
@@ -423,7 +425,8 @@ namespace Acacia.SourceGenerator
                 )
                 {
                     error =
-                        $"aggregate path '{currentPath}' uses class '{displayType}' without a parameterless constructor callable from generated code";
+                        $"aggregate path '{currentPath}' uses class '{displayType}' without a parameterless "
+                        + "constructor callable from generated code";
                     active.Remove(type);
                     return false;
                 }
@@ -501,7 +504,8 @@ namespace Acacia.SourceGenerator
                     )
                     {
                         error =
-                            $"aggregate collection layout '{fieldPath}' contains nested collection type '{fullTypeName}'";
+                            $"aggregate collection layout '{fieldPath}' contains nested collection type '{fullTypeName}"
+                            + "'";
                         path.RemoveAt(path.Count - 1);
                         active.Remove(type);
                         return false;
@@ -562,14 +566,16 @@ namespace Acacia.SourceGenerator
                 if (!GeneratorTypes.HasSerializableAttribute(hierarchyType))
                 {
                     error =
-                        $"aggregate path '{currentPath}' uses type '{type.ClrName()}' with non-[Serializable] base type '{hierarchyTypeName}'";
+                        $"aggregate path '{currentPath}' uses type '{type.ClrName()}' with non-[Serializable] base "
+                        + $"type '{hierarchyTypeName}'";
                     return false;
                 }
 
                 if (HasNonTrivialParameterlessConstructor(hierarchyType))
                 {
                     error =
-                        $"aggregate path '{currentPath}' uses type '{hierarchyTypeName}' whose parameterless constructor contains executable code";
+                        $"aggregate path '{currentPath}' uses type '{hierarchyTypeName}' whose parameterless "
+                        + "constructor contains executable code";
                     return false;
                 }
 
@@ -581,7 +587,8 @@ namespace Acacia.SourceGenerator
                     {
                         string hiddenTypeName = hiddenField.ContainingType.ClrName();
                         error =
-                            $"aggregate path '{currentPath}.{field.Name}' has hidden duplicate serialized field name '{field.Name}' across aggregate types '{hiddenTypeName}' and '{hierarchyTypeName}'";
+                            $"aggregate path '{currentPath}.{field.Name}' has hidden duplicate serialized field name "
+                            + $"'{field.Name}' across aggregate types '{hiddenTypeName}' and '{hierarchyTypeName}'";
                         return false;
                     }
                     serializedFields.Add(field.Name, field);

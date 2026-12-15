@@ -85,7 +85,9 @@ namespace Acacia.SourceGenerator
                 KeyValuePair<ITypeSymbol, Shape>
             >(StringComparer.Ordinal);
 
-            /// <summary>The shape of each type a <c>StoredFields.TryGet</c> call reads, and the objects it reaches.</summary>
+            /// <summary>
+            /// The shape of each type a <c>StoredFields.TryGet</c> call reads, and the objects it reaches.
+            /// </summary>
             public void AddStoredValues(IEnumerable<ITypeSymbol> types)
             {
                 foreach (ITypeSymbol type in types)

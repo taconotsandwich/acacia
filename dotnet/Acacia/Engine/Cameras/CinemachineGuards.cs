@@ -50,7 +50,8 @@ internal static class CinemachineGuards
             throw new ArgumentOutOfRangeException(
                 $"{name}.{nameof(global::Acacia.Engine.Cameras3D.CameraState3D.FarClip)}",
                 state.FarClip,
-                $"{name}.{nameof(global::Acacia.Engine.Cameras3D.CameraState3D.FarClip)} must be greater than {name}.{nameof(global::Acacia.Engine.Cameras3D.CameraState3D.NearClip)}."
+                $"{name}.{nameof(global::Acacia.Engine.Cameras3D.CameraState3D.FarClip)} must be greater than {name}."
+                    + $"{nameof(global::Acacia.Engine.Cameras3D.CameraState3D.NearClip)}."
             );
         }
         RuntimeReferenceGuards.RequireFinite(

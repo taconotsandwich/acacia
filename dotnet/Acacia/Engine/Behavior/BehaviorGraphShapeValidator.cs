@@ -129,7 +129,8 @@ internal static class BehaviorGraphShapeValidator
         )
         {
             throw new ArgumentException(
-                $"Transition '{transition.From}' -> '{transition.To}' in region '{region.Name}' mixes body-status and condition/delay fields."
+                $"Transition '{transition.From}' -> '{transition.To}' in region '{region.Name}' mixes body-status and "
+                    + "condition/delay fields."
             );
         }
     }

@@ -53,7 +53,9 @@ namespace Acacia.SourceGenerator
             /// <summary>The field path from the object that has the problem, empty for the object itself.</summary>
             public string Path { get; }
 
-            /// <summary>The first field of <see cref="Path"/>, where a diagnostic points; null for the object itself.</summary>
+            /// <summary>
+            /// The first field of <see cref="Path"/>, where a diagnostic points; null for the object itself.
+            /// </summary>
             public IFieldSymbol? Field { get; }
 
             /// <summary>This problem seen from the field <paramref name="field"/> that leads to it.</summary>
@@ -86,7 +88,9 @@ namespace Acacia.SourceGenerator
 
             public string WriteTemplate { get; private set; } = string.Empty;
 
-            /// <summary>The element of an array, list or set, the value of a dictionary, or the inner type of a nullable.</summary>
+            /// <summary>
+            /// The element of an array, list or set, the value of a dictionary, or the inner type of a nullable.
+            /// </summary>
             public Shape? Element { get; private set; }
 
             public KeyKind Keys { get; private set; }
@@ -121,7 +125,10 @@ namespace Acacia.SourceGenerator
             public static Shape Leaf(string code, string read, string write) =>
                 new Shape(ShapeKind.Leaf, code, code) { ReadTemplate = read, WriteTemplate = write };
 
-            /// <summary>An enum leaf with renamed members: <c>{1}</c> in its read template is the table of <paramref name="formerMembers"/>.</summary>
+            /// <summary>
+            /// An enum leaf with renamed members: <c>{1}</c> in its read template is the table of
+            /// <paramref name="formerMembers"/>.
+            /// </summary>
             public static Shape EnumLeaf(string code, string[] formerMembers) =>
                 new Shape(ShapeKind.Leaf, code, code)
                 {
@@ -259,7 +266,9 @@ namespace Acacia.SourceGenerator
 
             public string Name => Symbol.Name;
 
-            /// <summary>The old names <c>[FormerlyNamed]</c> lists, whose stored keys fill the field when its own is not stored.</summary>
+            /// <summary>
+            /// The old names <c>[FormerlyNamed]</c> lists, whose stored keys fill the field when its own is not stored.
+            /// </summary>
             public string[] FormerNames => GeneratorTypes.FormerNames(Symbol);
 
             public Shape Shape { get; }

@@ -77,7 +77,11 @@ namespace Game
         public static string Describe(byte[] bytes)
         {
             Window window = Acacia.Engine.Generated.Window_Net.Decode(bytes);
-            return window.HpWindow + "|" + window.Speed + "|" + string.Join(",", window.Bands) + "|" + window.Labelled.Tag + "=" + window.Labelled.Value;
+            return window.HpWindow
+                + "|" + window.Speed
+                + "|" + string.Join(",", window.Bands)
+                + "|" + window.Labelled.Tag
+                + "=" + window.Labelled.Value;
         }
     }
 }

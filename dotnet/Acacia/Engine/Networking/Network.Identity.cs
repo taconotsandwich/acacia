@@ -39,7 +39,9 @@ public static partial class Network
         return networkId;
     }
 
-    /// <summary>The local entity with a received network id, or the default reference when this peer has none.</summary>
+    /// <summary>
+    /// The local entity with a received network id, or the default reference when this peer has none.
+    /// </summary>
     internal static unsafe EntityRef EntityOf(ulong networkId)
     {
         Entity entity = default;

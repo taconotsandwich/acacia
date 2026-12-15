@@ -73,13 +73,15 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine($"                return TreeSerializer.WriteTable(({b.CodeQualifiedName})instance);");
             }
             sb.AppendLine(
-                "            throw new InvalidOperationException(\"Script type is missing from the generated serializer module.\");"
+                "            throw new InvalidOperationException(\"Script type is missing from the generated "
+                    + "serializer module.\");"
             );
             sb.AppendLine("        }");
             sb.AppendLine();
 
             sb.AppendLine(
-                "        internal static void Read(AcaciaScript instance, Dictionary<string, object> table, TreeLoadMode mode)"
+                "        internal static void Read(AcaciaScript instance, Dictionary<string, object> table, "
+                    + "TreeLoadMode mode)"
             );
             sb.AppendLine("        {");
             sb.AppendLine("            Type runtimeType = instance.GetType();");
@@ -93,7 +95,8 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine("            }");
             }
             sb.AppendLine(
-                "            throw new InvalidOperationException(\"Script type is missing from the generated serializer module.\");"
+                "            throw new InvalidOperationException(\"Script type is missing from the generated "
+                    + "serializer module.\");"
             );
             sb.AppendLine("        }");
             sb.AppendLine("    }");
@@ -135,7 +138,8 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        public string Kind { get; }");
             sb.AppendLine("        public Dictionary<string, object> Params { get; }");
             sb.AppendLine(
-                "        public FieldAttributeInfo(string kind, Dictionary<string, object> p) { Kind = kind; Params = p; }"
+                "        public FieldAttributeInfo(string kind, Dictionary<string, object> p) { Kind = kind; Params = "
+                    + "p; }"
             );
             sb.AppendLine("    }");
             sb.AppendLine();
@@ -182,13 +186,15 @@ namespace Acacia.SourceGenerator
                             if (attr.Params.Count == 0)
                             {
                                 sb.AppendLine(
-                                    $"                                new FieldAttributeInfo(\"{attr.Kind}\", new Dictionary<string, object>()),"
+                                    $"                                new FieldAttributeInfo(\"{attr.Kind}\", new "
+                                        + "Dictionary<string, object>()),"
                                 );
                             }
                             else
                             {
                                 sb.Append(
-                                    $"                                new FieldAttributeInfo(\"{attr.Kind}\", new Dictionary<string, object> {{ "
+                                    $"                                new FieldAttributeInfo(\"{attr.Kind}\", new "
+                                        + $"Dictionary<string, object> {{ "
                                 );
                                 bool first = true;
                                 foreach (var kvp in attr.Params)

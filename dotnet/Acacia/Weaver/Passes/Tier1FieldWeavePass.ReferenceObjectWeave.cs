@@ -330,11 +330,13 @@ public sealed partial class Tier1FieldWeavePass
                             byte? compiledKeyTag = ScalarTagForType(keyType);
                             if (compiledKeyTag != dynamicField.KeyTag)
                             {
+                                string keyTagDetail = compiledKeyTag is null
+                                    ? "no supported key tag"
+                                    : $"tag {compiledKeyTag.Value}";
                                 throw new WeaverException(
                                     $"reference implementation dictionary field "
                                         + $"'{definition.FullName}' carries key tag {dynamicField.KeyTag}, "
-                                        + $"but compiled key type '{keyType.FullName}' maps to "
-                                        + $"{(compiledKeyTag is null ? "no supported key tag" : $"tag {compiledKeyTag.Value}")}."
+                                        + $"but compiled key type '{keyType.FullName}' maps to {keyTagDetail}."
                                 );
                             }
                         }

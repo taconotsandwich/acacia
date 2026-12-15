@@ -94,7 +94,8 @@ namespace Acacia.SourceGenerator
                 error = $"Field drawer '{name}' must not be generic.";
             else if (!compilation.IsSymbolAccessibleWithin(type, compilation.Assembly))
                 error =
-                    $"Field drawer '{name}' must be visible to its assembly; it cannot be a private or protected nested type.";
+                    $"Field drawer '{name}' must be visible to its assembly; it cannot be a private or protected "
+                    + "nested type.";
             else if (!GeneratorTypes.HasCallableParameterlessConstructor(type, compilation))
                 error = $"Field drawer '{name}' must have a public or internal parameterless constructor.";
 
@@ -142,7 +143,8 @@ namespace Acacia.SourceGenerator
                     Diagnostic.Create(
                         InvalidEditorDeclarationRule,
                         last.Location,
-                        $"{names} {verb} '{last.AttributeName}'; an assembly may declare one FieldDrawer per attribute type."
+                        $"{names} {verb} '{last.AttributeName}'; an assembly may declare one FieldDrawer per attribute "
+                            + "type."
                     )
                 );
                 duplicated.Add(group.Key);

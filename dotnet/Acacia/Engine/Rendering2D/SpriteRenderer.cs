@@ -54,7 +54,9 @@ public sealed class SpriteRenderer : Renderer2D
         }
     }
 
-    /// <summary>sRGB fill colour; alpha is the fill amount. <see cref="Color.Clear"/> leaves the sprite unchanged.</summary>
+    /// <summary>
+    /// sRGB fill colour; alpha is the fill amount. <see cref="Color.Clear"/> leaves the sprite unchanged.
+    /// </summary>
     /// <remarks>
     /// The fill replaces the sprite's colour by the fill amount and keeps its
     /// alpha mask, so a full fill paints the sprite's silhouette solid. The

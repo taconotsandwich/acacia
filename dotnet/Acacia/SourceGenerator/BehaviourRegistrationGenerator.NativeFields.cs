@@ -379,7 +379,9 @@ namespace Acacia.SourceGenerator
         private static bool IsReachableFromOwner(INamedTypeSymbol symbol, IFieldSymbol field) =>
             SymbolEqualityComparer.Default.Equals(field.ContainingType, symbol) || IsReachableFromDerived(field);
 
-        /// <summary>True when code on a type deriving from the declaring type of <paramref name="field"/> can reach it.</summary>
+        /// <summary>
+        /// True when code on a type deriving from the declaring type of <paramref name="field"/> can reach it.
+        /// </summary>
         private static bool IsReachableFromDerived(IFieldSymbol field) =>
             field.DeclaredAccessibility == Accessibility.Public || IsInheritedFieldAccessible(field);
 

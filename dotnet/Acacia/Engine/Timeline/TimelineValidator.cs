@@ -32,8 +32,10 @@ namespace Acacia.Engine.Timeline;
 /// </para>
 /// <list type="bullet">
 /// <item><description>Binding validity: every track's target component + property must exist.</description></item>
-/// <item><description>Type compatibility: the curve value type must match the target property type.</description></item>
-/// <item><description>Method-call target validity: the named method exists and returns <c>void</c>.</description></item>
+/// <item><description>Type compatibility: the curve value type must match the target property
+/// type.</description></item>
+/// <item><description>Method-call target validity: the named method exists and returns
+/// <c>void</c>.</description></item>
 /// </list>
 /// </remarks>
 public static partial class TimelineValidator
@@ -160,7 +162,8 @@ public static partial class TimelineValidator
                     new(
                         TimelineDiagnosticSeverity.Error,
                         "InvalidTrackBindingKind",
-                        $"track '{track.Id}' binding '{track.BindingId}' is '{bindingKind}', but tracks currently require Entity bindings",
+                        $"track '{track.Id}' binding '{track.BindingId}' is '{bindingKind}', but tracks currently "
+                            + "require Entity bindings",
                         TrackId: track.Id,
                         BindingId: track.BindingId
                     )
@@ -339,7 +342,8 @@ public static partial class TimelineValidator
             new(
                 TimelineDiagnosticSeverity.Error,
                 "InvalidClipBindingKind",
-                $"track '{track.Id}' clip '{clipId}' binding '{bindingId}' is '{actualKind}', expected '{requiredKind}'",
+                $"track '{track.Id}' clip '{clipId}' binding '{bindingId}' is '{actualKind}', expected '{requiredKind}"
+                    + "'",
                 TrackId: track.Id,
                 ClipId: clipId,
                 BindingId: bindingId
@@ -394,7 +398,8 @@ public static partial class TimelineValidator
                     new(
                         TimelineDiagnosticSeverity.Warning,
                         "MarkerPastDuration",
-                        $"marker '{marker.Id}' at t={marker.Time} is past the timeline duration {asset.Duration}; it will never fire in Once mode",
+                        $"marker '{marker.Id}' at t={marker.Time} is past the timeline duration {asset.Duration}; it "
+                            + "will never fire in Once mode",
                         MarkerId: marker.Id
                     )
                 );

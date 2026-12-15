@@ -10,7 +10,10 @@ internal static class InputCallbackDispatcher
         InputSession.Current.Handlers.Add(action.User.Index, id, kind, new InputActionSubscription<T>(action, handler));
     }
 
-    /// <summary>Removes the last subscription of <paramref name="handler"/>; a default handle or a null handler is a no-op, as for any event.</summary>
+    /// <summary>
+    /// Removes the last subscription of <paramref name="handler"/>; a default handle or a null handler is a no-op, as
+    /// for any event.
+    /// </summary>
     internal static void Unsubscribe<T>(InputAction<T> action, InputHandlerEvent kind, InputActionHandler<T>? handler)
     {
         int user = action.User.Index;

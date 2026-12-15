@@ -104,7 +104,8 @@ public static partial class ScriptRuntime
         _registrationBatchStarted = false;
         Zones.ZoneDeclarations.Abort();
         throw new FileNotFoundException(
-            "Paired ECS script metadata not found. Rebuild with the current Acacia Weaver and deploy field_map.bin with behavior_manifest.json next to the managed assembly.",
+            "Paired ECS script metadata not found. Rebuild with the current Acacia Weaver and deploy field_map.bin "
+                + "with behavior_manifest.json next to the managed assembly.",
             string.Join(Path.PathSeparator, candidates)
         );
 #endif

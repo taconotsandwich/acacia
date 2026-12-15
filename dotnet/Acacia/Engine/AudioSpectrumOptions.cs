@@ -6,7 +6,8 @@ public readonly record struct AudioSpectrumOptions
     public AudioSpectrumOptions() { }
 
     /// <summary>
-    /// Samples per analysis, a power of two in 128..16384. A longer window tells nearby frequencies apart; a shorter one
+    /// Samples per analysis, a power of two in 128..16384. A longer window tells nearby frequencies apart; a shorter
+    /// one
     /// follows changes sooner.
     /// </summary>
     public int WindowSize { get; init; } = 2048;

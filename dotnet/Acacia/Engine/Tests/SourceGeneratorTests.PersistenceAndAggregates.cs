@@ -35,7 +35,8 @@ public partial class SourceGeneratorTests
         Assert.Equal(
             new[]
             {
-                "ACASER001: Field 'Grid' on 'MyGame.BadOptions' uses 'int[*,*]', which an options type cannot store: only one-dimensional arrays are supported",
+                "ACASER001: Field 'Grid' on 'MyGame.BadOptions' uses 'int[*,*]', which an options type cannot store: "
+                    + "only one-dimensional arrays are supported",
             },
             diagnostics
                 .Concat(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken))
@@ -106,7 +107,8 @@ public partial class SourceGeneratorTests
             d =>
                 d.Id == "ACASER005"
                 && d.GetMessage()
-                    == "'Container.HiddenOptions' cannot be stored as an options type: generated code cannot name the type"
+                    == "'Container.HiddenOptions' cannot be stored as an options type: generated code cannot name the "
+                        + "type"
         );
         Assert.Empty(result.GeneratedSources);
     }
@@ -529,7 +531,8 @@ public partial class SourceGeneratorTests
                 [Serializable] public sealed class CycleA { public CycleB Next = new(); }
                 [Serializable] public sealed class CycleB { public CycleA Next = new(); }
                 [Serializable] public sealed class NoDefault { public NoDefault(int value) { } public int Value; }
-                [Serializable] public sealed class ConstructorWrites { public ConstructorWrites() { Value = 8; } public int Value; }
+                [Serializable]
+                public sealed class ConstructorWrites { public ConstructorWrites() { Value = 8; } public int Value; }
                 [Serializable] public sealed class ClassElement { public int Value; }
                 [Serializable] public struct NestedCollection { public List<int> Values; }
                 {{depthTypes}}

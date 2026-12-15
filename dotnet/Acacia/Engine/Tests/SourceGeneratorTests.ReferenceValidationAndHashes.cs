@@ -332,7 +332,8 @@ public partial class SourceGeneratorTests
             .Single(result.GeneratedSources, generated => generated.HintName == "ReferenceFactoryRegistration.g.cs")
             .SourceText.ToString();
         Assert.Contains(
-            "new global::NestedGenericReferenceGame.Container<int>.Payload<global::System.Collections.Generic.List<long>>()",
+            "new global::NestedGenericReferenceGame.Container<int>.Payload<global::System.Collections.Generic."
+                + "List<long>>()",
             factory,
             StringComparison.Ordinal
         );
@@ -477,7 +478,8 @@ type = "PassThrough"
         string source = generated.SourceText.ToString();
 
         string Handle(string type, string path, string descriptor) =>
-            $"HandleAccess<{type}>.Create(_user, 0x{XxHash64.Hash(Encoding.UTF8.GetBytes(path)):X16}UL, \"{path}\", {descriptor});";
+            $"HandleAccess<{type}>.Create(_user, 0x{XxHash64.Hash(Encoding.UTF8.GetBytes(path)):X16}UL, \"{path}\", "
+            + $"{descriptor});";
         Assert.Contains("For(InputUser user) => new ", source);
         Assert.Contains("public GameplayActions Gameplay => new GameplayActions(_user);", source);
         Assert.Contains("public InputAction<bool> Jump =>", source);
@@ -562,7 +564,8 @@ value = "HandJoint"
         Assert.Contains("memory.Length != 29", source);
         ulong leftIndexTip = XxHash64.Hash(Encoding.UTF8.GetBytes("XR/LeftIndexTip"));
         Assert.Contains(
-            $"HandleAccess<HandJoint>.Create(_user, 0x{leftIndexTip:X16}UL, \"XR/LeftIndexTip\", ValueTypes.HandJoint);",
+            $"HandleAccess<HandJoint>.Create(_user, 0x{leftIndexTip:X16}UL, \"XR/LeftIndexTip\", ValueTypes.HandJoint)"
+                + ";",
             source
         );
     }

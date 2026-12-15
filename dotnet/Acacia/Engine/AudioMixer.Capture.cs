@@ -2,7 +2,10 @@ namespace Acacia.Engine;
 
 public static unsafe partial class AudioMixer
 {
-    /// <summary>Pause or resume an open file. Paused blocks are omitted; resuming continues the same file without inserting silence.</summary>
+    /// <summary>
+    /// Pause or resume an open file. Paused blocks are omitted; resuming continues the same file without inserting
+    /// silence.
+    /// </summary>
     public static void SetCapturePaused(AudioBusId bus, bool paused) =>
         AudioInterop.Check(
             NativeMethods.acacia_audio_mixer_set_capture_paused(bus.Value, paused ? (byte)1 : (byte)0),
@@ -10,8 +13,10 @@ public static unsafe partial class AudioMixer
         );
 
     /// <summary>
-    /// Write the bus's post-fader output to a WAV file at <paramref name="path"/>, at the output's rate and channel count,
-    /// until <see cref="StopCapture"/>. The file is created here; a capture already running on the bus is closed first. A
+    /// Write the bus's post-fader output to a WAV file at <paramref name="path"/>, at the output's rate and channel
+    /// count,
+    /// until <see cref="StopCapture"/>. The file is created here; a capture already running on the bus is closed first.
+    /// A
     /// build with the <c>audio_wav</c> knob off throws.
     /// </summary>
     public static void StartCapture(AudioBusId bus, string path, AudioCaptureOptions options)
@@ -39,7 +44,9 @@ public static unsafe partial class AudioMixer
         }
     }
 
-    /// <summary>Close the bus's file and report where the capture ended, or null when no capture runs on the bus.</summary>
+    /// <summary>
+    /// Close the bus's file and report where the capture ended, or null when no capture runs on the bus.
+    /// </summary>
     public static AudioCaptureStatus? StopCapture(AudioBusId bus)
     {
         FfiAudioCaptureStatus value;
@@ -60,7 +67,10 @@ public static unsafe partial class AudioMixer
             "Audio capture state read failed"
         );
 
-    /// <summary>Where the bus's capture stands, or null without one. A capture whose writer failed stays until stopped, with its error set.</summary>
+    /// <summary>
+    /// Where the bus's capture stands, or null without one. A capture whose writer failed stays until stopped, with its
+    /// error set.
+    /// </summary>
     public static AudioCaptureStatus? CaptureStatus(AudioBusId bus)
     {
         FfiAudioCaptureStatus value;

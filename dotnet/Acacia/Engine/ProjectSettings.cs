@@ -6,7 +6,9 @@ public static class ProjectSettings
     /// <summary>Retrieves the project settings instance of the specified type.</summary>
     /// <typeparam name="T">A settings data type decorated with <see cref="ProjectSettingsAttribute"/>.</typeparam>
     /// <returns>The cached or default settings instance.</returns>
-    /// <exception cref="InvalidOperationException">Thrown if <typeparamref name="T"/> lacks a <see cref="ProjectSettingsAttribute"/>.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// Thrown if <typeparamref name="T"/> lacks a <see cref="ProjectSettingsAttribute"/>.
+    /// </exception>
     public static T Get<T>()
         where T : AcaciaDataAsset, new()
     {

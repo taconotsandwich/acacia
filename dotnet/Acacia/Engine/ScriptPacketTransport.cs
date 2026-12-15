@@ -95,7 +95,8 @@ internal sealed class ScriptPacketTransport
                 throw new ScriptPacketException(
                     ScriptPacketStatus.Internal,
                     fatal: true,
-                    $"Script packet transport return {returnedStatus} disagrees with header status {(uint)header.Status}."
+                    $"Script packet transport return {returnedStatus} disagrees with header status "
+                        + $"{(uint)header.Status}."
                 );
             }
             try
@@ -115,7 +116,8 @@ internal sealed class ScriptPacketTransport
                     throw new ScriptPacketException(
                         ScriptPacketStatus.Internal,
                         fatal: true,
-                        $"BUFFER_TOO_SMALL required size {header.RequiredBytes} is not greater than sent capacity {capacity} or exceeds the ABI limit."
+                        $"BUFFER_TOO_SMALL required size {header.RequiredBytes} is not greater than sent capacity "
+                            + $"{capacity} or exceeds the ABI limit."
                     );
                 }
                 capacity = checked((int)header.RequiredBytes);

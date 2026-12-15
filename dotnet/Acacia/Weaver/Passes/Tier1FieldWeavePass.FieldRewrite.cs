@@ -439,7 +439,8 @@ public sealed partial class Tier1FieldWeavePass
                 "a woven serialized array field is used in a shape the element-level rewrite cannot weave: "
                     + "the whole array reference escapes, an element is taken by address, or the reference lives "
                     + "across control flow. Read or assign individual elements, use a bounded value-element "
-                    + "read/modify/write, read the array's Length, replace the whole array (arr = new T[n]), or on a [Reference] "
+                    + "read/modify/write, read the array's Length, replace the whole array (arr = new T[n]), or on a "
+                    + "[Reference] "
                     + "implementer pass the whole array as an IReadOnlyList<T> argument. "
                     + "Sites:\n"
                     + string.Join("\n", escapes)
@@ -582,7 +583,9 @@ public sealed partial class Tier1FieldWeavePass
         /// <summary>A <c>foreach</c>: the struct-enumerator call, local, and members retyped.</summary>
         Foreach,
 
-        /// <summary>Use as an interface the live view implements (LINQ, <c>IList&lt;T&gt;</c>, …): left as-is.</summary>
+        /// <summary>
+        /// Use as an interface the live view implements (LINQ, <c>IList&lt;T&gt;</c>, …): left as-is.
+        /// </summary>
         Escape,
 
         /// <summary>A shape the live view cannot weave: a loud, actionable diagnostic.</summary>

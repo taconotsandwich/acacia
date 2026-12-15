@@ -101,7 +101,8 @@ public sealed partial class Terrain3D : Component3D
             int count = NativeMethods.acacia_terrain3d_get_layer_count(Entity.Inner);
             if (count < 0)
                 throw new InvalidOperationException(
-                    "Terrain3D.LayerCount failed: the entity has no Terrain3D component or its TerrainData is not loaded."
+                    "Terrain3D.LayerCount failed: the entity has no Terrain3D component or its TerrainData is not "
+                        + "loaded."
                 );
             return count;
         }

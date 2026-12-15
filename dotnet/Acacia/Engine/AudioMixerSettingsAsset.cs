@@ -16,7 +16,9 @@ public class AudioMixerSettingsAsset : AcaciaDataAsset, ISerializationCallbacks
     /// <summary>Maximum number of simultaneously audible voices sent to the audio device.</summary>
     public int physical_voices = 64;
 
-    /// <summary>Maximum number of tracked voices, including those virtualized when exceeding physical voice count.</summary>
+    /// <summary>
+    /// Maximum number of tracked voices, including those virtualized when exceeding physical voice count.
+    /// </summary>
     public int virtual_voices = 512;
 
     public int command_queue_capacity = 4096;

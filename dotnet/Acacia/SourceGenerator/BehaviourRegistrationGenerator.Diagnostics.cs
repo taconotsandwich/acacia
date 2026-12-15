@@ -346,7 +346,9 @@ namespace Acacia.SourceGenerator
                         ? referenceType.CodeQualifiedName
                         : ForeignStorageCodeName(referenceType);
                 sb.AppendLine(
-                    $"            ScriptReferenceRuntime.RegisterFactory<{referenceType.CodeQualifiedName}>(0x{referenceType.TypeId:X16}UL, Type_{referenceType.TypeId:X16}, {GeneratorStrings.Quote(referenceType.FullyQualifiedName)}, static () => new {created}());"
+                    $"            ScriptReferenceRuntime.RegisterFactory<{referenceType.CodeQualifiedName}"
+                        + $">(0x{referenceType.TypeId:X16}UL, Type_{referenceType.TypeId:X16}, "
+                        + $"{GeneratorStrings.Quote(referenceType.FullyQualifiedName)}, static () => new {created}());"
                 );
                 if (referenceType.ForeignAssembly != null)
                     AppendForeignReferenceRegistration(sb, referenceType);
@@ -396,10 +398,12 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        }");
             sb.AppendLine();
             sb.AppendLine(
-                "        public static void RegisterInputLayouts() => global::Acacia.Engine.GeneratedInputProviderRegistration.RegisterLayouts();"
+                "        public static void RegisterInputLayouts() => global::Acacia.Engine."
+                    + "GeneratedInputProviderRegistration.RegisterLayouts();"
             );
             sb.AppendLine(
-                "        public static void RegisterInputProviders() => global::Acacia.Engine.GeneratedInputProviderRegistration.RegisterAll();"
+                "        public static void RegisterInputProviders() => global::Acacia.Engine."
+                    + "GeneratedInputProviderRegistration.RegisterAll();"
             );
             sb.AppendLine("        public static void RegisterData()");
             sb.AppendLine("        {");

@@ -102,11 +102,13 @@ public class BehaviorTaskGeneratorTests
             },
             {
                 "ACACIA204",
-                $"public class Holder {{ [BehaviorTaskType(\"a.b\")] private sealed class HiddenTask : BehaviorTask {{ {Tick} }} }}"
+                $"public class Holder {{ [BehaviorTaskType(\"a.b\")] private sealed class HiddenTask : BehaviorTask {{ "
+                    + $"{Tick} }} }}"
             },
             {
                 "ACACIA204",
-                $"[BehaviorTaskType(\"a.b\")] public sealed class NoCtorTask : BehaviorTask {{ public NoCtorTask(int value) {{ }} {Tick} }}"
+                $"[BehaviorTaskType(\"a.b\")] public sealed class NoCtorTask : BehaviorTask {{ public NoCtorTask(int "
+                    + $"value) {{ }} {Tick} }}"
             },
             { "ACACIA205", $"[BehaviorTaskType(\"\")] public sealed class EmptyIdTask : BehaviorTask {{ {Tick} }}" },
             {
@@ -119,71 +121,93 @@ public class BehaviorTaskGeneratorTests
             },
             {
                 "ACACIA205",
-                $"[BehaviorTaskType(\"a.b\")] public sealed class FirstTask : BehaviorTask {{ {Tick} }} [BehaviorTaskType(\"a.b\")] public sealed class SecondTask : BehaviorTask {{ {Tick} }}"
+                $"[BehaviorTaskType(\"a.b\")] public sealed class FirstTask : BehaviorTask {{ {Tick} }} "
+                    + $"[BehaviorTaskType(\"a.b\")] public sealed class SecondTask : BehaviorTask {{ {Tick} }}"
             },
             {
                 "ACACIA206",
-                $"public struct Mutable {{ public int X; }} [BehaviorTaskType(\"a.b\")] public sealed class PlainStructTask : BehaviorTask<Mutable> {{ {Tick} }}"
+                $"public struct Mutable {{ public int X; }} [BehaviorTaskType(\"a.b\")] public sealed class "
+                    + $"PlainStructTask : BehaviorTask<Mutable> {{ {Tick} }}"
             },
             {
                 "ACACIA206",
-                $"public record struct NotReadonly(int X); [BehaviorTaskType(\"a.b\")] public sealed class NotReadonlyTask : BehaviorTask<NotReadonly> {{ {Tick} }}"
+                "public record struct NotReadonly(int X); [BehaviorTaskType(\"a.b\")] public sealed class "
+                    + $"NotReadonlyTask : BehaviorTask<NotReadonly> {{ {Tick} }}"
             },
             {
                 "ACACIA206",
-                $"public readonly record struct NoFields(); [BehaviorTaskType(\"a.b\")] public sealed class NoFieldsTask : BehaviorTask<NoFields> {{ {Tick} }}"
+                "public readonly record struct NoFields(); [BehaviorTaskType(\"a.b\")] public sealed class "
+                    + $"NoFieldsTask : BehaviorTask<NoFields> {{ {Tick} }}"
             },
             {
                 "ACACIA207",
-                $"public readonly record struct Bad(double X); [BehaviorTaskType(\"a.b\")] public sealed class DoubleTask : BehaviorTask<Bad> {{ {Tick} }}"
+                "public readonly record struct Bad(double X); [BehaviorTaskType(\"a.b\")] public sealed class "
+                    + $"DoubleTask : BehaviorTask<Bad> {{ {Tick} }}"
             },
             {
                 "ACACIA207",
-                $"public readonly record struct Bad(object X); [BehaviorTaskType(\"a.b\")] public sealed class ObjectTask : BehaviorTask<Bad> {{ {Tick} }}"
+                "public readonly record struct Bad(object X); [BehaviorTaskType(\"a.b\")] public sealed class "
+                    + $"ObjectTask : BehaviorTask<Bad> {{ {Tick} }}"
             },
             {
                 "ACACIA207",
-                $"[System.Flags] public enum Mask {{ A = 1 }} public readonly record struct Bad(Mask X); [BehaviorTaskType(\"a.b\")] public sealed class FlagsTask : BehaviorTask<Bad> {{ {Tick} }}"
+                $"[System.Flags] public enum Mask {{ A = 1 }} public readonly record struct Bad(Mask X); "
+                    + $"[BehaviorTaskType(\"a.b\")] public sealed class FlagsTask : BehaviorTask<Bad> {{ {Tick} }}"
             },
             {
                 "ACACIA207",
-                $"public readonly record struct Slot(int Value); public readonly record struct Bad(Slot X); [BehaviorTaskType(\"a.b\")] public sealed class WrongSlotTask : BehaviorTask<Bad> {{ {Tick} }}"
+                "public readonly record struct Slot(int Value); public readonly record struct Bad(Slot X); "
+                    + $"[BehaviorTaskType(\"a.b\")] public sealed class WrongSlotTask : BehaviorTask<Bad> {{ {Tick} }}"
             },
             {
                 "ACACIA208",
-                $"public readonly record struct Bad(float X = float.NaN); [BehaviorTaskType(\"a.b\")] public sealed class NanTask : BehaviorTask<Bad> {{ {Tick} }}"
+                "public readonly record struct Bad(float X = float.NaN); [BehaviorTaskType(\"a.b\")] public sealed "
+                    + $"class NanTask : BehaviorTask<Bad> {{ {Tick} }}"
             },
             {
                 "ACACIA206",
-                $"public readonly record struct Bad([BehaviorTaskChoices(\"d\", \"s\")] string X); [BehaviorTaskType(\"a.b\")] public sealed class NoSourceFieldTask : BehaviorTask<Bad> {{ {Tick} }}"
+                "public readonly record struct Bad([BehaviorTaskChoices(\"d\", \"s\")] string X); [BehaviorTaskType(\""
+                    + $"a.b\")] public sealed class NoSourceFieldTask : BehaviorTask<Bad> {{ {Tick} }}"
             },
             {
                 "ACACIA206",
-                $"public readonly record struct Bad([BehaviorTaskChoices(\"d\", \"s\", nameof(Y))] string X, string Y = \"\"); [BehaviorTaskType(\"a.b\")] public sealed class SourceNotAnAssetTask : BehaviorTask<Bad> {{ {Tick} }}"
+                "public readonly record struct Bad([BehaviorTaskChoices(\"d\", \"s\", nameof(Y))] string X, string Y = "
+                    + "\"\"); [BehaviorTaskType(\"a.b\")] public sealed class SourceNotAnAssetTask : BehaviorTask<Bad> "
+                    + $"{{ {Tick} }}"
             },
             {
                 "ACACIA206",
-                $"public readonly record struct Bad([BehaviorTaskChoices(\"d\", \"s\", nameof(Y), Filter = \"f\", FilterFrom = nameof(Y))] string X, AssetRef<BehaviorGraphAsset> Y = default); [BehaviorTaskType(\"a.b\")] public sealed class TwoFiltersTask : BehaviorTask<Bad> {{ {Tick} }}"
+                "public readonly record struct Bad([BehaviorTaskChoices(\"d\", \"s\", nameof(Y), Filter = \"f\", "
+                    + "FilterFrom = nameof(Y))] string X, AssetRef<BehaviorGraphAsset> Y = default); "
+                    + $"[BehaviorTaskType(\"a.b\")] public sealed class TwoFiltersTask : BehaviorTask<Bad> {{ {Tick} }}"
             },
             {
                 "ACACIA206",
-                $"public readonly record struct Bad([BehaviorTaskChoices(\"d\", \"s\", nameof(Y), FilterFrom = \"Nope\")] string X, AssetRef<BehaviorGraphAsset> Y = default); [BehaviorTaskType(\"a.b\")] public sealed class FilterFromNothingTask : BehaviorTask<Bad> {{ {Tick} }}"
+                "public readonly record struct Bad([BehaviorTaskChoices(\"d\", \"s\", nameof(Y), FilterFrom = \"Nope\")"
+                    + "] string X, AssetRef<BehaviorGraphAsset> Y = default); [BehaviorTaskType(\"a.b\")] public "
+                    + $"sealed class FilterFromNothingTask : BehaviorTask<Bad> {{ {Tick} }}"
             },
             {
                 "ACACIA206",
-                $"public readonly record struct Bad([BehaviorTaskClaim(\"g\", With = new[] {{ \"Nope\" }})] string X); [BehaviorTaskType(\"a.b\")] public sealed class ClaimWithNothingTask : BehaviorTask<Bad> {{ {Tick} }}"
+                $"public readonly record struct Bad([BehaviorTaskClaim(\"g\", With = new[] {{ \"Nope\" }})] string X); "
+                    + $"[BehaviorTaskType(\"a.b\")] public sealed class ClaimWithNothingTask : BehaviorTask<Bad> {{ "
+                    + $"{Tick} }}"
             },
             {
                 "ACACIA206",
-                $"public readonly record struct Bad([BehaviorTaskClaim(\"g\", HeldWhile = nameof(X))] string X); [BehaviorTaskType(\"a.b\")] public sealed class HalfHeldTask : BehaviorTask<Bad> {{ {Tick} }}"
+                "public readonly record struct Bad([BehaviorTaskClaim(\"g\", HeldWhile = nameof(X))] string X); "
+                    + $"[BehaviorTaskType(\"a.b\")] public sealed class HalfHeldTask : BehaviorTask<Bad> {{ {Tick} }}"
             },
             {
                 "ACACIA206",
-                $"public enum Mode {{ A }} public readonly record struct Bad([BehaviorTaskClaim(\"g\", HeldWhile = nameof(M), HeldValue = \"Nope\")] string X, Mode M = Mode.A); [BehaviorTaskType(\"a.b\")] public sealed class HeldByNoMemberTask : BehaviorTask<Bad> {{ {Tick} }}"
+                $"public enum Mode {{ A }} public readonly record struct Bad([BehaviorTaskClaim(\"g\", HeldWhile = "
+                    + "nameof(M), HeldValue = \"Nope\")] string X, Mode M = Mode.A); [BehaviorTaskType(\"a.b\")] "
+                    + $"public sealed class HeldByNoMemberTask : BehaviorTask<Bad> {{ {Tick} }}"
             },
             {
                 "ACACIA206",
-                $"public readonly record struct Bad([BehaviorTaskClaim(\"g\", ZeroIsFree = true)] string X); [BehaviorTaskType(\"a.b\")] public sealed class ZeroOnTextTask : BehaviorTask<Bad> {{ {Tick} }}"
+                "public readonly record struct Bad([BehaviorTaskClaim(\"g\", ZeroIsFree = true)] string X); "
+                    + $"[BehaviorTaskType(\"a.b\")] public sealed class ZeroOnTextTask : BehaviorTask<Bad> {{ {Tick} }}"
             },
         };
 
@@ -227,7 +251,8 @@ public class BehaviorTaskGeneratorTests
                 public sealed class BindTask : BehaviorTask<BindTask.Config>
                 {
                     public readonly record struct Config(
-                        [BehaviorTaskChoices("game.domain", "parameters", nameof(Montage), nameof(Fallback), Filter = "float")]
+                        [BehaviorTaskChoices(
+                            "game.domain", "parameters", nameof(Montage), nameof(Fallback), Filter = "float")]
                         string Parameter,
                         [BehaviorTaskChoices("game.domain", "states", nameof(Montage), FilterFrom = nameof(Parameter))]
                         string State,
@@ -235,7 +260,11 @@ public class BehaviorTaskGeneratorTests
                         AssetRef<MontageLike> Montage = default,
                         AssetRef<BehaviorGraphAsset> Fallback = default,
                         Slot Target = default,
-                        [BehaviorTaskClaim("playback-key", ZeroIsFree = true, HeldWhile = nameof(Completion), HeldValue = nameof(Game.Completion.WhenFinished))]
+                        [BehaviorTaskClaim(
+                            "playback-key",
+                            ZeroIsFree = true,
+                            HeldWhile = nameof(Completion),
+                            HeldValue = nameof(Game.Completion.WhenFinished))]
                         Slot Key = default,
                         Completion Completion = Completion.WhenFinished);
                     {{Tick}}

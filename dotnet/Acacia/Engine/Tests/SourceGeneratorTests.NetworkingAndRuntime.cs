@@ -463,7 +463,8 @@ public partial class SourceGeneratorTests
             source
         );
         Assert.Contains(
-            "global::Acacia.Generated.Modules.MyLib_abcdef01.AcaciaGeneratedModule.RegisterScriptFactoriesManagedOnly();",
+            "global::Acacia.Generated.Modules.MyLib_abcdef01.AcaciaGeneratedModule.RegisterScriptFactoriesManagedOnly()"
+                + ";",
             source
         );
         Assert.Contains(
@@ -483,7 +484,8 @@ public partial class SourceGeneratorTests
             3,
             source
                 .Split(
-                    "global::Acacia.Generated.Modules.MyLib_abcdef01.AcaciaGeneratedModule.RegisterReferenceFactories();"
+                    "global::Acacia.Generated.Modules.MyLib_abcdef01.AcaciaGeneratedModule.RegisterReferenceFactories()"
+                        + ";"
                 )
                 .Length - 1
         );

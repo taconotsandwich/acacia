@@ -22,25 +22,29 @@ public partial class SourceGeneratorTests
         "field"
     )]
     [InlineData(
-        "[Serializable] public sealed class Hero { [FormerlyNamed(\"gold\")] public int coins; [FormerlyNamed(\"gold\")] public int gems; }",
+        "[Serializable] public sealed class Hero { [FormerlyNamed(\"gold\")] public int coins; [FormerlyNamed(\"gold\")"
+            + "] public int gems; }",
         "gold",
         "gems",
         "field"
     )]
     [InlineData(
-        "[Serializable] public class Unit { public int gold; } [Serializable] public sealed class Hero : Unit { [FormerlyNamed(\"gold\")] public int coins; }",
+        "[Serializable] public class Unit { public int gold; } [Serializable] public sealed class Hero : Unit { "
+            + "[FormerlyNamed(\"gold\")] public int coins; }",
         "gold",
         "coins",
         "field"
     )]
     [InlineData(
-        "[Serializable] public sealed class Item { public int value; } [Serializable, FormerlyNamed(\"Game.Item\")] public sealed class Loot { public int value; }",
+        "[Serializable] public sealed class Item { public int value; } [Serializable, FormerlyNamed(\"Game.Item\")] "
+            + "public sealed class Loot { public int value; }",
         "Game.Item",
         "Loot",
         "type"
     )]
     [InlineData(
-        "[Serializable, FormerlyNamed(\"Game.Item\")] public sealed class Loot { } [Serializable, FormerlyNamed(\"Game.Item\")] public sealed class Prize { }",
+        "[Serializable, FormerlyNamed(\"Game.Item\")] public sealed class Loot { } [Serializable, FormerlyNamed(\"Game."
+            + "Item\")] public sealed class Prize { }",
         "Game.Item",
         "Prize",
         "type"
@@ -53,29 +57,35 @@ public partial class SourceGeneratorTests
         "enum member"
     )]
     [InlineData(
-        "[Serializable] public abstract class AbilityAction { } [Serializable] public sealed class Heal : AbilityAction { } "
+        "[Serializable] public abstract class AbilityAction { } [Serializable] public sealed class Heal : "
+            + "AbilityAction { } "
             + "[Serializable, FormerlyNamed(\"Old.Heal\")] public sealed class Mend : AbilityAction { } "
-            + "public sealed class AbilityData : AcaciaDataAsset { [Reference] public List<AbilityAction> actions = new(); }",
+            + "public sealed class AbilityData : AcaciaDataAsset { [Reference] public List<AbilityAction> actions = "
+            + "new(); }",
         "Heal",
         "Mend",
         "type"
     )]
     [InlineData(
-        "[Serializable] public abstract class AbilityAction { } [Serializable, FormerlyNamed(\"Old.Bolt\")] public sealed class Spark : AbilityAction { } "
+        "[Serializable] public abstract class AbilityAction { } [Serializable, FormerlyNamed(\"Old.Bolt\")] public "
+            + "sealed class Spark : AbilityAction { } "
             + "[Serializable, FormerlyNamed(\"Older.Bolt\")] public sealed class Zap : AbilityAction { } "
-            + "public sealed class AbilityData : AcaciaDataAsset { [Reference] public List<AbilityAction> actions = new(); }",
+            + "public sealed class AbilityData : AcaciaDataAsset { [Reference] public List<AbilityAction> actions = "
+            + "new(); }",
         "Bolt",
         "Zap",
         "type"
     )]
     [InlineData(
-        "public partial class Mover : AcaciaScript { } [FormerlyNamed(\"Game.Mover\")] public partial class Walker : AcaciaScript { }",
+        "public partial class Mover : AcaciaScript { } [FormerlyNamed(\"Game.Mover\")] public partial class Walker : "
+            + "AcaciaScript { }",
         "Game.Mover",
         "Walker",
         "type"
     )]
     [InlineData(
-        "[FormerlyNamed(\"Game.Mover\")] public partial class Runner : AcaciaScript { } [FormerlyNamed(\"Game.Mover\")] public partial class Walker : AcaciaScript { }",
+        "[FormerlyNamed(\"Game.Mover\")] public partial class Runner : AcaciaScript { } [FormerlyNamed(\"Game.Mover\")"
+            + "] public partial class Walker : AcaciaScript { }",
         "Game.Mover",
         "Walker",
         "type"
@@ -96,7 +106,8 @@ public partial class SourceGeneratorTests
     )]
     [InlineData(
         "[Serializable, FormerlyNamed(\"Lib.Box\")] public sealed class Crate<T> { public T? Item; } "
-            + "[Serializable] public sealed class Shelf { public Crate<int> crate = new(); public Lib.Box<int> box = new(); }",
+            + "[Serializable] public sealed class Shelf { public Crate<int> crate = new(); public Lib.Box<int> box = "
+            + "new(); }",
         "Lib.Box",
         "Crate"
     )]
@@ -129,12 +140,14 @@ public partial class SourceGeneratorTests
 
     [Theory]
     [InlineData(
-        "[Serializable] public sealed class Hero { [FormerlyNamed(\"gold\", \"money\")] public int coins; public int gems; }"
+        "[Serializable] public sealed class Hero { [FormerlyNamed(\"gold\", \"money\")] public int coins; public int "
+            + "gems; }"
     )]
     [InlineData("[Serializable, FormerlyNamed(\"Game.Item\", \"Game.Prize\")] public sealed class Loot { }")]
     [InlineData("public enum Weather { [FormerlyNamed(\"Rainy\", \"Drizzle\")] Rain, Snow }")]
     [InlineData(
-        "[Serializable] public abstract class AbilityAction { } [Serializable, FormerlyNamed(\"Old.Heal\")] public sealed class Heal : AbilityAction { } "
+        "[Serializable] public abstract class AbilityAction { } [Serializable, FormerlyNamed(\"Old.Heal\")] public "
+            + "sealed class Heal : AbilityAction { } "
             + "public sealed class AbilityData : AcaciaDataAsset { "
             + "[Reference] public List<AbilityAction> actions = new(); }"
     )]

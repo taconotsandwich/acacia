@@ -19,7 +19,9 @@ public readonly struct InputButtonState : IEquatable<InputButtonState>
 
     /// <summary>A button state, for replayed or tested frames.</summary>
     /// <param name="isPressed">Whether the button is held at the end of the step.</param>
-    /// <param name="pressCount">How many presses began during the step; <see cref="WasPressed"/> is true when it is above zero.</param>
+    /// <param name="pressCount">
+    /// How many presses began during the step; <see cref="WasPressed"/> is true when it is above zero.
+    /// </param>
     /// <param name="wasReleased">Whether the button was released during the step.</param>
     public InputButtonState(bool isPressed, int pressCount, bool wasReleased)
     {

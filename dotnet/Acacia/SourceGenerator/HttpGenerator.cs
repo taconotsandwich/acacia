@@ -113,7 +113,8 @@ namespace Acacia.SourceGenerator
             builder.AppendLine("        internal static void Register()");
             builder.AppendLine("        {");
             builder.AppendLine(
-                "#if ACACIA_SERVER && !ACACIA_BROWSER && (!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER)"
+                "#if ACACIA_SERVER && !ACACIA_BROWSER && (!ACACIA_ENGINE_PACKAGE_FILTERED || "
+                    + "ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER)"
             );
             builder.AppendLine("            global::Acacia.Engine.Http.ServerHttpRuntimeBootstrap.Initialize();");
             builder.AppendLine("#endif");

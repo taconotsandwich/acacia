@@ -52,12 +52,15 @@ namespace Acacia.SourceGenerator
             {
                 string name = b.FullyQualifiedName.Substring(b.FullyQualifiedName.LastIndexOf('.') + 1);
                 sb.AppendLine(
-                    $"            ScriptRuntime.RegisterScriptMethods<{b.CodeQualifiedName}>({GeneratorStrings.JsonString(name)}, {GeneratorStrings.JsonString(b.FullyQualifiedName)}, static method => method switch"
+                    $"            ScriptRuntime.RegisterScriptMethods<{b.CodeQualifiedName}"
+                        + $">({GeneratorStrings.JsonString(name)}, {GeneratorStrings.JsonString(b.FullyQualifiedName)},"
+                        + " static method => method switch"
                 );
                 sb.AppendLine("            {");
                 foreach (string method in b.ScriptMethods)
                     sb.AppendLine(
-                        $"                {GeneratorStrings.JsonString(method)} => static script => script.{MemberIdentifier(method)}(),"
+                        $"                {GeneratorStrings.JsonString(method)} => static script => script."
+                            + $"{MemberIdentifier(method)}(),"
                     );
                 sb.AppendLine("                _ => null,");
                 sb.AppendLine("            });");

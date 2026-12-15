@@ -17,7 +17,9 @@ internal abstract class InputStepHandler : InputHandler
 
     internal ulong Map { get; }
 
-    /// <summary>Samples the step and runs the handler with it; a reader whose user or map is gone runs nothing.</summary>
+    /// <summary>
+    /// Samples the step and runs the handler with it; a reader whose user or map is gone runs nothing.
+    /// </summary>
     internal void Step()
     {
         if (_cursor.TrySample(out InputStepSamples samples))

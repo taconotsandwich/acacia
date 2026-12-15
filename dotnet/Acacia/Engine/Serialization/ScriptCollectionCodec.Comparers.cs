@@ -153,7 +153,8 @@ internal sealed partial class ScriptCollectionCodec<T>
         if (bodyLength < 0 || bodyLength != bytes.Length - sizeof(int))
         {
             throw new InvalidOperationException(
-                $"A dynamic aggregate element declared body length {bodyLength} but supplied {bytes.Length - sizeof(int)} bytes."
+                $"A dynamic aggregate element declared body length {bodyLength} but supplied "
+                    + $"{bytes.Length - sizeof(int)} bytes."
             );
         }
         return bytes;

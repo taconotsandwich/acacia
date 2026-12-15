@@ -70,14 +70,22 @@ namespace Game
             Children = new List<Node>
             {
                 new Node { Value = 2, Children = new List<Node>() },
-                new Node { Value = 3, Children = new List<Node> { new Node { Value = 4, Children = new List<Node>() } } },
+                new Node
+                {
+                    Value = 3,
+                    Children = new List<Node> { new Node { Value = 4, Children = new List<Node>() } },
+                },
             },
         };
 
         public static Branch Trunk() => new Branch
         {
             Name = "trunk",
-            Leaves = new[] { new Leaf { Sub = new Branch { Name = "twig", Leaves = new[] { new Leaf() } } }, new Leaf() },
+            Leaves = new[]
+            {
+                new Leaf { Sub = new Branch { Name = "twig", Leaves = new[] { new Leaf() } } },
+                new Leaf(),
+            },
         };
 
         public static Node Chain(int depth)

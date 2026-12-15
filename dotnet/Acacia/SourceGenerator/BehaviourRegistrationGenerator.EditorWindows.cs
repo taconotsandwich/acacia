@@ -94,7 +94,9 @@ namespace Acacia.SourceGenerator
                         string? literal = WindowOpensLiteral(entry.Value as string);
                         if (literal is null)
                             error ??=
-                                $"[EditorWindow] class '{name}': Opens entry '{entry.Value}' must be \"DataType|extension|order\", with a data type, an extension without its dot and a whole order.";
+                                $"[EditorWindow] class '{name}': Opens entry '{entry.Value}' must be \"DataType|"
+                                + "extension|order\", with a data type, an extension without its dot and a whole "
+                                + "order.";
                         else
                             opens += (opens.Length == 0 ? "" : ", ") + literal;
                     }

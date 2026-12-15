@@ -101,15 +101,21 @@ public sealed class EditorDeclarationTable
     public void MenuItem(string path, string commandId, int order) =>
         menuItems.Add(new MenuItemDescriptor(path, commandId, order));
 
-    /// <summary>A <c>[MenuItem(Validate = true)]</c> method: <paramref name="commandId"/> is disabled while it returns false.</summary>
+    /// <summary>
+    /// A <c>[MenuItem(Validate = true)]</c> method: <paramref name="commandId"/> is disabled while it returns false.
+    /// </summary>
     public void MenuValidator(string commandId, Func<bool> validate) =>
         validators.Add(new EditorMenuValidatorEntry(commandId, validate));
 
-    /// <summary>A chord bound to <paramref name="commandId"/>, limited to windows of type <paramref name="context"/> when given.</summary>
+    /// <summary>
+    /// A chord bound to <paramref name="commandId"/>, limited to windows of type <paramref name="context"/> when given.
+    /// </summary>
     public void Shortcut(string commandId, string shortcut, Type? context) =>
         shortcuts.Add(new EditorShortcutEntry(commandId, shortcut, context));
 
-    /// <summary>An <c>[MenuItem("Assets/...")]</c>: an action on any asset that runs <paramref name="commandId"/>.</summary>
+    /// <summary>
+    /// An <c>[MenuItem("Assets/...")]</c>: an action on any asset that runs <paramref name="commandId"/>.
+    /// </summary>
     public void AssetAction(string commandId, string menuPath, string displayName, int order) =>
         assetActions.Add(
             new AssetActionDescriptor(
@@ -123,7 +129,9 @@ public sealed class EditorDeclarationTable
             )
         );
 
-    /// <summary>An <c>[MenuItem("Create/...")]</c>: a create-menu entry that runs <paramref name="commandId"/>.</summary>
+    /// <summary>
+    /// An <c>[MenuItem("Create/...")]</c>: a create-menu entry that runs <paramref name="commandId"/>.
+    /// </summary>
     public void NodeCreation(string commandId, string menuPath, string displayName, int order) =>
         nodeCreations.Add(
             new NodeCreationDescriptor(
@@ -217,11 +225,15 @@ public sealed class EditorDeclarationTable
     public void Importer(AssetImporterDescriptor descriptor, Func<AssetImporter> create) =>
         importers.Add(new AssetImporterEntry(descriptor, create));
 
-    /// <summary>The <c>ComponentEditor&lt;T&gt;</c> for the component with descriptor key <paramref name="componentType"/>.</summary>
+    /// <summary>
+    /// The <c>ComponentEditor&lt;T&gt;</c> for the component with descriptor key <paramref name="componentType"/>.
+    /// </summary>
     public void ComponentEditor(string componentType, string editorType, Func<Inspection.ComponentEditor> create) =>
         componentEditors.Add(new ComponentEditorEntry(componentType, editorType, create));
 
-    /// <summary>The <c>FieldDrawer</c> for the inspector attribute with descriptor key <paramref name="attribute"/>.</summary>
+    /// <summary>
+    /// The <c>FieldDrawer</c> for the inspector attribute with descriptor key <paramref name="attribute"/>.
+    /// </summary>
     public void FieldDrawer(string attribute, string drawerType, Func<Inspection.FieldDrawer> create) =>
         fieldDrawers.Add(new FieldDrawerEntry(attribute, drawerType, create));
 

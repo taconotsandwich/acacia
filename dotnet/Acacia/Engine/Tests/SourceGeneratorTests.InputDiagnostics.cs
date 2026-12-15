@@ -152,10 +152,11 @@ controls = [{ name = "Paddle", value = "button" }]
     [InlineData("Keyboard/MissingPart", true)]
     public void InlinePartsTableIsParsed(string up, bool invalid)
     {
-        string asset = $$"""
-type = "InputActionMapAsset"
-maps = { "Game.play" = { actions = { Move = { type = "Vector2", bindings = [{ composite = "Directions", parts = { up = "{{up}}", down = "Keyboard/KeyS", left = "Keyboard/KeyA", right = "Keyboard/KeyD" } }] } } } }
-""";
+        string asset =
+            "type = \"InputActionMapAsset\"\n"
+            + """maps = { "Game.play" = { actions = { Move = { type = "Vector2", bindings = [{ """
+            + $$"""composite = "Directions", parts = { up = "{{up}}", down = "Keyboard/KeyS", """
+            + """left = "Keyboard/KeyA", right = "Keyboard/KeyD" } }] } } } }""";
         var (output, diagnostics) = RunInputDiagnosticGenerator(
             new InMemoryAdditionalText("/project/PlayerControls.acaciadata", asset)
         );

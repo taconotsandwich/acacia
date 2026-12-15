@@ -1,6 +1,8 @@
 namespace Acacia.Engine;
 
-/// <summary>A bounded PCM writer feeding a normal mixer voice. Dispose finishes the writer and lets queued audio drain.</summary>
+/// <summary>
+/// A bounded PCM writer feeding a normal mixer voice. Dispose finishes the writer and lets queued audio drain.
+/// </summary>
 public sealed unsafe class AudioPcmStream : IDisposable
 {
     private readonly ulong _handle;
@@ -49,7 +51,9 @@ public sealed unsafe class AudioPcmStream : IDisposable
         }
     }
 
-    /// <summary>Write complete interleaved frames that fit. Returns frames accepted; an incomplete trailing frame is ignored.</summary>
+    /// <summary>
+    /// Write complete interleaved frames that fit. Returns frames accepted; an incomplete trailing frame is ignored.
+    /// </summary>
     public int WriteInterleaved(ReadOnlySpan<float> samples)
     {
         fixed (float* pointer = samples)
@@ -68,7 +72,9 @@ public sealed unsafe class AudioPcmStream : IDisposable
         }
     }
 
-    /// <summary>Preserve unread PCM while resizing. Returns false while a prior resize is pending or unread frames do not fit.</summary>
+    /// <summary>
+    /// Preserve unread PCM while resizing. Returns false while a prior resize is pending or unread frames do not fit.
+    /// </summary>
     public bool TryResizeBuffer(uint capacityFrames)
     {
         if (capacityFrames == 0 || capacityFrames > 1_048_576u / Format.Channels)

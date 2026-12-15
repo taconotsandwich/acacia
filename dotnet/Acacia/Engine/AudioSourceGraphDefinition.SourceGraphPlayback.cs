@@ -2,7 +2,10 @@ namespace Acacia.Engine;
 
 public sealed partial class AudioSourceGraphDefinition
 {
-    /// <summary>Resolve assets and compile off the audio thread. Requires an audio output; an optional finished trigger begins the configured tail.</summary>
+    /// <summary>
+    /// Resolve assets and compile off the audio thread. Requires an audio output; an optional finished trigger begins
+    /// the configured tail.
+    /// </summary>
     public unsafe AudioSourceGraph Prepare(
         AudioMemory memory,
         uint sampleRate,

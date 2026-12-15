@@ -88,7 +88,9 @@ public sealed class EditorEventsTests
     }
 
     private static string ConsoleEntry(string level) =>
-        $$$"""{"kind":"consoleEntryReceived","entry":{"id":7,"timestamp":"2026-10-20T00:00:00Z","frame":9,"level":{{{level}}},"category":"Tests","message":"hello","source":"fixture","stackTrace":null}}""";
+        """{"kind":"consoleEntryReceived","entry":{"id":7,"timestamp":"2026-10-20"""
+        + $$$"""T00:00:00Z","frame":9,"level":{{{level}}},"category":"Tests","message":"he"""
+        + """llo","source":"fixture","stackTrace":null}}""";
 
     [Fact]
     public void A_reload_drops_the_old_handlers_before_the_old_code_unloads()

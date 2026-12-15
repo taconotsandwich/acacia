@@ -218,7 +218,9 @@ namespace Acacia.SourceGenerator
                     {
                         declarationViolations.Add(
                             new RpcDeclarationViolation(
-                                $"RPC '{method.Name}' requires a non-generic top-level partial AcaciaScript and one synchronous instance method without overloads, virtual dispatch, ref parameters, or a conflicting Send{method.Name} member.",
+                                $"RPC '{method.Name}' requires a non-generic top-level partial AcaciaScript and one "
+                                    + "synchronous instance method without overloads, virtual dispatch, ref parameters,"
+                                    + $" or a conflicting Send{method.Name} member.",
                                 method.Locations[0]
                             )
                         );
@@ -336,7 +338,8 @@ namespace Acacia.SourceGenerator
             )
                 declarationViolations.Add(
                     new RpcDeclarationViolation(
-                        "NetworkContract requires a concrete non-generic top-level AcaciaScript accessible from this assembly.",
+                        "NetworkContract requires a concrete non-generic top-level AcaciaScript accessible from this "
+                            + "assembly.",
                         decl.Identifier.GetLocation()
                     )
                 );

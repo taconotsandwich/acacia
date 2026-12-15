@@ -230,7 +230,8 @@ public class BinaryValueReaderTests
         var error = Assert.Throws<FormatException>(() => BinaryValueReader.Parse(payload));
 
         Assert.Equal(
-            $"Binary value: byte {payload.Length - 4}: string table references are only valid inside packed scene entries.",
+            $"Binary value: byte {payload.Length - 4}: string table references are only valid inside packed scene "
+                + "entries.",
             error.Message
         );
     }

@@ -354,7 +354,8 @@ public sealed partial class WeaverTests
     private static string NestedGenericReferenceManifest()
     {
         const string nestedType =
-            "Acacia.Weaver.TestFixtures.GenericReferenceContainer<System.Int32>.Payload<Acacia.Weaver.TestFixtures.GenericReferencePayload<System.Int64>>";
+            "Acacia.Weaver.TestFixtures.GenericReferenceContainer<System.Int32>.Payload<Acacia.Weaver.TestFixtures."
+            + "GenericReferencePayload<System.Int64>>";
         JsonObject root = JsonNode.Parse(DirectReferenceManifest())!.AsObject();
         JsonObject contract = ReferenceContractFor(nestedType);
         root["types"]![0]!["fixedFields"]![0]!["referenceContract"] = contract.DeepClone();

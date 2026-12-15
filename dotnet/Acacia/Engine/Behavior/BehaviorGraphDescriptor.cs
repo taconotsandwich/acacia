@@ -14,7 +14,9 @@ public sealed class BehaviorGraphDescriptor
     /// <param name="rootRegion">The name of the root region.</param>
     /// <param name="regions">The regions comprising the graph.</param>
     /// <param name="rootCompletion">What an execution does when the root reaches a terminal status.</param>
-    /// <exception cref="ArgumentException">No region matches <paramref name="rootRegion"/>, or region names collide.</exception>
+    /// <exception cref="ArgumentException">
+    /// No region matches <paramref name="rootRegion"/>, or region names collide.
+    /// </exception>
     public BehaviorGraphDescriptor(
         string rootRegion,
         IReadOnlyList<RegionDescriptor> regions,

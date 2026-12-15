@@ -283,7 +283,8 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend
         if (resolvedValue.Record.ReferenceId != referenceId)
         {
             throw new InvalidDataException(
-                $"Resolved-reference metadata disagrees with RID {referenceId} for field '{fieldName}' role {role} path '{aggregatePath}'."
+                $"Resolved-reference metadata disagrees with RID {referenceId} for field '{fieldName}' role {role} "
+                    + $"path '{aggregatePath}'."
             );
         }
         return ScriptReferenceHandleRegistry.Resolve(cache, resolvedValue, ScriptReferenceRuntime.Create);
@@ -297,7 +298,8 @@ internal sealed partial class ScriptReferenceCollectionStorageBackend
         if (!attachment.IsAttached)
         {
             throw new InvalidOperationException(
-                $"A reference collection can only be resolved on an attached reference object; its current state is {attachment.State}."
+                "A reference collection can only be resolved on an attached reference object; its current state is "
+                    + $"{attachment.State}."
             );
         }
         return ScriptOwnerCache.For(

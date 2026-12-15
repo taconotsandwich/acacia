@@ -29,7 +29,8 @@ public partial class SourceGeneratorTests
             Assert.Equal(
                 new[]
                 {
-                    "fieldDrawer script://GameAssembly/Game.RangeSliderAttribute Game.RangeSliderDrawer Game.RangeSliderDrawer",
+                    "fieldDrawer script://GameAssembly/Game.RangeSliderAttribute Game.RangeSliderDrawer Game."
+                        + "RangeSliderDrawer",
                 },
                 declared.Entries
             )
@@ -99,7 +100,8 @@ public partial class SourceGeneratorTests
                 "'Game.NotADrawer' has [CustomFieldDrawer] but is not a FieldDrawer.",
                 "Field drawer 'Game.PlainDrawer' draws 'Game.PlainAttribute', which is not an InspectorAttribute.",
                 "Field drawer 'Game.SharedDrawer' draws 'Game.SharedAttribute', which is abstract and so on no field.",
-                "Field drawer 'Game.UnnamedDrawer' must name the attribute it draws with [CustomFieldDrawer(typeof(...))].",
+                "Field drawer 'Game.UnnamedDrawer' must name the attribute it draws with [CustomFieldDrawer(typeof(...)"
+                    + ")].",
             },
             fixture
                 .Errors.Where(diagnostic => diagnostic.Id == "ACACIA701")

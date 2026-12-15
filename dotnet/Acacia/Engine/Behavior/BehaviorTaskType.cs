@@ -5,7 +5,9 @@ using System.Runtime.Loader;
 
 namespace Acacia.Engine.Behavior;
 
-/// <summary>A registered task type: what the declaration says, in runtime form. Emitted by the <c>LeafBindingGenerator</c>.</summary>
+/// <summary>
+/// A registered task type: what the declaration says, in runtime form. Emitted by the <c>LeafBindingGenerator</c>.
+/// </summary>
 [EditorBrowsable(EditorBrowsableState.Never)]
 public sealed class BehaviorTaskType
 {
@@ -77,7 +79,9 @@ public sealed class BehaviorTaskType
         });
     }
 
-    /// <summary>Whether an identifier can name a task type: letters, digits, '_', '.', and '-', not starting with '.' or '-'.</summary>
+    /// <summary>
+    /// Whether an identifier can name a task type: letters, digits, '_', '.', and '-', not starting with '.' or '-'.
+    /// </summary>
     internal static bool IsValidId(string? id)
     {
         if (string.IsNullOrEmpty(id) || id[0] is '.' or '-')

@@ -113,7 +113,13 @@ namespace Game
         public static string Describe(byte[] bytes)
         {
             Roster roster = Acacia.Engine.Generated.Roster_Net.Decode(bytes);
-            return string.Join("|", roster.Captain, roster.Version, string.Join(",", roster.Crew), roster.Reserve, roster.Holder.Inner);
+            return string.Join(
+                "|",
+                roster.Captain,
+                roster.Version,
+                string.Join(",", roster.Crew),
+                roster.Reserve,
+                roster.Holder.Inner);
         }
     }
 }

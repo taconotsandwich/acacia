@@ -43,7 +43,9 @@ public sealed class TreeValueException : FormatException
                 UnknownEnumName = !field && error is UnknownEnumNameException,
             };
 
-    /// <summary>True when <paramref name="error"/> is a stored enum name that is not a member, or such an element.</summary>
+    /// <summary>
+    /// True when <paramref name="error"/> is a stored enum name that is not a member, or such an element.
+    /// </summary>
     internal static bool IsUnknownEnumName(Exception error) =>
         error is UnknownEnumNameException or TreeValueException { UnknownEnumName: true };
 

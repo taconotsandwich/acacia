@@ -201,7 +201,8 @@ public sealed partial class Tier1FieldWeavePass
         if (ContainsOpenCecilType(implementation.ClosedType))
         {
             throw new WeaverException(
-                $"reference implementation '{manifestFullName}' contains open or unbound generic arguments in shipped IL."
+                $"reference implementation '{manifestFullName}' contains open or unbound generic arguments in shipped "
+                    + "IL."
             );
         }
         if (!definition.IsSerializable)

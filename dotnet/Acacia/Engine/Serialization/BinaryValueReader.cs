@@ -161,7 +161,8 @@ public static class BinaryValueReader
         uint length = ReadU32(bytes, ref pos);
         if ((length & StringTableReferenceBit) != 0)
             throw new FormatException(
-                $"Binary value: byte {lengthPosition}: string table references are only valid inside packed scene entries."
+                $"Binary value: byte {lengthPosition}: string table references are only valid inside packed scene "
+                    + "entries."
             );
         if (length > (uint)(bytes.Length - pos))
             throw new FormatException("Binary value: string length exceeds buffer.");

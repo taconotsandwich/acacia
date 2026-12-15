@@ -184,7 +184,8 @@ namespace Acacia.SourceGenerator
                 {
                     ReportUnsupported(
                         field,
-                        $"concrete implementation '{candidateName}' needs an accessible parameterless constructor for generated factories",
+                        $"concrete implementation '{candidateName}' needs an accessible parameterless constructor for "
+                            + "generated factories",
                         SourceLocation(candidate)
                     );
                     return;
@@ -247,7 +248,8 @@ namespace Acacia.SourceGenerator
                     {
                         ReportUnclosed(
                             field,
-                            $"generic implementation '{definition.ClrName()}' for '{declaredType}' has type parameters that cannot be inferred from the closed contract",
+                            $"generic implementation '{definition.ClrName()}' for '{declaredType}' has type parameters "
+                                + "that cannot be inferred from the closed contract",
                             SymbolLocation(definition)
                         );
                         yield break;
@@ -256,7 +258,8 @@ namespace Acacia.SourceGenerator
                     {
                         ReportUnclosed(
                             field,
-                            $"generic implementation '{definition.ClrName()}' cannot be constructed for closed contract '{declaredType}' because its generic constraints are not satisfied",
+                            $"generic implementation '{definition.ClrName()}' cannot be constructed for closed "
+                                + $"contract '{declaredType}' because its generic constraints are not satisfied",
                             SymbolLocation(definition)
                         );
                         yield break;

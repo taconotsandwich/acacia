@@ -75,7 +75,10 @@ public sealed partial class CameraBrain2D : AcaciaScript2D, ILateUpdate
         }
     }
 
-    /// <summary>Channel(s) this brain listens to. Only vcams whose OutputChannel overlaps are considered. Default preserves single-brain behavior.</summary>
+    /// <summary>
+    /// Channel(s) this brain listens to. Only vcams whose OutputChannel overlaps are considered. Default preserves
+    /// single-brain behavior.
+    /// </summary>
     public CameraChannel ChannelMask = CameraChannel.Default;
 
     private readonly CameraBrainResolver<Candidate, CameraState2D> _resolver;

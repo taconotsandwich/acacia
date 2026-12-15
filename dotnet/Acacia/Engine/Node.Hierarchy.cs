@@ -259,7 +259,9 @@ public partial class Node
         return ComponentRegistry.TryGet(Inner, out component);
     }
 
-    /// <summary>Get a component or script attached to this node, or <c>null</c> when the exact component is absent.</summary>
+    /// <summary>
+    /// Get a component or script attached to this node, or <c>null</c> when the exact component is absent.
+    /// </summary>
     public T? Get<T>()
         where T : Component => TryGet<T>(out var component) ? component : null;
 

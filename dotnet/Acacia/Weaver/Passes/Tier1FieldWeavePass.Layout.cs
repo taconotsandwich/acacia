@@ -80,7 +80,8 @@ public sealed partial class Tier1FieldWeavePass
                     {
                         throw new WeaverException(
                             $"serialized field '{declaring.FullName}.{field.Name}' resolves to inconsistent "
-                                + $"blob offsets ({existing.Offset} vs {entry.Offset}) across the concrete script types "
+                                + $"blob offsets ({existing.Offset} vs {entry.Offset}) across the concrete script "
+                                + "types "
                                 + "that inherit it. A single baked property offset cannot satisfy a base field "
                                 + "whose subclasses reorder the blob; this inheritance shape is not supported."
                         );

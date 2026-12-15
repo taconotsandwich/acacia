@@ -36,7 +36,10 @@ public static class InputFixedStep
         );
     }
 
-    /// <summary>Removes the last subscription of <paramref name="handler"/>; a default user or a null handler is a no-op, as for any event.</summary>
+    /// <summary>
+    /// Removes the last subscription of <paramref name="handler"/>; a default user or a null handler is a no-op, as for
+    /// any event.
+    /// </summary>
     public static void Remove<THandler>(InputUser user, ulong mapId, THandler? handler)
         where THandler : Delegate
     {

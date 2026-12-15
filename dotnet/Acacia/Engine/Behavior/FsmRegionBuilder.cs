@@ -66,7 +66,9 @@ public sealed class FsmRegionBuilder : RegionBuilder
         return this;
     }
 
-    /// <summary>Adds a transition that fires when the source state's body region finishes with the given status.</summary>
+    /// <summary>
+    /// Adds a transition that fires when the source state's body region finishes with the given status.
+    /// </summary>
     /// <param name="from">Source state (must have a body region).</param>
     /// <param name="to">Destination state.</param>
     /// <param name="on">The body-completion status that fires the transition.</param>

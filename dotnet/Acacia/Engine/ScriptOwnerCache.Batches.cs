@@ -93,7 +93,8 @@ internal sealed partial class ScriptOwnerCache
                     if (expectedRevision == ulong.MaxValue || result.NewFieldRevision != expectedRevision + 1)
                     {
                         throw Malformed(
-                            $"PATCH result {result.FieldId} did not preserve or advance its requested revision exactly once."
+                            $"PATCH result {result.FieldId} did not preserve or advance its requested revision exactly "
+                                + "once."
                         );
                     }
                     patchChanged = true;

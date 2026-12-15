@@ -209,7 +209,8 @@ public static partial class PlayModeRuntime
                     if (bufLen - offset < 10)
                     {
                         throw new System.IO.InvalidDataException(
-                            $"managed play-enter request is truncated at byte {offset}: entity/name header requires 10 bytes"
+                            $"managed play-enter request is truncated at byte {offset}: entity/name header requires 10 "
+                                + "bytes"
                         );
                     }
                     ulong entityBits = *(ulong*)(ptr + offset);
@@ -220,7 +221,8 @@ public static partial class PlayModeRuntime
                     if (nameLen > bufLen - offset)
                     {
                         throw new System.IO.InvalidDataException(
-                            $"managed play-enter request is truncated at byte {offset}: script name requires {nameLen} bytes"
+                            $"managed play-enter request is truncated at byte {offset}: script name requires {nameLen} "
+                                + "bytes"
                         );
                     }
 
@@ -240,7 +242,8 @@ public static partial class PlayModeRuntime
                     if (fieldLen > bufLen - offset)
                     {
                         throw new System.IO.InvalidDataException(
-                            $"managed play-enter request is truncated at byte {offset}: field payload requires {fieldLen} bytes"
+                            $"managed play-enter request is truncated at byte {offset}: field payload requires "
+                                + $"{fieldLen} bytes"
                         );
                     }
 
@@ -253,7 +256,8 @@ public static partial class PlayModeRuntime
                     if (quarantined.Contains(scriptName))
                     {
                         Console.Error.WriteLine(
-                            $"[Acacia] PlayModeRuntime.Enter: script '{scriptName}' is quarantined by the engine, skipping"
+                            $"[Acacia] PlayModeRuntime.Enter: script '{scriptName}' is quarantined by the engine, "
+                                + "skipping"
                         );
                         continue;
                     }
@@ -268,7 +272,8 @@ public static partial class PlayModeRuntime
                     )
                     {
                         Console.Error.WriteLine(
-                            $"[Acacia] PlayModeRuntime.Enter: no registered script factory named '{scriptName}', skipping"
+                            $"[Acacia] PlayModeRuntime.Enter: no registered script factory named '{scriptName}', "
+                                + "skipping"
                         );
                         continue;
                     }
@@ -368,7 +373,8 @@ public static partial class PlayModeRuntime
         {
             TryBestEffort(behaviour.UnbindAttachment);
             Console.Error.WriteLine(
-                $"[Acacia] Skipping script '{scriptName}' on entity {entity.Bits:X}: failed to bind during play enter: {ex}"
+                $"[Acacia] Skipping script '{scriptName}' on entity {entity.Bits:X}: failed to bind during play enter: "
+                    + $"{ex}"
             );
             return false;
         }

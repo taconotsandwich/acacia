@@ -149,7 +149,8 @@ namespace Acacia.SourceGenerator
                 || !Accessible(type)
                 || type.BaseType?.SpecialType != SpecialType.System_Object
             )
-                return $"Test class '{type}' must be an accessible, top-level, non-generic class deriving directly from object.";
+                return $"Test class '{type}' must be an accessible, top-level, non-generic class deriving directly "
+                    + "from object.";
             if (!Accessible(method) || method.IsGenericMethod || method.IsAbstract)
                 return $"Test method '{method}' must be public or internal, non-generic, and concrete.";
             if (method.IsAsync && method.ReturnsVoid)
@@ -186,7 +187,8 @@ namespace Acacia.SourceGenerator
                 Report(
                     output,
                     method,
-                    $"Test case for '{method}' supplies {arguments.Length} arguments; {method.Parameters.Length - offset} are required."
+                    $"Test case for '{method}' supplies {arguments.Length} arguments; "
+                        + $"{method.Parameters.Length - offset} are required."
                 );
                 return;
             }

@@ -34,7 +34,9 @@ public sealed class Blackboard
     /// <summary>Attempts to read the entry stored under <paramref name="key"/> as <typeparamref name="T"/>.</summary>
     /// <typeparam name="T">The expected value type.</typeparam>
     /// <param name="key">The entry key.</param>
-    /// <param name="value">The retrieved value, or <see langword="default"/> when absent or of a different type.</param>
+    /// <param name="value">
+    /// The retrieved value, or <see langword="default"/> when absent or of a different type.
+    /// </param>
     /// <returns><see langword="true"/> if a value of the requested type was found.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="key"/> is <see langword="null"/>.</exception>
     public bool TryGet<T>(string key, out T value)
@@ -50,7 +52,9 @@ public sealed class Blackboard
         return false;
     }
 
-    /// <summary>Reads the entry stored under <paramref name="key"/>, or returns <paramref name="fallback"/> when absent.</summary>
+    /// <summary>
+    /// Reads the entry stored under <paramref name="key"/>, or returns <paramref name="fallback"/> when absent.
+    /// </summary>
     /// <typeparam name="T">The expected value type.</typeparam>
     /// <param name="key">The entry key.</param>
     /// <param name="fallback">The value returned when no matching entry exists.</param>

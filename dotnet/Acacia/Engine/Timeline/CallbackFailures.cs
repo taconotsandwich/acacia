@@ -12,7 +12,9 @@ internal struct CallbackFailures
 
     public void Add(Exception exception) => (_exceptions ??= new List<Exception>()).Add(exception);
 
-    /// <summary>Rethrow one failure with its original stack, or several as an <see cref="AggregateException"/>.</summary>
+    /// <summary>
+    /// Rethrow one failure with its original stack, or several as an <see cref="AggregateException"/>.
+    /// </summary>
     public readonly void ThrowIfAny()
     {
         if (_exceptions is null)

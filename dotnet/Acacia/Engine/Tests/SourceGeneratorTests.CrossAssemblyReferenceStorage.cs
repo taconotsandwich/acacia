@@ -46,7 +46,8 @@ public partial class SourceGeneratorTests
             StringComparison.Ordinal
         );
         Assert.Contains(
-            $"ScriptReferenceRuntime.RegisterForeignReference<global::Library.Heavy, global::Acacia.Generated.ForeignReferences.{heavy}>(",
+            "ScriptReferenceRuntime.RegisterForeignReference<global::Library.Heavy, global::Acacia.Generated."
+                + $"ForeignReferences.{heavy}>(",
             registration,
             StringComparison.Ordinal
         );

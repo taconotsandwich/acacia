@@ -37,7 +37,13 @@ public partial class SourceGeneratorTests
 
             namespace Studio
             {
-                [EditorTool("studio.paint", Name = "Paint", Icon = "assets/icons/paint.png", ComponentTarget = typeof(Camera3D), Order = 5, Dimensions = EditorTargetDimensions.D3)]
+                [EditorTool(
+                    "studio.paint",
+                    Name = "Paint",
+                    Icon = "assets/icons/paint.png",
+                    ComponentTarget = typeof(Camera3D),
+                    Order = 5,
+                    Dimensions = EditorTargetDimensions.D3)]
                 public sealed class PaintTool : EditorTool { }
 
                 public static class Nested
@@ -83,10 +89,14 @@ public partial class SourceGeneratorTests
             [EditorTool("studio.plain", Icon = "assets/icons/a.png")] public sealed class NotATool { }
             [EditorTool("studio.no-icon")] public sealed class NoIcon : EditorTool { }
             [EditorTool("studio.icon", Icon = "Assets/Icons/Paint.png")] public sealed class BadIcon : EditorTool { }
-            [EditorTool("studio.target", Icon = "assets/icons/a.png", ComponentTarget = typeof(Component3D))] public sealed class AbstractTarget : EditorTool { }
-            [EditorTool("studio.name", Name = "", Icon = "assets/icons/a.png")] public sealed class NoName : EditorTool { }
-            [EditorTool("studio.dimensions", Icon = "assets/icons/a.png", Dimensions = EditorTargetDimensions.None)] public sealed class NoDimensions : EditorTool { }
-            [EditorTool("studio.ctor", Icon = "assets/icons/a.png")] public sealed class NeedsArgs : EditorTool { public NeedsArgs(int value) { } }
+            [EditorTool("studio.target", Icon = "assets/icons/a.png", ComponentTarget = typeof(Component3D))]
+            public sealed class AbstractTarget : EditorTool { }
+            [EditorTool("studio.name", Name = "", Icon = "assets/icons/a.png")]
+            public sealed class NoName : EditorTool { }
+            [EditorTool("studio.dimensions", Icon = "assets/icons/a.png", Dimensions = EditorTargetDimensions.None)]
+            public sealed class NoDimensions : EditorTool { }
+            [EditorTool("studio.ctor", Icon = "assets/icons/a.png")]
+            public sealed class NeedsArgs : EditorTool { public NeedsArgs(int value) { } }
             [EditorTool("studio.generic", Icon = "assets/icons/a.png")] public sealed class Generic<T> : EditorTool { }
             [EditorTool("studio.same", Icon = "assets/icons/a.png")] public sealed class First : EditorTool { }
             [EditorTool("studio.same", Icon = "assets/icons/b.png")] public sealed class Second : EditorTool { }
@@ -116,12 +126,14 @@ public partial class SourceGeneratorTests
         Assert.Contains(messages, message => message.Contains("[EditorTool] on 'NoIcon': the tool needs an Icon"));
         Assert.Contains(messages, message =>
             message.Contains(
-                "[EditorTool] on 'BadIcon': icon 'Assets/Icons/Paint.png' is not a project asset path: it must start with assets/."
+                "[EditorTool] on 'BadIcon': icon 'Assets/Icons/Paint.png' is not a project asset path: it must start "
+                    + "with assets/."
             )
         );
         Assert.Contains(messages, message =>
             message.Contains(
-                "[EditorTool] on 'AbstractTarget': component target 'Acacia.Engine.Component3D' must be a component class that is not abstract."
+                "[EditorTool] on 'AbstractTarget': component target 'Acacia.Engine.Component3D' must be a component "
+                    + "class that is not abstract."
             )
         );
         Assert.Contains(messages, message =>

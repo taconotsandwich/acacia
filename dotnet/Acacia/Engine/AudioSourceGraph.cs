@@ -1,6 +1,9 @@
 namespace Acacia.Engine;
 
-/// <summary>Immutable prepared program. Every play owns independent mutable DSP. Disposing the program does not stop existing voices.</summary>
+/// <summary>
+/// Immutable prepared program. Every play owns independent mutable DSP. Disposing the program does not stop existing
+/// voices.
+/// </summary>
 public sealed class AudioSourceGraph : IDisposable
 {
     private readonly ulong _handle;

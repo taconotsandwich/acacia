@@ -83,7 +83,8 @@ internal static class Consumer
         params InMemoryAdditionalText[] assets
     ) => RunInputActionsGenerator(rootNamespace, consumerSource, out _, assets);
 
-    /// Runs the input generator over <paramref name="assets"/>; <paramref name="generatorDiagnostics"/> holds what it reported.
+    /// Runs the input generator over <paramref name="assets"/>; <paramref name="generatorDiagnostics"/> holds what it
+    /// reported.
     private static Compilation RunInputActionsGenerator(
         string rootNamespace,
         string consumerSource,

@@ -269,7 +269,9 @@ public sealed partial class Camera3D : Component3D
         }
     }
 
-    /// <summary>Sensor sensitivity (ISO). It drives exposure only in <see cref="global::Acacia.Engine.ExposureMode.Physical"/>.</summary>
+    /// <summary>
+    /// Sensor sensitivity (ISO). It drives exposure only in <see cref="global::Acacia.Engine.ExposureMode.Physical"/>.
+    /// </summary>
     public float Iso
     {
         get

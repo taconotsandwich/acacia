@@ -478,7 +478,8 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("#nullable enable");
             sb.AppendLine();
             sb.AppendLine(
-                "[assembly: global::Acacia.Editor.EditorDeclarationTableAttribute(typeof(global::Acacia.Generated.EditorDeclarations))]"
+                "[assembly: global::Acacia.Editor.EditorDeclarationTableAttribute(typeof(global::Acacia.Generated."
+                    + "EditorDeclarations))]"
             );
             sb.AppendLine();
             sb.AppendLine("namespace Acacia.Generated");

@@ -73,10 +73,14 @@ public static partial class EditorPluginBootstrap
 
         internal ManagedEditorEventHost Events => host.Events;
 
-        /// <summary>The <see cref="Acacia.Editor.Build.BuildProcessor"/> subclasses of the loaded code, in the order they run.</summary>
+        /// <summary>
+        /// The <see cref="Acacia.Editor.Build.BuildProcessor"/> subclasses of the loaded code, in the order they run.
+        /// </summary>
         internal IReadOnlyList<Type> BuildProcessorTypes => buildProcessors.Types;
 
-        /// <summary>The <see cref="AssetPostprocessor"/> subclasses of the loaded code, in the order they run.</summary>
+        /// <summary>
+        /// The <see cref="AssetPostprocessor"/> subclasses of the loaded code, in the order they run.
+        /// </summary>
         internal IReadOnlyList<Type> AssetPostprocessorTypes => assetPostprocessors.Types;
 
         /// <summary>The load context this session unloaded, held weakly, once it has stopped.</summary>
@@ -357,7 +361,9 @@ public static partial class EditorPluginBootstrap
             return captured;
         }
 
-        /// <summary>Run the <c>[OnExitingEditMode]</c>, <c>[OnExitingPlayMode]</c> or <c>[OnEnteringEditMode]</c> hooks.</summary>
+        /// <summary>
+        /// Run the <c>[OnExitingEditMode]</c>, <c>[OnExitingPlayMode]</c> or <c>[OnEnteringEditMode]</c> hooks.
+        /// </summary>
         public void RunPlayModeHooks(EditorHook hook)
         {
             if (hook is not (EditorHook.ExitingEditMode or EditorHook.ExitingPlayMode or EditorHook.EnteringEditMode))
@@ -534,7 +540,8 @@ public static partial class EditorPluginBootstrap
                 {
                     EditorReports.Error(
                         $"Acacia editor shortcut '{shortcut.Shortcut}' for '{shortcut.CommandId}' names window "
-                            + $"{shortcut.Context!.FullName}, which no editor code registered; the shortcut is left out."
+                            + $"{shortcut.Context!.FullName}, which no editor code registered; the shortcut is left "
+                            + "out."
                     );
                     continue;
                 }
@@ -548,7 +555,8 @@ public static partial class EditorPluginBootstrap
                     catch (Exception error)
                     {
                         EditorReports.Error(
-                            $"Acacia editor shortcut '{shortcut.Shortcut}' for '{shortcut.CommandId}' was not bound: {error.Message}"
+                            $"Acacia editor shortcut '{shortcut.Shortcut}' for '{shortcut.CommandId}' was not bound: "
+                                + $"{error.Message}"
                         );
                     }
                 }

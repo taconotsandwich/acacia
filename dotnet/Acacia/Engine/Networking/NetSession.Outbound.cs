@@ -159,7 +159,8 @@ public sealed partial class NetSession
         )
         {
             throw new InvalidOperationException(
-                "Native networking belongs to the engine world's default session. Use Network.* in a game or NetSession.CreateStandalone() in an isolated harness."
+                "Native networking belongs to the engine world's default session. Use Network.* in a game or "
+                    + "NetSession.CreateStandalone() in an isolated harness."
             );
         }
 #if ACACIA_BROWSER

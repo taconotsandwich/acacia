@@ -23,10 +23,15 @@ public readonly record struct AudioModulationTarget
     public static AudioModulationTarget Volume => default;
     public static AudioModulationTarget PlaybackRate => new(1);
 
-    /// <summary>Stereo pan or spatial balance in -1..1. The signal advances on mono and multichannel output too.</summary>
+    /// <summary>
+    /// Stereo pan or spatial balance in -1..1. The signal advances on mono and multichannel output too.
+    /// </summary>
     public static AudioModulationTarget Pan => new(4);
 
-    /// <summary>Scale the signal by Amount in semitones, combine after clock automation and clamp to -24..24. Requires a clip or PCM stream and retains the pitch processor's analysis window/lookahead.</summary>
+    /// <summary>
+    /// Scale the signal by Amount in semitones, combine after clock automation and clamp to -24..24. Requires a clip or
+    /// PCM stream and retains the pitch processor's analysis window/lookahead.
+    /// </summary>
     public static AudioModulationTarget Transposition(float amount = 1)
     {
         RuntimeReferenceGuards.RequireFinite(amount, nameof(amount));
@@ -35,7 +40,10 @@ public readonly record struct AudioModulationTarget
 
     public static AudioModulationTarget SendLevel(AudioBusId bus, bool preFader = false) => new(2, bus, preFader);
 
-    /// <summary>Bind the current matching effect, or the first matching installation. Removing or replacing it retires the voice or bus modulator. Moving, bypassing and impulse reloads preserve the binding.</summary>
+    /// <summary>
+    /// Bind the current matching effect, or the first matching installation. Removing or replacing it retires the voice
+    /// or bus modulator. Moving, bypassing and impulse reloads preserve the binding.
+    /// </summary>
     public static AudioModulationTarget EffectParameter(int slot, AudioEffectKind effect, int parameter, float amount)
     {
         AudioModulator.ValidateSlot(slot);

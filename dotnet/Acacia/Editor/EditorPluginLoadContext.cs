@@ -19,7 +19,9 @@ internal sealed class EditorPluginLoadContext : AssemblyLoadContext
 
     internal Assembly LoadPlugin(string path) => LoadPlugin(path, image: null);
 
-    /// <summary>Loads <paramref name="path"/> from <paramref name="image"/>, its already verified bytes, when given.</summary>
+    /// <summary>
+    /// Loads <paramref name="path"/> from <paramref name="image"/>, its already verified bytes, when given.
+    /// </summary>
     internal Assembly LoadPlugin(string path, byte[]? image)
     {
         var fullPath = ValidatePath(path);

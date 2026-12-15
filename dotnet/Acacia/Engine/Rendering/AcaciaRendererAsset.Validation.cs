@@ -228,7 +228,8 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
                 new AcaciaRenderPipelineDiagnostic(
                     RenderPipelineDiagnosticSeverity.Error,
                     "ACRP113",
-                    $"Renderer feature asset '{item.AssetId}' is {incompatibleDomainLabel} and cannot be used by {RendererAssetTypeName}."
+                    $"Renderer feature asset '{item.AssetId}' is {incompatibleDomainLabel} and cannot be used by "
+                        + $"{RendererAssetTypeName}."
                 )
             );
         }

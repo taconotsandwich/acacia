@@ -158,7 +158,9 @@ namespace Acacia.SourceGenerator
                 return true;
             }
 
-            /// <summary>The source location of <paramref name="symbol"/>, or null for a type read from metadata.</summary>
+            /// <summary>
+            /// The source location of <paramref name="symbol"/>, or null for a type read from metadata.
+            /// </summary>
             private static Location? SourceLocation(ISymbol symbol) =>
                 symbol.Locations.FirstOrDefault(location => location.IsInSource);
         }

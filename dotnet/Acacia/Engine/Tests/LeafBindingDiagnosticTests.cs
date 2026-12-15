@@ -127,7 +127,8 @@ partial class Brain
         Assert.NotNull(generated);
         Assert.Contains("partial class Brain : global::Acacia.Engine.Behavior.ILeafProvider", generated);
         Assert.Contains(
-            "void global::Acacia.Engine.Behavior.ILeafProvider.BindLeaves(global::Acacia.Engine.Behavior.LeafTable table)",
+            "void global::Acacia.Engine.Behavior.ILeafProvider.BindLeaves(global::Acacia.Engine.Behavior.LeafTable "
+                + "table)",
             generated
         );
         Assert.Contains("table.Condition(\"IsHungry\", this.IsHungry);", generated);

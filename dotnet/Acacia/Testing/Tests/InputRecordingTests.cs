@@ -6,9 +6,10 @@ namespace Acacia.Testing.Tests;
 [Collection("Engine event loop")]
 public sealed class InputRecordingTests
 {
-    private const string Portable = """
-        {"frame_delta_secs":0.016666668,"fixed_delta_secs":0.02,"duration_frames":3,"commands":[{"frame":0,"command":{"op":"press","key":"Space"}},{"frame":2,"command":{"op":"release_all"}}]}
-        """;
+    private const string Portable =
+        """{"frame_delta_secs":0.016666668,"fixed_delta_secs":0.02,"duration_frames":3"""
+        + ""","commands":[{"frame":0,"command":{"op":"press","key":"Space"}},"""
+        + """{"frame":2,"command":{"op":"release_all"}}]}""";
 
     [Fact]
     public void PortableRecordingValidatesClocksAndContainsOnlyInput()

@@ -237,7 +237,8 @@ public sealed partial class ShippedMetadataTests
     public void Merge_rejects_cross_assembly_data_conflicts_and_malformed_descriptors()
     {
         string data =
-            $"{{\"schemaVersion\":{ManifestSchema},\"types\":[{{\"fullName\":\"Shared.Data\",\"name\":\"Data\",\"typeId\":{CanonicalTypeId("Shared.Data")},\"fields\":[]}}]}}";
+            $"{{\"schemaVersion\":{ManifestSchema},\"types\":[{{\"fullName\":\"Shared.Data\",\"name\":\"Data\",\""
+            + $"typeId\":{CanonicalTypeId("Shared.Data")},\"fields\":[]}}]}}";
         string descriptor =
             "{\"schemaVersion\":"
             + ManifestSchema

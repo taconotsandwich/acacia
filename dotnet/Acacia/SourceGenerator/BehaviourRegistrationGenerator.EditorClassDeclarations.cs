@@ -211,7 +211,8 @@ namespace Acacia.SourceGenerator
             if (IsInGenericType(type))
                 return $"{label} '{name}' must not be generic.";
             if (!compilation.IsSymbolAccessibleWithin(type, compilation.Assembly))
-                return $"{label} '{name}' must be visible to its assembly; it cannot be a private or protected nested type.";
+                return $"{label} '{name}' must be visible to its assembly; it cannot be a private or protected nested "
+                    + "type.";
             if (!GeneratorTypes.HasCallableParameterlessConstructor(type, compilation))
                 return $"{label} '{name}' must have a public or internal parameterless constructor.";
             return null;

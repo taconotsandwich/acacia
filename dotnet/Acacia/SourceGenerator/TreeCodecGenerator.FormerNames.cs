@@ -132,7 +132,9 @@ namespace Acacia.SourceGenerator
             );
         }
 
-        /// <summary>The full name of <paramref name="type"/> without type arguments, as an old full name gives one.</summary>
+        /// <summary>
+        /// The full name of <paramref name="type"/> without type arguments, as an old full name gives one.
+        /// </summary>
         private static string Head(INamedTypeSymbol type)
         {
             if (type.ContainingType != null)

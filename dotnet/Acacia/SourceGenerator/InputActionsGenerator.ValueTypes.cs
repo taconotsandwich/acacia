@@ -38,7 +38,8 @@ namespace Acacia.SourceGenerator
             foreach (InputValueFieldInfo field in valueType.Fields)
             {
                 sb.AppendLine(
-                    $"            public {FieldTypeToManagedType(field.Type)} {SanitizeIdentifier(field.Name)} {{ get; }}"
+                    $"            public {FieldTypeToManagedType(field.Type)} {SanitizeIdentifier(field.Name)} {{ get; "
+                        + $"}}"
                 );
             }
 
@@ -57,7 +58,9 @@ namespace Acacia.SourceGenerator
                 int payloadSize = CustomValueSize(valueType);
                 sb.AppendLine($"            public static InputValueType<{typeName}> {typeName} {{ get; }} =");
                 sb.AppendLine(
-                    $"                InputValueType<{typeName}>.Custom(\"{GeneratorStrings.LiteralBody(valueType.Name)}\", {typeId}, {schemaHash}, {payloadSize}, TryRead{typeName.TrimStart('@')});"
+                    $"                InputValueType<{typeName}>.Custom(\""
+                        + $"{GeneratorStrings.LiteralBody(valueType.Name)}\", {typeId}, {schemaHash}, {payloadSize}, "
+                        + $"TryRead{typeName.TrimStart('@')});"
                 );
                 sb.AppendLine();
             }
@@ -70,7 +73,8 @@ namespace Acacia.SourceGenerator
 
             sb.AppendLine("            private static float ReadFloat32(ReadOnlySpan<byte> data, int offset) =>");
             sb.AppendLine(
-                "                BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(data.Slice(offset, 4)));"
+                "                BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(data."
+                    + "Slice(offset, 4)));"
             );
             sb.AppendLine();
             sb.AppendLine("            private static int ReadInt32(ReadOnlySpan<byte> data, int offset) =>");
@@ -86,13 +90,15 @@ namespace Acacia.SourceGenerator
             string schemaHash = SchemaHashLiteral(valueType);
             int size = CustomValueSize(valueType);
             sb.AppendLine(
-                $"            private static bool TryRead{typeName.TrimStart('@')}(InputValue value, out {typeName} result)"
+                $"            private static bool TryRead{typeName.TrimStart('@')}(InputValue value, out {typeName} "
+                    + "result)"
             );
             sb.AppendLine("            {");
             if (size > 0)
             {
                 sb.AppendLine(
-                    $"                if (!value.TryGetCustom({typeId}, {schemaHash}, out ReadOnlyMemory<byte> memory) || memory.Length != {size})"
+                    $"                if (!value.TryGetCustom({typeId}, {schemaHash}, out ReadOnlyMemory<byte> memory) "
+                        + $"|| memory.Length != {size})"
                 );
             }
             else
@@ -147,22 +153,29 @@ namespace Acacia.SourceGenerator
                     break;
                 case "Vector2":
                     sb.AppendLine(
-                        $"                Vector2 {variableName} = new Vector2(ReadFloat32(data, {offset}), ReadFloat32(data, {offset + 4}));"
+                        $"                Vector2 {variableName} = new Vector2(ReadFloat32(data, {offset}), "
+                            + $"ReadFloat32(data, {offset + 4}));"
                     );
                     break;
                 case "Vector3":
                     sb.AppendLine(
-                        $"                Vector3 {variableName} = new Vector3(ReadFloat32(data, {offset}), ReadFloat32(data, {offset + 4}), ReadFloat32(data, {offset + 8}));"
+                        $"                Vector3 {variableName} = new Vector3(ReadFloat32(data, {offset}), "
+                            + $"ReadFloat32(data, {offset + 4}), ReadFloat32(data, {offset + 8}));"
                     );
                     break;
                 case "Quaternion":
                     sb.AppendLine(
-                        $"                Quaternion {variableName} = new Quaternion(ReadFloat32(data, {offset}), ReadFloat32(data, {offset + 4}), ReadFloat32(data, {offset + 8}), ReadFloat32(data, {offset + 12}));"
+                        $"                Quaternion {variableName} = new Quaternion(ReadFloat32(data, {offset}), "
+                            + $"ReadFloat32(data, {offset + 4}), ReadFloat32(data, {offset + 8}), ReadFloat32(data, "
+                            + $"{offset + 12}));"
                     );
                     break;
                 case "InputPose":
                     sb.AppendLine(
-                        $"                InputPose {variableName} = new InputPose(new Vector3(ReadFloat32(data, {offset}), ReadFloat32(data, {offset + 4}), ReadFloat32(data, {offset + 8})), new Quaternion(ReadFloat32(data, {offset + 12}), ReadFloat32(data, {offset + 16}), ReadFloat32(data, {offset + 20}), ReadFloat32(data, {offset + 24})));"
+                        $"                InputPose {variableName} = new InputPose(new Vector3(ReadFloat32(data, "
+                            + $"{offset}), ReadFloat32(data, {offset + 4}), ReadFloat32(data, {offset + 8})), new "
+                            + $"Quaternion(ReadFloat32(data, {offset + 12}), ReadFloat32(data, {offset + 16}), "
+                            + $"ReadFloat32(data, {offset + 20}), ReadFloat32(data, {offset + 24})));"
                     );
                     break;
                 default:

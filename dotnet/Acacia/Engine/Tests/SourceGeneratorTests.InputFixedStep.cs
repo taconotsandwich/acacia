@@ -102,7 +102,8 @@ internal static class Consumer
                     {
                         public static bool ReadFrame()
                         {
-                            var frame = new PlayerControls.GameplayFrame(7u, default, new InputButtonState(true, 1, false),
+                            var frame = new PlayerControls.GameplayFrame(
+                                7u, default, new InputButtonState(true, 1, false),
                                 System.Numerics.Vector2.UnitX, 0.5f);
                             return frame.Tick == 7u && frame.Jump.IsPressed && frame.Throttle == 0.5f;
                         }

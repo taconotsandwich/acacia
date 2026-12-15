@@ -35,7 +35,8 @@ internal sealed class EditorHostBridge : IEditorBridge
         }
 
         throw new InvalidOperationException(
-            $"Editor host route '{api}' returned {response.Value?.GetType().FullName ?? "null"} for requested type {typeof(T).FullName}."
+            $"Editor host route '{api}' returned {response.Value?.GetType().FullName ?? "null"} for requested type "
+                + $"{typeof(T).FullName}."
         );
     }
 

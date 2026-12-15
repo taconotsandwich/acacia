@@ -17,7 +17,9 @@ namespace Acacia.SourceGenerator
     {
         private const string CodecClass = "global::Acacia.Engine.Generated.NetworkCodecs";
 
-        /// <summary>Writes <paramref name="lhs"/>, the field or parameter <paramref name="name"/>, to <paramref name="writer"/>.</summary>
+        /// <summary>
+        /// Writes <paramref name="lhs"/>, the field or parameter <paramref name="name"/>, to <paramref name="writer"/>.
+        /// </summary>
         private static string EmitEncodeStatement(string writer, string lhs, NetWireType type, string name)
         {
             switch (type.Kind)
@@ -85,11 +87,14 @@ namespace Acacia.SourceGenerator
                 case NetFieldKind.Vector2:
                     return $"{{ var __v = {lhs}; {writer}.WriteF32(__v.X); {writer}.WriteF32(__v.Y); }}";
                 case NetFieldKind.Vector3:
-                    return $"{{ var __v = {lhs}; {writer}.WriteF32(__v.X); {writer}.WriteF32(__v.Y); {writer}.WriteF32(__v.Z); }}";
+                    return $"{{ var __v = {lhs}; {writer}.WriteF32(__v.X); {writer}.WriteF32(__v.Y); {writer}."
+                        + $"WriteF32(__v.Z); }}";
                 case NetFieldKind.Vector4:
-                    return $"{{ var __v = {lhs}; {writer}.WriteF32(__v.X); {writer}.WriteF32(__v.Y); {writer}.WriteF32(__v.Z); {writer}.WriteF32(__v.W); }}";
+                    return $"{{ var __v = {lhs}; {writer}.WriteF32(__v.X); {writer}.WriteF32(__v.Y); {writer}."
+                        + $"WriteF32(__v.Z); {writer}.WriteF32(__v.W); }}";
                 case NetFieldKind.Quaternion:
-                    return $"{{ var __v = {lhs}; {writer}.WriteF32(__v.X); {writer}.WriteF32(__v.Y); {writer}.WriteF32(__v.Z); {writer}.WriteF32(__v.W); }}";
+                    return $"{{ var __v = {lhs}; {writer}.WriteF32(__v.X); {writer}.WriteF32(__v.Y); {writer}."
+                        + $"WriteF32(__v.Z); {writer}.WriteF32(__v.W); }}";
                 case NetFieldKind.AssetRef:
                     return $"{writer}.WriteAssetId({lhs}.Id);";
                 case NetFieldKind.EntityRef:
@@ -113,7 +118,9 @@ namespace Acacia.SourceGenerator
             }
         }
 
-        /// <summary>Reads a value of <paramref name="type"/> from <paramref name="reader"/> into <paramref name="lhs"/>.</summary>
+        /// <summary>
+        /// Reads a value of <paramref name="type"/> from <paramref name="reader"/> into <paramref name="lhs"/>.
+        /// </summary>
         private static string EmitDecodeStatement(string reader, string lhs, NetWireType type)
         {
             switch (type.Kind)
@@ -201,13 +208,19 @@ namespace Acacia.SourceGenerator
                     return b.ToString();
                 }
                 case NetFieldKind.Vector2:
-                    return $"{{ float __x = {reader}.ReadF32(); float __y = {reader}.ReadF32(); {lhs} = new global::System.Numerics.Vector2(__x, __y); }}";
+                    return $"{{ float __x = {reader}.ReadF32(); float __y = {reader}.ReadF32(); {lhs} = new global::"
+                        + $"System.Numerics.Vector2(__x, __y); }}";
                 case NetFieldKind.Vector3:
-                    return $"{{ float __x = {reader}.ReadF32(); float __y = {reader}.ReadF32(); float __z = {reader}.ReadF32(); {lhs} = new global::System.Numerics.Vector3(__x, __y, __z); }}";
+                    return $"{{ float __x = {reader}.ReadF32(); float __y = {reader}.ReadF32(); float __z = {reader}."
+                        + $"ReadF32(); {lhs} = new global::System.Numerics.Vector3(__x, __y, __z); }}";
                 case NetFieldKind.Vector4:
-                    return $"{{ float __x = {reader}.ReadF32(); float __y = {reader}.ReadF32(); float __z = {reader}.ReadF32(); float __w = {reader}.ReadF32(); {lhs} = new global::System.Numerics.Vector4(__x, __y, __z, __w); }}";
+                    return $"{{ float __x = {reader}.ReadF32(); float __y = {reader}.ReadF32(); float __z = {reader}."
+                        + $"ReadF32(); float __w = {reader}.ReadF32(); {lhs} = new global::System.Numerics.Vector4(__x,"
+                        + $" __y, __z, __w); }}";
                 case NetFieldKind.Quaternion:
-                    return $"{{ float __x = {reader}.ReadF32(); float __y = {reader}.ReadF32(); float __z = {reader}.ReadF32(); float __w = {reader}.ReadF32(); {lhs} = new global::System.Numerics.Quaternion(__x, __y, __z, __w); }}";
+                    return $"{{ float __x = {reader}.ReadF32(); float __y = {reader}.ReadF32(); float __z = {reader}."
+                        + $"ReadF32(); float __w = {reader}.ReadF32(); {lhs} = new global::System.Numerics."
+                        + $"Quaternion(__x, __y, __z, __w); }}";
                 case NetFieldKind.AssetRef:
                     return $"{lhs} = new {type.CodeType}({reader}.ReadAssetId());";
                 case NetFieldKind.EntityRef:
@@ -329,7 +342,8 @@ namespace Acacia.SourceGenerator
             if (enums.Count == 0 && structs.Count == 0)
                 return;
             sb.AppendLine(
-                "    /// <summary>Postcard codecs of the enums and [Serializable] structs messages and RPCs send.</summary>"
+                "    /// <summary>Postcard codecs of the enums and [Serializable] structs messages and RPCs send.</"
+                    + "summary>"
             );
             sb.AppendLine("    internal static class NetworkCodecs");
             sb.AppendLine("    {");
@@ -347,7 +361,8 @@ namespace Acacia.SourceGenerator
         private static void EmitEnumCodec(StringBuilder sb, NetEnumCodec codec)
         {
             string undefined =
-                $"throw new global::System.InvalidOperationException(\"Received undefined value \" + raw + \" for enum '{GeneratorStrings.LiteralBody(codec.CanonicalName)}'.\");";
+                "throw new global::System.InvalidOperationException(\"Received undefined value \" + raw + \" for enum "
+                + $"'{GeneratorStrings.LiteralBody(codec.CanonicalName)}'.\");";
             sb.AppendLine(
                 $"        internal static void Write_{codec.Name}(ref PostcardWriter writer, {codec.CodeType} value) =>"
             );
@@ -460,11 +475,13 @@ namespace Acacia.SourceGenerator
                 if (index > 0)
                     sb.AppendLine();
                 sb.AppendLine(
-                    $"{indent}[UnsafeAccessor(UnsafeAccessorKind.Field, Name = \"{GeneratorStrings.LiteralBody(field.Name)}\")]"
+                    $"{indent}[UnsafeAccessor(UnsafeAccessorKind.Field, Name = \""
+                        + $"{GeneratorStrings.LiteralBody(field.Name)}\")]"
                 );
                 string visibility = generic ? "internal" : "private";
                 sb.AppendLine(
-                    $"{indent}{visibility} static extern ref {field.AccessorType} {AccessorName(codec, field)}(ref {codec.AccessorOwner} value);"
+                    $"{indent}{visibility} static extern ref {field.AccessorType} {AccessorName(codec, field)}(ref "
+                        + $"{codec.AccessorOwner} value);"
                 );
             }
             if (generic)
@@ -472,7 +489,9 @@ namespace Acacia.SourceGenerator
             sb.AppendLine();
         }
 
-        /// <summary>The field of the codec's <c>value</c>, through its accessor when generated code cannot name it.</summary>
+        /// <summary>
+        /// The field of the codec's <c>value</c>, through its accessor when generated code cannot name it.
+        /// </summary>
         private static string FieldAccess(NetStructCodec codec, NetStructField field)
         {
             if (field.Accessible)

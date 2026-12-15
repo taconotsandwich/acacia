@@ -63,7 +63,8 @@ namespace Acacia.SourceGenerator
                 error = $"Asset importer '{name}' must not be generic.";
             else if (!compilation.IsSymbolAccessibleWithin(type, compilation.Assembly))
                 error =
-                    $"Asset importer '{name}' must be visible to its assembly; it cannot be a private or protected nested type.";
+                    $"Asset importer '{name}' must be visible to its assembly; it cannot be a private or protected "
+                    + "nested type.";
             else if (!GeneratorTypes.HasCallableParameterlessConstructor(type, compilation))
                 error = $"Asset importer '{name}' must have a public or internal parameterless constructor.";
 
@@ -117,7 +118,8 @@ namespace Acacia.SourceGenerator
                 error = $"[AssetImporter] '{id}' must own at least one extension.";
             else if (package.Length == 0 || !IsCanonicalImporterToken(package))
                 error =
-                    $"[AssetImporter] '{id}' is declared in assembly '{compilation.AssemblyName}', whose lowercase name is not a valid importer package; use letters, digits, '-', '_', '.' or ':'.";
+                    $"[AssetImporter] '{id}' is declared in assembly '{compilation.AssemblyName}', whose lowercase "
+                    + "name is not a valid importer package; use letters, digits, '-', '_', '.' or ':'.";
 
             if (error is not null)
                 return null;
@@ -128,7 +130,8 @@ namespace Acacia.SourceGenerator
                 string lower = bare.ToLowerInvariant();
                 if (bare.Length == 0 || !bare.All(c => c < 128 && (char.IsLetterOrDigit(c) || c == '-' || c == '_')))
                     error =
-                        $"[AssetImporter] '{id}' extension '{extension}' must be letters, digits, '-' or '_' after an optional leading '.'.";
+                        $"[AssetImporter] '{id}' extension '{extension}' must be letters, digits, '-' or '_' after an "
+                        + "optional leading '.'.";
                 else if (normalized.Contains(lower))
                     error = $"[AssetImporter] '{id}' declares extension '{lower}' more than once.";
                 if (error is not null)

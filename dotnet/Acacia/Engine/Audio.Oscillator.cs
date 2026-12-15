@@ -2,7 +2,9 @@ namespace Acacia.Engine;
 
 public static partial class Audio
 {
-    /// <summary>Start a live oscillator. It runs until stopped and accepts ordinary voice effects and controls.</summary>
+    /// <summary>
+    /// Start a live oscillator. It runs until stopped and accepts ordinary voice effects and controls.
+    /// </summary>
     public static unsafe AudioVoice PlayOscillator(
         AudioOscillatorOptions? oscillator = null,
         in AudioPlayOptions options = default

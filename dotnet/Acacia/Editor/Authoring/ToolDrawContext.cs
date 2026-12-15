@@ -63,10 +63,14 @@ public sealed partial class ToolDrawContext
         End(overlay);
     }
 
-    /// <summary>A square <paramref name="pixels"/> logical pixels across, centred on <paramref name="at"/>, at any distance.</summary>
+    /// <summary>
+    /// A square <paramref name="pixels"/> logical pixels across, centred on <paramref name="at"/>, at any distance.
+    /// </summary>
     public void ScreenSquare(Vector3 at, float pixels, Color color) => Screen("screenSquare", at, pixels, color);
 
-    /// <summary>A disc <paramref name="pixels"/> logical pixels across, centred on <paramref name="at"/>, at any distance.</summary>
+    /// <summary>
+    /// A disc <paramref name="pixels"/> logical pixels across, centred on <paramref name="at"/>, at any distance.
+    /// </summary>
     public void ScreenDisc(Vector3 at, float pixels, Color color) => Screen("screenDisc", at, pixels, color);
 
     /// <summary>
@@ -88,7 +92,10 @@ public sealed partial class ToolDrawContext
         return float.IsFinite(distance) ? distance : 0f;
     }
 
-    /// <summary>Read the native editor's view: <c>{viewProjection, size}</c>, the column-major world view-projection and the size in logical pixels.</summary>
+    /// <summary>
+    /// Read the native editor's view: <c>{viewProjection, size}</c>, the column-major world view-projection and the
+    /// size in logical pixels.
+    /// </summary>
     internal static (Matrix4x4 ViewProjection, Vector2 Size) ReadView(byte[] json)
     {
         using var document = JsonDocument.Parse(json);

@@ -125,7 +125,8 @@ public static class TimelineRegistry
             id,
             TimelineTomlLoader.BuiltInKeyReader<TValue>()
                 ?? throw new ArgumentException(
-                    $"'{typeof(TValue)}' has no built-in timeline key reader; an enum or asset reference track takes one from TimelineKeyReader.",
+                    $"'{typeof(TValue)}' has no built-in timeline key reader; an enum or asset reference track takes "
+                        + "one from TimelineKeyReader.",
                     nameof(TValue)
                 )
         );
@@ -331,7 +332,8 @@ public static class TimelineRegistry
             string? owner = Enum.GetName((BuiltinTrackTypeId)id.Value) ?? OtherName(_typeNames, id, typeName);
             if (owner is not null)
                 throw new ArgumentException(
-                    $"Track type id {id.Value} already belongs to '{owner}' and cannot also be registered as '{typeName}'.",
+                    $"Track type id {id.Value} already belongs to '{owner}' and cannot also be registered as "
+                        + $"'{typeName}'.",
                     nameof(id)
                 );
             AddFactory(id, factory, collectible);
@@ -368,7 +370,8 @@ public static class TimelineRegistry
             string? owner = Enum.GetName((BuiltinMarkerTypeId)id.Value) ?? OtherName(_markerTypeNames, id, typeName);
             if (owner is not null)
                 throw new ArgumentException(
-                    $"Marker type id {id.Value} already belongs to '{owner}' and cannot also be registered as '{typeName}'.",
+                    $"Marker type id {id.Value} already belongs to '{owner}' and cannot also be registered as "
+                        + $"'{typeName}'.",
                     nameof(id)
                 );
             AddMarkerFactory(id, factory, collectible);

@@ -108,7 +108,8 @@ public sealed partial class WeaverTests
                 + ",\"types\":[{\"fullName\":\""
                 + GreeterFqn
                 + "\",\"typeId\":1,\"fixedFields\":[],"
-                + "\"dynamicFields\":[{\"name\":\"Message\",\"memberPath\":[\"Message\"],\"kind\":0,\"elementTag\":0,\"keyTag\":0,"
+                + "\"dynamicFields\":[{\"name\":\"Message\",\"memberPath\":[\"Message\"],\"kind\":0,\"elementTag\":0,\""
+                + "keyTag\":0,"
                 + "\"valueTag\":13,\"hasInitializer\":true,\"defaultValue\":\"hi\","
                 + "\"elementLayout\":[],\"keyLayout\":[],\"valueLayout\":[]}],\"aggregateFields\":[]}]}\n",
         };
@@ -347,7 +348,8 @@ public sealed partial class WeaverTests
                     + EcsManifestSchema
                     + ",\"types\":[{\"fullName\":"
                     + "\"Acacia.Weaver.TestFixtures.AddressScript\",\"typeId\":1,\"fixedFields\":["
-                    + "{\"name\":\"Position\",\"rustType\":\"test\",\"memberPath\":[\"Position\"],\"size\":12,\"align\":4,\"typeTag\":9,"
+                    + "{\"name\":\"Position\",\"rustType\":\"test\",\"memberPath\":[\"Position\"],\"size\":12,\"align\""
+                    + ":4,\"typeTag\":9,"
                     + "\"hasInitializer\":true,\"defaultValue\":[1,2,3]}],"
                     + "\"dynamicFields\":[],\"aggregateFields\":[]}]}\n",
             }

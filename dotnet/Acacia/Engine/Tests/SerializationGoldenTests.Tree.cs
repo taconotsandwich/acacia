@@ -252,7 +252,8 @@ public partial class SerializationGoldenTests
             {
                 "ref_unknown_type",
                 "first",
-                "'Acacia.Engine.Tests.Missing' is not a known [Reference] implementation of 'Acacia.Engine.Tests.ITreeAbility'."
+                "'Acacia.Engine.Tests.Missing' is not a known [Reference] implementation of 'Acacia.Engine.Tests."
+                    + "ITreeAbility'."
             },
             { "ref_with_fields", "first", "A '$ref' table holds no other keys." },
             { "id_duplicate", "second", "'$id' 1 appears twice." },

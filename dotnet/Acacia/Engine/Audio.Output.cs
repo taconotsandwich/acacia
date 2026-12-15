@@ -28,7 +28,9 @@ public static unsafe partial class Audio
 
     private delegate int OutputTextReader(IntPtr buffer, int capacity);
 
-    /// <summary>System interruption state. Device availability and the application's mixer pause have separate queries.</summary>
+    /// <summary>
+    /// System interruption state. Device availability and the application's mixer pause have separate queries.
+    /// </summary>
     public static AudioSessionState SessionState
     {
         get
@@ -50,7 +52,10 @@ public static unsafe partial class Audio
         }
     }
 
-    /// <summary>Request activation after an interruption requiring application consent. Completion raises OnSessionStateChanged. Preserves Paused; refused while the OS interruption is active.</summary>
+    /// <summary>
+    /// Request activation after an interruption requiring application consent. Completion raises OnSessionStateChanged.
+    /// Preserves Paused; refused while the OS interruption is active.
+    /// </summary>
     public static void ResumeSession() =>
         AudioInterop.Check(NativeMethods.acacia_audio_resume_session(), "Audio session resume failed");
 
@@ -63,14 +68,20 @@ public static unsafe partial class Audio
     public static IDisposable OnOutputDeviceFailed(Action callback) =>
         AudioEventDispatcher.OnOutputDeviceFailed(callback);
 
-    /// <summary>Whether this runtime supports explicit output-device selection. This reports API support, not permission or availability of a particular device. Browsers require a realtime context supporting AudioContext.setSinkId.</summary>
+    /// <summary>
+    /// Whether this runtime supports explicit output-device selection. This reports API support, not permission or
+    /// availability of a particular device. Browsers require a realtime context supporting AudioContext.setSinkId.
+    /// </summary>
     public static bool OutputDeviceSelectionSupported =>
         AudioInterop.ReadBool(
             NativeMethods.acacia_audio_output_device_selection_supported(),
             "Audio output selection capability read failed"
         );
 
-    /// <summary>The fixed mixer format used by DSP samples and PCM taps, including offline rendering; null before a renderer is installed.</summary>
+    /// <summary>
+    /// The fixed mixer format used by DSP samples and PCM taps, including offline rendering; null before a renderer is
+    /// installed.
+    /// </summary>
     public static AudioPcmFormat? MixFormat
     {
         get
@@ -120,7 +131,10 @@ public static unsafe partial class Audio
         }
     }
 
-    /// <summary>The last device-switch or automatic-recovery failure; cleared by a new request or successful recovery. Native output loss retries the selected device, then the host default.</summary>
+    /// <summary>
+    /// The last device-switch or automatic-recovery failure; cleared by a new request or successful recovery. Native
+    /// output loss retries the selected device, then the host default.
+    /// </summary>
     public static string? OutputError
     {
         get
@@ -131,10 +145,13 @@ public static unsafe partial class Audio
     }
 
     /// <summary>
-    /// Ask for the output to move to <paramref name="deviceId"/>, an <see cref="AudioDeviceInfo.Id"/>, or to the host default
+    /// Ask for the output to move to <paramref name="deviceId"/>, an <see cref="AudioDeviceInfo.Id"/>, or to the host
+    /// default
     /// when null. The engine applies it before the next frame and raises <see cref="OnOutputDeviceChanged"/> or
-    /// <see cref="OnOutputDeviceFailed"/>; live voices and mixer state survive device changes. Browser selection completes
-    /// asynchronously, and rapid pending requests coalesce to the latest target. Permission or device availability can reject a supported request.
+    /// <see cref="OnOutputDeviceFailed"/>; live voices and mixer state survive device changes. Browser selection
+    /// completes
+    /// asynchronously, and rapid pending requests coalesce to the latest target. Permission or device availability can
+    /// reject a supported request.
     /// </summary>
     public static void SwitchOutputDevice(string? deviceId, AudioBackend? backend = null)
     {
@@ -157,7 +174,10 @@ public static unsafe partial class Audio
             );
     }
 
-    /// <summary>Opens a named output fed from a bus, post-fader. A failure leaves the main output running. A device without the mix rate is refused.</summary>
+    /// <summary>
+    /// Opens a named output fed from a bus, post-fader. A failure leaves the main output running. A device without the
+    /// mix rate is refused.
+    /// </summary>
     public static void OpenSecondaryOutput(
         string name,
         string bus,
@@ -203,7 +223,9 @@ public static unsafe partial class Audio
             );
     }
 
-    /// <summary>Moves a secondary output's volume over a short ramp. The bus and the main output are not affected.</summary>
+    /// <summary>
+    /// Moves a secondary output's volume over a short ramp. The bus and the main output are not affected.
+    /// </summary>
     public static void SetSecondaryOutputVolume(string name, float volumeDb)
     {
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
@@ -214,7 +236,11 @@ public static unsafe partial class Audio
             );
     }
 
-    /// <summary>Moves a device with the post-fader envelope of a bus: each motor runs at the level times its gain, clamped to 0 to 1. A bus and a device each take one row. A meter already on this bus shares its analyzer, whose attack and release then win.</summary>
+    /// <summary>
+    /// Moves a device with the post-fader envelope of a bus: each motor runs at the level times its gain, clamped to 0
+    /// to 1. A bus and a device each take one row. A meter already on this bus shares its analyzer, whose attack and
+    /// release then win.
+    /// </summary>
     public static void StartHapticBus(
         string bus,
         uint device,
@@ -240,7 +266,9 @@ public static unsafe partial class Audio
             );
     }
 
-    /// <summary>Stops driving from a bus. The next drive stops the device. Throws when no row drives from this bus.</summary>
+    /// <summary>
+    /// Stops driving from a bus. The next drive stops the device. Throws when no row drives from this bus.
+    /// </summary>
     public static void StopHapticBus(string bus)
     {
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(bus, nameof(bus));
@@ -251,7 +279,10 @@ public static unsafe partial class Audio
             );
     }
 
-    /// <summary>Ranks positioned voices on exactly this bus by priority and then age. Those over <paramref name="maxObjects"/> fold through the fallback; the rest keep their spatializer. No backend passes objects to the operating system.</summary>
+    /// <summary>
+    /// Ranks positioned voices on exactly this bus by priority and then age. Those over <paramref name="maxObjects"/>
+    /// fold through the fallback; the rest keep their spatializer. No backend passes objects to the operating system.
+    /// </summary>
     public static void SetAudioObjects(string bus, uint maxObjects, bool hrtfFallback = false)
     {
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(bus, nameof(bus));
@@ -267,7 +298,9 @@ public static unsafe partial class Audio
             );
     }
 
-    /// <summary>Stops ranking audio objects. The next update returns every folded voice to the default spatializer.</summary>
+    /// <summary>
+    /// Stops ranking audio objects. The next update returns every folded voice to the default spatializer.
+    /// </summary>
     public static void ClearAudioObjects() =>
         AudioInterop.Check(NativeMethods.acacia_audio_output_clear_objects(), "Audio objects clear failed");
 

@@ -48,7 +48,9 @@ public static class AnimationRuntime
         return values[..count].ToArray();
     }
 
-    /// <summary>Only frame-clock visual-only animators are cadenced; simulation-critical ones always evaluate.</summary>
+    /// <summary>
+    /// Only frame-clock visual-only animators are cadenced; simulation-critical ones always evaluate.
+    /// </summary>
     public static unsafe void SetEvaluationCadence(ReadOnlySpan<byte> frameIntervals)
     {
         if (frameIntervals.Length > 256 || frameIntervals.Contains((byte)0))

@@ -87,7 +87,8 @@ public sealed class InputDevicesTests
         Assert.False(second.IsPressed(GamepadButton.South));
         world.DeviceFrame(
             """
-            {"devices":[{"id":805,"layout":"Gamepad","name":"Replacement"},{"id":309,"layout":"Gamepad","name":"Second"}],
+            {"devices":[{"id":805,"layout":"Gamepad","name":"Replacement"},
+                        {"id":309,"layout":"Gamepad","name":"Second"}],
              "events":[{"device":805,"path":"Gamepad/South","button":true},
                        {"device":309,"path":"Gamepad/East","button":true}]}
             """
@@ -120,7 +121,8 @@ public sealed class InputDevicesTests
         world.DeviceFrame(
             "{\"devices\":"
                 + devices
-                + """, "events":[{"device":7,"path":"TestPad/TouchpadPress","button":true},{"device":7,"path":"TestPad/Touchpad","vector2":[0.2,0.3]}]}"""
+                + """, "events":[{"device":7,"path":"TestPad/TouchpadPress","button":true},"""
+                + """{"device":7,"path":"TestPad/Touchpad","vector2":[0.2,0.3]}]}"""
         );
         Assert.True(left.StartedThisFrame);
         Assert.True(left.IsActuated);

@@ -102,7 +102,9 @@ namespace Acacia.SourceGenerator
             }
         }
 
-        /// <summary>The non-empty names <c>[FormerlyNamed]</c> lists on <paramref name="symbol"/>, in order; empty without it.</summary>
+        /// <summary>
+        /// The non-empty names <c>[FormerlyNamed]</c> lists on <paramref name="symbol"/>, in order; empty without it.
+        /// </summary>
         internal static string[] FormerNames(ISymbol symbol)
         {
             foreach (AttributeData attribute in symbol.GetAttributes())
@@ -248,7 +250,9 @@ namespace Acacia.SourceGenerator
                     or "netstandard";
         }
 
-        /// <summary>True when <paramref name="symbol"/> is <c>System.</c><paramref name="name"/> from a core library.</summary>
+        /// <summary>
+        /// True when <paramref name="symbol"/> is <c>System.</c><paramref name="name"/> from a core library.
+        /// </summary>
         internal static bool IsExactSystemType(INamedTypeSymbol? symbol, string name) =>
             IsCoreLibraryType(symbol, "System", name);
 
@@ -263,11 +267,16 @@ namespace Acacia.SourceGenerator
             return false;
         }
 
-        /// <summary>True when a base type of <paramref name="symbol"/> is <c>Acacia.Engine.</c><paramref name="baseName"/>.</summary>
+        /// <summary>
+        /// True when a base type of <paramref name="symbol"/> is <c>Acacia.Engine.</c><paramref name="baseName"/>.
+        /// </summary>
         internal static bool InheritsFrom(INamedTypeSymbol symbol, string baseName) =>
             InheritsFrom(symbol, current => IsExactEngineType(current, baseName));
 
-        /// <summary>True when <paramref name="symbol"/> carries an attribute whose class satisfies <paramref name="isAttribute"/>.</summary>
+        /// <summary>
+        /// True when <paramref name="symbol"/> carries an attribute whose class satisfies
+        /// <paramref name="isAttribute"/>.
+        /// </summary>
         internal static bool HasAttribute(ISymbol symbol, Func<INamedTypeSymbol?, bool> isAttribute)
         {
             foreach (AttributeData attribute in symbol.GetAttributes())
@@ -345,7 +354,9 @@ namespace Acacia.SourceGenerator
             return list != null;
         }
 
-        /// <summary>True for <c>System.Collections.Generic.Dictionary&lt;TKey, TValue&gt;</c>, with its key and value types.</summary>
+        /// <summary>
+        /// True for <c>System.Collections.Generic.Dictionary&lt;TKey, TValue&gt;</c>, with its key and value types.
+        /// </summary>
         internal static bool IsDictionaryType(ITypeSymbol type, out ITypeSymbol? keyType, out ITypeSymbol? valueType)
         {
             INamedTypeSymbol? dictionary = CoreCollection(type, "Dictionary", 2);

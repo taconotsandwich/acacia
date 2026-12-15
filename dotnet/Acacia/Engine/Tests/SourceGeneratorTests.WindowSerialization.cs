@@ -22,7 +22,8 @@ public partial class SourceGeneratorTests
     [InlineData("public class W : EditorWindow { public System.Action Value; }", "ACASER001", "System.Action")]
     [InlineData("public class W : EditorWindow { public W(int n) { } public int Value; }", "ACACIA702", "constructor")]
     [InlineData(
-        "[System.Serializable] public sealed class P { public object Value; } public class W : EditorWindow { public P Value; }",
+        "[System.Serializable] public sealed class P { public object Value; } public class W : EditorWindow { public P "
+            + "Value; }",
         "ACASER001",
         "'object'"
     )]
@@ -98,7 +99,10 @@ public partial class SourceGeneratorTests
                 {
                     public static byte[] Save()
                     {
-                        var window = new LaterWindow { Count = 7, Zoom = 2.5f, Transient = 9, Dock = "bottom", Note = "kept" };
+                        var window = new LaterWindow
+                        {
+                            Count = 7, Zoom = 2.5f, Transient = 9, Dock = "bottom", Note = "kept",
+                        };
                         return TreeSerializer.Write(window);
                     }
 
@@ -116,7 +120,8 @@ public partial class SourceGeneratorTests
                         {
                             create = "no-create";
                         }
-                        return $"{window.Count}|{window.Zoom.ToString(System.Globalization.CultureInfo.InvariantCulture)}|{window.Dock}|{window.Note}|{window.Transient}|{create}";
+                        var zoom = window.Zoom.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                        return $"{window.Count}|{zoom}|{window.Dock}|{window.Note}|{window.Transient}|{create}";
                     }
                 }
             }

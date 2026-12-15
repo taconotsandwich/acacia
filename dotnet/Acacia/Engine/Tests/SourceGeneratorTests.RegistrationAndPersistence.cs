@@ -387,7 +387,8 @@ public partial class SourceGeneratorTests
             StringComparison.Ordinal
         );
         Assert.Contains(
-            $"ScriptRuntime.SetScriptRequiredNativeComponents(0x{health:X16}UL, new string[] {{ \"acacia.navigation3d.NavMeshAgent3D\" }});",
+            $"ScriptRuntime.SetScriptRequiredNativeComponents(0x{health:X16}UL, new string[] {{ \"acacia.navigation3d."
+                + $"NavMeshAgent3D\" }});",
             registration,
             StringComparison.Ordinal
         );

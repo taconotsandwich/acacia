@@ -41,7 +41,8 @@ public sealed class EditorActionReadCallersTests
             if (!references.Any(reference => IsUnread(reference.Target)))
             {
                 offenders.Add(
-                    $"{name} takes UIPresentation.ReadActions as a delegate but never hands it to EditorActionReads.Unread."
+                    $"{name} takes UIPresentation.ReadActions as a delegate but never hands it to EditorActionReads."
+                        + "Unread."
                 );
                 continue;
             }
