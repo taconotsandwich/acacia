@@ -15,7 +15,7 @@ pub mod rendering;
 pub mod runtime_host;
 #[cfg(feature = "ui")]
 pub mod ui;
-#[cfg(feature = "window")]
+#[cfg(all(feature = "window", any(feature = "application", feature = "input")))]
 mod windows;
 pub mod worker;
 

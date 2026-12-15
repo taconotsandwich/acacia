@@ -1,4 +1,5 @@
 use acacia_ecs::World;
+#[cfg(feature = "input")]
 use acacia_test::{TestWindow, WindowTestAction};
 use acacia_window::*;
 
@@ -21,6 +22,7 @@ pub(crate) fn ensure(world: &mut World) {
     }
 }
 
+#[cfg(feature = "input")]
 pub(crate) fn find(world: &World, selector: &TestWindow) -> Result<Option<WindowId>, String> {
     let matches = |state: &WindowState| {
         !state.close_requested
