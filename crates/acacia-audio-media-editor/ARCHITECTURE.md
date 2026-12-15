@@ -147,5 +147,4 @@ Window documents sit under `editor-assets/media/` and
 - `#[asset_preview_provider]` `AudioPreview`; `#[graph_schema]`
   `AudioGraphEditorSchema`; `on_code_loaded` and `on_code_unloading` hooks
   of `timeline`.
-- `build.rs` compiles `editor-assets/` as the `acacia-audio` package's
-  editor assets.
+- `build.rs` compiles `editor-assets/` for `acacia-audio`.

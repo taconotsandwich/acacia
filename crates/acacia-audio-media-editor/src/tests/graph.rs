@@ -107,13 +107,7 @@ fn port(node: &GraphNode, direction: PortDirection, pin: &str) -> (acacia_graph:
 }
 
 fn program(graph: &GraphDocument) -> AuditionProgram {
-    compile_audition(graph, |key| {
-        Err(GraphAuditionError::LocateAsset {
-            key: key.to_owned(),
-            reason: format!("no file for {key}"),
-        })
-    })
-    .unwrap()
+    compile_audition(graph, |key| Err(format!("no file for {key}").into())).unwrap()
 }
 
 fn peak(samples: &[f32]) -> f32 {

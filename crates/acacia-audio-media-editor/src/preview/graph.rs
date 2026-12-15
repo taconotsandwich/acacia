@@ -23,7 +23,6 @@ use acacia_audio_source_graph::authoring::AudioGraphCompiler;
 use acacia_core::DiagnosticSeverity;
 use acacia_graph::{GraphCompileFailure, GraphDocument};
 
-use acacia_audio_session_editor::document::DocumentError;
 use acacia_audio_session_editor::output::{PreviewOutput, load_clip_into_bank, preview_output};
 
 /// Failure when compiling a graph for audition or starting the audition worker.
@@ -31,15 +30,25 @@ use acacia_audio_session_editor::output::{PreviewOutput, load_clip_into_bank, pr
 pub enum GraphAuditionError {
     Compile(GraphCompileFailure),
     InvalidDefinition(GraphError),
-    MissingAsset { key: String },
-    AssetLookup(DocumentError),
-    LocateAsset { key: String, reason: String },
+    MissingAsset {
+        key: String,
+    },
+    LocateAsset {
+        key: String,
+        source: Box<dyn std::error::Error + Send + Sync>,
+    },
     SpawnWorker(io::Error),
 }
 
-impl From<DocumentError> for GraphAuditionError {
-    fn from(error: DocumentError) -> Self {
-        Self::AssetLookup(error)
+impl From<GraphError> for GraphAuditionError {
+    fn from(error: GraphError) -> Self {
+        Self::InvalidDefinition(error)
+    }
+}
+
+impl From<io::Error> for GraphAuditionError {
+    fn from(error: io::Error) -> Self {
+        Self::SpawnWorker(error)
     }
 }
 
@@ -49,8 +58,7 @@ impl fmt::Display for GraphAuditionError {
             Self::Compile(failure) => write!(f, "{}", first_error(failure)),
             Self::InvalidDefinition(error) => write!(f, "{error}"),
             Self::MissingAsset { key } => write!(f, "The project has no asset {key}."),
-            Self::AssetLookup(error) => write!(f, "{error}"),
-            Self::LocateAsset { reason, .. } => write!(f, "{reason}"),
+            Self::LocateAsset { source, .. } => write!(f, "{source}"),
             Self::SpawnWorker(error) => write!(f, "{error}"),
         }
     }
@@ -60,9 +68,9 @@ impl std::error::Error for GraphAuditionError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::InvalidDefinition(error) => Some(error),
-            Self::AssetLookup(error) => Some(error),
+            Self::LocateAsset { source, .. } => Some(source.as_ref()),
             Self::SpawnWorker(error) => Some(error),
-            Self::Compile(_) | Self::MissingAsset { .. } | Self::LocateAsset { .. } => None,
+            Self::Compile(_) | Self::MissingAsset { .. } => None,
         }
     }
 }
@@ -84,7 +92,7 @@ pub struct AuditionProgram {
 /// asset it names. Fails with the compiler's first error.
 pub fn compile_audition(
     graph: &GraphDocument,
-    mut locate: impl FnMut(&str) -> Result<PathBuf, GraphAuditionError>,
+    mut locate: impl FnMut(&str) -> Result<PathBuf, Box<dyn std::error::Error + Send + Sync>>,
 ) -> Result<AuditionProgram, GraphAuditionError> {
     let output = AudioGraphCompiler::new()
         .compile_any_asset(graph)
@@ -93,7 +101,11 @@ pub fn compile_audition(
         SourceGraphDefinition::from_runtime_bytes(&output.bytes).map_err(GraphAuditionError::InvalidDefinition)?;
     let mut clips = HashMap::new();
     for key in definition.asset_references() {
-        clips.insert(key.to_owned(), locate(key)?);
+        let path = locate(key).map_err(|source| GraphAuditionError::LocateAsset {
+            key: key.to_owned(),
+            source,
+        })?;
+        clips.insert(key.to_owned(), path);
     }
     Ok(AuditionProgram { definition, clips })
 }
