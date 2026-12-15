@@ -128,7 +128,7 @@ fn builder_bakes_each_obstacle_input_using_configured_agent_radius_and_area_cost
             assert_eq!(query.area_cost(3), 9.0);
             assert!(
                 query
-                    .navmesh()
+                    .nav_mesh()
                     .polygons()
                     .iter()
                     .all(|polygon| polygon.area == 3 && polygon.vertex_indices.len() <= 3)
@@ -139,7 +139,7 @@ fn builder_bakes_each_obstacle_input_using_configured_agent_radius_and_area_cost
                 Vec2::new(8.0, 3.0),
                 Vec2::splat(8.0),
             ] {
-                assert!(query.navmesh().locate(point).is_none(), "{point:?}");
+                assert!(query.nav_mesh().locate(point).is_none(), "{point:?}");
             }
             assert!(!query.is_reachable(Vec2::new(1.0, 6.0), Vec2::new(11.0, 6.0)));
         });
@@ -154,7 +154,7 @@ fn builder_bakes_each_obstacle_input_using_configured_agent_radius_and_area_cost
             ),
             StatusCode::InvalidArgument
         );
-        scope.with_mut(|world| assert_eq!(world.resource::<NavigationWorld2D>().navmesh_generation(7), 1));
+        scope.with_mut(|world| assert_eq!(world.resource::<NavigationWorld2D>().nav_mesh_generation(7), 1));
     })
     .unwrap();
     assert!(acacia_nav2d_builder_destroy(handle));
@@ -186,8 +186,8 @@ fn rooted_sources_and_scene_bake_load_the_world_and_reject_dead_roots() {
         assert_eq!(acacia_nav2d_bake_scene(0), StatusCode::Ok);
         scope.with_mut(|world| {
             let nav = world.resource::<NavigationWorld2D>();
-            assert_eq!(nav.navmesh_generation(0), 2);
-            let mesh = nav.query(0).unwrap().navmesh();
+            assert_eq!(nav.nav_mesh_generation(0), 2);
+            let mesh = nav.query(0).unwrap().nav_mesh();
             assert_eq!(mesh.bounds(), (Vec2::splat(0.5), Vec2::splat(11.5)));
             assert!(mesh.polygons().iter().all(|polygon| polygon.vertex_indices.len() <= 3));
         });
@@ -196,7 +196,7 @@ fn rooted_sources_and_scene_bake_load_the_world_and_reject_dead_roots() {
         });
         assert_eq!(acacia_nav2d_builder_add_sources(handle, root), StatusCode::EntityDead);
         assert_eq!(acacia_nav2d_bake_scene(0), StatusCode::InvalidArgument);
-        scope.with_mut(|world| assert_eq!(world.resource::<NavigationWorld2D>().navmesh_generation(0), 2));
+        scope.with_mut(|world| assert_eq!(world.resource::<NavigationWorld2D>().nav_mesh_generation(0), 2));
     })
     .unwrap();
     assert!(acacia_nav2d_builder_destroy(handle));

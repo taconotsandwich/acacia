@@ -10,7 +10,7 @@ use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation3d::ObstacleShape3D;
 use acacia_navigation3d::bake::{BakeError3D, BakeObstacle, BakeSurface, NavMeshBakeSettings3D, NavMeshBuilder3D};
 use acacia_navigation3d::query::NavMeshQuery3D;
-use acacia_navigation3d::serialize::{read_navmesh, write_navmesh};
+use acacia_navigation3d::serialize::{read_nav_mesh, write_nav_mesh};
 use glam::{Quat, Vec3};
 
 /// Build a square XZ quad of `size` meters at world Y=0. Triangles wind so
@@ -69,8 +69,8 @@ fn bake_flat_grid_roundtrips_through_anav() {
     let settings = small_grid_settings();
     let mesh = builder.bake(&agent, &settings).expect("bake should succeed");
 
-    let bytes = write_navmesh(&mesh);
-    let restored = read_navmesh(&bytes).expect("roundtrip should decode");
+    let bytes = write_nav_mesh(&mesh);
+    let restored = read_nav_mesh(&bytes).expect("roundtrip should decode");
 
     assert_eq!(restored.polygons().len(), mesh.polygons().len());
     assert_eq!(restored.vertices().len(), mesh.vertices().len());
@@ -99,7 +99,7 @@ fn bake_two_disconnected_quads_produces_two_disconnected_regions() {
 }
 
 #[test]
-fn bake_with_box_obstacle_carves_navmesh() {
+fn bake_with_box_obstacle_carves_nav_mesh() {
     let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(quad_surface(Vec3::ZERO, 10.0));
     // 2x2 m box obstacle centered at (5, 0.5, 5) - the middle of the quad.

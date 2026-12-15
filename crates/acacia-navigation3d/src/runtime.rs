@@ -14,7 +14,7 @@ use crate::obstacle::{
     NavigationObstacleObservations, apply_navigation_obstacles_system, reset_navigation_obstacles_system,
 };
 use crate::resources::{Avoidance3D, NavigationWorld3D};
-use crate::systems::{nav_debug_draw_navmesh_3d, rvo_step_system_3d, sync_area_costs_system_3d};
+use crate::systems::{nav_debug_draw_nav_mesh_3d, rvo_step_system_3d, sync_area_costs_system_3d};
 
 struct NavigationWorldInstalled;
 
@@ -59,5 +59,5 @@ pub(crate) fn install_navigation_world(app: &mut App) {
         .configure_set_order(Phase::FixedUpdate, NAV_OBSTACLE_APPLY_SET, NAV_AGENT_UPDATE_SET);
     // The shared installer put the clear system first in this set.
     app.schedule
-        .add_system_to_set(Phase::PreRender, NAV_DEBUG_DRAW_SET, nav_debug_draw_navmesh_3d);
+        .add_system_to_set(Phase::PreRender, NAV_DEBUG_DRAW_SET, nav_debug_draw_nav_mesh_3d);
 }

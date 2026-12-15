@@ -38,7 +38,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `backend_contract` | Conformance cases over the trait alone; `src/backend_contract/transcript.rs` |
 | `ipc` | `Request`, `Response`, the envelopes, `encode` and `decode` |
 | `ipc_backend` | `IpcPlayBackend`, `CHILD_PATH_VAR`, `REQUEST_TIMEOUT`; `src/ipc_backend/channel.rs` and `src/ipc_backend/workloads.rs` |
-| `play_child` | `PlayChild`, `bake_navmesh_in_new_child` |
+| `play_child` | `PlayChild`, `bake_nav_mesh_in_new_child` |
 | `frame_ring`, `frame_descriptor` | `FrameRing`, `FRAME_RING_SLOTS`, `FrameDescriptor` |
 | `frame_handles` | `SharedFrameSlots`, handle passing in `src/frame_handles/linux.rs` and `src/frame_handles/macos.rs` |
 | `world_diff`, `input`, `input_diff` | World and input values and their diffs |
@@ -108,4 +108,4 @@ Package: `acacia-editor`. Zone: tooling.
 - `PlayChild::new` for an editor session's play backend.
 - `IpcPlayBackend::spawn` and `IpcPlayBackend::from_env` for a direct
   proxy.
-- `bake_navmesh_in_new_child` for a bake off the session.
+- `bake_nav_mesh_in_new_child` for a bake off the session.

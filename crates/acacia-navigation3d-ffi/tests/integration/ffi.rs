@@ -9,7 +9,7 @@ use std::path::Path;
 
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation3d::bvh::NavBvh;
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::tiled::{
     TileCoord,
     format::{NavMeshTile, write_tile},
@@ -109,5 +109,5 @@ fn grid_tile_bytes() -> Vec<u8> {
     let bvh = NavBvh::build(&polys, &vertices);
     let mut mesh = NavMesh3D::new(0);
     mesh.set_for_test(vertices, polys, areas, bvh);
-    write_tile(&NavMeshTile::from_navmesh(&mesh, TileCoord::new(0, 0), 10.0))
+    write_tile(&NavMeshTile::from_nav_mesh(&mesh, TileCoord::new(0, 0), 10.0))
 }

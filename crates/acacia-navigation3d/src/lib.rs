@@ -7,7 +7,7 @@ pub mod bvh;
 mod cluster;
 pub mod config;
 pub mod events;
-pub mod navmesh;
+pub mod nav_mesh;
 pub mod obstacle;
 pub mod off_mesh_link;
 #[doc(hidden)]
@@ -30,14 +30,14 @@ pub use bake::{
 };
 pub use bvh::{NavBvh, NavBvhNode};
 pub use events::OffMeshLinkTraversal;
-pub use navmesh::{ClusterId, ClusterPortal, NavMesh3D, NavMeshPolygon3D, NavMeshStats3D};
+pub use nav_mesh::{ClusterId, ClusterPortal, NavMesh3D, NavMeshPolygon3D, NavMeshStats3D};
 pub use obstacle::{NavigationObstacleObservations, ObstacleShape3D, ObstacleVolume, update_nav_mesh_obstacles_3d};
 pub use off_mesh_link::OffMeshLink;
 pub type NavPath3D = acacia_navigation::path::NavPath<glam::Vec3>;
 pub use query::{NavMeshHit3D, NavMeshQuery3D, NavMeshRaycastResult3D};
 pub use resources::{Avoidance3D, NavigationWorld3D, PathHandle3D};
-pub use serialize::{MAGIC, NAVIGATION_MESH_VERSION, NavMeshDeserializeError, read_navmesh, write_navmesh};
-pub use systems::nav_debug_draw_navmesh_3d;
+pub use serialize::{MAGIC, NAVIGATION_MESH_VERSION, NavMeshDeserializeError, read_nav_mesh, write_nav_mesh};
+pub use systems::nav_debug_draw_nav_mesh_3d;
 pub use tiled::{
     TileCoord,
     format::{NavMeshTile, TileDeserializeError, TilePortal, read_tile, write_tile},

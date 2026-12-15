@@ -4,7 +4,7 @@ use acacia_ecs::system::param::{Res, ResMut};
 use acacia_navigation::debug::{DebugArc, DebugLine, DebugTri, NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags};
 use glam::Vec3;
 
-use crate::navmesh::NavMeshPolygon3D;
+use crate::nav_mesh::NavMeshPolygon3D;
 use crate::resources::NavigationWorld3D;
 
 const COLOR_EDGE: [f32; 4] = [1.0, 1.0, 1.0, 0.8];
@@ -12,7 +12,7 @@ const COLOR_LINK: [f32; 4] = [1.0, 0.6, 0.2, 0.9];
 
 /// Populate the debug buffer with dimension-neutral navmesh data. The base
 /// package's `clear_nav_debug_draw` empties the buffer first.
-pub fn nav_debug_draw_navmesh_3d(
+pub fn nav_debug_draw_nav_mesh_3d(
     config: Res<NavDebugConfig>,
     mut buffer: ResMut<NavDebugDrawBuffer>,
     nav_world: Res<NavigationWorld3D>,
@@ -33,7 +33,7 @@ pub fn nav_debug_draw_navmesh_3d(
                 Some(query) => query,
                 None => continue,
             };
-            let mesh = query.navmesh();
+            let mesh = query.nav_mesh();
             let vertices = mesh.vertices();
             for polygon in mesh.polygons() {
                 let active = active_polygon_vertices(polygon, vertices);
@@ -115,5 +115,5 @@ fn fan_triangulate(vertices: &[Vec3], color: [f32; 4], output: &mut Vec<DebugTri
 }
 
 #[cfg(test)]
-#[path = "../tests/systems/navmesh_debug/mod.rs"]
+#[path = "../tests/systems/nav_mesh_debug/mod.rs"]
 mod tests;

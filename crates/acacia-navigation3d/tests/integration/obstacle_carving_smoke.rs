@@ -6,7 +6,7 @@
 use acacia_app::{App, Time};
 use acacia_ecs::{FixedTimestep, Transform3D, WorldTransform3D};
 use acacia_navigation::area::AREA_WALKABLE;
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::{NavBvh, NavigationWorld3D, ObstacleShape3D};
 use acacia_navigation3d::{NavMeshAgent3D, NavMeshObstacle3D, NavigationPlugin3D};
 use glam::{Quat, Vec3};
@@ -72,7 +72,7 @@ fn make_test_app() -> App {
     });
     app.add_plugin(NavigationPlugin3D);
     let nav = app.world.resource_mut::<NavigationWorld3D>();
-    nav.load_navmesh(0, flat_quad_grid(10));
+    nav.load_nav_mesh(0, flat_quad_grid(10));
     app
 }
 
@@ -163,7 +163,7 @@ fn agent_navigates_around_dynamically_placed_obstacle() {
     // Force the agent to re-plan against the carved mesh. The agent
     // system caches its current path and only re-plans when
     // `agent.path.is_empty()`; in production game code the host can
-    // observe `NavigationWorld3D::any_navmesh_dirty()` and call
+    // observe `NavigationWorld3D::any_nav_mesh_dirty()` and call
     // `set_destination(...)` again to invalidate cached paths. We do that
     // here so the smoke test exercises the post-carve pathfind.
     {

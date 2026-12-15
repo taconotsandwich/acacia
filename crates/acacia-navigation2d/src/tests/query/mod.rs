@@ -51,7 +51,7 @@ fn paths_bend_around_the_corner_of_an_l() {
 }
 
 #[test]
-fn paths_start_and_end_on_the_navmesh() {
+fn paths_start_and_end_on_the_nav_mesh() {
     let query = two_squares();
 
     assert_waypoints(

@@ -3,7 +3,7 @@ use acacia_scripting_core::error_buffer::peek_last_error;
 
 #[test]
 fn sample_position_with_null_hit_reports_the_argument() {
-    let mut world = setup_world_with_navmesh();
+    let mut world = setup_world_with_nav_mesh();
     enter_world(&mut world, |_| {
         let ok = acacia_nav3d_sample_position(ffi_vec3(2.0, 0.5, 2.0), 2.0, 0, Out::null());
         assert_eq!(ok, FFI_ERROR);
@@ -14,7 +14,7 @@ fn sample_position_with_null_hit_reports_the_argument() {
 
 #[test]
 fn find_path_with_null_waypoints_still_measures_against_the_capacity() {
-    let mut world = setup_world_with_navmesh();
+    let mut world = setup_world_with_nav_mesh();
     enter_world(&mut world, |_| {
         let find = |capacity: u32, count: &mut u32| {
             // SAFETY: a null buffer is a size query and is never written.

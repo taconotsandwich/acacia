@@ -6,9 +6,9 @@ use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
 use super::EditorServices;
 
 impl LiveRouteServices for EditorServices {
-    fn start_navmesh_bake(&self, bake: NavBakeRequest) -> Option<EditorJobId> {
+    fn start_nav_mesh_bake(&self, bake: NavBakeRequest) -> Option<EditorJobId> {
         self.background
-            .request_navmesh_bake(&mut self.session.borrow_mut(), bake)
+            .request_nav_mesh_bake(&mut self.session.borrow_mut(), bake)
     }
 
     fn managed_tool_query(&self, callback: &str, request: &EditorHostRequest) -> Result<EditorHostValue, String> {

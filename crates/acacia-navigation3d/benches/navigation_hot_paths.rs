@@ -8,7 +8,7 @@ use acacia_navigation::{
     rvo::{RvoAgentParams, RvoSimulation},
 };
 use acacia_navigation3d::bake::{BakeObstacle, BakeSurface, NavMeshBakeSettings3D, rebake_region};
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::obstacle::{ObstacleShape3D, ObstacleVolume};
 use acacia_navigation3d::query::NavMeshQuery3D;
 use acacia_navigation3d::tiled::{TileCoord, format::NavMeshTile, mesh::TiledNavMesh, query::TiledNavMeshQuery};
@@ -44,7 +44,7 @@ fn make_triangle(verts: [u32; 3], neighbors: [u32; 3]) -> NavMeshPolygon3D {
     }
 }
 
-fn triangle_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
+fn triangle_grid_nav_mesh(width: usize, depth: usize) -> NavMesh3D {
     let columns = width + 1;
     let rows = depth + 1;
     let vertices = (0..rows)
@@ -149,7 +149,7 @@ fn obstacle_bake_fixture(sample_offset: f32) -> (NavMeshBuilder3D, AgentType, Na
 
 fn recarve_fixture(sample_seed: u64) -> (NavigationWorld3D, Vec<ObstacleVolume>) {
     let mut world = NavigationWorld3D::new();
-    world.load_navmesh(0, triangle_grid_navmesh(50, 50));
+    world.load_nav_mesh(0, triangle_grid_nav_mesh(50, 50));
     let mut seed = sample_seed as u32;
     let mut next = || {
         seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
@@ -227,7 +227,7 @@ fn rebake_fixture(sample_offset: f32) -> RebakeFixture {
     }
 }
 
-fn quad_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
+fn quad_grid_nav_mesh(width: usize, depth: usize) -> NavMesh3D {
     let columns = width + 1;
     let vertices = (0..=depth)
         .flat_map(|row| (0..=width).map(move |column| Vec3::new(column as f32, 0.0, row as f32)))
@@ -273,12 +273,12 @@ fn quad_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
 }
 
 fn tiled_fixture(sample_seed: u64) -> (TiledNavMeshQuery, Vec<(Vec3, Vec3)>) {
-    let mesh = quad_grid_navmesh(100, 100);
+    let mesh = quad_grid_nav_mesh(100, 100);
     let tiled = TiledNavMesh::new(10.0, 0);
     for row in 0..10 {
         for column in 0..10 {
             let coordinate = TileCoord::new(column, row);
-            tiled.load_tile(coordinate, NavMeshTile::from_navmesh(&mesh, coordinate, 10.0));
+            tiled.load_tile(coordinate, NavMeshTile::from_nav_mesh(&mesh, coordinate, 10.0));
         }
     }
     let mut random = sample_seed;
@@ -336,7 +336,7 @@ fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
         },
     );
 
-    let path_query = NavMeshQuery3D::new(Arc::new(triangle_grid_navmesh(32, 32)));
+    let path_query = NavMeshQuery3D::new(Arc::new(triangle_grid_nav_mesh(32, 32)));
     criterion_case!(group, "navigation.pathfind.1000-polygons", |b| {
         b.iter(|| {
             std::hint::black_box(path_query.find_path(
@@ -359,7 +359,7 @@ fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
             || recarve_fixture(sample_seed),
             |(mut world, footprints)| {
                 world.recarve(0, &footprints);
-                std::hint::black_box(world.navmesh_generation(0));
+                std::hint::black_box(world.nav_mesh_generation(0));
             },
             BatchSize::LargeInput,
         );

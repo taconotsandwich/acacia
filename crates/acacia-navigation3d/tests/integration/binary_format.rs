@@ -1,37 +1,37 @@
 //! Round-trip and rejection tests for the ANAV binary format. NavMesh3D fields
 //! are `pub(crate)` (immutable from external code), so the
-//! `roundtrip_navmesh_with_polygons` test constructs a non-empty NavMesh3D by
+//! `roundtrip_nav_mesh_with_polygons` test constructs a non-empty NavMesh3D by
 //! hand-rolling an ANAV blob whose layout matches the writer in
 //! `serialize.rs`, then verifying decode -> encode is bit-identical.
 
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::serialize::{
-    MAGIC, NAVIGATION_MESH_VERSION, NavMeshDeserializeError, read_navmesh, write_navmesh,
+    MAGIC, NAVIGATION_MESH_VERSION, NavMeshDeserializeError, read_nav_mesh, write_nav_mesh,
 };
 use glam::Vec3;
 
-fn empty_navmesh() -> NavMesh3D {
+fn empty_nav_mesh() -> NavMesh3D {
     NavMesh3D::new(0)
 }
 
 #[test]
-fn roundtrip_empty_navmesh() {
-    let original = empty_navmesh();
-    let bytes = write_navmesh(&original);
-    let decoded = read_navmesh(&bytes).expect("empty navmesh should round-trip");
+fn roundtrip_empty_nav_mesh() {
+    let original = empty_nav_mesh();
+    let bytes = write_nav_mesh(&original);
+    let decoded = read_nav_mesh(&bytes).expect("empty navmesh should round-trip");
     assert_eq!(original, decoded);
 }
 
 #[test]
-fn roundtrip_navmesh_with_polygons() {
+fn roundtrip_nav_mesh_with_polygons() {
     // Hand-craft a non-empty navmesh by going through the serializer once.
     // First decode an empty navmesh, then write a hand-crafted ANAV blob and
     // verify the decoded result.
     let blob = build_sample_blob();
-    let decoded = read_navmesh(&blob).expect("sample blob should decode");
-    let reencoded = write_navmesh(&decoded);
+    let decoded = read_nav_mesh(&blob).expect("sample blob should decode");
+    let reencoded = write_nav_mesh(&decoded);
     assert_eq!(blob, reencoded, "decoded -> encoded must produce the same bytes");
-    let decoded_again = read_navmesh(&reencoded).expect("re-encoded blob should decode");
+    let decoded_again = read_nav_mesh(&reencoded).expect("re-encoded blob should decode");
     assert_eq!(decoded, decoded_again);
 
     // Sanity-check decoded contents.
@@ -45,39 +45,39 @@ fn roundtrip_navmesh_with_polygons() {
 
 #[test]
 fn rejects_bad_magic() {
-    let original = empty_navmesh();
-    let mut bytes = write_navmesh(&original);
+    let original = empty_nav_mesh();
+    let mut bytes = write_nav_mesh(&original);
     bytes[0] = b'X';
-    let err = read_navmesh(&bytes).unwrap_err();
+    let err = read_nav_mesh(&bytes).unwrap_err();
     assert_eq!(err, NavMeshDeserializeError::BadMagic);
 }
 
 #[test]
 fn rejects_unsupported_version() {
-    let original = empty_navmesh();
-    let mut bytes = write_navmesh(&original);
+    let original = empty_nav_mesh();
+    let mut bytes = write_nav_mesh(&original);
     let unsupported = NAVIGATION_MESH_VERSION + 1;
     bytes[4..8].copy_from_slice(&unsupported.to_le_bytes());
-    let err = read_navmesh(&bytes).unwrap_err();
+    let err = read_nav_mesh(&bytes).unwrap_err();
     assert_eq!(err, NavMeshDeserializeError::UnsupportedVersion(unsupported));
 }
 
 #[test]
 fn rejects_trailing_body_bytes() {
-    let mut bytes = write_navmesh(&empty_navmesh());
+    let mut bytes = write_nav_mesh(&empty_nav_mesh());
     bytes.push(0);
     assert!(matches!(
-        read_navmesh(&bytes),
+        read_nav_mesh(&bytes),
         Err(NavMeshDeserializeError::MalformedBody(_))
     ));
 }
 
 #[test]
 fn rejects_truncated_header() {
-    let original = empty_navmesh();
-    let bytes = write_navmesh(&original);
+    let original = empty_nav_mesh();
+    let bytes = write_nav_mesh(&original);
     let truncated = &bytes[..bytes.len().min(16)];
-    let err = read_navmesh(truncated).unwrap_err();
+    let err = read_nav_mesh(truncated).unwrap_err();
     assert_eq!(err, NavMeshDeserializeError::TruncatedHeader);
 }
 

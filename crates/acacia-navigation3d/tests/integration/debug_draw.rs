@@ -1,4 +1,4 @@
-//! Integration tests for `nav_debug_draw_navmesh_3d`. Drives the system through a
+//! Integration tests for `nav_debug_draw_nav_mesh_3d`. Drives the system through a
 //! full `App`, asserting that flagged primitives land in the
 //! `NavDebugDrawBuffer` and that the buffer is cleared each tick.
 
@@ -6,14 +6,14 @@ use acacia_app::{App, Time};
 use acacia_ecs::{FixedTimestep, Transform3D, WorldTransform3D};
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation::debug::{NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags};
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::{NavBvh, NavigationWorld3D, OffMeshLink};
 use acacia_navigation3d::{NavMeshAgent3D, NavigationPlugin3D};
 use glam::{Quat, Vec3};
 
 const FIXED_DT: f32 = 1.0 / 60.0;
 
-fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
+fn flat_grid_nav_mesh(width: usize, depth: usize) -> NavMesh3D {
     let cols = width + 1;
     let rows = depth + 1;
     let mut vertices: Vec<Vec3> = Vec::with_capacity(cols * rows);
@@ -95,7 +95,7 @@ fn make_test_app() -> App {
 
 fn install_nav(app: &mut App, mesh: NavMesh3D) {
     let nav = app.world.resource_mut::<NavigationWorld3D>();
-    nav.load_navmesh(0, mesh);
+    nav.load_nav_mesh(0, mesh);
 }
 
 fn enable_debug(app: &mut App, flags: NavDebugFlags) {
@@ -135,7 +135,7 @@ fn tick(app: &mut App) {
 #[test]
 fn debug_system_with_walkable_polygons_enabled_pushes_triangles() {
     let mut app = make_test_app();
-    install_nav(&mut app, flat_grid_navmesh(4, 4));
+    install_nav(&mut app, flat_grid_nav_mesh(4, 4));
     enable_debug(&mut app, NavDebugFlags::WALKABLE_POLYGONS);
     tick(&mut app);
     let buf = app.world.resource::<NavDebugDrawBuffer>();
@@ -148,7 +148,7 @@ fn debug_system_with_walkable_polygons_enabled_pushes_triangles() {
 #[test]
 fn debug_system_disabled_leaves_buffer_empty() {
     let mut app = make_test_app();
-    install_nav(&mut app, flat_grid_navmesh(4, 4));
+    install_nav(&mut app, flat_grid_nav_mesh(4, 4));
     // Do not enable -- the config defaults to disabled.
     tick(&mut app);
     let buf = app.world.resource::<NavDebugDrawBuffer>();
@@ -158,7 +158,7 @@ fn debug_system_disabled_leaves_buffer_empty() {
 #[test]
 fn debug_system_with_off_mesh_links_pushes_arcs() {
     let mut app = make_test_app();
-    let mut mesh = flat_grid_navmesh(4, 4);
+    let mut mesh = flat_grid_nav_mesh(4, 4);
     mesh.push_off_mesh_link(OffMeshLink {
         start: Vec3::new(1.0, 0.0, 1.0),
         end: Vec3::new(3.0, 0.0, 3.0),
@@ -183,7 +183,7 @@ fn debug_system_with_off_mesh_links_pushes_arcs() {
 #[test]
 fn debug_system_with_agent_paths_pushes_lines() {
     let mut app = make_test_app();
-    install_nav(&mut app, flat_grid_navmesh(20, 20));
+    install_nav(&mut app, flat_grid_nav_mesh(20, 20));
     enable_debug(&mut app, NavDebugFlags::AGENT_PATHS);
 
     let mut agent = NavMeshAgent3D::default();
@@ -206,7 +206,7 @@ fn debug_system_with_agent_paths_pushes_lines() {
 #[test]
 fn debug_buffer_cleared_each_tick() {
     let mut app = make_test_app();
-    install_nav(&mut app, flat_grid_navmesh(4, 4));
+    install_nav(&mut app, flat_grid_nav_mesh(4, 4));
     enable_debug(&mut app, NavDebugFlags::WALKABLE_POLYGONS);
 
     tick(&mut app);
@@ -224,7 +224,7 @@ fn debug_buffer_cleared_each_tick() {
 #[test]
 fn debug_system_with_polygon_edges_pushes_lines() {
     let mut app = make_test_app();
-    install_nav(&mut app, flat_grid_navmesh(4, 4));
+    install_nav(&mut app, flat_grid_nav_mesh(4, 4));
     enable_debug(&mut app, NavDebugFlags::POLYGON_EDGES);
     tick(&mut app);
     let buf = app.world.resource::<NavDebugDrawBuffer>();

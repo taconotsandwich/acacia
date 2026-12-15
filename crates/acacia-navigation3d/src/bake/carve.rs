@@ -34,7 +34,7 @@ use glam::{Vec2, Vec3};
 
 use crate::bake::mesh::build_adjacency;
 use crate::bvh::NavBvh;
-use crate::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use crate::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use crate::obstacle::ObstacleVolume;
 
 mod geometry;
@@ -67,7 +67,7 @@ const VERTEX_SNAP_EPS_SQ: f32 = VERTEX_SNAP_EPS * VERTEX_SNAP_EPS;
 /// queries skip detail data for retriangulated polygons because the
 /// polygon array's vertex indices no longer line up with the original
 /// detail-mesh triangles. `max_verts_per_poly` is clamped to `[3, 6]`.
-pub(crate) fn carve_navmesh(base: &NavMesh3D, obstacles: &[ObstacleVolume], max_verts_per_poly: u8) -> NavMesh3D {
+pub(crate) fn carve_nav_mesh(base: &NavMesh3D, obstacles: &[ObstacleVolume], max_verts_per_poly: u8) -> NavMesh3D {
     // Early-out: no obstacles means an identity carve. Clone the base mesh
     // and return; caller treats this as "no carved variant needed".
     if obstacles.is_empty() {

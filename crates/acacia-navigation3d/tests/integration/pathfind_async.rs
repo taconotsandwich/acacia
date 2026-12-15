@@ -5,11 +5,11 @@
 use std::time::{Duration, Instant};
 
 use acacia_navigation::area::AREA_WALKABLE;
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::{NavBvh, NavigationWorld3D};
 use glam::Vec3;
 
-fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
+fn flat_grid_nav_mesh(width: usize, depth: usize) -> NavMesh3D {
     let cols = width + 1;
     let rows = depth + 1;
     let mut vertices: Vec<Vec3> = Vec::with_capacity(cols * rows);
@@ -82,9 +82,9 @@ fn make_triangle(verts: [u32; 3], neighbors: [u32; 3], area: u8) -> NavMeshPolyg
 
 #[test]
 fn find_path_async_resolves_to_same_result_as_sync() {
-    let mesh = flat_grid_navmesh(10, 10);
+    let mesh = flat_grid_nav_mesh(10, 10);
     let mut world = NavigationWorld3D::new();
-    world.load_navmesh(0, mesh);
+    world.load_nav_mesh(0, mesh);
     let start = Vec3::new(0.5, 0.0, 0.5);
     let goal = Vec3::new(8.5, 0.0, 8.5);
 

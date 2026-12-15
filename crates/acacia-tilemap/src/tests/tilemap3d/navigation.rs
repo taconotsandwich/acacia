@@ -99,8 +99,8 @@ fn settings() -> NavMeshBakeSettings3D {
 }
 
 fn bake(world: &World) -> NavMeshQuery3D {
-    let navmesh = surfaces(world).bake(&agent(), &settings()).expect("the tilemap bakes");
-    NavMeshQuery3D::new(Arc::new(navmesh))
+    let nav_mesh = surfaces(world).bake(&agent(), &settings()).expect("the tilemap bakes");
+    NavMeshQuery3D::new(Arc::new(nav_mesh))
 }
 
 /// The navmesh point under `point`, if the navmesh reaches it.
@@ -111,7 +111,7 @@ fn ground(query: &NavMeshQuery3D, point: Vec3) -> Option<Vec3> {
 }
 
 #[test]
-fn painted_floor_bakes_a_walkable_navmesh_with_a_hole_at_an_erased_cell() {
+fn painted_floor_bakes_a_walkable_nav_mesh_with_a_hole_at_an_erased_cell() {
     let mut app = app();
     let world = &mut app.world;
     // A 7x7 floor of unit boxes over four chunks, its top at y = 1.
@@ -185,7 +185,7 @@ fn mesh_tiles_bake_their_render_meshes_into_their_area() {
     let query = bake(world);
     let walkable = ground(&query, Vec3::new(0.5, 1.0, 0.5)).expect("the cube tops are walkable");
     assert!((walkable.y - 1.0).abs() < 0.25, "{walkable}");
-    let polygons = query.navmesh().polygons();
+    let polygons = query.nav_mesh().polygons();
     assert!(!polygons.is_empty());
     assert!(polygons.iter().all(|polygon| polygon.area == 3));
 }

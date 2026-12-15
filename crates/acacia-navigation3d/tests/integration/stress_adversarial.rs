@@ -23,7 +23,7 @@ use acacia_navigation::{
 use acacia_navigation3d::bake::AreaModifierShape;
 use acacia_navigation3d::bake::{BakeError3D, BakeObstacle, BakeSurface, NavMeshBakeSettings3D};
 use acacia_navigation3d::components::NavMeshAreaModifier;
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::obstacle::ObstacleShape3D;
 use acacia_navigation3d::off_mesh_link::OffMeshLink;
 use acacia_navigation3d::query::NavMeshQuery3D;
@@ -37,7 +37,7 @@ use glam::{Quat, Vec2, Vec3};
 /// Build a tiny CCW flat-quad navmesh on Y=0 spanning [0,4] x [0,4] with a
 /// single 4-vertex polygon. Hand-authored so we have something to query
 /// against without going through bake.
-fn single_quad_navmesh() -> NavMesh3D {
+fn single_quad_nav_mesh() -> NavMesh3D {
     let vertices = vec![
         Vec3::new(0.0, 0.0, 0.0),
         Vec3::new(4.0, 0.0, 0.0),
@@ -64,7 +64,7 @@ fn single_quad_navmesh() -> NavMesh3D {
 
 fn loaded_world() -> NavigationWorld3D {
     let mut world = NavigationWorld3D::new();
-    world.load_navmesh(0, single_quad_navmesh());
+    world.load_nav_mesh(0, single_quad_nav_mesh());
     world
 }
 

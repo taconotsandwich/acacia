@@ -10,9 +10,9 @@ use glam::Vec3;
 use hashbrown::HashMap;
 
 use crate::NavPath3D;
-use crate::bake::carve::carve_navmesh;
+use crate::bake::carve::carve_nav_mesh;
 use crate::bake::{BakeError3D, NavMeshBakeSettings3D, NavMeshBuilder3D, add_area_modifiers_from_world};
-use crate::navmesh::NavMesh3D;
+use crate::nav_mesh::NavMesh3D;
 use crate::obstacle::ObstacleVolume;
 use crate::pathfind;
 use crate::query::{NavMeshHit3D, NavMeshQuery3D, NavMeshRaycastResult3D};
@@ -27,7 +27,7 @@ use acacia_navigation::rvo::{RvoAgentRegistry, RvoSimulation};
 /// Holds all loaded navmeshes, keyed by agent type ID. Acts as the central
 /// entry point for runtime navigation queries.
 pub struct NavigationWorld3D {
-    pub(crate) navmeshes: HashMap<u32, Arc<NavMesh3D>>,
+    pub(crate) nav_meshes: HashMap<u32, Arc<NavMesh3D>>,
     pub(crate) queries: HashMap<u32, NavMeshQuery3D>,
     pub(crate) agent_types: Vec<AgentType>,
     pub(crate) area_definitions: Vec<NavMeshArea>,
@@ -40,24 +40,24 @@ pub struct NavigationWorld3D {
     /// Per-agent-type dirty bit set by the obstacle system when an obstacle
     /// has moved more than its `carve_move_threshold`. The carving branch
     /// will clear it after re-baking the carved navmesh variant.
-    pub(crate) navmesh_dirty: HashMap<u32, bool>,
+    pub(crate) nav_mesh_dirty: HashMap<u32, bool>,
     /// Per-agent-type monotonic generation counter. Bumped on every load,
     /// re-bake, recarve, or clear-carved. Agents compare their cached
     /// `path_generation` to this value and invalidate the path when it
     /// advances.
-    pub(crate) navmesh_generations: HashMap<u32, u32>,
+    pub(crate) nav_mesh_generations: HashMap<u32, u32>,
     /// Last copy of the shared [`NavAreaCosts`], applied to every loaded
     /// [`NavMeshQuery3D`] and to each query built later, so navmeshes that
     /// load after a sync inherit the costs.
     pub(crate) area_costs: NavAreaCosts,
-    /// Per-agent-type tiled navmesh registry. Parallel to `navmeshes`: when a
+    /// Per-agent-type tiled navmesh registry. Parallel to `nav_meshes`: when a
     /// tiled mesh is registered for an agent type, `find_path` routes through
     /// [`TiledNavMeshQuery`] rather than the single-mesh
     /// [`NavMeshQuery3D`]. The shared `Arc<TiledNavMesh>` mutates in place via
     /// interior locks, so any other holder of the same `Arc` (e.g. the
     /// scripting FFI handle registry) observes tile load/unload events
     /// without re-registration.
-    pub(crate) tiled_navmeshes: HashMap<u32, Arc<TiledNavMesh>>,
+    pub(crate) tiled_nav_meshes: HashMap<u32, Arc<TiledNavMesh>>,
 }
 
 impl NavigationWorld3D {
@@ -65,16 +65,16 @@ impl NavigationWorld3D {
     /// the default humanoid agent type registered.
     pub fn new() -> Self {
         Self {
-            navmeshes: HashMap::new(),
+            nav_meshes: HashMap::new(),
             queries: HashMap::new(),
             agent_types: vec![AgentType::default()],
             area_definitions: NavMeshArea::built_in().to_vec(),
             carved_meshes: HashMap::new(),
             obstacle_last_positions: HashMap::new(),
-            navmesh_dirty: HashMap::new(),
-            navmesh_generations: HashMap::new(),
+            nav_mesh_dirty: HashMap::new(),
+            nav_mesh_generations: HashMap::new(),
             area_costs: NavAreaCosts::default(),
-            tiled_navmeshes: HashMap::new(),
+            tiled_nav_meshes: HashMap::new(),
         }
     }
 
@@ -93,39 +93,39 @@ impl NavigationWorld3D {
     /// (load, re-bake, recarve, clear-carved). Agents compare their cached
     /// `path_generation` to this value and invalidate the path when it
     /// advances. Returns `0` if the agent type has no loaded navmesh.
-    pub fn navmesh_generation(&self, agent_type_id: u32) -> u32 {
-        self.navmesh_generations.get(&agent_type_id).copied().unwrap_or(0)
+    pub fn nav_mesh_generation(&self, agent_type_id: u32) -> u32 {
+        self.nav_mesh_generations.get(&agent_type_id).copied().unwrap_or(0)
     }
 
     /// Internal helper to bump the navmesh generation for `agent_type_id`.
     /// Saturates at `u32::MAX` to avoid wrapping back to 0 (which would
     /// alias the "no navmesh" sentinel).
     fn bump_generation(&mut self, agent_type_id: u32) {
-        let entry = self.navmesh_generations.entry(agent_type_id).or_insert(0);
+        let entry = self.nav_mesh_generations.entry(agent_type_id).or_insert(0);
         *entry = entry.saturating_add(1);
     }
 
     /// Mark every loaded navmesh variant as needing a re-carve. Used by the
     /// obstacle system whenever any tracked obstacle has moved more than its
     /// `carve_move_threshold` since the previous observation. The carving
-    /// branch consumes this flag via [`Self::take_dirty_navmeshes`].
-    pub fn mark_all_navmeshes_dirty(&mut self) {
-        for agent_type_id in self.navmeshes.keys().copied().collect::<Vec<_>>() {
-            self.navmesh_dirty.insert(agent_type_id, true);
+    /// branch consumes this flag via [`Self::take_dirty_nav_meshes`].
+    pub fn mark_all_nav_meshes_dirty(&mut self) {
+        for agent_type_id in self.nav_meshes.keys().copied().collect::<Vec<_>>() {
+            self.nav_mesh_dirty.insert(agent_type_id, true);
         }
     }
 
     /// Whether any loaded navmesh variant is currently flagged for re-carving.
-    pub fn any_navmesh_dirty(&self) -> bool {
-        self.navmesh_dirty.values().any(|d| *d)
+    pub fn any_nav_mesh_dirty(&self) -> bool {
+        self.nav_mesh_dirty.values().any(|d| *d)
     }
 
     /// Pull and clear the set of dirty agent type IDs. Intended to be called
     /// by the obstacle-carving branch after it has rebuilt the carved
     /// variants. Returns the agent type ids whose dirty flag was set.
-    pub fn take_dirty_navmeshes(&mut self) -> Vec<u32> {
+    pub fn take_dirty_nav_meshes(&mut self) -> Vec<u32> {
         let mut dirty = Vec::new();
-        for (k, v) in self.navmesh_dirty.iter_mut() {
+        for (k, v) in self.nav_mesh_dirty.iter_mut() {
             if *v {
                 dirty.push(*k);
                 *v = false;
@@ -142,22 +142,22 @@ impl NavigationWorld3D {
 
     /// Install a baked navmesh for the given agent type. Replaces any
     /// previous navmesh for that type, drops any carved variant, and
-    /// constructs a fresh query engine. Bumps `navmesh_generation` so
+    /// constructs a fresh query engine. Bumps `nav_mesh_generation` so
     /// cached agent paths are invalidated. Applies the last synced area
     /// costs for the agent type so the new query inherits them.
-    pub fn load_navmesh(&mut self, agent_type_id: u32, navmesh: NavMesh3D) {
-        let arc = Arc::new(navmesh);
+    pub fn load_nav_mesh(&mut self, agent_type_id: u32, nav_mesh: NavMesh3D) {
+        let arc = Arc::new(nav_mesh);
         let mut query = NavMeshQuery3D::new(arc.clone());
         copy_area_costs(&mut query, self.area_costs.costs(agent_type_id));
         self.queries.insert(agent_type_id, query);
-        self.navmeshes.insert(agent_type_id, arc);
+        self.nav_meshes.insert(agent_type_id, arc);
         self.carved_meshes.remove(&agent_type_id);
         self.bump_generation(agent_type_id);
     }
 
     /// Remove a navmesh and its query engine for the given agent type.
-    pub fn unload_navmesh(&mut self, agent_type_id: u32) {
-        self.navmeshes.remove(&agent_type_id);
+    pub fn unload_nav_mesh(&mut self, agent_type_id: u32) {
+        self.nav_meshes.remove(&agent_type_id);
         self.queries.remove(&agent_type_id);
         self.carved_meshes.remove(&agent_type_id);
         self.bump_generation(agent_type_id);
@@ -175,7 +175,7 @@ impl NavigationWorld3D {
     /// to populate the Navigation window's "Loaded navmeshes" list. Order is
     /// unspecified -- callers that need a stable order must sort the result.
     pub fn loaded_agent_types(&self) -> Vec<u32> {
-        self.navmeshes.keys().copied().collect()
+        self.nav_meshes.keys().copied().collect()
     }
 
     /// Bake-time statistics for the navmesh loaded for `agent_type_id`.
@@ -184,9 +184,9 @@ impl NavigationWorld3D {
     /// memory footprint. When a carved variant is installed, stats reflect
     /// the carved mesh so the displayed counts match what the runtime
     /// queries against.
-    pub fn nav_mesh_stats(&self, agent_type_id: u32) -> Option<crate::navmesh::NavMeshStats3D> {
+    pub fn nav_mesh_stats(&self, agent_type_id: u32) -> Option<crate::nav_mesh::NavMeshStats3D> {
         let query = self.queries.get(&agent_type_id)?;
-        let mesh = query.navmesh();
+        let mesh = query.nav_mesh();
         let vertex_count = mesh.vertices().len() as u32;
         let polygon_count = mesh.polygons().len() as u32;
         let off_mesh_link_count = mesh.off_mesh_links().len() as u32;
@@ -206,7 +206,7 @@ impl NavigationWorld3D {
         let estimated_bytes =
             vertex_bytes + polygon_bytes + area_bytes + detail_vertex_bytes + detail_triangle_bytes + off_mesh_bytes;
         let (bmin, bmax) = mesh.bounds();
-        Some(crate::navmesh::NavMeshStats3D {
+        Some(crate::nav_mesh::NavMeshStats3D {
             vertex_count,
             polygon_count,
             off_mesh_link_count,
@@ -237,11 +237,11 @@ impl NavigationWorld3D {
             self.clear_carved(agent_type_id);
             return;
         }
-        let base = match self.navmeshes.get(&agent_type_id).cloned() {
+        let base = match self.nav_meshes.get(&agent_type_id).cloned() {
             Some(arc) => arc,
             None => return,
         };
-        let carved = carve_navmesh(&base, obstacles, 6);
+        let carved = carve_nav_mesh(&base, obstacles, 6);
         let arc = Arc::new(carved);
         let mut query = NavMeshQuery3D::new(arc.clone());
         copy_area_costs(&mut query, self.area_costs.costs(agent_type_id));
@@ -257,7 +257,7 @@ impl NavigationWorld3D {
         if self.carved_meshes.remove(&agent_type_id).is_none() {
             return;
         }
-        if let Some(base) = self.navmeshes.get(&agent_type_id).cloned() {
+        if let Some(base) = self.nav_meshes.get(&agent_type_id).cloned() {
             let mut query = NavMeshQuery3D::new(base);
             copy_area_costs(&mut query, self.area_costs.costs(agent_type_id));
             self.queries.insert(agent_type_id, query);
@@ -283,19 +283,19 @@ impl NavigationWorld3D {
         agent_type_id: u32,
         mesh: Arc<TiledNavMesh>,
     ) -> Option<Arc<TiledNavMesh>> {
-        self.tiled_navmeshes.insert(agent_type_id, mesh)
+        self.tiled_nav_meshes.insert(agent_type_id, mesh)
     }
 
     /// Drop the tiled-navmesh registration for the given agent type, falling
     /// back to the single-mesh [`NavMeshQuery3D`] (if any) on subsequent
     /// queries. Returns the previously-registered tiled navmesh, if any.
     pub fn unregister_tiled_nav_mesh(&mut self, agent_type_id: u32) -> Option<Arc<TiledNavMesh>> {
-        self.tiled_navmeshes.remove(&agent_type_id)
+        self.tiled_nav_meshes.remove(&agent_type_id)
     }
 
     /// Borrow the tiled navmesh registered for the given agent type, if any.
-    pub fn tiled_navmesh(&self, agent_type_id: u32) -> Option<&Arc<TiledNavMesh>> {
-        self.tiled_navmeshes.get(&agent_type_id)
+    pub fn tiled_nav_mesh(&self, agent_type_id: u32) -> Option<&Arc<TiledNavMesh>> {
+        self.tiled_nav_meshes.get(&agent_type_id)
     }
 
     /// Synchronous pathfinding through the query engine. When a tiled navmesh
@@ -303,7 +303,7 @@ impl NavigationWorld3D {
     /// through [`TiledNavMeshQuery`]; otherwise the single-mesh
     /// [`NavMeshQuery3D`] is used.
     pub fn find_path(&self, start: Vec3, goal: Vec3, agent_type_id: u32) -> NavPath3D {
-        if let Some(tiled) = self.tiled_navmeshes.get(&agent_type_id) {
+        if let Some(tiled) = self.tiled_nav_meshes.get(&agent_type_id) {
             let query = TiledNavMeshQuery::new(tiled.clone());
             return query.find_path(start, goal);
         }
@@ -322,11 +322,11 @@ impl NavigationWorld3D {
             Some(q) => q,
             None => return PathHandle3D::ready(NavPath3D::empty()),
         };
-        let navmesh = query.navmesh().clone();
+        let nav_mesh = query.nav_mesh().clone();
         let area_costs = query.area_costs_snapshot();
         let (tx, rx) = flume::bounded::<NavPath3D>(1);
         std::thread::spawn(move || {
-            let path = compute_path(&navmesh, &area_costs, start, goal);
+            let path = compute_path(&nav_mesh, &area_costs, start, goal);
             let _ = tx.send(path);
         });
         PathHandle3D::from_receiver(rx)
@@ -359,7 +359,7 @@ impl NavigationWorld3D {
     /// Bake one navmesh per agent type defined in `config` from `builder` and
     /// install each result. Returns the per-type bake results in input
     /// order; navmeshes that bake successfully are loaded via
-    /// [`Self::load_navmesh`]. Failed bakes leave the existing navmesh (if
+    /// [`Self::load_nav_mesh`]. Failed bakes leave the existing navmesh (if
     /// any) untouched.
     pub fn bake_all_from_config(
         &mut self,
@@ -380,7 +380,7 @@ impl NavigationWorld3D {
         for (id, result) in bake_results {
             match result {
                 Ok(mesh) => {
-                    self.load_navmesh(id, mesh);
+                    self.load_nav_mesh(id, mesh);
                     out.push((id, Ok(())));
                 }
                 Err(e) => out.push((id, Err(e))),
@@ -424,8 +424,8 @@ fn copy_area_costs(query: &mut NavMeshQuery3D, costs: &[f32; MAX_AREAS]) {
 /// Mirrors the body of [`NavMeshQuery3D::find_path`] but operates on the
 /// cloned navmesh `Arc` so the background thread does not need to borrow the
 /// query.
-fn compute_path(navmesh: &Arc<NavMesh3D>, area_costs: &[f32; MAX_AREAS], start: Vec3, goal: Vec3) -> NavPath3D {
-    let query = NavMeshQuery3D::new(navmesh.clone());
+fn compute_path(nav_mesh: &Arc<NavMesh3D>, area_costs: &[f32; MAX_AREAS], start: Vec3, goal: Vec3) -> NavPath3D {
+    let query = NavMeshQuery3D::new(nav_mesh.clone());
     let extents = crate::query::default_extents();
     let (start_poly, start_proj) = match query.find_nearest_poly(start, extents) {
         Some(hit) => hit,
@@ -435,7 +435,7 @@ fn compute_path(navmesh: &Arc<NavMesh3D>, area_costs: &[f32; MAX_AREAS], start: 
         Some(hit) => hit,
         None => return NavPath3D::empty(),
     };
-    pathfind::find_path(navmesh, area_costs, start_poly, start_proj, goal_poly, goal_proj)
+    pathfind::find_path(nav_mesh, area_costs, start_poly, start_proj, goal_poly, goal_proj)
 }
 
 /// Handle returned by [`NavigationWorld3D::find_path_async`]. Polled for

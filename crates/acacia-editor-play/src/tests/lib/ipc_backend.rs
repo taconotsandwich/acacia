@@ -148,12 +148,12 @@ fn label(request: &Request) -> String {
             project_root.display(),
             output.display()
         ),
-        Request::BakeNavmesh {
+        Request::BakeNavMesh {
             vertices,
             indices,
             params,
         } => format!(
-            "BakeNavmesh {} vertices {} indices radius {:?}",
+            "BakeNavMesh {} vertices {} indices radius {:?}",
             vertices.len(),
             indices.len(),
             params.agent_radius
@@ -241,7 +241,7 @@ fn answer_well(id: u64, request: &Request) -> Option<ResponseEnvelope> {
             mean_luma: 0.5,
             failed_loads: Vec::new(),
         })),
-        Request::BakeNavmesh { .. } => Response::BakeNavmesh(Ok(NavBakeReport {
+        Request::BakeNavMesh { .. } => Response::BakeNavMesh(Ok(NavBakeReport {
             polygon_count: 3,
             vertex_count: 9,
             bounds_min: [-1.0, 0.0, -1.0],
@@ -374,7 +374,7 @@ fn every_trait_method_forwards_one_request_and_reads_its_answer() {
     assert_eq!((frame.width, frame.height), (64, 32));
     assert_eq!(frame.path, Path::new("/frames/one.png"));
     let report = backend
-        .bake_navmesh(
+        .bake_nav_mesh(
             &[0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0],
             &[0, 1, 2],
             &NavBakeParams {
@@ -442,7 +442,7 @@ fn every_trait_method_forwards_one_request_and_reads_its_answer() {
             "- Input text hello",
             "- Input pointer 4.5,8.25 LeftButton",
             "10 RenderFrame BackendContractWorld from /projects/demo at 64x32 to /frames/one.png",
-            "11 BakeNavmesh 9 vertices 3 indices radius Some(0.5)",
+            "11 BakeNavMesh 9 vertices 3 indices radius Some(0.5)",
             "12 ApplyNode ContractRoot",
             "13 ReloadScripts /projects/demo",
             "14 RefreshImports",

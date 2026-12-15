@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use acacia_navigation::area::{AREA_NOT_WALKABLE, AREA_WALKABLE};
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::query::NavMeshQuery3D;
 use glam::Vec3;
 
@@ -16,14 +16,14 @@ const GRASS_AREA: u8 = 4;
 /// Build a flat grid navmesh on the XZ plane at y=0. The grid spans
 /// `[0, width] x [0, depth]` in cells of unit length. Each cell becomes two
 /// triangles. All polygons are tagged `AREA_WALKABLE`.
-fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
-    flat_grid_navmesh_with_area_fn(width, depth, |_, _| AREA_WALKABLE)
+fn flat_grid_nav_mesh(width: usize, depth: usize) -> NavMesh3D {
+    flat_grid_nav_mesh_with_area_fn(width, depth, |_, _| AREA_WALKABLE)
 }
 
 /// Build a flat grid navmesh, calling `area_fn(col, row)` to determine the
 /// area assigned to each cell. Both triangles in the cell receive the same
 /// area.
-fn flat_grid_navmesh_with_area_fn<F>(width: usize, depth: usize, mut area_fn: F) -> NavMesh3D
+fn flat_grid_nav_mesh_with_area_fn<F>(width: usize, depth: usize, mut area_fn: F) -> NavMesh3D
 where
     F: FnMut(usize, usize) -> u8,
 {
@@ -94,17 +94,17 @@ where
         }
     }
 
-    build_navmesh(vertices, polys, area_ids)
+    build_nav_mesh(vertices, polys, area_ids)
 }
 
 /// Build a 5x5 grid with the middle column (x in [2, 3]) tagged as Road
 /// (area 3) and everything else as Grass (area 4).
-fn road_grass_navmesh() -> NavMesh3D {
-    flat_grid_navmesh_with_area_fn(5, 5, |col, _row| if col == 2 { ROAD_AREA } else { GRASS_AREA })
+fn road_grass_nav_mesh() -> NavMesh3D {
+    flat_grid_nav_mesh_with_area_fn(5, 5, |col, _row| if col == 2 { ROAD_AREA } else { GRASS_AREA })
 }
 
 /// Two 2x2 grids with no shared edge, placed at (0,0)-(2,2) and (10,0)-(12,2).
-fn disconnected_islands_navmesh() -> NavMesh3D {
+fn disconnected_islands_nav_mesh() -> NavMesh3D {
     let cols_a = 3;
     let rows_a = 3;
     let mut vertices: Vec<Vec3> = Vec::new();
@@ -168,10 +168,10 @@ fn disconnected_islands_navmesh() -> NavMesh3D {
     let island_b_base = polys.len();
     push_grid(&mut polys, &mut area_ids, offset, island_b_base);
 
-    build_navmesh(vertices, polys, area_ids)
+    build_nav_mesh(vertices, polys, area_ids)
 }
 
-fn build_navmesh(vertices: Vec<Vec3>, polys: Vec<NavMeshPolygon3D>, area_ids: Vec<u8>) -> NavMesh3D {
+fn build_nav_mesh(vertices: Vec<Vec3>, polys: Vec<NavMeshPolygon3D>, area_ids: Vec<u8>) -> NavMesh3D {
     let mut mesh = NavMesh3D::new(0);
     let bvh = acacia_navigation3d::NavBvh::build(&polys, &vertices);
     mesh.set_for_test(vertices, polys, area_ids, bvh);
@@ -197,7 +197,7 @@ fn make_triangle(verts: [u32; 3], neighbors: [u32; 3], area: u8) -> NavMeshPolyg
 
 #[test]
 fn find_path_on_flat_grid_returns_smoothed_waypoints() {
-    let mesh = flat_grid_navmesh(10, 10);
+    let mesh = flat_grid_nav_mesh(10, 10);
     let query = NavMeshQuery3D::new(Arc::new(mesh));
     let start = Vec3::new(0.5, 0.0, 0.5);
     let goal = Vec3::new(8.5, 0.0, 8.5);
@@ -215,7 +215,7 @@ fn find_path_on_flat_grid_returns_smoothed_waypoints() {
 #[test]
 fn find_path_routes_around_impassable_strip() {
     // 5x5 grid where row 2 (z in [2, 3]) is marked NotWalkable.
-    let mesh = flat_grid_navmesh_with_area_fn(
+    let mesh = flat_grid_nav_mesh_with_area_fn(
         5,
         5,
         |_col, row| {
@@ -237,7 +237,7 @@ fn find_path_routes_around_impassable_strip() {
 
 #[test]
 fn find_path_prefers_road_over_grass() {
-    let mesh = road_grass_navmesh();
+    let mesh = road_grass_nav_mesh();
     let mut query = NavMeshQuery3D::new(Arc::new(mesh));
     query.set_area_cost(ROAD_AREA, 0.5);
     query.set_area_cost(GRASS_AREA, 5.0);
@@ -258,7 +258,7 @@ fn find_path_prefers_road_over_grass() {
 
 #[test]
 fn find_path_returns_empty_for_disconnected_island() {
-    let mesh = disconnected_islands_navmesh();
+    let mesh = disconnected_islands_nav_mesh();
     let query = NavMeshQuery3D::new(Arc::new(mesh));
     let start = Vec3::new(0.5, 0.0, 0.5);
     let goal = Vec3::new(10.5, 0.0, 0.5);
@@ -271,8 +271,8 @@ fn find_path_returns_empty_for_disconnected_island() {
 }
 
 #[test]
-fn find_path_with_start_off_navmesh_returns_empty() {
-    let mesh = flat_grid_navmesh(5, 5);
+fn find_path_with_start_off_nav_mesh_returns_empty() {
+    let mesh = flat_grid_nav_mesh(5, 5);
     let query = NavMeshQuery3D::new(Arc::new(mesh));
     let path = query.find_path(Vec3::new(-100.0, 0.0, -100.0), Vec3::new(2.0, 0.0, 2.0));
     assert!(path.is_empty());
@@ -280,7 +280,7 @@ fn find_path_with_start_off_navmesh_returns_empty() {
 
 #[test]
 fn is_reachable_matches_find_path_completeness() {
-    let mesh = flat_grid_navmesh(5, 5);
+    let mesh = flat_grid_nav_mesh(5, 5);
     let query = NavMeshQuery3D::new(Arc::new(mesh));
     let cases = [
         (Vec3::new(0.5, 0.0, 0.5), Vec3::new(4.5, 0.0, 4.5), true),
@@ -301,7 +301,7 @@ fn is_reachable_matches_find_path_completeness() {
 
 #[test]
 fn sample_position_finds_nearest_poly_on_grid() {
-    let mesh = flat_grid_navmesh(10, 10);
+    let mesh = flat_grid_nav_mesh(10, 10);
     let query = NavMeshQuery3D::new(Arc::new(mesh));
     let hit = query
         .sample_position(Vec3::new(5.5, 5.0, 5.5), 6.0)
@@ -410,7 +410,7 @@ fn find_path_with_all_sub_unit_area_costs_matches_independent_dijkstra() {
         found.pop().unwrap()
     };
 
-    let mesh = Arc::new(flat_grid_navmesh_with_area_fn(WIDTH, DEPTH, |col, row| {
+    let mesh = Arc::new(flat_grid_nav_mesh_with_area_fn(WIDTH, DEPTH, |col, row| {
         match (col, row) {
             (0 | 8, 2) => TERMINAL_AREA,
             (1..=7, 2) => DIRECT_AREA,

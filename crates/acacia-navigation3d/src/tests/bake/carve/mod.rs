@@ -123,7 +123,7 @@ fn flat_quad_grid(n: usize) -> NavMesh3D {
 #[test]
 fn carve_with_no_obstacles_returns_equivalent_mesh() {
     let base = flat_quad_grid(5);
-    let carved = carve_navmesh(&base, &[], 6);
+    let carved = carve_nav_mesh(&base, &[], 6);
     assert_eq!(carved.polygons().len(), base.polygons().len());
     for (a, b) in carved.polygons().iter().zip(base.polygons().iter()) {
         assert_eq!(a.vertex_indices, b.vertex_indices);
@@ -143,7 +143,7 @@ fn carve_removes_polygons_inside_obstacle() {
     // obstacle interior.
     let base = flat_quad_grid(5);
     let obstacle = unit_square_at(2.5, 2.5, 0.5);
-    let carved = carve_navmesh(&base, &[full_height_obstacle(obstacle.clone())], 6);
+    let carved = carve_nav_mesh(&base, &[full_height_obstacle(obstacle.clone())], 6);
     let pt = Vec2::new(2.5, 2.5);
     for poly in carved.polygons() {
         let xz = polygon_xz(poly, carved.vertices());
@@ -172,7 +172,7 @@ fn carve_repairs_neighbor_indices() {
     // unchanged. Every adjacency index must point to a valid polygon.
     let base = flat_quad_grid(3);
     let obstacle = unit_square_at(1.5, 1.5, 0.4);
-    let carved = carve_navmesh(&base, &[full_height_obstacle(obstacle)], 6);
+    let carved = carve_nav_mesh(&base, &[full_height_obstacle(obstacle)], 6);
     // Carved set is non-empty and differs from base.
     assert!(!carved.polygons().is_empty());
     assert_ne!(carved.polygons().len(), base.polygons().len());
@@ -202,7 +202,7 @@ fn an_obstacle_carves_floors_within_the_clearance_tolerance_of_its_height() {
             y_min,
             y_max,
         };
-        carve_navmesh(&base, &[obstacle], 6).polygons().len() != base.polygons().len()
+        carve_nav_mesh(&base, &[obstacle], 6).polygons().len() != base.polygons().len()
     };
     assert!(carves(0.5, 2.0), "an obstacle 0.5 m above the floor carves it");
     assert!(!carves(1.5, 3.0), "an obstacle 1.5 m above the floor leaves it");
@@ -214,7 +214,7 @@ fn an_obstacle_carves_floors_within_the_clearance_tolerance_of_its_height() {
 fn carve_far_away_obstacle_keeps_all_polygons() {
     let base = flat_quad_grid(3);
     let obstacle = unit_square_at(100.0, 100.0, 1.0);
-    let carved = carve_navmesh(&base, &[full_height_obstacle(obstacle)], 6);
+    let carved = carve_nav_mesh(&base, &[full_height_obstacle(obstacle)], 6);
     assert_eq!(carved.polygons().len(), base.polygons().len());
 }
 

@@ -72,14 +72,14 @@ fn obstacle(app: &mut App, position: Vec2, half_extents: Vec2, carve: bool) -> E
 }
 
 fn generation(app: &App) -> u32 {
-    app.world.resource::<NavigationWorld2D>().navmesh_generation(0)
+    app.world.resource::<NavigationWorld2D>().nav_mesh_generation(0)
 }
 
 fn contains(app: &App, point: Vec2, id: u32) -> bool {
     app.world
         .resource::<NavigationWorld2D>()
         .query(id)
-        .is_some_and(|query| query.navmesh().locate(point).is_some())
+        .is_some_and(|query| query.nav_mesh().locate(point).is_some())
 }
 
 #[test]
@@ -154,7 +154,7 @@ fn auto_bake_tracks_sources_transforms_settings_and_removed_agent_types() {
         nav_world
             .query(0)
             .unwrap()
-            .navmesh()
+            .nav_mesh()
             .polygons()
             .iter()
             .all(|polygon| polygon.area == 4 && polygon.vertex_indices.len() <= 3)
@@ -211,12 +211,12 @@ fn empty_scene_does_not_unload_a_manually_loaded_mesh() {
         .unwrap();
     app.world
         .resource_mut::<NavigationWorld2D>()
-        .load_navmesh(0, mesh.clone());
+        .load_nav_mesh(0, mesh.clone());
     tick(&mut app);
     assert_eq!(generation(&app), 1);
     let entity = surface(&mut app);
     tick(&mut app);
-    app.world.resource_mut::<NavigationWorld2D>().load_navmesh(0, mesh);
+    app.world.resource_mut::<NavigationWorld2D>().load_nav_mesh(0, mesh);
     app.world.despawn(entity);
     tick(&mut app);
     assert_eq!(generation(&app), 3);
@@ -259,7 +259,7 @@ fn static_obstacles_rebake_and_carving_uses_the_baked_radius_and_vertex_cap() {
             nav_world
                 .query(id)
                 .unwrap()
-                .navmesh()
+                .nav_mesh()
                 .polygons()
                 .iter()
                 .all(|polygon| polygon.vertex_indices.len() <= 3)

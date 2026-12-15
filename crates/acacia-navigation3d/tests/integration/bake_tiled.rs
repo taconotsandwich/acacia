@@ -100,7 +100,7 @@ fn bake_tiled_emits_tiles_for_full_aabb() {
 }
 
 /// The sum of polygons across all tiles must equal the full bake's polygon
-/// count. `from_navmesh` keeps each polygon on whichever side its centroid
+/// count. `from_nav_mesh` keeps each polygon on whichever side its centroid
 /// sits, so each polygon ends up in exactly one tile -- the sum is exact.
 #[test]
 fn bake_tiled_poly_count_sum_equals_full_bake() {
@@ -185,7 +185,7 @@ fn bake_tiled_portals_have_matching_endpoints() {
 }
 
 /// `bake_tiled` output for a given tile must agree with a manual
-/// `from_navmesh` partition on the same baked source.
+/// `from_nav_mesh` partition on the same baked source.
 #[test]
 fn bake_tiled_equals_manual_split() {
     let builder = build_builder_with_flat_surface(64.0);
@@ -200,7 +200,7 @@ fn bake_tiled_equals_manual_split() {
             let coord = TileCoord::new(x, z);
             let bytes = output.tiles.get(&coord).expect("tile must exist");
             let bake_tile = read_tile(bytes).expect("tile decode");
-            let manual_tile = NavMeshTile::from_navmesh(&full_mesh, coord, 32.0);
+            let manual_tile = NavMeshTile::from_nav_mesh(&full_mesh, coord, 32.0);
             // Compare polygon count (the polygon partition is deterministic;
             // bytes must also match because we use the same write_tile path).
             assert_eq!(
@@ -414,7 +414,7 @@ fn bake_tiled_with_obstacle_splits_polygons_consistently() {
     );
 
     // Tiled bake must produce the same total polygon count as the full
-    // bake. (`from_navmesh` is a strict centroid partition, so each poly
+    // bake. (`from_nav_mesh` is a strict centroid partition, so each poly
     // ends up in exactly one tile.)
     let output: TiledBakeOutput = builder.bake_tiled(32.0, &agent, &settings).expect("tiled bake");
     let mut tiled_polys = 0usize;
@@ -499,7 +499,7 @@ fn bake_tiled_with_area_modifier_preserves_area_ids() {
 
 /// Off-mesh link whose endpoints both lie inside the same tile must end up in
 /// that tile's mesh; a link straddling two tiles ends up in whichever tile
-/// `NavMeshTile::from_navmesh` assigns to it (per the tiled format, off-mesh
+/// `NavMeshTile::from_nav_mesh` assigns to it (per the tiled format, off-mesh
 /// links are not split per-tile, so we observe the actual behavior and lock
 /// it in as the expected outcome).
 #[test]
@@ -523,9 +523,9 @@ fn bake_tiled_with_off_mesh_link_assigns_to_tile() {
             .bake_tiled(32.0, &agent, &settings)
             .expect("bake with off-mesh link");
 
-        // `NavMeshTile::from_navmesh` (the wrap-and-split splitter) does not
+        // `NavMeshTile::from_nav_mesh` (the wrap-and-split splitter) does not
         // currently propagate off-mesh links to per-tile NavMesh3D instances
-        // (off_mesh_links field is empty per `partition_navmesh_into_tile`).
+        // (off_mesh_links field is empty per `partition_nav_mesh_into_tile`).
         // Assert the documented v1 behavior so a future change that *does*
         // split them is forced to update this test, but verify that the
         // bake didn't lose data: every tile decodes cleanly and the
@@ -537,7 +537,7 @@ fn bake_tiled_with_off_mesh_link_assigns_to_tile() {
         for bytes in output.tiles.values() {
             let tile = read_tile(bytes).expect("tile decode");
             // Off-mesh links are currently elided per the v1 splitter
-            // contract documented in `partition_navmesh_into_tile`.
+            // contract documented in `partition_nav_mesh_into_tile`.
             assert!(
                 tile.mesh().off_mesh_links().is_empty(),
                 "v1 wrap-and-split does not split off-mesh links per-tile; \

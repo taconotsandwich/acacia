@@ -12,10 +12,10 @@ use acacia_navigation::{
 };
 use acacia_navigation3d::bake::{BakeSurface, NavMeshBakeSettings3D};
 use acacia_navigation3d::bvh::NavBvh;
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::off_mesh_link::OffMeshLink;
 use acacia_navigation3d::query::NavMeshQuery3D;
-use acacia_navigation3d::serialize::{read_navmesh, write_navmesh};
+use acacia_navigation3d::serialize::{read_nav_mesh, write_nav_mesh};
 use acacia_navigation3d::{NavMeshBuilder3D, NavigationWorld3D, ObstacleVolume};
 use glam::{Vec2, Vec3};
 use proptest::prelude::*;
@@ -24,7 +24,7 @@ use proptest::prelude::*;
 // Helpers (kept self-contained to avoid leaking helpers across `tests/`)
 // ---------------------------------------------------------------------------
 
-fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
+fn flat_grid_nav_mesh(width: usize, depth: usize) -> NavMesh3D {
     let cols = width + 1;
     let rows = depth + 1;
     let mut vertices: Vec<Vec3> = Vec::with_capacity(cols * rows);
@@ -121,8 +121,8 @@ prop_compose! {
 }
 
 prop_compose! {
-    fn arb_random_navmesh_grid_size()(side in 1_usize..=8) -> NavMesh3D {
-        flat_grid_navmesh(side, side)
+    fn arb_random_nav_mesh_grid_size()(side in 1_usize..=8) -> NavMesh3D {
+        flat_grid_nav_mesh(side, side)
     }
 }
 
@@ -161,7 +161,7 @@ proptest! {
         gx in -50.0_f32..50.0,
         gz in -50.0_f32..50.0,
     ) {
-        let mesh = flat_grid_navmesh(side, side);
+        let mesh = flat_grid_nav_mesh(side, side);
         let query = NavMeshQuery3D::new(Arc::new(mesh));
         let _path = query.find_path(Vec3::new(sx, 0.0, sz), Vec3::new(gx, 0.0, gz));
     }
@@ -181,7 +181,7 @@ proptest! {
         let gx = gx.min(side_f - 0.1);
         let gz = gz.min(side_f - 0.1);
 
-        let mesh = flat_grid_navmesh(side, side);
+        let mesh = flat_grid_nav_mesh(side, side);
         let query = NavMeshQuery3D::new(Arc::new(mesh));
         let path = query.find_path(Vec3::new(sx, 0.0, sz), Vec3::new(gx, 0.0, gz));
         if !path.waypoints().is_empty() {
@@ -281,14 +281,14 @@ proptest! {
         footprints in proptest::collection::vec(arb_obstacle_footprint(), 1..6),
     ) {
         let mut world = NavigationWorld3D::new();
-        world.load_navmesh(0, flat_grid_navmesh(10, 10));
-        let base_count = world.query(0).unwrap().navmesh().polygons().len();
+        world.load_nav_mesh(0, flat_grid_nav_mesh(10, 10));
+        let base_count = world.query(0).unwrap().nav_mesh().polygons().len();
         let volumes = footprints
             .into_iter()
             .map(ObstacleVolume::unbounded)
             .collect::<Vec<_>>();
         world.recarve(0, &volumes);
-        let carved_count = world.query(0).unwrap().navmesh().polygons().len();
+        let carved_count = world.query(0).unwrap().nav_mesh().polygons().len();
         prop_assert!(
             carved_count <= base_count + 64,
             "recarved poly count {carved_count} exceeded base {base_count} + 64 (carve may add some polys via splitting, but not unboundedly)"
@@ -328,17 +328,17 @@ proptest! {
     /// output on the second write (otherwise a future serializer revision
     /// could silently introduce a divergence).
     #[test]
-    fn proptest_anav_binary_format_roundtrip_for_random_navmesh(
+    fn proptest_anav_binary_format_roundtrip_for_random_nav_mesh(
         side in 1_usize..=4,
         links in proptest::collection::vec(arb_off_mesh_link(), 0..3),
     ) {
-        let mut mesh = flat_grid_navmesh(side, side);
+        let mut mesh = flat_grid_nav_mesh(side, side);
         for link in links {
             mesh.push_off_mesh_link(link);
         }
-        let bytes_a = write_navmesh(&mesh);
-        let decoded = read_navmesh(&bytes_a).expect("write -> read should succeed");
-        let bytes_b = write_navmesh(&decoded);
+        let bytes_a = write_nav_mesh(&mesh);
+        let decoded = read_nav_mesh(&bytes_a).expect("write -> read should succeed");
+        let bytes_b = write_nav_mesh(&decoded);
         prop_assert_eq!(bytes_a, bytes_b, "non-deterministic write");
     }
 }
@@ -347,9 +347,9 @@ proptest! {
 // A* optimality cross-check against brute-force shortest path
 // ---------------------------------------------------------------------------
 
-fn brute_force_distance(navmesh: &NavMesh3D, start: u32, goal: u32) -> Option<f32> {
+fn brute_force_distance(nav_mesh: &NavMesh3D, start: u32, goal: u32) -> Option<f32> {
     // Build adjacency: for each polygon, list of (neighbor, edge_distance).
-    let polys = navmesh.polygons();
+    let polys = nav_mesh.polygons();
     if polys.is_empty() {
         return None;
     }
@@ -365,7 +365,7 @@ fn brute_force_distance(navmesh: &NavMesh3D, start: u32, goal: u32) -> Option<f3
             if vi == NavMeshPolygon3D::SENTINEL {
                 continue;
             }
-            if let Some(v) = navmesh.vertices().get(vi as usize) {
+            if let Some(v) = nav_mesh.vertices().get(vi as usize) {
                 sum += *v;
                 n += 1;
             }
@@ -429,7 +429,7 @@ proptest! {
         start_poly in 0u32..1, // both anchored to poly 0 for stability
         _goal_poly in 0u32..1,
     ) {
-        let mesh = flat_grid_navmesh(side, side);
+        let mesh = flat_grid_nav_mesh(side, side);
         let mesh_clone = mesh.clone();
         let n_polys = mesh.polygons().len() as u32;
         prop_assume!(n_polys >= 2);

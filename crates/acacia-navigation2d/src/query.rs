@@ -11,7 +11,7 @@ use acacia_navigation::funnel::{FunnelCorner, funnel_walk};
 use glam::Vec2;
 
 use crate::NavPath2D;
-use crate::navmesh::{NavMesh2D, NavMeshPolygon2D};
+use crate::nav_mesh::{NavMesh2D, NavMeshPolygon2D};
 
 /// How far from the navmesh a query's end points are moved onto it, the
 /// horizontal reach of the 3D query.
@@ -50,22 +50,22 @@ pub struct NavMeshRaycastResult2D {
 /// the navmesh, so a query can be handed to another thread.
 #[derive(Clone, Debug)]
 pub struct NavMeshQuery2D {
-    navmesh: Arc<NavMesh2D>,
+    nav_mesh: Arc<NavMesh2D>,
     area_costs: [f32; MAX_AREAS],
 }
 
 impl NavMeshQuery2D {
-    /// A query over `navmesh` with the built-in area costs.
-    pub fn new(navmesh: Arc<NavMesh2D>) -> Self {
+    /// A query over `nav_mesh` with the built-in area costs.
+    pub fn new(nav_mesh: Arc<NavMesh2D>) -> Self {
         Self {
-            navmesh,
+            nav_mesh,
             area_costs: *NavAreaCosts::default().costs(0),
         }
     }
 
     /// The navmesh this query reads.
-    pub fn navmesh(&self) -> &Arc<NavMesh2D> {
-        &self.navmesh
+    pub fn nav_mesh(&self) -> &Arc<NavMesh2D> {
+        &self.nav_mesh
     }
 
     /// Set the cost multiplier of `area`; `0.0` makes it impassable. Indices
@@ -86,10 +86,10 @@ impl NavMeshQuery2D {
     /// first. Empty when either is off the navmesh or the goal cannot be
     /// reached.
     pub fn find_path(&self, start: Vec2, goal: Vec2) -> NavPath2D {
-        let navmesh = &*self.navmesh;
+        let nav_mesh = &*self.nav_mesh;
         let (Some((start_polygon, start)), Some((goal_polygon, goal))) = (
-            navmesh.closest_point(start, SNAP_DISTANCE),
-            navmesh.closest_point(goal, SNAP_DISTANCE),
+            nav_mesh.closest_point(start, SNAP_DISTANCE),
+            nav_mesh.closest_point(goal, SNAP_DISTANCE),
         ) else {
             return NavPath2D::empty();
         };
@@ -108,14 +108,14 @@ impl NavMeshQuery2D {
         let portals: Vec<[Vec2; 2]> = corridor
             .windows(2)
             .map(|pair| {
-                let polygon = &navmesh.polygons()[pair[0] as usize];
+                let polygon = &nav_mesh.polygons()[pair[0] as usize];
                 let edge = polygon
                     .neighbors
                     .iter()
                     .position(|&neighbor| neighbor == pair[1])
                     .expect("corridor polygons share an edge");
                 let count = polygon.vertex_indices.len();
-                let vertex = |i: usize| navmesh.vertices()[polygon.vertex_indices[i] as usize];
+                let vertex = |i: usize| nav_mesh.vertices()[polygon.vertex_indices[i] as usize];
                 // The polygon lies left of its counter-clockwise edge, so
                 // leaving through it the edge's end is on the left.
                 [vertex((edge + 1) % count), vertex(edge)]
@@ -130,21 +130,21 @@ impl NavMeshQuery2D {
 
     /// The point of the navmesh closest to `pos`, within `max_distance`.
     pub fn sample_position(&self, pos: Vec2, max_distance: f32) -> Option<NavMeshHit2D> {
-        let (polygon, position) = self.navmesh.closest_point(pos, max_distance)?;
+        let (polygon, position) = self.nav_mesh.closest_point(pos, max_distance)?;
         Some(NavMeshHit2D {
             position,
             normal: (pos - position).normalize_or_zero(),
             distance: pos.distance(position),
             polygon_index: polygon,
-            area: self.navmesh.polygons()[polygon as usize].area,
+            area: self.nav_mesh.polygons()[polygon as usize].area,
         })
     }
 
     /// Walk the straight line from `start` (moved onto the navmesh) toward
     /// `end` and stop at the first wall. Area costs do not stop the ray.
     pub fn raycast(&self, start: Vec2, end: Vec2) -> NavMeshRaycastResult2D {
-        let navmesh = &*self.navmesh;
-        let Some((mut polygon, mut position)) = navmesh.closest_point(start, SNAP_DISTANCE) else {
+        let nav_mesh = &*self.nav_mesh;
+        let Some((mut polygon, mut position)) = nav_mesh.closest_point(start, SNAP_DISTANCE) else {
             return NavMeshRaycastResult2D {
                 hit: false,
                 position: start,
@@ -158,8 +158,8 @@ impl NavMeshQuery2D {
             normal,
             distance: start.distance(at),
         };
-        for _ in 0..=navmesh.polygons().len() {
-            if navmesh.contains(polygon, end) {
+        for _ in 0..=nav_mesh.polygons().len() {
+            if nav_mesh.contains(polygon, end) {
                 return NavMeshRaycastResult2D {
                     hit: true,
                     position: end,
@@ -170,7 +170,7 @@ impl NavMeshQuery2D {
             let direction = end - position;
             // The ray leaves a convex polygon through the edge it crosses
             // first among those it heads out of.
-            let exit = navmesh
+            let exit = nav_mesh
                 .edges(polygon)
                 .enumerate()
                 .filter_map(|(edge, (a, b))| {
@@ -183,7 +183,7 @@ impl NavMeshQuery2D {
                 return stop(position, Vec2::ZERO);
             };
             position += direction * t.clamp(0.0, 1.0);
-            let neighbor = navmesh.polygons()[polygon as usize].neighbors[edge];
+            let neighbor = nav_mesh.polygons()[polygon as usize].neighbors[edge];
             if neighbor == NavMeshPolygon2D::SENTINEL {
                 return stop(position, normal);
             }
@@ -194,10 +194,10 @@ impl NavMeshQuery2D {
 
     /// Whether [`Self::find_path`] from `start` to `goal` finds a path.
     pub fn is_reachable(&self, start: Vec2, goal: Vec2) -> bool {
-        let navmesh = &*self.navmesh;
+        let nav_mesh = &*self.nav_mesh;
         let (Some((start_polygon, _)), Some((goal_polygon, _))) = (
-            navmesh.closest_point(start, SNAP_DISTANCE),
-            navmesh.closest_point(goal, SNAP_DISTANCE),
+            nav_mesh.closest_point(start, SNAP_DISTANCE),
+            nav_mesh.closest_point(goal, SNAP_DISTANCE),
         ) else {
             return false;
         };
@@ -206,14 +206,14 @@ impl NavMeshQuery2D {
         }
         if !self.polygon_passable(start_polygon)
             || !self.polygon_passable(goal_polygon)
-            || navmesh.component_of(start_polygon) != navmesh.component_of(goal_polygon)
+            || nav_mesh.component_of(start_polygon) != nav_mesh.component_of(goal_polygon)
         {
             return false;
         }
         if self.present_area_costs().all(|cost| cost > 0.0) {
             return true;
         }
-        let polygons = navmesh.polygons();
+        let polygons = nav_mesh.polygons();
         let mut visited = vec![false; polygons.len()];
         let mut stack = vec![start_polygon];
         visited[start_polygon as usize] = true;
@@ -240,12 +240,12 @@ impl NavMeshQuery2D {
     }
 
     fn polygon_passable(&self, polygon: u32) -> bool {
-        self.area_cost(self.navmesh.polygons()[polygon as usize].area) > 0.0
+        self.area_cost(self.nav_mesh.polygons()[polygon as usize].area) > 0.0
     }
 
     /// The cost of each area some polygon has.
     fn present_area_costs(&self) -> impl Iterator<Item = f32> + '_ {
-        let areas = self.navmesh.areas();
+        let areas = self.nav_mesh.areas();
         (0..MAX_AREAS)
             .filter(move |&area| areas & (1_u64 << area) != 0)
             .map(move |area| self.area_costs[area])
@@ -255,14 +255,14 @@ impl NavMeshQuery2D {
     /// cost the distance between polygon centroids times the area cost of the
     /// polygon stepped into; the end polygons stand at the query points.
     fn corridor(&self, start_polygon: u32, start: Vec2, goal_polygon: u32, goal: Vec2) -> Option<Vec<u32>> {
-        let navmesh = &*self.navmesh;
+        let nav_mesh = &*self.nav_mesh;
         let point = |polygon: u32| {
             if polygon == start_polygon {
                 start
             } else if polygon == goal_polygon {
                 goal
             } else {
-                navmesh.centroid(polygon)
+                nav_mesh.centroid(polygon)
             }
         };
         // The cheapest area present bounds every step's cost per unit, so the
@@ -273,11 +273,11 @@ impl NavMeshQuery2D {
             .fold(1.0_f32, f32::min);
         let neighbours = |polygon: u32, out: &mut Vec<(u32, f32)>| {
             let from = point(polygon);
-            for &neighbor in &navmesh.polygons()[polygon as usize].neighbors {
+            for &neighbor in &nav_mesh.polygons()[polygon as usize].neighbors {
                 if neighbor == NavMeshPolygon2D::SENTINEL || !self.polygon_passable(neighbor) {
                     continue;
                 }
-                let cost = self.area_cost(navmesh.polygons()[neighbor as usize].area);
+                let cost = self.area_cost(nav_mesh.polygons()[neighbor as usize].area);
                 out.push((neighbor, from.distance(point(neighbor)) * cost));
             }
         };
@@ -285,7 +285,7 @@ impl NavMeshQuery2D {
         find_corridor(
             start_polygon,
             goal_polygon,
-            navmesh.polygons().len(),
+            nav_mesh.polygons().len(),
             neighbours,
             heuristic,
         )

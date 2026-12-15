@@ -159,14 +159,14 @@ impl PlayModeBackend for RecordingBackend {
         })
     }
 
-    fn bake_navmesh(
+    fn bake_nav_mesh(
         &mut self,
         vertices: &[f32],
         indices: &[u32],
         params: &NavBakeParams,
     ) -> Result<NavBakeReport, PlayError> {
         self.record(format!(
-            "bake_navmesh({} floats, {} indices, radius {:?})",
+            "bake_nav_mesh({} floats, {} indices, radius {:?})",
             vertices.len(),
             indices.len(),
             params.agent_radius

@@ -55,17 +55,17 @@ pub fn auto_bake_system(world: &mut World) {
             .filter(|id| !snapshot.agents.iter().any(|agent| agent.id == *id))
             .collect();
         for id in removed {
-            nav_world.unload_navmesh(id);
+            nav_world.unload_nav_mesh(id);
         }
         for (id, result) in results {
             match result {
                 Ok(mesh) => {
-                    nav_world.load_navmesh(id, mesh);
+                    nav_world.load_nav_mesh(id, mesh);
                     nav_world.auto_baked.insert(id);
                 }
                 Err(BakeError2D::NoWalkableArea) => {
                     if nav_world.auto_baked.contains(&id) {
-                        nav_world.unload_navmesh(id);
+                        nav_world.unload_nav_mesh(id);
                     }
                 }
                 Err(error) => tracing::warn!("2D scene auto-bake failed for agent {id}: {error}"),

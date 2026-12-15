@@ -41,7 +41,7 @@ use thiserror::Error;
 
 use crate::bvh::NavBvh;
 use crate::config::NavigationBakeDefaults;
-use crate::navmesh::NavMesh3D;
+use crate::nav_mesh::NavMesh3D;
 use crate::obstacle::ObstacleShape3D;
 use crate::off_mesh_link::OffMeshLink;
 use acacia_ecs::Active;
@@ -451,7 +451,7 @@ impl NavMeshBuilder3D {
 
         // Assemble final NavMesh3D.
         let bvh = NavBvh::build(&poly_mesh.polygons, &poly_mesh.vertices);
-        let navmesh = NavMesh3D::from_baked(
+        let nav_mesh = NavMesh3D::from_baked(
             agent_type.id,
             poly_mesh.vertices,
             poly_mesh.polygons,
@@ -466,7 +466,7 @@ impl NavMeshBuilder3D {
         // Report completion last so the editor knows the result is ready.
         self.report_progress(BakeStage::Complete);
 
-        Ok(navmesh)
+        Ok(nav_mesh)
     }
 
     /// Bake one navmesh per agent type from the same input geometry.
@@ -543,7 +543,7 @@ impl NavMeshBuilder3D {
 
         // Compute the set of tile coordinates that actually have polygons by
         // bucketing each polygon's centroid into a tile. This matches
-        // `NavMeshTile::from_navmesh`'s "polygon belongs to whichever tile
+        // `NavMeshTile::from_nav_mesh`'s "polygon belongs to whichever tile
         // its centroid lies in" rule, so we only emit tiles that will be
         // non-empty after partition. No AABB walk / EPSILON dodge needed:
         // polygon membership drives tile emission directly.
@@ -553,7 +553,7 @@ impl NavMeshBuilder3D {
         // edge by `TileCoord::from_world`'s `floor(x / size)` semantics
         // (matching the `[x*size, (x+1)*size)` half-open range used in
         // tile coverage everywhere else). This is consistent with
-        // `from_navmesh`'s `inside_xz` predicate, so the centroid-bucketed
+        // `from_nav_mesh`'s `inside_xz` predicate, so the centroid-bucketed
         // coord and the tile that ultimately keeps the polygon agree.
         let polygon_count = full_mesh.polygons().len();
         let mut coords: std::collections::HashSet<TileCoord> =
@@ -564,7 +564,7 @@ impl NavMeshBuilder3D {
         }
 
         for coord in coords {
-            let tile = NavMeshTile::from_navmesh(&full_mesh, coord, tile_size);
+            let tile = NavMeshTile::from_nav_mesh(&full_mesh, coord, tile_size);
             if tile.polygon_count() == 0 {
                 // Defensive: the centroid-bucketing above is exact, so this
                 // path should not trip in practice. Keep the guard so a

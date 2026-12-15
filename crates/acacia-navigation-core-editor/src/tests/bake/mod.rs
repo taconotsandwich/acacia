@@ -2,7 +2,7 @@ use super::bake;
 use acacia_editor_play::NavBakeParams;
 
 #[test]
-fn a_flat_quad_bakes_a_walkable_navmesh() {
+fn a_flat_quad_bakes_a_walkable_nav_mesh() {
     // A 20x20 ground quad on the Y=0 plane (two triangles), wound so the face
     // normals point up (+Y) and the surface is walkable.
     let report = bake(

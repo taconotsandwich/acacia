@@ -28,7 +28,7 @@ use hashbrown::HashMap;
 use super::NavMeshBakeSettings3D;
 use super::contour::ContourSet;
 use super::voxelize::CompactHeightfield;
-use crate::navmesh::NavMeshPolygon3D;
+use crate::nav_mesh::NavMeshPolygon3D;
 use acacia_navigation::area::AREA_WALKABLE;
 
 /// Output of [`build_polygon_mesh`]. The vertex array is global (shared across

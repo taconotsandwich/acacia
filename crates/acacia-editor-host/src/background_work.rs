@@ -107,7 +107,7 @@ impl BackgroundWorkCoordinator {
             .is_some_and(|state| state.builds.is_building())
     }
 
-    pub(crate) fn request_navmesh_bake(
+    pub(crate) fn request_nav_mesh_bake(
         &self,
         session: &mut EditorSession,
         bake: acacia_editor::host::NavBakeRequest,
@@ -117,7 +117,7 @@ impl BackgroundWorkCoordinator {
     }
 
     #[cfg(test)]
-    pub(crate) fn set_navmesh_baker(&self, baker: crate::navigation_bakes::NavmeshBaker) {
+    pub(crate) fn set_nav_mesh_baker(&self, baker: crate::navigation_bakes::NavMeshBaker) {
         self.state.borrow_mut().as_mut().unwrap().navigation = NavigationBakes::with_baker(baker);
     }
 

@@ -57,7 +57,7 @@ fn in_rvo(app: &App, entity: Entity) -> bool {
 }
 
 #[test]
-fn an_agent_plans_on_the_2d_world_navmesh() {
+fn an_agent_plans_on_the_2d_world_nav_mesh() {
     let mut app = make_app();
     let strip = vec![
         Vec2::ZERO,
@@ -65,8 +65,8 @@ fn an_agent_plans_on_the_2d_world_navmesh() {
         Vec2::new(10.0, 2.0),
         Vec2::new(0.0, 2.0),
     ];
-    let navmesh = NavMesh2D::from_convex_polygons(0, &[(strip, 0)]).expect("valid strip");
-    app.world.resource_mut::<NavigationWorld2D>().load_navmesh(0, navmesh);
+    let nav_mesh = NavMesh2D::from_convex_polygons(0, &[(strip, 0)]).expect("valid strip");
+    app.world.resource_mut::<NavigationWorld2D>().load_nav_mesh(0, nav_mesh);
     let entity = spawn_agent_2d(&mut app, Vec2::new(1.0, 1.0));
     let goal = Vec2::new(9.0, 1.0);
     app.world

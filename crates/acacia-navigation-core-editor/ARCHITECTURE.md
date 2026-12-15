@@ -33,10 +33,10 @@ Package: `acacia-navigation2d`, `acacia-navigation3d`. Zone: tooling.
 
 ## Flow
 
-1. A bare session's `dispatch` bakes through `EditorSession::bake_navmesh`
+1. A bare session's `dispatch` bakes through `EditorSession::bake_nav_mesh`
    before it answers, with a finished job value.
 2. A running editor's `dispatch_live` starts the bake as a job through
-   `LiveRouteServices::start_navmesh_bake` and answers at once with the
+   `LiveRouteServices::start_nav_mesh_bake` and answers at once with the
    job's id, so a large bake holds up nothing else.
 3. Either way the play child's runtime backend calls the first
    `NavMeshBaker` in the editor registry, the one this crate registers

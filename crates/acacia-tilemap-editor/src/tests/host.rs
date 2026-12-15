@@ -31,7 +31,7 @@ impl Editor {
 }
 
 impl LiveRouteServices for Editor {
-    fn start_navmesh_bake(&self, _bake: NavBakeRequest) -> Option<EditorJobId> {
+    fn start_nav_mesh_bake(&self, _bake: NavBakeRequest) -> Option<EditorJobId> {
         None
     }
 

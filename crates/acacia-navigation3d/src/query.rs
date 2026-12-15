@@ -10,7 +10,7 @@ use glam::Vec3;
 use hashbrown::HashSet;
 
 use crate::NavPath3D;
-use crate::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use crate::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use crate::pathfind;
 use acacia_navigation::area::MAX_AREAS;
 
@@ -69,7 +69,7 @@ impl Default for NavMeshRaycastResult3D {
 /// Thread-safe pathfinding and spatial query engine. Operates on a shared
 /// [`NavMesh3D`]. Multiple queries can run on the same navmesh concurrently.
 pub struct NavMeshQuery3D {
-    navmesh: Arc<NavMesh3D>,
+    nav_mesh: Arc<NavMesh3D>,
     /// Area cost table. Index = area id, value = cost multiplier.
     area_costs: [f32; MAX_AREAS],
 }
@@ -78,12 +78,12 @@ impl NavMeshQuery3D {
     /// Construct a query engine over the given navmesh. Initializes the area
     /// cost table from the built-in defaults (Walkable=1.0, NotWalkable=0.0,
     /// Jump=2.0; everything else 1.0).
-    pub fn new(navmesh: Arc<NavMesh3D>) -> Self {
+    pub fn new(nav_mesh: Arc<NavMesh3D>) -> Self {
         let mut area_costs = [1.0; MAX_AREAS];
         area_costs[acacia_navigation::area::AREA_WALKABLE as usize] = acacia_navigation::area::COST_WALKABLE;
         area_costs[acacia_navigation::area::AREA_NOT_WALKABLE as usize] = acacia_navigation::area::COST_NOT_WALKABLE;
         area_costs[acacia_navigation::area::AREA_JUMP as usize] = acacia_navigation::area::COST_JUMP;
-        Self { navmesh, area_costs }
+        Self { nav_mesh, area_costs }
     }
 
     /// Set the traversal cost for an area. Cost of 0.0 makes the area
@@ -102,8 +102,8 @@ impl NavMeshQuery3D {
     }
 
     /// Access the underlying baked navmesh.
-    pub fn navmesh(&self) -> &Arc<NavMesh3D> {
-        &self.navmesh
+    pub fn nav_mesh(&self) -> &Arc<NavMesh3D> {
+        &self.nav_mesh
     }
 
     /// Snapshot of the area cost table. Useful for handing off pathfinding to
@@ -125,7 +125,7 @@ impl NavMeshQuery3D {
             None => return NavPath3D::empty(),
         };
         pathfind::find_path(
-            &self.navmesh,
+            &self.nav_mesh,
             &self.area_costs,
             start_poly,
             start_proj,
@@ -138,18 +138,18 @@ impl NavMeshQuery3D {
     /// point is within `max_distance`.
     pub fn sample_position(&self, pos: Vec3, max_distance: f32) -> Option<NavMeshHit3D> {
         let max_distance = max_distance.max(0.0);
-        let bvh = self.navmesh.bvh();
+        let bvh = self.nav_mesh.bvh();
         let candidates = if !bvh.nodes.is_empty() {
             bvh.query_point(pos, max_distance)
         } else {
-            (0..self.navmesh.polygons().len() as u32).collect()
+            (0..self.nav_mesh.polygons().len() as u32).collect()
         };
         if candidates.is_empty() {
             return None;
         }
         let mut best: Option<NavMeshHit3D> = None;
         for poly_index in candidates {
-            if let Some(projection) = project_point_to_polygon(&self.navmesh, poly_index, pos) {
+            if let Some(projection) = project_point_to_polygon(&self.nav_mesh, poly_index, pos) {
                 let distance = pos.distance(projection.position);
                 if distance > max_distance + 1e-5 {
                     continue;
@@ -158,7 +158,7 @@ impl NavMeshQuery3D {
                     Some(existing) if existing.distance <= distance => {}
                     _ => {
                         let area = self
-                            .navmesh
+                            .nav_mesh
                             .polygons()
                             .get(poly_index as usize)
                             .map(|p| p.area)
@@ -193,8 +193,8 @@ impl NavMeshQuery3D {
             }
         };
 
-        let polygons = self.navmesh.polygons();
-        let vertices = self.navmesh.vertices();
+        let polygons = self.nav_mesh.polygons();
+        let vertices = self.nav_mesh.vertices();
         let mut current_pos = projected;
         let segment_total = vec2_distance(start, end);
 
@@ -264,7 +264,7 @@ impl NavMeshQuery3D {
         if start_poly == goal_poly {
             return true;
         }
-        let polygons = self.navmesh.polygons();
+        let polygons = self.nav_mesh.polygons();
         let mut visited: HashSet<u32> = HashSet::new();
         let mut queue: VecDeque<u32> = VecDeque::new();
         visited.insert(start_poly);
@@ -300,15 +300,15 @@ impl NavMeshQuery3D {
     /// candidate set; pass [`default_extents`] for a generous radius.
     pub fn find_nearest_poly(&self, pos: Vec3, extents: Vec3) -> Option<(u32, Vec3)> {
         let extents = extents.abs();
-        let bvh = self.navmesh.bvh();
+        let bvh = self.nav_mesh.bvh();
         let candidates = if !bvh.nodes.is_empty() {
             bvh.query_aabb(pos - extents, pos + extents)
         } else {
-            (0..self.navmesh.polygons().len() as u32).collect()
+            (0..self.nav_mesh.polygons().len() as u32).collect()
         };
         let mut best: Option<(u32, Vec3, f32)> = None;
         for poly_index in candidates {
-            let projection = match project_point_to_polygon(&self.navmesh, poly_index, pos) {
+            let projection = match project_point_to_polygon(&self.nav_mesh, poly_index, pos) {
                 Some(p) => p,
                 None => continue,
             };
@@ -349,9 +349,9 @@ struct EdgeExit {
 
 /// Project `pos` onto the named polygon's plane (and clamp into its XZ
 /// boundary). Returns `None` for degenerate polygons.
-fn project_point_to_polygon(navmesh: &NavMesh3D, poly_index: u32, pos: Vec3) -> Option<Projection> {
-    let polygons = navmesh.polygons();
-    let vertices = navmesh.vertices();
+fn project_point_to_polygon(nav_mesh: &NavMesh3D, poly_index: u32, pos: Vec3) -> Option<Projection> {
+    let polygons = nav_mesh.polygons();
+    let vertices = nav_mesh.vertices();
     let idx = poly_index as usize;
     if idx >= polygons.len() {
         return None;

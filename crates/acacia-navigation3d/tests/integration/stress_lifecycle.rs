@@ -13,7 +13,7 @@ use acacia_ecs::{FixedTimestep, Transform3D, WorldTransform3D};
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation3d::bake::{BakeSurface, NavMeshBakeSettings3D};
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::{Avoidance3D, NavBvh, NavMeshBuilder3D, NavigationWorld3D};
 use acacia_navigation3d::{NavMeshAgent3D, NavigationPlugin3D};
 use glam::{Quat, Vec3};
@@ -24,7 +24,7 @@ const FIXED_DT: f32 = 1.0 / 60.0;
 // Helpers
 // ---------------------------------------------------------------------------
 
-fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
+fn flat_grid_nav_mesh(width: usize, depth: usize) -> NavMesh3D {
     let cols = width + 1;
     let rows = depth + 1;
     let mut vertices: Vec<Vec3> = Vec::with_capacity(cols * rows);
@@ -120,7 +120,7 @@ fn make_app_with_grid() -> App {
     });
     app.add_plugin(NavigationPlugin3D);
     let nav = app.world.resource_mut::<NavigationWorld3D>();
-    nav.load_navmesh(0, flat_grid_navmesh(20, 20));
+    nav.load_nav_mesh(0, flat_grid_nav_mesh(20, 20));
     app
 }
 
@@ -176,7 +176,7 @@ fn drop_bake_handle_mid_bake_does_not_panic() {
 #[test]
 fn drop_path_handle_mid_query_does_not_panic() {
     let mut world = NavigationWorld3D::new();
-    world.load_navmesh(0, flat_grid_navmesh(10, 10));
+    world.load_nav_mesh(0, flat_grid_nav_mesh(10, 10));
     let handle = world.find_path_async(Vec3::new(0.5, 0.0, 0.5), Vec3::new(8.5, 0.0, 8.5), 0);
     drop(handle);
     thread::sleep(Duration::from_millis(100));
@@ -185,7 +185,7 @@ fn drop_path_handle_mid_query_does_not_panic() {
 #[test]
 fn multiple_async_path_queries_in_parallel_all_resolve() {
     let mut world = NavigationWorld3D::new();
-    world.load_navmesh(0, flat_grid_navmesh(10, 10));
+    world.load_nav_mesh(0, flat_grid_nav_mesh(10, 10));
     let sync_path = world.find_path(Vec3::new(0.5, 0.0, 0.5), Vec3::new(8.5, 0.0, 8.5), 0);
     assert!(!sync_path.waypoints().is_empty());
 
@@ -225,7 +225,7 @@ fn bake_async_during_query_operations_does_not_deadlock() {
 
     // Simultaneously run sync queries on a different navigation world.
     let mut world = NavigationWorld3D::new();
-    world.load_navmesh(0, flat_grid_navmesh(10, 10));
+    world.load_nav_mesh(0, flat_grid_nav_mesh(10, 10));
     for _ in 0..10 {
         let path = world.find_path(Vec3::new(0.5, 0.0, 0.5), Vec3::new(8.5, 0.0, 8.5), 0);
         assert!(!path.waypoints().is_empty());
@@ -244,12 +244,12 @@ fn bake_async_during_query_operations_does_not_deadlock() {
 }
 
 #[test]
-fn shared_arc_navmesh_concurrent_queries_no_deadlock() {
+fn shared_arc_nav_mesh_concurrent_queries_no_deadlock() {
     // Build a navmesh, wrap it in an Arc, run queries concurrently from
     // multiple threads. This verifies the read path is genuinely lock-free
     // (NavMesh3D fields are immutable; only the area_costs table differs per
     // query).
-    let mesh = Arc::new(flat_grid_navmesh(10, 10));
+    let mesh = Arc::new(flat_grid_nav_mesh(10, 10));
     let barrier = Arc::new(Barrier::new(4));
     let mut handles = Vec::with_capacity(4);
     for _ in 0..4 {
@@ -277,17 +277,17 @@ fn shared_arc_navmesh_concurrent_queries_no_deadlock() {
 fn navigation_world_load_unload_load_preserves_invariants() {
     let mut world = NavigationWorld3D::new();
     assert!(world.query(0).is_none());
-    world.load_navmesh(0, flat_grid_navmesh(5, 5));
-    let g1 = world.navmesh_generation(0);
+    world.load_nav_mesh(0, flat_grid_nav_mesh(5, 5));
+    let g1 = world.nav_mesh_generation(0);
     assert!(g1 > 0);
     assert!(world.query(0).is_some());
-    world.unload_navmesh(0);
+    world.unload_nav_mesh(0);
     assert!(world.query(0).is_none());
-    let g2 = world.navmesh_generation(0);
+    let g2 = world.nav_mesh_generation(0);
     assert!(g2 > g1, "unload should bump generation");
-    world.load_navmesh(0, flat_grid_navmesh(5, 5));
+    world.load_nav_mesh(0, flat_grid_nav_mesh(5, 5));
     assert!(world.query(0).is_some());
-    let g3 = world.navmesh_generation(0);
+    let g3 = world.nav_mesh_generation(0);
     assert!(g3 > g2);
 }
 
@@ -344,7 +344,7 @@ fn app_with_navigation_plugin_added_twice_does_not_register_twice() {
     app.add_plugin(NavigationPlugin3D);
     {
         let nav = app.world.resource_mut::<NavigationWorld3D>();
-        nav.load_navmesh(0, flat_grid_navmesh(20, 20));
+        nav.load_nav_mesh(0, flat_grid_nav_mesh(20, 20));
     }
 
     let mut agent = NavMeshAgent3D::default();
@@ -400,12 +400,12 @@ fn nav_mesh_agent_without_transform_components_is_skipped_not_panicked() {
 }
 
 #[test]
-fn changing_agent_type_id_at_runtime_re_plans_with_new_navmesh() {
+fn changing_agent_type_id_at_runtime_re_plans_with_new_nav_mesh() {
     let mut app = make_app_with_grid();
     {
         let nav = app.world.resource_mut::<NavigationWorld3D>();
         // Load a second navmesh at agent_type_id 7 with a different layout.
-        nav.load_navmesh(7, flat_grid_navmesh(5, 5));
+        nav.load_nav_mesh(7, flat_grid_nav_mesh(5, 5));
     }
 
     let mut agent = NavMeshAgent3D::default();

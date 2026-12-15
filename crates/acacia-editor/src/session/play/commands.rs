@@ -351,13 +351,13 @@ impl EditorSession {
         self.play.render_frame(&mut world, &project_root, width, height, output)
     }
 
-    pub fn bake_navmesh(
+    pub fn bake_nav_mesh(
         &mut self,
         vertices: &[f32],
         indices: &[u32],
         params: &NavBakeParams,
     ) -> Result<NavBakeReport, String> {
-        self.play.bake_navmesh(vertices, indices, params)
+        self.play.bake_nav_mesh(vertices, indices, params)
     }
 
     pub fn apply_live_node_edit(&mut self, node_id: &str, edit: &LiveNodeEdit) -> Result<bool, String> {

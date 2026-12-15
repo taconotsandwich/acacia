@@ -359,7 +359,7 @@ pub fn defaulted_capabilities_report_their_documented_defaults<B: PlayModeBacken
         "this play backend does not support headless rendering",
     );
     assert_backend_error(
-        backend.bake_navmesh(&[], &[], &NavBakeParams::default()),
+        backend.bake_nav_mesh(&[], &[], &NavBakeParams::default()),
         "this play backend does not support navmesh baking",
     );
     assert_backend_error(

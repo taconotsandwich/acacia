@@ -55,7 +55,7 @@ pub fn update_nav_mesh_agents_2d(
             }
         };
 
-        let current_generation = nav_world.navmesh_generation(agent.agent_type_id);
+        let current_generation = nav_world.nav_mesh_generation(agent.agent_type_id);
         if agent.state.path_generation != current_generation && !agent.state.path.is_empty() {
             agent.state.path = NavPath2D::empty();
             agent.state.waypoint_index = 0;

@@ -204,13 +204,13 @@ impl<B: PlayModeBackend> PlayModeBackend for InspectingBackend<B> {
         self.inner.render_frame(world, project_root, width, height, output)
     }
 
-    fn bake_navmesh(
+    fn bake_nav_mesh(
         &mut self,
         vertices: &[f32],
         indices: &[u32],
         params: &NavBakeParams,
     ) -> Result<NavBakeReport, PlayError> {
-        self.inner.bake_navmesh(vertices, indices, params)
+        self.inner.bake_nav_mesh(vertices, indices, params)
     }
 
     fn apply_node(&mut self, node: &NodeData, edit: &LiveNodeEdit) -> Result<(), PlayError> {

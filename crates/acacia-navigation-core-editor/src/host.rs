@@ -39,7 +39,7 @@ fn dispatch(session: &mut EditorSession, route: PackageRoute, request: &EditorHo
         Ok(bake) => bake,
         Err(response) => return response,
     };
-    match session.bake_navmesh(&bake.vertices, &bake.indices, &bake.params) {
+    match session.bake_nav_mesh(&bake.vertices, &bake.indices, &bake.params) {
         Ok(report) => EditorHostResponse::success(Some(job_finished_value(
             nav_bake_message(&report),
             nav_bake_report_value(&report),
@@ -60,7 +60,7 @@ fn dispatch_live(
         Ok(bake) => bake,
         Err(response) => return Some(response),
     };
-    let Some(job) = services.start_navmesh_bake(bake) else {
+    let Some(job) = services.start_nav_mesh_bake(bake) else {
         return Some(EditorHostResponse::error(
             EditorHostErrorKind::State,
             "Background work is shut down.",

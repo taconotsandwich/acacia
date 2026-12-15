@@ -429,7 +429,7 @@ impl PlayDomain {
         Ok(frame)
     }
 
-    pub(super) fn bake_navmesh(
+    pub(super) fn bake_nav_mesh(
         &mut self,
         vertices: &[f32],
         indices: &[u32],
@@ -437,7 +437,7 @@ impl PlayDomain {
     ) -> Result<NavBakeReport, String> {
         let backend = self.backend_mut()?;
         backend
-            .bake_navmesh(vertices, indices, params)
+            .bake_nav_mesh(vertices, indices, params)
             .map_err(|error| format!("Navmesh bake failed: {error}"))
     }
 

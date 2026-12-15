@@ -121,7 +121,7 @@ pub enum Request {
         height: u32,
         output: PathBuf,
     },
-    BakeNavmesh {
+    BakeNavMesh {
         vertices: Vec<f32>,
         indices: Vec<u32>,
         params: NavBakeParams,
@@ -192,7 +192,7 @@ pub enum Response {
     InputState(Result<PlayInputState, PlayError>),
     InputDiff(Result<crate::PlayInputDiff, PlayError>),
     RenderFrame(Result<RenderedFrame, PlayError>),
-    BakeNavmesh(Result<NavBakeReport, PlayError>),
+    BakeNavMesh(Result<NavBakeReport, PlayError>),
     ReloadScripts(Result<ScriptReloadResult, PlayError>),
     Progress(Result<PlayProgress, PlayError>),
     FrameRate(Option<u32>),

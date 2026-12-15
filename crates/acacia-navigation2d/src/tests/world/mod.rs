@@ -13,27 +13,27 @@ const GOAL: Vec2 = Vec2::new(1.5, 0.5);
 #[test]
 fn loads_and_unloads_bump_the_generation() {
     let mut world = NavigationWorld2D::new();
-    assert_eq!(world.navmesh_generation(3), 0);
+    assert_eq!(world.nav_mesh_generation(3), 0);
 
-    world.load_navmesh(3, two_squares(3));
-    world.load_navmesh(1, two_squares(1));
-    assert_eq!(world.navmesh_generation(3), 1);
+    world.load_nav_mesh(3, two_squares(3));
+    world.load_nav_mesh(1, two_squares(1));
+    assert_eq!(world.nav_mesh_generation(3), 1);
     assert_eq!(world.loaded_agent_types(), vec![1, 3]);
 
-    world.load_navmesh(3, two_squares(3));
-    assert_eq!(world.navmesh_generation(3), 2);
+    world.load_nav_mesh(3, two_squares(3));
+    assert_eq!(world.nav_mesh_generation(3), 2);
 
-    world.unload_navmesh(3);
-    assert_eq!(world.navmesh_generation(3), 3);
+    world.unload_nav_mesh(3);
+    assert_eq!(world.nav_mesh_generation(3), 3);
     assert!(world.query(3).is_none());
     assert_eq!(world.loaded_agent_types(), vec![1]);
-    assert_eq!(world.navmesh_generation(1), 1);
+    assert_eq!(world.nav_mesh_generation(1), 1);
 }
 
 #[test]
-fn queries_answer_through_the_agent_type_navmesh() {
+fn queries_answer_through_the_agent_type_nav_mesh() {
     let mut world = NavigationWorld2D::new();
-    world.load_navmesh(2, two_squares(2));
+    world.load_nav_mesh(2, two_squares(2));
     let query = world.query(2).expect("loaded");
 
     assert_eq!(world.find_path(START, GOAL, 2), query.find_path(START, GOAL));
@@ -46,7 +46,7 @@ fn queries_answer_through_the_agent_type_navmesh() {
 }
 
 #[test]
-fn queries_without_a_navmesh_find_nothing() {
+fn queries_without_a_nav_mesh_find_nothing() {
     let world = NavigationWorld2D::new();
 
     assert!(world.find_path(START, GOAL, 0).is_empty());
@@ -59,7 +59,7 @@ fn queries_without_a_navmesh_find_nothing() {
 #[test]
 fn async_paths_match_sync_paths_and_are_taken_once() {
     let mut world = NavigationWorld2D::new();
-    world.load_navmesh(0, two_squares(0));
+    world.load_nav_mesh(0, two_squares(0));
     let expected = world.find_path(START, GOAL, 0);
     assert!(!expected.is_empty());
 
@@ -88,17 +88,17 @@ fn ready_handles_hold_their_path() {
 }
 
 #[test]
-fn synced_area_costs_reach_loaded_and_later_navmeshes() {
+fn synced_area_costs_reach_loaded_and_later_nav_meshes() {
     let mut world = NavigationWorld2D::new();
-    world.load_navmesh(5, two_squares(5));
+    world.load_nav_mesh(5, two_squares(5));
     let mut costs = NavAreaCosts::default();
     costs.set(5, 3, 0.0).expect("area 3 takes a cost");
 
     world.sync_area_costs(&costs);
     assert!(world.find_path(START, GOAL, 5).is_empty());
 
-    world.load_navmesh(5, two_squares(5));
-    world.load_navmesh(6, two_squares(6));
+    world.load_nav_mesh(5, two_squares(5));
+    world.load_nav_mesh(6, two_squares(6));
     assert_eq!(world.query(5).map(|query| query.area_cost(3)), Some(0.0));
     assert_eq!(world.query(6).map(|query| query.area_cost(3)), Some(1.0));
     assert!(!world.is_reachable(START, GOAL, 5));
@@ -110,7 +110,7 @@ fn nav_mesh_stats_report_loaded_and_carved_meshes() {
     let mut world = NavigationWorld2D::new();
     assert_eq!(world.nav_mesh_stats(0), None);
 
-    world.load_navmesh(0, two_squares(0));
+    world.load_nav_mesh(0, two_squares(0));
     let stats = world.nav_mesh_stats(0).expect("stats for loaded mesh");
     assert_eq!(stats.vertex_count, 6);
     assert_eq!(stats.polygon_count, 2);
@@ -129,6 +129,6 @@ fn nav_mesh_stats_report_loaded_and_carved_meshes() {
     assert!(carved.polygon_count > stats.polygon_count);
     assert!(carved.estimated_bytes > stats.estimated_bytes);
 
-    world.unload_navmesh(0);
+    world.unload_nav_mesh(0);
     assert_eq!(world.nav_mesh_stats(0), None);
 }

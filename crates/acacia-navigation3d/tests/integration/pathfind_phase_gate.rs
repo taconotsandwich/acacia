@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation3d::NavBvh;
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::query::NavMeshQuery3D;
 use glam::Vec3;
 use hashbrown::HashMap;
@@ -105,7 +105,7 @@ fn make_quad(verts: [u32; 4], neighbors: [u32; 4]) -> NavMeshPolygon3D {
 }
 
 #[test]
-fn astar_finds_optimal_path_on_known_navmesh() {
+fn astar_finds_optimal_path_on_known_nav_mesh() {
     // Hand-authored L-shape. Start at (1, 0, 1) in A, goal at (5, 0, 3) in D.
     //
     // Analytic path: A -> B -> C -> D. Funnel-smoothed waypoints will bend

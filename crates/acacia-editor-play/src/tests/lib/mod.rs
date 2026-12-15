@@ -241,7 +241,7 @@ fn default_backend_optional_capabilities_report_specific_errors() {
         "this play backend does not support headless rendering",
     );
     assert_backend_error(
-        backend.bake_navmesh(&[], &[], &NavBakeParams::default()),
+        backend.bake_nav_mesh(&[], &[], &NavBakeParams::default()),
         "this play backend does not support navmesh baking",
     );
     assert_backend_error(

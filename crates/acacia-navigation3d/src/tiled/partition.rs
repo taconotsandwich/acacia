@@ -2,7 +2,7 @@ use glam::Vec3;
 use hashbrown::{HashMap, HashSet};
 
 use crate::bvh::NavBvh;
-use crate::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use crate::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use crate::off_mesh_link::OffMeshLink;
 use crate::pathfind::astar::polygon_centroid;
 
@@ -17,7 +17,7 @@ use super::format::{NavMeshTile, TilePortal};
 /// lies inside the tile's XZ rectangle are kept; polygons that cross the tile
 /// boundary are kept on whichever side their centroid sits, with the
 /// boundary edge classified as a portal.
-pub(super) fn partition_navmesh_into_tile(
+pub(super) fn partition_nav_mesh_into_tile(
     source: &NavMesh3D,
     coord: TileCoord,
     tile_size: f32,

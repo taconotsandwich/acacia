@@ -48,11 +48,11 @@ pub fn handle(
             height,
             output,
         } => Response::RenderFrame(backend.render_frame(&world, &project_root, width, height, &output)),
-        Request::BakeNavmesh {
+        Request::BakeNavMesh {
             vertices,
             indices,
             params,
-        } => Response::BakeNavmesh(backend.bake_navmesh(&vertices, &indices, &params)),
+        } => Response::BakeNavMesh(backend.bake_nav_mesh(&vertices, &indices, &params)),
         Request::ApplyNode { node, edit } => Response::Ack(backend.apply_node(&node, &edit)),
         Request::DeleteNodes { ids } => Response::Ack(backend.delete_nodes(&ids)),
         Request::DuplicateNodes { ids } => Response::NodeIds(backend.duplicate_nodes(&ids)),

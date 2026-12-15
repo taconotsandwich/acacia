@@ -25,7 +25,7 @@ impl Bakes {
         let release_rx = Arc::new(Mutex::new(release_rx));
         let owner = SessionThread::spawn_services(move || {
             let services = fixture();
-            services.background().set_navmesh_baker(Arc::new(move |_bake| {
+            services.background().set_nav_mesh_baker(Arc::new(move |_bake| {
                 let _ = entered_tx.send(());
                 release_rx
                     .lock()
@@ -60,7 +60,7 @@ impl Bakes {
         self.owner
             .handle()
             .with_services(|services| {
-                services.start_navmesh_bake(NavBakeRequest {
+                services.start_nav_mesh_bake(NavBakeRequest {
                     vertices: vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0],
                     indices: vec![0, 2, 1],
                     params: NavBakeParams::default(),

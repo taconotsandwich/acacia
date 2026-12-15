@@ -18,7 +18,7 @@ pub fn capture_navigation_queue(gizmos: Res<Gizmos3D>, mut captured: ResMut<Capt
     captured.triangles = gizmos.triangle_count();
 }
 
-pub fn square_navmesh() -> NavMesh3D {
+pub fn square_nav_mesh() -> NavMesh3D {
     let vertices = vec![
         Vec3::new(-0.75, 0.0, -0.75),
         Vec3::new(0.75, 0.0, -0.75),

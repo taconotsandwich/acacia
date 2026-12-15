@@ -10,7 +10,7 @@ use acacia_navigation::geometry::{self, PolygonWithHoles};
 use glam::{Affine2, Vec2};
 use serde::{Deserialize, Serialize};
 
-use crate::navmesh::NavMesh2D;
+use crate::nav_mesh::NavMesh2D;
 use crate::source::NavMeshSource;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
@@ -25,7 +25,7 @@ impl Default for NavMeshBakeSettings2D {
     }
 }
 
-/// Why a [`NavMesh2D`](crate::navmesh::NavMesh2D) could not be built.
+/// Why a [`NavMesh2D`](crate::nav_mesh::NavMesh2D) could not be built.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BakeError2D {
     /// No polygon was given.

@@ -47,7 +47,7 @@ fn find_path_with_start_equal_to_goal_returns_path_with_zero_or_one_waypoint() {
 #[test]
 fn find_path_with_goal_inside_carved_obstacle_returns_partial_or_empty() {
     let mut world = NavigationWorld3D::new();
-    world.load_navmesh(0, single_quad_navmesh());
+    world.load_nav_mesh(0, single_quad_nav_mesh());
     // Carve a square obstacle covering the upper-right corner. The carved
     // mesh splits the quad; goal at (3.5, 0, 3.5) lands inside the carved
     // footprint.
@@ -102,7 +102,7 @@ fn sample_position_with_negative_max_distance_returns_none_or_some_no_panic() {
 
 #[test]
 fn raycast_zero_length_returns_hit_at_start_no_panic() {
-    let mesh = Arc::new(single_quad_navmesh());
+    let mesh = Arc::new(single_quad_nav_mesh());
     let query = NavMeshQuery3D::new(mesh);
     let start = Vec3::new(2.0, 0.0, 2.0);
     let result = query.raycast(start, start);
@@ -114,7 +114,7 @@ fn raycast_zero_length_returns_hit_at_start_no_panic() {
 
 #[test]
 fn raycast_with_nan_start_no_panic() {
-    let mesh = Arc::new(single_quad_navmesh());
+    let mesh = Arc::new(single_quad_nav_mesh());
     let query = NavMeshQuery3D::new(mesh);
     let result = query.raycast(Vec3::splat(f32::NAN), Vec3::new(2.0, 0.0, 2.0));
     // Off-mesh start is allowed; result should not have hit and position

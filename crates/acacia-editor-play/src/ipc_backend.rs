@@ -337,20 +337,20 @@ impl PlayModeBackend for IpcPlayBackend {
         }
     }
 
-    fn bake_navmesh(
+    fn bake_nav_mesh(
         &mut self,
         vertices: &[f32],
         indices: &[u32],
         params: &NavBakeParams,
     ) -> Result<NavBakeReport, PlayError> {
-        let request = Request::BakeNavmesh {
+        let request = Request::BakeNavMesh {
             vertices: vertices.to_vec(),
             indices: indices.to_vec(),
             params: params.clone(),
         };
         match self.call(request)? {
-            Response::BakeNavmesh(result) => result,
-            other => Err(mismatch("BakeNavmesh", &other)),
+            Response::BakeNavMesh(result) => result,
+            other => Err(mismatch("BakeNavMesh", &other)),
         }
     }
 
@@ -502,7 +502,7 @@ fn variant_name(response: &Response) -> &'static str {
         Response::InputState(_) => "InputState",
         Response::InputDiff(_) => "InputDiff",
         Response::RenderFrame(_) => "RenderFrame",
-        Response::BakeNavmesh(_) => "BakeNavmesh",
+        Response::BakeNavMesh(_) => "BakeNavMesh",
         Response::ReloadScripts(_) => "ReloadScripts",
         Response::Progress(_) => "Progress",
         Response::FrameRate(_) => "FrameRate",

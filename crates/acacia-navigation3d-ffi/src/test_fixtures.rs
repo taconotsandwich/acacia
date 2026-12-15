@@ -89,8 +89,8 @@ fn bake_test_grid_tile(x: i32, z: i32) -> (*mut u8, u32) {
         return (std::ptr::null_mut(), 0);
     }
 
-    let mesh = build_test_grid_navmesh();
-    let tile = NavMeshTile::from_navmesh(&mesh, TileCoord::new(x, z), TEST_GRID_TILE_SIZE);
+    let mesh = build_test_grid_nav_mesh();
+    let tile = NavMeshTile::from_nav_mesh(&mesh, TileCoord::new(x, z), TEST_GRID_TILE_SIZE);
     let bytes = write_tile(&tile).into_boxed_slice();
     TILE_BUFFERS
         .lock()
@@ -99,10 +99,10 @@ fn bake_test_grid_tile(x: i32, z: i32) -> (*mut u8, u32) {
         .unwrap_or((std::ptr::null_mut(), 0))
 }
 
-fn build_test_grid_navmesh() -> acacia_navigation3d::navmesh::NavMesh3D {
+fn build_test_grid_nav_mesh() -> acacia_navigation3d::nav_mesh::NavMesh3D {
     use acacia_navigation::area::AREA_WALKABLE;
     use acacia_navigation3d::bvh::NavBvh;
-    use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
+    use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 
     let total_cells = TEST_GRID_TILE_SPAN * TEST_GRID_TILE_CELLS;
     let mut vertices: Vec<Vec3> = Vec::with_capacity((total_cells + 1) * (total_cells + 1));

@@ -147,7 +147,7 @@ fn rvo_step_with_zero_dt_does_not_panic() {
 fn off_mesh_link_with_identical_start_end_does_not_create_zero_length_link() {
     // Pushing a degenerate link into a navmesh must not panic when the agent
     // system later iterates it.
-    let mut mesh = single_quad_navmesh();
+    let mut mesh = single_quad_nav_mesh();
     mesh.push_off_mesh_link(OffMeshLink {
         start: Vec3::new(1.0, 0.0, 1.0),
         end: Vec3::new(1.0, 0.0, 1.0),
@@ -158,7 +158,7 @@ fn off_mesh_link_with_identical_start_end_does_not_create_zero_length_link() {
     });
     // The mesh still loads; queries on it must not panic.
     let mut world = NavigationWorld3D::new();
-    world.load_navmesh(0, mesh);
+    world.load_nav_mesh(0, mesh);
     let path = world.find_path(Vec3::new(0.5, 0.0, 0.5), Vec3::new(3.5, 0.0, 3.5), 0);
     for wp in path.waypoints() {
         assert!(wp.is_finite());
@@ -166,8 +166,8 @@ fn off_mesh_link_with_identical_start_end_does_not_create_zero_length_link() {
 }
 
 #[test]
-fn off_mesh_link_far_from_navmesh_is_ignored_during_path() {
-    let mut mesh = single_quad_navmesh();
+fn off_mesh_link_far_from_nav_mesh_is_ignored_during_path() {
+    let mut mesh = single_quad_nav_mesh();
     mesh.push_off_mesh_link(OffMeshLink {
         start: Vec3::new(1000.0, 0.0, 1000.0),
         end: Vec3::new(2000.0, 0.0, 2000.0),
@@ -177,7 +177,7 @@ fn off_mesh_link_far_from_navmesh_is_ignored_during_path() {
         tag: "remote".to_string(),
     });
     let mut world = NavigationWorld3D::new();
-    world.load_navmesh(0, mesh);
+    world.load_nav_mesh(0, mesh);
     let path = world.find_path(Vec3::new(0.5, 0.0, 0.5), Vec3::new(3.5, 0.0, 3.5), 0);
     // The link is unreachable; the path should land inside the quad.
     for wp in path.waypoints() {
@@ -193,7 +193,7 @@ fn off_mesh_link_far_from_navmesh_is_ignored_during_path() {
 #[test]
 fn navigation_config_with_empty_areas_array_uses_built_in_defaults() {
     let mut world = NavigationWorld3D::new();
-    world.load_navmesh(0, single_quad_navmesh());
+    world.load_nav_mesh(0, single_quad_nav_mesh());
     let cfg = NavigationConfig::default();
     world.sync_area_costs(&NavAreaCosts::from_config(&cfg));
     let q = world.query(0).expect("query");
@@ -206,7 +206,7 @@ fn navigation_config_with_empty_areas_array_uses_built_in_defaults() {
 #[test]
 fn navigation_config_with_duplicate_area_indices_uses_last_value() {
     let mut world = NavigationWorld3D::new();
-    world.load_navmesh(0, single_quad_navmesh());
+    world.load_nav_mesh(0, single_quad_nav_mesh());
     let cfg = NavigationConfig {
         areas: vec![
             NavMeshArea {
@@ -237,7 +237,7 @@ fn navigation_config_with_negative_area_cost_is_stored_verbatim() {
     // (`area_cost <= 0.0` is impassable), but the storage layer does not
     // clamp. Document that behavior so future tightening doesn't surprise.
     let mut world = NavigationWorld3D::new();
-    world.load_navmesh(0, single_quad_navmesh());
+    world.load_nav_mesh(0, single_quad_nav_mesh());
     let cfg = NavigationConfig {
         areas: vec![NavMeshArea {
             index: 5,
@@ -254,7 +254,7 @@ fn navigation_config_with_negative_area_cost_is_stored_verbatim() {
 #[test]
 fn navigation_config_with_infinite_area_cost_treats_area_as_extreme() {
     let mut world = NavigationWorld3D::new();
-    world.load_navmesh(0, single_quad_navmesh());
+    world.load_nav_mesh(0, single_quad_nav_mesh());
     let cfg = NavigationConfig {
         areas: vec![NavMeshArea {
             index: 5,
@@ -272,7 +272,7 @@ fn navigation_config_with_infinite_area_cost_treats_area_as_extreme() {
 fn navigation_config_with_area_index_out_of_range_is_ignored() {
     // u8 index 200 > MAX_AREAS (64). The cost tables silently drop it.
     let mut world = NavigationWorld3D::new();
-    world.load_navmesh(0, single_quad_navmesh());
+    world.load_nav_mesh(0, single_quad_nav_mesh());
     let cfg = NavigationConfig {
         areas: vec![NavMeshArea {
             index: 200,

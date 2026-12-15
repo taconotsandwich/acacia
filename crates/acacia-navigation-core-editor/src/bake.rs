@@ -3,7 +3,7 @@
 //! navigation package.
 
 use acacia_editor_play::{NavBakeParams, NavBakeReport, PlayError};
-use acacia_editor_runtime::navmesh::NavMeshBaker;
+use acacia_editor_runtime::nav_mesh::NavMeshBaker;
 
 const NAVIGATION_CORE: NavMeshBaker = bake;
 
@@ -71,14 +71,14 @@ fn bake(vertices: &[f32], indices: &[u32], params: &NavBakeParams) -> Result<Nav
         indices: indices.to_vec(),
         area_override: None,
     });
-    let navmesh = builder
+    let nav_mesh = builder
         .bake(&agent, &settings)
         .map_err(|err| PlayError::backend(format!("navmesh bake failed: {err}")))?;
 
-    let (min, max) = navmesh.bounds();
+    let (min, max) = nav_mesh.bounds();
     Ok(NavBakeReport {
-        polygon_count: navmesh.polygons().len(),
-        vertex_count: navmesh.vertices().len(),
+        polygon_count: nav_mesh.polygons().len(),
+        vertex_count: nav_mesh.vertices().len(),
         bounds_min: [min.x, min.y, min.z],
         bounds_max: [max.x, max.y, max.z],
     })

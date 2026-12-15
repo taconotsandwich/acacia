@@ -13,7 +13,7 @@
 //! second floor untouched and vice versa.
 
 use acacia_navigation::area::AREA_WALKABLE;
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::{NavBvh, NavigationWorld3D, ObstacleVolume};
 use glam::{Vec2, Vec3};
 
@@ -21,7 +21,7 @@ const N: usize = 4;
 
 /// Build two non-connected flat grids stacked on the Y axis: ground at
 /// `y_ground`, second floor at `y_upper`. Each grid is `N` x `N` quads.
-fn two_floor_navmesh(y_ground: f32, y_upper: f32) -> NavMesh3D {
+fn two_floor_nav_mesh(y_ground: f32, y_upper: f32) -> NavMesh3D {
     let cols = N + 1;
     let mut vertices: Vec<Vec3> = Vec::with_capacity(cols * cols * 2);
 
@@ -128,10 +128,10 @@ fn obstacle_on_ground_floor_does_not_carve_second_floor() {
     // centered at (1.5, 0, 1.5) so its Y range is [-1, 1]. Even with the
     // 1m head-clearance tolerance the upper floor at Y=5 is out of reach.
     let mut nav = NavigationWorld3D::new();
-    nav.load_navmesh(0, two_floor_navmesh(0.0, 5.0));
+    nav.load_nav_mesh(0, two_floor_nav_mesh(0.0, 5.0));
 
-    let base_ground = polygons_at_floor(nav.query(0).unwrap().navmesh(), 0.0);
-    let base_upper = polygons_at_floor(nav.query(0).unwrap().navmesh(), 5.0);
+    let base_ground = polygons_at_floor(nav.query(0).unwrap().nav_mesh(), 0.0);
+    let base_upper = polygons_at_floor(nav.query(0).unwrap().nav_mesh(), 5.0);
     assert_eq!(base_ground, N * N, "ground floor must start with NxN polys");
     assert_eq!(base_upper, N * N, "upper floor must start with NxN polys");
 
@@ -142,7 +142,7 @@ fn obstacle_on_ground_floor_does_not_carve_second_floor() {
     };
     nav.recarve(0, &[obstacle]);
 
-    let carved = nav.query(0).unwrap().navmesh();
+    let carved = nav.query(0).unwrap().nav_mesh();
     let carved_ground = polygons_at_floor(carved, 0.0);
     let carved_upper = polygons_at_floor(carved, 5.0);
 
@@ -203,10 +203,10 @@ fn tall_column_obstacle_carves_both_floors() {
     // half_extents (1, 3, 1) spans Y=[-0.5, 5.5], reaching both the
     // ground floor at Y=0 and the upper floor at Y=5.
     let mut nav = NavigationWorld3D::new();
-    nav.load_navmesh(0, two_floor_navmesh(0.0, 5.0));
+    nav.load_nav_mesh(0, two_floor_nav_mesh(0.0, 5.0));
 
-    let base_ground = polygons_at_floor(nav.query(0).unwrap().navmesh(), 0.0);
-    let base_upper = polygons_at_floor(nav.query(0).unwrap().navmesh(), 5.0);
+    let base_ground = polygons_at_floor(nav.query(0).unwrap().nav_mesh(), 0.0);
+    let base_upper = polygons_at_floor(nav.query(0).unwrap().nav_mesh(), 5.0);
 
     let column = ObstacleVolume {
         footprint_xz: box_xz_footprint(1.5, 1.5, 1.0),
@@ -215,7 +215,7 @@ fn tall_column_obstacle_carves_both_floors() {
     };
     nav.recarve(0, &[column]);
 
-    let carved = nav.query(0).unwrap().navmesh();
+    let carved = nav.query(0).unwrap().nav_mesh();
     let carved_ground = polygons_at_floor(carved, 0.0);
     let carved_upper = polygons_at_floor(carved, 5.0);
     // With boundary retriangulation each floor's polygon count may
@@ -272,15 +272,15 @@ fn point_in_polygon_2d(verts: &[Vec2], p: Vec2) -> bool {
 }
 
 #[test]
-fn obstacle_above_navmesh_does_not_carve() {
+fn obstacle_above_nav_mesh_does_not_carve() {
     // Single flat navmesh at Y=0; obstacle floating at Y=10 with
     // half-extents (1, 0.5, 1) -> Y range [9.5, 10.5]. Even with the 1m
     // head-clearance tolerance the expanded range [8.5, 11.5] is far
     // above the navmesh's Y=0, so no polygons should be carved.
     let mut nav = NavigationWorld3D::new();
-    nav.load_navmesh(0, two_floor_navmesh(0.0, 100.0));
+    nav.load_nav_mesh(0, two_floor_nav_mesh(0.0, 100.0));
 
-    let base_ground = polygons_at_floor(nav.query(0).unwrap().navmesh(), 0.0);
+    let base_ground = polygons_at_floor(nav.query(0).unwrap().nav_mesh(), 0.0);
 
     let floating = ObstacleVolume {
         footprint_xz: box_xz_footprint(1.5, 1.5, 1.0),
@@ -289,7 +289,7 @@ fn obstacle_above_navmesh_does_not_carve() {
     };
     nav.recarve(0, &[floating]);
 
-    let carved = nav.query(0).unwrap().navmesh();
+    let carved = nav.query(0).unwrap().nav_mesh();
     let carved_ground = polygons_at_floor(carved, 0.0);
     assert_eq!(
         carved_ground, base_ground,

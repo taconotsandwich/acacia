@@ -181,7 +181,7 @@ impl PlayModeBackend for PlayChild {
             .render_frame(world, project_root, width, height, output)
     }
 
-    fn bake_navmesh(
+    fn bake_nav_mesh(
         &mut self,
         vertices: &[f32],
         indices: &[u32],
@@ -190,7 +190,7 @@ impl PlayModeBackend for PlayChild {
         if self.child.is_none() {
             self.child = Some(spawn_child()?);
         }
-        self.proxy_mut()?.bake_navmesh(vertices, indices, params)
+        self.proxy_mut()?.bake_nav_mesh(vertices, indices, params)
     }
 
     fn apply_node(&mut self, node: &NodeData, edit: &LiveNodeEdit) -> Result<(), PlayError> {
@@ -291,12 +291,12 @@ const NAV_BAKE_TIMEOUT: Duration = Duration::from_secs(600);
 
 /// Bake in a child of its own, which a caller can wait on from another thread
 /// while a session and its child carry on.
-pub fn bake_navmesh_in_new_child(
+pub fn bake_nav_mesh_in_new_child(
     vertices: &[f32],
     indices: &[u32],
     params: &NavBakeParams,
 ) -> Result<NavBakeReport, PlayError> {
-    spawn_child_with_timeout(NAV_BAKE_TIMEOUT)?.bake_navmesh(vertices, indices, params)
+    spawn_child_with_timeout(NAV_BAKE_TIMEOUT)?.bake_nav_mesh(vertices, indices, params)
 }
 
 /// The play child that ships with the running editor.

@@ -62,7 +62,7 @@ fn expect_backend_error(response: &Response) -> String {
         | Response::InputState(Err(error))
         | Response::NodeIds(Err(error))
         | Response::RenderFrame(Err(error))
-        | Response::BakeNavmesh(Err(error))
+        | Response::BakeNavMesh(Err(error))
         | Response::ReloadScripts(Err(error)) => error,
         other => panic!("expected a failed call, got {other:?}"),
     };
@@ -123,7 +123,7 @@ fn every_method() -> Vec<Request> {
             height: 360,
             output: "/tmp/frame.png".into(),
         },
-        Request::BakeNavmesh {
+        Request::BakeNavMesh {
             vertices: vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0],
             indices: vec![0, 1, 2],
             params: NavBakeParams {
@@ -184,7 +184,7 @@ fn every_method_reaches_the_backend_with_its_arguments() {
             "send_text(hello)",
             "send_pointer(12.5, -3.25, LeftButton)",
             "render_frame(BackendContractWorld, /projects/demo, 640x360, /tmp/frame.png)",
-            "bake_navmesh(9 floats, 3 indices, radius Some(0.5))",
+            "bake_nav_mesh(9 floats, 3 indices, radius Some(0.5))",
             "apply_node(ContractRoot, ComponentFields(\"Light\"))",
             "reload_scripts(/projects/demo)",
             "set_present(/rings/demo, generation 4, 640x360, scale 1.5)",
@@ -281,7 +281,7 @@ fn every_method_answers_on_the_wire_with_its_result() {
         other => panic!("expected a rendered frame, got {other:?}"),
     }
     match &answers[14] {
-        Response::BakeNavmesh(Ok(report)) => {
+        Response::BakeNavMesh(Ok(report)) => {
             assert_eq!(report.polygon_count, 1);
             assert_eq!(report.vertex_count, 3);
             assert_eq!(report.bounds_min, [-1.0, -2.0, -3.0]);
@@ -362,7 +362,7 @@ fn defaulted_methods_cross_the_wire_as_their_default_bodies() {
                 height: 1,
                 output: "/tmp/frame.png".into(),
             },
-            Request::BakeNavmesh {
+            Request::BakeNavMesh {
                 vertices: Vec::new(),
                 indices: Vec::new(),
                 params: NavBakeParams::default(),

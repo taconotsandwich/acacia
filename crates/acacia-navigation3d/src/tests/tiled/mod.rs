@@ -1,3 +1,4 @@
+use acacia_core::Aabb3D;
 use acacia_navigation::area::{AREA_JUMP, AREA_NOT_WALKABLE, AREA_WALKABLE, MAX_AREAS};
 use glam::Vec3;
 
@@ -21,7 +22,7 @@ fn tile_coord_origin() {
 }
 
 #[test]
-fn empty_tiled_navmesh_has_no_loaded_tiles() {
+fn empty_tiled_nav_mesh_has_no_loaded_tiles() {
     let tiled = TiledNavMesh::new(10.0, 0);
     assert_eq!(tiled.loaded_tile_count(), 0);
     assert!(tiled.bounds().is_none());
@@ -72,7 +73,7 @@ fn load_tile_from_bytes_decodes_and_loads_tile() {
     assert!(tiled.is_loaded(coord));
     assert_eq!(
         tiled.bounds(),
-        Some((Vec3::new(20.0, 0.0, -10.0), Vec3::new(30.0, 1.0, 0.0)))
+        Some(Aabb3D::new(Vec3::new(20.0, 0.0, -10.0), Vec3::new(30.0, 1.0, 0.0)))
     );
 }
 

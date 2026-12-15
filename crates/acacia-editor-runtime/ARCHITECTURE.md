@@ -37,7 +37,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `clock` | `ControlledClock` |
 | `offscreen_render`, `imported_assets` | Screenshots outside Play and `ImportedAssetHydrator`, which hydrates through an `ArtifactReader` |
 | `failed_loads` | `ServedImports`, the import generation a world is served, and the imported assets a world failed to decode |
-| `presenter`, `play_setup`, `session_extension`, `play_ui`, `camera_status`, `navmesh` | Extension points: `PlayPresenter`, `PlaySetupHook`, `PlaySessionExtension`, `PlayUiProvider`, `CameraDescriber`, `NavMeshBaker` |
+| `presenter`, `play_setup`, `session_extension`, `play_ui`, `camera_status`, `nav_mesh` | Extension points: `PlayPresenter`, `PlaySetupHook`, `PlaySessionExtension`, `PlayUiProvider`, `CameraDescriber`, `NavMeshBaker` |
 | `editor_capture`, `testing` | Project test sessions (`project-tests`); `testing::editor` (`EditorSession` with the start request's import worker) and `EditorCapture` (`editor-project-tests`) |
 | `test_support` | Play helpers for tests in and outside this crate |
 

@@ -16,9 +16,9 @@
 
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation3d::bake::NavMeshBakeSettings3D;
-use acacia_navigation3d::navmesh::{ClusterPortal, NavMesh3D, NavMeshPolygon3D};
+use acacia_navigation3d::nav_mesh::{ClusterPortal, NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::query::NavMeshQuery3D;
-use acacia_navigation3d::serialize::{read_navmesh, write_navmesh};
+use acacia_navigation3d::serialize::{read_nav_mesh, write_nav_mesh};
 use acacia_navigation3d::{BakeSurface, NavMeshBuilder3D};
 use glam::Vec3;
 use std::sync::Arc;
@@ -166,7 +166,7 @@ fn force_clusters(mesh: &mut NavMesh3D, ids: &[u16]) {
     // via a fresh write/read pair, which is the safest way to update the
     // private fields from outside the crate. We hand-write an ANAV blob
     // that mirrors `mesh` but with `ids` substituted in the cluster section.
-    let mut blob = write_navmesh(mesh);
+    let mut blob = write_nav_mesh(mesh);
     // Find the cluster section: it starts after the BVH section. We can
     // recover its byte offset by replaying the writer for the upstream
     // sections.
@@ -196,7 +196,7 @@ fn force_clusters(mesh: &mut NavMesh3D, ids: &[u16]) {
     }
     blob.extend_from_slice(&0u32.to_le_bytes()); // 0 portals
 
-    let mut reloaded = read_navmesh(&blob).expect("rewritten blob should decode");
+    let mut reloaded = read_nav_mesh(&blob).expect("rewritten blob should decode");
 
     // Rebuild the portal graph against the forced cluster_ids by using the
     // public API: write_navmesh always rebuilds via set_for_test/from_baked.
@@ -214,7 +214,7 @@ fn force_clusters(mesh: &mut NavMesh3D, ids: &[u16]) {
     let portals = compute_portals(&reloaded);
     let offsets = compute_offsets(&reloaded, &portals);
     let with_portals = rewrite_portal_trailer(&blob, cluster_count, &reloaded, &portals, &offsets);
-    reloaded = read_navmesh(&with_portals).expect("rewritten blob with portals should decode");
+    reloaded = read_nav_mesh(&with_portals).expect("rewritten blob with portals should decode");
     *mesh = reloaded;
 }
 

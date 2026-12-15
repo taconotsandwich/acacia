@@ -1,5 +1,5 @@
 use super::*;
-use crate::navmesh::NavMeshPolygon3D;
+use crate::nav_mesh::NavMeshPolygon3D;
 use acacia_navigation::area::{AREA_NOT_WALKABLE, AREA_WALKABLE, COST_NOT_WALKABLE, COST_WALKABLE};
 
 fn default_costs() -> [f32; MAX_AREAS] {

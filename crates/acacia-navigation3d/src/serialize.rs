@@ -52,7 +52,7 @@ use glam::Vec3;
 use thiserror::Error;
 
 use crate::bvh::{NavBvh, NavBvhNode};
-use crate::navmesh::{ClusterPortal, NavMesh3D, NavMeshPolygon3D};
+use crate::nav_mesh::{ClusterPortal, NavMesh3D, NavMeshPolygon3D};
 use crate::off_mesh_link::OffMeshLink;
 
 /// File magic identifying an ANAV blob.
@@ -96,22 +96,22 @@ pub enum NavMeshDeserializeError {
 }
 
 /// Serialize a [`NavMesh3D`] to its binary ANAV representation.
-pub fn write_navmesh(navmesh: &NavMesh3D) -> Vec<u8> {
+pub fn write_nav_mesh(nav_mesh: &NavMesh3D) -> Vec<u8> {
     let mut buf = Vec::new();
-    write_header(&mut buf, navmesh);
-    write_vertices(&mut buf, navmesh.vertices());
-    write_polygons(&mut buf, navmesh.polygons());
-    write_vertices(&mut buf, navmesh.detail_vertices());
-    write_detail_triangles(&mut buf, navmesh.detail_triangles());
-    write_off_mesh_links(&mut buf, navmesh.off_mesh_links());
-    write_area_ids(&mut buf, navmesh.area_ids());
-    write_bvh(&mut buf, navmesh.bvh());
-    write_clusters(&mut buf, navmesh);
+    write_header(&mut buf, nav_mesh);
+    write_vertices(&mut buf, nav_mesh.vertices());
+    write_polygons(&mut buf, nav_mesh.polygons());
+    write_vertices(&mut buf, nav_mesh.detail_vertices());
+    write_detail_triangles(&mut buf, nav_mesh.detail_triangles());
+    write_off_mesh_links(&mut buf, nav_mesh.off_mesh_links());
+    write_area_ids(&mut buf, nav_mesh.area_ids());
+    write_bvh(&mut buf, nav_mesh.bvh());
+    write_clusters(&mut buf, nav_mesh);
     buf
 }
 
 /// Deserialize a [`NavMesh3D`] from a binary ANAV blob.
-pub fn read_navmesh(bytes: &[u8]) -> Result<NavMesh3D, NavMeshDeserializeError> {
+pub fn read_nav_mesh(bytes: &[u8]) -> Result<NavMesh3D, NavMeshDeserializeError> {
     if bytes.len() < HEADER_SIZE {
         return Err(NavMeshDeserializeError::TruncatedHeader);
     }
@@ -196,15 +196,15 @@ pub fn read_navmesh(bytes: &[u8]) -> Result<NavMesh3D, NavMeshDeserializeError> 
 
 // ----- writers ----------------------------------------------------------
 
-fn write_header(buf: &mut Vec<u8>, navmesh: &NavMesh3D) {
+fn write_header(buf: &mut Vec<u8>, nav_mesh: &NavMesh3D) {
     buf.extend_from_slice(&MAGIC);
     buf.extend_from_slice(&NAVIGATION_MESH_VERSION.to_le_bytes());
-    buf.extend_from_slice(&navmesh.agent_type_id().to_le_bytes());
-    buf.extend_from_slice(&(navmesh.vertices().len() as u32).to_le_bytes());
-    buf.extend_from_slice(&(navmesh.polygons().len() as u32).to_le_bytes());
-    buf.extend_from_slice(&(navmesh.detail_vertices().len() as u32).to_le_bytes());
-    buf.extend_from_slice(&(navmesh.off_mesh_links().len() as u32).to_le_bytes());
-    let (bmin, bmax) = navmesh.bounds();
+    buf.extend_from_slice(&nav_mesh.agent_type_id().to_le_bytes());
+    buf.extend_from_slice(&(nav_mesh.vertices().len() as u32).to_le_bytes());
+    buf.extend_from_slice(&(nav_mesh.polygons().len() as u32).to_le_bytes());
+    buf.extend_from_slice(&(nav_mesh.detail_vertices().len() as u32).to_le_bytes());
+    buf.extend_from_slice(&(nav_mesh.off_mesh_links().len() as u32).to_le_bytes());
+    let (bmin, bmax) = nav_mesh.bounds();
     write_vec3(buf, bmin);
     write_vec3(buf, bmax);
 }
@@ -263,18 +263,18 @@ fn write_bvh(buf: &mut Vec<u8>, bvh: &NavBvh) {
     }
 }
 
-fn write_clusters(buf: &mut Vec<u8>, navmesh: &NavMesh3D) {
-    buf.extend_from_slice(&navmesh.cluster_count.to_le_bytes());
-    buf.extend_from_slice(&(navmesh.cluster_ids.len() as u32).to_le_bytes());
-    for &c in &navmesh.cluster_ids {
+fn write_clusters(buf: &mut Vec<u8>, nav_mesh: &NavMesh3D) {
+    buf.extend_from_slice(&nav_mesh.cluster_count.to_le_bytes());
+    buf.extend_from_slice(&(nav_mesh.cluster_ids.len() as u32).to_le_bytes());
+    for &c in &nav_mesh.cluster_ids {
         buf.extend_from_slice(&c.to_le_bytes());
     }
-    buf.extend_from_slice(&(navmesh.cluster_portal_offsets.len() as u32).to_le_bytes());
-    for &o in &navmesh.cluster_portal_offsets {
+    buf.extend_from_slice(&(nav_mesh.cluster_portal_offsets.len() as u32).to_le_bytes());
+    for &o in &nav_mesh.cluster_portal_offsets {
         buf.extend_from_slice(&o.to_le_bytes());
     }
-    buf.extend_from_slice(&(navmesh.cluster_portals.len() as u32).to_le_bytes());
-    for portal in &navmesh.cluster_portals {
+    buf.extend_from_slice(&(nav_mesh.cluster_portals.len() as u32).to_le_bytes());
+    for portal in &nav_mesh.cluster_portals {
         buf.extend_from_slice(&portal.from_cluster.to_le_bytes());
         buf.extend_from_slice(&portal.to_cluster.to_le_bytes());
         buf.extend_from_slice(&portal.from_polygon.to_le_bytes());
