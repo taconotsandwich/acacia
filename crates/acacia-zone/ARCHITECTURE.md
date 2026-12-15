@@ -34,6 +34,7 @@ Package: `acacia-core`. Zone: runtime.
 | `snapshot` | Per-dimension change tracking and the committed snapshots |
 | `query`, `resolve`, `evaluate` | Hits and falloff; ordered and normalized resolution; `Zones::query_3d`, `Zones::evaluate_3d` and the 2D pair |
 | `layer_mask`, `error`, `validation` | `ZoneLayerMask`; `ZoneError`, `ZoneErrorCode`; shape and falloff checks |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -143,8 +144,6 @@ field takes the heaviest source of at least 0.5 that outweighs the base.
 
 ## Entry points
 
-- `Zones::install`, `Zones::prepare`, and `#[derive(ZoneOverride)]`
-  from `acacia-derive` with `ZoneOverrideRegistry::register`.
-- `Zones::query_3d`, `Zones::evaluate_3d` and the 2D pair;
-  `ZoneSnapshot3D::query_into` with a `ZoneQueryBuffer`.
-- `ZoneProfile::publish` and `ZoneProfile::load`.
+- `Zones::{install,prepare,query_3d,evaluate_3d,query_2d,evaluate_2d}`, `ZoneSnapshot3D::query_into`, `ZoneProfile::{publish,load}`.
+- `#[derive(ZoneOverride)]` (`acacia-derive`) with `ZoneOverrideRegistry::register`.
+- `script`: opt-in script surface re-exporting zone components, shapes, queries, schemas and registry types.
