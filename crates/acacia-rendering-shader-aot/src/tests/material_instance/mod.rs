@@ -89,7 +89,11 @@ fn compiler_rejects_unknown_and_mistyped_overrides() {
     wrong_type.properties.insert("enabled".to_string(), Value::Int(1));
     let error = compile_material_instance_descriptor(&wrong_type, shader_id, &shader).unwrap_err();
     assert!(
-        matches!(&error, MaterialInstanceCompileError::InvalidPropertyValue { property, detail } if property == "enabled" && detail.contains("expected bool")),
+        matches!(
+            &error,
+            MaterialInstanceCompileError::InvalidPropertyValue { property, detail }
+                if property == "enabled" && detail.contains("expected bool")
+        ),
         "{error:?}"
     );
 }
@@ -132,7 +136,11 @@ fn compiler_accepts_canonical_color_and_rejects_out_of_range_integers() {
         .insert("mode".to_string(), Value::Int(i64::from(i32::MAX) + 1));
     let error = compile_material_instance_descriptor(&descriptor, shader_id, &shader).unwrap_err();
     assert!(
-        matches!(&error, MaterialInstanceCompileError::InvalidPropertyValue { property, detail } if property == "mode" && detail.contains("out of i32 range")),
+        matches!(
+            &error,
+            MaterialInstanceCompileError::InvalidPropertyValue { property, detail }
+                if property == "mode" && detail.contains("out of i32 range")
+        ),
         "{error:?}"
     );
 }

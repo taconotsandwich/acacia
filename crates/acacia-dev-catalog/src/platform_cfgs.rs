@@ -81,13 +81,11 @@ pub fn platform_cfgs(root: &Path, tree: &ModuleTree) -> Result<BTreeMap<String, 
         .filter(|package| metadata.workspace_members.contains(&package.id))
     {
         for target in &package.targets {
-            let file = target
-                .src_path
-                .as_std_path()
-                .strip_prefix(root)
-                .map_err(|_| PlatformCfgsError::TargetOutsideWorkspace {
+            let file = target.src_path.as_std_path().strip_prefix(root).map_err(|_| {
+                PlatformCfgsError::TargetOutsideWorkspace {
                     path: target.src_path.as_std_path().to_path_buf(),
-                })?;
+                }
+            })?;
             packages.insert(file.to_path_buf(), package.name.to_string());
         }
     }

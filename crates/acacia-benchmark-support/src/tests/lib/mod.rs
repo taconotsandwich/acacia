@@ -48,7 +48,10 @@ fn rejects_relative_or_unknown_sample_paths() {
         &error,
         BenchmarkSampleError::NonAbsolutePath { id } if id == "sample-core"
     ));
-    assert_eq!(error.to_string(), "benchmark sample 'sample-core' path must be absolute");
+    assert_eq!(
+        error.to_string(),
+        "benchmark sample 'sample-core' path must be absolute"
+    );
     let values = BTreeMap::from([("unknown".to_string(), "/tmp/unknown".to_string())]);
     assert!(matches!(
         validate_keys(&values, &["sample-core"]),
@@ -123,7 +126,9 @@ fn an_absolute_path_is_checked_on_disk() {
         BenchmarkSampleError::CanonicalizeSample { id, .. } if id == "sample-core"
     ));
     assert!(
-        error.to_string().starts_with("canonicalize benchmark sample 'sample-core' "),
+        error
+            .to_string()
+            .starts_with("canonicalize benchmark sample 'sample-core' "),
         "{error}"
     );
 }

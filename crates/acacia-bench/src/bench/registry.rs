@@ -180,7 +180,11 @@ fn validate_manual_experiment(
     experiment: &ManualExperiment,
 ) -> Result<PathBuf, String> {
     let (_, target) = cargo
-        .resolve(&experiment.package, &experiment.bench, cargo_metadata::TargetKind::Bench)
+        .resolve(
+            &experiment.package,
+            &experiment.bench,
+            cargo_metadata::TargetKind::Bench,
+        )
         .map_err(|error| error.to_string())?;
     let source = target.src_path.clone().into_std_path_buf();
     if !source.is_file() {

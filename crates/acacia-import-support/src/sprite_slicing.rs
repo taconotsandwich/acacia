@@ -225,11 +225,7 @@ fn checked_grid_position(offset: u32, index: u32, stride: u32, axis: &'static st
         .ok_or(SpriteSliceError::GridArithmeticOverflow { context: pos_ctx })
 }
 
-fn manual_sprites(
-    width: u32,
-    height: u32,
-    settings: &SpriteSettings,
-) -> Result<Vec<SpriteEmission>, SpriteSliceError> {
+fn manual_sprites(width: u32, height: u32, settings: &SpriteSettings) -> Result<Vec<SpriteEmission>, SpriteSliceError> {
     if settings.frames.is_empty() {
         return Err(SpriteSliceError::EmptyManualFrames);
     }
@@ -586,12 +582,10 @@ fn flood_fill_bounds(
     let mut min = [start_x, start_y];
     let mut max = [start_x, start_y];
     let mut queue: VecDeque<(u32, u32)> = VecDeque::new();
-    queue
-        .try_reserve(1)
-        .map_err(|source| SpriteSliceError::Allocation {
-            context: "automatic flood queue",
-            source,
-        })?;
+    queue.try_reserve(1).map_err(|source| SpriteSliceError::Allocation {
+        context: "automatic flood queue",
+        source,
+    })?;
     queue.push_back((start_x, start_y));
     visited[checked_pixel_index(width, start_x, start_y)?] = true;
     while let Some((x, y)) = queue.pop_front() {
@@ -626,12 +620,10 @@ fn flood_fill_bounds(
                 continue;
             }
             visited[nidx] = true;
-            queue
-                .try_reserve(1)
-                .map_err(|source| SpriteSliceError::Allocation {
-                    context: "automatic flood queue",
-                    source,
-                })?;
+            queue.try_reserve(1).map_err(|source| SpriteSliceError::Allocation {
+                context: "automatic flood queue",
+                source,
+            })?;
             queue.push_back((nx, ny));
         }
     }

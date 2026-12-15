@@ -95,14 +95,20 @@ impl fmt::Display for RegistryError {
             }
             Self::ParseManifest(error) => write!(f, "parse benchmarks.toml: {error}"),
             Self::UnsupportedSchemaVersion { found, expected } => {
-                write!(f, "benchmark registry: unsupported version {found}; expected {expected}")
+                write!(
+                    f,
+                    "benchmark registry: unsupported version {found}; expected {expected}"
+                )
             }
             Self::Cargo(error) => error.fmt(f),
             Self::InvalidId { kind, value } => write!(f, "invalid benchmark {kind} id '{value}'"),
             Self::DuplicateEntry { kind, id } => write!(f, "duplicate benchmark {kind} '{id}'"),
             Self::MetricDefinition { metric, source } => write!(f, "metric {metric}: {source}"),
             Self::DuplicateCounterField { field, first, second } => {
-                write!(f, "counter field {field} is mapped by both metrics {first} and {second}")
+                write!(
+                    f,
+                    "counter field {field} is mapped by both metrics {first} and {second}"
+                )
             }
             Self::CargoProjectDerived { target_id } => {
                 write!(
@@ -114,7 +120,10 @@ impl fmt::Display for RegistryError {
             Self::DuplicateSetDeclaration => f.write_str("duplicate set declaration"),
             Self::UnknownSet { set } => write!(f, "unknown benchmark set '{set}'"),
             Self::IncompleteFixture { id } => {
-                write!(f, "fixture {id}: build, output, destination and environment are required")
+                write!(
+                    f,
+                    "fixture {id}: build, output, destination and environment are required"
+                )
             }
             Self::UnknownProbe { capability, probe } => write!(f, "capability {capability}: unknown probe {probe}"),
             Self::EmptyToolProgram { capability } => write!(f, "capability {capability}: empty tool program"),

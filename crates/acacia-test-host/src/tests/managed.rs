@@ -85,9 +85,7 @@ fn managed_session_preserves_commands_clocks_and_cleanup_errors() {
         replies: [
             Ok(r#"{"status":"running","commands":[{"op":"observe","name":"score","value":42}]}"#.into()),
             Ok(r#"{"status":"passed"}"#.into()),
-            Err(HostError::ManagedDispatch(
-                "managed cleanup dispatcher failed".into(),
-            )),
+            Err(HostError::ManagedDispatch("managed cleanup dispatcher failed".into())),
         ]
         .into(),
     };

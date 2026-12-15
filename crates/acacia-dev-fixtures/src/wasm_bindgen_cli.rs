@@ -75,7 +75,11 @@ impl fmt::Display for WasmBindgenError {
                 write!(f, "inspect installed wasm-bindgen {}: {source}", path.display())
             }
             Self::InvalidInstalledFile { path } => {
-                write!(f, "installed wasm-bindgen {} is not a nonempty regular file", path.display())
+                write!(
+                    f,
+                    "installed wasm-bindgen {} is not a nonempty regular file",
+                    path.display()
+                )
             }
             Self::RunVersion(error) => write!(f, "run installed wasm-bindgen --version: {error}"),
             Self::VersionMismatch {
@@ -85,7 +89,8 @@ impl fmt::Display for WasmBindgenError {
                 stderr,
             } => write!(
                 f,
-                "installed wasm-bindgen did not report exact version {version}: status={status}, stdout={stdout:?}, stderr={stderr:?}"
+                "installed wasm-bindgen did not report exact version {version}: \
+                 status={status}, stdout={stdout:?}, stderr={stderr:?}"
             ),
         }
     }

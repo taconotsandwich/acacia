@@ -90,11 +90,7 @@ pub fn profiles_toml(project: &Path) -> Result<String, ProjectWorkspaceError> {
 }
 
 /// Resolve a profile field through custom-profile inheritance.
-pub fn profile_value(
-    project: &Path,
-    profile: &str,
-    field: &str,
-) -> Result<Option<toml::Value>, ProjectWorkspaceError> {
+pub fn profile_value(project: &Path, profile: &str, field: &str) -> Result<Option<toml::Value>, ProjectWorkspaceError> {
     let profiles = profiles(project)?;
     let mut name = profile;
     let mut visited = std::collections::HashSet::new();

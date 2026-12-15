@@ -187,7 +187,10 @@ impl fmt::Display for CargoSelectionError {
                 write!(f, "libtest command duplicates positional filter `{filter}`")
             }
             Self::MultiplePositionalFilters { first, second } => {
-                write!(f, "libtest command contains multiple positional filters `{first}` and `{second}`")
+                write!(
+                    f,
+                    "libtest command contains multiple positional filters `{first}` and `{second}`"
+                )
             }
             Self::WorkspaceAndAllConflict => f.write_str("Cargo command cannot combine `--workspace` and `--all`"),
             Self::NoDefaultAndAllFeaturesConflict => {
@@ -197,9 +200,7 @@ impl fmt::Display for CargoSelectionError {
                 f.write_str("Cargo command cannot combine exact package selection with workspace or exclusions")
             }
             Self::ExcludeRequiresWorkspace => f.write_str("Cargo `--exclude` requires `--workspace` or `--all`"),
-            Self::ReleaseAndProfileConflict => {
-                f.write_str("Cargo command cannot combine `--release` and `--profile`")
-            }
+            Self::ReleaseAndProfileConflict => f.write_str("Cargo command cannot combine `--release` and `--profile`"),
             Self::QuietAndVerboseConflict => f.write_str("Cargo command cannot combine quiet and verbose output"),
             Self::IgnoredFlagsConflict => {
                 f.write_str("libtest command cannot combine `--ignored` and `--include-ignored`")
@@ -219,7 +220,10 @@ impl fmt::Display for CargoSelectionError {
                 option,
                 previous,
                 value,
-            } => write!(f, "Cargo command duplicates `{option}` values `{previous}` and `{value}`"),
+            } => write!(
+                f,
+                "Cargo command duplicates `{option}` values `{previous}` and `{value}`"
+            ),
             Self::DuplicateFlag { owner, flag } => write!(f, "{owner} command duplicates flag `{flag}`"),
         }
     }

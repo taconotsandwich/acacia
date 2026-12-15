@@ -23,10 +23,7 @@ fn defaults_match_engine_profiles_for_managed_and_native_projects() {
 #[test]
 fn requires_a_workspace_at_the_project_root() {
     let project = tempfile::tempdir().unwrap();
-    assert!(matches!(
-        load(project.path()),
-        Err(ProjectWorkspaceError::Read { .. })
-    ));
+    assert!(matches!(load(project.path()), Err(ProjectWorkspaceError::Read { .. })));
     std::fs::write(project.path().join("Cargo.toml"), "[package]\nname = 'probe'\n").unwrap();
     assert!(matches!(
         load(project.path()),

@@ -103,7 +103,11 @@ impl fmt::Display for CargoRegistryError {
                 target_id,
                 manifest,
                 source,
-            } => write!(f, "{target_id}: resolve Cargo manifest {}: {source}", manifest.display()),
+            } => write!(
+                f,
+                "{target_id}: resolve Cargo manifest {}: {source}",
+                manifest.display()
+            ),
             Self::ManifestOutsideWorkspace {
                 target_id,
                 manifest,
@@ -116,7 +120,11 @@ impl fmt::Display for CargoRegistryError {
                 root.display()
             ),
             Self::NonUnicodeManifestPath { target_id, manifest } => {
-                write!(f, "{target_id}: Cargo manifest path is not Unicode: {}", manifest.display())
+                write!(
+                    f,
+                    "{target_id}: Cargo manifest path is not Unicode: {}",
+                    manifest.display()
+                )
             }
             Self::DuplicateRequiredFeature {
                 target_id,
@@ -195,7 +203,12 @@ impl CargoWorkspace {
         })
     }
 
-    pub fn resolve(&self, package: &str, name: &str, kind: TargetKind) -> Result<(&Package, &Target), CargoRegistryError> {
+    pub fn resolve(
+        &self,
+        package: &str,
+        name: &str,
+        kind: TargetKind,
+    ) -> Result<(&Package, &Target), CargoRegistryError> {
         let package = self
             .packages
             .get(package)
@@ -265,15 +278,14 @@ pub(super) fn hydrate(
                 manifest: package.manifest_path.as_std_path().to_path_buf(),
                 source,
             })?;
-        let relative =
-            manifest
-                .strip_prefix(&root)
-                .map_err(|source| CargoRegistryError::ManifestOutsideWorkspace {
-                    target_id: target.id.clone(),
-                    manifest: manifest.clone(),
-                    root: root.clone(),
-                    source,
-                })?;
+        let relative = manifest
+            .strip_prefix(&root)
+            .map_err(|source| CargoRegistryError::ManifestOutsideWorkspace {
+                target_id: target.id.clone(),
+                manifest: manifest.clone(),
+                root: root.clone(),
+                source,
+            })?;
         target.project = Some(
             relative
                 .to_str()

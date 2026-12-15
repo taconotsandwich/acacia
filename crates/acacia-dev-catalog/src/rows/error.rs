@@ -102,7 +102,8 @@ impl fmt::Display for RowsError {
             }
             Self::OverlappingCoverageClaims { shared } => write!(
                 f,
-                "workspace package coverage must claim each package once; the named-step coverage list and the package exclusion ledger both claim {shared:?}"
+                "workspace package coverage must claim each package once; \
+                 the named-step coverage list and the package exclusion ledger both claim {shared:?}"
             ),
             Self::StaleCoverageClaims { stale } => write!(
                 f,

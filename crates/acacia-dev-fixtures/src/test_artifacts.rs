@@ -141,7 +141,10 @@ impl fmt::Display for ArtifactError {
             Self::WaitBuild { label, source } => write!(f, "wait for {label} build: {source}"),
             Self::BuildFailed { label, status } => write!(f, "{label} build failed with {status}"),
             Self::MissingBuildFinished { label, observed } => {
-                write!(f, "{label} build omitted a successful build-finished message: {observed:?}")
+                write!(
+                    f,
+                    "{label} build omitted a successful build-finished message: {observed:?}"
+                )
             }
             Self::MissingArtifactExecutable { label } => write!(f, "{label} compiler artifact has no executable path"),
             Self::MissingBuildFinishedSuccess => f.write_str("Cargo build-finished message has no success value"),
@@ -275,12 +278,9 @@ pub fn capture_cargo_artifacts(
             label: build_label.to_owned(),
             source,
         })?;
-    let stdout = child
-        .stdout
-        .take()
-        .ok_or_else(|| ArtifactError::MissingStdoutPipe {
-            label: build_label.to_owned(),
-        })?;
+    let stdout = child.stdout.take().ok_or_else(|| ArtifactError::MissingStdoutPipe {
+        label: build_label.to_owned(),
+    })?;
     let mut artifacts = BTreeSet::new();
     let mut build_finished = None;
     for line in BufReader::new(stdout).lines() {
@@ -323,12 +323,11 @@ fn observe_cargo_message(
 ) -> Result<(), ArtifactError> {
     match message.get("reason").and_then(Value::as_str) {
         Some("compiler-artifact") if selector.matches(message) => {
-            let executable = message
-                .get("executable")
-                .and_then(Value::as_str)
-                .ok_or_else(|| ArtifactError::MissingArtifactExecutable {
+            let executable = message.get("executable").and_then(Value::as_str).ok_or_else(|| {
+                ArtifactError::MissingArtifactExecutable {
                     label: selector.label.to_owned(),
-                })?;
+                }
+            })?;
             artifacts.insert(PathBuf::from(executable));
         }
         Some("compiler-message") => {

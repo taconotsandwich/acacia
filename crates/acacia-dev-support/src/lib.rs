@@ -168,10 +168,8 @@ pub fn workspace_root() -> Result<PathBuf, WorkspaceRootError> {
     loop {
         let manifest = dir.join("Cargo.toml");
         if manifest.exists() {
-            let text = std::fs::read_to_string(&manifest).map_err(|source| WorkspaceRootError::ReadManifest {
-                path: manifest,
-                source,
-            })?;
+            let text = std::fs::read_to_string(&manifest)
+                .map_err(|source| WorkspaceRootError::ReadManifest { path: manifest, source })?;
             if text.contains("[workspace]") {
                 return Ok(dir);
             }

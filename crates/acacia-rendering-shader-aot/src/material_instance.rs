@@ -28,7 +28,10 @@ impl fmt::Display for MaterialInstanceCompileError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::UnsupportedSchema { actual, expected } => {
-                write!(f, "material instance: unsupported version {actual}; expected {expected}")
+                write!(
+                    f,
+                    "material instance: unsupported version {actual}; expected {expected}"
+                )
             }
             Self::NilShader => f.write_str("material instance references a nil material shader"),
             Self::ShaderMismatch { referenced, received } => write!(
@@ -147,13 +150,14 @@ fn compile_property(
         });
         return Ok(());
     }
-    let (packed, count) = property
-        .kind
-        .pack_uniform_words(value)
-        .map_err(|err| MaterialInstanceCompileError::PackUniform {
-            property: property.name.clone(),
-            detail: err.to_string(),
-        })?;
+    let (packed, count) =
+        property
+            .kind
+            .pack_uniform_words(value)
+            .map_err(|err| MaterialInstanceCompileError::PackUniform {
+                property: property.name.clone(),
+                detail: err.to_string(),
+            })?;
     write_words(words, property.offset, &packed[..count])
 }
 

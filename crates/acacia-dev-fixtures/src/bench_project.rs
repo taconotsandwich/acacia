@@ -8,13 +8,33 @@ use std::{
 #[derive(Debug)]
 pub enum BenchProjectError {
     WorkspaceRootNotFound,
-    MissingManifest { path: PathBuf },
-    MissingAssetsDir { path: PathBuf },
-    CreateDir { path: PathBuf, source: io::Error },
-    ReadDir { path: PathBuf, source: io::Error },
-    ReadDirEntry { path: PathBuf, source: io::Error },
-    InspectFileType { path: PathBuf, source: io::Error },
-    CopyFile { from: PathBuf, to: PathBuf, source: io::Error },
+    MissingManifest {
+        path: PathBuf,
+    },
+    MissingAssetsDir {
+        path: PathBuf,
+    },
+    CreateDir {
+        path: PathBuf,
+        source: io::Error,
+    },
+    ReadDir {
+        path: PathBuf,
+        source: io::Error,
+    },
+    ReadDirEntry {
+        path: PathBuf,
+        source: io::Error,
+    },
+    InspectFileType {
+        path: PathBuf,
+        source: io::Error,
+    },
+    CopyFile {
+        from: PathBuf,
+        to: PathBuf,
+        source: io::Error,
+    },
 }
 
 impl fmt::Display for BenchProjectError {
@@ -107,12 +127,10 @@ pub fn copy_clean_project_tree(source: &Path, destination: &Path) -> Result<(), 
         }
         let source_path = entry.path();
         let destination_path = destination.join(&file_name);
-        let file_type = entry
-            .file_type()
-            .map_err(|err| BenchProjectError::InspectFileType {
-                path: source_path.clone(),
-                source: err,
-            })?;
+        let file_type = entry.file_type().map_err(|err| BenchProjectError::InspectFileType {
+            path: source_path.clone(),
+            source: err,
+        })?;
         if file_type.is_dir() {
             copy_clean_project_tree(&source_path, &destination_path)?;
         } else if file_type.is_file() {

@@ -33,7 +33,9 @@ fn fixture_command_requires_one_known_row() {
         let error = stage_fixture(args).unwrap_err();
         assert!(matches!(error, FixtureError::InvalidFixtureArg { .. }), "{error}");
         assert!(
-            error.to_string().contains("fixture requires one of <import-worker|play-child|"),
+            error
+                .to_string()
+                .contains("fixture requires one of <import-worker|play-child|"),
             "{error}"
         );
     }

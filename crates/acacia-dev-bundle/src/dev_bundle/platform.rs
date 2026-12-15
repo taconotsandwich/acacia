@@ -21,7 +21,10 @@ impl fmt::Display for HostPlatformError {
                 "unsupported OS: {os}. Supported build hosts are Fedora, Ubuntu, SteamOS, and Apple Silicon macOS."
             ),
             Self::UnsupportedLinuxDistro { id } => {
-                write!(f, "unsupported Linux distribution '{id}'; expected fedora, steamos, or ubuntu")
+                write!(
+                    f,
+                    "unsupported Linux distribution '{id}'; expected fedora, steamos, or ubuntu"
+                )
             }
             Self::LinuxTargetRequiresLinuxHost { target } => write!(
                 f,
@@ -78,9 +81,9 @@ impl HostPlatform {
         match (self, target) {
             (Self::MacOs, TargetPlatform::MacOS) => Ok(()),
             (Self::Linux, target) if target.is_linux() => Ok(()),
-            (Self::MacOs, target) if target.is_linux() => Err(HostPlatformError::LinuxTargetRequiresLinuxHost {
-                target: target.id(),
-            }),
+            (Self::MacOs, target) if target.is_linux() => {
+                Err(HostPlatformError::LinuxTargetRequiresLinuxHost { target: target.id() })
+            }
             (Self::Linux, TargetPlatform::MacOS) => Err(HostPlatformError::MacOsTargetRequiresAppleSilicon),
             _ => Err(HostPlatformError::UnsupportedTargetOnHost { target: target.id() }),
         }

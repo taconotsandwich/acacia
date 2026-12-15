@@ -66,10 +66,7 @@ fn coverage_lists_require_sorted_canonical_rows_and_reasoned_exclusions() {
     );
 
     let vague = validated_exclusions(&[("acacia-core", "no oracle yet")]).unwrap_err();
-    assert!(
-        matches!(vague, RowsError::InvalidExclusionRationale { .. }),
-        "{vague}"
-    );
+    assert!(matches!(vague, RowsError::InvalidExclusionRationale { .. }), "{vague}");
     let reasoned = validated_exclusions(&[(
         "acacia-core",
         "acacia-core is excluded from package coverage in this fixture.",

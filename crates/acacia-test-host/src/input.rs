@@ -14,20 +14,35 @@ pub use windows::report_frame;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum TestInputError {
-    NoWindowPackage { window: u64 },
+    NoWindowPackage {
+        window: u64,
+    },
     NoInputState,
-    WindowNotOpen { window: u64 },
-    AmbiguousWindow { selector: TestWindow },
+    WindowNotOpen {
+        window: u64,
+    },
+    AmbiguousWindow {
+        selector: TestWindow,
+    },
     WindowOpenMismatch {
         selector: TestWindow,
         expected: bool,
         actual: bool,
     },
-    WindowSelectorNotOpen { selector: TestWindow },
-    NonPositiveWindowDimensions { width: u32, height: u32 },
+    WindowSelectorNotOpen {
+        selector: TestWindow,
+    },
+    NonPositiveWindowDimensions {
+        width: u32,
+        height: u32,
+    },
     InvalidControl(String),
-    UnknownGamepadButton { button: u32 },
-    UnknownGamepadAxis { axis: u32 },
+    UnknownGamepadButton {
+        button: u32,
+    },
+    UnknownGamepadAxis {
+        axis: u32,
+    },
     NotAnInputCommand,
 }
 
@@ -42,7 +57,10 @@ impl fmt::Display for TestInputError {
                 selector,
                 expected,
                 actual,
-            } => write!(f, "test window {selector:?}: expected open={expected}, actual open={actual}"),
+            } => write!(
+                f,
+                "test window {selector:?}: expected open={expected}, actual open={actual}"
+            ),
             Self::WindowSelectorNotOpen { selector } => write!(f, "test window {selector:?} is not open"),
             Self::NonPositiveWindowDimensions { .. } => f.write_str("test window dimensions must be positive"),
             Self::InvalidControl(message) => f.write_str(message),

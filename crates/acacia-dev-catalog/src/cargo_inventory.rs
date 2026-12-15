@@ -289,10 +289,7 @@ impl ManifestTargetSettings {
                 .and_then(toml::Value::as_str)
                 .filter(|name| !name.is_empty())
                 .ok_or_else(|| {
-                    invalid_manifest(
-                        path,
-                        format!("`[[{section}]]` target settings require a nonempty name"),
-                    )
+                    invalid_manifest(path, format!("`[[{section}]]` target settings require a nonempty name"))
                 })?;
             if let Some(bench) = bench {
                 let key = (kind, name.to_owned());

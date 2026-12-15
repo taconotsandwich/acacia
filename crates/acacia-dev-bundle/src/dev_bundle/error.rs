@@ -64,7 +64,8 @@ impl fmt::Display for BundleError {
                 write!(f, "another Acacia bundle build owns {}: {source}", path.display())
             }
             Self::MissingHeadedAppFeatures => f.write_str(
-                "the editor and launcher apps need acacia-dev-bundle built with --features acacia-ui,scripting-rs; run it through `just bundle`",
+                "the editor and launcher apps need acacia-dev-bundle built with \
+                 --features acacia-ui,scripting-rs; run it through `just bundle`",
             ),
             Self::MacosOptionsRequirePackage => {
                 f.write_str("--signing-identity and --notarize-profile require --package")

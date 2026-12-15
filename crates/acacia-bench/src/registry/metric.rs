@@ -25,9 +25,7 @@ impl fmt::Display for MetricError {
             Self::UnknownMetric { metric } => write!(f, "unknown benchmark metric {metric}"),
             Self::InvalidNamedMetric { metric, source } => write!(f, "benchmark metric {metric}: {source}"),
             Self::InvalidUnit => f.write_str("metric unit must be nonempty and contain no control characters"),
-            Self::InvalidRelativeThreshold => {
-                f.write_str("metric relative_threshold must be finite and nonnegative")
-            }
+            Self::InvalidRelativeThreshold => f.write_str("metric relative_threshold must be finite and nonnegative"),
             Self::InvalidScale => f.write_str("metric scale must be finite and positive"),
             Self::InvalidMinimumRepeats => {
                 f.write_str("metric minimum_repeats must be positive and at least five when paired")
@@ -81,10 +79,12 @@ impl Metric {
         let definition = definitions.get(self).ok_or_else(|| MetricError::UnknownMetric {
             metric: self.as_str().to_owned(),
         })?;
-        definition.validate().map_err(|source| MetricError::InvalidNamedMetric {
-            metric: self.as_str().to_owned(),
-            source: Box::new(source),
-        })?;
+        definition
+            .validate()
+            .map_err(|source| MetricError::InvalidNamedMetric {
+                metric: self.as_str().to_owned(),
+                source: Box::new(source),
+            })?;
         Ok(Self {
             name: self.name.clone(),
             definition: Some(Box::new(definition.clone())),

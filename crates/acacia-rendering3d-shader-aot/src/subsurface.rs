@@ -140,12 +140,26 @@ pub struct Fixture {
 /// Why preparing or loading a subsurface oracle fixture failed.
 #[derive(Debug)]
 pub enum SubsurfaceFixtureError {
-    InvalidDestination { path: std::path::PathBuf },
-    CreateDirectory { path: std::path::PathBuf, source: std::io::Error },
+    InvalidDestination {
+        path: std::path::PathBuf,
+    },
+    CreateDirectory {
+        path: std::path::PathBuf,
+        source: std::io::Error,
+    },
     Serialize(serde_json::Error),
-    WriteFixture { path: std::path::PathBuf, source: std::io::Error },
-    ReadFixture { path: std::path::PathBuf, source: std::io::Error },
-    ParseFixture { path: std::path::PathBuf, source: serde_json::Error },
+    WriteFixture {
+        path: std::path::PathBuf,
+        source: std::io::Error,
+    },
+    ReadFixture {
+        path: std::path::PathBuf,
+        source: std::io::Error,
+    },
+    ParseFixture {
+        path: std::path::PathBuf,
+        source: serde_json::Error,
+    },
     SourceChanged,
     InvalidSignals,
 }

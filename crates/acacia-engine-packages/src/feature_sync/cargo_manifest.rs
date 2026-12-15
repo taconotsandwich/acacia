@@ -297,12 +297,13 @@ pub(crate) fn read_cargo_features_from_text(
             })?
             .iter()
             .map(|entry| {
-                entry.as_str().map(str::to_string).ok_or_else(|| {
-                    CargoWorkspaceError::FeatureEntryNotString {
+                entry
+                    .as_str()
+                    .map(str::to_string)
+                    .ok_or_else(|| CargoWorkspaceError::FeatureEntryNotString {
                         feature: name.clone(),
                         path: path.to_path_buf(),
-                    }
-                })
+                    })
             })
             .collect::<Result<Vec<_>, _>>()?;
         parsed.insert(name.clone(), entries);

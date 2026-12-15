@@ -29,7 +29,11 @@ fn load_modules(
         &features.iter().map(|feature| (*feature).to_owned()).collect(),
         &MacroLibraries::default(),
     )
-    .map_err(|error| error.to_string().replace(&directory.path().display().to_string(), "<dir>"))
+    .map_err(|error| {
+        error
+            .to_string()
+            .replace(&directory.path().display().to_string(), "<dir>")
+    })
 }
 
 /// The gated modules of [`load_modules`].

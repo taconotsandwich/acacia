@@ -176,9 +176,7 @@ fn resolved_normal_inventory(
         })
         .map(|package| package.id.clone())
         .ok_or(FeatureSyncError::CargoMetadataMissingRuntime)?;
-    let resolve = metadata
-        .resolve
-        .ok_or(FeatureSyncError::CargoMetadataMissingResolve)?;
+    let resolve = metadata.resolve.ok_or(FeatureSyncError::CargoMetadataMissingResolve)?;
     let packages = metadata
         .packages
         .into_iter()

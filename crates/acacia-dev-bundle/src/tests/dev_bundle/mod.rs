@@ -582,7 +582,10 @@ fn only_headed_apps_need_the_ui_and_rust_scripting_features() {
     } else {
         let error = headed.unwrap_err();
         assert!(matches!(error, BundleError::MissingHeadedAppFeatures), "{error}");
-        assert!(error.to_string().contains("--features acacia-ui,scripting-rs"), "{error}");
+        assert!(
+            error.to_string().contains("--features acacia-ui,scripting-rs"),
+            "{error}"
+        );
         assert!(error.to_string().contains("just bundle"), "{error}");
     }
 }

@@ -117,7 +117,9 @@ pub(super) fn partition(
                 .targets
                 .iter()
                 .find(|built| crate::cargo_selection::target_identity(built).as_ref() == Some(&target))
-                .ok_or_else(|| RowsError::BreadthPolicy(format!("breadth target {target:?} is absent from {package}")))?;
+                .ok_or_else(|| {
+                    RowsError::BreadthPolicy(format!("breadth target {target:?} is absent from {package}"))
+                })?;
             for name in &names {
                 if exclusions.get(&target).is_some_and(|excluded| excluded.contains(name)) {
                     continue;

@@ -513,7 +513,11 @@ fn compile_dirty_shader_task(
 
     let composed = match compose_project_shader(&task.source, imports) {
         Ok(composed) => composed,
-        Err(error) => return Ok(DirtyTaskOutcome::Failed { message: error.to_string() }),
+        Err(error) => {
+            return Ok(DirtyTaskOutcome::Failed {
+                message: error.to_string(),
+            });
+        }
     };
     let prepared = match prepare_variant(composed) {
         Ok(prepared) => prepared,

@@ -430,10 +430,12 @@ impl BenchmarkRegistry {
                 .collect();
             target.metrics = file.metrics.clone();
             let resolve = |metric: &Metric| {
-                metric.resolve(&file.metrics).map_err(|source| RegistryError::TargetMetric {
-                    target_id: target.id.clone(),
-                    source,
-                })
+                metric
+                    .resolve(&file.metrics)
+                    .map_err(|source| RegistryError::TargetMetric {
+                        target_id: target.id.clone(),
+                        source,
+                    })
             };
             target.metric = resolve(&target.metric)?;
             for metric in target.case_metrics.values_mut() {

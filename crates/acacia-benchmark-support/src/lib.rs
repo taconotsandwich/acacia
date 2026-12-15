@@ -161,7 +161,8 @@ impl fmt::Display for BenchmarkSampleError {
                 actual,
             } => write!(
                 f,
-                "{variable} samples do not exactly match this benchmark target: expected={expected:?}, actual={actual:?}"
+                "{variable} samples do not exactly match this benchmark target: \
+                 expected={expected:?}, actual={actual:?}"
             ),
             Self::MissingSampleEntry { variable, id } => {
                 write!(f, "{variable} does not contain required sample '{id}'")
@@ -218,9 +219,7 @@ impl std::error::Error for BenchmarkSampleError {
             | Self::ReadFile { source, .. }
             | Self::CanonicalizeStartupWorld { source, .. } => Some(source),
             Self::ParseToml { source, .. } => Some(source),
-            Self::OpenImportStore { source, .. } | Self::SerializeAssetRegistry { source, .. } => {
-                Some(source.as_ref())
-            }
+            Self::OpenImportStore { source, .. } | Self::SerializeAssetRegistry { source, .. } => Some(source.as_ref()),
             _ => None,
         }
     }
@@ -234,9 +233,8 @@ pub struct BenchmarkSamples {
 impl BenchmarkSamples {
     pub fn require(ids: &[&str]) -> Result<Self, BenchmarkSampleError> {
         validate_requested_ids(ids)?;
-        let raw = env::var(ENVIRONMENT).map_err(|_| BenchmarkSampleError::MissingEnvironment {
-            variable: ENVIRONMENT,
-        })?;
+        let raw =
+            env::var(ENVIRONMENT).map_err(|_| BenchmarkSampleError::MissingEnvironment { variable: ENVIRONMENT })?;
         let values: BTreeMap<String, String> =
             serde_json::from_str(&raw).map_err(|source| BenchmarkSampleError::ParseEnvironment {
                 variable: ENVIRONMENT,
@@ -324,11 +322,10 @@ fn validate_sample(id: &str, path: &Path) -> Result<u64, BenchmarkSampleError> {
     }
     let manifest_path = root.join("acacia.toml");
     let manifest_text = read_text(&manifest_path, "project manifest")?;
-    let manifest: toml::Value =
-        toml::from_str(&manifest_text).map_err(|source| BenchmarkSampleError::ParseToml {
-            path: manifest_path.clone(),
-            source,
-        })?;
+    let manifest: toml::Value = toml::from_str(&manifest_text).map_err(|source| BenchmarkSampleError::ParseToml {
+        path: manifest_path.clone(),
+        source,
+    })?;
     let startup = manifest
         .get("build")
         .and_then(|build| build.get("startup_world"))
@@ -392,10 +389,8 @@ fn safe_project_path(root: &Path, relative: &str) -> Result<PathBuf, BenchmarkSa
         });
     }
     let joined = root.join(path);
-    let canonical = fs::canonicalize(&joined).map_err(|source| BenchmarkSampleError::CanonicalizeStartupWorld {
-        path: joined,
-        source,
-    })?;
+    let canonical = fs::canonicalize(&joined)
+        .map_err(|source| BenchmarkSampleError::CanonicalizeStartupWorld { path: joined, source })?;
     if !canonical.starts_with(root) {
         return Err(BenchmarkSampleError::StartupWorldEscapesRoot { path: canonical });
     }

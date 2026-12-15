@@ -18,7 +18,9 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
     args.remove(0);
 
     match command.as_str() {
-        "build-import-fixture" => import_artifacts::provision_build_import_fixture(args).map_err(|error| error.to_string()),
+        "build-import-fixture" => {
+            import_artifacts::provision_build_import_fixture(args).map_err(|error| error.to_string())
+        }
         "coreclr-import-fixture" => {
             import_artifacts::provision_coreclr_import_fixture(args).map_err(|error| error.to_string())
         }

@@ -185,13 +185,10 @@ fn emit_variant_inner(variant: &PreparedVariant) -> Result<(Vec<u8>, MetalBacken
         let metadata = &variant.entry_metadata[index];
         let mut bindings = Vec::with_capacity(metadata.used_bindings.len());
         for binding in &metadata.used_bindings {
-            let target = resources
-                .resources
-                .get(binding)
-                .ok_or(MetalEmitError::OmittedBinding {
-                    group: binding.group,
-                    binding: binding.binding,
-                })?;
+            let target = resources.resources.get(binding).ok_or(MetalEmitError::OmittedBinding {
+                group: binding.group,
+                binding: binding.binding,
+            })?;
             let sampler = match target.sampler {
                 Some(naga::back::msl::BindSamplerTarget::Resource(slot)) => Some(u16::from(slot)),
                 Some(naga::back::msl::BindSamplerTarget::Inline(_)) => {

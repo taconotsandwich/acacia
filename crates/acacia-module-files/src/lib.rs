@@ -74,7 +74,12 @@ impl fmt::Display for ModuleDeclareError {
                 write!(f, "`mod {name};` inside a block loads no file without #[path]")
             }
             Self::AmbiguousFile { name, flat, nested } => {
-                write!(f, "`mod {name};` resolves to both of {} and {}", flat.display(), nested.display())
+                write!(
+                    f,
+                    "`mod {name};` resolves to both of {} and {}",
+                    flat.display(),
+                    nested.display()
+                )
             }
             Self::MissingFile { name, flat, nested } => {
                 write!(

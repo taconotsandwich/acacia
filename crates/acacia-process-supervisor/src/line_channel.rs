@@ -143,7 +143,11 @@ impl fmt::Display for LineChannelError {
                 cleanup.write_suffix(formatter)
             }
             Self::TimedOut { timeout, cleanup } => {
-                write!(formatter, "the process did not answer within {} ms", timeout.as_millis())?;
+                write!(
+                    formatter,
+                    "the process did not answer within {} ms",
+                    timeout.as_millis()
+                )?;
                 cleanup.write_suffix(formatter)
             }
             Self::SendOneway { source, cleanup } => {
@@ -155,7 +159,10 @@ impl fmt::Display for LineChannelError {
                 cleanup.write_suffix(formatter)
             }
             Self::Exchange { source, cleanup } => {
-                write!(formatter, "exchanging a process request with the child failed: {source}")?;
+                write!(
+                    formatter,
+                    "exchanging a process request with the child failed: {source}"
+                )?;
                 cleanup.write_suffix(formatter)
             }
             Self::ClosedWithoutAnswering { cleanup } => {
@@ -277,12 +284,11 @@ impl LineChannel {
     pub fn spawn(command: &mut Command, timeout: Duration) -> Result<Self, LineChannelError> {
         crate::trace_env::propagate_trace_env(command);
         command.stdin(Stdio::piped()).stdout(Stdio::piped());
-        let (mut process, containment) = ProcessContainment::spawn(command).map_err(|error| {
-            LineChannelError::Spawn {
+        let (mut process, containment) =
+            ProcessContainment::spawn(command).map_err(|error| LineChannelError::Spawn {
                 program: command.get_program().to_os_string(),
                 source: Arc::new(error),
-            }
-        })?;
+            })?;
         let (Some(answers), Some(requests)) = (process.stdout.take(), process.stdin.take()) else {
             let cleanup = abort_spawn(&mut process, &containment);
             return Err(LineChannelError::MissingPipes { cleanup });
@@ -437,9 +443,9 @@ impl LineChannel {
                         return Err(self.retire_interrupted(kind));
                     }
                     if frame.0.is_empty() {
-                        return Err(self.retire_with(true, |cleanup| {
-                            LineChannelError::ClosedWithoutAnswering { cleanup }
-                        }));
+                        return Err(
+                            self.retire_with(true, |cleanup| LineChannelError::ClosedWithoutAnswering { cleanup })
+                        );
                     }
                     return Ok(frame);
                 }
@@ -453,9 +459,8 @@ impl LineChannel {
                     if let Some(child) = &mut self.child {
                         match child.try_wait() {
                             Ok(Some(_)) => {
-                                let failure = self.retire_with(true, |cleanup| {
-                                    LineChannelError::ExitedBeforeAnswering { cleanup }
-                                });
+                                let failure = self
+                                    .retire_with(true, |cleanup| LineChannelError::ExitedBeforeAnswering { cleanup });
                                 // Cleanup ends the reader, which first passes on
                                 // what the child wrote just before it exited.
                                 if let Ok(Ok(frame)) = self.transport.receive(Duration::ZERO)
@@ -476,9 +481,7 @@ impl LineChannel {
                     }
                 }
                 Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
-                    return Err(
-                        self.retire_with(true, |cleanup| LineChannelError::TransportStopped { cleanup }),
-                    );
+                    return Err(self.retire_with(true, |cleanup| LineChannelError::TransportStopped { cleanup }));
                 }
             }
         }

@@ -1,5 +1,7 @@
 //! Cross-platform host telemetry, process-tree sampling, GPU probing, and child CPU accounting.
 
+#[cfg(target_os = "linux")]
+use std::{collections::HashMap, time::Instant};
 use std::{
     fmt, io,
     path::{Path, PathBuf},
@@ -9,8 +11,6 @@ use std::{
         atomic::{AtomicBool, AtomicU32},
     },
 };
-#[cfg(target_os = "linux")]
-use std::{collections::HashMap, time::Instant};
 
 pub mod parsers;
 
@@ -21,25 +21,52 @@ mod windows;
 
 #[derive(Debug)]
 pub enum HostTelemetryError {
-    InstallSignalHandler { label: &'static str, source: io::Error },
-    SpawnCommand { source: io::Error },
-    WaitChild { pid: Option<u32>, source: io::Error },
-    ReadPath { path: &'static str, source: io::Error },
-    RunCommand { command: String, source: io::Error },
-    CommandFailed { command: String, status: ExitStatus },
-    ParseOutput { target: String },
+    InstallSignalHandler {
+        label: &'static str,
+        source: io::Error,
+    },
+    SpawnCommand {
+        source: io::Error,
+    },
+    WaitChild {
+        pid: Option<u32>,
+        source: io::Error,
+    },
+    ReadPath {
+        path: &'static str,
+        source: io::Error,
+    },
+    RunCommand {
+        command: String,
+        source: io::Error,
+    },
+    CommandFailed {
+        command: String,
+        status: ExitStatus,
+    },
+    ParseOutput {
+        target: String,
+    },
     ParseInt {
         target: &'static str,
         source: std::num::ParseIntError,
     },
-    UnsupportedPlatform { operation: &'static str },
-    EncodePath { path: PathBuf, source: std::ffi::NulError },
+    UnsupportedPlatform {
+        operation: &'static str,
+    },
+    EncodePath {
+        path: PathBuf,
+        source: std::ffi::NulError,
+    },
     StatFs {
         api: &'static str,
         path: PathBuf,
         source: io::Error,
     },
-    SystemCall { api: &'static str, source: io::Error },
+    SystemCall {
+        api: &'static str,
+        source: io::Error,
+    },
 }
 
 impl fmt::Display for HostTelemetryError {

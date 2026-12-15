@@ -9,9 +9,18 @@ const LS_FILES_ARGS: [&str; 3] = ["ls-files", "--cached", "-z"];
 
 #[derive(Debug)]
 pub enum GitSourceFilesError {
-    Run { label: String, source: io::Error },
-    Failed { label: String, status: ExitStatus },
-    NonUtf8Path { message: String, source: std::str::Utf8Error },
+    Run {
+        label: String,
+        source: io::Error,
+    },
+    Failed {
+        label: String,
+        status: ExitStatus,
+    },
+    NonUtf8Path {
+        message: String,
+        source: std::str::Utf8Error,
+    },
 }
 
 impl fmt::Display for GitSourceFilesError {

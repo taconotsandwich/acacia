@@ -24,7 +24,9 @@ pub enum EditorNativeImageError {
     Io(#[from] io::Error),
     #[error(transparent)]
     Json(#[from] serde_json::Error),
-    #[error("The native plugins built for the editor are not the ones this project declares; rebuild the project's plugins")]
+    #[error(
+        "The native plugins built for the editor are not the ones this project declares; rebuild the project's plugins"
+    )]
     DeclaredPluginsMismatch,
 }
 

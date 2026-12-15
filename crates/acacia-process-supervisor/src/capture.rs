@@ -99,10 +99,16 @@ impl fmt::Display for PipeCaptureError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::MissingStdoutPipe { description } => {
-                write!(formatter, "{description}: child stdout pipe was not available after spawn")
+                write!(
+                    formatter,
+                    "{description}: child stdout pipe was not available after spawn"
+                )
             }
             Self::MissingStderrPipe { description } => {
-                write!(formatter, "{description}: child stderr pipe was not available after spawn")
+                write!(
+                    formatter,
+                    "{description}: child stderr pipe was not available after spawn"
+                )
             }
             Self::SpawnStdoutReader { description, source } => {
                 write!(formatter, "{description}: start stdout capture reader: {source}")

@@ -65,9 +65,7 @@ impl fmt::Display for CaptureError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Canonicalize { path, source } => write!(formatter, "canonicalize {}: {source}", path.display()),
-            Self::NotCheckoutRoot { .. } => {
-                formatter.write_str("engine source must be the root of its Git checkout")
-            }
+            Self::NotCheckoutRoot { .. } => formatter.write_str("engine source must be the root of its Git checkout"),
             Self::ReadManifest { path, source } => write!(formatter, "read {}: {source}", path.display()),
             Self::ParseManifest { path, source } => write!(formatter, "parse {}: {source}", path.display()),
             Self::MissingPackageVersion { .. } => {

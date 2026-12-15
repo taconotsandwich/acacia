@@ -456,9 +456,7 @@ fn record_harness_value<'a>(
 
 fn record_skip<'a>(skips: &mut Vec<&'a str>, value: &'a str) -> Result<(), CargoSelectionError> {
     if skips.contains(&value) {
-        Err(CargoSelectionError::DuplicateSkip {
-            skip: value.to_owned(),
-        })
+        Err(CargoSelectionError::DuplicateSkip { skip: value.to_owned() })
     } else {
         skips.push(value);
         Ok(())

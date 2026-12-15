@@ -389,12 +389,11 @@ fn git_ref_exists(root: &Path, reference: &str) -> bool {
 fn run_git(root: &Path, args: &[&str]) -> Result<Vec<u8>, EngineProfileError> {
     let mut command = Command::new("git");
     command.current_dir(root).args(args);
-    let output = run_captured_command(&mut command, VERIFIER_HELPER_TIMEOUT).map_err(|source| {
-        EngineProfileError::RunGit {
+    let output =
+        run_captured_command(&mut command, VERIFIER_HELPER_TIMEOUT).map_err(|source| EngineProfileError::RunGit {
             args: args.join(" "),
             source,
-        }
-    })?;
+        })?;
     if !output.status.success() {
         return Err(EngineProfileError::GitFailed {
             args: args.join(" "),

@@ -173,7 +173,8 @@ impl fmt::Display for MaterialShaderCompileError {
             Self::PrepareVariant(source) => fmt::Display::fmt(source, f),
             Self::ComputeEntryUnsupported { entry } => write!(
                 f,
-                "material shader contains compute entry point '{entry}'; material passes support vertex and fragment stages only"
+                "material shader contains compute entry point '{entry}'; \
+                 material passes support vertex and fragment stages only"
             ),
             Self::NoPasses => f.write_str("material shader must declare at least one pass"),
             Self::MixedUiAnd3DPasses => f.write_str("material shader cannot mix ui passes with 3D render passes"),
@@ -196,7 +197,8 @@ impl fmt::Display for MaterialShaderCompileError {
             }
             Self::BindingOutsideMaterialGroup { group, binding } => write!(
                 f,
-                "binding @group({group}) @binding({binding}) is outside the project material group and is not part of the public Acacia shader ABI"
+                "binding @group({group}) @binding({binding}) is outside the project material group \
+                 and is not part of the public Acacia shader ABI"
             ),
             Self::ReservedAbiBindingMismatch {
                 group,
@@ -234,7 +236,10 @@ impl fmt::Display for MaterialShaderCompileError {
             ),
             Self::MissingUniformField { name } => write!(f, "material uniform has no field named '{name}'"),
             Self::PropertyTypeMismatch { property } => {
-                write!(f, "material property '{property}' does not match its WGSL uniform field type")
+                write!(
+                    f,
+                    "material property '{property}' does not match its WGSL uniform field type"
+                )
             }
             Self::UndescribedUniformField { name } => {
                 write!(f, "material uniform field '{name}' has no property descriptor")
@@ -244,11 +249,13 @@ impl fmt::Display for MaterialShaderCompileError {
             }
             Self::InvalidTextureBinding { name, material_group } => write!(
                 f,
-                "material texture property '{name}' must name a non-multisampled texture_2d<f32> in @group({material_group}) above binding 0"
+                "material texture property '{name}' must name a non-multisampled texture_2d<f32> \
+                 in @group({material_group}) above binding 0"
             ),
             Self::InvalidSamplerBinding { name, material_group } => write!(
                 f,
-                "material sampler '{name}' must name a non-comparison sampler in @group({material_group}) above binding 0"
+                "material sampler '{name}' must name a non-comparison sampler \
+                 in @group({material_group}) above binding 0"
             ),
             Self::DuplicateSampler { name } => write!(f, "material sampler '{name}' is declared more than once"),
             Self::UnreferencedSampler { name } => {

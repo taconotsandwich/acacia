@@ -10,7 +10,6 @@ mod breadth;
 mod error;
 mod feature_coverage;
 
-pub use error::RowsError;
 #[cfg(test)]
 pub use self::breadth::{BUILD_IMPORT_WORKER_FIXTURE, breadth_packages};
 #[cfg(test)]
@@ -19,6 +18,7 @@ pub use self::{
     breadth::{Capability, EXCLUDED_PACKAGES, NAMED_STEP_PACKAGES, breadth_rows, coverage_partition},
     feature_coverage::feature_coverage_rows,
 };
+pub use error::RowsError;
 
 const USAGE: &str = "usage: acacia-dev-catalog <breadth|feature-coverage|build-groups|package-steps|engine-profile>";
 

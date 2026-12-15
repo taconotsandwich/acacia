@@ -29,9 +29,9 @@ pub enum InputRecordingError {
 impl fmt::Display for InputRecordingError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidClock { .. } => {
-                f.write_str("input recording requires positive resolved frame/fixed clock deltas in a live engine frame")
-            }
+            Self::InvalidClock { .. } => f.write_str(
+                "input recording requires positive resolved frame/fixed clock deltas in a live engine frame",
+            ),
             Self::ZeroDuration => f.write_str("input recording duration must be positive"),
             Self::OutOfOrderOrOutOfRange { .. } => {
                 f.write_str("recorded input offsets must be ordered and precede the final application frame")

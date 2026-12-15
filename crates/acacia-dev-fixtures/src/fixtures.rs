@@ -21,23 +21,14 @@ use crate::test_artifacts::{
 
 #[derive(Debug)]
 pub enum FixtureError {
-    InvalidFixtureArg {
-        received: Vec<String>,
-    },
+    InvalidFixtureArg { received: Vec<String> },
     WorkspaceRoot(WorkspaceRootError),
     Artifact(ArtifactError),
     WorkspaceArtifact(WorkspaceArtifactError),
-    UnexpectedExecutableCount {
-        label: &'static str,
-        count: usize,
-    },
+    UnexpectedExecutableCount { label: &'static str, count: usize },
     EmptyProfilePackageId,
-    UnknownProfilePackage {
-        id: String,
-    },
-    DuplicateProfilePackage {
-        id: String,
-    },
+    UnknownProfilePackage { id: String },
+    DuplicateProfilePackage { id: String },
     EmptyProfile,
     ResolveProfile(EnginePackageError),
     ReadProfileEnv(std::env::VarError),

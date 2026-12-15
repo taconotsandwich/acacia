@@ -1,6 +1,4 @@
-use super::{
-    Build, EngineSource, PlayImageBenchmarkError, assert_reuse, build, project, snapshot::inventory, source,
-};
+use super::{Build, EngineSource, PlayImageBenchmarkError, assert_reuse, build, project, snapshot::inventory, source};
 use acacia_asset::hash_file;
 use serde::{Deserialize, Serialize};
 use std::{

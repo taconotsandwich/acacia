@@ -39,10 +39,7 @@ fn invalid_offsets_and_non_input_commands_are_rejected_before_replay() {
         name: "not input".into(),
         text: "".into(),
     };
-    assert!(matches!(
-        recording.validate(),
-        Err(InputRecordingError::InvalidCommand)
-    ));
+    assert!(matches!(recording.validate(), Err(InputRecordingError::InvalidCommand)));
     recording.commands = vec![
         RecordedInput {
             frame: 1,
@@ -97,10 +94,7 @@ fn recording_import_rejects_invalid_input_values_and_preserves_same_frame_order(
         },
     ] {
         recording.commands = vec![RecordedInput { frame: 0, command }];
-        assert!(matches!(
-            recording.to_json(),
-            Err(InputRecordingError::InvalidCommand)
-        ));
+        assert!(matches!(recording.to_json(), Err(InputRecordingError::InvalidCommand)));
     }
     recording.commands = vec![
         RecordedInput {

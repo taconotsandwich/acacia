@@ -335,7 +335,10 @@ fn fs_ui(input: AcaciaUiVertexOutput) -> @location(0) vec4<f32> {{
     let wrong_group = source.replace("@group(1)", "@group(3)");
     let error = compile(&descriptor, wrong_group).unwrap_err();
     assert!(
-        matches!(&error, MaterialShaderCompileError::BindingOutsideMaterialGroup { group: 3, .. }),
+        matches!(
+            &error,
+            MaterialShaderCompileError::BindingOutsideMaterialGroup { group: 3, .. }
+        ),
         "{error:?}"
     );
 }

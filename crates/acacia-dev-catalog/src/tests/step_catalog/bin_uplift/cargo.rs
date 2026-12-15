@@ -257,7 +257,8 @@ impl Reader<'_> {
     /// `cargo build`: every bin of each package it selects for the default,
     /// `--bins` and the test targets, which need them; one by `--bin`.
     fn build_bins(&self, line: &[&str], call: &Call<'_>, effects: &mut Effects) -> Result<(), String> {
-        let selection = cargo_command_selection(CargoSelectionCommand::Build, line).map_err(|error| error.to_string())?;
+        let selection =
+            cargo_command_selection(CargoSelectionCommand::Build, line).map_err(|error| error.to_string())?;
         let cargo = &selection.cargo;
         let mut every = cargo.targets.is_empty();
         let mut named = BTreeSet::new();

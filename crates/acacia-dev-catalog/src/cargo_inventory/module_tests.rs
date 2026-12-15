@@ -68,7 +68,10 @@ pub(super) fn root_tests(
 }
 
 /// The tests of the top-level module `module`, as [`root_tests`] reads them.
-pub(super) fn module_tests(module: &TopModule, macros: &ItemMacros<'_>) -> Result<Vec<ModuleTest>, CargoInventoryError> {
+pub(super) fn module_tests(
+    module: &TopModule,
+    macros: &ItemMacros<'_>,
+) -> Result<Vec<ModuleTest>, CargoInventoryError> {
     let mut walk = TestWalk {
         tests: Vec::new(),
         top: None,
@@ -139,12 +142,13 @@ impl TestWalk<'_> {
         } else {
             format!("{parent}::{name}")
         };
-        let declaration = context
-            .declare(item, Path::is_file)
-            .map_err(|source| CargoInventoryError::ModuleDeclare {
-                path: file.to_path_buf(),
-                source,
-            })?;
+        let declaration =
+            context
+                .declare(item, Path::is_file)
+                .map_err(|source| CargoInventoryError::ModuleDeclare {
+                    path: file.to_path_buf(),
+                    source,
+                })?;
         let mut gates = gates.to_vec();
         // The gated module's own gate is the unit's; only nested ones count.
         if !parent.is_empty() {
@@ -274,12 +278,11 @@ impl TestWalk<'_> {
             "macro_rules" | "prop_compose" => Ok(()),
             "proptest" => {
                 let gates = gated(gates)?;
-                let functions =
-                    proptest_functions(mac).map_err(|source| CargoInventoryError::ProptestSyntax {
-                        path: file.to_path_buf(),
-                        scope: scope.clone(),
-                        source,
-                    })?;
+                let functions = proptest_functions(mac).map_err(|source| CargoInventoryError::ProptestSyntax {
+                    path: file.to_path_buf(),
+                    scope: scope.clone(),
+                    source,
+                })?;
                 for (attributes, name) in functions {
                     self.function(file, &attributes, &name, path, &gates)?;
                 }

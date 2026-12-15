@@ -277,14 +277,15 @@ pub(super) fn disk_used_kib(path: &Path) -> Result<u64, HostTelemetryError> {
 #[cfg(not(target_os = "linux"))]
 pub(super) fn disk_used_kib(path: &Path) -> Result<u64, HostTelemetryError> {
     let probe = existing_ancestor(path);
-    let output = Command::new("df")
-        .arg("-Pk")
-        .arg(&probe)
-        .output()
-        .map_err(|source| HostTelemetryError::RunCommand {
-            command: format!("df -Pk {}", probe.display()),
-            source,
-        })?;
+    let output =
+        Command::new("df")
+            .arg("-Pk")
+            .arg(&probe)
+            .output()
+            .map_err(|source| HostTelemetryError::RunCommand {
+                command: format!("df -Pk {}", probe.display()),
+                source,
+            })?;
     if !output.status.success() {
         return Err(HostTelemetryError::CommandFailed {
             command: format!("df -Pk {}", probe.display()),

@@ -38,8 +38,8 @@ fn split(
         return Err(format!("{}: cannot partition a prefiltered breadth command", row.id));
     }
     let package = libtest.suites[0].package;
-    let enabled = enabled_features(package, &inventory.packages[package], &selection.cargo)
-        .map_err(|error| error.to_string())?;
+    let enabled =
+        enabled_features(package, &inventory.packages[package], &selection.cargo).map_err(|error| error.to_string())?;
     let end = row.args.iter().position(|arg| *arg == "--").unwrap_or(row.args.len());
     let mut suites = libtest.suites.clone();
     // Keep the original step ID for its library suite.

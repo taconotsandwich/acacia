@@ -170,10 +170,7 @@ fn metric_policy_rejects_invalid_scale_noise_and_repetition() {
             scale,
             ..Default::default()
         };
-        assert!(matches!(
-            definition.validate().unwrap_err(),
-            MetricError::InvalidScale
-        ));
+        assert!(matches!(definition.validate().unwrap_err(), MetricError::InvalidScale));
     }
     for noise in [-0.01, f64::NAN, f64::INFINITY] {
         let definition = MetricDefinition {
@@ -181,10 +178,7 @@ fn metric_policy_rejects_invalid_scale_noise_and_repetition() {
             noise: Some(noise),
             ..Default::default()
         };
-        assert!(matches!(
-            definition.validate().unwrap_err(),
-            MetricError::InvalidNoise
-        ));
+        assert!(matches!(definition.validate().unwrap_err(), MetricError::InvalidNoise));
     }
     for (paired, minimum_repeats) in [(false, 0), (true, 1), (true, 4)] {
         let definition = MetricDefinition {

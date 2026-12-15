@@ -44,8 +44,5 @@ fn cross_os_targets_are_rejected() {
 fn unsupported_linux_distribution_is_clear() {
     let err = detect_linux_target("ID=arch\n").unwrap_err();
 
-    assert_eq!(
-        err,
-        HostPlatformError::UnsupportedLinuxDistro { id: "arch".to_owned() }
-    );
+    assert_eq!(err, HostPlatformError::UnsupportedLinuxDistro { id: "arch".to_owned() });
 }

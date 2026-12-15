@@ -67,7 +67,11 @@ impl fmt::Display for ImportArtifactError {
                 write!(f, "{label} has no libtest host directory to stage into")
             }
             Self::MissingStagedWorker { label, path, source } => {
-                write!(f, "{label} is missing beside its libtest host at {}: {source}", path.display())
+                write!(
+                    f,
+                    "{label} is missing beside its libtest host at {}: {source}",
+                    path.display()
+                )
             }
             Self::InvalidStagedWorker { label, path } => {
                 write!(f, "{label} {} is not a nonempty regular file", path.display())

@@ -239,10 +239,8 @@ crates/acacia-cloth/src/tests/solver/contact_velocity_tests/mod.rs	-	1
 crates/acacia-collections-ffi/src/tests/mod.rs	-	1
 crates/acacia-collections/tests/integration/collections_phase_gate.rs	-	1
 crates/acacia-dev-bundle/src/app_install/layout.rs	-	2
-crates/acacia-dev-bundle/src/dev_bundle.rs	-	1
 crates/acacia-dev-bundle/src/tests/dev_bundle/sign/mod.rs	-	3
 crates/acacia-dev-catalog/src/package_steps.rs	-	2
-crates/acacia-dev-catalog/src/rows/breadth/partition.rs	-	1
 crates/acacia-dev-catalog/src/step_catalog/cargo_test.rs	-	1
 crates/acacia-dev-catalog/src/tests/cargo_inventory/feature_gate/mod.rs	-	20
 crates/acacia-dev-catalog/src/tests/cargo_inventory/item_macros/mod.rs	-	4
@@ -534,10 +532,8 @@ crates/acacia-play-child/examples/support/inspection.rs	-	1
 crates/acacia-play-child/src/cli.rs	-	1
 crates/acacia-play-child/tests/integration/main.rs	-	1
 crates/acacia-project/src/manifest/build_config.rs	-	1
-crates/acacia-project/src/manifest/native_plugin_dep.rs	-	1
 crates/acacia-project/src/native_plugins.rs	-	1
 crates/acacia-project/src/native_plugins/editor_image.rs	-	2
-crates/acacia-project/src/native_plugins/editor_native.rs	-	1
 crates/acacia-project/src/native_plugins/engine_source.rs	-	4
 crates/acacia-project/src/tests/cargo_workspace.rs	-	1
 crates/acacia-project/src/tests/cargo_workspace/builds.rs	-	1

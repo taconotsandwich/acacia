@@ -13,29 +13,15 @@ pub enum StepCatalogError {
     Rows(Box<RowsError>),
     StepNeed(StepNeedError),
     RunJustDump(io::Error),
-    JustDumpFailed {
-        status: ExitStatus,
-        stderr: String,
-    },
+    JustDumpFailed { status: ExitStatus, stderr: String },
     ParseJustDump(serde_json::Error),
     ParseFixtureEnv(serde_json::Error),
     InvalidRecipe(String),
-    MultipleGroupsRecipes {
-        second: String,
-        first: String,
-    },
-    DuplicateStepId {
-        id: String,
-    },
-    UnknownDependency {
-        step_id: String,
-        dependency: String,
-    },
+    MultipleGroupsRecipes { second: String, first: String },
+    DuplicateStepId { id: String },
+    UnknownDependency { step_id: String, dependency: String },
     CargoTests(Vec<String>),
-    SerializeGroup {
-        step_id: String,
-        source: serde_json::Error,
-    },
+    SerializeGroup { step_id: String, source: serde_json::Error },
     GuardMismatch(Vec<String>),
 }
 
@@ -49,7 +35,10 @@ impl fmt::Display for StepCatalogError {
             Self::StepNeed(error) => error.fmt(f),
             Self::RunJustDump(error) => write!(f, "read the just verifier catalog: {error}"),
             Self::JustDumpFailed { status, stderr } => {
-                write!(f, "read the just verifier catalog: just --dump failed with {status}: {stderr}")
+                write!(
+                    f,
+                    "read the just verifier catalog: just --dump failed with {status}: {stderr}"
+                )
             }
             Self::ParseJustDump(error) => write!(f, "read the just verifier catalog: {error}"),
             Self::ParseFixtureEnv(error) => write!(f, "shared fixture environment: {error}"),

@@ -152,11 +152,17 @@ fn public_shader_namespace_is_reserved_for_engine_modules() {
         &imports,
     )
     .expect_err("project source must not override the engine namespace");
-    assert!(matches!(&error, ProjectShaderError::ReservedImportPath { .. }), "{error:?}");
+    assert!(
+        matches!(&error, ProjectShaderError::ReservedImportPath { .. }),
+        "{error:?}"
+    );
 
     let error = validate_wgsl_source("@acacia/render/project.wgsl", "fn project_source() {}\n", &no_imports())
         .expect_err("project root must not claim the engine namespace");
-    assert!(matches!(&error, ProjectShaderError::ReservedShaderPath { .. }), "{error:?}");
+    assert!(
+        matches!(&error, ProjectShaderError::ReservedShaderPath { .. }),
+        "{error:?}"
+    );
 }
 
 #[test]

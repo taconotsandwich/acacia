@@ -27,7 +27,10 @@ pub struct EditorBuildPlan {
     pub manifest: EditorPackageBuildManifest,
 }
 
-pub fn resolve_editor_build_plan(profile_root: &Path, selection: &str) -> Result<EditorBuildPlan, EditorBuildPlanError> {
+pub fn resolve_editor_build_plan(
+    profile_root: &Path,
+    selection: &str,
+) -> Result<EditorBuildPlan, EditorBuildPlanError> {
     let selection = selection.trim();
     if selection.is_empty() {
         return Err(EditorBuildPlanError::EmptySelection);

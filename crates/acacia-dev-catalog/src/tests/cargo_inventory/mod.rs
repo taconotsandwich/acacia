@@ -84,7 +84,10 @@ harness = false
 fn malformed_and_duplicate_manifest_target_settings_fail_closed() {
     let invalid =
         ManifestTargetSettings::parse(Path::new("invalid/Cargo.toml"), "[lib]\nbench = \"yes\"\n").unwrap_err();
-    assert!(matches!(invalid, CargoInventoryError::InvalidManifest { .. }), "{invalid}");
+    assert!(
+        matches!(invalid, CargoInventoryError::InvalidManifest { .. }),
+        "{invalid}"
+    );
     assert!(invalid.to_string().contains("must be a boolean"), "{invalid}");
 
     let invalid_harness = ManifestTargetSettings::parse(
@@ -114,7 +117,10 @@ bench = false
 "#,
     )
     .unwrap_err();
-    assert!(matches!(duplicate, CargoInventoryError::InvalidManifest { .. }), "{duplicate}");
+    assert!(
+        matches!(duplicate, CargoInventoryError::InvalidManifest { .. }),
+        "{duplicate}"
+    );
     assert!(duplicate.to_string().contains("duplicate `[[bin]]`"), "{duplicate}");
 
     let duplicate_harness = ManifestTargetSettings::parse(

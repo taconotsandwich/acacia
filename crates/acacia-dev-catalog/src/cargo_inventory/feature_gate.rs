@@ -411,7 +411,9 @@ fn project_meta(meta: &Meta) -> Result<FeatureProjection, ProjectionError> {
     match meta {
         Meta::Path(path) => {
             if is_ident(path, "feature") {
-                return Err(ProjectionError::Message("`feature` must use `feature = \"name\"`".to_owned()));
+                return Err(ProjectionError::Message(
+                    "`feature` must use `feature = \"name\"`".to_owned(),
+                ));
             }
             Ok(non_feature_projection())
         }

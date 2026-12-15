@@ -87,24 +87,48 @@ pub(super) fn prepare_composed_variants(
 pub enum VariantPrepareError {
     WgslValidation(String),
     TypeLayout(naga::proc::LayoutError),
-    UnsupportedStage { stage: naga::ShaderStage },
+    UnsupportedStage {
+        stage: naga::ShaderStage,
+    },
     EntryPointCountOverflow,
     ZeroEntryPointId,
     ImmediateDataSizeOverflow,
     WorkgroupMemoryOverflow,
     UnnamedPipelineOverride,
     PipelineOverrideIdExhausted,
-    DuplicatePipelineOverrideId { id: u32 },
+    DuplicatePipelineOverrideId {
+        id: u32,
+    },
     NonScalarPipelineOverride,
     UnsupportedPipelineOverrideScalar,
-    MissingComputeWorkgroupSize { entry: String },
-    UnsupportedComputeBindingGroup { shader: String, group: u32 },
-    UnnamedComputeResource { shader: String, binding: u32 },
-    ComputeBindingArrayUnsupported { shader: String, binding: u32 },
-    MultipleComputeUniformBuffers { shader: String },
-    UniformSizeOverflow { field: &'static str },
-    UnnamedUniformField { block: String },
-    UnsupportedComputeTextureScalar { shader: String, kind: naga::ScalarKind },
+    MissingComputeWorkgroupSize {
+        entry: String,
+    },
+    UnsupportedComputeBindingGroup {
+        shader: String,
+        group: u32,
+    },
+    UnnamedComputeResource {
+        shader: String,
+        binding: u32,
+    },
+    ComputeBindingArrayUnsupported {
+        shader: String,
+        binding: u32,
+    },
+    MultipleComputeUniformBuffers {
+        shader: String,
+    },
+    UniformSizeOverflow {
+        field: &'static str,
+    },
+    UnnamedUniformField {
+        block: String,
+    },
+    UnsupportedComputeTextureScalar {
+        shader: String,
+        kind: naga::ScalarKind,
+    },
     UnsupportedComputeBinding {
         shader: String,
         binding: u32,
@@ -129,9 +153,7 @@ impl fmt::Display for VariantPrepareError {
                 write!(f, "shader contains duplicate pipeline override ID {id}")
             }
             Self::NonScalarPipelineOverride => f.write_str("pipeline override is not a scalar"),
-            Self::UnsupportedPipelineOverrideScalar => {
-                f.write_str("pipeline override has an unsupported scalar type")
-            }
+            Self::UnsupportedPipelineOverrideScalar => f.write_str("pipeline override has an unsupported scalar type"),
             Self::MissingComputeWorkgroupSize { entry } => {
                 write!(f, "compute entry '{entry}' has no workgroup size")
             }
@@ -305,11 +327,12 @@ fn reflect_compute_metadata(variant: &PreparedVariant) -> Result<Option<ComputeS
         if entry.stage != ShaderStage::Compute {
             continue;
         }
-        let workgroup_size = metadata
-            .workgroup_size
-            .ok_or_else(|| VariantPrepareError::MissingComputeWorkgroupSize {
-                entry: entry.name.clone(),
-            })?;
+        let workgroup_size =
+            metadata
+                .workgroup_size
+                .ok_or_else(|| VariantPrepareError::MissingComputeWorkgroupSize {
+                    entry: entry.name.clone(),
+                })?;
         let mut bindings = Vec::with_capacity(metadata.used_bindings.len());
         for binding in &metadata.used_bindings {
             if binding.group != 0 {
@@ -487,10 +510,7 @@ fn overrides(module: &naga::Module) -> Result<Vec<ShaderOverride>, VariantPrepar
     let mut used_ids = HashSet::new();
     let mut next_id = 1u32;
     for (_, value) in module.overrides.iter() {
-        let name = value
-            .name
-            .clone()
-            .ok_or(VariantPrepareError::UnnamedPipelineOverride)?;
+        let name = value.name.clone().ok_or(VariantPrepareError::UnnamedPipelineOverride)?;
         let id = match value.id {
             Some(id) => u32::from(id),
             None => {

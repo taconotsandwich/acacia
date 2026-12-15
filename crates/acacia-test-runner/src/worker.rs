@@ -162,12 +162,12 @@ impl WorkerClient {
             .close(None)
             .map_err(|error| error.to_string())
             .and_then(|status| {
-            if (self.is_remote() && status.is_none()) || status.is_some_and(|status| status.success()) {
-                Ok(())
-            } else {
-                Err(format!("test worker did not exit successfully: {status:?}"))
-            }
-        });
+                if (self.is_remote() && status.is_none()) || status.is_some_and(|status| status.success()) {
+                    Ok(())
+                } else {
+                    Err(format!("test worker did not exit successfully: {status:?}"))
+                }
+            });
         let platform = self.lease.close();
         let cleanup = match (cleanup, platform) {
             (Ok(()), result) | (result, Ok(())) => result,

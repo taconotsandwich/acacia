@@ -12,28 +12,12 @@ use sha2::{Digest, Sha256};
 /// Why preprocessing, composing, or validating a project WGSL shader failed.
 #[derive(Debug)]
 pub enum ProjectShaderError {
-    ReservedShaderPath {
-        path: String,
-    },
-    ReservedImportPath {
-        path: String,
-    },
-    MissingPublicImport {
-        shader: String,
-        import_path: String,
-    },
-    MissingProjectImport {
-        shader: String,
-        import_path: String,
-    },
-    Preprocess {
-        shader: String,
-        source: ShaderError,
-    },
-    WgslValidation {
-        shader: String,
-        diagnostic: String,
-    },
+    ReservedShaderPath { path: String },
+    ReservedImportPath { path: String },
+    MissingPublicImport { shader: String, import_path: String },
+    MissingProjectImport { shader: String, import_path: String },
+    Preprocess { shader: String, source: ShaderError },
+    WgslValidation { shader: String, diagnostic: String },
 }
 
 impl fmt::Display for ProjectShaderError {
