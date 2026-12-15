@@ -107,8 +107,7 @@ Package: `acacia-rendering`. Zone: runtime.
   `acacia-ecs`, `acacia-app`; `acacia-profiler` with `profiler-tracy`.
   External: `bytemuck`, `thiserror`, `pollster`; `web-time` and `web-sys`
   on wasm32.
-- `dependency_contract` keeps `acacia-zone` from depending on it
-  (`zone_core_forbids`).
+- `dependency_contract` keeps `acacia-zone` off it (`zone_core_forbids`).
 - Dependents: about fifty crates, among them `acacia-render`,
   `acacia-render3d`, `acacia-shader`, `acacia-material`, `acacia-ui`,
   `acacia-runtime`, `acacia`, the `-shader-aot` and editor crates.
