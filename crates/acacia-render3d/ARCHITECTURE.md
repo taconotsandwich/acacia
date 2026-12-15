@@ -40,6 +40,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `skinned_mesh` | `SkinnedMeshRenderer`, `SkinnedMeshDeformFeature`, `SkinnedMeshGpuStore`, `SkinnedMeshPipelineError`; `morph` (`MorphTargetSet`), `inputs`, `shared`, `static_morph`, `position_stream`, `topology`, `pipeline` |
 | `environment_passes`, `global_illumination`, `volumetric_medium` | `EnvironmentPasses` and `EnvironmentPrepareError` the environment hands the sky feature; `GlobalIllumination`; `VolumetricMedium` |
 | `shader_registry` | `VARIANT_SETS`: `gpu_cull`, `skinned_deform` and `skinned_surface_frame` (with `shader-authoring`) |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -140,11 +141,9 @@ Package: `acacia-rendering3d`. Zone: runtime.
   proptest, cull parity, zero-instance culling, indirect fallback,
   `shader_registry` (`shader-authoring`).
 - `benches/frame_preparation.rs`: skinning, morph inputs, `InstanceTable` sync.
-- Steps: `breadth.acacia-render3d`, `breadth.acacia-render3d.shader`,
-  `gpu.render3d-mesh-lightmap-uv`, `gpu.render3d-resources`,
-  `isolation.runtime-render3d-build`.
+- Steps: `breadth.acacia-render3d`, `.shader`, `gpu.render3d-{mesh-lightmap-uv,resources}`, `isolation.runtime-render3d-build`.
 
 ## Entry points
 
-- `RenderPlugin3D` (added by `acacia-runtime` for `acacia-rendering3d` and
-  by `acacia-editor-manifest`); `VARIANT_SETS` (`acacia-rendering3d-shader-aot`).
+- `RenderPlugin3D` (`acacia-runtime`, `acacia-editor-manifest`); `VARIANT_SETS` (`acacia-rendering3d-shader-aot`).
+- `script`: opt-in script surface re-exporting 3D camera, mesh renderer, decal and exposure types.

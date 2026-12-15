@@ -29,6 +29,7 @@ Package: `acacia-particles2d`. Zone: runtime.
 | `view` | The `VfxViewDescriptor` for the draw pass: camera, culling mask, output rect, view uniform and draw order |
 | `providers` | `PhysicsCollisionProvider2D`, a ray query per particle step; built with `physics-2d` |
 | `plugin` | `ParticlePlugin2D` and `ParticleRenderPlugin2D` |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -113,3 +114,4 @@ Package: `acacia-particles2d`. Zone: runtime.
   runtime's render plugins.
 - `unstable::register_particle_system_2d_descriptors`, called by
   `acacia-build`; `unstable::read_gpu_particles` for the GPU tests.
+- `script`: opt-in script surface re-exporting 2D CPU/GPU particle system components and events.

@@ -39,6 +39,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `material`, `render_texture_asset`, `texture_upload` | Material shader and instance records, `MaterialPropertyValueError`, and loaders; `RenderTextureAsset`; mip-chain uploads |
 | `settings`, `target_settings`, `sort_layers`, `sort_key`, `environment_effects` | `RenderPipelineSettings`, `RenderTargetSettings`, `SortLayers`; the `u128` sprite sort key; `EnvironmentEffects` |
 | `shader_registry` | `VARIANT_SETS` and `SHARED_VARIANT_SETS`, with `shader-authoring` |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -138,13 +139,9 @@ Package: `acacia-rendering`. Zone: runtime.
   `MemoryIntent`, buffer `COPY_SRC`).
 - `tests/integration/`: `advanced_dag_acyclic`, `render_graph_phase_gate`
   (`insta` snapshot), `shader_registry` (`shader-authoring`).
-- Steps: `breadth.acacia-render` (needs a GPU adapter),
-  `breadth.acacia-render.shader`, `gpu.render-allocator`,
-  `gpu.render-execute`, `gpu.render-phase-gate`,
-  `gpu.render-timestamps`, `isolation.render-timestamp-tests`.
+- Steps: `breadth.acacia-render` (GPU), `breadth.acacia-render.shader`, `gpu.render-{allocator,execute,phase-gate,timestamps}`, `isolation.render-timestamp-tests`.
 
 ## Entry points
 
-- `RenderCorePlugin`; `render_pipeline_system` and `drive_render_pipeline`.
-- `RenderFeatureConstructorRegistry::ensure_in` and
-  `RenderOutputPreparers::register` for feature packages.
+- `RenderCorePlugin`, `render_pipeline_system`, `drive_render_pipeline`; `RenderFeatureConstructorRegistry::ensure_in`, `RenderOutputPreparers::register`.
+- `script`: opt-in script surface re-exporting camera, target format, sampler and render-zone types.

@@ -108,3 +108,5 @@ pub use unlit::{UnlitMaterial, UnlitMaterialUniforms, UnlitPipelineRes, create_w
 
 mod warmup;
 pub use warmup::{ScenePipelineWarmup, SceneWarmupError, warm_scene};
+
+pub mod script;

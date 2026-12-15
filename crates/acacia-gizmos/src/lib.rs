@@ -42,6 +42,8 @@ pub use transform_gizmo::{
     hit_test_transform_gizmo_2d, octant_signs, snap_scalar, wrap_angle_pi,
 };
 
+pub mod script;
+
 #[cfg(test)]
 #[path = "tests/mod.rs"]
 mod tests;

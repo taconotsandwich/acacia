@@ -112,6 +112,8 @@ pub use view_history::{
     CurrentViewHistory, ViewHistoryStore, ViewKey, ViewShape, ViewState, ViewTarget, end_view_history_frame,
 };
 
+pub mod script;
+
 #[cfg(test)]
 use acacia_gpu as gpu;
 #[cfg(test)]

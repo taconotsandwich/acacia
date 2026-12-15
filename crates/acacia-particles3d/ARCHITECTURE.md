@@ -32,6 +32,7 @@ Package: `acacia-particles3d`. Zone: runtime.
 | `loader` | `ParticleEffectLoader3D`: the base loader plus the render and shape meshes as load dependencies |
 | `providers` | `PhysicsCollisionProvider3D`, a ray query per particle step; built with `physics-3d` |
 | `plugin` | `ParticlePlugin3D` and `ParticleRenderPlugin3D` |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -113,3 +114,4 @@ Package: `acacia-particles3d`. Zone: runtime.
   runtime's render plugins.
 - `unstable::register_particle_system_3d_descriptors`, called by
   `acacia-build`; `unstable::read_gpu_particles` for the GPU tests.
+- `script`: opt-in script surface re-exporting 3D CPU/GPU particle system components and events.

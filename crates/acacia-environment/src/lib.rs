@@ -25,6 +25,9 @@ mod atmosphere_luts;
 mod atmosphere_zone;
 #[cfg(feature = "runtime-render")]
 mod cloud_noise;
+
+pub mod script;
+
 #[cfg(all(test, feature = "runtime-render"))]
 #[path = "tests/cloud_noise/mod.rs"]
 mod cloud_noise_tests;

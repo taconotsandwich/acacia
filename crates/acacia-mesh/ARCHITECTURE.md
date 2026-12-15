@@ -26,6 +26,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `vertex` | `SurfaceVertex`, `SURFACE_VERTEX_STRIDE`, `MeshVertexAttributes`, `generate_normals`, `generate_tangents`, `orthonormalize_tangent` |
 | `primitives` | `cube_mesh`, `sphere_mesh`, `plane_mesh`, `capsule_mesh` |
 | `lod` | `LodLevel`, `LodGroup` (`select` by screen coverage), `LodGenConfig`, `generate_lods` |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -76,3 +77,4 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 - `MeshPlugin` registers `MeshLoader`; `acacia-runtime` adds it.
 - `encode_mesh`, which `acacia-model-import` emits meshes with.
+- `script`: opt-in script surface re-exporting `Mesh`.

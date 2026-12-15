@@ -30,3 +30,5 @@ pub mod unstable {
         acacia_vfx::unstable::component_kit::read_gpu_pool::<crate::GpuParticleSystem3D>(world, entity)
     }
 }
+
+pub mod script;

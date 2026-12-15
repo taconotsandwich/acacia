@@ -150,3 +150,5 @@ fn try_init_gpu(app: &mut App) {
         world.insert_resource(ShadowMap2D::new());
     }
 }
+
+pub mod script;

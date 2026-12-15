@@ -107,6 +107,8 @@ impl Plugin for LightPlugin3D {
     }
 }
 
+pub mod script;
+
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]
 mod tests;

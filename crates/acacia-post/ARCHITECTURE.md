@@ -36,6 +36,7 @@ Package: `acacia-post`. Zone: runtime.
 | `exposure` | `ExposureMeterFeature`, `LuminanceHistogram`, `LuminanceMeter`, the frame-end readback and adaptation systems |
 | `camera_effect_availability` | `CameraEffectAvailability`: lens effects off for one view camera |
 | `shader_registry` | `VARIANT_SETS`, `SHARED_VARIANT_SETS`, `POST3D_VARIANT_SETS` (with `shader-authoring`) |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -126,3 +127,4 @@ Package: `acacia-post`. Zone: runtime.
 - The `post3d` features, `prepare_ssr_output`, `install_exposure_meter`,
   `read_back_view_luminance` and `adapt_camera_exposure`, wired by the
   `acacia-material` plugins.
+- `script`: opt-in script surface re-exporting post-processing modes and zone override types.

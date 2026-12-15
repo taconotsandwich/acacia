@@ -100,6 +100,8 @@ pub use zone::{DepthOfFieldOverride, MotionBlurOverride};
 
 mod uniforms;
 
+pub mod script;
+
 #[cfg(all(test, any(feature = "post3d", feature = "shader-authoring")))]
 #[path = "tests/uniform_layout/mod.rs"]
 mod uniform_layout;
