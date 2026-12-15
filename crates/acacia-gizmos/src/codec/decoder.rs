@@ -207,7 +207,7 @@ impl<'a> GizmoCommandDecoder<'a> {
             }
             GizmoOpcode::Label => {
                 let (pos, font, c, text) = self.read_label()?;
-                gizmos.label_sized(pos.truncate(), text, font, c);
+                gizmos.label(pos.truncate(), text, c, font);
             }
             _ => return Ok(false),
         }
@@ -421,7 +421,7 @@ impl<'a> GizmoCommandDecoder<'a> {
             }
             GizmoOpcode::Label => {
                 let (pos, font, c, text) = self.read_label()?;
-                gizmos.label_sized(pos, text, font, c);
+                gizmos.label(pos, text, c, font);
             }
             _ => return Ok(false),
         }

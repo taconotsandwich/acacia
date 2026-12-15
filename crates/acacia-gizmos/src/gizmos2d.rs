@@ -299,13 +299,8 @@ impl Gizmos2D {
         self.emit_target(|ctx| tessellate::push_icon(ctx, position.extend(0.0), asset_id, size_px, tint));
     }
 
-    /// Record a deferred world-space 2D label at the default 12px font size.
-    pub fn label(&mut self, position: Vec2, text: impl Into<String>, color: Color) {
-        self.label_sized(position, text, 12.0, color);
-    }
-
     /// Record a deferred world-space 2D label with an explicit pixel font size.
-    pub fn label_sized(&mut self, position: Vec2, text: impl Into<String>, font_size_px: f32, color: Color) {
+    pub fn label(&mut self, position: Vec2, text: impl Into<String>, color: Color, font_size_px: f32) {
         let text = text.into();
         let font_size_px = font_size_px.max(1.0);
         self.emit_target(|ctx| tessellate::push_label(ctx, position.extend(0.0), text, color, font_size_px));

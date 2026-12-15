@@ -190,13 +190,8 @@ impl GizmoAsset2D {
         tessellate::push_icon(&mut ctx, position.extend(0.0), asset_id, size_px, tint);
     }
 
-    /// Record a deferred world-space 2D label at the default 12px font size into this retained asset.
-    pub fn label(&mut self, position: Vec2, text: impl Into<String>, color: Color) {
-        self.label_sized(position, text, 12.0, color);
-    }
-
     /// Record a deferred world-space 2D label with an explicit pixel font size into this retained asset.
-    pub fn label_sized(&mut self, position: Vec2, text: impl Into<String>, font_size_px: f32, color: Color) {
+    pub fn label(&mut self, position: Vec2, text: impl Into<String>, color: Color, font_size_px: f32) {
         let mut ctx = self.target();
         tessellate::push_label(
             &mut ctx,
@@ -382,13 +377,8 @@ impl GizmoAsset3D {
         tessellate::push_icon(&mut ctx, position, asset_id, size_px, tint);
     }
 
-    /// Record a deferred world-space 3D label at the default 12px font size into this retained asset.
-    pub fn label(&mut self, position: Vec3, text: impl Into<String>, color: Color) {
-        self.label_sized(position, text, 12.0, color);
-    }
-
     /// Record a deferred world-space 3D label with an explicit pixel font size into this retained asset.
-    pub fn label_sized(&mut self, position: Vec3, text: impl Into<String>, font_size_px: f32, color: Color) {
+    pub fn label(&mut self, position: Vec3, text: impl Into<String>, color: Color, font_size_px: f32) {
         let mut ctx = self.target();
         tessellate::push_label(&mut ctx, position, text.into(), color, font_size_px.max(1.0));
     }

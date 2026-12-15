@@ -122,7 +122,7 @@ fn retained_assets_stamp_with_pose_and_cover_primitives() {
     g3.bezier(Vec3::ZERO, Vec3::X, Vec3::X + Vec3::Y, Vec3::Z, 8, Color::WHITE);
     g3.marker(Vec3::ZERO, 12.0, GizmoMarkerShape::Diamond, Color::RED);
     g3.icon(Vec3::Y, AssetId::from_stable_name("test://icon"), 24.0, Color::WHITE);
-    g3.label(Vec3::Y, "probe", Color::WHITE);
+    g3.label(Vec3::Y, "probe", Color::WHITE, 12.0);
     assert!(g3.segment_count() > 50);
     assert!(g3.triangle_count() > 100);
     assert_eq!(g3.marker_count(), 1);
@@ -558,8 +558,8 @@ fn gizmo_asset_3d_matches_immediate_gizmos_3d_for_all_added_members() {
     assert_eq!(icon_batch.icons.len(), 1);
 
     let label_batch = assert_matches_immediate(
-        |a| a.label(Vec3::new(0.0, 5.0, 0.0), "retained-label", Color::WHITE),
-        |g| g.label(Vec3::new(0.0, 5.0, 0.0), "retained-label", Color::WHITE),
+        |a| a.label(Vec3::new(0.0, 5.0, 0.0), "retained-label", Color::WHITE, 12.0),
+        |g| g.label(Vec3::new(0.0, 5.0, 0.0), "retained-label", Color::WHITE, 12.0),
     );
     assert_eq!(label_batch.labels.len(), 1);
     assert_eq!(label_batch.labels[0].text, "retained-label");
@@ -678,8 +678,8 @@ fn gizmo_asset_2d_scopes_and_primitives_match_gizmos_2d() {
         s.cross(Vec2::new(0.5, -0.5), 1.0, Color::WHITE);
         s.marker(Vec2::new(1.0, 0.0), 10.0, GizmoMarkerShape::Diamond, Color::WHITE);
         s.icon(Vec2::new(0.0, 1.0), icon_id, 20.0, Color::WHITE);
-        s.label(Vec2::new(2.0, 2.0), "default-2d", Color::WHITE);
-        s.label_sized(Vec2::new(2.0, 3.0), "sized-2d", 18.0, Color::WHITE);
+        s.label(Vec2::new(2.0, 2.0), "default-2d", Color::WHITE, 12.0);
+        s.label(Vec2::new(2.0, 3.0), "sized-2d", Color::WHITE, 18.0);
     }
 
     let mut expected = GizmoPrimitiveBatch::default();
@@ -700,8 +700,8 @@ fn gizmo_asset_2d_scopes_and_primitives_match_gizmos_2d() {
         s.cross(Vec2::new(0.5, -0.5), 1.0, Color::WHITE);
         s.marker(Vec2::new(1.0, 0.0), 10.0, GizmoMarkerShape::Diamond, Color::WHITE);
         s.icon(Vec2::new(0.0, 1.0), icon_id, 20.0, Color::WHITE);
-        s.label(Vec2::new(2.0, 2.0), "default-2d", Color::WHITE);
-        s.label_sized(Vec2::new(2.0, 3.0), "sized-2d", 18.0, Color::WHITE);
+        s.label(Vec2::new(2.0, 2.0), "default-2d", Color::WHITE, 12.0);
+        s.label(Vec2::new(2.0, 3.0), "sized-2d", Color::WHITE, 18.0);
     }
 
     assert_eq!(asset.batch, expected);
@@ -711,11 +711,11 @@ fn gizmo_asset_2d_scopes_and_primitives_match_gizmos_2d() {
 }
 
 #[test]
-fn gizmo_asset_3d_label_sized_applies_and_clamps_font_size() {
+fn gizmo_asset_3d_label_applies_and_clamps_font_size() {
     let mut asset = GizmoAsset3D::new();
-    asset.label(Vec3::ZERO, "default", Color::WHITE);
-    asset.label_sized(Vec3::X, "large", 24.0, Color::YELLOW);
-    asset.label_sized(Vec3::Y, "tiny", 0.25, Color::RED);
+    asset.label(Vec3::ZERO, "default", Color::WHITE, 12.0);
+    asset.label(Vec3::X, "large", Color::YELLOW, 24.0);
+    asset.label(Vec3::Y, "tiny", Color::RED, 0.25);
 
     assert_eq!(asset.batch.labels.len(), 3);
     assert!((asset.batch.labels[0].font_size_px - 12.0).abs() < 1e-5);
