@@ -4,6 +4,7 @@
 
 #![forbid(unsafe_code)]
 
+use std::fmt;
 use std::path::{Path, PathBuf};
 
 use syn::{
@@ -39,6 +40,56 @@ pub struct Declaration {
     pub module: DeclaredModule,
 }
 
+/// Why a `mod` item cannot be resolved to a module file or inline directory.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ModuleDeclareError {
+    /// A `cfg_attr` sets `#[path]` conditionally.
+    ConditionalPath { name: String },
+    /// A `#[path]` attribute's value is not a string literal.
+    NonLiteralPath { name: String },
+    /// An out-of-line `mod name;` inside a block has no `#[path]` attribute.
+    OutOfLineInBlock { name: String },
+    /// Both `name.rs` and `name/mod.rs` exist for `mod name;`.
+    AmbiguousFile {
+        name: String,
+        flat: PathBuf,
+        nested: PathBuf,
+    },
+    /// Neither `name.rs` nor `name/mod.rs` exists for `mod name;`.
+    MissingFile {
+        name: String,
+        flat: PathBuf,
+        nested: PathBuf,
+    },
+}
+
+impl fmt::Display for ModuleDeclareError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::ConditionalPath { name } => {
+                write!(f, "`mod {name}` takes its path from cfg_attr, which cannot be resolved")
+            }
+            Self::NonLiteralPath { name } => write!(f, "`mod {name}`: `path` must be a string literal"),
+            Self::OutOfLineInBlock { name } => {
+                write!(f, "`mod {name};` inside a block loads no file without #[path]")
+            }
+            Self::AmbiguousFile { name, flat, nested } => {
+                write!(f, "`mod {name};` resolves to both of {} and {}", flat.display(), nested.display())
+            }
+            Self::MissingFile { name, flat, nested } => {
+                write!(
+                    f,
+                    "`mod {name};` resolves to neither of {} and {}",
+                    flat.display(),
+                    nested.display()
+                )
+            }
+        }
+    }
+}
+
+impl std::error::Error for ModuleDeclareError {}
+
 impl ModuleContext {
     /// The context of a mod-rs file: a crate root, a `mod.rs`, a file a
     /// `#[path]` loads, or a file an `include!` splices.
@@ -65,19 +116,15 @@ impl ModuleContext {
 
     /// Resolves the `mod` item `item` declared in this context; `exists`
     /// says whether a candidate file exists.
-    pub fn declare(&self, item: &ItemMod, exists: impl Fn(&Path) -> bool) -> Result<Declaration, String> {
+    pub fn declare(&self, item: &ItemMod, exists: impl Fn(&Path) -> bool) -> Result<Declaration, ModuleDeclareError> {
         let name = item.ident.unraw().to_string();
         if item.attrs.iter().any(sets_path_conditionally) {
-            return Err(format!(
-                "`mod {name}` takes its path from cfg_attr, which cannot be resolved"
-            ));
+            return Err(ModuleDeclareError::ConditionalPath { name });
         }
-        let path = path_literal(&item.attrs)
-            .map_err(|message| format!("`mod {name}`: {message}"))?
-            .map(|literal| {
-                let resolved = normalize(&self.dir.join(&literal));
-                (literal, resolved)
-            });
+        let path = path_literal(&item.attrs, &name)?.map(|literal| {
+            let resolved = normalize(&self.dir.join(&literal));
+            (literal, resolved)
+        });
         let explicit = path.as_ref().map(|(_, resolved)| resolved.clone());
         let module = match (&item.content, explicit) {
             // An inline module's `#[path]` names its directory.
@@ -106,9 +153,9 @@ impl ModuleContext {
     }
 
     /// The file rustc loads for `mod name;` without `#[path]`.
-    fn default_file(&self, name: &str, exists: impl Fn(&Path) -> bool) -> Result<DeclaredModule, String> {
+    fn default_file(&self, name: &str, exists: impl Fn(&Path) -> bool) -> Result<DeclaredModule, ModuleDeclareError> {
         if self.in_block {
-            return Err(format!("`mod {name};` inside a block loads no file without #[path]"));
+            return Err(ModuleDeclareError::OutOfLineInBlock { name: name.to_owned() });
         }
         let mut dir = self.dir.clone();
         dir.extend(&self.relative);
@@ -123,12 +170,16 @@ impl ModuleContext {
                 let context = Self::mod_rs(&nested);
                 Ok(DeclaredModule::File(nested, context))
             }
-            (found, _) => Err(format!(
-                "`mod {name};` resolves to {} of {} and {}",
-                if found { "both" } else { "neither" },
-                flat.display(),
-                nested.display()
-            )),
+            (true, true) => Err(ModuleDeclareError::AmbiguousFile {
+                name: name.to_owned(),
+                flat,
+                nested,
+            }),
+            (false, false) => Err(ModuleDeclareError::MissingFile {
+                name: name.to_owned(),
+                flat,
+                nested,
+            }),
         }
     }
 }
@@ -242,7 +293,7 @@ pub fn is_ident(path: &syn::Path, name: &str) -> bool {
 }
 
 /// The first `#[path = "..."]` value, which is the one rustc takes.
-fn path_literal(attributes: &[Attribute]) -> Result<Option<String>, String> {
+fn path_literal(attributes: &[Attribute], name: &str) -> Result<Option<String>, ModuleDeclareError> {
     let Some(attribute) = attributes.iter().find(|attribute| is_ident(attribute.path(), "path")) else {
         return Ok(None);
     };
@@ -253,7 +304,7 @@ fn path_literal(attributes: &[Attribute]) -> Result<Option<String>, String> {
             }),
             ..
         }) => Ok(Some(literal.value())),
-        _ => Err("`path` must be a string literal".to_owned()),
+        _ => Err(ModuleDeclareError::NonLiteralPath { name: name.to_owned() }),
     }
 }
 

@@ -26,7 +26,7 @@ Package: none. Zone: dev.
 
 | Module | Responsibility |
 |---|---|
-| crate root (`src/lib.rs`) | `ModuleContext`, `Declaration`, `DeclaredModule` and the free helpers |
+| crate root (`src/lib.rs`) | `ModuleContext`, `Declaration`, `DeclaredModule`, `ModuleDeclareError` and the free helpers |
 
 ## Key types
 

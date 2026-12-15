@@ -5,7 +5,7 @@ use super::*;
 
 /// Where the `mod` item `source`, declared in `context`, resolves when
 /// `files` exist: `inline <dir>` or `file <path>`.
-fn declare(context: &ModuleContext, source: &str, files: &[&str]) -> Result<String, String> {
+fn declare(context: &ModuleContext, source: &str, files: &[&str]) -> Result<String, ModuleDeclareError> {
     let files = files.iter().map(PathBuf::from).collect::<BTreeSet<_>>();
     let item = syn::parse_str::<ItemMod>(source).expect("a mod item");
     let declaration = context.declare(&item, |path| files.contains(path))?;
@@ -83,45 +83,61 @@ fn a_mod_item_loads_the_file_rustc_loads() {
 #[test]
 fn a_mod_item_rustc_cannot_place_is_an_error() {
     let root = ModuleContext::mod_rs(Path::new("c/src/lib.rs"));
-    for (context, source, files, error) in [
+    for (context, source, files, expected_error, expected_display) in [
         (
             &root,
             "mod a;",
             &["c/src/a.rs", "c/src/a/mod.rs"][..],
+            ModuleDeclareError::AmbiguousFile {
+                name: "a".to_owned(),
+                flat: PathBuf::from("c/src/a.rs"),
+                nested: PathBuf::from("c/src/a/mod.rs"),
+            },
             "`mod a;` resolves to both of c/src/a.rs and c/src/a/mod.rs",
         ),
         (
             &root,
             "mod a;",
             &[],
+            ModuleDeclareError::MissingFile {
+                name: "a".to_owned(),
+                flat: PathBuf::from("c/src/a.rs"),
+                nested: PathBuf::from("c/src/a/mod.rs"),
+            },
             "`mod a;` resolves to neither of c/src/a.rs and c/src/a/mod.rs",
         ),
         (
             &root.block(),
             "mod b;",
             &["c/src/b.rs"],
+            ModuleDeclareError::OutOfLineInBlock { name: "b".to_owned() },
             "`mod b;` inside a block loads no file without #[path]",
         ),
         (
             &root,
             "#[cfg_attr(test, cfg_attr(unix, path = \"x.rs\"))] mod a;",
             &["c/src/a.rs"],
+            ModuleDeclareError::ConditionalPath { name: "a".to_owned() },
             "`mod a` takes its path from cfg_attr, which cannot be resolved",
         ),
         (
             &root,
             "#[r#cfg_attr(test, r#path = \"x.rs\")] mod a;",
             &["c/src/a.rs"],
+            ModuleDeclareError::ConditionalPath { name: "a".to_owned() },
             "`mod a` takes its path from cfg_attr, which cannot be resolved",
         ),
         (
             &root,
             "#[path = concat!(\"x\", \".rs\")] mod a;",
             &["c/src/a.rs"],
+            ModuleDeclareError::NonLiteralPath { name: "a".to_owned() },
             "`mod a`: `path` must be a string literal",
         ),
     ] {
-        assert_eq!(declare(context, source, files), Err(error.to_owned()));
+        let error = declare(context, source, files).unwrap_err();
+        assert_eq!(error, expected_error);
+        assert_eq!(error.to_string(), expected_display);
     }
 }
 

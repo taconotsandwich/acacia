@@ -279,8 +279,8 @@ impl<'ast> syn::visit::Visit<'ast> for FileWalk<'_> {
     fn visit_item_mod(&mut self, item: &'ast syn::ItemMod) {
         let declaration = match self.context().declare(item, self.exists) {
             Ok(declaration) => declaration,
-            Err(message) => {
-                self.error(message);
+            Err(error) => {
+                self.error(error.to_string());
                 return;
             }
         };

@@ -136,7 +136,7 @@ impl TestWalk<'_> {
         };
         let declaration = context
             .declare(item, Path::is_file)
-            .map_err(|error| source_error(file, &error))?;
+            .map_err(|error| source_error(file, &error.to_string()))?;
         let mut gates = gates.to_vec();
         // The gated module's own gate is the unit's; only nested ones count.
         if !parent.is_empty() {
