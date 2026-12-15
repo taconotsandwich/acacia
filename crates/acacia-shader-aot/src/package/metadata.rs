@@ -9,7 +9,7 @@ use acacia_rhi::{PipelineConstantType, ShaderEntryPointId, ShaderStage, ShaderSt
 use acacia_shader::Shader;
 use sha2::{Digest, Sha256};
 
-use crate::emit::backends::parse_and_validate;
+use crate::emit::backends::{WgslParseValidateError, parse_and_validate};
 use acacia_shader_groups::CrateRegistry;
 
 pub struct PreparedVariant {
@@ -85,7 +85,14 @@ pub(super) fn prepare_composed_variants(
 /// Why preparing a shader variant or reflecting its runtime [`Shader`] asset failed.
 #[derive(Debug)]
 pub enum VariantPrepareError {
-    WgslValidation(String),
+    WgslParse {
+        diagnostic: String,
+        source: Box<naga::front::wgsl::ParseError>,
+    },
+    WgslValidation {
+        diagnostic: String,
+        source: Box<naga::WithSpan<naga::valid::ValidationError>>,
+    },
     TypeLayout(naga::proc::LayoutError),
     UnsupportedStage {
         stage: naga::ShaderStage,
@@ -134,13 +141,13 @@ pub enum VariantPrepareError {
         binding: u32,
         detail: String,
     },
-    ComputeMetadata(String),
+    ComputeMetadata(acacia_gpu::ComputeShaderPackageError),
 }
 
 impl fmt::Display for VariantPrepareError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::WgslValidation(message) => f.write_str(message),
+            Self::WgslParse { diagnostic, .. } | Self::WgslValidation { diagnostic, .. } => f.write_str(diagnostic),
             Self::TypeLayout(source) => write!(f, "shader type layout failed: {source}"),
             Self::UnsupportedStage { stage } => write!(f, "unsupported shader stage {stage:?}"),
             Self::EntryPointCountOverflow => f.write_str("shader entry point count exceeds u64"),
@@ -189,7 +196,7 @@ impl fmt::Display for VariantPrepareError {
                 f,
                 "project compute shader '{shader}' uses unsupported binding {binding} ({detail})"
             ),
-            Self::ComputeMetadata(message) => f.write_str(message),
+            Self::ComputeMetadata(source) => fmt::Display::fmt(source, f),
         }
     }
 }
@@ -197,14 +204,52 @@ impl fmt::Display for VariantPrepareError {
 impl std::error::Error for VariantPrepareError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
+            Self::WgslParse { source, .. } => Some(source.as_ref()),
+            Self::WgslValidation { source, .. } => Some(source.as_ref()),
             Self::TypeLayout(source) => Some(source),
-            _ => None,
+            Self::ComputeMetadata(source) => Some(source),
+            Self::UnsupportedStage { .. }
+            | Self::EntryPointCountOverflow
+            | Self::ZeroEntryPointId
+            | Self::ImmediateDataSizeOverflow
+            | Self::WorkgroupMemoryOverflow
+            | Self::UnnamedPipelineOverride
+            | Self::PipelineOverrideIdExhausted
+            | Self::DuplicatePipelineOverrideId { .. }
+            | Self::NonScalarPipelineOverride
+            | Self::UnsupportedPipelineOverrideScalar
+            | Self::MissingComputeWorkgroupSize { .. }
+            | Self::UnsupportedComputeBindingGroup { .. }
+            | Self::UnnamedComputeResource { .. }
+            | Self::ComputeBindingArrayUnsupported { .. }
+            | Self::MultipleComputeUniformBuffers { .. }
+            | Self::UniformSizeOverflow { .. }
+            | Self::UnnamedUniformField { .. }
+            | Self::UnsupportedComputeTextureScalar { .. }
+            | Self::UnsupportedComputeBinding { .. } => None,
         }
     }
 }
 
+impl From<naga::proc::LayoutError> for VariantPrepareError {
+    fn from(source: naga::proc::LayoutError) -> Self {
+        Self::TypeLayout(source)
+    }
+}
+
+impl From<acacia_gpu::ComputeShaderPackageError> for VariantPrepareError {
+    fn from(source: acacia_gpu::ComputeShaderPackageError) -> Self {
+        Self::ComputeMetadata(source)
+    }
+}
+
 pub fn prepare_variant(variant: acacia_shader::ComposedVariant) -> Result<PreparedVariant, VariantPrepareError> {
-    let (module, info) = parse_and_validate(&variant.wgsl).map_err(VariantPrepareError::WgslValidation)?;
+    let (module, info) = parse_and_validate(&variant.wgsl).map_err(|error| match error {
+        WgslParseValidateError::Parse { diagnostic, source } => VariantPrepareError::WgslParse { diagnostic, source },
+        WgslParseValidateError::Validate { diagnostic, source } => {
+            VariantPrepareError::WgslValidation { diagnostic, source }
+        }
+    })?;
     let interface_digest = digest_nonzero([
         b"acacia-shader-interface".as_slice(),
         variant.set_name.as_bytes(),
@@ -460,7 +505,7 @@ fn reflect_compute_metadata(variant: &PreparedVariant) -> Result<Option<ComputeS
         uniform_size,
     )
     .map(Some)
-    .map_err(|error| VariantPrepareError::ComputeMetadata(error.to_string()))
+    .map_err(VariantPrepareError::from)
 }
 
 fn reflect_uniform_fields(

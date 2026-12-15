@@ -89,8 +89,15 @@ pub(super) fn compile_metal_variants(
 /// Why emitting MSL and Metal ABI metadata for a prepared variant failed.
 #[derive(Debug)]
 pub enum MetalEmitError {
-    ResourceSlots(String),
-    EmitMsl(String),
+    BufferSlotExhausted,
+    EmitMsl(Box<naga::back::msl::Error>),
+    EntryPointEmit {
+        entry: String,
+        source: Box<naga::back::msl::EntryPointError>,
+    },
+    UnsupportedStage {
+        stage: naga::ShaderStage,
+    },
     EntryPointCountChanged { shader: String },
     UnboundSizedArray { shader: String },
     OmittedBinding { group: u32, binding: u32 },
@@ -103,7 +110,13 @@ pub enum MetalEmitError {
 impl std::fmt::Display for MetalEmitError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::ResourceSlots(message) | Self::EmitMsl(message) => f.write_str(message),
+            Self::BufferSlotExhausted => f.write_str("buffer slot space exhausted"),
+            Self::EmitMsl(source) => std::fmt::Display::fmt(source, f),
+            Self::EntryPointEmit { entry, source } => write!(f, "entry point '{entry}': {source}"),
+            Self::UnsupportedStage { stage } => write!(
+                f,
+                "unsupported entry point stage {stage:?}: the engine corpus never authors this stage"
+            ),
             Self::EntryPointCountChanged { shader } => {
                 write!(f, "Metal emission for '{shader}' changed the entry point count")
             }
@@ -121,7 +134,29 @@ impl std::fmt::Display for MetalEmitError {
     }
 }
 
-impl std::error::Error for MetalEmitError {}
+impl std::error::Error for MetalEmitError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::EmitMsl(source) => Some(source.as_ref()),
+            Self::EntryPointEmit { source, .. } => Some(source.as_ref()),
+            Self::BufferSlotExhausted
+            | Self::UnsupportedStage { .. }
+            | Self::EntryPointCountChanged { .. }
+            | Self::UnboundSizedArray { .. }
+            | Self::OmittedBinding { .. }
+            | Self::InlineSamplerUnsupported
+            | Self::ExternalTextureUnsupported
+            | Self::ThreadgroupAllocationOverflow
+            | Self::ThreadgroupTotalOverflow => None,
+        }
+    }
+}
+
+impl From<naga::back::msl::Error> for MetalEmitError {
+    fn from(source: naga::back::msl::Error) -> Self {
+        Self::EmitMsl(Box::new(source))
+    }
+}
 
 #[cfg(any(test, feature = "test-support"))]
 pub fn emit_variant(variant: &PreparedVariant) -> Result<(Vec<u8>, MetalBackendAbi), MetalEmitError> {
@@ -148,8 +183,8 @@ fn emit_variant_inner(variant: &PreparedVariant) -> Result<(Vec<u8>, MetalBacken
     for (entry, logical) in module.entry_points.iter_mut().zip(&variant.entries) {
         entry.name = format!("ac_{:016x}_{:016x}", logical.id.namespace(), logical.id.local());
     }
-    let resources = assign_msl_resource_slots(&module).map_err(MetalEmitError::ResourceSlots)?;
-    let (source, emitted_entries) = emit_msl(&module, &variant.info).map_err(MetalEmitError::EmitMsl)?;
+    let resources = assign_msl_resource_slots(&module)?;
+    let (source, emitted_entries) = emit_msl(&module, &variant.info)?;
     let source = namespace_generated_symbols(&source, &symbol_prefix);
     if emitted_entries.len() != variant.entries.len() {
         return Err(MetalEmitError::EntryPointCountChanged {

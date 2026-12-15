@@ -225,13 +225,13 @@ pub fn emit_registries(registries: &[CrateRegistry], targets: &[EmitTarget]) -> 
                 corpus_variants += 1;
                 let (module, info) = match parse_and_validate(&variant.wgsl) {
                     Ok(pair) => pair,
-                    Err(message) => {
+                    Err(error) => {
                         failures.push(EmissionFailure {
                             crate_name,
                             set_name: variant.set_name.clone(),
                             defines: variant.defines.clone(),
                             target: None,
-                            message,
+                            message: error.to_string(),
                         });
                         continue;
                     }
@@ -276,7 +276,7 @@ pub fn emit_registries(registries: &[CrateRegistry], targets: &[EmitTarget]) -> 
 
                 for &target in targets {
                     let emitted = match target {
-                        EmitTarget::Msl => emit_msl(&module, &info),
+                        EmitTarget::Msl => emit_msl(&module, &info).map_err(|error| error.to_string()),
                         EmitTarget::SpirV => {
                             emit_spirv(&module, &info).map(|emission| (emission.bytes, emission.entry_points))
                         }

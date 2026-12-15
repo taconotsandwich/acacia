@@ -9,13 +9,43 @@ use super::EmittedEntryPoint;
 #[path = "vulkan_spirv.rs"]
 mod vulkan_spirv;
 
+use crate::package::metal::MetalEmitError;
+
 const SPIRV_HEADER_WORDS: usize = 5;
 
-pub(crate) fn parse_and_validate(wgsl: &str) -> Result<(naga::Module, naga::valid::ModuleInfo), String> {
-    let module = naga::front::wgsl::parse_str(wgsl).map_err(|e| e.emit_to_string(wgsl))?;
+#[derive(Debug)]
+pub(crate) enum WgslParseValidateError {
+    Parse {
+        diagnostic: String,
+        source: Box<naga::front::wgsl::ParseError>,
+    },
+    Validate {
+        diagnostic: String,
+        source: Box<naga::WithSpan<naga::valid::ValidationError>>,
+    },
+}
+
+impl std::fmt::Display for WgslParseValidateError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Parse { diagnostic, .. } | Self::Validate { diagnostic, .. } => f.write_str(diagnostic),
+        }
+    }
+}
+
+pub(crate) fn parse_and_validate(
+    wgsl: &str,
+) -> Result<(naga::Module, naga::valid::ModuleInfo), WgslParseValidateError> {
+    let module = naga::front::wgsl::parse_str(wgsl).map_err(|source| WgslParseValidateError::Parse {
+        diagnostic: source.emit_to_string(wgsl),
+        source: Box::new(source),
+    })?;
     let info = naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
         .validate(&module)
-        .map_err(|e| e.emit_to_string(wgsl))?;
+        .map_err(|source| WgslParseValidateError::Validate {
+            diagnostic: source.emit_to_string(wgsl),
+            source: Box::new(source),
+        })?;
     Ok((module, info))
 }
 
@@ -67,7 +97,7 @@ fn spv_bounds_checks() -> naga::proc::BoundsCheckPolicies {
 pub(crate) fn emit_msl(
     module: &naga::Module,
     info: &naga::valid::ModuleInfo,
-) -> Result<(Vec<u8>, Vec<EmittedEntryPoint>), String> {
+) -> Result<(Vec<u8>, Vec<EmittedEntryPoint>), MetalEmitError> {
     use naga::back::msl;
 
     let resources = assign_msl_resource_slots(module)?;
@@ -105,17 +135,16 @@ pub(crate) fn emit_msl(
         binding_array_length_map: naga::FastHashMap::default(),
     };
 
-    let (source, translation) =
-        msl::write_string(module, info, &options, &pipeline_options).map_err(|e| e.to_string())?;
+    let (source, translation) = msl::write_string(module, info, &options, &pipeline_options)?;
 
     let mut entry_points = Vec::with_capacity(module.entry_points.len());
-    for (index, ep) in module.entry_points.iter().enumerate() {
-        let emitted_name = translation.entry_point_names[index]
-            .as_ref()
-            .map_err(|e| format!("entry point '{}': {e}", ep.name))?
-            .clone();
+    for (ep, emitted) in module.entry_points.iter().zip(translation.entry_point_names) {
+        let emitted_name = emitted.map_err(|source| MetalEmitError::EntryPointEmit {
+            entry: ep.name.clone(),
+            source: Box::new(source),
+        })?;
         entry_points.push(EmittedEntryPoint {
-            stage: entry_point_stage(ep.stage)?,
+            stage: entry_point_stage(ep.stage).map_err(|_| MetalEmitError::UnsupportedStage { stage: ep.stage })?,
             name: ep.name.clone(),
             emitted_name,
         });
@@ -129,7 +158,9 @@ pub(crate) fn emit_msl(
 /// samplers), with the runtime-array sizes buffer on the next free buffer
 /// slot. This is the scheme a user Metal backend can re-derive from the
 /// module alone, without a pipeline layout.
-pub(crate) fn assign_msl_resource_slots(module: &naga::Module) -> Result<naga::back::msl::EntryPointResources, String> {
+pub(crate) fn assign_msl_resource_slots(
+    module: &naga::Module,
+) -> Result<naga::back::msl::EntryPointResources, MetalEmitError> {
     use naga::back::msl;
 
     let mut bound: Vec<(naga::ResourceBinding, &naga::GlobalVariable)> = module
@@ -194,7 +225,7 @@ pub(crate) fn assign_msl_resource_slots(module: &naga::Module) -> Result<naga::b
     resources.immediates_buffer = buffer_slot
         .checked_add(1)
         .map(Some)
-        .ok_or_else(|| "buffer slot space exhausted".to_string())?;
+        .ok_or(MetalEmitError::BufferSlotExhausted)?;
 
     Ok(resources)
 }

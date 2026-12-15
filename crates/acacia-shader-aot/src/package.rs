@@ -3,7 +3,7 @@ mod metadata;
 #[cfg(any(test, feature = "test-support"))]
 pub mod metal;
 #[cfg(not(any(test, feature = "test-support")))]
-mod metal;
+pub(crate) mod metal;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
