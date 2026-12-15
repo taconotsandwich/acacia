@@ -35,25 +35,24 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Key types
 
-- `UIActionSink`: capture, target and bubble. Code dispatch freezes the
-  path, calls hosts without world borrows and queues events they raise.
-  `UIDocumentStore` mints generational `UIListenerId`s from a shared
-  `acacia_ffi_abi::HandleTable`, retiring slots on removal, `once`
-  dispatch, document replacement and canvas unmount.
+- `UIActionSink`: capture, target and bubble; code dispatch freezes the
+  path, calls hosts without world borrows and queues raised events.
+  `UIDocumentStore` mints generational `UIListenerId`s via
+  `acacia_ffi_abi::HandleTable`, retiring on removal, `once`, reload or unmount.
 - `MountedUIInstance`: computed styles, `PartStyles` (no taffy nodes), dirty
   flags, layout, control, text and binding state, inline custom-property
-  copies, hover chain, commit baselines, last click, selection anchors, and
-  cancelable events' `HeldDefault`s, keyed by pending event ID.
+  copies, hover chain, commit baselines, last click, selection anchors and
+  cancelable events' `HeldDefault`s.
 - `UIDocumentStore`, `UICanvas` / `UICanvasMount` (`UICanvasMountRefusal`), `UIPackageRegistry`, `UIPopupLayer`, `UIScreenStack`, `UISemanticTree`.
 
 ## Flow
 
-1. `LateUpdate`, pre-style: `ui_canvas_sync_system` mounts canvases, then
-   extensions, script commands, held defaults, popup state, prompts and CSS loads run.
-2. `ui_style_resolution_system`, then fonts, `ui_layout_system`,
-   `ui_text_shaping_system` and `ui_popup_placement_system`.
-3. Post-cursor: semantics, accessibility, audio cues, `ui_motion_frame_system`.
-4. `PreRender`: `ui_surface_layout_system` and `ui_element_image_system`
+1. `LateUpdate`: `ui_canvas_sync_system`, extensions, script commands, held
+   defaults, popups, prompts and CSS loads; then `ui_style_resolution_system`,
+   fonts, `ui_layout_system`, `ui_text_shaping_system`,
+   `ui_popup_placement_system`, semantics, accessibility, audio cues and
+   `ui_motion_frame_system`.
+2. `PreRender`: `ui_surface_layout_system` and `ui_element_image_system`
    run before `acacia-ui-draw` paints.
 
 ## Invariants and decisions
@@ -103,22 +102,19 @@ Package: `acacia-ui`. Zone: runtime.
     assert owner-before-child slot order. Bound inline custom properties
     copy `inline_style` on first write, dirty readers, and use variable
     virtual-row sizing when read by row size. Released copies rebind or park
-    in `PooledCopy` (fresh generation, `styled = false`, derived state and
-    inline copy dropped, epoch-stamped handles); a high-water mark keeps
-    adopted ids unique across reloads.
+    in `PooledCopy` (fresh generation, `styled = false`, derived state
+    dropped, epoch handles); a high-water mark keeps adopted ids unique.
 17. Every cascade measures `ch` and `ex` in the instance's `FontMetricsSource`;
     a new `FontSystem` snapshot restyles only font-measuring elements, and
     a changed root font size or line height only the `rem` and `rlh` readers.
-18. Interaction and select-selection writes notify the selector readers
-    that observed the changed node, including subjects of relative selectors.
-    Text, `value`, `dir` and child changes notify readers of the automatic
-    direction around that text; only those whose matches flip restyle.
+18. Interaction and select writes notify selector readers (including relative
+    subjects); text, `value`, `dir` and child edits notify automatic-direction
+    readers. Only elements whose matches flip restyle.
 19. Attribute writes consult the loaded author and UA rules' selector inputs.
     Cell span writes invalidate layout because they change table placement.
-20. Lines are laid out in the one `taffy` pass: `CanvasInline` breaks each
-    anonymous inline-context block at the offered width, sizing atomic boxes
-    through the layout tree; lines start with the root's strut, align inline
-    boxes by their parent's font (CSS 2.1 §10.8.1) and shorten beside floats.
+20. `CanvasInline` breaks anonymous inline contexts inside the single `taffy`
+    pass, sizing atomic boxes through the layout tree; lines start with the
+    root strut, align by parent font (CSS 2.1 §10.8.1) and shorten beside floats.
 
 ## Dependencies
 

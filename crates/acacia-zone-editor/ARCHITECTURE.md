@@ -56,24 +56,19 @@ Package: `acacia-core`. Zone: tooling.
 
 ## Flow
 
-Editor hosts call `register` with their `EditorRegistry`. Under `host`
-it adds the profile asset kind, the "zone_profile" Asset Browser entry
-and the clone action. Under `runtime` it exports `ZoneInspectionProvider`;
-`acacia-play-child` hands it to the play backend with
-`with_inspection_provider`. The shell windows and tools declare
-themselves into `EDITOR_DECLARATIONS` through the `editor_window` and
-`editor_tool` attributes. An Inspector edit to a profile field arrives
-as a key (`zone.add_override`, `zone.remove_override`, or a
-`zone.override:` or `zone.value:` prefix with type and field). The crate
-discovers the catalog, parses the document, applies the edit, and writes
-`to_toml` as one labelled rewrite that reverts if the import fails. The
-debugger window asks the editor for the Play inspection session and
-sends a `ZoneDebugQueryRequest` (point, layers, anchor, type filter) to
-the `acacia.zone` domain; `ZoneInspectionProvider` answers with
-`build_zone_debug_report` over the Play world as JSON. Without Play the
-window says so; `evaluate_session_state` and `evaluate_snapshot` build
-the same report from authored nodes and on-disk profiles in a scratch
-`World`.
+Editor hosts call `register` with their `EditorRegistry`. Under `host` it
+adds the profile asset kind, "zone_profile" Asset Browser entry and clone
+action. Under `runtime` it exports `ZoneInspectionProvider` for
+`acacia-play-child`'s `with_inspection_provider`. Shell windows and tools
+declare into `EDITOR_DECLARATIONS` via `editor_window`/`editor_tool`. An
+Inspector edit (`zone.add_override`, `zone.remove_override`, `zone.override:`
+or `zone.value:`) discovers the catalog, parses and edits the document, and
+writes `to_toml` as one labelled rewrite that reverts if import fails. The
+debugger window sends `ZoneDebugQueryRequest` (point, layers, anchor, type
+filter) to `acacia.zone` on the Play inspection session;
+`ZoneInspectionProvider` answers with `build_zone_debug_report` JSON.
+Without Play, `evaluate_session_state` and `evaluate_snapshot` build the
+same report from authored nodes and on-disk profiles in a scratch `World`.
 
 ## Invariants and decisions
 

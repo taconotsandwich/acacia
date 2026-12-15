@@ -61,15 +61,14 @@ Package: `acacia-core`. Zone: runtime.
    exports queue structural changes as `CoreCommand` values; the
    `PendingTransform3D` and `PendingTransform2D` overlays give scripts
    read-your-writes on transforms.
-3. The driver then calls `flush_core_commands`, which applies the queue;
-   a `SetActive` it applies fires the observers of
-   `register_activity_observer` in the same drain.
-   `bail_if_managed_dispatch_failed` turns a reported engine-access fatal
-   into poison and a native panic.
+3. The driver calls `flush_core_commands`; any `SetActive` fires
+   `register_activity_observer` observers in the same drain.
+   `bail_if_managed_dispatch_failed` turns engine-access fatals into
+   poison and a native panic.
 4. Control events go through `dispatch_controls`, or
    `dispatch_or_defer_controls` while a dispatch is running.
-5. A despawn runs `fire_entity_script_teardown` from the observer that
-   `install_script_teardown_observer` in `acacia-scripting-ffi` installs.
+5. Despawns run `fire_entity_script_teardown` via
+   `install_script_teardown_observer` in `acacia-scripting-ffi`.
 
 ## Invariants and decisions
 
@@ -126,8 +125,7 @@ Package: `acacia-core`. Zone: runtime.
 - `managed`: everything that talks to the C# host. Every domain `-ffi`
   crate and `acacia-scripting-ffi` turn it on.
 - `dimension-2d` and `dimension-3d`: the 2D and 3D transform exports.
-- `authoring`: `managed` for the editor crates. It is a tooling feature
-  no game-linked edge turns on (`edge-feature-purity`).
+- `authoring`: `managed` for editor crates (`edge-feature-purity` tooling feature).
 
 ## Testing
 
