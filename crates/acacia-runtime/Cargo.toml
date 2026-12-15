@@ -584,7 +584,7 @@ acacia-lighting2d = [
     "acacia-rendering2d",
     "dep:acacia-light2d",
     "acacia-render2d/lighting-2d",
-    "dep:acacia-lighting2d-ffi",
+    "dep:acacia-light2d-ffi",
 ]
 acacia-terrain3d = [
     "acacia-rendering3d",
@@ -724,7 +724,7 @@ acacia-environment-ffi = { path = "../acacia-environment-ffi", default-features 
 acacia-gizmos-ffi = { path = "../acacia-gizmos-ffi", default-features = false, optional = true }
 acacia-http-server-ffi = { path = "../acacia-http-server-ffi", optional = true }
 acacia-input-ffi = { path = "../acacia-input-ffi", optional = true }
-acacia-lighting2d-ffi = { path = "../acacia-lighting2d-ffi", default-features = false, optional = true }
+acacia-light2d-ffi = { path = "../acacia-light2d-ffi", default-features = false, optional = true }
 acacia-navigation-ffi = { path = "../acacia-navigation-ffi", default-features = false, optional = true }
 acacia-navigation2d-ffi = { path = "../acacia-navigation2d-ffi", default-features = false, optional = true }
 acacia-navigation3d-ffi = { path = "../acacia-navigation3d-ffi", default-features = false, optional = true }

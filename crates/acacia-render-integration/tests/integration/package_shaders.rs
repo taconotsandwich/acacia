@@ -19,7 +19,7 @@ pub(crate) fn registry() -> ShaderRegistry {
     }
     #[cfg(feature = "acacia-lighting2d")]
     {
-        acacia_lighting2d_shader_aot::register(&mut registry);
+        acacia_light2d_shader_aot::register(&mut registry);
     }
     #[cfg(feature = "acacia-post")]
     {

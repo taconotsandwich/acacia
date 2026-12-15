@@ -13,7 +13,7 @@ mod registration;
 pub use registration::register;
 
 acacia_scripting_core::domain_ffi_exports! {
-    domain: "acacia-lighting2d-ffi",
+    domain: "acacia-light2d-ffi",
     exports: [
         acacia_light2d_get,
         acacia_light2d_set,

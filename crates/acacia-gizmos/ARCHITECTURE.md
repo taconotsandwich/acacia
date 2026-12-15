@@ -98,7 +98,7 @@ Package: `acacia-rendering`. Zone: runtime.
   `acacia-rendering-editor`, `acacia-editor-host`,
   `acacia-navigation-core-editor`, `acacia-terrain`,
   `acacia-rendering3d-shader-aot`;
-  `acacia-lighting2d-editor` in its tests.
+  `acacia-light2d-editor` in its tests.
 
 ## Features
 

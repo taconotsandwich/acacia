@@ -1,4 +1,4 @@
-# acacia-lighting2d-ffi
+# acacia-light2d-ffi
 
 The C ABI that C# scripts use for 2D lighting: `extern "C"` exports that
 read and write the `acacia-light2d` light components and shadow-caster
@@ -59,7 +59,7 @@ Package: `acacia-lighting2d`. Zone: runtime.
 - `src/tests/` drives the exports inside `enter_world`: light and caster
   round trips, validation, deferred overlays, null buffers, the probe,
   and the record layout. `Light2DLayoutTests` checks the managed size.
-- Steps: `breadth.acacia-lighting2d-ffi`; `fast.bindgen-consistency`
+- Steps: `breadth.acacia-light2d-ffi`; `fast.bindgen-consistency`
   checks the bindings generated from `api/lighting2d.toml`.
 
 ## Entry points

@@ -118,7 +118,7 @@ acacia-rendering3d = [
 acacia-lighting2d = [
     "acacia-rendering2d",
     "dep:acacia-light2d",
-    "dep:acacia-lighting2d-shader-aot",
+    "dep:acacia-light2d-shader-aot",
     "acacia-render2d/lighting-2d",
     "acacia-light2d/authoring",
     "acacia-light2d/shader-authoring",
@@ -189,7 +189,7 @@ acacia-gizmos = { path = "../acacia-gizmos", optional = true }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support", optional = true }
 acacia-light2d = { path = "../acacia-light2d", optional = true }
-acacia-lighting2d-shader-aot = { path = "../acacia-lighting2d-shader-aot", optional = true }
+acacia-light2d-shader-aot = { path = "../acacia-light2d-shader-aot", optional = true }
 acacia-light3d = { path = "../acacia-light3d", features = ["shader-authoring"], optional = true }
 acacia-line = { path = "../acacia-line", features = ["shader-authoring"], optional = true }
 acacia-material = { path = "../acacia-material", features = ["shader-authoring"], optional = true }

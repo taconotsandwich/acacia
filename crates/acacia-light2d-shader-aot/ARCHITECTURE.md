@@ -1,4 +1,4 @@
-# acacia-lighting2d-shader-aot
+# acacia-light2d-shader-aot
 
 The 2D lighting package's shader group for player bakes: it names the
 shaders `acacia-light2d` feeds to the GPU so a build bakes them when the
@@ -45,7 +45,7 @@ Package: `acacia-lighting2d`. Zone: tooling.
 - `src/tests/`: the registry validates, bakes for wgpu and ash, emits MSL
   and SPIR-V with reflection, light records match the uploaded layout,
   and package selection.
-- Steps: `breadth.acacia-lighting2d-shader-aot`.
+- Steps: `breadth.acacia-light2d-shader-aot`.
 
 ## Entry points
 

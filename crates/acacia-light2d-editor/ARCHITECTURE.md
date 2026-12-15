@@ -1,4 +1,4 @@
-# acacia-lighting2d-editor
+# acacia-light2d-editor
 
 The editor side of 2D lights: what the `acacia-lighting2d` package adds to
 the World View, registered with the editor host so the host itself knows
@@ -70,7 +70,7 @@ Package: `acacia-lighting2d`. Zone: tooling.
   hides the shapes, every 2D light is marked with the light icon, and a
   World View that loads a node's 2D light keeps its radius and shows an
   icon a click selects until the lighting gizmos hide.
-- Steps: `breadth.acacia-lighting2d-editor`.
+- Steps: `breadth.acacia-light2d-editor`.
 
 ## Entry points
 

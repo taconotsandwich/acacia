@@ -1400,8 +1400,8 @@ dependencies = [
  "acacia-import",
  "acacia-input",
  "acacia-light2d",
+ "acacia-light2d-shader-aot",
  "acacia-light3d",
- "acacia-lighting2d-shader-aot",
  "acacia-loader",
  "acacia-material",
  "acacia-navigation",
@@ -2001,7 +2001,7 @@ dependencies = [
  "acacia-import",
  "acacia-input",
  "acacia-input-editor",
- "acacia-lighting2d-editor",
+ "acacia-light2d-editor",
  "acacia-loader",
  "acacia-mesh",
  "acacia-navigation-core-editor",
@@ -2493,7 +2493,7 @@ dependencies = [
  "acacia-engine-packages",
  "acacia-environment-shader-aot",
  "acacia-gpu",
- "acacia-lighting2d-shader-aot",
+ "acacia-light2d-shader-aot",
  "acacia-post-shader-aot",
  "acacia-rendering-shader-aot",
  "acacia-rendering2d-shader-aot",
@@ -3391,6 +3391,48 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-light2d-editor"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-binary",
+ "acacia-ecs",
+ "acacia-editor-host",
+ "acacia-editor-protocol",
+ "acacia-editor-test-support",
+ "acacia-editor-theme",
+ "acacia-gizmos",
+ "acacia-light2d",
+ "acacia-node",
+ "acacia-rendering-editor",
+ "glam 0.34.2",
+ "uuid",
+]
+
+[[package]]
+name = "acacia-light2d-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-ffi-abi",
+ "acacia-light2d",
+ "acacia-scripting-core",
+ "acacia-scripting-ffi",
+ "glam 0.34.2",
+]
+
+[[package]]
+name = "acacia-light2d-shader-aot"
+version = "0.1.0"
+dependencies = [
+ "acacia-light2d",
+ "acacia-shader-aot",
+ "acacia-shader-groups",
+ "acacia-shader-test-support",
+]
+
+[[package]]
 name = "acacia-light3d"
 version = "0.1.0"
 dependencies = [
@@ -3433,48 +3475,6 @@ dependencies = [
  "tempfile",
  "toml",
  "uuid",
-]
-
-[[package]]
-name = "acacia-lighting2d-editor"
-version = "0.1.0"
-dependencies = [
- "acacia-app",
- "acacia-binary",
- "acacia-ecs",
- "acacia-editor-host",
- "acacia-editor-protocol",
- "acacia-editor-test-support",
- "acacia-editor-theme",
- "acacia-gizmos",
- "acacia-light2d",
- "acacia-node",
- "acacia-rendering-editor",
- "glam 0.34.2",
- "uuid",
-]
-
-[[package]]
-name = "acacia-lighting2d-ffi"
-version = "0.1.0"
-dependencies = [
- "acacia-core",
- "acacia-ecs",
- "acacia-ffi-abi",
- "acacia-light2d",
- "acacia-scripting-core",
- "acacia-scripting-ffi",
- "glam 0.34.2",
-]
-
-[[package]]
-name = "acacia-lighting2d-shader-aot"
-version = "0.1.0"
-dependencies = [
- "acacia-light2d",
- "acacia-shader-aot",
- "acacia-shader-groups",
- "acacia-shader-test-support",
 ]
 
 [[package]]
@@ -4459,8 +4459,8 @@ dependencies = [
  "acacia-gpu-test-support",
  "acacia-image",
  "acacia-light2d",
+ "acacia-light2d-shader-aot",
  "acacia-light3d",
- "acacia-lighting2d-shader-aot",
  "acacia-line",
  "acacia-loader",
  "acacia-material",
@@ -4891,8 +4891,8 @@ dependencies = [
  "acacia-gpu-test-support",
  "acacia-image",
  "acacia-light2d",
+ "acacia-light2d-shader-aot",
  "acacia-light3d",
- "acacia-lighting2d-shader-aot",
  "acacia-line",
  "acacia-loader",
  "acacia-material",
@@ -5047,7 +5047,7 @@ dependencies = [
  "acacia-input-ffi",
  "acacia-inspection",
  "acacia-light2d",
- "acacia-lighting2d-ffi",
+ "acacia-light2d-ffi",
  "acacia-line",
  "acacia-loader",
  "acacia-material",

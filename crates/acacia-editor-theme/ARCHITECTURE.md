@@ -88,7 +88,7 @@ Package: none. Zone: tooling.
   `acacia-timeline-editor`, `acacia-tweening-editor`, `acacia-ui-editor`,
   `acacia-zone-editor`, `acacia-navigation-core-editor` (`world-view`),
   `acacia-audio-spatial-editor` (`world-view`) and
-  `acacia-lighting2d-editor`.
+  `acacia-light2d-editor`.
 
 ## Testing
 

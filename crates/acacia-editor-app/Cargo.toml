@@ -38,7 +38,7 @@ acacia-navigation-core-editor = { path = "../acacia-navigation-core-editor", opt
 acacia-navigation2d-editor = { path = "../acacia-navigation2d-editor", optional = true }
 acacia-navigation3d-editor = { path = "../acacia-navigation3d-editor", optional = true }
 acacia-physics2d-editor = { path = "../acacia-physics2d-editor", optional = true }
-acacia-lighting2d-editor = { path = "../acacia-lighting2d-editor", optional = true }
+acacia-light2d-editor = { path = "../acacia-light2d-editor", optional = true }
 acacia-tilemap2d-editor = { path = "../acacia-tilemap2d-editor", optional = true }
 acacia-terrain2d-editor = { path = "../acacia-terrain2d-editor", optional = true }
 # Its 3D panels follow the 3D packages, which forward them below.
@@ -453,7 +453,7 @@ editor-package-acacia-lighting2d = [
     "acacia-editor-manifest/editor-package-acacia-lighting2d",
     "acacia-import/acacia-lighting2d",
     "acacia-editor-shaders/acacia-lighting2d",
-    "dep:acacia-lighting2d-editor",
+    "dep:acacia-light2d-editor",
 ]
 editor-package-acacia-terrain3d = [
     "editor-package-acacia-rendering3d",

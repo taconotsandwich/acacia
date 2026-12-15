@@ -167,7 +167,7 @@ _lint-runtime *args:
         -p acacia-light2d \
         -p acacia-light3d \
         -p acacia-lightbake \
-        -p acacia-lighting2d-shader-aot \
+        -p acacia-light2d-shader-aot \
         -p acacia-line \
         -p acacia-loader \
         -p acacia-material \
@@ -212,7 +212,7 @@ _lint-runtime *args:
         -p acacia-render2d \
         -p acacia-rendering2d-ffi \
         -p acacia-rendering2d-import \
-        -p acacia-lighting2d-ffi \
+        -p acacia-light2d-ffi \
         -p acacia-render3d \
         -p acacia-rendering-shader-aot \
         -p acacia-rendering2d-shader-aot \
@@ -433,7 +433,7 @@ _lint-editor *args:
         -p acacia-launcher \
         -p acacia-launcher-app \
         -p acacia-launcher-ui \
-        -p acacia-lighting2d-editor \
+        -p acacia-light2d-editor \
         -p acacia-navigation-core-editor \
         -p acacia-navigation2d-editor \
         -p acacia-navigation3d-editor \

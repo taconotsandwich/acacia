@@ -1,5 +1,5 @@
 [package]
-name = "acacia-lighting2d-ffi"
+name = "acacia-light2d-ffi"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"

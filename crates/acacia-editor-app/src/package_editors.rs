@@ -103,9 +103,9 @@ pub(crate) fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
     }
     #[cfg(feature = "editor-package-acacia-lighting2d")]
     {
-        acacia_lighting2d_editor::register(_registry);
+        acacia_light2d_editor::register(_registry);
         _registry.add(acacia_editor_protocol::LinkedPackageEditor {
-            plugin: "acacia_lighting2d_editor",
+            plugin: "acacia_light2d_editor",
         });
     }
     #[cfg(feature = "editor-package-acacia-navigation2d")]

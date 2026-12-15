@@ -70,7 +70,7 @@ fn registry_lists_the_core_catalog() {
             ("environment", "crates/acacia-environment-ffi/api"),
             ("gizmos", "crates/acacia-gizmos-ffi/api"),
             ("http_server", "crates/acacia-http-server-ffi/api"),
-            ("lighting2d", "crates/acacia-lighting2d-ffi/api"),
+            ("lighting2d", "crates/acacia-light2d-ffi/api"),
             ("line", "crates/acacia-rendering3d-ffi/api"),
             ("net", "crates/acacia-net/api"),
             ("particles2d", "crates/acacia-particles2d-ffi/api"),
