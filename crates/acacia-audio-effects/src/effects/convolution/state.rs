@@ -108,5 +108,5 @@ impl ConvolutionReverb {
 }
 
 #[cfg(test)]
-#[path = "../../tests/dsp/snapshots/convolution_state.rs"]
+#[path = "../../tests/effects/snapshots/convolution_state.rs"]
 mod tests;

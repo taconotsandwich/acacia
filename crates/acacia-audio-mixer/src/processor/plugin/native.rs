@@ -34,7 +34,7 @@ unsafe fn factory(
     memory: &acacia_audio_core::AudioMemory,
 ) -> Result<AudioProcessor, AudioError> {
     let owner: Arc<dyn Send + Sync> = library.clone();
-    let (result, callbacks) = if let Some(create) = entry.dsp {
+    let (result, callbacks) = if let Some(create) = entry.effect {
         let mut descriptor = sdk::FfiAudioEffectDescriptor {
             processor: Default::default(),
             parameters: std::ptr::null(),

@@ -156,5 +156,5 @@ impl AudioEffectProcessor for Harmonizer {
 }
 
 #[cfg(test)]
-#[path = "../tests/dsp/harmonizer.rs"]
+#[path = "../tests/effects/harmonizer.rs"]
 mod tests;

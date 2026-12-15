@@ -76,7 +76,7 @@ crates/acacia-audio-device/src/tests/mixer/state/streaming.rs	-	1
 crates/acacia-audio-device/src/tests/source_graph_wind.rs	-	1
 crates/acacia-audio-device/src/tests/voice/monitor/marker_boundaries.rs	-	1
 crates/acacia-audio-device/src/tests/voice_preset/loading.rs	-	1
-crates/acacia-audio-effects/src/tests/dsp/harmonizer.rs	-	2
+crates/acacia-audio-effects/src/tests/effects/harmonizer.rs	-	2
 crates/acacia-audio-event-model/src/child_options.rs	-	1
 crates/acacia-audio-event-model/src/reference.rs	-	1
 crates/acacia-audio-event/src/tests/event/reference.rs	-	1

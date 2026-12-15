@@ -42,12 +42,12 @@ fn destroy_and_release(callbacks: &sdk::FfiAudioProcessorDescriptor, instance: *
 }
 
 #[test]
-fn dsp_descriptor_runs_an_instance_from_create_to_release() {
+fn effect_descriptor_runs_an_instance_from_create_to_release() {
     let counters = Arc::new(Counters::default());
     let parameters = parameters();
-    let dsp = descriptor(&counters, &parameters);
-    assert_eq!((dsp.parameters, dsp.parameter_count), (parameters.as_ptr(), 4));
-    let callbacks = dsp.processor;
+    let effect = descriptor(&counters, &parameters);
+    assert_eq!((effect.parameters, effect.parameter_count), (parameters.as_ptr(), 4));
+    let callbacks = effect.processor;
     let instance = create_instance(&callbacks, &MONO);
     assert_eq!(counters.created.load(Ordering::Relaxed), 1);
 
@@ -136,13 +136,13 @@ fn parameters_describe_one_of_each_kind() {
 }
 
 #[test]
-fn factory_hands_the_constructor_the_test_dsp() {
+fn factory_hands_the_constructor_the_test_effect() {
     let counters = Arc::new(Counters::default());
-    let (name, parameter_count) = factory(&counters, |name, dsp| {
-        let release = dsp.processor.release_context.expect("release_context");
+    let (name, parameter_count) = factory(&counters, |name, effect| {
+        let release = effect.processor.release_context.expect("release_context");
         // SAFETY: the context made no instance and is released once.
-        unsafe { release(dsp.processor.context) };
-        Ok::<_, ()>((name.to_owned(), dsp.parameter_count))
+        unsafe { release(effect.processor.context) };
+        Ok::<_, ()>((name.to_owned(), effect.parameter_count))
     });
     assert_eq!((name.as_str(), parameter_count), ("test", 4));
     assert_eq!(counters.released.load(Ordering::Relaxed), 1);

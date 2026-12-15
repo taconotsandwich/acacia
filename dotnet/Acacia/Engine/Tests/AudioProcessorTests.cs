@@ -54,12 +54,12 @@ public unsafe class AudioProcessorTests
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static (FfiAudioProcessorDescriptor, WeakReference) Descriptor(Counts counts, bool dsp = true)
+    private static (FfiAudioProcessorDescriptor, WeakReference) Descriptor(Counts counts, bool effect = true)
     {
         var factory = new Factory(counts);
         Func<AudioProcessorFormat, IAudioProcessor> callback = factory.Create;
         var handle = RuntimeGCHandle.Alloc(callback);
-        return (AudioProcessorThunks.Descriptor(RuntimeGCHandle.ToIntPtr(handle), dsp), new WeakReference(factory));
+        return (AudioProcessorThunks.Descriptor(RuntimeGCHandle.ToIntPtr(handle), effect), new WeakReference(factory));
     }
 
     private static void Collect() { GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); }

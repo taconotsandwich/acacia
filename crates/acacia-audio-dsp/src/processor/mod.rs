@@ -17,16 +17,16 @@ use acacia_audio_effects::{
 use native::{Instance, Registration};
 use std::sync::{Arc, atomic::Ordering};
 
-struct DspDefinition {
+struct EffectDefinition {
     name: String,
     parameters: Box<[AudioEffectParameterInfo]>,
     native: Arc<Registration>,
     _storage: acacia_audio_core::memory::MemoryReservation,
 }
 
-/// An owned native DSP factory. Clones and live effects share its context lease.
+/// An owned native audio effect factory. Clones and live effects share its context lease.
 #[derive(Clone)]
-pub struct NativeEffectFactory(Arc<DspDefinition>);
+pub struct NativeEffectFactory(Arc<EffectDefinition>);
 
 impl NativeEffectFactory {
     /// Copy metadata and take ownership of the callback context on success only.
@@ -69,7 +69,7 @@ impl NativeEffectFactory {
         sample_rate: u32,
         memory: &acacia_audio_core::AudioMemory,
     ) -> Result<Box<dyn AudioEffectProcessor>, AudioError> {
-        let bytes = size_of::<NativeDsp>() + parameters::value_storage_bytes(&self.0.parameters);
+        let bytes = size_of::<NativeEffect>() + parameters::value_storage_bytes(&self.0.parameters);
         let storage = memory.reserve(acacia_audio_core::AudioMemoryCategory::Dsp, bytes as u64)?;
         let mut instance = Instance::create(self.0.native.clone(), max_frames, channels, sample_rate)?;
         let values = parameters::initial_values(&self.0.parameters);
@@ -83,7 +83,7 @@ impl NativeEffectFactory {
         if instance.faulted.get() {
             return Err(invalid("processor frame query failed"));
         }
-        Ok(Box::new(NativeDsp {
+        Ok(Box::new(NativeEffect {
             definition: self.0.clone(),
             instance,
             values,
@@ -92,14 +92,14 @@ impl NativeEffectFactory {
     }
 }
 
-struct NativeDsp {
-    definition: Arc<DspDefinition>,
+struct NativeEffect {
+    definition: Arc<EffectDefinition>,
     instance: Instance,
     values: Vec<AudioEffectParameterValue<'static>>,
     _storage: acacia_audio_core::memory::MemoryReservation,
 }
 
-impl AudioEffectProcessor for NativeDsp {
+impl AudioEffectProcessor for NativeEffect {
     fn process(
         &mut self,
         buffer: &mut [f32],
@@ -191,7 +191,7 @@ impl NativeEffectFactoryInternal for NativeEffectFactory {
         Registration::validate(&descriptor.processor)?;
         // SAFETY: the caller keeps the descriptor pointers valid for this call.
         let parameter_bytes = unsafe { parameters::storage_bytes(descriptor)? };
-        let bytes = acacia_audio_core::memory::arc_storage_bytes::<DspDefinition>() + name.len() + parameter_bytes;
+        let bytes = acacia_audio_core::memory::arc_storage_bytes::<EffectDefinition>() + name.len() + parameter_bytes;
         let storage = memory.reserve(acacia_audio_core::AudioMemoryCategory::Dsp, bytes as u64)?;
         let registration = memory.reserve(
             acacia_audio_core::AudioMemoryCategory::Dsp,
@@ -199,7 +199,7 @@ impl NativeEffectFactoryInternal for NativeEffectFactory {
         )?;
         // SAFETY: the caller keeps the descriptor pointers valid for this call.
         let parameters = unsafe { parameters::descriptors(descriptor)? };
-        Ok(Self(Arc::new(DspDefinition {
+        Ok(Self(Arc::new(EffectDefinition {
             name: name.into(),
             parameters,
             native: Registration::new(descriptor.processor, owner, registration),

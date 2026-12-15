@@ -91,8 +91,8 @@ mod automation_memory_tests;
 mod clock_deadline_tests;
 
 #[cfg(test)]
-#[path = "tests/dsp/effect_memory.rs"]
-mod dsp_effect_memory_tests;
+#[path = "tests/effects/effect_memory.rs"]
+mod effect_memory_tests;
 
 #[cfg(test)]
 #[path = "tests/preset_registered.rs"]

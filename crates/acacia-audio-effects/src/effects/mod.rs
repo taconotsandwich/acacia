@@ -345,11 +345,11 @@ pub fn flush_non_finite(samples: &mut [f32]) {
 }
 
 #[cfg(test)]
-#[path = "../tests/dsp/mod.rs"]
+#[path = "../tests/effects/mod.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "../tests/dsp/history_memory.rs"]
+#[path = "../tests/effects/history_memory.rs"]
 mod history_memory;
 
 impl std::fmt::Debug for dyn AudioEffectProcessor {

@@ -21,7 +21,7 @@ Package: `acacia-audio`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `processor` | `NativeEffectFactory`, its `NativeDsp` effect and `NativeEffectFactoryInternal` |
+| `processor` | `NativeEffectFactory`, its `NativeEffect` processor and `NativeEffectFactoryInternal` |
 | `src/processor/native.rs` | `Registration` (callbacks, fault and instance counters, the context lease) and `Instance` (one foreign instance, its format and fault flag) |
 | `src/processor/parameters.rs` | Parameter descriptor checks, storage sizing, defaults and conversion to `FfiAudioEffectParameterValueView` |
 | `src/processor/spatializer.rs` | `NativeSpatializerFactory`, its stereo `HrtfSpatializer` and `NativeSpatializerFactoryInternal` |
@@ -45,7 +45,7 @@ the ABI version, struct size, required callbacks and parameter count,
 reserves storage, then copies metadata. `create` reserves the instance's
 storage, calls the foreign `create` off the render thread, applies the
 default parameters and queries latency and tail. On the render thread
-`NativeDsp` forwards `process`, `reset` and `set_param`; the last
+`NativeEffect` forwards `process`, `reset` and `set_param`; the last
 `Registration` lease calls `release_context` after the final instance is
 destroyed.
 

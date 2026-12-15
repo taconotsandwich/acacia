@@ -452,5 +452,5 @@ impl AudioEffectProcessor for Gate {
 }
 
 #[cfg(test)]
-#[path = "../tests/dsp/dynamics/mod.rs"]
+#[path = "../tests/effects/dynamics/mod.rs"]
 mod tests;

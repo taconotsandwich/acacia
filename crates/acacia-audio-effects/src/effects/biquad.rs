@@ -412,5 +412,5 @@ impl FilterMode for PeakingMode {
 }
 
 #[cfg(test)]
-#[path = "../tests/dsp/biquad/mod.rs"]
+#[path = "../tests/effects/biquad/mod.rs"]
 mod tests;

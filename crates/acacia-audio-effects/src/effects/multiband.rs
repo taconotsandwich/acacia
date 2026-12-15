@@ -441,17 +441,17 @@ fn split_bands(
 }
 
 #[cfg(test)]
-#[path = "../tests/dsp/multiband.rs"]
+#[path = "../tests/effects/multiband.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "../tests/dsp/multiband_lookahead.rs"]
+#[path = "../tests/effects/multiband_lookahead.rs"]
 mod lookahead_tests;
 
 #[cfg(test)]
-#[path = "../tests/dsp/multiband_transitions.rs"]
+#[path = "../tests/effects/multiband_transitions.rs"]
 mod transition_tests;
 
 #[cfg(test)]
-#[path = "../tests/dsp/multiband_sidechain.rs"]
+#[path = "../tests/effects/multiband_sidechain.rs"]
 mod sidechain_tests;

@@ -123,5 +123,5 @@ impl AudioEffectProcessor for PitchShift {
 }
 
 #[cfg(test)]
-#[path = "../tests/dsp/pitch_shift.rs"]
+#[path = "../tests/effects/pitch_shift.rs"]
 mod tests;

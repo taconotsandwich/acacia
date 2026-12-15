@@ -153,5 +153,5 @@ impl AudioEffectProcessor for Normalize {
 }
 
 #[cfg(test)]
-#[path = "../tests/dsp/normalize.rs"]
+#[path = "../tests/effects/normalize.rs"]
 mod tests;

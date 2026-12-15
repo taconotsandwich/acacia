@@ -332,5 +332,5 @@ impl AudioEffectConfig {
 }
 
 #[cfg(test)]
-#[path = "../tests/dsp/config/mod.rs"]
+#[path = "../tests/effects/config/mod.rs"]
 mod tests;

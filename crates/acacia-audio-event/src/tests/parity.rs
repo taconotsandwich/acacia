@@ -180,16 +180,16 @@
 //!   `plugin_unload_refuses_factory_leases_and_instances_and_reloads_without_leaks`.
 //! - PARTIAL, Mastering Suite. R70. `plugins`: a chain on the music bus lifts
 //!   the sixth EQ band and trims the fourth dynamics band as authored;
-//!   `dsp/band_growth/response.rs`:
+//!   `effects/band_growth/response.rs`:
 //!   `each_eq_band_matches_its_peaking_response_alone_and_together`,
 //!   `four_bands_sum_flat_and_follow_their_crossovers`. Differs: the suite is
 //!   a chain of `Eq`, `MultibandDynamics` and `Limiter`, not one effect.
 //! - PARTIAL, Expander. R70. `plugins`: a quiet hum on the ambience bus falls
-//!   by the lower ratio and a loud one passes; `dsp/band_growth/response.rs`:
+//!   by the lower ratio and a loud one passes; `effects/band_growth/response.rs`:
 //!   `lower_ratio_below_one_expands_by_measurement`. Differs: expansion is a
 //!   dynamics band's lower ratio below one, not an effect of its own.
 //! - MISSING, Harmonizer. R71. `plugins`: an octave up on the music bus with
-//!   none of the melody left dry; `dsp/harmonizer.rs`:
+//!   none of the melody left dry; `effects/harmonizer.rs`:
 //!   `each_voice_alone_sounds_at_its_transposition`.
 //! - MISSING, SoundSeed Air. R72. `plugins`: wind the game speeds up gets
 //!   louder by the authored amount; `source_graph_wind.rs`:

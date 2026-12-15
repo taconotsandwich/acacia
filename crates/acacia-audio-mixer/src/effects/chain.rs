@@ -190,7 +190,7 @@ impl EffectChain {
 }
 
 #[cfg(test)]
-#[path = "../tests/dsp/factory_control_memory.rs"]
+#[path = "../tests/effects/factory_control_memory.rs"]
 mod factory_control_memory_tests;
 pub trait EffectChainInternal: Sized {
     fn install(&mut self, slot: usize, next: Option<PreparedEffect>) -> Option<PreparedEffect>;

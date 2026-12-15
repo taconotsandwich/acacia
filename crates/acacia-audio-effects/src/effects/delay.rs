@@ -186,9 +186,9 @@ impl AudioEffectProcessor for Delay {
 }
 
 #[cfg(test)]
-#[path = "../tests/dsp/delay/mod.rs"]
+#[path = "../tests/effects/delay/mod.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "../tests/dsp/delay/memory.rs"]
+#[path = "../tests/effects/delay/memory.rs"]
 mod memory_tests;

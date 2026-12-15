@@ -132,5 +132,5 @@ impl<T: DeserializeOwned> Sequence<'_, T> {
 }
 
 #[cfg(test)]
-#[path = "../../tests/dsp/snapshot_reader.rs"]
+#[path = "../../tests/effects/snapshot_reader.rs"]
 mod tests;

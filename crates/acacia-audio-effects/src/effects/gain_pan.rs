@@ -212,5 +212,5 @@ impl AudioEffectProcessor for Pan {
 }
 
 #[cfg(test)]
-#[path = "../tests/dsp/gain_pan/mod.rs"]
+#[path = "../tests/effects/gain_pan/mod.rs"]
 mod tests;

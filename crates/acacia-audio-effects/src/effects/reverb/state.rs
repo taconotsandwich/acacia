@@ -100,5 +100,5 @@ impl Reverb {
 }
 
 #[cfg(test)]
-#[path = "../../tests/dsp/snapshots/reverb_state.rs"]
+#[path = "../../tests/effects/snapshots/reverb_state.rs"]
 mod tests;

@@ -351,5 +351,5 @@ impl AudioEffectProcessor for ConvolutionReverb {
 }
 
 #[cfg(test)]
-#[path = "../tests/dsp/convolution/mod.rs"]
+#[path = "../tests/effects/convolution/mod.rs"]
 mod tests;

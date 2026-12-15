@@ -36,5 +36,5 @@ pub(super) fn decay_repeats(feedback: f32) -> usize {
 }
 
 #[cfg(test)]
-#[path = "../tests/dsp/tail_ranges.rs"]
+#[path = "../tests/effects/tail_ranges.rs"]
 mod tests;

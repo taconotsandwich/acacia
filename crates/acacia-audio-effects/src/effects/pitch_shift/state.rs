@@ -48,5 +48,5 @@ impl PitchShift {
 }
 
 #[cfg(test)]
-#[path = "../../tests/dsp/snapshots/pitch_shift_state.rs"]
+#[path = "../../tests/effects/snapshots/pitch_shift_state.rs"]
 mod tests;

@@ -120,7 +120,7 @@ mixer how long to keep a bus alive and how much to compensate.
 
 ## Testing
 
-- Unit tests in `src/tests/`: `src/tests/dsp/` per effect, memory and
+- Unit tests in `src/tests/`: `src/tests/effects/` per effect, memory and
   allocation checks through the test global allocator, snapshot round trips
   and the snapshot `Reader`, config defaults for every kind, `proptest` for
   convolution, `band_growth` against pinned `.pcm` and `.snapshot`

@@ -93,5 +93,5 @@ impl<T: AudioEffectProcessor> AudioEffectProcessor for OwnedEffect<T> {
 }
 
 #[cfg(test)]
-#[path = "../tests/dsp/factory_memory.rs"]
+#[path = "../tests/effects/factory_memory.rs"]
 mod tests;

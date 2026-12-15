@@ -295,7 +295,7 @@ fn hadamard8(input: [f32; LINE_COUNT]) -> [f32; LINE_COUNT] {
 }
 
 #[cfg(test)]
-#[path = "../tests/dsp/reverb/mod.rs"]
+#[path = "../tests/effects/reverb/mod.rs"]
 mod tests;
 
 fn line_length(base: usize, room_scale: f32, rate: f32, capacity: usize) -> usize {

@@ -7,14 +7,14 @@ pub(super) const MAX_PROCESSORS: usize = 64;
 
 pub(super) struct Entry {
     pub name: String,
-    pub dsp: sdk::FfiAudioPluginCreateEffect,
+    pub effect: sdk::FfiAudioPluginCreateEffect,
     pub spatializer: sdk::FfiAudioPluginCreateSpatializer,
 }
 
 #[derive(Clone, Copy)]
 struct BorrowedEntry<'a> {
     name: &'a str,
-    dsp: sdk::FfiAudioPluginCreateEffect,
+    effect: sdk::FfiAudioPluginCreateEffect,
     spatializer: sdk::FfiAudioPluginCreateSpatializer,
 }
 pub(super) struct Entries {
@@ -95,7 +95,7 @@ pub(super) unsafe fn read(
     let processors = unsafe { std::slice::from_raw_parts(descriptor.processors, descriptor.processor_count as usize) };
     let mut borrowed = [BorrowedEntry {
         name: "",
-        dsp: None,
+        effect: None,
         spatializer: None,
     }; MAX_PROCESSORS];
     let mut name_bytes = 0;
@@ -112,7 +112,7 @@ pub(super) unsafe fn read(
         name_bytes += name.len();
         borrowed[index] = BorrowedEntry {
             name,
-            dsp: entry.create_effect,
+            effect: entry.create_effect,
             spatializer: entry.create_spatializer,
         };
     }
@@ -122,7 +122,7 @@ pub(super) unsafe fn read(
         let entry = &borrowed[index];
         Ok(Entry {
             name: entry.name.into(),
-            dsp: entry.dsp,
+            effect: entry.effect,
             spatializer: entry.spatializer,
         })
     })?;
