@@ -1,7 +1,7 @@
 //! Editor window state: the fields a window names, stored as one value tree and read
 //! Strict, the way a C# window stores its serialized fields.
 
-use acacia_script_rs::acacia_tree::{self, LoadMode, Table, TreeError, TreeReader, TreeWriter};
+use acacia_tree::{LoadMode, Table, TreeError, TreeReader, TreeWriter};
 
 use crate::EditorWindow;
 

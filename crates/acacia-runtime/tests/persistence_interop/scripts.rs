@@ -7,8 +7,8 @@ use std::collections::BTreeMap;
 
 use acacia_ecs::{Entity, World, WorldAccess};
 use acacia_runtime::script_persistence_seam;
-use acacia_script_rs::acacia_tree::{self, TreeObject};
 use acacia_script_rs::{PersistenceError, PersistenceSeam, SaveMetadata, ScriptCtx, ScriptSeams};
+use acacia_tree::TreeObject;
 
 use crate::golden::{GoldenOptions, GoldenSave, golden_options, golden_save, shared_quest_name};
 use crate::{Store, fixture};

@@ -7,7 +7,7 @@ publish = false
 
 [features]
 default = ["plugin"]
-plugin = ["dep:acacia-dylib", "acacia-dylib/std", "dep:acacia-script-rs", "acacia-script-rs/plugin"]
+plugin = ["dep:acacia-dylib", "acacia-dylib/std", "dep:acacia-script-rs", "acacia-script-rs/plugin", "dep:acacia-tree"]
 # Graph domain schemas, for the editors of packages that author graphs.
 graph = ["plugin", "dep:acacia-graph"]
 host = ["dep:acacia-dylib", "acacia-dylib/library"]
@@ -25,6 +25,7 @@ acacia-ui-api = { path = "../acacia-ui-api" }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-dylib = { path = "../acacia-dylib", default-features = false, optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std"], optional = true }
+acacia-tree = { path = "../acacia-tree", optional = true }
 acacia-scripting-tools = { path = "../acacia-scripting-tools" }
 serde_json.workspace = true
 serde.workspace = true

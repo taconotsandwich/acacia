@@ -6,9 +6,9 @@ use acacia_core::{PersistenceTypeSchema, SaveSlotInfo};
 #[cfg(feature = "plugin")]
 use acacia_core::{PersistenceError, SaveReadResult, SaveTask};
 #[cfg(feature = "plugin")]
-use acacia_script_rs::acacia_tree::TreeObject;
-#[cfg(feature = "plugin")]
 use acacia_script_rs::{Options, PersistenceRegistry, SaveSystem};
+#[cfg(feature = "plugin")]
+use acacia_tree::TreeObject;
 
 /// One options section shown in Project Settings.
 #[derive(Clone, Debug, PartialEq, Eq)]

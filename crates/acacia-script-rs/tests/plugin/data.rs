@@ -9,8 +9,8 @@ use acacia_binary::{Table, Value};
 use acacia_core::{Asset, AssetRef};
 use acacia_script_manifest::{FieldContainer, FieldKind};
 use acacia_script_rs::__private::{AuthoredScriptFields, DATA_RECORD_BUILDERS, DeserializeFields};
-use acacia_script_rs::acacia_tree::{self, TreeObject};
 use acacia_script_rs::{DataRecord, NativeDataRegistry, ScriptTypeId, data};
+use acacia_tree::TreeObject;
 
 use super::derived;
 

@@ -66,6 +66,7 @@ pub use ::linkme;
 #[cfg(feature = "plugin")]
 pub use acacia_script_manifest::editor::EditorWindowInstances;
 pub use acacia_script_manifest::{FieldContainer, FieldKind};
+pub use acacia_tree;
 
 // The authored-value tree and its binary encoding, re-exported so a plugin
 // crate that builds authored fields by hand (the editor gizmo bridge) names them

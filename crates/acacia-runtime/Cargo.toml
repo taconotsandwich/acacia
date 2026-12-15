@@ -756,6 +756,7 @@ acacia-loader = { path = "../acacia-loader", default-features = false, features 
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
 acacia-rhi = { path = "../acacia-rhi" }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
+acacia-tree = { path = "../acacia-tree" }
 tempfile.workspace = true
 
 [lints]

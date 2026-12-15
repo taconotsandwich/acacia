@@ -1,7 +1,6 @@
 use crate::{EditorWindow, editor_window, serializable};
 use acacia_binary::binary_value::{decode_table, encode_table};
 use acacia_binary::{Table, Value};
-use acacia_script_rs::acacia_tree;
 use std::collections::BTreeMap;
 
 #[serializable(name = "Tests.Nested")]
