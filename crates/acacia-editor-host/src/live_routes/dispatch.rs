@@ -117,7 +117,7 @@ fn dispatch_host(
             match viewport_active_tool_value(&request.arguments) {
                 Ok(Some(tool)) => acacia_editor::host::command_response(services.activate_tool(tool), None),
                 Ok(None) => host.dispatch_spec(&mut services.session().borrow_mut(), spec, request),
-                Err(message) => EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, message),
+                Err(error) => EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, error.to_string()),
             }
         }
         HostRoute::Build(BuildRoute::BuildBuildPlayer) => services.build_player_route(host, spec, request),

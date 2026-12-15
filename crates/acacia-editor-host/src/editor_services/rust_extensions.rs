@@ -355,7 +355,7 @@ impl EditorCode for ExtensionEditorCode {
             hook.name().into(),
             false,
         )?;
-        acacia_editor_protocol::join_failures(failures)
+        acacia_editor_protocol::join_failures(failures).map_err(|error| error.to_string())
     }
 
     fn raise(&self, event: &EditorEvent) -> Result<(), String> {
@@ -370,7 +370,7 @@ impl EditorCode for ExtensionEditorCode {
             serde_json::from_str(&event.to_json()).map_err(|error| error.to_string())?,
             false,
         )?;
-        acacia_editor_protocol::join_failures(failures)
+        acacia_editor_protocol::join_failures(failures).map_err(|error| error.to_string())
     }
 
     fn disabled_commands(&self) -> Result<Vec<String>, String> {

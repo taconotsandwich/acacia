@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use crate::EditorHostValue;
 
-use super::{LiveRoute, RouteSpec, validate_argument_shape};
+use super::{LiveRoute, RouteArgumentError, RouteSpec, validate_argument_shape};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PlayAction {
@@ -48,12 +48,12 @@ pub enum LiveArguments {
 pub fn validate_live_arguments(
     spec: &RouteSpec,
     arguments: &BTreeMap<String, EditorHostValue>,
-) -> Result<LiveArguments, String> {
+) -> Result<LiveArguments, RouteArgumentError> {
     validate_argument_shape(spec, arguments)?;
     let route = spec
         .binding
         .live()
-        .ok_or_else(|| format!("Route '{}' has no live binding.", spec.api))?;
+        .ok_or(RouteArgumentError::NoLiveBinding { api: spec.api })?;
     match route {
         LiveRoute::BuildPipelineBuild => {
             crate::build::BuildRequest::parse(arguments).map(LiveArguments::BuildPipelineBuild)
@@ -75,9 +75,9 @@ pub fn validate_live_arguments(
                 Some("resume") => PlayAction::Resume,
                 Some("step") => PlayAction::Step,
                 Some(action) => {
-                    return Err(format!(
-                        "GameView.Play 'action' must be enter, stop, pause, resume, step, or state; got '{action}'."
-                    ));
+                    return Err(RouteArgumentError::InvalidPlayAction {
+                        action: action.to_owned(),
+                    });
                 }
             };
             Ok(LiveArguments::GameViewPlay(action))
@@ -95,7 +95,7 @@ pub fn validate_live_arguments(
             arguments
                 .get("id")
                 .and_then(EditorHostValue::as_u64)
-                .ok_or("Jobs.Cancel requires an unsigned job id.")?,
+                .ok_or(RouteArgumentError::MissingJobId)?,
         )),
         LiveRoute::ReloadScripts => Ok(LiveArguments::ReloadScripts),
         LiveRoute::SelectAsset => Ok(LiveArguments::SelectAsset(required_string(arguments, "path")?)),
@@ -110,14 +110,14 @@ pub fn validate_live_arguments(
                 },
                 "end" => {
                     if arguments.contains_key("time") {
-                        return Err("TimelineScrub end does not accept 'time'.".to_string());
+                        return Err(RouteArgumentError::UnexpectedTimelineScrubTime);
                     }
                     TimelineScrubAction::End
                 }
                 action => {
-                    return Err(format!(
-                        "TimelineScrub 'action' must be begin, update, or end; got '{action}'."
-                    ));
+                    return Err(RouteArgumentError::InvalidTimelineScrubAction {
+                        action: action.to_owned(),
+                    });
                 }
             };
             Ok(LiveArguments::TimelineScrub(action))
@@ -125,48 +125,62 @@ pub fn validate_live_arguments(
     }
 }
 
-fn required_string(arguments: &BTreeMap<String, EditorHostValue>, name: &str) -> Result<String, String> {
+fn required_string(
+    arguments: &BTreeMap<String, EditorHostValue>,
+    name: &'static str,
+) -> Result<String, RouteArgumentError> {
     let value =
-        optional_string(arguments, name)?.ok_or_else(|| format!("Live route requires string argument '{name}'."))?;
+        optional_string(arguments, name)?.ok_or(RouteArgumentError::MissingStringArgument { argument: name })?;
     if value.is_empty() {
-        return Err(format!("Live route requires non-empty string argument '{name}'."));
+        return Err(RouteArgumentError::EmptyStringArgument { argument: name });
     }
     Ok(value)
 }
 
-fn optional_string(arguments: &BTreeMap<String, EditorHostValue>, name: &str) -> Result<Option<String>, String> {
+fn optional_string(
+    arguments: &BTreeMap<String, EditorHostValue>,
+    name: &'static str,
+) -> Result<Option<String>, RouteArgumentError> {
     match arguments.get(name) {
         None => Ok(None),
         Some(EditorHostValue::String(value)) => Ok(Some(value.clone())),
-        Some(_) => Err(format!("Live route argument '{name}' must be a string.")),
+        Some(_) => Err(RouteArgumentError::ExpectedStringArgument { argument: name }),
     }
 }
 
-fn optional_u32(arguments: &BTreeMap<String, EditorHostValue>, name: &str) -> Result<Option<u32>, String> {
+fn optional_u32(
+    arguments: &BTreeMap<String, EditorHostValue>,
+    name: &'static str,
+) -> Result<Option<u32>, RouteArgumentError> {
     match arguments.get(name) {
         None => Ok(None),
         Some(value) => value
             .as_u64()
             .and_then(|value| u32::try_from(value).ok())
             .map(Some)
-            .ok_or_else(|| format!("Live route argument '{name}' must be a u32.")),
+            .ok_or(RouteArgumentError::ExpectedU32Argument { argument: name }),
     }
 }
 
-fn render_frame_size(arguments: &BTreeMap<String, EditorHostValue>) -> Result<(Option<u32>, Option<u32>), String> {
+fn render_frame_size(
+    arguments: &BTreeMap<String, EditorHostValue>,
+) -> Result<(Option<u32>, Option<u32>), RouteArgumentError> {
     let width = optional_u32(arguments, "width")?;
     let height = optional_u32(arguments, "height")?;
     match (width, height) {
         (Some(width), Some(height)) if (1..=4096).contains(&width) && (1..=4096).contains(&height) => {
             Ok((Some(width), Some(height)))
         }
-        (Some(_), Some(_)) => Err("Live render frame dimensions must each be in 1..=4096.".to_string()),
+        (Some(_), Some(_)) => Err(RouteArgumentError::RenderFrameDimensionsOutOfRange),
         (None, None) => Ok((None, None)),
-        _ => Err("Live render frame requires 'width' and 'height' together.".to_string()),
+        _ => Err(RouteArgumentError::RenderFrameDimensionsIncomplete),
     }
 }
 
-fn string_list(arguments: &BTreeMap<String, EditorHostValue>, name: &str) -> Result<Vec<String>, String> {
+fn string_list(
+    arguments: &BTreeMap<String, EditorHostValue>,
+    name: &'static str,
+) -> Result<Vec<String>, RouteArgumentError> {
     match arguments.get(name) {
         None => Ok(Vec::new()),
         Some(EditorHostValue::String(value)) if value.is_empty() => Ok(Vec::new()),
@@ -177,22 +191,20 @@ fn string_list(arguments: &BTreeMap<String, EditorHostValue>, name: &str) -> Res
                 value
                     .as_str()
                     .map(str::to_string)
-                    .ok_or_else(|| format!("Live route argument '{name}' must contain strings."))
+                    .ok_or(RouteArgumentError::ExpectedStringListElement { argument: name })
             })
             .collect(),
-        Some(_) => Err(format!(
-            "Live route argument '{name}' must be a string or list of strings."
-        )),
+        Some(_) => Err(RouteArgumentError::ExpectedStringOrList { argument: name }),
     }
 }
 
-fn scrub_time(arguments: &BTreeMap<String, EditorHostValue>) -> Result<f32, String> {
+fn scrub_time(arguments: &BTreeMap<String, EditorHostValue>) -> Result<f32, RouteArgumentError> {
     let time = arguments
         .get("time")
         .and_then(EditorHostValue::as_f64)
-        .ok_or_else(|| "TimelineScrub begin/update requires numeric 'time'.".to_string())?;
+        .ok_or(RouteArgumentError::MissingTimelineScrubTime)?;
     if !time.is_finite() || time < 0.0 || time > f32::MAX as f64 {
-        return Err("TimelineScrub 'time' must be a finite non-negative number.".to_string());
+        return Err(RouteArgumentError::InvalidTimelineScrubTime);
     }
     Ok(time as f32)
 }

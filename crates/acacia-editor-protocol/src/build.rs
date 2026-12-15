@@ -228,21 +228,26 @@ pub struct BuildRequest {
 impl BuildRequest {
     pub(crate) fn parse(
         arguments: &std::collections::BTreeMap<String, crate::EditorHostValue>,
-    ) -> Result<Self, String> {
+    ) -> Result<Self, crate::routes::RouteArgumentError> {
         let selection = match (arguments.get("id"), arguments.get("profile")) {
             (Some(crate::EditorHostValue::String(id)), None) if !id.trim().is_empty() => {
                 BuildSelection::Id(BuildProfileId(id.clone()))
             }
-            (None, Some(profile)) => BuildSelection::Profile(
-                serde_json::from_value(serde_json::to_value(profile).map_err(|error| error.to_string())?)
-                    .map_err(|error| format!("Invalid build profile: {error}"))?,
-            ),
-            _ => return Err("Build requires exactly one nonempty id or profile".into()),
+            (None, Some(profile)) => {
+                let value = serde_json::to_value(profile).map_err(crate::routes::RouteArgumentError::InvalidBuildProfile)?;
+                BuildSelection::Profile(
+                    serde_json::from_value(value).map_err(crate::routes::RouteArgumentError::InvalidBuildProfile)?,
+                )
+            }
+            _ => return Err(crate::routes::RouteArgumentError::InvalidBuildSelection),
         };
         let options = match arguments.get("options") {
             None | Some(crate::EditorHostValue::Null) => BuildOptions::default(),
-            Some(options) => serde_json::from_value(serde_json::to_value(options).map_err(|error| error.to_string())?)
-                .map_err(|error| format!("Invalid build options: {error}"))?,
+            Some(options) => {
+                let value =
+                    serde_json::to_value(options).map_err(crate::routes::RouteArgumentError::InvalidBuildOptions)?;
+                serde_json::from_value(value).map_err(crate::routes::RouteArgumentError::InvalidBuildOptions)?
+            }
         };
         Ok(Self { selection, options })
     }

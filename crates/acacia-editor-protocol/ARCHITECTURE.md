@@ -35,8 +35,8 @@ Package: none. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| crate root | Envelope types, `EditorRegistry`, `LinkedPackageEditor`, `install_editor_registry`, `ensure_editor_registry_with`, `editor_registry` |
-| `routes` | `RouteSpec`, `RouteKind`, `RouteSurface`, `RouteBinding`, `RouteRequirement`, `RefreshTarget`, `route_specs`, `route_spec`, `route_ids`, `registry_fingerprint`, argument validation |
+| crate root | Envelope types, `JoinedFailuresError`, `join_failures`, `EditorRegistry`, `LinkedPackageEditor`, `install_editor_registry`, `ensure_editor_registry_with`, `editor_registry` |
+| `routes` | `RouteSpec`, `RouteKind`, `RouteSurface`, `RouteBinding`, `RouteRequirement`, `RefreshTarget`, `RouteArgumentError`, `route_specs`, `route_spec`, `route_ids`, `registry_fingerprint`, argument validation |
 | `src/routes/registry/` | One file per route area with its `ROUTES` and `api` constants; `managed.rs` lists managed route ids; `ROUTE_GROUPS` |
 | `src/routes/live.rs`, `src/routes/undoable.rs`, `src/routes/similar.rs`, `src/routes/route_type.rs` | Live route arguments, `UndoableRoutes`, `similar_routes`, `RouteType` |
 | `agentic` | `editor_tool_definitions`, `ListArguments`, `RunArguments`, `ObserveArguments`, `AgenticJobStatus`, `SessionRegistration`, `sessions_dir`; `src/agentic/catalog.rs` turns a `RouteSpec` into a tool descriptor |

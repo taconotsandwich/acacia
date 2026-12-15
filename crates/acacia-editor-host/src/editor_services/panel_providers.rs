@@ -24,7 +24,7 @@ impl EditorServices {
             };
             failures.extend(result.err());
         }
-        acacia_editor_protocol::join_failures(failures)
+        acacia_editor_protocol::join_failures(failures).map_err(|error| error.to_string())
     }
     pub(super) fn register_rust_overlays(&self) -> Result<(), String> {
         let providers = self.rust_providers();
@@ -84,7 +84,7 @@ impl EditorServices {
         if let Some(provider) = wanted_owner {
             failures.extend(self.settings_show(provider, wanted).err());
         }
-        acacia_editor_protocol::join_failures(failures)
+        acacia_editor_protocol::join_failures(failures).map_err(|error| error.to_string())
     }
     fn settings_show(&self, provider: ExtensionProvider, path: Option<&str>) -> Result<(), String> {
         match provider {
@@ -141,7 +141,7 @@ impl EditorServices {
             failures.extend(result.err());
         }
         self.refresh_viewport_overlays();
-        acacia_editor_protocol::join_failures(failures)
+        acacia_editor_protocol::join_failures(failures).map_err(|error| error.to_string())
     }
     pub(crate) fn present_extension_settings(
         self: &Rc<Self>,

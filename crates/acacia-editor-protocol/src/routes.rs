@@ -1,3 +1,4 @@
+mod error;
 mod live;
 mod registry;
 mod route_type;
@@ -8,6 +9,7 @@ use std::collections::BTreeMap;
 
 use crate::EditorHostValue;
 
+pub use error::RouteArgumentError;
 pub use route_type::{RouteField, RouteType};
 
 pub use live::{LightingBakeAction, LiveArguments, PlayAction, TimelineScrubAction, validate_live_arguments};
@@ -351,19 +353,28 @@ pub fn job_finished_value(message: impl Into<String>, result: EditorHostValue) -
     ])
 }
 
-pub fn validate_argument_shape(spec: &RouteSpec, arguments: &BTreeMap<String, EditorHostValue>) -> Result<(), String> {
+pub fn validate_argument_shape(
+    spec: &RouteSpec,
+    arguments: &BTreeMap<String, EditorHostValue>,
+) -> Result<(), RouteArgumentError> {
     if let Some(name) = arguments
         .keys()
         .find(|name| !spec.arguments.iter().any(|argument| argument.name == *name))
     {
-        return Err(format!("Route '{}' does not accept argument '{name}'.", spec.api));
+        return Err(RouteArgumentError::UnknownArgument {
+            api: spec.api,
+            argument: name.clone(),
+        });
     }
     if let Some(argument) = spec
         .arguments
         .iter()
         .find(|argument| argument.required && !arguments.contains_key(argument.name))
     {
-        return Err(format!("Route '{}' requires argument '{}'.", spec.api, argument.name));
+        return Err(RouteArgumentError::MissingRequiredArgument {
+            api: spec.api,
+            argument: argument.name,
+        });
     }
     Ok(())
 }
@@ -372,7 +383,10 @@ pub fn validate_argument_shape(spec: &RouteSpec, arguments: &BTreeMap<String, Ed
 /// A route's own checks still answer whoever calls it directly, with messages that
 /// know more about it than a type does; this lets an invocation refuse a whole
 /// batch before any step runs.
-pub fn validate_argument_types(spec: &RouteSpec, arguments: &BTreeMap<String, EditorHostValue>) -> Result<(), String> {
+pub fn validate_argument_types(
+    spec: &RouteSpec,
+    arguments: &BTreeMap<String, EditorHostValue>,
+) -> Result<(), RouteArgumentError> {
     validate_argument_shape(spec, arguments)?;
     for argument in spec.arguments {
         let Some(value) = arguments.get(argument.name) else {
@@ -383,23 +397,26 @@ pub fn validate_argument_types(spec: &RouteSpec, arguments: &BTreeMap<String, Ed
             continue;
         }
         if !RouteType::parse(argument.ty).accepts(value) {
-            return Err(format!(
-                "Route '{}' needs argument '{}' to be {}.",
-                spec.api, argument.name, argument.ty
-            ));
+            return Err(RouteArgumentError::InvalidArgumentType {
+                api: spec.api,
+                argument: argument.name,
+                expected: argument.ty,
+            });
         }
     }
     Ok(())
 }
 
 /// The optional tool id of an ActiveTool request, after checking its viewport id.
-pub fn viewport_active_tool_value(arguments: &BTreeMap<String, EditorHostValue>) -> Result<Option<&str>, String> {
+pub fn viewport_active_tool_value(
+    arguments: &BTreeMap<String, EditorHostValue>,
+) -> Result<Option<&str>, RouteArgumentError> {
     if !arguments
         .get("id")
         .and_then(EditorHostValue::as_str)
         .is_some_and(|id| !id.is_empty())
     {
-        return Err("ActiveTool requires a non-empty viewport 'id'.".into());
+        return Err(RouteArgumentError::MissingActiveToolViewportId);
     }
     match arguments.get("value") {
         None => Ok(None),
@@ -407,7 +424,7 @@ pub fn viewport_active_tool_value(arguments: &BTreeMap<String, EditorHostValue>)
             .as_str()
             .filter(|id| !id.is_empty())
             .map(Some)
-            .ok_or_else(|| "ActiveTool 'value' must be a non-empty tool id.".into()),
+            .ok_or(RouteArgumentError::InvalidActiveToolValue),
     }
 }
 

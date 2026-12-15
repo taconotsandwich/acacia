@@ -38,7 +38,7 @@ pub fn build_request(name: &str, args: &Value) -> Result<EditorHostRequest, Stri
         }
         _ => return Err(format!("Unknown tool '{name}'")),
     };
-    agentic::request(api, args.clone())
+    agentic::request(api, args.clone()).map_err(|error| error.to_string())
 }
 
 pub async fn call_tool(client: &mut EditorClient, _name: &str, request: &EditorHostRequest) -> CallToolResult {

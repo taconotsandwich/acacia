@@ -112,7 +112,8 @@ impl EditorClient {
                 let request = acacia_editor_protocol::agentic::request(
                     api,
                     serde_json::to_value(&args).map_err(|error| error.to_string())?,
-                )?;
+                )
+                .map_err(|error| error.to_string())?;
                 let response = self.request(&request).await?;
                 let value = serde_json::to_value(&response.value).map_err(|error| error.to_string())?;
                 if !response.is_success()
@@ -131,8 +132,8 @@ impl EditorClient {
                 .await;
             }
         }
-        self.request(&acacia_editor_protocol::agentic::request(api, arguments)?)
-            .await
+        let request = acacia_editor_protocol::agentic::request(api, arguments).map_err(|error| error.to_string())?;
+        self.request(&request).await
     }
 
     /// Wait using short observation requests. A dropped connection never
