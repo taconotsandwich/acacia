@@ -4772,7 +4772,7 @@ acacia_status_code acacia_tween_binding_register(uint32_t component, const uint8
 acacia_status_code acacia_tween_binding_resolve(uint32_t component, const uint8_t* bytes, uint32_t length, uint8_t value_shape, uint32_t* output);
 acacia_status_code acacia_tween_init(uint32_t capacity);
 acacia_status_code acacia_tween_reset(void);
-acacia_status_code acacia_tween_kill_all_for_entity(acacia_entity entity);
+acacia_status_code acacia_tween_kill_all(acacia_entity entity);
 acacia_status_code acacia_tween_active_count(uint32_t* out_count);
 acacia_status_code acacia_tween_clip_play(const uint8_t* bytes, uint32_t length, acacia_tween_id_ffi* out_id);
 acacia_status_code acacia_tween_clip_validate_definition(const uint8_t* bytes, uint32_t length);

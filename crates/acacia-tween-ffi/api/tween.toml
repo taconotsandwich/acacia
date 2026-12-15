@@ -35,7 +35,7 @@ params = []
 doc = "Terminate all playbacks with SessionReset and convert pending callbacks to release notifications. Preserve capacity and handle generations."
 
 [[functions]]
-name = "acacia_tween_kill_all_for_entity"
+name = "acacia_tween_kill_all"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },

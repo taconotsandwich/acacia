@@ -6,7 +6,7 @@ use acacia_scripting_core::{FfiEntity, StatusCode, report};
 /// many were killed.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tween_kill_all_for_entity(entity: FfiEntity) -> StatusCode {
+pub extern "C" fn acacia_tween_kill_all(entity: FfiEntity) -> StatusCode {
     super::error::boundary(|| {
         write_world(|world| {
             acacia_tween::Tween::kill_all(world, entity.into());
