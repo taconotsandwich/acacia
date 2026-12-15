@@ -9,15 +9,23 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
     <Compile Include="EditorApiSurfaceTests.ComponentEditors.cs" />
+    <Compile Include="CameraFollowTestEditor.cs" />
+    <Compile Include="FramedTestScript.cs" />
+    <Compile Include="FramedTestEditor.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE;'))))">
     <Compile Include="EditorApiSurfaceTests.Persistence.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
     <Compile Include="EditorApiSurfaceTests.Tools.cs" />
+    <Compile Include="DeclaredTool.cs" />
+    <Compile Include="UndeclaredTool.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
     <Compile Include="AuthoredValueDecodingTests.cs" />
+    <Compile Include="AuthoredValuesTestScript.cs" />
+    <Compile Include="AuthoredValuesMode.cs" />
+    <Compile Include="AuthoredValuesLayers.cs" />
     <Compile Include="EditorApiSurfaceTests.ShapeOutline.cs" />
     <Compile Include="EditorApiSurfaceTests.Terrain2DSurfaces.cs" />
   </ItemGroup>
@@ -33,15 +41,37 @@
     <Compile Include="EditorActionReadCallersTests.cs" />
     <Compile Include="EditorActionReadsTests.cs" />
     <Compile Include="EditorApiSurfaceTests.Declarations.cs" />
+    <Compile Include="DeclaredAssetPostprocessorZFirst.cs" />
+    <Compile Include="DeclaredAssetPostprocessorALast.cs" />
+    <Compile Include="DeclaredOverlay.cs" />
+    <Compile Include="DeclaredSettingsPage.cs" />
+    <Compile Include="BrokenSettingsPage.cs" />
+    <Compile Include="DeclaredMenuItems.cs" />
     <Compile Include="EditorApiSurfaceTests.EditorGui.cs" />
     <Compile Include="EditorApiSurfaceTests.EnginePackages.cs" />
     <Compile Include="EditorApiSurfaceTests.FieldDrawers.cs" />
+    <Compile Include="SliderTestAttribute.cs" />
+    <Compile Include="BrokenTestAttribute.cs" />
+    <Compile Include="SliderTestDrawer.cs" />
+    <Compile Include="BrokenTestDrawer.cs" />
     <Compile Include="EditorApiSurfaceTests.Fixtures.cs" />
     <Compile Include="EditorApiSurfaceTests.Gizmos.cs" />
+    <Compile Include="GizmoTurret.cs" />
+    <Compile Include="GizmoDrawerFixture.cs" />
     <Compile Include="EditorApiSurfaceTests.HostAndFacade.cs" />
     <Compile Include="EditorApiSurfaceTests.Input.cs" />
     <Compile Include="EditorApiSurfaceTests.InspectorGui.cs" />
+    <Compile Include="InspectorGuiTurret.cs" />
+    <Compile Include="InspectorGuiBroken.cs" />
+    <Compile Include="InspectorGuiTurretEditor.cs" />
+    <Compile Include="InspectorGuiBrokenEditor.cs" />
+    <Compile Include="InspectorGuiLifecycle.cs" />
+    <Compile Include="InspectorGuiLifecycleEditor.cs" />
     <Compile Include="EditorApiSurfaceTests.MultiEdit.cs" />
+    <Compile Include="MultiEditTestScript.cs" />
+    <Compile Include="MultiEditTestAttribute.cs" />
+    <Compile Include="MultiEditTestEditor.cs" />
+    <Compile Include="MultiEditTestDrawer.cs" />
     <Compile Include="EditorApiSurfaceTests.Parity.cs" />
     <Compile Include="EditorApiSurfaceTests.PluginsAndSurface.cs" />
     <Compile Include="EditorApiSurfaceTests.SectionEnable.cs" />
@@ -52,8 +82,11 @@
     <Compile Include="EditorCodeUnloadWatchTests.cs" />
     <Compile Include="EditorEventsTests.cs" />
     <Compile Include="EditorMenuDeclarationsTests.cs" />
+    <Compile Include="ValidatedMenu.cs" />
+    <Compile Include="DeclaredMenuRoots.cs" />
     <Compile Include="EditorPluginLiveHostTests.cs" />
     <Compile Include="EditorShortcutChordTests.cs" />
+    <Compile Include="StartupSnapshotExportsCollection.cs" />
     <Compile Include="EditorStartupSnapshotTests.cs" />
     <Compile Include="EditorUndoTests.cs" />
     <Compile Include="EditorWindowStateProvidersTests.cs" />

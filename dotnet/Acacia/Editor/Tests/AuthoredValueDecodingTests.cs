@@ -231,20 +231,3 @@ public sealed class AuthoredValueDecodingTests
     private static string Envelope(string value) =>
         $$"""{"value":{{value}},"error":null,"message":"","refreshHints":[]}""";
 }
-
-/// <summary>The script the authored value tests read; abstract, so nothing registers it.</summary>
-public abstract class AuthoredValuesTestScript : AcaciaScript
-{
-    public float Speed;
-    public double Weight;
-    public Vector2 Offset;
-    public Quaternion Turn;
-    public Color Tint;
-    public AuthoredValuesMode Mode;
-    public AuthoredValuesLayers Layers;
-}
-
-public enum AuthoredValuesMode { Always, OnDemand = 2 }
-
-[Flags]
-public enum AuthoredValuesLayers { None = 0, Ground = 1, Water = 2 }

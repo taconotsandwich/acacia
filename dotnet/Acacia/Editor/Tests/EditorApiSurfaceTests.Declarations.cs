@@ -1,11 +1,9 @@
 using System.Reflection;
 using System.Text.Json;
-using Acacia.Editor.Assets;
 using Acacia.Editor.Build;
 using Acacia.Editor.Settings;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
-using Acacia.Engine;
 using Xunit;
 
 namespace Acacia.Editor.Tests;
@@ -164,82 +162,5 @@ public sealed partial class EditorApiSurfaceTests
         }
 
         Assert.Equal("deactivate", Events()[^1]);
-    }
-}
-
-[ExecutionOrder(-30)]
-public sealed class DeclaredAssetPostprocessorZFirst : AssetPostprocessor
-{
-}
-
-[ExecutionOrder(30)]
-public sealed class DeclaredAssetPostprocessorALast : AssetPostprocessor
-{
-}
-
-[Overlay(Id, Title = "Declared Overlay", DefaultDisplay = true)]
-public sealed class DeclaredOverlay : EditorOverlay
-{
-    public const string Id = "acacia.tests.declared-overlay";
-    public const string Document = "assets/editor/DeclaredOverlay.html";
-
-    public static List<string> Events { get; } = new();
-
-    protected override void OnCreated(Viewport viewport) => Events.Add("created " + viewport.Id.Value);
-
-    protected override void CreatePanelContent(EditorGui gui)
-    {
-        Events.Add("panel " + Viewport.Id.Value);
-        gui.Load(Document);
-    }
-
-    protected override void OnWillBeDestroyed() => Events.Add("destroyed " + Viewport.Id.Value);
-}
-
-[SettingsPage(Path, Scope = SettingsScope.User, Keywords = new[] { "acme", "grid" })]
-public sealed class DeclaredSettingsPage : SettingsPage
-{
-    public const string Path = "Preferences/Acacia Tests";
-    public const string Document = "assets/editor/DeclaredSettingsPage.html";
-
-    public DeclaredSettingsPage() => Events.Add("new");
-
-    public static List<string> Events { get; } = new();
-
-    protected override void CreateGUI(EditorGui gui)
-    {
-        Events.Add("create");
-        gui.Load(Document);
-    }
-
-    protected override void OnDeactivate() => Events.Add("deactivate");
-}
-
-[SettingsPage(Path)]
-public sealed class BrokenSettingsPage : SettingsPage
-{
-    public const string Path = "Preferences/Acacia Tests Broken";
-
-    protected override void CreateGUI(EditorGui gui)
-    {
-        DeclaredSettingsPage.Events.Add("broken:create");
-        throw new InvalidOperationException("the page cannot build");
-    }
-
-    protected override void OnDeactivate() => DeclaredSettingsPage.Events.Add("broken:deactivate");
-}
-
-public static class DeclaredMenuItems
-{
-    public const string Path = "Tests/Declared Item";
-
-    public static int Runs { get; private set; }
-
-    [MenuItem(Path, Order = 7)]
-    private static void Run() => Runs++;
-
-    [OnCodeInitializing]
-    private static void Initialize()
-    {
     }
 }

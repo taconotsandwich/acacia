@@ -3872,6 +3872,9 @@ files = [
 requirements = [["acacia-cameras"], ["acacia-rendering2d"], ["acacia-ui"]]
 files = [
   "EditorApiSurfaceTests.ComponentEditors.cs",
+  "CameraFollowTestEditor.cs",
+  "FramedTestScript.cs",
+  "FramedTestEditor.cs",
 ]
 
 [[projects.groups]]
@@ -3884,12 +3887,17 @@ files = [
 requirements = [["acacia-rendering3d"], ["acacia-ui"]]
 files = [
   "EditorApiSurfaceTests.Tools.cs",
+  "DeclaredTool.cs",
+  "UndeclaredTool.cs",
 ]
 
 [[projects.groups]]
 requirements = [["acacia-terrain2d"], ["acacia-ui"]]
 files = [
   "AuthoredValueDecodingTests.cs",
+  "AuthoredValuesTestScript.cs",
+  "AuthoredValuesMode.cs",
+  "AuthoredValuesLayers.cs",
   "EditorApiSurfaceTests.ShapeOutline.cs",
   "EditorApiSurfaceTests.Terrain2DSurfaces.cs",
 ]
@@ -3914,15 +3922,37 @@ files = [
   "EditorActionReadCallersTests.cs",
   "EditorActionReadsTests.cs",
   "EditorApiSurfaceTests.Declarations.cs",
+  "DeclaredAssetPostprocessorZFirst.cs",
+  "DeclaredAssetPostprocessorALast.cs",
+  "DeclaredOverlay.cs",
+  "DeclaredSettingsPage.cs",
+  "BrokenSettingsPage.cs",
+  "DeclaredMenuItems.cs",
   "EditorApiSurfaceTests.EditorGui.cs",
   "EditorApiSurfaceTests.EnginePackages.cs",
   "EditorApiSurfaceTests.FieldDrawers.cs",
+  "SliderTestAttribute.cs",
+  "BrokenTestAttribute.cs",
+  "SliderTestDrawer.cs",
+  "BrokenTestDrawer.cs",
   "EditorApiSurfaceTests.Fixtures.cs",
   "EditorApiSurfaceTests.Gizmos.cs",
+  "GizmoTurret.cs",
+  "GizmoDrawerFixture.cs",
   "EditorApiSurfaceTests.HostAndFacade.cs",
   "EditorApiSurfaceTests.Input.cs",
   "EditorApiSurfaceTests.InspectorGui.cs",
+  "InspectorGuiTurret.cs",
+  "InspectorGuiBroken.cs",
+  "InspectorGuiTurretEditor.cs",
+  "InspectorGuiBrokenEditor.cs",
+  "InspectorGuiLifecycle.cs",
+  "InspectorGuiLifecycleEditor.cs",
   "EditorApiSurfaceTests.MultiEdit.cs",
+  "MultiEditTestScript.cs",
+  "MultiEditTestAttribute.cs",
+  "MultiEditTestEditor.cs",
+  "MultiEditTestDrawer.cs",
   "EditorApiSurfaceTests.Parity.cs",
   "EditorApiSurfaceTests.PluginsAndSurface.cs",
   "EditorApiSurfaceTests.SectionEnable.cs",
@@ -3933,8 +3963,11 @@ files = [
   "EditorCodeUnloadWatchTests.cs",
   "EditorEventsTests.cs",
   "EditorMenuDeclarationsTests.cs",
+  "ValidatedMenu.cs",
+  "DeclaredMenuRoots.cs",
   "EditorPluginLiveHostTests.cs",
   "EditorShortcutChordTests.cs",
+  "StartupSnapshotExportsCollection.cs",
   "EditorStartupSnapshotTests.cs",
   "EditorUndoTests.cs",
   "EditorWindowStateProvidersTests.cs",

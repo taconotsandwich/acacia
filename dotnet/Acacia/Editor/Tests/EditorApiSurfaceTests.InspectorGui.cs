@@ -1,7 +1,5 @@
-using System.Text.Json.Nodes;
 using Acacia.Editor.Inspection;
 using Acacia.Editor.World;
-using Acacia.Engine;
 using Xunit;
 
 namespace Acacia.Editor.Tests;
@@ -86,72 +84,4 @@ public sealed partial class EditorApiSurfaceTests
 
         Assert.Equal(new[] { "disable", "enable", "create a", "disable" }, calls);
     }
-}
-
-/// <summary>The script the inspector GUI fixtures edit; abstract, so nothing registers it.</summary>
-public abstract class InspectorGuiTurret : AcaciaScript
-{
-    public float Range;
-}
-
-/// <summary>The script whose editor's GUI fails to build; abstract, so nothing registers it.</summary>
-public abstract class InspectorGuiBroken : AcaciaScript
-{
-}
-
-public sealed class InspectorGuiTurretEditor : ComponentEditor<InspectorGuiTurret>
-{
-    private int built;
-
-    protected override void CreateInspectorGUI(InspectorGui gui)
-    {
-        built++;
-        gui.Load("Editor/Turret.html");
-        gui.AddDefaultFields();
-    }
-
-    protected override void OnAdded(InspectorTarget<InspectorGuiTurret> target) =>
-        target.Set(s => s.Range, built);
-}
-
-public sealed class InspectorGuiBrokenEditor : ComponentEditor<InspectorGuiBroken>
-{
-    protected override void CreateInspectorGUI(InspectorGui gui)
-    {
-        gui.Load("Editor/Broken.html");
-        throw new InvalidOperationException("The broken fixture fails to build its GUI.");
-    }
-}
-
-/// <summary>The script the lifecycle fixture edits; abstract, so nothing registers it.</summary>
-public abstract class InspectorGuiLifecycle : AcaciaScript
-{
-}
-
-/// <summary>
-/// Records its lifecycle in AppDomain data, which the session's own copy of
-/// this assembly shares with the tests. Its GUI fails to build on the node
-/// named <c>broken</c>.
-/// </summary>
-public sealed class InspectorGuiLifecycleEditor : ComponentEditor<InspectorGuiLifecycle>
-{
-    public const string CallsKey = "acacia.tests.component-editor-lifecycle";
-
-    protected override void OnEnable() => Record("enable");
-
-    protected override void CreateInspectorGUI(InspectorGui gui)
-    {
-        Record($"create {gui.Node.Value}");
-        if (gui.Node.Value == "broken")
-        {
-            throw new InvalidOperationException("The lifecycle fixture fails to build its GUI here.");
-        }
-
-        gui.AddDefaultFields();
-    }
-
-    protected override void OnDisable() => Record("disable");
-
-    private static void Record(string call) =>
-        (AppDomain.CurrentDomain.GetData(CallsKey) as List<string>)?.Add(call);
 }
