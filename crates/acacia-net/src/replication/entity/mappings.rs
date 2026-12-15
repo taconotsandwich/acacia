@@ -339,7 +339,7 @@ impl NetworkEntityMappings {
                     .collect()
             })
             .unwrap_or_default();
-        pairs.sort_unstable_by_key(|(network_id, _)| network_id.get());
+        pairs.sort_unstable_by_key(|(network_id, _)| network_id.value());
         pairs
     }
 
@@ -360,7 +360,7 @@ impl NetworkEntityMappings {
                     .collect::<Vec<_>>()
             })
             .unwrap_or_default();
-        pairs.sort_unstable_by_key(|(network_id, _)| network_id.get());
+        pairs.sort_unstable_by_key(|(network_id, _)| network_id.value());
         pairs
     }
 
@@ -379,7 +379,7 @@ impl NetworkEntityMappings {
                     .collect::<Vec<_>>()
             })
             .unwrap_or_default();
-        pairs.sort_unstable_by_key(|(network_id, _)| network_id.get());
+        pairs.sort_unstable_by_key(|(network_id, _)| network_id.value());
         pairs
     }
 

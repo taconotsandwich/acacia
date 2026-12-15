@@ -103,7 +103,7 @@ impl NetworkEntityMappings {
                     .collect::<Vec<_>>()
             })
             .unwrap_or_default();
-        network_ids.sort_unstable_by_key(|network_id| network_id.get());
+        network_ids.sort_unstable_by_key(|network_id| network_id.value());
         network_ids
             .into_iter()
             .map(|network_id| self.release_inbound(peer, network_id, domain))
@@ -160,7 +160,7 @@ impl NetworkEntityMappings {
                     .collect::<Vec<_>>()
             })
             .unwrap_or_default();
-        network_ids.sort_unstable_by_key(|network_id| network_id.get());
+        network_ids.sort_unstable_by_key(|network_id| network_id.value());
         let mut entities = Vec::with_capacity(network_ids.len());
         for network_id in network_ids {
             let entity = self

@@ -50,7 +50,7 @@ fn reject_non_owner_wrong_direction_and_replays_before_dispatch() {
     );
     let invocation = inbox.pop().unwrap();
     assert_eq!(invocation.context.sender, ConnectionId(1));
-    assert_eq!(invocation.context.network_entity.get(), u64::MAX);
+    assert_eq!(invocation.context.network_entity.value(), u64::MAX);
     assert_eq!(invocation.context.input_tick, u32::MAX);
     assert_eq!(invocation.context.received_frame, 14);
     assert_eq!(invocation.payload, [9]);

@@ -281,7 +281,7 @@ fn postcommit_epoch_supersedes_teardown_cache_before_the_next_managed_crossing()
 
     let mut fixture = Fixture::new();
     let despawned_id = fixture.network_id;
-    let updated_id = NetworkEntityId::new(despawned_id.get() + 1).unwrap();
+    let updated_id = NetworkEntityId::new(despawned_id.value() + 1).unwrap();
     let initial = EcsIrSnapshotBatch::new(
         NonZeroU64::MIN,
         Default::default(),

@@ -98,7 +98,7 @@ fn managed_payload(invocation: &ScriptRpcInvocation) -> Vec<u8> {
     let context = invocation.context;
     let mut payload = Vec::with_capacity(40 + invocation.payload.len());
     payload.extend_from_slice(&context.sender.0.to_le_bytes());
-    payload.extend_from_slice(&context.network_entity.get().to_le_bytes());
+    payload.extend_from_slice(&context.network_entity.value().to_le_bytes());
     payload.extend_from_slice(&context.sequence.to_le_bytes());
     payload.extend_from_slice(&context.received_frame.to_le_bytes());
     payload.extend_from_slice(&context.input_tick.to_le_bytes());

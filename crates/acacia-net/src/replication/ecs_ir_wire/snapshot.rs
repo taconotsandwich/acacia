@@ -6,15 +6,15 @@ pub(super) fn encode_snapshot(output: &mut Vec<u8>, batch: &EcsIrSnapshotBatch) 
     output.extend_from_slice(&batch.time.elapsed_nanos.to_le_bytes());
     write_count(output, batch.spawns.len())?;
     for id in &batch.spawns {
-        output.extend_from_slice(&id.get().to_le_bytes());
+        output.extend_from_slice(&id.value().to_le_bytes());
     }
     write_count(output, batch.despawns.len())?;
     for id in &batch.despawns {
-        output.extend_from_slice(&id.get().to_le_bytes());
+        output.extend_from_slice(&id.value().to_le_bytes());
     }
     write_count(output, batch.removed_scripts.len())?;
     for removal in &batch.removed_scripts {
-        output.extend_from_slice(&removal.entity.get().to_le_bytes());
+        output.extend_from_slice(&removal.entity.value().to_le_bytes());
         output.extend_from_slice(&removal.script_type_id.get().to_le_bytes());
     }
     write_count(output, batch.scripts.len())?;
@@ -24,7 +24,7 @@ pub(super) fn encode_snapshot(output: &mut Vec<u8>, batch: &EcsIrSnapshotBatch) 
     }
     write_count(output, batch.owners.len())?;
     for owner in &batch.owners {
-        output.extend_from_slice(&owner.entity().get().to_le_bytes());
+        output.extend_from_slice(&owner.entity().value().to_le_bytes());
         output.extend_from_slice(&owner.owner().map_or(0, |owner| owner.0).to_le_bytes());
     }
     write_count(output, batch.nodes.len())?;

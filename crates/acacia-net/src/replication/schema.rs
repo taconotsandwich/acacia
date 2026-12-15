@@ -20,7 +20,7 @@ const SCHEMA_DIGEST_DOMAIN: &[u8] = b"acacia.script-replication-schema\0";
 pub struct ScriptSchemaDigest(u128);
 
 impl ScriptSchemaDigest {
-    pub const fn get(self) -> u128 {
+    pub const fn value(self) -> u128 {
         self.0
     }
 }
@@ -39,12 +39,12 @@ impl SchemaGeneration {
         }
     }
 
-    pub const fn get(self) -> u64 {
+    pub const fn value(self) -> u64 {
         self.0.get()
     }
 
     fn next(self) -> Result<Self, SchemaHandshakeError> {
-        self.get()
+        self.value()
             .checked_add(1)
             .and_then(Self::new)
             .ok_or(SchemaHandshakeError::GenerationExhausted)
@@ -362,7 +362,7 @@ where
         offer: &ScriptSchemaOffer,
     ) -> Result<ScriptSchemaAccept, SchemaHandshakeError> {
         if let Some(previous) = self.peers.get(&peer) {
-            if offer.generation.get() < previous.generation.get() {
+            if offer.generation.value() < previous.generation.value() {
                 return Err(SchemaHandshakeError::StaleGeneration {
                     current: previous.generation,
                     received: offer.generation,

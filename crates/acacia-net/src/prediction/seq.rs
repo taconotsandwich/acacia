@@ -46,7 +46,7 @@ impl InputSeq {
     }
 
     /// Raw `u32` value.
-    pub fn raw(self) -> u32 {
+    pub fn value(self) -> u32 {
         self.0
     }
 

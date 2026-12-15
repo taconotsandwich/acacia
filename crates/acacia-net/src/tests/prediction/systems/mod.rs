@@ -296,10 +296,10 @@ fn sequence_wraparound_inputs_are_handled() {
     assert_eq!(buf.len(), 4);
     // drop_up_to(u32::MAX) drops the first two; iter_after(u32::MAX)
     // returns the wrapped-around 0 and 1.
-    let after: Vec<u32> = buf.iter_after(InputSeq(u32::MAX)).map(|f| f.seq.raw()).collect();
+    let after: Vec<u32> = buf.iter_after(InputSeq(u32::MAX)).map(|f| f.seq.value()).collect();
     assert_eq!(after, vec![0u32, 1u32]);
     buf.drop_up_to(InputSeq(u32::MAX));
-    let remaining: Vec<u32> = buf.iter().map(|f| f.seq.raw()).collect();
+    let remaining: Vec<u32> = buf.iter().map(|f| f.seq.value()).collect();
     assert_eq!(remaining, vec![0u32, 1u32]);
 
     // And via the actual system path, push a snapshot whose

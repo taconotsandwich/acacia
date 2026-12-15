@@ -32,7 +32,7 @@ impl EcsIrInputAck {
     }
 
     pub(crate) fn encode(self, output: &mut Vec<u8>) {
-        output.extend_from_slice(&self.key.entity().get().to_le_bytes());
+        output.extend_from_slice(&self.key.entity().value().to_le_bytes());
         output.extend_from_slice(&self.key.script_type_id().to_le_bytes());
         output.extend_from_slice(&self.owner.0.to_le_bytes());
         output.extend_from_slice(&self.sequence.0.to_le_bytes());

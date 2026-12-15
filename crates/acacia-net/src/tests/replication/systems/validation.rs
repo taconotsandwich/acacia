@@ -123,7 +123,7 @@ fn validation_rejects_unknown_network_and_component_identities() {
         removals: Vec::new(),
         entries: vec![DeltaEntry {
             entity: unknown_id,
-            type_id: known_type.raw(),
+            type_id: known_type.value(),
             full: true,
             payload: Vec::new(),
         }],
@@ -167,7 +167,7 @@ fn validation_rejects_unknown_network_and_component_identities() {
         removals: Vec::new(),
         entries: vec![DeltaEntry {
             entity: reserved_id,
-            type_id: known_type.raw(),
+            type_id: known_type.value(),
             full: true,
             payload: Vec::new(),
         }],
@@ -206,13 +206,13 @@ fn validation_dry_runs_every_payload_before_structural_apply() {
         entries: vec![
             DeltaEntry {
                 entity: id,
-                type_id: first_type.raw(),
+                type_id: first_type.value(),
                 full: true,
                 payload: vec![1],
             },
             DeltaEntry {
                 entity: id,
-                type_id: second_type.raw(),
+                type_id: second_type.value(),
                 full: true,
                 payload: vec![2],
             },

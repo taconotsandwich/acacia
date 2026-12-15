@@ -414,7 +414,7 @@ impl EcsIrServerReplication {
         ready.retain(|peer| connected.contains(peer));
 
         let revision = catalog.registration_revision();
-        let digest = catalog.schema().digest().get();
+        let digest = catalog.schema().digest().value();
         if self.bridge_generation != Some(status.generation)
             || self.registration_revision != Some(revision)
             || self.schema_digest != Some(digest)

@@ -403,7 +403,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
 
             let entry = DeltaEntry {
                 entity: network_id,
-                type_id: wire_id.raw(),
+                type_id: wire_id.value(),
                 full,
                 payload,
             };

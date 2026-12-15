@@ -20,7 +20,7 @@
 //! }
 //! DeltaEntry {
 //!     entity:    NetworkEntityId,
-//!     type_id:   u64,     // ReplicatedTypeId.raw()
+//!     type_id:   u64,     // ReplicatedTypeId.value()
 //!     full:      bool,    // true = full snapshot, false = field-mask delta
 //!     payload:   Vec<u8>, // either encode_full_into() or encode_delta() output
 //! }
@@ -53,7 +53,7 @@ pub(crate) const fn varint_len(value: u64) -> usize {
 
 impl NetworkEntityId {
     pub fn encoded_len(&self) -> usize {
-        varint_len(self.get())
+        varint_len(self.value())
     }
 }
 
@@ -68,7 +68,7 @@ impl ReplicatedTypeId {
         Self(crate::core::message::path_hash(module_path, type_name))
     }
 
-    pub fn raw(self) -> u64 {
+    pub fn value(self) -> u64 {
         self.0
     }
 }

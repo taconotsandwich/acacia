@@ -57,7 +57,7 @@ impl ScriptRpcCall {
 
     pub(crate) fn encode(&self) -> Vec<u8> {
         let mut bytes = Vec::with_capacity(HEADER_BYTES + self.payload.len());
-        bytes.extend_from_slice(&self.entity.get().to_le_bytes());
+        bytes.extend_from_slice(&self.entity.value().to_le_bytes());
         bytes.extend_from_slice(&self.method.get().to_le_bytes());
         bytes.extend_from_slice(&self.sequence.get().to_le_bytes());
         bytes.extend_from_slice(&self.input_tick.to_le_bytes());

@@ -29,7 +29,7 @@ fn reset_joins_despawns_then_publishes_a_postcommit_epoch() {
     }
 
     let mut fixture = Fixture::new();
-    let second_network_id = NetworkEntityId::new(fixture.network_id.get() + 1).unwrap();
+    let second_network_id = NetworkEntityId::new(fixture.network_id.value() + 1).unwrap();
     let first = fixture.world.spawn();
     let second = fixture.world.spawn();
     fixture

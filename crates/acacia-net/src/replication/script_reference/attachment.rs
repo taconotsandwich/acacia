@@ -30,7 +30,7 @@ pub(super) fn encode_network_reference_attachment(
     encoded.extend_from_slice(&node_count.to_le_bytes());
     encoded.extend_from_slice(&graph_length.to_le_bytes());
     for network_id in network_ids {
-        encoded.extend_from_slice(&network_id.get().to_le_bytes());
+        encoded.extend_from_slice(&network_id.value().to_le_bytes());
     }
     encoded.extend_from_slice(&graph_bytes);
     Ok(encoded)
@@ -144,7 +144,7 @@ pub(super) fn prepare_network_reference_graph(
             node.concrete_type_id(),
             |ordinal| {
                 let target = network_id_for_ordinal(network_ids, ordinal)?;
-                ReferenceId::new(target.get())
+                ReferenceId::new(target.value())
             },
             reference_schema,
         )?;
@@ -211,7 +211,7 @@ pub(super) fn prepare_network_reference_graph(
                 context.mappings.resolve(target).ok_or_else(|| {
                     ReferenceTableError::InvalidSchema(format!(
                         "network reference {} has no staged local identity",
-                        target.get()
+                        target.value()
                     ))
                 })
             },
