@@ -111,7 +111,7 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, CargoHackMatrixErr
         | "acacia-shader-groups"
         | "acacia-shader-test-support"
         | "acacia-target-device-runner"
-        | "acacia-terrain-editor"
+        | "acacia-terrain2d-editor"
         | "acacia-terrain-import"
         | "acacia-terrain2d-shader-aot"
         | "acacia-terrain3d-import"

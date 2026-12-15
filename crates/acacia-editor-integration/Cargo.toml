@@ -65,9 +65,9 @@ editor-shell = [
     "acacia-rendering-editor?/test-support",
     "acacia-rendering2d-editor?/world-view",
     "acacia-rendering3d-editor?/world-view",
-    "acacia-terrain-editor?/plugin",
-    "acacia-terrain-editor?/host",
-    "acacia-terrain-editor?/world-view",
+    "acacia-terrain2d-editor?/plugin",
+    "acacia-terrain2d-editor?/host",
+    "acacia-terrain2d-editor?/world-view",
     "acacia-tilemap3d-editor?/plugin",
     "acacia-tilemap3d-editor?/host",
     "acacia-tilemap3d-editor?/world-view",
@@ -217,8 +217,8 @@ acacia-terrain2d = [
     "acacia-editor-shaders?/acacia-terrain2d",
     "dep:acacia-terrain",
     "acacia-terrain/terrain2d",
-    "dep:acacia-terrain-editor",
-    "acacia-terrain-editor/routes",
+    "dep:acacia-terrain2d-editor",
+    "acacia-terrain2d-editor/routes",
 ]
 acacia-terrain3d = [
     "acacia-rendering3d",
@@ -534,7 +534,7 @@ acacia-navigation3d-editor = { path = "../acacia-navigation3d-editor", optional 
 acacia-rendering-editor = { path = "../acacia-rendering-editor", optional = true }
 acacia-rendering2d-editor = { path = "../acacia-rendering2d-editor", optional = true }
 acacia-rendering3d-editor = { path = "../acacia-rendering3d-editor", optional = true }
-acacia-terrain-editor = { path = "../acacia-terrain-editor", default-features = false, optional = true }
+acacia-terrain2d-editor = { path = "../acacia-terrain2d-editor", default-features = false, optional = true }
 acacia-tilemap3d-editor = { path = "../acacia-tilemap3d-editor", default-features = false, optional = true }
 acacia-tilemap2d-editor = { path = "../acacia-tilemap2d-editor", optional = true }
 acacia-timeline-editor = { path = "../acacia-timeline-editor", optional = true }

@@ -342,11 +342,11 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-terrain build script is a Cargo implementation target with no independent target selector; it is excluded from target-level test coverage.",
     },
     ExclusionRow {
-        package: "acacia-terrain-editor",
+        package: "acacia-terrain2d-editor",
         target: "build-script-build",
         target_kind: "custom-build",
         target_class: "custom-build",
-        rationale: "acacia-terrain-editor build script compiles acacia-terrain2d PointOverlay HTML and local CSS into embedded OUT_DIR assets; it has no independent Cargo target selector and only this implementation target is excluded from target-level correctness mapping.",
+        rationale: "acacia-terrain2d-editor build script compiles acacia-terrain2d PointOverlay HTML and local CSS into embedded OUT_DIR assets; it has no independent Cargo target selector and only this implementation target is excluded from target-level correctness mapping.",
     },
     ExclusionRow {
         package: "acacia-terrain3d-ffi",

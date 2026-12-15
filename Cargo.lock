@@ -2019,7 +2019,7 @@ dependencies = [
  "acacia-rhi",
  "acacia-runtime",
  "acacia-script-fields",
- "acacia-terrain-editor",
+ "acacia-terrain2d-editor",
  "acacia-tilemap2d-editor",
  "acacia-tilemap3d-editor",
  "acacia-timeline-editor",
@@ -2065,7 +2065,7 @@ dependencies = [
  "acacia-editor-protocol",
  "acacia-ffi-abi",
  "acacia-scripting-core",
- "acacia-terrain-editor",
+ "acacia-terrain2d-editor",
  "acacia-tilemap3d-editor",
 ]
 
@@ -2094,7 +2094,7 @@ dependencies = [
  "acacia-rendering-editor",
  "acacia-rendering2d-editor",
  "acacia-rendering3d-editor",
- "acacia-terrain-editor",
+ "acacia-terrain2d-editor",
  "acacia-tilemap3d-editor",
  "acacia-timeline-editor",
  "acacia-tweening-editor",
@@ -2271,7 +2271,7 @@ dependencies = [
  "acacia-scripting-ffi",
  "acacia-storage",
  "acacia-terrain",
- "acacia-terrain-editor",
+ "acacia-terrain2d-editor",
  "acacia-test",
  "acacia-tilemap2d-editor",
  "acacia-tilemap3d-editor",
@@ -5494,7 +5494,20 @@ dependencies = [
 ]
 
 [[package]]
-name = "acacia-terrain-editor"
+name = "acacia-terrain-import"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-import-support",
+ "acacia-terrain",
+ "clap",
+ "glam 0.34.2",
+ "image",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "acacia-terrain2d-editor"
 version = "0.1.0"
 dependencies = [
  "acacia-core",
@@ -5510,19 +5523,6 @@ dependencies = [
  "glam 0.34.2",
  "serde",
  "serde_json",
-]
-
-[[package]]
-name = "acacia-terrain-import"
-version = "0.1.0"
-dependencies = [
- "acacia-core",
- "acacia-import-support",
- "acacia-terrain",
- "clap",
- "glam 0.34.2",
- "image",
- "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -6918,7 +6918,7 @@ dependencies = [
  "acacia-rendering2d-editor",
  "acacia-rendering3d-editor",
  "acacia-terrain",
- "acacia-terrain-editor",
+ "acacia-terrain2d-editor",
  "acacia-tilemap",
  "acacia-tilemap2d-editor",
  "acacia-tilemap3d-editor",

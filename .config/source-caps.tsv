@@ -648,9 +648,9 @@ crates/acacia-shader/src/error.rs	-	1
 crates/acacia-shader/src/graph.rs	-	1
 crates/acacia-shader/src/graph_compiler/emit/nodes.rs	-	1
 crates/acacia-shader/src/graph_compiler/helpers.rs	-	1
-crates/acacia-terrain-editor/src/routes.rs	-	12
 crates/acacia-terrain/src/shaders/terrain/terrain_common.wgsl	-	1
 crates/acacia-terrain/src/tile_loader/payload.rs	-	1
+crates/acacia-terrain2d-editor/src/routes.rs	-	12
 crates/acacia-test-derive/src/parse.rs	-	1
 crates/acacia-test-host/src/evidence/images.rs	-	1
 crates/acacia-test-host/src/evidence/snapshots.rs	-	1

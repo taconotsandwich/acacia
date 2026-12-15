@@ -444,7 +444,7 @@ _lint-editor *args:
         -p acacia-rendering2d-editor \
         -p acacia-rendering3d-editor \
         -p acacia-rendering-editor \
-        -p acacia-terrain-editor \
+        -p acacia-terrain2d-editor \
         -p acacia-tilemap2d-editor \
         -p acacia-tilemap3d-editor \
         -p acacia-ui-editor \

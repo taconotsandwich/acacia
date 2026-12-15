@@ -57,7 +57,7 @@ fn initialize_editor_registry() {
         #[cfg(feature = "acacia-rendering")]
         acacia_rendering_editor::register(_registry);
         #[cfg(feature = "acacia-terrain2d")]
-        acacia_terrain_editor::register(_registry);
+        acacia_terrain2d_editor::register(_registry);
         #[cfg(feature = "acacia-tilemap")]
         acacia_tilemap2d_editor::register(_registry);
         #[cfg(feature = "acacia-tilemap3d")]

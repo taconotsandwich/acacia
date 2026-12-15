@@ -1,4 +1,4 @@
-# acacia-terrain-editor
+# acacia-terrain2d-editor
 
 The editor side of the 2D spline terrain: the shape outline and shape tool
 routes with their host handlers, a Rust facade over the managed shape
@@ -78,7 +78,7 @@ Package: `acacia-terrain2d`. Zone: tooling.
   `terrain_shape_tool` and `terrain_point_overlay`;
   `crates/acacia-world-view-integration/tests/integration/` holds
   `world_view_rendering_terrain2d`.
-- Steps: `breadth.acacia-terrain-editor` (`host`, `world-view`),
+- Steps: `breadth.acacia-terrain2d-editor` (`host`, `world-view`),
   `coreclr.editor-terrain-extensions`, `gpu.world-view`,
   `replay.route-inventory-snapshot`.
 
