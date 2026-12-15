@@ -171,6 +171,10 @@ fn play_image_failure(error: super::play_image::PlayImageBuildError) -> NativePl
             plugin: "project-play".to_owned(),
             message: error.to_string(),
         },
+        super::play_image::PlayImageBuildError::EngineSource(error) => NativePluginError::BuildFailed {
+            plugin: "project-play".to_owned(),
+            message: error.to_string(),
+        },
         super::play_image::PlayImageBuildError::Other(message) => NativePluginError::BuildFailed {
             plugin: "project-play".to_owned(),
             message,

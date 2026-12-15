@@ -7,7 +7,7 @@ use acacia_asset::{Sha256Digest, hash_bytes, hash_file};
 use acacia_engine_identity::{EngineBuildIdentity, capture};
 use serde::{Deserialize, Serialize};
 
-pub use super::engine_source::EngineSource;
+pub use super::engine_source::{EngineSource, EngineSourceError};
 use super::{
     NativePluginError, ResolvedNativePlugin,
     image_manifest::{ImageFeatures, render_selected},
@@ -75,7 +75,15 @@ pub enum PlayImageBuildError {
     #[error(transparent)]
     Toolchain(#[from] acacia_engine_identity::toolchain::ToolchainError),
     #[error("{0}")]
+    EngineSource(#[source] Box<EngineSourceError>),
+    #[error("{0}")]
     Other(String),
+}
+
+impl From<EngineSourceError> for PlayImageBuildError {
+    fn from(source: EngineSourceError) -> Self {
+        Self::EngineSource(Box::new(source))
+    }
 }
 
 impl From<String> for PlayImageBuildError {
@@ -103,11 +111,9 @@ pub enum PlayImageError {
     #[error("project Play image build features or packages changed; rebuild the Play image")]
     InputsChanged,
     #[error("{0}")]
-    EngineSource(String),
+    EngineSource(#[from] EngineSourceError),
     #[error("project Play image is missing or belongs to a different project; rebuild native scripts")]
     MissingOrForeign,
-    #[error("{0}")]
-    ImageFeatures(String),
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -150,8 +156,7 @@ impl ImageInputs {
             tests: options.tests,
             release: options.release,
             server: options.server,
-            features: ImageFeatures::resolve(project, options.mode, options.tests, runtime, options.server)
-                .map_err(PlayImageError::ImageFeatures)?,
+            features: ImageFeatures::resolve(project, options.mode, options.tests, runtime, options.server)?,
         })
     }
 
@@ -202,10 +207,7 @@ impl ProjectPlayImage {
         if fingerprint.is_some_and(|expected| expected != &input_fingerprint) {
             return Err(PlayImageError::InputsChanged);
         }
-        image
-            .engine_source
-            .require_current()
-            .map_err(PlayImageError::EngineSource)?;
+        image.engine_source.require_current()?;
         let expected = plugins
             .iter()
             .filter(|plugin| plugin.links_script_api)

@@ -32,7 +32,7 @@ Package: none. Zone: tooling.
 | `native_plugins` | `resolve_native_plugins`, `prebuilt_native_plugins`, `NativePluginError`; `cargo_graph` asks `cargo metadata` whether a crate links `acacia-script-rs` |
 | `native_plugins::play_image` | `ProjectImageBuild`, `ProjectImageBuildOptions`, `ProjectTestImage`, `ProjectPlayImage`, `PlayImageError`, `PlayImageBuildError`; `benchmarks` (`PlayImageBenchmarkError`) with `benchmarks` |
 | `native_plugins::editor_image`, `native_plugins::editor_native` | The Rust editor plugin image (`EditorImageError`); the plugins opted in to the editor process (`EditorNativeImageError`) |
-| `engine_source`, `shared_build`, `host_artifact`, `runtime_build` (in `native_plugins`) | `EngineSource` pinning; `SharedBuildDir`; `prepare_host_importer_artifacts`; `build_runtime_plugins` |
+| `engine_source`, `shared_build`, `host_artifact`, `runtime_build` (in `native_plugins`) | `EngineSource` pinning (`EngineSourceError`); `SharedBuildDir`; `prepare_host_importer_artifacts`; `build_runtime_plugins` |
 | `native_build` | `run_native_build_steps`, `run_host_dev_native_build_steps`, `bundle_with_native_build_outputs`, `NativeBuildContext`, `AndroidNativeToolchain` |
 | `platform` | Minimum OS versions shared across builds, bundles and native build steps (`MACOS_MIN_OS_VERSION`, `IOS_MIN_OS_VERSION`, `ANDROID_MIN_OS_VERSION`, `default_min_os_version`) |
 | `native_plugin_features` | `NativePluginFeatures`, one plugin's Cargo feature selection for every build kind |

@@ -77,28 +77,25 @@ fn source_identity_allows_matching_clean_trees_and_rejects_divergent_or_dirty_tr
     let matching = engine(&temp.path().join("matching"), 'a', false);
     matching.require_editor(&editor.root, &editor.identity).unwrap();
     let incompatible = engine(&temp.path().join("incompatible"), 'b', false);
-    assert!(
-        incompatible
-            .require_editor(&editor.root, &editor.identity)
-            .unwrap_err()
-            .contains("pinned engine")
-    );
+    assert!(matches!(
+        incompatible.require_editor(&editor.root, &editor.identity),
+        Err(EngineSourceError::EngineMismatch { .. })
+    ));
     let dirty = engine(&temp.path().join("dirty"), 'a', true);
-    assert!(dirty.require_editor(&editor.root, &editor.identity).is_err());
+    assert!(matches!(
+        dirty.require_editor(&editor.root, &editor.identity),
+        Err(EngineSourceError::EngineMismatch { .. })
+    ));
     dirty.require_editor(&dirty.root, &dirty.identity).unwrap();
-    assert!(
-        matching
-            .require_editor(&editor.root, &incompatible.identity)
-            .unwrap_err()
-            .contains("rebuild the editor")
-    );
+    assert!(matches!(
+        matching.require_editor(&editor.root, &incompatible.identity),
+        Err(EngineSourceError::EditorSourceChanged { .. })
+    ));
     engine(&matching.root, 'b', false);
-    assert!(
-        matching
-            .require_editor(&editor.root, &editor.identity)
-            .unwrap_err()
-            .contains("identity changed")
-    );
+    assert!(matches!(
+        matching.require_editor(&editor.root, &editor.identity),
+        Err(EngineSourceError::Capture(_))
+    ));
 }
 
 #[test]

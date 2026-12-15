@@ -38,7 +38,9 @@ pub enum EditorImageError {
     #[error(transparent)]
     NativePlugin(#[from] super::NativePluginError),
     #[error("{0}")]
-    EngineSource(String),
+    EngineSource(#[from] super::EngineSourceError),
+    #[error("{0}")]
+    SharedBuild(#[source] Box<super::play_image::PlayImageBuildError>),
     #[error("The Rust editor image belongs to a different editor plugin graph; rebuild the project's plugins")]
     GraphMismatch,
     #[error("The editor image is outside this project's editor build directory")]
@@ -57,6 +59,12 @@ pub enum EditorImageError {
     MissingImageRoot,
     #[error("Editor code depends on game crate '{crate_name}'; move its editor code into a separate editor plugin")]
     GameCrateDependency { crate_name: String },
+}
+
+impl From<super::play_image::PlayImageBuildError> for EditorImageError {
+    fn from(source: super::play_image::PlayImageBuildError) -> Self {
+        Self::SharedBuild(Box::new(source))
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -109,7 +117,7 @@ pub fn build(
     std::fs::create_dir_all(&root)?;
     let lock = super::open_build_lock("editor-plugins", &root.join("build.lock"))?;
     let _lock = acacia_process_supervisor::lock_file(lock, "build editor plugins", None, should_cancel)?;
-    let engine = super::EngineSource::editor_root().map_err(EditorImageError::EngineSource)?;
+    let engine = super::EngineSource::editor_root()?;
     validate_project_members(&project, &engine, manifest, should_cancel)?;
     let generation = root.join(uuid::Uuid::new_v4().to_string());
     let source = generation.join("source");
@@ -131,8 +139,7 @@ pub fn build(
         root: engine.clone(),
         identity: acacia_engine_identity::capture::from_source(&engine)?,
     };
-    let build_dir = super::shared_build::directory(&engine_source, &source, None, None, should_cancel)
-        .map_err(|error| EditorImageError::EngineSource(error.to_string()))?;
+    let build_dir = super::shared_build::directory(&engine_source, &source, None, None, should_cancel)?;
     let mut cargo = command(&source, &engine)?;
     acacia_engine_identity::capture::configure(&mut cargo, &engine_source.identity)?;
     cargo

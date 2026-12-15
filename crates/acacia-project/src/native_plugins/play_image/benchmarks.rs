@@ -29,7 +29,7 @@ pub enum PlayImageBenchmarkError {
     #[error(transparent)]
     Utf8(#[from] std::str::Utf8Error),
     #[error("{0}")]
-    EngineSource(String),
+    EngineSource(#[from] EngineSourceError),
     #[error("invalid Play image benchmark manifest")]
     InvalidManifest,
     #[error("missing prepared project file")]
@@ -63,18 +63,17 @@ pub enum PlayImageBenchmarkError {
 }
 
 pub fn use_source(root: &Path) -> Result<(), PlayImageBenchmarkError> {
-    EngineSource::set_benchmark_root(root).map_err(PlayImageBenchmarkError::EngineSource)
+    EngineSource::set_benchmark_root(root)?;
+    Ok(())
 }
 
 pub fn source() -> Result<EngineSource, PlayImageBenchmarkError> {
-    let root = EngineSource::editor_root().map_err(PlayImageBenchmarkError::EngineSource)?;
+    let root = EngineSource::editor_root()?;
     let source = EngineSource {
         identity: capture::from_source(&root)?,
         root,
     };
-    source
-        .require_current()
-        .map_err(PlayImageBenchmarkError::EngineSource)?;
+    source.require_current()?;
     Ok(source)
 }
 

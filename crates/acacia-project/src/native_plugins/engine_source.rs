@@ -1,5 +1,6 @@
 use std::{
     collections::HashSet,
+    io,
     path::{Path, PathBuf},
     process::Command,
     time::Instant,
@@ -15,6 +16,49 @@ use super::{
     play_image::{PlayImageBuildError, ProjectImageBuildOptions, refresh_cargo_lock},
 };
 
+#[derive(Debug, thiserror::Error)]
+pub enum EngineSourceError {
+    #[error("benchmark engine root: {source}")]
+    BenchmarkRootCanonicalize {
+        #[source]
+        source: io::Error,
+    },
+    #[error("benchmark source already configured")]
+    BenchmarkRootAlreadyConfigured,
+    #[error("engine workspace directory is missing")]
+    MissingWorkspaceDir,
+    #[error(transparent)]
+    Io(#[from] io::Error),
+    #[error(transparent)]
+    Capture(#[from] capture::CaptureError),
+    #[error(
+        "the editor was built from {compiled}, but its engine source at {} is now {actual}; \
+         rebuild the editor before building or loading native scripts",
+        editor_root.display()
+    )]
+    EditorSourceChanged {
+        compiled: Box<EngineBuildIdentity>,
+        editor_root: PathBuf,
+        actual: Box<EngineBuildIdentity>,
+    },
+    #[error(
+        "project scripts use engine {project_commit} at {} (dirty: {project_dirty}), \
+         but the editor uses {editor_commit} at {} (dirty: {editor_dirty}). \
+         Use an editor built from the project's pinned engine, or update the project's \
+         Cargo dependencies explicitly; native scripts were not built",
+        project_root.display(),
+        editor_root.display()
+    )]
+    EngineMismatch {
+        project_commit: String,
+        project_root: PathBuf,
+        project_dirty: bool,
+        editor_commit: String,
+        editor_root: PathBuf,
+        editor_dirty: bool,
+    },
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct EngineSource {
     pub root: PathBuf,
@@ -26,25 +70,24 @@ static BENCHMARK_ENGINE_ROOT: std::sync::OnceLock<PathBuf> = std::sync::OnceLock
 
 impl EngineSource {
     #[cfg(any(test, feature = "benchmarks"))]
-    pub(super) fn set_benchmark_root(root: &Path) -> Result<(), String> {
+    pub(super) fn set_benchmark_root(root: &Path) -> Result<(), EngineSourceError> {
         let root = root
             .canonicalize()
-            .map_err(|error| format!("benchmark engine root: {error}"))?;
+            .map_err(|source| EngineSourceError::BenchmarkRootCanonicalize { source })?;
         BENCHMARK_ENGINE_ROOT
             .set(root)
-            .map_err(|_| "benchmark source already configured".into())
+            .map_err(|_| EngineSourceError::BenchmarkRootAlreadyConfigured)
     }
-    pub(super) fn editor_root() -> Result<PathBuf, String> {
+    pub(super) fn editor_root() -> Result<PathBuf, EngineSourceError> {
         #[cfg(any(test, feature = "benchmarks"))]
         if let Some(root) = BENCHMARK_ENGINE_ROOT.get() {
             return Ok(root.clone());
         }
-        Path::new(env!("CARGO_MANIFEST_DIR"))
+        Ok(Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent()
             .and_then(Path::parent)
-            .ok_or_else(|| "engine workspace directory is missing".to_owned())?
-            .canonicalize()
-            .map_err(|error| error.to_string())
+            .ok_or(EngineSourceError::MissingWorkspaceDir)?
+            .canonicalize()?)
     }
 
     pub(super) fn resolve(
@@ -81,33 +124,32 @@ impl EngineSource {
         Ok(source)
     }
 
-    pub(super) fn require_current(&self) -> Result<(), String> {
+    pub(super) fn require_current(&self) -> Result<(), EngineSourceError> {
         self.require_editor(&Self::editor_root()?, &acacia_engine_identity::compiled())
     }
 
-    fn require_editor(&self, editor_root: &Path, compiled: &EngineBuildIdentity) -> Result<(), String> {
-        capture::require_unchanged(&self.root, &self.identity).map_err(|e| e.to_string())?;
-        let editor = capture::from_source(editor_root).map_err(|e| e.to_string())?;
+    fn require_editor(&self, editor_root: &Path, compiled: &EngineBuildIdentity) -> Result<(), EngineSourceError> {
+        capture::require_unchanged(&self.root, &self.identity)?;
+        let editor = capture::from_source(editor_root)?;
         if &editor != compiled {
-            return Err(format!(
-                "the editor was built from {compiled}, but its engine source at {} is now {editor}; rebuild the editor before building or loading native scripts",
-                editor_root.display()
-            ));
+            return Err(EngineSourceError::EditorSourceChanged {
+                compiled: Box::new(compiled.clone()),
+                editor_root: editor_root.to_path_buf(),
+                actual: Box::new(editor),
+            });
         }
         // A dirty checkout only identifies that one directory. Equal Git commit
         // IDs cannot establish that two independently edited trees are identical.
-        let same_tree = self.root.canonicalize().map_err(|error| error.to_string())?
-            == editor_root.canonicalize().map_err(|error| error.to_string())?;
+        let same_tree = self.root.canonicalize()? == editor_root.canonicalize()?;
         if self.identity != editor || (!same_tree && (self.identity.is_dirty() || editor.is_dirty())) {
-            return Err(format!(
-                "project scripts use engine {} at {} (dirty: {}), but the editor uses {} at {} (dirty: {}). Use an editor built from the project's pinned engine, or update the project's Cargo dependencies explicitly; native scripts were not built",
-                self.identity.commit(),
-                self.root.display(),
-                self.identity.is_dirty(),
-                editor.commit(),
-                editor_root.display(),
-                editor.is_dirty(),
-            ));
+            return Err(EngineSourceError::EngineMismatch {
+                project_commit: self.identity.commit().to_owned(),
+                project_root: self.root.clone(),
+                project_dirty: self.identity.is_dirty(),
+                editor_commit: editor.commit().to_owned(),
+                editor_root: editor_root.to_path_buf(),
+                editor_dirty: editor.is_dirty(),
+            });
         }
         Ok(())
     }

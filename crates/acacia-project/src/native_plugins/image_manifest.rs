@@ -21,7 +21,7 @@ impl ImageFeatures {
         tests: ProjectTestImage,
         mut runtime: Vec<&'static str>,
         server: bool,
-    ) -> Result<Self, String> {
+    ) -> Result<Self, crate::manifest::ManifestError> {
         if mode == ScriptImageMode::Inspection {
             return Ok(Self {
                 packages: Vec::new(),
@@ -38,7 +38,7 @@ impl ImageFeatures {
                 .filter(|feature| runtime.contains(feature))
                 .map(str::to_owned),
         );
-        let packages = project.resolve_engine_packages().map_err(|error| error.to_string())?;
+        let packages = project.resolve_engine_packages()?;
         let mut package_features = acacia_engine_packages::cargo_features_for_packages(
             acacia_engine_packages::CargoFeatureContext::PlayChild,
             &packages,
@@ -203,7 +203,8 @@ pub(super) fn render(
             tests,
             project.build.features.play_cargo_features(),
             server,
-        )?,
+        )
+        .map_err(|error| error.to_string())?,
     )
 }
 
