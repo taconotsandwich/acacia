@@ -4,7 +4,9 @@ use zbus::names::OwnedErrorName;
 use zbus::zvariant::Value;
 
 use crate::event_loop::pointer_conventions::linux::portal::{AfterRead, after_read, interval};
-use crate::event_loop::pointer_conventions::linux::{kdeglobals_double_click, xsettings_double_click};
+use crate::event_loop::pointer_conventions::linux::{
+    kde_double_click, kdeglobals_double_click, xsettings_double_click,
+};
 
 /// One XSETTINGS setting in `big_endian` order, as a manager writes it.
 fn setting(big_endian: bool, kind: u8, name: &str, value: &[u8]) -> Vec<u8> {
@@ -180,4 +182,86 @@ fn the_thread_follows_only_a_setting_the_portal_holds() {
     ] {
         assert_eq!(after_read(&Err(missing)), AfterRead::End);
     }
+}
+
+const KDE_CHILD_EXPECT: &str = "ACACIA_TEST_KDE_DOUBLE_CLICK_EXPECT";
+
+struct TempConfigDir(std::path::PathBuf);
+
+impl Drop for TempConfigDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+#[test]
+fn kde_double_click_reads_kdeglobals_from_environment() {
+    if let Ok(expected) = std::env::var(KDE_CHILD_EXPECT) {
+        let actual = kde_double_click();
+        if expected == "none" {
+            assert_eq!(actual, None);
+        } else {
+            let millis: u32 = expected.parse().expect("expected millis");
+            assert_eq!(
+                actual,
+                Some(WindowDoubleClickConfig {
+                    interval_secs: f64::from(millis) / 1000.0,
+                    ..WindowDoubleClickConfig::default()
+                })
+            );
+        }
+        return;
+    }
+
+    let unique = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("system clock")
+        .as_nanos();
+    let root = TempConfigDir(std::env::temp_dir().join(format!("acacia-kde-dc-{}-{unique}", std::process::id())));
+    let xdg_dir = root.0.join("xdg");
+    let home_dir = root.0.join("home");
+    std::fs::create_dir_all(&xdg_dir).expect("create XDG config dir");
+    std::fs::create_dir_all(home_dir.join(".config")).expect("create HOME .config dir");
+    std::fs::write(xdg_dir.join("kdeglobals"), "[KDE]\nDoubleClickInterval=650\n").expect("write XDG kdeglobals");
+    std::fs::write(home_dir.join(".config/kdeglobals"), "[KDE]\nDoubleClickInterval=325\n")
+        .expect("write HOME kdeglobals");
+
+    let exe = std::env::current_exe().expect("test executable");
+    let module = module_path!().split_once("::").map_or(module_path!(), |(_, rest)| rest);
+    let filter = format!("{module}::kde_double_click_reads_kdeglobals_from_environment");
+
+    let run_case = |desktop: &str, xdg: Option<&std::path::Path>, home: Option<&std::path::Path>, expect: &str| {
+        let mut command = std::process::Command::new(&exe);
+        command
+            .args(["--exact", &filter])
+            .env(KDE_CHILD_EXPECT, expect)
+            .env("XDG_CURRENT_DESKTOP", desktop);
+        match xdg {
+            Some(dir) => {
+                command.env("XDG_CONFIG_HOME", dir);
+            }
+            None => {
+                command.env_remove("XDG_CONFIG_HOME");
+            }
+        }
+        match home {
+            Some(dir) => {
+                command.env("HOME", dir);
+            }
+            None => {
+                command.env_remove("HOME");
+            }
+        }
+        let output = command.output().expect("run kde_double_click child test");
+        assert!(
+            output.status.success(),
+            "kde_double_click child case ({desktop}, expect={expect}) failed:\nstdout: {}\nstderr: {}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+    };
+
+    run_case("GNOME:KDE", Some(&xdg_dir), None, "650");
+    run_case("KDE", Some(std::path::Path::new("")), Some(&home_dir), "325");
+    run_case("GNOME", Some(&xdg_dir), None, "none");
 }

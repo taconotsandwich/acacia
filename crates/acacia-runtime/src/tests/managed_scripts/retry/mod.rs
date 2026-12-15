@@ -182,3 +182,37 @@ fn restore_reverts_enable_bits_and_removes_new_attachments() {
     assert!(store.contains(entity, original));
     assert!(!store.contains(entity, added));
 }
+
+#[test]
+fn restore_overwrites_overlapping_pending_script_while_preserving_other_scripts() {
+    let mut world = acacia_ecs::World::new();
+    let entity = world.spawn();
+    PendingScriptFields::register(&mut world);
+    let mut saved_pending = PendingScriptFields::default();
+    saved_pending.insert_authored_fields_with_enabled("Game.Shared".to_string(), integer_fields("Speed", 3), true);
+    world.add_component(entity, saved_pending);
+
+    let snapshot = ManagedScriptRetrySnapshot::capture(&world);
+
+    {
+        let current = world.get_component_mut::<PendingScriptFields>(entity).unwrap();
+        current.insert_materialized_with_enabled("Game.Shared".to_string(), vec![9, 8], false);
+        current.insert_authored_fields_with_enabled("Game.Later".to_string(), integer_fields("Value", 6), false);
+    }
+
+    snapshot.restore(&mut world);
+
+    let pending = world.get_component::<PendingScriptFields>(entity).unwrap();
+    assert_eq!(
+        pending.origin("Game.Shared"),
+        Some(PendingScriptFieldOrigin::AuthoredFields)
+    );
+    assert_eq!(pending.scripts["Game.Shared"], integer_fields("Speed", 3));
+    assert_eq!(pending.is_enabled("Game.Shared"), Some(true));
+    assert_eq!(
+        pending.origin("Game.Later"),
+        Some(PendingScriptFieldOrigin::AuthoredFields)
+    );
+    assert_eq!(pending.scripts["Game.Later"], integer_fields("Value", 6));
+    assert_eq!(pending.is_enabled("Game.Later"), Some(false));
+}

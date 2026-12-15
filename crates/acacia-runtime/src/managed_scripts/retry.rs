@@ -106,33 +106,13 @@ impl ManagedScriptRetrySnapshot {
             if !world.is_alive(*entity) {
                 continue;
             }
-            let replaced_names = pending_retry_names_to_replace(world, *entity, saved);
             if let Some(current) = world.get_component_mut::<PendingScriptFields>(*entity) {
-                for name in replaced_names {
-                    current.remove(&name);
-                }
                 merge_pending_fields(current, saved);
             } else {
                 world.add_component(*entity, saved.clone());
             }
         }
     }
-}
-
-fn pending_retry_names_to_replace(
-    world: &acacia_ecs::World,
-    entity: Entity,
-    saved: &PendingScriptFields,
-) -> Vec<String> {
-    let Some(current) = world.get_component::<PendingScriptFields>(entity) else {
-        return Vec::new();
-    };
-    current
-        .scripts
-        .keys()
-        .filter(|name| saved.scripts.contains_key(*name))
-        .cloned()
-        .collect()
 }
 
 fn merge_pending_fields(current: &mut PendingScriptFields, saved: &PendingScriptFields) {

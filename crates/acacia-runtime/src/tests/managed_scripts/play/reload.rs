@@ -8,9 +8,11 @@ use {
     acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore, ScriptTypeMap},
 };
 
+use crate::managed_scripts::play::ManagedPlaySessionOwner;
+use crate::managed_scripts::play::ManagedScriptRetrySnapshot;
 use crate::managed_scripts::play::reload::{
     ManagedReloadIntent, collect_managed_reload_intents, detach_managed_scripts_for_reload,
-    install_reload_pending_fields, stage_managed_scripts_for_reload,
+    install_reload_pending_fields, rollback_failed_managed_reload_preserving_retry, stage_managed_scripts_for_reload,
 };
 
 use super::{SCOPE_REPLACEMENT, entity_bits, install_test_dispatch, replace_before_dispatch_scope};
@@ -348,4 +350,46 @@ fn reload_detach_rejects_same_key_attachment_replacement_inside_dispatch_scope()
     let replacement = store.get(entity, script_type_id).expect("replacement script");
     assert_eq!(replacement.slot().gc_handle, 22);
     assert_ne!(replacement.attachment_identity(), original_identity);
+}
+
+#[test]
+fn rollback_failed_managed_reload_preserves_error_and_restores_retry_fields() {
+    let _managed_play_guard = crate::managed_scripts::test_support::enter_managed_play_test();
+    super::session::reset_generation_test_callbacks();
+
+    let mut world = acacia_ecs::World::new();
+    super::session::start_test_generation(&mut world);
+    let entity = world.spawn();
+    let script_type_id = ScriptTypeId(41);
+    super::session::register_generation_test_script(&mut world, script_type_id);
+    super::session::attach_generation_test_script(&mut world, entity, script_type_id, 505);
+
+    let mut retry_snapshot = ManagedScriptRetrySnapshot::capture(&world);
+    retry_snapshot.stage_existing_native(entity, "Game.GenerationScript".to_string(), true);
+
+    let message = rollback_failed_managed_reload_preserving_retry(
+        &mut world,
+        "reload prepare failed with code 7",
+        &retry_snapshot,
+    );
+
+    assert_eq!(message, "reload prepare failed with code 7");
+    assert!(world.get_resource::<ManagedPlaySessionOwner>().is_none());
+    assert_eq!(
+        world
+            .get_component::<PendingScriptFields>(entity)
+            .expect("retry snapshot must restore pending script fields")
+            .is_enabled("Game.GenerationScript"),
+        Some(true)
+    );
+
+    let failed_message = rollback_failed_managed_reload_preserving_retry(
+        &mut world,
+        "reload serialize failed with code 9",
+        &retry_snapshot,
+    );
+    assert_eq!(
+        failed_message,
+        "reload serialize failed with code 9; managed reload rollback failed: world does not own a managed play session"
+    );
 }

@@ -229,7 +229,7 @@ fn fail_managed_reload(
     rollback_failed_managed_reload_preserving_retry(world, error, retry_snapshot)
 }
 
-fn rollback_failed_managed_reload_preserving_retry(
+pub(super) fn rollback_failed_managed_reload_preserving_retry(
     world: &mut acacia_ecs::World,
     error: impl std::fmt::Display,
     retry_snapshot: &ManagedScriptRetrySnapshot,

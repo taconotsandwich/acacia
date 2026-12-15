@@ -10,7 +10,7 @@ pub(in crate::event_loop) mod portal;
 
 /// KDE's double-click interval, when the session is KDE's and its user
 /// file states one. KDE keeps no drift limit, so the common one stands.
-pub(super) fn kde_double_click() -> Option<WindowDoubleClickConfig> {
+pub(in crate::event_loop) fn kde_double_click() -> Option<WindowDoubleClickConfig> {
     let desktop = std::env::var("XDG_CURRENT_DESKTOP").ok()?;
     if !desktop.split(':').any(|name| name == "KDE") {
         return None;
