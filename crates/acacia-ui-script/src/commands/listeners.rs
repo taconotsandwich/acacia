@@ -22,7 +22,7 @@ impl UiPresentationCommands {
             UiPresentationCommandData::AddEventListener(UiCommandListener {
                 command,
                 element,
-                listener: UiListenerId::ZERO,
+                listener: UiListenerId::default(),
                 event: event_id,
                 phase,
                 host,

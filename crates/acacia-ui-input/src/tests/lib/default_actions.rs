@@ -97,7 +97,7 @@ fn cancel_next(
         .add_event_listener(UiCommandListener {
             command: UiCommandId::new(1),
             element: state.identify(node),
-            listener: UiListenerId::ZERO,
+            listener: UiListenerId::default(),
             event: what.0,
             phase: what.1,
             host: UiListenerHostKind::Rust,
@@ -232,7 +232,7 @@ fn a_canceled_submit_keeps_its_popup_open() {
         .add_event_listener(UiCommandListener {
             command: UiCommandId::new(2),
             element: state.identify(done),
-            listener: UiListenerId::ZERO,
+            listener: UiListenerId::default(),
             event: CLICK.0,
             phase: CLICK.1,
             host: UiListenerHostKind::Rust,

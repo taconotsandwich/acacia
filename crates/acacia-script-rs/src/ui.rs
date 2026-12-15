@@ -130,14 +130,14 @@ fn execute_add_listener(
     let command = UiPresentationCommand::new(UiPresentationCommandData::AddEventListener(UiCommandListener {
         command: UiCommandId::new(1),
         element,
-        listener: UiListenerId::ZERO,
+        listener: UiListenerId::default(),
         event: event_id,
         phase,
         host: UiListenerHostKind::Rust,
         options,
     }));
     match execute_single_command(world, command)? {
-        UiCommandResultValueData::Listener(id) if !id.is_zero() => Some(id),
+        UiCommandResultValueData::Listener(id) if id.value() != 0 => Some(id),
         _ => None,
     }
 }
