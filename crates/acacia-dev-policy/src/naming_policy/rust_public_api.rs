@@ -6,6 +6,7 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
+use super::derive_attributes;
 use super::script_crates::{SCRIPT_FACING_CRATES, ScriptFacingCrate};
 
 /// Checked-in Rust public API list consumed by `Acacia.Analyzers`.
@@ -91,9 +92,14 @@ pub fn generate_tsv(root: &Path) -> Result<String, String> {
 
     for spec in SCRIPT_FACING_CRATES {
         let raw = run_cargo_public_api(root, &target_dir, &pins.miri_toolchain, spec)?;
-        for entry in parse_public_api_output(spec.package, spec.target_assembly, &raw) {
+        let pub_structs = derive_attributes::collect_pub_struct_field_order(root, spec.package)?;
+        for entry in parse_public_api_output_with_structs(spec.package, spec.target_assembly, &raw, &pub_structs) {
             entries.insert(entry);
         }
+    }
+
+    for attr_entry in derive_attributes::collect_workspace_attributes(root)? {
+        entries.insert(attr_entry);
     }
 
     Ok(render_tsv(&pins, &entries))
@@ -181,19 +187,37 @@ fn run_cargo_public_api(
 }
 
 /// Parse `cargo-public-api -sss --color=never` output for a single crate into
-/// normalized `RustApiEntry` items.
+/// normalized `RustApiEntry` items without source-level struct field order.
+pub fn parse_public_api_output(crate_name: &str, target_assembly: &str, text: &str) -> Vec<RustApiEntry> {
+    parse_public_api_output_with_structs(crate_name, target_assembly, text, &BTreeMap::new())
+}
+
+/// Parse `cargo-public-api -sss --color=never` output for a single crate into
+/// normalized `RustApiEntry` items, enriching structs with source-ordered
+/// `pub_fields=...` metadata when all fields are `pub`.
 ///
 /// - Skips Rust trait impls (`impl ... for ...`) and their associated items.
 /// - Skips `#[doc(hidden)]` / `__private` items and `Ffi*` interop types.
-/// - Promotes enums with any data-carrying variant field to `data_enum`.
-pub fn parse_public_api_output(crate_name: &str, target_assembly: &str, text: &str) -> Vec<RustApiEntry> {
+/// - Promotes enums with any data-carrying variant field or tuple variant to
+///   `data_enum`.
+/// - Tags fallible methods/fns (`Option`/`Result` return) with `fallible`,
+///   trait methods with `trait`, and free fns/consts with `mods=<home>`.
+pub fn parse_public_api_output_with_structs(
+    crate_name: &str,
+    target_assembly: &str,
+    text: &str,
+    pub_structs: &BTreeMap<String, Vec<String>>,
+) -> Vec<RustApiEntry> {
     let mut raw_entries: Vec<RustApiEntry> = Vec::new();
     let mut enum_types: BTreeSet<String> = BTreeSet::new();
     let mut data_enums: BTreeSet<String> = BTreeSet::new();
     let mut enum_variants: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     let mut data_variants: BTreeSet<(String, String)> = BTreeSet::new();
+    let mut free_fn_mods: BTreeMap<String, (BTreeSet<String>, bool)> = BTreeMap::new();
+    let mut free_const_mods: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     let mut in_trait_impl = false;
     let mut in_inherent_impl = false;
+    let mut in_trait_def = false;
     let mut current_enum: Option<String> = None;
 
     for raw_line in text.lines() {
@@ -204,6 +228,7 @@ pub fn parse_public_api_output(crate_name: &str, target_assembly: &str, text: &s
 
         if line.starts_with("impl") || line.starts_with("unsafe impl") {
             current_enum = None;
+            in_trait_def = false;
             if is_trait_impl_header(line) {
                 in_trait_impl = true;
                 in_inherent_impl = false;
@@ -217,6 +242,7 @@ pub fn parse_public_api_output(crate_name: &str, target_assembly: &str, text: &s
         if line.starts_with("pub mod ") {
             in_trait_impl = false;
             in_inherent_impl = false;
+            in_trait_def = false;
             current_enum = None;
             continue;
         }
@@ -224,11 +250,17 @@ pub fn parse_public_api_output(crate_name: &str, target_assembly: &str, text: &s
         if let Some(rest) = line.strip_prefix("pub struct ") {
             in_trait_impl = false;
             in_inherent_impl = false;
+            in_trait_def = false;
             current_enum = None;
             if let Some(type_name) = last_type_ident(rest)
                 && !is_excluded_type(&type_name)
             {
-                raw_entries.push(entry(crate_name, target_assembly, "struct", &type_name, "", ""));
+                let detail = pub_structs
+                    .get(&type_name)
+                    .filter(|fields| !fields.is_empty())
+                    .map(|fields| format!("pub_fields={}", fields.join(",")))
+                    .unwrap_or_default();
+                raw_entries.push(entry(crate_name, target_assembly, "struct", &type_name, "", &detail));
             }
             continue;
         }
@@ -236,6 +268,7 @@ pub fn parse_public_api_output(crate_name: &str, target_assembly: &str, text: &s
         if let Some(rest) = line.strip_prefix("pub enum ") {
             in_trait_impl = false;
             in_inherent_impl = false;
+            in_trait_def = false;
             if let Some(type_name) = last_type_ident(rest) {
                 if !is_excluded_type(&type_name) {
                     enum_types.insert(type_name.clone());
@@ -253,6 +286,7 @@ pub fn parse_public_api_output(crate_name: &str, target_assembly: &str, text: &s
         {
             in_trait_impl = false;
             in_inherent_impl = false;
+            in_trait_def = true;
             current_enum = None;
             if let Some(type_name) = last_type_ident(rest)
                 && !is_excluded_type(&type_name)
@@ -265,6 +299,7 @@ pub fn parse_public_api_output(crate_name: &str, target_assembly: &str, text: &s
         if let Some(rest) = line.strip_prefix("pub union ") {
             in_trait_impl = false;
             in_inherent_impl = false;
+            in_trait_def = false;
             current_enum = None;
             if let Some(type_name) = last_type_ident(rest)
                 && !is_excluded_type(&type_name)
@@ -280,6 +315,7 @@ pub fn parse_public_api_output(crate_name: &str, target_assembly: &str, text: &s
             }
             let path_part = rest.split('=').next().unwrap_or(rest).trim();
             if !in_inherent_impl
+                && !in_trait_def
                 && let Some(type_name) = last_type_ident(path_part)
                 && !is_excluded_type(&type_name)
             {
@@ -297,13 +333,31 @@ pub fn parse_public_api_output(crate_name: &str, target_assembly: &str, text: &s
                 || params_part.trim_start().starts_with("&mut self")
                 || params_part.trim_start().starts_with("self")
                 || params_part.trim_start().starts_with("mut self");
+            let fallible = returns_option_or_result(rest);
             if let Some((owner, member)) = split_owner_and_member(path_part) {
                 if !is_excluded_type(&owner) {
-                    let detail = if is_self { "self" } else { "assoc" };
-                    raw_entries.push(entry(crate_name, target_assembly, "method", &owner, &member, detail));
+                    let base = if in_trait_def {
+                        "trait"
+                    } else if is_self {
+                        "self"
+                    } else {
+                        "assoc"
+                    };
+                    let detail = if fallible {
+                        format!("{base}|fallible")
+                    } else {
+                        base.to_owned()
+                    };
+                    raw_entries.push(entry(crate_name, target_assembly, "method", &owner, &member, &detail));
                 }
             } else if let Some(fn_name) = last_ident(path_part) {
-                raw_entries.push(entry(crate_name, target_assembly, "fn", "", &fn_name, ""));
+                let slot = free_fn_mods.entry(fn_name).or_default();
+                if let Some(home) = free_item_module_home(path_part) {
+                    slot.0.insert(home);
+                }
+                if fallible {
+                    slot.1 = true;
+                }
             }
             continue;
         }
@@ -319,7 +373,10 @@ pub fn parse_public_api_output(crate_name: &str, target_assembly: &str, text: &s
                     raw_entries.push(entry(crate_name, target_assembly, "const", &owner, &member, ""));
                 }
             } else if let Some(const_name) = last_ident(path_part) {
-                raw_entries.push(entry(crate_name, target_assembly, "const", "", &const_name, ""));
+                let slot = free_const_mods.entry(const_name).or_default();
+                if let Some(home) = free_item_module_home(path_part) {
+                    slot.insert(home);
+                }
             }
             continue;
         }
@@ -406,6 +463,30 @@ pub fn parse_public_api_output(crate_name: &str, target_assembly: &str, text: &s
                 }
             }
         }
+    }
+
+    // Emit finalized module-level free functions and constants with their
+    // enclosing module / crate-domain homes.
+    for (fn_name, (mods, fallible)) in &free_fn_mods {
+        let mut parts = Vec::new();
+        if !mods.is_empty() {
+            let joined = mods.iter().cloned().collect::<Vec<_>>().join(",");
+            parts.push(format!("mods={joined}"));
+        }
+        if *fallible {
+            parts.push("fallible".to_owned());
+        }
+        let detail = parts.join("|");
+        raw_entries.push(entry(crate_name, target_assembly, "fn", "", fn_name, &detail));
+    }
+    for (const_name, mods) in &free_const_mods {
+        let detail = if mods.is_empty() {
+            String::new()
+        } else {
+            let joined = mods.iter().cloned().collect::<Vec<_>>().join(",");
+            format!("mods={joined}")
+        };
+        raw_entries.push(entry(crate_name, target_assembly, "const", "", const_name, &detail));
     }
 
     // Emit finalized enum declarations (`enum` vs `data_enum`) and variants.
@@ -527,6 +608,64 @@ fn find_top_level_paren(rest: &str) -> Option<usize> {
         }
     }
     None
+}
+
+/// Returns true when a function signature's return type is `Option<...>` or
+/// `Result<...>`.
+fn returns_option_or_result(fn_rest: &str) -> bool {
+    let Some(open) = find_top_level_paren(fn_rest) else {
+        return false;
+    };
+    let after_open = &fn_rest[open..];
+    let mut depth = 0usize;
+    let mut close_idx = None;
+    for (idx, ch) in after_open.char_indices() {
+        match ch {
+            '(' => depth += 1,
+            ')' => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    close_idx = Some(idx);
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+    let Some(close) = close_idx else {
+        return false;
+    };
+    let tail = after_open[close + 1..].trim();
+    let Some(ret) = tail.strip_prefix("->") else {
+        return false;
+    };
+    let ret = ret.trim();
+    let ret_head = ret.split('<').next().unwrap_or(ret).trim();
+    matches!(
+        ret_head,
+        "Option"
+            | "core::option::Option"
+            | "std::option::Option"
+            | "Result"
+            | "core::result::Result"
+            | "std::result::Result"
+    )
+}
+
+/// Returns the enclosing module name for a free function or constant path, or
+/// the crate domain (with `acacia_` stripped) when exported at the crate root.
+fn free_item_module_home(path: &str) -> Option<String> {
+    let segs = split_path_segments(path);
+    if segs.len() < 2 {
+        return None;
+    }
+    let home = if segs.len() == 2 {
+        let crate_seg = strip_generics(segs[0]);
+        crate_seg.strip_prefix("acacia_").unwrap_or(crate_seg)
+    } else {
+        strip_generics(segs[segs.len() - 2])
+    };
+    (!home.is_empty()).then(|| home.to_owned())
 }
 
 fn find_single_colon(text: &str) -> Option<usize> {

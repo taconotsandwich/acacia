@@ -1,7 +1,9 @@
 use super::c_abi::{DescriptorSymbol, check_symbols, parse_descriptor_symbols};
 use super::deprecated;
+use super::derive_attributes::{extract_attributes_from_source, extract_pub_structs_from_source};
 use super::dimension_names::{check_crate_name_list, check_module_names_in_source, has_separated_dimension};
-use super::rust_public_api::parse_public_api_output;
+use super::rust_public_api::{parse_public_api_output, parse_public_api_output_with_structs};
+use super::vague_error_variant;
 
 #[test]
 fn c_abi_accepts_valid_domain_operation_symbols() {
@@ -210,4 +212,120 @@ pub fn acacia_curve::sample_linear_pairs(&[(f32, f32)], f32) -> f32
     );
     assert!(!entries.iter().any(|e| e.member_name == "fmt"));
     assert!(!entries.iter().any(|e| e.type_name == "FfiEase"));
+}
+
+#[test]
+fn vague_error_variant_flags_error_enums_and_allows_non_errors() {
+    let source = r#"
+pub enum NonErrorKind {
+    Other,
+    Failed,
+    Source,
+}
+
+pub enum AssetLoadError {
+    MissingManifest,
+    Other(String),
+    Load(String),
+}
+
+pub enum CustomFault {
+    Timeout,
+    CommandFailed,
+}
+
+impl std::error::Error for CustomFault {}
+
+#[derive(thiserror::Error, Debug)]
+pub enum DerivedFailure {
+    #[error("bad")]
+    Refused,
+    #[error("ok")]
+    InvalidHeader,
+}
+"#;
+    let violations = vague_error_variant::check_source("src/errors.rs", source);
+    let subjects: Vec<&str> = violations.iter().map(|v| v.subject.as_str()).collect();
+    assert_eq!(
+        subjects,
+        vec![
+            "AssetLoadError::Other",
+            "AssetLoadError::Load",
+            "CustomFault::CommandFailed",
+            "DerivedFailure::Refused",
+        ]
+    );
+}
+
+#[test]
+fn derive_attributes_and_pub_struct_order_extract_cleanly() {
+    let proc_src = r#"
+#[proc_macro_attribute]
+pub fn script(attr: TokenStream, item: TokenStream) -> TokenStream { item }
+
+#[proc_macro_derive(Component, attributes(component, entities))]
+pub fn derive_component(input: TokenStream) -> TokenStream { input }
+
+editor_hook!(
+    /// Hook doc
+    on_code_loaded,
+    "codeLoaded"
+);
+"#;
+    let attrs = extract_attributes_from_source(proc_src);
+    assert!(attrs.contains(&("script".to_owned(), "proc_macro_attribute".to_owned())));
+    assert!(attrs.contains(&("component".to_owned(), "derive_helper".to_owned())));
+    assert!(attrs.contains(&("entities".to_owned(), "derive_helper".to_owned())));
+    assert!(attrs.contains(&("on_code_loaded".to_owned(), "proc_macro_attribute".to_owned())));
+
+    let struct_src = r#"
+pub struct ContactPoint3D {
+    pub point: Vec3,
+    pub normal: Vec3,
+    pub depth: f32,
+}
+pub struct PrivateFieldStruct {
+    pub a: i32,
+    b: i32,
+}
+"#;
+    let structs = extract_pub_structs_from_source(struct_src);
+    assert_eq!(
+        structs.get("ContactPoint3D").map(Vec::as_slice),
+        Some(&["point".to_owned(), "normal".to_owned(), "depth".to_owned()][..])
+    );
+    assert!(!structs.contains_key("PrivateFieldStruct"));
+
+    let api_sample = r#"
+pub struct acacia_physics3d::ContactPoint3D
+impl acacia_physics3d::ContactPoint3D
+pub fn acacia_physics3d::ContactPoint3D::from_name(&str) -> core::option::Option<Self>
+pub trait acacia_physics3d::Update
+pub fn acacia_physics3d::Update::update(&mut self)
+pub fn acacia_physics3d::raycast(f32) -> core::result::Result<bool, ()>
+pub const acacia_physics3d::MAX_HITS: usize
+"#;
+    let entries = parse_public_api_output_with_structs("acacia-physics3d", "Acacia.Engine", api_sample, &structs);
+    assert!(entries.iter().any(|e| {
+        e.kind == "struct" && e.type_name == "ContactPoint3D" && e.detail == "pub_fields=point,normal,depth"
+    }));
+    assert!(entries.iter().any(|e| {
+        e.kind == "method"
+            && e.type_name == "ContactPoint3D"
+            && e.member_name == "from_name"
+            && e.detail == "assoc|fallible"
+    }));
+    assert!(entries.iter().any(|e| {
+        e.kind == "method" && e.type_name == "Update" && e.member_name == "update" && e.detail == "trait"
+    }));
+    assert!(
+        entries
+            .iter()
+            .any(|e| { e.kind == "fn" && e.member_name == "raycast" && e.detail == "mods=physics3d|fallible" })
+    );
+    assert!(
+        entries
+            .iter()
+            .any(|e| { e.kind == "const" && e.member_name == "MAX_HITS" && e.detail == "mods=physics3d" })
+    );
 }

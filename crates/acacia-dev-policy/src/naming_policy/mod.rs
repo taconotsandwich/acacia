@@ -7,9 +7,11 @@
 
 pub mod c_abi;
 pub mod deprecated;
+pub mod derive_attributes;
 pub mod dimension_names;
 pub mod rust_public_api;
 pub mod script_crates;
+pub mod vague_error_variant;
 
 #[cfg(test)]
 mod tests;
@@ -73,9 +75,11 @@ pub fn run_all_rules(root: &Path) -> Result<Vec<RuleReport>, String> {
     let c_abi_violations = c_abi::check_workspace(root)?;
     let dim_violations = dimension_names::check_workspace(root)?;
     let dep_violations = deprecated::check_workspace(root)?;
+    let vague_err_violations = vague_error_variant::check_workspace(root)?;
     Ok(vec![
         RuleReport::new(c_abi::RULE_ID, c_abi_violations),
         RuleReport::new(dimension_names::RULE_ID, dim_violations),
         RuleReport::new(deprecated::RULE_ID, dep_violations),
+        RuleReport::new(vague_error_variant::RULE_ID, vague_err_violations),
     ])
 }
