@@ -145,9 +145,7 @@ fn rvo_get_preferred_velocity_returns_published_value() {
     let a = Entity::new(1, 1);
     sim.add_agent(a, default_params());
     sim.set_preferred_velocity(a, Vec2::new(2.5, -1.5));
-    let v = sim
-        .preferred_velocity(a)
-        .expect("preferred velocity should be tracked");
+    let v = sim.preferred_velocity(a).expect("preferred velocity should be tracked");
     assert!((v - Vec2::new(2.5, -1.5)).length() < 1e-6);
 }
 

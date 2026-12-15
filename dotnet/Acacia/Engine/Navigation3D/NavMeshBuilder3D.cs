@@ -1,9 +1,11 @@
 #nullable enable
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Text;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Navigation;
+using RuntimeGCHandle = System.Runtime.InteropServices.GCHandle;
 
 namespace Acacia.Engine.Navigation3D;
 
@@ -141,6 +143,45 @@ public sealed class NavMeshBuilder3D : IDisposable
     }
 
     /// <summary>
+    /// Install a progress callback invoked at the start of each bake stage and
+    /// once with <see cref="BakeStage.Complete"/> on success. The callback may
+    /// run on a background worker thread during <see cref="BakeAsync"/>.
+    /// Returns this builder for fluent chaining, mirroring Rust's
+    /// <c>NavMeshBuilder3D::with_progress_callback</c>.
+    /// </summary>
+    public NavMeshBuilder3D WithProgressCallback(Action<BakeProgress> callback)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(callback);
+        var context = RuntimeGCHandle.Alloc(callback);
+        bool installed = false;
+        try
+        {
+            unsafe
+            {
+                delegate* unmanaged[Cdecl]<IntPtr, byte, float, void> invoke = &OnProgressCallback;
+                delegate* unmanaged[Cdecl]<IntPtr, void> release = &ReleaseProgressCallback;
+                byte ok = NativeMethods.acacia_nav3d_builder_set_progress_callback(
+                    _handle,
+                    (IntPtr)invoke,
+                    (IntPtr)release,
+                    RuntimeGCHandle.ToIntPtr(context));
+                installed = NavigationGuards.ReadBoolByte(ok, nameof(WithProgressCallback));
+            }
+            if (!installed)
+                throw new InvalidOperationException(
+                    NativeErrors.Describe("acacia_nav3d_builder_set_progress_callback failed"));
+            return this;
+        }
+        catch
+        {
+            if (!installed)
+                context.Free();
+            throw;
+        }
+    }
+
+    /// <summary>
     /// Bake this builder's staged input into a single-mesh 3D navmesh and load
     /// it into <see cref="NavigationWorld3D"/> for <paramref name="agentTypeId"/>.
     /// </summary>
@@ -151,6 +192,93 @@ public sealed class NavMeshBuilder3D : IDisposable
         NavigationGuards.ThrowIfFailed(
             NativeMethods.acacia_nav3d_builder_bake(_handle, settings.ToNative(), agentTypeId),
             $"NavMeshBuilder3D.{nameof(Bake)} failed");
+    }
+
+    /// <summary>
+    /// Asynchronously bake this builder's staged input on a background worker
+    /// thread and load the resulting navmesh into <see cref="NavigationWorld3D"/>
+    /// on the engine main loop once complete. Mirrors Rust's
+    /// <c>NavMeshBuilder3D::bake_async</c>.
+    /// </summary>
+    public Task BakeAsync(
+        uint agentTypeId,
+        NavMeshBakeSettings3D settings,
+        CancellationToken cancellationToken = default)
+    {
+        ThrowIfDisposed();
+        RequireBakeSettings(settings, nameof(settings));
+        ulong bakeHandle = NativeMethods.acacia_nav3d_builder_bake_async(
+            _handle,
+            settings.ToNative(),
+            agentTypeId);
+        if (bakeHandle == 0)
+            throw new InvalidOperationException(
+                NativeErrors.Describe($"NavMeshBuilder3D.{nameof(BakeAsync)} failed"));
+
+        var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pending = new PendingContinuation(
+            predicate: () =>
+            {
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    NativeMethods.acacia_nav3d_bake_handle_destroy(bakeHandle);
+                    tcs.TrySetCanceled(cancellationToken);
+                    return true;
+                }
+                return NavigationGuards.ReadBoolByte(
+                    NativeMethods.acacia_nav3d_bake_handle_is_complete(bakeHandle),
+                    nameof(NativeMethods.acacia_nav3d_bake_handle_is_complete));
+            },
+            entityBits: 0,
+            ct: cancellationToken);
+        pending.Register(() =>
+        {
+            if (tcs.Task.IsCompleted)
+                return;
+            try
+            {
+                StatusCode status = NativeMethods.acacia_nav3d_bake_handle_try_take(bakeHandle);
+                NativeMethods.acacia_nav3d_bake_handle_destroy(bakeHandle);
+                NavigationGuards.ThrowIfFailed(status, $"NavMeshBuilder3D.{nameof(BakeAsync)} failed");
+                tcs.TrySetResult();
+            }
+            catch (Exception error)
+            {
+                NativeMethods.acacia_nav3d_bake_handle_destroy(bakeHandle);
+                tcs.TrySetException(error);
+            }
+        });
+        ContinuationScheduler.Add(pending);
+        return tcs.Task;
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static void OnProgressCallback(IntPtr context, byte stage, float fraction)
+    {
+        try
+        {
+            if (context == IntPtr.Zero)
+                return;
+            var callback = (Action<BakeProgress>?)RuntimeGCHandle.FromIntPtr(context).Target;
+            callback?.Invoke(new BakeProgress((BakeStage)stage, fraction));
+        }
+        catch
+        {
+            // Never allow a managed exception to unwind across the native boundary.
+        }
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static void ReleaseProgressCallback(IntPtr context)
+    {
+        try
+        {
+            if (context != IntPtr.Zero)
+                RuntimeGCHandle.FromIntPtr(context).Free();
+        }
+        catch
+        {
+        }
     }
 
     /// <summary>

@@ -4327,7 +4327,12 @@ uint8_t acacia_nav3d_builder_add_surface(uint64_t handle, const acacia_vec3* ver
 uint8_t acacia_nav3d_builder_add_obstacle(uint64_t handle, uint8_t shape_kind, acacia_vec3 half_extents, float radius, float height, acacia_vec3 position, acacia_quat rotation);
 uint8_t acacia_nav3d_builder_add_area_modifier(uint64_t handle, uint8_t area_id, uint8_t shape_kind, acacia_vec3 half_extents, float radius, acacia_vec3 transform_pos, acacia_quat transform_rot);
 uint8_t acacia_nav3d_builder_add_off_mesh_link(uint64_t handle, acacia_vec3 start, acacia_vec3 end, float width, uint8_t bidirectional, uint8_t area_id, const uint8_t* tag_ptr, uint32_t tag_len);
+uint8_t acacia_nav3d_builder_set_progress_callback(uint64_t handle, const void* invoke, const void* release, void* context);
 acacia_status_code acacia_nav3d_builder_bake(uint64_t handle, acacia_nav_mesh_bake_settings_ffi settings, uint32_t agent_type_id);
+uint64_t acacia_nav3d_builder_bake_async(uint64_t handle, acacia_nav_mesh_bake_settings_ffi settings, uint32_t agent_type_id);
+uint8_t acacia_nav3d_bake_handle_is_complete(uint64_t bake_handle);
+acacia_status_code acacia_nav3d_bake_handle_try_take(uint64_t bake_handle);
+void acacia_nav3d_bake_handle_destroy(uint64_t bake_handle);
 acacia_status_code acacia_nav3d_builder_rebake_region(uint64_t handle, acacia_nav_mesh_bake_settings_ffi settings, uint32_t agent_type_id, acacia_vec3 dirty_min, acacia_vec3 dirty_max);
 uint64_t acacia_nav3d_builder_bake_tiled(uint64_t handle, acacia_nav_mesh_bake_settings_ffi settings, float tile_size, uint32_t agent_type_id);
 uint8_t acacia_nav3d_tiled_set_streaming_policy(uint64_t handle, float anchor_x, float anchor_y, float anchor_z, float radius, uint32_t max_tiles);

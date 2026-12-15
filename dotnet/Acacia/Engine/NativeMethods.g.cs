@@ -31246,6 +31246,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
+    /// <summary>Install a native-to-managed progress callback on the builder. Native owns `context` on success and calls `release(context)` once on drop.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_builder_set_progress_callback")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_nav3d_builder_set_progress_callback_native(ulong handle, IntPtr invoke, IntPtr release, IntPtr context);
+
+    internal static byte acacia_nav3d_builder_set_progress_callback(ulong handle, IntPtr invoke, IntPtr release, IntPtr context)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav3d_builder_set_progress_callback_native(handle, invoke, release, context);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav3d_builder_set_progress_callback_native(handle, invoke, release, context);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_nav3d_builder_set_progress_callback", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Bake a single-mesh 3D navmesh through the builder and load it into NavigationWorld3D for `agent_type_id`.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_builder_bake")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -31265,6 +31289,103 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_nav3d_builder_bake", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
+    /// <summary>Start an asynchronous single-mesh 3D navmesh bake on a background thread. Returns a non-zero bake handle or 0 on error.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_builder_bake_async")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial ulong acacia_nav3d_builder_bake_async_native(ulong handle, FfiNavMeshBakeSettings3D settings, uint agent_type_id);
+
+    internal static ulong acacia_nav3d_builder_bake_async(ulong handle, FfiNavMeshBakeSettings3D settings, uint agent_type_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav3d_builder_bake_async_native(handle, settings, agent_type_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav3d_builder_bake_async_native(handle, settings, agent_type_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_nav3d_builder_bake_async", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
+    /// <summary>Whether the async bake handle has finished. Returns 1 when complete, 0 when pending, 255 on invalid handle.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_bake_handle_is_complete")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_nav3d_bake_handle_is_complete_native(ulong bake_handle);
+
+    internal static byte acacia_nav3d_bake_handle_is_complete(ulong bake_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav3d_bake_handle_is_complete_native(bake_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav3d_bake_handle_is_complete_native(bake_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav3d_bake_handle_is_complete", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
+    /// <summary>Consume a completed async bake handle and load the baked navmesh into NavigationWorld3D.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_bake_handle_try_take")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_nav3d_bake_handle_try_take_native(ulong bake_handle);
+
+    internal static StatusCode acacia_nav3d_bake_handle_try_take(ulong bake_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav3d_bake_handle_try_take_native(bake_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav3d_bake_handle_try_take_native(bake_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav3d_bake_handle_try_take", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
+    /// <summary>Destroy an async bake handle. No-op when invalid or already consumed.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_bake_handle_destroy")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial void acacia_nav3d_bake_handle_destroy_native(ulong bake_handle);
+
+    internal static void acacia_nav3d_bake_handle_destroy(ulong bake_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            acacia_nav3d_bake_handle_destroy_native(bake_handle);
+            return;
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            acacia_nav3d_bake_handle_destroy_native(bake_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav3d_bake_handle_destroy", __ffiStart);
         }
     }
 

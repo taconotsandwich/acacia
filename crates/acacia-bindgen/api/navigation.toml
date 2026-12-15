@@ -997,6 +997,17 @@ params = [
 doc = "Append an off-mesh link to the builder."
 
 [[functions]]
+name = "acacia_nav3d_builder_set_progress_callback"
+returns = "bool"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "invoke", type = "*const void" },
+    { name = "release", type = "*const void" },
+    { name = "context", type = "*mut void" },
+]
+doc = "Install a native-to-managed progress callback on the builder. Native owns `context` on success and calls `release(context)` once on drop."
+
+[[functions]]
 name = "acacia_nav3d_builder_bake"
 returns = "StatusCode"
 params = [
@@ -1005,6 +1016,40 @@ params = [
     { name = "agent_type_id", type = "u32" },
 ]
 doc = "Bake a single-mesh 3D navmesh through the builder and load it into NavigationWorld3D for `agent_type_id`."
+
+[[functions]]
+name = "acacia_nav3d_builder_bake_async"
+returns = "u64"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "settings", type = "NavMeshBakeSettingsFfi" },
+    { name = "agent_type_id", type = "u32" },
+]
+doc = "Start an asynchronous single-mesh 3D navmesh bake on a background thread. Returns a non-zero bake handle or 0 on error."
+
+[[functions]]
+name = "acacia_nav3d_bake_handle_is_complete"
+returns = "u8"
+params = [
+    { name = "bake_handle", type = "u64" },
+]
+doc = "Whether the async bake handle has finished. Returns 1 when complete, 0 when pending, 255 on invalid handle."
+
+[[functions]]
+name = "acacia_nav3d_bake_handle_try_take"
+returns = "StatusCode"
+params = [
+    { name = "bake_handle", type = "u64" },
+]
+doc = "Consume a completed async bake handle and load the baked navmesh into NavigationWorld3D."
+
+[[functions]]
+name = "acacia_nav3d_bake_handle_destroy"
+returns = "void"
+params = [
+    { name = "bake_handle", type = "u64" },
+]
+doc = "Destroy an async bake handle. No-op when invalid or already consumed."
 
 [[functions]]
 name = "acacia_nav3d_builder_rebake_region"

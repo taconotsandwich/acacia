@@ -340,11 +340,7 @@ fn carving_tracks_rotation_scale_shape_and_toggle_and_preserves_area_costs() {
     tick(&mut app);
     assert!(contains(&app, Vec2::new(5.0, 6.5), 0));
     assert_eq!(
-        app.world
-            .resource::<NavigationWorld2D>()
-            .query(0)
-            .unwrap()
-            .area_cost(3),
+        app.world.resource::<NavigationWorld2D>().query(0).unwrap().area_cost(3),
         7.0
     );
 }

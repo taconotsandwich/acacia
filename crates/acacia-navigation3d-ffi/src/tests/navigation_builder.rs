@@ -1,4 +1,8 @@
+use std::ffi::c_void;
+use std::sync::{Arc, Mutex};
+
 use acacia_ecs::World;
+use acacia_navigation_ffi::status::{FFI_ERROR, FFI_TRUE};
 use acacia_navigation3d::NavigationWorld3D;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -6,10 +10,11 @@ use acacia_scripting_core::{FfiBool, FfiQuat, FfiVec3, StatusCode};
 
 use crate::bake_tiled::FfiNavMeshBakeSettings3D;
 use crate::navigation_builder::{
+    acacia_nav3d_bake_handle_destroy, acacia_nav3d_bake_handle_is_complete, acacia_nav3d_bake_handle_try_take,
     acacia_nav3d_builder_add_area_modifier, acacia_nav3d_builder_add_obstacle, acacia_nav3d_builder_add_off_mesh_link,
-    acacia_nav3d_builder_add_surface, acacia_nav3d_builder_bake, acacia_nav3d_builder_bake_tiled,
-    acacia_nav3d_builder_clear, acacia_nav3d_builder_create, acacia_nav3d_builder_destroy,
-    acacia_nav3d_builder_rebake_region,
+    acacia_nav3d_builder_add_surface, acacia_nav3d_builder_bake, acacia_nav3d_builder_bake_async,
+    acacia_nav3d_builder_bake_tiled, acacia_nav3d_builder_clear, acacia_nav3d_builder_create,
+    acacia_nav3d_builder_destroy, acacia_nav3d_builder_rebake_region, acacia_nav3d_builder_set_progress_callback,
 };
 
 #[test]
@@ -89,18 +94,10 @@ fn add_obstacle_validates_box_cylinder_and_transform() {
         z: 0.0,
         w: 1.0,
     };
-    assert!(!acacia_nav3d_builder_add_obstacle(
-        0, 0, one, 0.0, 0.0, zero, identity
-    ));
-    assert!(!acacia_nav3d_builder_add_obstacle(
-        h, 0, zero, 0.0, 0.0, zero, identity
-    ));
-    assert!(!acacia_nav3d_builder_add_obstacle(
-        h, 1, zero, 0.0, 1.0, zero, identity
-    ));
-    assert!(!acacia_nav3d_builder_add_obstacle(
-        h, 1, zero, 1.0, 0.0, zero, identity
-    ));
+    assert!(!acacia_nav3d_builder_add_obstacle(0, 0, one, 0.0, 0.0, zero, identity));
+    assert!(!acacia_nav3d_builder_add_obstacle(h, 0, zero, 0.0, 0.0, zero, identity));
+    assert!(!acacia_nav3d_builder_add_obstacle(h, 1, zero, 0.0, 1.0, zero, identity));
+    assert!(!acacia_nav3d_builder_add_obstacle(h, 1, zero, 1.0, 0.0, zero, identity));
     assert!(!acacia_nav3d_builder_add_obstacle(
         h,
         1,
@@ -110,15 +107,9 @@ fn add_obstacle_validates_box_cylinder_and_transform() {
         zero,
         identity
     ));
-    assert!(!acacia_nav3d_builder_add_obstacle(
-        h, 2, one, 1.0, 1.0, zero, identity
-    ));
-    assert!(acacia_nav3d_builder_add_obstacle(
-        h, 0, one, 0.0, 0.0, zero, identity
-    ));
-    assert!(acacia_nav3d_builder_add_obstacle(
-        h, 1, zero, 0.5, 1.0, zero, identity
-    ));
+    assert!(!acacia_nav3d_builder_add_obstacle(h, 2, one, 1.0, 1.0, zero, identity));
+    assert!(acacia_nav3d_builder_add_obstacle(h, 0, one, 0.0, 0.0, zero, identity));
+    assert!(acacia_nav3d_builder_add_obstacle(h, 1, zero, 0.5, 1.0, zero, identity));
     assert!(acacia_nav3d_builder_destroy(h));
 }
 
@@ -345,6 +336,124 @@ fn bake_tiled_round_trip() {
     assert!(count > 0, "expected positive tile count, got {count}");
     assert!(acacia_nav3d_bake_tiled_destroy(iter_handle));
     assert!(acacia_nav3d_builder_destroy(h));
+}
+
+#[derive(Default)]
+struct ProgressRecorder {
+    events: Mutex<Vec<(u8, f32)>>,
+    released: std::sync::atomic::AtomicUsize,
+}
+
+unsafe extern "C" fn record_progress(context: *mut c_void, stage: u8, fraction: f32) {
+    // SAFETY: `context` was created by `Arc::into_raw` for `ProgressRecorder`.
+    let recorder = unsafe { &*(context as *const ProgressRecorder) };
+    recorder.events.lock().unwrap().push((stage, fraction));
+}
+
+unsafe extern "C" fn release_progress(context: *mut c_void) {
+    // SAFETY: `context` was created by `Arc::into_raw` and is released once.
+    let recorder = unsafe { Arc::from_raw(context as *const ProgressRecorder) };
+    recorder.released.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+}
+
+#[test]
+fn progress_callback_and_bake_async_complete_and_release_context_once() {
+    let h = acacia_nav3d_builder_create();
+    // SAFETY: each call passes an invalid handle or null callback/context so
+    // the function rejects it before dereferencing or taking ownership.
+    unsafe {
+        assert!(!acacia_nav3d_builder_set_progress_callback(
+            0,
+            Some(record_progress),
+            Some(release_progress),
+            std::ptr::dangling_mut::<c_void>(),
+        ));
+        assert!(!acacia_nav3d_builder_set_progress_callback(
+            h,
+            None,
+            Some(release_progress),
+            std::ptr::dangling_mut::<c_void>(),
+        ));
+        assert!(!acacia_nav3d_builder_set_progress_callback(
+            h,
+            Some(record_progress),
+            Some(release_progress),
+            std::ptr::null_mut(),
+        ));
+    }
+
+    let recorder = Arc::new(ProgressRecorder::default());
+    let raw_ctx = Arc::into_raw(Arc::clone(&recorder)) as *mut c_void;
+    // SAFETY: `record_progress` and `release_progress` match `raw_ctx`.
+    assert!(unsafe {
+        acacia_nav3d_builder_set_progress_callback(h, Some(record_progress), Some(release_progress), raw_ctx)
+    });
+
+    let verts = [
+        FfiVec3 { x: 0.0, y: 0.0, z: 0.0 },
+        FfiVec3 {
+            x: 16.0,
+            y: 0.0,
+            z: 0.0,
+        },
+        FfiVec3 {
+            x: 16.0,
+            y: 0.0,
+            z: 16.0,
+        },
+        FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 16.0,
+        },
+    ];
+    let indices: [u32; 6] = [0, 2, 1, 0, 3, 2];
+    // SAFETY: `verts` and `indices` are readable for their lengths.
+    unsafe {
+        assert!(acacia_nav3d_builder_add_surface(
+            h,
+            verts.as_ptr(),
+            verts.len() as u32,
+            indices.as_ptr(),
+            indices.len() as u32,
+            u8::MAX,
+        ));
+    }
+
+    let mut world = World::new();
+    enter_world(&mut world, |_| {
+        let bake_handle = acacia_nav3d_builder_bake_async(h, default_settings(), 0);
+        assert_ne!(bake_handle, 0);
+        // Destroy the builder while the background bake may still be running;
+        // the callback's Arc must keep `recorder` alive until the worker ends.
+        assert!(acacia_nav3d_builder_destroy(h));
+
+        while acacia_nav3d_bake_handle_is_complete(bake_handle) != FFI_TRUE {
+            std::thread::yield_now();
+        }
+        assert_eq!(acacia_nav3d_bake_handle_try_take(bake_handle), StatusCode::Ok);
+        // Handle was consumed and removed.
+        assert_eq!(acacia_nav3d_bake_handle_is_complete(bake_handle), FFI_ERROR);
+        acacia_nav3d_bake_handle_destroy(bake_handle);
+    })
+    .expect("world bound");
+
+    assert!(
+        world
+            .resource::<NavigationWorld3D>()
+            .nav_mesh_stats(0)
+            .is_some_and(|stats| stats.polygon_count > 0)
+    );
+    let events = recorder.events.lock().unwrap().clone();
+    assert_eq!(events.len(), 6);
+    assert_eq!(events.first().map(|e| e.0), Some(0));
+    assert_eq!(events.last().map(|e| e.0), Some(5));
+    // Wait briefly for the worker thread to drop its cloned builder Arc.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    while recorder.released.load(std::sync::atomic::Ordering::SeqCst) == 0 && std::time::Instant::now() < deadline {
+        std::thread::yield_now();
+    }
+    assert_eq!(recorder.released.load(std::sync::atomic::Ordering::SeqCst), 1);
 }
 
 fn default_settings() -> FfiNavMeshBakeSettings3D {

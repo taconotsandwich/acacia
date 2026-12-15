@@ -443,11 +443,7 @@ pub extern "C" fn acacia_nav3d_tiled_query_set_area_cost(query_handle: u64, area
 /// Read the per-query traversal cost for `area`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav3d_tiled_query_get_area_cost(
-    query_handle: u64,
-    area: u8,
-    out_cost: Out<'_, f32>,
-) -> u8 {
+pub extern "C" fn acacia_nav3d_tiled_query_get_area_cost(query_handle: u64, area: u8, out_cost: Out<'_, f32>) -> u8 {
     acacia_scripting_core::abi::guard(|| {
         if out_cost.is_null() {
             report("out_cost", ArgError::Null { len: None });

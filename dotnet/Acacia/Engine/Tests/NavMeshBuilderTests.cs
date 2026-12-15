@@ -138,8 +138,13 @@ public class NavMeshBuilderTests
         Assert.Throws<ObjectDisposedException>(() => builder.AddAreaModifier(modifier));
         Assert.Throws<ObjectDisposedException>(() => builder.AddOffMeshLink(link));
         Assert.Throws<ObjectDisposedException>(() => builder.Clear());
+        Assert.Throws<ObjectDisposedException>(() => builder.WithProgressCallback(_ => { }));
         Assert.Throws<ObjectDisposedException>(() =>
             builder.Bake(0u, NavMeshBakeSettings3D.Default));
+        Assert.Throws<ObjectDisposedException>(() =>
+        {
+            _ = builder.BakeAsync(0u, NavMeshBakeSettings3D.Default, TestContext.Current.CancellationToken);
+        });
         Assert.Throws<ObjectDisposedException>(() =>
             builder.RebakeRegion(0u, NavMeshBakeSettings3D.Default, new Aabb3D(Vector3.Zero, Vector3.One)));
         Assert.Throws<ObjectDisposedException>(() =>
@@ -158,11 +163,22 @@ public class NavMeshBuilderTests
         Assert.NotNull(type.GetMethod(nameof(NavMeshBuilder3D.AddAreaModifier), new[] { typeof(BakeAreaModifier) }));
         Assert.NotNull(type.GetMethod(nameof(NavMeshBuilder3D.AddOffMeshLink), new[] { typeof(OffMeshLink) }));
         Assert.NotNull(type.GetMethod(
+            nameof(NavMeshBuilder3D.WithProgressCallback),
+            new[] { typeof(Action<BakeProgress>) }));
+        Assert.NotNull(type.GetMethod(
             nameof(NavMeshBuilder3D.Bake),
             new[] { typeof(uint), typeof(NavMeshBakeSettings3D) }));
         Assert.NotNull(type.GetMethod(
+            nameof(NavMeshBuilder3D.BakeAsync),
+            new[] { typeof(uint), typeof(NavMeshBakeSettings3D), typeof(CancellationToken) }));
+        Assert.NotNull(type.GetMethod(
             nameof(NavMeshBuilder3D.RebakeRegion),
             new[] { typeof(uint), typeof(NavMeshBakeSettings3D), typeof(Aabb3D) }));
+
+        var progress = BakeProgress.ForStage(BakeStage.DetailMesh);
+        Assert.Equal(BakeStage.DetailMesh, progress.Stage);
+        Assert.Equal(4f / 5f, progress.Fraction);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new BakeProgress(BakeStage.Voxelize, float.NaN));
         var bakeTiled = type.GetMethod(
             nameof(NavMeshBuilder3D.BakeTiled),
             new[] { typeof(float), typeof(uint), typeof(NavMeshBakeSettings3D) });
@@ -286,11 +302,30 @@ public class NavMeshBuilderTests
             settings.MergeRegionArea = 8;
 
             using var builder = new NavMeshBuilder3D();
+            var stages = new List<BakeStage>();
+            Assert.Same(builder, builder.WithProgressCallback(p =>
+            {
+                lock (stages)
+                    stages.Add(p.Stage);
+            }));
             builder.AddSurface(new BakeSurface(verts, inds));
             builder.AddAreaModifier(new BakeAreaModifier(3, AreaModifierShape.Sphere(2f), new Vector3(8f, 0f, 8f)));
             builder.AddOffMeshLink(new OffMeshLink(new Vector3(2f, 0f, 2f), new Vector3(14f, 0f, 14f), true, 2, 0.5f, "jump"));
             builder.Bake(0u, settings);
+            Assert.Equal(6, stages.Count);
+            Assert.Equal(BakeStage.Voxelize, stages[0]);
+            Assert.Equal(BakeStage.Complete, stages[^1]);
             builder.RebakeRegion(0u, settings, new Aabb3D(new Vector3(4f, -1f, 4f), new Vector3(12f, 2f, 12f)));
+
+            Task asyncBake = builder.BakeAsync(0u, settings, TestContext.Current.CancellationToken);
+            for (int step = 0; step < 200 && !asyncBake.IsCompleted; step++)
+            {
+                ContinuationScheduler.Tick();
+                if (!asyncBake.IsCompleted)
+                    Thread.Sleep(5);
+            }
+            Assert.True(asyncBake.IsCompletedSuccessfully, "BakeAsync must complete via ContinuationScheduler");
+            Assert.Equal(12, stages.Count);
         }
         finally
         {

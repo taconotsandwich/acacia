@@ -2356,6 +2356,12 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-navigation2d")]
         fn acacia_nav2d_sample_position();
         #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_bake_handle_destroy();
+        #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_bake_handle_is_complete();
+        #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_bake_handle_try_take();
+        #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav3d_bake_tiled_copy_bytes();
         #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav3d_bake_tiled_count();
@@ -2374,6 +2380,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav3d_builder_bake();
         #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_builder_bake_async();
+        #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav3d_builder_bake_tiled();
         #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav3d_builder_clear();
@@ -2383,6 +2391,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_nav3d_builder_destroy();
         #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav3d_builder_rebake_region();
+        #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_builder_set_progress_callback();
         #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav3d_find_path();
         #[cfg(feature = "acacia-navigation3d")]
@@ -6166,6 +6176,12 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-navigation2d")]
     black_box(acacia_nav2d_sample_position as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_bake_handle_destroy as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_bake_handle_is_complete as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_bake_handle_try_take as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav3d_bake_tiled_copy_bytes as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav3d_bake_tiled_count as *const () as usize);
@@ -6184,6 +6200,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav3d_builder_bake as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_builder_bake_async as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav3d_builder_bake_tiled as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav3d_builder_clear as *const () as usize);
@@ -6193,6 +6211,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_nav3d_builder_destroy as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav3d_builder_rebake_region as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_builder_set_progress_callback as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav3d_find_path as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]

@@ -26,10 +26,11 @@ pub use bake_tiled::{
 
 mod navigation_builder;
 pub use navigation_builder::{
+    acacia_nav3d_bake_handle_destroy, acacia_nav3d_bake_handle_is_complete, acacia_nav3d_bake_handle_try_take,
     acacia_nav3d_builder_add_area_modifier, acacia_nav3d_builder_add_obstacle, acacia_nav3d_builder_add_off_mesh_link,
-    acacia_nav3d_builder_add_surface, acacia_nav3d_builder_bake, acacia_nav3d_builder_bake_tiled,
-    acacia_nav3d_builder_clear, acacia_nav3d_builder_create, acacia_nav3d_builder_destroy,
-    acacia_nav3d_builder_rebake_region,
+    acacia_nav3d_builder_add_surface, acacia_nav3d_builder_bake, acacia_nav3d_builder_bake_async,
+    acacia_nav3d_builder_bake_tiled, acacia_nav3d_builder_clear, acacia_nav3d_builder_create,
+    acacia_nav3d_builder_destroy, acacia_nav3d_builder_rebake_region, acacia_nav3d_builder_set_progress_callback,
 };
 
 mod navigation_debug;
@@ -43,8 +44,8 @@ pub use handle::{
     acacia_nav3d_tiled_get_tile, acacia_nav3d_tiled_get_tile_size, acacia_nav3d_tiled_is_loaded,
     acacia_nav3d_tiled_load_tile, acacia_nav3d_tiled_loaded_tile_count, acacia_nav3d_tiled_loaded_tiles,
     acacia_nav3d_tiled_query_create, acacia_nav3d_tiled_query_destroy, acacia_nav3d_tiled_query_find_nearest_poly,
-    acacia_nav3d_tiled_query_find_path, acacia_nav3d_tiled_query_get_area_cost,
-    acacia_nav3d_tiled_query_set_area_cost, acacia_nav3d_tiled_query_tiles_in_aabb, acacia_nav3d_tiled_unload_tile,
+    acacia_nav3d_tiled_query_find_path, acacia_nav3d_tiled_query_get_area_cost, acacia_nav3d_tiled_query_set_area_cost,
+    acacia_nav3d_tiled_query_tiles_in_aabb, acacia_nav3d_tiled_unload_tile,
 };
 
 mod streaming;
@@ -113,7 +114,12 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_nav3d_builder_add_obstacle,
         acacia_nav3d_builder_add_area_modifier,
         acacia_nav3d_builder_add_off_mesh_link,
+        acacia_nav3d_builder_set_progress_callback,
         acacia_nav3d_builder_bake,
+        acacia_nav3d_builder_bake_async,
+        acacia_nav3d_bake_handle_is_complete,
+        acacia_nav3d_bake_handle_try_take,
+        acacia_nav3d_bake_handle_destroy,
         acacia_nav3d_builder_rebake_region,
         acacia_nav3d_builder_bake_tiled,
         acacia_nav3d_loaded_agent_types,

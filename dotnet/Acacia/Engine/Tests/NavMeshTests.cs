@@ -235,6 +235,8 @@ public class NavMeshTests
             (typeof(NavMeshAgent3D), "Acacia.Engine.Navigation3D"),
             (typeof(BakeSurface), "Acacia.Engine.Navigation3D"),
             (typeof(BakeObstacle), "Acacia.Engine.Navigation3D"),
+            (typeof(BakeProgress), "Acacia.Engine.Navigation3D"),
+            (typeof(BakeStage), "Acacia.Engine.Navigation3D"),
             (typeof(BakeAreaModifier), "Acacia.Engine.Navigation3D"),
             (typeof(AreaModifierShape), "Acacia.Engine.Navigation3D"),
             (typeof(AreaModifierShapeKind), "Acacia.Engine.Navigation3D"),

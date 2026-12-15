@@ -7,11 +7,11 @@ use acacia_navigation3d_ffi::{
     acacia_nav3d_tiled_get_tile, acacia_nav3d_tiled_get_tile_size, acacia_nav3d_tiled_is_loaded,
     acacia_nav3d_tiled_load_tile, acacia_nav3d_tiled_loaded_tile_count, acacia_nav3d_tiled_loaded_tiles,
     acacia_nav3d_tiled_query_create, acacia_nav3d_tiled_query_destroy, acacia_nav3d_tiled_query_find_nearest_poly,
-    acacia_nav3d_tiled_query_find_path, acacia_nav3d_tiled_query_get_area_cost,
-    acacia_nav3d_tiled_query_set_area_cost, acacia_nav3d_tiled_query_tiles_in_aabb, acacia_nav3d_tiled_unload_tile,
+    acacia_nav3d_tiled_query_find_path, acacia_nav3d_tiled_query_get_area_cost, acacia_nav3d_tiled_query_set_area_cost,
+    acacia_nav3d_tiled_query_tiles_in_aabb, acacia_nav3d_tiled_unload_tile,
 };
-use acacia_scripting_core::{FfiVec3, StatusCode};
 use acacia_scripting_core::error_buffer::peek_last_error;
+use acacia_scripting_core::{FfiVec3, StatusCode};
 
 use super::grid_tile_bytes;
 use acacia_scripting_core::abi::Out;
@@ -270,7 +270,11 @@ fn tiled_inspectors_and_query_operations_round_trip() {
     let aabb_st = unsafe {
         acacia_nav3d_tiled_query_tiles_in_aabb(
             h,
-            FfiVec3 { x: 1.0, y: -1.0, z: 1.0 },
+            FfiVec3 {
+                x: 1.0,
+                y: -1.0,
+                z: 1.0,
+            },
             FfiVec3 { x: 9.0, y: 1.0, z: 9.0 },
             aabb_coords.as_mut_ptr(),
             4,

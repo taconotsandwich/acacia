@@ -1,5 +1,7 @@
+use std::ffi::c_void;
+
 use acacia_navigation::area::MAX_AREAS;
-use acacia_navigation3d::bake::{BakeAreaModifier, BakeObstacle, BakeSurface};
+use acacia_navigation3d::bake::{BakeAreaModifier, BakeObstacle, BakeProgress, BakeSurface};
 use acacia_navigation3d::off_mesh_link::OffMeshLink;
 use acacia_navigation3d::{AreaModifierShape, ObstacleShape3D};
 use acacia_scripting_core::abi::{slice, utf8};
@@ -271,5 +273,89 @@ pub unsafe extern "C" fn acacia_nav3d_builder_add_off_mesh_link(
             });
         })
         .is_some()
+    })
+}
+
+type ProgressInvokeFn = unsafe extern "C" fn(*mut c_void, u8, f32);
+type ProgressReleaseFn = unsafe extern "C" fn(*mut c_void);
+
+struct ManagedProgressCallback {
+    context: *mut c_void,
+    invoke: ProgressInvokeFn,
+    release: ProgressReleaseFn,
+}
+
+// SAFETY: `invoke` and `release` are static C-ABI function pointers and
+// `context` is an owned managed GCHandle pointer freed once in `Drop`.
+unsafe impl Send for ManagedProgressCallback {}
+// SAFETY: `invoke` is invoked from at most one bake stage transition at a time
+// per bake and uses only immutable context pointer state.
+unsafe impl Sync for ManagedProgressCallback {}
+
+impl ManagedProgressCallback {
+    fn call(&self, progress: BakeProgress) {
+        // SAFETY: `self` keeps `context` alive until `Drop` invokes `release`.
+        unsafe { (self.invoke)(self.context, progress.stage.index() as u8, progress.fraction) };
+    }
+}
+
+impl Drop for ManagedProgressCallback {
+    fn drop(&mut self) {
+        // SAFETY: `release` frees `context` exactly once when the final `Arc`
+        // clone of the progress callback drops.
+        unsafe { (self.release)(self.context) };
+    }
+}
+
+/// Install a native-to-managed progress callback on the builder.
+///
+/// On success, native takes ownership of `context` and invokes `release(context)`
+/// exactly once when the callback is replaced or the final builder/async-bake
+/// clone drops. On failure, ownership of `context` remains with the caller.
+///
+/// # Safety
+///
+/// `invoke` and `release` must be valid `extern "C"` function pointers that
+/// never unwind. `context` must stay valid until `release(context)` is called.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_nav3d_builder_set_progress_callback(
+    handle: u64,
+    invoke: Option<ProgressInvokeFn>,
+    release: Option<ProgressReleaseFn>,
+    context: *mut c_void,
+) -> bool {
+    acacia_scripting_core::abi::guard(|| {
+        if handle == 0 {
+            set_last_error("set_progress_callback requires a valid builder handle");
+            return false;
+        }
+        let (Some(invoke), Some(release)) = (invoke, release) else {
+            set_last_error("set_progress_callback requires non-null invoke and release callbacks");
+            return false;
+        };
+        if context.is_null() {
+            set_last_error("set_progress_callback requires a non-null context");
+            return false;
+        }
+        let mut guard = Some(ManagedProgressCallback {
+            context,
+            invoke,
+            release,
+        });
+        let installed = registry::with_builder_mut(handle, |entry| {
+            let owned = guard.take().expect("guard present once");
+            let builder = std::mem::take(entry).with_progress_callback(Box::new(move |progress: BakeProgress| {
+                owned.call(progress);
+            }));
+            *entry = builder;
+        })
+        .is_some();
+        if !installed {
+            // Keep ownership with the caller on failure: do not run `Drop::drop`.
+            std::mem::forget(guard);
+            set_last_error("nav builder handle not found in registry");
+        }
+        installed
     })
 }

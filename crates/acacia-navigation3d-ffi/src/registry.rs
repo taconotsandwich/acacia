@@ -26,9 +26,7 @@ pub(super) fn insert_new_query(tiled_handle: u64) -> u64 {
     let Some(tiled) = tiled(tiled_handle) else {
         return 0;
     };
-    TILED_QUERY_REGISTRY
-        .insert(TiledNavMeshQuery::new(tiled))
-        .unwrap_or(0)
+    TILED_QUERY_REGISTRY.insert(TiledNavMeshQuery::new(tiled)).unwrap_or(0)
 }
 
 pub(super) fn remove_query(handle: u64) {
