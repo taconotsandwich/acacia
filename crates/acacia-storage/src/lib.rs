@@ -13,15 +13,15 @@ mod backend_local_storage;
 mod backend_protected;
 
 use acacia_binary::{BinaryError, binary_io::read_bytes};
-use acacia_core::{RawAutoSaveConfig, Resource};
+use acacia_core::{PersistenceError, RawAutoSaveConfig, Resource};
 use acacia_tree::{LoadMode, TreeObject};
 use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 pub use acacia_core::{
-    AutoSaveConfig, OptionsChangedHandle, PersistenceError, PersistenceFieldSchema, PersistenceTypeSchema,
-    SaveDocument, SaveMetadata, SaveReadResult, SaveSlotInfo, SaveStorageAvailability, SaveStorageStatus, SaveTask,
+    AutoSaveConfig, OptionsChangedHandle, PersistenceFieldSchema, PersistenceTypeSchema, SaveDocument, SaveMetadata,
+    SaveReadResult, SaveSlotInfo, SaveStorageAvailability, SaveStorageStatus, SaveTask,
 };
 pub use backend_console::{ConsolePersistenceProvider, ConsoleSdkBackend};
 pub use backend_fs::FilesystemBackend;
