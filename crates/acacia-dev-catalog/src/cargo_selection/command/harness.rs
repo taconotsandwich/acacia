@@ -4,12 +4,14 @@ pub(super) fn parse_harness_args<'a>(
     args: &[&'a str],
     dialect: HarnessDialect,
     selection: &mut CommandSelection<'a>,
-) -> Result<(), String> {
+) -> Result<(), CargoSelectionError> {
     let mut index = 0;
     while index < args.len() {
         let argument = args[index];
         if dialect == HarnessDialect::Custom && argument != "--tags" && !argument.starts_with("--tags=") {
-            return Err(format!("custom harness uses unknown or unmodeled option `{argument}`"));
+            return Err(CargoSelectionError::UnknownCustomHarnessOption {
+                option: argument.to_owned(),
+            });
         }
         if let Some((option, value)) = attached_harness_value(argument) {
             ensure_harness_option_allowed(dialect, option)?;
@@ -30,29 +32,29 @@ pub(super) fn parse_harness_args<'a>(
             "--include-ignored" => set_flag(&mut selection.include_ignored, "--include-ignored", "libtest")?,
             "--nocapture" => set_flag(&mut selection.nocapture, "--nocapture", "libtest")?,
             "--bench" | "--exclude-should-panic" => {
-                return Err(format!(
-                    "libtest command uses unmodeled harness selection mode `{argument}`"
-                ));
+                return Err(CargoSelectionError::UnmodeledHarnessSelection {
+                    option: argument.to_owned(),
+                });
             }
             "--logfile" | "-Z" => {
-                return Err(format!(
-                    "libtest command uses unmodeled harness output mode `{argument}`"
-                ));
+                return Err(CargoSelectionError::UnmodeledHarnessOutput {
+                    option: argument.to_owned(),
+                });
             }
             _ if argument.starts_with("--bench=") || argument.starts_with("--exclude-should-panic=") => {
-                return Err(format!(
-                    "libtest command uses unmodeled harness selection mode `{argument}`"
-                ));
+                return Err(CargoSelectionError::UnmodeledHarnessSelection {
+                    option: argument.to_owned(),
+                });
             }
             _ if argument.starts_with("--logfile=") || (argument.starts_with("-Z") && argument.len() > 2) => {
-                return Err(format!(
-                    "libtest command uses unmodeled harness output mode `{argument}`"
-                ));
+                return Err(CargoSelectionError::UnmodeledHarnessOutput {
+                    option: argument.to_owned(),
+                });
             }
             _ if argument.starts_with('-') => {
-                return Err(format!(
-                    "libtest command uses unknown or unmodeled harness option `{argument}`"
-                ));
+                return Err(CargoSelectionError::UnknownHarnessOption {
+                    option: argument.to_owned(),
+                });
             }
             _ => record_filter(selection, argument, false)?,
         }

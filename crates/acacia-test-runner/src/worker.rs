@@ -54,16 +54,25 @@ impl WorkerClient {
                 let executable = image.executable.as_ref().ok_or("native image has no executable")?;
                 let mut command = Command::new(executable);
                 command.arg("--project-tests");
-                (LineChannel::spawn(&mut command, timeout)?, Lease::Native)
+                (
+                    LineChannel::spawn(&mut command, timeout).map_err(|error| error.to_string())?,
+                    Lease::Native,
+                )
             }
             crate::TestTarget::Web => {
                 let (lease, socket) = crate::browser::BrowserLease::launch(&image.artifact, &canceled, deadline)?;
-                (LineChannel::over_socket(socket, timeout)?, Lease::Browser(lease))
+                (
+                    LineChannel::over_socket(socket, timeout).map_err(|error| error.to_string())?,
+                    Lease::Browser(lease),
+                )
             }
             crate::TestTarget::Android | crate::TestTarget::IosSimulator => {
                 let (lease, socket) =
                     crate::device::DeviceLease::launch(image, device, grant_microphone, &canceled, deadline)?;
-                (LineChannel::over_socket(socket, timeout)?, Lease::Device(lease))
+                (
+                    LineChannel::over_socket(socket, timeout).map_err(|error| error.to_string())?,
+                    Lease::Device(lease),
+                )
             }
         };
         channel.set_cancellation(canceled);
@@ -148,13 +157,17 @@ impl WorkerClient {
                 WorkerResponse::Stopped(result) => result.map_err(|error| error.to_string()),
                 response => Err(format!("unexpected test shutdown response: {response:?}")),
             });
-        let cleanup = self.channel.close(None).and_then(|status| {
-            if (self.is_remote() && status.is_none()) || status.is_some_and(|status| status.success()) {
-                Ok(())
-            } else {
-                Err(format!("test worker did not exit successfully: {status:?}"))
-            }
-        });
+        let cleanup = self
+            .channel
+            .close(None)
+            .map_err(|error| error.to_string())
+            .and_then(|status| {
+                if (self.is_remote() && status.is_none()) || status.is_some_and(|status| status.success()) {
+                    Ok(())
+                } else {
+                    Err(format!("test worker did not exit successfully: {status:?}"))
+                }
+            });
         let platform = self.lease.close();
         let cleanup = match (cleanup, platform) {
             (Ok(()), result) | (result, Ok(())) => result,
@@ -172,7 +185,7 @@ impl WorkerClient {
             return Ok(());
         }
         self.closed = true;
-        let process = self.channel.abort();
+        let process = self.channel.abort().map_err(|error| error.to_string());
         let platform = self.lease.close();
         match (process, platform) {
             (Ok(()), result) | (result, Ok(())) => result,
@@ -186,7 +199,7 @@ impl WorkerClient {
         let mut request =
             serde_json::to_string(&WorkerRequestEnvelope { id, request }).map_err(|error| error.to_string())?;
         request.push('\n');
-        let (frame, complete) = self.channel.exchange(request)?;
+        let (frame, complete) = self.channel.exchange(request).map_err(|error| error.to_string())?;
         if !complete {
             return Err(self.channel.retire("truncated test worker response".to_owned(), false));
         }

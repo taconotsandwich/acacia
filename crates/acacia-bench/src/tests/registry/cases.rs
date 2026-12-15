@@ -42,31 +42,29 @@ fn parameterized_cases_derive_ids_and_supply_one_structured_argument() {
 #[test]
 fn case_parameters_require_an_exact_used_placeholder() {
     let ids = Cases::from(vec!["fixture.case".into()]);
-    assert!(
-        ids.arguments(&["{cases}".into()])
-            .unwrap_err()
-            .contains("parameter map")
-    );
+    assert!(matches!(
+        ids.arguments(&["{cases}".into()]).unwrap_err(),
+        CasesError::MissingParameterMap
+    ));
     let parameters: Cases = serde_json::from_str(r#"{"fixture.case":{"mode":"cold"}}"#).unwrap();
-    assert!(
-        parameters
-            .arguments(&["operation".into()])
-            .unwrap_err()
-            .contains("unused")
-    );
-    assert!(
-        parameters
-            .arguments(&["--cases={cases}".into()])
-            .unwrap_err()
-            .contains("entire")
-    );
+    assert!(matches!(
+        parameters.arguments(&["operation".into()]).unwrap_err(),
+        CasesError::UnusedParameterMap
+    ));
+    assert!(matches!(
+        parameters.arguments(&["--cases={cases}".into()]).unwrap_err(),
+        CasesError::PartialCasesPlaceholder
+    ));
 }
 
 #[test]
 fn parameter_map_ids_cannot_silently_diverge_through_mutation() {
     let mut cases: Cases = serde_json::from_str(r#"{"fixture.case":{"mode":"cold"}}"#).unwrap();
     cases.push("unconfigured.case".into());
-    assert!(cases.arguments(&["{cases}".into()]).unwrap_err().contains("ids differ"));
+    assert!(matches!(
+        cases.arguments(&["{cases}".into()]).unwrap_err(),
+        CasesError::ParameterIdsMismatch
+    ));
     assert!(
         serde_json::to_string(&cases)
             .unwrap_err()

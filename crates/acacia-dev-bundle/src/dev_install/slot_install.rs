@@ -1,4 +1,3 @@
-use crate::target_platform::BundleTargetPlatform;
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -6,7 +5,9 @@ use std::{
 
 use acacia_paths::install::{Bundle, Tool};
 
-use crate::install_copy::copy_path_following_file_links;
+use crate::{
+    BundleError, InstallError, install_copy::copy_path_following_file_links, target_platform::BundleTargetPlatform,
+};
 
 use super::{
     InstallPlatform,
@@ -25,8 +26,8 @@ pub(super) fn install_bundle_slot(
     platform: InstallPlatform,
     layout: &BundleLayout,
     slot: &SlotLocations,
-    finish: impl FnOnce(&Path, BundleShape) -> Result<(), String>,
-) -> Result<PathBuf, String> {
+    finish: impl FnOnce(&Path, BundleShape) -> Result<(), BundleError>,
+) -> Result<PathBuf, BundleError> {
     let shape = staged_shape(source, platform)?;
     let commands = staged_commands(source, shape)?;
     let _lock = NamedBundleLock::acquire(layout)?;
@@ -46,9 +47,9 @@ pub(super) fn install_bundle_slot(
         commands,
     };
     let transition = if active.as_ref() == Some(&slot.id) {
-        let old_receipt = old
-            .as_ref()
-            .ok_or_else(|| format!("active bundle '{}' has no installed receipt", slot.id))?;
+        let old_receipt = old.as_ref().ok_or_else(|| InstallError::ActiveBundleMissingReceipt {
+            id: slot.id.to_string(),
+        })?;
         Some(preflight_transition(
             layout,
             Some((slot, old_receipt)),
@@ -61,36 +62,46 @@ pub(super) fn install_bundle_slot(
         .as_ref()
         .map(|old| sibling_transaction_path(&slot.payload_dir, "backup", &old.token))
         .transpose()?;
-    fs::create_dir_all(&layout.bundles_root)
-        .map_err(|err| format!("create {}: {err}", layout.bundles_root.display()))?;
+    fs::create_dir_all(&layout.bundles_root).map_err(|source| InstallError::Io {
+        action: "create",
+        path: layout.bundles_root.clone(),
+        source,
+    })?;
     layout.validate_paths()?;
     if old.is_none() {
-        fs::create_dir(&slot.slot_dir)
-            .map_err(|err| format!("create bundle slot {}: {err}", slot.slot_dir.display()))?;
+        fs::create_dir(&slot.slot_dir).map_err(|source| InstallError::Io {
+            action: "create bundle slot",
+            path: slot.slot_dir.clone(),
+            source,
+        })?;
     }
     slot.validate_paths()?;
     let staged = sibling_transaction_path(&slot.payload_dir, "stage", &receipt.token)?;
     // The copy holds real files where the staged application links them, so
     // only the copy can take its native libraries and be sealed, and its seal
     // covers the ownership marker.
-    if let Err(error) = copy_path_following_file_links(source, &staged)
-        .and_then(|()| write_owner(&staged, &receipt))
-        .and_then(|()| finish(&staged, shape))
-    {
+    let prepare_result: Result<(), BundleError> = (|| {
+        copy_path_following_file_links(source, &staged)?;
+        write_owner(&staged, &receipt)?;
+        finish(&staged, shape)
+    })();
+    if let Err(error) = prepare_result {
         let _ = fs::remove_dir_all(&staged);
         cleanup_empty_new_slot(old.as_ref(), slot);
         return Err(error);
     }
     if let Some(backup) = &backup
-        && let Err(err) = fs::rename(&slot.payload_dir, backup)
+        && let Err(source) = fs::rename(&slot.payload_dir, backup)
     {
-        let error = format!(
-            "move previous bundle {} to {}: {err}",
-            slot.payload_dir.display(),
-            backup.display()
-        );
         let _ = remove_owned_directory(&staged, &receipt);
-        return Err(error);
+        return Err(InstallError::IoTransfer {
+            action: "move previous bundle",
+            prep: "to",
+            first: slot.payload_dir.clone(),
+            second: backup.clone(),
+            source,
+        }
+        .into());
     }
     activate_staged(
         &staged,
@@ -114,27 +125,33 @@ pub(super) fn install_bundle_slot(
     Ok(slot.payload_dir.clone())
 }
 
-fn preflight_slot(old: Option<&BundleReceipt>, platform: InstallPlatform, slot: &SlotLocations) -> Result<(), String> {
+fn preflight_slot(
+    old: Option<&BundleReceipt>,
+    platform: InstallPlatform,
+    slot: &SlotLocations,
+) -> Result<(), InstallError> {
     let slot_exists = path_entry_exists(&slot.slot_dir)?;
     match old {
         Some(receipt) => {
             if !slot_exists {
-                return Err(format!("recorded bundle slot is missing: {}", slot.slot_dir.display()));
+                return Err(InstallError::InvalidPathKind {
+                    reason: "recorded bundle slot is missing",
+                    path: slot.slot_dir.clone(),
+                });
             }
             if receipt.platform != platform {
-                return Err(format!(
-                    "bundle '{}' targets '{}'; uninstall it before installing for '{}'",
-                    slot.id,
-                    receipt.platform.id(),
-                    platform.id()
-                ));
+                return Err(InstallError::BundlePlatformMismatch {
+                    id: slot.id.to_string(),
+                    target_platform: receipt.platform.id(),
+                    host_platform: platform.id(),
+                    uninstall_first: true,
+                });
             }
             validate_owned_payload(&slot.payload_dir, receipt)
         }
-        None if slot_exists => Err(format!(
-            "refusing to replace unowned bundle slot {}",
-            slot.slot_dir.display()
-        )),
+        None if slot_exists => Err(InstallError::UnownedSlot {
+            path: slot.slot_dir.clone(),
+        }),
         None => Ok(()),
     }
 }
@@ -146,13 +163,15 @@ fn activate_staged(
     backup: Option<&Path>,
     slot: &SlotLocations,
     transition: Option<&CommandTransition>,
-) -> Result<(), String> {
-    if let Err(err) = fs::rename(staged, &slot.payload_dir) {
-        let error = format!(
-            "activate staged bundle {} at {}: {err}",
-            staged.display(),
-            slot.payload_dir.display()
-        );
+) -> Result<(), InstallError> {
+    if let Err(source) = fs::rename(staged, &slot.payload_dir) {
+        let error = InstallError::IoTransfer {
+            action: "activate staged bundle",
+            prep: "at",
+            first: staged.to_path_buf(),
+            second: slot.payload_dir.clone(),
+            source,
+        };
         return rollback_install(error, staged, receipt, old, backup, slot, false);
     }
     let transaction_states = if let Some(transition) = transition {
@@ -169,7 +188,12 @@ fn activate_staged(
         let error = match (transition, transaction_states.as_deref()) {
             (Some(transition), Some(states)) => match transition.rollback(states, &receipt.token) {
                 Ok(()) => error,
-                Err(rollback) => format!("{error}; link rollback failed: {rollback}"),
+                Err(rollback) => InstallError::RollbackFailed {
+                    label: "link rollback failed",
+                    primary: Box::new(error),
+                    rollback_errors: vec![rollback],
+                    preserved_dir: None,
+                },
             },
             _ => error,
         };
@@ -179,14 +203,14 @@ fn activate_staged(
 }
 
 fn rollback_install(
-    error: String,
+    error: InstallError,
     staged: &Path,
     receipt: &BundleReceipt,
     old: Option<&BundleReceipt>,
     backup: Option<&Path>,
     slot: &SlotLocations,
     activated: bool,
-) -> Result<(), String> {
+) -> Result<(), InstallError> {
     let mut rollback_errors = Vec::new();
     let failed = if activated { &slot.payload_dir } else { staged };
     match path_entry_exists(failed) {
@@ -199,12 +223,14 @@ fn rollback_install(
         Err(inspect) => rollback_errors.push(inspect),
     }
     if let (Some(old), Some(backup)) = (old, backup) {
-        if let Err(err) = fs::rename(backup, &slot.payload_dir) {
-            rollback_errors.push(format!(
-                "restore previous bundle {} from {}: {err}",
-                slot.payload_dir.display(),
-                backup.display()
-            ));
+        if let Err(source) = fs::rename(backup, &slot.payload_dir) {
+            rollback_errors.push(InstallError::IoTransfer {
+                action: "restore previous bundle",
+                prep: "from",
+                first: slot.payload_dir.clone(),
+                second: backup.to_path_buf(),
+                source,
+            });
         } else if let Err(validation) = validate_owned_payload(&slot.payload_dir, old) {
             rollback_errors.push(validation);
         }
@@ -214,7 +240,12 @@ fn rollback_install(
     if rollback_errors.is_empty() {
         Err(error)
     } else {
-        Err(format!("{error}; rollback failed: {}", rollback_errors.join("; ")))
+        Err(InstallError::RollbackFailed {
+            label: "rollback failed",
+            primary: Box::new(error),
+            rollback_errors,
+            preserved_dir: None,
+        })
     }
 }
 
@@ -224,24 +255,27 @@ fn cleanup_empty_new_slot(old: Option<&BundleReceipt>, slot: &SlotLocations) {
     }
 }
 
-fn staged_shape(source: &Path, platform: InstallPlatform) -> Result<BundleShape, String> {
+fn staged_shape(source: &Path, platform: InstallPlatform) -> Result<BundleShape, InstallError> {
     if platform.is_macos() && source.join("Contents/MacOS").is_dir() {
         let cli = Bundle::macos(source.join("Contents")).tool(Tool::Cli);
         if !cli.is_file() {
-            return Err(format!("staged application is missing {}", cli.display()));
+            return Err(InstallError::MissingStagedArtifact {
+                label: "staged application is missing",
+                path: cli,
+            });
         }
         Ok(BundleShape::App)
     } else if source.join("bin/acacia").is_file() {
         Ok(BundleShape::Tree)
     } else {
-        Err(format!(
-            "staged bundle has no installable application or bin directory: {}",
-            source.display()
-        ))
+        Err(InstallError::InvalidPathKind {
+            reason: "staged bundle has no installable application or bin directory",
+            path: source.to_path_buf(),
+        })
     }
 }
 
-fn staged_commands(source: &Path, shape: BundleShape) -> Result<Vec<String>, String> {
+fn staged_commands(source: &Path, shape: BundleShape) -> Result<Vec<String>, InstallError> {
     if shape == BundleShape::App {
         return Ok(vec!["acacia".to_string()]);
     }
@@ -251,10 +285,10 @@ fn staged_commands(source: &Path, shape: BundleShape) -> Result<Vec<String>, Str
         .map(|name| (*name).to_string())
         .collect::<Vec<_>>();
     if !commands.iter().any(|command| command == "acacia") {
-        return Err(format!(
-            "staged bundle is missing {}",
-            source.join("bin/acacia").display()
-        ));
+        return Err(InstallError::MissingStagedArtifact {
+            label: "staged bundle is missing",
+            path: source.join("bin/acacia"),
+        });
     }
     Ok(commands)
 }

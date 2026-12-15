@@ -249,7 +249,9 @@ fn acacia_import_default_and_shader_compiler_rows_coexist_with_expected_wiring()
 #[test]
 fn rows_reject_unknown_families() {
     for args in [Vec::new(), vec!["acceptance".to_owned()]] {
-        assert_eq!(rows(args).unwrap_err(), USAGE);
+        let error = rows(args).unwrap_err();
+        assert!(matches!(error, RowsError::Usage), "{error}");
+        assert_eq!(error.to_string(), USAGE);
     }
 }
 

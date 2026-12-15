@@ -11,6 +11,8 @@
 
 #[path = "native_libs/check.rs"]
 mod check;
+#[path = "native_libs/error.rs"]
+mod error;
 #[path = "native_libs/macho.rs"]
 mod macho;
 
@@ -18,16 +20,15 @@ use std::{
     env, fs,
     io::Read,
     path::{Path, PathBuf},
+    process::Command,
 };
 
+use acacia_dev_support::require_tool_in_path;
 use acacia_native_libs::{NativeLibrary, needed_libraries, pinned_library_dirs, stage_libraries};
 use acacia_paths::install::{Bundle, Tool};
 
-use super::{
-    file_ops::copy_dir_contents,
-    process::{require_tool_in_path, run_status},
-};
 use check::native_lib_problems;
+pub use error::NativeLibsError;
 use macho::{MachoEdit, plan_macho};
 
 enum Format {
@@ -36,9 +37,13 @@ enum Format {
     Other,
 }
 
-fn format_of(path: &Path) -> Result<Format, String> {
+fn format_of(path: &Path) -> Result<Format, NativeLibsError> {
     let mut head = [0u8; 16];
-    let mut file = fs::File::open(path).map_err(|error| format!("open {}: {error}", path.display()))?;
+    let mut file = fs::File::open(path).map_err(|source| NativeLibsError::Io {
+        action: "open",
+        path: path.to_path_buf(),
+        source,
+    })?;
     if file.read_exact(&mut head).is_err() {
         return Ok(Format::Other);
     }
@@ -54,25 +59,22 @@ fn format_of(path: &Path) -> Result<Format, String> {
 /// build output. Afterwards nothing the bundle loads may come from outside it
 /// but the operating system's libraries. A bundle whose tools load nothing
 /// from the prefix is left as it is.
-pub(crate) fn finish_native_libs(root: &Path, bundle: &Bundle) -> Result<(), String> {
+pub(crate) fn finish_native_libs(root: &Path, bundle: &Bundle) -> Result<(), NativeLibsError> {
     let search = pinned_library_dirs(env::var_os("LD_LIBRARY_PATH").as_deref());
     finish_native_libs_with(bundle, &search, |edit| rewrite_macho(root, edit))?;
     let problems = native_lib_problems(bundle)?;
     if problems.is_empty() {
         Ok(())
     } else {
-        Err(format!(
-            "the bundle still depends on its build machine:\n{}",
-            problems.join("\n")
-        ))
+        Err(NativeLibsError::BuildMachineDependencies { problems })
     }
 }
 
 fn finish_native_libs_with(
     bundle: &Bundle,
     search: &[PathBuf],
-    mut rewrite: impl FnMut(&MachoEdit) -> Result<(), String>,
-) -> Result<(), String> {
+    mut rewrite: impl FnMut(&MachoEdit) -> Result<(), NativeLibsError>,
+) -> Result<(), NativeLibsError> {
     let mut macho_tools = Vec::new();
     let mut elf_tools = Vec::new();
     for tool in Tool::ALL {
@@ -81,10 +83,7 @@ fn finish_native_libs_with(
             continue;
         };
         if metadata.file_type().is_symlink() {
-            return Err(format!(
-                "{} is a link; native libraries are bundled into real-file copies only",
-                path.display()
-            ));
+            return Err(NativeLibsError::ToolIsSymlink { path });
         }
         match format_of(&path)? {
             Format::Macho => macho_tools.push((path, bundle.native_rpath(tool))),
@@ -101,20 +100,25 @@ fn finish_native_libs_with(
         edits = plan.edits;
     }
     if !elf_tools.is_empty() {
-        libs.extend(needed_libraries(&elf_tools, search).map_err(|error| error.to_string())?);
+        libs.extend(needed_libraries(&elf_tools, search)?);
     }
     if libs.is_empty() {
         return Ok(());
     }
     let licenses = native_licenses(&libs)?;
-    stage_libraries(&libs, &libs_dir).map_err(|error| error.to_string())?;
-    copy_dir_contents(&licenses, &bundle.resources_dir().join("licenses/native"))?;
+    stage_libraries(&libs, &libs_dir)?;
+    let dest = bundle.resources_dir().join("licenses/native");
+    acacia_fs::copy_dir_recursive(&licenses, &dest).map_err(|source| NativeLibsError::CopyPath {
+        source_path: licenses,
+        destination: dest,
+        source,
+    })?;
     edits.iter().try_for_each(&mut rewrite)
 }
 
 /// The one licenses folder the libraries came with. A library shipped without
 /// its license files, or from several prefixes, is not bundled.
-fn native_licenses(libs: &[NativeLibrary]) -> Result<PathBuf, String> {
+fn native_licenses(libs: &[NativeLibrary]) -> Result<PathBuf, NativeLibsError> {
     let mut licenses: Vec<PathBuf> = Vec::new();
     for lib in libs {
         let folder = lib
@@ -123,11 +127,8 @@ fn native_licenses(libs: &[NativeLibrary]) -> Result<PathBuf, String> {
             .and_then(Path::parent)
             .map(|prefix| prefix.join("share/licenses"))
             .filter(|folder| folder.is_dir())
-            .ok_or_else(|| {
-                format!(
-                    "{} has no share/licenses beside its lib/ folder, so it cannot be bundled",
-                    lib.source.display()
-                )
+            .ok_or_else(|| NativeLibsError::MissingLicensesDir {
+                library: lib.source.clone(),
             })?;
         if !licenses.contains(&folder) {
             licenses.push(folder);
@@ -135,20 +136,17 @@ fn native_licenses(libs: &[NativeLibrary]) -> Result<PathBuf, String> {
     }
     match licenses.as_slice() {
         [only] => Ok(only.clone()),
-        many => Err(format!(
-            "native libraries come from {} prefixes; a bundle takes one",
-            many.len()
-        )),
+        many => Err(NativeLibsError::MultiplePrefixes { count: many.len() }),
     }
 }
 
 /// Applies one edit to a dylib or tool of the copy and signs it ad hoc, so the
 /// file is valid until the bundle is signed with its own identity.
-fn rewrite_macho(root: &Path, edit: &MachoEdit) -> Result<(), String> {
+fn rewrite_macho(root: &Path, edit: &MachoEdit) -> Result<(), NativeLibsError> {
     require_tool_in_path("install_name_tool")?;
     require_tool_in_path("codesign")?;
-    run_status(root, "install_name_tool", &edit.tool_args())?;
-    run_status(
+    run_native_tool(root, "install_name_tool", &edit.tool_args())?;
+    run_native_tool(
         root,
         "codesign",
         &[
@@ -160,6 +158,26 @@ fn rewrite_macho(root: &Path, edit: &MachoEdit) -> Result<(), String> {
             edit.file.display().to_string(),
         ],
     )
+}
+
+fn run_native_tool(root: &Path, program: &str, args: &[String]) -> Result<(), NativeLibsError> {
+    let status = Command::new(program)
+        .current_dir(root)
+        .args(args)
+        .status()
+        .map_err(|source| NativeLibsError::Spawn {
+            program: program.to_owned(),
+            source,
+        })?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(NativeLibsError::NonZeroExit {
+            program: program.to_owned(),
+            args: args.to_vec(),
+            status,
+        })
+    }
 }
 
 #[cfg(test)]

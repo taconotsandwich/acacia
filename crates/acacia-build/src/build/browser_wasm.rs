@@ -95,32 +95,20 @@ pub(super) fn stage_relinked_browser_native_assets(
     }
 
     if wasm_candidates.len() != 1 {
-        let found = wasm_candidates
-            .iter()
-            .map(|path| path.display().to_string())
-            .collect::<Vec<_>>()
-            .join("\n  ");
-        return Err(CliError::Other(format!(
-            "browser-wasm publish did not produce exactly one relinked dotnet.native.wasm for {configuration}; found {}{}",
-            wasm_candidates.len(),
-            if found.is_empty() {
-                String::new()
-            } else {
-                format!(":\n  {found}")
-            }
-        )));
+        return Err(crate::error::WebBuildError::BrowserWasmRelinkCountMismatch {
+            configuration: configuration.to_owned(),
+            candidates: wasm_candidates,
+        }
+        .into());
     }
 
     let native_dir = wasm_candidates[0]
         .parent()
-        .ok_or_else(|| CliError::Other("relinked browser native asset has no parent".to_string()))?;
+        .ok_or(crate::error::WebBuildError::RelinkedNativeAssetMissingParent)?;
     for name in ["dotnet.native.wasm", "dotnet.native.js"] {
         let src = native_dir.join(name);
         if !src.exists() {
-            return Err(CliError::Other(format!(
-                "browser-wasm publish did not produce required relinked native asset {}",
-                src.display()
-            )));
+            return Err(crate::error::WebBuildError::MissingRelinkedNativeAsset { path: src }.into());
         }
         std::fs::copy(&src, output_dir.join(name))?;
     }
@@ -168,9 +156,7 @@ pub(super) fn stage_browser_wasm_release_runtime(
     required.push(format!("{main_assembly_name}.dll"));
     for name in required {
         if !output_dir.join(&name).is_file() {
-            return Err(CliError::Other(format!(
-                "browser-wasm Release publish did not produce required runtime asset {name}"
-            )));
+            return Err(crate::error::WebBuildError::MissingBrowserRuntimeAsset { name }.into());
         }
     }
 

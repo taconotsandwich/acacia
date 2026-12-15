@@ -19,7 +19,7 @@ pub mod play_image;
 mod runtime_build;
 mod shared_build;
 
-pub use engine_source::EngineSource;
+pub use engine_source::{EngineSource, EngineSourceError};
 pub use host_artifact::prepare_host_importer_artifacts;
 pub use runtime_build::build_runtime_plugins;
 pub use shared_build::{SharedBuildDir, directory as shared_build_directory};
@@ -127,7 +127,7 @@ pub enum NativePluginError {
     #[error(transparent)]
     Process(#[from] acacia_process_supervisor::ProcessRunError),
     #[error("select engine Rust toolchain: {0}")]
-    Toolchain(String),
+    Toolchain(#[from] acacia_engine_identity::toolchain::ToolchainError),
     #[error("native plugin '{plugin}': failed to resolve script dependencies: {message}")]
     ScriptDependencies { plugin: String, message: String },
     #[error(

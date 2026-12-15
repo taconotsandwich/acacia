@@ -1,5 +1,50 @@
+use std::fmt;
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum TestOptionsError {
+    InvalidDelta { field: &'static str, value: f32 },
+    ZeroBudget { max_frames: u64, timeout_ms: u64 },
+}
+
+impl fmt::Display for TestOptionsError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidDelta { field, .. } => {
+                write!(f, "{field} must be finite and between 0.00001 and 0.1 seconds")
+            }
+            Self::ZeroBudget { .. } => f.write_str("max_frames and timeout_ms must be greater than zero"),
+        }
+    }
+}
+
+impl std::error::Error for TestOptionsError {}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum TestDescriptorError {
+    EmptyIdentity,
+    InvalidOptions { id: String, source: TestOptionsError },
+}
+
+impl fmt::Display for TestDescriptorError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::EmptyIdentity => f.write_str("a test requires a nonempty id and name"),
+            Self::InvalidOptions { id, source } => write!(f, "{id}: {source}"),
+        }
+    }
+}
+
+impl std::error::Error for TestDescriptorError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::InvalidOptions { source, .. } => Some(source),
+            Self::EmptyIdentity => None,
+        }
+    }
+}
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct SourceLocation {
@@ -72,19 +117,22 @@ impl Default for TestOptions {
 }
 
 impl TestOptions {
-    pub fn validate(&self) -> Result<(), String> {
-        for (name, delta) in [
+    pub fn validate(&self) -> Result<(), TestOptionsError> {
+        for (field, delta) in [
             ("frame_delta_secs", Some(self.frame_delta_secs)),
             ("fixed_delta_secs", self.fixed_delta_secs),
         ] {
             if let Some(delta) = delta
                 && (!delta.is_finite() || !(1.0e-5..=0.1).contains(&delta))
             {
-                return Err(format!("{name} must be finite and between 0.00001 and 0.1 seconds"));
+                return Err(TestOptionsError::InvalidDelta { field, value: delta });
             }
         }
         if self.max_frames == 0 || self.timeout_ms == 0 {
-            return Err("max_frames and timeout_ms must be greater than zero".to_owned());
+            return Err(TestOptionsError::ZeroBudget {
+                max_frames: self.max_frames,
+                timeout_ms: self.timeout_ms,
+            });
         }
         Ok(())
     }
@@ -105,10 +153,15 @@ pub struct TestDescriptor {
 }
 
 impl TestDescriptor {
-    pub fn validate(&self) -> Result<(), String> {
+    pub fn validate(&self) -> Result<(), TestDescriptorError> {
         if self.id.trim().is_empty() || self.name.trim().is_empty() {
-            return Err("a test requires a nonempty id and name".to_owned());
+            return Err(TestDescriptorError::EmptyIdentity);
         }
-        self.options.validate().map_err(|error| format!("{}: {error}", self.id))
+        self.options
+            .validate()
+            .map_err(|source| TestDescriptorError::InvalidOptions {
+                id: self.id.clone(),
+                source,
+            })
     }
 }

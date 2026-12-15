@@ -109,7 +109,10 @@ fn workspace() -> CargoWorkspace {
         );
     }
     CargoWorkspace::read_with(root, |path| {
-        files.get(path).cloned().ok_or_else(|| format!("no {}", path.display()))
+        files
+            .get(path)
+            .cloned()
+            .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::NotFound, format!("no {}", path.display())))
     })
     .unwrap()
 }

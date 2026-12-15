@@ -209,7 +209,7 @@ fn discover_image(
             let mut identities = BTreeSet::new();
             for test in &tests {
                 test.validate()
-                    .map_err(|error| TestFailure::new(FailureKind::Setup, error))?;
+                    .map_err(|error| TestFailure::new(FailureKind::Setup, error.to_string()))?;
                 if !identities.insert(&test.id) {
                     return Err(TestFailure::new(
                         FailureKind::Setup,
@@ -228,7 +228,7 @@ fn ensure_unique_identities(tests: &[TestDescriptor]) -> Result<(), TestFailure>
     let mut identities = BTreeSet::new();
     for test in tests {
         test.validate()
-            .map_err(|error| TestFailure::new(FailureKind::Setup, error))?;
+            .map_err(|error| TestFailure::new(FailureKind::Setup, error.to_string()))?;
         if !identities.insert(&test.id) {
             return Err(TestFailure::new(
                 FailureKind::Setup,

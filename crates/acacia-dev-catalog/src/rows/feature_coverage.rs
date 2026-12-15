@@ -5,11 +5,11 @@ use crate::{
     cargo_inventory::{CargoInventory, InventoryKind, InventoryPackage},
 };
 
-use super::{Host, Row, RowKind};
+use super::{Host, Row, RowKind, RowsError};
 
 const MAX_FEATURE_SETS_PER_ROW: usize = 12;
 
-pub fn feature_coverage_rows(inventory: &CargoInventory, jobs: Option<&OsStr>) -> Result<Vec<Row>, String> {
+pub fn feature_coverage_rows(inventory: &CargoInventory, jobs: Option<&OsStr>) -> Result<Vec<Row>, RowsError> {
     let lanes = acacia_dev_support::positive_env_usize("ACACIA_CHECK_JOBS", jobs, 1)?;
     let mut rows = Vec::new();
     for (name, inventory_package) in &inventory.packages {

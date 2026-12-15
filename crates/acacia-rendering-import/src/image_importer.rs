@@ -132,7 +132,7 @@ fn import_texture_or_sprite(
             input_space: input_color_space,
         },
     )
-    .map_err(AssetRegistryError::Import)?;
+    .map_err(|error| AssetRegistryError::Import(error.to_string()))?;
 
     let dependencies: Vec<acacia_core::AssetId> = ctx
         .asset_dependencies()
@@ -161,8 +161,8 @@ fn import_texture_or_sprite(
 
     #[cfg(feature = "acacia-rendering2d")]
     {
-        let emissions =
-            slice_sprites(width, height, &baked.rgba, &settings.sprite).map_err(AssetRegistryError::Import)?;
+        let emissions = slice_sprites(width, height, &baked.rgba, &settings.sprite)
+            .map_err(|error| AssetRegistryError::Import(error.to_string()))?;
         let normal_map = if settings.texture.sibling_normal.is_empty() {
             None
         } else {

@@ -33,7 +33,141 @@ pub enum ProjectError {
     EnginePackages(#[from] acacia_engine_packages::EnginePackageError),
 
     #[error("{0}")]
-    Other(String),
+    CargoWorkspace(#[source] Box<crate::cargo_workspace::ProjectWorkspaceError>),
+
+    #[error("{0}")]
+    Manifest(#[source] Box<crate::manifest::ManifestError>),
+
+    #[error("parse {}: {source}", path.display())]
+    EditToml {
+        path: PathBuf,
+        #[source]
+        source: Box<toml_edit::TomlError>,
+    },
+
+    #[error("read {}: {source}", path.display())]
+    ReadCatalog {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+
+    #[error("parse {}: {source}", path.display())]
+    ParseCatalog {
+        path: PathBuf,
+        #[source]
+        source: Box<toml::de::Error>,
+    },
+
+    #[error("sample '{id}' import store: {source}")]
+    SampleImportStore {
+        id: String,
+        #[source]
+        source: Box<acacia_asset::AssetRegistryError>,
+    },
+
+    #[error("sample '{id}': {source}")]
+    SampleManifest {
+        id: String,
+        #[source]
+        source: Box<crate::manifest::ManifestError>,
+    },
+
+    #[error("directory '{}' already exists. Use --force to overwrite.", path.display())]
+    DirectoryExists { path: PathBuf },
+
+    #[error(
+        "git failed to {action} project: {}",
+        if stderr.is_empty() {
+            "git exited without an error message"
+        } else {
+            stderr.as_str()
+        }
+    )]
+    GitNonZeroExit {
+        action: &'static str,
+        status: std::process::ExitStatus,
+        stderr: String,
+    },
+
+    #[error("unknown template '{id}'. Valid templates: {}", sample_templates::CANONICAL_SAMPLE_IDS.join(", "))]
+    UnknownTemplate { id: String },
+
+    #[error(
+        "samples directory not found; set {} to the directory containing {}",
+        sample_templates::SAMPLES_DIR_ENV,
+        sample_templates::CATALOG_FILE
+    )]
+    SamplesDirectoryNotFound,
+
+    #[error("sample catalog schema {actual} is unsupported; expected {expected}")]
+    UnsupportedCatalogSchema { actual: u32, expected: u32 },
+
+    #[error("sample catalog must declare exactly: {}", sample_templates::CANONICAL_SAMPLE_IDS.join(", "))]
+    CatalogSampleSetMismatch,
+
+    #[error("sample catalog default '{default}' is not canonical")]
+    NonCanonicalCatalogDefault { default: String },
+
+    #[error("sample '{id}' has an empty {field}")]
+    EmptySampleField { id: String, field: &'static str },
+
+    #[error("samples '{first}' and '{second}' both use order {order}")]
+    DuplicateSampleOrder { first: String, second: String, order: u32 },
+
+    #[error("sample id '{id}' does not match directory {}", path.display())]
+    SampleIdDirectoryMismatch { id: String, path: PathBuf },
+
+    #[error("sample '{id}' is missing {}", path.display())]
+    SampleMissingManifest { id: String, path: PathBuf },
+
+    #[error("sample '{id}' has no active project import generation")]
+    SampleMissingImportGeneration { id: String },
+
+    #[error("sample '{id}' project name must also be '{id}', found '{actual}'")]
+    SampleProjectNameMismatch { id: String, actual: String },
+
+    #[error("sample '{id}' must declare build.startup_world")]
+    SampleMissingStartupWorld { id: String },
+
+    #[error("sample '{id}' startup world does not exist: {}", path.display())]
+    SampleMissingStartupWorldFile { id: String, path: PathBuf },
+
+    #[error("sample directory name is not UTF-8")]
+    NonUtf8SampleDirectoryName { path: PathBuf },
+
+    #[error("samples directory must contain exactly: {}", sample_templates::CANONICAL_SAMPLE_IDS.join(", "))]
+    SamplesDirectoryMismatch,
+
+    #[error(
+        "{} pins .NET SDK {project}, newer than this engine's {pinned}: \
+         the project was pinned by a newer engine",
+        path.display()
+    )]
+    NewerDotnetSdkPin {
+        path: PathBuf,
+        project: String,
+        pinned: String,
+    },
+
+    #[error(
+        "existing {} does not match Acacia's pinned .NET SDK configuration; expected:\n{}",
+        path.display(),
+        expected.trim_end()
+    )]
+    ForeignDotnetSdkPin { path: PathBuf, expected: String },
+}
+
+impl From<crate::cargo_workspace::ProjectWorkspaceError> for ProjectError {
+    fn from(error: crate::cargo_workspace::ProjectWorkspaceError) -> Self {
+        Self::CargoWorkspace(Box::new(error))
+    }
+}
+
+impl From<crate::manifest::ManifestError> for ProjectError {
+    fn from(error: crate::manifest::ManifestError) -> Self {
+        Self::Manifest(Box::new(error))
+    }
 }
 
 /// Paths to engine DLLs resolved at build/editor time.
@@ -175,10 +309,9 @@ fn create_project_from_sample(
     crate::manifest::validate_project_name(name)?;
     if project_dir.exists() {
         if !force {
-            return Err(ProjectError::Other(format!(
-                "directory '{}' already exists. Use --force to overwrite.",
-                project_dir.display()
-            )));
+            return Err(ProjectError::DirectoryExists {
+                path: project_dir.to_path_buf(),
+            });
         }
         std::fs::remove_dir_all(project_dir)?;
     }
@@ -228,7 +361,7 @@ fn should_skip_sample_entry(file_name: &OsStr) -> bool {
 fn finalize_sample_project(project_dir: &Path, name: &str, template_dir: &Path) -> Result<(), ProjectError> {
     std::fs::create_dir_all(acacia_paths::project_cache_dir(project_dir))?;
     rewrite_manifest_project_name(&project_dir.join("acacia.toml"), name)?;
-    crate::cargo_workspace::load(project_dir).map_err(ProjectError::Other)?;
+    crate::cargo_workspace::load(project_dir)?;
     rust_project::rewrite_native_plugin_dependency_paths(project_dir, template_dir)?;
     apply_sample_package_defaults(project_dir)?;
 
@@ -247,11 +380,8 @@ fn finalize_sample_project(project_dir: &Path, name: &str, template_dir: &Path) 
 /// it applies them again with the user's resolved set; this call carries the
 /// sample's own list, which is all a template scaffold has.
 fn apply_sample_package_defaults(project_dir: &Path) -> Result<(), ProjectError> {
-    let manifest =
-        crate::manifest::ProjectManifest::load(project_dir).map_err(|err| ProjectError::Other(err.to_string()))?;
-    let resolved_packages = manifest
-        .resolve_engine_packages()
-        .map_err(|err| ProjectError::Other(err.to_string()))?;
+    let manifest = crate::manifest::ProjectManifest::load(project_dir)?;
+    let resolved_packages = manifest.resolve_engine_packages()?;
     rust_project::apply_engine_package_features(project_dir, &resolved_packages)?;
     write_render_pipeline_settings(project_dir, &resolved_packages)?;
     write_sort_layers_settings(project_dir, &resolved_packages)
@@ -291,7 +421,10 @@ fn rewrite_manifest_project_name(manifest_path: &Path, name: &str) -> Result<(),
     let text = std::fs::read_to_string(manifest_path)?;
     let mut document = text
         .parse::<toml_edit::DocumentMut>()
-        .map_err(|err| ProjectError::Other(format!("parse {}: {err}", manifest_path.display())))?;
+        .map_err(|source| ProjectError::EditToml {
+            path: manifest_path.to_path_buf(),
+            source: Box::new(source),
+        })?;
     document["project"]["name"] = toml_edit::value(name);
     std::fs::write(manifest_path, document.to_string())?;
     Ok(())
@@ -305,7 +438,10 @@ fn rewrite_manifest_packages(
     let text = std::fs::read_to_string(manifest_path)?;
     let mut document = text
         .parse::<toml_edit::DocumentMut>()
-        .map_err(|err| ProjectError::Other(format!("parse {}: {err}", manifest_path.display())))?;
+        .map_err(|source| ProjectError::EditToml {
+            path: manifest_path.to_path_buf(),
+            source: Box::new(source),
+        })?;
     let mut enabled = toml_edit::Array::new();
     for package in engine_packages {
         enabled.push(package.as_str());
@@ -363,19 +499,16 @@ fn init_git_with_program(project_dir: &Path, git_program: &OsStr) -> Result<(), 
     require_git_success("configure", output)
 }
 
-fn require_git_success(action: &str, output: std::process::Output) -> Result<(), ProjectError> {
+fn require_git_success(action: &'static str, output: std::process::Output) -> Result<(), ProjectError> {
     if output.status.success() {
         return Ok(());
     }
 
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    let detail = stderr.trim();
-    let detail = if detail.is_empty() {
-        "git exited without an error message"
-    } else {
-        detail
-    };
-    Err(ProjectError::Other(format!("git failed to {action} project: {detail}")))
+    Err(ProjectError::GitNonZeroExit {
+        action,
+        status: output.status,
+        stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+    })
 }
 
 pub fn create_project_with_packages(

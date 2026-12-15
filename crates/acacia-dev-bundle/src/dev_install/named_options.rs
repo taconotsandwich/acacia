@@ -3,7 +3,10 @@ use std::path::PathBuf;
 use acacia_dev_support::{parse_clap, prepare_clap_args};
 use clap::Parser;
 
-use crate::target_platform::{BundleTargetPlatform, TargetPlatform};
+use crate::{
+    BundleError, InstallError,
+    target_platform::{BundleTargetPlatform, TargetPlatform},
+};
 
 use super::{bundle_id::BundleId, parse_prefix};
 
@@ -65,7 +68,7 @@ pub(super) struct BundleUseOptions {
 }
 
 impl BundleUseOptions {
-    pub(super) fn parse(args: Vec<String>) -> Result<Self, String> {
+    pub(super) fn parse(args: Vec<String>) -> Result<Self, BundleError> {
         let parsed = parse_management_args(args, "use")?;
         if parsed.help {
             return Ok(Self {
@@ -80,7 +83,11 @@ impl BundleUseOptions {
             });
         }
         if parsed.positional.len() != 1 {
-            return Err("bundle dev use requires exactly one id".to_string());
+            return Err(InstallError::MissingDevCommandId {
+                command: "use",
+                exact: true,
+            }
+            .into());
         }
         Ok(Self {
             id: BundleId::parse(&parsed.positional[0])?,
@@ -104,7 +111,7 @@ pub(super) struct BundleUninstallOptions {
 }
 
 impl BundleUninstallOptions {
-    pub(super) fn parse(args: Vec<String>) -> Result<Self, String> {
+    pub(super) fn parse(args: Vec<String>) -> Result<Self, BundleError> {
         let parsed = parse_management_args(args, "uninstall")?;
         if parsed.help {
             return Ok(Self {
@@ -119,7 +126,11 @@ impl BundleUninstallOptions {
             });
         }
         if parsed.positional.len() != 1 {
-            return Err("bundle dev uninstall requires exactly one id".to_string());
+            return Err(InstallError::MissingDevCommandId {
+                command: "uninstall",
+                exact: true,
+            }
+            .into());
         }
         Ok(Self {
             id: BundleId::parse(&parsed.positional[0])?,
@@ -130,13 +141,14 @@ impl BundleUninstallOptions {
 }
 
 impl BundleListOptions {
-    pub(super) fn parse(args: Vec<String>) -> Result<Self, String> {
+    pub(super) fn parse(args: Vec<String>) -> Result<Self, BundleError> {
         let parsed = parse_management_args(args, "list")?;
         if !parsed.positional.is_empty() {
-            return Err(format!(
-                "bundle dev list accepts no positional arguments; unexpected '{}'",
-                parsed.positional[0]
-            ));
+            return Err(InstallError::UnexpectedDevArgument {
+                command: "list",
+                argument: parsed.positional[0].clone(),
+            }
+            .into());
         }
         Ok(Self {
             prefix: parsed.prefix,
@@ -146,14 +158,18 @@ impl BundleListOptions {
 }
 
 impl BundleInstallOptions {
-    pub(super) fn parse(args: Vec<String>) -> Result<Self, String> {
+    pub(super) fn parse(args: Vec<String>) -> Result<Self, BundleError> {
         let clap_args = prepare_clap_args(&args, INSTALL_VALUE_OPTIONS);
         let parsed = parse_clap::<BundleInstallArgs>("bundle dev install", &clap_args)?;
         let mut positional = parsed.positional.into_iter();
         let id = positional.next().map(|value| BundleId::parse(&value)).transpose()?;
         let selector = positional.next();
         if let Some(unexpected) = positional.next() {
-            return Err(format!("unexpected bundle dev install argument '{unexpected}'"));
+            return Err(InstallError::UnexpectedDevArgument {
+                command: "install",
+                argument: unexpected,
+            }
+            .into());
         }
         if parsed.help {
             return Ok(Self {
@@ -164,7 +180,10 @@ impl BundleInstallOptions {
                 help: parsed.help,
             });
         }
-        let id = id.ok_or_else(|| "bundle dev install requires an id".to_string())?;
+        let id = id.ok_or(InstallError::MissingDevCommandId {
+            command: "install",
+            exact: false,
+        })?;
         let build_flags = forwarded_build_args(&args);
         let build_args = selector.into_iter().chain(build_flags).collect();
         Ok(Self {
@@ -176,15 +195,14 @@ impl BundleInstallOptions {
         })
     }
 
-    pub(super) fn validate_host_target(&self, host: TargetPlatform) -> Result<(), String> {
+    pub(super) fn validate_host_target(&self, host: TargetPlatform) -> Result<(), InstallError> {
         if let Some(target) = self.target_platform
             && target != host
         {
-            return Err(format!(
-                "install target '{}' does not match host platform '{}'; development installs must target the host",
-                target.id(),
-                host.id()
-            ));
+            return Err(InstallError::InstallTargetHostMismatch {
+                target: target.id(),
+                host: host.id(),
+            });
         }
         Ok(())
     }
@@ -224,9 +242,9 @@ pub(super) fn print_bundle_uninstall_help() {
     println!("Remove one owned bundle slot. Removing the active slot also clears its command links.");
 }
 
-fn parse_management_args(args: Vec<String>, command: &str) -> Result<ManagementArgs, String> {
+fn parse_management_args(args: Vec<String>, command: &str) -> Result<ManagementArgs, BundleError> {
     let clap_args = prepare_clap_args(&args, MANAGEMENT_VALUE_OPTIONS);
-    parse_clap(&format!("bundle dev {command}"), &clap_args)
+    Ok(parse_clap(&format!("bundle dev {command}"), &clap_args)?)
 }
 
 fn forwarded_build_args(args: &[String]) -> Vec<String> {

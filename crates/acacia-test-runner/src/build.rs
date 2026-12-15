@@ -236,7 +236,7 @@ fn play_image_failure(error: acacia_project::native_plugins::play_image::PlayIma
     use acacia_project::native_plugins::play_image::PlayImageBuildError;
     match error {
         PlayImageBuildError::Process(error) => process_failure(error),
-        PlayImageBuildError::Other(message) => setup(message),
+        other => setup(other),
     }
 }
 

@@ -210,7 +210,7 @@ impl Importer for SpriteSheetImporter {
                 input_space: TextureColorSpace::Srgb,
             },
         )
-        .map_err(AssetRegistryError::Import)?;
+        .map_err(|error| AssetRegistryError::Import(error.to_string()))?;
 
         let primary = acacia_import_core::typed::write_output(
             ctx,

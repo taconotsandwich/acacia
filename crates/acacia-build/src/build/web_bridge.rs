@@ -3,8 +3,7 @@ use std::path::PathBuf;
 use super::{BuildContext, CliError, workspace_root};
 
 pub(super) fn write_web_bridge_artifacts(ctx: &BuildContext) -> Result<(PathBuf, PathBuf, PathBuf, PathBuf), CliError> {
-    let model = acacia_bindgen::ApiModel::load_workspace(&workspace_root())
-        .map_err(|err| CliError::Other(format!("failed to load Acacia API model: {err}")))?;
+    let model = acacia_bindgen::ApiModel::load_workspace(&workspace_root())?;
 
     let bridge_dir = ctx.cache_dir.join("web-bridge");
     std::fs::create_dir_all(&bridge_dir)?;

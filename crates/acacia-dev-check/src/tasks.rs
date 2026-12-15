@@ -17,7 +17,10 @@ pub(crate) fn check(mut args: Vec<String>) -> Result<(), String> {
     };
     args.remove(0);
     if let Some(description) = gate_description(&command) {
-        simple_task(&format!("check {command}"), description, args, || run(Vec::new()))
+        simple_task(&format!("check {command}"), description, args, || {
+            run(Vec::new()).map_err(Into::into)
+        })
+        .map_err(|error| error.to_string())
     } else {
         run(args)
     }

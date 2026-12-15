@@ -4,7 +4,7 @@ use acacia_render::material::{
 };
 use acacia_value::Value;
 
-use crate::compile_material_instance_descriptor;
+use crate::{MaterialInstanceCompileError, compile_material_instance_descriptor};
 
 fn shader() -> (AssetId, MaterialShader) {
     let id = AssetId::new();
@@ -80,12 +80,22 @@ fn compiler_rejects_unknown_and_mistyped_overrides() {
     let mut unknown = descriptor(shader_id);
     unknown.properties.insert("not_declared".to_string(), Value::Bool(true));
     let error = compile_material_instance_descriptor(&unknown, shader_id, &shader).unwrap_err();
-    assert!(error.contains("unknown property 'not_declared'"), "{error}");
+    assert!(
+        matches!(&error, MaterialInstanceCompileError::UnknownProperty { name } if name == "not_declared"),
+        "{error:?}"
+    );
 
     let mut wrong_type = descriptor(shader_id);
     wrong_type.properties.insert("enabled".to_string(), Value::Int(1));
     let error = compile_material_instance_descriptor(&wrong_type, shader_id, &shader).unwrap_err();
-    assert!(error.contains("expected bool"), "{error}");
+    assert!(
+        matches!(
+            &error,
+            MaterialInstanceCompileError::InvalidPropertyValue { property, detail }
+                if property == "enabled" && detail.contains("expected bool")
+        ),
+        "{error:?}"
+    );
 }
 
 #[test]
@@ -125,5 +135,12 @@ fn compiler_accepts_canonical_color_and_rejects_out_of_range_integers() {
         .properties
         .insert("mode".to_string(), Value::Int(i64::from(i32::MAX) + 1));
     let error = compile_material_instance_descriptor(&descriptor, shader_id, &shader).unwrap_err();
-    assert!(error.contains("out of i32 range"), "{error}");
+    assert!(
+        matches!(
+            &error,
+            MaterialInstanceCompileError::InvalidPropertyValue { property, detail }
+                if property == "mode" && detail.contains("out of i32 range")
+        ),
+        "{error:?}"
+    );
 }

@@ -43,12 +43,20 @@ fn case_macros_register_every_literal_id() {
 
 #[test]
 fn rejects_relative_or_unknown_sample_paths() {
+    let error = validate_sample("sample-core", Path::new("samples/sample-core")).unwrap_err();
+    assert!(matches!(
+        &error,
+        BenchmarkSampleError::NonAbsolutePath { id } if id == "sample-core"
+    ));
     assert_eq!(
-        validate_sample("sample-core", Path::new("samples/sample-core")),
-        Err("benchmark sample 'sample-core' path must be absolute".to_string())
+        error.to_string(),
+        "benchmark sample 'sample-core' path must be absolute"
     );
     let values = BTreeMap::from([("unknown".to_string(), "/tmp/unknown".to_string())]);
-    assert!(validate_keys(&values, &["sample-core"]).is_err());
+    assert!(matches!(
+        validate_keys(&values, &["sample-core"]),
+        Err(BenchmarkSampleError::SampleSetMismatch { .. })
+    ));
 }
 
 #[test]
@@ -113,8 +121,14 @@ fn a_staged_sample_seeds_its_workload_from_its_project_files() {
 fn an_absolute_path_is_checked_on_disk() {
     let (_directory, parent) = canonical_temp_dir();
     let error = validate_sample("sample-core", &parent.join("sample-core")).unwrap_err();
+    assert!(matches!(
+        &error,
+        BenchmarkSampleError::CanonicalizeSample { id, .. } if id == "sample-core"
+    ));
     assert!(
-        error.starts_with("canonicalize benchmark sample 'sample-core' "),
+        error
+            .to_string()
+            .starts_with("canonicalize benchmark sample 'sample-core' "),
         "{error}"
     );
 }
@@ -126,15 +140,15 @@ fn a_sample_must_be_named_by_its_canonical_directory() {
     let indirect = parent.join("worlds").join("..").join("sample-core");
     fs::create_dir(parent.join("worlds")).unwrap();
     let error = validate_sample("sample-core", &indirect).unwrap_err();
-    assert!(
-        error.starts_with("benchmark sample 'sample-core' path is not canonical"),
-        "{error}"
-    );
+    assert!(matches!(
+        &error,
+        BenchmarkSampleError::NonCanonicalPath { id, .. } if id == "sample-core"
+    ));
     let error = validate_sample("sample-other", &root).unwrap_err();
-    assert!(
-        error.starts_with("benchmark sample 'sample-other' does not match directory"),
-        "{error}"
-    );
+    assert!(matches!(
+        &error,
+        BenchmarkSampleError::DirectoryNameMismatch { id, .. } if id == "sample-other"
+    ));
 }
 
 #[test]
@@ -142,10 +156,14 @@ fn a_startup_world_must_use_the_node_file_format() {
     let (_directory, parent) = canonical_temp_dir();
     let root = write_sample(&parent, "sample-core", &world_source(NODE_FILE_FORMAT + 1));
     let error = validate_sample("sample-core", &root).unwrap_err();
-    assert!(
-        error.ends_with(&format!("must use node-file format {NODE_FILE_FORMAT}")),
-        "{error}"
-    );
+    assert!(matches!(
+        &error,
+        BenchmarkSampleError::InvalidNodeFileFormat {
+            expected,
+            actual: Some(actual),
+            ..
+        } if *expected == NODE_FILE_FORMAT && *actual == NODE_FILE_FORMAT + 1
+    ));
 }
 
 #[test]
@@ -162,9 +180,16 @@ fn workload_seed_answers_only_required_samples() {
     let samples = BenchmarkSamples {
         workload_seeds: BTreeMap::from([("sample-core".to_string(), 0x5eed)]),
     };
-    assert_eq!(samples.workload_seed("sample-core"), Ok(0x5eed));
+    assert_eq!(samples.workload_seed("sample-core").unwrap(), 0x5eed);
     let error = samples.workload_seed("sample-other").unwrap_err();
-    assert_eq!(error, "sample 'sample-other' was not required during benchmark setup");
+    assert!(matches!(
+        &error,
+        BenchmarkSampleError::SampleNotRequired { id } if id == "sample-other"
+    ));
+    assert_eq!(
+        error.to_string(),
+        "sample 'sample-other' was not required during benchmark setup"
+    );
 }
 
 #[test]
@@ -176,5 +201,8 @@ fn read_text_returns_the_file_and_refuses_a_blank_one() {
     let blank = directory.path().join("blank.toml");
     fs::write(&blank, " \n\t\n").unwrap();
     let error = read_text(&blank, "project manifest").unwrap_err();
-    assert!(error.starts_with("project manifest is empty: "), "{error}");
+    assert!(matches!(
+        &error,
+        BenchmarkSampleError::EmptyFile { label, .. } if *label == "project manifest"
+    ));
 }

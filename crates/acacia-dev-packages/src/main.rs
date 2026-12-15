@@ -20,8 +20,8 @@ fn run(args: Vec<String>) -> Result<(), String> {
     if let [command, root, destination] = args.as_slice()
         && command == "capture-identity"
     {
-        let identity = acacia_engine_identity::capture::from_source(Path::new(root))?;
-        acacia_engine_identity::capture::write(Path::new(destination), &identity)?;
+        let identity = acacia_engine_identity::capture::from_source(Path::new(root)).map_err(|e| e.to_string())?;
+        acacia_engine_identity::capture::write(Path::new(destination), &identity).map_err(|e| e.to_string())?;
         println!("{}", serde_json::to_string(&identity).map_err(|e| e.to_string())?);
         return Ok(());
     }

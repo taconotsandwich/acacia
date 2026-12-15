@@ -95,7 +95,10 @@ pub fn native_plugin_build_state(project_dir: &Path) -> NativePluginBuildState {
                 .find(|plugin| plugin.links_script_api)
                 .map_or_else(|| "project-play".to_owned(), |plugin| plugin.package_name.clone());
             return if image_root(project_dir).join("current.json").is_file() {
-                NativePluginBuildState::InvalidImage { plugin, reason }
+                NativePluginBuildState::InvalidImage {
+                    plugin,
+                    reason: reason.to_string(),
+                }
             } else {
                 NativePluginBuildState::NeverBuilt { plugin }
             };
@@ -130,7 +133,7 @@ pub fn native_plugin_build_state(project_dir: &Path) -> NativePluginBuildState {
         if in_editor && let Err(reason) = EditorNativeImage::load(project_dir) {
             return NativePluginBuildState::InvalidImage {
                 plugin: plugin.package_name,
-                reason,
+                reason: reason.to_string(),
             };
         }
         let workspace_inputs = ["Cargo.toml", "Cargo.lock"].into_iter().filter_map(|name| {
@@ -154,7 +157,12 @@ pub fn native_plugin_build_state(project_dir: &Path) -> NativePluginBuildState {
         match EditorNativeImage::load(project_dir) {
             Ok(Some(_)) => {}
             Ok(None) => return NativePluginBuildState::NeverBuilt { plugin },
-            Err(reason) => return NativePluginBuildState::InvalidImage { plugin, reason },
+            Err(reason) => {
+                return NativePluginBuildState::InvalidImage {
+                    plugin,
+                    reason: reason.to_string(),
+                };
+            }
         }
     }
     NativePluginBuildState::Fresh

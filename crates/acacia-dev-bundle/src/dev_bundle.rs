@@ -10,6 +10,8 @@ use acacia_file_lock::FileLock;
 mod cargo;
 #[path = "dev_bundle/dotnet.rs"]
 mod dotnet;
+#[path = "dev_bundle/error.rs"]
+mod error;
 #[path = "dev_bundle/file_ops.rs"]
 mod file_ops;
 #[path = "dev_bundle/native_libs.rs"]
@@ -31,6 +33,7 @@ mod sign;
 #[path = "dev_bundle/stage.rs"]
 mod stage;
 
+use acacia_dev_support::require_tool_in_path;
 use acacia_engine_packages::BundleArtifact;
 use acacia_paths::install::{Bundle, InstallLayout, Tool};
 
@@ -40,7 +43,9 @@ use crate::target_platform::{BundleTargetPlatform, TargetPlatform};
 use cargo::bundle_cargo_args;
 use cargo::{build_bundle_bins, cargo_target_dir};
 use dotnet::{ManagedBuild, build_dotnet, clean_dotnet, pinned_dotnet};
+pub use error::BundleError;
 use file_ops::remove_dir_if_exists;
+pub use native_libs::NativeLibsError;
 pub(crate) use native_libs::finish_native_libs;
 use options::{BuildBundleOptions, print_build_bundle_help};
 use package::{MacosPackageOptions, package_macos_app, package_tarball};
@@ -48,8 +53,8 @@ pub use plan::BuildSelectorSource;
 use plan::prepare_bundle_plan;
 pub(crate) use plan::selector_is_current;
 use platform::HostPlatform;
-pub use platform::host_target_platform;
-use process::{require_tool_in_path, run_status};
+pub use platform::{HostPlatformError, host_target_platform};
+use process::run_status;
 pub(crate) use sign::seal_dev_app;
 use sign::{dev_identifier, sign_dev_binaries};
 use stage::{AcaciaBundleStage, stage_cli_bundle, stage_linux_acacia_bundle, stage_macos_acacia_bundle};
@@ -88,21 +93,24 @@ struct BundleStageLock {
 }
 
 impl BundleStageLock {
-    fn acquire(root: &Path) -> Result<Self, String> {
+    fn acquire(root: &Path) -> Result<Self, BundleError> {
         let target_dir = root.join("target");
-        fs::create_dir_all(&target_dir).map_err(|err| format!("create {}: {err}", target_dir.display()))?;
+        fs::create_dir_all(&target_dir).map_err(|source| BundleError::CreateStageLockDir {
+            path: target_dir.clone(),
+            source,
+        })?;
         let lock_path = target_dir.join(".acacia-dev-bundle.lock");
         let create_lock = match fs::symlink_metadata(&lock_path) {
             Ok(metadata) if metadata.is_file() && !metadata.file_type().is_symlink() => false,
             Ok(_) => {
-                return Err(format!(
-                    "bundle staging lock is not a regular file: {}",
-                    lock_path.display()
-                ));
+                return Err(BundleError::InvalidStageLockFile { path: lock_path });
             }
             Err(err) if err.kind() == ErrorKind::NotFound => true,
-            Err(err) => {
-                return Err(format!("inspect bundle staging lock {}: {err}", lock_path.display()));
+            Err(source) => {
+                return Err(BundleError::InspectStageLock {
+                    path: lock_path,
+                    source,
+                });
             }
         };
         let mut options = OpenOptions::new();
@@ -110,24 +118,26 @@ impl BundleStageLock {
         if create_lock {
             options.create_new(true);
         }
-        let file = options
-            .open(&lock_path)
-            .map_err(|err| format!("open bundle staging lock {}: {err}", lock_path.display()))?;
-        let metadata = fs::symlink_metadata(&lock_path)
-            .map_err(|err| format!("inspect bundle staging lock {}: {err}", lock_path.display()))?;
+        let file = options.open(&lock_path).map_err(|source| BundleError::OpenStageLock {
+            path: lock_path.clone(),
+            source,
+        })?;
+        let metadata = fs::symlink_metadata(&lock_path).map_err(|source| BundleError::InspectStageLock {
+            path: lock_path.clone(),
+            source,
+        })?;
         if !metadata.is_file() || metadata.file_type().is_symlink() {
-            return Err(format!(
-                "bundle staging lock is not a regular file: {}",
-                lock_path.display()
-            ));
+            return Err(BundleError::InvalidStageLockFile { path: lock_path });
         }
-        let lock = FileLock::try_lock(file)
-            .map_err(|err| format!("another Acacia bundle build owns {}: {err}", lock_path.display()))?;
+        let lock = FileLock::try_lock(file).map_err(|source| BundleError::AcquireStageLock {
+            path: lock_path,
+            source,
+        })?;
         Ok(Self { _lock: lock })
     }
 }
 
-pub fn cmd_build_bundle(args: Vec<String>, overrides: acacia_build::EnvOverrides) -> Result<(), String> {
+pub fn cmd_build_bundle(args: Vec<String>, overrides: acacia_build::EnvOverrides) -> Result<(), BundleError> {
     let options = BuildBundleOptions::parse(args)?;
     if options.help {
         print_build_bundle_help();
@@ -143,10 +153,13 @@ pub fn cmd_build_bundle(args: Vec<String>, overrides: acacia_build::EnvOverrides
 
 /// Build and stage a bundle; the player builds take `overrides`, the user
 /// overrides the entry point read.
-pub fn build_bundle(args: Vec<String>, overrides: acacia_build::EnvOverrides) -> Result<BuildBundleOutput, String> {
+pub fn build_bundle(
+    args: Vec<String>,
+    overrides: acacia_build::EnvOverrides,
+) -> Result<BuildBundleOutput, BundleError> {
     let options = BuildBundleOptions::parse(args)?;
     if options.help {
-        return Err("--help is only supported by the public build command".to_string());
+        return Err(BundleError::HelpUnsupportedInLibrary);
     }
     build_bundle_with_options(options, overrides, false)
 }
@@ -155,7 +168,7 @@ fn build_bundle_with_options(
     options: BuildBundleOptions,
     overrides: acacia_build::EnvOverrides,
     report_plan: bool,
-) -> Result<BuildBundleOutput, String> {
+) -> Result<BuildBundleOutput, BundleError> {
     let root = acacia_dev_support::workspace_root()?;
     let stage_lock = BundleStageLock::acquire(&root)?;
     let profile = if options.release { "release" } else { "debug" };
@@ -379,7 +392,7 @@ fn remove_alternate_macos_stage(
     app_dir: &std::path::Path,
     target: TargetPlatform,
     headed: bool,
-) -> Result<(), String> {
+) -> Result<(), BundleError> {
     if target != TargetPlatform::MacOS {
         return Ok(());
     }
@@ -395,21 +408,16 @@ fn validate_packaging_options<'a>(
     platform: HostPlatform,
     headed: bool,
     overrides: &'a acacia_build::EnvOverrides,
-) -> Result<Option<MacosPackageOptions<'a>>, String> {
+) -> Result<Option<MacosPackageOptions<'a>>, BundleError> {
     let has_macos_options = options.signing_identity.is_some() || options.notarize_profile.is_some();
     if has_macos_options && !options.package {
-        return Err("--signing-identity and --notarize-profile require --package".to_string());
+        return Err(BundleError::MacosOptionsRequirePackage);
     }
     if options.package && platform.is_macos() && !headed {
-        return Err(
-            "--package is not supported for headless macOS bundles; stage without --package or build a headed .app"
-                .to_string(),
-        );
+        return Err(BundleError::HeadlessMacosPackageUnsupported);
     }
     if has_macos_options && !platform.is_macos() {
-        return Err(
-            "--signing-identity and --notarize-profile are only valid for headed macOS .app packages".to_string(),
-        );
+        return Err(BundleError::MacosOptionsRequireMacosHost);
     }
     if options.package && platform.is_macos() && headed {
         return MacosPackageOptions::for_package(
@@ -433,12 +441,9 @@ fn requires_headed_app(artifacts: &[BundleArtifact]) -> bool {
 /// The editor and launcher projects enable the UI and Rust scripting
 /// packages, which acacia-build compiles only through this tool's features
 /// of the same names. Fail before any cargo build rather than after it.
-fn require_headed_app_packages(headed: bool) -> Result<(), String> {
+fn require_headed_app_packages(headed: bool) -> Result<(), BundleError> {
     if headed && !cfg!(all(feature = "acacia-ui", feature = "scripting-rs")) {
-        return Err(
-            "the editor and launcher apps need acacia-dev-bundle built with --features acacia-ui,scripting-rs; run it through `just bundle`"
-                .to_string(),
-        );
+        return Err(BundleError::MissingHeadedAppFeatures);
     }
     Ok(())
 }

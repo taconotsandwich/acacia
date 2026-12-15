@@ -118,7 +118,8 @@ impl IpcPlayBackend {
                 None
             }
         };
-        let channel = Channel::new(LineChannel::spawn(command, timeout).map_err(PlayError::backend)?);
+        let channel =
+            Channel::new(LineChannel::spawn(command, timeout).map_err(|error| PlayError::backend(error.to_string()))?);
         if let (Some(frames), Some(pid)) = (frames.as_mut(), channel.child_id()) {
             frames.spawned(pid);
         }

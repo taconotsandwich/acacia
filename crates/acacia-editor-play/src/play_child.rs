@@ -350,7 +350,7 @@ fn project_executable(project_root: &Path) -> Result<PathBuf, PlayError> {
     if let Some(image) = ProjectPlayImage::load_for_play(project_root, &manifest, &plugins).map_err(|reason| {
         PlayError::NativeScriptsNotBuilt {
             project_root: project_root.to_path_buf(),
-            reason,
+            reason: reason.to_string(),
         }
     })? {
         return Ok(image.executable);

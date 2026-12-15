@@ -1,11 +1,29 @@
 use std::{
     env,
     ffi::{OsStr, OsString},
+    fmt,
     path::Path,
     process::{self, Command},
 };
 
-pub fn positive_env_usize(name: &str, value: Option<&OsStr>, default: usize) -> Result<usize, String> {
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum EnvVarError {
+    InvalidPositiveUsize { name: String, value: OsString },
+}
+
+impl fmt::Display for EnvVarError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidPositiveUsize { name, value } => {
+                write!(f, "{name} must be a positive integer, got {value:?}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for EnvVarError {}
+
+pub fn positive_env_usize(name: &str, value: Option<&OsStr>, default: usize) -> Result<usize, EnvVarError> {
     let Some(value) = value else {
         return Ok(default);
     };
@@ -13,7 +31,10 @@ pub fn positive_env_usize(name: &str, value: Option<&OsStr>, default: usize) -> 
         .to_str()
         .filter(|value| !value.starts_with('0') && value.bytes().all(|byte| byte.is_ascii_digit()))
         .and_then(|value| value.parse().ok())
-        .ok_or_else(|| format!("{name} must be a positive integer, got {value:?}"))
+        .ok_or_else(|| EnvVarError::InvalidPositiveUsize {
+            name: name.to_owned(),
+            value: value.to_os_string(),
+        })
 }
 
 /// `cargo run` hands a binary its own package environment, `CARGO` and

@@ -2,11 +2,53 @@
 //! cfg that can tell two hosts apart. Their tests can give a different result
 //! on each host; the packages they depend on do not count.
 
-use std::{collections::BTreeMap, path::Path};
+use std::{
+    collections::BTreeMap,
+    fmt, io,
+    path::{Path, PathBuf},
+};
 
+use acacia_dev_support::WorkspaceMetadataError;
 use syn::buffer::{Cursor, TokenBuffer};
 
 use crate::source_modules::ModuleTree;
+
+#[derive(Debug)]
+pub enum PlatformCfgsError {
+    WorkspaceMetadata(WorkspaceMetadataError),
+    TargetOutsideWorkspace { path: PathBuf },
+    ModuleTree { errors: Vec<String> },
+    ReadSource { path: PathBuf, source: io::Error },
+    UnownedRoot { root: PathBuf },
+}
+
+impl fmt::Display for PlatformCfgsError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::WorkspaceMetadata(error) => error.fmt(f),
+            Self::TargetOutsideWorkspace { path } => write!(f, "{} is outside the workspace", path.display()),
+            Self::ModuleTree { errors } => write!(f, "workspace module tree: {errors:?}"),
+            Self::ReadSource { path, source } => write!(f, "read {}: {source}", path.display()),
+            Self::UnownedRoot { root } => write!(f, "no package owns {}", root.display()),
+        }
+    }
+}
+
+impl std::error::Error for PlatformCfgsError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::WorkspaceMetadata(error) => Some(error),
+            Self::ReadSource { source, .. } => Some(source),
+            Self::TargetOutsideWorkspace { .. } | Self::ModuleTree { .. } | Self::UnownedRoot { .. } => None,
+        }
+    }
+}
+
+impl From<WorkspaceMetadataError> for PlatformCfgsError {
+    fn from(error: WorkspaceMetadataError) -> Self {
+        Self::WorkspaceMetadata(error)
+    }
+}
 
 /// The cfg options whose value depends on the platform a build is for.
 const PLATFORM_CFGS: &[&str] = &[
@@ -30,7 +72,7 @@ const TARGET_ONLY_CFGS: &[(&str, &str)] = &[
 
 /// Each workspace package whose own sources test a platform cfg, with the
 /// first such cfg and the file that holds it, given the workspace module tree.
-pub fn platform_cfgs(root: &Path, tree: &ModuleTree) -> Result<BTreeMap<String, String>, String> {
+pub fn platform_cfgs(root: &Path, tree: &ModuleTree) -> Result<BTreeMap<String, String>, PlatformCfgsError> {
     let metadata = acacia_dev_support::workspace_metadata(root)?;
     let mut packages = BTreeMap::new();
     for package in metadata
@@ -39,21 +81,25 @@ pub fn platform_cfgs(root: &Path, tree: &ModuleTree) -> Result<BTreeMap<String, 
         .filter(|package| metadata.workspace_members.contains(&package.id))
     {
         for target in &package.targets {
-            let file = target
-                .src_path
-                .as_std_path()
-                .strip_prefix(root)
-                .map_err(|_| format!("{} is outside the workspace", target.src_path))?;
+            let file = target.src_path.as_std_path().strip_prefix(root).map_err(|_| {
+                PlatformCfgsError::TargetOutsideWorkspace {
+                    path: target.src_path.as_std_path().to_path_buf(),
+                }
+            })?;
             packages.insert(file.to_path_buf(), package.name.to_string());
         }
     }
     if !tree.errors.is_empty() {
-        return Err(format!("workspace module tree: {:?}", tree.errors));
+        return Err(PlatformCfgsError::ModuleTree {
+            errors: tree.errors.iter().cloned().collect(),
+        });
     }
     let mut file_cfgs = BTreeMap::new();
     for file in &tree.reached {
-        let source =
-            std::fs::read_to_string(root.join(file)).map_err(|error| format!("read {}: {error}", file.display()))?;
+        let source = std::fs::read_to_string(root.join(file)).map_err(|source| PlatformCfgsError::ReadSource {
+            path: file.clone(),
+            source,
+        })?;
         if let Some(cfg) = platform_cfg(&source) {
             file_cfgs.insert(file, cfg);
         }
@@ -63,7 +109,9 @@ pub fn platform_cfgs(root: &Path, tree: &ModuleTree) -> Result<BTreeMap<String, 
         if let Some(cfg) = file_cfgs.get(&placement.file) {
             let package = packages
                 .get(&placement.root)
-                .ok_or_else(|| format!("no package owns {}", placement.root.display()))?;
+                .ok_or_else(|| PlatformCfgsError::UnownedRoot {
+                    root: placement.root.clone(),
+                })?;
             cfgs.entry(package.clone())
                 .or_insert_with(|| format!("tests `{cfg}` in {}", placement.file.display()));
         }

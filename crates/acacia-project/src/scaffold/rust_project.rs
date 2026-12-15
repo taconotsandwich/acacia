@@ -30,8 +30,7 @@ pub(super) fn rewrite_native_plugin_dependency_paths(
     project_dir: &Path,
     template_dir: &Path,
 ) -> Result<(), ProjectError> {
-    let manifest =
-        crate::manifest::ProjectManifest::load(project_dir).map_err(|err| ProjectError::Other(err.to_string()))?;
+    let manifest = crate::manifest::ProjectManifest::load(project_dir)?;
     if manifest.native_plugins.is_empty() {
         return Ok(());
     }
@@ -64,7 +63,10 @@ fn rewrite_crate_manifest(crate_dir: &Path, source_crate_dir: &Path) -> Result<V
     let text = std::fs::read_to_string(&manifest_path)?;
     let mut document = text
         .parse::<toml_edit::DocumentMut>()
-        .map_err(|err| ProjectError::Other(format!("parse {}: {err}", manifest_path.display())))?;
+        .map_err(|source| ProjectError::EditToml {
+            path: manifest_path.to_path_buf(),
+            source: Box::new(source),
+        })?;
     let Some(dependencies) = document
         .get_mut("dependencies")
         .and_then(toml_edit::Item::as_table_like_mut)
@@ -120,8 +122,7 @@ pub(super) fn apply_engine_package_features(
     if features.is_empty() {
         return Ok(());
     }
-    let manifest =
-        crate::manifest::ProjectManifest::load(project_dir).map_err(|err| ProjectError::Other(err.to_string()))?;
+    let manifest = crate::manifest::ProjectManifest::load(project_dir)?;
     for path in manifest
         .native_plugins
         .values()
@@ -157,7 +158,10 @@ pub(super) fn apply_crate_features(crate_dir: &Path, features: &[&str]) -> Resul
     let text = std::fs::read_to_string(&manifest_path)?;
     let mut document = text
         .parse::<toml_edit::DocumentMut>()
-        .map_err(|err| ProjectError::Other(format!("parse {}: {err}", manifest_path.display())))?;
+        .map_err(|source| ProjectError::EditToml {
+            path: manifest_path.to_path_buf(),
+            source: Box::new(source),
+        })?;
     let Some(dependency) = document
         .get_mut("dependencies")
         .and_then(toml_edit::Item::as_table_like_mut)

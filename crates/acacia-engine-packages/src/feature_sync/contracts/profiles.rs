@@ -3,7 +3,9 @@ use crate::{CargoFeatureContext, EditorBuildPlan, cargo_features_for_packages};
 
 use super::*;
 
-pub(crate) fn editor_build_profile_contract_report(root: &Path) -> Result<EnginePackageContextReport, String> {
+pub(crate) fn editor_build_profile_contract_report(
+    root: &Path,
+) -> Result<EnginePackageContextReport, FeatureSyncError> {
     let profile_root = editor_build_profile_root(root);
     let mut mismatches = Vec::new();
     let workspace = CargoWorkspace::read(root)?;
@@ -17,7 +19,7 @@ pub(crate) fn editor_build_profile_contract_report(root: &Path) -> Result<Engine
         context_crates.push((context, crate_name, manifest));
     }
 
-    let profiles = list_editor_build_profiles(&profile_root).map_err(|err| err.to_string())?;
+    let profiles = list_editor_build_profiles(&profile_root)?;
     for profile in profiles {
         let plan = resolve_editor_build_plan(&profile_root, &profile.id)?;
         let expected_features = editor_cargo_features_for_packages(&plan.packages);
@@ -116,7 +118,7 @@ fn check_profile_context_scoping(
         &CargoManifestInfo,
     )],
     mismatches: &mut Vec<String>,
-) -> Result<(), String> {
+) -> Result<(), CargoWorkspaceError> {
     let enabled: BTreeSet<&str> = plan.packages.enabled().iter().map(String::as_str).collect();
     for &(context, crate_name, manifest) in context_crates {
         let is_editor_host = matches!(
@@ -171,7 +173,7 @@ fn check_profile_context_scoping(
     Ok(())
 }
 
-pub(crate) fn managed_define_contract_report(root: &Path) -> Result<EnginePackageContextReport, String> {
+pub(crate) fn managed_define_contract_report(root: &Path) -> Result<EnginePackageContextReport, FeatureSyncError> {
     let mut mismatches = Vec::new();
     let full = resolve_editor_build_plan(&editor_build_profile_root(root), "full")?;
     let defines = full.manifest.managed_defines.split(';').collect::<BTreeSet<_>>();
@@ -193,7 +195,10 @@ pub(crate) fn managed_define_contract_report(root: &Path) -> Result<EnginePackag
         "dotnet/Acacia/Editor/Acacia.Editor.csproj",
     ] {
         let full_path = root.join(path);
-        let text = std::fs::read_to_string(&full_path).map_err(|err| format!("read {}: {err}", full_path.display()))?;
+        let text = std::fs::read_to_string(&full_path).map_err(|source| FeatureSyncError::Read {
+            path: full_path,
+            source,
+        })?;
         if !text.contains("AcaciaEnginePackageDefines")
             && !text.contains("managed_defines")
             && !text.contains("managedDefines")

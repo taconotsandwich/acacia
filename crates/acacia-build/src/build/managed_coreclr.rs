@@ -36,24 +36,23 @@ pub(super) fn build_coreclr_project(
     drop(dotnet_output);
 
     if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        return Err(CliError::Other(format!(
-            "dotnet build failed: stdout: {}\nstderr: {}",
-            stdout.trim(),
-            stderr.trim()
-        )));
+        return Err(crate::error::ManagedBuildError::DotnetBuildNonZeroExit {
+            status: output.status,
+            stdout: String::from_utf8_lossy(&output.stdout).trim().to_owned(),
+            stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+        }
+        .into());
     }
 
     let runtime_config = output_dir.join(format!(
         "{}.runtimeconfig.json",
         acacia_project::scaffold::csproj_assembly_name(csproj)
     ));
-    dotnet.write_hostfxr_marker(&runtime_config).map_err(|error| {
-        CliError::Other(format!(
-            "record pinned hostfxr for {}: {error}",
-            runtime_config.display()
-        ))
+    dotnet.write_hostfxr_marker(&runtime_config).map_err(|source| {
+        crate::error::ManagedBuildError::RecordHostfxrMarker {
+            runtime_config: runtime_config.clone(),
+            source,
+        }
     })?;
 
     Ok(())
@@ -101,13 +100,12 @@ pub(super) fn publish_coreclr_self_contained(
     drop(dotnet_output);
 
     if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        return Err(CliError::Other(format!(
-            "dotnet publish (self-contained CoreCLR) failed: stdout: {}\nstderr: {}",
-            stdout.trim(),
-            stderr.trim()
-        )));
+        return Err(crate::error::ManagedBuildError::CoreClrPublishNonZeroExit {
+            status: output.status,
+            stdout: String::from_utf8_lossy(&output.stdout).trim().to_owned(),
+            stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+        }
+        .into());
     }
 
     Ok(())
@@ -117,5 +115,10 @@ fn managed_project_directory(csproj: &Path) -> Result<&Path, CliError> {
     csproj
         .parent()
         .filter(|directory| !directory.as_os_str().is_empty())
-        .ok_or_else(|| CliError::Other(format!("managed project has no owning directory: {}", csproj.display())))
+        .ok_or_else(|| {
+            crate::error::ManagedBuildError::ProjectMissingOwningDir {
+                csproj: csproj.to_path_buf(),
+            }
+            .into()
+        })
 }

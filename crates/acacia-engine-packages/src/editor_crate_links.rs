@@ -8,7 +8,9 @@ use std::{collections::BTreeMap, path::Path};
 
 use crate::{
     CargoFeatureContext, EDITOR_CORE_PACKAGE, EnginePackageKind, EnginePackageSpec, catalog, editor_plugin_name,
-    feature_sync::EnginePackageSyncReport, features::shader_provider_crates, package_spec,
+    feature_sync::{EnginePackageSyncReport, FeatureSyncError},
+    features::shader_provider_crates,
+    package_spec,
 };
 
 /// The generated module of the editor app.
@@ -184,7 +186,7 @@ pub(crate) fn editor_crate_links_for(specs: &[EnginePackageSpec], context: Cargo
     source
 }
 
-pub(crate) fn sync_reports(root: &Path, write: bool) -> Result<Vec<EnginePackageSyncReport>, String> {
+pub(crate) fn sync_reports(root: &Path, write: bool) -> Result<Vec<EnginePackageSyncReport>, FeatureSyncError> {
     [
         (
             CargoFeatureContext::EditorApp,
@@ -220,16 +222,19 @@ fn sync_report(
     expected: String,
     path: &str,
     name: &'static str,
-) -> Result<EnginePackageSyncReport, String> {
+) -> Result<EnginePackageSyncReport, FeatureSyncError> {
     let path = root.join(path);
     let actual = match std::fs::read_to_string(&path) {
         Ok(text) => text,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
-        Err(error) => return Err(format!("read {}: {error}", path.display())),
+        Err(source) => return Err(FeatureSyncError::Read { path, source }),
     };
     let drift = actual != expected;
     if write && drift {
-        std::fs::write(&path, expected).map_err(|error| format!("write {}: {error}", path.display()))?;
+        std::fs::write(&path, expected).map_err(|source| FeatureSyncError::Write {
+            path: path.clone(),
+            source,
+        })?;
     }
     let mut mismatches = Vec::new();
     if drift && !write {

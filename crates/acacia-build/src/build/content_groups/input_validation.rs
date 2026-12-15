@@ -1,6 +1,6 @@
 use crate::build::BuildContext;
 use crate::build::content_group_assets::ImportOutputIndex;
-use crate::error::BuildError;
+use crate::error::{BuildError, ContentGroupBuildError};
 use acacia_app::SettingsProvider;
 use acacia_binary::{Table, Value};
 use acacia_core::AssetId;
@@ -16,17 +16,15 @@ pub(super) fn validate_input_assets(
     let selected = crate::build::runtime_manifest::collect_project_settings_manifest_paths(context)?;
     let mut input = if selected.iter().any(|name| name == "settings/project/input.acaciadata") {
         let bytes = std::fs::read(&path)?;
-        let mut table = acacia_app::settings::decode_settings_table(&bytes)
-            .map_err(|error| BuildError::Other(format!("invalid project input settings: {error}")))?;
-        InputSettings::from_settings_table(&table)
-            .map_err(|error| BuildError::Other(format!("invalid project input settings: {error}")))?;
+        let mut table =
+            acacia_app::settings::decode_settings_table(&bytes).map_err(ContentGroupBuildError::DecodeInputSettings)?;
+        InputSettings::from_settings_table(&table).map_err(ContentGroupBuildError::LoadInputSettings)?;
         table
             .entry("input".to_string())
             .or_insert_with(|| Value::Table(Table::new()));
-        let config = InputConfig::from_value(Value::Table(table))
-            .map_err(|error| BuildError::Other(format!("invalid project input settings: {error}")))?;
-        InputResource::with_config(&config)
-            .map_err(|error| BuildError::Other(format!("invalid project input settings: {error}")))?
+        let config =
+            InputConfig::from_value(Value::Table(table)).map_err(ContentGroupBuildError::InputSettingsConfig)?;
+        InputResource::with_config(&config).map_err(ContentGroupBuildError::InputSettingsConfig)?
     } else {
         InputResource::new()
     };
@@ -43,14 +41,25 @@ pub(super) fn validate_input_assets(
         let Some(bytes) = outputs.read(entry.id())? else {
             continue;
         };
-        let mut table = acacia_app::settings::decode_settings_table(&bytes)
-            .map_err(|error| BuildError::Other(format!("invalid input asset {}: {error}", entry.path())))?;
+        let mut table = acacia_app::settings::decode_settings_table(&bytes).map_err(|source| {
+            ContentGroupBuildError::DecodeInputAssetTable {
+                path: entry.path().to_owned(),
+                source,
+            }
+        })?;
         table.remove("type");
-        let config: InputConfig = acacia_binary::from_value(Value::Table(table))
-            .map_err(|error| BuildError::Other(format!("invalid input asset {}: {error}", entry.path())))?;
+        let config: InputConfig = acacia_binary::from_value(Value::Table(table)).map_err(|source| {
+            ContentGroupBuildError::DecodeInputAssetValue {
+                path: entry.path().to_owned(),
+                source,
+            }
+        })?;
         let prepared = input
             .prepare_asset_maps(&entry.id().to_string(), &config)
-            .map_err(|error| BuildError::Other(format!("invalid input asset {}: {error}", entry.path())))?;
+            .map_err(|source| ContentGroupBuildError::InputAssetConfig {
+                path: entry.path().to_owned(),
+                source,
+            })?;
         input.apply_prepared_asset_maps(prepared);
     }
     Ok(())

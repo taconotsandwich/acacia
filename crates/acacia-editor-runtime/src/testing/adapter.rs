@@ -4,13 +4,13 @@ use acacia_editor_play::PlayModeBackend;
 use acacia_script_rs::NodeRef;
 use acacia_test::{TestCommand, TestFailure, UiTestAction};
 
+use acacia_test_host::HostError;
+
 use super::RuntimePlayBackend;
 
 impl acacia_test_host::Host for RuntimePlayBackend {
-    fn step(&mut self) -> Result<(), String> {
-        PlayModeBackend::step(self, 1)
-            .map(|_| ())
-            .map_err(|error| error.to_string())
+    fn step(&mut self) -> Result<(), HostError> {
+        PlayModeBackend::step(self, 1).map(|_| ()).map_err(HostError::backend)
     }
 
     fn clock(&self) -> (u64, u64) {
@@ -33,8 +33,8 @@ impl acacia_test_host::Host for RuntimePlayBackend {
             .unwrap_or_default()
     }
 
-    fn shutdown(&mut self) -> Result<(), String> {
-        PlayModeBackend::exit(self).map_err(|error| error.to_string())
+    fn shutdown(&mut self) -> Result<(), HostError> {
+        PlayModeBackend::exit(self).map_err(HostError::backend)
     }
 
     fn is_active(&self) -> bool {
@@ -50,11 +50,11 @@ impl acacia_test_host::Host for RuntimePlayBackend {
         }
     }
 
-    fn dispatch_managed(&mut self, request: serde_json::Value) -> Result<String, String> {
-        self.ensure_drivable().map_err(|error| error.to_string())?;
-        let session = self.session.as_mut().ok_or("test host is not active")?;
+    fn dispatch_managed(&mut self, request: serde_json::Value) -> Result<String, HostError> {
+        self.ensure_drivable().map_err(HostError::backend)?;
+        let session = self.session.as_mut().ok_or(HostError::NotActive)?;
         acacia_runtime::dispatch_managed_test(&mut session.app.world, &request.to_string())
-            .map_err(|error| error.to_string())
+            .map_err(|error| HostError::ManagedDispatch(error.to_string()))
     }
 
     fn queue_input(&mut self, command: &TestCommand) -> Result<(), TestFailure> {

@@ -19,9 +19,7 @@ fn with_thread_cleanup(mut source: String) -> Result<String, CliError> {
         source.contains("let wasmModule, wasmInstance, wasm;")
             && source.contains("if (wasm !== undefined) return wasm;")
     }) else {
-        return Err(CliError::Other(
-            "wasm-bindgen glue does not expose the expected audio thread lifecycle".into(),
-        ));
+        return Err(crate::error::WebBuildError::AudioThreadGlueMismatch.into());
     };
     let resets = initialization
         .lines()

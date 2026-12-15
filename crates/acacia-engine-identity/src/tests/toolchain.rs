@@ -1,3 +1,5 @@
+use std::string::ToString;
+
 use super::*;
 
 fn value(command: &Command) -> Option<&OsStr> {
@@ -79,7 +81,7 @@ fn invalid_pins_report_the_source_path() {
         fs::write(&path, contents).unwrap();
         let mut command = Command::new("cargo");
         let error = configure_with_environment(&mut command, temp.path(), false).unwrap_err();
-        assert!(error.contains(&path.display().to_string()));
+        assert!(error.to_string().contains(&path.display().to_string()));
         assert_eq!(value(&command), None);
     }
 }

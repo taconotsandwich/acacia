@@ -55,7 +55,7 @@ fn prepare(root: &Path, destination: &Path) -> Result<(), String> {
         return Err("import fixture preparation is forbidden during measurement".to_string());
     }
     let source = root.join(SAMPLE_CORE_REL);
-    validate_project_layout(&source)?;
+    validate_project_layout(&source).map_err(|error| error.to_string())?;
     ensure_worker_available()?;
 
     let staged_project = destination.join("sample-core");
@@ -63,7 +63,7 @@ fn prepare(root: &Path, destination: &Path) -> Result<(), String> {
         fs::remove_dir_all(&staged_project)
             .map_err(|err| format!("clean staged project {}: {err}", staged_project.display()))?;
     }
-    copy_clean_project_tree(&source, &staged_project)?;
+    copy_clean_project_tree(&source, &staged_project).map_err(|error| error.to_string())?;
 
     let metadata_path = destination.join("prepared.json");
     let prepared = PreparedImportProject {
@@ -81,7 +81,7 @@ fn run(destination: &Path) -> Result<(), String> {
     let prepared_project = resolve_prepared_project(destination)?;
     let scratch = tempfile::tempdir().map_err(|err| format!("create temporary import workspace: {err}"))?;
     let work_project = scratch.path().join("sample-core");
-    copy_clean_project_tree(&prepared_project, &work_project)?;
+    copy_clean_project_tree(&prepared_project, &work_project).map_err(|error| error.to_string())?;
     let metrics = measure_project_import(&work_project)?;
 
     set_case("import.project.cold");
@@ -97,9 +97,9 @@ fn run(destination: &Path) -> Result<(), String> {
 
 #[cfg(not(test))]
 fn check_workspace() -> Result<(), String> {
-    let root = workspace_root()?;
+    let root = workspace_root().map_err(|error| error.to_string())?;
     let source = root.join(SAMPLE_CORE_REL);
-    validate_project_layout(&source)?;
+    validate_project_layout(&source).map_err(|error| error.to_string())?;
     let scratch = tempfile::tempdir().map_err(|err| format!("create check scratch directory: {err}"))?;
     let dest = scratch.path().join("prepared");
     fs::create_dir_all(&dest).map_err(|err| format!("create prepared dir {}: {err}", dest.display()))?;
@@ -107,7 +107,7 @@ fn check_workspace() -> Result<(), String> {
         prepare(&root, &dest)?;
         let project = resolve_prepared_project(&dest)?;
         let work_copy = scratch.path().join("work");
-        copy_clean_project_tree(&project, &work_copy)?;
+        copy_clean_project_tree(&project, &work_copy).map_err(|error| error.to_string())?;
         if sibling_worker_exists() {
             let metrics = measure_project_import(&work_copy)?;
             println!(
@@ -117,7 +117,7 @@ fn check_workspace() -> Result<(), String> {
             return Ok(());
         }
     } else {
-        copy_clean_project_tree(&source, &dest.join("sample-core"))?;
+        copy_clean_project_tree(&source, &dest.join("sample-core")).map_err(|error| error.to_string())?;
     }
     println!("import-project fixture layout check ok");
     Ok(())
@@ -154,7 +154,7 @@ fn resolve_prepared_project(destination: &Path) -> Result<PathBuf, String> {
     let prepared: PreparedImportProject = serde_json::from_slice(&bytes)
         .map_err(|err| format!("parse prepared import fixture {}: {err}", metadata_path.display()))?;
     let project_dir = destination.join(&prepared.project_subdir);
-    validate_project_layout(&project_dir)?;
+    validate_project_layout(&project_dir).map_err(|error| error.to_string())?;
     Ok(project_dir)
 }
 

@@ -11,6 +11,7 @@ pub(super) fn workspace_files<const N: usize>(root: &Path, patterns: [&str; N]) 
             let relative = PathBuf::from(relative);
             root.join(&relative).is_file().then_some(relative)
         },
-    )?;
+    )
+    .map_err(|error| error.to_string())?;
     Ok(files.into_iter().collect())
 }

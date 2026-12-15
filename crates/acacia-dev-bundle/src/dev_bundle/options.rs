@@ -3,6 +3,8 @@ use clap::Parser;
 
 use crate::target_platform::{BundleTargetPlatform, TargetPlatform};
 
+use super::BundleError;
+
 const VALUE_OPTIONS: &[&str] = &["--signing-identity", "--notarize-profile", "--target-platform"];
 
 #[derive(Debug, Parser)]
@@ -44,13 +46,13 @@ pub(super) struct BuildBundleOptions {
 }
 
 impl BuildBundleOptions {
-    pub(super) fn parse(args: Vec<String>) -> Result<Self, String> {
+    pub(super) fn parse(args: Vec<String>) -> Result<Self, BundleError> {
         let clap_args = prepare_clap_args(&args, VALUE_OPTIONS);
         let parsed = parse_clap::<BuildBundleArgs>("bundle build", &clap_args)?;
         let mut selectors = parsed.selectors.into_iter();
         let selector = selectors.next();
         if let Some(unexpected) = selectors.next() {
-            return Err(format!("build accepts at most one selector; unexpected '{unexpected}'"));
+            return Err(BundleError::UnexpectedSelector { selector: unexpected });
         }
         let selector = selector.unwrap_or_else(|| "full".to_string());
         Ok(Self {

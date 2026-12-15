@@ -1,5 +1,19 @@
+use std::error::Error;
+use std::fmt;
+
 use super::*;
 use acacia_core::AssetId;
+
+#[derive(Debug)]
+struct TestHookError(&'static str);
+
+impl fmt::Display for TestHookError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.0)
+    }
+}
+
+impl Error for TestHookError {}
 
 fn request(source: &std::path::Path) -> ImporterRequest {
     ImporterRequest::Execute(acacia_import_test_support::requests::execute_request(
@@ -14,8 +28,10 @@ fn short_timeout(_: &acacia_asset::ImportExecuteRequest) -> Option<Duration> {
     Some(Duration::from_secs(2))
 }
 
-fn cleanup_failure(_: &acacia_asset::ImportExecuteRequest) -> Result<(), String> {
-    Err("remove partial test import".into())
+fn cleanup_failure(_: &acacia_asset::ImportExecuteRequest) -> Result<(), WorkerRequestCleanupError> {
+    Err(WorkerRequestCleanupError::hook(TestHookError(
+        "remove partial test import",
+    )))
 }
 
 #[test]
@@ -35,9 +51,14 @@ fn registered_hooks_limit_execute_timeout_and_clean_up_only_their_importer() {
         hooks.timeout("other", &request, Duration::from_secs(5)),
         Duration::from_secs(5)
     );
-    assert_eq!(
-        hooks.cleanup("test", &request),
-        Err("remove partial test import".into())
+    let error = hooks.cleanup("test", &request).unwrap_err();
+    assert!(matches!(&error, WorkerRequestCleanupError::Hook(_)));
+    assert_eq!(error.to_string(), "remove partial test import");
+    assert!(
+        error
+            .source()
+            .and_then(|source| source.downcast_ref::<TestHookError>())
+            .is_some()
     );
-    assert_eq!(hooks.cleanup("other", &request), Ok(()));
+    assert!(hooks.cleanup("other", &request).is_ok());
 }

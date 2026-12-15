@@ -7,6 +7,10 @@ fn validate_id_requires_lowercase_or_digit_start_and_allowed_characters() {
     }
     for invalid in ["", "-bad", "_bad", ".bad", "Bad", "aB", "a!", "a/b", "a b"] {
         let error = validate_id("target", invalid).unwrap_err();
-        assert_eq!(error, format!("invalid benchmark target id '{invalid}'"));
+        assert!(matches!(
+            &error,
+            RegistryError::InvalidId { kind, value } if kind == "target" && value == invalid
+        ));
+        assert_eq!(error.to_string(), format!("invalid benchmark target id '{invalid}'"));
     }
 }

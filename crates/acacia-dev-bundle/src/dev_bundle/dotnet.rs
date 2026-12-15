@@ -4,18 +4,18 @@ use acacia_engine_packages::BundleArtifact;
 use acacia_scripting_build::{EngineBuildSettings, WHOLE_ENGINE, lock_engine_output_root};
 
 use super::{
+    BundleError,
     file_ops::{copy_dir_contents, copy_file_to_dir, remove_dir_if_exists},
     process::run_prepared_status,
 };
 
 /// Starts `dotnet` in a working directory. A bundle build starts the pinned
 /// SDK's; tests start a stand-in.
-pub(super) type DotnetLauncher<'a> = &'a dyn Fn(&Path) -> Result<Command, String>;
+pub(super) type DotnetLauncher<'a> = &'a dyn Fn(&Path) -> Result<Command, BundleError>;
 
 /// The pinned .NET SDK's `dotnet`, installed on first use.
-pub(super) fn pinned_dotnet(root: &Path) -> Result<Command, String> {
-    let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default())
-        .map_err(|error| format!("prepare pinned .NET SDK: {error}"))?;
+pub(super) fn pinned_dotnet(root: &Path) -> Result<Command, BundleError> {
+    let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default())?;
     Ok(dotnet.command_in(root))
 }
 
@@ -27,10 +27,10 @@ fn run_dotnet_status(
     root: &Path,
     settings: &EngineBuildSettings<'_>,
     args: &[String],
-) -> Result<(), String> {
+) -> Result<(), BundleError> {
     let dotnet = launch(root)?;
     let output_root = settings.output_root(root);
-    let _lock = lock_engine_output_root(&output_root, None, &|| false).map_err(|error| error.to_string())?;
+    let _lock = lock_engine_output_root(&output_root, None, &|| false)?;
     let mut args = args.to_vec();
     args.extend(settings.msbuild_arguments(&output_root));
     run_prepared_status("dotnet", dotnet, &args)
@@ -59,7 +59,7 @@ impl ManagedBuild<'_> {
     }
 }
 
-fn copy_managed_editor_bundle(editor_dir: &Path, bundle_dir: &Path) -> Result<(), String> {
+fn copy_managed_editor_bundle(editor_dir: &Path, bundle_dir: &Path) -> Result<(), BundleError> {
     for name in [
         "Acacia.Editor.dll",
         "Acacia.Editor.deps.json",
@@ -75,7 +75,7 @@ pub(super) fn clean_dotnet(
     root: &Path,
     managed: ManagedBuild<'_>,
     artifacts: &[BundleArtifact],
-) -> Result<(), String> {
+) -> Result<(), BundleError> {
     // The tools build as the whole engine's plain build; the engine and the
     // editor as the selection's, so their clean finds the outputs the build
     // wrote.
@@ -115,7 +115,7 @@ pub(super) fn build_dotnet(
     root: &Path,
     managed: ManagedBuild<'_>,
     artifacts: &[BundleArtifact],
-) -> Result<(), String> {
+) -> Result<(), BundleError> {
     let build_engine =
         artifacts.contains(&BundleArtifact::ManagedEngine) || artifacts.contains(&BundleArtifact::ManagedEditor);
     let build_editor = artifacts.contains(&BundleArtifact::ManagedEditor);
@@ -194,7 +194,11 @@ pub(super) fn build_dotnet(
         ],
     )?;
     let nuget_out = root.join("target/dotnet/nuget");
-    std::fs::create_dir_all(&nuget_out).map_err(|err| format!("create {}: {err}", nuget_out.display()))?;
+    std::fs::create_dir_all(&nuget_out).map_err(|source| BundleError::Io {
+        action: "create",
+        path: nuget_out.clone(),
+        source,
+    })?;
     run_dotnet_status(
         launch,
         root,
@@ -219,7 +223,7 @@ pub(super) fn copy_dotnet_bundle(
     bundle_dir: &Path,
     managed: ManagedBuild<'_>,
     artifacts: &[BundleArtifact],
-) -> Result<(), String> {
+) -> Result<(), BundleError> {
     let copy_engine =
         artifacts.contains(&BundleArtifact::ManagedEngine) || artifacts.contains(&BundleArtifact::ManagedEditor);
     let copy_editor = artifacts.contains(&BundleArtifact::ManagedEditor);
@@ -228,7 +232,11 @@ pub(super) fn copy_dotnet_bundle(
     }
 
     remove_dir_if_exists(bundle_dir)?;
-    std::fs::create_dir_all(bundle_dir).map_err(|err| format!("create {}: {err}", bundle_dir.display()))?;
+    std::fs::create_dir_all(bundle_dir).map_err(|source| BundleError::Io {
+        action: "create",
+        path: bundle_dir.to_path_buf(),
+        source,
+    })?;
     let selected = managed.engine_settings(copy_editor).output_root(root);
     let engine_dir = selected.join("bin/Acacia.Engine").join(managed.config).join("net10.0");
     let testing_dir = selected.join("bin/Acacia.Testing").join(managed.config).join("net10.0");

@@ -3,6 +3,8 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use super::LineChannelCleanupError;
+
 pub(super) type Frame = (String, bool);
 
 // A frame for the worker to write, and whether the far end answers it.
@@ -63,19 +65,19 @@ impl Transport {
         self.send = None;
     }
 
-    pub(super) fn join_until(&mut self, deadline: Instant) -> Result<(), String> {
+    pub(super) fn join_until(&mut self, deadline: Instant) -> Result<(), LineChannelCleanupError> {
         let Some(worker) = self.worker.take() else {
             return Ok(());
         };
         while !worker.is_finished() {
             if Instant::now() >= deadline {
-                return Err("process transport worker remained blocked after cleanup".to_owned());
+                return Err(LineChannelCleanupError::TransportWorkerBlocked);
             }
             std::thread::sleep(Duration::from_millis(2));
         }
         worker
             .join()
-            .map_err(|_| "process transport worker panicked".to_owned())
+            .map_err(|_| LineChannelCleanupError::TransportWorkerPanicked)
     }
 }
 

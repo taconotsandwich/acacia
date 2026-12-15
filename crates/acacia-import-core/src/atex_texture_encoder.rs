@@ -63,7 +63,7 @@ impl TextureEncoder for AtexTextureEncoder {
                 input_space,
             },
         )
-        .map_err(AssetRegistryError::Import)?;
+        .map_err(|error| AssetRegistryError::Import(error.to_string()))?;
         Ok(EncodedTexture {
             bytes: baked.atex,
             extension: BAKED_TEXTURE_EXTENSION.to_string(),

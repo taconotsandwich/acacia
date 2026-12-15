@@ -59,7 +59,7 @@ fn prepare(root: &Path, destination: &Path) -> Result<(), String> {
         return Err("CLI fixture preparation is forbidden during measurement".to_string());
     }
     let sample_source = root.join(SAMPLE_CORE_REL);
-    validate_project_layout(&sample_source)?;
+    validate_project_layout(&sample_source).map_err(|error| error.to_string())?;
     let worker_source = resolve_worker_source()?;
 
     let built_acacia = build_acacia_cli_binary(root)?;
@@ -80,7 +80,7 @@ fn prepare(root: &Path, destination: &Path) -> Result<(), String> {
         fs::remove_dir_all(&staged_project)
             .map_err(|err| format!("clean staged project {}: {err}", staged_project.display()))?;
     }
-    copy_clean_project_tree(&sample_source, &staged_project)?;
+    copy_clean_project_tree(&sample_source, &staged_project).map_err(|error| error.to_string())?;
 
     let prepared = PreparedCliWorkloads {
         bin_subdir: "bin".to_string(),
@@ -111,9 +111,9 @@ fn run(destination: &Path) -> Result<(), String> {
 
 #[cfg(not(test))]
 fn check_workspace() -> Result<(), String> {
-    let root = workspace_root()?;
+    let root = workspace_root().map_err(|error| error.to_string())?;
     let source = root.join(SAMPLE_CORE_REL);
-    validate_project_layout(&source)?;
+    validate_project_layout(&source).map_err(|error| error.to_string())?;
     println!("cli-workloads check ok: source={}", source.display());
     Ok(())
 }
@@ -301,7 +301,7 @@ fn resolve_prepared_paths(destination: &Path) -> Result<(PathBuf, PathBuf, PathB
         ));
     }
     let project_dir = destination.join(&prepared.project_subdir);
-    validate_project_layout(&project_dir)?;
+    validate_project_layout(&project_dir).map_err(|error| error.to_string())?;
     Ok((acacia_bin, dotnet_dir, project_dir))
 }
 
@@ -311,9 +311,9 @@ fn measure_cli_workloads(acacia_bin: &Path, dotnet_dir: &Path, prepared_project:
     let check_project = scratch.path().join("check-project");
     let doctor_project = scratch.path().join("doctor-project");
     let headless_project = scratch.path().join("headless-project");
-    copy_clean_project_tree(prepared_project, &check_project)?;
-    copy_clean_project_tree(prepared_project, &doctor_project)?;
-    copy_clean_project_tree(prepared_project, &headless_project)?;
+    copy_clean_project_tree(prepared_project, &check_project).map_err(|error| error.to_string())?;
+    copy_clean_project_tree(prepared_project, &doctor_project).map_err(|error| error.to_string())?;
+    copy_clean_project_tree(prepared_project, &headless_project).map_err(|error| error.to_string())?;
 
     let check_arg = check_project
         .to_str()

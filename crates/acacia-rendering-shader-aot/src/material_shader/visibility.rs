@@ -4,16 +4,20 @@ use acacia_render::material::MaterialPass;
 use acacia_rhi::{ShaderStage, ShaderStages};
 use acacia_shader_aot::PreparedVariant;
 
+use super::MaterialShaderCompileError;
+
 pub(super) fn binding_visibility(
     visibility: &HashMap<u32, ShaderStages>,
     binding: u32,
     label: &str,
-) -> Result<ShaderStages, String> {
+) -> Result<ShaderStages, MaterialShaderCompileError> {
     visibility
         .get(&binding)
         .copied()
         .filter(|stages| !stages.is_empty())
-        .ok_or_else(|| format!("{label} is not used by any declared material pass"))
+        .ok_or_else(|| MaterialShaderCompileError::UnusedMaterialResource {
+            label: label.to_owned(),
+        })
 }
 
 pub(super) fn material_binding_visibilities(

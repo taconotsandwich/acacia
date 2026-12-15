@@ -1,9 +1,11 @@
 use std::path::{Path, PathBuf};
 
+use super::BundleError;
 use acacia_build::{
     build::{BuildOptions, ImportRole, build_project},
     platform::{BuildProfile, TargetPlatform},
 };
+
 pub(super) struct BuiltApplication {
     pub executable: PathBuf,
     pub payload: PathBuf,
@@ -15,11 +17,11 @@ pub(super) fn build_application(
     release: bool,
     import_worker: &Path,
     mut options: BuildOptions,
-) -> Result<BuiltApplication, String> {
+) -> Result<BuiltApplication, BundleError> {
     // The bundler runs from its own cargo profile, where the worker beside it
     // can be stale or missing; import with the worker this bundle ships.
     options.import_worker = Some(import_worker.to_path_buf());
-    let target = TargetPlatform::detect_native_host().ok_or("tool applications require a desktop host")?;
+    let target = TargetPlatform::detect_native_host().ok_or(BundleError::DesktopHostRequired)?;
     let profile = if release {
         BuildProfile::Release
     } else {
@@ -32,8 +34,7 @@ pub(super) fn build_application(
         target,
         ImportRole::Client,
         options,
-    )
-    .map_err(|error| error.to_string())?;
+    )?;
     let (executable, payload) = if target == TargetPlatform::MacOS {
         let contents = output.join(format!("{name}.app/Contents"));
         (contents.join("MacOS").join(name), contents.join("Resources"))
@@ -58,17 +59,17 @@ pub(super) fn application_bundle_dir(
         .join(profile.cargo_profile())
 }
 
-pub(super) fn validate_payload(payload: &Path) -> Result<(), String> {
+pub(super) fn validate_payload(payload: &Path) -> Result<(), BundleError> {
     for required in ["data/runtime.bin", "data/catalog.bin", "data/worlds/main.bin"] {
         let path = payload.join(required);
         if !path.is_file() {
-            return Err(format!("missing authored application asset: {}", path.display()));
+            return Err(BundleError::MissingApplicationAsset { path });
         }
     }
     Ok(())
 }
 
-pub(super) fn stage_payload(payload: &Path, destination: &Path) -> Result<(), String> {
+pub(super) fn stage_payload(payload: &Path, destination: &Path) -> Result<(), BundleError> {
     validate_payload(payload)?;
     super::file_ops::copy_dir_contents(&payload.join("data"), &destination.join("data"))?;
     if payload.join("scripts").is_dir() {

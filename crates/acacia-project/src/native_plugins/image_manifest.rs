@@ -21,7 +21,7 @@ impl ImageFeatures {
         tests: ProjectTestImage,
         mut runtime: Vec<&'static str>,
         server: bool,
-    ) -> Result<Self, String> {
+    ) -> Result<Self, crate::manifest::ManifestError> {
         if mode == ScriptImageMode::Inspection {
             return Ok(Self {
                 packages: Vec::new(),
@@ -38,7 +38,7 @@ impl ImageFeatures {
                 .filter(|feature| runtime.contains(feature))
                 .map(str::to_owned),
         );
-        let packages = project.resolve_engine_packages().map_err(|error| error.to_string())?;
+        let packages = project.resolve_engine_packages()?;
         let mut package_features = acacia_engine_packages::cargo_features_for_packages(
             acacia_engine_packages::CargoFeatureContext::PlayChild,
             &packages,
@@ -67,7 +67,7 @@ pub(super) fn render_selected(
     mode: ScriptImageMode,
     tests: ProjectTestImage,
     features: &ImageFeatures,
-) -> Result<(String, String), String> {
+) -> Result<(String, String), super::play_image::PlayImageBuildError> {
     let crates = engine_root.join("crates");
     let mut manifest = toml::Table::new();
     let mut package = toml::Table::from_iter([
@@ -83,7 +83,7 @@ pub(super) fn render_selected(
     manifest.insert("package".into(), toml::Value::Table(package));
     manifest.insert("workspace".into(), toml::Value::Table(toml::Table::new()));
     let project_cargo = crate::cargo_workspace::root(project_root).join("Cargo.toml");
-    let profiles = if plugins.is_empty() && !project_cargo.try_exists().map_err(|error| error.to_string())? {
+    let profiles = if plugins.is_empty() && !project_cargo.try_exists()? {
         toml::Table::new()
     } else {
         crate::cargo_workspace::profiles(project_root)?
@@ -133,14 +133,14 @@ pub(super) fn render_selected(
         "    unsafe { acacia_play_child::main() }\n",
         "}\n",
     ));
-    Ok((toml::to_string(&manifest).map_err(|error| error.to_string())?, main))
+    Ok((toml::to_string(&manifest)?, main))
 }
 
 pub(super) fn script_dependencies(
     plugins: &[ResolvedNativePlugin],
     server: bool,
     tests: ProjectTestImage,
-) -> Result<toml::Table, String> {
+) -> Result<toml::Table, super::play_image::PlayImageBuildError> {
     let mut dependencies = toml::Table::new();
     for (index, plugin) in plugins.iter().enumerate() {
         let linkable = plugin
@@ -153,10 +153,9 @@ pub(super) fn script_dependencies(
                     .is_some_and(|kinds| kinds.iter().any(|kind| matches!(kind.as_str(), Some("lib" | "rlib"))))
             });
         if !linkable {
-            return Err(format!(
-                "native plugin '{}' must include 'rlib' in [lib].crate-type to link its scripts",
-                plugin.key
-            ));
+            return Err(super::play_image::PlayImageBuildError::PluginNotLinkable {
+                plugin: plugin.key.clone(),
+            });
         }
         let alias = format!("project_script_{index}");
         let mut dependency = toml::Table::from_iter([
@@ -189,7 +188,7 @@ pub(super) fn render(
     mode: ScriptImageMode,
     tests: ProjectTestImage,
     project: &crate::manifest::ProjectManifest,
-) -> Result<(String, String), String> {
+) -> Result<(String, String), super::play_image::PlayImageBuildError> {
     render_selected(
         project_root,
         engine_root,

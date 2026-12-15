@@ -29,10 +29,10 @@ pub(super) fn emit_script_metadata(
     binary_output_dir: &Path,
 ) -> Result<Vec<PathBuf>, CliError> {
     if !weaver_dll.is_file() {
-        return Err(CliError::Other(format!(
-            "Acacia.Weaver metadata tool was not found at {}",
-            weaver_dll.display()
-        )));
+        return Err(crate::error::ManagedBuildError::WeaverNotFound {
+            path: weaver_dll.to_path_buf(),
+        }
+        .into());
     }
 
     let assemblies = load_metadata_assemblies(assembly_lists)?;
@@ -53,13 +53,12 @@ pub(super) fn emit_script_metadata(
 
     let output = ctx.run_command(&mut command, "Acacia.Weaver metadata extraction")?;
     if !output.status.success() {
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(CliError::Other(format!(
-            "Acacia.Weaver metadata extraction failed: stdout: {}\nstderr: {}",
-            stdout.trim(),
-            stderr.trim()
-        )));
+        return Err(crate::error::ManagedBuildError::WeaverNonZeroExit {
+            status: output.status,
+            stdout: String::from_utf8_lossy(&output.stdout).trim().to_owned(),
+            stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+        }
+        .into());
     }
 
     require_metadata_output(&rust_output_dir.join("script_fields.rs"))?;
@@ -78,18 +77,16 @@ pub(super) fn emit_script_metadata(
 
 pub(super) fn load_metadata_assemblies(assembly_lists: &[PathBuf]) -> Result<Vec<PathBuf>, CliError> {
     if assembly_lists.is_empty() {
-        return Err(CliError::Other(
-            "managed build produced no metadata assembly list".to_string(),
-        ));
+        return Err(crate::error::ManagedBuildError::MissingMetadataAssemblyList.into());
     }
 
     let mut assemblies = Vec::new();
     for list in assembly_lists {
-        let text = std::fs::read_to_string(list).map_err(|error| {
-            CliError::Other(format!(
-                "managed build did not produce metadata assembly list {}: {error}",
-                list.display()
-            ))
+        let text = std::fs::read_to_string(list).map_err(|source| {
+            crate::error::ManagedBuildError::ReadMetadataAssemblyList {
+                path: list.clone(),
+                source,
+            }
         })?;
         for raw in text.lines() {
             let trimmed = raw.trim();
@@ -98,28 +95,26 @@ pub(super) fn load_metadata_assemblies(assembly_lists: &[PathBuf]) -> Result<Vec
             }
             let path = PathBuf::from(trimmed);
             if path.extension().and_then(|value| value.to_str()) != Some("dll") {
-                return Err(CliError::Other(format!(
-                    "metadata assembly list {} contains a non-DLL path: {}",
-                    list.display(),
-                    path.display()
-                )));
+                return Err(crate::error::ManagedBuildError::NonDllMetadataAssembly {
+                    list: list.clone(),
+                    path,
+                }
+                .into());
             }
-            let canonical = path.canonicalize().map_err(|error| {
-                CliError::Other(format!(
-                    "metadata assembly {} from {} is unavailable: {error}",
-                    path.display(),
-                    list.display()
-                ))
-            })?;
+            let canonical =
+                path.canonicalize()
+                    .map_err(|source| crate::error::ManagedBuildError::UnavailableMetadataAssembly {
+                        path: path.clone(),
+                        list: list.clone(),
+                        source,
+                    })?;
             assemblies.push(canonical);
         }
     }
     assemblies.sort();
     assemblies.dedup();
     if assemblies.is_empty() {
-        return Err(CliError::Other(
-            "managed build metadata assembly lists were empty".to_string(),
-        ));
+        return Err(crate::error::ManagedBuildError::EmptyMetadataAssemblyLists.into());
     }
     Ok(assemblies)
 }
@@ -128,8 +123,8 @@ fn require_metadata_output(path: &Path) -> Result<(), CliError> {
     if path.is_file() {
         return Ok(());
     }
-    Err(CliError::Other(format!(
-        "Acacia.Weaver metadata extraction did not produce {}",
-        path.display()
-    )))
+    Err(crate::error::ManagedBuildError::MissingWeaverOutput {
+        path: path.to_path_buf(),
+    }
+    .into())
 }

@@ -84,7 +84,8 @@ impl SourceSnapshot {
             "feature-check source path is not UTF-8",
             &mut run,
             Some,
-        )?;
+        )
+        .map_err(|error| error.to_string())?;
         refresh_source(&caller, &snapshot.source, &paths)?;
         snapshot.prepare_native_sources(&caller, &mut run)?;
         // Export the caller's Git identity before Cargo sees sources without

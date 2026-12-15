@@ -432,10 +432,10 @@ fn git_initialization_reports_failed_process() {
     let error = require_git_success("initialize", output).unwrap_err();
 
     assert!(matches!(
-        error,
-        ProjectError::Other(message)
-            if message.starts_with("git failed to initialize project:")
+        &error,
+        ProjectError::GitNonZeroExit { action: "initialize", .. }
     ));
+    assert!(error.to_string().starts_with("git failed to initialize project:"));
 }
 
 #[test]

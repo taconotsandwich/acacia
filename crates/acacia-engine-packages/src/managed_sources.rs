@@ -1,11 +1,64 @@
 mod props_check;
 
-use std::{collections::BTreeSet, path::Path};
+use std::{
+    collections::BTreeSet,
+    io,
+    path::{Path, PathBuf},
+};
 
 use serde::{Deserialize, Serialize};
 
 use crate::{feature_sync::EnginePackageSyncReport, managed_engine_package_define, package_spec};
 use props_check::props_condition_mismatches;
+
+#[derive(Debug, thiserror::Error)]
+pub enum ManagedSourceError {
+    #[error("read {}: {source}", path.display())]
+    Read {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+    #[error("write {}: {source}", path.display())]
+    Write {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+    #[error("{source}")]
+    ReadDirEntry {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+    #[error("parse managed source catalog: {source}")]
+    Parse {
+        #[source]
+        source: toml::de::Error,
+    },
+    #[error("invalid generated type ownership {name}")]
+    InvalidGeneratedTypeOwnership { name: String },
+    #[error("invalid generated type requirements for {name}")]
+    InvalidGeneratedTypeRequirements { name: String },
+    #[error("unknown or repeated managed project {project}")]
+    InvalidManagedProject { project: String },
+    #[error("invalid excluded directory {directory}")]
+    InvalidExcludedDirectory { directory: String },
+    #[error("empty source group in {project}")]
+    EmptySourceGroup { project: String },
+    #[error("empty package requirement in {project}")]
+    EmptyPackageRequirement { project: String },
+    #[error("unknown or repeated managed package {package}")]
+    InvalidManagedPackage { package: String },
+    #[error("invalid managed source {file} in {project}")]
+    InvalidManagedSource { file: String, project: String },
+    #[error("conflicting source ownership: {project}: {file}")]
+    ConflictingSourceOwnership { project: String, file: String },
+    #[error("managed source catalog must cover every managed project")]
+    IncompleteProjectCoverage,
+    #[error("managed source inventory cannot follow symlink {}", path.display())]
+    SymlinkNotAllowed { path: PathBuf },
+}
 
 pub const CATALOG_PATH: &str = "crates/acacia-engine-packages/catalog/managed-sources.toml";
 pub(crate) const CATALOG_TEXT: &str = include_str!("../catalog/managed-sources.toml");
@@ -105,23 +158,27 @@ fn editor_packages() -> BTreeSet<String> {
 }
 
 impl ManagedSourceCatalog {
-    pub fn load(root: &Path) -> Result<Self, String> {
+    pub fn load(root: &Path) -> Result<Self, ManagedSourceError> {
         let path = root.join(CATALOG_PATH);
-        let text = std::fs::read_to_string(&path).map_err(|error| format!("read {}: {error}", path.display()))?;
+        let text = std::fs::read_to_string(&path).map_err(|source| ManagedSourceError::Read { path, source })?;
         Self::parse(&text)
     }
 
-    pub fn parse(text: &str) -> Result<Self, String> {
-        let catalog: Self = toml::from_str(text).map_err(|error| format!("parse managed source catalog: {error}"))?;
+    pub fn parse(text: &str) -> Result<Self, ManagedSourceError> {
+        let catalog: Self = toml::from_str(text).map_err(|source| ManagedSourceError::Parse { source })?;
         let mut projects = BTreeSet::new();
         let mut generated = BTreeSet::new();
         for item in &catalog.generated_types {
             if item.name.is_empty() || !generated.insert(&item.name) {
-                return Err(format!("invalid generated type ownership {}", item.name));
+                return Err(ManagedSourceError::InvalidGeneratedTypeOwnership {
+                    name: item.name.clone(),
+                });
             }
             for clause in &item.requirements {
                 if clause.is_empty() || clause.iter().any(|package| package_spec(package).is_none()) {
-                    return Err(format!("invalid generated type requirements for {}", item.name));
+                    return Err(ManagedSourceError::InvalidGeneratedTypeRequirements {
+                        name: item.name.clone(),
+                    });
                 }
             }
         }
@@ -129,46 +186,62 @@ impl ManagedSourceCatalog {
             if !MANAGED_PROJECTS.iter().any(|(known, _)| *known == project.project)
                 || !projects.insert(project.project.as_str())
             {
-                return Err(format!("unknown or repeated managed project {}", project.project));
+                return Err(ManagedSourceError::InvalidManagedProject {
+                    project: project.project.clone(),
+                });
             }
             let mut files = BTreeSet::new();
             for directory in &project.excluded_directories {
                 if !valid_path(directory) || directory.contains('/') {
-                    return Err(format!("invalid excluded directory {directory}"));
+                    return Err(ManagedSourceError::InvalidExcludedDirectory {
+                        directory: directory.clone(),
+                    });
                 }
             }
             for group in &project.groups {
                 if group.files.is_empty() {
-                    return Err(format!("empty source group in {}", project.project));
+                    return Err(ManagedSourceError::EmptySourceGroup {
+                        project: project.project.clone(),
+                    });
                 }
                 for clause in &group.requirements {
                     if clause.is_empty() {
-                        return Err(format!("empty package requirement in {}", project.project));
+                        return Err(ManagedSourceError::EmptyPackageRequirement {
+                            project: project.project.clone(),
+                        });
                     }
                     let mut seen = BTreeSet::new();
                     for package in clause {
                         if package_spec(package).is_none() || !seen.insert(package) {
-                            return Err(format!("unknown or repeated managed package {package}"));
+                            return Err(ManagedSourceError::InvalidManagedPackage {
+                                package: package.clone(),
+                            });
                         }
                     }
                 }
                 for file in &group.files {
                     if !valid_managed_path(file) || !file.ends_with(".cs") || project.excluded(file) {
-                        return Err(format!("invalid managed source {file} in {}", project.project));
+                        return Err(ManagedSourceError::InvalidManagedSource {
+                            file: file.clone(),
+                            project: project.project.clone(),
+                        });
                     }
                     if !files.insert(file) {
-                        return Err(format!("conflicting source ownership: {}: {file}", project.project));
+                        return Err(ManagedSourceError::ConflictingSourceOwnership {
+                            project: project.project.clone(),
+                            file: file.clone(),
+                        });
                     }
                 }
             }
         }
         if projects != MANAGED_PROJECTS.iter().map(|(project, _)| *project).collect() {
-            return Err("managed source catalog must cover every managed project".to_string());
+            return Err(ManagedSourceError::IncompleteProjectCoverage);
         }
         Ok(catalog)
     }
 
-    pub fn inventory_mismatches(&self, root: &Path) -> Result<Vec<String>, String> {
+    pub fn inventory_mismatches(&self, root: &Path) -> Result<Vec<String>, ManagedSourceError> {
         let mut mismatches = Vec::new();
         for project in &self.projects {
             let directory = root.join(&project.project).parent().unwrap().to_path_buf();
@@ -303,20 +376,26 @@ fn inventory(
     directory: &Path,
     project: &ManagedProjectSources,
     output: &mut BTreeSet<String>,
-) -> Result<(), String> {
-    for entry in std::fs::read_dir(directory).map_err(|error| format!("read {}: {error}", directory.display()))? {
-        let entry = entry.map_err(|error| error.to_string())?;
+) -> Result<(), ManagedSourceError> {
+    for entry in std::fs::read_dir(directory).map_err(|source| ManagedSourceError::Read {
+        path: directory.to_path_buf(),
+        source,
+    })? {
+        let entry = entry.map_err(|source| ManagedSourceError::ReadDirEntry {
+            path: directory.to_path_buf(),
+            source,
+        })?;
         let path = entry.path();
         let relative = path.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/");
         if project.excluded(&relative) {
             continue;
         }
-        let kind = entry.file_type().map_err(|error| error.to_string())?;
+        let kind = entry.file_type().map_err(|source| ManagedSourceError::ReadDirEntry {
+            path: path.clone(),
+            source,
+        })?;
         if kind.is_symlink() {
-            return Err(format!(
-                "managed source inventory cannot follow symlink {}",
-                path.display()
-            ));
+            return Err(ManagedSourceError::SymlinkNotAllowed { path });
         }
         if kind.is_dir() {
             inventory(root, &path, project, output)?;
@@ -327,7 +406,7 @@ fn inventory(
     Ok(())
 }
 
-pub fn sync_reports(root: &Path, write: bool) -> Result<Vec<EnginePackageSyncReport>, String> {
+pub fn sync_reports(root: &Path, write: bool) -> Result<Vec<EnginePackageSyncReport>, ManagedSourceError> {
     let catalog = ManagedSourceCatalog::load(root)?;
     let inventory = catalog.inventory_mismatches(root)?;
     let mut reports = Vec::new();
@@ -337,11 +416,14 @@ pub fn sync_reports(root: &Path, write: bool) -> Result<Vec<EnginePackageSyncRep
         let actual = match std::fs::read_to_string(&path) {
             Ok(text) => text,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
-            Err(error) => return Err(format!("read {}: {error}", path.display())),
+            Err(source) => return Err(ManagedSourceError::Read { path, source }),
         };
         let drift = actual != expected;
         if write && drift {
-            std::fs::write(&path, &expected).map_err(|error| format!("write {}: {error}", path.display()))?;
+            std::fs::write(&path, &expected).map_err(|source| ManagedSourceError::Write {
+                path: path.clone(),
+                source,
+            })?;
         }
         let mut mismatches = inventory
             .iter()

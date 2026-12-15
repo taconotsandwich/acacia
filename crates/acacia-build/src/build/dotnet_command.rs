@@ -17,12 +17,13 @@ use acacia_scripting_build::WHOLE_ENGINE;
 ///
 /// `label` names the thing that failed to build, e.g. `"Acacia.Engine"`.
 pub(super) fn build_failure(label: &str, output: &std::process::Output) -> CliError {
-    CliError::Other(format!(
-        "{label} build failed (exit {:?}).\nstdout:\n{}\nstderr:\n{}",
-        output.status.code(),
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr),
-    ))
+    crate::error::ManagedBuildError::DotnetCommandNonZeroExit {
+        label: label.to_owned(),
+        status: output.status,
+        stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
+        stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+    }
+    .into()
 }
 
 /// Run `dotnet build <csproj> -c <configuration> --nologo -v quiet` and map

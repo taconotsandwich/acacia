@@ -3,12 +3,54 @@
 
 use std::{
     collections::{BTreeMap, BTreeSet},
+    fmt, io,
     path::{Path, PathBuf},
 };
 
+use acacia_dev_support::git_source_files::GitSourceFilesError;
 use roxmltree::{Document, Node};
 
 use crate::{covering::owner, package_steps::request, step_catalog::CatalogStep};
+
+#[derive(Debug)]
+pub enum ManagedProjectError {
+    Enumerate(GitSourceFilesError),
+    DuplicateProject { name: String },
+    ReadProject { file: String, source: io::Error },
+    ParseProject { file: String, source: roxmltree::Error },
+    ImportOutsideRoot { file: String, import: String },
+}
+
+impl fmt::Display for ManagedProjectError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Enumerate(error) => error.fmt(f),
+            Self::DuplicateProject { name } => write!(f, "two C# projects are named {name}"),
+            Self::ReadProject { file, source } => write!(f, "read {file}: {source}"),
+            Self::ParseProject { file, source } => write!(f, "parse {file}: {source}"),
+            Self::ImportOutsideRoot { file, import } => {
+                write!(f, "{file} imports {import} from outside the root")
+            }
+        }
+    }
+}
+
+impl std::error::Error for ManagedProjectError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Enumerate(error) => Some(error),
+            Self::ReadProject { source, .. } => Some(source),
+            Self::ParseProject { source, .. } => Some(source),
+            Self::DuplicateProject { .. } | Self::ImportOutsideRoot { .. } => None,
+        }
+    }
+}
+
+impl From<GitSourceFilesError> for ManagedProjectError {
+    fn from(error: GitSourceFilesError) -> Self {
+        Self::Enumerate(error)
+    }
+}
 
 /// A tracked `*.csproj` that no workspace member holds.
 #[derive(Debug, Eq, PartialEq)]
@@ -34,7 +76,7 @@ const LINKING_ITEMS: &[&str] = &["Compile", "None", "Content", "EmbeddedResource
 const DIRECTORY_FILES: &[&str] = &["Directory.Build.props", "Directory.Build.targets", "global.json"];
 
 /// The tracked projects under `root` that no member of `members` holds.
-pub fn projects(root: &Path, members: &[(PathBuf, String)]) -> Result<Vec<Project>, String> {
+pub fn projects(root: &Path, members: &[(PathBuf, String)]) -> Result<Vec<Project>, ManagedProjectError> {
     let files = acacia_dev_support::git_source_files::enumerate(
         root,
         ["--", "*.csproj"],
@@ -48,13 +90,13 @@ pub fn projects(root: &Path, members: &[(PathBuf, String)]) -> Result<Vec<Projec
 
 /// Reads each of `files`, root-relative project paths, and the files it
 /// imports.
-pub fn parse_projects(root: &Path, files: &[String]) -> Result<Vec<Project>, String> {
+pub fn parse_projects(root: &Path, files: &[String]) -> Result<Vec<Project>, ManagedProjectError> {
     let mut projects = Vec::<Project>::new();
     for file in files {
         let path = Path::new(file);
         let name = stem(file);
         if projects.iter().any(|project| project.name == name) {
-            return Err(format!("two C# projects are named {name}"));
+            return Err(ManagedProjectError::DuplicateProject { name });
         }
         let mut project = Project {
             name,
@@ -73,15 +115,26 @@ pub fn parse_projects(root: &Path, files: &[String]) -> Result<Vec<Project>, Str
 /// and `file` itself when it lies outside the project's folder. Item paths
 /// are relative to the project's folder, import paths to the importing
 /// file's.
-fn read(root: &Path, file: &str, project: &mut Project, seen: &mut BTreeSet<String>) -> Result<(), String> {
+fn read(
+    root: &Path,
+    file: &str,
+    project: &mut Project,
+    seen: &mut BTreeSet<String>,
+) -> Result<(), ManagedProjectError> {
     if !seen.insert(file.to_owned()) {
         return Ok(());
     }
     if !Path::new(file).starts_with(&project.folder) {
         project.links.push(file.to_owned());
     }
-    let text = std::fs::read_to_string(root.join(file)).map_err(|error| format!("read {file}: {error}"))?;
-    let document = Document::parse(&text).map_err(|error| format!("parse {file}: {error}"))?;
+    let text = std::fs::read_to_string(root.join(file)).map_err(|source| ManagedProjectError::ReadProject {
+        file: file.to_owned(),
+        source,
+    })?;
+    let document = Document::parse(&text).map_err(|source| ManagedProjectError::ParseProject {
+        file: file.to_owned(),
+        source,
+    })?;
     let here = Path::new(file).parent().unwrap_or(Path::new(""));
     for node in document.descendants().filter(Node::is_element) {
         match node.tag_name().name() {
@@ -92,8 +145,10 @@ fn read(root: &Path, file: &str, project: &mut Project, seen: &mut BTreeSet<Stri
             }
             "Import" if node.attribute("Sdk").is_none() => {
                 if let Some(import) = node.attribute("Project").filter(|import| literal(import)) {
-                    let path =
-                        join(here, import).ok_or_else(|| format!("{file} imports {import} from outside the root"))?;
+                    let path = join(here, import).ok_or_else(|| ManagedProjectError::ImportOutsideRoot {
+                        file: file.to_owned(),
+                        import: import.to_owned(),
+                    })?;
                     read(root, &path, project, seen)?;
                 }
             }

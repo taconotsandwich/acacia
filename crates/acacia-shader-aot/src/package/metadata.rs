@@ -1,4 +1,5 @@
 use std::collections::{BTreeSet, HashSet};
+use std::fmt;
 
 use acacia_gpu::{
     ComputeKernelDescriptor, ComputeShaderMetadata, ComputeStorageBufferLayout, ComputeTextureLayout,
@@ -8,7 +9,7 @@ use acacia_rhi::{PipelineConstantType, ShaderEntryPointId, ShaderStage, ShaderSt
 use acacia_shader::Shader;
 use sha2::{Digest, Sha256};
 
-use crate::emit::backends::parse_and_validate;
+use crate::emit::backends::{WgslParseValidateError, parse_and_validate};
 use acacia_shader_groups::CrateRegistry;
 
 pub struct PreparedVariant {
@@ -45,7 +46,7 @@ pub(super) fn prepare_variants(registries: &[CrateRegistry]) -> Result<Vec<Prepa
             let variants =
                 acacia_shader::validate_variant_set(set).map_err(|error| format!("crate '{crate_name}': {error}"))?;
             for variant in variants {
-                prepared.push(prepare_variant(variant)?);
+                prepared.push(prepare_variant(variant).map_err(|error| error.to_string())?);
             }
         }
     }
@@ -67,7 +68,8 @@ pub(super) fn prepare_composed_variants(
     let mut prepared = variants
         .into_iter()
         .map(prepare_variant)
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|error| error.to_string())?;
     prepared.sort_by(|left, right| left.key.cmp(&right.key));
     for pair in prepared.windows(2) {
         if pair[0].key == pair[1].key {
@@ -80,8 +82,174 @@ pub(super) fn prepare_composed_variants(
     Ok(prepared)
 }
 
-pub fn prepare_variant(variant: acacia_shader::ComposedVariant) -> Result<PreparedVariant, String> {
-    let (module, info) = parse_and_validate(&variant.wgsl)?;
+/// Why preparing a shader variant or reflecting its runtime [`Shader`] asset failed.
+#[derive(Debug)]
+pub enum VariantPrepareError {
+    WgslParse {
+        diagnostic: String,
+        source: Box<naga::front::wgsl::ParseError>,
+    },
+    WgslValidation {
+        diagnostic: String,
+        source: Box<naga::WithSpan<naga::valid::ValidationError>>,
+    },
+    TypeLayout(naga::proc::LayoutError),
+    UnsupportedStage {
+        stage: naga::ShaderStage,
+    },
+    EntryPointCountOverflow,
+    ZeroEntryPointId,
+    ImmediateDataSizeOverflow,
+    WorkgroupMemoryOverflow,
+    UnnamedPipelineOverride,
+    PipelineOverrideIdExhausted,
+    DuplicatePipelineOverrideId {
+        id: u32,
+    },
+    NonScalarPipelineOverride,
+    UnsupportedPipelineOverrideScalar,
+    MissingComputeWorkgroupSize {
+        entry: String,
+    },
+    UnsupportedComputeBindingGroup {
+        shader: String,
+        group: u32,
+    },
+    UnnamedComputeResource {
+        shader: String,
+        binding: u32,
+    },
+    ComputeBindingArrayUnsupported {
+        shader: String,
+        binding: u32,
+    },
+    MultipleComputeUniformBuffers {
+        shader: String,
+    },
+    UniformSizeOverflow {
+        field: &'static str,
+    },
+    UnnamedUniformField {
+        block: String,
+    },
+    UnsupportedComputeTextureScalar {
+        shader: String,
+        kind: naga::ScalarKind,
+    },
+    UnsupportedComputeBinding {
+        shader: String,
+        binding: u32,
+        detail: String,
+    },
+    ComputeMetadata(acacia_gpu::ComputeShaderPackageError),
+}
+
+impl fmt::Display for VariantPrepareError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::WgslParse { diagnostic, .. } | Self::WgslValidation { diagnostic, .. } => f.write_str(diagnostic),
+            Self::TypeLayout(source) => write!(f, "shader type layout failed: {source}"),
+            Self::UnsupportedStage { stage } => write!(f, "unsupported shader stage {stage:?}"),
+            Self::EntryPointCountOverflow => f.write_str("shader entry point count exceeds u64"),
+            Self::ZeroEntryPointId => f.write_str("generated shader entry point ID is zero"),
+            Self::ImmediateDataSizeOverflow => f.write_str("immediate data size overflows u32"),
+            Self::WorkgroupMemoryOverflow => f.write_str("workgroup memory size overflows u32"),
+            Self::UnnamedPipelineOverride => f.write_str("shader contains an unnamed pipeline override"),
+            Self::PipelineOverrideIdExhausted => f.write_str("pipeline override IDs exhausted u32"),
+            Self::DuplicatePipelineOverrideId { id } => {
+                write!(f, "shader contains duplicate pipeline override ID {id}")
+            }
+            Self::NonScalarPipelineOverride => f.write_str("pipeline override is not a scalar"),
+            Self::UnsupportedPipelineOverrideScalar => f.write_str("pipeline override has an unsupported scalar type"),
+            Self::MissingComputeWorkgroupSize { entry } => {
+                write!(f, "compute entry '{entry}' has no workgroup size")
+            }
+            Self::UnsupportedComputeBindingGroup { shader, group } => write!(
+                f,
+                "project compute shader '{shader}' uses @group({group}); the ComputeShader API owns group 0 only"
+            ),
+            Self::UnnamedComputeResource { shader, binding } => write!(
+                f,
+                "project compute shader '{shader}' has an unnamed @binding({binding}) resource"
+            ),
+            Self::ComputeBindingArrayUnsupported { shader, binding } => write!(
+                f,
+                "project compute shader '{shader}' uses a binding array at binding {binding}; ComputeShader does not expose binding-array mutation"
+            ),
+            Self::MultipleComputeUniformBuffers { shader } => write!(
+                f,
+                "project compute shader '{shader}' declares more than one uniform buffer; ComputeShader uses one parameter block"
+            ),
+            Self::UniformSizeOverflow { field } => write!(f, "{field} exceeds usize"),
+            Self::UnnamedUniformField { block } => {
+                write!(f, "uniform block '{block}' contains an unnamed field")
+            }
+            Self::UnsupportedComputeTextureScalar { shader, kind } => write!(
+                f,
+                "project compute shader '{shader}' uses unsupported texture scalar kind {kind:?}"
+            ),
+            Self::UnsupportedComputeBinding {
+                shader,
+                binding,
+                detail,
+            } => write!(
+                f,
+                "project compute shader '{shader}' uses unsupported binding {binding} ({detail})"
+            ),
+            Self::ComputeMetadata(source) => fmt::Display::fmt(source, f),
+        }
+    }
+}
+
+impl std::error::Error for VariantPrepareError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::WgslParse { source, .. } => Some(source.as_ref()),
+            Self::WgslValidation { source, .. } => Some(source.as_ref()),
+            Self::TypeLayout(source) => Some(source),
+            Self::ComputeMetadata(source) => Some(source),
+            Self::UnsupportedStage { .. }
+            | Self::EntryPointCountOverflow
+            | Self::ZeroEntryPointId
+            | Self::ImmediateDataSizeOverflow
+            | Self::WorkgroupMemoryOverflow
+            | Self::UnnamedPipelineOverride
+            | Self::PipelineOverrideIdExhausted
+            | Self::DuplicatePipelineOverrideId { .. }
+            | Self::NonScalarPipelineOverride
+            | Self::UnsupportedPipelineOverrideScalar
+            | Self::MissingComputeWorkgroupSize { .. }
+            | Self::UnsupportedComputeBindingGroup { .. }
+            | Self::UnnamedComputeResource { .. }
+            | Self::ComputeBindingArrayUnsupported { .. }
+            | Self::MultipleComputeUniformBuffers { .. }
+            | Self::UniformSizeOverflow { .. }
+            | Self::UnnamedUniformField { .. }
+            | Self::UnsupportedComputeTextureScalar { .. }
+            | Self::UnsupportedComputeBinding { .. } => None,
+        }
+    }
+}
+
+impl From<naga::proc::LayoutError> for VariantPrepareError {
+    fn from(source: naga::proc::LayoutError) -> Self {
+        Self::TypeLayout(source)
+    }
+}
+
+impl From<acacia_gpu::ComputeShaderPackageError> for VariantPrepareError {
+    fn from(source: acacia_gpu::ComputeShaderPackageError) -> Self {
+        Self::ComputeMetadata(source)
+    }
+}
+
+pub fn prepare_variant(variant: acacia_shader::ComposedVariant) -> Result<PreparedVariant, VariantPrepareError> {
+    let (module, info) = parse_and_validate(&variant.wgsl).map_err(|error| match error {
+        WgslParseValidateError::Parse { diagnostic, source } => VariantPrepareError::WgslParse { diagnostic, source },
+        WgslParseValidateError::Validate { diagnostic, source } => {
+            VariantPrepareError::WgslValidation { diagnostic, source }
+        }
+    })?;
     let interface_digest = digest_nonzero([
         b"acacia-shader-interface".as_slice(),
         variant.set_name.as_bytes(),
@@ -104,16 +272,15 @@ pub fn prepare_variant(variant: acacia_shader::ComposedVariant) -> Result<Prepar
     let mut layouter = naga::proc::Layouter::default();
     layouter
         .update(module.to_ctx())
-        .map_err(|error| format!("shader type layout failed: {error}"))?;
+        .map_err(VariantPrepareError::TypeLayout)?;
 
     for (index, entry) in module.entry_points.iter().enumerate() {
         let stage = shader_stage(entry.stage)?;
         let local = u64::try_from(index)
             .ok()
             .and_then(|value| value.checked_add(1))
-            .ok_or_else(|| "shader entry point count exceeds u64".to_string())?;
-        let id = ShaderEntryPointId::new(namespace, local)
-            .ok_or_else(|| "generated shader entry point ID is zero".to_string())?;
+            .ok_or(VariantPrepareError::EntryPointCountOverflow)?;
+        let id = ShaderEntryPointId::new(namespace, local).ok_or(VariantPrepareError::ZeroEntryPointId)?;
         entries.push(ShaderEntryPoint {
             stage,
             name: entry.name.clone(),
@@ -158,7 +325,7 @@ pub fn prepare_variant(variant: acacia_shader::ComposedVariant) -> Result<Prepar
                 naga::AddressSpace::WorkGroup => {
                     workgroup_memory_size = workgroup_memory_size
                         .checked_add(layouter[variable.ty].size)
-                        .ok_or_else(|| "workgroup memory size overflows u32".to_string())?;
+                        .ok_or(VariantPrepareError::WorkgroupMemoryOverflow)?;
                 }
                 _ => {}
             }
@@ -190,7 +357,7 @@ pub fn prepare_variant(variant: acacia_shader::ComposedVariant) -> Result<Prepar
     })
 }
 
-pub(super) fn shader_asset(variant: &PreparedVariant) -> Result<Shader, String> {
+pub(super) fn shader_asset(variant: &PreparedVariant) -> Result<Shader, VariantPrepareError> {
     let compute = reflect_compute_metadata(variant)?;
     Ok(match compute {
         Some(metadata) => Shader::with_compute(variant.key.clone(), metadata),
@@ -198,23 +365,26 @@ pub(super) fn shader_asset(variant: &PreparedVariant) -> Result<Shader, String> 
     })
 }
 
-fn reflect_compute_metadata(variant: &PreparedVariant) -> Result<Option<ComputeShaderMetadata>, String> {
+fn reflect_compute_metadata(variant: &PreparedVariant) -> Result<Option<ComputeShaderMetadata>, VariantPrepareError> {
     let mut kernels = Vec::new();
     let mut used_bindings = BTreeSet::new();
     for (entry, metadata) in variant.entries.iter().zip(&variant.entry_metadata) {
         if entry.stage != ShaderStage::Compute {
             continue;
         }
-        let workgroup_size = metadata
-            .workgroup_size
-            .ok_or_else(|| format!("compute entry '{}' has no workgroup size", entry.name))?;
+        let workgroup_size =
+            metadata
+                .workgroup_size
+                .ok_or_else(|| VariantPrepareError::MissingComputeWorkgroupSize {
+                    entry: entry.name.clone(),
+                })?;
         let mut bindings = Vec::with_capacity(metadata.used_bindings.len());
         for binding in &metadata.used_bindings {
             if binding.group != 0 {
-                return Err(format!(
-                    "project compute shader '{}' uses @group({}); the ComputeShader API owns group 0 only",
-                    variant.key.shader, binding.group
-                ));
+                return Err(VariantPrepareError::UnsupportedComputeBindingGroup {
+                    shader: variant.key.shader.clone(),
+                    group: binding.group,
+                });
             }
             used_bindings.insert(binding.binding);
             bindings.push(binding.binding);
@@ -233,7 +403,7 @@ fn reflect_compute_metadata(variant: &PreparedVariant) -> Result<Option<ComputeS
     let mut layouter = naga::proc::Layouter::default();
     layouter
         .update(variant.module.to_ctx())
-        .map_err(|error| format!("shader type layout failed: {error}"))?;
+        .map_err(VariantPrepareError::TypeLayout)?;
     let mut bound = variant
         .module
         .global_variables
@@ -253,18 +423,19 @@ fn reflect_compute_metadata(variant: &PreparedVariant) -> Result<Option<ComputeS
     let mut textures = Vec::new();
     let mut uniform_size = 0usize;
     for (binding, variable) in bound {
-        let name = variable.name.clone().ok_or_else(|| {
-            format!(
-                "project compute shader '{}' has an unnamed @binding({}) resource",
-                variant.key.shader, binding.binding
-            )
-        })?;
+        let name = variable
+            .name
+            .clone()
+            .ok_or_else(|| VariantPrepareError::UnnamedComputeResource {
+                shader: variant.key.shader.clone(),
+                binding: binding.binding,
+            })?;
         match (&variant.module.types[variable.ty].inner, variable.space) {
             (naga::TypeInner::BindingArray { .. }, _) => {
-                return Err(format!(
-                    "project compute shader '{}' uses a binding array at binding {}; ComputeShader does not expose binding-array mutation",
-                    variant.key.shader, binding.binding
-                ));
+                return Err(VariantPrepareError::ComputeBindingArrayUnsupported {
+                    shader: variant.key.shader.clone(),
+                    binding: binding.binding,
+                });
             }
             (_, naga::AddressSpace::Storage { access }) => {
                 storage_buffers.push(ComputeStorageBufferLayout {
@@ -275,13 +446,15 @@ fn reflect_compute_metadata(variant: &PreparedVariant) -> Result<Option<ComputeS
             }
             (inner, naga::AddressSpace::Uniform) => {
                 if !uniform_buffers.is_empty() {
-                    return Err(format!(
-                        "project compute shader '{}' declares more than one uniform buffer; ComputeShader uses one parameter block",
-                        variant.key.shader
-                    ));
+                    return Err(VariantPrepareError::MultipleComputeUniformBuffers {
+                        shader: variant.key.shader.clone(),
+                    });
                 }
-                uniform_size = usize::try_from(layouter[variable.ty].size)
-                    .map_err(|_| "uniform block size exceeds usize".to_string())?;
+                uniform_size = usize::try_from(layouter[variable.ty].size).map_err(|_| {
+                    VariantPrepareError::UniformSizeOverflow {
+                        field: "uniform block size",
+                    }
+                })?;
                 reflect_uniform_fields(inner, &variant.module, &layouter, &name, &mut uniforms)?;
                 uniform_buffers.push(ComputeUniformLayout {
                     name,
@@ -301,10 +474,10 @@ fn reflect_compute_metadata(variant: &PreparedVariant) -> Result<Option<ComputeS
                     naga::ScalarKind::Sint => TextureSampleClass::Sint,
                     naga::ScalarKind::Uint => TextureSampleClass::Uint,
                     other => {
-                        return Err(format!(
-                            "project compute shader '{}' uses unsupported texture scalar kind {other:?}",
-                            variant.key.shader
-                        ));
+                        return Err(VariantPrepareError::UnsupportedComputeTextureScalar {
+                            shader: variant.key.shader.clone(),
+                            kind: *other,
+                        });
                     }
                 };
                 textures.push(ComputeTextureLayout {
@@ -314,10 +487,11 @@ fn reflect_compute_metadata(variant: &PreparedVariant) -> Result<Option<ComputeS
                 });
             }
             (inner, space) => {
-                return Err(format!(
-                    "project compute shader '{}' uses unsupported binding {} ({inner:?} in {space:?})",
-                    variant.key.shader, binding.binding
-                ));
+                return Err(VariantPrepareError::UnsupportedComputeBinding {
+                    shader: variant.key.shader.clone(),
+                    binding: binding.binding,
+                    detail: format!("{inner:?} in {space:?}"),
+                });
             }
         }
     }
@@ -331,7 +505,7 @@ fn reflect_compute_metadata(variant: &PreparedVariant) -> Result<Option<ComputeS
         uniform_size,
     )
     .map(Some)
-    .map_err(|error| error.to_string())
+    .map_err(VariantPrepareError::from)
 }
 
 fn reflect_uniform_fields(
@@ -340,55 +514,61 @@ fn reflect_uniform_fields(
     layouter: &naga::proc::Layouter,
     global_name: &str,
     output: &mut Vec<ComputeUniformField>,
-) -> Result<(), String> {
+) -> Result<(), VariantPrepareError> {
     match inner {
         naga::TypeInner::Struct { members, .. } => {
             for member in members {
                 let name = member
                     .name
                     .clone()
-                    .ok_or_else(|| format!("uniform block '{global_name}' contains an unnamed field"))?;
+                    .ok_or_else(|| VariantPrepareError::UnnamedUniformField {
+                        block: global_name.to_owned(),
+                    })?;
                 output.push(ComputeUniformField {
                     name,
-                    offset: usize::try_from(member.offset)
-                        .map_err(|_| "uniform field offset exceeds usize".to_string())?,
-                    size: usize::try_from(layouter[member.ty].size)
-                        .map_err(|_| "uniform field size exceeds usize".to_string())?,
+                    offset: usize::try_from(member.offset).map_err(|_| VariantPrepareError::UniformSizeOverflow {
+                        field: "uniform field offset",
+                    })?,
+                    size: usize::try_from(layouter[member.ty].size).map_err(|_| {
+                        VariantPrepareError::UniformSizeOverflow {
+                            field: "uniform field size",
+                        }
+                    })?,
                 });
             }
         }
         _ => output.push(ComputeUniformField {
             name: global_name.to_string(),
             offset: 0,
-            size: usize::try_from(inner.size(module.to_ctx()))
-                .map_err(|_| "uniform field size exceeds usize".to_string())?,
+            size: usize::try_from(inner.size(module.to_ctx())).map_err(|_| {
+                VariantPrepareError::UniformSizeOverflow {
+                    field: "uniform field size",
+                }
+            })?,
         }),
     }
     Ok(())
 }
 
-fn overrides(module: &naga::Module) -> Result<Vec<ShaderOverride>, String> {
+fn overrides(module: &naga::Module) -> Result<Vec<ShaderOverride>, VariantPrepareError> {
     let mut result = Vec::with_capacity(module.overrides.len());
     let mut used_ids = HashSet::new();
     let mut next_id = 1u32;
     for (_, value) in module.overrides.iter() {
-        let name = value
-            .name
-            .clone()
-            .ok_or_else(|| "shader contains an unnamed pipeline override".to_string())?;
+        let name = value.name.clone().ok_or(VariantPrepareError::UnnamedPipelineOverride)?;
         let id = match value.id {
             Some(id) => u32::from(id),
             None => {
                 while used_ids.contains(&next_id) {
                     next_id = next_id
                         .checked_add(1)
-                        .ok_or_else(|| "pipeline override IDs exhausted u32".to_string())?;
+                        .ok_or(VariantPrepareError::PipelineOverrideIdExhausted)?;
                 }
                 next_id
             }
         };
         if !used_ids.insert(id) {
-            return Err(format!("shader contains duplicate pipeline override ID {id}"));
+            return Err(VariantPrepareError::DuplicatePipelineOverrideId { id });
         }
         result.push(ShaderOverride {
             name,
@@ -400,9 +580,9 @@ fn overrides(module: &naga::Module) -> Result<Vec<ShaderOverride>, String> {
     Ok(result)
 }
 
-fn constant_type(value: &naga::TypeInner) -> Result<PipelineConstantType, String> {
+fn constant_type(value: &naga::TypeInner) -> Result<PipelineConstantType, VariantPrepareError> {
     let naga::TypeInner::Scalar(scalar) = value else {
-        return Err("pipeline override is not a scalar".to_string());
+        return Err(VariantPrepareError::NonScalarPipelineOverride);
     };
     match (scalar.kind, scalar.width) {
         (naga::ScalarKind::Bool, _) => Ok(PipelineConstantType::Bool),
@@ -410,16 +590,16 @@ fn constant_type(value: &naga::TypeInner) -> Result<PipelineConstantType, String
         (naga::ScalarKind::Uint, 4) => Ok(PipelineConstantType::U32),
         (naga::ScalarKind::Float, 2) => Ok(PipelineConstantType::F16),
         (naga::ScalarKind::Float, 4) => Ok(PipelineConstantType::F32),
-        _ => Err("pipeline override has an unsupported scalar type".to_string()),
+        _ => Err(VariantPrepareError::UnsupportedPipelineOverrideScalar),
     }
 }
 
-fn shader_stage(value: naga::ShaderStage) -> Result<ShaderStage, String> {
+fn shader_stage(value: naga::ShaderStage) -> Result<ShaderStage, VariantPrepareError> {
     match value {
         naga::ShaderStage::Vertex => Ok(ShaderStage::Vertex),
         naga::ShaderStage::Fragment => Ok(ShaderStage::Fragment),
         naga::ShaderStage::Compute => Ok(ShaderStage::Compute),
-        _ => Err(format!("unsupported shader stage {value:?}")),
+        _ => Err(VariantPrepareError::UnsupportedStage { stage: value }),
     }
 }
 
@@ -450,11 +630,11 @@ pub(super) fn needs_array_length(ty: naga::Handle<naga::Type>, arena: &naga::Uni
     }
 }
 
-fn align_to_4(value: u32) -> Result<u32, String> {
+fn align_to_4(value: u32) -> Result<u32, VariantPrepareError> {
     value
         .checked_add(3)
         .map(|value| value / 4 * 4)
-        .ok_or_else(|| "immediate data size overflows u32".to_string())
+        .ok_or(VariantPrepareError::ImmediateDataSizeOverflow)
 }
 
 fn defines_bytes(defines: &BTreeSet<String>) -> Vec<u8> {

@@ -10,7 +10,7 @@ use acacia_engine_packages::{
 
 use acacia_project::manifest::BuildFeaturesSection;
 
-use super::file_ops::write_text_file;
+use super::{BundleError, file_ops::write_text_file};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum BuildSelectorSource {
@@ -49,15 +49,15 @@ struct ResolvedBundleSelector {
     plan: EditorBuildPlan,
 }
 
-pub(super) fn prepare_bundle_plan(root: &Path, profile: &str, selector: &str) -> Result<BundleBuildPlan, String> {
+pub(super) fn prepare_bundle_plan(root: &Path, profile: &str, selector: &str) -> Result<BundleBuildPlan, BundleError> {
     let editor_profile_root = editor_build_profile_root(root);
     let selection = resolve_bundle_selector(&editor_profile_root, selector)?;
     let plan = selection.plan;
     let plan_dir = root.join("target/editor-build-plan").join(profile);
     let manifest_path = plan_dir.join("editor-package-build.json");
     let manifest = EditorPackageBuildManifest::new(plan.mode.clone(), &plan.packages);
-    let manifest_text = serde_json::to_string_pretty(&manifest)
-        .map_err(|err| format!("serialize editor package build manifest: {err}"))?;
+    let manifest_text =
+        serde_json::to_string_pretty(&manifest).map_err(|source| BundleError::SerializeManifest { source })?;
     write_text_file(&manifest_path, &manifest_text)?;
     Ok(BundleBuildPlan {
         manifest_path,
@@ -99,9 +99,9 @@ pub(crate) fn selector_is_current(root: &Path, selector: &str) -> bool {
     resolve_bundle_selector(&editor_build_profile_root(root), selector).is_ok()
 }
 
-fn resolve_bundle_selector(profile_root: &Path, selector: &str) -> Result<ResolvedBundleSelector, String> {
+fn resolve_bundle_selector(profile_root: &Path, selector: &str) -> Result<ResolvedBundleSelector, BundleError> {
     if selector.is_empty() {
-        return Err("build selector must not be empty".to_string());
+        return Err(BundleError::EmptySelector);
     }
 
     let path = Path::new(selector);
@@ -138,18 +138,17 @@ fn resolve_bundle_selector(profile_root: &Path, selector: &str) -> Result<Resolv
             });
         }
         Err(EditorBuildProfileError::MissingProfile(_)) => {}
-        Err(err) => return Err(err.to_string()),
+        Err(err) => return Err(err.into()),
     }
 
     let Some(package) = package_for_selector(selector) else {
-        return Err(unknown_selector_message(profile_root, selector));
+        return Err(unknown_selector_error(profile_root, selector));
     };
     let packages = if package.kind == EnginePackageKind::Required {
         resolve_editor_engine_packages(std::iter::empty::<&str>())
     } else {
         resolve_editor_engine_packages([package.id])
-    }
-    .map_err(|err| err.to_string())?;
+    }?;
     Ok(ResolvedBundleSelector {
         source: BuildSelectorSource::Package,
         canonical_selector: package.id.to_string(),
@@ -177,22 +176,16 @@ fn editor_plan(
     }
 }
 
-fn unknown_selector_message(profile_root: &Path, selector: &str) -> String {
+fn unknown_selector_error(profile_root: &Path, selector: &str) -> BundleError {
     let profiles = list_editor_build_profiles(profile_root)
-        .map(|profiles| {
-            profiles
-                .into_iter()
-                .map(|profile| profile.id)
-                .collect::<Vec<_>>()
-                .join(", ")
-        })
-        .unwrap_or_else(|_| "<unavailable>".to_string());
-    let packages = catalog()
-        .iter()
-        .map(|package| package.id)
-        .collect::<Vec<_>>()
-        .join(", ");
-    format!("unknown build selector '{selector}'; profiles: {profiles}; packages: {packages}")
+        .ok()
+        .map(|profiles| profiles.into_iter().map(|profile| profile.id).collect());
+    let packages = catalog().iter().map(|package| package.id).collect();
+    BundleError::UnknownSelector {
+        selector: selector.to_owned(),
+        profiles,
+        packages,
+    }
 }
 
 #[cfg(test)]

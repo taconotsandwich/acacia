@@ -6,7 +6,7 @@ use std::{
 use acacia_engine_identity::{EngineBuildIdentity, capture};
 use acacia_engine_packages::BundleArtifact;
 
-use super::process::run_prepared_status;
+use super::{BundleError, process::run_prepared_status};
 
 pub(super) fn bundle_cargo_args(release: bool, artifacts: &[BundleArtifact], cli_features: &[String]) -> Vec<String> {
     let mut args = vec!["build".to_string()];
@@ -54,7 +54,7 @@ pub(super) fn build_bundle_bins(
     import_features: &[String],
     artifacts: &[BundleArtifact],
     identity: &EngineBuildIdentity,
-) -> Result<(), String> {
+) -> Result<(), BundleError> {
     let args = bundle_cargo_args(release, artifacts, cli_features);
     run_engine_cargo(root, &args, identity)?;
     if artifacts.contains(&BundleArtifact::EditorApp) {
@@ -70,7 +70,7 @@ pub(super) fn build_bundle_bins(
     Ok(())
 }
 
-fn run_engine_cargo(root: &Path, args: &[String], identity: &EngineBuildIdentity) -> Result<(), String> {
+fn run_engine_cargo(root: &Path, args: &[String], identity: &EngineBuildIdentity) -> Result<(), BundleError> {
     let mut command = std::process::Command::new("cargo");
     command.current_dir(root);
     capture::configure(&mut command, identity)?;

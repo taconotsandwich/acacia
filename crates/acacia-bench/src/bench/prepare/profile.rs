@@ -36,7 +36,7 @@ pub(in crate::bench) fn resolve_requested(
         return Ok(None);
     };
     let profile_root = editor_build_profile_root(root);
-    let plan = resolve_editor_build_plan(&profile_root, selector)?;
+    let plan = resolve_editor_build_plan(&profile_root, selector).map_err(|error| error.to_string())?;
     Ok(Some(SelectedEngineProfile {
         selector: selector.to_owned(),
         packages: plan.packages,

@@ -177,7 +177,7 @@ impl Importer for TilesetImporter {
                 input_space: color_space,
             },
         )
-        .map_err(AssetRegistryError::Import)?;
+        .map_err(|error| AssetRegistryError::Import(error.to_string()))?;
 
         let primary = acacia_import_core::typed::write_output(
             ctx,

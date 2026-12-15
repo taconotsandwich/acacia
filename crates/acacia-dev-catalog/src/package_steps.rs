@@ -7,20 +7,100 @@
 
 use std::{
     collections::{BTreeMap, BTreeSet},
-    path::Path,
+    fmt, io,
+    path::{Path, PathBuf},
 };
 
+use acacia_dev_support::WorkspaceRootError;
 use acacia_engine_packages::{
     EDITOR_CORE_PACKAGE, EnginePackageKind, EnginePackageSpec, REQUIRED_ENGINE_PACKAGE,
-    cargo_workspace::{CargoWorkspace, FeatureSelection},
+    cargo_workspace::{CargoWorkspace, CargoWorkspaceError, FeatureSelection},
     catalog, resolve_engine_packages,
 };
 use serde_json::json;
 
 use crate::{
-    cargo_selection::{CargoSelectionCommand, CargoTargetSelector, cargo_command_selection},
-    step_catalog::{CatalogStep, EVERY_PACKAGE, named_steps},
+    cargo_selection::{CargoSelectionCommand, CargoSelectionError, CargoTargetSelector, cargo_command_selection},
+    step_catalog::{CatalogStep, EVERY_PACKAGE, StepCatalogError, named_steps},
 };
+
+#[derive(Debug)]
+pub enum PackageStepsError {
+    WorkspaceRoot(WorkspaceRootError),
+    CargoWorkspace(CargoWorkspaceError),
+    Catalog(Box<StepCatalogError>),
+    ReadRecipes { path: PathBuf, source: io::Error },
+    CreateReportDir { path: PathBuf, source: io::Error },
+    SerializeReport(serde_json::Error),
+    WriteReport { path: PathBuf, source: io::Error },
+    Violations { failing: usize, checked: usize },
+}
+
+impl fmt::Display for PackageStepsError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::WorkspaceRoot(error) => error.fmt(f),
+            Self::CargoWorkspace(error) => error.fmt(f),
+            Self::Catalog(error) => error.fmt(f),
+            Self::ReadRecipes { path, source } => write!(f, "read {}: {source}", path.display()),
+            Self::CreateReportDir { path, source } => write!(f, "create {}: {source}", path.display()),
+            Self::SerializeReport(error) => error.fmt(f),
+            Self::WriteReport { path, source } => write!(f, "write {}: {source}", path.display()),
+            Self::Violations { failing, checked } => write!(
+                f,
+                "package-steps: {failing} of {checked} steps turn on packages they do not own or name; the list is in {VIOLATIONS}"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for PackageStepsError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::WorkspaceRoot(error) => Some(error),
+            Self::CargoWorkspace(error) => Some(error),
+            Self::Catalog(error) => Some(error.as_ref()),
+            Self::ReadRecipes { source, .. }
+            | Self::CreateReportDir { source, .. }
+            | Self::WriteReport { source, .. } => Some(source),
+            Self::SerializeReport(error) => Some(error),
+            Self::Violations { .. } => None,
+        }
+    }
+}
+
+impl From<WorkspaceRootError> for PackageStepsError {
+    fn from(error: WorkspaceRootError) -> Self {
+        Self::WorkspaceRoot(error)
+    }
+}
+
+impl From<CargoWorkspaceError> for PackageStepsError {
+    fn from(error: CargoWorkspaceError) -> Self {
+        Self::CargoWorkspace(error)
+    }
+}
+
+impl From<StepCatalogError> for PackageStepsError {
+    fn from(error: StepCatalogError) -> Self {
+        Self::Catalog(Box::new(error))
+    }
+}
+
+#[derive(Debug)]
+pub(crate) enum RequestError {
+    Selection(CargoSelectionError),
+    ManifestPathWithoutPackage,
+}
+
+impl fmt::Display for RequestError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Selection(error) => error.fmt(f),
+            Self::ManifestPathWithoutPackage => f.write_str("the rule reads `-p`, not `--manifest-path`"),
+        }
+    }
+}
 
 /// The most packages a step tests: one, or the meeting of two.
 const MOST_TESTED: usize = 2;
@@ -235,7 +315,7 @@ fn list<'a>(ids: impl Iterator<Item = &'a str>) -> String {
 
 /// The build a step's tool asks Cargo for, or `None` when it runs no cargo
 /// subcommand that compiles a package selection.
-pub(crate) fn request(command: &[String]) -> Option<Result<Request, String>> {
+pub(crate) fn request(command: &[String]) -> Option<Result<Request, RequestError>> {
     let mut words = command.iter().map(String::as_str).collect::<Vec<_>>();
     if words.first() == Some(&ANDROID_NDK) {
         words.remove(0);
@@ -279,56 +359,69 @@ pub(crate) fn request(command: &[String]) -> Option<Result<Request, String>> {
         .position(|arg| *arg == "--")
         .map_or(args, |separator| &args[..separator]);
     let line = prefix.iter().chain(args).copied().collect::<Vec<_>>();
-    Some(cargo_command_selection(command, &line).and_then(|selection| {
-        let cargo = selection.cargo;
-        if cargo.packages.is_empty() && cargo.manifest_path.is_some() {
-            return Err("the rule reads `-p`, not `--manifest-path`".to_owned());
-        }
-        Ok(Request {
-            selected: cargo.packages.iter().map(|name| (*name).to_owned()).collect(),
-            workspace: cargo.workspace || cargo.all_packages || cargo.packages.is_empty(),
-            selection: FeatureSelection {
-                default_features: !cargo.no_default_features,
-                all_features: cargo.all_features,
-                features: cargo
-                    .features
-                    .iter()
-                    .flat_map(|raw| raw.split([',', ' ']))
-                    .filter(|feature| !feature.is_empty())
-                    .map(str::to_owned)
-                    .collect(),
-            },
-            dev_dependencies: tests
-                || cargo.targets.iter().any(|target| {
-                    matches!(
-                        target,
-                        CargoTargetSelector::Tests
-                            | CargoTargetSelector::IntegrationTest(_)
-                            | CargoTargetSelector::Benches
-                            | CargoTargetSelector::Bench(_)
-                            | CargoTargetSelector::Examples
-                            | CargoTargetSelector::Example(_)
-                            | CargoTargetSelector::AllTargets
-                    )
-                }),
-        })
-    }))
+    Some(
+        cargo_command_selection(command, &line)
+            .map_err(RequestError::Selection)
+            .and_then(|selection| {
+                let cargo = selection.cargo;
+                if cargo.packages.is_empty() && cargo.manifest_path.is_some() {
+                    return Err(RequestError::ManifestPathWithoutPackage);
+                }
+                Ok(Request {
+                    selected: cargo.packages.iter().map(|name| (*name).to_owned()).collect(),
+                    workspace: cargo.workspace || cargo.all_packages || cargo.packages.is_empty(),
+                    selection: FeatureSelection {
+                        default_features: !cargo.no_default_features,
+                        all_features: cargo.all_features,
+                        features: cargo
+                            .features
+                            .iter()
+                            .flat_map(|raw| raw.split([',', ' ']))
+                            .filter(|feature| !feature.is_empty())
+                            .map(str::to_owned)
+                            .collect(),
+                    },
+                    dev_dependencies: tests
+                        || cargo.targets.iter().any(|target| {
+                            matches!(
+                                target,
+                                CargoTargetSelector::Tests
+                                    | CargoTargetSelector::IntegrationTest(_)
+                                    | CargoTargetSelector::Benches
+                                    | CargoTargetSelector::Bench(_)
+                                    | CargoTargetSelector::Examples
+                                    | CargoTargetSelector::Example(_)
+                                    | CargoTargetSelector::AllTargets
+                            )
+                        }),
+                })
+            }),
+    )
 }
 
 /// Each step id's recipe file, by the `id=` metadata in the files under
 /// `.config/just/verify`.
-fn recipe_files(root: &Path) -> Result<BTreeMap<String, String>, String> {
+fn recipe_files(root: &Path) -> Result<BTreeMap<String, String>, PackageStepsError> {
     let folder = root.join(".config/just/verify");
     let mut files = std::fs::read_dir(&folder)
-        .map_err(|error| format!("read {}: {error}", folder.display()))?
+        .map_err(|source| PackageStepsError::ReadRecipes {
+            path: folder.clone(),
+            source,
+        })?
         .map(|entry| entry.map(|entry| entry.path()))
         .collect::<Result<Vec<_>, _>>()
-        .map_err(|error| format!("read {}: {error}", folder.display()))?;
+        .map_err(|source| PackageStepsError::ReadRecipes {
+            path: folder.clone(),
+            source,
+        })?;
     files.retain(|path| path.extension().is_some_and(|extension| extension == "just"));
     files.sort();
     let mut recipes = BTreeMap::new();
     for path in files {
-        let text = std::fs::read_to_string(&path).map_err(|error| format!("read {}: {error}", path.display()))?;
+        let text = std::fs::read_to_string(&path).map_err(|source| PackageStepsError::ReadRecipes {
+            path: path.clone(),
+            source,
+        })?;
         let file = path.strip_prefix(root).unwrap_or(&path).display().to_string();
         for (_, tail) in text.match_indices("\"id=").map(|(at, _)| text.split_at(at + 4)) {
             if let Some((id, _)) = tail.split_once('"') {
@@ -355,7 +448,7 @@ pub fn check_steps(workspace: &CargoWorkspace, steps: &[CatalogStep]) -> (usize,
 /// `acacia-dev-catalog package-steps`: prints a line for each step that
 /// breaks the rule, writes them all to [`VIOLATIONS`], and fails if any
 /// does.
-pub fn package_steps() -> Result<(), String> {
+pub fn package_steps() -> Result<(), PackageStepsError> {
     let root = acacia_dev_support::workspace_root()?;
     let workspace = CargoWorkspace::read(&root)?;
     let steps = named_steps(&root)?;
@@ -384,10 +477,13 @@ pub fn package_steps() -> Result<(), String> {
     });
     let path = root.join(VIOLATIONS);
     if let Some(folder) = path.parent() {
-        std::fs::create_dir_all(folder).map_err(|error| format!("create {}: {error}", folder.display()))?;
+        std::fs::create_dir_all(folder).map_err(|source| PackageStepsError::CreateReportDir {
+            path: folder.to_path_buf(),
+            source,
+        })?;
     }
-    let text = serde_json::to_string_pretty(&report).map_err(|error| error.to_string())?;
-    std::fs::write(&path, text + "\n").map_err(|error| format!("write {}: {error}", path.display()))?;
+    let text = serde_json::to_string_pretty(&report).map_err(PackageStepsError::SerializeReport)?;
+    std::fs::write(&path, text + "\n").map_err(|source| PackageStepsError::WriteReport { path, source })?;
     for step in &violations {
         println!(
             "{}: selected {} on {} own {} named {}: {}",
@@ -403,10 +499,10 @@ pub fn package_steps() -> Result<(), String> {
         println!("package-steps: {checked} steps turn on only their own packages and the ones they name");
         Ok(())
     } else {
-        Err(format!(
-            "package-steps: {} of {checked} steps turn on packages they do not own or name; the list is in {VIOLATIONS}",
-            violations.len()
-        ))
+        Err(PackageStepsError::Violations {
+            failing: violations.len(),
+            checked,
+        })
     }
 }
 

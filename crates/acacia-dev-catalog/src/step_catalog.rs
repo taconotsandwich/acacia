@@ -5,7 +5,7 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
-    sync::{Mutex, OnceLock, PoisonError},
+    sync::{Mutex, PoisonError},
 };
 
 use acacia_engine_packages::ResolvedEnginePackages;
@@ -25,16 +25,23 @@ mod build_group;
 mod cargo_test;
 #[path = "step_catalog/dump.rs"]
 mod dump;
+#[path = "step_catalog/error.rs"]
+mod error;
 #[path = "step_catalog/fixture_env.rs"]
 mod fixture_env;
 #[path = "step_catalog/guard.rs"]
 mod guard;
 #[path = "step_catalog/omissions.rs"]
 mod omissions;
+#[path = "step_catalog/recipe_error.rs"]
+mod recipe_error;
+
+pub use recipe_error::RecipeError;
 
 pub use build_group::{StepGroup, build_groups, print_build_groups};
 pub use cargo_test::{CargoTest, cargo_tests};
 pub use dump::recipe_lines;
+pub use error::StepCatalogError;
 pub use guard::validate as validate_cargo_test_targets;
 pub use omissions::target_matches;
 
@@ -192,28 +199,36 @@ impl CatalogStep {
     }
 }
 
-type CachedCatalog = (PathBuf, Option<String>, Result<Vec<CatalogStep>, String>);
+type CachedCatalogKey = (PathBuf, Option<String>);
 
-static CATALOG: OnceLock<CachedCatalog> = OnceLock::new();
+static CATALOG: Mutex<BTreeMap<CachedCatalogKey, Vec<CatalogStep>>> = Mutex::new(BTreeMap::new());
 
 /// The steps of the justfile at `root`, in recipe order with each rows recipe
 /// expanded in place.
-pub fn catalog_steps(root: &Path) -> Result<Vec<CatalogStep>, String> {
+pub fn catalog_steps(root: &Path) -> Result<Vec<CatalogStep>, StepCatalogError> {
     let profile_env = std::env::var(crate::engine_profile::ACACIA_ENGINE_PROFILE).ok();
-    let (cached_root, cached_profile, steps) =
-        CATALOG.get_or_init(|| (root.to_path_buf(), profile_env.clone(), load(root)));
-    if cached_root == root && *cached_profile == profile_env {
-        steps.clone()
-    } else {
-        load(root)
+    let key = (root.to_path_buf(), profile_env);
+    if let Some(steps) = CATALOG
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get(&key)
+        .cloned()
+    {
+        return Ok(steps);
     }
+    let steps = load(root)?;
+    CATALOG
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .insert(key, steps.clone());
+    Ok(steps)
 }
 
 pub fn live_catalog_steps() -> Vec<CatalogStep> {
     catalog_steps(&acacia_dev_support::workspace_root().unwrap()).unwrap()
 }
 
-fn load(root: &Path) -> Result<Vec<CatalogStep>, String> {
+fn load(root: &Path) -> Result<Vec<CatalogStep>, StepCatalogError> {
     let profile = crate::engine_profile::active_profile()?;
     parse(root, &dump::read(root)?, &fixture_env::load()?, profile.as_ref())
 }
@@ -221,20 +236,28 @@ fn load(root: &Path) -> Result<Vec<CatalogStep>, String> {
 /// The steps of each root as their recipes write them. A parse runs `just`
 /// and reads the workspace's cargo metadata, and a test reads the catalog
 /// many times.
-static FULL_CATALOGS: Mutex<BTreeMap<PathBuf, Result<Vec<CatalogStep>, String>>> = Mutex::new(BTreeMap::new());
+static FULL_CATALOGS: Mutex<BTreeMap<PathBuf, Vec<CatalogStep>>> = Mutex::new(BTreeMap::new());
 
 /// The steps `catalog_steps` gives under the full engine profile, whatever
 /// profile this process runs under: each step as its recipe writes it.
-pub fn full_catalog_steps(root: &Path) -> Result<Vec<CatalogStep>, String> {
+pub fn full_catalog_steps(root: &Path) -> Result<Vec<CatalogStep>, StepCatalogError> {
+    if let Some(steps) = FULL_CATALOGS
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get(root)
+        .cloned()
+    {
+        return Ok(steps);
+    }
+    let steps = parse(root, &dump::read(root)?, &fixture_env::load()?, None)?;
     FULL_CATALOGS
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
-        .entry(root.to_path_buf())
-        .or_insert_with(|| parse(root, &dump::read(root)?, &fixture_env::load()?, None))
-        .clone()
+        .insert(root.to_path_buf(), steps.clone());
+    Ok(steps)
 }
 
-pub fn named_steps(root: &Path) -> Result<Vec<CatalogStep>, String> {
+pub fn named_steps(root: &Path) -> Result<Vec<CatalogStep>, StepCatalogError> {
     parse_steps(root, &dump::read(root)?, false, &fixture_env::load()?, None)
 }
 
@@ -246,7 +269,7 @@ fn parse(
     dump: &dump::Dump,
     fixtures: &fixture_env::Definitions,
     profile: Option<&ResolvedEnginePackages>,
-) -> Result<Vec<CatalogStep>, String> {
+) -> Result<Vec<CatalogStep>, StepCatalogError> {
     parse_steps(root, dump, true, fixtures, profile)
 }
 
@@ -256,13 +279,13 @@ fn parse_steps(
     expand_rows: bool,
     fixtures: &fixture_env::Definitions,
     profile: Option<&ResolvedEnginePackages>,
-) -> Result<Vec<CatalogStep>, String> {
+) -> Result<Vec<CatalogStep>, StepCatalogError> {
     let module = dump.verify_module()?;
     let ids = module
         .recipes
         .iter()
         .map(|(name, recipe)| Ok((name.as_str(), dump::attributes(name, recipe)?)))
-        .collect::<Result<Vec<_>, String>>()?;
+        .collect::<Result<Vec<_>, StepCatalogError>>()?;
     let step_ids = ids
         .iter()
         .filter_map(|(name, attributes)| Some((*name, attributes.metadata.get("id")?.as_str())))
@@ -294,15 +317,15 @@ fn parse_steps(
         }
     }
     if let [_, second, ..] = groups_recipes.as_slice() {
-        return Err(format!(
-            "recipe `verify::{second}`: the catalog has one groups recipe, `verify::{}`",
-            groups_recipes[0]
-        ));
+        return Err(StepCatalogError::MultipleGroupsRecipes {
+            second: (*second).to_owned(),
+            first: groups_recipes[0].to_owned(),
+        });
     }
     let mut seen = BTreeSet::new();
     for step in &steps {
         if !seen.insert(step.id.as_str()) {
-            return Err(format!("step id `{}` is declared twice", step.id));
+            return Err(StepCatalogError::DuplicateStepId { id: step.id.clone() });
         }
     }
     for step in &steps {
@@ -311,7 +334,10 @@ fn parse_steps(
             .iter()
             .find(|dependency| !seen.contains(dependency.as_str()))
         {
-            return Err(format!("step `{}` waits for `{missing}`, which is not a step", step.id));
+            return Err(StepCatalogError::UnknownDependency {
+                step_id: step.id.clone(),
+                dependency: missing.clone(),
+            });
         }
     }
     if let Some(profile) = profile
@@ -342,22 +368,25 @@ fn recipe_step(
     attributes: &dump::Attributes,
     step_ids: &BTreeMap<&str, &str>,
     fixtures: &fixture_env::Definitions,
-) -> Result<CatalogStep, String> {
+) -> Result<CatalogStep, RecipeError> {
     let what = format!("recipe `verify::{name}`");
     recipe.check_plain(&what)?;
     let metadata = &attributes.metadata;
     let id = &metadata["id"];
     if !rows::valid_step_id(id) {
-        return Err(format!("{what}: `{id}` is not a step id"));
+        return Err(RecipeError::InvalidStepId {
+            recipe: what,
+            id: id.clone(),
+        });
     }
     if let Some(other) = ["rows", "groups"].into_iter().find(|key| metadata.contains_key(*key)) {
-        return Err(format!("{what}: a step cannot also be a {other} recipe"));
+        return Err(RecipeError::ConflictingRecipeKind { recipe: what, other });
     }
     let Some(host) = metadata.get("host").cloned() else {
-        return Err(format!("{what}: host must name where the step runs, `any` if anywhere"));
+        return Err(RecipeError::MissingHost { recipe: what });
     };
     if !HOSTS.contains(&host.as_str()) {
-        return Err(format!("{what}: host `{host}` is not one of {HOSTS:?}"));
+        return Err(RecipeError::InvalidHost { recipe: what, host });
     }
     let probes = metadata
         .get("probe")
@@ -365,10 +394,13 @@ fn recipe_step(
         .unwrap_or_default();
     for (index, kind) in probes.iter().enumerate() {
         if kind.is_empty() {
-            return Err(format!("{what}: probe lists an empty kind"));
+            return Err(RecipeError::EmptyProbeKind { recipe: what });
         }
         if probes[..index].contains(kind) {
-            return Err(format!("{what}: probe `{kind}` is named twice"));
+            return Err(RecipeError::DuplicateProbe {
+                recipe: what,
+                kind: kind.clone(),
+            });
         }
     }
     let resources = metadata
@@ -377,15 +409,24 @@ fn recipe_step(
         .unwrap_or_default();
     for (index, name) in resources.iter().enumerate() {
         if !RESOURCES.contains(&name.as_str()) {
-            return Err(format!("{what}: resource `{name}` is not one of {RESOURCES:?}"));
+            return Err(RecipeError::InvalidResource {
+                recipe: what,
+                resource: name.clone(),
+            });
         }
         if resources[..index].contains(name) {
-            return Err(format!("{what}: resource `{name}` is named twice"));
+            return Err(RecipeError::DuplicateResource {
+                recipe: what,
+                resource: name.clone(),
+            });
         }
     }
     let kind = metadata.get("kind").cloned();
     if let Some(kind) = kind.as_deref().filter(|kind| !KINDS.contains(kind)) {
-        return Err(format!("{what}: kind `{kind}` is not one of {KINDS:?}"));
+        return Err(RecipeError::InvalidKind {
+            recipe: what,
+            kind: kind.to_owned(),
+        });
     }
     let packages = metadata
         .get("packages")
@@ -394,39 +435,49 @@ fn recipe_step(
     for (index, id) in packages.iter().enumerate() {
         if id == EVERY_PACKAGE {
             if packages.len() > 1 {
-                return Err(format!("{what}: `packages={EVERY_PACKAGE}` names no other package"));
+                return Err(RecipeError::AllPackagesWithOthers { recipe: what });
             }
         } else if acacia_engine_packages::package_spec(id).is_none() {
-            return Err(format!(
-                "{what}: package `{id}` is neither a catalog package nor `{EVERY_PACKAGE}`"
-            ));
+            return Err(RecipeError::UnknownPackage {
+                recipe: what,
+                package: id.clone(),
+            });
         } else if packages[..index].contains(id) {
-            return Err(format!("{what}: package `{id}` is named twice"));
+            return Err(RecipeError::DuplicatePackage {
+                recipe: what,
+                package: id.clone(),
+            });
         }
     }
     let profile_full = match metadata.get("profile").map(String::as_str) {
         None => false,
         Some("full") => true,
-        Some(other) => return Err(format!("{what}: profile `{other}` must be `full`")),
+        Some(other) => {
+            return Err(RecipeError::InvalidProfile {
+                recipe: what,
+                profile: other.to_owned(),
+            });
+        }
     };
     if recipe.dependencies.len() > recipe.priors {
-        return Err(format!("{what}: dependencies after `&&` are not supported"));
+        return Err(RecipeError::PostDependenciesUnsupported { recipe: what });
     }
     let dependencies = recipe
         .dependencies
         .iter()
         .map(|dependency| {
             if !dependency.arguments.is_empty() {
-                return Err(format!("{what}: dependency `{}` takes no arguments", dependency.recipe));
+                return Err(RecipeError::DependencyWithArguments {
+                    recipe: what.clone(),
+                    dependency: dependency.recipe.clone(),
+                });
             }
             step_ids
                 .get(dependency.recipe.as_str())
                 .map(|id| (*id).to_owned())
-                .ok_or_else(|| {
-                    format!(
-                        "{what}: dependency `{}` is not a step; a step depends only on steps",
-                        dependency.recipe
-                    )
+                .ok_or_else(|| RecipeError::NonStepDependency {
+                    recipe: what.clone(),
+                    dependency: dependency.recipe.clone(),
                 })
         })
         .collect::<Result<Vec<_>, _>>()?;
@@ -436,7 +487,7 @@ fn recipe_step(
             .env
             .iter()
             .map(|(key, value)| Ok((key.clone(), dump::env_value(&what, key, value)?)))
-            .collect::<Result<BTreeMap<_, _>, String>>()?,
+            .collect::<Result<BTreeMap<_, _>, RecipeError>>()?,
     );
     let body = body::split(&what, &recipe.lines(&what)?)?;
     let mut tiers = attributes.groups.clone();
@@ -450,7 +501,7 @@ fn recipe_step(
         host,
         probes,
         needs: acacia_dev_support::step_needs::parse(metadata.get("needs"))
-            .map_err(|error| format!("{what}: {error}"))?,
+            .map_err(|source| RecipeError::StepNeeds { recipe: what, source })?,
         resources,
         kind,
         packages,
@@ -470,44 +521,59 @@ fn rows_family(
     recipe: &dump::Recipe,
     attributes: &dump::Attributes,
     family: &str,
-) -> Result<&'static rows::Family, String> {
+) -> Result<&'static rows::Family, StepCatalogError> {
     let what = format!("recipe `verify::{name}`");
     recipe.check_plain(&what)?;
     if let Some(key) = attributes.metadata.keys().find(|key| *key != "rows" && *key != "needs") {
-        return Err(format!("{what}: a rows recipe has only `rows` metadata, not `{key}`"));
+        return Err(RecipeError::ExtraRowsMetadata {
+            recipe: what,
+            key: key.clone(),
+        }
+        .into());
     }
     acacia_dev_support::step_needs::parse(attributes.metadata.get("needs"))?;
-    let family = rows::family(family).ok_or_else(|| format!("{what}: `{family}` is not a rows family"))?;
+    let family = rows::family(family).ok_or_else(|| RecipeError::UnknownRowsFamily {
+        recipe: what.clone(),
+        family: family.to_owned(),
+    })?;
     let expected = format!("@cargo run --quiet -p acacia-dev-catalog --locked -- {}", family.name);
     if recipe.lines(&what)? != [expected.as_str()] {
-        return Err(format!("{what}: a rows recipe runs only `{expected}`"));
+        return Err(RecipeError::UnexpectedRowsCommand { recipe: what, expected }.into());
     }
     Ok(family)
 }
 
 /// Checks the recipe that prints each grouped step's build group for the
 /// step runner, [`print_build_groups`]: it belongs to no tier.
-fn groups_recipe(name: &str, recipe: &dump::Recipe, attributes: &dump::Attributes, source: &str) -> Result<(), String> {
+fn groups_recipe(
+    name: &str,
+    recipe: &dump::Recipe,
+    attributes: &dump::Attributes,
+    source: &str,
+) -> Result<(), RecipeError> {
     let what = format!("recipe `verify::{name}`");
     recipe.check_plain(&what)?;
     if let Some(key) = attributes.metadata.keys().find(|key| *key != "groups") {
-        return Err(format!(
-            "{what}: a groups recipe has only `groups` metadata, not `{key}`"
-        ));
+        return Err(RecipeError::ExtraGroupsMetadata {
+            recipe: what,
+            key: key.clone(),
+        });
     }
     if source != "build" {
-        return Err(format!(
-            "{what}: `groups={source}` names no groups; the catalog has `groups=build`"
-        ));
+        return Err(RecipeError::UnknownGroupsSource {
+            recipe: what,
+            source: source.to_owned(),
+        });
     }
     if let Some(tier) = attributes.groups.first() {
-        return Err(format!(
-            "{what}: a groups recipe is no step, so it has no tier `{tier}`"
-        ));
+        return Err(RecipeError::GroupsRecipeHasTier {
+            recipe: what,
+            tier: tier.clone(),
+        });
     }
     let expected = "@cargo run --quiet -p acacia-dev-catalog --locked -- build-groups";
     if recipe.lines(&what)? != [expected] {
-        return Err(format!("{what}: a groups recipe runs only `{expected}`"));
+        return Err(RecipeError::UnexpectedGroupsCommand { recipe: what, expected });
     }
     Ok(())
 }

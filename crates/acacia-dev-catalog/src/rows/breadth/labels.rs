@@ -11,7 +11,8 @@ use std::collections::BTreeMap;
 
 use crate::{cargo_hack::platforms::supports_windows, cargo_selection::command_selection, step_catalog::CatalogStep};
 
-use super::{Capability, Host, Row, RowKind};
+use super::{BreadthPolicyError, Capability, Host, Row, RowKind};
+use crate::rows::RowsError;
 
 /// The breadth packages whose library builds only for Apple targets, so they
 /// hold no tests elsewhere.
@@ -19,7 +20,7 @@ pub const MAC_ONLY_PACKAGES: &[&str] = &[];
 
 /// Set each row's host and the tier that runs it there, given each package's
 /// first platform cfg and the named steps a row can wait for.
-pub(super) fn label(rows: &mut [Row], cfgs: &BTreeMap<String, String>, named: &[CatalogStep]) -> Result<(), String> {
+pub(super) fn label(rows: &mut [Row], cfgs: &BTreeMap<String, String>, named: &[CatalogStep]) -> Result<(), RowsError> {
     let hosts = named
         .iter()
         .map(|step| (step.id.as_str(), step.host.as_str()))
@@ -37,9 +38,10 @@ pub(super) fn label(rows: &mut [Row], cfgs: &BTreeMap<String, String>, named: &[
         }
         let mut after_host_step = false;
         for id in row.waits {
-            let host = hosts
-                .get(id)
-                .ok_or_else(|| format!("breadth row `{}` waits for unknown step `{id}`", row.id))?;
+            let host = hosts.get(id).ok_or_else(|| BreadthPolicyError::UnknownWaitStep {
+                row_id: row.id.to_owned(),
+                wait_step: (*id).to_owned(),
+            })?;
             after_host_step |= if windows {
                 *host != "any"
             } else {

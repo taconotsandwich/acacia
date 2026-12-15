@@ -112,7 +112,7 @@ pub(super) fn spawn_native_plugin_build_thread(
                         if cancel.is_cancelled() {
                             NativePluginBuildFailure::Cancelled
                         } else {
-                            NativePluginBuildFailure::Message(error)
+                            NativePluginBuildFailure::Message(error.to_string())
                         }
                     })?
             {

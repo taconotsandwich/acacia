@@ -28,7 +28,7 @@ Package: `acacia-core`. Zone: tooling.
 | `typed_data`, `typed`, `source` | `TypedDataImporter`, `TypedDataImporters`, `RESERVED_PACKAGE_TYPE_NAMES`, `UnavailableTypedData`, field references; `bake_typed_acaciadata`, `write_output`, `write_payload`; `AcaciaDataSource` |
 | `copy_importer` | `CopyImporter` (id `copy`) and the `CopyImporterExtensions` packages contribute |
 | `source_path` | `canonical_source_input` |
-| `worker_request_hooks` | `WorkerRequestHook`, `WorkerRequestHooks`: per-importer execute timeouts and cleanup |
+| `worker_request_hooks` | `WorkerRequestHook`, `WorkerRequestHooks`, `WorkerRequestCleanupError`: per-importer execute timeouts and cleanup |
 | `authored_enum` | The enum rule for authored values: declared name, its snake_case form or a declared integer |
 | `model_importer`, `atex_texture_encoder` | `ModelFormatImporter`, `AtexModelImporter`, `AtexTextureEncoder` (`model-textures`) |
 

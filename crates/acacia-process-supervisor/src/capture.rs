@@ -1,4 +1,5 @@
 use std::{
+    fmt,
     io::Read,
     process::{Child, ChildStderr, ChildStdout, Command, Stdio},
     sync::mpsc::{self, Receiver, RecvTimeoutError, TryRecvError},
@@ -75,6 +76,59 @@ struct CaptureEvent {
     capture: StreamCapture,
 }
 
+/// Why attaching bounded output capture to a child process failed.
+#[derive(Debug)]
+pub enum PipeCaptureError {
+    MissingStdoutPipe {
+        description: String,
+    },
+    MissingStderrPipe {
+        description: String,
+    },
+    SpawnStdoutReader {
+        description: String,
+        source: std::io::Error,
+    },
+    SpawnStderrReader {
+        description: String,
+        source: std::io::Error,
+    },
+}
+
+impl fmt::Display for PipeCaptureError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::MissingStdoutPipe { description } => {
+                write!(
+                    formatter,
+                    "{description}: child stdout pipe was not available after spawn"
+                )
+            }
+            Self::MissingStderrPipe { description } => {
+                write!(
+                    formatter,
+                    "{description}: child stderr pipe was not available after spawn"
+                )
+            }
+            Self::SpawnStdoutReader { description, source } => {
+                write!(formatter, "{description}: start stdout capture reader: {source}")
+            }
+            Self::SpawnStderrReader { description, source } => {
+                write!(formatter, "{description}: start stderr capture reader: {source}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for PipeCaptureError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::SpawnStdoutReader { source, .. } | Self::SpawnStderrReader { source, .. } => Some(source),
+            Self::MissingStdoutPipe { .. } | Self::MissingStderrPipe { .. } => None,
+        }
+    }
+}
+
 pub struct BoundedPipeCapture {
     receiver: Receiver<CaptureEvent>,
     stdout: Option<StreamCapture>,
@@ -88,19 +142,17 @@ impl BoundedPipeCapture {
         command.stdout(Stdio::piped()).stderr(Stdio::piped());
     }
 
-    pub fn attach(child: &mut Child, description: &str) -> Result<Self, String> {
-        let stdout = child
-            .stdout
-            .take()
-            .ok_or_else(|| format!("{description}: child stdout pipe was not available after spawn"))?;
-        let stderr = child
-            .stderr
-            .take()
-            .ok_or_else(|| format!("{description}: child stderr pipe was not available after spawn"))?;
+    pub fn attach(child: &mut Child, description: &str) -> Result<Self, PipeCaptureError> {
+        let stdout = child.stdout.take().ok_or_else(|| PipeCaptureError::MissingStdoutPipe {
+            description: description.to_owned(),
+        })?;
+        let stderr = child.stderr.take().ok_or_else(|| PipeCaptureError::MissingStderrPipe {
+            description: description.to_owned(),
+        })?;
         Self::from_pipes(stdout, stderr, description)
     }
 
-    pub fn from_pipes(stdout: ChildStdout, stderr: ChildStderr, description: &str) -> Result<Self, String> {
+    pub fn from_pipes(stdout: ChildStdout, stderr: ChildStderr, description: &str) -> Result<Self, PipeCaptureError> {
         let (sender, receiver) = mpsc::channel();
         let stdout_sender = sender.clone();
         let stdout_reader = thread::Builder::new()
@@ -112,7 +164,10 @@ impl BoundedPipeCapture {
                     capture,
                 });
             })
-            .map_err(|error| format!("{description}: start stdout capture reader: {error}"))?;
+            .map_err(|source| PipeCaptureError::SpawnStdoutReader {
+                description: description.to_owned(),
+                source,
+            })?;
         let stderr_reader = match thread::Builder::new()
             .name("acacia-capture-stderr".to_owned())
             .spawn(move || {
@@ -123,9 +178,12 @@ impl BoundedPipeCapture {
                 });
             }) {
             Ok(reader) => reader,
-            Err(error) => {
+            Err(source) => {
                 drop(stdout_reader);
-                return Err(format!("{description}: start stderr capture reader: {error}"));
+                return Err(PipeCaptureError::SpawnStderrReader {
+                    description: description.to_owned(),
+                    source,
+                });
             }
         };
         Ok(Self {

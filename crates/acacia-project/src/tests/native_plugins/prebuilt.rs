@@ -201,11 +201,10 @@ fn a_built_editor_plugin_is_published_until_its_library_changes() {
     );
 
     build_c_plugin_with(project.path(), "c_plugin", &["-O2"]);
-    assert!(
-        editor_native::EditorNativeImage::load(project.path())
-            .unwrap_err()
-            .contains("rebuild")
-    );
+    assert!(matches!(
+        editor_native::EditorNativeImage::load(project.path()),
+        Err(editor_native::EditorNativeImageError::DeclaredPluginsMismatch)
+    ));
 
     let rebuilt = editor_native::build(project.path(), &manifest, &|| false)
         .unwrap()

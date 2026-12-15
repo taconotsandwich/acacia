@@ -1,5 +1,6 @@
 use std::{
     collections::HashSet,
+    io,
     path::{Path, PathBuf},
     process::Command,
     time::Instant,
@@ -15,6 +16,49 @@ use super::{
     play_image::{PlayImageBuildError, ProjectImageBuildOptions, refresh_cargo_lock},
 };
 
+#[derive(Debug, thiserror::Error)]
+pub enum EngineSourceError {
+    #[error("benchmark engine root: {source}")]
+    BenchmarkRootCanonicalize {
+        #[source]
+        source: io::Error,
+    },
+    #[error("benchmark source already configured")]
+    BenchmarkRootAlreadyConfigured,
+    #[error("engine workspace directory is missing")]
+    MissingWorkspaceDir,
+    #[error("{0}")]
+    Io(#[from] io::Error),
+    #[error("{0}")]
+    Capture(#[from] capture::CaptureError),
+    #[error(
+        "the editor was built from {compiled}, but its engine source at {} is now {actual}; \
+         rebuild the editor before building or loading native scripts",
+        editor_root.display()
+    )]
+    EditorSourceChanged {
+        compiled: Box<EngineBuildIdentity>,
+        editor_root: PathBuf,
+        actual: Box<EngineBuildIdentity>,
+    },
+    #[error(
+        "project scripts use engine {project_commit} at {} (dirty: {project_dirty}), \
+         but the editor uses {editor_commit} at {} (dirty: {editor_dirty}). \
+         Use an editor built from the project's pinned engine, or update the project's \
+         Cargo dependencies explicitly; native scripts were not built",
+        project_root.display(),
+        editor_root.display()
+    )]
+    EngineMismatch {
+        project_commit: String,
+        project_root: PathBuf,
+        project_dirty: bool,
+        editor_commit: String,
+        editor_root: PathBuf,
+        editor_dirty: bool,
+    },
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct EngineSource {
     pub root: PathBuf,
@@ -26,25 +70,24 @@ static BENCHMARK_ENGINE_ROOT: std::sync::OnceLock<PathBuf> = std::sync::OnceLock
 
 impl EngineSource {
     #[cfg(any(test, feature = "benchmarks"))]
-    pub(super) fn set_benchmark_root(root: &Path) -> Result<(), String> {
+    pub(super) fn set_benchmark_root(root: &Path) -> Result<(), EngineSourceError> {
         let root = root
             .canonicalize()
-            .map_err(|error| format!("benchmark engine root: {error}"))?;
+            .map_err(|source| EngineSourceError::BenchmarkRootCanonicalize { source })?;
         BENCHMARK_ENGINE_ROOT
             .set(root)
-            .map_err(|_| "benchmark source already configured".into())
+            .map_err(|_| EngineSourceError::BenchmarkRootAlreadyConfigured)
     }
-    pub(super) fn editor_root() -> Result<PathBuf, String> {
+    pub(super) fn editor_root() -> Result<PathBuf, EngineSourceError> {
         #[cfg(any(test, feature = "benchmarks"))]
         if let Some(root) = BENCHMARK_ENGINE_ROOT.get() {
             return Ok(root.clone());
         }
-        Path::new(env!("CARGO_MANIFEST_DIR"))
+        Ok(Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent()
             .and_then(Path::parent)
-            .ok_or_else(|| "engine workspace directory is missing".to_owned())?
-            .canonicalize()
-            .map_err(|error| error.to_string())
+            .ok_or(EngineSourceError::MissingWorkspaceDir)?
+            .canonicalize()?)
     }
 
     pub(super) fn resolve(
@@ -81,33 +124,32 @@ impl EngineSource {
         Ok(source)
     }
 
-    pub(super) fn require_current(&self) -> Result<(), String> {
+    pub(super) fn require_current(&self) -> Result<(), EngineSourceError> {
         self.require_editor(&Self::editor_root()?, &acacia_engine_identity::compiled())
     }
 
-    fn require_editor(&self, editor_root: &Path, compiled: &EngineBuildIdentity) -> Result<(), String> {
+    fn require_editor(&self, editor_root: &Path, compiled: &EngineBuildIdentity) -> Result<(), EngineSourceError> {
         capture::require_unchanged(&self.root, &self.identity)?;
         let editor = capture::from_source(editor_root)?;
         if &editor != compiled {
-            return Err(format!(
-                "the editor was built from {compiled}, but its engine source at {} is now {editor}; rebuild the editor before building or loading native scripts",
-                editor_root.display()
-            ));
+            return Err(EngineSourceError::EditorSourceChanged {
+                compiled: Box::new(compiled.clone()),
+                editor_root: editor_root.to_path_buf(),
+                actual: Box::new(editor),
+            });
         }
         // A dirty checkout only identifies that one directory. Equal Git commit
         // IDs cannot establish that two independently edited trees are identical.
-        let same_tree = self.root.canonicalize().map_err(|error| error.to_string())?
-            == editor_root.canonicalize().map_err(|error| error.to_string())?;
+        let same_tree = self.root.canonicalize()? == editor_root.canonicalize()?;
         if self.identity != editor || (!same_tree && (self.identity.is_dirty() || editor.is_dirty())) {
-            return Err(format!(
-                "project scripts use engine {} at {} (dirty: {}), but the editor uses {} at {} (dirty: {}). Use an editor built from the project's pinned engine, or update the project's Cargo dependencies explicitly; native scripts were not built",
-                self.identity.commit(),
-                self.root.display(),
-                self.identity.is_dirty(),
-                editor.commit(),
-                editor_root.display(),
-                editor.is_dirty(),
-            ));
+            return Err(EngineSourceError::EngineMismatch {
+                project_commit: self.identity.commit().to_owned(),
+                project_root: self.root.clone(),
+                project_dirty: self.identity.is_dirty(),
+                editor_commit: editor.commit().to_owned(),
+                editor_root: editor_root.to_path_buf(),
+                editor_dirty: editor.is_dirty(),
+            });
         }
         Ok(())
     }
@@ -130,7 +172,7 @@ fn resolve_script_graph(
     // adding engine crates. This avoids both mixed-engine lockfile collisions
     // and features activated by unrelated members of an authored workspace.
     let probe = build_root.join("engine-resolution");
-    std::fs::create_dir_all(probe.join("src")).map_err(|error| error.to_string())?;
+    std::fs::create_dir_all(probe.join("src"))?;
     let manifest = toml::Table::from_iter([
         (
             "package".into(),
@@ -148,19 +190,15 @@ fn resolve_script_graph(
             script_dependencies(plugins, options.server, options.tests)?.into(),
         ),
     ]);
-    std::fs::write(
-        probe.join("Cargo.toml"),
-        toml::to_string(&manifest).map_err(|error| error.to_string())?,
-    )
-    .map_err(|error| error.to_string())?;
-    std::fs::write(probe.join("src/lib.rs"), "").map_err(|error| error.to_string())?;
+    std::fs::write(probe.join("Cargo.toml"), toml::to_string(&manifest)?)?;
+    std::fs::write(probe.join("src/lib.rs"), "")?;
     // Start from the engine's resolution, as the image build does. Without a
     // lockfile Cargo reselects every registry dependency and cannot select a
     // version the engine still locks after it was yanked.
     refresh_cargo_lock(engine_lock, &probe)?;
     let target = match options.target {
         Some(target) => target.to_owned(),
-        None => super::rustc_host_target(deadline, should_cancel).map_err(|error| error.to_string())?,
+        None => super::rustc_host_target(deadline, should_cancel)?,
     };
     let mut command = metadata_command(engine_root, &probe, &target, options.server)?;
     let output = acacia_process_supervisor::run_captured(
@@ -170,22 +208,23 @@ fn resolve_script_graph(
         should_cancel,
     )?;
     if !output.status.success() {
-        return Err(format!(
-            "could not resolve the project's Rust script dependencies before selecting its engine: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        )
-        .into());
+        return Err(PlayImageBuildError::ScriptGraphNonZeroExit {
+            status: output.status,
+            stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+        });
     }
-    serde_json::from_slice(&output.stdout)
-        .map_err(|error| format!("invalid project script cargo metadata: {error}").into())
+    serde_json::from_slice(&output.stdout).map_err(PlayImageBuildError::InvalidScriptMetadataJson)
 }
 
-fn select_root(metadata: &Metadata, editor: &Path) -> Result<PathBuf, String> {
+fn select_root(metadata: &Metadata, editor: &Path) -> Result<PathBuf, PlayImageBuildError> {
     let graph = metadata
         .resolve
         .as_ref()
-        .ok_or("Cargo returned no script dependency graph")?;
-    let root = graph.root.clone().ok_or("Cargo returned no script resolution root")?;
+        .ok_or(PlayImageBuildError::MissingScriptDependencyGraph)?;
+    let root = graph
+        .root
+        .clone()
+        .ok_or(PlayImageBuildError::MissingScriptResolutionRoot)?;
     let mut reached = HashSet::<PackageId>::new();
     let mut pending = vec![root];
     while let Some(id) = pending.pop() {
@@ -219,16 +258,13 @@ fn select_root(metadata: &Metadata, editor: &Path) -> Result<PathBuf, String> {
             .parent()
             .and_then(Path::parent)
             .and_then(Path::parent)
-            .ok_or("script API does not belong to an engine source tree")?
+            .ok_or(PlayImageBuildError::ScriptApiMissingEngineRoot)?
             .to_path_buf();
         if root.join("crates/acacia-script-rs/Cargo.toml") != path {
-            return Err(format!(
-                "script API {} is not part of a complete Acacia engine source tree",
-                path.display()
-            ));
+            return Err(PlayImageBuildError::ScriptApiIncompleteEngineTree { path });
         }
         if selected.as_ref().is_some_and(|previous| previous != &root) {
-            return Err("project script dependencies resolve to multiple Acacia engine sources; align their Cargo dependencies before building".to_owned());
+            return Err(PlayImageBuildError::MultipleEngineSources);
         }
         selected = Some(root);
     }
@@ -241,12 +277,11 @@ fn select_root(metadata: &Metadata, editor: &Path) -> Result<PathBuf, String> {
         let expected = selected.join(relative);
         let actual = package.manifest_path.as_std_path();
         if actual != expected {
-            return Err(format!(
-                "project script dependency '{}' comes from {}, but its engine requires {}; align the project's Cargo dependencies before building",
-                package.name,
-                actual.display(),
-                expected.display()
-            ));
+            return Err(PlayImageBuildError::ScriptDependencyEngineMismatch {
+                package: package.name.to_string(),
+                actual: actual.to_path_buf(),
+                expected,
+            });
         }
     }
     Ok(selected)

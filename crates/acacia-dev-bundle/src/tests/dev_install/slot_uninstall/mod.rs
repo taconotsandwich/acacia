@@ -62,7 +62,7 @@ fn mismatched_owner_blocks_removal() {
 
     let error = uninstall_bundle_slot(&layout, &slot.id).unwrap_err();
 
-    assert!(error.contains("ownership receipt does not match"));
+    assert!(error.to_string().contains("ownership receipt does not match"));
     assert!(slot.payload_dir.exists());
     assert!(slot.receipt_path.exists());
 }
@@ -85,7 +85,7 @@ fn rollback_restores_payload_and_returns_original_error() {
     fs::remove_file(&layout.active_path).unwrap();
 
     let error = rollback(
-        String::from("simulated failure"),
+        InstallError::NotInstalled,
         UninstallRollback {
             trash: &trash,
             slot: &slot,
@@ -99,7 +99,7 @@ fn rollback_restores_payload_and_returns_original_error() {
     )
     .unwrap_err();
 
-    assert_eq!(error, "simulated failure");
+    assert!(matches!(error, InstallError::NotInstalled), "{error}");
     assert!(slot.payload_dir.exists());
     assert_eq!(read_active(&layout).unwrap(), Some(slot.id.clone()));
     assert_eq!(
@@ -120,14 +120,20 @@ fn restore_payload_error_restores_payload_and_reports_ownership_error() {
     let trash = sibling_transaction_path(&slot.payload_dir, "remove", &token).unwrap();
     fs::rename(&slot.payload_dir, &trash).unwrap();
 
-    let error = restore_payload_error(String::from("mismatch"), &trash, &slot).unwrap_err();
-    assert_eq!(error, "bundle ownership changed during uninstall: mismatch");
+    let error = restore_payload_error(InstallError::ApplicationReceiptMismatch, &trash, &slot).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "bundle ownership changed during uninstall: installed application does not match its ownership receipt"
+    );
     assert!(slot.payload_dir.exists());
     assert!(!trash.exists());
 
-    let rollback_error = restore_payload_error(String::from("mismatch"), &trash, &slot).unwrap_err();
+    let rollback_error = restore_payload_error(InstallError::ApplicationReceiptMismatch, &trash, &slot).unwrap_err();
     assert!(
-        rollback_error.contains("bundle ownership changed during uninstall: mismatch; rollback failed:"),
+        rollback_error.to_string().contains(
+            "bundle ownership changed during uninstall: \
+             installed application does not match its ownership receipt; rollback failed:"
+        ),
         "{rollback_error}"
     );
 }

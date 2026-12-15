@@ -1,12 +1,16 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
-    sync::OnceLock,
+    sync::{Mutex, PoisonError},
 };
 
 use cargo_metadata::{Package, Target, TargetKind};
 
 use acacia_dev_support::workspace_metadata;
+
+#[path = "cargo_inventory/error.rs"]
+mod error;
+pub use error::CargoInventoryError;
 
 #[path = "cargo_inventory/feature_gate.rs"]
 mod feature_gate;
@@ -70,20 +74,27 @@ pub struct CargoInventory {
     pub packages: BTreeMap<String, InventoryPackage>,
 }
 
-static WORKSPACE_INVENTORY: OnceLock<(PathBuf, Result<CargoInventory, String>)> = OnceLock::new();
+static WORKSPACE_INVENTORY: Mutex<BTreeMap<PathBuf, CargoInventory>> = Mutex::new(BTreeMap::new());
 
 impl CargoInventory {
-    pub fn workspace(root: &Path) -> Result<Self, String> {
-        let (cached_root, inventory) =
-            WORKSPACE_INVENTORY.get_or_init(|| (root.to_path_buf(), Self::load_workspace(root)));
-        if cached_root == root {
-            inventory.clone()
-        } else {
-            Self::load_workspace(root)
+    pub fn workspace(root: &Path) -> Result<Self, CargoInventoryError> {
+        if let Some(inventory) = WORKSPACE_INVENTORY
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(root)
+            .cloned()
+        {
+            return Ok(inventory);
         }
+        let inventory = Self::load_workspace(root)?;
+        WORKSPACE_INVENTORY
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(root.to_path_buf(), inventory.clone());
+        Ok(inventory)
     }
 
-    fn load_workspace(root: &Path) -> Result<Self, String> {
+    fn load_workspace(root: &Path) -> Result<Self, CargoInventoryError> {
         let metadata = workspace_metadata(root)?;
         let workspace_packages = metadata
             .packages
@@ -116,7 +127,9 @@ impl CargoInventory {
     }
 
     #[cfg(test)]
-    pub fn workspace_source_cfg_roots(root: &Path) -> Result<Vec<(String, String, Option<FeaturePredicate>)>, String> {
+    pub fn workspace_source_cfg_roots(
+        root: &Path,
+    ) -> Result<Vec<(String, String, Option<FeaturePredicate>)>, CargoInventoryError> {
         let metadata = workspace_metadata(root)?;
         let mut roots = Vec::new();
         for package in metadata
@@ -138,7 +151,7 @@ impl CargoInventory {
 
     /// The workspace's member packages, as Cargo metadata describes them.
     #[cfg(test)]
-    pub fn workspace_members(root: &Path) -> Result<Vec<Package>, String> {
+    pub fn workspace_members(root: &Path) -> Result<Vec<Package>, CargoInventoryError> {
         let metadata = workspace_metadata(root)?;
         let members = metadata.workspace_members;
         Ok(metadata
@@ -153,7 +166,7 @@ impl CargoInventory {
         package: &Package,
         workspace_features: &BTreeMap<String, WorkspacePackageFeatures>,
         libraries: &MacroLibraries,
-    ) -> Result<(), String> {
+    ) -> Result<(), CargoInventoryError> {
         let settings = ManifestTargetSettings::load(package)?;
         let package_features = package.features.keys().cloned().collect::<BTreeSet<_>>();
         let targets = package
@@ -166,10 +179,10 @@ impl CargoInventory {
                 .iter()
                 .any(|target| target.name == *custom && target.kind == InventoryKind::CustomHarness)
             {
-                return Err(format!(
-                    "{} declares custom test harness `{custom}` but Cargo metadata omits it",
-                    package.name
-                ));
+                return Err(CargoInventoryError::MissingCustomTestHarness {
+                    package: package.name.to_string(),
+                    harness: custom.clone(),
+                });
             }
         }
         if self
@@ -185,10 +198,9 @@ impl CargoInventory {
             )
             .is_some()
         {
-            return Err(format!(
-                "Cargo metadata contains duplicate workspace package `{}`",
-                package.name
-            ));
+            return Err(CargoInventoryError::DuplicateWorkspacePackage {
+                package: package.name.to_string(),
+            });
         }
         Ok(())
     }
@@ -217,20 +229,25 @@ struct ManifestTargetSettings {
 }
 
 impl ManifestTargetSettings {
-    fn load(package: &Package) -> Result<Self, String> {
+    fn load(package: &Package) -> Result<Self, CargoInventoryError> {
         let path = package.manifest_path.as_std_path();
-        let text = std::fs::read_to_string(path).map_err(|error| format!("read {}: {error}", path.display()))?;
+        let text = std::fs::read_to_string(path).map_err(|source| CargoInventoryError::ReadManifest {
+            path: path.to_path_buf(),
+            source,
+        })?;
         Self::parse(path, &text)
     }
 
-    fn parse(path: &Path, text: &str) -> Result<Self, String> {
-        let manifest =
-            toml::from_str::<toml::Value>(text).map_err(|error| format!("parse {}: {error}", path.display()))?;
+    fn parse(path: &Path, text: &str) -> Result<Self, CargoInventoryError> {
+        let manifest = toml::from_str::<toml::Value>(text).map_err(|source| CargoInventoryError::ParseManifest {
+            path: path.to_path_buf(),
+            source,
+        })?;
         let mut settings = Self::default();
         if let Some(library) = manifest.get("lib") {
             let library = library
                 .as_table()
-                .ok_or_else(|| format!("parse {}: `[lib]` must be a table", path.display()))?;
+                .ok_or_else(|| invalid_manifest(path, "`[lib]` must be a table"))?;
             settings.library_bench = optional_bool(library, "bench", "[lib]", path)?;
             settings.library_harness = optional_bool(library, "harness", "[lib]", path)?;
         }
@@ -251,17 +268,17 @@ impl ManifestTargetSettings {
         section: &str,
         kind: ManifestTargetKind,
         path: &Path,
-    ) -> Result<(), String> {
+    ) -> Result<(), CargoInventoryError> {
         let Some(value) = manifest.get(section) else {
             return Ok(());
         };
         let targets = value
             .as_array()
-            .ok_or_else(|| format!("parse {}: `[[{section}]]` must be an array of tables", path.display()))?;
+            .ok_or_else(|| invalid_manifest(path, format!("`[[{section}]]` must be an array of tables")))?;
         for target in targets {
             let table = target
                 .as_table()
-                .ok_or_else(|| format!("parse {}: `[[{section}]]` entry must be a table", path.display()))?;
+                .ok_or_else(|| invalid_manifest(path, format!("`[[{section}]]` entry must be a table")))?;
             let bench = optional_bool(table, "bench", &format!("[[{section}]]"), path)?;
             let harness = optional_bool(table, "harness", &format!("[[{section}]]"), path)?;
             if bench.is_none() && harness.is_none() {
@@ -272,26 +289,23 @@ impl ManifestTargetSettings {
                 .and_then(toml::Value::as_str)
                 .filter(|name| !name.is_empty())
                 .ok_or_else(|| {
-                    format!(
-                        "parse {}: `[[{section}]]` target settings require a nonempty name",
-                        path.display()
-                    )
+                    invalid_manifest(path, format!("`[[{section}]]` target settings require a nonempty name"))
                 })?;
             if let Some(bench) = bench {
                 let key = (kind, name.to_owned());
                 if self.bench_overrides.insert(key, bench).is_some() {
-                    return Err(format!(
-                        "parse {}: duplicate `[[{section}]]` bench setting for `{name}`",
-                        path.display()
+                    return Err(invalid_manifest(
+                        path,
+                        format!("duplicate `[[{section}]]` bench setting for `{name}`"),
                     ));
                 }
             }
             if let Some(harness) = harness {
                 let key = (kind, name.to_owned());
                 if self.harness_overrides.insert(key, harness).is_some() {
-                    return Err(format!(
-                        "parse {}: duplicate `[[{section}]]` harness setting for `{name}`",
-                        path.display()
+                    return Err(invalid_manifest(
+                        path,
+                        format!("duplicate `[[{section}]]` harness setting for `{name}`"),
                     ));
                 }
             }
@@ -333,13 +347,25 @@ impl ManifestTargetSettings {
     }
 }
 
-fn optional_bool(table: &toml::value::Table, key: &str, target: &str, path: &Path) -> Result<Option<bool>, String> {
+fn invalid_manifest(path: &Path, message: impl Into<String>) -> CargoInventoryError {
+    CargoInventoryError::InvalidManifest {
+        path: path.to_path_buf(),
+        message: message.into(),
+    }
+}
+
+fn optional_bool(
+    table: &toml::value::Table,
+    key: &str,
+    target: &str,
+    path: &Path,
+) -> Result<Option<bool>, CargoInventoryError> {
     table
         .get(key)
         .map(|value| {
             value
                 .as_bool()
-                .ok_or_else(|| format!("parse {}: `{target}.{key}` must be a boolean", path.display()))
+                .ok_or_else(|| invalid_manifest(path, format!("`{target}.{key}` must be a boolean")))
         })
         .transpose()
 }
@@ -400,7 +426,7 @@ fn inventory_target(
     settings: &ManifestTargetSettings,
     package_features: &BTreeSet<String>,
     libraries: &MacroLibraries,
-) -> Result<InventoryTarget, String> {
+) -> Result<InventoryTarget, CargoInventoryError> {
     let mut target_kinds = target.kind.iter().map(ToString::to_string).collect::<Vec<_>>();
     target_kinds.sort();
     target_kinds.dedup();

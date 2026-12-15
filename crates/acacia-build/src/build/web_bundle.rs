@@ -57,45 +57,50 @@ pub(super) fn bundle_web(
 pub(super) fn write_web_asset_manifest(output_dir: &Path) -> Result<(), CliError> {
     let manifest_path = output_dir.join(WEB_ASSET_MANIFEST_FILE);
     let mut files = Vec::new();
-    for path in walk_files(output_dir, WalkOptions::default())
-        .map_err(|err| CliError::Other(format!("failed to walk Web bundle {}: {err}", output_dir.display())))?
+    for path in
+        walk_files(output_dir, WalkOptions::default()).map_err(|source| crate::error::WebBuildError::WalkWebBundle {
+            dir: output_dir.to_path_buf(),
+            source,
+        })?
     {
         if path == manifest_path {
             continue;
         }
-        let relative = path.strip_prefix(output_dir).map_err(|err| {
-            CliError::Other(format!(
-                "failed to make Web bundle path {} relative to {}: {err}",
-                path.display(),
-                output_dir.display()
-            ))
-        })?;
+        let relative =
+            path.strip_prefix(output_dir)
+                .map_err(|source| crate::error::WebBuildError::WebBundleRelativePath {
+                    path: path.clone(),
+                    dir: output_dir.to_path_buf(),
+                    source,
+                })?;
         let mut components = Vec::new();
         for component in relative.components() {
             let Component::Normal(component) = component else {
-                return Err(CliError::Other(format!(
-                    "failed to encode Web bundle relative path {}",
-                    relative.display()
-                )));
+                return Err(crate::error::WebBuildError::EncodeWebBundleRelativePath {
+                    path: relative.to_path_buf(),
+                }
+                .into());
             };
-            components.push(component.to_str().ok_or_else(|| {
-                CliError::Other(format!(
-                    "failed to encode non-UTF-8 Web bundle path {}",
-                    relative.display()
-                ))
-            })?);
+            components.push(
+                component
+                    .to_str()
+                    .ok_or_else(|| crate::error::WebBuildError::NonUtf8WebBundlePath {
+                        path: relative.to_path_buf(),
+                    })?,
+            );
         }
         let relative_path = components.join("/");
         let byte_length = std::fs::metadata(&path)
-            .map_err(|err| {
-                CliError::Other(format!(
-                    "failed to read Web bundle file metadata {}: {err}",
-                    path.display()
-                ))
+            .map_err(|source| crate::error::WebBuildError::ReadWebBundleMetadata {
+                path: path.clone(),
+                source,
             })?
             .len();
-        let digest = acacia_asset::hash_file(&path)
-            .map_err(|err| CliError::Other(format!("failed to hash Web bundle file {}: {err}", path.display())))?;
+        let digest =
+            acacia_asset::hash_file(&path).map_err(|source| crate::error::WebBuildError::HashWebBundleFile {
+                path: path.clone(),
+                source,
+            })?;
         files.push(WebAssetManifestEntry {
             path: relative_path,
             byte_length,
@@ -108,13 +113,13 @@ pub(super) fn write_web_asset_manifest(output_dir: &Path) -> Result<(), CliError
         version: WEB_ASSET_MANIFEST_VERSION,
         files,
     };
-    let bytes = serde_json::to_vec(&manifest)
-        .map_err(|err| CliError::Other(format!("failed to encode Web asset manifest: {err}")))?;
-    std::fs::write(&manifest_path, bytes).map_err(|err| {
-        CliError::Other(format!(
-            "failed to write Web asset manifest {}: {err}",
-            manifest_path.display()
-        ))
+    let bytes = serde_json::to_vec(&manifest).map_err(crate::error::WebBuildError::EncodeWebAssetManifest)?;
+    std::fs::write(&manifest_path, bytes).map_err(|source| {
+        crate::error::WebBuildError::WriteWebAssetManifest {
+            path: manifest_path,
+            source,
+        }
+        .into()
     })
 }
 
@@ -131,8 +136,11 @@ pub(super) fn write_web_bundle_files(
 ) -> Result<(), CliError> {
     let title = html_escape(app_name);
     let canvas_id = "acacia-canvas";
-    let canvas_id_json = serde_json::to_string(canvas_id)
-        .map_err(|err| CliError::Other(format!("failed to encode canvas id: {err}")))?;
+    let canvas_id_json =
+        serde_json::to_string(canvas_id).map_err(|source| crate::error::WebBuildError::EncodeWebIndexJson {
+            field: "canvas id",
+            source,
+        })?;
     let canvas_attrs = web_canvas_attributes(player_config);
     let canvas_css = web_canvas_css(player_config);
     let cache_token = web_cache_token_for_files(
@@ -149,13 +157,19 @@ pub(super) fn write_web_bundle_files(
             "scripts/acacia_managed_config.js",
         ],
     )?;
-    let cache_token_json = serde_json::to_string(&cache_token)
-        .map_err(|err| CliError::Other(format!("failed to encode web cache token: {err}")))?;
+    let cache_token_json =
+        serde_json::to_string(&cache_token).map_err(|source| crate::error::WebBuildError::EncodeWebIndexJson {
+            field: "web cache token",
+            source,
+        })?;
     let main_js_src = format!("./main.js?v={cache_token}");
     let runtime_js_src = format!("./pkg/acacia_runtime.js?v={cache_token}");
     let boot_script = if audio_web_worklet {
-        let main_js_src_json = serde_json::to_string(&main_js_src)
-            .map_err(|err| CliError::Other(format!("failed to encode main.js URL: {err}")))?;
+        let main_js_src_json =
+            serde_json::to_string(&main_js_src).map_err(|source| crate::error::WebBuildError::EncodeWebIndexJson {
+                field: "main.js URL",
+                source,
+            })?;
         format!(
             r#"<script type="module">
     if (!globalThis.crossOriginIsolated) {{
@@ -362,10 +376,14 @@ fn load_player_config(ctx: &BuildContext) -> Result<PlayerConfig, CliError> {
     }
 
     let text = std::fs::read_to_string(&path)?;
-    let table = toml::from_str::<acacia_binary::Table>(&text)
-        .map_err(|err| CliError::Other(format!("failed to parse player settings {}: {err}", path.display())))?;
+    let table = toml::from_str::<acacia_binary::Table>(&text).map_err(|source| {
+        crate::error::WebBuildError::ParsePlayerSettings {
+            path: path.clone(),
+            source,
+        }
+    })?;
     PlayerConfig::from_settings_table(&table)
-        .map_err(|err| CliError::Other(format!("failed to load player settings {}: {err}", path.display())))
+        .map_err(|source| crate::error::WebBuildError::LoadPlayerSettings { path, source }.into())
 }
 
 fn web_canvas_attributes(config: &PlayerConfig) -> String {

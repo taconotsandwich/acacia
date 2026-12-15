@@ -21,9 +21,7 @@ pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliE
     let protection = persistence_protection(&persistence)?;
     let persistence_secret_key_env = persistence.secret_key_env_name().map(str::to_string);
     if protection.protected && persistence_secret_key_env.is_none() {
-        return Err(CliError::Other(
-            "persistence protection requires secret_key_env".to_string(),
-        ));
+        return Err(crate::error::HostBuildError::PersistenceProtectionRequiresSecretKeyEnv.into());
     }
 
     let manifest = RuntimeManifest {
@@ -63,12 +61,8 @@ struct PersistenceProtection {
 fn persistence_protection(persistence: &PersistenceSection) -> Result<PersistenceProtection, CliError> {
     let encryption = persistence
         .encryption
-        .parse::<acacia_storage::PersistenceEncryption>()
-        .map_err(|err| CliError::Other(err.to_string()))?;
-    let integrity = persistence
-        .integrity
-        .parse::<acacia_storage::PersistenceIntegrity>()
-        .map_err(|err| CliError::Other(err.to_string()))?;
+        .parse::<acacia_storage::PersistenceEncryption>()?;
+    let integrity = persistence.integrity.parse::<acacia_storage::PersistenceIntegrity>()?;
     Ok(PersistenceProtection {
         encryption: encryption.as_str().to_string(),
         integrity: integrity.as_str().to_string(),
@@ -86,9 +80,11 @@ fn persistence_protection(persistence: &PersistenceSection) -> Result<Persistenc
         ("integrity", &persistence.integrity),
     ] {
         if value != "none" {
-            return Err(CliError::Other(format!(
-                "persistence {setting} '{value}' needs the acacia-persistence engine package, which this build does not compile"
-            )));
+            return Err(crate::error::HostBuildError::PersistencePackageNotCompiled {
+                setting,
+                value: value.clone(),
+            }
+            .into());
         }
     }
     Ok(PersistenceProtection {
@@ -105,7 +101,7 @@ fn project_renderers(ctx: &BuildContext) -> Result<RendererManifest, CliError> {
         &ctx.import_target()?,
         ctx.engine_packages.enabled(),
     )
-    .map_err(|error| CliError::Other(error.to_string()))
+    .map_err(Into::into)
 }
 
 /// acacia-build links acacia-render only with the acacia-rendering package. A
@@ -380,8 +376,13 @@ pub(super) fn step_copy_project_settings(ctx: &BuildContext) -> Result<(), CliEr
                     continue;
                 }
                 let text = std::fs::read_to_string(&path)?;
-                let table = acacia_app::settings::decode_authored_settings_table(text.as_bytes())
-                    .map_err(|e| CliError::Other(format!("failed to parse settings {}: {e}", path.display())))?;
+                let table =
+                    acacia_app::settings::decode_authored_settings_table(text.as_bytes()).map_err(|source| {
+                        crate::error::HostBuildError::ParseAuthoredSettings {
+                            path: path.clone(),
+                            source,
+                        }
+                    })?;
                 let bytes = acacia_binary::binary_value::encode(&acacia_binary::Value::Table(table))?;
                 std::fs::write(dst_dir.join(file_name), bytes)?;
                 count += 1;
@@ -398,11 +399,11 @@ fn packed_node_path_for_startup_world(path: &str) -> Result<String, CliError> {
     let mut packed = project_relative
         .strip_prefix("assets")
         .map(Path::to_path_buf)
-        .map_err(|_| CliError::Other("startup_world must be under assets/".to_string()))?;
+        .map_err(|_| crate::error::AssetBuildError::StartupWorldOutsideAssets {
+            path: project_relative.clone(),
+        })?;
     if packed.as_os_str().is_empty() {
-        return Err(CliError::Other(
-            "startup_world must point to a .acacia file under assets/".to_string(),
-        ));
+        return Err(crate::error::AssetBuildError::StartupWorldMissingFileName { path: project_relative }.into());
     }
     packed.set_extension("bin");
     Ok(packed.to_string_lossy().replace('\\', "/"))
@@ -411,15 +412,19 @@ fn packed_node_path_for_startup_world(path: &str) -> Result<String, CliError> {
 pub(super) fn validated_startup_world_path(path: &str) -> Result<PathBuf, CliError> {
     let source = Path::new(path);
     if source.as_os_str().is_empty() {
-        return Err(CliError::Other("startup_world must not be empty".to_string()));
+        return Err(crate::error::AssetBuildError::EmptyStartupWorld.into());
     }
     if source.is_absolute() {
-        return Err(CliError::Other("startup_world must be project-relative".to_string()));
+        return Err(crate::error::AssetBuildError::AbsoluteStartupWorld {
+            path: source.to_path_buf(),
+        }
+        .into());
     }
     if source.extension().and_then(|value| value.to_str()) != Some("acacia") {
-        return Err(CliError::Other(
-            "startup_world must point to a .acacia node file".to_string(),
-        ));
+        return Err(crate::error::AssetBuildError::StartupWorldNotAcacia {
+            path: source.to_path_buf(),
+        }
+        .into());
     }
 
     let mut normalized = PathBuf::new();
@@ -428,9 +433,10 @@ pub(super) fn validated_startup_world_path(path: &str) -> Result<PathBuf, CliErr
             Component::Normal(value) => normalized.push(value),
             Component::CurDir => {}
             Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
-                return Err(CliError::Other(
-                    "startup_world must stay inside the project".to_string(),
-                ));
+                return Err(crate::error::AssetBuildError::StartupWorldOutsideProject {
+                    path: source.to_path_buf(),
+                }
+                .into());
             }
         }
     }
@@ -440,9 +446,7 @@ pub(super) fn validated_startup_world_path(path: &str) -> Result<PathBuf, CliErr
 fn validate_manifest_software_adapter(policy: SoftwareAdapterPolicy) -> Result<SoftwareAdapterPolicy, CliError> {
     match policy {
         SoftwareAdapterPolicy::Forbid | SoftwareAdapterPolicy::Require => Ok(policy),
-        SoftwareAdapterPolicy::Allow => Err(CliError::Other(
-            "unknown software adapter policy 'allow' in runtime manifest".to_string(),
-        )),
+        SoftwareAdapterPolicy::Allow => Err(crate::error::HostBuildError::SoftwareAdapterAllowNotPermitted.into()),
     }
 }
 

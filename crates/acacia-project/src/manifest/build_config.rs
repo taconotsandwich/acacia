@@ -145,6 +145,15 @@ fn validate_host_profile_name<E: de::Error>(name: &str) -> Result<(), E> {
     Ok(())
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum HostProfileSelectError {
+    #[error(
+        "unknown host profile '{name}'; declared profiles: {} (or the builtin 'std')",
+        declared.join(", ")
+    )]
+    UnknownProfile { name: String, declared: Vec<String> },
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HostSelection<'a> {
     Std,
@@ -152,7 +161,7 @@ pub enum HostSelection<'a> {
 }
 
 impl BuildHostSection {
-    pub fn select(&self, flag: Option<&str>) -> Result<HostSelection<'_>, String> {
+    pub fn select(&self, flag: Option<&str>) -> Result<HostSelection<'_>, HostProfileSelectError> {
         let Some(name) = flag.or(self.default.as_deref()) else {
             return Ok(HostSelection::Std);
         };
@@ -163,10 +172,11 @@ impl BuildHostSection {
             return Ok(HostSelection::Profile(declared_name, profile));
         }
 
-        let declared = self.profiles.keys().map(String::as_str).collect::<Vec<_>>().join(", ");
-        Err(format!(
-            "unknown host profile '{name}'; declared profiles: {declared} (or the builtin 'std')"
-        ))
+        let declared = self.profiles.keys().cloned().collect();
+        Err(HostProfileSelectError::UnknownProfile {
+            name: name.to_owned(),
+            declared,
+        })
     }
 }
 

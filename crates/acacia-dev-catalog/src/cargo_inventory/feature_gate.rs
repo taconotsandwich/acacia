@@ -8,6 +8,7 @@ use syn::{
     AttrStyle, Attribute, Expr, Item, Lit, Meta, MetaList, MetaNameValue, Token, ext::IdentExt, punctuated::Punctuated,
 };
 
+use super::CargoInventoryError;
 use item_macros::ItemMacros;
 pub use item_macros::MacroLibraries;
 pub use module_tests::{GatedModule, ModuleTest, first_test, possibly_contains_test};
@@ -36,7 +37,10 @@ pub(super) struct ParsedSourceFeatureGate {
 }
 
 impl FeaturePredicate {
-    pub(super) fn load(path: &Path, available_features: &BTreeSet<String>) -> Result<ParsedSourceFeatureGate, String> {
+    pub(super) fn load(
+        path: &Path,
+        available_features: &BTreeSet<String>,
+    ) -> Result<ParsedSourceFeatureGate, CargoInventoryError> {
         let file = parse_source(path)?;
         let mut spliced = Vec::new();
         spliced_modules(path, &file.items, &[], &mut spliced)?;
@@ -56,10 +60,11 @@ impl FeaturePredicate {
         if let Some(predicate) = &predicate {
             let unknown = undeclared_features(predicate, available_features);
             if !unknown.is_empty() {
-                return Err(format!(
-                    "Cargo target source {} references undeclared package features {unknown:?}",
-                    path.display()
-                ));
+                return Err(CargoInventoryError::UndeclaredFeatures {
+                    path: path.to_path_buf(),
+                    scope: None,
+                    features: unknown,
+                });
             }
         }
         Ok(ParsedSourceFeatureGate {
@@ -82,7 +87,7 @@ impl FeaturePredicate {
         path: &Path,
         available_features: &BTreeSet<String>,
         libraries: &MacroLibraries,
-    ) -> Result<(BTreeMap<String, GatedModule>, Vec<ModuleTest>), String> {
+    ) -> Result<(BTreeMap<String, GatedModule>, Vec<ModuleTest>), CargoInventoryError> {
         let file = parse_source(path)?;
         let macros = ItemMacros::new(path, libraries);
         let (mut ungated, modules) = root_tests(path, &file.items, &macros)?;
@@ -92,15 +97,18 @@ impl FeaturePredicate {
             let module = &top.item;
             let name = module.ident.unraw().to_string();
             if !names.insert(name.clone()) {
-                return Err(format!(
-                    "Cargo target source {} declares module `{name}` more than once",
-                    path.display()
-                ));
+                return Err(CargoInventoryError::DuplicateModule {
+                    path: path.to_path_buf(),
+                    module: name,
+                });
             }
-            let declaration = top
-                .context
-                .declare(module, Path::is_file)
-                .map_err(|error| format!("parse Cargo target source {}: {error}", top.file.display()))?;
+            let declaration =
+                top.context
+                    .declare(module, Path::is_file)
+                    .map_err(|source| CargoInventoryError::ModuleDeclare {
+                        path: top.file.clone(),
+                        source,
+                    })?;
             match declaration.module {
                 DeclaredModule::Inline(_) => reject_inner_gates(&module.attrs, &top.file, &name)?,
                 DeclaredModule::File(module_path, _) => {
@@ -209,7 +217,7 @@ fn spliced_modules(
     items: &[Item],
     outer: &[Attribute],
     modules: &mut Vec<(String, Vec<Attribute>)>,
-) -> Result<(), String> {
+) -> Result<(), CargoInventoryError> {
     for item in items {
         match item {
             Item::Mod(module) => modules.push((
@@ -229,10 +237,15 @@ fn spliced_modules(
     Ok(())
 }
 
-fn parse_source(path: &Path) -> Result<syn::File, String> {
-    let source = std::fs::read_to_string(path)
-        .map_err(|error| format!("read Cargo target source {}: {error}", path.display()))?;
-    syn::parse_file(&source).map_err(|error| format!("parse Cargo target source {}: {error}", path.display()))
+fn parse_source(path: &Path) -> Result<syn::File, CargoInventoryError> {
+    let source = std::fs::read_to_string(path).map_err(|source| CargoInventoryError::ReadSource {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    syn::parse_file(&source).map_err(|source| CargoInventoryError::ParseSource {
+        path: path.to_path_buf(),
+        source,
+    })
 }
 
 fn is_inner(attribute: &Attribute) -> bool {
@@ -245,7 +258,7 @@ pub fn attribute_gate<'a>(
     attributes: impl IntoIterator<Item = &'a Attribute>,
     path: &Path,
     scope: &str,
-) -> Result<Option<FeaturePredicate>, String> {
+) -> Result<Option<FeaturePredicate>, CargoInventoryError> {
     let mut predicates = Vec::new();
     for attribute in attributes {
         if is_ident(attribute.path(), "cfg_attr") {
@@ -256,21 +269,20 @@ pub fn attribute_gate<'a>(
             continue;
         }
         let Meta::List(list) = &attribute.meta else {
-            return Err(format!(
-                "parse Cargo target source {}: {scope} `cfg` must contain one predicate",
-                path.display()
-            ));
+            return Err(CargoInventoryError::SourceModel {
+                path: path.to_path_buf(),
+                message: format!("{scope} `cfg` must contain one predicate"),
+            });
         };
-        let projection = project_list(list)
-            .map_err(|error| format!("parse Cargo target source {} {scope} `cfg`: {error}", path.display()))?;
+        let projection = project_list(list).map_err(|error| error.into_inventory_error(path, scope, "cfg"))?;
         match (projection.predicate, projection.constant) {
             (Some(predicate), None) => predicates.push(predicate),
             (None, Some(true)) | (None, None) => {}
             (None, Some(false)) => {
-                return Err(format!(
-                    "Cargo target source {} has a {scope} `cfg` predicate that is always false",
-                    path.display()
-                ));
+                return Err(CargoInventoryError::AlwaysFalseCfg {
+                    path: path.to_path_buf(),
+                    scope: scope.to_owned(),
+                });
             }
             (Some(_), Some(_)) => unreachable!("projection invariant"),
         }
@@ -278,37 +290,32 @@ pub fn attribute_gate<'a>(
     Ok(normalize_all(predicates))
 }
 
-fn reject_cfg_attr_cfg(attribute: &Attribute, path: &Path, scope: &str) -> Result<(), String> {
+fn reject_cfg_attr_cfg(attribute: &Attribute, path: &Path, scope: &str) -> Result<(), CargoInventoryError> {
     let Meta::List(list) = &attribute.meta else {
-        return Err(format!(
-            "parse Cargo target source {}: {scope} `cfg_attr` must contain arguments",
-            path.display()
-        ));
+        return Err(CargoInventoryError::SourceModel {
+            path: path.to_path_buf(),
+            message: format!("{scope} `cfg_attr` must contain arguments"),
+        });
     };
-    if cfg_attr_affects_cfg(list).map_err(|error| {
-        format!(
-            "parse Cargo target source {} {scope} `cfg_attr`: {error}",
-            path.display()
-        )
-    })? {
-        return Err(format!(
-            "parse Cargo target source {}: {scope} `cfg_attr` that introduces `cfg` is not modeled",
-            path.display()
-        ));
+    if cfg_attr_affects_cfg(list).map_err(|error| error.into_inventory_error(path, scope, "cfg_attr"))? {
+        return Err(CargoInventoryError::SourceModel {
+            path: path.to_path_buf(),
+            message: format!("{scope} `cfg_attr` that introduces `cfg` is not modeled"),
+        });
     }
     Ok(())
 }
 
 /// Rejects an inner `cfg` of module `name`, read from `path`, and an inner
 /// `cfg_attr` that introduces one: either would gate the module unseen.
-fn reject_inner_gates(attributes: &[Attribute], path: &Path, name: &str) -> Result<(), String> {
+fn reject_inner_gates(attributes: &[Attribute], path: &Path, name: &str) -> Result<(), CargoInventoryError> {
     let scope = format!("module `{name}` inner");
     for attribute in attributes.iter().filter(|attribute| is_inner(attribute)) {
         if is_ident(attribute.path(), "cfg") {
-            return Err(format!(
-                "parse Cargo target source {}: {scope} `cfg` is not modeled; gate the `mod` item instead",
-                path.display()
-            ));
+            return Err(CargoInventoryError::SourceModel {
+                path: path.to_path_buf(),
+                message: format!("{scope} `cfg` is not modeled; gate the `mod` item instead"),
+            });
         }
         if is_ident(attribute.path(), "cfg_attr") {
             reject_cfg_attr_cfg(attribute, path, &scope)?;
@@ -324,15 +331,16 @@ fn check_features(
     available_features: &BTreeSet<String>,
     path: &Path,
     scope: &str,
-) -> Result<(), String> {
+) -> Result<(), CargoInventoryError> {
     let unknown = undeclared_features(predicate, available_features);
     if unknown.is_empty() {
         return Ok(());
     }
-    Err(format!(
-        "Cargo target source {} {scope} references undeclared package features {unknown:?}",
-        path.display()
-    ))
+    Err(CargoInventoryError::UndeclaredFeatures {
+        path: path.to_path_buf(),
+        scope: Some(scope.to_owned()),
+        features: unknown,
+    })
 }
 
 fn undeclared_features(predicate: &FeaturePredicate, available_features: &BTreeSet<String>) -> Vec<String> {
@@ -360,24 +368,72 @@ struct FeatureProjection {
     has_non_feature: bool,
 }
 
-fn project_list(list: &MetaList) -> Result<FeatureProjection, String> {
+enum ProjectionError {
+    Syn { operator: String, source: syn::Error },
+    CfgArity(usize),
+    BareFeature,
+    UnmodeledOperator(String),
+    NonLiteralFeature,
+    EmptyFeature,
+    MixedAnyBranches,
+    NotArity(usize),
+    MixedNotBranch,
+    CfgAttrArity(usize),
+}
+
+impl ProjectionError {
+    fn into_inventory_error(self, path: &Path, scope: &str, attribute: &'static str) -> CargoInventoryError {
+        let message = match self {
+            Self::Syn { operator, source } => {
+                return CargoInventoryError::InvalidPredicateSyntax {
+                    path: path.to_path_buf(),
+                    scope: scope.to_owned(),
+                    attribute,
+                    operator,
+                    source,
+                };
+            }
+            Self::CfgArity(count) => format!("`cfg` requires exactly one predicate, found {count}"),
+            Self::BareFeature => "`feature` must use `feature = \"name\"`".to_owned(),
+            Self::UnmodeledOperator(operator) => format!("unmodeled cfg operator `{operator}`"),
+            Self::NonLiteralFeature => "feature predicate value must be a string literal".to_owned(),
+            Self::EmptyFeature => "feature predicate name must be nonempty".to_owned(),
+            Self::MixedAnyBranches => {
+                "mixed feature and non-feature branches inside `any(...)` cannot be projected honestly".to_owned()
+            }
+            Self::NotArity(count) => format!("`not(...)` requires exactly one predicate, found {count}"),
+            Self::MixedNotBranch => {
+                "mixed feature and non-feature predicates inside `not(...)` cannot be projected honestly".to_owned()
+            }
+            Self::CfgAttrArity(count) => {
+                format!("`cfg_attr(...)` requires one condition and at least one attribute, found {count} arguments")
+            }
+        };
+        CargoInventoryError::SourceModel {
+            path: path.to_path_buf(),
+            message: format!("{scope} `{attribute}`: {message}"),
+        }
+    }
+}
+
+fn project_list(list: &MetaList) -> Result<FeatureProjection, ProjectionError> {
     let predicates = list
         .parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)
-        .map_err(|error| format!("invalid `{}` predicate: {error}", path_name(&list.path)))?;
+        .map_err(|source| ProjectionError::Syn {
+            operator: path_name(&list.path),
+            source,
+        })?;
     if predicates.len() != 1 {
-        return Err(format!(
-            "`cfg` requires exactly one predicate, found {}",
-            predicates.len()
-        ));
+        return Err(ProjectionError::CfgArity(predicates.len()));
     }
     project_meta(predicates.first().expect("one cfg predicate"))
 }
 
-fn project_meta(meta: &Meta) -> Result<FeatureProjection, String> {
+fn project_meta(meta: &Meta) -> Result<FeatureProjection, ProjectionError> {
     match meta {
         Meta::Path(path) => {
             if is_ident(path, "feature") {
-                return Err("`feature` must use `feature = \"name\"`".to_owned());
+                return Err(ProjectionError::BareFeature);
             }
             Ok(non_feature_projection())
         }
@@ -386,19 +442,19 @@ fn project_meta(meta: &Meta) -> Result<FeatureProjection, String> {
         Meta::List(list) if is_ident(&list.path, "all") => project_all(list),
         Meta::List(list) if is_ident(&list.path, "any") => project_any(list),
         Meta::List(list) if is_ident(&list.path, "not") => project_not(list),
-        Meta::List(list) => Err(format!("unmodeled cfg operator `{}`", path_name(&list.path))),
+        Meta::List(list) => Err(ProjectionError::UnmodeledOperator(path_name(&list.path))),
     }
 }
 
-fn project_feature(value: &MetaNameValue) -> Result<FeatureProjection, String> {
+fn project_feature(value: &MetaNameValue) -> Result<FeatureProjection, ProjectionError> {
     let Expr::Lit(expression) = &value.value else {
-        return Err("feature predicate value must be a string literal".to_owned());
+        return Err(ProjectionError::NonLiteralFeature);
     };
     let Lit::Str(feature) = &expression.lit else {
-        return Err("feature predicate value must be a string literal".to_owned());
+        return Err(ProjectionError::NonLiteralFeature);
     };
     if feature.value().is_empty() {
-        return Err("feature predicate name must be nonempty".to_owned());
+        return Err(ProjectionError::EmptyFeature);
     }
     Ok(FeatureProjection {
         predicate: Some(FeaturePredicate::Feature(feature.value())),
@@ -407,7 +463,7 @@ fn project_feature(value: &MetaNameValue) -> Result<FeatureProjection, String> {
     })
 }
 
-fn project_all(list: &MetaList) -> Result<FeatureProjection, String> {
+fn project_all(list: &MetaList) -> Result<FeatureProjection, ProjectionError> {
     let children = nested_meta(list)?;
     let mut predicates = Vec::new();
     let mut has_non_feature = false;
@@ -429,7 +485,7 @@ fn project_all(list: &MetaList) -> Result<FeatureProjection, String> {
     })
 }
 
-fn project_any(list: &MetaList) -> Result<FeatureProjection, String> {
+fn project_any(list: &MetaList) -> Result<FeatureProjection, ProjectionError> {
     let children = nested_meta(list)?;
     let mut predicates = Vec::new();
     let mut has_non_feature = false;
@@ -444,7 +500,7 @@ fn project_any(list: &MetaList) -> Result<FeatureProjection, String> {
         }
     }
     if has_non_feature && !predicates.is_empty() {
-        return Err("mixed feature and non-feature branches inside `any(...)` cannot be projected honestly".to_owned());
+        return Err(ProjectionError::MixedAnyBranches);
     }
     let predicate = normalize_any(predicates);
     Ok(FeatureProjection {
@@ -454,19 +510,14 @@ fn project_any(list: &MetaList) -> Result<FeatureProjection, String> {
     })
 }
 
-fn project_not(list: &MetaList) -> Result<FeatureProjection, String> {
+fn project_not(list: &MetaList) -> Result<FeatureProjection, ProjectionError> {
     let children = nested_meta(list)?;
     if children.len() != 1 {
-        return Err(format!(
-            "`not(...)` requires exactly one predicate, found {}",
-            children.len()
-        ));
+        return Err(ProjectionError::NotArity(children.len()));
     }
     let projection = project_meta(children.first().expect("one not predicate"))?;
     match (projection.predicate, projection.constant, projection.has_non_feature) {
-        (Some(_), None, true) => {
-            Err("mixed feature and non-feature predicates inside `not(...)` cannot be projected honestly".to_owned())
-        }
+        (Some(_), None, true) => Err(ProjectionError::MixedNotBranch),
         (Some(predicate), None, false) => Ok(FeatureProjection {
             predicate: Some(normalize_not(predicate)),
             constant: None,
@@ -478,19 +529,19 @@ fn project_not(list: &MetaList) -> Result<FeatureProjection, String> {
     }
 }
 
-fn nested_meta(list: &MetaList) -> Result<Vec<Meta>, String> {
+fn nested_meta(list: &MetaList) -> Result<Vec<Meta>, ProjectionError> {
     list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)
         .map(|items| items.into_iter().collect())
-        .map_err(|error| format!("invalid `{}` predicate: {error}", path_name(&list.path)))
+        .map_err(|source| ProjectionError::Syn {
+            operator: path_name(&list.path),
+            source,
+        })
 }
 
-fn cfg_attr_affects_cfg(list: &MetaList) -> Result<bool, String> {
+fn cfg_attr_affects_cfg(list: &MetaList) -> Result<bool, ProjectionError> {
     let items = nested_meta(list)?;
     if items.len() < 2 {
-        return Err(format!(
-            "`cfg_attr(...)` requires one condition and at least one attribute, found {} arguments",
-            items.len()
-        ));
+        return Err(ProjectionError::CfgAttrArity(items.len()));
     }
     for attribute in &items[1..] {
         if is_ident(attribute.path(), "cfg") {

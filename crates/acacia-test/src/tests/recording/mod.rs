@@ -9,8 +9,14 @@ fn portable_recording_roundtrips_and_requires_the_exact_resolved_clock() {
         recording
     );
     assert!(recording.validate_clock(1.0 / 60.0, 0.02).is_ok());
-    assert!(recording.validate_clock(1.0 / 60.0, 0.03).is_err());
-    assert!(recording.validate_clock(0.0, 0.02).is_err());
+    assert!(matches!(
+        recording.validate_clock(1.0 / 60.0, 0.03),
+        Err(InputRecordingError::ClockMismatch { .. })
+    ));
+    assert!(matches!(
+        recording.validate_clock(0.0, 0.02),
+        Err(InputRecordingError::InvalidClock { .. })
+    ));
 }
 
 #[test]
@@ -24,13 +30,16 @@ fn invalid_offsets_and_non_input_commands_are_rejected_before_replay() {
             command: TestCommand::ReleaseAll,
         }],
     };
-    assert!(recording.validate().is_err());
+    assert!(matches!(
+        recording.validate(),
+        Err(InputRecordingError::OutOfOrderOrOutOfRange { frame: 2, .. })
+    ));
     recording.commands[0].frame = 0;
     recording.commands[0].command = TestCommand::AttachText {
         name: "not input".into(),
         text: "".into(),
     };
-    assert!(recording.validate().is_err());
+    assert!(matches!(recording.validate(), Err(InputRecordingError::InvalidCommand)));
     recording.commands = vec![
         RecordedInput {
             frame: 1,
@@ -41,7 +50,14 @@ fn invalid_offsets_and_non_input_commands_are_rejected_before_replay() {
             command: TestCommand::ReleaseAll,
         },
     ];
-    assert!(recording.validate().is_err());
+    assert!(matches!(
+        recording.validate(),
+        Err(InputRecordingError::OutOfOrderOrOutOfRange {
+            frame: 0,
+            previous_frame: 1,
+            ..
+        })
+    ));
 }
 
 #[test]
@@ -78,7 +94,7 @@ fn recording_import_rejects_invalid_input_values_and_preserves_same_frame_order(
         },
     ] {
         recording.commands = vec![RecordedInput { frame: 0, command }];
-        assert!(recording.to_json().is_err());
+        assert!(matches!(recording.to_json(), Err(InputRecordingError::InvalidCommand)));
     }
     recording.commands = vec![
         RecordedInput {
@@ -95,9 +111,12 @@ fn recording_import_rejects_invalid_input_values_and_preserves_same_frame_order(
     ];
     let json = recording.to_json().unwrap();
     assert_eq!(InputRecording::from_json(&json).unwrap().commands, recording.commands);
-    assert!(InputRecording::from_json(&json.replace("\"duration_frames\":1", "\"duration_frames\":0")).is_err());
-    assert!(
-        InputRecording::from_json(&json.replace("\"duration_frames\":1", "\"duration_frames\":1,\"unknown\":0"))
-            .is_err()
-    );
+    assert!(matches!(
+        InputRecording::from_json(&json.replace("\"duration_frames\":1", "\"duration_frames\":0")),
+        Err(InputRecordingError::ZeroDuration)
+    ));
+    assert!(matches!(
+        InputRecording::from_json(&json.replace("\"duration_frames\":1", "\"duration_frames\":1,\"unknown\":0")),
+        Err(InputRecordingError::Json(_))
+    ));
 }

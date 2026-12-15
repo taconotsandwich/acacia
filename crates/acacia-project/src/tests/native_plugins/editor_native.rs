@@ -99,7 +99,10 @@ fn an_image_of_other_plugins_asks_for_a_rebuild() {
     )
     .unwrap();
 
-    assert!(EditorNativeImage::load(project.path()).unwrap_err().contains("rebuild"));
+    assert!(matches!(
+        EditorNativeImage::load(project.path()),
+        Err(EditorNativeImageError::DeclaredPluginsMismatch)
+    ));
 }
 
 #[test]

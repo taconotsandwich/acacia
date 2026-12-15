@@ -86,7 +86,7 @@ pub(super) fn edit_preset(
         }],
         false,
     )
-    .map_err(invalid)?;
+    .map_err(|error| invalid(error.to_string()))?;
     let label = "Edit collision preset".to_string();
     let transaction_id = if before.as_ref() == Some(&after) {
         crate::EditorTransactionId::new()

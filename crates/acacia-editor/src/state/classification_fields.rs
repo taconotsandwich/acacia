@@ -105,8 +105,9 @@ fn rewrite_tag_names(
 ) -> Result<(), super::EditorStateError> {
     let mut used = Vec::new();
     for value in names {
-        let name = renamed_membership(value.as_str(), &mut used, old, new)
-            .map_err(|message| super::field_values::invalid_component_input(component, "names", old, message))?;
+        let name = renamed_membership(value.as_str(), &mut used, old, new).map_err(|error| {
+            super::field_values::invalid_component_input(component, "names", old, error.to_string())
+        })?;
         *value = Value::String(name);
     }
     Ok(())

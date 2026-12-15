@@ -30,8 +30,8 @@ pub fn assemble_mobile_application(
             (command, project.join("app/build/outputs/apk/debug/app-debug.apk"))
         }
         TargetPlatform::Ios | TargetPlatform::IosSimulator => {
-            let xcodebuild = acacia_fs::find_executable("xcodebuild")
-                .ok_or_else(|| BuildError::Other("could not find `xcodebuild` on PATH; install Xcode".to_owned()))?;
+            let xcodebuild =
+                acacia_fs::find_executable("xcodebuild").ok_or(crate::error::MobileBundleError::MissingXcodebuild)?;
             let configuration = match profile {
                 BuildProfile::Dev => "Debug",
                 BuildProfile::Release => "Release",
@@ -63,21 +63,21 @@ pub fn assemble_mobile_application(
             (command, output.join(format!("{product}.app")))
         }
         _ => {
-            return Err(BuildError::Other(format!(
-                "target {} does not produce a mobile application",
-                target.as_str()
-            )));
+            return Err(crate::error::MobileBundleError::UnsupportedTarget {
+                target: target.as_str(),
+            }
+            .into());
         }
     };
     let output =
         acacia_process_supervisor::run_captured(&mut command, "assemble mobile application", deadline, canceled)?;
     if !output.status.success() {
-        return Err(BuildError::Other(format!(
-            "assemble mobile application failed ({}):\n{}\n{}",
-            output.status,
-            String::from_utf8_lossy(&output.stdout),
-            String::from_utf8_lossy(&output.stderr)
-        )));
+        return Err(crate::error::MobileBundleError::AssemblyNonZeroExit {
+            status: output.status,
+            stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
+            stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+        }
+        .into());
     }
     let exists = if target == TargetPlatform::Android {
         artifact.is_file()
@@ -85,10 +85,7 @@ pub fn assemble_mobile_application(
         artifact.join("Info.plist").is_file()
     };
     if !exists {
-        return Err(BuildError::Other(format!(
-            "mobile application assembly did not produce {}",
-            artifact.display()
-        )));
+        return Err(crate::error::MobileBundleError::MissingArtifact { path: artifact }.into());
     }
     Ok(artifact)
 }

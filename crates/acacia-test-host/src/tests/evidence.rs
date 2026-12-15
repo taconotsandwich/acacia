@@ -137,18 +137,17 @@ fn attachments_cannot_escape_the_run_or_replace_existing_evidence() {
         "snapshots/state.json",
         "images/frame.png",
     ] {
-        assert!(
-            evidence
-                .accept(
-                    TestCommand::AttachText {
-                        name: name.into(),
-                        text: "invalid".into()
-                    },
-                    0,
-                    0
-                )
-                .is_err()
-        );
+        assert!(matches!(
+            evidence.accept(
+                TestCommand::AttachText {
+                    name: name.into(),
+                    text: "invalid".into()
+                },
+                0,
+                0
+            ),
+            Err(EvidenceError::InvalidArtifactName { .. })
+        ));
     }
     evidence
         .accept(
@@ -160,18 +159,17 @@ fn attachments_cannot_escape_the_run_or_replace_existing_evidence() {
             0,
         )
         .unwrap();
-    assert!(
-        evidence
-            .accept(
-                TestCommand::AttachText {
-                    name: "once.txt".into(),
-                    text: "replacement".into()
-                },
-                0,
-                0
-            )
-            .is_err()
-    );
+    assert!(matches!(
+        evidence.accept(
+            TestCommand::AttachText {
+                name: "once.txt".into(),
+                text: "replacement".into()
+            },
+            0,
+            0
+        ),
+        Err(EvidenceError::ArtifactAlreadyExists { .. })
+    ));
     assert_eq!(
         std::fs::read_to_string(evidence.root.join("once.txt")).unwrap(),
         "original"
@@ -179,18 +177,17 @@ fn attachments_cannot_escape_the_run_or_replace_existing_evidence() {
     #[cfg(unix)]
     {
         std::os::unix::fs::symlink(directory.path(), evidence.root.join("escape")).unwrap();
-        assert!(
-            evidence
-                .accept(
-                    TestCommand::AttachText {
-                        name: "escape/outside.txt".into(),
-                        text: "invalid".into()
-                    },
-                    0,
-                    0
-                )
-                .is_err()
-        );
+        assert!(matches!(
+            evidence.accept(
+                TestCommand::AttachText {
+                    name: "escape/outside.txt".into(),
+                    text: "invalid".into()
+                },
+                0,
+                0
+            ),
+            Err(EvidenceError::EscapesRunDirectory { .. })
+        ));
         assert!(!directory.path().join("outside.txt").exists());
     }
 }

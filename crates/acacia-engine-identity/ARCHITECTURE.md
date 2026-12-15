@@ -25,9 +25,9 @@ Package: `acacia-core`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | The constants, `compiled`, `report_runtime` |
-| `identity` | `EngineBuildIdentity`: validation, serde, `Display` |
-| `capture` (`capture`) | `from_source`, `from_source_with`, `rerun_inputs`, `read`, `write`, `configure`, `require_unchanged` |
-| `toolchain` (`capture`) | `configure`, which sets `RUSTUP_TOOLCHAIN` from the engine's `rust-toolchain.toml`; `path_with_cargo` |
+| `identity` | `EngineBuildIdentity`, `EngineIdentityError`: validation, serde, `Display` |
+| `capture` (`capture`) | `CaptureError`, `from_source`, `from_source_with`, `rerun_inputs`, `read`, `write`, `configure`, `require_unchanged` |
+| `toolchain` (`capture`) | `ToolchainError`, `configure`, which sets `RUSTUP_TOOLCHAIN` from the engine's `rust-toolchain.toml`; `path_with_cargo` |
 | `build.rs` | Compiles `identity` and `capture` itself and emits the `ACACIA_ENGINE_*` variables |
 
 ## Key types

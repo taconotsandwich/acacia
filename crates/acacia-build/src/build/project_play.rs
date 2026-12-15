@@ -52,20 +52,19 @@ pub(super) fn inspect_project_scripts(
     configure_runtime_build_env(target, target_triple, &mut command)?;
     let output = ctx.run_command(&mut command, "build project script inspection")?;
     if !output.status.success() {
-        return Err(CliError::Other(format!(
-            "project script inspection failed to build ({}): {}",
-            output.status,
-            String::from_utf8_lossy(&output.stderr)
-        )));
+        return Err(crate::error::HostBuildError::ProjectScriptInspectionNonZeroExit {
+            status: output.status,
+            stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+        }
+        .into());
     }
     let image = build
         .publish(ctx.process_deadline, &should_cancel)
         .map_err(CliError::from)?;
     let bytes = std::fs::read(&image.manifest)?;
-    let document: ScriptManifestJson = serde_json::from_slice(&bytes)
-        .map_err(|error| CliError::Other(format!("invalid project script manifest: {error}")))?;
-    let reference_fields = acacia_script_rs::document_script_reference_fields(&document)
-        .map_err(|error| CliError::Other(error.to_string()))?;
+    let document: ScriptManifestJson =
+        serde_json::from_slice(&bytes).map_err(crate::error::HostBuildError::ParseProjectScriptManifest)?;
+    let reference_fields = acacia_script_rs::document_script_reference_fields(&document)?;
     Ok(ProjectScriptManifest {
         document: image.manifest,
         reference_fields,

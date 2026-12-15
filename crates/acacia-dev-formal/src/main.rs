@@ -76,7 +76,7 @@ struct ActionOptions {
 impl ActionOptions {
     fn parse(args: Vec<String>) -> Result<Self, String> {
         let clap_args = acacia_dev_support::prepare_clap_args(&args, &[]);
-        acacia_dev_support::parse_clap("check actions", &clap_args)
+        acacia_dev_support::parse_clap("check actions", &clap_args).map_err(|error| error.to_string())
     }
 }
 

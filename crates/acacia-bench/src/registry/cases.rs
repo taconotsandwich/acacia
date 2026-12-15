@@ -2,8 +2,44 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 use std::{
     collections::BTreeMap,
+    fmt,
     ops::{Deref, DerefMut},
 };
+
+#[derive(Debug)]
+pub enum CasesError {
+    PartialCasesPlaceholder,
+    UnusedParameterMap,
+    MissingParameterMap,
+    ParameterIdsMismatch,
+    SerializeParameters(serde_json::Error),
+}
+
+impl fmt::Display for CasesError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::PartialCasesPlaceholder => f.write_str("{cases} must occupy an entire workload argument"),
+            Self::UnusedParameterMap => {
+                f.write_str("case parameter map is unused; add an exact {cases} workload argument")
+            }
+            Self::MissingParameterMap => f.write_str("{cases} requires cases declared as a parameter map"),
+            Self::ParameterIdsMismatch => f.write_str("case ids differ from their parameter map"),
+            Self::SerializeParameters(error) => write!(f, "serialize workload case parameters: {error}"),
+        }
+    }
+}
+
+impl std::error::Error for CasesError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::SerializeParameters(error) => Some(error),
+            Self::PartialCasesPlaceholder
+            | Self::UnusedParameterMap
+            | Self::MissingParameterMap
+            | Self::ParameterIdsMismatch => None,
+        }
+    }
+}
 
 /// `cases` accepts an ID array or a table mapping IDs to arbitrary serializable
 /// parameters. The table is encoded as one JSON argument wherever the workload
@@ -17,27 +53,24 @@ pub struct Cases {
 }
 
 impl Cases {
-    pub fn arguments(&self, arguments: &[String]) -> Result<Vec<String>, String> {
+    pub fn arguments(&self, arguments: &[String]) -> Result<Vec<String>, CasesError> {
         if arguments
             .iter()
             .any(|argument| argument != "{cases}" && argument.contains("{cases}"))
         {
-            return Err("{cases} must occupy an entire workload argument".into());
+            return Err(CasesError::PartialCasesPlaceholder);
         }
         let used = arguments.iter().any(|argument| argument == "{cases}");
         let encoded = match (&self.parameters, used) {
             (Some(parameters), true) => {
                 self.validate_parameters()?;
-                Some(
-                    serde_json::to_string(parameters)
-                        .map_err(|error| format!("serialize workload case parameters: {error}"))?,
-                )
+                Some(serde_json::to_string(parameters).map_err(CasesError::SerializeParameters)?)
             }
             (Some(_), false) => {
-                return Err("case parameter map is unused; add an exact {cases} workload argument".into());
+                return Err(CasesError::UnusedParameterMap);
             }
             (None, true) => {
-                return Err("{cases} requires cases declared as a parameter map".into());
+                return Err(CasesError::MissingParameterMap);
             }
             (None, false) => None,
         };
@@ -53,11 +86,11 @@ impl Cases {
             .collect())
     }
 
-    fn validate_parameters(&self) -> Result<(), String> {
+    fn validate_parameters(&self) -> Result<(), CasesError> {
         if let Some(parameters) = &self.parameters
             && !parameters.keys().eq(self.ids.iter())
         {
-            return Err("case ids differ from their parameter map".into());
+            return Err(CasesError::ParameterIdsMismatch);
         }
         Ok(())
     }

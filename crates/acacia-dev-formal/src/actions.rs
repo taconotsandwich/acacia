@@ -250,7 +250,8 @@ fn disposition_label(disposition: ActionDisposition) -> &'static str {
 
 /// Each step's tiers, apart from the aggregate ones.
 fn tiers_by_step() -> Result<BTreeMap<String, BTreeSet<String>>, String> {
-    let steps = full_catalog_steps(&acacia_dev_support::workspace_root()?)?;
+    let root = acacia_dev_support::workspace_root().map_err(|error| error.to_string())?;
+    let steps = full_catalog_steps(&root).map_err(|error| error.to_string())?;
     Ok(steps
         .into_iter()
         .map(|step| {

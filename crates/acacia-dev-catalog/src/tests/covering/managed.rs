@@ -181,7 +181,8 @@ fn two_projects_with_one_name_are_refused() {
     let project = r#"<Project Sdk="Microsoft.NET.Sdk" />"#;
     let root = tree(&[("a/App.csproj", project), ("b/App.csproj", project)]);
     let error = parse_projects(root.path(), &["a/App.csproj".to_owned(), "b/App.csproj".to_owned()]).unwrap_err();
-    assert_eq!(error, "two C# projects are named App");
+    assert!(matches!(error, ManagedProjectError::DuplicateProject { ref name } if name == "App"));
+    assert_eq!(error.to_string(), "two C# projects are named App");
 }
 
 #[test]
@@ -198,13 +199,28 @@ fn a_project_that_cannot_be_read_or_parsed_or_imports_from_above_the_root_fails(
         ),
     ]);
     let parse = |file: &str| parse_projects(root.path(), &[file.to_owned()]).unwrap_err();
-    assert!(parse("Broken/Broken.csproj").starts_with("parse Broken/Broken.csproj: "));
+    assert!(matches!(
+        parse("Broken/Broken.csproj"),
+        ManagedProjectError::ParseProject { ref file, .. } if file == "Broken/Broken.csproj"
+    ));
+    let climbing = parse("Climbing/Climbing.csproj");
+    assert!(matches!(
+        climbing,
+        ManagedProjectError::ImportOutsideRoot { ref file, ref import }
+            if file == "Climbing/Climbing.csproj" && import == "../../x.props"
+    ));
     assert_eq!(
-        parse("Climbing/Climbing.csproj"),
+        climbing.to_string(),
         "Climbing/Climbing.csproj imports ../../x.props from outside the root"
     );
-    assert!(parse("Missing/Missing.csproj").starts_with("read Missing/Missing.props: "));
-    assert!(parse("Absent/Absent.csproj").starts_with("read Absent/Absent.csproj: "));
+    assert!(matches!(
+        parse("Missing/Missing.csproj"),
+        ManagedProjectError::ReadProject { ref file, .. } if file == "Missing/Missing.props"
+    ));
+    assert!(matches!(
+        parse("Absent/Absent.csproj"),
+        ManagedProjectError::ReadProject { ref file, .. } if file == "Absent/Absent.csproj"
+    ));
 }
 
 #[test]

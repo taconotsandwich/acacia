@@ -55,8 +55,18 @@ struct RawNativePluginDep {
     features: Option<Vec<String>>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+enum NativePluginDepParseError {
+    #[error("a native plugin `library` is already built, so it takes no `features` or `default-features`")]
+    LibraryWithFeatures,
+    #[error(
+        "a native plugin sets exactly one of `path`, its crate directory, or `library`, its built library per target"
+    )]
+    InvalidSourceCombination,
+}
+
 impl TryFrom<RawNativePluginDep> for NativePluginDep {
-    type Error = &'static str;
+    type Error = NativePluginDepParseError;
 
     fn try_from(raw: RawNativePluginDep) -> Result<Self, Self::Error> {
         let source = match (raw.path, raw.library) {
@@ -70,16 +80,8 @@ impl TryFrom<RawNativePluginDep> for NativePluginDep {
             (None, Some(library)) if raw.default_features.is_none() && raw.features.is_none() => {
                 NativePluginSource::Library(library)
             }
-            (None, Some(_)) => {
-                return Err(
-                    "a native plugin `library` is already built, so it takes no `features` or `default-features`",
-                );
-            }
-            _ => {
-                return Err(
-                    "a native plugin sets exactly one of `path`, its crate directory, or `library`, its built library per target",
-                );
-            }
+            (None, Some(_)) => return Err(NativePluginDepParseError::LibraryWithFeatures),
+            _ => return Err(NativePluginDepParseError::InvalidSourceCombination),
         };
         Ok(Self {
             source,

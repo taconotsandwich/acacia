@@ -1,5 +1,6 @@
-use crate::target_platform::BundleTargetPlatform;
 use std::{collections::BTreeSet, fs};
+
+use crate::{InstallError, target_platform::BundleTargetPlatform};
 
 use super::{
     InstallPlatform,
@@ -14,19 +15,23 @@ pub(super) struct CommandTransition {
     snapshots: Vec<LinkSnapshot>,
 }
 
-pub(super) fn activate_bundle(layout: &BundleLayout, id: &BundleId, platform: InstallPlatform) -> Result<bool, String> {
+pub(super) fn activate_bundle(
+    layout: &BundleLayout,
+    id: &BundleId,
+    platform: InstallPlatform,
+) -> Result<bool, InstallError> {
     let _lock = NamedBundleLock::acquire(layout)?;
     layout.validate_paths()?;
     let new_slot = layout.slot(id);
     new_slot.validate_paths()?;
     let new_receipt = read_receipt(&new_slot)?;
     if new_receipt.platform != platform {
-        return Err(format!(
-            "bundle '{}' targets '{}' and cannot be activated on '{}'",
-            id,
-            new_receipt.platform.id(),
-            platform.id()
-        ));
+        return Err(InstallError::BundlePlatformMismatch {
+            id: id.to_string(),
+            target_platform: new_receipt.platform.id(),
+            host_platform: platform.id(),
+            uninstall_first: false,
+        });
     }
     validate_owned_payload(&new_slot.payload_dir, &new_receipt)?;
     let old_id = read_active(layout)?;
@@ -37,7 +42,7 @@ pub(super) fn activate_bundle(layout: &BundleLayout, id: &BundleId, platform: In
     }
     let old = old_id
         .as_ref()
-        .map(|old_id| -> Result<(SlotLocations, BundleReceipt), String> {
+        .map(|old_id| -> Result<(SlotLocations, BundleReceipt), InstallError> {
             let slot = layout.slot(old_id);
             slot.validate_paths()?;
             let receipt = read_receipt(&slot)?;
@@ -45,7 +50,11 @@ pub(super) fn activate_bundle(layout: &BundleLayout, id: &BundleId, platform: In
             Ok((slot, receipt))
         })
         .transpose()?;
-    fs::create_dir_all(&layout.bin_dir).map_err(|err| format!("create {}: {err}", layout.bin_dir.display()))?;
+    fs::create_dir_all(&layout.bin_dir).map_err(|source| InstallError::Io {
+        action: "create",
+        path: layout.bin_dir.clone(),
+        source,
+    })?;
     layout.validate_paths()?;
     let transition = preflight_transition(
         layout,
@@ -62,7 +71,12 @@ pub(super) fn activate_bundle(layout: &BundleLayout, id: &BundleId, platform: In
     if let Err(error) = write_active_atomic(layout, id, &token) {
         return match transition.rollback(&transaction_states, &token) {
             Ok(()) => Err(error),
-            Err(rollback) => Err(format!("{error}; activation rollback failed: {rollback}")),
+            Err(rollback) => Err(InstallError::RollbackFailed {
+                label: "activation rollback failed",
+                primary: Box::new(error),
+                rollback_errors: vec![rollback],
+                preserved_dir: None,
+            }),
         };
     }
     register_slot_nuget_source(layout, &new_slot, &new_receipt)?;
@@ -73,7 +87,7 @@ pub(super) fn register_slot_nuget_source(
     layout: &BundleLayout,
     slot: &SlotLocations,
     receipt: &BundleReceipt,
-) -> Result<(), String> {
+) -> Result<(), InstallError> {
     let Some(config_path) = &layout.nuget_config else {
         return Ok(());
     };
@@ -93,7 +107,7 @@ pub(super) fn preflight_transition(
     layout: &BundleLayout,
     old: Option<(&SlotLocations, &BundleReceipt)>,
     new: (&SlotLocations, &BundleReceipt),
-) -> Result<CommandTransition, String> {
+) -> Result<CommandTransition, InstallError> {
     let names = old
         .into_iter()
         .flat_map(|(_, receipt)| receipt.commands.iter())
@@ -112,17 +126,14 @@ pub(super) fn preflight_transition(
             (LinkState::Missing, _) => {}
             (LinkState::Symlink(actual), Some(expected)) if actual == expected => {}
             (LinkState::Symlink(actual), _) => {
-                return Err(format!(
-                    "refusing to replace unowned command symlink {} -> {}",
-                    path.display(),
-                    actual.display()
-                ));
+                return Err(InstallError::UnownedCommandSymlink {
+                    verb: "replace",
+                    path,
+                    target: actual.clone(),
+                });
             }
             (LinkState::Other, _) => {
-                return Err(format!(
-                    "refusing to replace non-symlink command path {}",
-                    path.display()
-                ));
+                return Err(InstallError::NonSymlinkCommandPath { verb: "replace", path });
             }
         }
         snapshots.push(LinkSnapshot { name, path, state });
@@ -135,7 +146,7 @@ pub(super) fn apply_transition(
     new: (&SlotLocations, &BundleReceipt),
     transition: &CommandTransition,
     token: &str,
-) -> Result<Vec<LinkState>, String> {
+) -> Result<Vec<LinkState>, InstallError> {
     let transaction_states = transition.transaction_states(old, new)?;
     for snapshot in &transition.snapshots {
         let result = if new.1.commands.contains(&snapshot.name) {
@@ -153,7 +164,12 @@ pub(super) fn apply_transition(
         if let Err(error) = result {
             return match transition.rollback(&transaction_states, token) {
                 Ok(()) => Err(error),
-                Err(rollback) => Err(format!("{error}; link rollback failed: {rollback}")),
+                Err(rollback) => Err(InstallError::RollbackFailed {
+                    label: "link rollback failed",
+                    primary: Box::new(error),
+                    rollback_errors: vec![rollback],
+                    preserved_dir: None,
+                }),
             };
         }
     }
@@ -163,7 +179,7 @@ pub(super) fn apply_transition(
 pub(super) fn preflight_deactivation(
     layout: &BundleLayout,
     old: (&SlotLocations, &BundleReceipt),
-) -> Result<CommandTransition, String> {
+) -> Result<CommandTransition, InstallError> {
     let mut snapshots = Vec::with_capacity(old.1.commands.len());
     for name in &old.1.commands {
         let path = layout.bin_dir.join(name);
@@ -173,17 +189,14 @@ pub(super) fn preflight_deactivation(
             LinkState::Missing => {}
             LinkState::Symlink(actual) if actual == &expected => {}
             LinkState::Symlink(actual) => {
-                return Err(format!(
-                    "refusing to remove unowned command symlink {} -> {}",
-                    path.display(),
-                    actual.display()
-                ));
+                return Err(InstallError::UnownedCommandSymlink {
+                    verb: "remove",
+                    path,
+                    target: actual.clone(),
+                });
             }
             LinkState::Other => {
-                return Err(format!(
-                    "refusing to remove non-symlink command path {}",
-                    path.display()
-                ));
+                return Err(InstallError::NonSymlinkCommandPath { verb: "remove", path });
             }
         }
         snapshots.push(LinkSnapshot {
@@ -199,14 +212,19 @@ pub(super) fn apply_deactivation(
     old: (&SlotLocations, &BundleReceipt),
     transition: &CommandTransition,
     token: &str,
-) -> Result<Vec<LinkState>, String> {
+) -> Result<Vec<LinkState>, InstallError> {
     let transaction_states = vec![LinkState::Missing; transition.snapshots.len()];
     for snapshot in &transition.snapshots {
         let target = old.1.command_target(old.0, &snapshot.name)?;
         if let Err(error) = remove_link_if_target(&snapshot.path, &target, token) {
             return match transition.rollback(&transaction_states, token) {
                 Ok(()) => Err(error),
-                Err(rollback) => Err(format!("{error}; link rollback failed: {rollback}")),
+                Err(rollback) => Err(InstallError::RollbackFailed {
+                    label: "link rollback failed",
+                    primary: Box::new(error),
+                    rollback_errors: vec![rollback],
+                    preserved_dir: None,
+                }),
             };
         }
     }
@@ -214,7 +232,7 @@ pub(super) fn apply_deactivation(
 }
 
 impl CommandTransition {
-    pub(super) fn rollback(&self, transaction_states: &[LinkState], token: &str) -> Result<(), String> {
+    pub(super) fn rollback(&self, transaction_states: &[LinkState], token: &str) -> Result<(), InstallError> {
         restore_links(&self.snapshots, transaction_states, token)
     }
 
@@ -222,7 +240,7 @@ impl CommandTransition {
         &self,
         old: Option<(&SlotLocations, &BundleReceipt)>,
         new: (&SlotLocations, &BundleReceipt),
-    ) -> Result<Vec<LinkState>, String> {
+    ) -> Result<Vec<LinkState>, InstallError> {
         self.snapshots
             .iter()
             .map(|snapshot| {
@@ -238,14 +256,18 @@ impl CommandTransition {
     }
 }
 
-fn validate_active_links(layout: &BundleLayout, slot: &SlotLocations, receipt: &BundleReceipt) -> Result<(), String> {
+fn validate_active_links(
+    layout: &BundleLayout,
+    slot: &SlotLocations,
+    receipt: &BundleReceipt,
+) -> Result<(), InstallError> {
     for name in &receipt.commands {
         let path = layout.bin_dir.join(name);
         let expected = receipt.command_target(slot, name)?;
         match read_link_state(&path)? {
             LinkState::Symlink(actual) if actual == expected => {}
             _ => {
-                return Err(format!("active command link is inconsistent: {}", path.display()));
+                return Err(InstallError::ActiveLinkInconsistent { path });
             }
         }
     }

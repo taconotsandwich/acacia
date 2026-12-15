@@ -112,7 +112,7 @@ impl EditorServices {
         let wanted = match image {
             Ok(image) => image.map_or_else(Vec::new, |image| image.plugins),
             Err(error) => {
-                self.report_native_plugin_failure(error);
+                self.report_native_plugin_failure(error.to_string());
                 Vec::new()
             }
         };

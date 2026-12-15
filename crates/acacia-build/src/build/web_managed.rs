@@ -106,13 +106,12 @@ pub(super) fn build_web_csharp_project(
     drop(dotnet_output);
 
     if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        return Err(CliError::Other(format!(
-            "dotnet publish browser-wasm failed: stdout: {}\nstderr: {}",
-            stdout.trim(),
-            stderr.trim()
-        )));
+        return Err(crate::error::WebBuildError::BrowserWasmPublishNonZeroExit {
+            status: output.status,
+            stdout: String::from_utf8_lossy(&output.stdout).trim().to_owned(),
+            stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+        }
+        .into());
     }
 
     let assembly_name = acacia_project::scaffold::csproj_assembly_name(csproj);
@@ -171,10 +170,11 @@ pub(super) fn build_browser_engine_dll(ctx: &BuildContext, configuration: &str) 
 
     let dll = output_dir.join("Acacia.Engine.dll");
     if !dll.exists() {
-        return Err(CliError::Other(format!(
-            "browser Acacia.Engine build did not produce {}",
-            dll.display()
-        )));
+        return Err(crate::error::ManagedBuildError::MissingBuildOutput {
+            label: "browser Acacia.Engine",
+            path: dll,
+        }
+        .into());
     }
     Ok(dll)
 }

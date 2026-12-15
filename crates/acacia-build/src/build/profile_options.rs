@@ -26,26 +26,25 @@ fn managed_mode(
         return Ok(options.managed_mode);
     };
     if options.managed_mode.is_some() {
-        return Err(CliError::Other(
-            "AOT and managed-mode choices cannot be combined".into(),
-        ));
+        return Err(crate::error::HostBuildError::AotAndManagedModeCombined.into());
     }
     if target.requires_nativeaot() {
         if !aot {
-            return Err(CliError::Other(format!(
-                "Target '{}' requires AOT; it cannot be disabled",
-                target.package_token(),
-            )));
+            return Err(crate::error::HostBuildError::TargetRequiresAot {
+                target: target.package_token(),
+            }
+            .into());
         }
         return Ok(None);
     }
     if matches!(target, TargetPlatform::Web | TargetPlatform::Bare) || profile == BuildProfile::Dev {
         if aot {
-            return Err(CliError::Other(format!(
-                "AOT {aot} is incompatible with target '{}' and profile '{}'",
-                target.package_token(),
-                profile.cargo_profile(),
-            )));
+            return Err(crate::error::HostBuildError::AotIncompatible {
+                aot,
+                target: target.package_token(),
+                profile: profile.cargo_profile(),
+            }
+            .into());
         }
         return Ok(None);
     }

@@ -75,10 +75,10 @@ fn unsupported_retained_snapshot_version_is_rejected() {
     let mut snapshot: Snapshot = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
     snapshot.version = VERSION + 1;
     fs::write(&path, serde_json::to_vec(&snapshot).unwrap()).unwrap();
-    assert_eq!(
-        retained_host(destination.path()).unwrap_err(),
-        "retained benchmark host or engine source changed"
-    );
+    assert!(matches!(
+        retained_host(destination.path()),
+        Err(PlayImageBenchmarkError::RetainedHostChanged)
+    ));
 }
 
 #[test]
@@ -117,11 +117,10 @@ fn changed_retained_source_and_host_are_rejected() {
             destination.path().join("engine/Cargo.toml")
         };
         fs::write(changed, "changed retained payload").unwrap();
-        assert!(
-            retained_host(destination.path())
-                .unwrap_err()
-                .contains("host or engine source changed")
-        );
+        assert!(matches!(
+            retained_host(destination.path()),
+            Err(PlayImageBenchmarkError::RetainedHostChanged)
+        ));
     }
 }
 
@@ -132,11 +131,10 @@ fn unexpected_source_files_are_rejected() {
     let destination = tempfile::tempdir().unwrap();
     snapshot(original.path(), destination.path());
     fs::write(destination.path().join("engine/unexpected.rs"), "new source").unwrap();
-    assert!(
-        retained_host(destination.path())
-            .unwrap_err()
-            .contains("host or engine source changed")
-    );
+    assert!(matches!(
+        retained_host(destination.path()),
+        Err(PlayImageBenchmarkError::RetainedHostChanged)
+    ));
 }
 
 #[test]

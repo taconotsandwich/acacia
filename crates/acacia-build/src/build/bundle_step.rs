@@ -55,8 +55,7 @@ pub(super) fn step_bundle(
                     &ctx.project_dir,
                     ctx.runtime_cargo_profile(),
                     "strip",
-                )
-                .map_err(CliError::Other)?
+                )?
                 .is_some_and(|value| {
                     value != toml::Value::String("none".into()) && value != toml::Value::Boolean(false)
                 });

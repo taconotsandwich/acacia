@@ -155,7 +155,7 @@ fn player_test_graph_selects_only_available_services_and_declared_cases() {
     assert!(shipping["dependencies"].get("acacia-test-host").is_none());
     assert!(shipping["dependencies"].get("acacia-test").is_none());
     assert!(shipping["dependencies"]["project_plugin_0"].get("features").is_none());
-    let error = explain_host_error(&[], CliError::Other("managed-only build failed".into()));
+    let error = explain_host_error(&[], CliError::Io(std::io::Error::other("managed-only build failed")));
     assert!(error.to_string().contains("managed-only build failed"));
 }
 

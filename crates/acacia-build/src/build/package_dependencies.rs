@@ -11,15 +11,17 @@ pub(super) fn convert_raw_deps(
 ) -> Result<HashMap<String, PackageDependency>, CliError> {
     let mut deps = HashMap::new();
     for (name, raw_dep) in raw {
-        acacia_pkg::manifest::validate_package_name(name)
-            .map_err(|reason| CliError::Other(format!("invalid package dependency name '{name}': {reason}")))?;
+        acacia_pkg::manifest::validate_package_name(name).map_err(|source| {
+            crate::error::HostBuildError::InvalidPackageDependencyName {
+                name: name.clone(),
+                source,
+            }
+        })?;
         let source_count = usize::from(raw_dep.path.is_some())
             + usize::from(raw_dep.registry.is_some())
             + usize::from(raw_dep.git.is_some());
         if source_count != 1 {
-            return Err(CliError::Other(format!(
-                "dependency '{name}' must specify exactly one of `git`, `path`, or `registry`"
-            )));
+            return Err(crate::error::HostBuildError::AmbiguousDependencySource { name: name.clone() }.into());
         }
 
         let dep = if let Some(path) = &raw_dep.path {
@@ -33,9 +35,7 @@ pub(super) fn convert_raw_deps(
             }
         } else if let Some(registry) = raw_dep.registry {
             if !registry {
-                return Err(CliError::Other(format!(
-                    "dependency '{name}' has `registry = false`; omit `registry` or set it to true"
-                )));
+                return Err(crate::error::HostBuildError::DependencyRegistryFalse { name: name.clone() }.into());
             }
             reject_dep_field(name, raw_dep.tag.as_deref(), "`tag`", "registry dependency")?;
             reject_dep_field(name, raw_dep.branch.as_deref(), "`branch`", "registry dependency")?;
@@ -43,11 +43,15 @@ pub(super) fn convert_raw_deps(
             let version = raw_dep
                 .version
                 .as_deref()
-                .ok_or_else(|| CliError::Other(format!("registry dependency '{name}' requires a `version` field")))?
+                .ok_or_else(|| crate::error::HostBuildError::RegistryDependencyMissingVersion { name: name.clone() })?
                 .to_string();
             require_dep_value(name, &version, "`version`")?;
-            semver::VersionReq::parse(&version)
-                .map_err(|e| CliError::Other(format!("registry dependency '{name}' has invalid `version`: {e}")))?;
+            semver::VersionReq::parse(&version).map_err(|source| {
+                crate::error::HostBuildError::InvalidRegistryVersion {
+                    name: name.clone(),
+                    source,
+                }
+            })?;
             PackageDependency::Registry { version }
         } else if let Some(git) = &raw_dep.git {
             require_dep_value(name, git, "`git`")?;
@@ -56,9 +60,7 @@ pub(super) fn convert_raw_deps(
                 + usize::from(raw_dep.branch.is_some())
                 + usize::from(raw_dep.rev.is_some());
             if selector_count != 1 {
-                return Err(CliError::Other(format!(
-                    "git dependency '{name}' requires exactly one of `tag`, `branch`, or `rev`"
-                )));
+                return Err(crate::error::HostBuildError::AmbiguousGitDependencySelector { name: name.clone() }.into());
             }
             if let Some(tag) = &raw_dep.tag {
                 require_dep_value(name, tag, "`tag`")?;
@@ -79,38 +81,45 @@ pub(super) fn convert_raw_deps(
                     rev: rev.clone(),
                 }
             } else {
-                return Err(CliError::Other(format!(
-                    "git dependency '{name}' requires `tag`, `branch`, or `rev`"
-                )));
+                return Err(crate::error::HostBuildError::MissingGitDependencySelector { name: name.clone() }.into());
             }
         } else {
-            return Err(CliError::Other(format!(
-                "dependency '{name}' must specify `git`, `path`, or `registry`"
-            )));
+            return Err(crate::error::HostBuildError::MissingDependencySource { name: name.clone() }.into());
         };
         deps.insert(name.clone(), dep);
     }
     Ok(deps)
 }
 
-fn require_dep_value(name: &str, value: &str, field: &str) -> Result<(), CliError> {
+fn require_dep_value(name: &str, value: &str, field: &'static str) -> Result<(), CliError> {
     if value.trim().is_empty() {
-        return Err(CliError::Other(format!(
-            "dependency '{name}' {field} must not be empty"
-        )));
+        return Err(crate::error::HostBuildError::EmptyDependencyField {
+            name: name.to_owned(),
+            field,
+        }
+        .into());
     }
     Ok(())
 }
 
-fn reject_dep_field(name: &str, value: Option<&str>, field: &str, owner: &str) -> Result<(), CliError> {
+fn reject_dep_field(name: &str, value: Option<&str>, field: &'static str, owner: &'static str) -> Result<(), CliError> {
     if value.is_some() {
-        return Err(CliError::Other(format!(
-            "dependency '{name}' {owner} cannot include {field}"
-        )));
+        return Err(crate::error::HostBuildError::DisallowedDependencyField {
+            name: name.to_owned(),
+            owner,
+            field,
+        }
+        .into());
     }
     Ok(())
 }
 
 pub(super) fn parse_engine_version(s: &str) -> Result<Version, CliError> {
-    Version::parse(s).map_err(|e| CliError::Other(format!("invalid engine version '{s}': {e}")))
+    Version::parse(s).map_err(|source| {
+        crate::error::HostBuildError::InvalidEngineVersion {
+            version: s.to_owned(),
+            source,
+        }
+        .into()
+    })
 }

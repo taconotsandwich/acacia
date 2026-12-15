@@ -1,12 +1,58 @@
 //! Pack-time validation of project-side shader content: `.wgsl` assets.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
 
 use acacia_shader::{
     ComposedVariant, InMemorySourceProvider, PreprocessOutput, ShaderError, content_key, preprocess,
     validate_composed_wgsl,
 };
 use sha2::{Digest, Sha256};
+
+/// Why preprocessing, composing, or validating a project WGSL shader failed.
+#[derive(Debug)]
+pub enum ProjectShaderError {
+    ReservedShaderPath { path: String },
+    ReservedImportPath { path: String },
+    MissingPublicImport { shader: String, import_path: String },
+    MissingProjectImport { shader: String, import_path: String },
+    Preprocess { shader: String, source: ShaderError },
+    WgslValidation { shader: String, diagnostic: String },
+}
+
+impl fmt::Display for ProjectShaderError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::ReservedShaderPath { path } => write!(
+                f,
+                "shader path '{path}' uses the reserved '{PUBLIC_SHADER_IMPORT_PREFIX}' namespace"
+            ),
+            Self::ReservedImportPath { path } => write!(
+                f,
+                "project shader import path '{path}' uses the reserved '{PUBLIC_SHADER_IMPORT_PREFIX}' namespace"
+            ),
+            Self::MissingPublicImport { shader, import_path } => write!(
+                f,
+                "shader '{shader}': #import \"{import_path}\" does not name a public Acacia shader module"
+            ),
+            Self::MissingProjectImport { shader, import_path } => write!(
+                f,
+                "shader '{shader}': #import \"{import_path}\" does not name a project .wgsl asset"
+            ),
+            Self::Preprocess { shader, source } => write!(f, "shader '{shader}': {source}"),
+            Self::WgslValidation { shader, diagnostic } => write!(f, "shader '{shader}':\n{diagnostic}"),
+        }
+    }
+}
+
+impl std::error::Error for ProjectShaderError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Preprocess { source, .. } => Some(source),
+            _ => None,
+        }
+    }
+}
 
 pub const PUBLIC_SHADER_IMPORT_PREFIX: &str = "@acacia/";
 pub const CAMERA_SHADER_IMPORT: &str = "@acacia/render/camera.wgsl";
@@ -54,12 +100,11 @@ pub struct ProjectShaderSource {
 pub fn preprocess_project_shader(
     shader: &ProjectShaderSource,
     imports: &BTreeMap<String, String>,
-) -> Result<PreprocessOutput, String> {
+) -> Result<PreprocessOutput, ProjectShaderError> {
     if shader.virtual_path.starts_with(PUBLIC_SHADER_IMPORT_PREFIX) {
-        return Err(format!(
-            "shader path '{}' uses the reserved '{PUBLIC_SHADER_IMPORT_PREFIX}' namespace",
-            shader.virtual_path
-        ));
+        return Err(ProjectShaderError::ReservedShaderPath {
+            path: shader.virtual_path.clone(),
+        });
     }
 
     let mut provider = InMemorySourceProvider::new();
@@ -68,30 +113,40 @@ pub fn preprocess_project_shader(
     }
     for (path, text) in imports {
         if path.starts_with(PUBLIC_SHADER_IMPORT_PREFIX) {
-            return Err(format!(
-                "project shader import path '{path}' uses the reserved '{PUBLIC_SHADER_IMPORT_PREFIX}' namespace"
-            ));
+            return Err(ProjectShaderError::ReservedImportPath { path: path.clone() });
         }
         provider.insert(path.clone(), text.clone());
     }
     let defines = BTreeSet::new();
     preprocess(&shader.virtual_path, &shader.source, &defines, &provider).map_err(|error| match error {
-        ShaderError::ImportNotFound { path } => missing_import_message(&shader.virtual_path, &path),
-        other => format!("shader '{}': {other}", shader.virtual_path),
+        ShaderError::ImportNotFound { path } => {
+            if path.starts_with(PUBLIC_SHADER_IMPORT_PREFIX) {
+                ProjectShaderError::MissingPublicImport {
+                    shader: shader.virtual_path.clone(),
+                    import_path: path,
+                }
+            } else {
+                ProjectShaderError::MissingProjectImport {
+                    shader: shader.virtual_path.clone(),
+                    import_path: path,
+                }
+            }
+        }
+        source => ProjectShaderError::Preprocess {
+            shader: shader.virtual_path.clone(),
+            source,
+        },
     })
 }
 
 pub fn compose_project_shader(
     shader: &ProjectShaderSource,
     imports: &BTreeMap<String, String>,
-) -> Result<ComposedVariant, String> {
+) -> Result<ComposedVariant, ProjectShaderError> {
     let output = preprocess_project_shader(shader, imports)?;
-    validate_composed_wgsl(&output.wgsl).map_err(|error| {
-        format!(
-            "shader '{}':\n{}",
-            shader.virtual_path,
-            output.source_map.rewrite_error(error.diagnostic())
-        )
+    validate_composed_wgsl(&output.wgsl).map_err(|error| ProjectShaderError::WgslValidation {
+        shader: shader.virtual_path.clone(),
+        diagnostic: output.source_map.rewrite_error(error.diagnostic()),
     })?;
     let defines = BTreeSet::new();
     Ok(ComposedVariant {
@@ -123,14 +178,6 @@ fn hash_abi_field(hasher: &mut Sha256, value: &[u8]) {
     hasher.update(value);
 }
 
-fn missing_import_message(virtual_path: &str, import_path: &str) -> String {
-    if import_path.starts_with(PUBLIC_SHADER_IMPORT_PREFIX) {
-        format!("shader '{virtual_path}': #import \"{import_path}\" does not name a public Acacia shader module")
-    } else {
-        format!("shader '{virtual_path}': #import \"{import_path}\" does not name a project .wgsl asset")
-    }
-}
-
 /// Validate one project `.wgsl` asset as it will be packed.
 ///
 /// `virtual_path` is the asset's canonical project-relative path (it names
@@ -146,7 +193,7 @@ pub fn validate_wgsl_source(
     virtual_path: &str,
     source: &str,
     imports: &BTreeMap<String, String>,
-) -> Result<(), String> {
+) -> Result<(), ProjectShaderError> {
     compose_project_shader(
         &ProjectShaderSource {
             library_key: virtual_path.to_string(),

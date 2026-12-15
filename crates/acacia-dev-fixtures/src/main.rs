@@ -18,14 +18,18 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
     args.remove(0);
 
     match command.as_str() {
-        "build-import-fixture" => import_artifacts::provision_build_import_fixture(args),
-        "coreclr-import-fixture" => import_artifacts::provision_coreclr_import_fixture(args),
-        "fixture" => fixtures::stage_fixture(args),
+        "build-import-fixture" => {
+            import_artifacts::provision_build_import_fixture(args).map_err(|error| error.to_string())
+        }
+        "coreclr-import-fixture" => {
+            import_artifacts::provision_coreclr_import_fixture(args).map_err(|error| error.to_string())
+        }
+        "fixture" => fixtures::stage_fixture(args).map_err(|error| error.to_string()),
         "help" | "-h" | "--help" => {
             acacia_dev_support::print_task_help("acacia-dev-fixtures");
             Ok(())
         }
-        "wasm-bindgen" => wasm_bindgen_cli::stage_wasm_bindgen(args),
+        "wasm-bindgen" => wasm_bindgen_cli::stage_wasm_bindgen(args).map_err(|error| error.to_string()),
         other => Err(format!("unknown command '{other}'")),
     }
 }

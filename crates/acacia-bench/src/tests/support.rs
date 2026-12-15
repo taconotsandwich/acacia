@@ -28,5 +28,5 @@ pub(crate) fn registry_text(text: &str) -> Result<String, String> {
 }
 
 pub(crate) fn registry(text: &str) -> Result<BenchmarkRegistry, String> {
-    BenchmarkRegistry::parse(&registry_text(text)?)
+    BenchmarkRegistry::parse(&registry_text(text)?).map_err(|error| error.to_string())
 }

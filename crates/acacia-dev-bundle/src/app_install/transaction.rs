@@ -6,6 +6,7 @@ use std::{
 use acacia_paths::install::Tool;
 
 use crate::{
+    BundleError, InstallError,
     dev_install::{
         LinkState, create_symlink, path_entry_exists, read_link_state, sibling_transaction_path, transaction_token,
     },
@@ -18,12 +19,16 @@ use super::layout::{Layout, Receipt};
 pub(super) fn install(
     source: &Path,
     layout: &Layout,
-    sign: impl FnOnce(&Path) -> Result<(), String>,
-) -> Result<Option<PathBuf>, String> {
+    sign: impl FnOnce(&Path) -> Result<(), BundleError>,
+) -> Result<Option<PathBuf>, BundleError> {
     layout.installed()?;
     let launcher = layout.bundle_at(source).tool(Tool::Launcher);
     if !launcher.is_file() {
-        return Err(format!("application bundle is missing {}", launcher.display()));
+        return Err(InstallError::MissingStagedArtifact {
+            label: "application bundle is missing",
+            path: launcher,
+        }
+        .into());
     }
     let mut transaction = Transaction::new(layout)?;
     let staged = transaction.directory.join(layout.payload.file_name().unwrap());
@@ -55,7 +60,7 @@ pub(super) fn install(
 
 /// Link the installed CLI for the user's shell unless something else holds
 /// the path; a link that already points at it is kept as this install's.
-fn link_command(layout: &Layout, transaction: &mut Transaction) -> Result<Option<PathBuf>, String> {
+fn link_command(layout: &Layout, transaction: &mut Transaction) -> Result<Option<PathBuf>, InstallError> {
     let Some(path) = &layout.command else {
         return Ok(None);
     };
@@ -63,7 +68,11 @@ fn link_command(layout: &Layout, transaction: &mut Transaction) -> Result<Option
     match read_link_state(path)? {
         LinkState::Missing => {
             let parent = path.parent().unwrap();
-            fs::create_dir_all(parent).map_err(|err| format!("create {}: {err}", parent.display()))?;
+            fs::create_dir_all(parent).map_err(|source| InstallError::Io {
+                action: "create",
+                path: parent.to_path_buf(),
+                source,
+            })?;
             transaction.link(path, &target);
         }
         LinkState::Symlink(actual) if actual == target => {}
@@ -79,7 +88,7 @@ fn link_command(layout: &Layout, transaction: &mut Transaction) -> Result<Option
     Ok(Some(path.clone()))
 }
 
-pub(super) fn uninstall(layout: &Layout) -> Result<bool, String> {
+pub(super) fn uninstall(layout: &Layout) -> Result<bool, InstallError> {
     let Some(receipt) = layout.installed()? else {
         return Ok(false);
     };
@@ -132,10 +141,14 @@ pub(super) struct Transaction {
 }
 
 impl Transaction {
-    fn new(layout: &Layout) -> Result<Self, String> {
+    fn new(layout: &Layout) -> Result<Self, InstallError> {
         layout.validate()?;
         let directory = sibling_transaction_path(&layout.payload, "transaction", &transaction_token())?;
-        fs::create_dir(&directory).map_err(|err| format!("create {}: {err}", directory.display()))?;
+        fs::create_dir(&directory).map_err(|source| InstallError::Io {
+            action: "create",
+            path: directory.clone(),
+            source,
+        })?;
         Ok(Self {
             directory,
             changes: Vec::new(),
@@ -164,16 +177,22 @@ impl Transaction {
         self.push(destination, Action::Unlink(target.to_path_buf()));
     }
 
-    fn write(&mut self, destination: &Path, contents: &str) -> Result<(), String> {
-        fs::create_dir_all(destination.parent().unwrap())
-            .map_err(|err| format!("create application metadata directory: {err}"))?;
+    fn write(&mut self, destination: &Path, contents: &str) -> Result<(), InstallError> {
+        fs::create_dir_all(destination.parent().unwrap()).map_err(|source| InstallError::IoAction {
+            action: "create application metadata directory",
+            source,
+        })?;
         let staged = self.directory.join(format!("metadata-{}", self.changes.len()));
-        fs::write(&staged, contents).map_err(|err| format!("write {}: {err}", staged.display()))?;
+        fs::write(&staged, contents).map_err(|source| InstallError::Io {
+            action: "write",
+            path: staged.clone(),
+            source,
+        })?;
         self.replace(destination, Some(staged));
         Ok(())
     }
 
-    fn commit(mut self) -> Result<(), String> {
+    fn commit(mut self) -> Result<(), InstallError> {
         for index in 0..self.changes.len() {
             if let Err(error) = self.apply(index) {
                 let rollback = self.rollback();
@@ -181,11 +200,12 @@ impl Transaction {
                     return Err(error);
                 }
                 self.preserve = true;
-                return Err(format!(
-                    "{error}; rollback failed: {}; recovery files preserved at {}",
-                    rollback.join("; "),
-                    self.directory.display()
-                ));
+                return Err(InstallError::RollbackFailed {
+                    label: "rollback failed",
+                    primary: Box::new(error),
+                    rollback_errors: rollback,
+                    preserved_dir: Some(self.directory.clone()),
+                });
             }
         }
         if let Err(error) = fs::remove_dir_all(&self.directory) {
@@ -198,20 +218,26 @@ impl Transaction {
         Ok(())
     }
 
-    fn apply(&mut self, index: usize) -> Result<(), String> {
+    fn apply(&mut self, index: usize) -> Result<(), InstallError> {
         let backup = self.directory.join(format!("backup-{index}"));
         let change = &mut self.changes[index];
         let destination = &change.destination;
         match &change.action {
             Action::Replace(staged) => {
                 if path_entry_exists(destination)? {
-                    fs::rename(destination, &backup)
-                        .map_err(|err| format!("back up {}: {err}", destination.display()))?;
+                    fs::rename(destination, &backup).map_err(|source| InstallError::Io {
+                        action: "back up",
+                        path: destination.clone(),
+                        source,
+                    })?;
                     change.backup = Some(backup);
                 }
                 if let Some(staged) = staged {
-                    fs::rename(staged, destination)
-                        .map_err(|err| format!("install {}: {err}", destination.display()))?;
+                    fs::rename(staged, destination).map_err(|source| InstallError::Io {
+                        action: "install",
+                        path: destination.clone(),
+                        source,
+                    })?;
                     change.applied = true;
                 }
             }
@@ -221,19 +247,22 @@ impl Transaction {
             }
             Action::Unlink(target) => {
                 if read_link_state(destination)? != LinkState::Symlink(target.clone()) {
-                    return Err(format!(
-                        "refusing to remove {}; it changed during the operation",
-                        destination.display()
-                    ));
+                    return Err(InstallError::CommandLinkChanged {
+                        path: destination.clone(),
+                    });
                 }
-                fs::remove_file(destination).map_err(|err| format!("remove {}: {err}", destination.display()))?;
+                fs::remove_file(destination).map_err(|source| InstallError::Io {
+                    action: "remove",
+                    path: destination.clone(),
+                    source,
+                })?;
                 change.applied = true;
             }
         }
         Ok(())
     }
 
-    fn rollback(&mut self) -> Vec<String> {
+    fn rollback(&mut self) -> Vec<InstallError> {
         let mut errors = Vec::new();
         for change in self.changes.iter().rev() {
             let undo = match &change.action {
@@ -246,23 +275,35 @@ impl Transaction {
                 continue;
             }
             if let Some(backup) = &change.backup
-                && let Err(error) = fs::rename(backup, &change.destination)
+                && let Err(source) = fs::rename(backup, &change.destination)
             {
-                errors.push(format!("restore {}: {error}", change.destination.display()));
+                errors.push(InstallError::Io {
+                    action: "restore",
+                    path: change.destination.clone(),
+                    source,
+                });
             }
         }
         errors
     }
 }
 
-fn remove_entry(path: &Path) -> Result<(), String> {
-    let metadata = fs::symlink_metadata(path).map_err(|err| format!("inspect {}: {err}", path.display()))?;
+fn remove_entry(path: &Path) -> Result<(), InstallError> {
+    let metadata = fs::symlink_metadata(path).map_err(|source| InstallError::Io {
+        action: "inspect",
+        path: path.to_path_buf(),
+        source,
+    })?;
     let result = if metadata.is_dir() && !metadata.file_type().is_symlink() {
         fs::remove_dir_all(path)
     } else {
         fs::remove_file(path)
     };
-    result.map_err(|err| format!("remove {}: {err}", path.display()))
+    result.map_err(|source| InstallError::Io {
+        action: "remove",
+        path: path.to_path_buf(),
+        source,
+    })
 }
 
 impl Drop for Transaction {

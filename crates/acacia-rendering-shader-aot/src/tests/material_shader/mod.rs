@@ -1,5 +1,5 @@
 use super::*;
-use crate::compile_material_shader_descriptor;
+use crate::{MaterialShaderCompileError, compile_material_shader_descriptor};
 use acacia_render::material::{
     MaterialBlendMode, MaterialCullMode, MaterialPassPhase, MaterialPropertyDescriptor, MaterialPropertyKind,
     MaterialShaderDescriptor,
@@ -95,7 +95,7 @@ fn descriptor() -> MaterialShaderDescriptor {
 fn compile(
     descriptor: &MaterialShaderDescriptor,
     source: String,
-) -> Result<acacia_render::material::MaterialShader, String> {
+) -> Result<acacia_render::material::MaterialShader, MaterialShaderCompileError> {
     compile_material_shader_descriptor(
         descriptor,
         &ProjectShaderSource {
@@ -171,20 +171,32 @@ fn compiler_rejects_invalid_property_binding_and_pass_contracts() {
         color_space: None,
     };
     let error = compile(&wrong_type, shader_source()).unwrap_err();
-    assert!(error.contains("does not match its WGSL uniform field type"), "{error}");
+    assert!(
+        matches!(&error, MaterialShaderCompileError::PropertyTypeMismatch { property } if property == "base_color"),
+        "{error:?}"
+    );
 
     let forbidden_binding = format!(
         "{}\n@group(0) @binding(1) var<uniform> forbidden: vec4<f32>;\n",
         shader_source()
     );
     let error = compile(&descriptor(), forbidden_binding).unwrap_err();
-    assert!(error.contains("outside the project material group"), "{error}");
+    assert!(
+        matches!(
+            &error,
+            MaterialShaderCompileError::BindingOutsideMaterialGroup { group: 0, binding: 1 }
+        ),
+        "{error:?}"
+    );
 
     let mut invalid_pass = descriptor();
     invalid_pass.passes[0].phase = MaterialPassPhase::Transparent;
     invalid_pass.passes[0].blend = MaterialBlendMode::Opaque;
     let error = compile(&invalid_pass, shader_source()).unwrap_err();
-    assert!(error.contains("must select a blend mode"), "{error}");
+    assert!(
+        matches!(&error, MaterialShaderCompileError::TransparentPassNeedsBlend { .. }),
+        "{error:?}"
+    );
 }
 
 #[test]
@@ -195,8 +207,12 @@ fn compiler_rejects_material_resources_unused_by_declared_passes() {
     );
     let error = compile(&descriptor(), source).unwrap_err();
     assert!(
-        error.contains("material texture 'albedo_texture' is not used"),
-        "{error}"
+        matches!(
+            &error,
+            MaterialShaderCompileError::UnusedMaterialResource { label }
+                if label == "material texture 'albedo_texture'"
+        ),
+        "{error:?}"
     );
 }
 
@@ -207,7 +223,17 @@ fn compiler_rejects_undescribed_material_resources() {
         shader_source()
     );
     let error = compile(&descriptor(), source).unwrap_err();
-    assert!(error.contains("has no property or sampler descriptor"), "{error}");
+    assert!(
+        matches!(
+            &error,
+            MaterialShaderCompileError::UndescribedMaterialResource {
+                material_group: 3,
+                binding: 3,
+                ..
+            }
+        ),
+        "{error:?}"
+    );
 }
 
 #[test]
@@ -285,7 +311,10 @@ fn fs_ui(input: AcaciaUiVertexOutput) -> @location(0) vec4<f32> {{
     let mut depth_write = descriptor.clone();
     depth_write.passes[0].depth_write = Some(true);
     let error = compile(&depth_write, source.clone()).unwrap_err();
-    assert!(error.contains("cannot enable depth writes"), "{error}");
+    assert!(
+        matches!(&error, MaterialShaderCompileError::UiPassDepthWriteUnsupported { .. }),
+        "{error:?}"
+    );
 
     let mut mixed = descriptor.clone();
     mixed.passes.push(
@@ -298,11 +327,20 @@ fn fs_ui(input: AcaciaUiVertexOutput) -> @location(0) vec4<f32> {{
         .unwrap(),
     );
     let error = compile(&mixed, source.clone()).unwrap_err();
-    assert!(error.contains("cannot mix ui passes"), "{error}");
+    assert!(
+        matches!(&error, MaterialShaderCompileError::MixedUiAnd3DPasses),
+        "{error:?}"
+    );
 
     let wrong_group = source.replace("@group(1)", "@group(3)");
     let error = compile(&descriptor, wrong_group).unwrap_err();
-    assert!(error.contains("outside the project material group"), "{error}");
+    assert!(
+        matches!(
+            &error,
+            MaterialShaderCompileError::BindingOutsideMaterialGroup { group: 3, .. }
+        ),
+        "{error:?}"
+    );
 }
 
 fn public_shader_files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {

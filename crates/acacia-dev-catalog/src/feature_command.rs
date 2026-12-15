@@ -61,10 +61,11 @@ pub(super) fn run(arguments: &[String]) -> Result<ExitCode, String> {
         println!("{json}");
         return Ok(ExitCode::SUCCESS);
     }
-    let commands = match acacia_dev_catalog::engine_profile::active_profile()? {
+    let commands = match acacia_dev_catalog::engine_profile::active_profile().map_err(|error| error.to_string())? {
         Some(profile) if !acacia_dev_catalog::engine_profile::is_full_profile(&profile) => {
-            let root = acacia_dev_support::workspace_root()?;
-            let inventory = acacia_dev_catalog::cargo_inventory::CargoInventory::workspace(&root)?;
+            let root = acacia_dev_support::workspace_root().map_err(|error| error.to_string())?;
+            let inventory = acacia_dev_catalog::cargo_inventory::CargoInventory::workspace(&root)
+                .map_err(|error| error.to_string())?;
             acacia_dev_catalog::engine_profile::split_lint_command(&expanded, &inventory, &profile)
         }
         _ => vec![expanded],

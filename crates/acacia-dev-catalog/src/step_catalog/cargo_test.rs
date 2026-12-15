@@ -76,7 +76,7 @@ fn classify(inventory: &CargoInventory, step: &CatalogStep, args: &[&str]) -> Re
     } else {
         command_selection(args)
     }
-    .map_err(|error| vec![error])?;
+    .map_err(|error| vec![error.to_string()])?;
     let cargo = &selection.cargo;
     if cargo.workspace || cargo.all_packages || !cargo.excludes.is_empty() {
         return Err(vec![
@@ -102,7 +102,7 @@ fn classify(inventory: &CargoInventory, step: &CatalogStep, args: &[&str]) -> Re
         .packages
         .get(*package_name)
         .ok_or_else(|| vec![format!("Cargo metadata has no workspace package `{package_name}`")])?;
-    let enabled = enabled_features(package_name, package, cargo).map_err(|error| vec![error])?;
+    let enabled = enabled_features(package_name, package, cargo).map_err(|error| vec![error.to_string()])?;
     let targets = if custom {
         let selected = explicitly_selected_targets(package, &enabled, cargo);
         let [ExecutingTarget::CustomHarness(name)] = selected.as_slice() else {

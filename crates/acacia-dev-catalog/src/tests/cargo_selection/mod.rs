@@ -21,7 +21,13 @@ fn target_selection_status(selector: &CargoTargetSelector<'_>, target: &Inventor
 fn cargo_selection_fails_closed_on_unparsed_options() {
     let error = command_selection(&["test", "-p", "fixture", "--future-target-selector", "gated_test"])
         .expect_err("unknown Cargo selector must fail closed");
-    assert!(error.contains("unparsed Cargo option"));
+    assert!(matches!(
+        error,
+        CargoSelectionError::UnparsedCargoOption {
+            command: "test",
+            ref option,
+        } if option == "--future-target-selector"
+    ));
 }
 
 fn selection_target(kind: InventoryKind, tested_by_default: bool, benched_by_default: bool) -> InventoryTarget {

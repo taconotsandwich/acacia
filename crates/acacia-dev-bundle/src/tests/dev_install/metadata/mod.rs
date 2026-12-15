@@ -31,14 +31,14 @@ fn receipt_and_active_state_require_the_current_schemas() {
     receipt_json["schema"] = json!(RECEIPT_SCHEMA + 1);
     fs::write(&slot.receipt_path, serde_json::to_vec(&receipt_json).unwrap()).unwrap();
     assert_eq!(
-        read_receipt(&slot).unwrap_err(),
+        read_receipt(&slot).unwrap_err().to_string(),
         format!("unsupported bundle receipt schema in {}", slot.receipt_path.display())
     );
 
     let active_json = json!({"schema": ACTIVE_SCHEMA + 1, "id": slot.id.as_str()});
     fs::write(&layout.active_path, serde_json::to_vec(&active_json).unwrap()).unwrap();
     assert_eq!(
-        read_active(&layout).unwrap_err(),
+        read_active(&layout).unwrap_err().to_string(),
         format!("unsupported active bundle schema in {}", layout.active_path.display())
     );
 }
@@ -65,6 +65,7 @@ fn metadata_rejects_unknown_fields_and_slot_mismatch() {
     assert!(
         read_receipt(&slot)
             .unwrap_err()
+            .to_string()
             .contains("does not match the expected fields")
     );
 }

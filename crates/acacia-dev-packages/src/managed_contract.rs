@@ -43,8 +43,9 @@ pub(crate) fn run(args: Vec<String>) -> Result<(), String> {
     if !args.is_empty() {
         return Err("packages managed checks the general contract and accepts no profile filter".into());
     }
-    let root = acacia_dev_support::workspace_root()?;
-    let mismatches = acacia_engine_packages::managed_sources::sync_reports(&root, false)?
+    let root = acacia_dev_support::workspace_root().map_err(|error| error.to_string())?;
+    let mismatches = acacia_engine_packages::managed_sources::sync_reports(&root, false)
+        .map_err(|error| error.to_string())?
         .into_iter()
         .flat_map(|report| report.mismatches)
         .collect::<Vec<_>>();
@@ -83,11 +84,11 @@ pub(crate) fn run(args: Vec<String>) -> Result<(), String> {
     );
     println!("managed package contract report: {}", report.display());
     result?;
-    require_produced(&root, REPORT, ArtifactKind::File)
+    require_produced(&root, REPORT, ArtifactKind::File).map_err(|error| error.to_string())
 }
 
 fn contract_input(root: &Path) -> Result<ContractInput, String> {
-    let sources = ManagedSourceCatalog::load(root)?;
+    let sources = ManagedSourceCatalog::load(root).map_err(|error| error.to_string())?;
     let mut inputs = Vec::new();
     // The contract compiles the assemblies; their test projects build
     // against them, so the assemblies' sources are what it checks.

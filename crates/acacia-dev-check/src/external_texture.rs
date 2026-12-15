@@ -36,7 +36,7 @@ pub(super) fn external_texture(args: Vec<String>) -> Result<(), String> {
     if !args.is_empty() {
         return Err("usage: just check external-texture".to_string());
     }
-    let root = acacia_dev_support::workspace_root()?;
+    let root = acacia_dev_support::workspace_root().map_err(|error| error.to_string())?;
     let mut violations = Vec::new();
     let mut seen = [false; UNRELATED_CRATES.len()];
     for relative in source_files(&root)? {
@@ -276,7 +276,7 @@ fn char_literal_end(chars: &[char], start: usize) -> Option<usize> {
 }
 
 fn source_files(root: &Path) -> Result<Vec<PathBuf>, String> {
-    acacia_dev_support::git_source_files::collect_workspace_files(root, is_source)
+    acacia_dev_support::git_source_files::collect_workspace_files(root, is_source).map_err(|error| error.to_string())
 }
 
 /// The two languages that can name a wgpu binding type.

@@ -441,7 +441,7 @@ fn list_command(root: &Path, step: &CatalogStep, args: Vec<String>) -> Vec<Strin
 /// Prints each grouped step of the workspace's catalog as the JSON line the
 /// step runner reads. A cargo test step the workspace cannot run as written
 /// fails it, with every such step listed, as no group would hold it.
-pub fn print_build_groups() -> Result<(), String> {
+pub fn print_build_groups() -> Result<(), super::StepCatalogError> {
     let root = acacia_dev_support::workspace_root()?;
     let steps = catalog_steps(&root)?;
     let inventory = CargoInventory::workspace(&root)?;
@@ -450,10 +450,12 @@ pub fn print_build_groups() -> Result<(), String> {
         .filter(|step| step.left_out_reason.is_none())
         .cloned()
         .collect::<Vec<_>>();
-    cargo_tests(&inventory, &active).map_err(|errors| errors.join("\n"))?;
+    cargo_tests(&inventory, &active).map_err(super::StepCatalogError::CargoTests)?;
     for group in build_groups(&root, &inventory, &steps, &|name| std::env::var(name).ok()) {
-        let line = serde_json::to_string(&group)
-            .map_err(|error| format!("serialize the group of step `{}`: {error}", group.id))?;
+        let line = serde_json::to_string(&group).map_err(|source| super::StepCatalogError::SerializeGroup {
+            step_id: group.id.clone(),
+            source,
+        })?;
         println!("{line}");
     }
     Ok(())

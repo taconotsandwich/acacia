@@ -9,7 +9,7 @@ use std::sync::{
 };
 use std::time::Duration;
 
-use super::LineChannel;
+use super::{LineChannel, LineChannelCleanup, LineChannelCleanupError, LineChannelError};
 
 #[test]
 fn flushing_a_closed_tcp_transport_reports_cancellation() {
@@ -45,7 +45,35 @@ fn joining_a_panicked_transport_reports_the_worker_failure() {
     ));
     transport.close();
     let result = transport.join_until(std::time::Instant::now() + Duration::from_secs(5));
-    assert_eq!(result, Err("process transport worker panicked".to_owned()));
+    assert!(
+        matches!(result, Err(LineChannelCleanupError::TransportWorkerPanicked)),
+        "{result:?}"
+    );
+    assert_eq!(result.unwrap_err().to_string(), "process transport worker panicked");
+}
+
+#[test]
+fn cleanup_errors_preserve_io_sources_and_format_joined_messages() {
+    use std::error::Error as _;
+
+    let io_error = std::io::Error::new(std::io::ErrorKind::PermissionDenied, "denied");
+    let kill = LineChannelCleanupError::KillChild {
+        source: Arc::new(io_error),
+    };
+    assert_eq!(kill.to_string(), "kill process: denied");
+    assert_eq!(kill.source().unwrap().to_string(), "denied");
+
+    let channel_error = LineChannelError::TransportStopped {
+        cleanup: LineChannelCleanup::Incomplete(vec![kill, LineChannelCleanupError::TransportWorkerPanicked]),
+    };
+    assert_eq!(
+        channel_error.to_string(),
+        "the process transport stopped without answering; cleanup failed: \
+         kill process: denied; process transport worker panicked"
+    );
+    let cleanup_source = channel_error.source().unwrap();
+    assert_eq!(cleanup_source.to_string(), "kill process: denied");
+    assert_eq!(cleanup_source.source().unwrap().to_string(), "denied");
 }
 
 #[test]
@@ -140,11 +168,22 @@ fn unterminated_response_flood_is_bounded_and_retires_the_channel() {
     let mut channel = LineChannel::over_transport(std::io::repeat(b'x'), std::io::sink(), Duration::from_secs(2));
     let failure = channel.exchange("request\n".to_owned()).unwrap_err();
     assert!(
-        failure.contains("response frame exceeded the 16777216-byte limit"),
-        "{failure}"
+        matches!(
+            &failure,
+            LineChannelError::Exchange {
+                cleanup: LineChannelCleanup::None,
+                ..
+            }
+        ),
+        "{failure:?}"
     );
-    assert!(!failure.contains("cleanup failed"), "{failure}");
-    assert_eq!(channel.exchange("retry\n".to_owned()).unwrap_err(), failure);
+    let text = failure.to_string();
+    assert!(
+        text.contains("response frame exceeded the 16777216-byte limit"),
+        "{text}"
+    );
+    assert!(!text.contains("cleanup failed"), "{text}");
+    assert_eq!(channel.exchange("retry\n".to_owned()).unwrap_err().to_string(), text);
     assert!(channel.close(None).is_ok());
 }
 
@@ -168,8 +207,15 @@ fn socket_cancellation_closes_both_directions_and_joins_the_reader() {
     let mut channel = LineChannel::over_socket(socket, Duration::from_secs(2)).unwrap();
     channel.set_cancellation(canceled);
     let failure = channel.exchange("wait\n".to_owned()).unwrap_err();
-    assert!(failure.contains("canceled"), "{failure}");
-    assert!(!failure.contains("cleanup failed"), "{failure}");
+    assert!(
+        matches!(
+            &failure,
+            LineChannelError::Canceled {
+                cleanup: LineChannelCleanup::None
+            }
+        ),
+        "{failure:?}"
+    );
     assert!(channel.close(None).is_ok());
     peer.join().unwrap();
 }
@@ -188,8 +234,16 @@ fn socket_deadline_interrupts_a_blocked_writer_without_a_child_process() {
     let failure = channel.exchange("x".repeat(16 * 1024 * 1024)).unwrap_err();
     release.send(()).unwrap();
     peer.join().unwrap();
-    assert!(failure.contains("did not answer within 100 ms"), "{failure}");
-    assert!(!failure.contains("cleanup failed"), "{failure}");
+    assert!(
+        matches!(
+            &failure,
+            LineChannelError::TimedOut {
+                timeout,
+                cleanup: LineChannelCleanup::None
+            } if *timeout == Duration::from_millis(100)
+        ),
+        "{failure:?}"
+    );
     assert!(channel.close(None).is_ok());
 }
 

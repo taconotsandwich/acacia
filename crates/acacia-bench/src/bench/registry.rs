@@ -17,7 +17,7 @@ use super::metrics::Metric;
 pub(super) use acacia_bench::registry::{BenchmarkRegistry, BenchmarkSelection, BenchmarkTarget, ManualExperiment};
 
 pub(super) fn load(root: &Path) -> Result<BenchmarkRegistry, String> {
-    let registry = BenchmarkRegistry::load(root)?;
+    let registry = BenchmarkRegistry::load(root).map_err(|error| error.to_string())?;
     validate_sources(&registry, root)?;
     Ok(registry)
 }
@@ -179,11 +179,13 @@ fn validate_manual_experiment(
     cargo: &acacia_bench::registry::cargo::CargoWorkspace,
     experiment: &ManualExperiment,
 ) -> Result<PathBuf, String> {
-    let (_, target) = cargo.resolve(
-        &experiment.package,
-        &experiment.bench,
-        cargo_metadata::TargetKind::Bench,
-    )?;
+    let (_, target) = cargo
+        .resolve(
+            &experiment.package,
+            &experiment.bench,
+            cargo_metadata::TargetKind::Bench,
+        )
+        .map_err(|error| error.to_string())?;
     let source = target.src_path.clone().into_std_path_buf();
     if !source.is_file() {
         return Err(format!(

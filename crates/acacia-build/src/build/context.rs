@@ -162,7 +162,7 @@ impl BuildContext {
             super::runtime_manifest::validated_startup_world_path(&startup)?;
             manifest.build.startup_world = Some(startup);
         }
-        let selection = manifest.build.host.select(host).map_err(CliError::Other)?;
+        let selection = manifest.build.host.select(host)?;
         let resolved_target = ResolvedBuildTarget::resolve(target, &selection)?;
         let host_selection = OwnedHostSelection::from_borrowed(selection);
         let engine_packages = manifest.resolve_engine_packages()?;
@@ -209,8 +209,7 @@ impl BuildContext {
             import_worker: None,
             import_cache_retry: None,
             codesign_identity: None,
-            engine_identity: acacia_engine_identity::capture::from_source(&super::workspace_root())
-                .map_err(CliError::Other)?,
+            engine_identity: acacia_engine_identity::capture::from_source(&super::workspace_root())?,
             project_dir: project_dir.to_path_buf(),
             manifest,
             engine_packages,
@@ -344,16 +343,18 @@ pub(super) fn validate_platform_build_package(
         return Ok(());
     };
     if !packages.contains(PLATFORM_BUILD_PACKAGE) {
-        return Err(CliError::Other(format!(
-            "target platform '{}' requires engine package '{}'",
-            platform_target.token, PLATFORM_BUILD_PACKAGE
-        )));
+        return Err(crate::error::HostBuildError::TargetRequiresEnginePackage {
+            target: platform_target.token,
+            package: PLATFORM_BUILD_PACKAGE,
+        }
+        .into());
     }
     if !packages.contains(platform_target.package_id) {
-        return Err(CliError::Other(format!(
-            "target platform '{}' requires engine package '{}'",
-            platform_target.token, platform_target.package_id
-        )));
+        return Err(crate::error::HostBuildError::TargetRequiresEnginePackage {
+            target: platform_target.token,
+            package: platform_target.package_id,
+        }
+        .into());
     }
     Ok(())
 }
@@ -384,8 +385,9 @@ pub(super) fn validate_engine_package_target_support(
     } else {
         "no non-native build is proven, and the decoder assembles through a C toolchain for the target"
     };
-    Err(CliError::Other(format!(
-        "engine package 'acacia-video' supports native desktop builds only; target '{}' is unsupported: {detail}",
-        target.package_token()
-    )))
+    Err(crate::error::HostBuildError::VideoUnsupportedTarget {
+        target: target.package_token(),
+        detail,
+    }
+    .into())
 }

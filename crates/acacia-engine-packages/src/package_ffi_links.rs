@@ -4,7 +4,10 @@
 
 use std::path::Path;
 
-use crate::{EnginePackageSpec, catalog, feature_sync::EnginePackageSyncReport};
+use crate::{
+    EnginePackageSpec, catalog,
+    feature_sync::{EnginePackageSyncReport, FeatureSyncError},
+};
 
 /// Generated registration module inside `acacia-script-cs`.
 pub const PACKAGE_FFI_LINKS_PATH: &str = "crates/acacia-script-cs/src/package_ffi.rs";
@@ -56,17 +59,20 @@ fn package_ffi_links_for(specs: &[EnginePackageSpec]) -> String {
     source
 }
 
-pub(crate) fn sync_reports(root: &Path, write: bool) -> Result<Vec<EnginePackageSyncReport>, String> {
+pub(crate) fn sync_reports(root: &Path, write: bool) -> Result<Vec<EnginePackageSyncReport>, FeatureSyncError> {
     let path = root.join(PACKAGE_FFI_LINKS_PATH);
     let expected = package_ffi_links_source();
     let actual = match std::fs::read_to_string(&path) {
         Ok(text) => text,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
-        Err(error) => return Err(format!("read {}: {error}", path.display())),
+        Err(source) => return Err(FeatureSyncError::Read { path, source }),
     };
     let drift = actual != expected;
     if write && drift {
-        std::fs::write(&path, expected).map_err(|error| format!("write {}: {error}", path.display()))?;
+        std::fs::write(&path, expected).map_err(|source| FeatureSyncError::Write {
+            path: path.clone(),
+            source,
+        })?;
     }
     let mut mismatches = Vec::new();
     if drift && !write {

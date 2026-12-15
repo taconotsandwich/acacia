@@ -36,7 +36,8 @@ fn breadth_packages_are_derived_from_live_packages_and_policy_exceptions() {
     assert_eq!(named, packages(&["acacia-dev-check"]));
 
     let stale = coverage_partition(&inventory(&["acacia-core"]), &["acacia-dev-check"], &[]).unwrap_err();
-    assert!(stale.contains("absent from live Cargo metadata"), "{stale}");
+    assert!(matches!(stale, RowsError::StaleCoverageClaims { .. }), "{stale}");
+    assert!(stale.to_string().contains("absent from live Cargo metadata"), "{stale}");
 }
 
 #[test]
@@ -44,20 +45,28 @@ fn overlapping_coverage_claims_fail_closed() {
     let named = packages(&["acacia-dev-check"]);
     let excluded = packages(&["acacia-dev-check"]);
     let error = validate_disjoint(&named, &excluded).unwrap_err();
-    assert!(error.contains("named-step coverage list"), "{error}");
-    assert!(error.contains("package exclusion ledger"), "{error}");
-    assert!(error.contains("acacia-dev-check"), "{error}");
+    assert!(matches!(error, RowsError::OverlappingCoverageClaims { .. }), "{error}");
+    let message = error.to_string();
+    assert!(message.contains("named-step coverage list"), "{error}");
+    assert!(message.contains("package exclusion ledger"), "{error}");
+    assert!(message.contains("acacia-dev-check"), "{error}");
 }
 
 #[test]
 fn coverage_lists_require_sorted_canonical_rows_and_reasoned_exclusions() {
     let unsorted = validated_list(&["acacia-dev-check", "acacia-core"], "fixture list").unwrap_err();
-    assert!(unsorted.contains("strictly sorted and unique"), "{unsorted}");
+    assert!(
+        matches!(unsorted, RowsError::UnsortedOrDuplicatePackage { .. }),
+        "{unsorted}"
+    );
     let noncanonical = validated_list(&["acacia_core"], "fixture list").unwrap_err();
-    assert!(noncanonical.contains("noncanonical package"), "{noncanonical}");
+    assert!(
+        matches!(noncanonical, RowsError::NoncanonicalPackage { .. }),
+        "{noncanonical}"
+    );
 
     let vague = validated_exclusions(&[("acacia-core", "no oracle yet")]).unwrap_err();
-    assert!(vague.contains("subject-specific rationale"), "{vague}");
+    assert!(matches!(vague, RowsError::InvalidExclusionRationale { .. }), "{vague}");
     let reasoned = validated_exclusions(&[(
         "acacia-core",
         "acacia-core is excluded from package coverage in this fixture.",

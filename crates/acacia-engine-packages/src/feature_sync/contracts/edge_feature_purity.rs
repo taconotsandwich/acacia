@@ -49,12 +49,12 @@ fn is_test_feature(feature: &str) -> bool {
 pub(crate) fn edge_feature_purity_mismatches(
     workspace: &CargoWorkspace,
     roots: &[&str],
-) -> Result<Vec<String>, String> {
+) -> Result<Vec<String>, CargoWorkspaceError> {
     let mut selection = FeatureSelection::default();
     for &root in roots {
         let manifest = workspace
             .member(root)
-            .ok_or_else(|| format!("{root} is not a workspace member"))?;
+            .ok_or_else(|| CargoWorkspaceError::UnknownMember { name: root.to_owned() })?;
         selection.features.extend(
             manifest
                 .features
@@ -125,7 +125,7 @@ const GAME_LINKABLE_ROOTS: &[&str] = &["acacia-runtime", "acacia"];
 /// cannot silently rot. Dev-dependencies are likewise invisible (they never
 /// build into a dependent) — which is exactly why moving the incident edge
 /// into dev-dependencies fixed it.
-pub(crate) fn edge_feature_purity_contract_report(root: &Path) -> Result<EnginePackageContextReport, String> {
+pub(crate) fn edge_feature_purity_contract_report(root: &Path) -> Result<EnginePackageContextReport, FeatureSyncError> {
     let mut mismatches = Vec::new();
     verify_build_dependency_isolation(root, &mut mismatches)?;
     let workspace = CargoWorkspace::read(root)?;
@@ -142,12 +142,16 @@ pub(crate) fn edge_feature_purity_contract_report(root: &Path) -> Result<EngineP
 /// a build dependency's features unify into the normal graph, so a build tool
 /// enabling `authoring` would leak into the game and the exemption would be
 /// unsound; a downgrade must fail this contract.
-fn verify_build_dependency_isolation(root: &Path, mismatches: &mut Vec<String>) -> Result<(), String> {
+fn verify_build_dependency_isolation(root: &Path, mismatches: &mut Vec<String>) -> Result<(), CargoWorkspaceError> {
     let manifest_path = root.join("Cargo.toml");
-    let text =
-        std::fs::read_to_string(&manifest_path).map_err(|err| format!("read {}: {err}", manifest_path.display()))?;
-    let manifest =
-        toml::from_str::<toml::Value>(&text).map_err(|err| format!("parse {}: {err}", manifest_path.display()))?;
+    let text = std::fs::read_to_string(&manifest_path).map_err(|source| CargoWorkspaceError::ReadManifest {
+        path: manifest_path.clone(),
+        source,
+    })?;
+    let manifest = toml::from_str::<toml::Value>(&text).map_err(|source| CargoWorkspaceError::ParseManifest {
+        path: manifest_path.clone(),
+        source,
+    })?;
     let resolver = manifest
         .get("workspace")
         .and_then(|workspace| workspace.get("resolver"))

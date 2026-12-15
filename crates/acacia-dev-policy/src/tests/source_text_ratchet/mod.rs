@@ -148,7 +148,7 @@ fn repository_inventory(root: &Path) -> Result<Vec<(String, String)>, String> {
 
 // Where the workspace's crate roots declare each file they reach.
 fn repository_modules(root: &Path) -> Result<DeclaredModules, String> {
-    let roots = acacia_dev_catalog::source_modules::workspace_roots(root)?;
+    let roots = acacia_dev_catalog::source_modules::workspace_roots(root).map_err(|error| error.to_string())?;
     test_inventory::declared_modules(&roots, |path| std::fs::read_to_string(root.join(path)).ok())
 }
 

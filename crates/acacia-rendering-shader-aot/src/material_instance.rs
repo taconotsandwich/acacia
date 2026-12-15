@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use std::fmt;
 
 use acacia_core::{AssetId, AssetRef, TextureColorSpace};
 use acacia_render::material::{
@@ -8,31 +9,81 @@ use acacia_render::material::{
 use acacia_value::Value;
 use sha2::{Digest, Sha256};
 
+/// Why compiling a [`MaterialInstanceDescriptor`] against its compiled shader failed.
+#[derive(Debug)]
+pub enum MaterialInstanceCompileError {
+    UnsupportedSchema { actual: u32, expected: u32 },
+    NilShader,
+    ShaderMismatch { referenced: AssetId, received: AssetId },
+    UnalignedUniformSize { size: u32 },
+    UnknownProperty { name: String },
+    InvalidPropertyValue { property: String, detail: String },
+    PropertyRequiresAsset { property: String },
+    PackUniform { property: String, detail: String },
+    UnalignedUniformOffset { offset: u32 },
+    UniformWriteOutOfBounds { offset: u32, buffer_size: usize },
+}
+
+impl fmt::Display for MaterialInstanceCompileError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::UnsupportedSchema { actual, expected } => {
+                write!(
+                    f,
+                    "material instance: unsupported version {actual}; expected {expected}"
+                )
+            }
+            Self::NilShader => f.write_str("material instance references a nil material shader"),
+            Self::ShaderMismatch { referenced, received } => write!(
+                f,
+                "material instance references shader {referenced}, but validation received {received}"
+            ),
+            Self::UnalignedUniformSize { size } => {
+                write!(f, "material shader uniform size {size} is not word aligned")
+            }
+            Self::UnknownProperty { name } => write!(f, "material instance overrides unknown property '{name}'"),
+            Self::InvalidPropertyValue { property, detail } => write!(f, "material property '{property}': {detail}"),
+            Self::PropertyRequiresAsset { property } => {
+                write!(f, "material property '{property}' requires an asset value")
+            }
+            Self::PackUniform { property, detail } => write!(f, "material property '{property}': {detail}"),
+            Self::UnalignedUniformOffset { offset } => {
+                write!(f, "material uniform offset {offset} is not word aligned")
+            }
+            Self::UniformWriteOutOfBounds { offset, buffer_size } => write!(
+                f,
+                "material uniform write at byte {offset} exceeds its {buffer_size}-byte buffer"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for MaterialInstanceCompileError {}
+
 pub(super) fn compile(
     descriptor: &MaterialInstanceDescriptor,
     shader_id: AssetId,
     shader: &MaterialShader,
-) -> Result<MaterialInstance, String> {
+) -> Result<MaterialInstance, MaterialInstanceCompileError> {
     if descriptor.schema != MATERIAL_INSTANCE_SCHEMA {
-        return Err(format!(
-            "material instance: unsupported version {}; expected {MATERIAL_INSTANCE_SCHEMA}",
-            descriptor.schema
-        ));
+        return Err(MaterialInstanceCompileError::UnsupportedSchema {
+            actual: descriptor.schema,
+            expected: MATERIAL_INSTANCE_SCHEMA,
+        });
     }
     if descriptor.shader.is_nil() {
-        return Err("material instance references a nil material shader".to_string());
+        return Err(MaterialInstanceCompileError::NilShader);
     }
     if descriptor.shader.id() != shader_id {
-        return Err(format!(
-            "material instance references shader {}, but validation received {shader_id}",
-            descriptor.shader.id()
-        ));
+        return Err(MaterialInstanceCompileError::ShaderMismatch {
+            referenced: descriptor.shader.id(),
+            received: shader_id,
+        });
     }
     if !shader.uniform_size.is_multiple_of(4) {
-        return Err(format!(
-            "material shader uniform size {} is not word aligned",
-            shader.uniform_size
-        ));
+        return Err(MaterialInstanceCompileError::UnalignedUniformSize {
+            size: shader.uniform_size,
+        });
     }
 
     let declared = shader
@@ -45,7 +96,7 @@ pub(super) fn compile(
         .keys()
         .find(|name| !declared.contains(name.as_str()))
     {
-        return Err(format!("material instance overrides unknown property '{unknown}'"));
+        return Err(MaterialInstanceCompileError::UnknownProperty { name: unknown.clone() });
     }
 
     let mut uniform_words = vec![0; shader.uniform_size as usize / 4];
@@ -70,20 +121,25 @@ fn compile_property(
     override_value: Option<&Value>,
     words: &mut [u32],
     textures: &mut Vec<MaterialInstanceTexture>,
-) -> Result<(), String> {
+) -> Result<(), MaterialInstanceCompileError> {
     let value = match override_value {
         Some(value) => {
             property
                 .kind
                 .validate_value(value)
-                .map_err(|err| format!("material property '{}': {err}", property.name))?;
+                .map_err(|err| MaterialInstanceCompileError::InvalidPropertyValue {
+                    property: property.name.clone(),
+                    detail: err.to_string(),
+                })?;
             value
         }
         None => &property.default,
     };
     if let Some(binding) = property.texture {
         let Value::Asset(id) = value else {
-            return Err(format!("material property '{}' requires an asset value", property.name));
+            return Err(MaterialInstanceCompileError::PropertyRequiresAsset {
+                property: property.name.clone(),
+            });
         };
         textures.push(MaterialInstanceTexture {
             name: property.name.clone(),
@@ -94,24 +150,28 @@ fn compile_property(
         });
         return Ok(());
     }
-    let (packed, count) = property
-        .kind
-        .pack_uniform_words(value)
-        .map_err(|error| error.to_string())?;
+    let (packed, count) =
+        property
+            .kind
+            .pack_uniform_words(value)
+            .map_err(|err| MaterialInstanceCompileError::PackUniform {
+                property: property.name.clone(),
+                detail: err.to_string(),
+            })?;
     write_words(words, property.offset, &packed[..count])
 }
 
-fn write_words(words: &mut [u32], offset: u32, values: &[u32]) -> Result<(), String> {
+fn write_words(words: &mut [u32], offset: u32, values: &[u32]) -> Result<(), MaterialInstanceCompileError> {
     if !offset.is_multiple_of(4) {
-        return Err(format!("material uniform offset {offset} is not word aligned"));
+        return Err(MaterialInstanceCompileError::UnalignedUniformOffset { offset });
     }
     let start = offset as usize / 4;
     let end = start + values.len();
     let Some(destination) = words.get_mut(start..end) else {
-        return Err(format!(
-            "material uniform write at byte {offset} exceeds its {}-byte buffer",
-            words.len() * 4
-        ));
+        return Err(MaterialInstanceCompileError::UniformWriteOutOfBounds {
+            offset,
+            buffer_size: words.len() * 4,
+        });
     };
     destination.copy_from_slice(values);
     Ok(())

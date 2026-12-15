@@ -145,8 +145,8 @@ fn signing_failure_preserves_the_previous_installation() {
     transaction::install(&source, &layout, |_| Ok(())).unwrap();
     let before = snapshot(&layout.prefix);
     fs::write(source.join("Contents/MacOS/acacia-launcher-app"), "new release").unwrap();
-    let error = transaction::install(&source, &layout, |_| Err("signing failed".to_string())).unwrap_err();
-    assert_eq!(error, "signing failed");
+    let error = transaction::install(&source, &layout, |_| Err(crate::BundleError::DesktopHostRequired)).unwrap_err();
+    assert!(matches!(error, crate::BundleError::DesktopHostRequired), "{error}");
     assert_eq!(snapshot(&layout.prefix), before);
 }
 
@@ -168,6 +168,7 @@ fn unowned_and_replaced_applications_are_never_removed() {
     assert!(
         transaction::uninstall(&layout)
             .unwrap_err()
+            .to_string()
             .contains("ownership receipt")
     );
     assert_eq!(fs::read_to_string(layout.payload.join("replacement")).unwrap(), "keep");
@@ -231,8 +232,10 @@ fn a_replaced_application_stays_refused_on_the_same_device() {
     .unwrap();
 
     for refusal in [
-        transaction::install(&source, &layout, |_| Ok(())).unwrap_err(),
-        transaction::uninstall(&layout).unwrap_err(),
+        transaction::install(&source, &layout, |_| Ok(()))
+            .unwrap_err()
+            .to_string(),
+        transaction::uninstall(&layout).unwrap_err().to_string(),
     ] {
         assert!(refusal.contains("ownership receipt"), "{refusal}");
     }
@@ -248,10 +251,16 @@ fn dev_destinations_symlinks_and_concurrent_operations_are_rejected() {
         TargetPlatform::MacOS,
     )
     .unwrap();
-    assert!(inside_dev.lock().unwrap_err().contains("development slot"));
+    assert!(inside_dev.lock().unwrap_err().to_string().contains("development slot"));
     let layout = layout(root.path(), TargetPlatform::Ubuntu);
     let _lock = layout.lock().unwrap();
-    assert!(layout.lock().unwrap_err().contains("another application operation"));
+    assert!(
+        layout
+            .lock()
+            .unwrap_err()
+            .to_string()
+            .contains("another application operation")
+    );
     let outside = root.path().join("outside");
     fs::create_dir(&outside).unwrap();
     symlink(&outside, &layout.payload).unwrap();
@@ -272,6 +281,7 @@ fn modified_desktop_entries_are_preserved() {
     assert!(
         transaction::uninstall(&layout)
             .unwrap_err()
+            .to_string()
             .contains("modified desktop entry")
     );
     assert!(layout.payload.is_dir());
@@ -372,7 +382,10 @@ fn metadata_symlinks_fail_regular_file_check() {
         Ok(_) => panic!("expected symlinked receipt to fail"),
         Err(error) => error,
     };
-    assert!(error.contains("application metadata is not a regular file"), "{error}");
+    assert!(
+        error.to_string().contains("application metadata is not a regular file"),
+        "{error}"
+    );
 }
 
 #[test]

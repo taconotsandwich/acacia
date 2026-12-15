@@ -320,12 +320,11 @@ fn stale_selected_feature_names_fail_instead_of_shrinking_the_matrix() {
         features: &features,
         library: true,
     };
-    assert!(
-        package_checks(&unknown)
-            .err()
-            .unwrap()
-            .contains("no platform classification")
-    );
+    assert!(matches!(
+        package_checks(&unknown),
+        Err(acacia_dev_catalog::cargo_hack::matrix::CargoHackMatrixError::UnclassifiedPackage { ref package })
+            if package == "new-host-tool"
+    ));
 }
 
 #[test]

@@ -176,10 +176,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
 
     let Some(csproj) = csproj else {
         if !package_script_projects.is_empty() {
-            return Err(CliError::Other(
-                "package script exports require one entry C# project under assets/scripts/csharp so the runtime has a single managed bootstrap"
-                    .to_string(),
-            ));
+            return Err(crate::error::ManagedBuildError::PackageScriptExportsRequireEntryProject.into());
         }
         eprintln!("  no .csproj found in assets/scripts/csharp/, skipping");
         reset_empty_script_output(&output_dir)?;
@@ -232,15 +229,13 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
     // and can opt into a NativeAOT shared library. Device targets that cannot JIT
     // (Android, iOS) always AOT-compile.
     let requested_runtime =
-        resolve_requested_runtime(ctx.managed_mode_override, ctx.manifest.scripting.runtime.as_deref())
-            .map_err(|err| CliError::Other(err.to_string()))?;
+        resolve_requested_runtime(ctx.managed_mode_override, ctx.manifest.scripting.runtime.as_deref())?;
     let host_mode = resolve_managed_host_mode(
         ctx.target,
         ctx.profile,
         requested_runtime,
         TargetPlatform::detect_host(),
-    )
-    .map_err(|err| CliError::Other(err.to_string()))?;
+    )?;
     let use_aot = matches!(host_mode, ManagedHostMode::NativeAot);
     let nativeaot_path_prepends = nativeaot_toolchain_path_prepends(ctx.target)?;
 
@@ -328,10 +323,9 @@ fn entry_csproj_for_build(ctx: &BuildContext) -> Result<Option<PathBuf>, CliErro
     ) {
         Ok(path) => path.canonicalize().unwrap_or(path),
         Err(EntryProjectError::NoCsproj(_)) => return Ok(None),
-        Err(err) => return Err(CliError::Other(err.to_string())),
+        Err(err) => return Err(err.into()),
     };
-    acacia_project::scaffold::write_dotnet_global_json(&ctx.project_dir)
-        .map_err(|err| CliError::Other(err.to_string()))?;
+    acacia_project::scaffold::write_dotnet_global_json(&ctx.project_dir)?;
     Ok(Some(csproj))
 }
 
@@ -403,10 +397,11 @@ pub(super) fn build_managed_engine_dll(
 
     let dll = output_dir.join("Acacia.Engine.dll");
     if !dll.is_file() {
-        return Err(CliError::Other(format!(
-            "player Acacia.Engine build did not produce {}",
-            dll.display()
-        )));
+        return Err(crate::error::ManagedBuildError::MissingBuildOutput {
+            label: "player Acacia.Engine",
+            path: dll,
+        }
+        .into());
     }
     Ok(dll)
 }
@@ -427,9 +422,7 @@ fn resolve_weaver_dll() -> Result<PathBuf, CliError> {
             return Ok(candidate);
         }
     }
-    Err(CliError::Other(
-        "Acacia.Weaver.dll is required for shipped metadata extraction".to_string(),
-    ))
+    Err(crate::error::ManagedBuildError::WeaverRequired.into())
 }
 
 #[cfg(test)]

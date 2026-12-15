@@ -101,7 +101,9 @@ fn canonical_package_selector_uses_minimal_transitive_closure() {
 
 #[test]
 fn short_package_selector_is_rejected() {
-    let error = resolve_bundle_selector(&workspace_profile_root(), "ui").unwrap_err();
+    let error = resolve_bundle_selector(&workspace_profile_root(), "ui")
+        .unwrap_err()
+        .to_string();
 
     assert!(error.contains("unknown build selector 'ui'"));
     assert!(error.contains("acacia-ui"));
@@ -123,7 +125,9 @@ fn required_package_is_a_valid_fallback_without_a_matching_profile() {
 
 #[test]
 fn unknown_selector_lists_profiles_and_packages() {
-    let err = resolve_bundle_selector(&workspace_profile_root(), "not-real").unwrap_err();
+    let err = resolve_bundle_selector(&workspace_profile_root(), "not-real")
+        .unwrap_err()
+        .to_string();
 
     assert!(err.contains("unknown build selector 'not-real'"));
     assert!(err.contains("profiles:"));

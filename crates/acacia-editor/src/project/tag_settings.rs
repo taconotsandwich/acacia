@@ -42,7 +42,8 @@ pub(super) fn prepare_tag_edit(
     let mut changes = Vec::new();
     if let Some(old) = &old {
         if old != new {
-            changes = tag_reference_changes(project, old, (!new.is_empty()).then_some(new)).map_err(invalid)?;
+            changes = tag_reference_changes(project, old, (!new.is_empty()).then_some(new))
+                .map_err(|error| invalid(error.to_string()))?;
             names = names
                 .into_iter()
                 .filter_map(|name| match renamed_tag(&name, old, new) {

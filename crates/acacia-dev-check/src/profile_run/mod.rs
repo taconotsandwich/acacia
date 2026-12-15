@@ -76,10 +76,10 @@ fn execute(args: Vec<String>) -> Result<i32, String> {
         File::create(dir.join(file)).map_err(|error| format!("cannot create {}/{file}: {error}", dir.display()))?;
     }
 
-    let mem_total = host_memory()?.total_kib;
-    let disk0 = disk_used_kib(&target)?;
+    let mem_total = host_memory().map_err(|error| error.to_string())?.total_kib;
+    let disk0 = disk_used_kib(&target).map_err(|error| error.to_string())?;
     let interrupted = Arc::new(AtomicBool::new(false));
-    install_sigint_flag(Arc::clone(&interrupted))?;
+    install_sigint_flag(Arc::clone(&interrupted)).map_err(|error| error.to_string())?;
 
     let sampler_state = Arc::new(Mutex::new(SamplerState::new(mem_total, disk0)));
     let stop_flag = Arc::new(AtomicBool::new(false));
@@ -104,7 +104,7 @@ fn execute(args: Vec<String>) -> Result<i32, String> {
         eprintln!("profile: sampler thread panicked: {panic:?}");
     }
 
-    let wait_result = wait_result?;
+    let wait_result = wait_result.map_err(|error| error.to_string())?;
     let mut exit_code = exit_status_code(&wait_result.status);
     if interrupted.load(Ordering::SeqCst) && exit_code == 0 {
         exit_code = 130;

@@ -117,7 +117,7 @@ fn missing_play_child_preserves_the_previous_bundle() {
             },
         )
         .unwrap_err();
-        assert!(error.contains("missing play child binary"), "{error}");
+        assert!(error.to_string().contains("missing play child binary"), "{error}");
         assert_eq!(std::fs::read(&previous).unwrap(), b"PREVIOUS");
     }
 }
@@ -126,7 +126,7 @@ fn missing_play_child_preserves_the_previous_bundle() {
 fn authored_applications_keep_distinct_payloads_after_build_outputs_are_removed() {
     for (stage_bundle, executable, payload, launcher_executable, launcher_payload) in [
         (
-            stage_macos_acacia_bundle as fn(&Path, AcaciaBundleStage<'_>) -> Result<(), String>,
+            stage_macos_acacia_bundle as fn(&Path, AcaciaBundleStage<'_>) -> Result<(), BundleError>,
             "Contents/Library/Helpers/Acacia Editor.app/Contents/MacOS/acacia-editor-app".to_owned(),
             "Contents/Library/Helpers/Acacia Editor.app/Contents/Resources",
             "Contents/MacOS/acacia-launcher-app".to_owned(),
@@ -175,6 +175,7 @@ fn authored_applications_keep_distinct_payloads_after_build_outputs_are_removed(
         assert!(
             stage_bundle(&bundle, stage)
                 .unwrap_err()
+                .to_string()
                 .contains("missing authored application asset")
         );
         std::fs::remove_dir_all(&source).unwrap();

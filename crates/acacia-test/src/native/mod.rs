@@ -70,7 +70,7 @@ fn discover_registrations(
         let descriptor = registration.descriptor;
         descriptor
             .validate()
-            .map_err(|message| TestFailure::new(FailureKind::Setup, message))?;
+            .map_err(|error| TestFailure::new(FailureKind::Setup, error.to_string()))?;
         if !identities.insert(descriptor.id.clone()) {
             return Err(TestFailure::new(
                 FailureKind::Setup,

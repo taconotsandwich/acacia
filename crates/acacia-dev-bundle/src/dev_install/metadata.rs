@@ -1,4 +1,4 @@
-use crate::target_platform::BundleTargetPlatform;
+use crate::{InstallError, target_platform::BundleTargetPlatform};
 use std::{
     collections::BTreeSet,
     fs::{self, OpenOptions},
@@ -43,11 +43,13 @@ impl BundleShape {
         }
     }
 
-    fn parse(value: &str) -> Result<Self, String> {
+    fn parse(value: &str) -> Result<Self, InstallError> {
         match value {
             "app" => Ok(Self::App),
             "tree" => Ok(Self::Tree),
-            other => Err(format!("invalid development bundle shape '{other}'")),
+            other => Err(InstallError::InvalidBundleShape {
+                value: other.to_owned(),
+            }),
         }
     }
 
@@ -80,13 +82,21 @@ impl BundleReceipt {
         }
     }
 
-    pub(super) fn command_target(&self, slot: &SlotLocations, name: &str) -> Result<PathBuf, String> {
+    pub(super) fn command_target(&self, slot: &SlotLocations, name: &str) -> Result<PathBuf, InstallError> {
         let tool = command_tool(name);
         match (self.shape, tool) {
             (BundleShape::Tree, Some(tool)) => Ok(Bundle::prefix(slot.payload_dir.clone()).tool(tool)),
             (BundleShape::App, Some(Tool::Cli)) => Ok(Bundle::macos(slot.payload_dir.join("Contents")).tool(Tool::Cli)),
-            (BundleShape::Tree, _) => Err(format!("bundle receipt has invalid command '{name}'")),
-            (BundleShape::App, _) => Err(format!("application bundle receipt has invalid command '{name}'")),
+            (BundleShape::Tree, _) => Err(InstallError::InvalidReceiptCommand {
+                is_app: false,
+                path: None,
+                command: name.to_owned(),
+            }),
+            (BundleShape::App, _) => Err(InstallError::InvalidReceiptCommand {
+                is_app: true,
+                path: None,
+                command: name.to_owned(),
+            }),
         }
     }
 
@@ -103,62 +113,80 @@ impl BundleReceipt {
     }
 }
 
-pub(super) fn read_receipt(slot: &SlotLocations) -> Result<BundleReceipt, String> {
-    let text = fs::read_to_string(&slot.receipt_path).map_err(|err| {
-        if err.kind() == ErrorKind::NotFound {
-            format!("bundle '{}' is not installed", slot.id)
+pub(super) fn read_receipt(slot: &SlotLocations) -> Result<BundleReceipt, InstallError> {
+    let text = fs::read_to_string(&slot.receipt_path).map_err(|source| {
+        if source.kind() == ErrorKind::NotFound {
+            InstallError::BundleNotInstalled {
+                id: slot.id.to_string(),
+            }
         } else {
-            format!("read bundle receipt {}: {err}", slot.receipt_path.display())
+            InstallError::Io {
+                action: "read bundle receipt",
+                path: slot.receipt_path.clone(),
+                source,
+            }
         }
     })?;
     parse_receipt(&text, slot)
 }
 
-pub(super) fn read_optional_receipt(slot: &SlotLocations) -> Result<Option<BundleReceipt>, String> {
+pub(super) fn read_optional_receipt(slot: &SlotLocations) -> Result<Option<BundleReceipt>, InstallError> {
     match fs::read_to_string(&slot.receipt_path) {
         Ok(text) => parse_receipt(&text, slot).map(Some),
         Err(err) if err.kind() == ErrorKind::NotFound => Ok(None),
-        Err(err) => Err(format!("read bundle receipt {}: {err}", slot.receipt_path.display())),
+        Err(source) => Err(InstallError::Io {
+            action: "read bundle receipt",
+            path: slot.receipt_path.clone(),
+            source,
+        }),
     }
 }
 
-fn parse_receipt(text: &str, slot: &SlotLocations) -> Result<BundleReceipt, String> {
-    let value: Value = serde_json::from_str(text)
-        .map_err(|err| format!("parse bundle receipt {}: {err}", slot.receipt_path.display()))?;
+fn parse_receipt(text: &str, slot: &SlotLocations) -> Result<BundleReceipt, InstallError> {
+    let value: Value = serde_json::from_str(text).map_err(|source| InstallError::ParseJson {
+        label: "parse bundle receipt",
+        path: Some(slot.receipt_path.clone()),
+        source,
+    })?;
     let object = exact_object(
         &value,
         &["commands", "id", "platform", "schema", "selector", "shape", "token"],
         &slot.receipt_path,
     )?;
     if object.get("schema").and_then(Value::as_u64) != Some(RECEIPT_SCHEMA) {
-        return Err(format!(
-            "unsupported bundle receipt schema in {}",
-            slot.receipt_path.display()
-        ));
+        return Err(InstallError::UnsupportedMetadataSchema {
+            label: "bundle receipt schema",
+            path: slot.receipt_path.clone(),
+        });
     }
     let id = string_field(object, "id", &slot.receipt_path).and_then(BundleId::parse)?;
     if id != slot.id {
-        return Err(format!("bundle receipt id '{}' does not match slot '{}'", id, slot.id));
+        return Err(InstallError::ReceiptIdMismatch {
+            receipt_id: id.to_string(),
+            slot_id: slot.id.to_string(),
+        });
     }
     let selector = string_field(object, "selector", &slot.receipt_path)?.to_string();
     let platform = InstallPlatform::parse(string_field(object, "platform", &slot.receipt_path)?)?;
     let shape = BundleShape::parse(string_field(object, "shape", &slot.receipt_path)?)?;
     if shape == BundleShape::App && !platform.is_macos() {
-        return Err("only a macOS bundle may use the app shape".to_string());
+        return Err(InstallError::AppShapeRequiresMacos);
     }
     let token = string_field(object, "token", &slot.receipt_path)?.to_string();
     if !valid_token(&token) {
-        return Err(format!(
-            "bundle receipt {} has an invalid token",
-            slot.receipt_path.display()
-        ));
+        return Err(InstallError::InvalidMetadata {
+            path: slot.receipt_path.clone(),
+            reason: "bundle receipt has an invalid token:",
+            field: None,
+        });
     }
     let commands = parse_commands(object, &slot.receipt_path)?;
     if shape == BundleShape::App && commands != ["acacia"] {
-        return Err(format!(
-            "application bundle receipt {} has invalid commands",
-            slot.receipt_path.display()
-        ));
+        return Err(InstallError::InvalidMetadata {
+            path: slot.receipt_path.clone(),
+            reason: "application bundle receipt has invalid commands:",
+            field: None,
+        });
     }
     Ok(BundleReceipt {
         id,
@@ -170,36 +198,40 @@ fn parse_receipt(text: &str, slot: &SlotLocations) -> Result<BundleReceipt, Stri
     })
 }
 
-pub(super) fn write_receipt_atomic(slot: &SlotLocations, receipt: &BundleReceipt) -> Result<(), String> {
+pub(super) fn write_receipt_atomic(slot: &SlotLocations, receipt: &BundleReceipt) -> Result<(), InstallError> {
     write_json_atomic(&slot.receipt_path, &receipt.to_json(), &receipt.token)
 }
 
-pub(super) fn read_active(layout: &BundleLayout) -> Result<Option<BundleId>, String> {
+pub(super) fn read_active(layout: &BundleLayout) -> Result<Option<BundleId>, InstallError> {
     let text = match fs::read_to_string(&layout.active_path) {
         Ok(text) => text,
         Err(err) if err.kind() == ErrorKind::NotFound => return Ok(None),
-        Err(err) => {
-            return Err(format!(
-                "read active bundle state {}: {err}",
-                layout.active_path.display()
-            ));
+        Err(source) => {
+            return Err(InstallError::Io {
+                action: "read active bundle state",
+                path: layout.active_path.clone(),
+                source,
+            });
         }
     };
-    let value: Value = serde_json::from_str(&text)
-        .map_err(|err| format!("parse active bundle state {}: {err}", layout.active_path.display()))?;
+    let value: Value = serde_json::from_str(&text).map_err(|source| InstallError::ParseJson {
+        label: "parse active bundle state",
+        path: Some(layout.active_path.clone()),
+        source,
+    })?;
     let object = exact_object(&value, &["id", "schema"], &layout.active_path)?;
     if object.get("schema").and_then(Value::as_u64) != Some(ACTIVE_SCHEMA) {
-        return Err(format!(
-            "unsupported active bundle schema in {}",
-            layout.active_path.display()
-        ));
+        return Err(InstallError::UnsupportedMetadataSchema {
+            label: "active bundle schema",
+            path: layout.active_path.clone(),
+        });
     }
     string_field(object, "id", &layout.active_path)
         .and_then(BundleId::parse)
         .map(Some)
 }
 
-pub(super) fn write_active_atomic(layout: &BundleLayout, id: &BundleId, token: &str) -> Result<(), String> {
+pub(super) fn write_active_atomic(layout: &BundleLayout, id: &BundleId, token: &str) -> Result<(), InstallError> {
     write_json_atomic(
         &layout.active_path,
         &json!({"schema": ACTIVE_SCHEMA, "id": id.as_str()}),
@@ -207,84 +239,124 @@ pub(super) fn write_active_atomic(layout: &BundleLayout, id: &BundleId, token: &
     )
 }
 
-fn exact_object<'a>(value: &'a Value, fields: &[&str], path: &Path) -> Result<&'a Map<String, Value>, String> {
-    let object = value
-        .as_object()
-        .ok_or_else(|| format!("metadata {} is not an object", path.display()))?;
+fn exact_object<'a>(value: &'a Value, fields: &[&str], path: &Path) -> Result<&'a Map<String, Value>, InstallError> {
+    let object = value.as_object().ok_or_else(|| InstallError::InvalidMetadata {
+        path: path.to_path_buf(),
+        reason: "metadata is not an object:",
+        field: None,
+    })?;
     let actual = object.keys().map(String::as_str).collect::<BTreeSet<_>>();
     let expected = fields.iter().copied().collect::<BTreeSet<_>>();
     if actual != expected {
-        return Err(format!(
-            "metadata {} does not match the expected fields",
-            path.display()
-        ));
+        return Err(InstallError::InvalidMetadata {
+            path: path.to_path_buf(),
+            reason: "metadata does not match the expected fields:",
+            field: None,
+        });
     }
     Ok(object)
 }
 
-fn string_field<'a>(object: &'a Map<String, Value>, name: &str, path: &Path) -> Result<&'a str, String> {
+fn string_field<'a>(object: &'a Map<String, Value>, name: &'static str, path: &Path) -> Result<&'a str, InstallError> {
     object
         .get(name)
         .and_then(Value::as_str)
-        .ok_or_else(|| format!("metadata {} has no string field '{name}'", path.display()))
+        .ok_or_else(|| InstallError::InvalidMetadata {
+            path: path.to_path_buf(),
+            reason: "has no string field",
+            field: Some(name),
+        })
 }
 
-fn parse_commands(object: &Map<String, Value>, path: &Path) -> Result<Vec<String>, String> {
+fn parse_commands(object: &Map<String, Value>, path: &Path) -> Result<Vec<String>, InstallError> {
     let values = object
         .get("commands")
         .and_then(Value::as_array)
-        .ok_or_else(|| format!("bundle receipt {} has no commands", path.display()))?;
+        .ok_or_else(|| InstallError::InvalidMetadata {
+            path: path.to_path_buf(),
+            reason: "bundle receipt has no commands:",
+            field: None,
+        })?;
     let mut commands = Vec::with_capacity(values.len());
     let mut unique = BTreeSet::new();
     for value in values {
-        let command = value
-            .as_str()
-            .ok_or_else(|| format!("bundle receipt {} has a non-string command", path.display()))?;
+        let command = value.as_str().ok_or_else(|| InstallError::InvalidMetadata {
+            path: path.to_path_buf(),
+            reason: "bundle receipt has a non-string command:",
+            field: None,
+        })?;
         if !COMMANDS.contains(&command) || !unique.insert(command) {
-            return Err(format!(
-                "bundle receipt {} has invalid command '{command}'",
-                path.display()
-            ));
+            return Err(InstallError::InvalidReceiptCommand {
+                is_app: false,
+                path: Some(path.to_path_buf()),
+                command: command.to_owned(),
+            });
         }
         commands.push(command.to_string());
     }
     if !commands.iter().any(|command| command == "acacia") {
-        return Err(format!(
-            "bundle receipt {} does not own the acacia command",
-            path.display()
-        ));
+        return Err(InstallError::InvalidMetadata {
+            path: path.to_path_buf(),
+            reason: "bundle receipt does not own the acacia command:",
+            field: None,
+        });
     }
     Ok(commands)
 }
 
-fn write_json_atomic(path: &Path, value: &Value, token: &str) -> Result<(), String> {
-    let parent = path
-        .parent()
-        .ok_or_else(|| format!("metadata path has no parent: {}", path.display()))?;
-    fs::create_dir_all(parent).map_err(|err| format!("create {}: {err}", parent.display()))?;
+fn write_json_atomic(path: &Path, value: &Value, token: &str) -> Result<(), InstallError> {
+    let parent = path.parent().ok_or_else(|| InstallError::PathMissingComponent {
+        label: "metadata path",
+        missing: "parent",
+        path: path.to_path_buf(),
+    })?;
+    fs::create_dir_all(parent).map_err(|source| InstallError::Io {
+        action: "create",
+        path: parent.to_path_buf(),
+        source,
+    })?;
     let name = path
         .file_name()
         .and_then(|name| name.to_str())
-        .ok_or_else(|| format!("metadata path has no file name: {}", path.display()))?;
+        .ok_or_else(|| InstallError::PathMissingComponent {
+            label: "metadata path",
+            missing: "file name",
+            path: path.to_path_buf(),
+        })?;
     let temporary = parent.join(format!(".{name}.{token}.tmp"));
-    let bytes = serde_json::to_vec_pretty(value).map_err(|err| format!("serialize {}: {err}", path.display()))?;
+    let bytes = serde_json::to_vec_pretty(value).map_err(|source| InstallError::SerializeJson {
+        path: path.to_path_buf(),
+        source,
+    })?;
     let mut file = OpenOptions::new()
         .write(true)
         .create_new(true)
         .open(&temporary)
-        .map_err(|err| format!("create metadata {}: {err}", temporary.display()))?;
+        .map_err(|source| InstallError::Io {
+            action: "create metadata",
+            path: temporary.clone(),
+            source,
+        })?;
     let result = file
         .write_all(&bytes)
         .and_then(|()| file.sync_all())
-        .map_err(|err| format!("write metadata {}: {err}", temporary.display()));
+        .map_err(|source| InstallError::Io {
+            action: "write metadata",
+            path: temporary.clone(),
+            source,
+        });
     drop(file);
     if let Err(error) = result {
         let _ = fs::remove_file(&temporary);
         return Err(error);
     }
-    fs::rename(&temporary, path).map_err(|err| {
+    fs::rename(&temporary, path).map_err(|source| {
         let _ = fs::remove_file(&temporary);
-        format!("activate metadata {}: {err}", path.display())
+        InstallError::Io {
+            action: "activate metadata",
+            path: path.to_path_buf(),
+            source,
+        }
     })
 }
 

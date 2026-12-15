@@ -1,5 +1,6 @@
 use std::{
     collections::BTreeMap,
+    fmt, io,
     path::{Path, PathBuf},
 };
 
@@ -10,20 +11,62 @@ use acacia_test::{
     TestSessionRequest, TestSessionResponse, native,
 };
 
-use crate::{Host, TestSession, evidence::Evidence};
+use crate::{Host, TestSession, evidence::Evidence, worker::WorkerServeError};
 
 mod boot;
 mod tcp;
 use crate::runtime_host::ApplicationHost;
 pub use tcp::run_packaged_player_tcp;
 
+#[derive(Debug)]
+pub enum PackagedPlayerError {
+    Stdio(WorkerServeError),
+    Bind { port: u16, source: io::Error },
+    ConfigureTransport(io::Error),
+    AcceptTimeout { timeout_secs: u64 },
+    Accept(io::Error),
+    RemoteSetup(TestFailure),
+    Serve(io::Error),
+}
+
+impl fmt::Display for PackagedPlayerError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Stdio(source) => fmt::Display::fmt(source, f),
+            Self::Bind { source, .. } => write!(f, "bind Player test transport: {source}"),
+            Self::ConfigureTransport(source) => fmt::Display::fmt(source, f),
+            Self::AcceptTimeout { timeout_secs } => {
+                write!(f, "Player test transport did not connect within {timeout_secs} seconds")
+            }
+            Self::Accept(source) => write!(f, "accept Player test transport: {source}"),
+            Self::RemoteSetup(source) => fmt::Display::fmt(source, f),
+            Self::Serve(source) => write!(f, "serve Player test transport: {source}"),
+        }
+    }
+}
+
+impl std::error::Error for PackagedPlayerError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Stdio(source) => Some(source),
+            Self::Bind { source, .. }
+            | Self::ConfigureTransport(source)
+            | Self::Accept(source)
+            | Self::Serve(source) => Some(source),
+            Self::RemoteSetup(source) => Some(source),
+            Self::AcceptTimeout { .. } => None,
+        }
+    }
+}
+
 /// Serve Player test sessions over stdio, discovering the packed project data
 /// with the user `overrides` the entry point read.
-pub fn run_packaged_player(overrides: EnvOverrides) -> Result<(), String> {
+pub fn run_packaged_player(overrides: EnvOverrides) -> Result<(), PackagedPlayerError> {
     crate::worker::serve_stdio(&mut PlayerWorker {
         overrides,
         ..PlayerWorker::default()
     })
+    .map_err(PackagedPlayerError::Stdio)
 }
 
 #[derive(Default)]
@@ -193,7 +236,7 @@ impl PlayerWorker {
                 if let Err(failure) = boot::preflight(info, &options, boot::managed_host_loaded(&app.world)) {
                     let message = failure.to_string();
                     rejected = Some(failure);
-                    return Err(message);
+                    return Err(message.into());
                 }
                 #[cfg(feature = "managed")]
                 if descriptor.is_none() {
@@ -204,12 +247,12 @@ impl PlayerWorker {
                     .ok_or_else(|| format!("unknown Player test: {id}"))?;
                 descriptor.options = options.clone();
                 aliases = boot::aliases(&app.world);
-                acacia_runtime::apply_controlled_clock(app, clock).map_err(|error| error.to_string())?;
+                acacia_runtime::apply_controlled_clock(app, clock)?;
                 if descriptor.language == TestLanguage::Rust {
-                    native::begin(id, aliases.clone(), options.clone()).map_err(|error| error.to_string())?;
+                    native::begin(id, aliases.clone(), options.clone())?;
                     boot::append_driver(&mut app.world);
                 }
-                native::install_gameplay_fault_observer(&mut app.world).map_err(|error| error.to_string())?;
+                native::install_gameplay_fault_observer(&mut app.world)?;
                 Ok(())
             },
         )

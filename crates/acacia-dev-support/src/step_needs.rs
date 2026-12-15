@@ -1,5 +1,24 @@
 //! The closed vocabulary of environment requirements in verifier metadata.
 
+use std::fmt;
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum StepNeedError {
+    Unknown { need: String },
+    Duplicate { need: String },
+}
+
+impl fmt::Display for StepNeedError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Unknown { need } => write!(f, "unknown need `{need}`"),
+            Self::Duplicate { need } => write!(f, "need `{need}` is named twice"),
+        }
+    }
+}
+
+impl std::error::Error for StepNeedError {}
+
 pub const TOOL_NEEDS: &[&str] = &[
     "dotnet",
     "cargo-deny",
@@ -21,19 +40,19 @@ pub const ENV_NEEDS: &[(&str, bool)] = &[
     ("ACACIA_VIDEO_QUALIFICATION_HOST", false),
 ];
 
-pub fn validate(needs: &[String]) -> Result<(), String> {
+pub fn validate(needs: &[String]) -> Result<(), StepNeedError> {
     for (index, need) in needs.iter().enumerate() {
         if !TOOL_NEEDS.contains(&need.as_str()) && !ENV_NEEDS.iter().any(|(name, _)| need == &format!("env:{name}")) {
-            return Err(format!("unknown need `{need}`"));
+            return Err(StepNeedError::Unknown { need: need.clone() });
         }
         if needs[..index].contains(need) {
-            return Err(format!("need `{need}` is named twice"));
+            return Err(StepNeedError::Duplicate { need: need.clone() });
         }
     }
     Ok(())
 }
 
-pub fn parse(value: Option<&String>) -> Result<Vec<String>, String> {
+pub fn parse(value: Option<&String>) -> Result<Vec<String>, StepNeedError> {
     let needs: Vec<String> = value
         .map(|value| value.split(',').map(str::to_owned).collect())
         .unwrap_or_default();

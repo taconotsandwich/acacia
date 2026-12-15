@@ -107,7 +107,7 @@ pub(super) fn edit_table(
         }],
         false,
     )
-    .map_err(invalid)?;
+    .map_err(|error| invalid(error.to_string()))?;
     let transaction_id = state.record_settings_edit(&label);
     Ok(SettingsFileRewrite {
         transaction_id,

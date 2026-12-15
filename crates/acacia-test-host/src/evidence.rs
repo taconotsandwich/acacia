@@ -1,4 +1,5 @@
 use std::{
+    fmt, io,
     path::{Component, PathBuf},
     sync::Arc,
 };
@@ -16,6 +17,56 @@ pub use logs::{capture_logs, observes_logs, prepare_frame};
 pub use remote::RemoteEvidence;
 pub use store::{EvidenceStore, FileEvidenceStore, MemoryEvidenceStore};
 
+#[derive(Debug)]
+pub enum EvidenceError {
+    CreateDirectory { path: PathBuf, source: io::Error },
+    Canonicalize { path: PathBuf, source: io::Error },
+    InvalidArtifactName { name: String },
+    NoExistingParent { path: PathBuf },
+    EscapesRunDirectory { path: PathBuf },
+    ArtifactAlreadyExists { name: String },
+    WriteArtifact { path: PathBuf, source: io::Error },
+    ReadArtifact { path: PathBuf, source: io::Error },
+    CopyArtifact { path: PathBuf, source: io::Error },
+    UnsupportedCommand,
+}
+
+impl fmt::Display for EvidenceError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::CreateDirectory { source, .. } => write!(f, "create test artifact directory: {source}"),
+            Self::Canonicalize { source, .. } => fmt::Display::fmt(source, f),
+            Self::InvalidArtifactName { .. } => {
+                f.write_str("artifact names must be relative paths without parent components")
+            }
+            Self::NoExistingParent { .. } => f.write_str("artifact has no existing parent"),
+            Self::EscapesRunDirectory { .. } => f.write_str("artifact must remain inside its run directory"),
+            Self::ArtifactAlreadyExists { name } => write!(f, "test artifact already exists: {name}"),
+            Self::WriteArtifact { source, .. } => write!(f, "write test artifact: {source}"),
+            Self::ReadArtifact { source, .. } => write!(f, "read test artifact: {source}"),
+            Self::CopyArtifact { source, .. } => write!(f, "copy test artifact: {source}"),
+            Self::UnsupportedCommand => f.write_str("runtime command cannot execute after the host has stopped"),
+        }
+    }
+}
+
+impl std::error::Error for EvidenceError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::CreateDirectory { source, .. }
+            | Self::Canonicalize { source, .. }
+            | Self::WriteArtifact { source, .. }
+            | Self::ReadArtifact { source, .. }
+            | Self::CopyArtifact { source, .. } => Some(source),
+            Self::InvalidArtifactName { .. }
+            | Self::NoExistingParent { .. }
+            | Self::EscapesRunDirectory { .. }
+            | Self::ArtifactAlreadyExists { .. }
+            | Self::UnsupportedCommand => None,
+        }
+    }
+}
+
 pub struct Evidence {
     pub root: PathBuf,
     pub observations: Vec<Observation>,
@@ -30,7 +81,7 @@ pub struct Evidence {
 }
 
 impl Evidence {
-    pub fn new(root: PathBuf, project: &std::path::Path, id: &str, update: bool) -> Result<Self, String> {
+    pub fn new(root: PathBuf, project: &std::path::Path, id: &str, update: bool) -> Result<Self, EvidenceError> {
         Self::with_store(root, project, id, update, Arc::new(FileEvidenceStore))
     }
 
@@ -40,11 +91,16 @@ impl Evidence {
         id: &str,
         update: bool,
         store: Arc<dyn EvidenceStore>,
-    ) -> Result<Self, String> {
+    ) -> Result<Self, EvidenceError> {
         store
             .create_dir_all(&root)
-            .map_err(|error| format!("create test artifact directory: {error}"))?;
-        let root = store.canonicalize(&root).map_err(|error| error.to_string())?;
+            .map_err(|source| EvidenceError::CreateDirectory {
+                path: root.clone(),
+                source,
+            })?;
+        let root = store
+            .canonicalize(&root)
+            .map_err(|source| EvidenceError::Canonicalize { path: root, source })?;
         let snapshots = snapshots::SnapshotStore::new(project, &root, id, update, Arc::clone(&store))?;
         Ok(Self {
             root,
@@ -83,7 +139,7 @@ impl Evidence {
         self.captured.clock()
     }
 
-    pub fn accept(&mut self, command: TestCommand, frame: u64, fixed_tick: u64) -> Result<(), String> {
+    pub fn accept(&mut self, command: TestCommand, frame: u64, fixed_tick: u64) -> Result<(), EvidenceError> {
         match command {
             TestCommand::MatchSnapshot {
                 name,
@@ -109,27 +165,37 @@ impl Evidence {
                 let path = self.artifact_path(&name)?;
                 self.store
                     .write(&path, text.as_bytes())
-                    .map_err(|error| host_error(format!("write test artifact: {error}")))?;
+                    .map_err(|source| EvidenceError::WriteArtifact {
+                        path: path.clone(),
+                        source,
+                    })?;
                 self.artifacts.push(path.to_string_lossy().into_owned());
             }
             TestCommand::AttachFile { name, path } => {
                 let destination = self.artifact_path(&name)?;
+                let source_path = PathBuf::from(&path);
                 let bytes = self
                     .store
-                    .read(std::path::Path::new(&path))
-                    .map_err(|error| format!("read test artifact: {error}"))?;
+                    .read(&source_path)
+                    .map_err(|source| EvidenceError::ReadArtifact {
+                        path: source_path,
+                        source,
+                    })?;
                 self.store
                     .write(&destination, &bytes)
-                    .map_err(|error| host_error(format!("copy test artifact: {error}")))?;
+                    .map_err(|source| EvidenceError::CopyArtifact {
+                        path: destination.clone(),
+                        source,
+                    })?;
                 self.artifacts.push(destination.to_string_lossy().into_owned());
             }
             TestCommand::ReleaseAll => {}
-            _ => return Err("runtime command cannot execute after the host has stopped".into()),
+            _ => return Err(EvidenceError::UnsupportedCommand),
         }
         Ok(())
     }
 
-    fn artifact_path(&self, name: &str) -> Result<PathBuf, String> {
+    fn artifact_path(&self, name: &str) -> Result<PathBuf, EvidenceError> {
         let path = std::path::Path::new(name);
         if name.is_empty()
             || name == "logs.json"
@@ -137,31 +203,37 @@ impl Evidence {
             || path.starts_with("images")
             || path.components().any(|part| !matches!(part, Component::Normal(_)))
         {
-            return Err(host_error(
-                "artifact names must be relative paths without parent components",
-            ));
+            return Err(EvidenceError::InvalidArtifactName { name: name.to_owned() });
         }
         let path = self.root.join(path);
         let mut existing = path.as_path();
         while !self.store.exists(existing) && !self.store.is_symlink(existing) {
-            existing = existing.parent().ok_or("artifact has no existing parent")?;
+            existing = existing
+                .parent()
+                .ok_or_else(|| EvidenceError::NoExistingParent { path: path.clone() })?;
         }
         if !self
             .store
             .canonicalize(existing)
-            .map_err(|error| error.to_string())?
+            .map_err(|source| EvidenceError::Canonicalize {
+                path: existing.to_path_buf(),
+                source,
+            })?
             .starts_with(&self.root)
             || self.store.is_symlink(&path)
         {
-            return Err("artifact must remain inside its run directory".to_owned());
+            return Err(EvidenceError::EscapesRunDirectory { path });
         }
         if let Some(parent) = path.parent() {
             self.store
                 .create_dir_all(parent)
-                .map_err(|error| host_error(error.to_string()))?;
+                .map_err(|source| EvidenceError::CreateDirectory {
+                    path: parent.to_path_buf(),
+                    source,
+                })?;
         }
         if self.store.exists(&path) {
-            return Err(host_error(format!("test artifact already exists: {name}")));
+            return Err(EvidenceError::ArtifactAlreadyExists { name: name.to_owned() });
         }
         Ok(path)
     }
@@ -233,10 +305,6 @@ pub fn is_input(command: &TestCommand) -> bool {
             | TestCommand::SetGamepadAxis { .. }
             | TestCommand::ReleaseAll
     )
-}
-
-fn host_error(message: impl Into<String>) -> String {
-    message.into()
 }
 
 #[cfg(test)]

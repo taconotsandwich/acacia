@@ -43,14 +43,11 @@ pub(super) fn validate_scripting_package(
     match (package_enabled, csproj_present) {
         (true, true) | (false, false) => Ok(ScriptingValidation::Proceed),
         (true, false) => Ok(ScriptingValidation::HintHostStrippable),
-        (false, true) => Err(CliError::Other(format!(
-            "the '{SCRIPTING_HOST_PACKAGE}' engine package is disabled, but C# script sources were \
-             found under {dir}.\nA package-off build compiles a scripting-stripped runtime with no \
-             managed host, so the C# project would be ignored and never loaded.\nFix one of:\n  \
-             - re-enable scripting: add '{SCRIPTING_HOST_PACKAGE}' to [engine.packages] enabled in \
-             acacia.toml, or\n  - go pure-Rust: remove the C# project sources under {dir}",
-            dir = scripts_dir.display(),
-        ))),
+        (false, true) => Err(crate::error::ManagedBuildError::ScriptingPackageDisabledWithSources {
+            package: SCRIPTING_HOST_PACKAGE,
+            dir: scripts_dir.to_path_buf(),
+        }
+        .into()),
     }
 }
 

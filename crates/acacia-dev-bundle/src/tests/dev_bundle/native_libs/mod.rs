@@ -181,11 +181,11 @@ fn a_dependency_with_no_fixed_place_or_no_file_is_refused() {
 
     write(&tool, &macho(MH_EXECUTE, None, &["@rpath/libavcodec.62.dylib"], &[]));
     let error = plan_macho(&[(tool.clone(), rpath.clone())], temp.path()).unwrap_err();
-    assert!(error.contains("names no fixed place"), "{error}");
+    assert!(error.to_string().contains("names no fixed place"), "{error}");
 
     write(&tool, &macho(MH_EXECUTE, None, &["/nowhere/libavcodec.62.dylib"], &[]));
     let error = plan_macho(&[(tool, rpath)], temp.path()).unwrap_err();
-    assert!(error.contains("does not exist"), "{error}");
+    assert!(error.to_string().contains("does not exist"), "{error}");
 }
 
 #[test]
@@ -208,7 +208,10 @@ fn two_dylibs_with_one_file_name_are_refused() {
 
     let error = plan_macho(&[(tool, "@loader_path".to_string())], temp.path()).unwrap_err();
 
-    assert!(error.contains("two dylibs are named libz.1.dylib"), "{error}");
+    assert!(
+        error.to_string().contains("two dylibs are named libz.1.dylib"),
+        "{error}"
+    );
 }
 
 #[test]
@@ -221,7 +224,8 @@ fn a_universal_binary_is_refused() {
 
     let error = macho::read_macho(&tool).unwrap_err();
 
-    assert!(error.contains("universal") || error.contains("parse"), "{error}");
+    let text = error.to_string();
+    assert!(text.contains("universal") || text.contains("parse"), "{error}");
 }
 
 fn staged_app(root: &Path, native: &Path) -> (Bundle, PathBuf) {
@@ -282,7 +286,7 @@ fn a_library_without_its_licenses_is_not_bundled() {
 
     let error = finish_native_libs_with(&bundle, &[], |_| Ok(())).unwrap_err();
 
-    assert!(error.contains("no share/licenses"), "{error}");
+    assert!(error.to_string().contains("no share/licenses"), "{error}");
     assert!(!bundle.native_libs_dir().exists());
 }
 
@@ -304,7 +308,7 @@ fn libraries_from_two_prefixes_are_not_bundled() {
 
     let error = native_licenses(&libs).unwrap_err();
 
-    assert!(error.contains("2 prefixes"), "{error}");
+    assert!(error.to_string().contains("2 prefixes"), "{error}");
 }
 
 #[cfg(unix)]
@@ -320,7 +324,7 @@ fn a_linked_tool_is_never_edited_in_place() {
 
     let error = finish_native_libs_with(&bundle, &[], |_| Ok(())).unwrap_err();
 
-    assert!(error.contains("is a link"), "{error}");
+    assert!(error.to_string().contains("is a link"), "{error}");
 }
 
 #[cfg(target_os = "linux")]
@@ -375,7 +379,7 @@ fn finish_native_libs_rejects_a_symlinked_tool() {
 
     let error = finish_native_libs(temp.path(), &bundle).unwrap_err();
 
-    assert!(error.contains("is a link"), "{error}");
+    assert!(error.to_string().contains("is a link"), "{error}");
 }
 
 #[test]

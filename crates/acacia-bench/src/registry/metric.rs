@@ -7,6 +7,50 @@ use std::{
     hash::{Hash, Hasher},
 };
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum MetricError {
+    UnknownMetric { metric: String },
+    InvalidNamedMetric { metric: String, source: Box<MetricError> },
+    InvalidUnit,
+    InvalidRelativeThreshold,
+    InvalidScale,
+    InvalidMinimumRepeats,
+    InvalidNoise,
+    InvalidCounterFields,
+}
+
+impl fmt::Display for MetricError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::UnknownMetric { metric } => write!(f, "unknown benchmark metric {metric}"),
+            Self::InvalidNamedMetric { metric, source } => write!(f, "benchmark metric {metric}: {source}"),
+            Self::InvalidUnit => f.write_str("metric unit must be nonempty and contain no control characters"),
+            Self::InvalidRelativeThreshold => f.write_str("metric relative_threshold must be finite and nonnegative"),
+            Self::InvalidScale => f.write_str("metric scale must be finite and positive"),
+            Self::InvalidMinimumRepeats => {
+                f.write_str("metric minimum_repeats must be positive and at least five when paired")
+            }
+            Self::InvalidNoise => f.write_str("metric noise must be finite and nonnegative"),
+            Self::InvalidCounterFields => f.write_str("metric counter_fields must be unique and nonempty"),
+        }
+    }
+}
+
+impl std::error::Error for MetricError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::InvalidNamedMetric { source, .. } => Some(source.as_ref()),
+            Self::UnknownMetric { .. }
+            | Self::InvalidUnit
+            | Self::InvalidRelativeThreshold
+            | Self::InvalidScale
+            | Self::InvalidMinimumRepeats
+            | Self::InvalidNoise
+            | Self::InvalidCounterFields => None,
+        }
+    }
+}
+
 /// A metric ID from the top-level `metrics` table; target defaults use
 /// `instructions`. Registry references are resolved against that table, while
 /// persisted samples also carry a definition to preserve the original policy.
@@ -31,13 +75,16 @@ impl Metric {
         &self.name
     }
 
-    pub fn resolve(&self, definitions: &MetricTable) -> Result<Self, String> {
-        let definition = definitions
-            .get(self)
-            .ok_or_else(|| format!("unknown benchmark metric {self}"))?;
+    pub fn resolve(&self, definitions: &MetricTable) -> Result<Self, MetricError> {
+        let definition = definitions.get(self).ok_or_else(|| MetricError::UnknownMetric {
+            metric: self.as_str().to_owned(),
+        })?;
         definition
             .validate()
-            .map_err(|error| format!("benchmark metric {self}: {error}"))?;
+            .map_err(|source| MetricError::InvalidNamedMetric {
+                metric: self.as_str().to_owned(),
+                source: Box::new(source),
+            })?;
         Ok(Self {
             name: self.name.clone(),
             definition: Some(Box::new(definition.clone())),
@@ -258,21 +305,21 @@ pub struct MetricDefinition {
 }
 
 impl MetricDefinition {
-    pub fn validate(&self) -> Result<(), String> {
+    pub fn validate(&self) -> Result<(), MetricError> {
         if self.unit.trim().is_empty() || self.unit.chars().any(char::is_control) {
-            return Err("metric unit must be nonempty and contain no control characters".into());
+            return Err(MetricError::InvalidUnit);
         }
         if !self.relative_threshold.is_finite() || self.relative_threshold < 0.0 {
-            return Err("metric relative_threshold must be finite and nonnegative".into());
+            return Err(MetricError::InvalidRelativeThreshold);
         }
         if !self.scale.is_finite() || self.scale <= 0.0 {
-            return Err("metric scale must be finite and positive".into());
+            return Err(MetricError::InvalidScale);
         }
         if self.minimum_repeats == 0 || self.paired && self.minimum_repeats < 5 {
-            return Err("metric minimum_repeats must be positive and at least five when paired".into());
+            return Err(MetricError::InvalidMinimumRepeats);
         }
         if self.noise.is_some_and(|noise| !noise.is_finite() || noise < 0.0) {
-            return Err("metric noise must be finite and nonnegative".into());
+            return Err(MetricError::InvalidNoise);
         }
         if self.counter_fields.iter().any(|field| field.is_empty())
             || self
@@ -282,7 +329,7 @@ impl MetricDefinition {
                 .len()
                 != self.counter_fields.len()
         {
-            return Err("metric counter_fields must be unique and nonempty".into());
+            return Err(MetricError::InvalidCounterFields);
         }
         Ok(())
     }

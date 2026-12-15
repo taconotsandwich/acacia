@@ -6,6 +6,8 @@ use std::{
 
 use acacia_file_lock::FileLock;
 
+use crate::InstallError;
+
 use super::{
     bundle_id::BundleId, canonicalize_available_path, validate_managed_directory, validate_metadata_entry,
     validate_stable_prefix,
@@ -29,14 +31,15 @@ pub(super) struct BundleLayout {
 }
 
 impl BundleLayout {
-    pub(super) fn resolve(prefix: Option<&std::path::Path>, home: Option<&std::path::Path>) -> Result<Self, String> {
+    pub(super) fn resolve(
+        prefix: Option<&std::path::Path>,
+        home: Option<&std::path::Path>,
+    ) -> Result<Self, InstallError> {
         let resolved_home = home.map(|path| canonicalize_available_path(path, "HOME")).transpose()?;
         let prefix = match prefix {
             Some(prefix) => canonicalize_available_path(prefix, "--prefix")?,
             None => {
-                let home = resolved_home
-                    .as_deref()
-                    .ok_or_else(|| "HOME is not set; pass --prefix explicitly".to_string())?;
+                let home = resolved_home.as_deref().ok_or(InstallError::HomeNotSet)?;
                 canonicalize_available_path(&home.join(".local"), "default install prefix")?
             }
         };
@@ -68,7 +71,7 @@ impl BundleLayout {
         }
     }
 
-    pub(super) fn validate_paths(&self) -> Result<(), String> {
+    pub(super) fn validate_paths(&self) -> Result<(), InstallError> {
         validate_managed_directory(&self.prefix)?;
         validate_managed_directory(&self.prefix.join("share"))?;
         validate_managed_directory(&self.tree_root)?;
@@ -92,23 +95,31 @@ pub(super) struct NamedBundleLock {
 }
 
 impl NamedBundleLock {
-    pub(super) fn acquire(layout: &BundleLayout) -> Result<Self, String> {
+    pub(super) fn acquire(layout: &BundleLayout) -> Result<Self, InstallError> {
         validate_stable_prefix(&layout.prefix)?;
         layout.validate_paths()?;
-        fs::create_dir_all(&layout.tree_root).map_err(|err| format!("create {}: {err}", layout.tree_root.display()))?;
+        fs::create_dir_all(&layout.tree_root).map_err(|source| InstallError::Io {
+            action: "create",
+            path: layout.tree_root.clone(),
+            source,
+        })?;
         layout.validate_paths()?;
         validate_stable_prefix(&layout.prefix)?;
         let create_lock = match fs::symlink_metadata(&layout.lock_path) {
             Ok(metadata) if metadata.is_file() && !metadata.file_type().is_symlink() => false,
             Ok(_) => {
-                return Err(format!(
-                    "development bundle lock is not a regular file: {}",
-                    layout.lock_path.display()
-                ));
+                return Err(InstallError::InvalidPathKind {
+                    reason: "development bundle lock is not a regular file",
+                    path: layout.lock_path.clone(),
+                });
             }
             Err(err) if err.kind() == ErrorKind::NotFound => true,
-            Err(err) => {
-                return Err(format!("inspect lock {}: {err}", layout.lock_path.display()));
+            Err(source) => {
+                return Err(InstallError::Io {
+                    action: "inspect lock",
+                    path: layout.lock_path.clone(),
+                    source,
+                });
             }
         };
         let mut options = OpenOptions::new();
@@ -116,29 +127,33 @@ impl NamedBundleLock {
         if create_lock {
             options.create_new(true);
         }
-        let file = options
-            .open(&layout.lock_path)
-            .map_err(|err| format!("open development bundle lock {}: {err}", layout.lock_path.display()))?;
-        let metadata = fs::symlink_metadata(&layout.lock_path)
-            .map_err(|err| format!("inspect lock {}: {err}", layout.lock_path.display()))?;
+        let file = options.open(&layout.lock_path).map_err(|source| InstallError::Io {
+            action: "open development bundle lock",
+            path: layout.lock_path.clone(),
+            source,
+        })?;
+        let metadata = fs::symlink_metadata(&layout.lock_path).map_err(|source| InstallError::Io {
+            action: "inspect lock",
+            path: layout.lock_path.clone(),
+            source,
+        })?;
         if !metadata.is_file() || metadata.file_type().is_symlink() {
-            return Err(format!(
-                "development bundle lock is not a regular file: {}",
-                layout.lock_path.display()
-            ));
+            return Err(InstallError::InvalidPathKind {
+                reason: "development bundle lock is not a regular file",
+                path: layout.lock_path.clone(),
+            });
         }
-        let lock = FileLock::try_lock(file).map_err(|err| {
-            format!(
-                "another development bundle operation owns {}: {err}",
-                layout.lock_path.display()
-            )
+        let lock = FileLock::try_lock(file).map_err(|source| InstallError::AcquireLock {
+            owner: "development bundle operation",
+            path: layout.lock_path.clone(),
+            source,
         })?;
         Ok(Self { _lock: lock })
     }
 }
 
 impl SlotLocations {
-    pub(super) fn validate_paths(&self) -> Result<(), String> {
+    pub(super) fn validate_paths(&self) -> Result<(), InstallError> {
         validate_managed_directory(&self.slot_dir)?;
         validate_metadata_entry(&self.receipt_path)
     }

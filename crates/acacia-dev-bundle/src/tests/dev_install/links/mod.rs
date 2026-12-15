@@ -10,14 +10,14 @@ fn quarantine_restores_an_entry_replaced_after_validation() {
 
     let error = take_expected_symlink(&path, &expected, "1-1", "remove").unwrap_err();
 
-    assert!(error.contains("concurrently changed command path"));
+    assert!(error.to_string().contains("concurrently changed command path"));
     assert_eq!(fs::read_link(&path).unwrap(), foreign);
     assert!(fs::symlink_metadata(temp.path().join(".acacia.remove-1-1")).is_err());
 
     fs::remove_file(&path).unwrap();
     fs::write(&path, b"foreign-file").unwrap();
     let error = take_expected_symlink(&path, &expected, "1-2", "remove").unwrap_err();
-    assert!(error.contains("concurrently changed command path"));
+    assert!(error.to_string().contains("concurrently changed command path"));
     assert_eq!(fs::read(&path).unwrap(), b"foreign-file");
 }
 
@@ -33,7 +33,7 @@ fn restore_links_reverts_added_and_replaced_links_and_rejects_incomplete_state()
         state: LinkState::Symlink(previous.clone()),
     };
     let err = restore_links(std::slice::from_ref(&snapshot), &[], "1-1").unwrap_err();
-    assert!(err.contains("rollback state is incomplete"), "{err}");
+    assert!(err.to_string().contains("rollback state is incomplete"), "{err}");
 
     std::os::unix::fs::symlink(&current, &link).unwrap();
     restore_links(&[snapshot], &[LinkState::Symlink(current)], "1-2").unwrap();
@@ -49,12 +49,19 @@ fn link_state_tells_missing_links_from_paths_that_cannot_be_inspected() {
     let link = temp.path().join("link");
     std::os::unix::fs::symlink(&target, &link).unwrap();
 
-    assert_eq!(read_link_state(&temp.path().join("absent")), Ok(LinkState::Missing));
-    assert_eq!(read_link_state(&file), Ok(LinkState::Other));
-    assert_eq!(read_link_state(&link), Ok(LinkState::Symlink(target)));
+    assert_eq!(
+        read_link_state(&temp.path().join("absent")).unwrap(),
+        LinkState::Missing
+    );
+    assert_eq!(read_link_state(&file).unwrap(), LinkState::Other);
+    assert_eq!(read_link_state(&link).unwrap(), LinkState::Symlink(target));
     let under_file = file.join("acacia");
     let err = read_link_state(&under_file).unwrap_err();
-    assert!(err.starts_with(&format!("inspect {}: ", under_file.display())), "{err}");
+    assert!(
+        err.to_string()
+            .starts_with(&format!("inspect {}: ", under_file.display())),
+        "{err}"
+    );
 }
 
 #[test]
@@ -67,6 +74,9 @@ fn create_symlink_links_a_new_path_and_refuses_an_existing_one() {
     assert_eq!(fs::read_link(&link).unwrap(), target);
 
     let err = create_symlink(&temp.path().join("other"), &link).unwrap_err();
-    assert!(err.starts_with(&format!("link {} to ", link.display())), "{err}");
+    assert!(
+        err.to_string().starts_with(&format!("link {} to ", link.display())),
+        "{err}"
+    );
     assert_eq!(fs::read_link(&link).unwrap(), target);
 }

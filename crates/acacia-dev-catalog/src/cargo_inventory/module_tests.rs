@@ -12,6 +12,7 @@ use syn::{
     token::Brace,
 };
 
+use super::super::CargoInventoryError;
 use super::{
     FeaturePredicate, attribute_gate, is_inner,
     item_macros::{ItemMacros, MacroLibraries, Refusal},
@@ -56,7 +57,7 @@ pub(super) fn root_tests(
     root: &Path,
     items: &[Item],
     macros: &ItemMacros<'_>,
-) -> Result<(Vec<ModuleTest>, Vec<TopModule>), String> {
+) -> Result<(Vec<ModuleTest>, Vec<TopModule>), CargoInventoryError> {
     let mut walk = TestWalk {
         tests: Vec::new(),
         top: Some(Vec::new()),
@@ -67,7 +68,10 @@ pub(super) fn root_tests(
 }
 
 /// The tests of the top-level module `module`, as [`root_tests`] reads them.
-pub(super) fn module_tests(module: &TopModule, macros: &ItemMacros<'_>) -> Result<Vec<ModuleTest>, String> {
+pub(super) fn module_tests(
+    module: &TopModule,
+    macros: &ItemMacros<'_>,
+) -> Result<Vec<ModuleTest>, CargoInventoryError> {
     let mut walk = TestWalk {
         tests: Vec::new(),
         top: None,
@@ -81,7 +85,11 @@ pub(super) fn module_tests(module: &TopModule, macros: &ItemMacros<'_>) -> Resul
 /// production module. A matching module namespace remains unknown; root
 /// macros and attributes use the same fail-closed reader as the inventory,
 /// resolving workspace macros through `libraries`.
-pub fn possibly_contains_test(root: &Path, name: &str, libraries: &MacroLibraries) -> Result<bool, String> {
+pub fn possibly_contains_test(
+    root: &Path,
+    name: &str,
+    libraries: &MacroLibraries,
+) -> Result<bool, CargoInventoryError> {
     let source = parse_source(root)?;
     let macros = ItemMacros::new(root, libraries);
     let (tests, modules) = root_tests(root, &source.items, &macros)?;
@@ -95,7 +103,7 @@ pub fn possibly_contains_test(root: &Path, name: &str, libraries: &MacroLibrarie
 /// The libtest name of the first test the crate root `root` holds, in the
 /// root or in any module it declares, read as [`root_tests`] reads them;
 /// `None` when it holds none.
-pub fn first_test(root: &Path, libraries: &MacroLibraries) -> Result<Option<String>, String> {
+pub fn first_test(root: &Path, libraries: &MacroLibraries) -> Result<Option<String>, CargoInventoryError> {
     let source = parse_source(root)?;
     let macros = ItemMacros::new(root, libraries);
     let (tests, modules) = root_tests(root, &source.items, &macros)?;
@@ -127,16 +135,20 @@ impl TestWalk<'_> {
         item: &ItemMod,
         parent: &str,
         gates: &[FeaturePredicate],
-    ) -> Result<(), String> {
+    ) -> Result<(), CargoInventoryError> {
         let name = item.ident.unraw().to_string();
         let path = if parent.is_empty() {
             name.clone()
         } else {
             format!("{parent}::{name}")
         };
-        let declaration = context
-            .declare(item, Path::is_file)
-            .map_err(|error| source_error(file, &error))?;
+        let declaration =
+            context
+                .declare(item, Path::is_file)
+                .map_err(|source| CargoInventoryError::ModuleDeclare {
+                    path: file.to_path_buf(),
+                    source,
+                })?;
         let mut gates = gates.to_vec();
         // The gated module's own gate is the unit's; only nested ones count.
         if !parent.is_empty() {
@@ -166,7 +178,7 @@ impl TestWalk<'_> {
         items: &[Item],
         path: &str,
         gates: &[FeaturePredicate],
-    ) -> Result<(), String> {
+    ) -> Result<(), CargoInventoryError> {
         for item in items {
             match item {
                 Item::Mod(module) => match self.top.as_mut().filter(|_| path.is_empty()) {
@@ -198,7 +210,7 @@ impl TestWalk<'_> {
         name: &str,
         path: &str,
         gates: &[FeaturePredicate],
-    ) -> Result<(), String> {
+    ) -> Result<(), CargoInventoryError> {
         let name = if path.is_empty() {
             name.to_owned()
         } else {
@@ -230,7 +242,7 @@ impl TestWalk<'_> {
         item: &syn::ItemMacro,
         path: &str,
         gates: &[FeaturePredicate],
-    ) -> Result<(), String> {
+    ) -> Result<(), CargoInventoryError> {
         let mac = &item.mac;
         let macro_name = mac
             .path
@@ -243,7 +255,7 @@ impl TestWalk<'_> {
         } else {
             format!("macro `{macro_name}!` in module `{path}`")
         };
-        let gated = |gates: &[FeaturePredicate]| -> Result<Vec<FeaturePredicate>, String> {
+        let gated = |gates: &[FeaturePredicate]| -> Result<Vec<FeaturePredicate>, CargoInventoryError> {
             let mut gates = gates.to_vec();
             gates.extend(item_gate(&item.attrs, file, &scope)?);
             Ok(gates)
@@ -266,8 +278,11 @@ impl TestWalk<'_> {
             "macro_rules" | "prop_compose" => Ok(()),
             "proptest" => {
                 let gates = gated(gates)?;
-                let functions =
-                    proptest_functions(mac).map_err(|error| source_error(file, &format!("{scope}: {error}")))?;
+                let functions = proptest_functions(mac).map_err(|source| CargoInventoryError::ProptestSyntax {
+                    path: file.to_path_buf(),
+                    scope: scope.clone(),
+                    source,
+                })?;
                 for (attributes, name) in functions {
                     self.function(file, &attributes, &name, path, &gates)?;
                 }
@@ -290,12 +305,16 @@ impl TestWalk<'_> {
 
 /// The feature predicate of an item's `cfg`s, rejecting a `cfg_attr` that
 /// could make an item a test or ignore it.
-fn item_gate(attributes: &[Attribute], file: &Path, scope: &str) -> Result<Option<FeaturePredicate>, String> {
+fn item_gate(
+    attributes: &[Attribute],
+    file: &Path,
+    scope: &str,
+) -> Result<Option<FeaturePredicate>, CargoInventoryError> {
     reject_conditional_test(attributes, file, scope)?;
     attribute_gate(attributes, file, scope)
 }
 
-fn reject_conditional_test(attributes: &[Attribute], file: &Path, scope: &str) -> Result<(), String> {
+fn reject_conditional_test(attributes: &[Attribute], file: &Path, scope: &str) -> Result<(), CargoInventoryError> {
     match attributes
         .iter()
         .find_map(|attribute| conditional_test_attribute(&attribute.meta))
@@ -383,6 +402,9 @@ fn skip_token_tree(input: ParseStream<'_>) -> syn::Result<()> {
     })
 }
 
-fn source_error(file: &Path, message: &str) -> String {
-    format!("parse Cargo target source {}: {message}", file.display())
+fn source_error(file: &Path, message: &str) -> CargoInventoryError {
+    CargoInventoryError::SourceModel {
+        path: file.to_path_buf(),
+        message: message.to_owned(),
+    }
 }

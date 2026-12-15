@@ -3,15 +3,32 @@
 //! Opening a project never runs Cargo, so the editor loads what the last plugin
 //! build published here.
 
+use std::io;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{Sha256Digest, hash_file};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    manifest::{NativePluginSource, ProjectManifest},
+    manifest::{ManifestError, NativePluginSource, ProjectManifest},
     native_plugin_features::NativePluginFeatures,
 };
+
+#[derive(Debug, thiserror::Error)]
+pub enum EditorNativeImageError {
+    #[error("{0}")]
+    Manifest(#[from] ManifestError),
+    #[error("{0}")]
+    NativePlugin(#[from] NativePluginError),
+    #[error("{0}")]
+    Io(#[from] io::Error),
+    #[error("{0}")]
+    Json(#[from] serde_json::Error),
+    #[error(
+        "The native plugins built for the editor are not the ones this project declares; rebuild the project's plugins"
+    )]
+    DeclaredPluginsMismatch,
+}
 
 use super::{
     HostPluginRole, NativePluginError, TARGET_TRIPLE,
@@ -71,17 +88,16 @@ impl EditorNativeImage {
     /// The plugins the editor should load. `None` when the project opts none in
     /// or has not built them yet. An image built for other plugins than the
     /// manifest declares now is an error, so that a rebuild gets asked for.
-    pub fn load(project: &Path) -> Result<Option<Self>, String> {
-        let manifest = ProjectManifest::load(project).map_err(|error| error.to_string())?;
+    pub fn load(project: &Path) -> Result<Option<Self>, EditorNativeImageError> {
+        let manifest = ProjectManifest::load(project)?;
         let pointer = pointer(project);
         if !manifest.native_plugins.values().any(|plugin| plugin.editor) || !pointer.exists() {
             return Ok(None);
         }
-        let image: Self = serde_json::from_slice(&std::fs::read(pointer).map_err(|error| error.to_string())?)
-            .map_err(|error| error.to_string())?;
-        let project = project.canonicalize().map_err(|error| error.to_string())?;
+        let image: Self = serde_json::from_slice(&std::fs::read(pointer)?)?;
+        let project = project.canonicalize()?;
         if image.project != project || image.declared != declared(&project, &manifest)? {
-            return Err("The native plugins built for the editor are not the ones this project declares; rebuild the project's plugins".into());
+            return Err(EditorNativeImageError::DeclaredPluginsMismatch);
         }
         Ok(Some(image))
     }
@@ -101,7 +117,7 @@ pub fn build(
     }
     // Read before anything is published: a library replaced during the build
     // then leaves an image that asks for the next one.
-    let declared = declared(&project, manifest).map_err(publish_failure(&project))?;
+    let declared = declared(&project, manifest).map_err(|error| publish_failure(&project)(error.to_string()))?;
     let mut plugins = Vec::with_capacity(opted_in.len() + prebuilt.len());
     if !opted_in.is_empty() {
         let host_target = rustc_host_target(None, should_cancel)?;
@@ -168,7 +184,7 @@ fn publish_failure(project: &Path) -> impl FnOnce(String) -> NativePluginError +
     }
 }
 
-fn declared(project: &Path, manifest: &ProjectManifest) -> Result<Vec<DeclaredPlugin>, String> {
+fn declared(project: &Path, manifest: &ProjectManifest) -> Result<Vec<DeclaredPlugin>, EditorNativeImageError> {
     let mut declared = manifest
         .native_plugins
         .iter()
@@ -180,16 +196,14 @@ fn declared(project: &Path, manifest: &ProjectManifest) -> Result<Vec<DeclaredPl
         .map(|(key, path, features)| {
             Ok(DeclaredPlugin::Crate {
                 key: key.clone(),
-                path: project.join(path).canonicalize().map_err(|error| error.to_string())?,
+                path: project.join(path).canonicalize()?,
                 features: features.clone(),
             })
         })
-        .collect::<Result<Vec<_>, String>>()?;
-    for plugin in prebuilt_native_plugins(project, manifest, TARGET_TRIPLE, |plugin| plugin.editor)
-        .map_err(|error| error.to_string())?
-    {
+        .collect::<Result<Vec<_>, EditorNativeImageError>>()?;
+    for plugin in prebuilt_native_plugins(project, manifest, TARGET_TRIPLE, |plugin| plugin.editor)? {
         declared.push(DeclaredPlugin::Library {
-            sha256: hash_file(&plugin.path).map_err(|error| error.to_string())?,
+            sha256: hash_file(&plugin.path)?,
             key: plugin.key,
             path: plugin.path,
         });

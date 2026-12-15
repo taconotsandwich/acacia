@@ -19,7 +19,7 @@ const REPORT_SCHEMA: u32 = 0;
 const HARNESS_TIMEOUT_SECONDS: u64 = 1800;
 
 pub(crate) fn run(args: Vec<String>) -> Result<(), String> {
-    let root = acacia_dev_support::workspace_root()?;
+    let root = acacia_dev_support::workspace_root().map_err(|error| error.to_string())?;
     if !args.is_empty() {
         return Err("usage: just prove kani".to_owned());
     }
@@ -30,8 +30,9 @@ pub(crate) fn run(args: Vec<String>) -> Result<(), String> {
         fs::remove_file(&artifact).map_err(|error| error.to_string())?;
     }
     require_setup(&root, &PINS.kani_verifier)
+        .map_err(|error| error.to_string())
         .and_then(|()| command(&root, &["kani", "--version"], 120))
-        .and_then(|version| validate_version(&version, &PINS.kani_verifier))
+        .and_then(|version| validate_version(&version, &PINS.kani_verifier).map_err(|error| error.to_string()))
         .map_err(|error| format!("{error}; {INSTALL_HINT}"))?;
     let source = whole_tree_source_identity(&root)?;
     let harness_timeout = format!("{HARNESS_TIMEOUT_SECONDS}s");

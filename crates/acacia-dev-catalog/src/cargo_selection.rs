@@ -4,6 +4,10 @@ use crate::cargo_inventory::{
     CargoInventory, FeaturePredicate, GatedModule, InventoryKind, InventoryPackage, InventoryTarget, ModuleTest,
 };
 
+#[path = "cargo_selection/error.rs"]
+mod error;
+pub use error::CargoSelectionError;
+
 #[path = "cargo_selection/command.rs"]
 mod command;
 pub use command::{
@@ -27,9 +31,9 @@ pub fn enabled_features(
     package_name: &str,
     package: &InventoryPackage,
     selection: &CargoCommandSelection<'_>,
-) -> Result<BTreeSet<String>, String> {
+) -> Result<BTreeSet<String>, CargoSelectionError> {
     if selection.no_default_features && selection.all_features {
-        return Err("Cargo command combines `--no-default-features` and `--all-features`".to_string());
+        return Err(CargoSelectionError::ConflictingFeatureFlags);
     }
     let mut enabled = BTreeSet::new();
     if selection.all_features {
@@ -67,35 +71,44 @@ fn requested_local_feature<'a>(
     package_name: &str,
     package: &'a InventoryPackage,
     requested: &'a str,
-) -> Result<Option<&'a str>, String> {
+) -> Result<Option<&'a str>, CargoSelectionError> {
     let Some((scope, feature)) = requested.split_once('/') else {
         return package
             .features
             .contains_key(requested)
             .then_some(Some(requested))
-            .ok_or_else(|| format!("Cargo command requests unknown feature `{requested}` for `{package_name}`"));
+            .ok_or_else(|| CargoSelectionError::UnknownFeature {
+                package: package_name.to_owned(),
+                feature: requested.to_owned(),
+            });
     };
     if scope.is_empty() || feature.is_empty() {
-        return Err(format!(
-            "Cargo command requests invalid feature `{requested}` for `{package_name}`"
-        ));
+        return Err(CargoSelectionError::InvalidFeature {
+            package: package_name.to_owned(),
+            feature: requested.to_owned(),
+        });
     }
     if scope == package_name {
         return package
             .features
             .contains_key(feature)
             .then_some(Some(feature))
-            .ok_or_else(|| format!("Cargo command requests unknown feature `{requested}` for `{package_name}`"));
+            .ok_or_else(|| CargoSelectionError::UnknownFeature {
+                package: package_name.to_owned(),
+                feature: requested.to_owned(),
+            });
     }
     let Some(available) = package.dependency_available_features.get(scope) else {
-        return Err(format!(
-            "Cargo command dependency feature `{requested}` for `{package_name}` cannot be proven from no-deps metadata"
-        ));
+        return Err(CargoSelectionError::UnprovableDependencyFeature {
+            package: package_name.to_owned(),
+            feature: requested.to_owned(),
+        });
     };
     if !available.contains(feature) {
-        return Err(format!(
-            "Cargo command requests unknown feature `{feature}` for workspace dependency `{scope}`"
-        ));
+        return Err(CargoSelectionError::UnknownDependencyFeature {
+            dependency: scope.to_owned(),
+            feature: feature.to_owned(),
+        });
     }
     Ok(package
         .dependency_features

@@ -15,6 +15,8 @@ use std::path::Path;
 use acacia_asset::{FailedLoad, ImportTarget, ProjectImportStore};
 use acacia_import::{FailedLoadRetry, ProjectImportService};
 
+use crate::error::{AssetBuildError, StaleOutputDecodeError};
+
 use super::import_lifetime::import_store_error;
 use super::shader_validation::is_particle_effect_type_name;
 use super::{BuildContext, CliError};
@@ -53,12 +55,13 @@ pub(super) fn step_reimport_undecodable_outputs(
         else {
             continue;
         };
-        if let Some(Err(error)) = decode(&type_name, &bytes) {
-            return Err(CliError::Other(format!(
-                "the imported output of '{path}' does not decode: {error}; its import cache was cleared and it was \
-                 imported again from source, which failed too; first attempt: {}",
-                failed.message
-            )));
+        if let Some(Err(source)) = decode(&type_name, &bytes) {
+            return Err(AssetBuildError::UndecodableOutputAfterReimport {
+                path,
+                source,
+                first_attempt: failed.message,
+            }
+            .into());
         }
     }
     Ok(())
@@ -83,14 +86,14 @@ fn undecodable_outputs(project_root: &Path, target: &ImportTarget) -> Result<Vec
         let Some(bytes) = store.read_output(target, entry.id()).map_err(import_store_error)? else {
             continue;
         };
-        if let Some(Err(message)) = decode(type_name, &bytes) {
+        if let Some(Err(error)) = decode(type_name, &bytes) {
             undecodable.push(Undecodable {
                 path: entry.path().to_owned(),
                 type_name: type_name.to_owned(),
                 failed: FailedLoad {
                     asset_id: entry.id(),
                     object_sha256: output.object_sha256.clone(),
-                    message,
+                    message: error.to_string(),
                 },
             });
         }
@@ -100,7 +103,7 @@ fn undecodable_outputs(project_root: &Path, target: &ImportTarget) -> Result<Vec
 
 /// Whether `bytes` of an output of `type_name` decode, or `None` when this
 /// build does not decode that type.
-fn decode(type_name: &str, bytes: &[u8]) -> Option<Result<(), String>> {
+fn decode(type_name: &str, bytes: &[u8]) -> Option<Result<(), StaleOutputDecodeError>> {
     if type_name == COMPILED_UI_DOCUMENT {
         decode_ui_document(bytes)
     } else if is_particle_effect_type_name(type_name) {
@@ -111,30 +114,30 @@ fn decode(type_name: &str, bytes: &[u8]) -> Option<Result<(), String>> {
 }
 
 #[cfg(feature = "acacia-ui")]
-fn decode_ui_document(bytes: &[u8]) -> Option<Result<(), String>> {
+fn decode_ui_document(bytes: &[u8]) -> Option<Result<(), StaleOutputDecodeError>> {
     Some(
         acacia_ui_core::CompiledUiDocument::from_bytes(bytes)
             .map(drop)
-            .map_err(|error| error.to_string()),
+            .map_err(StaleOutputDecodeError::from),
     )
 }
 
 /// Without the acacia-ui package a build fails on a compiled UI document
 /// before it decodes one.
 #[cfg(not(feature = "acacia-ui"))]
-fn decode_ui_document(_bytes: &[u8]) -> Option<Result<(), String>> {
+fn decode_ui_document(_bytes: &[u8]) -> Option<Result<(), StaleOutputDecodeError>> {
     None
 }
 
 #[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
-fn decode_particle_effect(bytes: &[u8]) -> Option<Result<(), String>> {
+fn decode_particle_effect(bytes: &[u8]) -> Option<Result<(), StaleOutputDecodeError>> {
     Some(
         acacia_binary::binary_value::decode(bytes)
-            .map_err(|error| error.to_string())
+            .map_err(StaleOutputDecodeError::from)
             .and_then(|value| {
                 acacia_vfx::decode_effect(value)
                     .map(drop)
-                    .map_err(|error| error.to_string())
+                    .map_err(StaleOutputDecodeError::from)
             }),
     )
 }
@@ -142,6 +145,6 @@ fn decode_particle_effect(bytes: &[u8]) -> Option<Result<(), String>> {
 /// Without a particle package a build fails on a particle effect before it
 /// decodes one.
 #[cfg(not(any(feature = "acacia-particles2d", feature = "acacia-particles3d")))]
-fn decode_particle_effect(_bytes: &[u8]) -> Option<Result<(), String>> {
+fn decode_particle_effect(_bytes: &[u8]) -> Option<Result<(), StaleOutputDecodeError>> {
     None
 }

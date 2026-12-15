@@ -1,5 +1,7 @@
 use std::{fs, path::Path};
 
+use crate::InstallError;
+
 use super::{
     activation::{CommandTransition, apply_deactivation, preflight_deactivation},
     bundle_id::BundleId,
@@ -9,7 +11,7 @@ use super::{
     ownership::{remove_owned_directory, sibling_transaction_path, transaction_token, validate_owned_payload},
 };
 
-pub(super) fn uninstall_bundle_slot(layout: &BundleLayout, id: &BundleId) -> Result<bool, String> {
+pub(super) fn uninstall_bundle_slot(layout: &BundleLayout, id: &BundleId) -> Result<bool, InstallError> {
     let _lock = NamedBundleLock::acquire(layout)?;
     layout.validate_paths()?;
     let slot = layout.slot(id);
@@ -23,12 +25,12 @@ pub(super) fn uninstall_bundle_slot(layout: &BundleLayout, id: &BundleId) -> Res
         .transpose()?;
     let token = transaction_token();
     let trash = sibling_transaction_path(&slot.payload_dir, "remove", &token)?;
-    fs::rename(&slot.payload_dir, &trash).map_err(|err| {
-        format!(
-            "prepare bundle removal {} at {}: {err}",
-            slot.payload_dir.display(),
-            trash.display()
-        )
+    fs::rename(&slot.payload_dir, &trash).map_err(|source| InstallError::IoTransfer {
+        action: "prepare bundle removal",
+        prep: "at",
+        first: slot.payload_dir.clone(),
+        second: trash.clone(),
+        source,
     })?;
     if let Err(error) = validate_owned_payload(&trash, &receipt) {
         return restore_payload_error(error, &trash, &slot);
@@ -56,8 +58,11 @@ pub(super) fn uninstall_bundle_slot(layout: &BundleLayout, id: &BundleId) -> Res
         None
     };
     if was_active
-        && let Err(error) = fs::remove_file(&layout.active_path)
-            .map_err(|err| format!("remove active bundle state {}: {err}", layout.active_path.display()))
+        && let Err(error) = fs::remove_file(&layout.active_path).map_err(|source| InstallError::Io {
+            action: "remove active bundle state",
+            path: layout.active_path.clone(),
+            source,
+        })
     {
         return rollback(
             error,
@@ -73,9 +78,11 @@ pub(super) fn uninstall_bundle_slot(layout: &BundleLayout, id: &BundleId) -> Res
             },
         );
     }
-    if let Err(error) = fs::remove_file(&slot.receipt_path)
-        .map_err(|err| format!("remove bundle receipt {}: {err}", slot.receipt_path.display()))
-    {
+    if let Err(error) = fs::remove_file(&slot.receipt_path).map_err(|source| InstallError::Io {
+        action: "remove bundle receipt",
+        path: slot.receipt_path.clone(),
+        source,
+    }) {
         return rollback(
             error,
             UninstallRollback {
@@ -121,7 +128,7 @@ struct UninstallRollback<'a> {
     token: &'a str,
 }
 
-fn rollback(error: String, rollback: UninstallRollback<'_>) -> Result<bool, String> {
+fn rollback(error: InstallError, rollback: UninstallRollback<'_>) -> Result<bool, InstallError> {
     let UninstallRollback {
         trash,
         slot,
@@ -141,12 +148,14 @@ fn rollback(error: String, rollback: UninstallRollback<'_>) -> Result<bool, Stri
                 false
             }
         },
-        Err(err) => {
-            errors.push(format!(
-                "restore bundle payload {} from {}: {err}",
-                slot.payload_dir.display(),
-                trash.display()
-            ));
+        Err(source) => {
+            errors.push(InstallError::IoTransfer {
+                action: "restore bundle payload",
+                prep: "from",
+                first: slot.payload_dir.clone(),
+                second: trash.to_path_buf(),
+                source,
+            });
             false
         }
     };
@@ -165,16 +174,25 @@ fn rollback(error: String, rollback: UninstallRollback<'_>) -> Result<bool, Stri
     if errors.is_empty() {
         Err(error)
     } else {
-        Err(format!("{error}; uninstall rollback failed: {}", errors.join("; ")))
+        Err(InstallError::RollbackFailed {
+            label: "uninstall rollback failed",
+            primary: Box::new(error),
+            rollback_errors: errors,
+            preserved_dir: None,
+        })
     }
 }
 
-fn restore_payload_error(error: String, trash: &Path, slot: &SlotLocations) -> Result<bool, String> {
+fn restore_payload_error(error: InstallError, trash: &Path, slot: &SlotLocations) -> Result<bool, InstallError> {
     match fs::rename(trash, &slot.payload_dir) {
-        Ok(()) => Err(format!("bundle ownership changed during uninstall: {error}")),
-        Err(rollback) => Err(format!(
-            "bundle ownership changed during uninstall: {error}; rollback failed: {rollback}"
-        )),
+        Ok(()) => Err(InstallError::OwnershipChangedDuringUninstall {
+            source: Box::new(error),
+            rollback: None,
+        }),
+        Err(rollback) => Err(InstallError::OwnershipChangedDuringUninstall {
+            source: Box::new(error),
+            rollback: Some(rollback),
+        }),
     }
 }
 

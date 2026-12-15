@@ -72,7 +72,7 @@ pub extern "C" fn acacia_runtime_run_native() -> i32 {
             Err(error) => return Err(error.to_string()),
         };
         let overrides = acacia_runtime::EnvOverrides::read(|name| std::env::var_os(name));
-        acacia_test_host::run_packaged_player_tcp(port, None, overrides)
+        acacia_test_host::run_packaged_player_tcp(port, None, overrides).map_err(|error| error.to_string())
     });
     match result {
         Ok(Ok(())) => 0,

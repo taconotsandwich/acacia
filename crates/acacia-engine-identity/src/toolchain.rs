@@ -1,13 +1,45 @@
 use std::{
     ffi::{OsStr, OsString},
-    format, fs, io,
+    fmt, format, fs, io,
     path::{Path, PathBuf},
     process::Command,
-    string::{String, ToString},
+    string::String,
     vec::Vec,
 };
 
-pub fn configure(command: &mut Command, engine_root: &Path) -> Result<(), String> {
+/// Why reading or applying the engine's `rust-toolchain.toml` pin failed.
+#[derive(Debug)]
+pub enum ToolchainError {
+    ReadPin { path: PathBuf, source: io::Error },
+    ParsePin { path: PathBuf, source: toml::de::Error },
+    MissingChannel { path: PathBuf },
+}
+
+impl fmt::Display for ToolchainError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::ReadPin { path, source } => write!(formatter, "read {}: {source}", path.display()),
+            Self::ParsePin { path, source } => write!(formatter, "read {}: {source}", path.display()),
+            Self::MissingChannel { path } => write!(
+                formatter,
+                "read {}: toolchain file must declare a nonempty toolchain.channel",
+                path.display()
+            ),
+        }
+    }
+}
+
+impl std::error::Error for ToolchainError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::ReadPin { source, .. } => Some(source),
+            Self::ParsePin { source, .. } => Some(source),
+            Self::MissingChannel { .. } => None,
+        }
+    }
+}
+
+pub fn configure(command: &mut Command, engine_root: &Path) -> Result<(), ToolchainError> {
     configure_with_environment(command, engine_root, std::env::var_os("RUSTUP_TOOLCHAIN").is_some())
 }
 
@@ -36,7 +68,11 @@ pub fn path_with_cargo(path: Option<&OsStr>, cargo_home: Option<&OsStr>, home: O
     std::env::join_paths(dirs.into_iter().chain([bin])).ok()
 }
 
-fn configure_with_environment(command: &mut Command, engine_root: &Path, inherited: bool) -> Result<(), String> {
+fn configure_with_environment(
+    command: &mut Command,
+    engine_root: &Path,
+    inherited: bool,
+) -> Result<(), ToolchainError> {
     if inherited || command.get_envs().any(|(key, _)| key == OsStr::new("RUSTUP_TOOLCHAIN")) {
         return Ok(());
     }
@@ -44,22 +80,27 @@ fn configure_with_environment(command: &mut Command, engine_root: &Path, inherit
     let contents = match fs::read_to_string(&path) {
         Ok(contents) => contents,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
-        Err(error) => return Err(format!("read {}: {error}", path.display())),
+        Err(source) => return Err(ToolchainError::ReadPin { path, source }),
     };
-    let channel = channel(&contents).map_err(|error| format!("read {}: {error}", path.display()))?;
+    let channel = channel(&path, &contents)?;
     command.env("RUSTUP_TOOLCHAIN", channel);
     Ok(())
 }
 
-fn channel(contents: &str) -> Result<String, String> {
-    let value: toml::Value = toml::from_str(contents).map_err(|error| error.to_string())?;
+fn channel(path: &Path, contents: &str) -> Result<String, ToolchainError> {
+    let value: toml::Value = toml::from_str(contents).map_err(|source| ToolchainError::ParsePin {
+        path: path.to_path_buf(),
+        source,
+    })?;
     value
         .get("toolchain")
         .and_then(|toolchain| toolchain.get("channel"))
         .and_then(toml::Value::as_str)
         .filter(|channel| !channel.is_empty())
         .map(String::from)
-        .ok_or_else(|| "toolchain file must declare a nonempty toolchain.channel".into())
+        .ok_or_else(|| ToolchainError::MissingChannel {
+            path: path.to_path_buf(),
+        })
 }
 
 #[cfg(test)]

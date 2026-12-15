@@ -31,15 +31,18 @@ fn explicit_linux_target_overrides_detected_distribution() {
 #[test]
 fn cross_os_targets_are_rejected() {
     let err = HostPlatform::MacOs.target(Some(TargetPlatform::Ubuntu)).unwrap_err();
-    assert!(err.contains("must be built on a Linux host"));
+    assert_eq!(
+        err,
+        HostPlatformError::LinuxTargetRequiresLinuxHost { target: "ubuntu" }
+    );
 
     let err = HostPlatform::Linux.target(Some(TargetPlatform::MacOS)).unwrap_err();
-    assert!(err.contains("must be built on Apple Silicon macOS"));
+    assert_eq!(err, HostPlatformError::MacOsTargetRequiresAppleSilicon);
 }
 
 #[test]
 fn unsupported_linux_distribution_is_clear() {
     let err = detect_linux_target("ID=arch\n").unwrap_err();
 
-    assert!(err.contains("unsupported Linux distribution 'arch'"));
+    assert_eq!(err, HostPlatformError::UnsupportedLinuxDistro { id: "arch".to_owned() });
 }

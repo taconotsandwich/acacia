@@ -74,7 +74,10 @@ impl PlaySessionExtension for Input {
             return Some(Ok(()));
         }
         let (world, pending) = session.world_and_domain::<PendingInput>();
-        Some(acacia_test_host::input::queue(world, pending, command).map_err(PlayError::backend))
+        Some(
+            acacia_test_host::input::queue(world, pending, command)
+                .map_err(|error| PlayError::backend(error.to_string())),
+        )
     }
 }
 

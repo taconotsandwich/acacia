@@ -71,10 +71,10 @@ fn unsupported_preparation_manifest_version_is_rejected() {
     let mut prepared: Prepared = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
     prepared.version = VERSION + 1;
     fs::write(&path, serde_json::to_vec(&prepared).unwrap()).unwrap();
-    assert_eq!(
-        Prepared::load(destination.path()).err().unwrap(),
-        "invalid Play image benchmark manifest"
-    );
+    assert!(matches!(
+        Prepared::load(destination.path()),
+        Err(PlayImageBenchmarkError::InvalidManifest)
+    ));
 }
 
 #[test]
@@ -82,12 +82,10 @@ fn changed_prepared_script_is_rejected_before_a_build() {
     let destination = tempfile::tempdir().unwrap();
     fixture(destination.path());
     fs::write(destination.path().join("projects/second/scripts/src/lib.rs"), "changed").unwrap();
-    assert!(
-        Prepared::load(destination.path())
-            .err()
-            .unwrap()
-            .contains("prepared project changed")
-    );
+    assert!(matches!(
+        Prepared::load(destination.path()),
+        Err(PlayImageBenchmarkError::PreparedProjectChanged { .. })
+    ));
 }
 
 #[test]
@@ -103,12 +101,10 @@ fn manifest_cannot_substitute_a_project_path() {
         serde_json::to_vec(&prepared).unwrap(),
     )
     .unwrap();
-    assert!(
-        Prepared::load(destination.path())
-            .err()
-            .unwrap()
-            .contains("missing prepared project file")
-    );
+    assert!(matches!(
+        Prepared::load(destination.path()),
+        Err(PlayImageBenchmarkError::MissingPreparedFile { .. })
+    ));
 }
 
 #[test]

@@ -36,7 +36,7 @@ use windows_sys::Win32::{
     },
 };
 
-use super::{ChildWaitResult, HostMemory, ProcessSample};
+use super::{ChildWaitResult, HostMemory, HostTelemetryError, ProcessSample};
 
 static CTRL_C_FLAG: OnceLock<Arc<AtomicBool>> = OnceLock::new();
 static CTRL_C_INSTALL: Once = Once::new();
@@ -52,7 +52,7 @@ unsafe extern "system" fn handle_ctrl_event(ctrl_type: u32) -> windows_sys::core
     0
 }
 
-pub(super) fn install_sigint_flag(flag: Arc<AtomicBool>) -> Result<(), String> {
+pub(super) fn install_sigint_flag(flag: Arc<AtomicBool>) -> Result<(), HostTelemetryError> {
     let _ = CTRL_C_FLAG.set(flag);
     CTRL_C_INSTALL.call_once(|| {
         // SAFETY: `handle_ctrl_event` matches `PHANDLER_ROUTINE` and only updates an atomic flag.
@@ -66,10 +66,10 @@ pub(super) fn install_sigint_flag(flag: Arc<AtomicBool>) -> Result<(), String> {
     if error == 0 {
         Ok(())
     } else {
-        Err(format!(
-            "install console Ctrl-C handler: {}",
-            std::io::Error::from_raw_os_error(error as i32)
-        ))
+        Err(HostTelemetryError::InstallSignalHandler {
+            label: "install console Ctrl-C handler",
+            source: std::io::Error::from_raw_os_error(error as i32),
+        })
     }
 }
 
@@ -77,15 +77,17 @@ pub(super) fn spawn_and_wait_with_cpu_seconds(
     command: &mut Command,
     child_pid_out: &AtomicU32,
     _interrupted: &AtomicBool,
-) -> Result<ChildWaitResult, String> {
-    let mut child = command
-        .spawn()
-        .map_err(|error| format!("spawn profiled command: {error}"))?;
+) -> Result<ChildWaitResult, HostTelemetryError> {
+    let program = command.get_program().to_string_lossy().into_owned();
+    let mut child = command.spawn().map_err(|source| HostTelemetryError::Spawn {
+        command: program,
+        source,
+    })?;
     child_pid_out.store(child.id(), Ordering::Release);
     let job = AccountingJob::attach(child.as_raw_handle() as HANDLE);
     let status = child
         .wait()
-        .map_err(|error| format!("wait for profiled command: {error}"))?;
+        .map_err(|source| HostTelemetryError::WaitChild { pid: None, source })?;
     let cpu_seconds = job
         .as_ref()
         .and_then(|j| j.cpu_seconds())
@@ -142,11 +144,14 @@ impl AccountingJob {
     }
 }
 
-pub(super) fn sample_processes() -> Result<Vec<ProcessSample>, String> {
+pub(super) fn sample_processes() -> Result<Vec<ProcessSample>, HostTelemetryError> {
     // SAFETY: `TH32CS_SNAPPROCESS` with pid 0 snapshots all processes in the system.
     let raw = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) };
     if raw == INVALID_HANDLE_VALUE || raw.is_null() {
-        return Err(format!("CreateToolhelp32Snapshot: {}", std::io::Error::last_os_error()));
+        return Err(HostTelemetryError::SystemCall {
+            api: "CreateToolhelp32Snapshot",
+            source: std::io::Error::last_os_error(),
+        });
     }
     let snapshot = OwnedHandle(raw);
     let mut entry = PROCESSENTRY32W {
@@ -294,14 +299,17 @@ fn utf16_cstr(buf: &[u16]) -> String {
     String::from_utf16_lossy(&buf[..end])
 }
 
-pub(super) fn host_memory() -> Result<HostMemory, String> {
+pub(super) fn host_memory() -> Result<HostMemory, HostTelemetryError> {
     let mut status = MEMORYSTATUSEX {
         dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
         ..Default::default()
     };
     // SAFETY: `status.dwLength` is set to the exact size of `MEMORYSTATUSEX`.
     if unsafe { GlobalMemoryStatusEx(&mut status) } == 0 {
-        return Err(format!("GlobalMemoryStatusEx: {}", std::io::Error::last_os_error()));
+        return Err(HostTelemetryError::SystemCall {
+            api: "GlobalMemoryStatusEx",
+            source: std::io::Error::last_os_error(),
+        });
     }
     let total_kib = status.ullTotalPhys / 1024;
     let avail_kib = status.ullAvailPhys / 1024;
@@ -311,7 +319,7 @@ pub(super) fn host_memory() -> Result<HostMemory, String> {
     })
 }
 
-pub(super) fn disk_used_kib(path: &Path) -> Result<u64, String> {
+pub(super) fn disk_used_kib(path: &Path) -> Result<u64, HostTelemetryError> {
     let mut probe = path.to_path_buf();
     while !probe.exists() {
         if !probe.pop() {
@@ -329,11 +337,11 @@ pub(super) fn disk_used_kib(path: &Path) -> Result<u64, String> {
     // SAFETY: `wide` is NUL-terminated UTF-16 and the three output pointers are stack locals.
     let ok = unsafe { GetDiskFreeSpaceExW(wide.as_ptr(), &mut avail, &mut total, &mut free) };
     if ok == 0 {
-        return Err(format!(
-            "GetDiskFreeSpaceExW {}: {}",
-            probe.display(),
-            std::io::Error::last_os_error()
-        ));
+        return Err(HostTelemetryError::StatFs {
+            api: "GetDiskFreeSpaceExW",
+            path: probe,
+            source: std::io::Error::last_os_error(),
+        });
     }
     Ok(total.saturating_sub(free) / 1024)
 }

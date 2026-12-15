@@ -142,7 +142,9 @@ impl<'a> ItemMacros<'a> {
             return Ok(());
         }
         let name = segments.join("::");
-        let resolved = self.resolve(origin, segments).map_err(Refusal::Holds)?;
+        let resolved = self
+            .resolve(origin, segments)
+            .map_err(|error| Refusal::Holds(error.to_string()))?;
         if resolved.is_empty() {
             return Err(Refusal::Unresolved);
         }
@@ -173,7 +175,11 @@ impl<'a> ItemMacros<'a> {
     /// with the crate it was read from. An unqualified name in a library's
     /// rule resolves where the expansion lands or in the library, so both
     /// count; `crate` names the invoking crate and `$crate` the defining one.
-    fn resolve(&self, origin: &Origin, segments: &[String]) -> Result<Vec<(Origin, Macro)>, String> {
+    fn resolve(
+        &self,
+        origin: &Origin,
+        segments: &[String],
+    ) -> Result<Vec<(Origin, Macro)>, super::super::CargoInventoryError> {
         let (crates, name) = match segments {
             [name] => {
                 let mut crates = vec![None];
@@ -195,7 +201,7 @@ impl<'a> ItemMacros<'a> {
     }
 
     /// The definitions named `name` in the crate `from`.
-    fn definitions(&self, from: &Origin, name: &str) -> Result<Vec<Macro>, String> {
+    fn definitions(&self, from: &Origin, name: &str) -> Result<Vec<Macro>, super::super::CargoInventoryError> {
         let mut read = self.read.borrow_mut();
         let definitions = match read.entry(from.clone()) {
             Entry::Occupied(entry) => entry.into_mut(),
@@ -213,14 +219,19 @@ impl<'a> ItemMacros<'a> {
 
 /// The item-level `macro_rules!` definitions of the crate rooted at `root`,
 /// in every module and `include!` rustc loads for it, whatever their `cfg`s.
-fn crate_definitions(root: &Path) -> Result<Definitions, String> {
+fn crate_definitions(root: &Path) -> Result<Definitions, super::super::CargoInventoryError> {
     let mut found = Definitions::new();
     let source = parse_source(root)?;
     collect(root, &ModuleContext::mod_rs(root), &source.items, &mut found)?;
     Ok(found)
 }
 
-fn collect(file: &Path, context: &ModuleContext, items: &[Item], found: &mut Definitions) -> Result<(), String> {
+fn collect(
+    file: &Path,
+    context: &ModuleContext,
+    items: &[Item],
+    found: &mut Definitions,
+) -> Result<(), super::super::CargoInventoryError> {
     for item in items {
         match item {
             Item::Macro(item) if is_ident(&item.mac.path, "macro_rules") => {

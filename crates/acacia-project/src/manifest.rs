@@ -11,7 +11,7 @@ mod native_build;
 mod native_plugin_dep;
 pub use build_config::{
     BuildFeaturesSection, BuildHostKind, BuildHostProfile, BuildHostSection, BuildReleaseSection,
-    DEFAULT_BARE_HEAP_BYTES, HostSelection, TracingLevel,
+    DEFAULT_BARE_HEAP_BYTES, HostProfileSelectError, HostSelection, TracingLevel,
 };
 pub use graphics_config::GraphicsSection;
 pub use native_build::{NativeBuildStep, VALID_NATIVE_BUILD_TARGETS};

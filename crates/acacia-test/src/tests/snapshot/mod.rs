@@ -45,7 +45,7 @@ fn floating_tolerance_is_explicit_and_invalid_tolerance_is_rejected() {
         .unwrap()
         .is_empty()
     );
-    assert!(
+    assert!(matches!(
         compare_snapshot(
             &expected,
             &actual,
@@ -53,7 +53,7 @@ fn floating_tolerance_is_explicit_and_invalid_tolerance_is_rejected() {
                 absolute: f64::NAN,
                 relative: 0.0
             }
-        )
-        .is_err()
-    );
+        ),
+        Err(SnapshotToleranceError::InvalidTolerance { .. })
+    ));
 }

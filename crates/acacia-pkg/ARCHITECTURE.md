@@ -24,7 +24,7 @@ Package: none. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `manifest` | `PackageManifest` (`package`, `engine`, `dependencies`, `exports`), `validate_package_name` |
+| `manifest` | `PackageManifest` (`package`, `engine`, `dependencies`, `exports`), `validate_package_name`, `PackageNameError` |
 | `dependency` | `PackageDependency`: `GitTag`, `GitBranch`, `GitRev`, `Path`, `Registry`, and its strict deserializer |
 | `resolver`, `resolved` | `VersionProvider`, `InMemoryProvider`, `Resolver`; the `ResolvedGraph` of `ResolvedEntry` it returns |
 | `git_version_provider` | `GitVersionProvider` (versions from `v<semver>` tags) and `RegistryVersionProvider` (registry entries, git for the rest) |

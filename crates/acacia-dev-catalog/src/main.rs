@@ -12,21 +12,27 @@ fn main() -> ExitCode {
     {
         return feature_command::run(arguments).unwrap_or_else(|error| acacia_dev_support::task_exit(Err(error)));
     }
-    acacia_dev_support::task_exit(match args.as_slice() {
-        [command] if command == "build-groups" => acacia_dev_catalog::step_catalog::print_build_groups(),
-        [command] if command == "package-steps" => acacia_dev_catalog::package_steps::package_steps(),
-        [command, paths] if command == "covering" => acacia_dev_catalog::covering::print(paths),
-        [command, selector, covering] if command == "engine-profile" => {
-            acacia_dev_catalog::engine_profile::print_engine_profile(selector, covering)
+    match args.as_slice() {
+        [command] if command == "build-groups" => {
+            acacia_dev_support::task_exit(acacia_dev_catalog::step_catalog::print_build_groups())
         }
-        _ => acacia_dev_catalog::rows::rows(args),
-    })
+        [command] if command == "package-steps" => {
+            acacia_dev_support::task_exit(acacia_dev_catalog::package_steps::package_steps())
+        }
+        [command, paths] if command == "covering" => {
+            acacia_dev_support::task_exit(acacia_dev_catalog::covering::print(paths))
+        }
+        [command, selector, covering] if command == "engine-profile" => acacia_dev_support::task_exit(
+            acacia_dev_catalog::engine_profile::print_engine_profile(selector, covering),
+        ),
+        _ => acacia_dev_support::task_exit(acacia_dev_catalog::rows::rows(args)),
+    }
 }
 
 fn benchmark_features(packages: &[String]) -> Result<BTreeSet<String>, String> {
     use cargo_metadata::TargetKind;
-    let root = acacia_dev_support::workspace_root()?;
-    let registry = BenchmarkRegistry::load(&root)?;
+    let root = acacia_dev_support::workspace_root().map_err(|error| error.to_string())?;
+    let registry = BenchmarkRegistry::load(&root).map_err(|error| error.to_string())?;
     let mut features = BTreeSet::new();
     for target in registry.targets.values() {
         if let Some(package) = &target.package
@@ -39,7 +45,8 @@ fn benchmark_features(packages: &[String]) -> Result<BTreeSet<String>, String> {
         if packages.contains(&experiment.package) {
             let (_, target) = registry
                 .cargo
-                .resolve(&experiment.package, &experiment.bench, TargetKind::Bench)?;
+                .resolve(&experiment.package, &experiment.bench, TargetKind::Bench)
+                .map_err(|error| error.to_string())?;
             features.extend(
                 target
                     .required_features

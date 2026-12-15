@@ -1,4 +1,4 @@
-use super::EvidenceStore;
+use super::{EvidenceError, EvidenceStore};
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
@@ -48,8 +48,13 @@ impl SnapshotStore {
         id: &str,
         update: bool,
         store: Arc<dyn EvidenceStore>,
-    ) -> Result<Self, String> {
-        let project = store.canonicalize(project).map_err(|error| error.to_string())?;
+    ) -> Result<Self, EvidenceError> {
+        let project = store
+            .canonicalize(project)
+            .map_err(|source| EvidenceError::Canonicalize {
+                path: project.to_path_buf(),
+                source,
+            })?;
         let key = Sha256::digest(id.as_bytes())
             .iter()
             .map(|byte| format!("{byte:02x}"))
@@ -70,7 +75,9 @@ impl SnapshotStore {
         tolerance: SnapshotTolerance,
         artifacts: &mut Vec<String>,
     ) -> Result<(), TestFailure> {
-        tolerance.validate().map_err(TestFailure::assertion)?;
+        tolerance
+            .validate()
+            .map_err(|error| TestFailure::assertion(error.to_string()))?;
         if name.is_empty()
             || Path::new(name)
                 .components()
@@ -106,7 +113,8 @@ impl SnapshotStore {
             Err(error) => return Err(infrastructure(error)),
         };
         let expected: Value = serde_json::from_slice(&bytes).map_err(infrastructure)?;
-        let differences = compare_snapshot(&expected, actual, tolerance).map_err(TestFailure::assertion)?;
+        let differences = compare_snapshot(&expected, actual, tolerance)
+            .map_err(|error| TestFailure::assertion(error.to_string()))?;
         if differences.is_empty() {
             return Ok(());
         }

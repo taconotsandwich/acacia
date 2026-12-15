@@ -13,7 +13,7 @@ fn main() -> Result<(), String> {
         if !root.is_dir() || arguments.next().is_some() {
             return Err("prepare requires the engine root and fixture directory".into());
         }
-        return oracle::prepare(&destination);
+        return oracle::prepare(&destination).map_err(|error| error.to_string());
     }
     if command != "run" {
         return Err("usage: subsurface_counters prepare ROOT DEST | run DEST".into());
@@ -22,7 +22,7 @@ fn main() -> Result<(), String> {
     if arguments.next().is_some() {
         return Err("unexpected execution argument".into());
     }
-    let fixture = oracle::load(&directory)?;
+    let fixture = oracle::load(&directory).map_err(|error| error.to_string())?;
     set_case("shader.subsurface.reference.vector-storage");
     record_measurement("bytes", (fixture.source.len() * 3 * std::mem::size_of::<f64>()) as f64);
     let reference = oracle::check(&fixture.signals[0], 0, oracle::reference::TEXEL, true, |_| {});

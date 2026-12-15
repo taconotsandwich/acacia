@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use crate::cargo_inventory::CargoInventory;
+use crate::{cargo_inventory::CargoInventory, rows::RowsError};
 
 use super::policy::valid_package;
 
@@ -49,7 +49,7 @@ pub const NAMED_STEP_PACKAGES: &[&str] = &[
 /// Packages that claim no test coverage at all, each with a reasoned rationale.
 pub const EXCLUDED_PACKAGES: &[(&str, &str)] = &[];
 
-pub fn breadth_packages(inventory: &CargoInventory) -> Result<BTreeSet<String>, String> {
+pub fn breadth_packages(inventory: &CargoInventory) -> Result<BTreeSet<String>, RowsError> {
     coverage_partition(inventory, NAMED_STEP_PACKAGES, EXCLUDED_PACKAGES).map(|(breadth, _)| breadth)
 }
 
@@ -57,7 +57,7 @@ pub fn coverage_partition(
     inventory: &CargoInventory,
     named_rows: &[&str],
     excluded_rows: &[(&str, &str)],
-) -> Result<(BTreeSet<String>, BTreeSet<String>), String> {
+) -> Result<(BTreeSet<String>, BTreeSet<String>), RowsError> {
     let named = validated_list(named_rows, "named-step coverage list")?;
     let excluded = validated_exclusions(excluded_rows)?;
     validate_disjoint(&named, &excluded)?;
@@ -71,15 +71,21 @@ pub fn coverage_partition(
     Ok((breadth, named))
 }
 
-fn validated_list(packages: &[&str], label: &str) -> Result<BTreeSet<String>, String> {
+fn validated_list(packages: &[&str], label: &'static str) -> Result<BTreeSet<String>, RowsError> {
     let mut previous: Option<&str> = None;
     let mut validated = BTreeSet::new();
     for package in packages {
         if !valid_package(package) {
-            return Err(format!("{label} has a noncanonical package `{package}`"));
+            return Err(RowsError::NoncanonicalPackage {
+                label,
+                package: (*package).to_owned(),
+            });
         }
         if previous.is_some_and(|previous| previous >= *package) {
-            return Err(format!("{label} must be strictly sorted and unique at `{package}`"));
+            return Err(RowsError::UnsortedOrDuplicatePackage {
+                label,
+                package: (*package).to_owned(),
+            });
         }
         validated.insert((*package).to_owned());
         previous = Some(package);
@@ -87,7 +93,7 @@ fn validated_list(packages: &[&str], label: &str) -> Result<BTreeSet<String>, St
     Ok(validated)
 }
 
-fn validated_exclusions(rows: &[(&str, &str)]) -> Result<BTreeSet<String>, String> {
+fn validated_exclusions(rows: &[(&str, &str)]) -> Result<BTreeSet<String>, RowsError> {
     let packages = rows.iter().map(|(package, _)| *package).collect::<Vec<_>>();
     let validated = validated_list(&packages, "package exclusion ledger")?;
     for (package, rationale) in rows {
@@ -97,20 +103,18 @@ fn validated_exclusions(rows: &[(&str, &str)]) -> Result<BTreeSet<String>, Strin
             && rationale.contains(package)
             && rationale.contains("excluded");
         if !canonical {
-            return Err(format!(
-                "package exclusion `{package}` requires a canonical subject-specific rationale"
-            ));
+            return Err(RowsError::InvalidExclusionRationale {
+                package: (*package).to_owned(),
+            });
         }
     }
     Ok(validated)
 }
 
-fn validate_disjoint(named: &BTreeSet<String>, excluded: &BTreeSet<String>) -> Result<(), String> {
+fn validate_disjoint(named: &BTreeSet<String>, excluded: &BTreeSet<String>) -> Result<(), RowsError> {
     let shared = named.intersection(excluded).cloned().collect::<Vec<_>>();
     if !shared.is_empty() {
-        return Err(format!(
-            "workspace package coverage must claim each package once; the named-step coverage list and the package exclusion ledger both claim {shared:?}"
-        ));
+        return Err(RowsError::OverlappingCoverageClaims { shared });
     }
     Ok(())
 }
@@ -119,7 +123,7 @@ fn validate_claims_live(
     inventory: &CargoInventory,
     named: &BTreeSet<String>,
     excluded: &BTreeSet<String>,
-) -> Result<(), String> {
+) -> Result<(), RowsError> {
     let live = inventory.packages.keys().cloned().collect::<BTreeSet<_>>();
     let stale = named
         .iter()
@@ -128,9 +132,7 @@ fn validate_claims_live(
         .cloned()
         .collect::<Vec<_>>();
     if !stale.is_empty() {
-        return Err(format!(
-            "workspace package coverage claims packages absent from live Cargo metadata: {stale:?}"
-        ));
+        return Err(RowsError::StaleCoverageClaims { stale });
     }
     Ok(())
 }

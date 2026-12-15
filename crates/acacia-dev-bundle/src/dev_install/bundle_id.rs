@@ -1,10 +1,12 @@
 use std::fmt;
 
+use crate::InstallError;
+
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(super) struct BundleId(String);
 
 impl BundleId {
-    pub(super) fn parse(value: &str) -> Result<Self, String> {
+    pub(super) fn parse(value: &str) -> Result<Self, InstallError> {
         let bytes = value.as_bytes();
         let valid_first = bytes
             .first()
@@ -14,9 +16,9 @@ impl BundleId {
             .skip(1)
             .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'_' | b'-'));
         if bytes.len() > 64 || !valid_first || !valid_rest {
-            return Err(format!(
-                "invalid bundle id '{value}'; expected [a-z0-9][a-z0-9_-]{{0,63}}"
-            ));
+            return Err(InstallError::InvalidBundleId {
+                value: value.to_owned(),
+            });
         }
         Ok(Self(value.to_string()))
     }

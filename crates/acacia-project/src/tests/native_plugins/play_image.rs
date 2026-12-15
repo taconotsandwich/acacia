@@ -90,7 +90,7 @@ fn failed_or_invalid_metadata_preserves_the_published_image() {
     }
 }
 
-fn load_for_play(project: &Path) -> Result<ProjectPlayImage, String> {
+fn load_for_play(project: &Path) -> Result<ProjectPlayImage, PlayImageError> {
     let manifest = ProjectManifest::load(project).unwrap();
     ProjectPlayImage::load_for_play(project, &manifest, &[]).map(Option::unwrap)
 }
@@ -116,11 +116,10 @@ fn selection_changes_require_a_new_image_but_equivalent_edits_keep_it() {
     drop(build);
 
     let build = fixture_build(project.path(), "parallel = false");
-    assert!(
-        load_for_play(project.path())
-            .unwrap_err()
-            .contains("features or packages changed")
-    );
+    assert!(matches!(
+        load_for_play(project.path()),
+        Err(PlayImageError::InputsChanged)
+    ));
     emitter(&build, "exit 9");
     assert!(
         build
@@ -156,11 +155,10 @@ fn switch_edits_during_a_build_cannot_publish_the_stale_image() {
     let error = build.publish(None, &|| false).unwrap_err();
     assert!(error.to_string().contains("inputs changed during the build"));
     assert_eq!(std::fs::read(pointer).unwrap(), before);
-    assert!(
-        load_for_play(project.path())
-            .unwrap_err()
-            .contains("features or packages changed")
-    );
+    assert!(matches!(
+        load_for_play(project.path()),
+        Err(PlayImageError::InputsChanged)
+    ));
 }
 
 #[test]
@@ -459,6 +457,7 @@ fn changed_engine_identity_blocks_compilation_and_publication() {
     assert!(
         ProjectPlayImage::load(project.path())
             .unwrap_err()
+            .to_string()
             .contains("identity changed")
     );
     assert!(image.executable.is_file());

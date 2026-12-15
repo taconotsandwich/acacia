@@ -6,11 +6,9 @@ pub(super) fn msbuild_absolute_path(path: &Path) -> Result<PathBuf, CliError> {
     if path.is_absolute() {
         return Ok(path.to_path_buf());
     }
-    let cwd = std::env::current_dir().map_err(|err| {
-        CliError::Other(format!(
-            "failed to resolve current directory for MSBuild path {}: {err}",
-            path.display()
-        ))
+    let cwd = std::env::current_dir().map_err(|source| crate::error::ManagedBuildError::ResolveMsBuildCurrentDir {
+        path: path.to_path_buf(),
+        source,
     })?;
     Ok(cwd.join(path))
 }

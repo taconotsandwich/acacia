@@ -20,11 +20,11 @@ Package: none. Zone: dev.
 
 | Module | Responsibility |
 |---|---|
-| `fixtures` | `Fixture`, the `FIXTURES` table, `FIXTURE_TARGET`, `stage_fixture`, and the staged CLI fixture's published path (`ACCEPTANCE_ACACIA_CLI`) |
-| `test_artifacts` | `CargoArtifactSelector`, `capture_cargo_artifacts` (reads cargo's JSON messages), `publish_executable`, `contained` |
-| `import_artifacts` | `IMPORT_FIXTURE_WORKER`; copies it beside the CoreCLR libtest hosts (`CORECLR_LIBTEST_HOSTS`) and the `acacia-build` library test host; `worker_sibling` names the copy beside a host, which `acacia-dev-check` links into a mutation build |
-| `wasm_bindgen_cli` | Installs the `wasm-bindgen` CLI that `Cargo.lock` pins into `target/acacia-dev/wasm-bindgen`, building in `WASM_BINDGEN_BUILD` |
-| `bench_project` | Clean copies of `samples/sample-core` for the benchmark examples |
+| `fixtures` | `Fixture`, `FixtureError`, the `FIXTURES` table, `FIXTURE_TARGET`, `stage_fixture`, and the staged CLI fixture's published path (`ACCEPTANCE_ACACIA_CLI`) |
+| `test_artifacts` | `CargoArtifactSelector`, `ArtifactError`, `capture_cargo_artifacts` (reads cargo's JSON messages), `publish_executable`, `contained` |
+| `import_artifacts` | `IMPORT_FIXTURE_WORKER`, `ImportArtifactError`; copies it beside the CoreCLR libtest hosts (`CORECLR_LIBTEST_HOSTS`) and the `acacia-build` library test host; `worker_sibling` names the copy beside a host, which `acacia-dev-check` links into a mutation build |
+| `wasm_bindgen_cli` | `WasmBindgenError`; installs the `wasm-bindgen` CLI that `Cargo.lock` pins into `target/acacia-dev/wasm-bindgen`, building in `WASM_BINDGEN_BUILD` |
+| `bench_project` | `BenchProjectError`; clean copies of `samples/sample-core` for the benchmark examples |
 | `examples/` | `bundle-size`, `ci-backends`, `import-project`, `cli-workloads`, `build-stages` (feature `benchmarks`) |
 
 ## Key types

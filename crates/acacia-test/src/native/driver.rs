@@ -45,7 +45,7 @@ pub fn begin(
     super::discover()?;
     options
         .validate()
-        .map_err(|message| TestFailure::new(FailureKind::Setup, message))?;
+        .map_err(|error| TestFailure::new(FailureKind::Setup, error.to_string()))?;
     ACTIVE.with(|active| {
         let mut active = active.borrow_mut();
         if active.as_ref().is_some_and(|test| test.status == TestStatus::Running) {

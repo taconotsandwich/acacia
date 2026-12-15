@@ -46,7 +46,7 @@ pub(super) fn validate_deferred_target_ledger(
 }
 
 fn benchmark_coverage(inventory: &CargoInventory, registry: &str) -> Result<BTreeSet<CoverageTarget>, String> {
-    let registry = acacia_bench::registry::BenchmarkRegistry::parse(registry)?;
+    let registry = acacia_bench::registry::BenchmarkRegistry::parse(registry).map_err(|error| error.to_string())?;
     let mut covered = BTreeSet::new();
     let entries = registry
         .targets

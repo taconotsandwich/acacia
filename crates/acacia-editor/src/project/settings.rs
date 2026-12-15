@@ -369,10 +369,10 @@ fn edit_tag(
     let transaction_id = crate::EditorTransactionId::new();
     let label = "Edit registered tag".to_string();
     let record = state.prepare_tag_setting_edit(transaction_id, &label, old.as_deref(), value.trim())?;
-    acacia_project::classification::apply_changes(&changes, false).map_err(|message| {
+    acacia_project::classification::apply_changes(&changes, false).map_err(|error| {
         EditorProjectError::InvalidSettingsFieldValue {
             field: field_key.to_string(),
-            message,
+            message: error.to_string(),
         }
     })?;
     if changes.iter().any(|change| change.before != change.after) {

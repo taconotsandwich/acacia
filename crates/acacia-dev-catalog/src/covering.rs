@@ -4,17 +4,102 @@
 
 use std::{
     collections::{BTreeMap, BTreeSet},
+    fmt,
     path::{Path, PathBuf},
 };
 
+use acacia_dev_support::{WorkspaceMetadataError, WorkspaceRootError};
 use cargo_metadata::{DependencyKind, Metadata};
 
 use crate::{
-    package_steps::request,
-    step_catalog::{CatalogStep, catalog_steps},
+    cargo_selection::CargoSelectionError,
+    package_steps::{RequestError, request},
+    step_catalog::{CatalogStep, StepCatalogError, catalog_steps},
 };
 
 pub mod managed;
+
+#[derive(Debug)]
+pub enum CoveringError {
+    StepCommand {
+        step_id: String,
+        source: CargoSelectionError,
+    },
+    StepManifestPathWithoutPackage {
+        step_id: String,
+    },
+    MemberOutsideRoot {
+        manifest: PathBuf,
+        root: PathBuf,
+    },
+    ParsePaths(serde_json::Error),
+    WorkspaceRoot(WorkspaceRootError),
+    WorkspaceMetadata(WorkspaceMetadataError),
+    Catalog(Box<StepCatalogError>),
+    Managed(managed::ManagedProjectError),
+}
+
+impl fmt::Display for CoveringError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::StepCommand { step_id, source } => {
+                write!(f, "step `{step_id}`: read its cargo command: {source}")
+            }
+            Self::StepManifestPathWithoutPackage { step_id } => {
+                write!(
+                    f,
+                    "step `{step_id}`: read its cargo command: the rule reads `-p`, not `--manifest-path`"
+                )
+            }
+            Self::MemberOutsideRoot { manifest, root } => {
+                write!(f, "{} lies outside {}", manifest.display(), root.display())
+            }
+            Self::ParsePaths(error) => write!(f, "covering takes a JSON array of paths: {error}"),
+            Self::WorkspaceRoot(error) => error.fmt(f),
+            Self::WorkspaceMetadata(error) => error.fmt(f),
+            Self::Catalog(error) => error.fmt(f),
+            Self::Managed(error) => error.fmt(f),
+        }
+    }
+}
+
+impl std::error::Error for CoveringError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::StepCommand { source, .. } => Some(source),
+            Self::ParsePaths(error) => Some(error),
+            Self::WorkspaceRoot(error) => Some(error),
+            Self::WorkspaceMetadata(error) => Some(error),
+            Self::Catalog(error) => Some(error.as_ref()),
+            Self::Managed(error) => Some(error),
+            Self::StepManifestPathWithoutPackage { .. } | Self::MemberOutsideRoot { .. } => None,
+        }
+    }
+}
+
+impl From<WorkspaceRootError> for CoveringError {
+    fn from(error: WorkspaceRootError) -> Self {
+        Self::WorkspaceRoot(error)
+    }
+}
+
+impl From<WorkspaceMetadataError> for CoveringError {
+    fn from(error: WorkspaceMetadataError) -> Self {
+        Self::WorkspaceMetadata(error)
+    }
+}
+
+impl From<StepCatalogError> for CoveringError {
+    fn from(error: StepCatalogError) -> Self {
+        Self::Catalog(Box::new(error))
+    }
+}
+
+impl From<managed::ManagedProjectError> for CoveringError {
+    fn from(error: managed::ManagedProjectError) -> Self {
+        Self::Managed(error)
+    }
+}
 
 /// The workspace members a step builds or tests.
 #[derive(Debug, Eq, PartialEq)]
@@ -35,7 +120,7 @@ const PROVE_RUNNER: &str = "acacia-dev-check";
 /// package is its id's, `feature-coverage.<package>.<target>.<lane>`:
 /// package names hold no dot. A `just prove` step runs acacia-dev-check's
 /// code, not its tests.
-pub fn reach(step: &CatalogStep) -> Result<Reach, String> {
+pub fn reach(step: &CatalogStep) -> Result<Reach, CoveringError> {
     if matches!(step.command.as_slice(), [program, recipe, ..] if program == "just" && recipe == "prove") {
         return Ok(Reach::Members {
             packages: BTreeSet::from([PROVE_RUNNER.to_owned()]),
@@ -48,7 +133,13 @@ pub fn reach(step: &CatalogStep) -> Result<Reach, String> {
             packages: request.selected.into_iter().collect(),
             tests: request.dev_dependencies,
         }),
-        Some(Err(error)) => Err(format!("step `{}`: read its cargo command: {error}", step.id)),
+        Some(Err(RequestError::Selection(source))) => Err(CoveringError::StepCommand {
+            step_id: step.id.clone(),
+            source,
+        }),
+        Some(Err(RequestError::ManifestPathWithoutPackage)) => Err(CoveringError::StepManifestPathWithoutPackage {
+            step_id: step.id.clone(),
+        }),
         None => Ok(Reach::Members {
             packages: step
                 .id
@@ -63,7 +154,7 @@ pub fn reach(step: &CatalogStep) -> Result<Reach, String> {
 }
 
 /// Each member's folder, relative to the workspace root, with its name.
-pub fn members(root: &Path, metadata: &Metadata) -> Result<Vec<(PathBuf, String)>, String> {
+pub fn members(root: &Path, metadata: &Metadata) -> Result<Vec<(PathBuf, String)>, CoveringError> {
     metadata
         .workspace_packages()
         .into_iter()
@@ -72,7 +163,10 @@ pub fn members(root: &Path, metadata: &Metadata) -> Result<Vec<(PathBuf, String)
                 .manifest_path
                 .parent()
                 .and_then(|folder| folder.as_std_path().strip_prefix(root).ok())
-                .ok_or_else(|| format!("{} lies outside {}", package.manifest_path, root.display()))?;
+                .ok_or_else(|| CoveringError::MemberOutsideRoot {
+                    manifest: package.manifest_path.as_std_path().to_path_buf(),
+                    root: root.to_path_buf(),
+                })?;
             Ok((folder.to_path_buf(), package.name.to_string()))
         })
         .collect()
@@ -152,7 +246,7 @@ pub fn covering(
     dependents: &BTreeMap<String, BTreeMap<String, Use>>,
     projects: &[managed::Project],
     paths: &[String],
-) -> Result<Covering, String> {
+) -> Result<Covering, CoveringError> {
     let mut changed = BTreeSet::new();
     let mut held = Vec::new();
     let mut unowned = Vec::new();
@@ -222,9 +316,8 @@ pub fn covering(
 /// change to them, one per line in catalog order, and names on stderr each
 /// path no member or C# project holds and each whose C# projects no step
 /// builds.
-pub fn print(paths: &str) -> Result<(), String> {
-    let paths = serde_json::from_str::<Vec<String>>(paths)
-        .map_err(|error| format!("covering takes a JSON array of paths: {error}"))?;
+pub fn print(paths: &str) -> Result<(), CoveringError> {
+    let paths = serde_json::from_str::<Vec<String>>(paths).map_err(CoveringError::ParsePaths)?;
     let root = acacia_dev_support::workspace_root()?;
     let metadata = acacia_dev_support::workspace_metadata(&root)?;
     let members = members(&root, &metadata)?;

@@ -5,11 +5,15 @@ mod line_channel;
 mod trace;
 mod trace_env;
 
-pub use capture::{BoundedPipeCapture, BoundedPipeOutput, MAX_CAPTURE_BYTES_PER_STREAM, display_output};
+pub use capture::{
+    BoundedPipeCapture, BoundedPipeOutput, MAX_CAPTURE_BYTES_PER_STREAM, PipeCaptureError, display_output,
+};
 pub use command::{
     ProcessRunError, ProcessRunErrorKind, check_cancellation, lock_file, lock_file_shared, run_captured,
 };
-pub use line_channel::{LineChannel, MAX_LINE_FRAME_BYTES};
+pub use line_channel::{
+    LineChannel, LineChannelCleanup, LineChannelCleanupError, LineChannelError, MAX_LINE_FRAME_BYTES,
+};
 #[cfg(feature = "trace")]
 pub use trace::{TraceConfig, TraceGuard, TraceWriterLayer, finalize_trace, init_process_logging};
 pub use trace_env::{TRACE_EPOCH_NS_ENV, TRACE_OUT_ENV, propagate_trace_env};

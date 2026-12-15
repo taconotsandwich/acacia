@@ -3,14 +3,16 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use acacia_dev_support::require_tool_in_path;
 use acacia_paths::install::Bundle;
 
 use crate::target_platform::{BundleTargetPlatform, TargetPlatform};
 
 use super::{
+    BundleError,
     file_ops::{copy_dir_contents, remove_dir_if_exists, write_text_file},
     native_libs::finish_native_libs,
-    process::{require_tool_in_path, run_status},
+    process::run_status,
     stage::{BUNDLE_SHORT_VERSION, macos_editor_helper_app_path},
 };
 
@@ -62,13 +64,13 @@ impl<'a> MacosPackageOptions<'a> {
         signing_identity: Option<&'a str>,
         notarize_profile: Option<&'a str>,
         overrides: &'a acacia_build::EnvOverrides,
-    ) -> Result<Self, String> {
+    ) -> Result<Self, BundleError> {
         let options = Self {
             signing_identity: chosen_identity(signing_identity, overrides).unwrap_or("-"),
             notarize_profile: notarize_profile.or_else(|| nonblank(overrides.notarize_profile.as_deref())),
         };
         if options.notarize_profile.is_some() && options.is_ad_hoc() {
-            return Err("--notarize-profile requires a non-ad-hoc --signing-identity".to_string());
+            return Err(BundleError::NotarizeRequiresNonAdHocIdentity);
         }
         Ok(options)
     }
@@ -106,15 +108,22 @@ pub(super) fn dmg_source_dir(root: &Path) -> PathBuf {
 /// the shippable artifact first (`copy_dir_contents` reads through the
 /// symlinks), then deep-signs it inside-out and wraps it in the DMG. Returns the
 /// DMG path.
-pub(super) fn package_macos_app(root: &Path, app_dir: &Path, options: &MacosPackageOptions) -> Result<PathBuf, String> {
+pub(super) fn package_macos_app(
+    root: &Path,
+    app_dir: &Path,
+    options: &MacosPackageOptions,
+) -> Result<PathBuf, BundleError> {
     require_tool_in_path("codesign")?;
     require_tool_in_path("hdiutil")?;
     if !app_dir.is_dir() {
-        return Err(format!("missing staged .app: {}", app_dir.display()));
+        return Err(BundleError::MissingStagedBundle {
+            kind: "staged .app",
+            path: app_dir.to_path_buf(),
+        });
     }
-    let app_name = app_dir
-        .file_name()
-        .ok_or_else(|| format!("missing .app name: {}", app_dir.display()))?;
+    let app_name = app_dir.file_name().ok_or_else(|| BundleError::MissingAppName {
+        path: app_dir.to_path_buf(),
+    })?;
 
     // Deep-copy the staged tree into a DMG staging root, resolving the staging
     // symlinks into real files.
@@ -131,7 +140,11 @@ pub(super) fn package_macos_app(root: &Path, app_dir: &Path, options: &MacosPack
 
     let dmg = package_root(root).join(format!("acacia-{BUNDLE_SHORT_VERSION}-macos.dmg"));
     if dmg.exists() {
-        std::fs::remove_file(&dmg).map_err(|err| format!("remove {}: {err}", dmg.display()))?;
+        std::fs::remove_file(&dmg).map_err(|source| BundleError::Io {
+            action: "remove",
+            path: dmg.clone(),
+            source,
+        })?;
     }
     run_status(
         root,
@@ -172,16 +185,23 @@ pub(super) fn package_macos_app(root: &Path, app_dir: &Path, options: &MacosPack
 /// be signed with, before anything is built: a missing, ambiguous or locked
 /// identity, or an unreachable timestamp server, fails in seconds instead of
 /// after the build.
-pub(crate) fn check_signing_identity(root: &Path, options: &MacosPackageOptions) -> Result<(), String> {
+pub(crate) fn check_signing_identity(root: &Path, options: &MacosPackageOptions) -> Result<(), BundleError> {
     require_tool_in_path("codesign")?;
     let probe = package_root(root).join("signing-check");
     write_text_file(&probe, "acacia signing check\n")?;
     let signed = codesign(root, options, None, &probe);
-    std::fs::remove_file(&probe).map_err(|error| format!("remove {}: {error}", probe.display()))?;
-    signed.map_err(|error| format!("signing identity {} cannot sign: {error}", options.signing_identity))
+    std::fs::remove_file(&probe).map_err(|source| BundleError::Io {
+        action: "remove",
+        path: probe,
+        source,
+    })?;
+    signed.map_err(|source| BundleError::SigningIdentityFailed {
+        identity: options.signing_identity.to_owned(),
+        source: Box::new(source),
+    })
 }
 
-pub(crate) fn sign_macos_app(root: &Path, app: &Path, options: &MacosPackageOptions) -> Result<(), String> {
+pub(crate) fn sign_macos_app(root: &Path, app: &Path, options: &MacosPackageOptions) -> Result<(), BundleError> {
     require_tool_in_path("codesign")?;
     // Sign inside-out: every Mach-O first, then the nested editor helper, then
     // the outer bundle, so each container seals already-valid nested code.
@@ -199,10 +219,10 @@ pub(crate) fn sign_macos_app(root: &Path, app: &Path, options: &MacosPackageOpti
     }
     let editor_helper_app = macos_editor_helper_app_path(app);
     if !editor_helper_app.is_dir() {
-        return Err(format!(
-            "missing nested editor helper app: {}",
-            editor_helper_app.display()
-        ));
+        return Err(BundleError::MissingStagedBundle {
+            kind: "nested editor helper app",
+            path: editor_helper_app,
+        });
     }
     codesign(root, options, Some(&entitlements), &editor_helper_app)?;
     codesign(root, options, Some(&entitlements), app)?;
@@ -227,10 +247,13 @@ pub(crate) fn sign_macos_app(root: &Path, app: &Path, options: &MacosPackageOpti
 /// under a single top-level versioned directory (`acacia-<version>/`) first,
 /// which resolves the symlinks into real files with their executable bits, and
 /// the archive is built from that real-file copy. Returns the tarball path.
-pub(super) fn package_tarball(root: &Path, bundle_dir: &Path, target: TargetPlatform) -> Result<PathBuf, String> {
+pub(super) fn package_tarball(root: &Path, bundle_dir: &Path, target: TargetPlatform) -> Result<PathBuf, BundleError> {
     require_tool_in_path("tar")?;
     if !bundle_dir.is_dir() {
-        return Err(format!("missing staged bundle: {}", bundle_dir.display()));
+        return Err(BundleError::MissingStagedBundle {
+            kind: "staged bundle",
+            path: bundle_dir.to_path_buf(),
+        });
     }
     let top_level = format!("acacia-{BUNDLE_SHORT_VERSION}");
     let staging = package_root(root).join("tar");
@@ -240,7 +263,11 @@ pub(super) fn package_tarball(root: &Path, bundle_dir: &Path, target: TargetPlat
 
     let tarball = package_root(root).join(format!("acacia-{BUNDLE_SHORT_VERSION}-{}.tar.gz", target.id()));
     if tarball.exists() {
-        std::fs::remove_file(&tarball).map_err(|err| format!("remove {}: {err}", tarball.display()))?;
+        std::fs::remove_file(&tarball).map_err(|source| BundleError::Io {
+            action: "remove",
+            path: tarball.clone(),
+            source,
+        })?;
     }
     run_status(
         root,
@@ -261,7 +288,7 @@ fn codesign(
     options: &MacosPackageOptions,
     entitlements: Option<&Path>,
     target: &Path,
-) -> Result<(), String> {
+) -> Result<(), BundleError> {
     let mut args = vec![
         "--force".to_string(),
         "--sign".to_string(),
@@ -286,7 +313,7 @@ fn codesign(
     run_status(root, "codesign", &args)
 }
 
-fn notarize(root: &Path, options: &MacosPackageOptions, dmg: &Path) -> Result<(), String> {
+fn notarize(root: &Path, options: &MacosPackageOptions, dmg: &Path) -> Result<(), BundleError> {
     let Some(profile) = options.notarize_profile else {
         println!("notarization: skipped (pass --notarize-profile or set ACACIA_NOTARIZE_PROFILE to enable)");
         return Ok(());
@@ -322,13 +349,23 @@ fn notarize(root: &Path, options: &MacosPackageOptions, dmg: &Path) -> Result<()
 /// it as a Mach-O image (thin or universal). These are the nested binaries
 /// codesign must sign before the bundle is sealed; everything else (managed
 /// `.dll`s, `.json`, plists, templates) is sealed as an inert resource.
-fn collect_macho_files(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
-    for entry in std::fs::read_dir(dir).map_err(|err| format!("read {}: {err}", dir.display()))? {
-        let entry = entry.map_err(|err| format!("read {} entry: {err}", dir.display()))?;
+fn collect_macho_files(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), BundleError> {
+    for entry in std::fs::read_dir(dir).map_err(|source| BundleError::Io {
+        action: "read",
+        path: dir.to_path_buf(),
+        source,
+    })? {
+        let entry = entry.map_err(|source| BundleError::Io {
+            action: "read entry in",
+            path: dir.to_path_buf(),
+            source,
+        })?;
         let path = entry.path();
-        let file_type = entry
-            .file_type()
-            .map_err(|err| format!("stat {}: {err}", path.display()))?;
+        let file_type = entry.file_type().map_err(|source| BundleError::Io {
+            action: "stat",
+            path: path.clone(),
+            source,
+        })?;
         if file_type.is_dir() {
             collect_macho_files(&path, out)?;
         } else if file_type.is_file() && is_macho(&path)? {
@@ -338,14 +375,22 @@ fn collect_macho_files(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String>
     Ok(())
 }
 
-fn is_macho(path: &Path) -> Result<bool, String> {
-    let mut file = std::fs::File::open(path).map_err(|err| format!("open {}: {err}", path.display()))?;
+fn is_macho(path: &Path) -> Result<bool, BundleError> {
+    let mut file = std::fs::File::open(path).map_err(|source| BundleError::Io {
+        action: "open",
+        path: path.to_path_buf(),
+        source,
+    })?;
     let mut magic = [0u8; 4];
     match file.read_exact(&mut magic) {
         Ok(()) => Ok(is_macho_magic(magic)),
         // A file shorter than four bytes cannot be a Mach-O image.
         Err(err) if err.kind() == std::io::ErrorKind::UnexpectedEof => Ok(false),
-        Err(err) => Err(format!("read {}: {err}", path.display())),
+        Err(source) => Err(BundleError::Io {
+            action: "read",
+            path: path.to_path_buf(),
+            source,
+        }),
     }
 }
 
@@ -364,15 +409,23 @@ fn is_macho_magic(magic: [u8; 4]) -> bool {
 }
 
 #[cfg(unix)]
-fn symlink_applications(link: &Path) -> Result<(), String> {
+fn symlink_applications(link: &Path) -> Result<(), BundleError> {
     if link.exists() || link.is_symlink() {
-        std::fs::remove_file(link).map_err(|err| format!("remove {}: {err}", link.display()))?;
+        std::fs::remove_file(link).map_err(|source| BundleError::Io {
+            action: "remove",
+            path: link.to_path_buf(),
+            source,
+        })?;
     }
-    std::os::unix::fs::symlink("/Applications", link).map_err(|err| format!("symlink {}: {err}", link.display()))
+    std::os::unix::fs::symlink("/Applications", link).map_err(|source| BundleError::SymlinkPath {
+        link: link.to_path_buf(),
+        target: PathBuf::from("/Applications"),
+        source,
+    })
 }
 
 #[cfg(not(unix))]
-fn symlink_applications(_link: &Path) -> Result<(), String> {
+fn symlink_applications(_link: &Path) -> Result<(), BundleError> {
     Ok(())
 }
 

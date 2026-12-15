@@ -80,11 +80,8 @@ pub(super) fn write_group_file(
     let mut entries = Vec::with_capacity(assets.len());
     for (asset, record) in assets.iter().zip(encoded_group.records()) {
         let asset_id = asset.asset_id;
-        let uncompressed_size = u32::try_from(asset.data.len()).map_err(|_| {
-            CliError::Other(format!(
-                "asset {asset_id} is too large for an asset group catalog entry"
-            ))
-        })?;
+        let uncompressed_size = u32::try_from(asset.data.len())
+            .map_err(|_| crate::error::ContentGroupBuildError::AssetTooLargeForCatalog { asset_id })?;
 
         let mut labels_for_asset = Vec::new();
         for (label, ids) in asset_labels {

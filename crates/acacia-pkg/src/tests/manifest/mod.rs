@@ -132,3 +132,17 @@ version = "1.0.0"
     let manifest = PackageManifest::load(dir.path()).unwrap();
     assert_eq!(manifest.package.name, "test-pkg");
 }
+
+#[test]
+fn validate_package_name_reports_typed_errors() {
+    assert_eq!(validate_package_name("pixel-fx_1.0"), Ok(()));
+    assert_eq!(validate_package_name("  "), Err(PackageNameError::Empty));
+    assert_eq!(
+        validate_package_name(" foo"),
+        Err(PackageNameError::SurroundingWhitespace)
+    );
+    assert_eq!(
+        validate_package_name("bad name"),
+        Err(PackageNameError::InvalidCharacters)
+    );
+}

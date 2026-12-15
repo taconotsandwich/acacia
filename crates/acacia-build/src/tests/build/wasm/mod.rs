@@ -94,25 +94,25 @@ fn wasm_export_parser_does_not_accept_the_name_from_a_custom_section() {
 fn wasm_export_parser_rejects_truncation_overflow_and_duplicate_sections() {
     let mut truncated = wasm_with_exports(&[(REQUIRED_WEB_ENTRY_EXPORT, 0)]);
     truncated.pop();
-    assert_eq!(
-        wasm_function_exports(&truncated).unwrap_err(),
-        "truncated WebAssembly binary"
-    );
+    assert!(matches!(
+        wasm_function_exports(&truncated),
+        Err(WasmInspectError::TruncatedBinary)
+    ));
 
     let overflow = b"\0asm\x01\0\0\0\x07\x80\x80\x80\x80\x10".to_vec();
-    assert_eq!(
-        wasm_function_exports(&overflow).unwrap_err(),
-        "WebAssembly varuint32 overflows"
-    );
+    assert!(matches!(
+        wasm_function_exports(&overflow),
+        Err(WasmInspectError::VarU32Overflow)
+    ));
 
     let section = wasm_with_exports(&[(REQUIRED_WEB_ENTRY_EXPORT, 0)]).split_off(8);
     let mut duplicate = b"\0asm\x01\0\0\0".to_vec();
     duplicate.extend_from_slice(&section);
     duplicate.extend_from_slice(&section);
-    assert_eq!(
-        wasm_function_exports(&duplicate).unwrap_err(),
-        "duplicate WebAssembly export section"
-    );
+    assert!(matches!(
+        wasm_function_exports(&duplicate),
+        Err(WasmInspectError::DuplicateExportSection)
+    ));
 }
 
 #[test]

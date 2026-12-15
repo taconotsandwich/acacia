@@ -41,7 +41,10 @@ fn guarded_gameplay_failure_still_runs_shutdown_once() {
         Ok(())
     });
     let mut host = ApplicationHost::new(app, clock(0.01, 0.01), TestPresentation::Headless).unwrap();
-    assert!(host.step().unwrap_err().contains("authored update failed"));
+    assert!(matches!(
+        host.step(),
+        Err(HostError::Step(ref panic)) if panic.message.contains("authored update failed")
+    ));
     host.shutdown().unwrap();
     assert!(!host.is_active());
     drop(host);

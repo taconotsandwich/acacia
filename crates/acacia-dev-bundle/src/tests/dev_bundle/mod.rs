@@ -9,7 +9,7 @@ fn bundle_stage_lock_serializes_shared_output_paths() {
 
     let error = BundleStageLock::acquire(temp.path()).unwrap_err();
 
-    assert!(error.contains("another Acacia bundle build owns"));
+    assert!(matches!(error, BundleError::AcquireStageLock { .. }), "{error}");
     drop(first);
     BundleStageLock::acquire(temp.path()).unwrap();
 }
@@ -21,11 +21,10 @@ fn packaging_options_reject_ignored_signing_flags() {
         "--signing-identity=Developer ID Application: Acacia".to_string(),
     ])
     .unwrap();
-    assert!(
-        validate_packaging_options(&without_package, HostPlatform::MacOs, true, &Default::default())
-            .unwrap_err()
-            .contains("require --package")
-    );
+    assert!(matches!(
+        validate_packaging_options(&without_package, HostPlatform::MacOs, true, &Default::default()),
+        Err(BundleError::MacosOptionsRequirePackage)
+    ));
 
     let linux = BuildBundleOptions::parse(vec![
         "full".to_string(),
@@ -33,22 +32,20 @@ fn packaging_options_reject_ignored_signing_flags() {
         "--signing-identity=Developer ID Application: Acacia".to_string(),
     ])
     .unwrap();
-    assert!(
-        validate_packaging_options(&linux, HostPlatform::Linux, true, &Default::default())
-            .unwrap_err()
-            .contains("only valid for headed macOS")
-    );
+    assert!(matches!(
+        validate_packaging_options(&linux, HostPlatform::Linux, true, &Default::default()),
+        Err(BundleError::MacosOptionsRequireMacosHost)
+    ));
 }
 
 #[test]
 fn packaging_options_reject_unsupported_macos_headless_package() {
     let options = BuildBundleOptions::parse(vec!["full".to_string(), "--package".to_string()]).unwrap();
 
-    assert!(
-        validate_packaging_options(&options, HostPlatform::MacOs, false, &Default::default())
-            .unwrap_err()
-            .contains("not supported for headless macOS")
-    );
+    assert!(matches!(
+        validate_packaging_options(&options, HostPlatform::MacOs, false, &Default::default()),
+        Err(BundleError::HeadlessMacosPackageUnsupported)
+    ));
 }
 
 #[test]
@@ -63,6 +60,7 @@ fn packaging_options_require_real_identity_for_notarization() {
     assert!(
         validate_packaging_options(&options, HostPlatform::MacOs, true, &Default::default())
             .unwrap_err()
+            .to_string()
             .contains("non-ad-hoc --signing-identity")
     );
 }
@@ -583,8 +581,12 @@ fn only_headed_apps_need_the_ui_and_rust_scripting_features() {
         headed.unwrap();
     } else {
         let error = headed.unwrap_err();
-        assert!(error.contains("--features acacia-ui,scripting-rs"), "{error}");
-        assert!(error.contains("just bundle"), "{error}");
+        assert!(matches!(error, BundleError::MissingHeadedAppFeatures), "{error}");
+        assert!(
+            error.to_string().contains("--features acacia-ui,scripting-rs"),
+            "{error}"
+        );
+        assert!(error.to_string().contains("just bundle"), "{error}");
     }
 }
 
@@ -706,7 +708,7 @@ fn bundle_stage_lock_rejects_non_regular_lock_entries() {
     std::fs::create_dir_all(&lock_path).unwrap();
 
     let error = BundleStageLock::acquire(temp.path()).unwrap_err();
-    assert!(error.contains("bundle staging lock is not a regular file"), "{error}");
+    assert!(matches!(error, BundleError::InvalidStageLockFile { .. }), "{error}");
 }
 
 #[test]

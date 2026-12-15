@@ -1,6 +1,8 @@
+use crate::BundleError;
+
 /// Run a bundle command; the player builds take `overrides`, the user
 /// overrides the entry point read.
-pub fn cmd_bundle(mut args: Vec<String>, overrides: acacia_build::EnvOverrides) -> Result<(), String> {
+pub fn cmd_bundle(mut args: Vec<String>, overrides: acacia_build::EnvOverrides) -> Result<(), BundleError> {
     while args.first().is_some_and(|arg| arg == "--") {
         args.remove(0);
     }
@@ -21,7 +23,9 @@ pub fn cmd_bundle(mut args: Vec<String>, overrides: acacia_build::EnvOverrides) 
             print_help();
             Ok(())
         }
-        other => Err(format!("unknown bundle command '{other}'")),
+        other => Err(BundleError::UnknownCommand {
+            command: other.to_owned(),
+        }),
     }
 }
 

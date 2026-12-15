@@ -21,8 +21,12 @@ fn tests(source: &str, files: &[(&str, &str)], libraries: &[(&str, &str)]) -> Re
             .map(|(name, file)| ((*name).to_owned(), directory.path().join(file)))
             .collect(),
     );
-    let (gated, ungated) = FeaturePredicate::load_module_gates(&root, &BTreeSet::new(), &libraries)
-        .map_err(|error| error.replace(&directory.path().display().to_string(), "<dir>"))?;
+    let (gated, ungated) =
+        FeaturePredicate::load_module_gates(&root, &BTreeSet::new(), &libraries).map_err(|error| {
+            error
+                .to_string()
+                .replace(&directory.path().display().to_string(), "<dir>")
+        })?;
     Ok(gated
         .into_values()
         .flat_map(|module| module.tests)

@@ -126,8 +126,11 @@ fn the_locate_command_builds_the_hosts_under_the_chosen_steps_variables() {
 fn the_chosen_steps_variables_are_one_json_object_of_strings() {
     for json in ["", "[]", r#"{"CARGO_TARGET_DIR":1}"#] {
         let error = parse_step_environment(json).unwrap_err();
+        assert!(matches!(error, ImportArtifactError::ParseStepEnv(_)), "{error}");
         assert!(
-            error.starts_with("ACACIA_CHECK_STEP_ENV is not a JSON object of strings: "),
+            error
+                .to_string()
+                .starts_with("ACACIA_CHECK_STEP_ENV is not a JSON object of strings: "),
             "{error}"
         );
     }
@@ -181,7 +184,16 @@ fn coreclr_fixture_command_requires_its_exact_source() {
 #[test]
 fn build_fixture_command_requires_its_exact_source() {
     let rejected = provision_build_import_fixture(Vec::new()).unwrap_err();
-    assert!(rejected.contains("build-import-fixture"), "{rejected}");
+    assert!(
+        matches!(
+            rejected,
+            ImportArtifactError::UnexpectedArgs {
+                command: "build-import-fixture",
+                ..
+            }
+        ),
+        "{rejected}"
+    );
     assert!(provision_build_import_fixture(vec!["unexpected".to_owned()]).is_err());
     assert!(
         provision_build_import_fixture(vec![
