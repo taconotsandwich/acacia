@@ -161,7 +161,6 @@ pub mod __private {
     pub use crate::window::{EDITOR_WINDOW_FACTORIES, WindowFactory, create_window};
     #[cfg(feature = "plugin")]
     pub use crate::window_state::{capture_window, restore_window};
-    pub use serde_json;
 }
 
 #[cfg(all(test, feature = "plugin"))]
