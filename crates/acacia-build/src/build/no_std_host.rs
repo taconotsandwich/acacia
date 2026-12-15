@@ -195,7 +195,7 @@ pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, Cli
     )?;
     let status = command
         .status()
-        .map_err(crate::error::HostBuildError::SpawnNoStdHostCargoBuild)?;
+        .map_err(crate::error::HostBuildError::NoStdHostCargoBuildSpawn)?;
     if !status.success() {
         let error = crate::error::HostBuildError::NoStdHostCargoBuildNonZeroExit { status }.into();
         return Err(match spec.plugins.first() {

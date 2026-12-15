@@ -415,7 +415,7 @@ pub(super) fn dylib_filename_for_target(crate_name: &str, target: TargetPlatform
         TargetPlatform::Web => {
             return Err(crate::error::HostBuildError::WebNativePluginDylibUnsupported.into());
         }
-        TargetPlatform::Bare => return Err(CliError::BareHostPending),
+        TargetPlatform::Bare => return Err(CliError::BareHostUnsupported),
     })
 }
 
@@ -435,15 +435,17 @@ pub(super) fn explain_engine_checkout(plugin_crate_dir: &Path, error: CliError) 
         return error;
     }
     match engine_checkout_mismatch_note(plugin_crate_dir) {
-        Some(note) => CliError::EngineCheckoutNote {
+        Some((manifest, foreign, cli_checkout)) => CliError::EngineCheckoutMismatch {
             source: Box::new(error),
-            note,
+            manifest,
+            foreign,
+            cli_checkout,
         },
         None => error,
     }
 }
 
-fn engine_checkout_mismatch_note(plugin_crate_dir: &Path) -> Option<String> {
+fn engine_checkout_mismatch_note(plugin_crate_dir: &Path) -> Option<(PathBuf, Vec<PathBuf>, PathBuf)> {
     let manifest_path = plugin_crate_dir.join("Cargo.toml");
     let text = std::fs::read_to_string(&manifest_path).ok()?;
     let manifest = toml::from_str::<toml::Value>(&text).ok()?;
@@ -452,25 +454,7 @@ fn engine_checkout_mismatch_note(plugin_crate_dir: &Path) -> Option<String> {
     if foreign.is_empty() {
         return None;
     }
-    let label = if foreign.len() == 1 {
-        "the acacia checkout"
-    } else {
-        "the acacia checkouts"
-    };
-    let foreign = foreign
-        .iter()
-        .map(|path| path.display().to_string())
-        .collect::<Vec<_>>()
-        .join(", ");
-    Some(format!(
-        "{manifest} resolves engine crates from {label} {foreign}, but this acacia CLI was built \
-         from {cli}. Every acacia checkout publishes the same engine package names and versions, so \
-         cargo sees two copies of every engine crate as soon as two of them meet in one build graph. \
-         Point every acacia path dependency in that manifest at {cli}, or rebuild and reinstall the \
-         CLI from the checkout the plugin uses.",
-        manifest = canonical(&manifest_path).display(),
-        cli = cli_checkout.display(),
-    ))
+    Some((canonical(&manifest_path), foreign, cli_checkout))
 }
 
 /// The distinct acacia checkouts a plugin manifest's `path` dependencies resolve

@@ -233,7 +233,7 @@ pub enum HostBuildError {
     NoStdHostRendererUnavailable { target: &'static str },
 
     #[error("failed to run no_std host cargo build: {0}")]
-    SpawnNoStdHostCargoBuild(#[source] std::io::Error),
+    NoStdHostCargoBuildSpawn(#[source] std::io::Error),
 
     #[error("no_std host cargo build failed ({status})")]
     NoStdHostCargoBuildNonZeroExit { status: ExitStatus },

@@ -118,7 +118,7 @@ pub(super) fn step_link(
                     output_dir.join("pkg").display()
                 );
             }
-            TargetPlatform::Bare => return Err(CliError::BareHostPending),
+            TargetPlatform::Bare => return Err(CliError::BareHostUnsupported),
         }
         Ok(())
     })?;
@@ -228,7 +228,7 @@ pub(super) fn runtime_artifact_name(target: TargetPlatform) -> Result<&'static s
         TargetPlatform::Android => "libacacia_runtime.so",
         TargetPlatform::Ios | TargetPlatform::IosSimulator => "libacacia_runtime.a",
         TargetPlatform::Web => "acacia_runtime.wasm",
-        TargetPlatform::Bare => return Err(CliError::BareHostPending),
+        TargetPlatform::Bare => return Err(CliError::BareHostUnsupported),
     })
 }
 

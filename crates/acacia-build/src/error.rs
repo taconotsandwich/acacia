@@ -62,8 +62,8 @@ pub enum BuildError {
     #[error(transparent)]
     Io(#[from] std::io::Error),
 
-    #[error("bare hosts land with the bare staticlib host")]
-    BareHostPending,
+    #[error("target 'bare' has no host build")]
+    BareHostUnsupported,
 
     #[error(
         "target 'bare' requires a [build.host.<name>] profile with target = \"<bare triple>\" \
@@ -189,12 +189,37 @@ pub enum BuildError {
         cleanup: Box<BuildError>,
     },
 
-    #[error("{source}\n\n{note}")]
-    EngineCheckoutNote {
+    #[error(
+        "{source}\n\n{} resolves engine crates from {} {}, but this acacia CLI was built \
+         from {}. Every acacia checkout publishes the same engine package names and versions, so \
+         cargo sees two copies of every engine crate as soon as two of them meet in one build graph. \
+         Point every acacia path dependency in that manifest at {}, or rebuild and reinstall the \
+         CLI from the checkout the plugin uses.",
+        manifest.display(),
+        if foreign.len() == 1 {
+            "the acacia checkout"
+        } else {
+            "the acacia checkouts"
+        },
+        format_paths(foreign),
+        cli_checkout.display(),
+        cli_checkout.display(),
+    )]
+    EngineCheckoutMismatch {
         #[source]
         source: Box<BuildError>,
-        note: String,
+        manifest: std::path::PathBuf,
+        foreign: Vec<std::path::PathBuf>,
+        cli_checkout: std::path::PathBuf,
     },
+}
+
+fn format_paths(paths: &[std::path::PathBuf]) -> String {
+    paths
+        .iter()
+        .map(|path| path.display().to_string())
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 impl From<acacia_scripting_build::DotnetSdkError> for BuildError {

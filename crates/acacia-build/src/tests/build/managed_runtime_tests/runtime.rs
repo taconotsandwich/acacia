@@ -21,7 +21,7 @@ fn step4_compile_runtime_uses_expected_cargo_targets() {
     );
     assert!(matches!(
         runtime_cargo_target_args(TargetPlatform::Bare),
-        Err(CliError::BareHostPending)
+        Err(CliError::BareHostUnsupported)
     ));
     // iOS builds only the staticlib via `cargo rustc --crate-type staticlib`,
     // suppressing the unused cdylib whose link fails on the statically-linked

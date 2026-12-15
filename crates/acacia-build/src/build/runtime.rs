@@ -49,7 +49,7 @@ pub(super) fn step_compile_runtime(
         return super::no_std_host::compile_no_std_host(ctx);
     }
     if ctx.target == TargetPlatform::Bare {
-        return Err(CliError::BareHostPending);
+        return Err(CliError::BareHostUnsupported);
     }
     super::gamepad::report(&ctx.manifest.build.features, ctx.target);
     let plugins = ctx.host_plugins.clone();
@@ -266,7 +266,7 @@ impl DylibPluginMode {
 pub(super) fn runtime_cargo_subcommand(target: TargetPlatform) -> Result<&'static str, CliError> {
     Ok(match target {
         TargetPlatform::Ios | TargetPlatform::IosSimulator => "rustc",
-        TargetPlatform::Bare => return Err(CliError::BareHostPending),
+        TargetPlatform::Bare => return Err(CliError::BareHostUnsupported),
         TargetPlatform::Windows
         | TargetPlatform::Linux
         | TargetPlatform::SteamOS
@@ -302,6 +302,6 @@ pub(super) fn runtime_cargo_target_args(target: TargetPlatform) -> Result<Vec<&'
         | TargetPlatform::MacOS => {
             vec!["--bin", "acacia-runtime"]
         }
-        TargetPlatform::Bare => return Err(CliError::BareHostPending),
+        TargetPlatform::Bare => return Err(CliError::BareHostUnsupported),
     })
 }

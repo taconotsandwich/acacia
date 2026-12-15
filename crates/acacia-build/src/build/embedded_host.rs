@@ -92,7 +92,7 @@ pub(super) fn compile_embedded_host_runtime(
     node_capabilities: &PackedNodeCapabilities,
 ) -> Result<PathBuf, CliError> {
     if ctx.target == TargetPlatform::Bare {
-        return Err(CliError::BareHostPending);
+        return Err(CliError::BareHostUnsupported);
     }
     let target_triple = ctx.rust_target();
     eprintln!(
