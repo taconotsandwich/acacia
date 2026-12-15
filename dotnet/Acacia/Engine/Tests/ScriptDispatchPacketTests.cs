@@ -228,7 +228,7 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
                 Microsoft.CodeAnalysis.OutputKind.DynamicallyLinkedLibrary));
         using var stream = new MemoryStream();
         var emit = compilation.Emit(stream);
-        Assert.True(emit.Success, string.Join(Environment.NewLine, emit.Diagnostics));
+        Assert.True(emit.Success, string.Join(System.Environment.NewLine, emit.Diagnostics));
         stream.Position = 0;
         var assembly = context.LoadFromStream(stream);
         var method = assembly.GetType(typeName, throwOnError: true)!.GetMethod("OnEvent")!;

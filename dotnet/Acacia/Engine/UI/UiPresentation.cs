@@ -43,9 +43,12 @@ public sealed partial class UiPresentation
             throw new InvalidEntityException((uint)(_canvas.Inner.Bits & 0xFFFFFFFF));
     }
 
-    private unsafe UiWire.Result Call(uint kind, int argumentBytes, Action<UiMessageBuilder, Span<byte>> write)
+    private static unsafe UiWire.Result? TryExecuteCommand(
+        uint kind,
+        int argumentBytes,
+        Action<UiMessageBuilder, Span<byte>> write,
+        out StatusCode status)
     {
-        EnsurePresented();
         using var builder = new UiMessageBuilder();
         Span<byte> arguments = stackalloc byte[argumentBytes];
         arguments.Clear();
@@ -56,16 +59,23 @@ public sealed partial class UiPresentation
         int length = 0;
         fixed (byte* bytes = input)
         {
-            StatusCode status = NativeMethods.acacia_ui_presentation_execute((nint)bytes, input.Length, (nint)(&result), (nint)(&length));
-            if (status != StatusCode.Ok) throw new InvalidOperationException(NativeErrors.Describe("Failed to execute UI presentation command", status));
+            status = NativeMethods.acacia_ui_presentation_execute(
+                (nint)bytes, input.Length, (nint)(&result), (nint)(&length));
         }
-        try
-        {
-            var answer = UiWire.DecodeResult(new ReadOnlySpan<byte>((void*)result, length));
-            LastCommandError = answer.Error;
-            return answer;
-        }
+        if (status != StatusCode.Ok)
+            return null;
+        try { return UiWire.DecodeResult(new ReadOnlySpan<byte>((void*)result, length)); }
         finally { NativeMethods.acacia_ui_presentation_result_release(result, length); }
+    }
+
+    private UiWire.Result Call(uint kind, int argumentBytes, Action<UiMessageBuilder, Span<byte>> write)
+    {
+        EnsurePresented();
+        UiWire.Result answer = TryExecuteCommand(kind, argumentBytes, write, out var status)
+            ?? throw new InvalidOperationException(
+                NativeErrors.Describe("Failed to execute UI presentation command", status));
+        LastCommandError = answer.Error;
+        return answer;
     }
 
     private UiWire.Result Target(uint kind, UiElementId element) =>
@@ -232,15 +242,19 @@ public sealed partial class UiPresentation
         Listeners[id] = new ListenerEntry(element, listener);
     }
 
+    private static void WriteRemoveEventListener(Span<byte> arguments, UiElementId element, UiListenerId listener)
+    {
+        UiMessageBuilder.Element(arguments, UiAbi.UiCommandListenerId.element, element);
+        UiMessageBuilder.U64(arguments, UiAbi.UiCommandListenerId.listener, listener.Value);
+        UiMessageBuilder.U32(arguments, UiAbi.UiCommandListenerId.host, UiAbi.UiListenerHostKind.Managed);
+    }
+
     /// <summary>Remove a listener previously registered on this element.</summary>
     public bool RemoveEventListener(UiElementId element, UiListenerId listener)
     {
-        var answer = Call(UiAbi.UiPresentationCommand.RemoveEventListener, UiAbi.UiCommandListenerId.Size, (_, a) =>
-        {
-            UiMessageBuilder.Element(a, UiAbi.UiCommandListenerId.element, element);
-            UiMessageBuilder.U64(a, UiAbi.UiCommandListenerId.listener, listener.Value);
-            UiMessageBuilder.U32(a, UiAbi.UiCommandListenerId.host, UiAbi.UiListenerHostKind.Managed);
-        });
+        var answer = Call(
+            UiAbi.UiPresentationCommand.RemoveEventListener, UiAbi.UiCommandListenerId.Size,
+            (_, a) => WriteRemoveEventListener(a, element, listener));
         return answer.Success && answer.Boolean && Listeners.TryRemove(listener, out _);
     }
 
@@ -264,30 +278,17 @@ public sealed partial class UiPresentation
         }
     }
 
-    private static unsafe void ReleaseNativeListener(UiElementId element, UiListenerId listener)
+    private static void ReleaseNativeListener(UiElementId element, UiListenerId listener)
     {
         if (RemoveNativeListenerForTests is { } hook)
         {
             hook(element, listener);
             return;
         }
-        using var builder = new UiMessageBuilder();
-        Span<byte> arguments = stackalloc byte[UiAbi.UiCommandListenerId.Size];
-        arguments.Clear();
-        UiMessageBuilder.U64(arguments, 0, 1);
-        UiMessageBuilder.Element(arguments, UiAbi.UiCommandListenerId.element, element);
-        UiMessageBuilder.U64(arguments, UiAbi.UiCommandListenerId.listener, listener.Value);
-        UiMessageBuilder.U32(arguments, UiAbi.UiCommandListenerId.host, UiAbi.UiListenerHostKind.Managed);
-        ReadOnlySpan<byte> input = builder.Finish(UiAbi.UiPresentationCommand.RemoveEventListener, arguments);
-        nint result = 0;
-        int length = 0;
-        fixed (byte* bytes = input)
-        {
-            StatusCode status = NativeMethods.acacia_ui_presentation_execute(
-                (nint)bytes, input.Length, (nint)(&result), (nint)(&length));
-            if (status == StatusCode.Ok)
-                NativeMethods.acacia_ui_presentation_result_release(result, length);
-        }
+        TryExecuteCommand(
+            UiAbi.UiPresentationCommand.RemoveEventListener, UiAbi.UiCommandListenerId.Size,
+            (_, a) => WriteRemoveEventListener(a, element, listener),
+            out _);
     }
 
     public UiActionBatch ReadActions(UiActionCursor cursor)
