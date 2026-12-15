@@ -39,7 +39,14 @@ fn runtime_snapshot_applies_every_known_node_and_reports_an_unknown_one_once() {
         .apply_runtime_snapshot(&live([4.0, 5.0]).nodes, &[])
         .unwrap_err();
     assert!(
-        err.to_string().contains(&unknown.to_string()),
+        matches!(
+            &err,
+            ViewportError::RuntimeSnapshot(errors)
+                if matches!(
+                    errors.as_slice(),
+                    [RuntimeSnapshotError::NodeNotLoaded { id, .. }] if *id == unknown
+                )
+        ),
         "unexpected error: {err}"
     );
     assert_eq!(position(&renderer), Vec2::new(4.0, 5.0));
@@ -66,7 +73,14 @@ fn runtime_snapshot_rejects_transform_dimension_mismatch() {
     let err = renderer.apply_runtime_snapshot(&live.nodes, &[]).unwrap_err();
 
     assert!(
-        err.to_string().contains("has a 2D transform"),
+        matches!(
+            &err,
+            ViewportError::RuntimeSnapshot(errors)
+                if matches!(
+                    errors.as_slice(),
+                    [RuntimeSnapshotError::MissingTransform2D { id: got, .. }] if *got == id
+                )
+        ),
         "unexpected error: {err}"
     );
 }

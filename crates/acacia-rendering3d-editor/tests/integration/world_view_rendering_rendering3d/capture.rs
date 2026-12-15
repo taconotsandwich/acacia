@@ -164,10 +164,29 @@ fn capture_and_target_rendering_report_graph_errors_and_recover() {
             .get_component_mut::<Camera3D>(camera)
             .unwrap()
             .renderer = acacia_render::Renderer3DId(id);
-        let expected = if graph_failure {
-            "unused_fixture"
-        } else {
-            "missing_fixture_input"
+        let assert_expected_error = |error: &acacia_rendering_editor::viewport::ViewportError, context: &str| {
+            let acacia_rendering_editor::viewport::ViewportError::RenderFailed(
+                acacia_render::FrameTargetError::Render(source),
+            ) = error
+            else {
+                panic!("{context}: expected RenderFailed(Render(_)), got {error:?}");
+            };
+            if graph_failure {
+                assert!(
+                    matches!(
+                        source.downcast_ref::<acacia_render::RenderGraphExecuteError>(),
+                        Some(acacia_render::RenderGraphExecuteError::Graph(graph_error))
+                            if matches!(
+                                graph_error.as_ref(),
+                                acacia_render::RenderGraphError::OrphanWriter { pass, resource }
+                                    if pass == "unused_fixture_pass" && resource == "unused_fixture_output"
+                            )
+                    ),
+                    "{context}: {error}"
+                );
+            } else {
+                assert!(error.to_string().contains("missing_fixture_input"), "{context}: {error}");
+            }
         };
         let error = renderer
             .capture_frame(
@@ -175,15 +194,12 @@ fn capture_and_target_rendering_report_graph_errors_and_recover() {
                 acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT,
             )
             .expect_err("capture must report a graph failure instead of cached pixels");
-        assert!(
-            error.to_string().contains(expected),
-            "capture must report a graph failure: {error}"
-        );
+        assert_expected_error(&error, "capture must report a graph failure");
         assert!(!renderer.has_pending_readback());
         let error = renderer
             .render_to_target(ViewportSurfaceKind::RuntimeGameView, renderer.target.clone())
             .expect_err("target rendering must report a graph failure");
-        assert!(error.to_string().contains(expected), "{error}");
+        assert_expected_error(&error, "target rendering must report a graph failure");
         renderer
             .app
             .world
