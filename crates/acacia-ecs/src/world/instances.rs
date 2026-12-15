@@ -1,7 +1,30 @@
 use super::*;
-use alloc::borrow::ToOwned;
 
 use crate::query::ActivityPolicyKind;
+
+/// Error returned when looking up a dynamically identified component instance.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InstanceLookupError {
+    EntityDead,
+    NotRegistered,
+    NotByteAccessible { name: &'static str },
+    NotFound,
+    IndexOutOfRange,
+}
+
+impl core::fmt::Display for InstanceLookupError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::EntityDead => f.write_str("entity is dead"),
+            Self::NotRegistered => f.write_str("component type not registered"),
+            Self::NotByteAccessible { name } => write!(f, "component '{name}' is not byte-accessible"),
+            Self::NotFound => f.write_str("component not found"),
+            Self::IndexOutOfRange => f.write_str("instance index out of range"),
+        }
+    }
+}
+
+impl core::error::Error for InstanceLookupError {}
 
 /// A borrowed view of one instance's bytes: the base instance lives under its
 /// archetype column's guard, extras are plain side-table references.
@@ -219,19 +242,19 @@ impl World {
         entity: Entity,
         type_id: ComponentTypeId,
         instance_index: usize,
-    ) -> Result<InstanceBytes<'_>, String> {
+    ) -> Result<InstanceBytes<'_>, InstanceLookupError> {
         let Some((archetype_id, row)) = self.entity_location(entity) else {
-            return Err("entity is dead".to_owned());
+            return Err(InstanceLookupError::EntityDead);
         };
-        let info = match self.component_registry.get(type_id) {
-            Some(i) => i,
-            None => return Err("component type not registered".to_owned()),
-        };
+        let info = self
+            .component_registry
+            .get(type_id)
+            .ok_or(InstanceLookupError::NotRegistered)?;
         if !info.byte_accessible {
-            return Err(format!("component '{}' is not byte-accessible", info.name));
+            return Err(InstanceLookupError::NotByteAccessible { name: info.name });
         }
         if !self.archetypes.get(archetype_id).has_component(type_id) {
-            return Err("component not found".to_owned());
+            return Err(InstanceLookupError::NotFound);
         }
 
         if instance_index == 0 {
@@ -240,14 +263,14 @@ impl World {
                 .archetypes
                 .get(archetype_id)
                 .byte_slice_by_id(type_id, row)
-                .ok_or_else(|| "component not found".to_owned())?;
+                .ok_or(InstanceLookupError::NotFound)?;
             Ok(InstanceBytes::Base(bytes))
         } else {
             // Extra instance from side-table.
             let extra_idx = instance_index - 1;
             match self.multi_instance_map.get_extra(entity, type_id, extra_idx) {
                 Some(bytes) => Ok(InstanceBytes::Extra(bytes)),
-                None => Err("instance index out of range".to_owned()),
+                None => Err(InstanceLookupError::IndexOutOfRange),
             }
         }
     }

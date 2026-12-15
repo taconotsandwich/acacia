@@ -1,6 +1,6 @@
 use acacia_core::__private::collections::{HashMap, HashSet};
 use acacia_core::__private::sync::Mutex;
-use alloc::{collections::VecDeque, format, string::String, sync::Arc, vec, vec::Vec};
+use alloc::{collections::VecDeque, sync::Arc, vec, vec::Vec};
 use core::alloc::Layout;
 use core::ops::Deref;
 use core::sync::atomic::{AtomicU32, Ordering};
@@ -283,7 +283,7 @@ mod dynamic;
 mod enable;
 mod entity;
 mod instances;
-pub use instances::InstanceBytes;
+pub use instances::{InstanceBytes, InstanceLookupError};
 mod removal;
 mod reserve;
 mod resources;

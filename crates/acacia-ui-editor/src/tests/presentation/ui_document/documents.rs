@@ -264,7 +264,7 @@ fn css_asset_structure_and_inspector_rows_edit_stylesheet_fields() {
 
 #[test]
 fn ui_document_missing_authoring_ids_is_explicit_prepare_guidance() {
-    let row = ui_document_error_row("UI element <div> is missing required acacia-id");
+    let row = ui_document_missing_authoring_ids_row();
 
     assert_eq!(row.editor_kind.as_str(), "none");
     assert_eq!(row.name.as_str(), "Authoring IDs required");

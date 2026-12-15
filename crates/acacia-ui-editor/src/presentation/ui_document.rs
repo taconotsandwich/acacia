@@ -15,14 +15,17 @@ mod style_facts;
 #[path = "ui_document/style_rows.rs"]
 mod style_rows;
 
-pub use outline::{ui_document_error_row, ui_document_prepare_authoring_row, ui_document_target_asset};
+pub use outline::{
+    ui_document_error_row, ui_document_missing_authoring_ids_row, ui_document_prepare_authoring_row,
+    ui_document_target_asset,
+};
 pub use style_rows::css_swatch_color;
 
 use crate::authoring_source::read_ui_document_source;
 use authoring::ui_document_authoring_rows;
 use linked_stylesheet::ui_document_stylesheet_rows;
 use outline::ui_document_element_detail_rows;
-use outline::{MISSING_AUTHORING_IDS, selected_ui_element, ui_document_element_row, ui_document_header_row};
+use outline::{selected_ui_element, ui_document_element_row, ui_document_header_row};
 use style_facts::ui_document_style_fact_rows;
 use style_rows::{ui_document_style_property_rows, ui_document_style_sources};
 
@@ -65,7 +68,7 @@ pub fn ui_document_inspector_rows(
                 // so the panel offers to stamp the missing ids before it shows
                 // what can be selected.
                 if outline.iter().any(|row| row.id.is_empty()) {
-                    rows.push(ui_document_error_row(MISSING_AUTHORING_IDS));
+                    rows.push(ui_document_missing_authoring_ids_row());
                     rows.push(ui_document_prepare_authoring_row(asset));
                 }
                 if let Some(selected) =

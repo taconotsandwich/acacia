@@ -246,10 +246,12 @@ pub fn read_dynamic_instance(
         }
         match world.get_instance_by_id(entity, component_id, instance_index) {
             Ok(view) if copy_exact(out, &view).is_complete() => StatusCode::Ok,
-            Ok(_) => StatusCode::InvalidArgument,
-            Err(msg) if msg.contains("not found") || msg.contains("not registered") => StatusCode::ComponentNotFound,
-            Err(msg) if msg.contains("out of range") => StatusCode::InvalidArgument,
-            Err(_) => StatusCode::InternalError,
+            Ok(_) | Err(acacia_ecs::InstanceLookupError::IndexOutOfRange) => StatusCode::InvalidArgument,
+            Err(acacia_ecs::InstanceLookupError::EntityDead) => StatusCode::EntityDead,
+            Err(acacia_ecs::InstanceLookupError::NotRegistered | acacia_ecs::InstanceLookupError::NotFound) => {
+                StatusCode::ComponentNotFound
+            }
+            Err(acacia_ecs::InstanceLookupError::NotByteAccessible { .. }) => StatusCode::InternalError,
         }
     })
     .unwrap_or(StatusCode::InternalError)
