@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Engine.Mathematics;
 using Acacia.Engine.Navigation;
 using Acacia.Engine.Navigation3D;
 
@@ -7,18 +8,58 @@ using Xunit;
 namespace Acacia.Engine.Tests;
 
 /// <summary>
-/// Argument-validation tests for <see cref="NavMeshBuilder3D"/> (pure managed,
-/// no native dependency) plus a small FFI round-trip suite gated on the
-/// availability probe so the test pass survives without a hosted native
-/// library. Behavioural correctness lives in the Rust crate's bake_tiled
-/// integration suite; here we verify that the managed wrapper plumbs inputs
-/// into the FFI surface correctly.
+/// Argument-validation and surface tests for <see cref="NavMeshBuilder3D"/>,
+/// <see cref="BakeSurface"/>, and <see cref="BakeAreaModifier"/>, plus FFI
+/// round-trips gated on <see cref="TiledNavMeshFfiAvailability.BuilderIsAvailable"/>.
 /// </summary>
 public class NavMeshBuilderTests
 {
-    // -------------------------------------------------------------------
-    // Argument validation
-    // -------------------------------------------------------------------
+    [Fact]
+    public void BakeSurface_ValidatesInputs()
+    {
+        var verts = new[] { Vector3.Zero, Vector3.UnitX, Vector3.UnitZ };
+        var inds = new uint[] { 0, 1, 2 };
+
+        var surface = new BakeSurface(verts, inds, areaOverride: 2);
+        Assert.Equal(3, surface.Vertices.Length);
+        Assert.Equal(3, surface.Indices.Length);
+        Assert.Equal((byte)2, surface.AreaOverride);
+
+        Assert.Throws<ArgumentException>(() =>
+            new BakeSurface(ReadOnlySpan<Vector3>.Empty, inds));
+        Assert.Throws<ArgumentException>(() =>
+            new BakeSurface(verts, ReadOnlySpan<uint>.Empty));
+        Assert.Throws<ArgumentException>(() =>
+            new BakeSurface(verts, new uint[] { 0, 1 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new BakeSurface(verts, new uint[] { 0, 1, 9 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new BakeSurface(new[] { Vector3.Zero, new Vector3(float.NaN, 0f, 0f), Vector3.UnitZ }, inds));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new BakeSurface(verts, inds, areaOverride: 64));
+    }
+
+    [Fact]
+    public void BakeAreaModifier_ValidatesShapesAndTransform()
+    {
+        var box = new BakeAreaModifier(1, AreaModifierShape.Box(Vector3.One), Vector3.Zero);
+        Assert.Equal((byte)1, box.Area);
+        Assert.Equal(AreaModifierShapeKind.Box, box.Shape.Kind);
+        Assert.Equal(Quaternion.Identity, box.TransformRot);
+
+        var sphere = new BakeAreaModifier(2, AreaModifierShape.Sphere(2.5f), Vector3.UnitY, Quaternion.Identity);
+        Assert.Equal(AreaModifierShapeKind.Sphere, sphere.Shape.Kind);
+        Assert.Equal(2.5f, sphere.Shape.Radius);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => AreaModifierShape.Box(new Vector3(1f, 0f, 1f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AreaModifierShape.Sphere(0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new BakeAreaModifier(64, AreaModifierShape.Default, Vector3.Zero));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new BakeAreaModifier(1, AreaModifierShape.Default, new Vector3(float.NaN, 0f, 0f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new BakeAreaModifier(1, AreaModifierShape.Default, Vector3.Zero, new Quaternion(0f, 0f, 0f, 0f)));
+    }
 
     [Fact]
     public void AddObstacleCylinder_NonPositiveDimensions_Throws()
@@ -36,58 +77,31 @@ public class NavMeshBuilderTests
     }
 
     [Fact]
-    public void AddOffMeshLink_NonPositiveRadius_Throws()
+    public void AddOffMeshLink_NonPositiveWidth_Throws()
     {
         if (!TiledNavMeshFfiAvailability.BuilderIsAvailable) return;
         using var builder = new NavMeshBuilder3D();
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            builder.AddOffMeshLink(Vector3.Zero, Vector3.UnitX, 0f, true, 2));
+            builder.AddOffMeshLink(new OffMeshLink(Vector3.Zero, Vector3.UnitX, true, 2, 0f)));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            builder.AddOffMeshLink(Vector3.Zero, Vector3.UnitX, float.NaN, true, 2));
+            builder.AddOffMeshLink(new OffMeshLink(Vector3.Zero, Vector3.UnitX, true, 2, float.NaN)));
     }
 
     [Fact]
-    public void AddBuilderInputs_WithNonFiniteGeometry_Throws()
+    public void AddBuilderInputs_WithInvalidValues_Throws()
     {
         if (!TiledNavMeshFfiAvailability.BuilderIsAvailable) return;
         using var builder = new NavMeshBuilder3D();
-        var verts = new[] { Vector3.Zero, Vector3.UnitX, Vector3.UnitZ };
 
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            builder.AddSurface(new[] { Vector3.Zero, new Vector3(float.NaN, 0f, 0f), Vector3.UnitZ }, new uint[] { 0, 1, 2 }));
-        Assert.Throws<ArgumentException>(() =>
-            builder.AddSurface(verts, new uint[] { 0, 1 }));
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            builder.AddSurface(verts, new uint[] { 0, 1, 9 }));
+        Assert.Throws<ArgumentException>(() => builder.AddSurface(default));
+        Assert.Throws<ArgumentOutOfRangeException>(() => builder.AddAreaModifier(default));
+        Assert.Throws<ArgumentOutOfRangeException>(() => builder.AddOffMeshLink(default));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             builder.AddObstacleBox(new Vector3(float.NaN, 0f, 0f), Vector3.One));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             builder.AddObstacleBox(Vector3.Zero, new Vector3(1f, 0f, 1f)));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             builder.AddObstacleBox(Vector3.Zero, Vector3.One, float.PositiveInfinity));
-        Assert.Throws<ArgumentException>(() =>
-            builder.AddAreaModifier(Vector3.One, Vector3.Zero, 1));
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            builder.AddOffMeshLink(new Vector3(float.NaN, 0f, 0f), Vector3.UnitX, 0.5f, true, 2));
-    }
-
-    [Fact]
-    public void AddSurface_EmptyVertices_Throws()
-    {
-        if (!TiledNavMeshFfiAvailability.BuilderIsAvailable) return;
-        using var builder = new NavMeshBuilder3D();
-        Assert.Throws<ArgumentException>(() =>
-            builder.AddSurface(ReadOnlySpan<Vector3>.Empty, new uint[] { 0, 1, 2 }.AsSpan()));
-    }
-
-    [Fact]
-    public void AddSurface_EmptyIndices_Throws()
-    {
-        if (!TiledNavMeshFfiAvailability.BuilderIsAvailable) return;
-        using var builder = new NavMeshBuilder3D();
-        var verts = new[] { Vector3.Zero, Vector3.UnitX, Vector3.UnitZ };
-        Assert.Throws<ArgumentException>(() =>
-            builder.AddSurface(verts.AsSpan(), ReadOnlySpan<uint>.Empty));
     }
 
     [Fact]
@@ -96,51 +110,48 @@ public class NavMeshBuilderTests
         if (!TiledNavMeshFfiAvailability.BuilderIsAvailable) return;
         var builder = new NavMeshBuilder3D();
         builder.Dispose();
-        var verts = new[] { Vector3.Zero, Vector3.UnitX, Vector3.UnitZ };
-        var inds = new uint[] { 0, 1, 2 };
-        Assert.Throws<ObjectDisposedException>(() => builder.AddSurface(verts, inds));
+        var surface = new BakeSurface(
+            new[] { Vector3.Zero, Vector3.UnitX, Vector3.UnitZ },
+            new uint[] { 0, 1, 2 });
+        var modifier = new BakeAreaModifier(1, AreaModifierShape.Default, Vector3.Zero);
+        var link = new OffMeshLink(Vector3.Zero, Vector3.UnitX, true, 2, 0.5f, "jump");
+        Assert.Throws<ObjectDisposedException>(() => builder.AddSurface(surface));
         Assert.Throws<ObjectDisposedException>(() =>
             builder.AddObstacleBox(Vector3.Zero, Vector3.One, 0f));
         Assert.Throws<ObjectDisposedException>(() =>
             builder.AddObstacleCylinder(Vector3.Zero, 1f, 1f));
-        Assert.Throws<ObjectDisposedException>(() =>
-            builder.AddAreaModifier(Vector3.Zero, Vector3.One, 1));
-        Assert.Throws<ObjectDisposedException>(() =>
-            builder.AddOffMeshLink(Vector3.Zero, Vector3.UnitX, 0.5f, true, 2));
+        Assert.Throws<ObjectDisposedException>(() => builder.AddAreaModifier(modifier));
+        Assert.Throws<ObjectDisposedException>(() => builder.AddOffMeshLink(link));
         Assert.Throws<ObjectDisposedException>(() => builder.Clear());
         Assert.Throws<ObjectDisposedException>(() =>
+            builder.Bake(0u, NavMeshBakeSettings3D.Default));
+        Assert.Throws<ObjectDisposedException>(() =>
+            builder.RebakeRegion(0u, NavMeshBakeSettings3D.Default, new Aabb3D(Vector3.Zero, Vector3.One)));
+        Assert.Throws<ObjectDisposedException>(() =>
             builder.BakeTiled(1f, 0u, NavMeshBakeSettings3D.Default));
-        // Double dispose must be a no-op.
         builder.Dispose();
     }
 
     [Fact]
-    public void NavMeshBuilder_ExposesBakeTiled()
+    public void NavMeshBuilder_ExposesValueAddAndBakeMembers()
     {
-        var method = typeof(NavMeshBuilder3D).GetMethod(
-            "BakeTiled",
+        var type = typeof(NavMeshBuilder3D);
+        Assert.NotNull(type.GetMethod(nameof(NavMeshBuilder3D.AddSurface), new[] { typeof(BakeSurface) }));
+        Assert.NotNull(type.GetMethod(nameof(NavMeshBuilder3D.AddAreaModifier), new[] { typeof(BakeAreaModifier) }));
+        Assert.NotNull(type.GetMethod(nameof(NavMeshBuilder3D.AddOffMeshLink), new[] { typeof(OffMeshLink) }));
+        Assert.NotNull(type.GetMethod(
+            nameof(NavMeshBuilder3D.Bake),
+            new[] { typeof(uint), typeof(NavMeshBakeSettings3D) }));
+        Assert.NotNull(type.GetMethod(
+            nameof(NavMeshBuilder3D.RebakeRegion),
+            new[] { typeof(uint), typeof(NavMeshBakeSettings3D), typeof(Aabb3D) }));
+        var bakeTiled = type.GetMethod(
+            nameof(NavMeshBuilder3D.BakeTiled),
             new[] { typeof(float), typeof(uint), typeof(NavMeshBakeSettings3D) });
-        Assert.NotNull(method);
-        Assert.False(method!.IsStatic);
+        Assert.NotNull(bakeTiled);
+        Assert.False(bakeTiled!.IsStatic);
+        Assert.Null(type.GetField("AreaInherit"));
     }
-
-    [Fact]
-    public void NavMeshBuilder_DoesNotExposeAreaInheritSentinel()
-    {
-        var field = typeof(NavMeshBuilder3D).GetField("AreaInherit");
-        Assert.Null(field);
-
-        var method = typeof(NavMeshBuilder3D).GetMethod(nameof(NavMeshBuilder3D.AddSurface));
-        Assert.NotNull(method);
-        var areaId = method!.GetParameters()[2];
-        Assert.Equal(typeof(byte?), areaId.ParameterType);
-        Assert.True(areaId.HasDefaultValue);
-        Assert.Null(areaId.DefaultValue);
-    }
-
-    // -------------------------------------------------------------------
-    // FFI round-trip (skipped when the native library is unavailable)
-    // -------------------------------------------------------------------
 
     [Fact]
     public void NavMeshBuilder_CreateAddSurfaceAddObstacleBake_RoundTrip()
@@ -158,9 +169,7 @@ public class NavMeshBuilderTests
         var inds = new uint[] { 0, 2, 1, 0, 3, 2 };
 
         using var builder = new NavMeshBuilder3D();
-        builder.AddSurface(verts.AsSpan(), inds.AsSpan());
-        // 4m x 4m box obstacle near the tile boundary at (32, 32). Half-
-        // extents (2, 2, 2) gives a 4m cube.
+        builder.AddSurface(new BakeSurface(verts, inds));
         builder.AddObstacleBox(new Vector3(32f, 1f, 32f), new Vector3(2f, 2f, 2f), 0f);
 
         var settings = NavMeshBakeSettings3D.Default;
@@ -171,8 +180,6 @@ public class NavMeshBuilderTests
         using var mesh = builder.BakeTiled(32f, 0u, settings);
         Assert.NotNull(mesh);
 
-        // Path must route diagonally around the obstacle, crossing tile (1,0)
-        // or (0,1).
         bool ok = mesh.TryFindPath(
             new Vector3(2f, 0f, 2f),
             new Vector3(60f, 0f, 60f),
@@ -202,29 +209,18 @@ public class NavMeshBuilderTests
         settings.MergeRegionArea = 8;
 
         using var control = new NavMeshBuilder3D();
-        control.AddSurface(verts.AsSpan(), inds.AsSpan());
+        control.AddSurface(new BakeSurface(verts, inds));
         using var controlMesh = control.BakeTiled(32f, 0u, settings);
 
         using var carved = new NavMeshBuilder3D();
-        carved.AddSurface(verts.AsSpan(), inds.AsSpan());
-        // A 12x12m box obstacle centered on the surface; large enough that
-        // the carved tile should report a meaningfully smaller pathable
-        // region than the control bake.
+        carved.AddSurface(new BakeSurface(verts, inds));
         carved.AddObstacleBox(new Vector3(32f, 1f, 32f), new Vector3(6f, 2f, 6f), 0f);
         using var carvedMesh = carved.BakeTiled(32f, 0u, settings);
 
-        // The center of the obstacle must NOT be reachable from a starting
-        // point on the carved mesh. Pathing into the center is the
-        // canonical "did the carve happen" probe used by the Rust suite.
         bool foundPathToObstacleCenter = carvedMesh.TryFindPath(
             new Vector3(2f, 0f, 2f),
             new Vector3(32f, 0f, 32f),
             out _);
-        // The funnel may snap to the nearest poly, but the obstacle's
-        // interior is unwalkable. The path-find call may succeed with a
-        // path that hugs the carve boundary -- the key signal is that the
-        // control mesh produces a *different* result when comparing path
-        // length to the goal. Use the obstacle-free mesh as a baseline.
         bool controlOk = controlMesh.TryFindPath(
             new Vector3(2f, 0f, 2f),
             new Vector3(32f, 0f, 32f),
@@ -232,8 +228,6 @@ public class NavMeshBuilderTests
         Assert.True(controlOk, "control bake (no obstacle) must reach the surface center");
         if (foundPathToObstacleCenter)
         {
-            // The carved path must be longer than the control path: the
-            // obstacle forces a detour around the carved interior.
             carvedMesh.TryFindPath(
                 new Vector3(2f, 0f, 2f),
                 new Vector3(32f, 0f, 32f),
@@ -241,6 +235,40 @@ public class NavMeshBuilderTests
             Assert.True(
                 carvedPath.TotalLength >= controlPath.TotalLength,
                 $"carved path length ({carvedPath.TotalLength}) must be >= control ({controlPath.TotalLength})");
+        }
+    }
+
+    [Fact]
+    public void Bake_And_RebakeRegion_RoundTrip()
+    {
+        if (!TiledNavMeshFfiAvailability.BuilderIsAvailable) return;
+        ulong worldHandle = NativeTestFixtures.acacia_test_world_install();
+        Assert.NotEqual(0ul, worldHandle);
+        try
+        {
+            var verts = new[]
+            {
+                new Vector3(0f, 0f, 0f),
+                new Vector3(16f, 0f, 0f),
+                new Vector3(16f, 0f, 16f),
+                new Vector3(0f, 0f, 16f),
+            };
+            var inds = new uint[] { 0, 2, 1, 0, 3, 2 };
+            var settings = NavMeshBakeSettings3D.Default;
+            settings.CellSize = 1.0f;
+            settings.MinRegionArea = 4;
+            settings.MergeRegionArea = 8;
+
+            using var builder = new NavMeshBuilder3D();
+            builder.AddSurface(new BakeSurface(verts, inds));
+            builder.AddAreaModifier(new BakeAreaModifier(3, AreaModifierShape.Sphere(2f), new Vector3(8f, 0f, 8f)));
+            builder.AddOffMeshLink(new OffMeshLink(new Vector3(2f, 0f, 2f), new Vector3(14f, 0f, 14f), true, 2, 0.5f, "jump"));
+            builder.Bake(0u, settings);
+            builder.RebakeRegion(0u, settings, new Aabb3D(new Vector3(4f, -1f, 4f), new Vector3(12f, 2f, 12f)));
+        }
+        finally
+        {
+            Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(worldHandle));
         }
     }
 

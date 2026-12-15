@@ -454,6 +454,8 @@ internal static class TiledNavMeshFfiAvailability
         "acacia_nav3d_builder_add_obstacle_cylinder",
         "acacia_nav3d_builder_add_area_modifier",
         "acacia_nav3d_builder_add_off_mesh_link",
+        "acacia_nav3d_builder_bake",
+        "acacia_nav3d_builder_rebake_region",
         "acacia_nav3d_builder_bake_tiled",
         "acacia_nav3d_bake_tiled_count",
         "acacia_nav3d_bake_tiled_get_tile",

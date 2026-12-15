@@ -331,7 +331,7 @@ public sealed class NativeFfiRequirementTests
             3,
             Count(sources, @"if \(!CollectionsFfiAvailability\.\w+IsAvailable\) return;"));
         Assert.Equal(
-            31,
+            30,
             Count(sources, @"if \(!TiledNavMeshFfiAvailability\.\w+IsAvailable\) return;"));
         Assert.Equal(
             1,

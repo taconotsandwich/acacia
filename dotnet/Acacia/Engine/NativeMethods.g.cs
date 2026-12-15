@@ -30860,21 +30860,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-    /// <summary>Append a box area modifier volume to the builder. `min` / `max` are the world-space AABB corners; cells inside the volume are rewritten to `area_id` during bake.</summary>
+    /// <summary>Append a bake-time area modifier volume (shape_kind 0 = box, 1 = sphere) to the builder.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_builder_add_area_modifier")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_nav3d_builder_add_area_modifier_native(ulong handle, Vec3 min, Vec3 max, byte area_id);
+    private static partial byte acacia_nav3d_builder_add_area_modifier_native(ulong handle, byte area_id, byte shape_kind, Vec3 half_extents, float radius, Vec3 transform_pos, Quat transform_rot);
 
-    internal static byte acacia_nav3d_builder_add_area_modifier(ulong handle, Vec3 min, Vec3 max, byte area_id)
+    internal static byte acacia_nav3d_builder_add_area_modifier(ulong handle, byte area_id, byte shape_kind, Vec3 half_extents, float radius, Vec3 transform_pos, Quat transform_rot)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav3d_builder_add_area_modifier_native(handle, min, max, area_id);
+            return acacia_nav3d_builder_add_area_modifier_native(handle, area_id, shape_kind, half_extents, radius, transform_pos, transform_rot);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav3d_builder_add_area_modifier_native(handle, min, max, area_id);
+            return acacia_nav3d_builder_add_area_modifier_native(handle, area_id, shape_kind, half_extents, radius, transform_pos, transform_rot);
         }
         finally
         {
@@ -30884,25 +30884,73 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-    /// <summary>Append an off-mesh link to the builder. `radius` is the link's traversal half-width.</summary>
+    /// <summary>Append an off-mesh link to the builder.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_builder_add_off_mesh_link")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_nav3d_builder_add_off_mesh_link_native(ulong handle, Vec3 start, Vec3 end, float radius, byte bidirectional, byte area_id);
+    private static partial byte acacia_nav3d_builder_add_off_mesh_link_native(ulong handle, Vec3 start, Vec3 end, float width, byte bidirectional, byte area_id, IntPtr tag_ptr, uint tag_len);
 
-    internal static byte acacia_nav3d_builder_add_off_mesh_link(ulong handle, Vec3 start, Vec3 end, float radius, byte bidirectional, byte area_id)
+    internal static byte acacia_nav3d_builder_add_off_mesh_link(ulong handle, Vec3 start, Vec3 end, float width, byte bidirectional, byte area_id, IntPtr tag_ptr, uint tag_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav3d_builder_add_off_mesh_link_native(handle, start, end, radius, bidirectional, area_id);
+            return acacia_nav3d_builder_add_off_mesh_link_native(handle, start, end, width, bidirectional, area_id, tag_ptr, tag_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav3d_builder_add_off_mesh_link_native(handle, start, end, radius, bidirectional, area_id);
+            return acacia_nav3d_builder_add_off_mesh_link_native(handle, start, end, width, bidirectional, area_id, tag_ptr, tag_len);
         }
         finally
         {
             FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_nav3d_builder_add_off_mesh_link", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
+    /// <summary>Bake a single-mesh 3D navmesh through the builder and load it into NavigationWorld3D for `agent_type_id`.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_builder_bake")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_nav3d_builder_bake_native(ulong handle, FfiNavMeshBakeSettings3D settings, uint agent_type_id);
+
+    internal static StatusCode acacia_nav3d_builder_bake(ulong handle, FfiNavMeshBakeSettings3D settings, uint agent_type_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav3d_builder_bake_native(handle, settings, agent_type_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav3d_builder_bake_native(handle, settings, agent_type_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_nav3d_builder_bake", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
+    /// <summary>Incrementally rebake the dirty region of the loaded 3D navmesh for `agent_type_id` and install the updated mesh into NavigationWorld3D.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav3d_builder_rebake_region")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_nav3d_builder_rebake_region_native(ulong handle, FfiNavMeshBakeSettings3D settings, uint agent_type_id, Vec3 dirty_min, Vec3 dirty_max);
+
+    internal static StatusCode acacia_nav3d_builder_rebake_region(ulong handle, FfiNavMeshBakeSettings3D settings, uint agent_type_id, Vec3 dirty_min, Vec3 dirty_max)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav3d_builder_rebake_region_native(handle, settings, agent_type_id, dirty_min, dirty_max);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav3d_builder_rebake_region_native(handle, settings, agent_type_id, dirty_min, dirty_max);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_nav3d_builder_rebake_region", __ffiStart);
         }
     }
 

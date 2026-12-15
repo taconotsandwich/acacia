@@ -29,4 +29,4 @@ pub use inputs::{
 };
 
 mod bake;
-pub use bake::acacia_nav3d_builder_bake_tiled;
+pub use bake::{acacia_nav3d_builder_bake, acacia_nav3d_builder_bake_tiled, acacia_nav3d_builder_rebake_region};

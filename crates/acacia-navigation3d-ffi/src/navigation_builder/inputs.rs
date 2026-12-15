@@ -1,15 +1,27 @@
+use acacia_navigation::area::MAX_AREAS;
 use acacia_navigation3d::AreaModifierShape;
 use acacia_navigation3d::bake::{BakeAreaModifier, BakeSurface};
 use acacia_navigation3d::off_mesh_link::OffMeshLink;
-use acacia_scripting_core::abi::slice;
+use acacia_scripting_core::abi::{slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::{FfiBool, FfiVec3, report};
+use acacia_scripting_core::{FfiBool, FfiQuat, FfiVec3, report};
 use glam::{Quat, Vec3};
 
 use super::registry;
 
+const AREA_MODIFIER_SHAPE_BOX: u8 = 0;
+const AREA_MODIFIER_SHAPE_SPHERE: u8 = 1;
+
 fn vec3_from_ffi(v: FfiVec3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
+}
+
+fn quat_from_ffi(q: FfiQuat) -> Option<Quat> {
+    let quat = Quat::from_xyzw(q.x, q.y, q.z, q.w);
+    if !quat.is_finite() || quat.length_squared() <= 0.0 {
+        return None;
+    }
+    Some(quat.normalize())
 }
 
 /// Append a triangle surface (vertices + indices) to the builder. `area_id`
@@ -40,6 +52,10 @@ pub unsafe extern "C" fn acacia_nav3d_builder_add_surface(
         }
         if vertex_count == 0 || index_count == 0 {
             set_last_error("add_surface requires non-empty vertices and indices");
+            return false;
+        }
+        if area_id != u8::MAX && usize::from(area_id) >= MAX_AREAS {
+            set_last_error("add_surface area_id must be below 64 or 255");
             return false;
         }
         // SAFETY: C# passes `vertices_ptr` as `vertex_count` readable vertices.
@@ -121,72 +137,125 @@ pub extern "C" fn acacia_nav3d_builder_add_obstacle_cylinder(
     })
 }
 
-/// Append a box area modifier volume to the builder. `min` and `max` are
-/// the world-space AABB corners of the modifier; the call computes the
-/// equivalent center + half-extents internally so the C# side passes
-/// intuitive bounds without juggling quaternions.
+/// Append a bake-time area modifier volume to the builder.
+/// `shape_kind == 0` uses `half_extents` as an oriented box; `shape_kind == 1`
+/// uses `radius` as a sphere.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav3d_builder_add_area_modifier(handle: u64, min: FfiVec3, max: FfiVec3, area_id: u8) -> bool {
+pub extern "C" fn acacia_nav3d_builder_add_area_modifier(
+    handle: u64,
+    area_id: u8,
+    shape_kind: u8,
+    half_extents: FfiVec3,
+    radius: f32,
+    transform_pos: FfiVec3,
+    transform_rot: FfiQuat,
+) -> bool {
     acacia_scripting_core::abi::guard(|| {
         if handle == 0 {
             return false;
         }
-        let mn = vec3_from_ffi(min);
-        let mx = vec3_from_ffi(max);
-        if !(mn.is_finite() && mx.is_finite()) {
-            set_last_error("add_area_modifier bounds must be finite");
+        if usize::from(area_id) >= MAX_AREAS {
+            set_last_error("add_area_modifier area_id must be below 64");
             return false;
         }
-        let center = (mn + mx) * 0.5;
-        let half = (mx - mn).abs() * 0.5;
+        let pos = vec3_from_ffi(transform_pos);
+        if !pos.is_finite() {
+            set_last_error("add_area_modifier transform_pos must be finite");
+            return false;
+        }
+        let Some(rot) = quat_from_ffi(transform_rot) else {
+            set_last_error("add_area_modifier transform_rot must be a finite non-zero quaternion");
+            return false;
+        };
+        let shape = match shape_kind {
+            AREA_MODIFIER_SHAPE_BOX => {
+                let half = vec3_from_ffi(half_extents);
+                if !half.is_finite() || half.min_element() <= 0.0 {
+                    set_last_error("add_area_modifier box half_extents must be positive and finite");
+                    return false;
+                }
+                AreaModifierShape::Box { half_extents: half }
+            }
+            AREA_MODIFIER_SHAPE_SPHERE => {
+                if !radius.is_finite() || radius <= 0.0 {
+                    set_last_error("add_area_modifier sphere radius must be positive and finite");
+                    return false;
+                }
+                AreaModifierShape::Sphere { radius }
+            }
+            _ => {
+                set_last_error("add_area_modifier shape_kind must be 0 (box) or 1 (sphere)");
+                return false;
+            }
+        };
         registry::with_builder_mut(handle, |entry| {
             entry.add_area_modifier(BakeAreaModifier {
                 area: area_id,
-                shape: AreaModifierShape::Box { half_extents: half },
-                transform_pos: center,
-                transform_rot: Quat::IDENTITY,
+                shape,
+                transform_pos: pos,
+                transform_rot: rot,
             });
         })
         .is_some()
     })
 }
 
-/// Append an off-mesh link to the builder. `area_id` is the link's traversal
-/// area (use [`acacia_navigation::area::AREA_JUMP`] = 2 for the default
-/// jump tag). The tag is left blank; callers needing tag metadata should
-/// stamp it via a future tag-aware export.
+/// Append an off-mesh link to the builder.
+///
+/// # Safety
+///
+/// `tag_ptr` points to `tag_len` readable UTF-8 bytes, or `tag_len` is 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav3d_builder_add_off_mesh_link(
+pub unsafe extern "C" fn acacia_nav3d_builder_add_off_mesh_link(
     handle: u64,
     start: FfiVec3,
     end: FfiVec3,
-    radius: f32,
+    width: f32,
     bidirectional: FfiBool,
     area_id: u8,
+    tag_ptr: *const u8,
+    tag_len: u32,
 ) -> bool {
     acacia_scripting_core::abi::guard(|| {
         if handle == 0 {
             return false;
         }
-        if !radius.is_finite() || radius <= 0.0 {
-            set_last_error("add_off_mesh_link radius must be positive and finite");
+        let start = vec3_from_ffi(start);
+        let end = vec3_from_ffi(end);
+        if !(start.is_finite() && end.is_finite()) {
+            set_last_error("add_off_mesh_link endpoints must be finite");
             return false;
         }
+        if !width.is_finite() || width <= 0.0 {
+            set_last_error("add_off_mesh_link width must be positive and finite");
+            return false;
+        }
+        if usize::from(area_id) >= MAX_AREAS {
+            set_last_error("add_off_mesh_link area_id must be below 64");
+            return false;
+        }
+        let tag = if tag_len == 0 {
+            String::new()
+        } else {
+            // SAFETY: C# passes `tag_ptr` as `tag_len` readable UTF-8 bytes.
+            match unsafe { utf8(tag_ptr, tag_len) } {
+                Ok(s) => s.to_string(),
+                Err(err) => {
+                    report("tag_ptr", err);
+                    return false;
+                }
+            }
+        };
         registry::with_builder_mut(handle, |entry| {
             entry.add_off_mesh_link(OffMeshLink {
-                start: vec3_from_ffi(start),
-                end: vec3_from_ffi(end),
+                start,
+                end,
                 bidirectional: bool::from(bidirectional),
                 area: area_id,
-                // OffMeshLink's `width` is the agent-radius threshold for who can
-                // use the link (per the field doc: "agents wider than this cannot
-                // use it"). The FFI surface names it `radius` to match the C# API
-                // expectations; the units agree (matching the default 0.5m for a
-                // standard humanoid agent).
-                width: radius,
-                tag: String::new(),
+                width,
+                tag,
             });
         })
         .is_some()

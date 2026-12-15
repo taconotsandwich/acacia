@@ -1,19 +1,16 @@
 #nullable enable
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Text;
+using Acacia.Engine.Mathematics;
 using Acacia.Engine.Navigation;
 
 namespace Acacia.Engine.Navigation3D;
 
 /// <summary>
 /// Handle-owning wrapper over a native <c>NavMeshBuilder3D</c>. Lets C# callers
-/// stage non-trivial bake input (multiple surfaces, obstacles, area
-/// modifiers, off-mesh links) and then drive a tiled bake through
-/// <see cref="BakeTiled(float, uint, NavMeshBakeSettings3D)"/>.
-///
-/// Mirrors <see cref="TiledNavMesh"/> in shape: opaque non-zero handle held
-/// for the lifetime of the instance, <see cref="IDisposable"/> releases the
-/// native registry entry. Disposing twice is safe.
+/// stage bake input (surfaces, obstacles, area modifiers, off-mesh links) and
+/// run single-mesh, incremental-region, or tiled bakes.
 /// </summary>
 public sealed class NavMeshBuilder3D : IDisposable
 {
@@ -22,15 +19,9 @@ public sealed class NavMeshBuilder3D : IDisposable
     private ulong _handle;
     private bool _disposed;
 
-    /// <summary>Native handle used by <see cref="BakeTiled(float, uint, NavMeshBakeSettings3D)"/>.</summary>
     internal ulong Handle => _handle;
 
-    /// <summary>
-    /// Allocate a fresh empty builder.
-    /// </summary>
-    /// <exception cref="InvalidOperationException">
-    /// The native allocator returned a zero handle.
-    /// </exception>
+    /// <summary>Allocate a fresh empty builder.</summary>
     public NavMeshBuilder3D()
     {
         ulong handle = NativeMethods.acacia_nav3d_builder_create();
@@ -40,41 +31,19 @@ public sealed class NavMeshBuilder3D : IDisposable
         _handle = handle;
     }
 
-    /// <summary>
-    /// Append a triangle surface (vertices + indices). <paramref name="areaId"/>
-    /// is the per-surface area override; pass <c>null</c> to keep the bake's
-    /// default Walkable area.
-    /// </summary>
-    /// <exception cref="ObjectDisposedException">This instance is disposed.</exception>
-    /// <exception cref="ArgumentException">
-    /// <paramref name="vertices"/> or <paramref name="indices"/> is empty.
-    /// </exception>
-    /// <exception cref="InvalidOperationException">
-    /// The native call failed.
-    /// </exception>
-    public void AddSurface(
-        ReadOnlySpan<Vector3> vertices,
-        ReadOnlySpan<uint> indices,
-        byte? areaId = null)
+    /// <summary>Append a triangle surface to the builder.</summary>
+    public void AddSurface(BakeSurface surface)
     {
         ThrowIfDisposed();
-        if (vertices.IsEmpty)
-            throw new ArgumentException("vertices must not be empty.", nameof(vertices));
-        if (indices.IsEmpty)
-            throw new ArgumentException("indices must not be empty.", nameof(indices));
-        NavigationGuards.RequireTriangleIndices(indices, vertices.Length, nameof(indices));
+        surface.Validate(nameof(surface));
 
-        // Repack into the FFI Vec3 layout (System.Numerics.Vector3 has padding
-        // alignment differences on some runtimes, so we copy through Vec3 to
-        // make the marshal explicit).
+        ReadOnlySpan<Vector3> vertices = surface.Vertices;
+        ReadOnlySpan<uint> indices = surface.Indices;
         var ffiVerts = new Vec3[vertices.Length];
         for (int i = 0; i < vertices.Length; i++)
-        {
-            NavigationGuards.RequireFinite(vertices[i], nameof(vertices));
-            ffiVerts[i] = new Vec3 { X = vertices[i].X, Y = vertices[i].Y, Z = vertices[i].Z };
-        }
+            ffiVerts[i] = ToVec3(vertices[i]);
 
-        byte nativeAreaId = areaId ?? AreaInheritNative;
+        byte nativeAreaId = surface.AreaOverride ?? AreaInheritNative;
 
         unsafe
         {
@@ -99,8 +68,6 @@ public sealed class NavMeshBuilder3D : IDisposable
     /// Append a box obstacle. <paramref name="rotationY"/> is a rotation
     /// around the world Y axis in radians.
     /// </summary>
-    /// <exception cref="ObjectDisposedException">This instance is disposed.</exception>
-    /// <exception cref="InvalidOperationException">The native call failed.</exception>
     public void AddObstacleBox(Vector3 center, Vector3 halfExtents, float rotationY = 0f)
     {
         ThrowIfDisposed();
@@ -120,15 +87,7 @@ public sealed class NavMeshBuilder3D : IDisposable
                 NativeErrors.Describe("acacia_nav3d_builder_add_obstacle_box failed"));
     }
 
-    /// <summary>
-    /// Append a cylinder obstacle.
-    /// </summary>
-    /// <exception cref="ObjectDisposedException">This instance is disposed.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="height"/> or <paramref name="radius"/> is not positive
-    /// and finite.
-    /// </exception>
-    /// <exception cref="InvalidOperationException">The native call failed.</exception>
+    /// <summary>Append a cylinder obstacle.</summary>
     public void AddObstacleCylinder(Vector3 baseCenter, float height, float radius)
     {
         ThrowIfDisposed();
@@ -145,70 +104,55 @@ public sealed class NavMeshBuilder3D : IDisposable
                 NativeErrors.Describe("acacia_nav3d_builder_add_obstacle_cylinder failed"));
     }
 
-    /// <summary>
-    /// Append a box area modifier volume. Cells inside <paramref name="min"/>
-    /// to <paramref name="max"/> (world-space AABB corners) are rewritten to
-    /// <paramref name="areaId"/> during bake.
-    /// </summary>
-    /// <exception cref="ObjectDisposedException">This instance is disposed.</exception>
-    /// <exception cref="InvalidOperationException">The native call failed.</exception>
-    public void AddAreaModifier(Vector3 min, Vector3 max, byte areaId)
+    /// <summary>Append a bake-time area modifier volume.</summary>
+    public void AddAreaModifier(BakeAreaModifier modifier)
     {
         ThrowIfDisposed();
-        NavigationGuards.RequireFinite(min, nameof(min));
-        NavigationGuards.RequireFinite(max, nameof(max));
-        if (min.X > max.X || min.Y > max.Y || min.Z > max.Z)
-            throw new ArgumentException(
-                "Area modifier min must be less than or equal to max on every axis.",
-                nameof(min));
+        modifier.Validate(nameof(modifier));
         byte ok = NativeMethods.acacia_nav3d_builder_add_area_modifier(
             _handle,
-            ToVec3(min),
-            ToVec3(max),
-            areaId);
+            modifier.Area,
+            (byte)modifier.Shape.Kind,
+            ToVec3(modifier.Shape.HalfExtents),
+            modifier.Shape.Radius,
+            ToVec3(modifier.TransformPos),
+            ToQuat(modifier.TransformRot));
         if (!NavigationGuards.ReadBoolByte(ok, nameof(AddAreaModifier)))
             throw new InvalidOperationException(
                 NativeErrors.Describe("acacia_nav3d_builder_add_area_modifier failed"));
     }
 
-    /// <summary>
-    /// Append an off-mesh link. <paramref name="radius"/> is the link's
-    /// traversal half-width.
-    /// </summary>
-    /// <exception cref="ObjectDisposedException">This instance is disposed.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="radius"/> is not positive and finite.
-    /// </exception>
-    /// <exception cref="InvalidOperationException">The native call failed.</exception>
-    public void AddOffMeshLink(
-        Vector3 start,
-        Vector3 end,
-        float radius,
-        bool bidirectional,
-        byte areaId)
+    /// <summary>Append an off-mesh link to the builder.</summary>
+    public void AddOffMeshLink(OffMeshLink link)
     {
         ThrowIfDisposed();
-        NavigationGuards.RequireFinite(start, nameof(start));
-        NavigationGuards.RequireFinite(end, nameof(end));
-        NavigationGuards.RequirePositive(radius, nameof(radius));
-        byte ok = NativeMethods.acacia_nav3d_builder_add_off_mesh_link(
-            _handle,
-            ToVec3(start),
-            ToVec3(end),
-            radius,
-            bidirectional ? (byte)1 : (byte)0,
-            areaId);
-        if (!NavigationGuards.ReadBoolByte(ok, nameof(AddOffMeshLink)))
-            throw new InvalidOperationException(
-                NativeErrors.Describe("acacia_nav3d_builder_add_off_mesh_link failed"));
+        NavigationGuards.RequireFinite(link.Start, nameof(link));
+        NavigationGuards.RequireFinite(link.End, nameof(link));
+        NavigationGuards.RequireAreaIndex(link.Area, nameof(link));
+        NavigationGuards.RequirePositive(link.Width, nameof(link));
+        string tag = link.Tag ?? string.Empty;
+        byte[] tagBytes = tag.Length == 0 ? Array.Empty<byte>() : Encoding.UTF8.GetBytes(tag);
+        unsafe
+        {
+            fixed (byte* tagPtr = tagBytes)
+            {
+                byte ok = NativeMethods.acacia_nav3d_builder_add_off_mesh_link(
+                    _handle,
+                    ToVec3(link.Start),
+                    ToVec3(link.End),
+                    link.Width,
+                    link.Bidirectional ? (byte)1 : (byte)0,
+                    link.Area,
+                    (IntPtr)tagPtr,
+                    (uint)tagBytes.Length);
+                if (!NavigationGuards.ReadBoolByte(ok, nameof(AddOffMeshLink)))
+                    throw new InvalidOperationException(
+                        NativeErrors.Describe("acacia_nav3d_builder_add_off_mesh_link failed"));
+            }
+        }
     }
 
-    /// <summary>
-    /// Clear the builder's staged input without destroying the handle. Useful
-    /// when the same builder is reused for multiple bakes with different
-    /// settings.
-    /// </summary>
-    /// <exception cref="ObjectDisposedException">This instance is disposed.</exception>
+    /// <summary>Clear the builder's staged input without destroying the handle.</summary>
     public void Clear()
     {
         ThrowIfDisposed();
@@ -219,14 +163,44 @@ public sealed class NavMeshBuilder3D : IDisposable
     }
 
     /// <summary>
+    /// Bake this builder's staged input into a single-mesh 3D navmesh and load
+    /// it into <see cref="NavigationWorld3D"/> for <paramref name="agentTypeId"/>.
+    /// </summary>
+    public void Bake(uint agentTypeId, NavMeshBakeSettings3D settings)
+    {
+        ThrowIfDisposed();
+        RequireBakeSettings(settings, nameof(settings));
+        NavigationGuards.ThrowIfFailed(
+            NativeMethods.acacia_nav3d_builder_bake(_handle, settings.ToNative(), agentTypeId),
+            $"NavMeshBuilder3D.{nameof(Bake)} failed");
+    }
+
+    /// <summary>
+    /// Incrementally rebake polygons overlapping <paramref name="dirtyBounds"/>
+    /// on the navmesh currently loaded for <paramref name="agentTypeId"/>.
+    /// </summary>
+    public void RebakeRegion(uint agentTypeId, NavMeshBakeSettings3D settings, Aabb3D dirtyBounds)
+    {
+        ThrowIfDisposed();
+        RequireBakeSettings(settings, nameof(settings));
+        NavigationGuards.RequireFinite(dirtyBounds.Min, nameof(dirtyBounds));
+        NavigationGuards.RequireFinite(dirtyBounds.Max, nameof(dirtyBounds));
+        if (dirtyBounds.IsEmpty)
+            throw new ArgumentException("dirtyBounds must not be empty.", nameof(dirtyBounds));
+        NavigationGuards.ThrowIfFailed(
+            NativeMethods.acacia_nav3d_builder_rebake_region(
+                _handle,
+                settings.ToNative(),
+                agentTypeId,
+                ToVec3(dirtyBounds.Min),
+                ToVec3(dirtyBounds.Max)),
+            $"NavMeshBuilder3D.{nameof(RebakeRegion)} failed");
+    }
+
+    /// <summary>
     /// Bake this builder's staged input into a tile-aware navmesh. The caller
     /// owns the returned mesh and must dispose it.
     /// </summary>
-    /// <exception cref="ObjectDisposedException">This instance is disposed.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="tileSize"/> or a bake setting is invalid.
-    /// </exception>
-    /// <exception cref="InvalidOperationException">The native bake call failed.</exception>
     public TiledNavMesh BakeTiled(
         float tileSize,
         uint agentTypeId,
@@ -337,6 +311,8 @@ public sealed class NavMeshBuilder3D : IDisposable
     }
 
     private static Vec3 ToVec3(Vector3 v) => new() { X = v.X, Y = v.Y, Z = v.Z };
+
+    private static Quat ToQuat(Quaternion q) => new() { X = q.X, Y = q.Y, Z = q.Z, W = q.W };
 
     internal static void RequireBakeSettings(NavMeshBakeSettings3D settings, string name)
     {

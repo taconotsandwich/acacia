@@ -817,11 +817,14 @@ name = "acacia_nav3d_builder_add_area_modifier"
 returns = "bool"
 params = [
     { name = "handle", type = "u64" },
-    { name = "min", type = "Vec3" },
-    { name = "max", type = "Vec3" },
     { name = "area_id", type = "u8" },
+    { name = "shape_kind", type = "u8" },
+    { name = "half_extents", type = "Vec3" },
+    { name = "radius", type = "f32" },
+    { name = "transform_pos", type = "Vec3" },
+    { name = "transform_rot", type = "Quat" },
 ]
-doc = "Append a box area modifier volume to the builder. `min` / `max` are the world-space AABB corners; cells inside the volume are rewritten to `area_id` during bake."
+doc = "Append a bake-time area modifier volume (shape_kind 0 = box, 1 = sphere) to the builder."
 
 [[functions]]
 name = "acacia_nav3d_builder_add_off_mesh_link"
@@ -830,11 +833,35 @@ params = [
     { name = "handle", type = "u64" },
     { name = "start", type = "Vec3" },
     { name = "end", type = "Vec3" },
-    { name = "radius", type = "f32" },
-    { name = "bidirectional", type = "bool" },
+    { name = "width", type = "f32" },
+    { name = "bidirectional", type = "u8" },
     { name = "area_id", type = "u8" },
+    { name = "tag_ptr", type = "*const u8" },
+    { name = "tag_len", type = "u32" },
 ]
-doc = "Append an off-mesh link to the builder. `radius` is the link's traversal half-width."
+doc = "Append an off-mesh link to the builder."
+
+[[functions]]
+name = "acacia_nav3d_builder_bake"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "settings", type = "NavMeshBakeSettingsFfi" },
+    { name = "agent_type_id", type = "u32" },
+]
+doc = "Bake a single-mesh 3D navmesh through the builder and load it into NavigationWorld3D for `agent_type_id`."
+
+[[functions]]
+name = "acacia_nav3d_builder_rebake_region"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "settings", type = "NavMeshBakeSettingsFfi" },
+    { name = "agent_type_id", type = "u32" },
+    { name = "dirty_min", type = "Vec3" },
+    { name = "dirty_max", type = "Vec3" },
+]
+doc = "Incrementally rebake the dirty region of the loaded 3D navmesh for `agent_type_id` and install the updated mesh into NavigationWorld3D."
 
 [[functions]]
 name = "acacia_nav3d_builder_bake_tiled"

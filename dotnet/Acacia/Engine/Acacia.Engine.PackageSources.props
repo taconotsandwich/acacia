@@ -626,6 +626,8 @@
     <Compile Include="Navigation/NavigationGuards.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D;'))))">
+    <Compile Include="Navigation3D/BakeAreaModifier.cs" />
+    <Compile Include="Navigation3D/BakeSurface.cs" />
     <Compile Include="Navigation3D/NavMeshBuilder3D.cs" />
     <Compile Include="Navigation3D/NavMeshStats.cs" />
     <Compile Include="Navigation3D/TiledNavMesh.cs" />

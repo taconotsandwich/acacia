@@ -1,12 +1,16 @@
+use acacia_ecs::World;
+use acacia_navigation3d::NavigationWorld3D;
 use acacia_scripting_core::error_buffer::peek_last_error;
-use acacia_scripting_core::{FfiBool, FfiVec3};
+use acacia_scripting_core::ffi::world_ptr::enter_world;
+use acacia_scripting_core::{FfiBool, FfiQuat, FfiVec3, StatusCode};
 
 use crate::bake_tiled::FfiNavMeshBakeSettings3D;
 use crate::navigation_builder::{
     acacia_nav3d_builder_add_area_modifier, acacia_nav3d_builder_add_obstacle_box,
     acacia_nav3d_builder_add_obstacle_cylinder, acacia_nav3d_builder_add_off_mesh_link,
-    acacia_nav3d_builder_add_surface, acacia_nav3d_builder_bake_tiled, acacia_nav3d_builder_clear,
-    acacia_nav3d_builder_create, acacia_nav3d_builder_destroy,
+    acacia_nav3d_builder_add_surface, acacia_nav3d_builder_bake, acacia_nav3d_builder_bake_tiled,
+    acacia_nav3d_builder_clear, acacia_nav3d_builder_create, acacia_nav3d_builder_destroy,
+    acacia_nav3d_builder_rebake_region,
 };
 
 #[test]
@@ -94,55 +98,145 @@ fn add_obstacle_cylinder_validates_dimensions() {
 }
 
 #[test]
-fn add_area_modifier_rejects_non_finite_bounds() {
+fn add_area_modifier_validates_box_sphere_and_transform() {
     let h = acacia_nav3d_builder_create();
-    let mn = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
-    let mx = FfiVec3 {
+    let zero = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
+    let one = FfiVec3 { x: 1.0, y: 1.0, z: 1.0 };
+    let nan = FfiVec3 {
         x: f32::NAN,
         y: 1.0,
         z: 1.0,
     };
-    assert!(!acacia_nav3d_builder_add_area_modifier(h, mn, mx, 1));
+    let identity = FfiQuat {
+        x: 0.0,
+        y: 0.0,
+        z: 0.0,
+        w: 1.0,
+    };
+    assert!(!acacia_nav3d_builder_add_area_modifier(
+        h, 1, 0, nan, 0.0, zero, identity
+    ));
+    assert!(!acacia_nav3d_builder_add_area_modifier(
+        h, 1, 1, zero, 0.0, zero, identity
+    ));
+    assert!(!acacia_nav3d_builder_add_area_modifier(
+        h, 1, 2, one, 1.0, zero, identity
+    ));
+    assert!(!acacia_nav3d_builder_add_area_modifier(
+        h, 64, 0, one, 0.0, zero, identity
+    ));
+    assert!(acacia_nav3d_builder_add_area_modifier(
+        h, 1, 0, one, 0.0, zero, identity
+    ));
+    assert!(acacia_nav3d_builder_add_area_modifier(
+        h, 2, 1, zero, 2.5, zero, identity
+    ));
     assert!(acacia_nav3d_builder_destroy(h));
 }
 
 #[test]
-fn add_off_mesh_link_rejects_invalid_radius() {
+fn add_off_mesh_link_validates_width_and_tag() {
     let h = acacia_nav3d_builder_create();
     let start = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
     let end = FfiVec3 { x: 1.0, y: 0.0, z: 0.0 };
-    assert!(!acacia_nav3d_builder_add_off_mesh_link(
-        h,
-        start,
-        end,
-        0.0,
-        FfiBool::FALSE,
-        2
-    ));
-    assert!(!acacia_nav3d_builder_add_off_mesh_link(
-        h,
-        start,
-        end,
-        f32::NAN,
-        FfiBool::FALSE,
-        2
-    ));
-    assert!(acacia_nav3d_builder_add_off_mesh_link(
-        h,
-        start,
-        end,
-        0.5,
-        FfiBool::TRUE,
-        2
-    ));
-    assert!(acacia_nav3d_builder_add_off_mesh_link(
-        h,
-        start,
-        end,
-        0.5,
-        FfiBool(2),
-        2
-    ));
+    let tag = b"jump";
+    // SAFETY: empty tag uses null with len 0; non-empty tag points to valid UTF-8 bytes.
+    unsafe {
+        assert!(!acacia_nav3d_builder_add_off_mesh_link(
+            h,
+            start,
+            end,
+            0.0,
+            FfiBool::FALSE,
+            2,
+            std::ptr::null(),
+            0,
+        ));
+        assert!(!acacia_nav3d_builder_add_off_mesh_link(
+            h,
+            start,
+            end,
+            f32::NAN,
+            FfiBool::FALSE,
+            2,
+            std::ptr::null(),
+            0,
+        ));
+        assert!(acacia_nav3d_builder_add_off_mesh_link(
+            h,
+            start,
+            end,
+            0.5,
+            FfiBool::TRUE,
+            2,
+            tag.as_ptr(),
+            tag.len() as u32,
+        ));
+        assert!(acacia_nav3d_builder_add_off_mesh_link(
+            h,
+            start,
+            end,
+            0.5,
+            FfiBool(2),
+            2,
+            std::ptr::null(),
+            0,
+        ));
+    }
+    assert!(acacia_nav3d_builder_destroy(h));
+}
+
+#[test]
+fn bake_and_rebake_region_load_into_navigation_world() {
+    let h = acacia_nav3d_builder_create();
+    let verts = [
+        FfiVec3 { x: 0.0, y: 0.0, z: 0.0 },
+        FfiVec3 { x: 16.0, y: 0.0, z: 0.0 },
+        FfiVec3 { x: 16.0, y: 0.0, z: 16.0 },
+        FfiVec3 { x: 0.0, y: 0.0, z: 16.0 },
+    ];
+    let indices: [u32; 6] = [0, 2, 1, 0, 3, 2];
+    // SAFETY: `verts` and `indices` are readable for their lengths.
+    unsafe {
+        assert!(acacia_nav3d_builder_add_surface(
+            h,
+            verts.as_ptr(),
+            verts.len() as u32,
+            indices.as_ptr(),
+            indices.len() as u32,
+            u8::MAX,
+        ));
+    }
+    let mut world = World::new();
+    enter_world(&mut world, |scope| {
+        assert_eq!(
+            acacia_nav3d_builder_rebake_region(
+                h,
+                default_settings(),
+                0,
+                FfiVec3 { x: 2.0, y: -1.0, z: 2.0 },
+                FfiVec3 { x: 8.0, y: 2.0, z: 8.0 },
+            ),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(acacia_nav3d_builder_bake(h, default_settings(), 0), StatusCode::Ok);
+        let gen_after_bake = scope.with_mut(|w| w.resource::<NavigationWorld3D>().navmesh_generation(0));
+        assert_eq!(gen_after_bake, 1);
+
+        assert_eq!(
+            acacia_nav3d_builder_rebake_region(
+                h,
+                default_settings(),
+                0,
+                FfiVec3 { x: 2.0, y: -1.0, z: 2.0 },
+                FfiVec3 { x: 8.0, y: 2.0, z: 8.0 },
+            ),
+            StatusCode::Ok
+        );
+        let gen_after_rebake = scope.with_mut(|w| w.resource::<NavigationWorld3D>().navmesh_generation(0));
+        assert_eq!(gen_after_rebake, 2);
+    })
+    .expect("world pointer set");
     assert!(acacia_nav3d_builder_destroy(h));
 }
 
