@@ -3983,12 +3983,16 @@ excluded_directories = ["bin", "obj"]
 requirements = []
 files = [
   "AssertionTests.cs",
+  "CommandJsonContext.cs",
+  "CommandState.cs",
   "CommandTests.cs",
   "EngineEventLoopCollection.cs",
   "TestDispatcherTests.cs",
   "TestEventProbeTests.cs",
   "TestExecutionTests.cs",
   "TestRegistrationGeneratorTests.cs",
+  "SelectedState.cs",
+  "SnapshotJsonContext.cs",
   "TestSnapshotTests.cs",
   "TestUITests.cs",
   "TrustedPlatformReferences.cs",

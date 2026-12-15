@@ -3,13 +3,6 @@ using Acacia.Engine;
 
 namespace Acacia.Testing;
 
-public sealed record ObservedEvent<T>(T Value, ulong Frame, ulong FixedTick);
-
-internal interface ITestEventProbe : IDisposable
-{
-    void Capture();
-}
-
 public sealed class EventProbe<T> : ITestEventProbe
 {
     private readonly Func<(ulong Frame, ulong FixedTick)> _clock;
