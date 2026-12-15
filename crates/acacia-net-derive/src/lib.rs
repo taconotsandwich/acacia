@@ -305,7 +305,7 @@ pub fn derive_replicated(input: TokenStream) -> TokenStream {
             }
 
             fn encode_full_into(&self, out: &mut ::std::vec::Vec<u8>) {
-                ::acacia_net::core::codec::encode_bounded_into(self, out)
+                ::acacia_net::core::codec::encode_bounded_value_into(self, out)
                     .expect("Replicated::encode_full_into: postcard");
             }
 
@@ -326,7 +326,7 @@ pub fn derive_replicated(input: TokenStream) -> TokenStream {
                 #(
                     if self.#field_names != baseline.#field_names {
                         mask[#field_byte_idx] |= 1u8 << #field_bit_idx;
-                        ::acacia_net::core::codec::encode_bounded_into(
+                        ::acacia_net::core::codec::encode_bounded_value_into(
                             &self.#field_names,
                             &mut payload,
                         )

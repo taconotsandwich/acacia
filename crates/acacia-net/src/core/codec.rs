@@ -311,7 +311,7 @@ impl Extend<u8> for VecAppender<'_> {
 /// Append the encoding of `value` to `output`. Used by the derive macro's
 /// per-field delta encoder, which packs several field payloads back to back.
 #[doc(hidden)]
-pub fn encode_bounded_into<T: Serialize>(value: &T, output: &mut Vec<u8>) -> Result<(), ReplicationCodecError> {
+pub fn encode_bounded_value_into<T: Serialize>(value: &T, output: &mut Vec<u8>) -> Result<(), ReplicationCodecError> {
     postcard::to_extend(value, VecAppender(output))
         .map(|_| ())
         .map_err(ReplicationCodecError::Postcard)

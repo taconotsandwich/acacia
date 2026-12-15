@@ -15,7 +15,7 @@ use serde::de::{self, DeserializeOwned};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, ser};
 
 use super::{NetWire, OptionElement, VecElement, WireShape, text_types};
-use crate::core::codec::{encode_bounded_into, take_bounded_value};
+use crate::core::codec::{encode_bounded_value_into, take_bounded_value};
 use crate::replication::NetworkEntityId;
 use crate::rpc::ScriptRpcError;
 
@@ -73,7 +73,7 @@ pub fn encode_with_entities<T: Serialize>(
     let start = output.len();
     let encode = || {
         output.truncate(start);
-        encode_bounded_into(arguments, output).map_err(|_| ScriptRpcError::Capacity)
+        encode_bounded_value_into(arguments, output).map_err(|_| ScriptRpcError::Capacity)
     };
     twice(&SENDING, encode, send)?
 }

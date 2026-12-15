@@ -165,7 +165,7 @@ pub(super) fn verify_compiled_input_rpc(source: &mut World, probe: &Probe) {
         let input = step as u32;
         at_fixed_step(&mut client, step);
         let mut bytes = Vec::new();
-        acacia_net::core::codec::encode_bounded_into(&(55_i32,), &mut bytes).unwrap();
+        acacia_net::core::codec::encode_bounded_value_into(&(55_i32,), &mut bytes).unwrap();
         acacia_net::rpc::queue_script_rpc(&mut client.world, replica, method.id, None, &bytes).unwrap();
         pump(&mut server, &mut client, &registry);
         let ack = acacia_net::replication::network_input_ack(&client.world, replica, method.script_type)

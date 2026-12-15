@@ -1,7 +1,7 @@
 //! `NetWire` types name the layout the C# generator names for the matching
 //! C# types and encode to the bytes the C# codec writes.
 use acacia_core::{AssetId, Rect, RectInt};
-use acacia_net::core::codec::{encode_bounded_into, take_bounded_value};
+use acacia_net::core::codec::{encode_bounded_value_into, take_bounded_value};
 use acacia_net::replication::NetworkEntityId;
 use acacia_net::rpc::generated::method_id;
 use acacia_net::rpc::wire::{
@@ -129,7 +129,7 @@ fn derived_types_encode_as_the_c_sharp_codec_does() {
     .unwrap();
     // An entity is sent as the network id the sender's mappings give it, so
     // it has no encoding without them.
-    assert!(encode_bounded_into(&order, &mut Vec::new()).is_err());
+    assert!(encode_bounded_value_into(&order, &mut Vec::new()).is_err());
 
     let mut expected = vec![1, 0xac, 0x02, 16];
     expected.extend(1_u8..=16);
@@ -196,7 +196,7 @@ fn chain_bytes(depth: usize) -> Vec<u8> {
 #[test]
 fn a_tree_nested_past_the_cap_fails_to_encode_and_decode() {
     let mut bytes = Vec::new();
-    encode_bounded_into(&chain(MAX_RECURSION_DEPTH), &mut bytes).unwrap();
+    encode_bounded_value_into(&chain(MAX_RECURSION_DEPTH), &mut bytes).unwrap();
     assert_eq!(bytes, chain_bytes(MAX_RECURSION_DEPTH));
     let mut cursor = bytes.as_slice();
     assert_eq!(
@@ -204,12 +204,12 @@ fn a_tree_nested_past_the_cap_fails_to_encode_and_decode() {
         chain(MAX_RECURSION_DEPTH)
     );
 
-    assert!(encode_bounded_into(&chain(MAX_RECURSION_DEPTH + 1), &mut Vec::new()).is_err());
+    assert!(encode_bounded_value_into(&chain(MAX_RECURSION_DEPTH + 1), &mut Vec::new()).is_err());
     let deep = chain_bytes(MAX_RECURSION_DEPTH + 1);
     assert!(take_bounded_value::<Node>(&mut deep.as_slice()).is_err());
 
     // A failed payload leaves no level behind: the cap holds again at once.
-    encode_bounded_into(&chain(MAX_RECURSION_DEPTH), &mut Vec::new()).unwrap();
+    encode_bounded_value_into(&chain(MAX_RECURSION_DEPTH), &mut Vec::new()).unwrap();
 }
 
 #[test]
@@ -233,14 +233,14 @@ fn flags_name_and_encode_the_c_sharp_flags_enum() {
     assert!(!rights.contains(Access::Write) && !rights.contains(Access::All));
     assert_eq!(rights.bits(), 129);
     let mut bytes = Vec::new();
-    encode_bounded_into(&rights, &mut bytes).unwrap();
+    encode_bounded_value_into(&rights, &mut bytes).unwrap();
     assert_eq!(bytes, [0x81, 0x01]);
     assert_eq!(
         take_bounded_value::<Flags<Access>>(&mut bytes.as_slice()).unwrap(),
         rights
     );
     bytes.clear();
-    encode_bounded_into(&Flags::<Access>::empty(), &mut bytes).unwrap();
+    encode_bounded_value_into(&Flags::<Access>::empty(), &mut bytes).unwrap();
     assert_eq!(bytes, [0]);
 }
 
@@ -294,7 +294,7 @@ fn structs_that_hold_each_other_encode_as_the_c_sharp_codec_does() {
         ],
     };
     let mut bytes = Vec::new();
-    encode_bounded_into(&trunk, &mut bytes).unwrap();
+    encode_bounded_value_into(&trunk, &mut bytes).unwrap();
     let mut expected = vec![5];
     expected.extend(b"trunk");
     expected.extend([2, 1, 4]);
@@ -336,14 +336,14 @@ fn structs_that_hold_each_other_both_count_toward_the_cap() {
     // levels, and a 33rd branch passes the cap.
     let deepest = MAX_RECURSION_DEPTH.div_ceil(2);
     let mut bytes = Vec::new();
-    encode_bounded_into(&branches(deepest), &mut bytes).unwrap();
+    encode_bounded_value_into(&branches(deepest), &mut bytes).unwrap();
     assert_eq!(bytes, branch_bytes(deepest));
     assert_eq!(
         take_bounded_value::<Branch>(&mut bytes.as_slice()).unwrap(),
         branches(deepest)
     );
 
-    assert!(encode_bounded_into(&branches(deepest + 1), &mut Vec::new()).is_err());
+    assert!(encode_bounded_value_into(&branches(deepest + 1), &mut Vec::new()).is_err());
     let deep = branch_bytes(deepest + 1);
     assert!(take_bounded_value::<Branch>(&mut deep.as_slice()).is_err());
 }
@@ -405,7 +405,7 @@ fn a_struct_that_holds_itself_twice_names_both_repeats() {
         right: vec![],
     };
     let mut bytes = Vec::new();
-    encode_bounded_into(&fork, &mut bytes).unwrap();
+    encode_bounded_value_into(&fork, &mut bytes).unwrap();
     assert_eq!(bytes, [1, 0, 0, 0]);
     assert_eq!(take_bounded_value::<Fork>(&mut bytes.as_slice()).unwrap(), fork);
 }
@@ -453,7 +453,7 @@ fn a_user_type_named_like_an_engine_type_names_its_own_layout() {
         .unwrap();
     assert_eq!(plot.signature, method_id("acacia.rpc:struct<X:i32>,vector2"));
     let mut bytes = Vec::new();
-    encode_bounded_into(
+    encode_bounded_value_into(
         &user::Plot {
             at: user::Vec2 { x: -1 },
         },
