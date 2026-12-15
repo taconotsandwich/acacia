@@ -26,7 +26,7 @@ Package: none. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| crate root (`src/lib.rs`) | `BenchmarkSamples` and the `criterion_case!`, `criterion_parameterized_cases!` and `criterion_parameterized_cases_with_setup!` macros |
+| crate root (`src/lib.rs`) | `BenchmarkSamples`, `BenchmarkSampleError` and the `criterion_case!`, `criterion_parameterized_cases!` and `criterion_parameterized_cases_with_setup!` macros |
 | `record` | `set_case`, `record_measurement`, `record_context` |
 | `instructions` | `Instructions`, a Criterion `Measurement` that starts and stops Callgrind around each iteration, and `instruction_group!` |
 | `counting_alloc` | `ThreadCountingAllocator` and `allocations_during`, `bytes_allocated_during`, `measure_memory_operations` |
