@@ -10,18 +10,49 @@
 # host-native.
 set -euo pipefail
 
+if [ "$#" -gt 1 ]; then
+    echo "usage: .config/just/managed-native-ffi [--network|--tween|--tween-adapters|--runtime-only]" >&2
+    exit 2
+fi
 profile=full
-case "$*" in
+case "${1-}" in
 "") ;;
 --network) profile=network ;;
 --tween) profile=tween ;;
 --tween-adapters) profile=tween-adapters ;;
+--runtime-only) profile=runtime-only ;;
 *)
-    echo "usage: .config/just/managed-native-ffi [--network|--tween|--tween-adapters]" >&2
+    echo "usage: .config/just/managed-native-ffi [--network|--tween|--tween-adapters|--runtime-only]" >&2
     exit 2
     ;;
 esac
 cd "$(dirname "$0")/../.."
+
+full_runtime_features() {
+    local plan planned features= feature
+    plan=$(env -u CARGO_BUILD_TARGET cargo run --quiet -p acacia-dev-packages --locked -- \
+        plan --engine-profile full --format shell)
+    planned=$(printf '%s\n' "$plan" | sed -n 's/^runtime_cargo_features=//p' | tr -d "'" | tr -d '\r')
+    if [ -z "$planned" ]; then
+        echo "managed-native-ffi: package planner returned no runtime_cargo_features" >&2
+        exit 1
+    fi
+    local IFS=,
+    for feature in $planned acacia-http-server test-fixtures; do
+        case ",$features," in
+        *",acacia-runtime/$feature,"*) continue ;;
+        esac
+        features=${features:+$features,}acacia-runtime/$feature
+    done
+    printf '%s' "$features"
+}
+
+case "$profile" in
+runtime-only)
+    runtime_features=$(full_runtime_features)
+    exec env -u CARGO_BUILD_TARGET cargo build --locked -p acacia-runtime-cdylib --lib --features "$runtime_features"
+    ;;
+esac
 
 prefix=lib
 case $(uname -s) in
@@ -79,30 +110,26 @@ stage() {
     rm -f "$messages"
 }
 
-runtime_features=
-for feature in acacia-navigation2d acacia-ui acacia-rendering2d acacia-animation2d acacia-animation3d acacia-rendering3d \
-    acacia-physics2d acacia-physics3d acacia-terrain3d acacia-terrain2d acacia-collections acacia-navigation3d \
-    acacia-video acacia-environment3d acacia-water acacia-tilemap acacia-tilemap3d acacia-tweening \
-    acacia-http-server acacia-persistence acacia-graph acacia-compute acacia-particles2d acacia-particles3d \
-    acacia-behavior acacia-cloth acacia-lighting2d acacia-networking test-fixtures; do
-    runtime_features=${runtime_features:+$runtime_features,}acacia-runtime/$feature
-done
-
 stage acacia_http_server -p acacia-http-server-cdylib
 stage acacia_net -p acacia-net-cdylib --features acacia-net/script-bridge
-if [ "$profile" = network ]; then
+case "$profile" in
+network)
     stage acacia_runtime -p acacia-runtime-cdylib --no-default-features --features \
         acacia-runtime/server,acacia-runtime/scripting,acacia-runtime/scripting-rs,acacia-runtime/acacia-networking,acacia-runtime/acacia-http-server,acacia-runtime/dimension-2d,acacia-runtime/dimension-3d,acacia-runtime/parallel
-elif [ "$profile" = tween ] || [ "$profile" = tween-adapters ]; then
-    tween_features=acacia-runtime/server,acacia-runtime/scripting,acacia-runtime/acacia-navigation3d,acacia-runtime/acacia-tweening,acacia-runtime/dimension-2d,acacia-runtime/dimension-3d,acacia-runtime/test-fixtures
-    if [ "$profile" = tween-adapters ]; then
-        tween_features=$tween_features,acacia-runtime/acacia-audio,acacia-runtime/acacia-rendering2d,acacia-runtime/acacia-rendering3d,acacia-runtime/acacia-ui,acacia-runtime/linux-x11
-    fi
+    ;;
+tween)
     stage acacia_runtime -p acacia-runtime-cdylib --no-default-features --features \
-        "$tween_features"
-else
+        acacia-runtime/server,acacia-runtime/scripting,acacia-runtime/acacia-navigation3d,acacia-runtime/acacia-tweening,acacia-runtime/dimension-2d,acacia-runtime/dimension-3d,acacia-runtime/test-fixtures
+    ;;
+tween-adapters)
+    stage acacia_runtime -p acacia-runtime-cdylib --no-default-features --features \
+        acacia-runtime/server,acacia-runtime/scripting,acacia-runtime/acacia-navigation3d,acacia-runtime/acacia-tweening,acacia-runtime/dimension-2d,acacia-runtime/dimension-3d,acacia-runtime/test-fixtures,acacia-runtime/acacia-audio,acacia-runtime/acacia-rendering2d,acacia-runtime/acacia-rendering3d,acacia-runtime/acacia-ui,acacia-runtime/linux-x11
+    ;;
+full)
+    runtime_features=$(full_runtime_features)
     stage acacia_runtime -p acacia-runtime-cdylib --features "$runtime_features"
-fi
+    ;;
+esac
 .config/just/require-produced "$out/${prefix}acacia_http_server.$extension" "$out/${prefix}acacia_net.$extension" \
     "$out/${prefix}acacia_runtime.$extension"
 if [ "$profile" != full ]; then

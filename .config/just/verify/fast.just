@@ -389,7 +389,7 @@ fast-editor-mcp-tests: import-fixture-worker
 
 # managed native FFI libraries
 [private, group("fast")]
-[metadata("id=fast.managed-native-ffi", "timeout=1800", "host=per-host")]
+[metadata("id=fast.managed-native-ffi", "timeout=1800", "host=per-host", "resource=acacia-dev-packages-bin")]
 fast-managed-native-ffi:
     .config/just/managed-native-ffi
 
