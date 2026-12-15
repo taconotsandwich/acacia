@@ -135,9 +135,9 @@ Package: `acacia-rendering`. Zone: runtime.
   `example_effects` checks each `tests/fixtures/effects/*.acaciadata`
   against its `# targets:` and `# rejects:` lines.
 - Steps: `breadth.acacia-vfx` (needs a GPU adapter), `gpu.vfx-buffer-pool`,
-  `isolation.vfx-featureless-build`. `acacia-vfx-shader-aot` bakes the
-  kernels and runs their parity with the CPU backend: `gpu.particle-parity`,
-  `gpu.particle-parity-2d` and `gpu.vfx-depth-collision`.
+  `gpu.vfx-dispatch`, `isolation.vfx-featureless-build`. The shader AOT crate
+  bakes the kernels and runs their parity with the CPU backend:
+  `gpu.particle-parity`, `gpu.particle-parity-2d`, `gpu.vfx-depth-collision`.
 
 ## Entry points
 
