@@ -166,7 +166,7 @@ fn window_edit(bus: BusId, text: &str) -> Result<AudioLiveEdit, RemoteMixError> 
             ratio: parsed(ratio)?,
             attack_seconds: parsed(attack_seconds)?,
             release_seconds: parsed(release_seconds)?,
-            release_mode: parse_release_mode(release_mode).map_err(RemoteMixError::InvalidReleaseMode)?,
+            release_mode: parse_release_mode(release_mode)?,
         }),
         _ => return Err(RemoteMixError::InvalidWindowSpec),
     };

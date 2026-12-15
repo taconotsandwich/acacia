@@ -11,41 +11,42 @@ use acacia_loader::AssetLoaderPlugin;
 
 use acacia_audio_session_editor::document::FieldEdit;
 
+use super::error::{MixerPlanError, OutputHostError};
 use acacia_audio_session_editor::catalog::load_mixer;
 
 /// Where the output page's devices and trial streams come from.
 pub trait OutputHost: Send + Sync + 'static {
     /// The devices that can play sound.
-    fn devices(&self) -> Result<Vec<AudioDeviceInfo>, String>;
+    fn devices(&self) -> Result<Vec<AudioDeviceInfo>, OutputHostError>;
 
     /// Open the output `config` asks for, say what opened, and close it again.
-    fn open(&self, config: &AudioConfig) -> Result<AudioOutputFormat, String>;
+    fn open(&self, config: &AudioConfig) -> Result<AudioOutputFormat, OutputHostError>;
 }
 
 /// The host a project runs on.
 pub struct SystemOutputHost;
 
 impl OutputHost for SystemOutputHost {
-    fn devices(&self) -> Result<Vec<AudioDeviceInfo>, String> {
-        let devices = AudioDevices::enumerate().map_err(|error| error.to_string())?;
+    fn devices(&self) -> Result<Vec<AudioDeviceInfo>, OutputHostError> {
+        let devices = AudioDevices::enumerate()?;
         Ok(devices
             .into_iter()
             .filter(|device| device.kind == AudioDeviceKind::Output)
             .collect())
     }
 
-    fn open(&self, config: &AudioConfig) -> Result<AudioOutputFormat, String> {
+    fn open(&self, config: &AudioConfig) -> Result<AudioOutputFormat, OutputHostError> {
         let mut app = acacia_app::App::new();
         app.add_plugin(AssetLoaderPlugin);
         app.add_resource(config.clone());
         app.add_plugin(AudioPlugin::without_output());
-        switch_audio_output_mode(&mut app.world, AudioOutputMode::Realtime).map_err(|error| error.to_string())?;
+        switch_audio_output_mode(&mut app.world, AudioOutputMode::Realtime)?;
         let format = app
             .world
             .resource::<AudioState>()
             .output_format()
             .cloned()
-            .ok_or_else(|| "The output opened but reports no format.".to_owned());
+            .ok_or(OutputHostError::NoFormatReported);
         let _ = app.shutdown();
         format
     }
@@ -75,14 +76,14 @@ impl OutputChoice {
     }
 
     /// `config` with this choice in it, or why the settings would refuse it.
-    pub fn applied_to(&self, config: &AudioConfig) -> Result<AudioConfig, String> {
+    pub fn applied_to(&self, config: &AudioConfig) -> Result<AudioConfig, OutputHostError> {
         if let (Some(device), Some(backend)) = (&self.device, self.backend)
             && AudioBackend::from_device_id(device) != Some(backend)
         {
-            return Err(format!(
-                "The device '{device}' does not belong to the backend '{}'.",
-                backend.id()
-            ));
+            return Err(OutputHostError::BackendMismatch {
+                device: device.clone(),
+                backend: backend.id(),
+            });
         }
         let applied = AudioConfig {
             output_device: self.device.clone(),
@@ -92,7 +93,7 @@ impl OutputChoice {
             buffer_size: self.buffer_size,
             ..config.clone()
         };
-        applied.to_value_table().map_err(|error| error.to_string())?;
+        applied.to_value_table()?;
         Ok(applied)
     }
 }
@@ -110,7 +111,7 @@ pub struct OutputEntry {
 
 impl OutputEntry {
     /// The choice this entry makes over `config`, or what is wrong with it.
-    pub fn choice(&self, config: &AudioConfig) -> Result<OutputChoice, String> {
+    pub fn choice(&self, config: &AudioConfig) -> Result<OutputChoice, OutputHostError> {
         let mut choice = OutputChoice::of(config);
         if let Some(device) = &self.device {
             let device = device.trim();
@@ -132,7 +133,7 @@ impl OutputEntry {
     }
 }
 
-fn parse_backend(text: &str) -> Result<Option<AudioBackend>, String> {
+fn parse_backend(text: &str) -> Result<Option<AudioBackend>, OutputHostError> {
     let text = text.trim();
     if text.is_empty() {
         return Ok(None);
@@ -141,12 +142,16 @@ fn parse_backend(text: &str) -> Result<Option<AudioBackend>, String> {
         .into_iter()
         .find(|backend| backend.id() == text)
         .map(Some)
-        .ok_or_else(|| format!("'{text}' is not an audio backend."))
+        .ok_or_else(|| OutputHostError::UnknownBackend { value: text.to_owned() })
 }
 
-fn parse_frames(what: &str, text: &str) -> Result<u32, String> {
+fn parse_frames(what: &'static str, text: &str) -> Result<u32, OutputHostError> {
     let text = text.trim();
-    text.parse().map_err(|_| format!("'{text}' is not a {what}."))
+    text.parse().map_err(|source| OutputHostError::InvalidFrames {
+        what,
+        value: text.to_owned(),
+        source,
+    })
 }
 
 /// What trying a choice found.
@@ -185,11 +190,11 @@ impl Trial {
 pub fn try_output(host: &dyn OutputHost, config: &AudioConfig, choice: &OutputChoice) -> Trial {
     let applied = match choice.applied_to(config) {
         Ok(applied) => applied,
-        Err(reason) => return Trial::Failed(reason),
+        Err(reason) => return Trial::Failed(reason.to_string()),
     };
     let format = match host.open(&applied) {
         Ok(format) => format,
-        Err(reason) => return Trial::Failed(reason),
+        Err(reason) => return Trial::Failed(reason.to_string()),
     };
     let wrong_device = choice
         .device
@@ -204,8 +209,8 @@ pub fn try_output(host: &dyn OutputHost, config: &AudioConfig, choice: &OutputCh
 }
 
 /// The edits that write `choice`, one per field that differs from `text`.
-pub fn plan_output_settings(text: &str, choice: &OutputChoice) -> Result<Vec<FieldEdit>, String> {
-    let current = load_mixer(text).map_err(|error| error.to_string())?;
+pub fn plan_output_settings(text: &str, choice: &OutputChoice) -> Result<Vec<FieldEdit>, MixerPlanError> {
+    let current = load_mixer(text)?;
     choice.applied_to(&current)?;
     let was = OutputChoice::of(&current);
     let mut edits = Vec::new();

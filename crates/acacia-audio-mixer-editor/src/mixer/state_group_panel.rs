@@ -86,40 +86,47 @@ impl StateGroupPanel {
     fn plan(&self, text: &str, id: &str) -> Result<(String, String), String> {
         let state = self.typed(STATE);
         let (from, to) = (self.typed(FROM), self.typed(TO));
-        let fade = || parse_fade(self.typed(SECONDS), self.typed(SHAPE));
+        let fade = || parse_fade(self.typed(SECONDS), self.typed(SHAPE)).map_err(|error| error.to_string());
         Ok(match id {
-            ADD => (format!("Add state {state}"), plan_add_state(text, state)?),
-            REMOVE => (format!("Remove state {state}"), plan_remove_state(text, state)?),
+            ADD => (
+                format!("Add state {state}"),
+                plan_add_state(text, state).map_err(|error| error.to_string())?,
+            ),
+            REMOVE => (
+                format!("Remove state {state}"),
+                plan_remove_state(text, state).map_err(|error| error.to_string())?,
+            ),
             RENAME => {
                 let name = self.typed(RENAME_TO);
                 (
                     format!("Rename state {state} to {name}"),
-                    plan_rename_state(text, state, name)?,
+                    plan_rename_state(text, state, name).map_err(|error| error.to_string())?,
                 )
             }
             MAKE_DEFAULT => (
                 format!("Make {state} the default state"),
-                plan_set_default_state(text, state)?,
+                plan_set_default_state(text, state).map_err(|error| error.to_string())?,
             ),
             MAP => (
                 format!("Map state {state} to a snapshot"),
-                plan_map_snapshot(text, state, Some(snapshot_reference(self.typed(SNAPSHOT))?))?,
+                plan_map_snapshot(text, state, Some(snapshot_reference(self.typed(SNAPSHOT))?))
+                    .map_err(|error| error.to_string())?,
             ),
             CLEAR_MAP => (
                 format!("Clear the snapshot of state {state}"),
-                plan_map_snapshot(text, state, None)?,
+                plan_map_snapshot(text, state, None).map_err(|error| error.to_string())?,
             ),
             SET_TRANSITION => (
                 format!("Set the fade from {from} to {to}"),
-                plan_set_transition(text, from, to, fade()?)?,
+                plan_set_transition(text, from, to, fade()?).map_err(|error| error.to_string())?,
             ),
             REMOVE_TRANSITION => (
                 format!("Remove the fade from {from} to {to}"),
-                plan_remove_transition(text, from, to)?,
+                plan_remove_transition(text, from, to).map_err(|error| error.to_string())?,
             ),
             SET_DEFAULT_FADE => (
                 "Set the default fade".to_string(),
-                plan_set_default_transition(text, fade()?)?,
+                plan_set_default_transition(text, fade()?).map_err(|error| error.to_string())?,
             ),
             _ => return Err(format!("{id} is not a state group command.")),
         })

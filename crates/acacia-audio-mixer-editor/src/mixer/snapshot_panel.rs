@@ -121,12 +121,13 @@ impl SnapshotMixPanel {
                 let bus = self.typed(BUS);
                 (
                     format!("Set the snapshot's volume on {bus}"),
-                    plan_set_bus_volume(text, &mixer_text()?, bus, self.number(VOLUME)? as f32)?,
+                    plan_set_bus_volume(text, &mixer_text()?, bus, self.number(VOLUME)? as f32)
+                        .map_err(|error| error.to_string())?,
                 )
             }
             REMOVE_VOLUME => (
                 "Remove a snapshot volume".to_string(),
-                plan_remove_bus_volume(text, entry()?)?,
+                plan_remove_bus_volume(text, entry()?).map_err(|error| error.to_string())?,
             ),
             SET_EFFECT => {
                 let bus = self.typed(BUS);
@@ -140,12 +141,13 @@ impl SnapshotMixPanel {
                         self.position(SLOT, "effect position")?,
                         parameter,
                         self.number(VALUE)?,
-                    )?,
+                    )
+                    .map_err(|error| error.to_string())?,
                 )
             }
             REMOVE_EFFECT => (
                 "Remove a snapshot effect value".to_string(),
-                plan_remove_effect_value(text, entry()?)?,
+                plan_remove_effect_value(text, entry()?).map_err(|error| error.to_string())?,
             ),
             _ => return Err(format!("{id} is not a snapshot command.")),
         })
@@ -156,7 +158,9 @@ impl SnapshotMixPanel {
         let weight = self.number(WEIGHT)? as f32;
         let mut layers = other_layers(self.typed(LAYERS))?;
         layers.push(Layer { snapshot, weight });
-        Ok(audition_text(&audition(&mixer_text()?, &layers)?))
+        Ok(audition_text(
+            &audition(&mixer_text()?, &layers).map_err(|error| error.to_string())?,
+        ))
     }
 
     fn command(&mut self, document: &mut DocumentSession, id: &str) -> Result<(), String> {
@@ -176,7 +180,7 @@ impl AudioPanel for SnapshotMixPanel {
     fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         let text = host.document.text().to_string();
         let entries = mixer_text()
-            .and_then(|mixer| entries_text(&text, &mixer))
+            .and_then(|mixer| entries_text(&text, &mixer).map_err(|error| error.to_string()))
             .unwrap_or_else(|problem| problem);
         host.set_text(ENTRIES, &entries)?;
         let result = match &self.auditioned {

@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use acacia_audio::{
     AudioBackend, AudioConfig, AudioDeviceInfo, AudioDeviceKind, AudioOutputFormat, AudioStreamBuffering,
 };
-use acacia_audio_mixer_editor::mixer::{OutputHost, set_output_host};
+use acacia_audio_mixer_editor::mixer::{OutputHost, OutputHostError, set_output_host};
 
 use super::{DIAGNOSTICS, MIXER_PATH, UNDO, mixer_editor};
 use crate::managed_session_turn;
@@ -28,7 +28,7 @@ struct Backend {
 }
 
 impl OutputHost for Backend {
-    fn devices(&self) -> Result<Vec<AudioDeviceInfo>, String> {
+    fn devices(&self) -> Result<Vec<AudioDeviceInfo>, OutputHostError> {
         Ok(vec![AudioDeviceInfo {
             id: "coreaudio:speakers".to_string(),
             backend: AudioBackend::CoreAudio,
@@ -40,9 +40,9 @@ impl OutputHost for Backend {
         }])
     }
 
-    fn open(&self, config: &AudioConfig) -> Result<AudioOutputFormat, String> {
+    fn open(&self, config: &AudioConfig) -> Result<AudioOutputFormat, OutputHostError> {
         if !*self.plugged_in.lock().unwrap() {
-            return Err("the headset is unplugged".to_string());
+            return Err(OutputHostError::Scripted("the headset is unplugged".to_string()));
         }
         Ok(AudioOutputFormat {
             buffering: AudioStreamBuffering {

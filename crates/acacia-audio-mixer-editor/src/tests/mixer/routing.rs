@@ -2,6 +2,7 @@ use acacia_audio::SendTap;
 use acacia_audio_mixer::config::SidechainConfig;
 use acacia_bindgen::audio_bus_gen::AudioBusEntry;
 
+use crate::mixer::MixerPlanError;
 use crate::mixer::plans::plan_remove_bus;
 use crate::mixer::routing::{
     BusUse, Routing, SendChoice, parse_tap, plan_add_send, plan_add_vca, plan_clear_sidechain, plan_remove_send,
@@ -75,15 +76,25 @@ fn a_parent_must_exist_and_may_not_close_a_cycle() {
     assert!(
         plan_set_parent(MIXER, "Music", "Nowhere")
             .unwrap_err()
+            .to_string()
             .contains("Nowhere")
     );
-    assert!(plan_set_parent(MIXER, "Music", "Stems").unwrap_err().contains("cycle"));
-    assert!(plan_set_parent(MIXER, "Music", "Music").unwrap_err().contains("cycle"));
     assert!(
-        plan_set_parent(MIXER, "Ghost", "Music")
+        plan_set_parent(MIXER, "Music", "Stems")
             .unwrap_err()
-            .contains("no bus 'Ghost'")
+            .to_string()
+            .contains("cycle")
     );
+    assert!(
+        plan_set_parent(MIXER, "Music", "Music")
+            .unwrap_err()
+            .to_string()
+            .contains("cycle")
+    );
+    assert!(matches!(
+        plan_set_parent(MIXER, "Ghost", "Music"),
+        Err(MixerPlanError::MissingBus { ref bus }) if bus == "Ghost"
+    ));
 }
 
 #[test]
@@ -101,16 +112,19 @@ fn a_new_send_writes_every_field_and_the_mixer_refuses_a_bad_one() {
     assert!(
         plan_add_send(MIXER, &send("Stems", "Return", 1.0, SendTap::PostFader))
             .unwrap_err()
+            .to_string()
             .contains("duplicate send")
     );
     assert!(
         plan_add_send(MIXER, &send("Music", "Nowhere", 1.0, SendTap::PostFader))
             .unwrap_err()
+            .to_string()
             .contains("Nowhere")
     );
     assert!(
         plan_add_send(MIXER, &send("Music", "Return", -1.0, SendTap::PostFader))
             .unwrap_err()
+            .to_string()
             .contains("send level")
     );
 }
@@ -125,11 +139,10 @@ fn editing_a_send_touches_only_what_differs() {
         plan_set_send(MIXER, 0, &send("Stems", "Return", 0.75, SendTap::PostFader)).unwrap(),
         vec![set("sends[0].level", "0.75")]
     );
-    assert!(
-        plan_set_send(MIXER, 4, &send("Stems", "Return", 0.5, SendTap::PostFader))
-            .unwrap_err()
-            .contains("no send 4")
-    );
+    assert!(matches!(
+        plan_set_send(MIXER, 4, &send("Stems", "Return", 0.5, SendTap::PostFader)),
+        Err(MixerPlanError::MissingSend { index: 4 })
+    ));
     assert_eq!(
         plan_remove_send(MIXER, 0).unwrap(),
         vec![FieldEdit::Remove {
@@ -137,14 +150,20 @@ fn editing_a_send_touches_only_what_differs() {
             index: 0
         }]
     );
-    assert!(plan_remove_send(MIXER, 1).is_err());
+    assert!(matches!(
+        plan_remove_send(MIXER, 1),
+        Err(MixerPlanError::MissingSend { index: 1 })
+    ));
 }
 
 #[test]
 fn a_tap_is_one_of_two_names_and_blank_is_the_default() {
-    assert_eq!(parse_tap(""), Ok(SendTap::PostFader));
-    assert_eq!(parse_tap("PreFader"), Ok(SendTap::PreFader));
-    assert!(parse_tap("Sideways").is_err());
+    assert_eq!(parse_tap("").unwrap(), SendTap::PostFader);
+    assert_eq!(parse_tap("PreFader").unwrap(), SendTap::PreFader);
+    assert!(matches!(
+        parse_tap("Sideways"),
+        Err(MixerPlanError::InvalidSendTap { ref value }) if value == "Sideways"
+    ));
 }
 
 #[test]
@@ -170,17 +189,17 @@ fn a_sidechain_gets_its_table_first_and_clears_by_a_blank() {
             }
         )
         .unwrap_err()
+        .to_string()
         .contains("Nowhere")
     );
     assert_eq!(
         plan_clear_sidechain(&keyed, "Return").unwrap(),
         vec![set("buses[2].sidechain", "")]
     );
-    assert!(
-        plan_clear_sidechain(MIXER, "Music")
-            .unwrap_err()
-            .contains("no sidechain")
-    );
+    assert!(matches!(
+        plan_clear_sidechain(MIXER, "Music"),
+        Err(MixerPlanError::NoSidechain { ref bus }) if bus == "Music"
+    ));
 }
 
 #[test]
@@ -193,8 +212,16 @@ fn a_vca_with_members_stays_and_membership_clears_by_a_blank() {
             set("vcas[1].volume_db", "-6"),
         ]
     );
-    assert!(plan_add_vca(MIXER, "Group", 0.0).unwrap_err().contains("duplicate VCA"));
-    assert!(plan_remove_vca(MIXER, "Group").unwrap_err().contains("'Stems'"));
+    assert!(
+        plan_add_vca(MIXER, "Group", 0.0)
+            .unwrap_err()
+            .to_string()
+            .contains("duplicate VCA")
+    );
+    assert!(matches!(
+        plan_remove_vca(MIXER, "Group"),
+        Err(MixerPlanError::VcaStillUsed { ref bus, .. }) if bus == "Stems"
+    ));
     assert_eq!(
         plan_set_vca_member(MIXER, "Stems", "").unwrap(),
         vec![set("buses[1].vca", "")]
@@ -206,6 +233,7 @@ fn a_vca_with_members_stays_and_membership_clears_by_a_blank() {
     assert!(
         plan_set_vca_member(MIXER, "Music", "Nowhere")
             .unwrap_err()
+            .to_string()
             .contains("Nowhere")
     );
 }

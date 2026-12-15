@@ -92,34 +92,39 @@ impl VoiceRackPanel {
                 let kind = self.typed(KIND);
                 (
                     format!("Add {kind} to the voice chain"),
-                    voice_add_builtin(text, kind, self.typed(IMPULSE))?,
+                    voice_add_builtin(text, kind, self.typed(IMPULSE)).map_err(|error| error.to_string())?,
                 )
             }
             ADD_REGISTERED => {
                 let processor = self.typed(PROCESSOR);
                 (
                     format!("Add {processor} to the voice chain"),
-                    voice_add_registered(text, processor)?,
+                    voice_add_registered(text, processor).map_err(|error| error.to_string())?,
                 )
             }
-            REMOVE => ("Remove a voice effect".to_string(), voice_remove(text, index()?)?),
+            REMOVE => (
+                "Remove a voice effect".to_string(),
+                voice_remove(text, index()?).map_err(|error| error.to_string())?,
+            ),
             MOVE => (
                 "Move a voice effect".to_string(),
-                voice_move(text, index()?, self.position(TO, "position to move to")?)?,
+                voice_move(text, index()?, self.position(TO, "position to move to")?)
+                    .map_err(|error| error.to_string())?,
             ),
             BYPASS => (
                 "Bypass a voice effect".to_string(),
-                voice_set_bypass(text, index()?, true)?,
+                voice_set_bypass(text, index()?, true).map_err(|error| error.to_string())?,
             ),
             ENABLE => (
                 "Enable a voice effect".to_string(),
-                voice_set_bypass(text, index()?, false)?,
+                voice_set_bypass(text, index()?, false).map_err(|error| error.to_string())?,
             ),
             SET => {
                 let name = self.typed(PARAMETER);
                 (
                     format!("Set {name} of a voice effect"),
-                    voice_set_parameter(text, index()?, name, self.number(VALUE)?, registered().as_ref())?,
+                    voice_set_parameter(text, index()?, name, self.number(VALUE)?, registered().as_ref())
+                        .map_err(|error| error.to_string())?,
                 )
             }
             _ => return Err(format!("{id} is not a voice rack command.")),
@@ -139,7 +144,8 @@ impl VoiceRackPanel {
 
 impl AudioPanel for VoiceRackPanel {
     fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
-        let chain = voice_chain_text(host.document.text(), registered().as_ref()).unwrap_or_else(|problem| problem);
+        let chain =
+            voice_chain_text(host.document.text(), registered().as_ref()).unwrap_or_else(|problem| problem.to_string());
         host.set_text(CHAIN, &chain)?;
         let descriptors = effect_kind(self.typed(KIND)).map(descriptors_text).unwrap_or_default();
         host.set_text(DESCRIPTORS, &descriptors)

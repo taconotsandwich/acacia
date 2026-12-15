@@ -10,7 +10,7 @@ use acacia_audio_mixer::event::automation::MASTER_BUS;
 use acacia_audio_mixer_control::control::EffectLoadState;
 
 use super::console::MixSource;
-
+use super::error::LiveMixError;
 use super::rack::{effect_kind, parameter_value};
 
 /// Whose chain a live rack shows.
@@ -22,7 +22,7 @@ pub enum LiveTarget {
 
 impl LiveTarget {
     /// A bus name, blank for Master, or `voice N`.
-    pub fn parse(text: &str) -> Result<Self, String> {
+    pub fn parse(text: &str) -> Result<Self, LiveMixError> {
         let text = text.trim();
         if text.is_empty() {
             return Ok(Self::Bus(MASTER_BUS.to_string()));
@@ -32,36 +32,39 @@ impl LiveTarget {
                 .trim()
                 .parse()
                 .map(|voice| Self::Voice(VoiceId(voice)))
-                .map_err(|_| format!("'{voice}' is not a voice number.")),
+                .map_err(|source| LiveMixError::InvalidVoiceNumber {
+                    value: voice.to_owned(),
+                    source,
+                }),
             None => Ok(Self::Bus(text.to_string())),
         }
     }
 
-    pub fn chain<'a>(&self, mix: &'a AudioInspection) -> Result<&'a [AudioEffectInspection], String> {
+    pub fn chain<'a>(&self, mix: &'a AudioInspection) -> Result<&'a [AudioEffectInspection], LiveMixError> {
         match self {
             Self::Bus(name) => mix
                 .buses
                 .iter()
                 .find(|bus| bus.path == *name)
                 .map(|bus| bus.effects.as_slice())
-                .ok_or_else(|| format!("The game has no bus '{name}'.")),
+                .ok_or_else(|| LiveMixError::MissingBus { bus: name.clone() }),
             Self::Voice(voice) => mix
                 .voices
                 .iter()
                 .find(|playing| playing.id == *voice)
                 .map(|playing| playing.effects.as_slice())
-                .ok_or_else(|| format!("The game has no voice {}.", voice.0)),
+                .ok_or(LiveMixError::MissingVoice { voice: *voice }),
         }
     }
 
-    fn effect_target(&self, mix: &AudioInspection) -> Result<EffectTarget, String> {
+    fn effect_target(&self, mix: &AudioInspection) -> Result<EffectTarget, LiveMixError> {
         match self {
             Self::Bus(name) => mix
                 .buses
                 .iter()
                 .find(|bus| bus.path == *name)
                 .map(|bus| EffectTarget::Bus(bus.id))
-                .ok_or_else(|| format!("The game has no bus '{name}'.")),
+                .ok_or_else(|| LiveMixError::MissingBus { bus: name.clone() }),
             Self::Voice(voice) => Ok(EffectTarget::Voice(*voice)),
         }
     }
@@ -136,35 +139,32 @@ impl LiveRack {
     }
 
     /// Hold the effect at `index` of the chain `target` plays now.
-    pub fn select(&mut self, mix: &AudioInspection, target: &LiveTarget, index: usize) -> Result<(), String> {
+    pub fn select(&mut self, mix: &AudioInspection, target: &LiveTarget, index: usize) -> Result<(), LiveMixError> {
         let chain = target.chain(mix)?;
-        let effect = chain
-            .get(index)
-            .ok_or_else(|| format!("That chain plays no effect {index}."))?;
+        let effect = chain.get(index).ok_or(LiveMixError::MissingEffect { index })?;
         self.selected = Some(effect.handle);
         Ok(())
     }
 
-    fn held(&self) -> Result<AudioEffect, String> {
-        self.selected
-            .ok_or_else(|| "Select an effect of the game first.".to_string())
+    fn held(&self) -> Result<AudioEffect, LiveMixError> {
+        self.selected.ok_or(LiveMixError::NoEffectSelected)
     }
 
-    pub fn set_bypass(&self, source: &dyn MixSource, bypass: bool) -> Result<(), String> {
+    pub fn set_bypass(&self, source: &dyn MixSource, bypass: bool) -> Result<(), LiveMixError> {
         source.send(AudioLiveEdit::EffectBypass {
             effect: self.held()?,
             bypass,
         })
     }
 
-    pub fn move_to(&self, source: &dyn MixSource, position: usize) -> Result<(), String> {
+    pub fn move_to(&self, source: &dyn MixSource, position: usize) -> Result<(), LiveMixError> {
         source.send(AudioLiveEdit::EffectMove {
             effect: self.held()?,
             position,
         })
     }
 
-    pub fn remove(&mut self, source: &dyn MixSource) -> Result<(), String> {
+    pub fn remove(&mut self, source: &dyn MixSource) -> Result<(), LiveMixError> {
         source.send(AudioLiveEdit::EffectRemove { effect: self.held()? })?;
         self.selected = None;
         Ok(())
@@ -178,7 +178,7 @@ impl LiveRack {
         mix: &AudioInspection,
         name: &str,
         value: f64,
-    ) -> Result<(), String> {
+    ) -> Result<(), LiveMixError> {
         let effect = self.held()?;
         let playing = mix
             .buses
@@ -186,24 +186,36 @@ impl LiveRack {
             .flat_map(|bus| &bus.effects)
             .chain(mix.voices.iter().flat_map(|voice| &voice.effects))
             .find(|playing| playing.handle == effect)
-            .ok_or("The game no longer plays the selected effect. Select again.")?;
+            .ok_or(LiveMixError::StaleEffectSelection)?;
         let index = playing
             .parameters
             .iter()
             .position(|parameter| parameter.descriptor.name == name)
-            .ok_or_else(|| format!("{} has no parameter '{name}'.", playing.kind.name()))?;
+            .ok_or_else(|| LiveMixError::MissingParameter {
+                kind: playing.kind.name(),
+                name: name.to_owned(),
+            })?;
         let value = parameter_value(&playing.parameters[index].descriptor, value)?;
         source.send(AudioLiveEdit::EffectParameter { effect, index, value })
     }
 
     /// Add a `kind` effect to the chain `target` plays.
-    pub fn add(source: &dyn MixSource, mix: &AudioInspection, target: &LiveTarget, kind: &str) -> Result<(), String> {
+    pub fn add(
+        source: &dyn MixSource,
+        mix: &AudioInspection,
+        target: &LiveTarget,
+        kind: &str,
+    ) -> Result<(), LiveMixError> {
         let kind = effect_kind(kind)?;
         let mut effect = toml::Table::new();
         effect.insert("type".to_string(), kind.name().into());
-        let config: AudioEffectConfig = toml::Value::Table(effect)
-            .try_into()
-            .map_err(|error| format!("{} cannot start empty: {error}", kind.name()))?;
+        let config: AudioEffectConfig =
+            toml::Value::Table(effect)
+                .try_into()
+                .map_err(|source| LiveMixError::EffectInitFailed {
+                    kind: kind.name(),
+                    source,
+                })?;
         source.send(AudioLiveEdit::EffectAdd {
             target: target.effect_target(mix)?,
             config,

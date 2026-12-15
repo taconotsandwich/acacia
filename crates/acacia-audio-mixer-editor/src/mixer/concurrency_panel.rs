@@ -87,13 +87,13 @@ impl ConcurrencyPanel {
         self.overlay(DUCK_RECOVERY, &mut settings.ducking.recovery_seconds)?;
         self.overlay(DUCK_RECOVERS, &mut settings.ducking.can_recover)?;
         if !self.typed(RULE).is_empty() {
-            settings.rule = parse_rule(self.typed(RULE))?;
+            settings.rule = parse_rule(self.typed(RULE)).map_err(|error| error.to_string())?;
         }
         if !self.typed(SHAPE).is_empty() {
-            settings.steal_fade.shape = parse_steal_shape(self.typed(SHAPE))?;
+            settings.steal_fade.shape = parse_steal_shape(self.typed(SHAPE)).map_err(|error| error.to_string())?;
         }
         if !self.typed(DUCK_MODE).is_empty() {
-            settings.ducking.mode = parse_ducking_mode(self.typed(DUCK_MODE))?;
+            settings.ducking.mode = parse_ducking_mode(self.typed(DUCK_MODE)).map_err(|error| error.to_string())?;
         }
         Ok(settings)
     }
@@ -103,14 +103,14 @@ impl ConcurrencyPanel {
             SET => {
                 let name = self.name()?;
                 let settings = self.candidate(document.text(), name)?;
-                let edits = plan_set_group(document.text(), name, settings)?;
+                let edits = plan_set_group(document.text(), name, settings).map_err(|error| error.to_string())?;
                 document
                     .edit_fields(&format!("Set the concurrency group {name}"), &edits)
                     .map_err(|error| error.to_string())?;
             }
             REMOVE => {
                 let name = self.name()?;
-                let edits = plan_remove_group(document.text(), name)?;
+                let edits = plan_remove_group(document.text(), name).map_err(|error| error.to_string())?;
                 document
                     .edit_fields(&format!("Remove the concurrency group {name}"), &edits)
                     .map_err(|error| error.to_string())?;

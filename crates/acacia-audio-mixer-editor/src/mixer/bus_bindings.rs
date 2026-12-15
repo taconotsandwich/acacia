@@ -18,6 +18,7 @@ use acacia_audio_effects::CurveShape;
 use acacia_audio_session_editor::document::FieldEdit;
 
 use super::bus_bindings_view::target_text;
+use super::error::MixerPlanError;
 use super::plans::checked;
 use super::rack::{bus_chain, editable_kind};
 use acacia_audio_session_editor::catalog::load_mixer;
@@ -25,16 +26,11 @@ use acacia_audio_session_editor::catalog::load_mixer;
 const SECTION: &str = "bus_bindings";
 
 /// The flags a scope gives a parameter, or why a binding cannot read it.
-pub fn parse_scope(text: &str) -> Result<ParameterFlags, String> {
+pub fn parse_scope(text: &str) -> Result<ParameterFlags, MixerPlanError> {
     match text {
         "" | "global" => Ok(ParameterFlags::GLOBAL),
-        "instance" | "owner" => Err(format!(
-            "A bus binding must read a global parameter: bus state is shared by every \
-             instance, so a parameter of each {text} has no one value to write."
-        )),
-        _ => Err(format!(
-            "'{text}' is not a parameter scope: global, instance, or owner."
-        )),
+        "instance" | "owner" => Err(MixerPlanError::NonGlobalBindingScope { scope: text.to_owned() }),
+        _ => Err(MixerPlanError::InvalidParameterScope { value: text.to_owned() }),
     }
 }
 
@@ -45,9 +41,9 @@ pub fn continuous_parameter(
     min: f32,
     max: f32,
     default: f32,
-) -> Result<ParameterDefinition, String> {
+) -> Result<ParameterDefinition, MixerPlanError> {
     if name.is_empty() {
-        return Err("Name the parameter.".to_string());
+        return Err(MixerPlanError::EmptyParameterName);
     }
     Ok(ParameterDefinition {
         name: name.to_string(),
@@ -57,9 +53,9 @@ pub fn continuous_parameter(
 }
 
 /// Edits that make room for one more element of `list`, and that element's path.
-fn appended(text: &str, count: usize, list: &str) -> Result<(String, Vec<FieldEdit>), String> {
+fn appended(text: &str, count: usize, list: &str) -> Result<(String, Vec<FieldEdit>), MixerPlanError> {
     let mut edits = Vec::new();
-    let table = acacia_app::decode_authored_settings_table(text.as_bytes())?;
+    let table = acacia_app::decode_authored_settings_table(text.as_bytes()).map_err(MixerPlanError::DecodeSettings)?;
     if !table.contains_key(SECTION) {
         edits.push(FieldEdit::set(SECTION, "{}"));
     }
@@ -72,11 +68,14 @@ fn appended(text: &str, count: usize, list: &str) -> Result<(String, Vec<FieldEd
 }
 
 /// Declare `parameter`, or give the one of that name its range.
-pub fn plan_set_binding_parameter(text: &str, parameter: &ParameterDefinition) -> Result<Vec<FieldEdit>, String> {
+pub fn plan_set_binding_parameter(
+    text: &str,
+    parameter: &ParameterDefinition,
+) -> Result<Vec<FieldEdit>, MixerPlanError> {
     let ParameterKind::Continuous { min, max, default } = parameter.kind else {
-        return Err("This page writes continuous parameters.".to_string());
+        return Err(MixerPlanError::NonContinuousParameter { name: None });
     };
-    let mut config = load_mixer(text).map_err(|error| error.to_string())?;
+    let mut config = load_mixer(text)?;
     let table = &mut config.bus_bindings;
     let count = table.parameters.len();
     let existing = table
@@ -87,10 +86,9 @@ pub fn plan_set_binding_parameter(text: &str, parameter: &ParameterDefinition) -
         Some(index) => {
             let declared = &mut table.parameters[index];
             if !matches!(declared.kind, ParameterKind::Continuous { .. }) {
-                return Err(format!(
-                    "Parameter '{}' is not continuous, so it stays as the file wrote it.",
-                    parameter.name
-                ));
+                return Err(MixerPlanError::NonContinuousParameter {
+                    name: Some(parameter.name.clone()),
+                });
             }
             declared.kind = parameter.kind.clone();
             (format!("{SECTION}.parameters[{index}]"), Vec::new())
@@ -117,25 +115,25 @@ pub fn plan_set_binding_parameter(text: &str, parameter: &ParameterDefinition) -
 }
 
 /// Remove the parameter `name`, which nothing may read any more.
-pub fn plan_remove_binding_parameter(text: &str, name: &str) -> Result<Vec<FieldEdit>, String> {
-    let mut config = load_mixer(text).map_err(|error| error.to_string())?;
+pub fn plan_remove_binding_parameter(text: &str, name: &str) -> Result<Vec<FieldEdit>, MixerPlanError> {
+    let mut config = load_mixer(text)?;
     let table = &mut config.bus_bindings;
     let index = table
         .parameters
         .iter()
         .position(|declared| declared.name == name)
-        .ok_or_else(|| format!("The table declares no parameter '{name}'."))?;
+        .ok_or_else(|| MixerPlanError::MissingBindingParameter { name: name.to_owned() })?;
     if let Some(binding) = table.bindings.iter().find(|b| b.parameter == name) {
-        return Err(format!(
-            "Parameter '{name}' still drives the {}.",
-            target_text(&binding.target)
-        ));
+        return Err(MixerPlanError::BindingParameterDrivesTarget {
+            name: name.to_owned(),
+            target: target_text(&binding.target),
+        });
     }
     if let Some(meter) = table.meters.iter().find(|m| m.parameter == name) {
-        return Err(format!(
-            "Parameter '{name}' is still fed by the meter on '{}'.",
-            meter.bus
-        ));
+        return Err(MixerPlanError::BindingParameterFedByMeter {
+            name: name.to_owned(),
+            bus: meter.bus.clone(),
+        });
     }
     table.parameters.remove(index);
     checked(&config)?;
@@ -152,9 +150,16 @@ pub fn parse_target(
     target_bus: &str,
     slot: &str,
     index: &str,
-) -> Result<AutomationTarget, String> {
+) -> Result<AutomationTarget, MixerPlanError> {
     let bus = bus.to_string();
-    let number = |what: &str, text: &str| text.parse::<u8>().map_err(|_| format!("'{text}' is not {what}."));
+    let number = |what: &'static str, text: &str| {
+        text.parse::<u8>()
+            .map_err(|source| MixerPlanError::InvalidBindingIndex {
+                what,
+                value: text.to_owned(),
+                source,
+            })
+    };
     match kind {
         "volume" => Ok(AutomationTarget::BusVolume { bus }),
         "send" => Ok(AutomationTarget::BusSendLevel {
@@ -166,19 +171,17 @@ pub fn parse_target(
             slot: number("an effect position", slot)?,
             index: number("a parameter position", index)?,
         }),
-        _ => Err(format!(
-            "'{kind}' is not something a binding writes: volume, send, or effect."
-        )),
+        _ => Err(MixerPlanError::InvalidBindingTargetKind { kind: kind.to_owned() }),
     }
 }
 
 /// `0=0, 1=1`, parameter value then the value written.
-pub fn parse_points(text: &str) -> Result<Vec<(f32, f32)>, String> {
+pub fn parse_points(text: &str) -> Result<Vec<(f32, f32)>, MixerPlanError> {
     text.split(',')
         .map(str::trim)
         .filter(|point| !point.is_empty())
         .map(|point| {
-            let bad = || format!("'{point}' is not parameter=value.");
+            let bad = || MixerPlanError::InvalidCurvePoint { text: point.to_owned() };
             let (at, value) = point.split_once('=').ok_or_else(bad)?;
             Ok((
                 at.trim().parse().map_err(|_| bad())?,
@@ -188,18 +191,20 @@ pub fn parse_points(text: &str) -> Result<Vec<(f32, f32)>, String> {
         .collect()
 }
 
-pub fn parse_shape(text: &str) -> Result<CurveShape, String> {
+pub fn parse_shape(text: &str) -> Result<CurveShape, MixerPlanError> {
     if text.is_empty() {
         return Ok(CurveShape::default());
     }
     serde_json::from_value(serde_json::Value::String(text.to_string()))
-        .map_err(|_| format!("'{text}' is not a curve: linear, log, exponential, s_curve, or constant."))
+        .map_err(|_| MixerPlanError::InvalidCurveShape { value: text.to_owned() })
 }
 
-pub(super) fn shape_text(shape: CurveShape) -> Result<String, String> {
-    match serde_json::to_value(shape).map_err(|error| error.to_string())? {
+pub(super) fn shape_text(shape: CurveShape) -> Result<String, MixerPlanError> {
+    match serde_json::to_value(shape)? {
         serde_json::Value::String(text) => Ok(text),
-        other => Err(format!("A curve wrote {other}.")),
+        other => Err(MixerPlanError::UnexpectedCurveValue {
+            value: other.to_string(),
+        }),
     }
 }
 
@@ -208,8 +213,8 @@ pub(super) fn knows_bus(config: &AudioConfig, bus: &str) -> bool {
 }
 
 /// Why the mixer in `text` cannot run `target`, if it cannot.
-pub(super) fn target_problem(text: &str, config: &AudioConfig, target: &AutomationTarget) -> Option<String> {
-    let unknown = |bus: &str| format!("The mixer declares no bus '{bus}'.");
+pub(super) fn target_problem(text: &str, config: &AudioConfig, target: &AutomationTarget) -> Option<MixerPlanError> {
+    let unknown = |bus: &str| MixerPlanError::MissingBus { bus: bus.to_owned() };
     match target {
         AutomationTarget::BusVolume { bus } if !knows_bus(config, bus) => Some(unknown(bus)),
         AutomationTarget::BusSendLevel { bus, target_bus } => [bus, target_bus]
@@ -226,18 +231,23 @@ pub(super) fn target_problem(text: &str, config: &AudioConfig, target: &Automati
     }
 }
 
-fn effect_problem(text: &str, bus: &str, slot: usize, index: usize) -> Result<(), String> {
+fn effect_problem(text: &str, bus: &str, slot: usize, index: usize) -> Result<(), MixerPlanError> {
     let chain = bus_chain(text, bus)?;
     let effect = chain
         .effects
         .get(slot)
-        .ok_or_else(|| format!("Bus '{bus}' has no effect at position {slot}."))?;
+        .ok_or_else(|| MixerPlanError::MissingBusEffect {
+            bus: bus.to_owned(),
+            slot,
+        })?;
     let kind = editable_kind(effect, slot)?;
     if index >= kind.params().len() {
-        return Err(format!(
-            "{} at position {slot} of '{bus}' has no parameter {index}.",
-            kind.name()
-        ));
+        return Err(MixerPlanError::MissingEffectParameterIndex {
+            kind: kind.name(),
+            bus: bus.to_owned(),
+            slot,
+            index,
+        });
     }
     Ok(())
 }
@@ -265,8 +275,8 @@ fn target_edits(path: &str, target: &AutomationTarget) -> Vec<FieldEdit> {
 }
 
 /// Add `binding`, or give the one on its target a new curve.
-pub fn plan_set_binding(text: &str, binding: &Automation) -> Result<Vec<FieldEdit>, String> {
-    let mut config = load_mixer(text).map_err(|error| error.to_string())?;
+pub fn plan_set_binding(text: &str, binding: &Automation) -> Result<Vec<FieldEdit>, MixerPlanError> {
+    let mut config = load_mixer(text)?;
     if let Some(problem) = target_problem(text, &config, &binding.target) {
         return Err(problem);
     }
@@ -310,10 +320,10 @@ pub fn plan_set_binding(text: &str, binding: &Automation) -> Result<Vec<FieldEdi
     Ok(edits)
 }
 
-pub fn plan_remove_binding(text: &str, index: usize) -> Result<Vec<FieldEdit>, String> {
-    let mut config = load_mixer(text).map_err(|error| error.to_string())?;
+pub fn plan_remove_binding(text: &str, index: usize) -> Result<Vec<FieldEdit>, MixerPlanError> {
+    let mut config = load_mixer(text)?;
     if index >= config.bus_bindings.bindings.len() {
-        return Err(format!("The table has no binding {index}."));
+        return Err(MixerPlanError::MissingBinding { index });
     }
     config.bus_bindings.bindings.remove(index);
     checked(&config)?;
@@ -330,10 +340,10 @@ pub fn plan_set_meter(
     parameter: &str,
     attack_ms: f32,
     release_ms: f32,
-) -> Result<Vec<FieldEdit>, String> {
-    let mut config = load_mixer(text).map_err(|error| error.to_string())?;
+) -> Result<Vec<FieldEdit>, MixerPlanError> {
+    let mut config = load_mixer(text)?;
     if !knows_bus(&config, bus) {
-        return Err(format!("The mixer declares no bus '{bus}'."));
+        return Err(MixerPlanError::MissingBus { bus: bus.to_owned() });
     }
     let envelope = EnvelopeOptions {
         attack_ms,
@@ -373,10 +383,10 @@ pub fn plan_set_meter(
     Ok(edits)
 }
 
-pub fn plan_remove_meter(text: &str, index: usize) -> Result<Vec<FieldEdit>, String> {
-    let mut config = load_mixer(text).map_err(|error| error.to_string())?;
+pub fn plan_remove_meter(text: &str, index: usize) -> Result<Vec<FieldEdit>, MixerPlanError> {
+    let mut config = load_mixer(text)?;
     if index >= config.bus_bindings.meters.len() {
-        return Err(format!("The table has no meter {index}."));
+        return Err(MixerPlanError::MissingMeter { index });
     }
     config.bus_bindings.meters.remove(index);
     checked(&config)?;
@@ -453,25 +463,22 @@ pub(super) fn names_in_bindings(config: &AudioConfig, bus: &str) -> Vec<String> 
 /// Refuse moving the effects at `slots` of `bus` while a binding writes one: it
 /// names an effect by position, and would come to write another. A rack works on
 /// files whose effects the runtime does not know, so this reads the table alone.
-pub(super) fn refuse_bound_slots(text: &str, bus: &str, slots: RangeInclusive<usize>) -> Result<(), String> {
-    let file: toml::Table = toml::from_str(text).map_err(|error| error.to_string())?;
+pub(super) fn refuse_bound_slots(text: &str, bus: &str, slots: RangeInclusive<usize>) -> Result<(), MixerPlanError> {
+    let file: toml::Table = toml::from_str(text)?;
     let Some(section) = file.get(SECTION) else {
         return Ok(());
     };
-    let table: AudioBusBindings = section
-        .clone()
-        .try_into()
-        .map_err(|error: toml::de::Error| error.to_string())?;
+    let table: AudioBusBindings = section.clone().try_into()?;
     for binding in &table.bindings {
         if let AutomationTarget::BusEffectParam { bus: named, slot, .. } = &binding.target
             && named == bus
             && slots.contains(&usize::from(*slot))
         {
-            return Err(format!(
-                "A bus binding from '{}' writes effect {slot} of '{bus}', which this would \
-                 move. Remove the binding first.",
-                binding.parameter
-            ));
+            return Err(MixerPlanError::EffectSlotBound {
+                parameter: binding.parameter.clone(),
+                bus: bus.to_owned(),
+                slot: *slot,
+            });
         }
     }
     Ok(())

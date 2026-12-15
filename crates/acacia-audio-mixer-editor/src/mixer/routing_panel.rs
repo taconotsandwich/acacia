@@ -149,7 +149,7 @@ impl RoutingPanel {
             source: self.typed(SEND_SOURCE).to_string(),
             target: self.typed(SEND_TARGET).to_string(),
             level: self.number(SEND_LEVEL, "send level", 1.0)?,
-            tap: parse_tap(self.typed(SEND_TAP))?,
+            tap: parse_tap(self.typed(SEND_TAP)).map_err(|error| error.to_string())?,
         })
     }
 
@@ -171,34 +171,45 @@ impl RoutingPanel {
         Ok(match id {
             SET_PARENT => (
                 format!("Route bus {bus}"),
-                plan_set_parent(text, bus, self.typed(PARENT))?,
+                plan_set_parent(text, bus, self.typed(PARENT)).map_err(|error| error.to_string())?,
             ),
             SET_VCA => (
                 format!("Set VCA of bus {bus}"),
-                plan_set_vca_member(text, bus, self.typed(VCA))?,
+                plan_set_vca_member(text, bus, self.typed(VCA)).map_err(|error| error.to_string())?,
             ),
-            ADD_SEND => ("Add send".to_string(), plan_add_send(text, &self.send()?)?),
+            ADD_SEND => (
+                "Add send".to_string(),
+                plan_add_send(text, &self.send()?).map_err(|error| error.to_string())?,
+            ),
             SET_SEND => (
                 "Edit send".to_string(),
-                plan_set_send(text, self.send_index()?, &self.send()?)?,
+                plan_set_send(text, self.send_index()?, &self.send()?).map_err(|error| error.to_string())?,
             ),
-            REMOVE_SEND => ("Remove send".to_string(), plan_remove_send(text, self.send_index()?)?),
+            REMOVE_SEND => (
+                "Remove send".to_string(),
+                plan_remove_send(text, self.send_index()?).map_err(|error| error.to_string())?,
+            ),
             SET_SIDECHAIN => (
                 format!("Set sidechain of bus {bus}"),
-                plan_set_sidechain(text, bus, &self.sidechain()?)?,
+                plan_set_sidechain(text, bus, &self.sidechain()?).map_err(|error| error.to_string())?,
             ),
             CLEAR_SIDECHAIN => (
                 format!("Clear sidechain of bus {bus}"),
-                plan_clear_sidechain(text, bus)?,
+                plan_clear_sidechain(text, bus).map_err(|error| error.to_string())?,
             ),
             ADD_VCA => (
                 format!("Add VCA {vca}"),
-                plan_add_vca(text, vca, self.number(VCA_VOLUME, "volume in dB", 0.0)?)?,
+                plan_add_vca(text, vca, self.number(VCA_VOLUME, "volume in dB", 0.0)?)
+                    .map_err(|error| error.to_string())?,
             ),
-            REMOVE_VCA => (format!("Remove VCA {vca}"), plan_remove_vca(text, vca)?),
+            REMOVE_VCA => (
+                format!("Remove VCA {vca}"),
+                plan_remove_vca(text, vca).map_err(|error| error.to_string())?,
+            ),
             REMOVE => (
                 format!("Remove bus {bus}"),
-                plan_remove_bus(text, &project_buses().map_err(|error| error.to_string())?, bus)?,
+                plan_remove_bus(text, &project_buses().map_err(|error| error.to_string())?, bus)
+                    .map_err(|error| error.to_string())?,
             ),
             _ => return Err(format!("{id} is not a routing command.")),
         })
@@ -245,7 +256,7 @@ impl RoutingPanel {
     fn show_removal(&self, text: &str) -> Result<String, String> {
         let bus = self.typed(BUS);
         let buses = project_buses().map_err(|error| error.to_string())?;
-        let lines = removal_consequences(text, &buses, bus, &bus_uses(bus)?)?;
+        let lines = removal_consequences(text, &buses, bus, &bus_uses(bus)?).map_err(|error| error.to_string())?;
         Ok(lines.join("\n"))
     }
 }

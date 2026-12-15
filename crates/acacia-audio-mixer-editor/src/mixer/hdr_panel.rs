@@ -80,14 +80,15 @@ impl HdrPanel {
     /// The bus's window with what is typed over it. A field left blank keeps
     /// what the file holds, or the runtime's default.
     fn candidate(&self, text: &str) -> Result<HdrConfig, String> {
-        let mut window =
-            window_of(&load_mixer(text).map_err(|error| error.to_string())?, self.bus())?.unwrap_or_default();
+        let mut window = window_of(&load_mixer(text).map_err(|error| error.to_string())?, self.bus())
+            .map_err(|error| error.to_string())?
+            .unwrap_or_default();
         self.overlay(THRESHOLD, &mut window.threshold_db)?;
         self.overlay(RATIO, &mut window.ratio)?;
         self.overlay(ATTACK, &mut window.attack_seconds)?;
         self.overlay(RELEASE, &mut window.release_seconds)?;
         if !self.typed(MODE).is_empty() {
-            window.release_mode = parse_release_mode(self.typed(MODE))?;
+            window.release_mode = parse_release_mode(self.typed(MODE)).map_err(|error| error.to_string())?;
         }
         Ok(window)
     }
@@ -106,22 +107,24 @@ impl HdrPanel {
         match id {
             SET => {
                 let window = self.candidate(document.text())?;
-                let edits = plan_set_window(document.text(), &bus, &window)?;
+                let edits = plan_set_window(document.text(), &bus, &window).map_err(|error| error.to_string())?;
                 document
                     .edit_fields(&format!("Set the HDR window of {bus}"), &edits)
                     .map_err(|error| error.to_string())?;
-                self.view = window_view_text(&window)?;
+                self.view = window_view_text(&window).map_err(|error| error.to_string())?;
             }
             REMOVE => {
-                let edits = plan_remove_window(document.text(), &bus)?;
+                let edits = plan_remove_window(document.text(), &bus).map_err(|error| error.to_string())?;
                 document
                     .edit_fields(&format!("Remove the HDR window of {bus}"), &edits)
                     .map_err(|error| error.to_string())?;
             }
-            VIEW => self.view = window_view_text(&self.candidate(document.text())?)?,
+            VIEW => {
+                self.view = window_view_text(&self.candidate(document.text())?).map_err(|error| error.to_string())?;
+            }
             SEND => {
                 let source = page_source(&mut self.source)?;
-                send_window(&*source, document.text(), &bus)?;
+                send_window(&*source, document.text(), &bus).map_err(|error| error.to_string())?;
                 self.live = format!("Sent the window of {bus} to the game.");
             }
             CHECK => self.check_game()?,

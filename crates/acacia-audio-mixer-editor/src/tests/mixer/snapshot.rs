@@ -9,6 +9,7 @@ use crate::mixer::snapshot_mix::{
     BusChange, Layer, audition, audition_text, entries_text, plan_remove_bus_volume, plan_remove_effect_value,
     plan_set_bus_volume, plan_set_effect_value,
 };
+use crate::mixer::{MixerDocumentError, MixerPlanError};
 
 use super::console::{AUDITION, BLOCK, Game};
 
@@ -98,19 +99,50 @@ fn entries_reach_the_file_and_leave_the_rest_of_it() {
 #[test]
 fn entries_the_mixer_cannot_hold_are_refused() {
     let refused = plan_set_bus_volume(DOCUMENT, MIXER, "Band", -6.0).unwrap_err();
-    assert!(refused.contains("no bus 'Band'"), "{refused}");
+    assert!(
+        matches!(
+            refused,
+            MixerDocumentError::Plan(MixerPlanError::MissingBus { ref bus }) if bus == "Band"
+        ),
+        "{refused}"
+    );
     let refused = plan_set_bus_volume(DOCUMENT, MIXER, "Music", f32::NAN).unwrap_err();
-    assert!(refused.contains("must be finite"), "{refused}");
+    assert!(refused.to_string().contains("must be finite"), "{refused}");
     let refused = plan_set_effect_value(DOCUMENT, MIXER, "Voice", 0, "gain_db", -6.0).unwrap_err();
-    assert!(refused.contains("Voice has no effect 0"), "{refused}");
+    assert!(
+        matches!(
+            refused,
+            MixerDocumentError::MissingBusEffect { ref bus, slot: 0 } if bus == "Voice"
+        ),
+        "{refused}"
+    );
     let refused = plan_set_effect_value(DOCUMENT, MIXER, "Music", 0, "pitch", -6.0).unwrap_err();
-    assert!(refused.contains("gain_db"), "{refused}");
+    assert!(
+        matches!(
+            refused,
+            MixerDocumentError::Plan(MixerPlanError::MissingParameter { ref available, .. })
+                if available.contains("gain_db")
+        ),
+        "{refused}"
+    );
     let refused = plan_set_effect_value(DOCUMENT, MIXER, "Music", 0, "gain_db", 90.0).unwrap_err();
-    assert!(refused.contains("outside"), "{refused}");
+    assert!(
+        matches!(
+            refused,
+            MixerDocumentError::Plan(MixerPlanError::ParameterOutOfRange { .. })
+        ),
+        "{refused}"
+    );
     let refused = plan_remove_bus_volume(DOCUMENT, 0).unwrap_err();
-    assert!(refused.contains("no bus volume 0"), "{refused}");
+    assert!(
+        matches!(refused, MixerDocumentError::MissingBusVolume { index: 0 }),
+        "{refused}"
+    );
     let refused = plan_remove_effect_value(DOCUMENT, 0).unwrap_err();
-    assert!(refused.contains("no effect value 0"), "{refused}");
+    assert!(
+        matches!(refused, MixerDocumentError::MissingEffectValue { index: 0 }),
+        "{refused}"
+    );
 }
 
 #[test]
@@ -208,17 +240,23 @@ fn an_audition_goes_through_the_current_mixer() {
     assert_eq!(audition_text(&changes), "Music: nothing to measure");
 
     let refused = audition(DRY, &[layer(volumes("low", 1, -6.0), 0.0)]).unwrap_err();
-    assert!(refused.contains("weight"), "{refused}");
+    assert!(
+        matches!(refused, MixerDocumentError::InvalidAuditionWeight { .. }),
+        "{refused}"
+    );
     let refused = audition(DRY, &[layer(volumes("low", 1, -6.0), 1.5)]).unwrap_err();
-    assert!(refused.contains("weight"), "{refused}");
+    assert!(
+        matches!(refused, MixerDocumentError::InvalidAuditionWeight { .. }),
+        "{refused}"
+    );
     let mut empty = volumes("low", 1, -6.0);
     empty.bus_volumes.clear();
     let refused = audition(DRY, &[layer(empty, 1.0)]).unwrap_err();
-    assert!(refused.contains("no entries"), "{refused}");
+    assert!(matches!(refused, MixerDocumentError::EmptyAudition), "{refused}");
 
     // An entry that names an effect the mixer lacks is the runtime's to refuse.
     let refused = audition(DRY, &[layer(gains("lost", 1, -6.0), 1.0)]).unwrap_err();
-    assert!(refused.to_lowercase().contains("effect"), "{refused}");
+    assert!(refused.to_string().to_lowercase().contains("effect"), "{refused}");
 }
 
 #[test]

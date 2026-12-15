@@ -9,6 +9,7 @@ mod concurrency;
 mod concurrency_panel;
 mod console;
 mod console_panel;
+mod error;
 mod hdr;
 mod hdr_panel;
 mod live_rack;
@@ -42,6 +43,7 @@ pub use concurrency::{
 };
 pub use console::{BusSwitch, Console, LiveMix, MixSource, Strip};
 pub use console_panel::set_mix_source;
+pub use error::{LiveMixError, MixerDocumentError, MixerPlanError, OutputHostError};
 pub use hdr::{
     WindowPoint, live_window_text, parse_release_mode, plan_remove_window, plan_set_window, send_window, window_of,
     window_view, window_view_text, windows_text,

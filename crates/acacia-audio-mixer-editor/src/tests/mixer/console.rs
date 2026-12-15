@@ -13,6 +13,7 @@ use acacia_audio::{
 };
 use acacia_loader::AssetLoaderPlugin;
 
+use crate::mixer::LiveMixError;
 use crate::mixer::console::{BusSwitch, Console, MixSource, Strip};
 use acacia_audio_session_editor::catalog::load_mixer;
 use acacia_audio_session_editor::document::FieldEdit;
@@ -98,9 +99,9 @@ impl MixSource for Game {
         }))
     }
 
-    fn send(&self, edit: AudioLiveEdit) -> Result<(), String> {
+    fn send(&self, edit: AudioLiveEdit) -> Result<(), LiveMixError> {
         if self.refuses.get() {
-            return Err("too many unanswered".to_string());
+            return Err(LiveMixError::Scripted("too many unanswered".to_string()));
         }
         let mut audio = self.audio.borrow_mut();
         let (audio, mixer) = &mut *audio;
@@ -113,7 +114,7 @@ impl MixSource for Game {
             processors: None,
             capture: None,
         })
-        .map_err(|error| error.to_string())?;
+        .map_err(|error| LiveMixError::Scripted(error.to_string()))?;
         self.sent.set(self.sent.get() + 1);
         Ok(())
     }
@@ -131,7 +132,7 @@ impl MixSource for NoGame {
     fn observation(&self) -> Option<Arc<LiveObservation>> {
         None
     }
-    fn send(&self, _edit: AudioLiveEdit) -> Result<(), String> {
+    fn send(&self, _edit: AudioLiveEdit) -> Result<(), LiveMixError> {
         panic!("nothing to send to");
     }
     fn refusal(&self) -> Option<String> {
@@ -232,7 +233,7 @@ fn with_no_game_a_gesture_still_applies_and_a_switch_says_why_it_cannot() {
     console.cancel(&NoGame);
 
     let refused = console.send_switch(&NoGame, "Music", BusSwitch::Mute).unwrap_err();
-    assert!(refused.contains("No game is playing"), "{refused}");
+    assert!(matches!(refused, LiveMixError::NoGame { .. }), "{refused}");
 }
 
 #[test]
@@ -312,5 +313,8 @@ fn a_switch_flips_what_the_game_has() {
     let seen = game.observation().unwrap();
     assert!(!console.meters(&seen.snapshot).contains("muted"));
     let refused = console.send_switch(&game, "Nowhere", BusSwitch::Mute).unwrap_err();
-    assert!(refused.contains("no bus 'Nowhere'"), "{refused}");
+    assert!(
+        matches!(refused, LiveMixError::MissingBus { ref bus } if bus == "Nowhere"),
+        "{refused}"
+    );
 }

@@ -104,7 +104,7 @@ impl RackBench {
         if let Some(source) = injected_source().or_else(|| self.link.clone()) {
             return Ok(source);
         }
-        let link: Rc<dyn MixSource> = Rc::new(LiveMix::shared()?);
+        let link: Rc<dyn MixSource> = Rc::new(LiveMix::shared().map_err(|error| error.to_string())?);
         self.link = Some(link.clone());
         Ok(link)
     }
@@ -129,7 +129,7 @@ impl RackBench {
                         let chain = target.chain(&seen.snapshot)?;
                         Ok(live_chain_text(chain, self.rack.selected()))
                     })
-                    .unwrap_or_else(|problem| problem);
+                    .unwrap_or_else(|problem| problem.to_string());
                 (live, processors_text(seen.snapshot.processors.as_ref()))
             }
         };
@@ -218,14 +218,14 @@ impl RackPanel {
                 let kind = self.typed(KIND);
                 (
                     format!("Add {kind} to {bus}"),
-                    plan_add_effect(text, bus, kind, self.typed(IMPULSE))?,
+                    plan_add_effect(text, bus, kind, self.typed(IMPULSE)).map_err(|error| error.to_string())?,
                 )
             }
             REMOVE => {
                 let index = self.position(INDEX, "effect position")?;
                 (
                     format!("Remove effect {index} of {bus}"),
-                    plan_remove_effect(text, bus, index)?,
+                    plan_remove_effect(text, bus, index).map_err(|error| error.to_string())?,
                 )
             }
             MOVE => {
@@ -233,7 +233,7 @@ impl RackPanel {
                 let to = self.position(TO, "position to move to")?;
                 (
                     format!("Move effect {index} of {bus}"),
-                    plan_move_effect(text, bus, index, to)?,
+                    plan_move_effect(text, bus, index, to).map_err(|error| error.to_string())?,
                 )
             }
             SET => {
@@ -241,7 +241,8 @@ impl RackPanel {
                 let name = self.typed(PARAMETER);
                 (
                     format!("Set {name} of effect {index} of {bus}"),
-                    plan_set_parameter(text, bus, index, name, self.number(VALUE)?)?,
+                    plan_set_parameter(text, bus, index, name, self.number(VALUE)?)
+                        .map_err(|error| error.to_string())?,
                 )
             }
             _ => return Err(format!("{id} is not a rack command.")),
@@ -252,25 +253,31 @@ impl RackPanel {
         BENCH.with_borrow_mut(|bench| {
             let source = bench.source()?;
             source.update();
-            let target = LiveTarget::parse(self.typed(LIVE_TARGET))?;
+            let target = LiveTarget::parse(self.typed(LIVE_TARGET)).map_err(|error| error.to_string())?;
             let seen = source.observation().ok_or_else(|| NO_GAME.to_string())?;
             let mix = &seen.snapshot;
             match id {
                 LIVE_SELECT => bench
                     .rack
-                    .select(mix, &target, self.position(LIVE_INDEX, "effect position")?),
-                LIVE_BYPASS => bench.rack.set_bypass(&*source, true),
-                LIVE_ENABLE => bench.rack.set_bypass(&*source, false),
+                    .select(mix, &target, self.position(LIVE_INDEX, "effect position")?)
+                    .map_err(|error| error.to_string()),
+                LIVE_BYPASS => bench.rack.set_bypass(&*source, true).map_err(|error| error.to_string()),
+                LIVE_ENABLE => bench
+                    .rack
+                    .set_bypass(&*source, false)
+                    .map_err(|error| error.to_string()),
                 LIVE_MOVE => bench
                     .rack
-                    .move_to(&*source, self.position(LIVE_TO, "position to move to")?),
-                LIVE_REMOVE => bench.rack.remove(&*source),
-                LIVE_SET => {
-                    bench
-                        .rack
-                        .set_parameter(&*source, mix, self.typed(LIVE_PARAMETER), self.number(LIVE_VALUE)?)
+                    .move_to(&*source, self.position(LIVE_TO, "position to move to")?)
+                    .map_err(|error| error.to_string()),
+                LIVE_REMOVE => bench.rack.remove(&*source).map_err(|error| error.to_string()),
+                LIVE_SET => bench
+                    .rack
+                    .set_parameter(&*source, mix, self.typed(LIVE_PARAMETER), self.number(LIVE_VALUE)?)
+                    .map_err(|error| error.to_string()),
+                LIVE_ADD => {
+                    LiveRack::add(&*source, mix, &target, self.typed(LIVE_KIND)).map_err(|error| error.to_string())
                 }
-                LIVE_ADD => LiveRack::add(&*source, mix, &target, self.typed(LIVE_KIND)),
                 _ => Err(format!("{id} is not a rack command.")),
             }
         })
@@ -293,7 +300,7 @@ impl AudioPanel for RackPanel {
         let text = host.document.text().to_string();
         let chain = bus_chain(&text, self.bus())
             .map(|chain| chain.text())
-            .unwrap_or_else(|problem| problem);
+            .unwrap_or_else(|problem| problem.to_string());
         host.set_text(CHAIN, &chain)?;
         host.set_text(DESCRIPTORS, &self.descriptors(&text))?;
         host.set_text(KINDS, &kinds_text())

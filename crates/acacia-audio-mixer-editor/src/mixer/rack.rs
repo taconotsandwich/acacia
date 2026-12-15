@@ -9,9 +9,10 @@ use acacia_audio::{
 };
 use acacia_audio_mixer::event::automation::MASTER_BUS;
 
-use acacia_audio_session_editor::document::{FieldEdit, MIXER_SETTINGS_PATH};
+use acacia_audio_session_editor::document::FieldEdit;
 
 use super::bus_bindings::refuse_bound_slots;
+use super::error::MixerPlanError;
 use super::plans::{bus_index, checked};
 use acacia_audio_session_editor::catalog::load_mixer;
 
@@ -23,10 +24,10 @@ pub fn effect_kinds() -> impl Iterator<Item = AudioEffectKind> {
 }
 
 /// The effect called `name` in a file.
-pub fn effect_kind(name: &str) -> Result<AudioEffectKind, String> {
+pub fn effect_kind(name: &str) -> Result<AudioEffectKind, MixerPlanError> {
     effect_kinds()
         .find(|kind| kind.name() == name)
-        .ok_or_else(|| format!("No effect is called '{name}'."))
+        .ok_or_else(|| MixerPlanError::UnknownEffectKind { name: name.to_owned() })
 }
 
 /// The names [`effect_kind`] takes.
@@ -69,15 +70,22 @@ pub fn param_place(kind: AudioEffectKind, name: &str) -> ParamPlace {
 }
 
 /// The descriptor `name` of `kind`.
-pub(super) fn descriptor(kind: AudioEffectKind, name: &str) -> Result<&'static AudioEffectParameterInfo, String> {
+pub(super) fn descriptor(
+    kind: AudioEffectKind,
+    name: &str,
+) -> Result<&'static AudioEffectParameterInfo, MixerPlanError> {
     kind.params().iter().find(|param| param.name == name).ok_or_else(|| {
-        let names = kind
+        let available = kind
             .params()
             .iter()
             .map(|param| param.name.as_ref())
             .collect::<Vec<_>>()
             .join(", ");
-        format!("{} has no parameter '{name}'. It has: {names}.", kind.name())
+        MixerPlanError::MissingParameter {
+            kind: kind.name(),
+            name: name.to_owned(),
+            available,
+        }
     })
 }
 
@@ -85,9 +93,14 @@ pub(super) fn descriptor(kind: AudioEffectKind, name: &str) -> Result<&'static A
 pub(super) fn parameter_value(
     param: &AudioEffectParameterInfo,
     value: f64,
-) -> Result<AudioEffectParameterValue<'static>, String> {
+) -> Result<AudioEffectParameterValue<'static>, MixerPlanError> {
     let name = &param.name;
-    let outside = |min: String, max: String| format!("{name} runs from {min} to {max}, and {value} is outside it.");
+    let outside = |min: String, max: String| MixerPlanError::ParameterOutOfRange {
+        name: name.to_string(),
+        min,
+        max,
+        value,
+    };
     match &param.shape {
         AudioEffectParameterShape::Float { min, max, .. } => {
             let number = value as f32;
@@ -107,10 +120,15 @@ pub(super) fn parameter_value(
             if value == 0.0 || value == 1.0 {
                 Ok(AudioEffectParameterValue::Boolean(value == 1.0))
             } else {
-                Err(format!("{name} is on or off: 1 or 0, not {value}."))
+                Err(MixerPlanError::InvalidBooleanParameter {
+                    name: name.to_string(),
+                    value,
+                })
             }
         }
-        AudioEffectParameterShape::Data { .. } => Err(format!("{name} holds data no control here writes.")),
+        AudioEffectParameterShape::Data { .. } => {
+            Err(MixerPlanError::DataParameterUnsupported { name: name.to_string() })
+        }
     }
 }
 
@@ -220,32 +238,34 @@ impl BusChain {
             .join("\n")
     }
 
-    fn effect(&self, index: usize) -> Result<&toml::Table, String> {
-        self.effects
-            .get(index)
-            .ok_or_else(|| format!("This chain has no effect {index}."))
+    fn effect(&self, index: usize) -> Result<&toml::Table, MixerPlanError> {
+        self.effects.get(index).ok_or(MixerPlanError::MissingEffect { index })
     }
 }
 
 /// The chain of `bus` in the file `text`.
-pub fn bus_chain(text: &str, bus: &str) -> Result<BusChain, String> {
-    let file: toml::Table = toml::from_str(text).map_err(|error| error.to_string())?;
+pub fn bus_chain(text: &str, bus: &str) -> Result<BusChain, MixerPlanError> {
+    let file: toml::Table = toml::from_str(text)?;
     let (path, owner) = if bus == MASTER_BUS {
-        let master = file.get("master").and_then(toml::Value::as_table).ok_or_else(|| {
-            format!("{MIXER_SETTINGS_PATH} declares no [master] table. Declare one there to edit its effects.")
-        })?;
+        let master = file
+            .get("master")
+            .and_then(toml::Value::as_table)
+            .ok_or(MixerPlanError::NoMasterDeclared {
+                action: "edit its effects",
+            })?;
         ("master.effects".to_string(), master)
     } else {
-        let buses = file.get("buses").and_then(toml::Value::as_array).ok_or_else(|| {
-            format!("{MIXER_SETTINGS_PATH} declares no [[buses]]. Declare one there to edit the mixer.")
-        })?;
+        let buses = file
+            .get("buses")
+            .and_then(toml::Value::as_array)
+            .ok_or(MixerPlanError::NoBusesDeclared)?;
         let index = buses
             .iter()
             .position(|declared| declared.get("name").and_then(toml::Value::as_str) == Some(bus))
-            .ok_or_else(|| format!("The mixer declares no bus '{bus}'."))?;
+            .ok_or_else(|| MixerPlanError::MissingBus { bus: bus.to_owned() })?;
         let owner = buses[index]
             .as_table()
-            .ok_or_else(|| format!("Bus '{bus}' is not a table."))?;
+            .ok_or_else(|| MixerPlanError::BusNotTable { bus: bus.to_owned() })?;
         (format!("buses[{index}].effects"), owner)
     };
     let list = owner.get("effects").and_then(toml::Value::as_array);
@@ -263,7 +283,7 @@ pub fn bus_chain(text: &str, bus: &str) -> Result<BusChain, String> {
 
 /// Check the mixer with `change` made to the chain of `bus`. A file the runtime
 /// cannot read yet has nothing to check against, and keeps what it holds.
-fn check_chain(text: &str, bus: &str, change: impl FnOnce(&mut Vec<AudioEffectConfig>)) -> Result<(), String> {
+fn check_chain(text: &str, bus: &str, change: impl FnOnce(&mut Vec<AudioEffectConfig>)) -> Result<(), MixerPlanError> {
     let Ok(mut config) = load_mixer(text) else {
         return Ok(());
     };
@@ -279,7 +299,7 @@ fn check_chain(text: &str, bus: &str, change: impl FnOnce(&mut Vec<AudioEffectCo
 
 /// Append a `kind` effect to the chain of `bus`. `impulse` names the response a
 /// convolution reverb needs, which is the one effect with no default for it.
-pub fn plan_add_effect(text: &str, bus: &str, kind: &str, impulse: &str) -> Result<Vec<FieldEdit>, String> {
+pub fn plan_add_effect(text: &str, bus: &str, kind: &str, impulse: &str) -> Result<Vec<FieldEdit>, MixerPlanError> {
     let kind = effect_kind(kind)?;
     let chain = bus_chain(text, bus)?;
     let mut effect = toml::Table::new();
@@ -287,9 +307,13 @@ pub fn plan_add_effect(text: &str, bus: &str, kind: &str, impulse: &str) -> Resu
     if !impulse.is_empty() {
         effect.insert("ir".to_string(), impulse.into());
     }
-    let config: AudioEffectConfig = toml::Value::Table(effect)
-        .try_into()
-        .map_err(|error| format!("{} cannot start empty: {error}", kind.name()))?;
+    let config: AudioEffectConfig =
+        toml::Value::Table(effect)
+            .try_into()
+            .map_err(|source| MixerPlanError::EffectInitFailed {
+                kind: kind.name(),
+                source,
+            })?;
     check_chain(text, bus, |effects| effects.push(config))?;
     let path = &chain.path;
     let index = chain.effects.len();
@@ -306,7 +330,7 @@ pub fn plan_add_effect(text: &str, bus: &str, kind: &str, impulse: &str) -> Resu
 }
 
 /// Take effect `index` out of the chain of `bus`.
-pub fn plan_remove_effect(text: &str, bus: &str, index: usize) -> Result<Vec<FieldEdit>, String> {
+pub fn plan_remove_effect(text: &str, bus: &str, index: usize) -> Result<Vec<FieldEdit>, MixerPlanError> {
     let chain = bus_chain(text, bus)?;
     chain.effect(index)?;
     refuse_bound_slots(text, bus, index..=usize::MAX)?;
@@ -320,7 +344,7 @@ pub fn plan_remove_effect(text: &str, bus: &str, index: usize) -> Result<Vec<Fie
 }
 
 /// Move effect `index` of the chain of `bus` to position `to`.
-pub fn plan_move_effect(text: &str, bus: &str, index: usize, to: usize) -> Result<Vec<FieldEdit>, String> {
+pub fn plan_move_effect(text: &str, bus: &str, index: usize, to: usize) -> Result<Vec<FieldEdit>, MixerPlanError> {
     let chain = bus_chain(text, bus)?;
     chain.effect(index)?;
     chain.effect(to)?;
@@ -337,10 +361,11 @@ pub fn plan_move_effect(text: &str, bus: &str, index: usize, to: usize) -> Resul
 }
 
 /// The kind of an authored effect, or why its values stay as they are.
-pub(super) fn editable_kind(effect: &toml::Table, index: usize) -> Result<AudioEffectKind, String> {
+pub(super) fn editable_kind(effect: &toml::Table, index: usize) -> Result<AudioEffectKind, MixerPlanError> {
     let name = effect.get("type").and_then(toml::Value::as_str).unwrap_or_default();
-    effect_kind(name).map_err(|_| {
-        format!("Effect {index} is '{name}', which this editor does not know. Its values stay as written.")
+    effect_kind(name).map_err(|_| MixerPlanError::UnknownEditableEffect {
+        index,
+        name: name.to_owned(),
     })
 }
 
@@ -355,7 +380,7 @@ pub fn plan_set_parameter(
     index: usize,
     name: &str,
     value: f64,
-) -> Result<Vec<FieldEdit>, String> {
+) -> Result<Vec<FieldEdit>, MixerPlanError> {
     let chain = bus_chain(text, bus)?;
     let effect = chain.effect(index)?;
     let kind = editable_kind(effect, index)?;
@@ -379,7 +404,7 @@ pub fn plan_set_parameter(
             }
             format!("{band}.{key}")
         }
-        ParamPlace::NotStored => return Err(TOP_MIX_LIVE.to_string()),
+        ParamPlace::NotStored => return Err(MixerPlanError::LiveOnlyParameter { message: TOP_MIX_LIVE }),
     };
     edits.push(FieldEdit::set(path, value.to_string()));
     Ok(edits)

@@ -78,7 +78,7 @@ pub(super) fn page_source(held: &mut Option<Rc<dyn MixSource>>) -> Result<Rc<dyn
     if let Some(source) = injected_source().or_else(|| held.clone()) {
         return Ok(source);
     }
-    let link: Rc<dyn MixSource> = Rc::new(LiveMix::shared()?);
+    let link: Rc<dyn MixSource> = Rc::new(LiveMix::shared().map_err(|error| error.to_string())?);
     *held = Some(link.clone());
     Ok(link)
 }
@@ -88,7 +88,7 @@ impl ConsoleBench {
         if let Some(source) = self.injected.clone().or_else(|| self.link.clone()) {
             return Ok(source);
         }
-        let link: Rc<dyn MixSource> = Rc::new(LiveMix::shared()?);
+        let link: Rc<dyn MixSource> = Rc::new(LiveMix::shared().map_err(|error| error.to_string())?);
         self.link = Some(link.clone());
         Ok(link)
     }
@@ -203,7 +203,14 @@ impl ConsolePanel {
         strip: &Strip,
         open: Option<f32>,
     ) -> Result<Option<String>, PanelError> {
-        let (volume_db, problem) = match open.map_or_else(|| strip.authored_db(host.document.text()), Ok) {
+        let (volume_db, problem) = match open.map_or_else(
+            || {
+                strip
+                    .authored_db(host.document.text())
+                    .map_err(|error| error.to_string())
+            },
+            Ok,
+        ) {
             Ok(volume_db) => (volume_db, None),
             Err(problem) => (0.0, Some(problem)),
         };
@@ -221,7 +228,10 @@ impl ConsolePanel {
         };
         BENCH.with_borrow_mut(|bench| {
             let source = bench.source()?;
-            bench.console.send_switch(&*source, &bus, switch)
+            bench
+                .console
+                .send_switch(&*source, &bus, switch)
+                .map_err(|error| error.to_string())
         })
     }
 
@@ -230,7 +240,7 @@ impl ConsolePanel {
             APPLY => {
                 let plan = BENCH
                     .with_borrow(|bench| bench.console.plan_apply(host.document.text()))
-                    .map_err(PanelError::InvalidInput)?;
+                    .map_err(|error| PanelError::InvalidInput(error.to_string()))?;
                 if let Some((label, edits)) = plan
                     && host.document.edit_fields(&label, &edits)?
                 {
@@ -298,7 +308,7 @@ impl AudioPanel for ConsolePanel {
                 };
                 strip
                     .authored_db(host.document.text())
-                    .map_err(PanelError::InvalidInput)?;
+                    .map_err(|error| PanelError::InvalidInput(error.to_string()))?;
                 let status = BENCH
                     .with_borrow_mut(|bench| {
                         let source = bench.source()?;

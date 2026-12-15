@@ -7,7 +7,7 @@ use acacia_audio::AudioLiveEdit;
 use acacia_audio_session_editor::live::LiveObservation;
 
 use super::{INDEX, PARAMETER, SET, VALUE, VoiceRackPanel};
-use crate::mixer::{MixSource, set_mix_source, voice_add_builtin, voice_set_parameter};
+use crate::mixer::{LiveMixError, MixSource, set_mix_source, voice_add_builtin, voice_set_parameter};
 
 const EVENT: &str = r#"type = "acacia.audio.audioevent"
 name = "footstep"
@@ -31,8 +31,8 @@ impl MixSource for NoGame {
         None
     }
 
-    fn send(&self, _edit: AudioLiveEdit) -> Result<(), String> {
-        Err("no game".to_string())
+    fn send(&self, _edit: AudioLiveEdit) -> Result<(), LiveMixError> {
+        Err(LiveMixError::Scripted("no game".to_string()))
     }
 
     fn refusal(&self) -> Option<String> {

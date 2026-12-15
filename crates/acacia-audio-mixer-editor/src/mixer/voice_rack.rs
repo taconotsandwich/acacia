@@ -6,6 +6,7 @@ use acacia_audio::{AudioEffectParameterValue, AudioProcessorsInspection};
 
 use acacia_audio_session_editor::document::merge_document;
 
+use super::error::MixerDocumentError;
 use super::rack::{
     ParamPlace, TOP_MIX_LIVE, descriptor, editable_kind, effect_kind, effect_text, param_place, parameter_value,
 };
@@ -13,8 +14,8 @@ use super::rack::{
 /// The most effects a chain can run.
 const CHAIN_LIMIT: usize = 8;
 
-fn file(text: &str) -> Result<toml::Table, String> {
-    toml::from_str(text).map_err(|error| error.to_string())
+fn file(text: &str) -> Result<toml::Table, MixerDocumentError> {
+    Ok(toml::from_str(text)?)
 }
 
 fn chain_of(table: &toml::Table) -> Vec<toml::Value> {
@@ -26,7 +27,10 @@ fn chain_of(table: &toml::Table) -> Vec<toml::Value> {
 }
 
 /// The document with `change` made to its chain.
-fn rewrite(text: &str, change: impl FnOnce(&mut Vec<toml::Value>) -> Result<(), String>) -> Result<String, String> {
+fn rewrite(
+    text: &str,
+    change: impl FnOnce(&mut Vec<toml::Value>) -> Result<(), MixerDocumentError>,
+) -> Result<String, MixerDocumentError> {
     let before = file(text)?;
     let mut after = before.clone();
     let mut chain = chain_of(&before);
@@ -36,19 +40,19 @@ fn rewrite(text: &str, change: impl FnOnce(&mut Vec<toml::Value>) -> Result<(), 
     } else {
         after.insert("effects".to_string(), toml::Value::Array(chain));
     }
-    merge_document(text, &before, &after).map_err(|error| error.to_string())
+    Ok(merge_document(text, &before, &after)?)
 }
 
-fn slot(chain: &mut [toml::Value], index: usize) -> Result<&mut toml::Table, String> {
+fn slot(chain: &mut [toml::Value], index: usize) -> Result<&mut toml::Table, MixerDocumentError> {
     chain
         .get_mut(index)
         .and_then(toml::Value::as_table_mut)
-        .ok_or_else(|| format!("This chain has no effect {index}."))
+        .ok_or(MixerDocumentError::MissingVoiceEffect { index })
 }
 
-fn appended(chain: &mut Vec<toml::Value>, effect: toml::Table) -> Result<(), String> {
+fn appended(chain: &mut Vec<toml::Value>, effect: toml::Table) -> Result<(), MixerDocumentError> {
     if chain.len() >= CHAIN_LIMIT {
-        return Err(format!("A chain runs at most {CHAIN_LIMIT} effects."));
+        return Err(MixerDocumentError::VoiceChainLimitReached { limit: CHAIN_LIMIT });
     }
     let mut entry = toml::Table::new();
     entry.insert("effect".to_string(), toml::Value::Table(effect));
@@ -57,7 +61,7 @@ fn appended(chain: &mut Vec<toml::Value>, effect: toml::Table) -> Result<(), Str
 }
 
 /// Add a built-in effect at its defaults. `impulse` as for a mixer's chain.
-pub fn voice_add_builtin(text: &str, kind: &str, impulse: &str) -> Result<String, String> {
+pub fn voice_add_builtin(text: &str, kind: &str, impulse: &str) -> Result<String, MixerDocumentError> {
     let kind = effect_kind(kind)?;
     let mut effect = toml::Table::new();
     effect.insert("type".to_string(), kind.name().into());
@@ -68,16 +72,16 @@ pub fn voice_add_builtin(text: &str, kind: &str, impulse: &str) -> Result<String
 }
 
 /// Add the registered processor `processor`, by the name the game knows it by.
-pub fn voice_add_registered(text: &str, processor: &str) -> Result<String, String> {
+pub fn voice_add_registered(text: &str, processor: &str) -> Result<String, MixerDocumentError> {
     if processor.is_empty() {
-        return Err("Name the registered processor to add.".to_string());
+        return Err(MixerDocumentError::EmptyProcessorName);
     }
     let mut effect = toml::Table::new();
     effect.insert("processor".to_string(), processor.into());
     rewrite(text, |chain| appended(chain, effect))
 }
 
-pub fn voice_remove(text: &str, index: usize) -> Result<String, String> {
+pub fn voice_remove(text: &str, index: usize) -> Result<String, MixerDocumentError> {
     rewrite(text, |chain| {
         slot(chain, index)?;
         chain.remove(index);
@@ -85,7 +89,7 @@ pub fn voice_remove(text: &str, index: usize) -> Result<String, String> {
     })
 }
 
-pub fn voice_move(text: &str, index: usize, to: usize) -> Result<String, String> {
+pub fn voice_move(text: &str, index: usize, to: usize) -> Result<String, MixerDocumentError> {
     rewrite(text, |chain| {
         slot(chain, index)?;
         slot(chain, to)?;
@@ -95,7 +99,7 @@ pub fn voice_move(text: &str, index: usize, to: usize) -> Result<String, String>
     })
 }
 
-pub fn voice_set_bypass(text: &str, index: usize, bypass: bool) -> Result<String, String> {
+pub fn voice_set_bypass(text: &str, index: usize, bypass: bool) -> Result<String, MixerDocumentError> {
     rewrite(text, |chain| {
         let entry = slot(chain, index)?;
         if bypass {
@@ -107,11 +111,13 @@ pub fn voice_set_bypass(text: &str, index: usize, bypass: bool) -> Result<String
     })
 }
 
-fn set_builtin(effect: &mut toml::Table, index: usize, name: &str, value: f64) -> Result<(), String> {
+fn set_builtin(effect: &mut toml::Table, index: usize, name: &str, value: f64) -> Result<(), MixerDocumentError> {
     let kind = editable_kind(effect, index)?;
     let number = match parameter_value(descriptor(kind, name)?, value)? {
         AudioEffectParameterValue::Float(number) => toml::Value::Float(f64::from(number)),
-        _ => return Err(format!("{name} is not a number this chain writes.")),
+        _ => {
+            return Err(MixerDocumentError::NonNumericVoiceParameter { name: name.to_owned() });
+        }
     };
     let band = |key: &str, band: &mut toml::Table| {
         band.insert(key.to_string(), number.clone());
@@ -127,7 +133,7 @@ fn set_builtin(effect: &mut toml::Table, index: usize, name: &str, value: f64) -
             let table = bands
                 .get_mut(which)
                 .and_then(toml::Value::as_table_mut)
-                .ok_or_else(|| format!("Effect {index} holds no band {which}."))?;
+                .ok_or(MixerDocumentError::MissingEffectBand { index, band: which })?;
             band(&key, table);
         }
         ParamPlace::TopBand(key) => {
@@ -135,16 +141,18 @@ fn set_builtin(effect: &mut toml::Table, index: usize, name: &str, value: f64) -
                 .entry("top_band")
                 .or_insert_with(|| toml::Value::Table(toml::Table::new()))
                 .as_table_mut()
-                .ok_or_else(|| format!("Effect {index} holds a top band that is no table."))?;
+                .ok_or(MixerDocumentError::InvalidTopBand { index })?;
             band(&key, table);
         }
-        ParamPlace::NotStored => return Err(TOP_MIX_LIVE.to_string()),
+        ParamPlace::NotStored => {
+            return Err(super::error::MixerPlanError::LiveOnlyParameter { message: TOP_MIX_LIVE }.into());
+        }
     }
     Ok(())
 }
 
 /// One authored value of a registered processor.
-fn dsp_value_toml(value: &AudioEffectParameterValue<'_>) -> Result<toml::Value, String> {
+fn dsp_value_toml(value: &AudioEffectParameterValue<'_>) -> Result<toml::Value, MixerDocumentError> {
     let mut row = toml::Table::new();
     match value {
         AudioEffectParameterValue::Float(number) => {
@@ -156,7 +164,7 @@ fn dsp_value_toml(value: &AudioEffectParameterValue<'_>) -> Result<toml::Value, 
         AudioEffectParameterValue::Boolean(on) => {
             row.insert("Boolean".to_string(), toml::Value::Boolean(*on));
         }
-        AudioEffectParameterValue::Data(_) => return Err("Data is not written from a number.".to_string()),
+        AudioEffectParameterValue::Data(_) => return Err(MixerDocumentError::DataNotNumeric),
     }
     Ok(toml::Value::Table(row))
 }
@@ -167,26 +175,32 @@ fn set_registered(
     name: &str,
     value: f64,
     processors: Option<&AudioProcessorsInspection>,
-) -> Result<(), String> {
-    let refused = |why: &str| format!("{processor} {why}, so its parameters are unknown. Its values stay as written.");
-    let processors = processors.ok_or_else(|| refused("was not checked: no game answered"))?;
+) -> Result<(), MixerDocumentError> {
+    let processors = processors.ok_or_else(|| MixerDocumentError::ProcessorUnchecked {
+        processor: processor.to_owned(),
+    })?;
     let factory = processors
         .factories
         .iter()
         .find(|factory| factory.name == processor)
-        .ok_or_else(|| refused("is missing from the game"))?;
+        .ok_or_else(|| MixerDocumentError::ProcessorMissing {
+            processor: processor.to_owned(),
+        })?;
     let position = factory
         .parameters
         .iter()
         .position(|param| param.name == name)
-        .ok_or_else(|| format!("{processor} has no parameter '{name}'."))?;
+        .ok_or_else(|| MixerDocumentError::MissingProcessorParameter {
+            processor: processor.to_owned(),
+            name: name.to_owned(),
+        })?;
     let value = dsp_value_toml(&parameter_value(&factory.parameters[position], value)?)?;
     let row = toml::Value::Array(vec![toml::Value::Integer(position as i64), value]);
     let rows = entry
         .entry("parameters")
         .or_insert_with(|| toml::Value::Array(Vec::new()))
         .as_array_mut()
-        .ok_or("This effect's parameters are not a list.")?;
+        .ok_or(MixerDocumentError::InvalidParametersList)?;
     match rows
         .iter_mut()
         .find(|existing| existing.get(0).and_then(toml::Value::as_integer) == Some(position as i64))
@@ -205,7 +219,7 @@ pub fn voice_set_parameter(
     name: &str,
     value: f64,
     processors: Option<&AudioProcessorsInspection>,
-) -> Result<String, String> {
+) -> Result<String, MixerDocumentError> {
     rewrite(text, |chain| {
         let entry = slot(chain, index)?;
         let processor = entry
@@ -219,7 +233,7 @@ pub fn voice_set_parameter(
         let effect = entry
             .get_mut("effect")
             .and_then(toml::Value::as_table_mut)
-            .ok_or_else(|| format!("Effect {index} holds no effect table."))?;
+            .ok_or(MixerDocumentError::MissingVoiceEffectTable { index })?;
         set_builtin(effect, index, name, value)
     })
 }
@@ -239,7 +253,10 @@ fn availability(processor: &str, processors: Option<&AudioProcessorsInspection>)
 }
 
 /// The chain, with what the game has of each registered processor.
-pub fn voice_chain_text(text: &str, processors: Option<&AudioProcessorsInspection>) -> Result<String, String> {
+pub fn voice_chain_text(
+    text: &str,
+    processors: Option<&AudioProcessorsInspection>,
+) -> Result<String, MixerDocumentError> {
     let chain = chain_of(&file(text)?);
     if chain.is_empty() {
         return Ok("No effects on this event's voices.".to_string());

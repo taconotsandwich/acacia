@@ -92,7 +92,7 @@ impl MixerPanel {
         let new_name = self.new_name.trim();
         match id {
             ADD => {
-                let edits = plan_add_bus(&text, new_name)?;
+                let edits = plan_add_bus(&text, new_name).map_err(|error| error.to_string())?;
                 host.document
                     .edit_fields(&format!("Add bus {new_name}"), &edits)
                     .map_err(|error| error.to_string())?;
@@ -103,18 +103,18 @@ impl MixerPanel {
                     .trim()
                     .parse::<f32>()
                     .map_err(|_| format!("'{}' is not a volume in dB.", self.volume))?;
-                let edits = plan_set_volume(&text, bus, volume)?;
+                let edits = plan_set_volume(&text, bus, volume).map_err(|error| error.to_string())?;
                 host.document
                     .edit_fields(&format!("Set {bus} volume"), &edits)
                     .map_err(|error| error.to_string())?;
             }
             RENAME => {
-                let edits = plan_rename_bus(&text, bus, new_name)?;
+                let edits = plan_rename_bus(&text, bus, new_name).map_err(|error| error.to_string())?;
                 rename_everywhere(host.document, bus, new_name, &edits)?;
             }
             REMOVE => {
                 let buses = project_buses().map_err(|error| error.to_string())?;
-                let edits = plan_remove_bus(&text, &buses, bus)?;
+                let edits = plan_remove_bus(&text, &buses, bus).map_err(|error| error.to_string())?;
                 host.document
                     .edit_fields(&format!("Remove bus {bus}"), &edits)
                     .map_err(|error| error.to_string())?;

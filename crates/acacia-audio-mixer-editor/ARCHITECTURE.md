@@ -25,7 +25,7 @@ Package: `acacia-audio`. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `mixer` | `AudioMixerWindow` (`acacia-audio.mixer`), `register`, and the plan functions every page uses, re-exported |
+| `mixer` | `AudioMixerWindow` (`acacia-audio.mixer`), `register`, re-exported plan functions, and typed errors (`MixerPlanError`, `MixerDocumentError`, `LiveMixError`, `OutputHostError`) |
 | `mixer::plans`, `mixer::panel` | Bus add, rename, remove and volume as `FieldEdit` lists; the Buses page; a rename reaches every event and snapshot under one undo group |
 | `mixer::routing`, `mixer::routing_panel` | Parents, sends and taps, sidechains, VCAs, `removal_consequences` and `routing_problems` |
 | `mixer::rack`, `mixer::rack_panel`, `mixer::live_rack` | A bus's effect chain as the file holds it (`BusChain`, `ParamPlace`), and the chain the game plays (`LiveRack`, `LiveTarget`) |

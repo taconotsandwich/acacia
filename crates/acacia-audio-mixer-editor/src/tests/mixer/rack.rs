@@ -19,6 +19,7 @@ use crate::mixer::voice_rack::{
     voice_add_builtin, voice_add_registered, voice_chain_text, voice_move, voice_remove, voice_set_bypass,
     voice_set_parameter,
 };
+use crate::mixer::{LiveMixError, MixerDocumentError, MixerPlanError};
 use acacia_audio_session_editor::document::FieldEdit;
 
 /// `Gain` by a quarter then a two-bit `Bitcrusher` on Music: 0.5 becomes 0.125,
@@ -184,36 +185,30 @@ fn a_chain_edit_is_planned_against_the_file_as_written() {
         vec![FieldEdit::set("buses[0].effects[0].gain_db", "-3")]
     );
 
-    assert!(
-        plan_add_effect(CHAIN, "Music", "Nonsense", "")
-            .unwrap_err()
-            .contains("No effect is called")
-    );
-    assert!(
-        plan_add_effect(CHAIN, "Nowhere", "Gain", "")
-            .unwrap_err()
-            .contains("no bus")
-    );
-    assert!(
-        plan_remove_effect(CHAIN, "Music", 2)
-            .unwrap_err()
-            .contains("no effect 2")
-    );
-    assert!(
-        plan_move_effect(CHAIN, "Music", 0, 2)
-            .unwrap_err()
-            .contains("no effect 2")
-    );
-    assert!(
-        plan_set_parameter(CHAIN, "Music", 0, "gain_db", 1_000.0)
-            .unwrap_err()
-            .contains("runs from")
-    );
-    assert!(
-        plan_set_parameter(CHAIN, "Music", 0, "nope", 1.0)
-            .unwrap_err()
-            .contains("gain_db")
-    );
+    assert!(matches!(
+        plan_add_effect(CHAIN, "Music", "Nonsense", ""),
+        Err(MixerPlanError::UnknownEffectKind { ref name }) if name == "Nonsense"
+    ));
+    assert!(matches!(
+        plan_add_effect(CHAIN, "Nowhere", "Gain", ""),
+        Err(MixerPlanError::MissingBus { ref bus }) if bus == "Nowhere"
+    ));
+    assert!(matches!(
+        plan_remove_effect(CHAIN, "Music", 2),
+        Err(MixerPlanError::MissingEffect { index: 2 })
+    ));
+    assert!(matches!(
+        plan_move_effect(CHAIN, "Music", 0, 2),
+        Err(MixerPlanError::MissingEffect { index: 2 })
+    ));
+    assert!(matches!(
+        plan_set_parameter(CHAIN, "Music", 0, "gain_db", 1_000.0),
+        Err(MixerPlanError::ParameterOutOfRange { .. })
+    ));
+    assert!(matches!(
+        plan_set_parameter(CHAIN, "Music", 0, "nope", 1.0),
+        Err(MixerPlanError::MissingParameter { ref available, .. }) if available.contains("gain_db")
+    ));
 }
 
 #[test]
@@ -244,11 +239,10 @@ fn a_multiband_writes_each_band_where_the_runtime_reads_it() {
             FieldEdit::set("buses[0].effects[0].top_band.attack_ms", "5"),
         ]
     );
-    assert!(
-        plan_set_parameter(text, "Music", 0, "top_mix", 1.0)
-            .unwrap_err()
-            .contains("live control")
-    );
+    assert!(matches!(
+        plan_set_parameter(text, "Music", 0, "top_mix", 1.0),
+        Err(MixerPlanError::LiveOnlyParameter { .. })
+    ));
 }
 
 #[test]
@@ -265,7 +259,10 @@ fn what_the_editor_does_not_know_is_shown_and_refused_and_kept() {
         "{shown}"
     );
     let refused = plan_set_parameter(&text, "Music", 2, "size", 1.0).unwrap_err();
-    assert!(refused.contains("Its values stay as written"), "{refused}");
+    assert!(
+        matches!(refused, MixerPlanError::UnknownEditableEffect { index: 2, ref name } if name == "FutureVerb"),
+        "{refused}"
+    );
     // A known effect's edit names only its own key.
     assert_eq!(
         plan_set_parameter(&text, "Music", 1, "bits", 4.0).unwrap(),
@@ -330,7 +327,7 @@ fn a_stale_handle_is_refused_and_never_reaches_what_replaced_it() {
     stale.move_to(&game, 0).unwrap_err();
     assert_eq!(game.sent.get(), sent, "the game refused both");
     let refused = stale.set_parameter(&game, &after, "gain_db", 0.0).unwrap_err();
-    assert!(refused.contains("no longer plays"), "{refused}");
+    assert!(matches!(refused, LiveMixError::StaleEffectSelection), "{refused}");
     assert_plays(&game, 0.125);
     stale.remove(&game).unwrap_err();
     assert_eq!(stale.selected(), Some(held), "a refused removal holds on");
@@ -343,22 +340,45 @@ fn a_value_out_of_range_never_goes_to_the_game() {
     let sent = game.sent.get();
     let mut rack = LiveRack::default();
     let no_selection = rack.set_bypass(&game, true).unwrap_err();
-    assert!(no_selection.contains("Select an effect"), "{no_selection}");
+    assert!(matches!(no_selection, LiveMixError::NoEffectSelected), "{no_selection}");
     rack.select(&mix(&game), &music(), 0).unwrap();
     let refused = rack.set_parameter(&game, &mix(&game), "gain_db", 1_000.0).unwrap_err();
-    assert!(refused.contains("runs from"), "{refused}");
+    assert!(
+        matches!(refused, LiveMixError::Plan(MixerPlanError::ParameterOutOfRange { .. })),
+        "{refused}"
+    );
     let unknown = rack.set_parameter(&game, &mix(&game), "nope", 0.0).unwrap_err();
-    assert!(unknown.contains("Gain has no parameter"), "{unknown}");
+    assert!(
+        matches!(unknown, LiveMixError::MissingParameter { kind: "Gain", ref name } if name == "nope"),
+        "{unknown}"
+    );
     assert_eq!(game.sent.get(), sent);
 }
 
 #[test]
 fn a_whole_number_parameter_takes_only_whole_numbers_in_its_range() {
     let steps = AudioEffectParameterInfo::integer("steps", 0, 4, 1);
-    assert_eq!(parameter_value(&steps, 3.0), Ok(AudioEffectParameterValue::Integer(3)));
+    assert_eq!(
+        parameter_value(&steps, 3.0).unwrap(),
+        AudioEffectParameterValue::Integer(3)
+    );
     let fraction = parameter_value(&steps, 2.5).unwrap_err();
-    assert!(fraction.contains("steps runs from 0 to 4, and 2.5"), "{fraction}");
-    assert!(parameter_value(&steps, 5.0).is_err());
+    assert!(
+        matches!(
+            fraction,
+            MixerPlanError::ParameterOutOfRange {
+                ref name,
+                ref min,
+                ref max,
+                value,
+            } if name == "steps" && min == "0" && max == "4" && value == 2.5
+        ),
+        "{fraction}"
+    );
+    assert!(matches!(
+        parameter_value(&steps, 5.0),
+        Err(MixerPlanError::ParameterOutOfRange { .. })
+    ));
 }
 
 #[test]
@@ -441,14 +461,22 @@ fn a_voice_chain_edits_keep_the_event_and_read_back() {
         "No effects on this event's voices."
     );
 
-    assert!(voice_remove(&removed, 0).unwrap_err().contains("no effect 0"));
-    assert!(voice_add_builtin(EVENT, "Nonsense", "").is_err());
-    assert!(voice_add_registered(EVENT, "").is_err());
-    assert!(
-        voice_set_parameter(&text, 0, "gain_db", 1_000.0, None)
-            .unwrap_err()
-            .contains("runs from")
-    );
+    assert!(matches!(
+        voice_remove(&removed, 0),
+        Err(MixerDocumentError::MissingVoiceEffect { index: 0 })
+    ));
+    assert!(matches!(
+        voice_add_builtin(EVENT, "Nonsense", ""),
+        Err(MixerDocumentError::Plan(MixerPlanError::UnknownEffectKind { .. }))
+    ));
+    assert!(matches!(
+        voice_add_registered(EVENT, ""),
+        Err(MixerDocumentError::EmptyProcessorName)
+    ));
+    assert!(matches!(
+        voice_set_parameter(&text, 0, "gain_db", 1_000.0, None),
+        Err(MixerDocumentError::Plan(MixerPlanError::ParameterOutOfRange { .. }))
+    ));
 }
 
 #[test]
@@ -458,7 +486,10 @@ fn a_voice_chain_runs_no_more_than_the_runtime_allows() {
         text = voice_add_builtin(&text, "Gain", "").unwrap();
     }
     assert_eq!(event_chain(&text).len(), 8);
-    assert!(voice_add_builtin(&text, "Gain", "").unwrap_err().contains("at most 8"));
+    assert!(matches!(
+        voice_add_builtin(&text, "Gain", ""),
+        Err(MixerDocumentError::VoiceChainLimitReached { limit: 8 })
+    ));
 }
 
 #[test]
@@ -473,16 +504,14 @@ fn a_registered_processor_is_set_by_what_the_game_says_and_kept_when_missing() {
     assert!(missing.contains(", bypassed"), "{missing}");
     assert!(missing.contains("parameters = [[4,"), "{missing}");
     assert!(missing.contains("kept as written: future_knob = 3"), "{missing}");
-    assert!(
-        voice_set_parameter(&text, 0, "time", 0.5, Some(&game))
-            .unwrap_err()
-            .contains("stay as written")
-    );
-    assert!(
-        voice_set_parameter(&text, 0, "time", 0.5, None)
-            .unwrap_err()
-            .contains("stay as written")
-    );
+    assert!(matches!(
+        voice_set_parameter(&text, 0, "time", 0.5, Some(&game)),
+        Err(MixerDocumentError::ProcessorMissing { ref processor }) if processor == "com.none.echo"
+    ));
+    assert!(matches!(
+        voice_set_parameter(&text, 0, "time", 0.5, None),
+        Err(MixerDocumentError::ProcessorUnchecked { ref processor }) if processor == "com.none.echo"
+    ));
 
     // Any edit elsewhere leaves the missing processor's entry as it was.
     let added = voice_add_builtin(&text, "Gain", "").unwrap();
@@ -499,10 +528,12 @@ fn a_registered_processor_is_set_by_what_the_game_says_and_kept_when_missing() {
     let set = voice_set_parameter(&on_game, 0, "time", 0.5, Some(&game)).unwrap();
     let chain = event_chain(&set);
     assert_eq!(chain[0].parameters.len(), 2, "the row it does not name stays");
-    assert!(
-        voice_set_parameter(&on_game, 0, "time", 9.0, Some(&game))
-            .unwrap_err()
-            .contains("runs from")
-    );
-    assert!(voice_set_parameter(&on_game, 0, "nope", 0.5, Some(&game)).is_err());
+    assert!(matches!(
+        voice_set_parameter(&on_game, 0, "time", 9.0, Some(&game)),
+        Err(MixerDocumentError::Plan(MixerPlanError::ParameterOutOfRange { .. }))
+    ));
+    assert!(matches!(
+        voice_set_parameter(&on_game, 0, "nope", 0.5, Some(&game)),
+        Err(MixerDocumentError::MissingProcessorParameter { ref name, .. }) if name == "nope"
+    ));
 }

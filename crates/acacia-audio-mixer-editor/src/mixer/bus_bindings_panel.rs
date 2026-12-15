@@ -128,12 +128,13 @@ impl BindingsPanel {
         let max = self.number(MAX, Some(1.0))?;
         let default = self.number(DEFAULT, Some(min))?;
         let name = self.typed(NAME);
-        let parameter = continuous_parameter(name, self.typed(SCOPE), min, max, default)?;
+        let parameter =
+            continuous_parameter(name, self.typed(SCOPE), min, max, default).map_err(|error| error.to_string())?;
         let conflicts = global_conflicts(std::slice::from_ref(&parameter), &project_globals()?);
         if let Some(conflict) = conflicts.into_iter().next() {
             return Err(conflict);
         }
-        let edits = plan_set_binding_parameter(document.text(), &parameter)?;
+        let edits = plan_set_binding_parameter(document.text(), &parameter).map_err(|error| error.to_string())?;
         document
             .edit_fields(&format!("Set bus parameter {name}"), &edits)
             .map_err(|error| error.to_string())?;
@@ -147,10 +148,11 @@ impl BindingsPanel {
             self.typed(TARGET_BUS),
             self.typed(SLOT),
             self.typed(INDEX),
-        )?;
-        let mut binding = Automation::new(self.typed(PARAMETER), target, parse_points(self.typed(POINTS))?)
-            .map_err(|error| error.to_string())?;
-        binding.shape = parse_shape(self.typed(SHAPE))?;
+        )
+        .map_err(|error| error.to_string())?;
+        let points = parse_points(self.typed(POINTS)).map_err(|error| error.to_string())?;
+        let mut binding = Automation::new(self.typed(PARAMETER), target, points).map_err(|error| error.to_string())?;
+        binding.shape = parse_shape(self.typed(SHAPE)).map_err(|error| error.to_string())?;
         Ok(binding)
     }
 
@@ -163,7 +165,8 @@ impl BindingsPanel {
             self.typed(METER_PARAMETER),
             self.number(ATTACK, Some(defaults.attack_ms))?,
             self.number(RELEASE, Some(defaults.release_ms))?,
-        )?;
+        )
+        .map_err(|error| error.to_string())?;
         document
             .edit_fields(&format!("Set the meter on {bus}"), &edits)
             .map_err(|error| error.to_string())?;
@@ -195,33 +198,33 @@ impl BindingsPanel {
             SET_PARAMETER => self.set_parameter(document)?,
             REMOVE_PARAMETER => {
                 let name = self.typed(NAME);
-                let edits = plan_remove_binding_parameter(document.text(), name)?;
+                let edits = plan_remove_binding_parameter(document.text(), name).map_err(|error| error.to_string())?;
                 document
                     .edit_fields(&format!("Remove bus parameter {name}"), &edits)
                     .map_err(|error| error.to_string())?;
             }
             SET_BINDING => {
-                let edits = plan_set_binding(document.text(), &self.binding()?)?;
+                let edits = plan_set_binding(document.text(), &self.binding()?).map_err(|error| error.to_string())?;
                 document
                     .edit_fields("Set a bus binding", &edits)
                     .map_err(|error| error.to_string())?;
             }
             REMOVE_BINDING => {
-                let edits = plan_remove_binding(document.text(), self.entry()?)?;
+                let edits = plan_remove_binding(document.text(), self.entry()?).map_err(|error| error.to_string())?;
                 document
                     .edit_fields("Remove a bus binding", &edits)
                     .map_err(|error| error.to_string())?;
             }
             SET_METER => self.set_meter(document)?,
             REMOVE_METER => {
-                let edits = plan_remove_meter(document.text(), self.entry()?)?;
+                let edits = plan_remove_meter(document.text(), self.entry()?).map_err(|error| error.to_string())?;
                 document
                     .edit_fields("Remove a bus meter", &edits)
                     .map_err(|error| error.to_string())?;
             }
             SEND => {
                 let source = page_source(&mut self.source)?;
-                send_bindings(&*source, document.text())?;
+                send_bindings(&*source, document.text()).map_err(|error| error.to_string())?;
                 self.live = "Sent the table to the game.".to_string();
             }
             CHECK => self.check(document)?,

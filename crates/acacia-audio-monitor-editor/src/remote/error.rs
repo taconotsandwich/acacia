@@ -6,6 +6,7 @@ use std::num::ParseIntError;
 use acacia_inspection::RemoteWireError;
 
 use crate::live::views::LiveSourceError;
+use acacia_audio_mixer_editor::mixer::MixerPlanError;
 use acacia_audio_session_editor::catalog::CatalogError;
 use acacia_audio_session_editor::document::DocumentError;
 use acacia_audio_session_editor::live::LiveError;
@@ -30,7 +31,6 @@ pub enum RemoteMixError {
     InvalidControlValue { value: String },
     InvalidWindowSpec,
     UnsupportedDataControl,
-    InvalidReleaseMode(String),
     MissingBus { bus: String },
     MissingVca { vca: String },
     MissingSecondaryOutput { name: String },
@@ -44,8 +44,14 @@ pub enum RemoteMixError {
     MissingEventAssetId { path: String },
     AssetNotRead { id: String },
     ReadAsset { id: String, reason: String },
-    MixerPlan(String),
+    MixerPlan(MixerPlanError),
     UnexpectedTarget(String),
+}
+
+impl From<MixerPlanError> for RemoteMixError {
+    fn from(error: MixerPlanError) -> Self {
+        Self::MixerPlan(error)
+    }
 }
 
 impl From<CatalogError> for RemoteMixError {
@@ -110,10 +116,8 @@ impl fmt::Display for RemoteMixError {
                 "Give threshold_db ratio attack_seconds release_seconds release_mode, or off."
             ),
             Self::UnsupportedDataControl => write!(f, "This holds data no control here plays."),
-            Self::InvalidReleaseMode(message)
-            | Self::MixerPlan(message)
-            | Self::UnexpectedTarget(message)
-            | Self::ReadAsset { reason: message, .. } => write!(f, "{message}"),
+            Self::MixerPlan(error) => write!(f, "{error}"),
+            Self::UnexpectedTarget(message) | Self::ReadAsset { reason: message, .. } => write!(f, "{message}"),
             Self::MissingBus { bus } => write!(f, "The mixer declares no bus '{bus}'."),
             Self::MissingVca { vca } => write!(f, "The mixer declares no VCA '{vca}'."),
             Self::MissingSecondaryOutput { name } => write!(f, "The mixer has no output '{name}'."),
@@ -151,6 +155,7 @@ impl std::error::Error for RemoteMixError {
             Self::Live(error) => Some(error),
             Self::LiveSource(error) => Some(error),
             Self::Document(error) => Some(error),
+            Self::MixerPlan(error) => Some(error),
             Self::ParseEvent(error) => Some(error),
             Self::SerializeEdit(error) => Some(error),
             Self::InvalidEndpoint { source, .. } | Self::InvalidToken(source) => Some(source),

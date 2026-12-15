@@ -4,27 +4,31 @@
 
 use acacia_audio::{AudioStateEntry, AudioStateGroup, AudioStateTransition, Fade, FadeShape};
 
+use super::error::MixerDocumentError;
 use acacia_audio_session_editor::document::{document_table, merge_document};
 
 /// `text` with `edit` made to its group, if the group is still valid after it.
-fn edited(text: &str, edit: impl FnOnce(&mut AudioStateGroup) -> Result<(), String>) -> Result<String, String> {
-    let mut group: AudioStateGroup = toml::from_str(text).map_err(|error| error.to_string())?;
-    let before = document_table(&group).map_err(|error| error.to_string())?;
+fn edited(
+    text: &str,
+    edit: impl FnOnce(&mut AudioStateGroup) -> Result<(), MixerDocumentError>,
+) -> Result<String, MixerDocumentError> {
+    let mut group: AudioStateGroup = toml::from_str(text)?;
+    let before = document_table(&group)?;
     edit(&mut group)?;
-    group.validate().map_err(|error| error.to_string())?;
-    let after = document_table(&group).map_err(|error| error.to_string())?;
-    merge_document(text, &before, &after).map_err(|error| error.to_string())
+    group.validate()?;
+    let after = document_table(&group)?;
+    Ok(merge_document(text, &before, &after)?)
 }
 
-fn state_mut<'a>(group: &'a mut AudioStateGroup, name: &str) -> Result<&'a mut AudioStateEntry, String> {
+fn state_mut<'a>(group: &'a mut AudioStateGroup, name: &str) -> Result<&'a mut AudioStateEntry, MixerDocumentError> {
     group
         .states
         .iter_mut()
         .find(|state| state.name == name)
-        .ok_or_else(|| format!("This group has no state '{name}'."))
+        .ok_or_else(|| MixerDocumentError::MissingState { name: name.to_owned() })
 }
 
-pub fn plan_add_state(text: &str, name: &str) -> Result<String, String> {
+pub fn plan_add_state(text: &str, name: &str) -> Result<String, MixerDocumentError> {
     edited(text, |group| {
         group.states.push(AudioStateEntry {
             name: name.to_string(),
@@ -36,13 +40,11 @@ pub fn plan_add_state(text: &str, name: &str) -> Result<String, String> {
 
 /// Remove `name`. A group needs its default, and a transition from or to the
 /// state would dangle: each is for the author to change first, not to lose here.
-pub fn plan_remove_state(text: &str, name: &str) -> Result<String, String> {
+pub fn plan_remove_state(text: &str, name: &str) -> Result<String, MixerDocumentError> {
     edited(text, |group| {
         state_mut(group, name)?;
         if group.default_state == name {
-            return Err(format!(
-                "'{name}' is the default state. Make another state the default first."
-            ));
+            return Err(MixerDocumentError::CannotRemoveDefaultState { name: name.to_owned() });
         }
         let used: Vec<String> = group
             .transitions
@@ -51,10 +53,10 @@ pub fn plan_remove_state(text: &str, name: &str) -> Result<String, String> {
             .map(|transition| format!("{} to {}", transition.from, transition.to))
             .collect();
         if !used.is_empty() {
-            return Err(format!(
-                "Transitions use '{name}': {}. Remove them first.",
-                used.join(", ")
-            ));
+            return Err(MixerDocumentError::StateUsedByTransitions {
+                name: name.to_owned(),
+                transitions: used.join(", "),
+            });
         }
         group.states.retain(|state| state.name != name);
         Ok(())
@@ -62,7 +64,7 @@ pub fn plan_remove_state(text: &str, name: &str) -> Result<String, String> {
 }
 
 /// Rename `name` everywhere the group says it.
-pub fn plan_rename_state(text: &str, name: &str, to: &str) -> Result<String, String> {
+pub fn plan_rename_state(text: &str, name: &str, to: &str) -> Result<String, MixerDocumentError> {
     edited(text, |group| {
         state_mut(group, name)?;
         for state in &mut group.states {
@@ -85,7 +87,7 @@ pub fn plan_rename_state(text: &str, name: &str, to: &str) -> Result<String, Str
     })
 }
 
-pub fn plan_set_default_state(text: &str, name: &str) -> Result<String, String> {
+pub fn plan_set_default_state(text: &str, name: &str) -> Result<String, MixerDocumentError> {
     edited(text, |group| {
         group.default_state = name.to_string();
         Ok(())
@@ -93,7 +95,7 @@ pub fn plan_set_default_state(text: &str, name: &str) -> Result<String, String> 
 }
 
 /// Hold `reference` while `state` is current; `None` leaves the mix as authored.
-pub fn plan_map_snapshot(text: &str, state: &str, reference: Option<String>) -> Result<String, String> {
+pub fn plan_map_snapshot(text: &str, state: &str, reference: Option<String>) -> Result<String, MixerDocumentError> {
     edited(text, |group| {
         state_mut(group, state)?.snapshot = reference;
         Ok(())
@@ -101,7 +103,7 @@ pub fn plan_map_snapshot(text: &str, state: &str, reference: Option<String>) -> 
 }
 
 /// Fade from `from` to `to` over `fade`, replacing what the table gave the pair.
-pub fn plan_set_transition(text: &str, from: &str, to: &str, fade: Fade) -> Result<String, String> {
+pub fn plan_set_transition(text: &str, from: &str, to: &str, fade: Fade) -> Result<String, MixerDocumentError> {
     edited(text, |group| {
         match group
             .transitions
@@ -119,20 +121,23 @@ pub fn plan_set_transition(text: &str, from: &str, to: &str, fade: Fade) -> Resu
     })
 }
 
-pub fn plan_remove_transition(text: &str, from: &str, to: &str) -> Result<String, String> {
+pub fn plan_remove_transition(text: &str, from: &str, to: &str) -> Result<String, MixerDocumentError> {
     edited(text, |group| {
         let count = group.transitions.len();
         group
             .transitions
             .retain(|transition| transition.from != from || transition.to != to);
         if group.transitions.len() == count {
-            return Err(format!("The table has no transition {from} to {to}."));
+            return Err(MixerDocumentError::MissingTransition {
+                from: from.to_owned(),
+                to: to.to_owned(),
+            });
         }
         Ok(())
     })
 }
 
-pub fn plan_set_default_transition(text: &str, fade: Fade) -> Result<String, String> {
+pub fn plan_set_default_transition(text: &str, fade: Fade) -> Result<String, MixerDocumentError> {
     edited(text, |group| {
         group.default_transition = fade;
         Ok(())
@@ -146,6 +151,8 @@ const SHAPES: [(&str, FadeShape); 4] = [
     ("s_curve", FadeShape::SCurve),
 ];
 
+const SHAPE_NAMES: &str = "linear, ease_in, ease_out, s_curve";
+
 fn shape_name(shape: FadeShape) -> &'static str {
     SHAPES
         .iter()
@@ -154,19 +161,22 @@ fn shape_name(shape: FadeShape) -> &'static str {
 }
 
 /// A fade from what the page typed. A blank shape is linear.
-pub fn parse_fade(seconds: &str, shape: &str) -> Result<Fade, String> {
+pub fn parse_fade(seconds: &str, shape: &str) -> Result<Fade, MixerDocumentError> {
     let seconds = seconds
         .parse()
-        .map_err(|_| format!("'{seconds}' is not a time in seconds."))?;
+        .map_err(|source| MixerDocumentError::InvalidFadeSeconds {
+            value: seconds.to_owned(),
+            source,
+        })?;
     let shape = match shape {
         "" => FadeShape::Linear,
         typed => SHAPES
             .iter()
             .find(|(name, _)| *name == typed)
             .map(|(_, shape)| *shape)
-            .ok_or_else(|| {
-                let names: Vec<&str> = SHAPES.iter().map(|(name, _)| *name).collect();
-                format!("'{typed}' is not a fade shape: {}.", names.join(", "))
+            .ok_or_else(|| MixerDocumentError::InvalidFadeShape {
+                value: typed.to_owned(),
+                expected: SHAPE_NAMES,
             })?,
     };
     Ok(Fade { seconds, shape })

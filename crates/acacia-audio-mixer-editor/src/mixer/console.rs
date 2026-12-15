@@ -16,6 +16,7 @@ use acacia_audio_mixer::config::db_to_linear;
 use acacia_audio_session_editor::document::FieldEdit;
 use acacia_audio_session_editor::live::{LiveCommandId, LiveCommandState, LiveLink, LiveObservation};
 
+use super::error::{LiveMixError, MixerPlanError};
 use super::plans::{plan_set_vca_volume, plan_set_volume};
 use acacia_audio_session_editor::catalog::load_mixer;
 
@@ -26,7 +27,7 @@ pub trait MixSource {
     /// Take in what the connection has heard. Only a console on show calls it.
     fn update(&self);
     fn observation(&self) -> Option<Arc<LiveObservation>>;
-    fn send(&self, edit: AudioLiveEdit) -> Result<(), String>;
+    fn send(&self, edit: AudioLiveEdit) -> Result<(), LiveMixError>;
     /// Why the last edit sent did not land, when it did not.
     fn refusal(&self) -> Option<String>;
 }
@@ -39,9 +40,9 @@ pub struct LiveMix {
 
 impl LiveMix {
     /// For use inside an editor callback.
-    pub fn shared() -> Result<Self, String> {
+    pub fn shared() -> Result<Self, LiveMixError> {
         Ok(Self {
-            link: LiveLink::shared().map_err(|error| error.to_string())?,
+            link: LiveLink::shared()?,
             last: Cell::new(None),
         })
     }
@@ -56,9 +57,8 @@ impl MixSource for LiveMix {
         self.link.observation()
     }
 
-    fn send(&self, edit: AudioLiveEdit) -> Result<(), String> {
-        self.last
-            .set(Some(self.link.send(edit).map_err(|error| error.to_string())?));
+    fn send(&self, edit: AudioLiveEdit) -> Result<(), LiveMixError> {
+        self.last.set(Some(self.link.send(edit)?));
         Ok(())
     }
 
@@ -80,8 +80,8 @@ pub enum Strip {
 
 impl Strip {
     /// What the file holds for this strip.
-    pub fn authored_db(&self, text: &str) -> Result<f32, String> {
-        let config = load_mixer(text).map_err(|error| error.to_string())?;
+    pub fn authored_db(&self, text: &str) -> Result<f32, MixerPlanError> {
+        let config = load_mixer(text)?;
         match self {
             Self::Bus(name) if name == MASTER_BUS => Ok(config.master.volume_db),
             Self::Bus(name) => config
@@ -89,17 +89,17 @@ impl Strip {
                 .iter()
                 .find(|bus| bus.name == *name)
                 .map(|bus| bus.volume_db)
-                .ok_or_else(|| format!("The mixer declares no bus '{name}'.")),
+                .ok_or_else(|| MixerPlanError::MissingBus { bus: name.clone() }),
             Self::Vca(name) => config
                 .vcas
                 .iter()
                 .find(|vca| vca.name == *name)
                 .map(|vca| vca.volume_db)
-                .ok_or_else(|| format!("The mixer declares no VCA '{name}'.")),
+                .ok_or_else(|| MixerPlanError::MissingVca { vca: name.clone() }),
         }
     }
 
-    fn plan(&self, text: &str, volume_db: f32) -> Result<Vec<FieldEdit>, String> {
+    fn plan(&self, text: &str, volume_db: f32) -> Result<Vec<FieldEdit>, MixerPlanError> {
         match self {
             Self::Bus(name) => plan_set_volume(text, name, volume_db),
             Self::Vca(name) => plan_set_vca_volume(text, name, volume_db),
@@ -169,12 +169,12 @@ pub enum BusSwitch {
 }
 
 /// The edit that flips `switch` on `bus` from where the game has it.
-pub fn switch_edit(mix: &AudioInspection, bus: &str, switch: BusSwitch) -> Result<AudioLiveEdit, String> {
+pub fn switch_edit(mix: &AudioInspection, bus: &str, switch: BusSwitch) -> Result<AudioLiveEdit, LiveMixError> {
     let found = mix
         .buses
         .iter()
         .find(|candidate| candidate.path == bus)
-        .ok_or_else(|| format!("The playing game has no bus '{bus}'."))?;
+        .ok_or_else(|| LiveMixError::MissingBus { bus: bus.to_owned() })?;
     Ok(match switch {
         BusSwitch::Mute => AudioLiveEdit::BusMute {
             bus: found.id,
@@ -258,7 +258,7 @@ impl Console {
     }
 
     /// The one transaction the open gesture writes: its label and its edits.
-    pub fn plan_apply(&self, text: &str) -> Result<Option<(String, Vec<FieldEdit>)>, String> {
+    pub fn plan_apply(&self, text: &str) -> Result<Option<(String, Vec<FieldEdit>)>, MixerPlanError> {
         let Some(gesture) = &self.gesture else {
             return Ok(None);
         };
@@ -283,15 +283,15 @@ impl Console {
             Ok(()) => self.problem = None,
             Err(problem) => {
                 self.owed = Some(edit);
-                self.problem = Some(problem);
+                self.problem = Some(problem.to_string());
             }
         }
     }
 
-    pub fn send_switch(&mut self, source: &dyn MixSource, bus: &str, switch: BusSwitch) -> Result<(), String> {
-        let observed = source
-            .observation()
-            .ok_or("No game is playing: mute, solo and pause act on a playing game.")?;
+    pub fn send_switch(&mut self, source: &dyn MixSource, bus: &str, switch: BusSwitch) -> Result<(), LiveMixError> {
+        let observed = source.observation().ok_or(LiveMixError::NoGame {
+            detail: Some("mute, solo and pause act on a playing game."),
+        })?;
         self.play(source, switch_edit(&observed.snapshot, bus, switch)?);
         Ok(())
     }

@@ -170,14 +170,14 @@ impl AudioPanel for OutputPanel {
     fn present(&mut self, host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         let config = load_mixer(host.document.text())?;
         let choice = self.entry.choice(&config);
-        let shown = choice.clone().unwrap_or_else(|_| OutputChoice::of(&config));
+        let shown = choice.as_ref().cloned().unwrap_or_else(|_| OutputChoice::of(&config));
         host.set_text(REQUESTED, &requested_text(&shown))?;
         host.set_text(FALLBACK_POLICY, &fallback_text(&shown))?;
         host.set_text(RESTART, RESTART_TEXT)?;
         let lines = BENCH.with_borrow_mut(|bench| {
             bench.shown = Some(shown);
             if bench.devices.is_none() && bench.waiting.is_none() {
-                bench.run(|host| Answer::Devices(host.devices()));
+                bench.run(|host| Answer::Devices(host.devices().map_err(|error| error.to_string())));
             }
             bench.lines()
         });
@@ -185,7 +185,7 @@ impl AudioPanel for OutputPanel {
             host.set_text(id, &text)?;
         }
         if let Err(reason) = choice {
-            host.set_text(ERROR, &reason)?;
+            host.set_text(ERROR, &reason.to_string())?;
         }
         Ok(())
     }
@@ -219,10 +219,10 @@ impl OutputPanel {
         let config = load_mixer(&text).map_err(|error| error.to_string())?;
         match id {
             REFRESH => BENCH.with_borrow_mut(|bench| {
-                bench.run(|host| Answer::Devices(host.devices()));
+                bench.run(|host| Answer::Devices(host.devices().map_err(|error| error.to_string())));
             }),
             TEST => {
-                let choice = self.entry.choice(&config)?;
+                let choice = self.entry.choice(&config).map_err(|error| error.to_string())?;
                 BENCH.with_borrow_mut(|bench| {
                     bench.run(move |host| {
                         let trial = try_output(host, &config, &choice);
@@ -231,9 +231,9 @@ impl OutputPanel {
                 });
             }
             APPLY => {
-                let choice = self.entry.choice(&config)?;
+                let choice = self.entry.choice(&config).map_err(|error| error.to_string())?;
                 refuse_unproven(&choice)?;
-                let edits = plan_output_settings(&text, &choice)?;
+                let edits = plan_output_settings(&text, &choice).map_err(|error| error.to_string())?;
                 if edits.is_empty()
                     || host
                         .document

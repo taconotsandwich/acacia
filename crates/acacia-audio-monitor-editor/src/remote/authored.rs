@@ -44,7 +44,7 @@ pub fn authored(target: &RemoteTarget, text: &str) -> Result<Option<RemoteValue>
         }
         RemoteTarget::EffectParameter { .. } => effect_value(target, text),
         RemoteTarget::BusWindow { bus } => {
-            let window = window_of(&load_mixer(text)?, bus).map_err(RemoteMixError::MixerPlan)?;
+            let window = window_of(&load_mixer(text)?, bus)?;
             Ok(Some(RemoteValue::Window(window)))
         }
         RemoteTarget::SecondaryVolume { name } => {
@@ -82,7 +82,7 @@ fn effect_value(target: &RemoteTarget, text: &str) -> Result<Option<RemoteValue>
     else {
         return Err(RemoteMixError::UnexpectedTarget("This is not an effect.".to_owned()));
     };
-    let held = bus_chain(text, bus).map_err(RemoteMixError::MixerPlan)?;
+    let held = bus_chain(text, bus)?;
     let same_shape = held
         .effects
         .iter()
@@ -136,14 +136,16 @@ pub(super) fn plan_mixer(target: &RemoteTarget, value: &RemoteValue, text: &str)
                 return Err(format!("{} holds no window.", target.text()));
             };
             return match window {
-                Some(window) => plan_set_window(text, bus, window),
-                None => plan_remove_window(text, bus),
+                Some(window) => plan_set_window(text, bus, window).map_err(|error| error.to_string()),
+                None => plan_remove_window(text, bus).map_err(|error| error.to_string()),
             };
         }
     };
     match target {
-        RemoteTarget::BusVolume { bus } => plan_set_volume(text, bus, number as f32),
-        RemoteTarget::VcaVolume { vca } => plan_set_vca_volume(text, vca, number as f32),
+        RemoteTarget::BusVolume { bus } => plan_set_volume(text, bus, number as f32).map_err(|error| error.to_string()),
+        RemoteTarget::VcaVolume { vca } => {
+            plan_set_vca_volume(text, vca, number as f32).map_err(|error| error.to_string())
+        }
         RemoteTarget::Send { source, target, tap } => {
             let config = load_mixer(text).map_err(|error| error.to_string())?;
             let choice = SendChoice {
@@ -157,13 +159,13 @@ pub(super) fn plan_mixer(target: &RemoteTarget, value: &RemoteValue, text: &str)
                 .iter()
                 .position(|send| send.source == *source && send.target == *target && send.tap == *tap);
             match row {
-                Some(index) => plan_set_send(text, index, &choice),
-                None => plan_add_send(text, &choice),
+                Some(index) => plan_set_send(text, index, &choice).map_err(|error| error.to_string()),
+                None => plan_add_send(text, &choice).map_err(|error| error.to_string()),
             }
         }
         RemoteTarget::EffectParameter {
             bus, position, name, ..
-        } => plan_set_parameter(text, bus, *position, name, number),
+        } => plan_set_parameter(text, bus, *position, name, number).map_err(|error| error.to_string()),
         RemoteTarget::SecondaryVolume { name } => {
             let config = load_mixer(text).map_err(|error| error.to_string())?;
             let index = config
@@ -192,6 +194,7 @@ pub(super) fn plan_mixer(target: &RemoteTarget, value: &RemoteValue, text: &str)
                     ..declared
                 },
             )
+            .map_err(|error| error.to_string())
         }
         RemoteTarget::BusWindow { .. } | RemoteTarget::EventParameter { .. } => {
             Err(format!("{} is not a number in the mixer.", target.text()))
