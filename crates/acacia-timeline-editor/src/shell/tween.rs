@@ -172,9 +172,9 @@ pub(super) fn sample(session: &SessionHandle, revision: &str, time: f64) -> Resu
             let session = services.session().borrow();
             let (clip, bindings) = session
                 .tween_preview_request(&revision)
-                .map_err(ShellActionError::source)?;
+                .map_err(ShellActionError::panel_action)?;
             acacia_tweening_editor::tween_preview::frame::preview(services.render(), &session, &clip, &bindings, time)
-                .map_err(ShellActionError::source)
+                .map_err(ShellActionError::panel_action)
         })
         .unwrap_or(Err(ShellActionError::ServicesUnavailable))
 }

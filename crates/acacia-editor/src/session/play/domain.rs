@@ -298,7 +298,7 @@ impl PlayDomain {
                     if self.own_loop.is_none() {
                         self.game_window.read(&**backend);
                     }
-                    let world = query.map(|query| backend.snapshot_since(query).map_err(|error| error.to_string()));
+                    let world = query.map(|query| backend.snapshot_since(query));
                     let camera_status = backend.camera_status();
                     (result.logs, Ok(()), world, camera_status)
                 }
@@ -437,7 +437,7 @@ impl PlayDomain {
         let backend = self.backend_mut()?;
         backend
             .bake_nav_mesh(vertices, indices, params)
-            .map_err(|error| SessionPlayError::NavmeshBakeFailed(Box::new(error)))
+            .map_err(|error| SessionPlayError::NavMeshBakeFailed(Box::new(error)))
     }
 
     pub(super) fn apply_node(&mut self, node: &acacia_node::NodeData, edit: &LiveNodeEdit) -> Result<(), PlayError> {

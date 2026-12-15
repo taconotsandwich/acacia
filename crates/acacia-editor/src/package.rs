@@ -160,7 +160,7 @@ pub enum PackageViewportPreview<'a> {
         highlight: Option<String>,
     },
     /// The preview the package claims cannot be built.
-    Failed(String),
+    Failed(Box<dyn std::error::Error + Send + Sync>),
 }
 
 /// Where a package-authored preview world renders.

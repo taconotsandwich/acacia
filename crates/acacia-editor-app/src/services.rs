@@ -46,7 +46,7 @@ pub fn create(
     let prepared = prepare_editor(project, false, dock.user_paths(), &|event| startup.report(event))
         .map_err(|error| EditorServicesCreateError::Prepare(Box::new(error)))?;
     if let Some(failure) = &prepared.failure {
-        startup.failed(failure.clone());
+        startup.failed(failure.to_string());
     }
     startup.step(StartupStep::Renderers);
     #[cfg(feature = "editor-package-acacia-rendering3d")]

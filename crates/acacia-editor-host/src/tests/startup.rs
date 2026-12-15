@@ -7,7 +7,7 @@ fn recovery_has_no_project_declarations_or_project_worker() {
     let temp = tempfile::tempdir().unwrap();
     let missing = temp.path().join("missing");
     let mut prepared = prepare_editor(&missing, false, None, &|_| {}).unwrap();
-    assert!(prepared.failure.as_ref().unwrap().contains("missing"));
+    assert!(prepared.failure.as_ref().unwrap().to_string().contains("missing"));
     assert!(prepared.session.project_path().is_empty());
     assert!(!prepared.session.has_world());
     assert!(crate::import_watcher::build_import_watcher(&prepared.session).is_none());

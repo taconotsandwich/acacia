@@ -103,37 +103,30 @@ impl GraphSchemaHooks for ExtensionGraphSchemas {
             .iter()
             .map(|proposal| json!({"output": proposal.output.port.id, "input": proposal.input.port.id}))
             .collect();
-        let reply = self
-            .editor(domain)?
-            .call(
-                "graphConnections",
-                json!({"domain": domain, "graph": graph, "proposals": proposals}),
-            )
-            .map_err(|error| GraphSchemaHookError::EditorCall(error.to_string()))?;
+        let reply = self.editor(domain)?.call(
+            "graphConnections",
+            json!({"domain": domain, "graph": graph, "proposals": proposals}),
+        )?;
         Ok(serde_json::from_value(reply)?)
     }
 
     fn validate(&self, domain: &str, graph: &GraphDocument) -> Result<Vec<GraphDiagnostic>, GraphSchemaHookError> {
         let reply = self
             .editor(domain)?
-            .call("graphValidate", json!({"domain": domain, "graph": graph}))
-            .map_err(|error| GraphSchemaHookError::EditorCall(error.to_string()))?;
+            .call("graphValidate", json!({"domain": domain, "graph": graph}))?;
         Ok(serde_json::from_value(reply)?)
     }
 
     fn property_choices(&self, request: &GraphChoiceRequest) -> Result<Vec<GraphChoice>, GraphSchemaHookError> {
-        let reply = self
-            .editor(&request.domain)?
-            .call(
-                "graphPropertyChoices",
-                json!({
-                    "domain": request.domain,
-                    "source": request.source,
-                    "filter": request.filter,
-                    "files": request.files,
-                }),
-            )
-            .map_err(|error| GraphSchemaHookError::EditorCall(error.to_string()))?;
+        let reply = self.editor(&request.domain)?.call(
+            "graphPropertyChoices",
+            json!({
+                "domain": request.domain,
+                "source": request.source,
+                "filter": request.filter,
+                "files": request.files,
+            }),
+        )?;
         Ok(serde_json::from_value(reply)?)
     }
 }

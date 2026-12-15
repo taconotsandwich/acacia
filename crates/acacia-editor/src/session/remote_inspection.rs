@@ -31,8 +31,6 @@ pub enum RemoteInspectionError {
     InvalidToken(#[source] RemoteWireError),
     #[error("{0}")]
     Connect(#[from] InspectionUnavailable),
-    #[error("{0}")]
-    Connector(String),
 }
 
 /// Connection lifecycle for the active remote runtime inspection target.

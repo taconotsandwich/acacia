@@ -141,7 +141,11 @@ fn create_tilemap3d_refuses_an_unsaved_world_before_any_node_or_file_mutation() 
     tools.history("Acacia.Editor.Undo.EditorUndo.Clear");
     let before_nodes = node_ids(&tools);
     let before_files = asset_files(&tools.project.join("assets"));
-    let error = tools.services.execute_extension_command(CREATE).unwrap_err();
+    let error = tools
+        .services
+        .execute_extension_command(CREATE)
+        .unwrap_err()
+        .to_string();
     assert!(
         error.contains("Save the world"),
         "user-visible saved-world precondition: {error}"
@@ -200,7 +204,11 @@ fn create_tilemap3d_refuses_an_unsaved_world_hint_colliding_with_a_saved_documen
     tools.history("Acacia.Editor.Undo.EditorUndo.Clear");
     let before_nodes = node_ids(&tools);
     let before_files = asset_files(&tools.project.join("assets"));
-    let error = tools.services.execute_extension_command(CREATE).unwrap_err();
+    let error = tools
+        .services
+        .execute_extension_command(CREATE)
+        .unwrap_err()
+        .to_string();
     assert!(
         error.contains("Save the world"),
         "persisted identity preflight: {error}"
@@ -216,7 +224,11 @@ fn create_tilemap3d_package_preflight_fence_failure_leaves_no_node_asset_or_undo
     let before_nodes = node_ids(&tools);
     let before_files = asset_files(&tools.project.join("assets"));
     let fence = acacia_asset::ProjectImportStore::acquire_write_fence(&tools.project).unwrap();
-    let error = tools.services.execute_extension_command(CREATE).unwrap_err();
+    let error = tools
+        .services
+        .execute_extension_command(CREATE)
+        .unwrap_err()
+        .to_string();
     assert!(
         error.contains("Failed to recover interrupted package refresh") && error.contains("active project fence"),
         "actual package-preflight fence failure: {error}"
@@ -267,7 +279,11 @@ fn create_tilemap3d_is_not_declared_without_the_package() {
     let before_files = asset_files(&tools.project.join("assets"));
     let error = tools.services.execute_extension_command(CREATE).unwrap_err();
     assert!(
-        error.contains("is not registered in this session"),
+        matches!(
+            error,
+            acacia_editor_host::editor_services::ExtensionServiceError::CommandNotRegistered { ref id }
+                if id == CREATE
+        ),
         "undeclared command: {error}"
     );
     assert_no_mutation(&tools, &before_nodes, &before_files);

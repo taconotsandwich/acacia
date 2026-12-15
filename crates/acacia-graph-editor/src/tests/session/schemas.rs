@@ -218,11 +218,15 @@ impl GraphSchemaHooks for Unloaded {
         _graph: &GraphDocument,
         _proposals: &[GraphConnectionProposal<'_>],
     ) -> Result<Vec<ConnectionDecision>, GraphSchemaHookError> {
-        Err(GraphSchemaHookError::EditorCall("its code has unloaded".into()))
+        Err(GraphSchemaHookError::RustEditor(
+            acacia_editor_host::managed_editor::RustEditorCallError::Unloaded,
+        ))
     }
 
     fn validate(&self, _domain: &str, _graph: &GraphDocument) -> Result<Vec<GraphDiagnostic>, GraphSchemaHookError> {
-        Err(GraphSchemaHookError::EditorCall("its code has unloaded".into()))
+        Err(GraphSchemaHookError::RustEditor(
+            acacia_editor_host::managed_editor::RustEditorCallError::Unloaded,
+        ))
     }
 }
 
@@ -419,7 +423,11 @@ fn an_unloaded_domain_editor_refuses_connections_and_says_why() {
     let (refused, _) = session
         .graphs_mut()
         .connect_graph_ports(&port_id(&text), &port_id(&print));
-    assert!(refused.message.contains("its code has unloaded"), "{}", refused.message);
+    assert!(
+        refused.message.contains("The Rust editor code has unloaded"),
+        "{}",
+        refused.message
+    );
     assert!(
         session
             .graphs()

@@ -87,7 +87,9 @@ pub enum ComponentEditorHookError {
     #[error("The component editor reply is invalid: {0}.")]
     InvalidReplyField(String),
     #[error("{0}")]
-    Source(#[source] Box<dyn std::error::Error + Send + Sync>),
+    ManagedInvoke(#[source] Box<dyn std::error::Error + Send + Sync>),
+    #[error("{0}")]
+    RustInvoke(#[source] Box<dyn std::error::Error + Send + Sync>),
 }
 
 /// Runs the hooks of the installed component editors.

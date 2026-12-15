@@ -29,7 +29,7 @@ pub enum ViewportPreviewError {
     WorldView(#[from] WorldViewError),
 
     #[error("{0}")]
-    PackagePreview(String),
+    PackagePreview(#[source] Box<dyn std::error::Error + Send + Sync>),
 }
 
 struct ViewportPreviewWorld {
@@ -233,7 +233,7 @@ fn sync_package_preview(
             renderer.set_selection(&[]);
             *active_key = Some(key);
         }
-        PackageViewportPreview::Failed(message) => return Err(ViewportPreviewError::PackagePreview(message)),
+        PackageViewportPreview::Failed(error) => return Err(ViewportPreviewError::PackagePreview(error)),
     }
     Ok(Some(true))
 }

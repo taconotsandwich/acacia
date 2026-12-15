@@ -13,19 +13,19 @@ use acacia_core::{Asset, AssetId};
 use acacia_editor_host::editor_services::EditorServices;
 use acacia_ui_core::CompiledUiDocument;
 
-/// Why an editor UI document did not load: the message a window shows and,
+/// Why an editor UI document did not load: the error a window shows and,
 /// when the document's imported output does not decode, the load the import
 /// service can import again from source.
 #[derive(Debug)]
 pub(crate) struct LoadFailure {
-    message: String,
+    error: Box<EditorUiDocumentError>,
     undecodable: Option<FailedLoad>,
 }
 
-impl From<String> for LoadFailure {
-    fn from(message: String) -> Self {
+impl From<EditorUiDocumentError> for LoadFailure {
+    fn from(error: EditorUiDocumentError) -> Self {
         Self {
-            message,
+            error: Box::new(error),
             undecodable: None,
         }
     }
@@ -34,21 +34,21 @@ impl From<String> for LoadFailure {
 impl LoadFailure {
     /// The failure of the output the editor target publishes for `id`, whose
     /// bytes do not decode.
-    fn undecodable(store: &ProjectImportStore, id: AssetId, message: String) -> Self {
+    fn undecodable(store: &ProjectImportStore, id: AssetId, error: EditorUiDocumentError) -> Self {
         Self {
-            undecodable: store.failed_load(&ImportTarget::editor(), id, message.clone()),
-            message,
+            undecodable: store.failed_load(&ImportTarget::editor(), id, error.to_string()),
+            error: Box::new(error),
         }
     }
 
-    /// The message a window shows, once an output that does not decode is
+    /// The error a window shows, once an output that does not decode is
     /// queued to be imported again from source. The reimport moves the
     /// document's revision on, so the window loads it again.
-    fn report(self, services: &EditorServices) -> String {
+    fn report(self, services: &EditorServices) -> EditorUiDocumentError {
         if let Some(failed) = self.undecodable {
             services.request_failed_load_retry(failed);
         }
-        self.message
+        *self.error
     }
 }
 
@@ -61,23 +61,35 @@ fn read_editor_ui_document(
     load_stylesheets: bool,
 ) -> Result<LinkedEditorUiDocument, LoadFailure> {
     let store = ProjectImportStore::open(project_root)
-        .map_err(|error| format!("cannot open the project's imports: {error}"))?;
+        .map_err(|source| EditorUiDocumentError::OpenProjectImports(Box::new(source)))?;
     let entry = store
         .registry()
         .lookup(id)
-        .ok_or_else(|| format!("asset {id} is not in the project"))?;
+        .ok_or(EditorUiDocumentError::AssetNotInProject { id })?;
     if entry.type_name() != CompiledUiDocument::TYPE_NAME {
-        return Err(format!("'{}' is a {}, not a UI document", entry.path(), entry.type_name()).into());
+        return Err(EditorUiDocumentError::NotUiDocument {
+            path: entry.path().to_owned(),
+            actual_type: entry.type_name().to_owned(),
+        }
+        .into());
     }
     let bytes = store
         .read_output(&ImportTarget::editor(), id)
-        .map_err(|error| format!("cannot read UI document '{}': {error}", entry.path()))?
-        .ok_or_else(|| format!("UI document '{}' has not been imported", entry.path()))?;
-    let document = CompiledUiDocument::from_bytes(&bytes).map_err(|error| {
+        .map_err(|source| EditorUiDocumentError::ReadDocument {
+            path: entry.path().to_owned(),
+            source: Box::new(source),
+        })?
+        .ok_or_else(|| EditorUiDocumentError::NotImported {
+            path: entry.path().to_owned(),
+        })?;
+    let document = CompiledUiDocument::from_bytes(&bytes).map_err(|source| {
         LoadFailure::undecodable(
             &store,
             id,
-            format!("UI document '{}' does not decode: {error}", entry.path()),
+            EditorUiDocumentError::DecodeDocument {
+                path: entry.path().to_owned(),
+                source,
+            },
         )
     })?;
     let stylesheets = linked_stylesheets(store.registry(), entry.path(), &document);
@@ -105,18 +117,21 @@ fn load_linked_stylesheets(
             loaded.push(None);
             continue;
         };
-        let Some(bytes) = store
-            .read_output(&ImportTarget::editor(), *css_id)
-            .map_err(|error| format!("cannot read linked stylesheet '{css_id}': {error}"))?
+        let Some(bytes) = store.read_output(&ImportTarget::editor(), *css_id).map_err(|source| {
+            EditorUiDocumentError::ReadStylesheet {
+                id: *css_id,
+                source: Box::new(source),
+            }
+        })?
         else {
             loaded.push(None);
             continue;
         };
-        let css = String::from_utf8(bytes).map_err(|error| {
+        let css = String::from_utf8(bytes).map_err(|source| {
             LoadFailure::undecodable(
                 store,
                 *css_id,
-                format!("linked stylesheet '{css_id}' is not UTF-8: {error}"),
+                EditorUiDocumentError::StylesheetNotUtf8 { id: *css_id, source },
             )
         })?;
         let (stylesheet, _) = acacia_ui_style::parse_stylesheet_with_diagnostics(&css);
@@ -246,16 +261,42 @@ impl EditorUiDocuments {
 #[derive(Debug)]
 pub enum EditorUiDocumentError {
     NoProjectOpen,
-    OpenImportStore(acacia_asset::AssetRegistryError),
+    OpenImportStore(Box<acacia_asset::AssetRegistryError>),
+    OpenProjectImports(Box<acacia_asset::AssetRegistryError>),
     NotInRegistry {
         path: String,
     },
-    PackageAsset(acacia_editor_host::editor_services::ExtensionServiceError),
+    AssetNotInProject {
+        id: AssetId,
+    },
+    NotUiDocument {
+        path: String,
+        actual_type: String,
+    },
+    ReadDocument {
+        path: String,
+        source: Box<acacia_asset::AssetRegistryError>,
+    },
+    NotImported {
+        path: String,
+    },
+    DecodeDocument {
+        path: String,
+        source: acacia_ui_core::CompiledUiDocumentError,
+    },
+    ReadStylesheet {
+        id: AssetId,
+        source: Box<acacia_asset::AssetRegistryError>,
+    },
+    StylesheetNotUtf8 {
+        id: AssetId,
+        source: std::string::FromUtf8Error,
+    },
+    PackageAsset(Box<acacia_editor_host::editor_services::ExtensionServiceError>),
     DecodePackageDocument {
         path: String,
         source: acacia_ui_core::CompiledUiDocumentError,
     },
-    LoadDocument(String),
 }
 
 impl std::fmt::Display for EditorUiDocumentError {
@@ -263,12 +304,18 @@ impl std::fmt::Display for EditorUiDocumentError {
         match self {
             Self::NoProjectOpen => f.write_str("No project is open"),
             Self::OpenImportStore(source) => write!(f, "{source}"),
+            Self::OpenProjectImports(source) => write!(f, "cannot open the project's imports: {source}"),
             Self::NotInRegistry { path } => write!(f, "Editor UI document '{path}' is not in the asset registry"),
-            Self::PackageAsset(source) => write!(f, "{source}"),
-            Self::DecodePackageDocument { path, source } => {
+            Self::AssetNotInProject { id } => write!(f, "asset {id} is not in the project"),
+            Self::NotUiDocument { path, actual_type } => write!(f, "'{path}' is a {actual_type}, not a UI document"),
+            Self::ReadDocument { path, source } => write!(f, "cannot read UI document '{path}': {source}"),
+            Self::NotImported { path } => write!(f, "UI document '{path}' has not been imported"),
+            Self::DecodeDocument { path, source } | Self::DecodePackageDocument { path, source } => {
                 write!(f, "UI document '{path}' does not decode: {source}")
             }
-            Self::LoadDocument(message) => f.write_str(message),
+            Self::ReadStylesheet { id, source } => write!(f, "cannot read linked stylesheet '{id}': {source}"),
+            Self::StylesheetNotUtf8 { id, source } => write!(f, "linked stylesheet '{id}' is not UTF-8: {source}"),
+            Self::PackageAsset(source) => write!(f, "{source}"),
         }
     }
 }
@@ -276,10 +323,18 @@ impl std::fmt::Display for EditorUiDocumentError {
 impl std::error::Error for EditorUiDocumentError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::OpenImportStore(source) => Some(source),
-            Self::PackageAsset(source) => Some(source),
-            Self::DecodePackageDocument { source, .. } => Some(source),
-            Self::NoProjectOpen | Self::NotInRegistry { .. } | Self::LoadDocument(_) => None,
+            Self::OpenImportStore(source)
+            | Self::OpenProjectImports(source)
+            | Self::ReadDocument { source, .. }
+            | Self::ReadStylesheet { source, .. } => Some(source.as_ref()),
+            Self::PackageAsset(source) => Some(source.as_ref()),
+            Self::DecodeDocument { source, .. } | Self::DecodePackageDocument { source, .. } => Some(source),
+            Self::StylesheetNotUtf8 { source, .. } => Some(source),
+            Self::NoProjectOpen
+            | Self::NotInRegistry { .. }
+            | Self::AssetNotInProject { .. }
+            | Self::NotUiDocument { .. }
+            | Self::NotImported { .. } => None,
         }
     }
 }
@@ -334,7 +389,7 @@ pub fn load_window_document(
     documents
         .load(&root, id)
         .map(|document| Some((id, document)))
-        .map_err(|failure| EditorUiDocumentError::LoadDocument(failure.report(services)))
+        .map_err(|failure| failure.report(services))
 }
 
 /// A document a preview shows and, for each of its stylesheet links in tree
@@ -365,7 +420,7 @@ pub fn load_preview_document(
     documents
         .load_with_stylesheets(&root, id)
         .map(|(document, stylesheets)| Some((id, document, stylesheets)))
-        .map_err(|failure| EditorUiDocumentError::LoadDocument(failure.report(services)))
+        .map_err(|failure| failure.report(services))
 }
 
 fn lookup_project_document(
@@ -373,7 +428,8 @@ fn lookup_project_document(
     path: &str,
 ) -> Result<Option<(acacia_core::AssetId, std::path::PathBuf)>, EditorUiDocumentError> {
     let root = services.project_root().ok_or(EditorUiDocumentError::NoProjectOpen)?;
-    let store = acacia_asset::ProjectImportStore::open(&root).map_err(EditorUiDocumentError::OpenImportStore)?;
+    let store = acacia_asset::ProjectImportStore::open(&root)
+        .map_err(|source| EditorUiDocumentError::OpenImportStore(Box::new(source)))?;
     let id = store
         .registry()
         .lookup_by_path(path)
@@ -392,7 +448,7 @@ fn load_package_document(
 ) -> Result<Option<(acacia_core::AssetId, EditorUiDocument)>, EditorUiDocumentError> {
     let bytes = services
         .package_asset(path)
-        .map_err(EditorUiDocumentError::PackageAsset)?;
+        .map_err(|source| EditorUiDocumentError::PackageAsset(Box::new(source)))?;
     let id = acacia_core::AssetId::from_stable_name(path);
     if previous.is_some_and(|(old_id, _)| old_id == id) {
         return Ok(None);

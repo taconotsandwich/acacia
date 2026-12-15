@@ -24,7 +24,7 @@ pub mod workload;
 pub struct PreparedEditor {
     pub host: EditorHost,
     pub session: EditorSession,
-    pub failure: Option<String>,
+    pub failure: Option<EditorStartupError>,
 }
 
 /// Prepare the project before starting project-bound workers or creating windows.
@@ -50,17 +50,16 @@ pub fn prepare_editor(
         Ok(editor) => Ok(editor),
         Err(error) if strict => Err(error),
         Err(error) => {
-            let failure = error.to_string();
             let (host, session) = empty_editor()?;
             let mut session = session.with_launcher(launcher);
             session.push_console_entry(ConsoleEntry::error(
-                format!("Startup project failed to load: {failure}"),
+                format!("Startup project failed to load: {error}"),
                 "project",
             ));
             Ok(PreparedEditor {
                 host,
                 session,
-                failure: Some(failure),
+                failure: Some(error),
             })
         }
     }

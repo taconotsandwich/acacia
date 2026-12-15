@@ -141,12 +141,10 @@ impl EditorServices {
         progress(layout_step());
         // The managed startup has restored its extra instances. Register all
         // their panel ids before the saved layout validates its panel set.
-        self.refresh_managed_windows()
-            .map_err(super::ExtensionServiceError::Window)?;
+        self.refresh_managed_windows()?;
         crate::startup::initialize_dock(&mut self.session.borrow_mut(), &mut self.dock.borrow_mut());
         // A missing layout still reopens the saved instances in their homes.
-        self.refresh_managed_windows()
-            .map_err(super::ExtensionServiceError::Window)?;
+        self.refresh_managed_windows()?;
         Ok(())
     }
 
@@ -301,9 +299,7 @@ impl EditorServices {
         }
         match self.extension_invocations.borrow().command(id)? {
             ExtensionProvider::CoreClr => Ok(()),
-            ExtensionProvider::Native => self
-                .native_command_available(id)
-                .map_err(super::ExtensionServiceError::NativePlugin),
+            ExtensionProvider::Native => self.native_command_available(id),
             provider => {
                 if let Some(editor) = self.rust_editor(provider)
                     && editor.call("hasCommand", id.into())?.as_bool() == Some(true)
@@ -331,9 +327,7 @@ impl EditorServices {
             let provider = self.extension_invocations.borrow().command(id)?;
             match provider {
                 ExtensionProvider::CoreClr => crate::managed_editor::execute_command(id).map_err(Into::into),
-                ExtensionProvider::Native => self
-                    .run_native_command(id)
-                    .map_err(super::ExtensionServiceError::NativePlugin),
+                ExtensionProvider::Native => self.run_native_command(id),
                 provider => self
                     .call_rust_editor_typed(provider, "command", id.into())
                     .map(|_| ())
@@ -341,9 +335,7 @@ impl EditorServices {
             }
         };
         self.editor_events.invalidate_menu_state();
-        let windows = self
-            .refresh_managed_windows()
-            .map_err(super::ExtensionServiceError::Window);
+        let windows = self.refresh_managed_windows();
         result.and(windows)
     }
 

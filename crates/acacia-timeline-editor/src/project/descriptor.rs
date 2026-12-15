@@ -21,7 +21,6 @@ pub enum TimelineTrackError {
         value: String,
         reason: String,
     },
-    Refused(String),
 }
 
 impl fmt::Display for TimelineTrackError {
@@ -29,7 +28,6 @@ impl fmt::Display for TimelineTrackError {
         match self {
             Self::UnknownField { field } => write!(f, "no field '{field}'"),
             Self::InvalidFieldValue { reason, .. } => write!(f, "{reason}"),
-            Self::Refused(message) => write!(f, "{message}"),
         }
     }
 }

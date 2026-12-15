@@ -9,7 +9,7 @@ mod snapshot;
 
 #[derive(Default)]
 pub(super) struct ExtensionWindows {
-    attempted: BTreeMap<String, Result<(), String>>,
+    attempted: BTreeMap<String, Result<(), std::sync::Arc<super::ExtensionServiceError>>>,
     managed_open: Option<BTreeMap<String, ManagedWindowContent>>,
     visible: BTreeMap<String, u64>,
     clock_origin: Option<Instant>,
@@ -30,10 +30,10 @@ impl EditorServices {
         if failed && !self.dock.borrow().is_panel_mounted(panel) && self.extension_window_content(panel).is_some() {
             let _scope = self.extension_scope();
             if let Err(error) = self.window_operation(panel, "retire") {
-                self.report_window_error(error);
+                self.report_window_error(error.to_string());
             }
             if let Err(error) = self.refresh_managed_windows() {
-                self.report_window_error(error);
+                self.report_window_error(error.to_string());
             }
         }
     }
@@ -50,10 +50,8 @@ impl EditorServices {
         }
         self.extension_window_provider(id)?;
         let _scope = self.extension_scope();
-        self.window_operation(id, "close")
-            .map_err(super::ExtensionServiceError::Window)?;
-        self.refresh_managed_windows()
-            .map_err(super::ExtensionServiceError::Window)?;
+        self.window_operation(id, "close")?;
+        self.refresh_managed_windows()?;
         Ok(true)
     }
 
@@ -71,12 +69,8 @@ impl EditorServices {
             return Ok(());
         }
         let _scope = self.extension_scope();
-        let result = self
-            .complete_provider_window_close(prompt, decision)
-            .map_err(super::ExtensionServiceError::Window);
-        let refreshed = self
-            .refresh_managed_windows()
-            .map_err(super::ExtensionServiceError::Window);
+        let result = self.complete_provider_window_close(prompt, decision);
+        let refreshed = self.refresh_managed_windows();
         result.and(refreshed)
     }
 
@@ -93,19 +87,15 @@ impl EditorServices {
             return Err(super::ExtensionServiceError::WindowNoDockPanel { id });
         }
         self.sync_extension_windows();
-        if let Some(error) = self.extension_window_error(&id) {
-            return Err(super::ExtensionServiceError::Window(error));
+        if let Some(error) = self.extension_window_open_error(&id) {
+            return Err(error);
         }
         if self.extension_window_content(&id).is_none() {
             return Err(super::ExtensionServiceError::WindowClosedOnOpen { id });
         }
         let _scope = self.extension_scope();
-        let result = self
-            .provider_window_asset_opened(&id, &asset.id, &asset.path)
-            .map_err(super::ExtensionServiceError::Window);
-        let refreshed = self
-            .refresh_managed_windows()
-            .map_err(super::ExtensionServiceError::Window);
+        let result = self.provider_window_asset_opened(&id, &asset.id, &asset.path);
+        let refreshed = self.refresh_managed_windows();
         result.and(refreshed).map(|()| true)
     }
 
@@ -140,7 +130,7 @@ impl EditorServices {
         match self.update_provider_windows(millis) {
             Ok(updated) => {
                 if updated && let Err(error) = self.refresh_managed_windows() {
-                    self.report_window_error(error);
+                    self.report_window_error(error.to_string());
                 }
                 updated
             }
@@ -166,14 +156,19 @@ impl EditorServices {
         self.extension_windows.borrow().managed_open.as_ref()?.get(id).cloned()
     }
 
-    pub fn extension_window_error(&self, id: &str) -> Option<String> {
+    fn extension_window_open_error(&self, id: &str) -> Option<super::ExtensionServiceError> {
         self.extension_windows
             .borrow()
             .attempted
             .get(id)
             .and_then(|result| result.as_ref().err())
             .cloned()
-            .or_else(|| self.extension_window_provider(id).err().map(|error| error.to_string()))
+            .map(super::ExtensionServiceError::CachedWindowOpen)
+            .or_else(|| self.extension_window_provider(id).err())
+    }
+
+    pub fn extension_window_error(&self, id: &str) -> Option<String> {
+        self.extension_window_open_error(id).map(|error| error.to_string())
     }
 
     pub(crate) fn extension_window_ids(&self) -> Vec<String> {
@@ -243,10 +238,8 @@ impl EditorServices {
         self.sync_extension_windows();
         let current = current.filter(|id| self.extension_window_provider(id).is_ok());
         let _scope = self.extension_scope();
-        self.focus_provider_windows(previous, current)
-            .map_err(super::ExtensionServiceError::Window)?;
+        self.focus_provider_windows(previous, current)?;
         self.refresh_managed_windows()
-            .map_err(super::ExtensionServiceError::Window)
     }
 
     /// Reconcile mounts, not tab visibility: moving a panel keeps its instance alive.
@@ -255,7 +248,7 @@ impl EditorServices {
         if self.extension_windows.borrow().managed_open.is_none()
             && let Err(error) = self.refresh_managed_windows()
         {
-            self.report_window_error(error);
+            self.report_window_error(error.to_string());
             self.extension_windows.borrow_mut().managed_open = Some(BTreeMap::new());
         }
         let mounted = self.dock.borrow().mounted_extension_panels();
@@ -284,12 +277,12 @@ impl EditorServices {
             }
             let result = self
                 .extension_window_provider(&id)
-                .map_err(|error| error.to_string())
                 .and_then(|_| {
                     invoked = true;
                     let _scope = self.extension_scope();
                     self.window_operation(&id, "open")
-                });
+                })
+                .map_err(std::sync::Arc::new);
             if let Err(error) = &result {
                 self.report_window_error(format!("Editor window '{id}' could not open: {error}"));
             } else {
@@ -305,7 +298,7 @@ impl EditorServices {
             self.extension_windows.borrow_mut().attempted.insert(id, result);
         }
         if invoked && let Err(error) = self.refresh_managed_windows() {
-            self.report_window_error(error);
+            self.report_window_error(error.to_string());
         }
         let visible = self.visible_windows(&self.extension_windows.borrow());
         if self.extension_windows.borrow().visible != visible {
@@ -313,10 +306,10 @@ impl EditorServices {
             let ids = visible.into_keys().collect::<Vec<_>>();
             let _scope = self.extension_scope();
             if let Err(error) = self.visibility_provider_windows(&ids) {
-                self.report_window_error(error);
+                self.report_window_error(error.to_string());
             }
             if let Err(error) = self.refresh_managed_windows() {
-                self.report_window_error(error);
+                self.report_window_error(error.to_string());
             }
         }
         before != self.dock.borrow().mounted_extension_panels()

@@ -30,15 +30,15 @@ impl ComponentEditorHooks for ManagedComponentEditors {
     ) -> Result<ComponentEditorOutcome, acacia_editor::session::ComponentEditorHookError> {
         let request = request_json(hook, target)?;
         let reply = invoke(&request)
-            .map_err(|error| acacia_editor::session::ComponentEditorHookError::Source(Box::new(error)))?;
+            .map_err(|error| acacia_editor::session::ComponentEditorHookError::ManagedInvoke(Box::new(error)))?;
         parse_reply(&reply)
     }
 }
 
-pub(super) fn request_json(
+pub(super) fn request_value(
     hook: ComponentEditorHook<'_>,
     target: &ComponentEditorTarget<'_>,
-) -> Result<String, acacia_editor::session::ComponentEditorHookError> {
+) -> Result<serde_json::Value, acacia_editor::session::ComponentEditorHookError> {
     let (name, changed) = match hook {
         ComponentEditorHook::Added => ("added", None),
         ComponentEditorHook::Validate { changed } => ("validate", Some(changed)),
@@ -52,8 +52,14 @@ pub(super) fn request_json(
         "componentType": target.component_type,
         "changed": changed,
         "values": values,
-    })
-    .to_string())
+    }))
+}
+
+pub(super) fn request_json(
+    hook: ComponentEditorHook<'_>,
+    target: &ComponentEditorTarget<'_>,
+) -> Result<String, acacia_editor::session::ComponentEditorHookError> {
+    request_value(hook, target).map(|value| value.to_string())
 }
 
 pub(super) fn parse_reply(

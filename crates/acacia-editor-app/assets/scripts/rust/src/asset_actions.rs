@@ -174,7 +174,7 @@ fn open_in_extension_window(session: &SessionHandle) -> Result<bool, crate::acti
         .with_services(move |services| {
             services
                 .open_asset_in_extension_window(&asset)
-                .map_err(crate::actions::ShellActionError::source)
+                .map_err(|error| crate::actions::ShellActionError::ExtensionService(Box::new(error)))
         })
         .unwrap_or(Ok(false))
 }

@@ -36,7 +36,7 @@ pub enum PackageReloadError {
     #[error("{0}")]
     ImportStore(#[source] Box<acacia_asset::AssetRegistryError>),
     #[error("{0}")]
-    Prepare(String),
+    ComponentManifest(#[source] Box<super::ComponentManifestRefreshError>),
     #[error("{0}")]
     Commit(#[source] Box<EditorProjectError>),
     #[error("{0}")]
@@ -370,7 +370,9 @@ impl EditorSession {
         transaction: &project::PackageManifestRefresh,
     ) -> Result<PreparedPackageRefresh, String> {
         let import_write = transaction.begin_import_write()?;
-        let prepared = self.prepare_package_refresh_with_write(import_write)?;
+        let prepared = self
+            .prepare_package_refresh_with_write(import_write)
+            .map_err(|error| error.to_string())?;
         // The package set the user has just chosen may not strand an asset, so
         // the candidate registry is judged strictly here even though opening a
         // project does not. Those are different questions: a project that
@@ -392,19 +394,19 @@ impl EditorSession {
     fn prepare_package_refresh_with_write(
         &self,
         import_write: acacia_asset::ProjectImportWrite,
-    ) -> Result<PreparedPackageRefresh, String> {
+    ) -> Result<PreparedPackageRefresh, PackageReloadError> {
         let project_path = PathBuf::from(self.project_path());
         if project_path.as_os_str().is_empty() {
-            return Err(EditorProjectError::NoOpenProject.to_string());
+            return Err(PackageReloadError::Project(Box::new(EditorProjectError::NoOpenProject)));
         }
         let import_service = project::project_import_service_for_project(&project_path, self.workspace.import_worker())
-            .map_err(|err| err.to_string())?;
+            .map_err(|error| PackageReloadError::Project(Box::new(error)))?;
         let asset_registry =
             project::prepare_asset_registry_refresh_with_write(&import_service, &project_path, import_write)
-                .map_err(|err| err.to_string())?;
+                .map_err(|error| PackageReloadError::Project(Box::new(error)))?;
         let resolved_component_manifest = self
             .resolved_component_manifest(&project_path)
-            .map_err(|error| error.to_string())?;
+            .map_err(|error| PackageReloadError::ComponentManifest(Box::new(error)))?;
         Ok(PreparedPackageRefresh {
             asset_registry,
             import_service,
@@ -423,9 +425,7 @@ impl EditorSession {
             asset_registry,
             import_service,
             resolved_component_manifest,
-        } = self
-            .prepare_package_refresh_with_write(import_write)
-            .map_err(PackageReloadError::Prepare)?;
+        } = self.prepare_package_refresh_with_write(import_write)?;
         let assets = asset_registry
             .commit(&import_service)
             .map_err(|error| PackageReloadError::Commit(Box::new(error)))?;

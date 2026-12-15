@@ -17,7 +17,7 @@ impl LiveRouteServices for EditorServices {
         request: &EditorHostRequest,
     ) -> Result<EditorHostValue, ManagedToolQueryError> {
         crate::managed_editor::tool_query(callback, request)
-            .map_err(|error| ManagedToolQueryError::Source(Box::new(error)))
+            .map_err(|error| ManagedToolQueryError::InvokeTool(Box::new(error)))
     }
 
     fn request_viewport_frame(&self) {

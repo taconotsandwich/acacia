@@ -412,10 +412,10 @@ fn validate_prepared_world(
             {
                 continue;
             }
-            let payload = acacia_node::file::try_decode_component_payload(component_name, value).map_err(|detail| {
+            let payload = acacia_node::file::try_decode_component_payload(component_name, value).map_err(|source| {
                 ViewportError::ComponentPayload {
                     component: component_name.clone(),
-                    detail,
+                    source: Box::new(source),
                 }
             })?;
             let descriptor = registry
@@ -435,9 +435,9 @@ fn validate_prepared_world(
                 });
             }
             acacia_node::file::decode_component_fields(&descriptor.component_descriptor, &payload.fields).map_err(
-                |detail| ViewportError::ComponentFields {
+                |source| ViewportError::ComponentFields {
                     component: descriptor.name.to_string(),
-                    detail,
+                    source: Box::new(source),
                 },
             )?;
         }

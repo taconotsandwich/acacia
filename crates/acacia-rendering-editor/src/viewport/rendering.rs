@@ -1,6 +1,6 @@
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_gpu::{GpuDevice, TextureStore};
-use acacia_render::frame_target::FrameTarget;
+use acacia_render::frame_target::{FrameTarget, FrameTargetError};
 
 use super::camera::{EDITOR_CAMERA_CLEAR_COLOR, RenderSurface, perspective_pose};
 use super::readback::{opaque_black, poll_readback, start_texture_readback};
@@ -8,10 +8,11 @@ use super::{ViewportError, ViewportGpuState, ViewportRenderer};
 use acacia_editor_host::world_view::FrameOverrideError;
 use acacia_editor_host::world_view::view_3d::{EditorFrame3d, ViewPose};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 enum SurfaceUpdate {
     Rendered,
-    Failed(String),
+    MissingFrameTarget,
+    Failed(FrameTargetError),
     Unavailable,
     FrozenAfterDeviceLoss,
 }
@@ -33,6 +34,7 @@ impl ViewportRenderer {
         self.app.world.insert_resource(self.target.clone());
         match update {
             SurfaceUpdate::Rendered => Ok(()),
+            SurfaceUpdate::MissingFrameTarget => Err(ViewportError::MissingFrameTarget),
             SurfaceUpdate::Failed(error) => Err(ViewportError::RenderFailed(error)),
             SurfaceUpdate::Unavailable => Err(ViewportError::FrameUnavailable),
             SurfaceUpdate::FrozenAfterDeviceLoss => Err(ViewportError::DeviceLost),
@@ -88,6 +90,7 @@ impl ViewportRenderer {
             let ready_before_render = self.capture_assets_ready()?;
             match self.update_surface(surface, self.target.clone()) {
                 SurfaceUpdate::Rendered => {}
+                SurfaceUpdate::MissingFrameTarget => return Err(ViewportError::MissingFrameTarget),
                 SurfaceUpdate::Failed(error) => return Err(ViewportError::RenderFailed(error)),
                 SurfaceUpdate::Unavailable => return Err(ViewportError::FrameUnavailable),
                 SurfaceUpdate::FrozenAfterDeviceLoss => {
@@ -126,8 +129,10 @@ impl ViewportRenderer {
     }
 
     fn render_capture_with_surface(&mut self, surface: RenderSurface) -> Vec<u8> {
-        if self.update_surface(surface, self.target.clone()) == SurfaceUpdate::Rendered
-            && self.advance_surface_readback()
+        if matches!(
+            self.update_surface(surface, self.target.clone()),
+            SurfaceUpdate::Rendered
+        ) && self.advance_surface_readback()
         {
             self.completed_readbacks += 1;
         }
@@ -260,12 +265,10 @@ impl ViewportRenderer {
         if self.gpu_state == ViewportGpuState::Unavailable {
             return SurfaceUpdate::Unavailable;
         }
-        let result = self
-            .app
-            .world
-            .get_resource::<FrameTarget>()
-            .ok_or_else(|| "viewport frame target is missing".to_string())
-            .and_then(|target| target.render_result().map_err(|error| error.to_string()));
+        let result = match self.app.world.get_resource::<FrameTarget>() {
+            Some(target) => target.render_result(),
+            None => return SurfaceUpdate::MissingFrameTarget,
+        };
         if let Err(error) = result {
             return SurfaceUpdate::Failed(error);
         }

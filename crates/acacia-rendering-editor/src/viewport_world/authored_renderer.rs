@@ -22,14 +22,24 @@ use acacia_render::settings::RenderPipelineSettings;
 /// Failure compiling a project's authored camera renderer into a pipeline config.
 #[derive(Debug)]
 pub enum AuthoredRendererCompileError {
-    ReadDataTable { path: PathBuf, source: std::io::Error },
-    ParseDataTable { path: PathBuf, source: toml::de::Error },
+    ReadDataTable {
+        path: PathBuf,
+        source: std::io::Error,
+    },
+    ParseDataTable {
+        path: PathBuf,
+        source: toml::de::Error,
+    },
     InvalidSettings(Box<SettingsError>),
     LoadManifest(Box<ManifestError>),
     ResolvePackages(Box<ManifestError>),
     OpenImportStore(Box<AssetRegistryError>),
-    InvalidAssetId { reference: String },
-    UnregisteredAsset { reference: String },
+    InvalidAssetId {
+        reference: String,
+    },
+    UnregisteredAsset {
+        reference: String,
+    },
     Compile {
         reference: String,
         source: Box<RenderConfigError>,

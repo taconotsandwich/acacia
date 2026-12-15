@@ -181,17 +181,16 @@ impl ExtensionInvocations {
         &mut self,
         windows: &[super::EditorWindowDeclaration],
         owner: ExtensionProvider,
-    ) -> Result<(), String> {
+    ) -> Result<(), crate::editor_services::ExtensionServiceError> {
         for window in windows {
             if self
                 .windows
                 .get(&window.id)
                 .is_some_and(|provider| *provider != Ok(owner))
             {
-                return Err(format!(
-                    "Editor window '{}' is already owned by another provider.",
-                    window.id
-                ));
+                return Err(crate::editor_services::ExtensionServiceError::WindowAlreadyOwned {
+                    id: window.id.clone(),
+                });
             }
         }
         for window in windows {

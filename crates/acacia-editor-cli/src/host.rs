@@ -39,7 +39,7 @@ pub(crate) fn start(project: Option<&Path>) -> Result<SessionThread, EditorCliEr
             }
             EditorServices::headless(session).map_err(Into::into)
         })
-        .map_err(|error| EditorCliError::Other(error.to_string()))?
+        .map_err(EditorCliError::StartSession)?
     };
     tracing::info!(
         target: "acacia::editor_host",
@@ -52,7 +52,7 @@ pub(crate) fn start(project: Option<&Path>) -> Result<SessionThread, EditorCliEr
         let _ext_span = tracing::info_span!(target: "acacia::editor_host", "initialize_extensions").entered();
         handle
             .with_services(|services| services.initialize_extensions(true, &|_| {}))
-            .ok_or_else(|| EditorCliError::Other("Headless host stopped during startup".into()))??;
+            .ok_or(EditorCliError::StoppedDuringStartup)??;
     }
     tracing::info!(
         target: "acacia::editor_host",
@@ -86,5 +86,5 @@ pub fn serve_headless(project: &Path, socket: &Path, idle_timeout: Option<Durati
         std::thread::park_timeout(Duration::from_millis(100));
     }
     drop(control);
-    thread.stop().map_err(|error| EditorCliError::Other(error.to_string()))
+    thread.stop().map_err(EditorCliError::StopSession)
 }

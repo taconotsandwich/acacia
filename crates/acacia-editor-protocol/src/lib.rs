@@ -334,21 +334,19 @@ pub fn encode_response_or_fallback(response: &EditorHostResponse) -> String {
 
 /// One or more provider or callback failure messages collected together.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum JoinedFailuresError {
-    Failed(Vec<String>),
+pub struct JoinedFailuresError {
+    pub failures: Vec<String>,
 }
 
 impl JoinedFailuresError {
     pub fn failures(&self) -> &[String] {
-        match self {
-            Self::Failed(failures) => failures,
-        }
+        &self.failures
     }
 }
 
 impl std::fmt::Display for JoinedFailuresError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.failures().join("\n"))
+        f.write_str(&self.failures.join("\n"))
     }
 }
 
@@ -359,7 +357,7 @@ pub fn join_failures(failures: Vec<String>) -> Result<(), JoinedFailuresError> {
     if failures.is_empty() {
         Ok(())
     } else {
-        Err(JoinedFailuresError::Failed(failures))
+        Err(JoinedFailuresError { failures })
     }
 }
 

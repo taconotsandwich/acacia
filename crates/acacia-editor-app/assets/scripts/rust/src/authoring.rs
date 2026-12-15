@@ -18,7 +18,7 @@ pub fn execute(action: &str, session: &SessionHandle) -> Option<Result<(), crate
                 .with_services(move |services| {
                     services
                         .execute_extension_command(&command)
-                        .map_err(ShellActionError::source)
+                        .map_err(|error| ShellActionError::ExtensionService(Box::new(error)))
                 })
                 .unwrap_or(Err(ShellActionError::ServicesUnavailable)),
         );
@@ -35,7 +35,7 @@ pub fn execute(action: &str, session: &SessionHandle) -> Option<Result<(), crate
                         .is_some_and(|overlay| overlay.displayed);
                     services
                         .set_overlay_displayed(&id, !displayed)
-                        .map_err(ShellActionError::source)
+                        .map_err(|error| ShellActionError::ExtensionService(Box::new(error)))
                 })
                 .unwrap_or(Err(ShellActionError::ServicesUnavailable)),
         );
@@ -56,7 +56,7 @@ pub fn execute(action: &str, session: &SessionHandle) -> Option<Result<(), crate
                     if let Some(command) = command {
                         return services
                             .execute_extension_command(&command)
-                            .map_err(ShellActionError::source);
+                            .map_err(|error| ShellActionError::ExtensionService(Box::new(error)));
                     }
                     let mut session = services.session().borrow_mut();
                     let result = acacia_editor_host::managed_editor::create_node_from_declaration(

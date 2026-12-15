@@ -27,8 +27,11 @@ pub enum LightingBakeError {
     #[error(transparent)]
     Render(#[from] RenderCoordinatorError),
 
+    #[error("The viewport renderer is not ready to bake reflection probes.")]
+    ViewportNotReady,
+
     #[error("{0}")]
-    Reflection(String),
+    ReflectionRequest(&'static str),
 }
 
 impl LightingBakeError {

@@ -143,9 +143,9 @@ impl ViewportRenderer {
     }
 }
 
-fn finish_import_reads(error: RefCell<Option<String>>) -> Result<(), ViewportError> {
+fn finish_import_reads(error: RefCell<Option<acacia_asset::AssetRegistryError>>) -> Result<(), ViewportError> {
     match error.into_inner() {
-        Some(error) => Err(ViewportError::ReadImportOutput(error)),
+        Some(error) => Err(ViewportError::ReadImportOutput(Box::new(error))),
         None => Ok(()),
     }
 }

@@ -26,8 +26,8 @@ pub enum GraphSchemaHookError {
     DomainUnavailable { domain: String },
     #[error("it decided {decided} of {expected} connections")]
     ConnectionCountMismatch { decided: usize, expected: usize },
-    #[error("{0}")]
-    EditorCall(String),
+    #[error(transparent)]
+    RustEditor(#[from] acacia_editor_host::managed_editor::RustEditorCallError),
     #[error("{0}")]
     DecodeReply(#[from] serde_json::Error),
 }

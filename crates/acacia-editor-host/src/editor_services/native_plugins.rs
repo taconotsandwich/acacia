@@ -136,24 +136,20 @@ impl EditorServices {
         }
     }
 
-    pub(super) fn native_command_available(&self, id: &str) -> Result<(), String> {
+    pub(super) fn native_command_available(&self, id: &str) -> Result<(), super::ExtensionServiceError> {
         if self.native_plugins.borrow().callbacks.has_command(id) {
             Ok(())
         } else {
-            Err(format!(
-                "The native plugin that added the editor command '{id}' has unloaded."
-            ))
+            Err(super::ExtensionServiceError::NativeCommandUnloaded { id: id.to_owned() })
         }
     }
 
-    pub(super) fn run_native_command(&self, id: &str) -> Result<(), String> {
+    pub(super) fn run_native_command(&self, id: &str) -> Result<(), super::ExtensionServiceError> {
         let callbacks = self.native_plugins.borrow().callbacks();
         if callbacks.run(id) {
             Ok(())
         } else {
-            Err(format!(
-                "The native plugin that added the editor command '{id}' has unloaded."
-            ))
+            Err(super::ExtensionServiceError::NativeCommandUnloaded { id: id.to_owned() })
         }
     }
 

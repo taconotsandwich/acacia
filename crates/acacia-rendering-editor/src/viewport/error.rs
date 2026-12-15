@@ -87,7 +87,8 @@ impl std::error::Error for RuntimeSnapshotError {
 pub enum ViewportError {
     RendererStage(Box<acacia_editor_host::world_view::WorldViewError>),
     ApplyAuthoredPipeline(Box<acacia_render::config::RenderConfigError>),
-    RenderFailed(String),
+    MissingFrameTarget,
+    RenderFailed(acacia_render::frame_target::FrameTargetError),
     FrameUnavailable,
     DeviceLost,
     DeviceLostDuringCapture,
@@ -103,19 +104,34 @@ pub enum ViewportError {
     PresentedFrameReadback(Box<acacia_gpu::GpuError>),
     OpenImportStore(Box<acacia_asset::AssetRegistryError>),
     SyncProjectImports(Box<acacia_asset::AssetRegistryError>),
-    ReadImportOutput(String),
+    ReadImportOutput(Box<acacia_asset::AssetRegistryError>),
     MissingComponentRegistry,
     MissingProjectRoot,
     Canonicalize(Box<acacia_editor_host::world_view::WorldViewError>),
     WorldLoad(Box<acacia_node::NodeError>),
     CyclicHierarchy,
-    InvalidNodeName { id: Uuid, reason: &'static str },
-    DuplicateNodeUuid { id: Uuid },
+    InvalidNodeName {
+        id: Uuid,
+        reason: &'static str,
+    },
+    DuplicateNodeUuid {
+        id: Uuid,
+    },
     MissingRootNode,
-    ComponentPayload { component: String, detail: String },
-    UnknownComponent { descriptor_id: String },
-    EnablementUnsupported { component: String },
-    ComponentFields { component: String, detail: String },
+    ComponentPayload {
+        component: String,
+        source: Box<acacia_node::file::ComponentPayloadError>,
+    },
+    UnknownComponent {
+        descriptor_id: String,
+    },
+    EnablementUnsupported {
+        component: String,
+    },
+    ComponentFields {
+        component: String,
+        source: Box<acacia_node::file::ComponentPayloadError>,
+    },
     PrepareWorld(Box<acacia_asset::AssetRegistryError>),
     RuntimeSnapshot(Vec<RuntimeSnapshotError>),
 }
@@ -125,7 +141,8 @@ impl fmt::Display for ViewportError {
         match self {
             Self::RendererStage(source) => write!(f, "{source}"),
             Self::ApplyAuthoredPipeline(source) => write!(f, "{source}"),
-            Self::RenderFailed(message) => write!(f, "{message}"),
+            Self::MissingFrameTarget => write!(f, "viewport frame target is missing"),
+            Self::RenderFailed(source) => write!(f, "{source}"),
             Self::FrameUnavailable => write!(f, "viewport frame could not render"),
             Self::DeviceLost => write!(f, "viewport GPU device was lost"),
             Self::DeviceLostDuringCapture => write!(f, "viewport GPU device was lost during capture"),
@@ -159,7 +176,7 @@ impl fmt::Display for ViewportError {
             Self::PresentedFrameReadback(source) => write!(f, "game view readback failed: {source}"),
             Self::OpenImportStore(source) => write!(f, "failed to open project import store: {source}"),
             Self::SyncProjectImports(source) => write!(f, "failed to sync project imports: {source}"),
-            Self::ReadImportOutput(detail) => write!(f, "failed to read target import output: {detail}"),
+            Self::ReadImportOutput(source) => write!(f, "failed to read target import output: {source}"),
             Self::MissingComponentRegistry => write!(f, "node component registry is not registered"),
             Self::MissingProjectRoot => write!(f, "project root is required to load node instances"),
             Self::Canonicalize(source) => write!(f, "{source}"),
@@ -168,8 +185,8 @@ impl fmt::Display for ViewportError {
             Self::InvalidNodeName { id, reason } => write!(f, "world load failed: node {id}: {reason}"),
             Self::DuplicateNodeUuid { id } => write!(f, "world load failed: duplicate node uuid {id}"),
             Self::MissingRootNode => write!(f, "world load failed: node file must have at least one root node"),
-            Self::ComponentPayload { component, detail } => {
-                write!(f, "world load failed: component '{component}': {detail}")
+            Self::ComponentPayload { component, source } => {
+                write!(f, "world load failed: component '{component}': {source}")
             }
             Self::UnknownComponent { descriptor_id } => {
                 write!(f, "world load failed: unknown component {descriptor_id}")
@@ -180,8 +197,8 @@ impl fmt::Display for ViewportError {
                     "world load failed: component '{component}' does not support enablement metadata"
                 )
             }
-            Self::ComponentFields { component, detail } => {
-                write!(f, "world load failed: component '{component}': {detail}")
+            Self::ComponentFields { component, source } => {
+                write!(f, "world load failed: component '{component}': {source}")
             }
             Self::PrepareWorld(source) => write!(f, "world preparation failed: {source}"),
             Self::RuntimeSnapshot(issues) => {
@@ -201,12 +218,15 @@ impl std::error::Error for ViewportError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::ApplyAuthoredPipeline(source) => Some(source.as_ref()),
+            Self::RenderFailed(source) => Some(source),
             Self::PresentedFrameReadback(source) => Some(source.as_ref()),
-            Self::OpenImportStore(source) | Self::SyncProjectImports(source) | Self::PrepareWorld(source) => {
-                Some(source.as_ref())
-            }
+            Self::OpenImportStore(source)
+            | Self::SyncProjectImports(source)
+            | Self::ReadImportOutput(source)
+            | Self::PrepareWorld(source) => Some(source.as_ref()),
             Self::RendererStage(source) | Self::Canonicalize(source) => Some(source.as_ref()),
             Self::WorldLoad(source) => Some(source.as_ref()),
+            Self::ComponentPayload { source, .. } | Self::ComponentFields { source, .. } => Some(source.as_ref()),
             _ => None,
         }
     }

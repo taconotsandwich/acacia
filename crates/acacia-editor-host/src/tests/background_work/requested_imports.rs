@@ -327,6 +327,6 @@ fn an_output_a_world_view_failed_to_decode_is_imported_again_from_source() {
     let retry = fixture.finished(retries[0].id);
     assert_eq!(retry.status, EditorJobStatus::Succeeded, "{}", retry.message);
     assert_ne!(fixture.published_digest(id), stale, "the source was imported again");
-    assert_eq!(unreadable.take(), None, "every output read");
+    assert!(unreadable.take().is_none(), "every output read");
     fixture.background.shutdown();
 }

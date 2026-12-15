@@ -9,7 +9,12 @@ use std::{cell::RefCell, collections::HashSet};
 struct AnimationHydration;
 
 impl WorldViewExtension for AnimationHydration {
-    fn hydrate_assets(&self, world: &mut World, store: &WorldViewImportStore, error: &RefCell<Option<String>>) {
+    fn hydrate_assets(
+        &self,
+        world: &mut World,
+        store: &WorldViewImportStore,
+        error: &RefCell<Option<acacia_asset::AssetRegistryError>>,
+    ) {
         hydrate_animation_assets(world, &store.artifacts(error, &HashSet::new()));
     }
 
@@ -19,7 +24,7 @@ impl WorldViewExtension for AnimationHydration {
         store: &WorldViewImportStore,
         changed: &HashSet<AssetId>,
         removed: &HashSet<AssetId>,
-        error: &RefCell<Option<String>>,
+        error: &RefCell<Option<acacia_asset::AssetRegistryError>>,
     ) {
         refresh_animation_assets(world, changed, removed, &store.artifacts(error, removed));
     }

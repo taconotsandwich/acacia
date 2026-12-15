@@ -78,14 +78,19 @@ pub trait WorldView3d {
     /// not decode.
     fn decode_mesh(&self, bytes: &[u8], id: AssetId) -> Result<(Vec<Vec3>, Vec<u32>), super::WorldViewError>;
     fn clear_hydrated_materials(&self, world: &mut World);
-    fn hydrate_meshes(&self, world: &mut World, store: &WorldViewImportStore, error: &RefCell<Option<String>>);
+    fn hydrate_meshes(
+        &self,
+        world: &mut World,
+        store: &WorldViewImportStore,
+        error: &RefCell<Option<acacia_asset::AssetRegistryError>>,
+    );
     /// Hydrate the world's materials, reading none of `removed`.
     fn hydrate_materials(
         &self,
         world: &mut World,
         store: &WorldViewImportStore,
         removed: &HashSet<AssetId>,
-        error: &RefCell<Option<String>>,
+        error: &RefCell<Option<acacia_asset::AssetRegistryError>>,
     ) -> usize;
     /// The level-of-detail meshes of the drawn meshes in `meshes`.
     fn mesh_lod_ids(&self, world: &World, meshes: &HashSet<AssetId>) -> HashSet<AssetId>;
@@ -94,7 +99,7 @@ pub trait WorldView3d {
         world: &mut World,
         store: &WorldViewImportStore,
         changed: &HashSet<AssetId>,
-        error: &RefCell<Option<String>>,
+        error: &RefCell<Option<acacia_asset::AssetRegistryError>>,
     ) -> usize;
     fn remove_meshes(&self, world: &mut World, removed: &HashSet<AssetId>) -> usize;
     /// Draw the 3D authoring guides in the colors of `palette`: camera

@@ -142,7 +142,7 @@ impl PlayModeBackend for Looping {
     }
 
     fn poll(&mut self, world: Option<PlayWorldQuery>) -> Result<PlayProgress, PlayError> {
-        let world = world.map(|query| self.snapshot_since(query).map_err(|error| error.to_string()));
+        let world = world.map(|query| self.snapshot_since(query));
         let said = std::mem::take(&mut *self.said.lock().unwrap());
         Ok(PlayProgress { world, ..said })
     }

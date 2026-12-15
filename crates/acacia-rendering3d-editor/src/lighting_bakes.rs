@@ -73,8 +73,7 @@ impl LightingBakeJobs for LightingBakes {
                     .with_viewport(|view| lighting::request_reflection_bakes(view))
                     .ok_or(LightingBakeError::Render(
                         acacia_editor_host::render_coordinator::RenderCoordinatorError::Unavailable,
-                    ))?
-                    .map_err(LightingBakeError::Reflection)?;
+                    ))??;
                 if tickets.is_empty() {
                     return Err(LightingBakeError::NoReflectionProbes);
                 }

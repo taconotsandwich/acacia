@@ -261,7 +261,7 @@ impl EditorServices {
         self.deliver_pending_editor_events();
         if self.window_refresh_due.take() {
             if let Err(error) = self.refresh_managed_windows() {
-                self.report_window_error(error);
+                self.report_window_error(error.to_string());
             }
             self.refresh_viewport_overlays();
             self.refresh_settings_page();

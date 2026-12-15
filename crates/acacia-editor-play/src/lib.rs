@@ -245,7 +245,7 @@ pub struct PlayProgress {
     pub runtime_error: Option<String>,
     /// What changed in the world, when the poll asked for it, or why it
     /// could not be read.
-    pub world: Option<Result<PlayWorldDiff, String>>,
+    pub world: Option<Result<PlayWorldDiff, PlayError>>,
     /// The camera the game draws with, described for the Game View, when it
     /// changed since the last poll.
     pub camera_status: Option<String>,
@@ -351,7 +351,7 @@ pub enum LiveNodeEdit {
 }
 
 /// Failure modes a [`PlayModeBackend`] can report to the host.
-#[derive(Debug, thiserror::Error, Deserialize, Serialize)]
+#[derive(Clone, Debug, thiserror::Error, Deserialize, Serialize)]
 pub enum PlayError {
     #[error("no play session is active")]
     NotActive,

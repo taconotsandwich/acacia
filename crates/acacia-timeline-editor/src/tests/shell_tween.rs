@@ -15,7 +15,7 @@ fn cancel_clears_previewing_and_fails_when_services_are_stopped() {
 
     controls.previewing = true;
     let error = controls.cancel(&handle).unwrap_err();
-    assert!(error.contains("unavailable"), "{error}");
+    assert!(matches!(error, ShellActionError::ServicesUnavailable), "{error}");
     assert!(!controls.is_previewing());
 
     thread.stop().unwrap();

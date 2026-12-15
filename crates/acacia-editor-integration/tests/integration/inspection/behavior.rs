@@ -348,7 +348,7 @@ fn a_command_for_another_revision_is_refused_and_changes_nothing() {
         .command(&mut running.world, &command)
         .expect_err("the brain runs another revision");
 
-    assert!(refused.contains("revision"), "{refused}");
+    assert!(refused.to_string().contains("revision"), "{refused}");
     assert_eq!(ready_leaf(&running.capture()), (ready, None));
 }
 
@@ -362,7 +362,7 @@ fn a_command_that_finds_no_brain_says_what_it_missed() {
     let not_json = inspector()
         .command(&mut running.world, b"\xff")
         .expect_err("not a command");
-    assert!(not_json.contains("not a behavior command"), "{not_json}");
+    assert!(not_json.to_string().contains("not a behavior command"), "{not_json}");
 
     let elsewhere = typed_payload::encode(
         BEHAVIOR_COMMAND_PAYLOAD,
@@ -378,7 +378,7 @@ fn a_command_that_finds_no_brain_says_what_it_missed() {
     let no_entity = inspector()
         .command(&mut running.world, &elsewhere)
         .expect_err("no such entity");
-    assert!(no_entity.contains("no entity"), "{no_entity}");
+    assert!(no_entity.to_string().contains("no entity"), "{no_entity}");
 
     let released = typed_payload::encode(
         BEHAVIOR_COMMAND_PAYLOAD,
@@ -394,5 +394,5 @@ fn a_command_that_finds_no_brain_says_what_it_missed() {
     let no_brain = inspector()
         .command(&mut running.world, &released)
         .expect_err("no such brain");
-    assert!(no_brain.contains("no longer"), "{no_brain}");
+    assert!(no_brain.to_string().contains("no longer"), "{no_brain}");
 }

@@ -53,7 +53,7 @@ pub enum ManagedToolQueryError {
     #[error("{0}")]
     QueryReplyMessage(String),
     #[error("{0}")]
-    Source(#[source] Box<dyn std::error::Error + Send + Sync>),
+    InvokeTool(#[source] Box<dyn std::error::Error + Send + Sync>),
 }
 
 /// What a running editor offers the package routes it answers beyond the

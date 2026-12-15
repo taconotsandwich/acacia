@@ -152,7 +152,7 @@ impl PlayDomain {
     pub(super) fn accept_stepped_world(
         &mut self,
         query: Option<PlayWorldQuery>,
-        world: Option<Result<PlayWorldDiff, String>>,
+        world: Option<Result<PlayWorldDiff, crate::play::PlayError>>,
         camera_status: Option<String>,
     ) -> Result<bool, SessionPlayError> {
         if camera_status.is_some() {
@@ -162,7 +162,7 @@ impl PlayDomain {
             (Some(query), Some(Ok(diff))) => Ok(self.world.accept(query.view, diff)),
             (_, Some(Err(error))) => {
                 self.world.stale = true;
-                Err(SessionPlayError::SteppedWorldUpdateFailed(error))
+                Err(SessionPlayError::WorldUpdateFailed(Box::new(error)))
             }
             // A step that did not ask, or a session that did not answer,
             // leaves the world it moved on unread.

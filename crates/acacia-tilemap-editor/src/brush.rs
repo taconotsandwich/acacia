@@ -14,7 +14,7 @@ pub enum Tilemap3DBrushError {
     InvalidStateTileId { tile_id: i32 },
     InvalidOrientation { orientation: u8 },
     InvalidFloorAxis { axis: u8 },
-    Editor(String),
+    EditorCallMessage(String),
 }
 
 impl fmt::Display for Tilemap3DBrushError {
@@ -26,7 +26,7 @@ impl fmt::Display for Tilemap3DBrushError {
             Self::InvalidStateTileId { .. } => write!(f, "Invalid tilemap brush tile id"),
             Self::InvalidOrientation { .. } => write!(f, "Invalid tilemap brush orientation"),
             Self::InvalidFloorAxis { .. } => write!(f, "Invalid tilemap brush floor axis"),
-            Self::Editor(message) => write!(f, "{message}"),
+            Self::EditorCallMessage(message) => write!(f, "{message}"),
         }
     }
 }
@@ -40,7 +40,7 @@ impl std::error::Error for Tilemap3DBrushError {
             | Self::InvalidStateTileId { .. }
             | Self::InvalidOrientation { .. }
             | Self::InvalidFloorAxis { .. }
-            | Self::Editor(_) => None,
+            | Self::EditorCallMessage(_) => None,
         }
     }
 }
@@ -73,14 +73,14 @@ pub struct Tilemap3DBrush {
 impl Tilemap3DBrush {
     pub fn current() -> Result<Self, Tilemap3DBrushError> {
         Ok(Self {
-            context: EditorContext::current().map_err(Tilemap3DBrushError::Editor)?,
+            context: EditorContext::current().map_err(Tilemap3DBrushError::EditorCallMessage)?,
         })
     }
     pub fn state(&self) -> Result<Tilemap3DBrushState, Tilemap3DBrushError> {
         decode(
             self.context
                 .invoke(api::TILEMAP3D_BRUSH_GET_STATE, serde_json::json!({}))
-                .map_err(Tilemap3DBrushError::Editor)?,
+                .map_err(Tilemap3DBrushError::EditorCallMessage)?,
         )
     }
     pub fn set(&self, state: Tilemap3DBrushState) -> Result<Tilemap3DBrushState, Tilemap3DBrushError> {
@@ -96,13 +96,13 @@ impl Tilemap3DBrush {
                         "floorAxis": state.floor_axis as u8, "floorLevel": state.floor_level,
                     }}),
                 )
-                .map_err(Tilemap3DBrushError::Editor)?,
+                .map_err(Tilemap3DBrushError::EditorCallMessage)?,
         )
     }
     pub fn subscribe_changed(&self, handler: impl Fn() + 'static) -> Result<u64, Tilemap3DBrushError> {
         self.context
             .subscribe(EditorEventKind::Tilemap3DBrushChanged, move |_| handler())
-            .map_err(Tilemap3DBrushError::Editor)
+            .map_err(Tilemap3DBrushError::EditorCallMessage)
     }
     pub fn unsubscribe_changed(&self, subscription: u64) {
         self.context.events.unsubscribe(subscription);

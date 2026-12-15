@@ -20,7 +20,6 @@ pub struct FirstFrame {
 pub enum StartupWorkloadError {
     GpuUnavailable,
     PrepareEditor(Box<acacia_editor_host::startup::EditorStartupError>),
-    StartupFailed(String),
     Capture(Box<acacia_editor_host::world_view::WorldViewError>),
 }
 
@@ -29,7 +28,6 @@ impl std::fmt::Display for StartupWorkloadError {
         match self {
             Self::GpuUnavailable => write!(f, "the editor startup GPU is unavailable"),
             Self::PrepareEditor(source) => write!(f, "{source}"),
-            Self::StartupFailed(message) => write!(f, "{message}"),
             Self::Capture(source) => write!(f, "{source}"),
         }
     }
@@ -40,7 +38,7 @@ impl std::error::Error for StartupWorkloadError {
         match self {
             Self::PrepareEditor(source) => Some(source.as_ref()),
             Self::Capture(source) => Some(source.as_ref()),
-            Self::GpuUnavailable | Self::StartupFailed(_) => None,
+            Self::GpuUnavailable => None,
         }
     }
 }
@@ -59,7 +57,7 @@ pub fn reach_first_frame(
     let prepared = prepare_editor(project, true, None, &|_| {})
         .map_err(|error| StartupWorkloadError::PrepareEditor(Box::new(error)))?;
     if let Some(failure) = prepared.failure {
-        return Err(StartupWorkloadError::StartupFailed(failure));
+        return Err(StartupWorkloadError::PrepareEditor(Box::new(failure)));
     }
     let mut session = prepared.session;
     let mut visible = crate::startup::Renderers {

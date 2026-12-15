@@ -57,7 +57,9 @@ impl CustomEditor {
                 return Some(
                     session
                         .with_session(move |session| {
-                            session.remove_game_view_custom(index).map_err(ShellActionError::source)
+                            session
+                                .remove_game_view_custom(index)
+                                .map_err(ShellActionError::GameView)
                         })
                         .unwrap_or_else(|| Err(ShellActionError::refused("Editor session has stopped"))),
                 );

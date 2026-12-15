@@ -250,7 +250,7 @@ pub(super) fn install_test_view_3d_with_hydrated_materials(
             &self,
             _world: &mut acacia_ecs::World,
             _store: &WorldViewImportStore,
-            _error: &RefCell<Option<String>>,
+            _error: &RefCell<Option<acacia_asset::AssetRegistryError>>,
         ) {
         }
         fn hydrate_materials(
@@ -258,7 +258,7 @@ pub(super) fn install_test_view_3d_with_hydrated_materials(
             _world: &mut acacia_ecs::World,
             _store: &WorldViewImportStore,
             _removed: &HashSet<AssetId>,
-            _error: &RefCell<Option<String>>,
+            _error: &RefCell<Option<acacia_asset::AssetRegistryError>>,
         ) -> usize {
             self.hydrated_materials
         }
@@ -270,7 +270,7 @@ pub(super) fn install_test_view_3d_with_hydrated_materials(
             _world: &mut acacia_ecs::World,
             _store: &WorldViewImportStore,
             _changed: &HashSet<AssetId>,
-            _error: &RefCell<Option<String>>,
+            _error: &RefCell<Option<acacia_asset::AssetRegistryError>>,
         ) -> usize {
             0
         }

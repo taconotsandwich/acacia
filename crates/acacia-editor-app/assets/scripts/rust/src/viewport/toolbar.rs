@@ -57,7 +57,7 @@ pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(
                     services
                         .set_viewport_view_mode(index)
                         .map(|_| ())
-                        .map_err(ShellActionError::source)
+                        .map_err(ShellActionError::ViewportViewMode)
                 } else if navigation {
                     let visible = services.render().viewport_view_state().1;
                     services.set_navigation_overlay_visible(!visible);

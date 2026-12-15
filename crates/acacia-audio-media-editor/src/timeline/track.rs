@@ -32,9 +32,9 @@ impl TimelineTrackDescriptor for AudioTrack {
             SOUND => clip[SOUND] = toml_edit::value(value.trim()),
             FADE_OUT => clip[FADE_OUT] = toml_edit::value(fade_seconds(value)?),
             _ => {
-                return Err(TimelineTrackError::Refused(format!(
-                    "An audio clip has no field '{field}'."
-                )));
+                return Err(TimelineTrackError::UnknownField {
+                    field: field.to_owned(),
+                });
             }
         }
         Ok(())

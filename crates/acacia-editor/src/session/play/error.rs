@@ -59,8 +59,6 @@ pub enum SessionPlayError {
     StepFailed(#[source] Box<PlayError>),
     #[error("Play world update failed: {0}")]
     WorldUpdateFailed(#[source] Box<PlayError>),
-    #[error("Play world update failed: {0}")]
-    SteppedWorldUpdateFailed(String),
     #[error("Exit play failed: {0}")]
     ExitFailed(#[source] Box<PlayError>),
     #[error("Play snapshot failed: {0}")]
@@ -78,7 +76,7 @@ pub enum SessionPlayError {
     #[error("Render failed: {0}")]
     RenderFailed(#[source] Box<PlayError>),
     #[error("Navmesh bake failed: {0}")]
-    NavmeshBakeFailed(#[source] Box<PlayError>),
+    NavMeshBakeFailed(#[source] Box<PlayError>),
     #[error("Live edit skipped: {0}")]
     LiveEditNodeLookup(#[source] Box<crate::state::EditorStateError>),
     #[error("Live edit skipped: {0}")]

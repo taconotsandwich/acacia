@@ -28,6 +28,9 @@ pub enum ExtensionServiceError {
     #[error(transparent)]
     Json(#[from] serde_json::Error),
 
+    #[error(transparent)]
+    Declarations(#[from] acacia_script_manifest::editor::DeclarationError),
+
     #[error("Agentic invocations must settle before replacing extensions")]
     AgenticPending,
 
@@ -58,8 +61,29 @@ pub enum ExtensionServiceError {
     #[error("Editor window '{id}' is not registered in this session.")]
     WindowNotRegistered { id: String },
 
+    #[error("Unknown editor window operation")]
+    UnknownWindowOperation,
+
+    #[error("Editor window '{id}' has Rust metadata but no executable Rust window handler.")]
+    MissingRustWindowHandler { id: String },
+
+    #[error("Invalid Rust window update result")]
+    InvalidRustWindowUpdate,
+
+    #[error("Close prompt for '{id}' does not name its open window instance.")]
+    InvalidClosePromptInstance { id: String },
+
+    #[error("Editor window '{id}' is owned by another provider")]
+    WindowOwnedByAnotherProvider { id: String },
+
+    #[error("Editor window '{id}' is already owned by another provider.")]
+    WindowAlreadyOwned { id: String },
+
+    #[error("Both editor providers opened '{id}'")]
+    DuplicateOpenWindow { id: String },
+
     #[error("{0}")]
-    Window(String),
+    CachedWindowOpen(#[source] std::sync::Arc<ExtensionServiceError>),
 
     #[error("This editor runs no package editors")]
     NoPackageEditors,
@@ -67,8 +91,8 @@ pub enum ExtensionServiceError {
     #[error("{0}")]
     PackageAsset(String),
 
-    #[error("{0}")]
-    NativePlugin(String),
+    #[error("The native plugin that added the editor command '{id}' has unloaded.")]
+    NativeCommandUnloaded { id: String },
 
     #[error("The Rust editor tool returned an invalid response")]
     InvalidToolResponse,

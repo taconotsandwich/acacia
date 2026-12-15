@@ -135,7 +135,7 @@ impl EditorWindow for ZoneQueryDebuggerWindow {
 #[derive(Debug, thiserror::Error)]
 pub enum ZoneDebuggerWindowError {
     #[error("{0}")]
-    OpenWindow(String),
+    EditorCallMessage(String),
 }
 
 impl ZoneQueryDebuggerWindow {
@@ -144,7 +144,7 @@ impl ZoneQueryDebuggerWindow {
         if let Ok(mut pending) = PENDING_QUERY_REQUEST.lock() {
             *pending = Some(request);
         }
-        EditorWindows::open::<Self>().map_err(ZoneDebuggerWindowError::OpenWindow)
+        EditorWindows::open::<Self>().map_err(ZoneDebuggerWindowError::EditorCallMessage)
     }
 
     fn take_pending_query(&mut self) {

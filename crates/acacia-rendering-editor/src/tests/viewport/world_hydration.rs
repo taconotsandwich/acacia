@@ -47,9 +47,12 @@ fn plain_world() -> NodeFile {
 #[test]
 fn finish_import_reads_returns_first_error_when_present() {
     finish_import_reads(RefCell::new(None)).unwrap();
-    let error = finish_import_reads(RefCell::new(Some("boom".to_string()))).unwrap_err();
+    let error = finish_import_reads(RefCell::new(Some(acacia_asset::AssetRegistryError::Io(
+        std::io::Error::other("boom"),
+    ))))
+    .unwrap_err();
     assert!(
-        matches!(error, super::ViewportError::ReadImportOutput(ref detail) if detail == "boom"),
+        matches!(error, super::ViewportError::ReadImportOutput(ref source) if source.to_string().contains("boom")),
         "unexpected error: {error}"
     );
 }

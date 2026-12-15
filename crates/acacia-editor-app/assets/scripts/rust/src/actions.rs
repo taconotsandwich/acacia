@@ -10,12 +10,16 @@ pub enum ShellActionError {
     ContextMenuMessage(String),
     TimelineRestoreMessage(String),
     ActionRefused(String),
-    Source(Box<dyn std::error::Error + Send + Sync>),
+    ExtensionService(Box<acacia_editor_host::editor_services::ExtensionServiceError>),
+    LauncherService(acacia_editor::recent::LauncherServiceError),
+    ViewportViewMode(acacia_editor_host::viewport_input::ViewportViewModeError),
+    GameView(acacia_editor::presentation::game_view::GameViewError),
+    PanelAction(Box<dyn std::error::Error + Send + Sync>),
 }
 
 impl ShellActionError {
-    pub fn source(error: impl std::error::Error + Send + Sync + 'static) -> Self {
-        Self::Source(Box::new(error))
+    pub fn panel_action(error: impl std::error::Error + Send + Sync + 'static) -> Self {
+        Self::PanelAction(Box::new(error))
     }
 
     pub fn refused(reason: impl Into<String>) -> Self {
@@ -33,7 +37,11 @@ impl std::fmt::Display for ShellActionError {
             | Self::ActionRefused(message) => f.write_str(message),
             Self::ServicesUnavailable => f.write_str("The editor services are unavailable."),
             Self::ViewportServicesUnavailable => f.write_str("Editor viewport services are unavailable"),
-            Self::Source(source) => write!(f, "{source}"),
+            Self::ExtensionService(source) => write!(f, "{source}"),
+            Self::LauncherService(source) => write!(f, "{source}"),
+            Self::ViewportViewMode(source) => write!(f, "{source}"),
+            Self::GameView(source) => write!(f, "{source}"),
+            Self::PanelAction(source) => write!(f, "{source}"),
         }
     }
 }
@@ -41,7 +49,11 @@ impl std::fmt::Display for ShellActionError {
 impl std::error::Error for ShellActionError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Source(source) => Some(source.as_ref()),
+            Self::ExtensionService(source) => Some(source.as_ref()),
+            Self::LauncherService(source) => Some(source),
+            Self::ViewportViewMode(source) => Some(source),
+            Self::GameView(source) => Some(source),
+            Self::PanelAction(source) => Some(source.as_ref()),
             Self::CommandRejected(_)
             | Self::RouteRejected(_)
             | Self::ServicesUnavailable
@@ -93,7 +105,7 @@ pub fn execute(
                     session
                         .clear_recent_projects()
                         .map(|_| ())
-                        .map_err(ShellActionError::source)
+                        .map_err(ShellActionError::LauncherService)
                 })
                 .unwrap_or(Err(ShellActionError::ServicesUnavailable)),
         );
