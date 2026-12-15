@@ -57,20 +57,20 @@ pub struct TestCollisionEvent {
     /// World-space surface normal at the contact point.
     pub normal: Vec3,
     /// The entity the particle collided with, if known.
-    pub collided: Option<Entity>,
+    pub collided_node: Option<Entity>,
 }
 
 impl Event for TestCollisionEvent {}
 
 impl TestCollisionEvent {
     /// A contact at `position`; the step names the emitter afterwards.
-    pub(crate) fn new(position: Vec3, normal: Vec3, collided: Option<Entity>) -> Self {
+    pub(crate) fn new(position: Vec3, normal: Vec3, collided_node: Option<Entity>) -> Self {
         Self {
             emitter: Entity::PLACEHOLDER,
             dimension: ParticleDimension::D3,
             position,
             normal,
-            collided,
+            collided_node,
         }
     }
 }
@@ -126,7 +126,7 @@ impl ParticleEvents for TestEvents {
     }
 
     fn collision_meta(event: &Self::Collision) -> (Entity, Option<Entity>) {
-        (event.emitter, event.collided)
+        (event.emitter, event.collided_node)
     }
 
     fn name_death(event: &mut Self::Death, emitter: Entity, dimension: ParticleDimension) {

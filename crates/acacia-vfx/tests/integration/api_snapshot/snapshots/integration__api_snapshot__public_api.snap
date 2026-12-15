@@ -158,14 +158,14 @@ pub struct ParticleCollisionEvent2D {
     pub emitter: Entity,
     pub position: Vec2,
     pub normal: Vec2,
-    pub collided: Option<Entity>,
+    pub collided_node: Option<Entity>,
 }
 impl ParticleCollisionEvent2D {
     pub fn new(
         emitter: Entity,
         position: Vec2,
         normal: Vec2,
-        collided: Option<Entity>,
+        collided_node: Option<Entity>,
     ) -> Self {}
 }
 impl Event for ParticleCollisionEvent2D {}
@@ -370,14 +370,14 @@ pub struct ParticleCollisionEvent3D {
     pub emitter: Entity,
     pub position: Vec3,
     pub normal: Vec3,
-    pub collided: Option<Entity>,
+    pub collided_node: Option<Entity>,
 }
 impl ParticleCollisionEvent3D {
     pub fn new(
         emitter: Entity,
         position: Vec3,
         normal: Vec3,
-        collided: Option<Entity>,
+        collided_node: Option<Entity>,
     ) -> Self {}
 }
 impl Event for ParticleCollisionEvent3D {}

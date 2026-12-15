@@ -65,18 +65,18 @@ macro_rules! define_particle_events {
             pub emitter: Entity,
             pub position: $vec,
             pub normal: $vec,
-            pub collided: Option<Entity>,
+            pub collided_node: Option<Entity>,
         }
 
         impl Event for $collision {}
 
         impl $collision {
-            pub fn new(emitter: Entity, position: $vec, normal: $vec, collided: Option<Entity>) -> Self {
+            pub fn new(emitter: Entity, position: $vec, normal: $vec, collided_node: Option<Entity>) -> Self {
                 Self {
                     emitter,
                     position,
                     normal,
-                    collided,
+                    collided_node,
                 }
             }
         }
@@ -141,7 +141,7 @@ macro_rules! define_particle_events {
             }
 
             fn collision_meta(event: &Self::Collision) -> (Entity, Option<Entity>) {
-                (event.emitter, event.collided)
+                (event.emitter, event.collided_node)
             }
 
             fn name_death(event: &mut Self::Death, emitter: Entity, _: $crate::ParticleDimension) {
